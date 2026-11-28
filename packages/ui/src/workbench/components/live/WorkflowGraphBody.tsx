@@ -51,24 +51,24 @@
  *
  * Canvas chrome: a pan/zoom viewport (drag the background to pan,
  * wheel/pinch to zoom around the cursor — `graph-zoom.ts` holds the
- * rates and the stops —, a row of controls bottom-left
- * with the draft's undo and redo, then Auto-arrange where a node can be
- * moved — the workflow runs plan, Decisions log, S31 —, and bottom-right
- * the zoom group with its re-center/fit action), a bar of the selected
- * step's actions by its node (`WorkflowGraphActionBar`: a copy, a step
- * added after it, its request opened, its removal — a read-only workflow
- * keeps the request alone), a compact right-click context menu on the
- * background (add step) and on nodes (the bar's actions, and the step's
- * rename), keyboard shortcuts on the focused pane (⌫ delete node or
- * selected line, Esc dismiss), and a legend behind a button at the
- * row's end naming all of them. From two steps up the whole graph sits
- * small in the bottom-right corner (`WorkflowGraphMinimap`), the zoom
- * group at its left, and a step that waits on no other wears a bar on
- * its top edge: a run starts there. The
- * first view centres the graph at the app's UI scale, drawn smaller
- * where it is wider than the pane. Delete mirrors the form's remove
- * button via `removeDraftStep` — last step stays, dangling references
- * badge.
+ * rates and the stops —, and three groups of controls along the pane's
+ * foot (the workflow runs plan, Decisions log, S39): at the left the
+ * draft's undo and redo with the legend's button, a legend naming every
+ * gesture; in the middle, a size up, Re-center and — where a node can be
+ * moved — Auto-arrange; at the right zoom in and zoom out), a bar of the
+ * selected step's actions by its node (`WorkflowGraphActionBar`: a copy,
+ * a step added after it, its request opened, its removal — a read-only
+ * workflow keeps the request alone), a compact right-click context menu
+ * on the background (add step) and on nodes (the bar's actions, and the
+ * step's rename), and keyboard shortcuts on the focused pane (⌫ delete
+ * node or selected line, Esc dismiss). From two steps up the whole graph
+ * sits small in the bottom-right corner (`WorkflowGraphMinimap`), the
+ * zoom group at its left, and a step that waits on no other wears a bar
+ * on its top edge: a run starts there. The first view centres the graph
+ * at the app's UI scale, drawn smaller where it is wider than the pane;
+ * Re-center fits it above the foot's controls. Delete mirrors the form's
+ * remove button via `removeDraftStep` — last step stays, dangling
+ * references badge.
  */
 
 import {
@@ -80,8 +80,7 @@ import {
   ExportOutlined,
   PlusOutlined,
   QuestionCircleOutlined,
-  RedoOutlined,
-  UndoOutlined,
+  RollbackOutlined,
   ZoomInOutlined,
   ZoomOutOutlined,
 } from '@ant-design/icons';
@@ -108,7 +107,7 @@ import type React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatChord } from '../../hooks/useWorkspaceShortcuts';
 import { stepRequestTemplates } from './capture-uses';
-import GraphControlGroup, { controlGroupSize } from './GraphControlGroup';
+import GraphControlGroup, { controlGroupSize, LARGE_CONTROL } from './GraphControlGroup';
 import {
   addGraphDependency,
   addPickedStep,
@@ -178,8 +177,8 @@ const BAR_CLEAR_OF_LINES = 18;
 /** The band at the pane's top its "+ Step" button sits in, and what is left of it where there is no button. */
 const TOP_BAND = 40;
 const TOP_EDGE = 4;
-/** The zoom group's box — zoom in, zoom out, re-center — and the corner's with the map at rest beside it. */
-const ZOOM_GROUP_SIZE = controlGroupSize(3);
+/** The zoom group's box — zoom in, zoom out — and the corner's with the map at rest beside it. */
+const ZOOM_GROUP_SIZE = controlGroupSize(2);
 const CORNER_SIZE_WITH_MAP = {
   width: ZOOM_GROUP_SIZE.width + MINIMAP_BESIDE_GAP + MINIMAP_SIZE.width,
   height: MINIMAP_SIZE.height,
@@ -192,14 +191,14 @@ interface WorkflowGraphBodyProps {
    * Present = editing gestures on; absent = read-only graph.
    */
   setDraft?: (next: DraftWorkflow) => void;
-  /** The draft's undo and redo — two buttons in the row of controls. */
+  /** The draft's undo and redo — two buttons of the pane's bottom-left group. */
   history: DraftHistoryControls;
   /** Where the steps were placed by hand, by step uid — `null` while the graph follows its computed layout. */
   places?: WorkflowNodePlaces | null;
   /**
    * The nodes placed, or their places forgotten (`null`). Present = a
-   * node is moved by its body and the row has Auto-arrange; a graph that
-   * takes no edit takes no move either.
+   * node is moved by its body and the pane's foot has Auto-arrange; a
+   * graph that takes no edit takes no move either.
    */
   onMovePlaces?: (next: WorkflowNodePlaces | null) => void;
   /** Currently selected step id (ephemeral UI state owned by the editor). */
@@ -262,6 +261,19 @@ interface Viewport {
 }
 
 const FIT_PAD = 32;
+/** What a fitted graph keeps between itself and the group of controls in the middle of the pane's foot. */
+const FOOT_CLEAR = 6;
+/**
+ * The band at the pane's foot a fitted graph stays out of: the middle
+ * group stands there, and the graph's last step under the middle of the
+ * pane. The fit's own pad already keeps half of itself at the foot.
+ */
+const FOOT_BAND =
+  MINIMAP_OFFSET.bottom + controlGroupSize(1, LARGE_CONTROL.button).height + FOOT_CLEAR - FIT_PAD / 2;
+/** The room of a pane a graph is fitted in: the pane above its foot's controls. */
+function fitRoomOf(pane: Size): Size {
+  return { width: pane.width, height: pane.height - FOOT_BAND };
+}
 /** The first view never draws the graph smaller than this to fit its width — a node must stay readable. */
 const FIRST_VIEW_MIN_SCALE = 0.5;
 /** What a step brought into view keeps between itself and the pane's edge. */
@@ -549,7 +561,7 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
   // A zoom around a point of the pane. Zooming out stops where the
   // graph is half the size Re-center would draw it in this pane.
   const zoomAt = (pane: Size, at: Point, factor: number) => {
-    const stop = zoomOutStopOf(fittedScale(world, pane, FIT_PAD, uiScale));
+    const stop = zoomOutStopOf(fittedScale(world, fitRoomOf(pane), FIT_PAD, uiScale));
     setViewport((v) => {
       const scale = zoomedScale(v.scale, factor, stop);
       const k = scale / v.scale;
@@ -580,18 +592,20 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
     if (rect) zoomAt(rect, { x: rect.width / 2, y: rect.height / 2 }, factor);
   };
 
-  // Fit-and-center a box of the graph in the pane, never drawn larger
-  // than the app's UI scale. The whole graph's is the re-focus action.
+  // Fit-and-center a box of the graph in the pane's room — the pane
+  // above its foot's controls —, never drawn larger than the app's UI
+  // scale. The whole graph's is the re-focus action.
   const fitTo = (box: Rect) => {
     const rect = paneRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const scale = fittedScale(box, rect, FIT_PAD, uiScale);
+    const room = fitRoomOf(rect);
+    const scale = fittedScale(box, room, FIT_PAD, uiScale);
     // A pane with no room for the box has nothing to fit it in.
     if (scale <= 0) return;
     setViewport({
       scale,
-      x: (rect.width - box.width * scale) / 2 - box.x * scale,
-      y: (rect.height - box.height * scale) / 2 - box.y * scale,
+      x: (room.width - box.width * scale) / 2 - box.x * scale,
+      y: (room.height - box.height * scale) / 2 - box.y * scale,
     });
   };
   const fitView = () => fitTo(world);
@@ -948,10 +962,8 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
     setViewport((v) => viewportCentredOn(point, rect, v.scale));
   };
 
-  // Zoom in, zoom out and re-center: at the map's left, in the corner alone where the graph has no map.
-  const zoomControls = (
-    <GraphViewControls onZoomIn={() => zoomBy(1.2)} onZoomOut={() => zoomBy(1 / 1.2)} onFit={fitView} />
-  );
+  // Zoom in and zoom out: at the map's left, in the corner alone where the graph has no map.
+  const zoomControls = <GraphZoomControls onZoomIn={() => zoomBy(1.2)} onZoomOut={() => zoomBy(1 / 1.2)} />;
 
   return (
     <div
@@ -1021,11 +1033,11 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
             : undefined
         }
       />
-      <GraphControlRow>
-        <GraphHistoryControls history={history} />
-        {movable && <GraphArrangeControl arranged={places !== null} onArrange={autoArrange} />}
-        <GraphLegend editable={editable} movable={movable} withMap={hasMinimap} />
-      </GraphControlRow>
+      <GraphDraftControls history={history} legend={{ editable, movable, withMap: hasMinimap }} />
+      <GraphViewControls
+        onFit={fitView}
+        arrange={movable ? { arranged: places !== null, onArrange: autoArrange } : undefined}
+      />
       {hasMinimap ? (
         <WorkflowGraphMinimap
           beside={zoomControls}
@@ -1285,17 +1297,25 @@ const GraphMenuRow: React.FC<{ action: GraphAction; onDone: () => void }> = ({ a
   );
 };
 
-/** The pane's controls of the draft, in its bottom-left corner: a row of groups. */
-const GraphControlRow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ position: 'absolute', bottom: 8, left: 12, zIndex: 3, display: 'flex', gap: 6 }}>{children}</div>
+/** What the legend names depends on: whether the graph takes an edit, a move, and has its map. */
+interface LegendFacts {
+  editable: boolean;
+  movable: boolean;
+  withMap: boolean;
+}
+
+/** The draft's controls, one group in the pane's bottom-left corner: undo, redo, and the legend's button. */
+const GraphDraftControls: React.FC<{ history: DraftHistoryControls; legend: LegendFacts }> = ({ history, legend }) => (
+  <div style={{ position: 'absolute', bottom: MINIMAP_OFFSET.bottom, left: MINIMAP_OFFSET.right, zIndex: 3 }}>
+    <GraphControlGroup>
+      <GraphHistoryControls history={history} />
+      <GraphLegend {...legend} />
+    </GraphControlGroup>
+  </div>
 );
 
-/** Zoom in / zoom out / fit-and-center controls. */
-const GraphViewControls: React.FC<{ onZoomIn: () => void; onZoomOut: () => void; onFit: () => void }> = ({
-  onZoomIn,
-  onZoomOut,
-  onFit,
-}) => {
+/** Zoom in and zoom out. */
+const GraphZoomControls: React.FC<{ onZoomIn: () => void; onZoomOut: () => void }> = ({ onZoomIn, onZoomOut }) => {
   const t = useT();
   return (
     <GraphControlGroup>
@@ -1311,12 +1331,69 @@ const GraphViewControls: React.FC<{ onZoomIn: () => void; onZoomOut: () => void;
           onClick={onZoomOut}
         />
       </Tooltip>
-      <Tooltip title={t('workbench.editors.live.graph.recenter')}>
-        <Button type="text" size="small" data-testid="wf-graph-fit" icon={<AimOutlined />} onClick={onFit} />
-      </Tooltip>
     </GraphControlGroup>
   );
 };
+
+const LARGE_BUTTON_STYLE: React.CSSProperties = { width: LARGE_CONTROL.button, height: LARGE_CONTROL.button };
+const LARGE_ICON_STYLE: React.CSSProperties = { fontSize: LARGE_CONTROL.icon };
+
+/**
+ * The view's own controls, one group in the middle of the pane's foot, a
+ * size up from the rest: Re-center, and — where a node can be moved —
+ * Auto-arrange, back to the computed layout, off while the graph follows
+ * it already.
+ */
+const GraphViewControls: React.FC<{
+  onFit: () => void;
+  arrange?: { arranged: boolean; onArrange: () => void };
+}> = ({ onFit, arrange }) => {
+  const t = useT();
+  const arrangeName = t('workbench.editors.live.graph.autoArrange');
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        bottom: MINIMAP_OFFSET.bottom,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 3,
+      }}
+    >
+      <GraphControlGroup>
+        <Tooltip title={t('workbench.editors.live.graph.recenter')}>
+          <Button
+            type="text"
+            size="small"
+            data-testid="wf-graph-fit"
+            style={LARGE_BUTTON_STYLE}
+            icon={<AimOutlined style={LARGE_ICON_STYLE} />}
+            onClick={onFit}
+          />
+        </Tooltip>
+        {arrange !== undefined && (
+          <Tooltip title={arrangeName}>
+            <Button
+              type="text"
+              size="small"
+              data-testid="wf-graph-auto-arrange"
+              aria-label={arrangeName}
+              style={LARGE_BUTTON_STYLE}
+              icon={<ApartmentOutlined style={LARGE_ICON_STYLE} />}
+              disabled={!arrange.arranged}
+              // A press leaves focus on the graph, as undo's does: the button goes off under it.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={arrange.onArrange}
+            />
+          </Tooltip>
+        )}
+      </GraphControlGroup>
+    </div>
+  );
+};
+
+/** Redo's mark is undo's, turned to face the other way. */
+const MIRRORED: React.CSSProperties = { transform: 'scaleX(-1)' };
 
 /** Undo and redo of the draft, each named with its shortcut. */
 const GraphHistoryControls: React.FC<{ history: DraftHistoryControls }> = ({ history }) => {
@@ -1327,14 +1404,14 @@ const GraphHistoryControls: React.FC<{ history: DraftHistoryControls }> = ({ his
   // holds focus takes no key, and the shortcut would stop with it.
   const keepFocus = (e: React.MouseEvent) => e.preventDefault();
   return (
-    <GraphControlGroup>
+    <>
       <Tooltip title={`${undo} (${formatChord(UNDO_CHORD)})`}>
         <Button
           type="text"
           size="small"
           data-testid="wf-graph-undo"
           aria-label={undo}
-          icon={<UndoOutlined />}
+          icon={<RollbackOutlined />}
           disabled={!history.canUndo}
           onMouseDown={keepFocus}
           onClick={history.undo}
@@ -1346,48 +1423,21 @@ const GraphHistoryControls: React.FC<{ history: DraftHistoryControls }> = ({ his
           size="small"
           data-testid="wf-graph-redo"
           aria-label={redo}
-          icon={<RedoOutlined />}
+          icon={<RollbackOutlined style={MIRRORED} />}
           disabled={!history.canRedo}
           onMouseDown={keepFocus}
           onClick={history.redo}
         />
       </Tooltip>
-    </GraphControlGroup>
-  );
-};
-
-/** Back to the computed layout — off while the graph follows it already. */
-const GraphArrangeControl: React.FC<{ arranged: boolean; onArrange: () => void }> = ({ arranged, onArrange }) => {
-  const t = useT();
-  const name = t('workbench.editors.live.graph.autoArrange');
-  return (
-    <GraphControlGroup>
-      <Tooltip title={name}>
-        <Button
-          type="text"
-          size="small"
-          data-testid="wf-graph-auto-arrange"
-          aria-label={name}
-          icon={<ApartmentOutlined />}
-          disabled={!arranged}
-          // A press leaves focus on the graph, as undo's does: the button goes off under it.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onArrange}
-        />
-      </Tooltip>
-    </GraphControlGroup>
+    </>
   );
 };
 
 /**
- * The shortcut legend, behind a button at the end of the row of
- * controls — names every canvas gesture so nothing is discover-by-luck.
+ * The shortcut legend, behind the last button of the draft's group —
+ * names every canvas gesture so nothing is discover-by-luck.
  */
-const GraphLegend: React.FC<{ editable: boolean; movable: boolean; withMap: boolean }> = ({
-  editable,
-  movable,
-  withMap,
-}) => {
+const GraphLegend: React.FC<LegendFacts> = ({ editable, movable, withMap }) => {
   const { token } = theme.useToken();
   const t = useT();
   // Word-bearing gesture chips are keyed; the lone ⌫ glyph stays raw
@@ -1457,17 +1507,15 @@ const GraphLegend: React.FC<{ editable: boolean; movable: boolean; withMap: bool
     </div>
   );
   return (
-    <GraphControlGroup>
-      <Popover content={legend} placement="topLeft">
-        <Button
-          type="text"
-          size="small"
-          data-testid="wf-graph-legend-toggle"
-          aria-label={t('workbench.editors.live.graph.legendTitle')}
-          icon={<QuestionCircleOutlined />}
-        />
-      </Popover>
-    </GraphControlGroup>
+    <Popover content={legend} placement="topLeft">
+      <Button
+        type="text"
+        size="small"
+        data-testid="wf-graph-legend-toggle"
+        aria-label={t('workbench.editors.live.graph.legendTitle')}
+        icon={<QuestionCircleOutlined />}
+      />
+    </Popover>
   );
 };
 

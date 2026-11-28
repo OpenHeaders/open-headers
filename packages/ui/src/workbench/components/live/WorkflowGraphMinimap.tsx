@@ -39,8 +39,8 @@ import { STEP_MARK_FILL } from './StepGlyph';
 import type { StepMarkKind } from './step-mark';
 import { usePaneSize } from './use-pane-size';
 
-export const MINIMAP_SIZE: Size = { width: 120, height: 80 };
-export const MINIMAP_SIZE_OPEN: Size = { width: 240, height: 160 };
+export const MINIMAP_SIZE: Size = { width: 72, height: 48 };
+export const MINIMAP_SIZE_OPEN: Size = { width: 192, height: 128 };
 /** What the map keeps between itself and the pane's right and bottom edges. */
 export const MINIMAP_OFFSET = { right: 12, bottom: 8 };
 /** What the map keeps between itself and what rides its left edge. */

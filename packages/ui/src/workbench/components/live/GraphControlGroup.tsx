@@ -11,9 +11,12 @@ import type { Size } from './graph-minimap';
 const BUTTON = 24;
 const BOX_EDGE = 2;
 
-/** The box of a group of that many buttons. */
-export function controlGroupSize(buttons: number): Size {
-  return { width: buttons * BUTTON + BOX_EDGE, height: BUTTON + BOX_EDGE };
+/** The side of a control of the pane's own group — Re-center, Auto-arrange — and of its icon: a size up. */
+export const LARGE_CONTROL = { button: 28, icon: 16 } as const;
+
+/** The box of a group of that many buttons, each `side` wide. */
+export function controlGroupSize(buttons: number, side: number = BUTTON): Size {
+  return { width: buttons * side + BOX_EDGE, height: side + BOX_EDGE };
 }
 
 const GraphControlGroup: React.FC<{ children: React.ReactNode }> = ({ children }) => {

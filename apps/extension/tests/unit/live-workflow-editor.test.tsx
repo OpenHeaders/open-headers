@@ -1048,6 +1048,22 @@ describe('LiveWorkflowEditor — the minimap and the start mark', () => {
     });
   });
 
+  it('Re-center fits the graph above the controls of the pane’s foot', () => {
+    withSizedPane(() => {
+      renderEditor();
+      addStep();
+      const canvas = screen.getByTestId('wf-graph-pane').firstElementChild;
+      if (!(canvas instanceof HTMLElement)) throw new Error('the graph did not mount');
+
+      fireEvent.click(screen.getByTestId('wf-graph-fit'));
+
+      // 256 by 284 at 1 in a pane 800 by 600: centred across, (800 − 256) / 2 = 272. The foot keeps a band
+      // of 28 — the middle group's 8 + 30, 6 clear, less the 16 the fit's own pad leaves there — so the
+      // graph stands in 572: (572 − 284) / 2 = 144, where the whole pane's middle would be 158.
+      expect(canvas.style.transform).toBe('translate(272px, 144px) scale(1)');
+    });
+  });
+
   it('a pinch zooms at ten times a wheel’s rate', () => {
     renderEditor();
     const pane = screen.getByTestId('wf-graph-pane');
@@ -1067,38 +1083,76 @@ describe('LiveWorkflowEditor — the minimap and the start mark', () => {
     renderEditor();
     addStep();
     const minimap = screen.getByTestId('wf-graph-minimap');
-    expect(minimap.style.width).toBe('120px');
-    expect(minimap.style.height).toBe('80px');
+    expect(minimap.style.width).toBe('72px');
+    expect(minimap.style.height).toBe('48px');
 
     fireEvent.pointerEnter(minimap);
-    expect(minimap.style.width).toBe('240px');
-    expect(minimap.style.height).toBe('160px');
+    expect(minimap.style.width).toBe('192px');
+    expect(minimap.style.height).toBe('128px');
 
     fireEvent.pointerLeave(minimap);
-    expect(minimap.style.width).toBe('120px');
+    expect(minimap.style.width).toBe('72px');
   });
 
-  it('zoom in, zoom out and Re-center sit at the map’s left; with no map they have the corner to themselves', () => {
+  it('zoom in and zoom out sit at the map’s left; with no map they have the corner to themselves', () => {
     renderEditor();
-    const zoomIds = ['wf-graph-zoom-in', 'wf-graph-zoom-out', 'wf-graph-fit'];
+    const zoomIds = ['wf-graph-zoom-in', 'wf-graph-zoom-out'];
     const zoomGroup = (): HTMLElement | null => screen.getByTestId('wf-graph-zoom-in').parentElement;
-    const historyRow = (): HTMLElement | null | undefined =>
-      screen.getByTestId('wf-graph-undo').parentElement?.parentElement;
+    const draftGroup = (): HTMLElement | null => screen.getByTestId('wf-graph-undo').parentElement;
 
     // One step: no map. The group's holder is the corner's own box.
     expect(zoomIds.every((id) => zoomGroup()?.contains(screen.getByTestId(id)))).toBe(true);
+    expect(zoomGroup()?.childElementCount).toBe(2);
     expect([zoomGroup()?.parentElement?.style.right, zoomGroup()?.parentElement?.style.bottom]).toEqual([
       '12px',
       '8px',
     ]);
-    expect(historyRow()?.contains(screen.getByTestId('wf-graph-zoom-in'))).toBe(false);
+    expect(draftGroup()?.contains(screen.getByTestId('wf-graph-zoom-in'))).toBe(false);
 
     addStep();
 
     // The map is there: the group is what stands before it, in the map's own corner.
     const beside = screen.getByTestId('wf-graph-minimap').previousElementSibling;
     expect(zoomIds.every((id) => beside?.contains(screen.getByTestId(id)))).toBe(true);
-    expect(historyRow()?.contains(screen.getByTestId('wf-graph-zoom-in'))).toBe(false);
+    expect(beside?.contains(screen.getByTestId('wf-graph-fit'))).toBe(false);
+  });
+
+  it('Re-center and Auto-arrange are one group in the middle of the pane’s foot, a size up', () => {
+    renderEditor();
+    const fit = screen.getByTestId('wf-graph-fit');
+    const arrange = screen.getByTestId('wf-graph-auto-arrange');
+    const group = fit.parentElement;
+
+    expect(Array.from(group?.children ?? [])).toEqual([fit, arrange]);
+    expect([group?.parentElement?.style.left, group?.parentElement?.style.bottom]).toEqual(['50%', '8px']);
+    expect(group?.parentElement?.style.transform).toBe('translateX(-50%)');
+    // 28 a side where the foot's other controls are the small button's 24.
+    for (const button of [fit, arrange]) expect([button.style.width, button.style.height]).toEqual(['28px', '28px']);
+    expect(screen.getByTestId('wf-graph-undo').style.width).toBe('');
+  });
+
+  it('a workflow that takes no move has Re-center alone in the middle', () => {
+    workflowState = needsUpdateFixture;
+    renderEditor();
+
+    expect(screen.getByTestId('wf-graph-fit').parentElement?.childElementCount).toBe(1);
+  });
+
+  it('undo, redo and the legend’s button are one group at the left; redo’s mark is undo’s, mirrored', () => {
+    renderEditor();
+    const undo = screen.getByTestId('wf-graph-undo');
+    const redo = screen.getByTestId('wf-graph-redo');
+    const group = undo.parentElement;
+
+    expect(Array.from(group?.children ?? [])).toEqual([undo, redo, screen.getByTestId('wf-graph-legend-toggle')]);
+    expect([group?.parentElement?.style.left, group?.parentElement?.style.bottom]).toEqual(['12px', '8px']);
+
+    const undoMark = undo.querySelector('.anticon');
+    const redoMark = redo.querySelector('.anticon');
+    if (!(undoMark instanceof HTMLElement) || !(redoMark instanceof HTMLElement)) throw new Error('no mark');
+    expect(undoMark.getAttribute('aria-label')).toBe('rollback');
+    expect(redoMark.getAttribute('aria-label')).toBe('rollback');
+    expect([undoMark.style.transform, redoMark.style.transform]).toEqual(['', 'scaleX(-1)']);
   });
 
   it('the grown minimap stays grown while the pointer goes from it onto the zoom group', () => {
@@ -1109,16 +1163,16 @@ describe('LiveWorkflowEditor — the minimap and the start mark', () => {
 
     // A pointer that comes to the group first leaves the map as it is.
     fireEvent.pointerEnter(zoomIn);
-    expect(minimap.style.width).toBe('120px');
+    expect(minimap.style.width).toBe('72px');
 
     fireEvent.pointerEnter(minimap);
-    expect(minimap.style.width).toBe('240px');
+    expect(minimap.style.width).toBe('192px');
 
     fireEvent.pointerLeave(minimap, { relatedTarget: zoomIn });
-    expect(minimap.style.width).toBe('240px');
+    expect(minimap.style.width).toBe('192px');
 
     fireEvent.pointerLeave(zoomIn);
-    expect(minimap.style.width).toBe('120px');
+    expect(minimap.style.width).toBe('72px');
   });
 
   it('a step that waits on no other wears the start bar; a step that waits on one does not', () => {
@@ -1137,11 +1191,8 @@ describe('LiveWorkflowEditor — the minimap and the start mark', () => {
     expect(screen.getByTestId('wf-graph-node-step2').textContent).toBe('step2CallNo request selected');
   });
 
-  it('the legend is in the row of controls, and names the minimap once there is one', async () => {
+  it('the legend names the minimap once there is one', async () => {
     renderEditor();
-    const row = screen.getByTestId('wf-graph-undo').parentElement?.parentElement;
-    expect(row?.contains(screen.getByTestId('wf-graph-legend-toggle'))).toBe(true);
-
     addStep();
     fireEvent.mouseEnter(screen.getByTestId('wf-graph-legend-toggle'));
 
