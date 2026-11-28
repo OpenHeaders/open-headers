@@ -63,7 +63,7 @@ const StepProductCard: React.FC<Props> = ({ stepId, action, state, product, trig
   const face = faceOf(product, action);
   const info = workflowSectionInfo(t, FACE_SECTION[face]);
   return (
-    <WorkflowCard testId="wf-step-product" title={info.title} info={info}>
+    <WorkflowCard testId="wf-step-product" title={info.title} info={info} fold={{ id: FACE_SECTION[face] }}>
       {product !== null ? (
         <div
           className={

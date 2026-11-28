@@ -1,14 +1,17 @@
 /**
- * Where an error of a step is shown in its panel (the workflow runs
- * plan, Decisions log, S35): on a card of a tab — the tab then wears a
- * dot — in the list under the head, or in neither.
+ * The tabs of a step's panel, and where an error of a step is shown in
+ * it (the workflow runs plan, Decisions log, S35 and S39): on a section
+ * of a tab — the tab then wears a dot — in the list under the head, or
+ * in neither.
  */
 
 import type { DraftCallStep, StructuralError, StructuralIssue } from '@openheaders/core/live';
 import type { ListenWorkflowStep } from '@openheaders/core/types';
 import {
   isListedUnderHead,
-  STEP_TABS,
+  type StepTab,
+  shownStepTab,
+  stepTabsOf,
   tabOfError,
   tabsWithErrors,
 } from '@openheaders/ui/workbench/components/live/step-tabs';
@@ -30,15 +33,23 @@ function errorOf(issue: StructuralIssue, more: Partial<StructuralError> = {}): S
 }
 
 describe('step tabs', () => {
-  it('are four, in the order the head draws them', () => {
-    expect(STEP_TABS).toEqual(['setup', 'flow', 'data', 'last-run']);
+  it('are four on a call and three on a session step, in the order the head draws them', () => {
+    expect(stepTabsOf(CALL)).toEqual(['setup', 'flow', 'attempts', 'last-run']);
+    expect(stepTabsOf(LISTEN)).toEqual(['setup', 'flow', 'last-run']);
   });
 
-  it.each<[StructuralIssue, 'setup' | 'flow']>([
+  it('a held tab the step does not have shows Setup', () => {
+    expect(shownStepTab(CALL, 'attempts')).toBe('attempts');
+    expect(shownStepTab(LISTEN, 'attempts')).toBe('setup');
+    expect(shownStepTab(LISTEN, 'flow')).toBe('flow');
+  });
+
+  it.each<[StructuralIssue, StepTab]>([
+    ['duplicate-step-id', 'setup'],
     ['step-request-missing', 'setup'],
     ['criterion-invalid-regex', 'setup'],
-    ['poll-without-criteria', 'setup'],
-    ['poll-exceeds-limit', 'setup'],
+    ['poll-without-criteria', 'attempts'],
+    ['poll-exceeds-limit', 'attempts'],
     ['listen-request-missing', 'setup'],
     ['session-step-unknown-listen', 'setup'],
     ['session-step-unreachable-listen', 'setup'],
@@ -78,7 +89,7 @@ describe('step tabs', () => {
     expect(isListedUnderHead(error)).toBe(true);
   });
 
-  it.each<StructuralIssue>(['duplicate-step-id', 'step-needs-update', 'send-without-message'])(
+  it.each<StructuralIssue>(['step-needs-update', 'send-without-message'])(
     '%s is on no card and in no list',
     (issue) => {
       const error = errorOf(issue);
@@ -107,7 +118,7 @@ describe('step tabs', () => {
       errorOf('poll-without-criteria'),
       errorOf('duplicate-capture-name'),
     ];
-    expect(Array.from(tabsWithErrors(errors, CALL)).sort()).toEqual(['flow', 'setup']);
+    expect(Array.from(tabsWithErrors(errors, CALL)).sort()).toEqual(['attempts', 'flow']);
     expect(tabsWithErrors([errorOf('duplicate-capture-name')], CALL).size).toBe(0);
     expect(tabsWithErrors([], CALL).size).toBe(0);
   });

@@ -172,7 +172,27 @@ export const workbenchLive = {
   'workbench.editors.live.panel.tabHistory': 'Historial',
   'workbench.editors.live.panel.tabSetup': 'Configuración',
   'workbench.editors.live.panel.tabFlow': 'Flujo',
-  'workbench.editors.live.panel.tabData': 'Datos',
+  'workbench.editors.live.panel.tabAttempts': 'Intentos',
+  'workbench.editors.live.sections.off': 'Desactivado',
+  'workbench.editors.live.description.empty': 'Vacía',
+  'workbench.editors.live.sections.rowCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} fila',
+      many: '{count} filas',
+      other: '{count} filas',
+    }),
+  'workbench.editors.live.sections.valueCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} valor',
+      many: '{count} valores',
+      other: '{count} valores',
+    }),
+  'workbench.editors.live.sections.stepCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} paso',
+      many: '{count} pasos',
+      other: '{count} pasos',
+    }),
   'workbench.editors.live.panel.tabLastRun': 'Última ejecución',
   'workbench.editors.live.lastRun.stateIdle': 'Aún sin ejecutar',
   'workbench.editors.live.lastRun.stateRetrying': 'Reintentando',

@@ -31,6 +31,7 @@ import { Sash, type SashSession } from '@openheaders/ui/shared/dock-layout';
 import type React from 'react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { buildChordsFromEvent } from '../../hooks/useWorkspaceShortcuts';
+import { KeptSectionFolds } from './section-folds';
 import type { StepRequestOpeners } from './step-facts';
 import type { StepTab } from './step-tabs';
 import { type DraftHistoryControls, isTextEntry, REDO_CHORDS, UNDO_CHORD } from './use-draft-history';
@@ -232,43 +233,45 @@ const WorkflowView: React.FC<Props> = ({
         <Sash axis="x" edge="start" begin={beginWidth} onReset={resetWidth} />
         <Sash axis="y" edge="start" begin={beginHeight} onReset={resetHeight} />
         {picked !== null && <WorkflowShownRunBar record={picked} onBackToLatest={backToLatest} />}
-        {selectedIndex >= 0 ? (
-          <WorkflowStepPanel
-            draft={draft}
-            model={model}
-            stepIndex={selectedIndex}
-            readOnly={readOnly}
-            tab={stepTab}
-            onTabChange={setStepTab}
-            focusName={renamingStepUid === selectedStepUid}
-            onNameFocused={nameFocused}
-            onClose={() => onSelectStep(null)}
-            onSelectStep={onSelectStep}
-            run={run}
-            cacheRun={cacheRun}
-            requestOpeners={requestOpeners}
-          />
-        ) : (
-          <WorkflowOverviewPanel
-            draft={draft}
-            setDraft={setDraft}
-            model={model}
-            readOnly={readOnly}
-            onSelectStep={onSelectStep}
-            onStepAdded={openAddedStep}
-            tab={panelTab}
-            onTabChange={setPanelTab}
-            workflow={workflow}
-            run={run}
-            keptRuns={keptRuns}
-            onPickRun={pick}
-            cacheRun={cacheRun}
-            runs={runs}
-            boundCount={boundVars?.length}
-            revealSettings={revealSettings}
-            onSettingsRevealed={onSettingsRevealed}
-          />
-        )}
+        <KeptSectionFolds>
+          {selectedIndex >= 0 ? (
+            <WorkflowStepPanel
+              draft={draft}
+              model={model}
+              stepIndex={selectedIndex}
+              readOnly={readOnly}
+              tab={stepTab}
+              onTabChange={setStepTab}
+              focusName={renamingStepUid === selectedStepUid}
+              onNameFocused={nameFocused}
+              onClose={() => onSelectStep(null)}
+              onSelectStep={onSelectStep}
+              run={run}
+              cacheRun={cacheRun}
+              requestOpeners={requestOpeners}
+            />
+          ) : (
+            <WorkflowOverviewPanel
+              draft={draft}
+              setDraft={setDraft}
+              model={model}
+              readOnly={readOnly}
+              onSelectStep={onSelectStep}
+              onStepAdded={openAddedStep}
+              tab={panelTab}
+              onTabChange={setPanelTab}
+              workflow={workflow}
+              run={run}
+              keptRuns={keptRuns}
+              onPickRun={pick}
+              cacheRun={cacheRun}
+              runs={runs}
+              boundCount={boundVars?.length}
+              revealSettings={revealSettings}
+              onSettingsRevealed={onSettingsRevealed}
+            />
+          )}
+        </KeptSectionFolds>
       </aside>
     </div>
   );

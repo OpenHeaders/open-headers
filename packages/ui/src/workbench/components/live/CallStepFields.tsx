@@ -46,6 +46,7 @@ export const CallRequestCard: React.FC<RequestCardProps> = ({
   const { token } = theme.useToken();
   const t = useT();
   const scriptsLabel = t('workbench.editors.live.step.sessionScriptsLabel');
+  const picked = availableRequests.find((each) => each.uid === step.requestUid);
 
   // Off deletes the field rather than persisting `false` — absent is
   // the canonical "no scripts" state (schema default, cleaner YAML).
@@ -67,6 +68,12 @@ export const CallRequestCard: React.FC<RequestCardProps> = ({
       testId={`wf-step-${index}-request`}
       title={t('workbench.editors.live.request.title')}
       info={workflowSectionInfo(t, 'request')}
+      fold={{
+        id: 'request',
+        error: requestError !== undefined,
+        summary:
+          picked !== undefined ? `${picked.method} ${picked.name}` : t('workbench.editors.live.step.selectRequest'),
+      }}
       extra={
         // It edits nothing, so it is told by its own `disabled`, never a read-only form's.
         <Button

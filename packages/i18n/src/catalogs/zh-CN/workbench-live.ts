@@ -157,7 +157,15 @@ export const workbenchLive = {
   'workbench.editors.live.panel.tabHistory': '历史',
   'workbench.editors.live.panel.tabSetup': '设置',
   'workbench.editors.live.panel.tabFlow': '流程',
-  'workbench.editors.live.panel.tabData': '数据',
+  'workbench.editors.live.panel.tabAttempts': '尝试',
+  'workbench.editors.live.sections.off': '关闭',
+  'workbench.editors.live.description.empty': '空',
+  'workbench.editors.live.sections.rowCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 行' }),
+  'workbench.editors.live.sections.valueCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 个值' }),
+  'workbench.editors.live.sections.stepCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 个步骤' }),
   'workbench.editors.live.panel.tabLastRun': '上次运行',
   'workbench.editors.live.lastRun.stateIdle': '尚未运行',
   'workbench.editors.live.lastRun.stateRetrying': '正在重试',

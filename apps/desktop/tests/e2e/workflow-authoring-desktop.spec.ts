@@ -146,9 +146,9 @@ async function addStepOnRequest(search: string, path: string): Promise<void> {
   await workbench.keyboard.press('Enter');
 }
 
-/** Add a capture row to the open step, on its Data tab, and set it to read a JSON path. */
+/** Add a capture row to the open step, on its Setup, and set it to read a JSON path. */
 async function addJsonCapture(index: number, row: number, name: string, jsonPath: string): Promise<void> {
-  await workbench.getByTestId('wf-step-tab-data').filter({ visible: true }).first().click();
+  await workbench.getByTestId('wf-step-tab-setup').filter({ visible: true }).first().click();
   const captures = workbench.locator(`[data-field-path="steps.${index}.captures"]`).filter({ visible: true });
   await captures.locator('button').filter({ hasText: 'Add capture' }).click();
   const captureRow = workbench.getByTestId(`wf-step-${index}-capture-${row}`).filter({ visible: true });
@@ -393,6 +393,11 @@ test('A2 — a name published over MQTT and read back over HTTP is authored thro
   await nameStep(2, 'device');
   await pickOption(stepField(2, 'requestUid').locator('.ant-select'), 'Devices > GET Get dev-1');
   await addEqualsRow('wf-step-2-criterion', 0, '$.name', '{{step.rename.name}}');
+  // A poll is a call's Attempts; unset, its section is shut, and its caret is the add.
+  await workbench.getByTestId('wf-step-tab-attempts').filter({ visible: true }).first().click();
+  const poll = workbench.getByTestId('wf-step-2-poll').filter({ visible: true });
+  await expect(poll).toHaveAttribute('data-shut', 'true');
+  await poll.locator('.oh-wf-caret').click();
   await field('wf-step-2-poll-attempts').fill('10');
   await field('wf-step-2-poll-delay').fill('200');
 

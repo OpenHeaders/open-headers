@@ -132,6 +132,11 @@ export const ListenStepFields: React.FC<
       testId={`wf-step-${index}-connection`}
       title={t('workbench.editors.live.connection.title')}
       info={workflowSectionInfo(t, 'connection')}
+      fold={{
+        id: 'connection',
+        error: requestError !== undefined,
+        summary: request?.name ?? t('workbench.editors.live.step.selectSessionRequest'),
+      }}
       extra={
         // It edits nothing, so it is told by its own `disabled`, never a read-only form's.
         <Button
@@ -217,6 +222,8 @@ export const SendStepFields: React.FC<SessionFieldsProps<SendWorkflowStep>> = ({
   const { token } = theme.useToken();
   const t = useT();
   const session = sessionRequestOf(steps, step.on, mqttRequests);
+  const listenError = errorOf(errors, 'session-step-unknown-listen', 'session-step-unreachable-listen');
+  const message = session?.savedMessages.find((each) => each.uid === step.messageUid);
 
   // Another listen is another request: the message picked on the first is not one of its messages.
   const setSession = (on: string) => {
@@ -230,16 +237,15 @@ export const SendStepFields: React.FC<SessionFieldsProps<SendWorkflowStep>> = ({
       testId={`wf-step-${index}-send`}
       title={t('workbench.editors.live.send.title')}
       info={workflowSectionInfo(t, 'sendMessage')}
+      fold={{
+        id: 'sendMessage',
+        error: listenError !== undefined,
+        summary: message?.name ?? t('workbench.editors.live.step.selectMessage'),
+      }}
     >
       <div className="oh-wf-field-grid">
         <CardField label={t('workbench.editors.live.step.onConnection')}>
-          <SessionPicker
-            index={index}
-            value={step.on}
-            steps={steps}
-            error={errorOf(errors, 'session-step-unknown-listen', 'session-step-unreachable-listen')}
-            onChange={setSession}
-          />
+          <SessionPicker index={index} value={step.on} steps={steps} error={listenError} onChange={setSession} />
         </CardField>
         <CardField label={t('workbench.editors.live.send.savedMessage')}>
           {/* A message not picked yet is no error on its picker — as a call's or a listen's request. */}
@@ -288,6 +294,7 @@ export const ExpectStepFields: React.FC<
     'expect-unarmed-trigger',
   );
   const addressError = errorOf(errors, 'expect-address-reads-trigger');
+  const listenError = errorOf(errors, 'session-step-unknown-listen', 'session-step-unreachable-listen');
   // The run knows the step matched, not which row held: one line for the rows together.
   const matchOutcome = step.match.length > 0 ? matchOutcomeOf(runState) : undefined;
 
@@ -318,6 +325,11 @@ export const ExpectStepFields: React.FC<
         testId={`wf-step-${index}-expect`}
         title={t('workbench.editors.live.expect.title')}
         info={workflowSectionInfo(t, 'expectMessage')}
+        fold={{
+          id: 'expectMessage',
+          error: triggerError !== undefined || addressError !== undefined || listenError !== undefined,
+          summary: <span className="oh-wf-code">{step.address ?? step.on}</span>,
+        }}
       >
         <div className="oh-wf-field-grid">
           <CardField wide label={t('workbench.editors.live.expect.topic')}>
@@ -338,7 +350,7 @@ export const ExpectStepFields: React.FC<
               index={index}
               value={step.on}
               steps={steps}
-              error={errorOf(errors, 'session-step-unknown-listen', 'session-step-unreachable-listen')}
+              error={listenError}
               onChange={(on) => onChange({ ...step, on })}
             />
           </CardField>

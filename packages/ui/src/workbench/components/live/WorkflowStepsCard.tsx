@@ -13,6 +13,7 @@ import type React from 'react';
 import { useState } from 'react';
 import StepOverviewRow, { type OverviewStepFacts } from './StepOverviewRow';
 import { StepPickerPopover } from './StepPicker';
+import { countSummary } from './section-summary';
 import type { StepPick, StepPickerChoices } from './step-picker';
 import WorkflowCard from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
@@ -40,6 +41,7 @@ const WorkflowStepsCard: React.FC<Props> = ({ steps, readOnly, onOpen, onMove, s
       testId="wf-steps"
       title={t('workbench.editors.live.overview.stepsTitle')}
       info={workflowSectionInfo(t, 'steps')}
+      fold={{ id: 'steps', summary: countSummary(t, 'steps', steps.length) }}
       extra={
         !readOnly && (
           <StepPickerPopover

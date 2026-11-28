@@ -22,22 +22,25 @@ const BAR_FILL: Record<LastRunTiming['tone'], string> = {
 const StepLastRunCard: React.FC<{ lastRun: StepLastRun }> = ({ lastRun }) => {
   const t = useT();
   const ink = STEP_MARK_INK[lastRun.kind];
+  // The state in a word: at the head's right, and all a shut section says.
+  const state = (
+    <span
+      className="oh-wf-card-state"
+      data-testid="wf-step-last-run-state"
+      data-run-state={lastRun.kind}
+      style={{ color: ink }}
+    >
+      {lastRun.word}
+    </span>
+  );
   return (
     <WorkflowCard
       testId="wf-step-last-run"
       title={t('workbench.editors.live.panel.lastRun')}
       info={workflowSectionInfo(t, 'stepLastRun')}
+      fold={{ id: 'stepLastRun', summary: state }}
       line={lastRun.sentence}
-      extra={
-        <span
-          className="oh-wf-card-state"
-          data-testid="wf-step-last-run-state"
-          data-run-state={lastRun.kind}
-          style={{ color: ink }}
-        >
-          {lastRun.word}
-        </span>
-      }
+      extra={state}
     >
       <div className="oh-wf-figures">
         {lastRun.figures.map((figure) => (

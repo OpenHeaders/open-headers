@@ -10,6 +10,7 @@ import type { PriorityRef } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, ConfigProvider, Select, Tooltip } from 'antd';
 import type React from 'react';
+import { offSummary } from './section-summary';
 import WorkflowCard, { CardField } from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
 
@@ -43,6 +44,12 @@ const StepPriorityCard: React.FC<Props> = ({ index, value, onChange, reachableSt
       testId={`wf-step-${index}-priority`}
       title={t('workbench.editors.live.sections.priority')}
       info={workflowSectionInfo(t, 'priority')}
+      fold={{
+        id: 'priority',
+        unset: value === undefined,
+        error: error !== undefined,
+        summary: value === undefined ? offSummary(t) : `${value.stepId}.${value.captureName}`,
+      }}
       extra={
         value !== undefined ? (
           <Button type="link" onClick={() => onChange(undefined)}>

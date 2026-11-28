@@ -6,6 +6,7 @@
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
+import { countSummary } from './section-summary';
 import WorkflowCard from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
 
@@ -24,6 +25,7 @@ const WorkflowCapturesCard: React.FC<{ captures: readonly OverviewCapture[] }> =
       testId="wf-captures"
       title={t('workbench.editors.live.captures.title')}
       info={workflowSectionInfo(t, 'workflowCaptures')}
+      fold={{ id: 'workflowCaptures', summary: countSummary(t, 'captures', captures.length) }}
     >
       {captures.length === 0 ? (
         <div className="oh-wf-card-note">{t('workbench.editors.live.overview.capturesNone')}</div>

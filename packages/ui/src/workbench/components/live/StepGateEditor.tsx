@@ -33,6 +33,7 @@ import { Button, ConfigProvider, Input, InputNumber, Segmented, Select, Tooltip,
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { clauseWords, type LabelTruth } from './graph-lines';
+import { countSummary } from './section-summary';
 import WorkflowCard from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
 
@@ -246,6 +247,7 @@ const StepGateEditor: React.FC<StepGateEditorProps> = ({
       fieldPath={fieldPath}
       title={t('workbench.editors.live.sections.runCondition')}
       info={workflowSectionInfo(t, 'runCondition')}
+      fold={{ id: 'runCondition', error: errors.length > 0, summary: countSummary(t, 'rows', clauses.length) }}
       extra={
         <>
           <Segmented

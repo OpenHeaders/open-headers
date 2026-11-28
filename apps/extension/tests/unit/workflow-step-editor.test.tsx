@@ -73,6 +73,18 @@ function numberInput(testId: string): HTMLInputElement | null {
   return el.querySelector('input');
 }
 
+/** A press on a section's caret: it opens where it was shut, and shuts where it was open. */
+function pressCaret(cardTestId: string): void {
+  const caret = screen.getByTestId(cardTestId).querySelector('.oh-wf-caret');
+  if (caret === null) throw new Error(`${cardTestId} has no caret`);
+  fireEvent.click(caret);
+}
+
+/** What a shut section says on its line. */
+function shutLine(cardTestId: string): string | undefined {
+  return screen.getByTestId(cardTestId).querySelector('.oh-wf-card-summary')?.textContent ?? undefined;
+}
+
 /** What a case may set: the fields' own props, and the two the step's first card takes beside them. */
 type StepPanelOverrides = Partial<React.ComponentProps<typeof WorkflowStepEditor>> &
   Partial<Pick<React.ComponentProps<typeof StepIdentityCard>, 'sessionAuthoring' | 'onActionChange'>>;
@@ -268,10 +280,17 @@ describe('WorkflowStepEditor — a call’s sections', () => {
 
   // ── The Retry policy and Timeout cards ──────────────────────────────
 
-  it('a call’s four cards are open under its Request, each unset until its first field holds a number', () => {
+  it('a call’s Poll, Retry policy and Timeout start shut while unset: opening one is its add', () => {
     renderStep(mkStep());
     for (const title of ['Success criteria', 'Poll', 'Retry policy', 'Timeout']) {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+    }
+    expect(screen.getByTestId('wf-step-1-criteria').getAttribute('data-shut')).toBeNull();
+    for (const cardTestId of ['wf-step-1-poll', 'wf-step-1-retry', 'wf-step-1-timeout-section']) {
+      expect(screen.getByTestId(cardTestId).getAttribute('data-shut')).toBe('true');
+      expect(shutLine(cardTestId)).toBe('Off');
+      pressCaret(cardTestId);
+      expect(screen.getByTestId(cardTestId).getAttribute('data-shut')).toBeNull();
     }
     expect(numberInput('wf-step-1-retry-attempts')?.placeholder).toBe('No retry');
     expect(numberInput('wf-step-1-retry-delay')).toHaveProperty('disabled', true);
@@ -324,9 +343,12 @@ describe('WorkflowStepEditor — a call’s sections', () => {
     renderStep(mkStep());
     const card = screen.getByTestId('wf-step-1-request');
     expect(within(card).getByRole('heading', { name: 'Request' })).toBeTruthy();
-    // The title and its (i), its action, the field's label, the picked request as the picker draws it, the scripts
-    // line and its (i).
-    expect(card.textContent).toBe("RequestiOpen requestSaved requestauth›oauth›POSTrefreshRun the request's scriptsi");
+    // The caret, the title and its (i), its action, the field's label, the picked request as the picker draws it,
+    // the scripts line and its (i).
+    expect(card.textContent).toBe("▾RequestiOpen requestSaved requestauth›oauth›POSTrefreshRun the request's scriptsi");
+    // Shut, it is its title and the request's name.
+    pressCaret('wf-step-1-request');
+    expect(card.textContent).toBe('▸RequestiPOST refresh');
   });
 
   // ── The Description card ────────────────────────────────────────────
@@ -361,7 +383,7 @@ describe('WorkflowStepEditor — a call’s sections', () => {
         tab: 'setup',
       },
     );
-    expect(cards()).toEqual(['wf-step-1-name-kind', 'wf-step-1-connection', 'wf-step-1-description']);
+    expect(cards()).toEqual(['wf-step-1-name-kind', 'wf-step-1-connection', 'wf-step-1-uses', 'wf-step-1-description']);
   });
 
   it('Open request opens the request’s tab, and is off where the step names none', () => {
@@ -439,10 +461,15 @@ describe('WorkflowStepEditor — a call’s sections', () => {
   it('the Poll card holds its two numbers; setting attempts starts a poll, Clear ends it', () => {
     const { onChange } = renderStep(mkStep());
     expect(within(screen.getByTestId('wf-step-1-poll')).getByRole('button', { name: 'About Poll' })).toBeTruthy();
+    pressCaret('wf-step-1-poll');
     fireEvent.change(numberInput('wf-step-1-poll-attempts') as HTMLInputElement, { target: { value: '10' } });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ poll: { maxAttempts: 10, delayMs: 1_000 } }));
     cleanup();
+    // A poll that is set is open, and shut it says its two numbers.
     const polled = renderStep(mkStep({ poll: { maxAttempts: 10, delayMs: 200 } }));
+    pressCaret('wf-step-1-poll');
+    expect(shutLine('wf-step-1-poll')).toBe('Attempts 10 · Wait (ms) 200');
+    pressCaret('wf-step-1-poll');
     expect(numberInput('wf-step-1-poll-attempts')?.value).toBe('10');
     expect(numberInput('wf-step-1-poll-delay')?.value).toBe('200');
     fireEvent.change(numberInput('wf-step-1-poll-delay') as HTMLInputElement, { target: { value: '500' } });
@@ -473,6 +500,12 @@ describe('WorkflowStepEditor — a call’s sections', () => {
     expect(screen.getByTestId('wf-step-1-poll').textContent).toContain(
       'Step "refresh" polls with no success criteria to wait for.',
     );
+    // Shut, the section wears a dot for it.
+    expect(screen.getByTestId('wf-step-1-poll').querySelector('.oh-wf-tab-dot')).toBeNull();
+    pressCaret('wf-step-1-poll');
+    expect(screen.getByTestId('wf-step-1-poll').getAttribute('data-error')).toBe('true');
+    expect(screen.getByTestId('wf-step-1-poll').querySelector('.oh-wf-tab-dot')).not.toBeNull();
+    expect(screen.getByTestId('wf-step-1-criteria').querySelector('.oh-wf-tab-dot')).toBeNull();
   });
 });
 
@@ -920,6 +953,8 @@ describe('WorkflowStepEditor — what a step keeps, what it reads, and its prior
     renderStep(mkStep());
     const unset = screen.getByTestId('wf-step-1-priority');
     expect(within(unset).getByRole('button', { name: 'About Priority' })).toBeTruthy();
+    expect(unset.textContent).toBe('▸PriorityiOff');
+    pressCaret('wf-step-1-priority');
     expect(unset.textContent).toContain('The lowest value runs first. Missing values sort last.');
     expect(within(unset).queryByRole('button', { name: /^Clear$/ })).toBeNull();
     expect(screen.getByTestId('wf-step-1-priority-capture').className).toContain('ant-select-disabled');
@@ -992,11 +1027,12 @@ describe('WorkflowStepEditor — what a section is, behind the (i) after its tit
 
   it('every titled section of a call has its mark, but its Description', () => {
     renderStep(mkStep());
-    const marks = Array.from(document.querySelectorAll('section.oh-wf-card'))
-      .filter((card) => card.querySelector('.oh-wf-card-title') !== null)
-      .map((card) => [
-        card.querySelector('.oh-wf-card-title')?.textContent,
-        card.querySelector('.oh-wf-card-heading .oh-info-trigger')?.getAttribute('aria-label') ?? null,
+    // A title as its heading is named: the caret's glyph is not part of it.
+    const marks = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => [
+        heading.querySelector('.oh-wf-caret')?.lastChild?.textContent,
+        heading.parentElement?.querySelector('.oh-info-trigger')?.getAttribute('aria-label') ?? null,
       ]);
     expect(marks).toEqual([
       ['Depends on', 'About Depends on'],
@@ -1004,12 +1040,12 @@ describe('WorkflowStepEditor — what a section is, behind the (i) after its tit
       ['Run condition', 'About Run condition'],
       ['Request', 'About Request'],
       ['Success criteria', 'About Success criteria'],
+      ['Captures', 'About Captures'],
+      ['Used from other steps', 'About Used from other steps'],
+      ['Description', null],
       ['Poll', 'About Poll'],
       ['Retry policy', 'About Retry policy'],
       ['Timeout', 'About Timeout'],
-      ['Description', null],
-      ['Captures', 'About Captures'],
-      ['Used from other steps', 'About Used from other steps'],
       ['Priority', 'About Priority'],
     ]);
   });

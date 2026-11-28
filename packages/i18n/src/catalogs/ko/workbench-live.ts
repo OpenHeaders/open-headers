@@ -167,7 +167,15 @@ export const workbenchLive = {
   'workbench.editors.live.panel.tabHistory': '기록',
   'workbench.editors.live.panel.tabSetup': '설정',
   'workbench.editors.live.panel.tabFlow': '흐름',
-  'workbench.editors.live.panel.tabData': '데이터',
+  'workbench.editors.live.panel.tabAttempts': '시도',
+  'workbench.editors.live.sections.off': '꺼짐',
+  'workbench.editors.live.description.empty': '비어 있음',
+  'workbench.editors.live.sections.rowCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '행 {count}개' }),
+  'workbench.editors.live.sections.valueCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '값 {count}개' }),
+  'workbench.editors.live.sections.stepCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '단계 {count}개' }),
   'workbench.editors.live.panel.tabLastRun': '마지막 실행',
   'workbench.editors.live.lastRun.stateIdle': '아직 실행 안 됨',
   'workbench.editors.live.lastRun.stateRetrying': '재시도 중',

@@ -1,12 +1,12 @@
 /**
  * WorkflowStepPanel — the workflow view's docked panel while a step is
  * selected (the workflows redesign, Step panel): the step's head, and
- * under it one scrolling page of cards. The cards are on four tabs of
- * the head (the workflow runs plan, Decisions log, S35) — Setup, Flow
- * and Data hold the step's own fields, Setup's first card its name and
- * its kind, Last run what the last run made
+ * under it one scrolling page of sections. The sections are on the tabs
+ * of the head (the workflow runs plan, Decisions log, S35 and S39) —
+ * Setup, Flow and a call's Attempts hold the step's own fields, Setup's
+ * first line its name and its kind, Last run what the last run made
  * of the step and what it produced in the run this page last saw. Only
- * the open tab's cards are in the page, and the view holds which tab
+ * the open tab's sections are in the page, and the view holds which tab
  * that is from step to step. A step of an action the model does not know
  * has no tabs: its one page says so under its last run. Closing the
  * panel deselects the step, and the panel shows the workflow.
@@ -33,7 +33,7 @@ import StepProductCard from './StepProductCard';
 import { actionOfStep, markOfStep, protocolOfStep, requestOpenOf, type StepRequestOpeners } from './step-facts';
 import { describeStepLastRun } from './step-last-run';
 import { idleMark } from './step-mark';
-import type { StepTab } from './step-tabs';
+import { type StepTab, shownStepTab } from './step-tabs';
 import UnknownStepCard from './UnknownStepCard';
 import { usePanelSizes } from './use-panel-sizes';
 import { useStepRequests } from './use-step-requests';
@@ -145,7 +145,7 @@ const WorkflowStepPanel: React.FC<Props> = ({
   );
   const action = actionOfStep(step);
   // The open page — `null` for a step with no tabs, whose one page holds everything.
-  const page = isKnownStep(step) ? tab : null;
+  const page = isKnownStep(step) ? shownStepTab(step, tab) : null;
   const showsRun = page === null || page === 'last-run';
 
   return (

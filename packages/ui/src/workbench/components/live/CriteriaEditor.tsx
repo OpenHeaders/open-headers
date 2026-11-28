@@ -23,6 +23,7 @@ import { Button, Input, Select, Tooltip, theme } from 'antd';
 import type React from 'react';
 import ExtractorEditor, { defaultExtractorFor, type ExtractorSubjectKind } from './ExtractorEditor';
 import { StatusMatchControls } from './StepGateEditor';
+import { countSummary } from './section-summary';
 import WorkflowCard from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
 
@@ -97,6 +98,7 @@ const CriteriaEditor: React.FC<CriteriaEditorProps> = ({
       testId={cardTestId}
       title={info.title}
       info={info}
+      fold={{ id: section, summary: countSummary(t, 'rows', value.length), error: errors.length > 0 }}
       extra={
         <Button type="link" onClick={() => onChange([...value, seedCriterion(subject)])} data-testid={`${testId}-add`}>
           {t('workbench.editors.live.criteria.add')}

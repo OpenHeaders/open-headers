@@ -1,28 +1,30 @@
 /**
- * WorkflowStepEditor — the cards of a single step of an action the
+ * WorkflowStepEditor — the sections of a single step of an action the
  * model knows, under its panel's head: a call, or a `listen`, a `send`
  * or an `expect` on a session (a step of any other action has its own
- * card, `UnknownStepCard`).
+ * section, `UnknownStepCard`).
  *
- * First the cards every step has: where it stands among the others
+ * First the sections every step has: where it stands among the others
  * (`StepDependencyCards`) and its run condition (`StepGateEditor`). Then
- * the cards of the step's own action — a call's Request
- * (`CallStepFields`) and its Success criteria, Poll, Retry policy and
- * Timeout (`CallPolicyCards`), a session step's Connection, Send
- * message, or Expect message with Match criteria (`SessionStepFields`) —
- * and, last of them on every action, the step's Description
- * (`DescriptionCard`). Then what it keeps and what it reads — its Captures (a listen has
- * none) and the captures it uses from other steps (`StepUsesCard`) —
- * and its Priority (`StepPriorityCard`).
+ * the sections of the step's own action — a call's Request
+ * (`CallStepFields`) and its Success criteria, a session step's
+ * Connection, Send message, or Expect message with Match criteria
+ * (`SessionStepFields`) — then what it keeps and what it reads — its
+ * Captures (a listen has none) and the captures it uses from other steps
+ * (`StepUsesCard`) — and, last of its Setup on every action, the step's
+ * Description (`DescriptionCard`). Then a call's Poll, Retry policy and
+ * Timeout (`CallPolicyCards`), and the step's Priority
+ * (`StepPriorityCard`).
  *
- * In a step's panel the cards are on tabs (`step-tabs.ts`): the panel
- * names the open one and only its cards are drawn. With no tab named,
- * every card is.
+ * In a step's panel the sections are on tabs (`step-tabs.ts`): the panel
+ * names the open one and only its sections are drawn. With no tab named,
+ * every section is.
  */
 
 import {
   type DraftKnownStep,
   type DraftStep,
+  isCallStep,
   isExpectStep,
   isListenStep,
   isSendStep,
@@ -32,7 +34,7 @@ import type { MqttRequest, PriorityRef, StepGate } from '@openheaders/core/types
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
 import type React from 'react';
 import { useMemo } from 'react';
-import CallPolicyCards from './CallPolicyCards';
+import CallPolicyCards, { CallSuccessCriteria } from './CallPolicyCards';
 import { CallRequestCard, CallStepCaptures } from './CallStepFields';
 import type { CaptureUse } from './capture-uses';
 import DescriptionCard from './DescriptionCard';
@@ -269,17 +271,10 @@ const WorkflowStepEditor: React.FC<Props> = ({
               requestError={requestError}
               onOpenRequest={onOpenRequest}
             />
-            <CallPolicyCards step={step} index={index} onChange={onChange} errors={errors} />
+            <CallSuccessCriteria step={step} index={index} onChange={onChange} errors={errors} />
           </>
         ))}
       {shows('setup') && (
-        <DescriptionCard
-          testId={`wf-step-${index}-description`}
-          value={step.description ?? ''}
-          onChange={setDescription}
-        />
-      )}
-      {shows('data') && (
         <>
           {/* A listen has nothing to capture. */}
           {isListenStep(step) ? null : isSendStep(step) || isExpectStep(step) ? (
@@ -288,7 +283,16 @@ const WorkflowStepEditor: React.FC<Props> = ({
             <CallStepCaptures step={step} onChange={onChange} exposable={exposable} {...captures} />
           )}
           <StepUsesCard index={index} uses={captureFacts.uses} goToStep={captureFacts.goToStep} />
+          <DescriptionCard
+            testId={`wf-step-${index}-description`}
+            fold="description"
+            value={step.description ?? ''}
+            onChange={setDescription}
+          />
         </>
+      )}
+      {shows('attempts') && isCallStep(step) && (
+        <CallPolicyCards step={step} index={index} onChange={onChange} errors={errors} />
       )}
       {shows('flow') && (
         <StepPriorityCard

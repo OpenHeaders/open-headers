@@ -1,36 +1,56 @@
 /**
  * The pages of a step's panel (the workflow runs plan, Decisions log,
- * S35): Setup — what the step does; Flow — when it runs; Data — what it
- * keeps and reads; Last run — what happened. The same four on a step of
- * every action the model knows.
+ * S35 and S39): Setup — what the step does, and what it keeps and reads;
+ * Flow — when it runs; Attempts — how often a call is sent again, and how
+ * long one may take; Last run — what happened. A call has the four; a
+ * listen, a send and a wait have no Attempts.
  *
- * Also where an error of a step is shown: on a field of a card, and so
- * on that card's tab; in the list under the panel's head; or, for the
- * few the panel says in its own way, in neither.
+ * Also where an error of a step is shown: on a field of a section, and
+ * so on that section's tab; in the list under the panel's head; or, for
+ * the few the panel says in its own way, in neither.
  */
 
-import { type DraftStep, isListenStep, type StructuralError, type StructuralIssue } from '@openheaders/core/live';
+import {
+  type DraftStep,
+  isCallStep,
+  isListenStep,
+  type StructuralError,
+  type StructuralIssue,
+} from '@openheaders/core/live';
 import type { MessageKey } from '@openheaders/i18n';
 
-export const STEP_TABS = ['setup', 'flow', 'data', 'last-run'] as const;
-export type StepTab = (typeof STEP_TABS)[number];
+export type StepTab = 'setup' | 'flow' | 'attempts' | 'last-run';
+
+const CALL_TABS: readonly StepTab[] = ['setup', 'flow', 'attempts', 'last-run'];
+const SESSION_TABS: readonly StepTab[] = ['setup', 'flow', 'last-run'];
+
+/** The tabs of a step's panel, in order. */
+export function stepTabsOf(step: DraftStep): readonly StepTab[] {
+  return isCallStep(step) ? CALL_TABS : SESSION_TABS;
+}
+
+/** The tab a step's panel is on while the view holds `held`: Setup where the step has no such tab. */
+export function shownStepTab(step: DraftStep, held: StepTab): StepTab {
+  return stepTabsOf(step).includes(held) ? held : 'setup';
+}
 
 export const STEP_TAB_WORD: Record<StepTab, MessageKey> = {
   setup: 'workbench.editors.live.panel.tabSetup',
   flow: 'workbench.editors.live.panel.tabFlow',
-  data: 'workbench.editors.live.panel.tabData',
+  attempts: 'workbench.editors.live.panel.tabAttempts',
   'last-run': 'workbench.editors.live.panel.tabLastRun',
 };
 
-/** The issues a card shows on a field of its own, by the tab the card is on. */
+/** The issues a section shows on a field of its own, by the tab the section is on. */
 const TAB_OF_ISSUE: ReadonlyMap<StructuralIssue, StepTab> = new Map<StructuralIssue, StepTab>([
   // The step's name.
   ['duplicate-step-id', 'setup'],
-  // Request, Success criteria, Poll.
+  // Request, Success criteria.
   ['step-request-missing', 'setup'],
   ['criterion-invalid-regex', 'setup'],
-  ['poll-without-criteria', 'setup'],
-  ['poll-exceeds-limit', 'setup'],
+  // Poll.
+  ['poll-without-criteria', 'attempts'],
+  ['poll-exceeds-limit', 'attempts'],
   // Connection, Send message, Expect message.
   ['listen-request-missing', 'setup'],
   ['session-step-unknown-listen', 'setup'],
@@ -54,7 +74,7 @@ const TAB_OF_ISSUE: ReadonlyMap<StructuralIssue, StepTab> = new Map<StructuralIs
 /** Said by the step's one sentence, or — a message not picked yet — by nothing. */
 const UNLISTED_ISSUES: ReadonlySet<StructuralIssue> = new Set(['step-needs-update', 'send-without-message']);
 
-/** The tab whose card shows the error on a field of its own — `null` where no card does. */
+/** The tab whose section shows the error on a field of its own — `null` where no section does. */
 export function tabOfError(error: StructuralError, step: DraftStep): StepTab | null {
   // A row of Success criteria or of Match criteria.
   if (error.referencedCriterionUid !== undefined) return 'setup';
@@ -63,7 +83,7 @@ export function tabOfError(error: StructuralError, step: DraftStep): StepTab | n
   return TAB_OF_ISSUE.get(error.issue) ?? null;
 }
 
-/** The tabs that hold a card with an error. */
+/** The tabs that hold a section with an error. */
 export function tabsWithErrors(errors: readonly StructuralError[], step: DraftStep): ReadonlySet<StepTab> {
   const tabs = new Set<StepTab>();
   for (const error of errors) {

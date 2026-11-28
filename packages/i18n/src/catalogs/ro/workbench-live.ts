@@ -187,7 +187,27 @@ export const workbenchLive = {
   'workbench.editors.live.panel.tabHistory': 'Istoric',
   'workbench.editors.live.panel.tabSetup': 'Configurare',
   'workbench.editors.live.panel.tabFlow': 'Flux',
-  'workbench.editors.live.panel.tabData': 'Date',
+  'workbench.editors.live.panel.tabAttempts': 'Încercări',
+  'workbench.editors.live.sections.off': 'Dezactivat',
+  'workbench.editors.live.description.empty': 'Goală',
+  'workbench.editors.live.sections.rowCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} rând',
+      few: '{count} rânduri',
+      other: '{count} de rânduri',
+    }),
+  'workbench.editors.live.sections.valueCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} valoare',
+      few: '{count} valori',
+      other: '{count} de valori',
+    }),
+  'workbench.editors.live.sections.stepCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} pas',
+      few: '{count} pași',
+      other: '{count} de pași',
+    }),
   'workbench.editors.live.panel.tabLastRun': 'Ultima rulare',
   'workbench.editors.live.lastRun.stateIdle': 'Nerulat încă',
   'workbench.editors.live.lastRun.stateRetrying': 'Se reîncearcă',

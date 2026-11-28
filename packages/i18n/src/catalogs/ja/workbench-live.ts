@@ -163,7 +163,15 @@ export const workbenchLive = {
   'workbench.editors.live.panel.tabHistory': '履歴',
   'workbench.editors.live.panel.tabSetup': '設定',
   'workbench.editors.live.panel.tabFlow': 'フロー',
-  'workbench.editors.live.panel.tabData': 'データ',
+  'workbench.editors.live.panel.tabAttempts': '試行',
+  'workbench.editors.live.sections.off': 'オフ',
+  'workbench.editors.live.description.empty': '空',
+  'workbench.editors.live.sections.rowCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 行' }),
+  'workbench.editors.live.sections.valueCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 個の値' }),
+  'workbench.editors.live.sections.stepCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} ステップ' }),
   'workbench.editors.live.panel.tabLastRun': '前回の実行',
   'workbench.editors.live.lastRun.stateIdle': '未実行',
   'workbench.editors.live.lastRun.stateRetrying': '再試行中',

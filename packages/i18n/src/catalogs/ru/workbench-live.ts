@@ -183,7 +183,30 @@ export const workbenchLive = {
   'workbench.editors.live.panel.tabHistory': 'История',
   'workbench.editors.live.panel.tabSetup': 'Настройка',
   'workbench.editors.live.panel.tabFlow': 'Поток',
-  'workbench.editors.live.panel.tabData': 'Данные',
+  'workbench.editors.live.panel.tabAttempts': 'Попытки',
+  'workbench.editors.live.sections.off': 'Выкл.',
+  'workbench.editors.live.description.empty': 'Пусто',
+  'workbench.editors.live.sections.rowCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} строка',
+      few: '{count} строки',
+      many: '{count} строк',
+      other: '{count} строки',
+    }),
+  'workbench.editors.live.sections.valueCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} значение',
+      few: '{count} значения',
+      many: '{count} значений',
+      other: '{count} значения',
+    }),
+  'workbench.editors.live.sections.stepCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} шаг',
+      few: '{count} шага',
+      many: '{count} шагов',
+      other: '{count} шага',
+    }),
   'workbench.editors.live.panel.tabLastRun': 'Последний запуск',
   'workbench.editors.live.lastRun.stateIdle': 'Ещё не запускался',
   'workbench.editors.live.lastRun.stateRetrying': 'Повторная попытка',

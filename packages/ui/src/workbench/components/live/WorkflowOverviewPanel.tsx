@@ -262,6 +262,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                 />
                 <DescriptionCard
                   testId="wf-description"
+                  fold="workflowDescription"
                   value={draft.description}
                   onChange={(description) => setDraft({ ...draft, description })}
                   fieldPath={LIVE_WORKFLOW_FIELD.description}

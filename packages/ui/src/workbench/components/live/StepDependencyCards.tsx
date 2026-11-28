@@ -17,6 +17,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, ConfigProvider, Select } from 'antd';
 import type React from 'react';
 import StepMiniRow, { type StepMiniFacts } from './StepMiniRow';
+import { countSummary } from './section-summary';
 import WorkflowCard from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
 
@@ -63,6 +64,7 @@ const StepDependencyCards: React.FC<Props> = ({
         testId={`wf-step-${index}-deps`}
         title={t('workbench.editors.live.sections.dependsOn')}
         info={workflowSectionInfo(t, 'dependsOn')}
+        fold={{ id: 'dependsOn', error: error !== undefined, summary: countSummary(t, 'steps', parents.length) }}
         extra={
           // A picker that keeps no value: a pick is one more dependency.
           <Select<string>
@@ -115,6 +117,7 @@ const StepDependencyCards: React.FC<Props> = ({
         testId={`wf-step-${index}-required-by`}
         title={t('workbench.editors.live.requiredBy.title')}
         info={workflowSectionInfo(t, 'requiredBy')}
+        fold={{ id: 'requiredBy', summary: countSummary(t, 'steps', dependents.length) }}
       >
         {dependents.length === 0 && (
           <div className="oh-wf-card-note">{t('workbench.editors.live.requiredBy.none')}</div>

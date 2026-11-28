@@ -18,7 +18,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Tooltip } from 'antd';
 import type React from 'react';
 import { KindTag } from './StepTags';
-import { isListedUnderHead, STEP_TAB_WORD, STEP_TABS, type StepTab, tabsWithErrors } from './step-tabs';
+import { isListedUnderHead, STEP_TAB_WORD, type StepTab, stepTabsOf, tabsWithErrors } from './step-tabs';
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 
@@ -64,7 +64,7 @@ const WorkflowStepHeader: React.FC<Props> = ({
       <div className="oh-wf-step-head-row">
         {shownTab !== undefined ? (
           <div className="oh-wf-tabs" role="tablist" data-testid="wf-step-tabs">
-            {STEP_TABS.map((id) => (
+            {stepTabsOf(step).map((id) => (
               <button
                 key={id}
                 type="button"

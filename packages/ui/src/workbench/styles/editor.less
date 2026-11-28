@@ -833,6 +833,61 @@
   color: inherit;
 }
 
+// The caret before a section's title: a press shuts the section down to its one line, or opens it again.
+.oh-wf-caret {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-left: -3px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--oh-wf-tag-bg);
+  }
+}
+
+.oh-wf-caret-glyph {
+  flex: none;
+  width: 10px;
+  line-height: 1;
+}
+
+// A shut section is one line: its title, then what it holds in a word, the words of every shut line in one column.
+.oh-wf-card[data-shut='true'] {
+  padding-top: 7px;
+  padding-bottom: 7px;
+
+  > .oh-wf-card-head {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+
+  .oh-wf-card-heading {
+    flex: 0 0 178px;
+  }
+}
+
+.oh-wf-card-heading > .oh-wf-tab-dot {
+  flex: none;
+  margin-left: 0;
+}
+
+.oh-wf-card-summary {
+  flex: 1;
+  min-width: 0;
+  color: var(--oh-wf-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 // What the section holds, in a sentence under its head.
 .oh-wf-card-line {
   margin: 0;

@@ -20,6 +20,7 @@ import type React from 'react';
 import { useState } from 'react';
 import ExtractorEditor, { type ExtractorSubjectKind } from './ExtractorEditor';
 import { maskValue } from './live-display';
+import { countSummary } from './section-summary';
 import WorkflowCard from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
 
@@ -65,6 +66,7 @@ function StepCapturesEditor<C extends Capture>({
       fieldPath={LIVE_WORKFLOW_FIELD.step(index, 'captures')}
       title={t('workbench.editors.live.captures.title')}
       info={workflowSectionInfo(t, 'captures')}
+      fold={{ id: 'captures', summary: countSummary(t, 'captures', captures.length) }}
       extra={
         <>
           {hasValues && (

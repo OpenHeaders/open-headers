@@ -208,7 +208,7 @@ async function feed(fact: WorkflowRunFact, runId = 'run-1', workflowUid = 'wfpin
 }
 
 /** Open a tab of the open step's panel. */
-function openStepTab(tab: 'setup' | 'flow' | 'data' | 'last-run'): void {
+function openStepTab(tab: 'setup' | 'flow' | 'attempts' | 'last-run'): void {
   fireEvent.click(screen.getByTestId(`wf-step-tab-${tab}`));
 }
 
@@ -478,9 +478,9 @@ describe('a run in the workflow view', () => {
 
     await feed(LOGIN_PASSED);
 
-    // The title and its (i), then the line.
+    // The caret, the title and its (i), then the line.
     expect(screen.getByTestId('wf-step-product').textContent).toBe(
-      'ResponseiThe response of this step is no longer kept.',
+      '▾ResponseiThe response of this step is no longer kept.',
     );
     expect(screen.getByTestId('wf-run-product').getAttribute('data-step')).toBe('login');
   });
@@ -492,8 +492,8 @@ describe('a run in the workflow view', () => {
     const card = () => screen.getByTestId('wf-step-last-run');
     const state = () => screen.getByTestId('wf-step-last-run-state');
     expect(state().getAttribute('data-run-state')).toBe('idle');
-    // The title and its (i), the state's word, then the sentence under the head.
-    expect(card().textContent).toBe('Last runiNot run yetPress Run to see what this step does.StatusNot run yet');
+    // The caret, the title and its (i), the state's word, then the sentence under the head.
+    expect(card().textContent).toBe('▾Last runiNot run yetPress Run to see what this step does.StatusNot run yet');
 
     await feed(BEGIN);
     expect(state().textContent).toBe('Waiting');

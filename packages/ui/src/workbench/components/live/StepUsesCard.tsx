@@ -9,6 +9,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button } from 'antd';
 import type React from 'react';
 import type { CaptureUse, CaptureUsePlace } from './capture-uses';
+import { countSummary } from './section-summary';
 import WorkflowCard from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
 
@@ -37,6 +38,7 @@ const StepUsesCard: React.FC<Props> = ({ index, uses, goToStep }) => {
       testId={`wf-step-${index}-uses`}
       title={t('workbench.editors.live.uses.title')}
       info={workflowSectionInfo(t, 'uses')}
+      fold={{ id: 'uses', summary: countSummary(t, 'values', uses.length) }}
     >
       {uses.length === 0 ? (
         <div className="oh-wf-card-note">{t('workbench.editors.live.uses.none')}</div>

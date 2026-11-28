@@ -39,6 +39,7 @@ const WorkflowLastRunCard: React.FC<{ run: ShownWorkflowRun | null }> = ({ run }
         testId="wf-last-run"
         title={info.title}
         info={info}
+        fold={{ id: 'lastRun', summary: t('workbench.editors.live.lastRun.stateIdle') }}
         line={
           <span data-testid="wf-run-empty">
             {t('workbench.editors.live.run.empty', { button: t('workbench.editors.live.workflow.run') })}
@@ -78,17 +79,21 @@ const WorkflowLastRunCard: React.FC<{ run: ShownWorkflowRun | null }> = ({ run }
       : []),
   ];
 
+  // The verdict in a word: at the head's right, and all a shut section says.
+  const state = (
+    <span className="oh-wf-card-state" data-testid="wf-run-verdict" style={{ color: STEP_MARK_INK[verdict] }}>
+      {describeRunVerdict(verdict, t)}
+    </span>
+  );
+
   return (
     <WorkflowCard
       testId="wf-last-run"
       title={info.title}
       info={info}
+      fold={{ id: 'lastRun', summary: state }}
       line={describeRunSentence(record, t)}
-      extra={
-        <span className="oh-wf-card-state" data-testid="wf-run-verdict" style={{ color: STEP_MARK_INK[verdict] }}>
-          {describeRunVerdict(verdict, t)}
-        </span>
-      }
+      extra={state}
       footer={verdict === 'failed' ? t('workbench.editors.live.run.footer.failed') : undefined}
     >
       <div className="oh-wf-figures">

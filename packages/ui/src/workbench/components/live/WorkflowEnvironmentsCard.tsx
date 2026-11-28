@@ -163,6 +163,8 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({ runs, refresh, boundCount, 
       testId="wf-run-status-strip"
       title={t('workbench.editors.live.overview.environmentsTitle')}
       info={workflowSectionInfo(t, 'environments')}
+      // The active environment stands first, there before its first run.
+      fold={{ id: 'environments', summary: entries.length > 0 ? nameOf(entries[0].environmentId) : undefined }}
       extra={
         !verdictOnly && (
           <span className="oh-wf-label" data-testid="wf-env-bound">

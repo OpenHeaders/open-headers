@@ -1,12 +1,13 @@
 /**
- * A call's four cards after its Request (the workflows redesign, Step
- * panel; the workflow runs plan, Decisions log, S20): what its response
- * is held to — Success criteria, and the Poll that sends it again until
- * they hold — then how one attempt is sent — Retry policy and Timeout.
+ * A call's sections beside its Request (the workflows redesign, Step
+ * panel; the workflow runs plan, Decisions log, S20 and S39): in its
+ * Setup what its response is held to — Success criteria; on its Attempts
+ * the Poll that sends it again until they hold, then how one attempt is
+ * sent — Retry policy and Timeout.
  *
  * Each of the last three is unset until its first field holds a number:
- * the field's placeholder says so, the card's other fields are off, and
- * Clear at the card's head removes it whole.
+ * it starts shut, the field's placeholder says so, the section's other
+ * fields are off, and Clear at its head removes it whole.
  */
 
 import type { DraftCallStep, StructuralError } from '@openheaders/core/live';
@@ -27,6 +28,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, ConfigProvider, InputNumber, Select } from 'antd';
 import type React from 'react';
 import CriteriaEditor from './CriteriaEditor';
+import { offSummary } from './section-summary';
 import WorkflowCard, { CardField } from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
 
@@ -67,14 +69,9 @@ interface Props {
   errors: readonly StructuralError[];
 }
 
-const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => {
+/** A call's Success criteria: what its response is held to. */
+export const CallSuccessCriteria: React.FC<Props> = ({ step, index, onChange, errors }) => {
   const t = useT();
-  // A read-only form switches every control off through the provider;
-  // the controls below that set their own `disabled` must agree with it.
-  const readOnly = ConfigProvider.useConfig().componentDisabled === true;
-  const { retry, poll, timeoutMs } = step;
-  const retryOnChoice = encodeRetryOn(retry?.retryOn);
-  const pollError = errors.find((e) => e.issue === 'poll-without-criteria' || e.issue === 'poll-exceeds-limit');
 
   // An emptied list deletes the field: absent is "any response that
   // arrived passes", and an empty array would say the same twice.
@@ -87,6 +84,29 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
     }
     onChange(nextStep);
   };
+
+  return (
+    <CriteriaEditor
+      cardTestId={`wf-step-${index}-criteria`}
+      section="successCriteria"
+      value={step.successCriteria ?? []}
+      onChange={setSuccessCriteria}
+      emptyText={t('workbench.editors.live.criteria.noneForCall')}
+      errors={errors.filter((e) => e.issue === 'criterion-invalid-regex')}
+      testId={`wf-step-${index}-criterion`}
+    />
+  );
+};
+
+/** A call's Attempts: its Poll, its Retry policy and its Timeout. */
+const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => {
+  const t = useT();
+  // A read-only form switches every control off through the provider;
+  // the controls below that set their own `disabled` must agree with it.
+  const readOnly = ConfigProvider.useConfig().componentDisabled === true;
+  const { retry, poll, timeoutMs } = step;
+  const retryOnChoice = encodeRetryOn(retry?.retryOn);
+  const pollError = errors.find((e) => e.issue === 'poll-without-criteria' || e.issue === 'poll-exceeds-limit');
 
   const setPoll = (next: StepPoll | undefined) => {
     const nextStep = { ...step };
@@ -133,20 +153,19 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
 
   return (
     <>
-      <CriteriaEditor
-        cardTestId={`wf-step-${index}-criteria`}
-        section="successCriteria"
-        value={step.successCriteria ?? []}
-        onChange={setSuccessCriteria}
-        emptyText={t('workbench.editors.live.criteria.noneForCall')}
-        errors={errors.filter((e) => e.issue === 'criterion-invalid-regex')}
-        testId={`wf-step-${index}-criterion`}
-      />
-
       <WorkflowCard
         testId={`wf-step-${index}-poll`}
         title={t('workbench.editors.live.sections.poll')}
         info={workflowSectionInfo(t, 'poll')}
+        fold={{
+          id: 'poll',
+          unset: poll === undefined,
+          error: pollError !== undefined,
+          summary:
+            poll === undefined
+              ? offSummary(t)
+              : `${attemptsLabel} ${poll.maxAttempts} · ${pollWaitLabel} ${poll.delayMs}`,
+        }}
         extra={poll !== undefined ? clearButton(() => setPoll(undefined)) : undefined}
       >
         <div className="oh-wf-field-grid">
@@ -192,6 +211,11 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
         testId={`wf-step-${index}-retry`}
         title={t('workbench.editors.live.sections.retryPolicy')}
         info={workflowSectionInfo(t, 'retry')}
+        fold={{
+          id: 'retry',
+          unset: retry === undefined,
+          summary: retry === undefined ? offSummary(t) : `${attemptsLabel} ${retry.maxAttempts}`,
+        }}
         extra={retry !== undefined ? clearButton(() => setRetry(undefined)) : undefined}
       >
         <div className="oh-wf-field-grid">
@@ -291,6 +315,11 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
         testId={`wf-step-${index}-timeout-section`}
         title={t('workbench.editors.live.sections.timeout')}
         info={workflowSectionInfo(t, 'timeout')}
+        fold={{
+          id: 'timeout',
+          unset: timeoutMs === undefined,
+          summary: timeoutMs === undefined ? offSummary(t) : `${perAttemptLabel} ${timeoutMs}`,
+        }}
         extra={timeoutMs !== undefined ? clearButton(() => setTimeoutMs(undefined)) : undefined}
       >
         <div className="oh-wf-field-grid">

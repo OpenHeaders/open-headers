@@ -9,6 +9,7 @@ import type { StructuralError } from '@openheaders/core/live';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 import StepOverviewRow, { type OverviewStepFacts } from './StepOverviewRow';
+import { countSummary } from './section-summary';
 import type { StepMarkKind } from './step-mark';
 import WorkflowCard from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
@@ -41,6 +42,12 @@ const WorkflowAttentionCard: React.FC<Props> = ({ steps, issues, phase, onOpen }
       testId="wf-attention"
       title={t('workbench.editors.live.overview.attentionTitle')}
       info={workflowSectionInfo(t, 'attention')}
+      fold={{
+        id: 'attention',
+        error: issues.length > 0,
+        // What is wrong with the structure first, as the open section lists it.
+        summary: issues.length > 0 ? issues[0].message : countSummary(t, 'steps', listed.length),
+      }}
     >
       {issues.map((issue) => (
         <div

@@ -51,6 +51,14 @@ const WorkflowSettingsCard: React.FC<Props> = ({
       testId="wf-panel-policy"
       title={t('workbench.editors.live.overview.settingsTitle')}
       info={workflowSectionInfo(t, 'settings')}
+      fold={{
+        id: 'settings',
+        summary: t(
+          refresh.kind === 'manual'
+            ? 'workbench.editors.live.refreshPolicy.manual'
+            : 'workbench.editors.live.refreshPolicy.scheduled',
+        ),
+      }}
       extra={
         holdsSession && (
           <InfoTrigger

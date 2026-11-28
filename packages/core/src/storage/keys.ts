@@ -650,6 +650,10 @@ export const UI = {
   /** Workbench terminal tab identities (machine-level, not workspace-
    *  scoped — the tabs are shells on this machine). */
   terminalTabs: storageKey<PersistedTerminalTabs>('terminalTabs'),
+  /** Section → open (`true`) or shut, for the sections of the workflow view's panel whose caret was pressed
+   *  on this device (the workflow runs plan). One view pref for every workflow and every step; a section
+   *  with no entry follows its own default. */
+  workflowSectionFolds: storageKey<Record<string, boolean>>('workflowSectionFolds'),
 } as const;
 
 // ── Workspace-scoped keys ────────────────────────────────────────────
