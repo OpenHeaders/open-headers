@@ -11,13 +11,23 @@
 //! is asked a few more times, and what is still refused then is left for
 //! the next run, which finds the file whole, checks it again and deletes
 //! it at its own end.
+//!
+//! Two runs share the folder. What the other took away while this one's
+//! delete waited is gone all the same: a delete that finds nothing is not
+//! a refusal, and is not asked again.
 
+use std::io::{Error, ErrorKind};
 use std::path::Path;
 use std::time::Instant;
 
 /// How often a refused delete is asked again, and the wait between two asks.
 pub const TRIES: u32 = 8;
 pub const WAIT_BETWEEN_TRIES_MS: u64 = 250;
+
+/// Whether a delete found nothing left to delete.
+fn already_gone(error: &Error) -> bool {
+    error.kind() == ErrorKind::NotFound
+}
 
 /// Removes `dir` and the files in it. Returns whether it is gone.
 pub fn remove_download_dir(dir: &Path, tries: u32, pause: &dyn Fn(u64), note: &dyn Fn(&str)) -> bool {
@@ -34,8 +44,11 @@ pub fn remove_download_dir(dir: &Path, tries: u32, pause: &dyn Fn(u64), note: &d
         last.clear();
         if let Ok(entries) = std::fs::read_dir(dir) {
             for entry in entries.flatten() {
-                if let Err(error) = std::fs::remove_file(entry.path()) {
-                    last = format!("{}: {error}", entry.path().display());
+                match std::fs::remove_file(entry.path()) {
+                    Err(error) if !already_gone(&error) => {
+                        last = format!("{}: {error}", entry.path().display());
+                    }
+                    _ => {}
                 }
             }
         }
@@ -44,6 +57,13 @@ pub fn remove_download_dir(dir: &Path, tries: u32, pause: &dyn Fn(u64), note: &d
                 Ok(()) => {
                     note(&format!(
                         "the download folder is removed (try {attempt}, {} ms)",
+                        started.elapsed().as_millis()
+                    ));
+                    return true;
+                }
+                Err(error) if already_gone(&error) => {
+                    note(&format!(
+                        "the download folder is already gone (try {attempt}, {} ms)",
                         started.elapsed().as_millis()
                     ));
                     return true;
@@ -119,6 +139,45 @@ mod tests {
             notes[2].starts_with("the download folder is left for the next run after 3 tries"),
             "{notes:?}"
         );
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    #[test]
+    fn a_folder_another_run_took_away_between_two_tries_is_gone() {
+        let scratch = scratch_dir("cleanup-taken");
+        let dir = scratch.join("download");
+        std::fs::create_dir_all(dir.join("held")).unwrap();
+        let pauses = RefCell::new(Vec::new());
+        let notes = RefCell::new(Vec::new());
+        let gone = remove_download_dir(
+            &dir,
+            3,
+            &|ms| {
+                pauses.borrow_mut().push(ms);
+                // The other run's delete returns while this one waits.
+                std::fs::remove_dir_all(&dir).unwrap();
+            },
+            &|text| notes.borrow_mut().push(text.to_string()),
+        );
+        let (pauses, notes) = (pauses.into_inner(), notes.into_inner());
+        assert!(gone && !dir.exists());
+        assert_eq!(pauses, [WAIT_BETWEEN_TRIES_MS]);
+        assert_eq!(notes.len(), 3, "{notes:?}");
+        assert!(
+            notes[2].starts_with("the download folder is already gone (try 2"),
+            "{notes:?}"
+        );
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    #[test]
+    fn a_delete_that_finds_nothing_is_not_a_refusal() {
+        let scratch = scratch_dir("cleanup-nothing");
+        let taken = std::fs::remove_file(scratch.join("taken.msix")).unwrap_err();
+        assert!(already_gone(&taken), "{taken}");
+        std::fs::create_dir_all(scratch.join("held")).unwrap();
+        let refused = std::fs::remove_file(scratch.join("held")).unwrap_err();
+        assert!(!already_gone(&refused), "{refused}");
         let _ = std::fs::remove_dir_all(&scratch);
     }
 }
