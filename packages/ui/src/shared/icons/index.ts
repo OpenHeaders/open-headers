@@ -20,6 +20,7 @@ export { RecordStopIcon } from './RecordStopIcon';
 export { RefreshIcon } from './RefreshIcon';
 export { RequestRulesIcon } from './RequestRulesIcon';
 export { RollbackIcon } from './RollbackIcon';
+export { RollforwardIcon } from './RollforwardIcon';
 export { ScrollToEndIcon } from './ScrollToEndIcon';
 export { ShelveIcon } from './ShelveIcon';
 export { ShortenPathsIcon } from './ShortenPathsIcon';

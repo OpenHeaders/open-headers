@@ -1,6 +1,6 @@
 /**
  * GraphControlGroup — one box of the workflow graph's own controls: the
- * buttons that belong together, side by side.
+ * buttons that belong together, side by side, or one over the other.
  */
 
 import { theme } from 'antd';
@@ -19,12 +19,21 @@ export function controlGroupSize(buttons: number, side: number = BUTTON): Size {
   return { width: buttons * side + BOX_EDGE, height: side + BOX_EDGE };
 }
 
-const GraphControlGroup: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+/** The box of a group whose buttons stand one over the other. */
+export function stackedGroupSize(buttons: number): Size {
+  return { width: BUTTON + BOX_EDGE, height: buttons * BUTTON + BOX_EDGE };
+}
+
+const GraphControlGroup: React.FC<{ stacked?: boolean; children: React.ReactNode }> = ({
+  stacked = false,
+  children,
+}) => {
   const { token } = theme.useToken();
   return (
     <div
       style={{
         display: 'flex',
+        flexDirection: stacked ? 'column' : 'row',
         borderRadius: 6,
         border: `1px solid ${token.colorBorderSecondary}`,
         background: token.colorBgElevated,

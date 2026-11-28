@@ -80,7 +80,6 @@ import {
   ExportOutlined,
   PlusOutlined,
   QuestionCircleOutlined,
-  RollbackOutlined,
   ZoomInOutlined,
   ZoomOutOutlined,
 } from '@ant-design/icons';
@@ -102,12 +101,13 @@ import type { LiveVariable, LiveWorkflow, SessionWorkflowStep, WorkflowStep } fr
 import type { WorkflowNodePlaces } from '@openheaders/core/utils';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useTheme } from '@openheaders/ui/context/ThemeContext';
+import { RollbackIcon, RollforwardIcon } from '@openheaders/ui/shared/icons';
 import { Button, Popover, Tooltip, theme } from 'antd';
 import type React from 'react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatChord } from '../../hooks/useWorkspaceShortcuts';
 import { stepRequestTemplates } from './capture-uses';
-import GraphControlGroup, { controlGroupSize, LARGE_CONTROL } from './GraphControlGroup';
+import GraphControlGroup, { controlGroupSize, LARGE_CONTROL, stackedGroupSize } from './GraphControlGroup';
 import {
   addGraphDependency,
   addPickedStep,
@@ -177,11 +177,11 @@ const BAR_CLEAR_OF_LINES = 18;
 /** The band at the pane's top its "+ Step" button sits in, and what is left of it where there is no button. */
 const TOP_BAND = 40;
 const TOP_EDGE = 4;
-/** The zoom group's box — zoom in, zoom out — and the corner's with the map at rest beside it. */
-const ZOOM_GROUP_SIZE = controlGroupSize(2);
+/** The zoom group's box — zoom in over zoom out — and the corner's with the map at rest beside it. */
+const ZOOM_GROUP_SIZE = stackedGroupSize(2);
 const CORNER_SIZE_WITH_MAP = {
   width: ZOOM_GROUP_SIZE.width + MINIMAP_BESIDE_GAP + MINIMAP_SIZE.width,
-  height: MINIMAP_SIZE.height,
+  height: Math.max(ZOOM_GROUP_SIZE.height, MINIMAP_SIZE.height),
 };
 
 interface WorkflowGraphBodyProps {
@@ -1314,11 +1314,11 @@ const GraphDraftControls: React.FC<{ history: DraftHistoryControls; legend: Lege
   </div>
 );
 
-/** Zoom in and zoom out. */
+/** Zoom in over zoom out. */
 const GraphZoomControls: React.FC<{ onZoomIn: () => void; onZoomOut: () => void }> = ({ onZoomIn, onZoomOut }) => {
   const t = useT();
   return (
-    <GraphControlGroup>
+    <GraphControlGroup stacked>
       <Tooltip title={t('workbench.editors.live.graph.zoomIn')}>
         <Button type="text" size="small" data-testid="wf-graph-zoom-in" icon={<ZoomInOutlined />} onClick={onZoomIn} />
       </Tooltip>
@@ -1392,10 +1392,7 @@ const GraphViewControls: React.FC<{
   );
 };
 
-/** Redo's mark is undo's, turned to face the other way. */
-const MIRRORED: React.CSSProperties = { transform: 'scaleX(-1)' };
-
-/** Undo and redo of the draft, each named with its shortcut. */
+/** Undo and redo of the draft, each named with its shortcut: the app's rollback mark, and the same facing forward. */
 const GraphHistoryControls: React.FC<{ history: DraftHistoryControls }> = ({ history }) => {
   const t = useT();
   const undo = t('workbench.editors.live.graph.undo');
@@ -1411,7 +1408,7 @@ const GraphHistoryControls: React.FC<{ history: DraftHistoryControls }> = ({ his
           size="small"
           data-testid="wf-graph-undo"
           aria-label={undo}
-          icon={<RollbackOutlined />}
+          icon={<RollbackIcon />}
           disabled={!history.canUndo}
           onMouseDown={keepFocus}
           onClick={history.undo}
@@ -1423,7 +1420,7 @@ const GraphHistoryControls: React.FC<{ history: DraftHistoryControls }> = ({ his
           size="small"
           data-testid="wf-graph-redo"
           aria-label={redo}
-          icon={<RollbackOutlined style={MIRRORED} />}
+          icon={<RollforwardIcon />}
           disabled={!history.canRedo}
           onMouseDown={keepFocus}
           onClick={history.redo}
@@ -1433,76 +1430,143 @@ const GraphHistoryControls: React.FC<{ history: DraftHistoryControls }> = ({ his
   );
 };
 
+/** A row of the legend: what is done, and how — in words, or by a key drawn as its cap. */
+interface LegendRow {
+  action: string;
+  how: string;
+  cap?: boolean;
+}
+
 /**
- * The shortcut legend, behind the last button of the draft's group —
- * names every canvas gesture so nothing is discover-by-luck.
+ * The legend of the graph's gestures, behind the last button of the
+ * draft's group (the workflow runs plan, Decisions log, S39): a titled
+ * list in three groups — the steps, the view, the draft's history —,
+ * each row what is done and then how. A row is there only where its
+ * gesture is: a read-only graph has no connect, a graph of one step no
+ * map.
  */
 const GraphLegend: React.FC<LegendFacts> = ({ editable, movable, withMap }) => {
   const { token } = theme.useToken();
   const t = useT();
-  // Word-bearing gesture chips are keyed; the lone ⌫ glyph stays raw
-  // (key caps/glyphs raw — standing rule).
-  const entries: { keys: string; action: string }[] = [
-    { keys: t('workbench.editors.live.graph.legendClick'), action: t('workbench.editors.live.graph.legendSelect') },
-    ...(editable
-      ? [
-          { keys: '⌫', action: t('workbench.editors.live.graph.legendDelete') },
-          {
-            keys: t('workbench.editors.live.graph.legendConnectKeys'),
-            action: t('workbench.editors.live.graph.legendConnect'),
-          },
-          {
-            keys: t('workbench.editors.live.graph.legendRightClick'),
-            action: t('workbench.editors.live.graph.legendMenu'),
-          },
-        ]
-      : []),
-    ...(movable
-      ? [
-          {
-            keys: t('workbench.editors.live.graph.legendDragStep'),
-            action: t('workbench.editors.live.graph.legendMove'),
-          },
-        ]
-      : []),
-    { keys: t('workbench.editors.live.graph.legendDragBg'), action: t('workbench.editors.live.graph.legendPan') },
-    ...(withMap
-      ? [{ keys: t('workbench.editors.live.graph.legendDragMap'), action: t('workbench.editors.live.graph.legendPan') }]
-      : []),
-    { keys: t('workbench.editors.live.graph.legendScroll'), action: t('workbench.editors.live.graph.legendZoom') },
-    { keys: formatChord(UNDO_CHORD), action: t('workbench.editors.live.graph.legendUndo') },
-    { keys: formatChord(REDO_HINT_CHORD), action: t('workbench.editors.live.graph.legendRedo') },
+  // A key is drawn raw, as its cap; a gesture is said in words.
+  const groups: { title: string; rows: LegendRow[] }[] = [
+    {
+      title: t('workbench.editors.live.graph.legendGroupSteps'),
+      rows: [
+        {
+          action: t('workbench.editors.live.graph.legendOpen'),
+          how: t('workbench.editors.live.graph.legendOpenHow'),
+        },
+        ...(editable
+          ? [
+              {
+                action: t('workbench.editors.live.graph.legendActions'),
+                how: t('workbench.editors.live.graph.legendActionsHow'),
+              },
+              {
+                action: t('workbench.editors.live.graph.legendConnect'),
+                how: t('workbench.editors.live.graph.legendConnectHow'),
+              },
+            ]
+          : []),
+        ...(movable
+          ? [
+              {
+                action: t('workbench.editors.live.graph.legendMove'),
+                how: t('workbench.editors.live.graph.legendMoveHow'),
+              },
+            ]
+          : []),
+        ...(editable
+          ? [{ action: t('workbench.editors.live.graph.legendDelete'), how: '⌫', cap: true }]
+          : []),
+      ],
+    },
+    {
+      title: t('workbench.editors.live.graph.legendGroupView'),
+      rows: [
+        {
+          action: t('workbench.editors.live.graph.legendPan'),
+          how: withMap
+            ? t('workbench.editors.live.graph.legendPanHowMap')
+            : t('workbench.editors.live.graph.legendPanHow'),
+        },
+        {
+          action: t('workbench.editors.live.graph.legendZoom'),
+          how: t('workbench.editors.live.graph.legendZoomHow'),
+        },
+      ],
+    },
+    {
+      title: t('workbench.editors.live.graph.legendGroupHistory'),
+      rows: [
+        { action: t('workbench.editors.live.graph.undo'), how: formatChord(UNDO_CHORD), cap: true },
+        { action: t('workbench.editors.live.graph.redo'), how: formatChord(REDO_HINT_CHORD), cap: true },
+      ],
+    },
   ];
   const legend = (
     <div
       data-testid="wf-graph-legend"
       style={{
         display: 'grid',
-        gridTemplateColumns: 'auto auto',
-        columnGap: 12,
-        rowGap: 3,
-        fontSize: 10,
-        color: token.colorTextTertiary,
-        whiteSpace: 'nowrap',
+        gridTemplateColumns: 'max-content auto',
+        columnGap: 16,
+        rowGap: 4,
+        alignItems: 'baseline',
+        fontSize: 12,
+        lineHeight: '18px',
+        color: token.colorText,
       }}
     >
-      {entries.map((entry) => (
-        <span key={entry.keys} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      <b
+        style={{
+          gridColumn: '1 / -1',
+          paddingBottom: 5,
+          borderBottom: `1px solid ${token.colorBorderSecondary}`,
+        }}
+      >
+        {t('workbench.editors.live.graph.legendTitle')}
+      </b>
+      {groups.map((group) => (
+        <Fragment key={group.title}>
           <span
             style={{
-              padding: '0 4px',
-              borderRadius: 3,
-              border: `1px solid ${token.colorBorderSecondary}`,
-              background: token.colorFillTertiary,
-              fontFamily: "'SF Mono', monospace",
-              fontSize: 9,
-              lineHeight: '14px',
+              gridColumn: '1 / -1',
+              paddingTop: 4,
+              fontSize: 10,
+              fontWeight: 600,
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              color: token.colorTextTertiary,
             }}
           >
-            {entry.keys}
+            {group.title}
           </span>
-          {entry.action}
-        </span>
+          {group.rows.map((row) => (
+            <Fragment key={row.action}>
+              <span>{row.action}</span>
+              {row.cap ? (
+                <span>
+                  <kbd
+                    style={{
+                      padding: '0 5px',
+                      borderRadius: 3,
+                      border: `1px solid ${token.colorBorderSecondary}`,
+                      background: token.colorFillTertiary,
+                      // A cap reads at the size of the words beside it, in their face.
+                      font: 'inherit',
+                    }}
+                  >
+                    {row.how}
+                  </kbd>
+                </span>
+              ) : (
+                <span style={{ color: token.colorTextSecondary }}>{row.how}</span>
+              )}
+            </Fragment>
+          ))}
+        </Fragment>
       ))}
     </div>
   );

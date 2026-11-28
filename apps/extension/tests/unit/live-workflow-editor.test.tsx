@@ -1154,7 +1154,7 @@ describe('LiveWorkflowEditor — the minimap and the start mark', () => {
     expect(minimap.style.width).toBe('72px');
   });
 
-  it('zoom in and zoom out sit at the map’s left; with no map they have the corner to themselves', () => {
+  it('zoom in stands over zoom out at the map’s left; with no map they have the corner to themselves', () => {
     renderEditor();
     const zoomIds = ['wf-graph-zoom-in', 'wf-graph-zoom-out'];
     const zoomGroup = (): HTMLElement | null => screen.getByTestId('wf-graph-zoom-in').parentElement;
@@ -1162,7 +1162,9 @@ describe('LiveWorkflowEditor — the minimap and the start mark', () => {
 
     // One step: no map. The group's holder is the corner's own box.
     expect(zoomIds.every((id) => zoomGroup()?.contains(screen.getByTestId(id)))).toBe(true);
-    expect(zoomGroup()?.childElementCount).toBe(2);
+    expect(Array.from(zoomGroup()?.children ?? [])).toEqual(zoomIds.map((id) => screen.getByTestId(id)));
+    // One over the other, where the foot's other groups are rows.
+    expect([zoomGroup()?.style.flexDirection, draftGroup()?.style.flexDirection]).toEqual(['column', 'row']);
     expect([zoomGroup()?.parentElement?.style.right, zoomGroup()?.parentElement?.style.bottom]).toEqual([
       '12px',
       '8px',
@@ -1207,12 +1209,10 @@ describe('LiveWorkflowEditor — the minimap and the start mark', () => {
     expect(Array.from(group?.children ?? [])).toEqual([undo, redo, screen.getByTestId('wf-graph-legend-toggle')]);
     expect([group?.parentElement?.style.left, group?.parentElement?.style.bottom]).toEqual(['12px', '8px']);
 
-    const undoMark = undo.querySelector('.anticon');
-    const redoMark = redo.querySelector('.anticon');
-    if (!(undoMark instanceof HTMLElement) || !(redoMark instanceof HTMLElement)) throw new Error('no mark');
-    expect(undoMark.getAttribute('aria-label')).toBe('rollback');
-    expect(redoMark.getAttribute('aria-label')).toBe('rollback');
-    expect([undoMark.style.transform, redoMark.style.transform]).toEqual(['', 'scaleX(-1)']);
+    // Undo wears the app's rollback mark — the commit tool's —, redo the same drawing facing forward:
+    // every x of the one is 16 less the other's, and the half-turn sweeps the other way.
+    expect(undo.querySelector('path')?.getAttribute('d')).toBe('M5.5 3 2.5 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H5.5');
+    expect(redo.querySelector('path')?.getAttribute('d')).toBe('M10.5 3 13.5 6l-3 3M13.5 6H6a3.5 3.5 0 0 0 0 7h4.5');
   });
 
   it('the grown minimap stays grown while the pointer goes from it onto the zoom group', () => {
@@ -1251,12 +1251,61 @@ describe('LiveWorkflowEditor — the minimap and the start mark', () => {
     expect(screen.getByTestId('wf-graph-node-step2').textContent).toBe('step2CallNo request selected');
   });
 
+  /** The legend's lines in order: its title, each group's name, then what is done and how, a row at a time. */
+  const legendLines = async (): Promise<Array<string | null>> => {
+    fireEvent.mouseEnter(screen.getByTestId('wf-graph-legend-toggle'));
+    return Array.from((await screen.findByTestId('wf-graph-legend')).children).map((line) => line.textContent);
+  };
+
+  it('the legend is a titled list in three groups, each row what is done and then how', async () => {
+    renderEditor();
+
+    expect(await legendLines()).toEqual([
+      'Shortcuts',
+      'Steps',
+      'Open a step',
+      'Click it',
+      'Step actions',
+      'Right-click it',
+      'Connect two steps',
+      'Drag from the ring under a step',
+      'Move a step',
+      'Drag it',
+      'Delete a step or line',
+      '⌫',
+      'View',
+      'Pan',
+      'Drag the background',
+      'Zoom',
+      'Scroll or pinch',
+      'History',
+      'Undo',
+      expect.any(String),
+      'Redo',
+      expect.any(String),
+    ]);
+    // A key is drawn as its cap; a gesture is said in words.
+    const caps = Array.from(screen.getByTestId('wf-graph-legend').querySelectorAll('kbd'));
+    expect(caps).toHaveLength(3);
+    expect(caps[0].textContent).toBe('⌫');
+  });
+
   it('the legend names the minimap once there is one', async () => {
     renderEditor();
     addStep();
-    fireEvent.mouseEnter(screen.getByTestId('wf-graph-legend-toggle'));
 
-    expect((await screen.findByTestId('wf-graph-legend')).textContent).toContain('drag map');
+    expect(await legendLines()).toContain('Drag the background, or the map');
+  });
+
+  it('a workflow that takes no edit has no row for what it cannot do', async () => {
+    workflowState = needsUpdateFixture;
+    renderEditor();
+    const lines = await legendLines();
+
+    expect(lines.slice(0, 5)).toEqual(['Shortcuts', 'Steps', 'Open a step', 'Click it', 'View']);
+    for (const gone of ['Step actions', 'Connect two steps', 'Move a step', 'Delete a step or line']) {
+      expect(lines).not.toContain(gone);
+    }
   });
 });
 
