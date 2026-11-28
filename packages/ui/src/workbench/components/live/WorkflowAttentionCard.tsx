@@ -11,6 +11,7 @@ import type React from 'react';
 import StepOverviewRow, { type OverviewStepFacts } from './StepOverviewRow';
 import type { StepMarkKind } from './step-mark';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 const NEEDS_ATTENTION: ReadonlySet<StepMarkKind> = new Set(['failed', 'timed-out', 'skipped', 'cannot-run']);
 
@@ -39,7 +40,7 @@ const WorkflowAttentionCard: React.FC<Props> = ({ steps, issues, phase, onOpen }
     <WorkflowCard
       testId="wf-attention"
       title={t('workbench.editors.live.overview.attentionTitle')}
-      description={t('workbench.editors.live.overview.attentionDescription')}
+      info={workflowSectionInfo(t, 'attention')}
     >
       {issues.map((issue) => (
         <div

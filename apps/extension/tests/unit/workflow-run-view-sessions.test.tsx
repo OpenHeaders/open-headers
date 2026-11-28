@@ -341,7 +341,8 @@ describe('a run with session steps in the workflow view', () => {
     const pane = await screen.findByTestId('wf-run-message');
     const card = within(screen.getByTestId('wf-step-product'));
     expect(card.getByRole('heading', { name: 'Message' })).toBeTruthy();
-    expect(card.getByText('The messages this step saw in the last run.')).toBeTruthy();
+    fireEvent.click(card.getByRole('button', { name: 'About Message' }));
+    expect(await screen.findByText('The messages this step saw in the last run.')).toBeTruthy();
     expect(pane.textContent).toContain('Messages on the address since "reboot" started');
     expect(screen.getByTestId('wf-run-message-row-0').getAttribute('data-note')).toBe('stored');
     expect(screen.getByTestId('wf-run-message-row-1').getAttribute('data-selected')).toBe('true');

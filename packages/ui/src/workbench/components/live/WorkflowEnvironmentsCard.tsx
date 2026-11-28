@@ -29,6 +29,7 @@ import {
 } from './live-display';
 import { useEnvironmentName } from './use-environment-name';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 const WARNING_INK = 'var(--oh-wf-blocked)';
 const DANGER_INK = 'var(--oh-wf-failure)';
@@ -161,7 +162,7 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({ runs, refresh, boundCount, 
     <WorkflowCard
       testId="wf-run-status-strip"
       title={t('workbench.editors.live.overview.environmentsTitle')}
-      description={t('workbench.editors.live.overview.environmentsDescription')}
+      info={workflowSectionInfo(t, 'environments')}
       extra={
         !verdictOnly && (
           <span className="oh-wf-label" data-testid="wf-env-bound">

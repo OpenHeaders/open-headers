@@ -141,6 +141,9 @@ export const workbenchLive = {
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
   'workbench.editors.live.panel.closeStep': 'Close step and show the workflow',
   'workbench.editors.live.panel.lastRun': 'Last run',
+  'workbench.editors.live.panel.lastRunInfo': 'What the last run made of this step.',
+  'workbench.editors.live.overview.lastRunInfo': 'How the workflow ended the last time it ran.',
+  'workbench.editors.live.panel.exampleCaption': 'Example workflow',
   'workbench.editors.live.panel.stepName': 'Step name',
   'workbench.editors.live.panel.stepKind': 'Step kind',
   'workbench.editors.live.panel.moveUp': 'Move step up',
@@ -361,8 +364,6 @@ export const workbenchLive = {
   'workbench.editors.live.step.afterPrefix': 'after',
   'workbench.editors.live.step.includeStored': 'Include stored messages',
   'workbench.editors.live.description.title': 'Description',
-  'workbench.editors.live.description.stepLine': 'A note on what this step is for.',
-  'workbench.editors.live.description.workflowLine': 'A note on what this workflow is for.',
   'workbench.editors.live.step.addCapture': 'Add capture',
   'workbench.editors.live.captures.title': 'Captures',
   'workbench.editors.live.captures.description': 'Values saved from this step for later steps.',

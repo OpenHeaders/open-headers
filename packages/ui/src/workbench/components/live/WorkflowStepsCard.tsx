@@ -15,6 +15,7 @@ import StepOverviewRow, { type OverviewStepFacts } from './StepOverviewRow';
 import { StepPickerPopover } from './StepPicker';
 import type { StepPick, StepPickerChoices } from './step-picker';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 interface Props {
   steps: readonly OverviewStepFacts[];
@@ -38,7 +39,7 @@ const WorkflowStepsCard: React.FC<Props> = ({ steps, readOnly, onOpen, onMove, s
     <WorkflowCard
       testId="wf-steps"
       title={t('workbench.editors.live.overview.stepsTitle')}
-      description={t('workbench.editors.live.overview.stepsDescription')}
+      info={workflowSectionInfo(t, 'steps')}
       extra={
         !readOnly && (
           <StepPickerPopover
@@ -51,7 +52,9 @@ const WorkflowStepsCard: React.FC<Props> = ({ steps, readOnly, onOpen, onMove, s
               onAdd(pick);
             }}
           >
-            <Button data-testid="wf-steps-add">{t('workbench.editors.live.graph.menuAddStep')}</Button>
+            <Button type="link" data-testid="wf-steps-add">
+              {t('workbench.editors.live.graph.menuAddStep')}
+            </Button>
           </StepPickerPopover>
         )
       }

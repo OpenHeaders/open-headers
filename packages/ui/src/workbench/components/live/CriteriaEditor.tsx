@@ -24,6 +24,7 @@ import type React from 'react';
 import ExtractorEditor, { defaultExtractorFor, type ExtractorSubjectKind } from './ExtractorEditor';
 import { StatusMatchControls } from './StepGateEditor';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 // Regex format example shown in the pattern placeholder — raw by design.
 const CRITERION_PATTERN_EXAMPLE = '^reboot';
@@ -54,9 +55,8 @@ function withKind(criterion: Criterion, kind: Criterion['kind']): Criterion {
 }
 
 interface CriteriaEditorProps {
-  title: string;
-  /** One line under the title. */
-  description?: string;
+  /** The section the rows are: a call's Success criteria, or an expect's Match criteria. */
+  section: 'successCriteria' | 'matchCriteria';
   value: readonly Criterion[];
   onChange: (next: Criterion[]) => void;
   /** What an empty list means where this editor sits. */
@@ -74,8 +74,7 @@ interface CriteriaEditorProps {
 }
 
 const CriteriaEditor: React.FC<CriteriaEditorProps> = ({
-  title,
-  description,
+  section,
   value,
   onChange,
   emptyText,
@@ -91,14 +90,15 @@ const CriteriaEditor: React.FC<CriteriaEditorProps> = ({
     subject === 'response' ? KIND_OPTIONS : KIND_OPTIONS.filter((option) => option.value !== 'status');
 
   const update = (index: number, next: Criterion) => onChange(value.map((each, i) => (i === index ? next : each)));
+  const info = workflowSectionInfo(t, section);
 
   return (
     <WorkflowCard
       testId={cardTestId}
-      title={title}
-      description={description}
+      title={info.title}
+      info={info}
       extra={
-        <Button onClick={() => onChange([...value, seedCriterion(subject)])} data-testid={`${testId}-add`}>
+        <Button type="link" onClick={() => onChange([...value, seedCriterion(subject)])} data-testid={`${testId}-add`}>
           {t('workbench.editors.live.criteria.add')}
         </Button>
       }

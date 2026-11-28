@@ -139,6 +139,9 @@ export const workbenchLive = {
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
   'workbench.editors.live.panel.closeStep': '关闭步骤并显示工作流',
   'workbench.editors.live.panel.lastRun': '上次运行',
+  'workbench.editors.live.panel.lastRunInfo': '此步骤在上次运行中的结果。',
+  'workbench.editors.live.overview.lastRunInfo': '工作流上次运行的结果。',
+  'workbench.editors.live.panel.exampleCaption': '示例工作流',
   'workbench.editors.live.panel.stepName': '步骤名称',
   'workbench.editors.live.panel.stepKind': '步骤类型',
   'workbench.editors.live.panel.moveUp': '上移步骤',
@@ -348,8 +351,6 @@ export const workbenchLive = {
   'workbench.editors.live.step.afterPrefix': '触发步骤',
   'workbench.editors.live.step.includeStored': '包含已存储的消息',
   'workbench.editors.live.description.title': '描述',
-  'workbench.editors.live.description.stepLine': '说明此步骤的用途。',
-  'workbench.editors.live.description.workflowLine': '说明此工作流的用途。',
   'workbench.editors.live.step.addCapture': '添加捕获',
   'workbench.editors.live.captures.title': '捕获',
   'workbench.editors.live.captures.description': '此步骤为后续步骤保存的值。',

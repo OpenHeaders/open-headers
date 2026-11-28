@@ -169,6 +169,9 @@ export const workbenchLive = {
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
   'workbench.editors.live.panel.closeStep': 'Închide pasul și afișează fluxul de lucru',
   'workbench.editors.live.panel.lastRun': 'Ultima rulare',
+  'workbench.editors.live.panel.lastRunInfo': 'Cum s-a încheiat acest pas la ultima rulare.',
+  'workbench.editors.live.overview.lastRunInfo': 'Cum s-a încheiat fluxul de lucru la ultima rulare.',
+  'workbench.editors.live.panel.exampleCaption': 'Exemplu de flux de lucru',
   'workbench.editors.live.panel.stepName': 'Numele pasului',
   'workbench.editors.live.panel.stepKind': 'Tipul pasului',
   'workbench.editors.live.panel.moveUp': 'Mutați pasul în sus',
@@ -393,8 +396,6 @@ export const workbenchLive = {
   'workbench.editors.live.step.afterPrefix': 'după',
   'workbench.editors.live.step.includeStored': 'Include mesajele stocate',
   'workbench.editors.live.description.title': 'Descriere',
-  'workbench.editors.live.description.stepLine': 'O notă despre rostul acestui pas.',
-  'workbench.editors.live.description.workflowLine': 'O notă despre rostul acestui flux de lucru.',
   'workbench.editors.live.step.addCapture': 'Adăugare captură',
   'workbench.editors.live.captures.title': 'Capturi',
   'workbench.editors.live.captures.description': 'Valori pe care acest pas le păstrează pentru pașii următori.',

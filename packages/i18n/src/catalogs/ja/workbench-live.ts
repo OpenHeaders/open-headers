@@ -145,6 +145,9 @@ export const workbenchLive = {
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
   'workbench.editors.live.panel.closeStep': 'ステップを閉じてワークフローを表示',
   'workbench.editors.live.panel.lastRun': '前回の実行',
+  'workbench.editors.live.panel.lastRunInfo': '前回の実行でこのステップがどうなったか。',
+  'workbench.editors.live.overview.lastRunInfo': '前回の実行でワークフローがどう終わったか。',
+  'workbench.editors.live.panel.exampleCaption': 'ワークフローの例',
   'workbench.editors.live.panel.stepName': 'ステップ名',
   'workbench.editors.live.panel.stepKind': 'ステップの種類',
   'workbench.editors.live.panel.moveUp': 'ステップを上へ移動',
@@ -361,8 +364,6 @@ export const workbenchLive = {
   'workbench.editors.live.step.afterPrefix': 'トリガー',
   'workbench.editors.live.step.includeStored': 'ブローカーが保持していたメッセージも含める',
   'workbench.editors.live.description.title': '説明',
-  'workbench.editors.live.description.stepLine': 'このステップの目的についてのメモ。',
-  'workbench.editors.live.description.workflowLine': 'このワークフローの目的についてのメモ。',
   'workbench.editors.live.step.addCapture': 'キャプチャを追加',
   'workbench.editors.live.captures.title': 'キャプチャ',
   'workbench.editors.live.captures.description': 'このステップが後のステップのために保存する値です。',

@@ -19,6 +19,7 @@ import { STEP_MARK_INK } from './StepGlyph';
 import { useEnvironmentName } from './use-environment-name';
 import type { ShownWorkflowRun } from './use-workflow-run';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 interface Figure {
   /** Names the figure for a test; never shown. */
@@ -30,14 +31,15 @@ interface Figure {
 const WorkflowLastRunCard: React.FC<{ run: ShownWorkflowRun | null }> = ({ run }) => {
   const t = useT();
   const environmentName = useEnvironmentName();
-  const title = t('workbench.editors.live.panel.lastRun');
+  const info = workflowSectionInfo(t, 'lastRun');
 
   if (run === null) {
     return (
       <WorkflowCard
         testId="wf-last-run"
-        title={title}
-        description={
+        title={info.title}
+        info={info}
+        line={
           <span data-testid="wf-run-empty">
             {t('workbench.editors.live.run.empty', { button: t('workbench.editors.live.workflow.run') })}
           </span>
@@ -79,8 +81,9 @@ const WorkflowLastRunCard: React.FC<{ run: ShownWorkflowRun | null }> = ({ run }
   return (
     <WorkflowCard
       testId="wf-last-run"
-      title={title}
-      description={describeRunSentence(record, t)}
+      title={info.title}
+      info={info}
+      line={describeRunSentence(record, t)}
       extra={
         <span className="oh-wf-card-state" data-testid="wf-run-verdict" style={{ color: STEP_MARK_INK[verdict] }}>
           {describeRunVerdict(verdict, t)}

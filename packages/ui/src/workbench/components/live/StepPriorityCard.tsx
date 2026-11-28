@@ -11,6 +11,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, ConfigProvider, Select, Tooltip } from 'antd';
 import type React from 'react';
 import WorkflowCard, { CardField } from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 interface Props {
   index: number;
@@ -41,17 +42,17 @@ const StepPriorityCard: React.FC<Props> = ({ index, value, onChange, reachableSt
     <WorkflowCard
       testId={`wf-step-${index}-priority`}
       title={t('workbench.editors.live.sections.priority')}
-      description={t('workbench.editors.live.priority.description')}
+      info={workflowSectionInfo(t, 'priority')}
       extra={
         value !== undefined ? (
-          <Button type="text" onClick={() => onChange(undefined)}>
+          <Button type="link" onClick={() => onChange(undefined)}>
             {t('workbench.editors.live.sections.clear')}
           </Button>
         ) : undefined
       }
       footer={t('workbench.editors.live.priority.rule')}
     >
-      <div className="oh-wf-card-body oh-wf-field-grid oh-wf-field-grid--three">
+      <div className="oh-wf-field-grid oh-wf-field-grid--three">
         <CardField label={stepLabel}>
           <Tooltip open={stepError ? undefined : false} title={stepError?.message}>
             <Select

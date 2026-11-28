@@ -464,7 +464,8 @@ describe('a run in the workflow view', () => {
     expect(body.textContent).toBe('{"name":"John Doe"}');
     const card = within(screen.getByTestId('wf-step-product'));
     expect(card.getByRole('heading', { name: 'Response' })).toBeTruthy();
-    expect(card.getByText('What the request returned in the last run.')).toBeTruthy();
+    fireEvent.click(card.getByRole('button', { name: 'About Response' }));
+    expect(await screen.findByText('What the request returned in the last run.')).toBeTruthy();
   });
 
   it('the response card is there once the step has something to show, and says so when the page no longer keeps it', async () => {
@@ -477,8 +478,9 @@ describe('a run in the workflow view', () => {
 
     await feed(LOGIN_PASSED);
 
+    // The title and its (i), then the line.
     expect(screen.getByTestId('wf-step-product').textContent).toBe(
-      'ResponseWhat the request returned in the last run.The response of this step is no longer kept.',
+      'ResponseiThe response of this step is no longer kept.',
     );
     expect(screen.getByTestId('wf-run-product').getAttribute('data-step')).toBe('login');
   });
@@ -490,7 +492,8 @@ describe('a run in the workflow view', () => {
     const card = () => screen.getByTestId('wf-step-last-run');
     const state = () => screen.getByTestId('wf-step-last-run-state');
     expect(state().getAttribute('data-run-state')).toBe('idle');
-    expect(card().textContent).toBe('Last runPress Run to see what this step does.Not run yetStatusNot run yet');
+    // The title and its (i), the state's word, then the sentence under the head.
+    expect(card().textContent).toBe('Last runiNot run yetPress Run to see what this step does.StatusNot run yet');
 
     await feed(BEGIN);
     expect(state().textContent).toBe('Waiting');
@@ -579,7 +582,7 @@ describe('the workflow’s History', () => {
     await feed(LOGIN_PASSED, 'run-2');
 
     const history = screen.getByTestId('wf-history');
-    expect(history.textContent).toContain('The last 20 runs of this session, newest first.');
+    expect(within(history).getByRole('button', { name: 'About Runs' })).toBeTruthy();
     expect(history.textContent).toContain('WhenResultStepsDurationTrigger');
     expect(rows().map((row) => row.getAttribute('data-testid'))).toEqual([
       'wf-history-row-run-2',

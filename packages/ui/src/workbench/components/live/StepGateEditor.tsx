@@ -34,6 +34,7 @@ import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { clauseWords, type LabelTruth } from './graph-lines';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 // ── Clause-kind catalog (enabled + future) ────────────────────────
 
@@ -244,7 +245,7 @@ const StepGateEditor: React.FC<StepGateEditorProps> = ({
       testId={testId}
       fieldPath={fieldPath}
       title={t('workbench.editors.live.sections.runCondition')}
-      description={t('workbench.editors.live.gate.description')}
+      info={workflowSectionInfo(t, 'runCondition')}
       extra={
         <>
           <Segmented
@@ -267,7 +268,7 @@ const StepGateEditor: React.FC<StepGateEditorProps> = ({
               style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'help' }}
             />
           </Tooltip>
-          <Button onClick={addClause} data-testid="gate-add-condition">
+          <Button type="link" onClick={addClause} data-testid="gate-add-condition">
             {t('workbench.editors.live.gate.addCondition')}
           </Button>
         </>

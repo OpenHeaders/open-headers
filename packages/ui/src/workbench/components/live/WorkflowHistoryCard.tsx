@@ -20,6 +20,7 @@ import { describeRunSteps, describeRunVerdict, formatRunWhen } from './run-displ
 import { STEP_MARK_INK } from './StepGlyph';
 import { useEnvironmentName } from './use-environment-name';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 const TRIGGER_WORD: Record<RunTrigger, MessageKey> = {
   manual: 'workbench.editors.live.history.triggerManual',
@@ -41,14 +42,15 @@ interface Props {
 const WorkflowHistoryCard: React.FC<Props> = ({ runs, shownRunId, onPick }) => {
   const { locale, t } = useLocale();
   const environmentName = useEnvironmentName();
-  const title = t('workbench.editors.live.history.title');
+  const info = workflowSectionInfo(t, 'runs');
 
   if (runs.length === 0) {
     return (
       <WorkflowCard
         testId="wf-history"
-        title={title}
-        description={
+        title={info.title}
+        info={info}
+        line={
           <span data-testid="wf-history-empty">
             {t('workbench.editors.live.run.empty', { button: t('workbench.editors.live.workflow.run') })}
           </span>
@@ -61,8 +63,8 @@ const WorkflowHistoryCard: React.FC<Props> = ({ runs, shownRunId, onPick }) => {
   return (
     <WorkflowCard
       testId="wf-history"
-      title={title}
-      description={t('workbench.editors.live.history.description')}
+      title={info.title}
+      info={info}
       footer={t('workbench.editors.live.history.shownNote')}
     >
       <div className="oh-wf-card-columns oh-wf-history-grid">

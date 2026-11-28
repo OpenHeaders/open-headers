@@ -1,8 +1,8 @@
 /**
- * StepDependencyCards — the two cards of a step's panel that say where
- * it stands among the others (the workflows redesign, Step panel), side
- * by side: Depends on, the steps it waits for; Required by, the steps
- * that wait for it. A row opens its step.
+ * StepDependencyCards — the two sections of a step's panel that say
+ * where it stands among the others (the workflows redesign, Step panel):
+ * Depends on, the steps it waits for; Required by, the steps that wait
+ * for it. A row opens its step.
  *
  * Depends on is edited here: Add names one more step, the × on a row
  * drops that one. A step that names none waits for the step before it;
@@ -18,6 +18,7 @@ import { Button, ConfigProvider, Select } from 'antd';
 import type React from 'react';
 import StepMiniRow, { type StepMiniFacts } from './StepMiniRow';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 interface Props {
   /** The step's place in the workflow — the cards' test ids. */
@@ -57,15 +58,16 @@ const StepDependencyCards: React.FC<Props> = ({
   const readOnly = ConfigProvider.useConfig().componentDisabled === true;
 
   return (
-    <div className="oh-wf-card-pair">
+    <>
       <WorkflowCard
         testId={`wf-step-${index}-deps`}
         title={t('workbench.editors.live.sections.dependsOn')}
-        description={t('workbench.editors.live.deps.description')}
+        info={workflowSectionInfo(t, 'dependsOn')}
         extra={
           // A picker that keeps no value: a pick is one more dependency.
           <Select<string>
             className="oh-wf-add-select"
+            variant="borderless"
             popupMatchSelectWidth={false}
             placeholder={t('workbench.editors.live.deps.add')}
             aria-label={t('workbench.editors.live.deps.add')}
@@ -112,7 +114,7 @@ const StepDependencyCards: React.FC<Props> = ({
       <WorkflowCard
         testId={`wf-step-${index}-required-by`}
         title={t('workbench.editors.live.requiredBy.title')}
-        description={t('workbench.editors.live.requiredBy.description')}
+        info={workflowSectionInfo(t, 'requiredBy')}
       >
         {dependents.length === 0 && (
           <div className="oh-wf-card-note">{t('workbench.editors.live.requiredBy.none')}</div>
@@ -126,7 +128,7 @@ const StepDependencyCards: React.FC<Props> = ({
           />
         ))}
       </WorkflowCard>
-    </div>
+    </>
   );
 };
 

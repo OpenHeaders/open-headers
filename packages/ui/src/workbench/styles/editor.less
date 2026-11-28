@@ -709,7 +709,7 @@
 }
 
 // ── Workflow step panel ────────────────────────────────────────────
-// A step's panel: its head, and under it one scrolling page of cards.
+// A step's panel: its head, and under it one scrolling page of sections.
 // The panel sets its own font size — a size under the app's, on the UI
 // scale — and every size of text here is relative to it: 1em is the
 // panel's text, 0.9167em its labels and second lines, 1.0833em a name
@@ -782,34 +782,17 @@
 .oh-wf-panel-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 15px 18px;
-  // The cards lay themselves out by the panel's own width, whatever the window's.
+  padding-bottom: 18px;
+  // The sections lay themselves out by the panel's own width, whatever the window's.
   container: wf-panel / inline-size;
 }
 
-// Two cards side by side; one under the other where the panel is narrow.
-.oh-wf-card-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-items: start;
-}
-
-@container wf-panel (max-width: 460px) {
-  .oh-wf-card-pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
+// A section has no frame: one hairline, the panel wide, sets it off from the section above it.
 .oh-wf-card {
-  border: 1px solid var(--oh-wf-card-border);
-  border-radius: 8px;
-  overflow: hidden;
+  padding: 10px 15px 12px;
 
-  // Whatever a card opens with has the card's own edge above it.
-  > :first-child {
-    border-top: 0;
+  & + & {
+    border-top: 1px solid var(--oh-wf-card-border);
   }
 }
 
@@ -818,19 +801,28 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px 9px;
-  padding: 7px 9px;
-  background: var(--oh-wf-card-head);
+  gap: 4px 9px;
+  min-height: 22px;
+  padding-bottom: 6px;
+
+  // A section's action is plain words in the accent.
+  > .ant-btn-link {
+    height: 22px;
+    padding: 0;
+  }
 }
 
-// What follows a card's head is set off from it by the card's own hairline, whatever its own is.
-.oh-wf-card-head + * {
-  border-top-color: var(--oh-wf-card-border);
-}
-
+// The title, then the mark that says what the section is.
 .oh-wf-card-heading {
   flex: 1 1 150px;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  > .oh-info-trigger {
+    margin: 0;
+  }
 }
 
 .oh-wf-card-title {
@@ -841,8 +833,10 @@
   color: inherit;
 }
 
-.oh-wf-card-description {
+// What the section holds, in a sentence under its head.
+.oh-wf-card-line {
   margin: 0;
+  padding-bottom: 6px;
   font-size: 0.9167em;
   line-height: 1.3;
   color: var(--oh-wf-text-secondary);
@@ -853,17 +847,15 @@
   font-weight: 600;
 }
 
-.oh-wf-card-body {
-  padding: 9px;
-  border-top: 1px solid var(--oh-wf-card-border);
-}
-
 .oh-wf-card-note {
-  padding: 7px 9px;
-  border-top: 1px solid var(--oh-wf-card-border);
   font-size: 0.9167em;
   line-height: 1.3;
   color: var(--oh-wf-text-secondary);
+}
+
+// A note under a section's rows or its fields keeps clear of them.
+.oh-wf-card-head ~ * + .oh-wf-card-note {
+  padding-top: 6px;
 }
 
 .oh-wf-card-note--error {
@@ -871,9 +863,7 @@
 }
 
 .oh-wf-card-foot {
-  padding: 7px 9px;
-  border-top: 1px solid var(--oh-wf-card-border);
-  background: var(--oh-wf-card-foot);
+  padding-top: 6px;
   font-size: 0.9167em;
   line-height: 1.3;
   color: var(--oh-wf-text-secondary);
@@ -897,16 +887,15 @@
   }
 }
 
-// The picker at a card's head that adds one more of something.
+// The picker at a section's head that adds one more of something.
 .oh-wf-add-select.ant-select {
   flex: none;
   min-width: 64px;
 }
 
-// A table inside a card: its column heads, then a row per entry.
+// A table inside a section: its column heads, then a row per entry.
 .oh-wf-card-columns {
-  padding: 5px 9px;
-  border-top: 1px solid var(--oh-wf-card-border);
+  padding-bottom: 4px;
   font-size: 0.9167em;
   line-height: 1.3;
   font-weight: 600;
@@ -914,7 +903,7 @@
 }
 
 .oh-wf-card-row {
-  padding: 6px 9px;
+  padding: 5px 0;
   border-top: 1px solid var(--oh-wf-row-border);
 }
 
@@ -971,14 +960,14 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-// A card's body as a column of fields.
+// A section's fields in a column.
 .oh-wf-fields {
   display: flex;
   flex-direction: column;
   gap: 9px;
 }
 
-// A card's body as fields in two columns; one column where the panel is narrow.
+// A section's fields in two columns; one column where the panel is narrow.
 .oh-wf-field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1112,7 +1101,10 @@
   align-items: center;
 
   > .ant-btn {
+    justify-self: start;
     max-width: 100%;
+    height: auto;
+    padding: 0;
     overflow: hidden;
   }
 }
@@ -1156,10 +1148,10 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding-right: 4px;
   border-top: 1px solid var(--oh-wf-row-border);
 }
 
+// The press reaches a little past the row's words, so its hover has room round them.
 .oh-wf-mini-step {
   flex: 1;
   min-width: 0;
@@ -1167,8 +1159,10 @@
   align-items: center;
   gap: 6px;
   height: 29px;
-  padding: 0 5px 0 9px;
+  margin-left: -5px;
+  padding: 0 5px;
   border: 0;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -1208,14 +1202,13 @@
 
 // The column heads stop where the rows' arrows begin.
 .oh-wf-steps-head {
-  padding-right: 65px;
+  padding-right: 52px;
 }
 
 .oh-wf-steps-row {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding-right: 4px;
   border-top: 1px solid var(--oh-wf-row-border);
 }
 
@@ -1223,8 +1216,10 @@
   flex: 1;
   min-width: 0;
   min-height: 29px;
-  padding: 5px 5px 5px 9px;
+  margin-left: -5px;
+  padding: 5px;
   border: 0;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -1484,12 +1479,14 @@
   }
 }
 
-// What a step produced, in its viewer.
+// What a step produced, in its viewer — the one frame a section keeps.
 .oh-wf-card-product {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-top: 1px solid var(--oh-wf-card-border);
+  border: 1px solid var(--oh-wf-card-border);
+  border-radius: 6px;
+  overflow: hidden;
   background: var(--ant-color-bg-container);
 }
 
@@ -1501,13 +1498,12 @@
 .oh-wf-figures {
   display: flex;
   flex-wrap: wrap;
-  border-top: 1px solid var(--oh-wf-card-border);
+  gap: 8px 18px;
 }
 
 .oh-wf-figure {
-  flex: 1 1 90px;
+  flex: 1 1 72px;
   min-width: 0;
-  padding: 7px 9px;
 }
 
 .oh-wf-figure-value {
@@ -1521,8 +1517,7 @@
 }
 
 .oh-wf-timing {
-  padding: 9px;
-  border-top: 1px solid var(--oh-wf-row-border);
+  padding-top: 9px;
 }
 
 .oh-wf-timing-track,

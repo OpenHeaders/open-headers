@@ -41,6 +41,7 @@ import StepCapturesEditor from './StepCapturesEditor';
 import { sessionRequestOf } from './step-action';
 import type { StepMarkKind } from './step-mark';
 import WorkflowCard, { CardField } from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 import { buildRequestPickerOptions, type StepRequestChoice } from './workflow-step-request-options';
 
 // Topic-filter format example shown in the address placeholder — raw by design.
@@ -130,10 +131,11 @@ export const ListenStepFields: React.FC<
     <WorkflowCard
       testId={`wf-step-${index}-connection`}
       title={t('workbench.editors.live.connection.title')}
-      description={t('workbench.editors.live.connection.description')}
+      info={workflowSectionInfo(t, 'connection')}
       extra={
         // It edits nothing, so it is told by its own `disabled`, never a read-only form's.
         <Button
+          type="link"
           data-testid={`wf-step-${index}-open-request`}
           disabled={onOpenRequest === undefined}
           onClick={onOpenRequest}
@@ -155,7 +157,7 @@ export const ListenStepFields: React.FC<
         ) : undefined
       }
     >
-      <div className="oh-wf-card-body oh-wf-fields">
+      <div className="oh-wf-fields">
         <div className="oh-wf-field-grid oh-wf-field-grid--lead">
           <CardField label={t('workbench.editors.live.request.saved')}>
             <span data-field-path={LIVE_WORKFLOW_FIELD.step(index, 'requestUid')} style={{ display: 'contents' }}>
@@ -227,9 +229,9 @@ export const SendStepFields: React.FC<SessionFieldsProps<SendWorkflowStep>> = ({
     <WorkflowCard
       testId={`wf-step-${index}-send`}
       title={t('workbench.editors.live.send.title')}
-      description={t('workbench.editors.live.send.description')}
+      info={workflowSectionInfo(t, 'sendMessage')}
     >
-      <div className="oh-wf-card-body oh-wf-field-grid">
+      <div className="oh-wf-field-grid">
         <CardField label={t('workbench.editors.live.step.onConnection')}>
           <SessionPicker
             index={index}
@@ -315,9 +317,9 @@ export const ExpectStepFields: React.FC<
       <WorkflowCard
         testId={`wf-step-${index}-expect`}
         title={t('workbench.editors.live.expect.title')}
-        description={t('workbench.editors.live.expect.description')}
+        info={workflowSectionInfo(t, 'expectMessage')}
       >
-        <div className="oh-wf-card-body oh-wf-field-grid">
+        <div className="oh-wf-field-grid">
           <CardField wide label={t('workbench.editors.live.expect.topic')}>
             <Tooltip open={addressError ? undefined : false} title={addressError?.message}>
               <Input
@@ -379,8 +381,7 @@ export const ExpectStepFields: React.FC<
       </WorkflowCard>
       <CriteriaEditor
         cardTestId={`wf-step-${index}-match`}
-        title={t('workbench.editors.live.criteria.matchTitle')}
-        description={t('workbench.editors.live.criteria.matchDescription')}
+        section="matchCriteria"
         subject="message"
         value={step.match}
         onChange={(match) => onChange({ ...step, match })}

@@ -24,11 +24,11 @@ import {
 } from '@openheaders/core/schemas';
 import type { Criterion, StatusMatch, StepPoll, StepRetryPolicy } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import { Button, ConfigProvider, InputNumber, Select } from 'antd';
 import type React from 'react';
 import CriteriaEditor from './CriteriaEditor';
 import WorkflowCard, { CardField } from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 /** The wait a poll starts with when its attempts are first set — the editor's seed; the step stores its own. */
 const SEED_POLL_DELAY_MS = 1_000;
@@ -119,7 +119,7 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
   };
 
   const clearButton = (onClear: () => void) => (
-    <Button type="text" onClick={onClear}>
+    <Button type="link" onClick={onClear}>
       {t('workbench.editors.live.sections.clear')}
     </Button>
   );
@@ -135,8 +135,7 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
     <>
       <CriteriaEditor
         cardTestId={`wf-step-${index}-criteria`}
-        title={t('workbench.editors.live.sections.successCriteria')}
-        description={t('workbench.editors.live.criteria.successDescription')}
+        section="successCriteria"
         value={step.successCriteria ?? []}
         onChange={setSuccessCriteria}
         emptyText={t('workbench.editors.live.criteria.noneForCall')}
@@ -147,10 +146,10 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
       <WorkflowCard
         testId={`wf-step-${index}-poll`}
         title={t('workbench.editors.live.sections.poll')}
-        description={t('workbench.editors.live.sections.pollInfo')}
+        info={workflowSectionInfo(t, 'poll')}
         extra={poll !== undefined ? clearButton(() => setPoll(undefined)) : undefined}
       >
-        <div className="oh-wf-card-body oh-wf-field-grid">
+        <div className="oh-wf-field-grid">
           <CardField label={attemptsLabel}>
             <InputNumber
               min={MIN_POLL_ATTEMPTS}
@@ -192,20 +191,10 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
       <WorkflowCard
         testId={`wf-step-${index}-retry`}
         title={t('workbench.editors.live.sections.retryPolicy')}
-        description={t('workbench.editors.live.sections.retryDescription')}
-        extra={
-          <>
-            <InfoTrigger
-              content={{
-                title: t('workbench.editors.live.sections.retryPolicy'),
-                summary: t('workbench.editors.live.sections.retryInfo'),
-              }}
-            />
-            {retry !== undefined && clearButton(() => setRetry(undefined))}
-          </>
-        }
+        info={workflowSectionInfo(t, 'retry')}
+        extra={retry !== undefined ? clearButton(() => setRetry(undefined)) : undefined}
       >
-        <div className="oh-wf-card-body oh-wf-field-grid">
+        <div className="oh-wf-field-grid">
           <CardField label={attemptsLabel}>
             <InputNumber
               min={MIN_RETRY_ATTEMPTS}
@@ -301,10 +290,10 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
       <WorkflowCard
         testId={`wf-step-${index}-timeout-section`}
         title={t('workbench.editors.live.sections.timeout')}
-        description={t('workbench.editors.live.sections.timeoutDescription')}
+        info={workflowSectionInfo(t, 'timeout')}
         extra={timeoutMs !== undefined ? clearButton(() => setTimeoutMs(undefined)) : undefined}
       >
-        <div className="oh-wf-card-body oh-wf-field-grid">
+        <div className="oh-wf-field-grid">
           <CardField label={perAttemptLabel}>
             <InputNumber
               min={MIN_STEP_TIMEOUT_MS}

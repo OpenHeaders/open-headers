@@ -58,7 +58,7 @@ const StepIdentityCard: React.FC<Props> = ({
 
   return (
     <section className="oh-wf-card" data-testid={`wf-step-${index}-name-kind`}>
-      <div className="oh-wf-card-body oh-wf-field-grid">
+      <div className="oh-wf-field-grid">
         <CardField label={name}>
           <span data-field-path={LIVE_WORKFLOW_FIELD.step(index, 'id')} style={{ display: 'contents' }}>
             <Tooltip open={nameError ? undefined : false} title={nameError?.message}>

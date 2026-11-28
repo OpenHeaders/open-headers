@@ -7,6 +7,7 @@
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 /** A capture of the workflow, and who reads it. */
 export interface OverviewCapture {
@@ -22,7 +23,7 @@ const WorkflowCapturesCard: React.FC<{ captures: readonly OverviewCapture[] }> =
     <WorkflowCard
       testId="wf-captures"
       title={t('workbench.editors.live.captures.title')}
-      description={t('workbench.editors.live.overview.capturesDescription')}
+      info={workflowSectionInfo(t, 'workflowCaptures')}
     >
       {captures.length === 0 ? (
         <div className="oh-wf-card-note">{t('workbench.editors.live.overview.capturesNone')}</div>

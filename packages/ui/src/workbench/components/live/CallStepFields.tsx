@@ -20,6 +20,7 @@ import type React from 'react';
 import { scopeBadge } from '../shared/scope-colors';
 import StepCapturesEditor from './StepCapturesEditor';
 import WorkflowCard, { CardField } from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 import { buildRequestPickerOptions, type StepRequestChoice } from './workflow-step-request-options';
 
 interface RequestCardProps {
@@ -65,10 +66,11 @@ export const CallRequestCard: React.FC<RequestCardProps> = ({
     <WorkflowCard
       testId={`wf-step-${index}-request`}
       title={t('workbench.editors.live.request.title')}
-      description={t('workbench.editors.live.request.description')}
+      info={workflowSectionInfo(t, 'request')}
       extra={
         // It edits nothing, so it is told by its own `disabled`, never a read-only form's.
         <Button
+          type="link"
           data-testid={`wf-step-${index}-open-request`}
           disabled={onOpenRequest === undefined}
           onClick={onOpenRequest}
@@ -77,7 +79,7 @@ export const CallRequestCard: React.FC<RequestCardProps> = ({
         </Button>
       }
     >
-      <div className="oh-wf-card-body oh-wf-fields">
+      <div className="oh-wf-fields">
         {/* Request picker. Option label is a structured breadcrumb:
          *
          *    [📂] <Collection>  ›  [📁] <Folder>  ›  [METHOD] <Request>

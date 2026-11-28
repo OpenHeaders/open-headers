@@ -149,6 +149,9 @@ export const workbenchLive = {
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
   'workbench.editors.live.panel.closeStep': "Fermer l'étape et afficher le workflow",
   'workbench.editors.live.panel.lastRun': 'Dernière exécution',
+  'workbench.editors.live.panel.lastRunInfo': 'Ce que la dernière exécution a donné pour cette étape.',
+  'workbench.editors.live.overview.lastRunInfo': "Comment le workflow s'est terminé à sa dernière exécution.",
+  'workbench.editors.live.panel.exampleCaption': 'Exemple de workflow',
   'workbench.editors.live.panel.stepName': "Nom de l'étape",
   'workbench.editors.live.panel.stepKind': "Type d'étape",
   'workbench.editors.live.panel.moveUp': "Monter l'étape",
@@ -378,8 +381,6 @@ export const workbenchLive = {
   'workbench.editors.live.step.afterPrefix': 'après',
   'workbench.editors.live.step.includeStored': 'Inclure les messages stockés',
   'workbench.editors.live.description.title': 'Description',
-  'workbench.editors.live.description.stepLine': 'Une note sur ce à quoi sert cette étape.',
-  'workbench.editors.live.description.workflowLine': 'Une note sur ce à quoi sert ce workflow.',
   'workbench.editors.live.step.addCapture': 'Ajouter une capture',
   'workbench.editors.live.captures.title': 'Captures',
   'workbench.editors.live.captures.description': 'Valeurs que cette étape garde pour les étapes suivantes.',

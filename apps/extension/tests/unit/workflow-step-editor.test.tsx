@@ -324,10 +324,9 @@ describe('WorkflowStepEditor — a call’s sections', () => {
     renderStep(mkStep());
     const card = screen.getByTestId('wf-step-1-request');
     expect(within(card).getByRole('heading', { name: 'Request' })).toBeTruthy();
-    // The card's head, the field's label, the picked request as the picker draws it, the scripts line and its (i).
-    expect(card.textContent).toBe(
-      "RequestThe saved request this step sends.Open requestSaved requestauth›oauth›POSTrefreshRun the request's scriptsi",
-    );
+    // The title and its (i), its action, the field's label, the picked request as the picker draws it, the scripts
+    // line and its (i).
+    expect(card.textContent).toBe("RequestiOpen requestSaved requestauth›oauth›POSTrefreshRun the request's scriptsi");
   });
 
   // ── The Description card ────────────────────────────────────────────
@@ -392,7 +391,7 @@ describe('WorkflowStepEditor — a call’s sections', () => {
   it('the Success criteria card says what none means, then holds a row per criterion', () => {
     renderStep(mkStep());
     const empty = screen.getByTestId('wf-step-1-criteria');
-    expect(empty.textContent).toContain('The response passes when every row holds.');
+    expect(within(empty).getByRole('button', { name: 'About Success criteria' })).toBeTruthy();
     expect(empty.textContent).toContain('No criteria — any response that arrives passes.');
     expect(screen.queryByTestId('wf-step-1-criterion-0')).toBeNull();
     cleanup();
@@ -439,9 +438,7 @@ describe('WorkflowStepEditor — a call’s sections', () => {
 
   it('the Poll card holds its two numbers; setting attempts starts a poll, Clear ends it', () => {
     const { onChange } = renderStep(mkStep());
-    expect(screen.getByTestId('wf-step-1-poll').textContent).toContain(
-      'Sends the request again until its success criteria hold.',
-    );
+    expect(within(screen.getByTestId('wf-step-1-poll')).getByRole('button', { name: 'About Poll' })).toBeTruthy();
     fireEvent.change(numberInput('wf-step-1-poll-attempts') as HTMLInputElement, { target: { value: '10' } });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ poll: { maxAttempts: 10, delayMs: 1_000 } }));
     cleanup();
@@ -593,7 +590,7 @@ describe('WorkflowStepEditor — a listen', () => {
   it('has its request, its deadline, its scripts and the shared sections — and nothing to capture', () => {
     renderSession(LISTEN);
     expect(screen.getByRole('heading', { name: 'Connection' })).toBeTruthy();
-    expect(screen.getByTestId('wf-step-1-connection').textContent).toContain('Stays open until the run ends.');
+    expect(screen.getByRole('button', { name: 'About Connection' })).toBeTruthy();
     expect(screen.getByTestId('wf-step-1-session-request').textContent).toContain('Probe MQTT');
     expect(numberInput('wf-step-1-ready-within')?.value).toBe('10000');
     expect(screen.queryByRole('heading', { name: 'Captures' })).toBeNull();
@@ -860,7 +857,7 @@ describe('WorkflowStepEditor — what a step keeps, what it reads, and its prior
   it('the Captures card says what none means, then holds a row per capture with the steps that use it', () => {
     renderStep(mkStep());
     const empty = screen.getByTestId('wf-step-1-captures');
-    expect(empty.textContent).toContain('Values saved from this step for later steps.');
+    expect(within(empty).getByRole('button', { name: 'About Captures' })).toBeTruthy();
     expect(empty.textContent).toContain('No captures yet. Add one to pass a value from this step to a later one.');
     cleanup();
     renderStep(captured, { captureFacts: facts() });
@@ -922,7 +919,7 @@ describe('WorkflowStepEditor — what a step keeps, what it reads, and its prior
   it('the Priority card is unset until a step is picked, and Clear removes it whole', () => {
     renderStep(mkStep());
     const unset = screen.getByTestId('wf-step-1-priority');
-    expect(unset.textContent).toContain('Only matters when several steps are ready at once.');
+    expect(within(unset).getByRole('button', { name: 'About Priority' })).toBeTruthy();
     expect(unset.textContent).toContain('The lowest value runs first. Missing values sort last.');
     expect(within(unset).queryByRole('button', { name: /^Clear$/ })).toBeNull();
     expect(screen.getByTestId('wf-step-1-priority-capture').className).toContain('ant-select-disabled');
@@ -933,5 +930,107 @@ describe('WorkflowStepEditor — what a step keeps, what it reads, and its prior
     fireEvent.click(within(screen.getByTestId('wf-step-1-priority')).getByRole('button', { name: /^Clear$/ }));
     const last = onChange.mock.calls.at(-1)?.[0] as DraftCallStep;
     expect(last.priorityFrom).toBeUndefined();
+  });
+});
+
+describe('WorkflowStepEditor — what a section is, behind the (i) after its title', () => {
+  /** The example card of the open popover: its lit tokens, and its whole text. */
+  const example = () => {
+    const card = document.querySelector('.oh-info-eg-card');
+    if (card === null) throw new Error('no popover shows the example');
+    return {
+      lit: Array.from(card.querySelectorAll('.oh-info-eg-hl')).map((token) => token.textContent),
+      text: card.textContent ?? '',
+    };
+  };
+  const openMark = (cardTestId: string, title: string) =>
+    fireEvent.click(within(screen.getByTestId(cardTestId)).getByRole('button', { name: `About ${title}` }));
+
+  it('a section’s sentence is off the page: its mark shows the example workflow, then the sentence', async () => {
+    renderStep(mkStep());
+    expect(screen.getByTestId('wf-step-1-request').textContent).not.toContain('The saved request this step sends.');
+
+    openMark('wf-step-1-request', 'Request');
+
+    expect(await screen.findByText('The saved request this step sends.')).toBeTruthy();
+    expect(screen.getByText('Example workflow')).toBeTruthy();
+    expect(example().lit).toEqual(['POST Reboot dev-1']);
+    // The call the slice is of is drawn whole; a step it is not of is its opener's line alone.
+    expect(example().text).toContain('passes: 202');
+    expect(example().text).toContain('WAIT');
+    expect(example().text).not.toContain('matches: commandId');
+  });
+
+  it.each([
+    ['wf-step-1-deps', 'Depends on', ['after: login']],
+    ['wf-step-1-required-by', 'Required by', ['reboot', 'after: reboot']],
+    ['wf-step-1-runif', 'Run condition', ['if: login 2xx']],
+    ['wf-step-1-criteria', 'Success criteria', ['passes: 202']],
+    ['wf-step-1-poll', 'Poll', ['poll: 5 × 2 s']],
+    ['wf-step-1-timeout-section', 'Timeout', ['timeout: 30 s']],
+    ['wf-step-1-captures', 'Captures', ['captures: commandId']],
+    ['wf-step-1-uses', 'Used from other steps', ['reads: {{step.login.token}}']],
+    ['wf-step-1-priority', 'Priority', ['priority: login.rank']],
+  ])('%s lights its own slice of the one example', async (cardTestId, title, lit) => {
+    renderStep(mkStep());
+    openMark(cardTestId, title);
+    await screen.findByText('Example workflow');
+    expect(example().lit).toEqual(lit);
+  });
+
+  it('Retry policy has one mark: its sentence, then what is retried', async () => {
+    renderStep(mkStep());
+    const card = screen.getByTestId('wf-step-1-retry');
+    expect(within(card).getAllByRole('button', { name: /^About / })).toHaveLength(1);
+
+    openMark('wf-step-1-retry', 'Retry policy');
+
+    expect(await screen.findByText('Sends the request again when an attempt fails.')).toBeTruthy();
+    expect(screen.getByText(/^A network failure is retried while attempts remain\./)).toBeTruthy();
+    expect(example().lit).toEqual(['retry: 3 ×']);
+  });
+
+  it('every titled section of a call has its mark, but its Description', () => {
+    renderStep(mkStep());
+    const marks = Array.from(document.querySelectorAll('section.oh-wf-card'))
+      .filter((card) => card.querySelector('.oh-wf-card-title') !== null)
+      .map((card) => [
+        card.querySelector('.oh-wf-card-title')?.textContent,
+        card.querySelector('.oh-wf-card-heading .oh-info-trigger')?.getAttribute('aria-label') ?? null,
+      ]);
+    expect(marks).toEqual([
+      ['Depends on', 'About Depends on'],
+      ['Required by', 'About Required by'],
+      ['Run condition', 'About Run condition'],
+      ['Request', 'About Request'],
+      ['Success criteria', 'About Success criteria'],
+      ['Poll', 'About Poll'],
+      ['Retry policy', 'About Retry policy'],
+      ['Timeout', 'About Timeout'],
+      ['Description', null],
+      ['Captures', 'About Captures'],
+      ['Used from other steps', 'About Used from other steps'],
+      ['Priority', 'About Priority'],
+    ]);
+  });
+
+  it('a session step’s sections light the listen, the send and the wait of the same example', async () => {
+    renderSession(LISTEN);
+    openMark('wf-step-1-connection', 'Connection');
+    await screen.findByText('Example workflow');
+    expect(example().lit).toEqual(['MQTT Devices broker', 'ready within 5 s']);
+    cleanup();
+
+    renderSession(SEND);
+    openMark('wf-step-1-send', 'Send message');
+    await screen.findByText('Example workflow');
+    expect(example().lit).toEqual(['on: broker', 'message: Ping dev-1']);
+    cleanup();
+
+    renderSession(EXPECT);
+    openMark('wf-step-1-match', 'Match criteria');
+    await screen.findByText('Example workflow');
+    expect(example().lit).toEqual(['matches: commandId']);
+    expect(example().text).toContain('devices/dev-1/status');
   });
 });

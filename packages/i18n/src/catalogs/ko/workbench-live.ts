@@ -149,6 +149,9 @@ export const workbenchLive = {
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
   'workbench.editors.live.panel.closeStep': '단계를 닫고 워크플로 표시',
   'workbench.editors.live.panel.lastRun': '마지막 실행',
+  'workbench.editors.live.panel.lastRunInfo': '마지막 실행에서 이 단계가 어떻게 되었는지 보여줍니다.',
+  'workbench.editors.live.overview.lastRunInfo': '워크플로가 마지막으로 실행되었을 때 어떻게 끝났는지 보여줍니다.',
+  'workbench.editors.live.panel.exampleCaption': '워크플로 예',
   'workbench.editors.live.panel.stepName': '단계 이름',
   'workbench.editors.live.panel.stepKind': '단계 종류',
   'workbench.editors.live.panel.moveUp': '단계를 위로 이동',
@@ -364,8 +367,6 @@ export const workbenchLive = {
   'workbench.editors.live.step.afterPrefix': '트리거',
   'workbench.editors.live.step.includeStored': '브로커가 보관한 메시지 포함',
   'workbench.editors.live.description.title': '설명',
-  'workbench.editors.live.description.stepLine': '이 단계의 용도에 대한 메모입니다.',
-  'workbench.editors.live.description.workflowLine': '이 워크플로의 용도에 대한 메모입니다.',
   'workbench.editors.live.step.addCapture': '캡처 추가',
   'workbench.editors.live.captures.title': '캡처',
   'workbench.editors.live.captures.description': '이 단계가 이후 단계를 위해 저장하는 값입니다.',

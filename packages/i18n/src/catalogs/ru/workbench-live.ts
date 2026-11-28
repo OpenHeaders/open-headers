@@ -165,6 +165,9 @@ export const workbenchLive = {
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
   'workbench.editors.live.panel.closeStep': 'Закрыть шаг и показать рабочий процесс',
   'workbench.editors.live.panel.lastRun': 'Последний запуск',
+  'workbench.editors.live.panel.lastRunInfo': 'Чем закончился этот шаг в последнем запуске.',
+  'workbench.editors.live.overview.lastRunInfo': 'Чем закончился рабочий процесс в последнем запуске.',
+  'workbench.editors.live.panel.exampleCaption': 'Пример рабочего процесса',
   'workbench.editors.live.panel.stepName': 'Имя шага',
   'workbench.editors.live.panel.stepKind': 'Вид шага',
   'workbench.editors.live.panel.moveUp': 'Переместить шаг вверх',
@@ -393,8 +396,6 @@ export const workbenchLive = {
   'workbench.editors.live.step.afterPrefix': 'после',
   'workbench.editors.live.step.includeStored': 'Учитывать сообщения, хранившиеся у брокера',
   'workbench.editors.live.description.title': 'Описание',
-  'workbench.editors.live.description.stepLine': 'Заметка о том, для чего этот шаг.',
-  'workbench.editors.live.description.workflowLine': 'Заметка о том, для чего этот рабочий процесс.',
   'workbench.editors.live.step.addCapture': 'Добавить захват',
   'workbench.editors.live.captures.title': 'Захваты',
   'workbench.editors.live.captures.description': 'Значения, которые этот шаг сохраняет для следующих шагов.',

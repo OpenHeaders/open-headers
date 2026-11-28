@@ -29,7 +29,6 @@ import {
   type StructuralError,
 } from '@openheaders/core/live';
 import type { MqttRequest, PriorityRef, StepGate } from '@openheaders/core/types';
-import { useT } from '@openheaders/ui/context/LocaleContext';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
 import type React from 'react';
 import { useMemo } from 'react';
@@ -136,7 +135,6 @@ const WorkflowStepEditor: React.FC<Props> = ({
   sessionRequests = [],
   exposable = true,
 }) => {
-  const t = useT();
   // ── Derived error subsets ───────────────────────────────────────
   const gateErrors = useMemo(
     () =>
@@ -277,7 +275,6 @@ const WorkflowStepEditor: React.FC<Props> = ({
       {shows('setup') && (
         <DescriptionCard
           testId={`wf-step-${index}-description`}
-          line={t('workbench.editors.live.description.stepLine')}
           value={step.description ?? ''}
           onChange={setDescription}
         />

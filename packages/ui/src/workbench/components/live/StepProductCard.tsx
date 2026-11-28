@@ -17,6 +17,7 @@ import { lazy, Suspense } from 'react';
 import type { KeptProductState } from '../../data/workflow-run-store';
 import type { RunStepAction } from './run-display';
 import WorkflowCard from './WorkflowCard';
+import { type WorkflowSection, workflowSectionInfo } from './workflow-section-info';
 
 const WorkflowRunResponse = lazy(() => import('./WorkflowRunResponse'));
 const WorkflowRunMessage = lazy(() => import('./WorkflowRunMessage'));
@@ -24,22 +25,16 @@ const WorkflowRunMessage = lazy(() => import('./WorkflowRunMessage'));
 /** What the card holds: a call's exchange, a send's message, the messages of a wait's window. */
 type ProductFace = 'response' | 'sent' | 'window';
 
-const FACE_WORDS = {
-  response: {
-    title: 'workbench.editors.live.panel.response',
-    description: 'workbench.editors.live.panel.responseDescription',
-    gone: 'workbench.editors.live.run.pane.gone',
-  },
-  sent: {
-    title: 'workbench.editors.live.panel.message',
-    description: 'workbench.editors.live.panel.sentDescription',
-    gone: 'workbench.editors.live.run.pane.goneMessages',
-  },
-  window: {
-    title: 'workbench.editors.live.panel.message',
-    description: 'workbench.editors.live.panel.messagesDescription',
-    gone: 'workbench.editors.live.run.pane.goneMessages',
-  },
+const FACE_SECTION: Record<ProductFace, WorkflowSection> = {
+  response: 'response',
+  sent: 'sent',
+  window: 'messages',
+};
+
+const FACE_GONE = {
+  response: 'workbench.editors.live.run.pane.gone',
+  sent: 'workbench.editors.live.run.pane.goneMessages',
+  window: 'workbench.editors.live.run.pane.goneMessages',
 } as const;
 
 /** The product says what it is; until it is here, the step's action does. */
@@ -65,9 +60,10 @@ interface Props {
 
 const StepProductCard: React.FC<Props> = ({ stepId, action, state, product, trigger }) => {
   const t = useT();
-  const words = FACE_WORDS[faceOf(product, action)];
+  const face = faceOf(product, action);
+  const info = workflowSectionInfo(t, FACE_SECTION[face]);
   return (
-    <WorkflowCard testId="wf-step-product" title={t(words.title)} description={t(words.description)}>
+    <WorkflowCard testId="wf-step-product" title={info.title} info={info}>
       {product !== null ? (
         <div
           className={
@@ -86,7 +82,7 @@ const StepProductCard: React.FC<Props> = ({ stepId, action, state, product, trig
         </div>
       ) : (
         <div className="oh-wf-card-note" data-testid="wf-run-product" data-step={stepId}>
-          {t(state === 'asked' ? 'workbench.editors.live.status.loading' : words.gone)}
+          {t(state === 'asked' ? 'workbench.editors.live.status.loading' : FACE_GONE[face])}
         </div>
       )}
     </WorkflowCard>

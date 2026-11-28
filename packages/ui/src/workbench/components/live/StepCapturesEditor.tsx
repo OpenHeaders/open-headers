@@ -21,6 +21,7 @@ import { useState } from 'react';
 import ExtractorEditor, { type ExtractorSubjectKind } from './ExtractorEditor';
 import { maskValue } from './live-display';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 interface StepCapturesEditorProps<C extends Capture> {
   /** The step's place in the workflow — the rows' field path. */
@@ -63,7 +64,7 @@ function StepCapturesEditor<C extends Capture>({
       testId={`wf-step-${index}-captures`}
       fieldPath={LIVE_WORKFLOW_FIELD.step(index, 'captures')}
       title={t('workbench.editors.live.captures.title')}
-      description={t('workbench.editors.live.captures.description')}
+      info={workflowSectionInfo(t, 'captures')}
       extra={
         <>
           {hasValues && (
@@ -80,7 +81,7 @@ function StepCapturesEditor<C extends Capture>({
               />
             </Tooltip>
           )}
-          <Button onClick={() => onChange([...captures, newCapture(`capture${captures.length + 1}`)])}>
+          <Button type="link" onClick={() => onChange([...captures, newCapture(`capture${captures.length + 1}`)])}>
             {t('workbench.editors.live.step.addCapture')}
           </Button>
         </>

@@ -1,5 +1,5 @@
 /**
- * StepLastRunCard — the first card of a step's panel (the workflows
+ * StepLastRunCard — the first section of a step's Last run (the workflows
  * redesign, Step panel): what the last run made of the step. The state
  * in a word, one sentence, the figures the run holds, and under them, for
  * a step that waits under a deadline, a bar of how far into it the wait
@@ -11,6 +11,7 @@ import type React from 'react';
 import { STEP_MARK_INK } from './StepGlyph';
 import type { LastRunTiming, StepLastRun } from './step-last-run';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 const BAR_FILL: Record<LastRunTiming['tone'], string> = {
   met: 'var(--oh-wf-success)',
@@ -25,7 +26,8 @@ const StepLastRunCard: React.FC<{ lastRun: StepLastRun }> = ({ lastRun }) => {
     <WorkflowCard
       testId="wf-step-last-run"
       title={t('workbench.editors.live.panel.lastRun')}
-      description={lastRun.sentence}
+      info={workflowSectionInfo(t, 'stepLastRun')}
+      line={lastRun.sentence}
       extra={
         <span
           className="oh-wf-card-state"

@@ -20,6 +20,7 @@ import type React from 'react';
 import RefreshPolicyEditor from './RefreshPolicyEditor';
 import type { WorkflowFormModel } from './use-workflow-form-model';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 interface Props {
   refresh: RefreshPolicy;
@@ -49,7 +50,7 @@ const WorkflowSettingsCard: React.FC<Props> = ({
       ref={ref}
       testId="wf-panel-policy"
       title={t('workbench.editors.live.overview.settingsTitle')}
-      description={t('workbench.editors.live.overview.settingsDescription')}
+      info={workflowSectionInfo(t, 'settings')}
       extra={
         holdsSession && (
           <InfoTrigger
@@ -68,7 +69,7 @@ const WorkflowSettingsCard: React.FC<Props> = ({
         ) : undefined
       }
     >
-      <div className="oh-wf-card-body oh-wf-fields">
+      <div className="oh-wf-fields">
         <span data-field-path={LIVE_WORKFLOW_FIELD.refresh} style={{ display: 'contents' }}>
           <RefreshPolicyEditor
             value={refresh}

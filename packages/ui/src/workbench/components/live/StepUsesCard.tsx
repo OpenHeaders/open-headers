@@ -10,6 +10,7 @@ import { Button } from 'antd';
 import type React from 'react';
 import type { CaptureUse, CaptureUsePlace } from './capture-uses';
 import WorkflowCard from './WorkflowCard';
+import { workflowSectionInfo } from './workflow-section-info';
 
 /** Where a capture is read, by the name of the card that reads it. */
 const PLACE_WORD: Record<CaptureUsePlace, MessageKey> = {
@@ -35,7 +36,7 @@ const StepUsesCard: React.FC<Props> = ({ index, uses, goToStep }) => {
     <WorkflowCard
       testId={`wf-step-${index}-uses`}
       title={t('workbench.editors.live.uses.title')}
-      description={t('workbench.editors.live.uses.description')}
+      info={workflowSectionInfo(t, 'uses')}
     >
       {uses.length === 0 ? (
         <div className="oh-wf-card-note">{t('workbench.editors.live.uses.none')}</div>
@@ -59,7 +60,7 @@ const StepUsesCard: React.FC<Props> = ({ index, uses, goToStep }) => {
             </span>
             <span className="oh-wf-quiet">{t(PLACE_WORD[use.place])}</span>
             {/* It edits nothing, so it is told by its own `disabled`, never a read-only form's. */}
-            <Button disabled={go === undefined} onClick={go}>
+            <Button type="link" disabled={go === undefined} onClick={go}>
               {t('workbench.editors.live.uses.goToStep')}
             </Button>
           </div>
