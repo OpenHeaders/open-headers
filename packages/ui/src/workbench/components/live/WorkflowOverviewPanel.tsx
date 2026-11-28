@@ -1,14 +1,15 @@
 /**
  * WorkflowOverviewPanel — the workflow view's docked panel while no step
  * is selected (the workflows redesign, Workflow panel): the workflow as
- * a whole. Its head — the name, how many steps — and under it one
- * scrolling page of cards: its last run, what needs a look, its steps in
- * run order, its captures, how each environment stands, its settings,
- * and last its description.
+ * a whole, one scrolling page of cards: its last run, what needs a look,
+ * its steps in run order, its captures, how each environment stands, its
+ * settings, and last its description. The workflow's name is its tab's
+ * header's to say (the workflow runs plan, Decisions log, S39).
  *
- * A saved workflow where it runs has a second page behind a tab of the
- * head: History, the runs this page saw. A run pressed there is the one
- * the whole view draws.
+ * A saved workflow where it runs has a second page, History, the runs
+ * this page saw: the panel's head is then its row of two tabs, and a
+ * run pressed in History is the one the whole view draws. A workflow
+ * with one page has no head.
  *
  * Drawn at the step panel's sizes, as the whole workflow view is.
  */
@@ -25,7 +26,6 @@ import { captureUsesOf } from './capture-uses';
 import DescriptionCard from './DescriptionCard';
 import { addPickedStep } from './graph-edit';
 import type { OverviewStepFacts } from './StepOverviewRow';
-import { KindTag } from './StepTags';
 import type { StepPick } from './step-picker';
 import {
   actionOfStep,
@@ -54,8 +54,6 @@ import WorkflowStepsCard from './WorkflowStepsCard';
 export type WorkflowPanelTab = 'overview' | 'history';
 
 interface Props {
-  /** The workflow's name, as its tab's header says it. */
-  name: string;
   draft: DraftWorkflow;
   setDraft: (next: DraftWorkflow) => void;
   model: WorkflowFormModel;
@@ -87,7 +85,6 @@ interface Props {
 }
 
 const WorkflowOverviewPanel: React.FC<Props> = ({
-  name,
   draft,
   setDraft,
   model,
@@ -178,7 +175,6 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
     : run != null && runVerdict(run.record) === 'running'
       ? 'running'
       : 'done';
-  const stepCount = t('workbench.editors.live.overview.stepCount', { count: draft.steps.length });
   const tabs: Array<{ id: WorkflowPanelTab; label: string; count?: number }> = [
     { id: 'overview', label: t('workbench.editors.live.panel.tabOverview') },
     { id: 'history', label: t('workbench.editors.live.panel.tabHistory'), count: keptRuns.length },
@@ -193,13 +189,8 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
   return (
     <ConfigProvider componentSize="small" theme={sizes}>
       <div className="oh-wf-step-panel" style={{ fontSize }}>
-        <div className={hasHistory ? 'oh-wf-step-head oh-wf-step-head--tabs' : 'oh-wf-step-head'}>
-          <div className="oh-wf-step-head-row">
-            <b className="oh-wf-step-name oh-wf-overview-name">{name}</b>
-            <KindTag size="panel">{stepCount}</KindTag>
-          </div>
-          <div className="oh-wf-overview-hint">{t('workbench.editors.live.panel.noStep')}</div>
-          {hasHistory && (
+        {hasHistory && (
+          <div className="oh-wf-step-head oh-wf-step-head--tabs">
             <div className="oh-wf-tabs" role="tablist">
               {tabs.map(({ id, label, count }) => (
                 <button
@@ -220,8 +211,8 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                 </button>
               ))}
             </div>
-          )}
-        </div>
+          </div>
+        )}
         <div ref={scrollerRef} className="oh-persistent-scroll" style={{ flex: 1, minHeight: 0 }}>
           <ConfigProvider componentDisabled={readOnly}>
             {page === 'history' ? (

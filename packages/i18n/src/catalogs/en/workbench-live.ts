@@ -139,9 +139,6 @@ export const workbenchLive = {
     'Add a capture to the workflow first so expiry math has a source.',
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
-  'workbench.editors.live.panel.noStep':
-    'No step selected, so this shows the whole workflow. Click a step on the graph to open it.',
-  'workbench.editors.live.panel.stepOf': 'Step {number} of {total}',
   'workbench.editors.live.panel.closeStep': 'Close step and show the workflow',
   'workbench.editors.live.panel.lastRun': 'Last run',
   'workbench.editors.live.panel.stepName': 'Step name',
@@ -275,11 +272,6 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.note.stored': 'Stored · passed over',
   'workbench.editors.live.run.pane.note.sent': 'Sent',
   'workbench.editors.live.run.pane.note.reply': 'Reply',
-  'workbench.editors.live.overview.stepCount': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} step',
-      other: '{count} steps',
-    }),
   'workbench.editors.live.overview.runningNow': 'Running now.',
   'workbench.editors.live.overview.runningAt': 'Running now, at {step}.',
   'workbench.editors.live.overview.passedAll': 'Every step passed.',

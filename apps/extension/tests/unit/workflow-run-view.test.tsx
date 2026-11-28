@@ -425,11 +425,11 @@ describe('a run in the workflow view', () => {
 
     fireEvent.click(screen.getByTestId('wf-step-down-login'));
     expect(order()).toEqual(['wf-run-row-profile', 'wf-run-row-login']);
-    expect(screen.getByTestId('wf-panel').textContent).toContain('2 steps');
 
+    // The step added is the third, and its panel opens on Setup, whose first card names it.
     fireEvent.click(screen.getByTestId('wf-steps-add'));
     fireEvent.click(screen.getByTestId('wf-step-picker-kind-call'));
-    expect(within(screen.getByTestId('wf-panel')).getByText('Step 3 of 3')).toBeTruthy();
+    expect(within(screen.getByTestId('wf-step-2-name-kind')).getByDisplayValue('step3')).toBeTruthy();
   });
 
   it('the captures of the workflow say which step captures each', () => {
@@ -452,7 +452,7 @@ describe('a run in the workflow view', () => {
     const pane = screen.getByTestId('wf-run-product');
     expect(pane.getAttribute('data-step')).toBe('profile');
     expect(await within(pane).findByText(REFUSED)).toBeTruthy();
-    expect(within(screen.getByTestId('wf-panel')).getByText('Step 2 of 2')).toBeTruthy();
+    expect(screen.getByTestId('wf-panel').querySelector('[data-step-card="profile"]')).not.toBeNull();
     expect(screen.queryByTestId('wf-steps')).toBeNull();
 
     fireEvent.click(screen.getByTestId('wf-panel-close'));

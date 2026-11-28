@@ -31,6 +31,7 @@ import type {
   SendWorkflowStep,
   StepGate,
 } from '@openheaders/core/types';
+import StepIdentityCard from '@openheaders/ui/workbench/components/live/StepIdentityCard';
 import type { StepMiniFacts } from '@openheaders/ui/workbench/components/live/StepMiniRow';
 import type { StepMark } from '@openheaders/ui/workbench/components/live/step-mark';
 import WorkflowStepEditor, {
@@ -72,9 +73,9 @@ function numberInput(testId: string): HTMLInputElement | null {
   return el.querySelector('input');
 }
 
-/** What a case may set: the fields' own props, and the two the panel's head takes beside them. */
+/** What a case may set: the fields' own props, and the two the step's first card takes beside them. */
 type StepPanelOverrides = Partial<React.ComponentProps<typeof WorkflowStepEditor>> &
-  Pick<React.ComponentProps<typeof WorkflowStepHeader>, 'sessionAuthoring' | 'onActionChange'>;
+  Partial<Pick<React.ComponentProps<typeof StepIdentityCard>, 'sessionAuthoring' | 'onActionChange'>>;
 
 const IDLE: StepMark = { kind: 'idle', text: '', label: 'Not part of a successful run yet' };
 const INTROSPECT: StepMiniFacts = { id: 'introspect', uid: 'stpintro', mark: IDLE, protocol: 'http' };
@@ -92,20 +93,17 @@ function dependenciesOf(overrides: Partial<StepDependencies> = {}): StepDependen
   };
 }
 
-/** A step as its panel shows it: the head, and under it the step's cards. */
+/** A step as its panel shows it: the head, then its name and its kind, and under them the step's cards. */
 function renderStep(step: DraftKnownStep, propOverrides: StepPanelOverrides = {}) {
   const onChange = vi.fn();
   const dependencies = dependenciesOf();
-  const { sessionAuthoring, onActionChange, ...fieldOverrides } = propOverrides;
+  const { sessionAuthoring, onActionChange = vi.fn(), ...fieldOverrides } = propOverrides;
   render(
     <>
-      <WorkflowStepHeader
+      <WorkflowStepHeader step={step} index={1} totalSteps={2} errors={fieldOverrides.errors ?? []} />
+      <StepIdentityCard
         step={step}
         index={1}
-        totalSteps={2}
-        mark={IDLE}
-        protocol={null}
-        does={{ text: '' }}
         sessionAuthoring={sessionAuthoring}
         errors={fieldOverrides.errors ?? []}
         onChange={onChange}
@@ -364,7 +362,7 @@ describe('WorkflowStepEditor — a call’s sections', () => {
         tab: 'setup',
       },
     );
-    expect(cards()).toEqual(['wf-step-1-connection', 'wf-step-1-description']);
+    expect(cards()).toEqual(['wf-step-1-name-kind', 'wf-step-1-connection', 'wf-step-1-description']);
   });
 
   it('Open request opens the request’s tab, and is off where the step names none', () => {

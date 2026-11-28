@@ -230,6 +230,12 @@ function cardsShown(): string[] {
   );
 }
 
+/** The name the open step's Setup says, the step standing at that place among the workflow's. */
+function stepNameAt(index: number): string | undefined {
+  return screen.getByTestId(`wf-step-${index}-name-kind`).querySelector<HTMLInputElement>('input.oh-wf-step-name')
+    ?.value;
+}
+
 /** The header's Run. */
 function runButton(): HTMLElement {
   return screen.getByTestId('wf-run');
@@ -413,9 +419,10 @@ describe('LiveWorkflowEditor — one view', () => {
     renderEditor();
 
     expect(screen.getByTestId('wf-graph-node-only')).toBeTruthy();
-    expect(screen.getByTestId('wf-panel').textContent).toContain(
-      'No step selected, so this shows the whole workflow. Click a step on the graph to open it.',
-    );
+    // The panel shows the workflow: its cards, and no line that says so.
+    expect(screen.getByTestId('wf-panel').querySelector('[data-step-card]')).toBeNull();
+    expect(screen.getByTestId('wf-steps-add')).toBeTruthy();
+    expect(screen.getByTestId('wf-panel').textContent).not.toContain('No step selected');
     expect(screen.queryByText('Preview')).toBeNull();
     expect(screen.queryByText('Editor')).toBeNull();
   });
@@ -426,7 +433,7 @@ describe('LiveWorkflowEditor — one view', () => {
 
     openStep('only');
     expect(container.querySelector('[data-step-card="only"]')).not.toBeNull();
-    expect(screen.getByTestId('wf-panel').textContent).toContain('Step 1 of 1');
+    expect(stepNameAt(0)).toBe('only');
     expect(screen.getByTestId('wf-graph-node-only').getAttribute('data-selected')).toBe('true');
     expect(screen.queryByRole('switch', { name: /Run independent steps in parallel/i })).toBeNull();
 
@@ -451,7 +458,7 @@ describe('LiveWorkflowEditor — one view', () => {
     addCallStep();
 
     expect(container.querySelector('[data-step-card="step2"]')).not.toBeNull();
-    expect(screen.getByTestId('wf-panel').textContent).toContain('Step 2 of 2');
+    expect(stepNameAt(1)).toBe('step2');
   });
 
   it('Duplicate puts a copy of the open step last and opens it', () => {
@@ -461,7 +468,7 @@ describe('LiveWorkflowEditor — one view', () => {
     fireEvent.click(screen.getByTestId('wf-step-duplicate'));
 
     expect(container.querySelector('[data-step-card="only-copy"]')).not.toBeNull();
-    expect(screen.getByTestId('wf-panel').textContent).toContain('Step 2 of 2');
+    expect(stepNameAt(1)).toBe('only-copy');
     expect(screen.getByTestId('wf-graph-node-only-copy').getAttribute('data-selected')).toBe('true');
   });
 
@@ -530,14 +537,61 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
     `wf-step-${index}-priority`,
   ];
 
-  it('a step opens on Setup, and its head ends in the four tabs', () => {
+  it('a step opens on Setup, and its head is one row: the four tabs, then its copy, its removal and the close', () => {
     renderEditor();
     openStep('only');
 
     const tabs = within(screen.getByTestId('wf-step-tabs')).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual(['Setup', 'Flow', 'Data', 'Last run']);
     expect(openTab()).toBe('setup');
-    expect(screen.getByTestId('wf-step-tabs').parentElement?.lastElementChild).toBe(screen.getByTestId('wf-step-tabs'));
+
+    const head = screen.getByTestId('wf-panel').querySelector('.oh-wf-step-head');
+    const row = screen.getByTestId('wf-step-tabs').parentElement;
+    expect(Array.from(head?.children ?? [])).toEqual([row]);
+    expect(row?.firstElementChild).toBe(screen.getByTestId('wf-step-tabs'));
+    // After the tabs, three buttons that say what they do by name, not by a word in the row.
+    const acts = Array.from(row?.lastElementChild?.querySelectorAll('button') ?? []);
+    expect(acts).toEqual([
+      screen.getByTestId('wf-step-duplicate'),
+      screen.getByTestId('wf-step-delete'),
+      screen.getByTestId('wf-panel-close'),
+    ]);
+    expect(acts.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Duplicate',
+      'Delete',
+      'Close step and show the workflow',
+    ]);
+    expect(head?.textContent).toBe('SetupFlowDataLast run');
+  });
+
+  it('the first card of Setup holds the step’s name and its kind', () => {
+    renderEditor();
+    openStep('only');
+    const card = screen.getByTestId('wf-step-0-name-kind');
+
+    expect(Array.from(card.querySelectorAll('.oh-wf-label')).map((label) => label.textContent)).toEqual([
+      'Step name',
+      'Step kind',
+    ]);
+    expect(stepNameAt(0)).toBe('only');
+    expect(within(card).getByTestId('wf-step-0-action').textContent).toContain('Call');
+    expect(card.querySelector('[data-field-path="steps.0.id"] input')).not.toBeNull();
+  });
+
+  it('a name two steps share marks the field and dots the Setup tab', () => {
+    const { container } = renderEditor();
+    addCallStep();
+    const name = container.querySelector<HTMLInputElement>('input.oh-wf-step-name');
+    if (name === null) throw new Error('the open step has no name field');
+
+    fireEvent.change(name, { target: { value: 'only' } });
+
+    expect(name.className).toContain('ant-input-status-error');
+    expect(screen.getByTestId('wf-step-tab-setup').getAttribute('data-error')).toBe('true');
+    // The dot stays while another tab is open: the name is not in the page then.
+    openStepTab('data');
+    expect(container.querySelector('input.oh-wf-step-name')).toBeNull();
+    expect(screen.getByTestId('wf-step-tab-setup').getAttribute('data-error')).toBe('true');
   });
 
   it('a call’s cards are on their tabs, and only the open tab’s are in the page', () => {
@@ -545,6 +599,7 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
     openStep('only');
 
     expect(cardsShown()).toEqual([
+      'wf-step-0-name-kind',
       'wf-step-0-request',
       'wf-step-0-criteria',
       'wf-step-0-poll',
@@ -559,16 +614,21 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
     openStepTab('last-run');
     expect(cardsShown()).toEqual(['wf-step-last-run']);
     openStepTab('setup');
-    expect(cardsShown()[0]).toBe('wf-step-0-request');
+    expect(cardsShown().slice(0, 2)).toEqual(['wf-step-0-name-kind', 'wf-step-0-request']);
   });
 
   it.each<[string, number, string[], string[]]>([
-    ['probe', 0, ['wf-step-0-connection', 'wf-step-0-description'], ['wf-step-0-uses']],
-    ['ping', 2, ['wf-step-2-send', 'wf-step-2-description'], ['wf-step-2-captures', 'wf-step-2-uses']],
+    ['probe', 0, ['wf-step-0-name-kind', 'wf-step-0-connection', 'wf-step-0-description'], ['wf-step-0-uses']],
+    [
+      'ping',
+      2,
+      ['wf-step-2-name-kind', 'wf-step-2-send', 'wf-step-2-description'],
+      ['wf-step-2-captures', 'wf-step-2-uses'],
+    ],
     [
       'status',
       3,
-      ['wf-step-3-expect', 'wf-step-3-match', 'wf-step-3-description'],
+      ['wf-step-3-name-kind', 'wf-step-3-expect', 'wf-step-3-match', 'wf-step-3-description'],
       ['wf-step-3-captures', 'wf-step-3-uses'],
     ],
   ])('the session step %s has the same four tabs, its own cards on Setup and Data', (stepId, index, setup, data) => {
@@ -661,7 +721,7 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
     // From the graph's "+ Step".
     addCallStep();
     expect(openTab()).toBe('setup');
-    expect(cardsShown()[0]).toBe('wf-step-1-request');
+    expect(cardsShown().slice(0, 2)).toEqual(['wf-step-1-name-kind', 'wf-step-1-request']);
     openStep('only');
     expect(openTab()).toBe('setup');
 
@@ -671,7 +731,7 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
     fireEvent.click(screen.getByTestId('wf-steps-add'));
     fireEvent.click(screen.getByTestId('wf-step-picker-kind-call'));
     expect(openTab()).toBe('setup');
-    expect(cardsShown()[0]).toBe('wf-step-2-request');
+    expect(cardsShown().slice(0, 2)).toEqual(['wf-step-2-name-kind', 'wf-step-2-request']);
   });
 
   it('a tab whose card holds an error wears a dot, the others none', () => {
@@ -1364,7 +1424,7 @@ describe('LiveWorkflowEditor — the step picker', () => {
     expect(rows()).toEqual(['wf-step-picker-kind-call', 'wf-step-picker-request-reqtestfxt']);
     fireEvent.click(screen.getByTestId('wf-step-picker-kind-call'));
 
-    expect(screen.getByTestId('wf-panel').textContent).toContain('Step 2 of 2');
+    expect(stepNameAt(1)).toBe('step2');
   });
 
   it('the canvas menu’s Add step opens the picker where the menu was', () => {
@@ -1569,7 +1629,7 @@ describe('LiveWorkflowEditor — the bar of the selected step', () => {
     expect(screen.getByTestId('wf-graph-node-only-copy').getAttribute('data-selected')).toBe('true');
   });
 
-  it('the menu’s Rename step opens the step’s panel with its name focused and selected, on the tab that was open', () => {
+  it('the menu’s Rename step opens the step’s panel on Setup, where its name is, focused and selected', () => {
     const { container } = renderEditor();
     addCallStep();
     openStepTab('flow');
@@ -1583,7 +1643,7 @@ describe('LiveWorkflowEditor — the bar of the selected step', () => {
     fireEvent.click(screen.getByTestId('wf-graph-menu-rename-step'));
 
     expect(container.querySelector('[data-step-card="only"]')).not.toBeNull();
-    expect(openTab()).toBe('flow');
+    expect(openTab()).toBe('setup');
     expect(document.activeElement).toBe(nameField());
     // The name is "only": all four letters are selected.
     expect([nameField().selectionStart, nameField().selectionEnd]).toEqual([0, 4]);
@@ -2359,8 +2419,9 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     openStep('hangup');
     const cards = Array.from(container.querySelectorAll('[data-step-needs-update]'));
     expect(cards.map((card) => card.getAttribute('data-step-card'))).toEqual(['hangup']);
-    // Its head names it and its raw action; its one card says the sentence.
-    expect(cards[0].textContent).toContain('hangupcloseStep 2 of 2');
+    // Its head names it and its raw action, where a step this build knows has its tabs; its one card says the sentence.
+    expect(cards[0].querySelector('.oh-wf-step-head')?.textContent).toBe('hangupclose');
+    expect(screen.queryByTestId('wf-step-tabs')).toBeNull();
     expect(cards[0].textContent).toContain(STEP_NEEDS_UPDATE);
   });
 

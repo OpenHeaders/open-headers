@@ -147,9 +147,6 @@ export const workbenchLive = {
     '만료 계산의 소스가 생기도록 먼저 워크플로에 캡처를 추가하세요.',
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
-  'workbench.editors.live.panel.noStep':
-    '선택된 단계가 없어 워크플로 전체를 표시합니다. 그래프에서 단계를 클릭하면 열립니다.',
-  'workbench.editors.live.panel.stepOf': '{total}단계 중 {number}단계',
   'workbench.editors.live.panel.closeStep': '단계를 닫고 워크플로 표시',
   'workbench.editors.live.panel.lastRun': '마지막 실행',
   'workbench.editors.live.panel.stepName': '단계 이름',
@@ -277,8 +274,6 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.note.stored': '저장됨 · 건너뜀',
   'workbench.editors.live.run.pane.note.sent': '보냄',
   'workbench.editors.live.run.pane.note.reply': '응답',
-  'workbench.editors.live.overview.stepCount': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '단계 {count}개' }),
   'workbench.editors.live.overview.runningNow': '실행 중입니다.',
   'workbench.editors.live.overview.runningAt': '실행 중입니다({step}).',
   'workbench.editors.live.overview.passedAll': '모든 단계가 통과했습니다.',

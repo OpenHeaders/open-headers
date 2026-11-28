@@ -151,9 +151,6 @@ export const workbenchLive = {
     'Füge dem Workflow zuerst eine Erfassung hinzu, damit die Ablaufrechnung eine Quelle hat.',
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
-  'workbench.editors.live.panel.noStep':
-    'Kein Schritt ausgewählt, daher wird der ganze Workflow gezeigt. Klicke im Graphen auf einen Schritt, um ihn zu öffnen.',
-  'workbench.editors.live.panel.stepOf': 'Schritt {number} von {total}',
   'workbench.editors.live.panel.closeStep': 'Schritt schließen und den Workflow zeigen',
   'workbench.editors.live.panel.lastRun': 'Letzter Lauf',
   'workbench.editors.live.panel.stepName': 'Name des Schritts',
@@ -289,11 +286,6 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.note.stored': 'Gespeichert · übergangen',
   'workbench.editors.live.run.pane.note.sent': 'Gesendet',
   'workbench.editors.live.run.pane.note.reply': 'Antwort',
-  'workbench.editors.live.overview.stepCount': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} Schritt',
-      other: '{count} Schritte',
-    }),
   'workbench.editors.live.overview.runningNow': 'Läuft gerade.',
   'workbench.editors.live.overview.runningAt': 'Läuft gerade, bei {step}.',
   'workbench.editors.live.overview.passedAll': 'Jeder Schritt hat bestanden.',

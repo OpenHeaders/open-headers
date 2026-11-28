@@ -143,9 +143,6 @@ export const workbenchLive = {
     '期限の計算に元となる値が必要です。まずワークフローにキャプチャを追加してください。',
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
-  'workbench.editors.live.panel.noStep':
-    'ステップが選択されていないため、ワークフロー全体を表示しています。グラフのステップをクリックすると開きます。',
-  'workbench.editors.live.panel.stepOf': 'ステップ {number} / {total}',
   'workbench.editors.live.panel.closeStep': 'ステップを閉じてワークフローを表示',
   'workbench.editors.live.panel.lastRun': '前回の実行',
   'workbench.editors.live.panel.stepName': 'ステップ名',
@@ -273,8 +270,6 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.note.stored': '保存済み · 対象外',
   'workbench.editors.live.run.pane.note.sent': '送信済み',
   'workbench.editors.live.run.pane.note.reply': '返信',
-  'workbench.editors.live.overview.stepCount': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '{count} ステップ' }),
   'workbench.editors.live.overview.runningNow': '実行中です。',
   'workbench.editors.live.overview.runningAt': '実行中です（{step}）。',
   'workbench.editors.live.overview.passedAll': 'すべてのステップが成功しました。',

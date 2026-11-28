@@ -4,7 +4,7 @@
  *
  * Awareness publishing inside `LiveWorkflowEditor` rides
  * `data-field-path` ancestor walks (see `shared/awareness/live-paths.ts`). The
- * panel's head and the step's fields wrap four leaves declared by `LIVE_WORKFLOW_FIELD.step`:
+ * step's first card and its fields wrap four leaves declared by `LIVE_WORKFLOW_FIELD.step`:
  * `id`, `requestUid`, `gate`, `captures`. These tests verify the
  * attribute is present at the right leaves and that `readFieldPath`
  * resolves a focusable descendant to the matching path.
@@ -13,8 +13,8 @@
 import type { DraftCallStep } from '@openheaders/core/live';
 import { readFieldPath } from '@openheaders/ui/shared/awareness/field-path';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
+import StepIdentityCard from '@openheaders/ui/workbench/components/live/StepIdentityCard';
 import WorkflowStepEditor from '@openheaders/ui/workbench/components/live/WorkflowStepEditor';
-import WorkflowStepHeader from '@openheaders/ui/workbench/components/live/WorkflowStepHeader';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -38,19 +38,11 @@ function mkStep(overrides: Partial<DraftCallStep> = {}): DraftCallStep {
   return { uid: 'stpauth0', id: 'authenticate', requestUid: 'req-auth', captures: [], ...overrides };
 }
 
-/** A step as its panel shows it: the head, which holds the id, and under it the step's fields. */
+/** A step as its panel shows it: its first card, which holds the id, and under it the step's fields. */
 function renderStep(index: number, step: DraftCallStep) {
   const { container } = render(
     <>
-      <WorkflowStepHeader
-        step={step}
-        index={index}
-        totalSteps={index + 1}
-        mark={{ kind: 'idle', text: '', label: 'Not part of a successful run yet' }}
-        protocol={null}
-        does={{ text: '' }}
-        onChange={vi.fn()}
-      />
+      <StepIdentityCard step={step} index={index} onChange={vi.fn()} onActionChange={vi.fn()} />
       <WorkflowStepEditor
         step={step}
         index={index}

@@ -167,9 +167,6 @@ export const workbenchLive = {
     'Adăugați mai întâi o captură în fluxul de lucru, pentru ca aritmetica expirării să aibă o sursă.',
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
-  'workbench.editors.live.panel.noStep':
-    'Niciun pas selectat, așa că se afișează întregul flux de lucru. Faceți clic pe un pas din graf pentru a-l deschide.',
-  'workbench.editors.live.panel.stepOf': 'Pasul {number} din {total}',
   'workbench.editors.live.panel.closeStep': 'Închide pasul și afișează fluxul de lucru',
   'workbench.editors.live.panel.lastRun': 'Ultima rulare',
   'workbench.editors.live.panel.stepName': 'Numele pasului',
@@ -305,12 +302,6 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.note.stored': 'Stocat · omis',
   'workbench.editors.live.run.pane.note.sent': 'Trimis',
   'workbench.editors.live.run.pane.note.reply': 'Răspuns',
-  'workbench.editors.live.overview.stepCount': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} pas',
-      few: '{count} pași',
-      other: '{count} de pași',
-    }),
   'workbench.editors.live.overview.runningNow': 'În curs.',
   'workbench.editors.live.overview.runningAt': 'În curs, la {step}.',
   'workbench.editors.live.overview.passedAll': 'Toți pașii au reușit.',

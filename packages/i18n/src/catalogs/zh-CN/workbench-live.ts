@@ -137,8 +137,6 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.noCapturesWarning': '先给工作流添加一个捕获，让过期计算有一个来源。',
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
-  'workbench.editors.live.panel.noStep': '未选择步骤，因此显示整个工作流。点击图中的步骤即可打开。',
-  'workbench.editors.live.panel.stepOf': '第 {number} 步，共 {total} 步',
   'workbench.editors.live.panel.closeStep': '关闭步骤并显示工作流',
   'workbench.editors.live.panel.lastRun': '上次运行',
   'workbench.editors.live.panel.stepName': '步骤名称',
@@ -266,8 +264,6 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.note.stored': '已存储 · 已跳过',
   'workbench.editors.live.run.pane.note.sent': '已发送',
   'workbench.editors.live.run.pane.note.reply': '回复',
-  'workbench.editors.live.overview.stepCount': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '{count} 个步骤' }),
   'workbench.editors.live.overview.runningNow': '正在运行。',
   'workbench.editors.live.overview.runningAt': '正在运行，位于 {step}。',
   'workbench.editors.live.overview.passedAll': '所有步骤均已通过。',

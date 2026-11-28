@@ -6,7 +6,7 @@
  *
  * Also where an error of a step is shown: on a field of a card, and so
  * on that card's tab; in the list under the panel's head; or, for the
- * few a field says in its own way, in neither.
+ * few the panel says in its own way, in neither.
  */
 
 import { type DraftStep, isListenStep, type StructuralError, type StructuralIssue } from '@openheaders/core/live';
@@ -24,6 +24,8 @@ export const STEP_TAB_WORD: Record<StepTab, MessageKey> = {
 
 /** The issues a card shows on a field of its own, by the tab the card is on. */
 const TAB_OF_ISSUE: ReadonlyMap<StructuralIssue, StepTab> = new Map<StructuralIssue, StepTab>([
+  // The step's name.
+  ['duplicate-step-id', 'setup'],
   // Request, Success criteria, Poll.
   ['step-request-missing', 'setup'],
   ['criterion-invalid-regex', 'setup'],
@@ -49,12 +51,8 @@ const TAB_OF_ISSUE: ReadonlyMap<StructuralIssue, StepTab> = new Map<StructuralIs
   ['priority-unknown-capture', 'flow'],
 ]);
 
-/** Said by the head's name field, by the step's one sentence, or — a message not picked yet — by nothing. */
-const UNLISTED_ISSUES: ReadonlySet<StructuralIssue> = new Set([
-  'duplicate-step-id',
-  'step-needs-update',
-  'send-without-message',
-]);
+/** Said by the step's one sentence, or — a message not picked yet — by nothing. */
+const UNLISTED_ISSUES: ReadonlySet<StructuralIssue> = new Set(['step-needs-update', 'send-without-message']);
 
 /** The tab whose card shows the error on a field of its own — `null` where no card does. */
 export function tabOfError(error: StructuralError, step: DraftStep): StepTab | null {

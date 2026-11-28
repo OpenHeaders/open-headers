@@ -152,9 +152,6 @@ export const workbenchLive = {
     'Añade primero una captura al workflow para que el cálculo de caducidad tenga una fuente.',
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
-  'workbench.editors.live.panel.noStep':
-    'No hay ningún paso seleccionado, así que se muestra el workflow completo. Haz clic en un paso del grafo para abrirlo.',
-  'workbench.editors.live.panel.stepOf': 'Paso {number} de {total}',
   'workbench.editors.live.panel.closeStep': 'Cerrar el paso y mostrar el workflow',
   'workbench.editors.live.panel.lastRun': 'Última ejecución',
   'workbench.editors.live.panel.stepName': 'Nombre del paso',
@@ -291,12 +288,6 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.note.stored': 'Almacenado · omitido',
   'workbench.editors.live.run.pane.note.sent': 'Enviado',
   'workbench.editors.live.run.pane.note.reply': 'Respuesta',
-  'workbench.editors.live.overview.stepCount': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} paso',
-      many: '{count} pasos',
-      other: '{count} pasos',
-    }),
   'workbench.editors.live.overview.runningNow': 'En ejecución.',
   'workbench.editors.live.overview.runningAt': 'En ejecución, en {step}.',
   'workbench.editors.live.overview.passedAll': 'Todos los pasos fueron correctos.',

@@ -66,8 +66,6 @@ function applyDragged(root: HTMLElement): void {
 }
 
 interface Props {
-  /** The workflow's name, as its tab's header says it. */
-  name: string;
   draft: DraftWorkflow;
   setDraft: (next: DraftWorkflow) => void;
   /** The draft's undo and redo. */
@@ -102,7 +100,6 @@ interface Props {
 }
 
 const WorkflowView: React.FC<Props> = ({
-  name,
   draft,
   setDraft,
   history,
@@ -130,9 +127,10 @@ const WorkflowView: React.FC<Props> = ({
     setStepTab('setup');
     onSelectStep(stepUid);
   };
-  // The step a node's menu asked to rename: its panel opens with its name focused, once.
+  // The step a node's menu asked to rename: its panel opens on Setup, where its name is, with the name focused, once.
   const [renamingStepUid, setRenamingStepUid] = useState<string | null>(null);
   const renameStep = (stepUid: string) => {
+    setStepTab('setup');
     setRenamingStepUid(stepUid);
     onSelectStep(stepUid);
   };
@@ -252,7 +250,6 @@ const WorkflowView: React.FC<Props> = ({
           />
         ) : (
           <WorkflowOverviewPanel
-            name={name}
             draft={draft}
             setDraft={setDraft}
             model={model}

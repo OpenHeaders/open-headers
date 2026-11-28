@@ -3,7 +3,8 @@
  * selected (the workflows redesign, Step panel): the step's head, and
  * under it one scrolling page of cards. The cards are on four tabs of
  * the head (the workflow runs plan, Decisions log, S35) — Setup, Flow
- * and Data hold the step's own fields, Last run what the last run made
+ * and Data hold the step's own fields, Setup's first card its name and
+ * its kind, Last run what the last run made
  * of the step and what it produced in the run this page last saw. Only
  * the open tab's cards are in the page, and the view holds which tab
  * that is from step to step. A step of an action the model does not know
@@ -21,20 +22,15 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
 import { ConfigProvider } from 'antd';
 import type React from 'react';
+import { Fragment } from 'react';
 import { readKeptRunProduct } from '../../data/workflow-run-store';
 import { captureUsesOf } from './capture-uses';
 import { clauseTruthOf, reachOfCacheRow, reachOfRunRow } from './graph-lines';
+import StepIdentityCard from './StepIdentityCard';
 import StepLastRunCard from './StepLastRunCard';
 import type { StepMiniFacts } from './StepMiniRow';
 import StepProductCard from './StepProductCard';
-import {
-  actionOfStep,
-  doesOfStep,
-  markOfStep,
-  protocolOfStep,
-  requestOpenOf,
-  type StepRequestOpeners,
-} from './step-facts';
+import { actionOfStep, markOfStep, protocolOfStep, requestOpenOf, type StepRequestOpeners } from './step-facts';
 import { describeStepLastRun } from './step-last-run';
 import { idleMark } from './step-mark';
 import type { StepTab } from './step-tabs';
@@ -162,24 +158,13 @@ const WorkflowStepPanel: React.FC<Props> = ({
         style={{ fontSize }}
       >
         <WorkflowStepHeader
-          // Keyed by the step: a field mid-edit is never another step's.
-          key={step.uid}
           step={step}
           index={stepIndex}
           totalSteps={draft.steps.length}
-          mark={mark}
-          protocol={protocolOfStep(step, draft.steps, stepRequests)}
-          // A step of an action the model does not know says its one sentence in its card.
-          does={isKnownStep(step) ? doesOfStep(step, draft.steps, stepRequests, t) : { text: '' }}
           readOnly={readOnly}
-          sessionAuthoring={model.sessionAuthoring}
           errors={errors}
           tab={page ?? undefined}
           onTabChange={onTabChange}
-          focusName={focusName}
-          onNameFocused={onNameFocused}
-          onChange={(next) => model.updateStep(stepIndex, next)}
-          onActionChange={(action) => model.changeStepAction(stepIndex, action)}
           onDuplicate={() => {
             const copyUid = model.duplicateStep(stepIndex);
             if (copyUid !== null) onSelectStep(copyUid);
@@ -195,33 +180,46 @@ const WorkflowStepPanel: React.FC<Props> = ({
           <div className="oh-wf-panel-body" data-field-path={LIVE_WORKFLOW_FIELD.steps}>
             {showsRun && <StepLastRunCard lastRun={lastRun} />}
             <ConfigProvider componentDisabled={readOnly}>
-              {/* Keyed by the step: a card's own state — a field mid-edit — is never another step's. */}
+              {/* Keyed by the step, the name's card with the rest: a field mid-edit is never another step's. */}
               {!isKnownStep(step) ? (
                 <UnknownStepCard />
               ) : page !== null && page !== 'last-run' ? (
-                <WorkflowStepEditor
-                  key={step.uid}
-                  step={step}
-                  index={stepIndex}
-                  tab={page}
-                  availableRequests={model.availableRequests}
-                  onChange={(next) => model.updateStep(stepIndex, next)}
-                  steps={draft.steps}
-                  mqttRequests={model.mqttRequests}
-                  sessionRequests={model.sessionRequests}
-                  exposable={!model.holdsSession}
-                  dependencies={dependencies}
-                  // Only a transitive ancestor can be named by a run condition or a priority.
-                  reachableSteps={Array.from(dependencyRow?.reachable ?? []).map((id) => ({ id, label: id }))}
-                  capturesByStepId={model.capturesByStepId}
-                  errors={errors}
-                  clauseTruth={(clauseUid) => clauseTruthOf(reach, clauseUid)}
-                  runState={mark.kind}
-                  captureFacts={captureFacts}
-                  onOpenRequest={
-                    requestOpeners !== undefined ? requestOpenOf(step, stepRequests, requestOpeners) : undefined
-                  }
-                />
+                <Fragment key={step.uid}>
+                  {page === 'setup' && (
+                    <StepIdentityCard
+                      step={step}
+                      index={stepIndex}
+                      sessionAuthoring={model.sessionAuthoring}
+                      errors={errors}
+                      focusName={focusName}
+                      onNameFocused={onNameFocused}
+                      onChange={(next) => model.updateStep(stepIndex, next)}
+                      onActionChange={(next) => model.changeStepAction(stepIndex, next)}
+                    />
+                  )}
+                  <WorkflowStepEditor
+                    step={step}
+                    index={stepIndex}
+                    tab={page}
+                    availableRequests={model.availableRequests}
+                    onChange={(next) => model.updateStep(stepIndex, next)}
+                    steps={draft.steps}
+                    mqttRequests={model.mqttRequests}
+                    sessionRequests={model.sessionRequests}
+                    exposable={!model.holdsSession}
+                    dependencies={dependencies}
+                    // Only a transitive ancestor can be named by a run condition or a priority.
+                    reachableSteps={Array.from(dependencyRow?.reachable ?? []).map((id) => ({ id, label: id }))}
+                    capturesByStepId={model.capturesByStepId}
+                    errors={errors}
+                    clauseTruth={(clauseUid) => clauseTruthOf(reach, clauseUid)}
+                    runState={mark.kind}
+                    captureFacts={captureFacts}
+                    onOpenRequest={
+                      requestOpeners !== undefined ? requestOpenOf(step, stepRequests, requestOpeners) : undefined
+                    }
+                  />
+                </Fragment>
               ) : null}
             </ConfigProvider>
             {/* A run that was refused, a step with nothing to show: neither names a product. */}

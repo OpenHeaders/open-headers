@@ -163,9 +163,6 @@ export const workbenchLive = {
     'Сначала добавьте в рабочий процесс захват, чтобы у расчёта истечения был источник.',
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
-  'workbench.editors.live.panel.noStep':
-    'Шаг не выбран, поэтому показан весь рабочий процесс. Щёлкните шаг на графе, чтобы открыть его.',
-  'workbench.editors.live.panel.stepOf': 'Шаг {number} из {total}',
   'workbench.editors.live.panel.closeStep': 'Закрыть шаг и показать рабочий процесс',
   'workbench.editors.live.panel.lastRun': 'Последний запуск',
   'workbench.editors.live.panel.stepName': 'Имя шага',
@@ -303,13 +300,6 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.note.stored': 'Сохранённое · пропущено',
   'workbench.editors.live.run.pane.note.sent': 'Отправлено',
   'workbench.editors.live.run.pane.note.reply': 'Ответ',
-  'workbench.editors.live.overview.stepCount': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} шаг',
-      few: '{count} шага',
-      many: '{count} шагов',
-      other: '{count} шага',
-    }),
   'workbench.editors.live.overview.runningNow': 'Выполняется.',
   'workbench.editors.live.overview.runningAt': 'Выполняется, шаг {step}.',
   'workbench.editors.live.overview.passedAll': 'Все шаги пройдены.',

@@ -147,9 +147,6 @@ export const workbenchLive = {
     "Ajoutez d'abord une capture au workflow pour que le calcul d'expiration ait une source.",
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
-  'workbench.editors.live.panel.noStep':
-    "Aucune étape sélectionnée : le workflow entier est affiché. Cliquez sur une étape du graphe pour l'ouvrir.",
-  'workbench.editors.live.panel.stepOf': 'Étape {number} sur {total}',
   'workbench.editors.live.panel.closeStep': "Fermer l'étape et afficher le workflow",
   'workbench.editors.live.panel.lastRun': 'Dernière exécution',
   'workbench.editors.live.panel.stepName': "Nom de l'étape",
@@ -286,12 +283,6 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.note.stored': 'Stocké · ignoré',
   'workbench.editors.live.run.pane.note.sent': 'Envoyé',
   'workbench.editors.live.run.pane.note.reply': 'Réponse',
-  'workbench.editors.live.overview.stepCount': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} étape',
-      many: '{count} étapes',
-      other: '{count} étapes',
-    }),
   'workbench.editors.live.overview.runningNow': 'En cours.',
   'workbench.editors.live.overview.runningAt': 'En cours, à {step}.',
   'workbench.editors.live.overview.passedAll': 'Toutes les étapes ont réussi.',
