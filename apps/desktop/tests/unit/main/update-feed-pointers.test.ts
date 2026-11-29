@@ -322,9 +322,26 @@ describe('generate-update-feed', () => {
           },
         },
         stop: false,
-        ramp: 100,
+        ramp: { x64: 0, arm64: 0 },
       });
       expect(existsSync(path.join(out, 'desktop/stable/latest-mac.yml'))).toBe(true);
+    });
+
+    it('closes the ramp a live pointer had raised: a release moves nobody by itself', () => {
+      const { out, run } = stage(
+        'v2026.7.2',
+        { ...STABLE_INPUT, ...STABLE_PACKAGES },
+        {},
+        {
+          publishers: [PUBLISHER],
+          livePointers: [
+            { version: '2026.7.1', tag: 'v2026.7.1', publisher: PUBLISHER, ramp: { x64: 25, arm64: 100 } },
+          ],
+        },
+      );
+      run();
+
+      expect(readJson(path.join(out, 'desktop/stable/windows-package.json')).ramp).toEqual({ x64: 0, arm64: 0 });
     });
 
     it('stages no pointer when the input holds no package', () => {

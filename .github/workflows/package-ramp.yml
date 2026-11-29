@@ -1,0 +1,112 @@
+name: Package Ramp
+
+# Sets how many classic Windows installs move to the Windows package by
+# themselves at an update: one share per arch, 0 to 100, in the Beta
+# channel's package pointer. Every release writes the ramp closed, so
+# nobody moves until this workflow raises it — by hand, for one release.
+# Both shares are typed on every run; both at 0 holds the automatic move
+# and leaves installs, updates and the switch by hand as they are.
+#
+# The rule is `scripts/set-package-ramp.mjs`; this file only fetches the
+# live pointer, applies the rule and puts the result in its place. Only
+# the Beta pointer is written: the Stable channel has no entry here.
+#
+# A run plans by default and changes nothing. Flip `dry_run` off to
+# write the pointer; installs read it within five minutes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      arm64:
+        description: Share of classic installs on ARM64 PCs that move by themselves, 0 to 100
+        type: string
+        required: true
+      x64:
+        description: Share of classic installs on x64 PCs that move by themselves, 0 to 100
+        type: string
+        required: true
+      dry_run:
+        description: Plan only — print the pointer as it would be written, change nothing
+        type: boolean
+        default: true
+
+# Shares the release train's group: a ramp never interleaves with a
+# release's feed uploads, it queues behind them.
+concurrency:
+  group: release-feed
+  cancel-in-progress: false
+
+env:
+  R2_BUCKET: oh-updates
+  POINTER_KEY: desktop/beta/windows-package.json
+  DO_NOT_TRACK: 1
+
+jobs:
+  ramp:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Secrets are not readable in step `if:` expressions.
+      - name: Check credentials
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::error::R2 secrets not configured — the pointer cannot be read or written"
+            exit 1
+          fi
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+      # Read from the bucket, never from the public domain: the edge
+      # serves a pointer for up to five minutes after it moved.
+      - name: Fetch the live pointer
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3api get-object --bucket "$R2_BUCKET" --key "$POINTER_KEY" \
+            --endpoint-url "$ENDPOINT" --region auto live.json >/dev/null
+          cat live.json
+
+      - name: Set the ramp
+        env:
+          INPUT_ARM64: ${{ inputs.arm64 }}
+          INPUT_X64: ${{ inputs.x64 }}
+        run: |
+          node scripts/set-package-ramp.mjs live.json next.json "--arm64=${INPUT_ARM64}" "--x64=${INPUT_X64}"
+          diff -u live.json next.json || true
+
+      - name: Write the pointer
+        if: ${{ !inputs.dry_run }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          # aws-cli ≥ 2.23 defaults to CRC32 request checksums, which
+          # R2's S3 layer rejects.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp next.json "s3://${R2_BUCKET}/${POINTER_KEY}" \
+            --endpoint-url "$ENDPOINT" --region auto \
+            --content-type "application/json" \
+            --cache-control "public, max-age=300, must-revalidate" \
+            --no-progress
+          aws s3api get-object --bucket "$R2_BUCKET" --key "$POINTER_KEY" \
+            --endpoint-url "$ENDPOINT" --region auto written.json >/dev/null
+          cmp next.json written.json
+          echo "the pointer is written; installs read it within five minutes"

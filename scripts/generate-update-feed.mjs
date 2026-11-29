@@ -43,7 +43,10 @@
  * installed package names. So a release whose packages name another
  * publisher than a live pointer does is refused before anything is
  * staged: it would strand every install that pointer serves. A real
- * change of signer is bridged by hand, never by a release.
+ * change of signer is bridged by hand, never by a release. A pointer is
+ * staged with its ramp closed, whatever the live one says: a release
+ * moves no classic install to its package by itself until its own ramp
+ * is raised (`set-package-ramp.mjs`).
  *
  * Usage: node scripts/generate-update-feed.mjs <tag> <download-base-url> <input-dir> <output-dir>
  *          [--live-stable=<versions/stable.json copy>] [--live-beta=<versions/beta.json copy>]
@@ -69,13 +72,13 @@ import {
 } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { closedRamp, PACKAGE_ARCHES } from './lib/package-pointer.mjs';
 import { channelForTag, compareVersions, packageVersion } from './lib/versions.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The pack script's artifact name: `<product>-<version>-<arch>.msix`. */
 const PACKAGE_PRODUCT_NAME = 'OpenHeaders';
-const PACKAGE_ARCHES = ['x64', 'arm64'];
 const PACKAGE_POINTER_NAME = 'windows-package.json';
 
 function fail(message) {
@@ -166,7 +169,7 @@ function windowsPackagePointer(inputDir, tag, base, publisherFiles) {
     if (size === 0) fail(`${nameFor(arch)} is empty`);
     packages[arch] = { url: `${base}/${nameFor(arch)}`, size, sha256: sha256Of(file) };
   }
-  return { version, packageVersion: filledVersion, tag, publisher, packages, stop: false, ramp: 100 };
+  return { version, packageVersion: filledVersion, tag, publisher, packages, stop: false, ramp: closedRamp() };
 }
 
 /** The publisher a live package pointer names; undefined when its channel has no pointer yet (`{}`). */
