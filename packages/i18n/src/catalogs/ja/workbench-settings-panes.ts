@@ -135,6 +135,49 @@ export const workbenchSettingsPanes = {
     '{place} は以前とは別のインストールです。以前のワークスペースはローカルコピーとして保持されます。',
   'workbench.settings.backendPane.connections.identityChanged.dismiss': '閉じる',
 
+  // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.check.silent.title': '{host} からは何も応答がありませんでした。',
+  'workbench.settings.backendPane.signInRow.check.silent.detail':
+    'アドレスと、このデバイスがサーバーのネットワークまたは VPN 上にあることを確認してください。',
+  'workbench.settings.backendPane.signInRow.check.throttled.title':
+    '{host} は現在このデバイスからの要求を拒否しています。',
+  'workbench.settings.backendPane.signInRow.check.throttled.detail': 'しばらくしてからもう一度お試しください。',
+  'workbench.settings.backendPane.signInRow.ending.declined': 'サーバーのページでサインインが拒否されました。',
+  'workbench.settings.backendPane.signInRow.ending.closed': 'ブラウザーでサインインが完了しませんでした。',
+  'workbench.settings.backendPane.signInRow.ending.expired': 'サインイン要求は承認される前に期限切れになりました。',
+  'workbench.settings.backendPane.signInRow.ending.lost': 'サーバーはこのサインイン要求を保持していません。',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.title': '{host} では待機中のサインインが多すぎます。',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.detail': '数分後にもう一度お試しください。',
+  'workbench.settings.backendPane.signInRow.ending.forbidden':
+    '{host} はこのデバイスからのサインイン要求を拒否しました。',
+  'workbench.settings.backendPane.signInRow.ending.error': 'サインインを開始できませんでした。',
+  'workbench.settings.backendPane.signInRow.ending.blocked.title':
+    'サインインしましたが、ライブ接続がブロックされています。',
+  'workbench.settings.backendPane.signInRow.ending.blocked.detail':
+    'サーバーの手前にあるプロキシが WebSocket 接続を通す必要があります。',
+  'workbench.settings.backendPane.signInRow.ending.credentialRefused':
+    'サーバーはこのサインインを受け付けませんでした。',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.extension':
+    'このサーバーはこの拡張機能より新しいバージョンです。',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.desktop':
+    'このサーバーはこのアプリより新しいバージョンです。',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.extension':
+    '拡張機能を更新してからサインインしてください。',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.desktop':
+    'アプリを更新してからサインインしてください。',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.extension':
+    'このサーバーはこの拡張機能より古いバージョンです。',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop':
+    'このサーバーはこのアプリより古いバージョンです。',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
+    '管理者がサーバーを更新してから、サインインしてください。',
+  'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
+    plural(locale, Number(count), {
+      other: `${String(place)} に接続しました。{count} 個のワークスペースを同期しました。`,
+    }),
+  'workbench.settings.backendPane.signInRow.toast.connectedNone':
+    '{place} に接続しました。共有されているワークスペースはまだありません。',
+
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': '{label} に接続中…',
   'workbench.settings.backendPane.enable.connected': '{label} に接続しました。',

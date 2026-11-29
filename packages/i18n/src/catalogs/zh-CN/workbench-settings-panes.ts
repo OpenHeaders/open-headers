@@ -124,6 +124,35 @@ export const workbenchSettingsPanes = {
     '{place} 与之前不是同一个安装——其先前的工作区保留为本地副本。',
   'workbench.settings.backendPane.connections.identityChanged.dismiss': '关闭',
 
+  // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.check.silent.title': '{host} 没有任何响应。',
+  'workbench.settings.backendPane.signInRow.check.silent.detail': '请检查地址，并确认此设备位于服务器的网络或 VPN 中。',
+  'workbench.settings.backendPane.signInRow.check.throttled.title': '{host} 目前拒绝来自此设备的请求。',
+  'workbench.settings.backendPane.signInRow.check.throttled.detail': '请稍后重试。',
+  'workbench.settings.backendPane.signInRow.ending.declined': '登录在服务器页面上被拒绝。',
+  'workbench.settings.backendPane.signInRow.ending.closed': '浏览器中的登录未完成。',
+  'workbench.settings.backendPane.signInRow.ending.expired': '登录请求在获批准前已过期。',
+  'workbench.settings.backendPane.signInRow.ending.lost': '服务器已不再保留此登录请求。',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.title': '{host} 上等待中的登录过多。',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.detail': '请几分钟后重试。',
+  'workbench.settings.backendPane.signInRow.ending.forbidden': '{host} 拒绝了此设备的登录请求。',
+  'workbench.settings.backendPane.signInRow.ending.error': '无法开始登录。',
+  'workbench.settings.backendPane.signInRow.ending.blocked.title': '已登录，但实时连接被阻止。',
+  'workbench.settings.backendPane.signInRow.ending.blocked.detail': '服务器前面的代理必须放行 WebSocket 连接。',
+  'workbench.settings.backendPane.signInRow.ending.credentialRefused': '服务器未接受此次登录。',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.extension': '此服务器比此扩展新。',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.desktop': '此服务器比此应用新。',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.extension': '请先更新扩展，再登录。',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.desktop': '请先更新应用，再登录。',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.extension': '此服务器比此扩展旧。',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': '此服务器比此应用旧。',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.detail': '由其管理员更新服务器后，你再登录。',
+  'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
+    plural(locale, Number(count), {
+      other: `已连接到 ${String(place)}。已同步 {count} 个工作区。`,
+    }),
+  'workbench.settings.backendPane.signInRow.toast.connectedNone': '已连接到 {place}。尚未与你共享任何工作区。',
+
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': '正在连接到 {label}…',
   'workbench.settings.backendPane.enable.connected': '已连接到 {label}。',

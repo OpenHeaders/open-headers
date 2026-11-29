@@ -1,0 +1,535 @@
+/**
+ * The row in progress (`backend-row-in-progress.ts`) — the one
+ * connection being made in "Synced with", held outside the Settings
+ * page. Pins the flow from a typed address to a landed record, each way
+ * a try ends, that nothing is stored before the signed-in dial is
+ * welcomed, that the flow runs with nobody subscribed, and that ending
+ * a row with a sign-in's credential in hand signs it out.
+ */
+
+import { __clearBackendsForTests, getBackends, refreshBackendsFromHostStorage } from '@openheaders/core/backends';
+import {
+  type PairWithCodeResult,
+  registerCapability,
+  type ServerMetaRead,
+  type ServerSignInApi,
+  type ServerSignInPollResult,
+  type ServerSignInStartResult,
+  unregisterCapability,
+} from '@openheaders/core/capabilities';
+import type { ProbeConnectionResult } from '@openheaders/core/identity';
+import { type HostStorage, setHostStorage } from '@openheaders/core/storage';
+import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
+import {
+  __resetRowInProgressForTests,
+  ADDRESS_CHECK_PAUSE_MS,
+  ADDRESS_INVALID_PAUSE_MS,
+  beginRow,
+  cancelRowSignIn,
+  connectRowWithToken,
+  dismissRowLanding,
+  endRow,
+  getRowInProgress,
+  isRowSurfaceMounted,
+  pairRowWithCode,
+  type RowOutcome,
+  reopenRowSignInPage,
+  setRowSurfaceAdopt,
+  setRowSurfaceMounted,
+  setRowText,
+  submitRow,
+  subscribeRowInProgress,
+  subscribeRowOutcomes,
+} from '@openheaders/ui/workbench/settings/components/backend-row-in-progress';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const ADDRESS = 'https://team.openheaders.io';
+const URL_WS = 'wss://team.openheaders.io';
+const LINK = 'https://team.openheaders.io/auth/oauth/verify?user_code=BCDF-GHJK';
+
+let refuseWrites = false;
+
+function createHostStorageFake(): HostStorage {
+  const map = new Map<string, unknown>();
+  return {
+    get: async (spec) => map.get(spec.key) as never,
+    getMany: async (specs) => {
+      const out: Record<string, unknown> = {};
+      for (const [k, spec] of Object.entries(specs)) out[k] = map.get(spec.key);
+      return out as never;
+    },
+    set: async (spec, value) => {
+      if (refuseWrites) throw new Error('no keyring on this host');
+      map.set(spec.key, value);
+    },
+    setMany: async (writes) => {
+      for (const [spec, value] of writes) map.set(spec.key, value);
+    },
+    remove: async (specs) => {
+      const list = Array.isArray(specs) ? specs : [specs];
+      for (const spec of list) map.delete(spec.key);
+    },
+    getValidated: async () => null,
+    getValidatedArray: async () => [],
+    subscribe: () => () => undefined,
+  };
+}
+
+const json = (payload: unknown): ServerMetaRead => ({ answer: 'json', payload });
+const PASSWORD_SERVER: Record<string, ServerMetaRead> = {
+  '/auth/setup/meta': json({ unclaimed: false, requiresCode: false }),
+  '/auth/password/meta': json({ enabled: true }),
+};
+const CODE_ONLY_SERVER: Record<string, ServerMetaRead> = {
+  '/auth/setup/meta': json({ unclaimed: false, requiresCode: false }),
+};
+
+const REDIRECT: ServerSignInStartResult = { ok: true, kind: 'redirect', handle: 'h1', expiresAt: Date.now() + 600_000 };
+const DEVICE: ServerSignInStartResult = {
+  ok: true,
+  kind: 'device',
+  handle: 'h1',
+  userCode: 'BCDF-GHJK',
+  verificationUri: 'https://team.openheaders.io/auth/oauth/verify',
+  verificationUriComplete: LINK,
+  expiresAt: Date.now() + 300_000,
+  intervalSeconds: 5,
+};
+const PENDING: ServerSignInPollResult = { status: 'pending', retryAfterMs: 1_000 };
+const APPROVED: ServerSignInPollResult = { status: 'approved', secret: 'oh_session' };
+
+const WELCOMED: ProbeConnectionResult = {
+  ok: true,
+  latencyMs: 4,
+  protocolVersion: 1,
+  role: 'daemon',
+  agent: 'daemon',
+  orgName: 'Acme',
+  user: { displayName: 'John Doe', email: 'john.doe@openheaders.io' },
+};
+
+interface Rig {
+  meta: Record<string, ServerMetaRead>;
+  start: ReturnType<typeof vi.fn<ServerSignInApi['start']>>;
+  poll: ReturnType<typeof vi.fn<ServerSignInApi['poll']>>;
+  cancel: ReturnType<typeof vi.fn<ServerSignInApi['cancel']>>;
+  signOut: ReturnType<typeof vi.fn<ServerSignInApi['signOut']>>;
+  probe: ReturnType<typeof vi.fn<(url: string, opts: { authToken?: string }) => Promise<ProbeConnectionResult>>>;
+  pair: ReturnType<typeof vi.fn<(input: { url: string; code: string }) => Promise<PairWithCodeResult>>>;
+  open: ReturnType<typeof vi.fn<(url: string) => Promise<{ ok: boolean }>>>;
+  outcomes: RowOutcome[];
+}
+
+function makeRig(): Rig {
+  const rig: Rig = {
+    meta: PASSWORD_SERVER,
+    start: vi.fn(async () => REDIRECT),
+    poll: vi.fn(async () => PENDING),
+    cancel: vi.fn(async () => undefined),
+    signOut: vi.fn(async () => ({ ok: true })),
+    probe: vi.fn(async () => WELCOMED),
+    pair: vi.fn(async (): Promise<PairWithCodeResult> => ({ ok: true, token: 'oh_paired', tokenId: 't1' })),
+    open: vi.fn(async () => ({ ok: true })),
+    outcomes: [],
+  };
+  const api: ServerSignInApi = {
+    start: rig.start,
+    poll: rig.poll,
+    cancel: rig.cancel,
+    signOut: rig.signOut,
+    fetchMeta: async ({ url, path }) =>
+      url === URL_WS ? (rig.meta[path] ?? { answer: 'other', status: 200 }) : { answer: 'none' },
+  };
+  registerCapability('serverSignIn', () => api);
+  registerCapability('backendProbe', rig.probe);
+  registerCapability('pairWithCode', rig.pair);
+  registerCapability('openExternalUrl', rig.open);
+  subscribeRowOutcomes((outcome) => rig.outcomes.push(outcome));
+  return rig;
+}
+
+const row = () => getRowInProgress().row;
+const advance = (ms: number): Promise<void> => vi.advanceTimersByTimeAsync(ms).then(() => undefined);
+
+/** The draft row, the address typed, and the pause that asks it — answered. */
+async function typeAndAnswer(text = ADDRESS): Promise<void> {
+  beginRow();
+  setRowText(text);
+  await advance(ADDRESS_CHECK_PAUSE_MS);
+}
+
+/** Through the sign-in: Enter on the answered address, then the poll that the queue answers. */
+async function signInAndPoll(): Promise<void> {
+  submitRow();
+  await advance(0);
+  await advance(1_000);
+}
+
+let rig: Rig;
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  refuseWrites = false;
+  setCurrentHost('extension');
+  setHostStorage(createHostStorageFake());
+  __clearBackendsForTests();
+  await refreshBackendsFromHostStorage();
+  __resetRowInProgressForTests();
+  setRowSurfaceAdopt(async () => undefined);
+  rig = makeRig();
+});
+
+afterEach(() => {
+  for (const name of ['serverSignIn', 'backendProbe', 'pairWithCode', 'openExternalUrl'] as const) {
+    unregisterCapability(name);
+  }
+  vi.useRealTimers();
+});
+
+describe('the draft row and its address', () => {
+  it('opens on an empty field, and one row at a time', () => {
+    expect(row()).toBeNull();
+    expect(beginRow()).toBe(true);
+    expect(row()).toEqual({ phase: 'typing', text: '', invalid: false });
+    expect(beginRow()).toBe(false);
+  });
+
+  it('asks the address after a pause in the typing, and says what answered', async () => {
+    beginRow();
+    setRowText('https://team.openhead');
+    await advance(ADDRESS_CHECK_PAUSE_MS - 1);
+    setRowText(ADDRESS);
+    await advance(ADDRESS_CHECK_PAUSE_MS - 1);
+    expect(row()).toMatchObject({ phase: 'typing' });
+    await advance(1);
+    expect(row()).toMatchObject({
+      phase: 'answered',
+      check: { kind: 'server', url: URL_WS, method: { kind: 'password' } },
+      ending: null,
+      signedIn: false,
+    });
+  });
+
+  it('says so, after a longer pause, when the text does not read as an address — and asks nobody', async () => {
+    beginRow();
+    setRowText('nope host');
+    await advance(ADDRESS_INVALID_PAUSE_MS);
+    expect(row()).toEqual({ phase: 'typing', text: 'nope host', invalid: true });
+    setRowText('');
+    await advance(ADDRESS_INVALID_PAUSE_MS);
+    expect(row()).toEqual({ phase: 'typing', text: '', invalid: false });
+    expect(rig.start).not.toHaveBeenCalled();
+  });
+
+  it('Enter asks at once, and the sign-in opens when the address answers', async () => {
+    beginRow();
+    setRowText(ADDRESS);
+    submitRow();
+    expect(row()).toEqual({ phase: 'checking', text: ADDRESS, queued: true });
+    await advance(0);
+    expect(rig.start).toHaveBeenCalledWith({ url: URL_WS });
+    expect(row()).toMatchObject({ phase: 'waiting', grant: { kind: 'redirect' } });
+  });
+
+  it('Enter during the look queues the sign-in; a server that takes a code only opens none', async () => {
+    beginRow();
+    setRowText(ADDRESS);
+    await advance(ADDRESS_CHECK_PAUSE_MS - 1);
+    rig.meta = CODE_ONLY_SERVER;
+    submitRow();
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'answered', check: { method: { kind: 'code' } } });
+    expect(rig.start).not.toHaveBeenCalled();
+  });
+
+  it('an answer that is not a server is asked again by the primary', async () => {
+    rig.meta = {};
+    await typeAndAnswer();
+    expect(row()).toMatchObject({ phase: 'answered', check: { kind: 'other' } });
+    rig.meta = PASSWORD_SERVER;
+    submitRow();
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'answered', check: { kind: 'server' } });
+  });
+
+  it('new text stands the old answer down', async () => {
+    await typeAndAnswer();
+    setRowText('https://team.openheaders.io/x');
+    expect(row()).toEqual({ phase: 'typing', text: 'https://team.openheaders.io/x', invalid: false });
+  });
+});
+
+describe('the sign-in', () => {
+  it('lands: the signed-in dial, then the record with its address and credential, enabled', async () => {
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    const pending: Array<string | null> = [];
+    const unsubscribe = subscribeRowInProgress(() => pending.push(getRowInProgress().pendingRecordId));
+    await typeAndAnswer();
+    expect(getBackends()).toEqual([]);
+    await signInAndPoll();
+    unsubscribe();
+
+    expect(rig.probe).toHaveBeenCalledWith(URL_WS, expect.objectContaining({ authToken: 'oh_session' }));
+    const [record] = getBackends();
+    expect(record).toMatchObject({ url: URL_WS, authToken: 'oh_session', enabled: true, label: '' });
+    expect(pending).toContain(record.id);
+    expect(getRowInProgress()).toEqual({
+      row: null,
+      pendingRecordId: null,
+      landings: [{ backendId: record.id, person: 'John Doe', joined: true }],
+    });
+    expect(rig.outcomes).toEqual([
+      { kind: 'landed', landing: { backendId: record.id, person: 'John Doe', joined: true } },
+    ]);
+    expect(rig.signOut).not.toHaveBeenCalled();
+  });
+
+  it('names the person while the workspaces sync', async () => {
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    const people = new Set<string | null>();
+    subscribeRowInProgress(() => {
+      const current = row();
+      if (current?.phase === 'syncing') people.add(current.person);
+    });
+    await typeAndAnswer();
+    await signInAndPoll();
+    expect([...people]).toEqual([null, 'John Doe']);
+  });
+
+  it('keeps polling at the pace the host names, past an answer that did not arrive', async () => {
+    rig.poll
+      .mockResolvedValueOnce(PENDING)
+      .mockResolvedValueOnce({ status: 'offline' })
+      .mockResolvedValueOnce(APPROVED);
+    await typeAndAnswer();
+    await signInAndPoll();
+    expect(rig.poll).toHaveBeenCalledTimes(1);
+    await advance(1_000);
+    expect(rig.poll).toHaveBeenCalledTimes(2);
+    await advance(2_000);
+    expect(rig.poll).toHaveBeenCalledTimes(3);
+    expect(getBackends()).toHaveLength(1);
+  });
+
+  it.each([
+    ['denied', 'declined'],
+    ['abandoned', 'closed'],
+    ['expired', 'expired'],
+    ['unknown', 'lost'],
+  ] as const)(
+    'a %s sign-in ends the try as %s, on the answered address, and stores nothing',
+    async (status, ending) => {
+      rig.poll.mockResolvedValueOnce({ status });
+      await typeAndAnswer();
+      await signInAndPoll();
+      expect(row()).toMatchObject({ phase: 'answered', ending, signedIn: false, check: { kind: 'server' } });
+      expect(rig.outcomes).toEqual([{ kind: 'ended', ending }]);
+      expect(getBackends()).toEqual([]);
+    },
+  );
+
+  it('a start the server refuses ends the try with its reason', async () => {
+    rig.start.mockResolvedValueOnce({ ok: false, reason: 'too-many-pending' });
+    await typeAndAnswer();
+    submitRow();
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'answered', ending: 'too-many-pending' });
+  });
+
+  it('the next try clears the last ending', async () => {
+    rig.poll.mockResolvedValueOnce({ status: 'denied' });
+    await typeAndAnswer();
+    await signInAndPoll();
+    submitRow();
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'waiting' });
+    expect(rig.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('a code grant opens its link, shows the code, and opens the link again when asked', async () => {
+    rig.start.mockResolvedValueOnce(DEVICE);
+    await typeAndAnswer();
+    submitRow();
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'waiting', grant: { kind: 'device', code: 'BCDF-GHJK', link: LINK } });
+    expect(rig.open).toHaveBeenCalledWith(LINK);
+    reopenRowSignInPage();
+    expect(rig.open).toHaveBeenCalledTimes(2);
+    expect(rig.start).toHaveBeenCalledTimes(1);
+    expect(rig.poll).not.toHaveBeenCalled();
+    await advance(5_000);
+    expect(rig.poll).toHaveBeenCalledTimes(1);
+  });
+
+  it('a browser window cannot be reopened: that leg is forgotten and a fresh one started', async () => {
+    await typeAndAnswer();
+    submitRow();
+    await advance(0);
+    rig.start.mockResolvedValueOnce({ ...REDIRECT, handle: 'h2' });
+    reopenRowSignInPage();
+    await advance(0);
+    expect(rig.cancel).toHaveBeenCalledWith({ handle: 'h1' });
+    expect(rig.start).toHaveBeenCalledTimes(2);
+    expect(row()).toMatchObject({ phase: 'waiting' });
+  });
+
+  it('Cancel forgets the handle and a late verdict is never read', async () => {
+    let answer: (result: ServerSignInPollResult) => void = () => undefined;
+    rig.poll.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await typeAndAnswer();
+    await signInAndPoll();
+    cancelRowSignIn();
+    expect(rig.cancel).toHaveBeenCalledWith({ handle: 'h1' });
+    expect(row()).toMatchObject({ phase: 'answered', ending: null });
+    answer(APPROVED);
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'answered' });
+    expect(getBackends()).toEqual([]);
+  });
+});
+
+describe('leaving the page mid-wait', () => {
+  it('the flow lands with nobody subscribed, and the landing is there on return', async () => {
+    rig.poll.mockResolvedValueOnce(PENDING).mockResolvedValueOnce(APPROVED);
+    const unsubscribe = subscribeRowInProgress(() => undefined);
+    setRowSurfaceMounted(true);
+    await typeAndAnswer();
+    await signInAndPoll();
+    unsubscribe();
+    setRowSurfaceMounted(false);
+    expect(isRowSurfaceMounted()).toBe(false);
+    expect(row()).toMatchObject({ phase: 'waiting' });
+
+    await advance(1_000);
+    const [record] = getBackends();
+    expect(record.enabled).toBe(true);
+    expect(getRowInProgress().landings).toEqual([{ backendId: record.id, person: 'John Doe', joined: true }]);
+    dismissRowLanding(record.id);
+    expect(getRowInProgress().landings).toEqual([]);
+  });
+});
+
+describe('the credential in hand', () => {
+  it('a blocked live connection keeps the sign-in: nothing stored, and the primary connects again without one', async () => {
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'open-failed' });
+    await typeAndAnswer();
+    await signInAndPoll();
+    expect(row()).toMatchObject({ phase: 'answered', ending: 'blocked', signedIn: true });
+    expect(getBackends()).toEqual([]);
+    expect(rig.outcomes).toEqual([{ kind: 'ended', ending: 'blocked' }]);
+
+    submitRow();
+    await advance(0);
+    expect(rig.start).toHaveBeenCalledTimes(1);
+    expect(getBackends()).toHaveLength(1);
+    expect(row()).toBeNull();
+  });
+
+  it("ending the row signs the sign-in's session out on the server", async () => {
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'timeout' });
+    await typeAndAnswer();
+    await signInAndPoll();
+    endRow();
+    expect(rig.signOut).toHaveBeenCalledWith({ url: URL_WS, token: 'oh_session' });
+    expect(row()).toBeNull();
+    expect(getBackends()).toEqual([]);
+  });
+
+  it('retyping the address with a session in hand signs it out too', async () => {
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'timeout' });
+    await typeAndAnswer();
+    await signInAndPoll();
+    setRowText('https://other.openheaders.io');
+    expect(rig.signOut).toHaveBeenCalledWith({ url: URL_WS, token: 'oh_session' });
+  });
+
+  it('a session the server no longer welcomes is dropped, with the reason', async () => {
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'handshake-rejected', rejectReason: 'auth-required' });
+    await typeAndAnswer();
+    await signInAndPoll();
+    expect(row()).toMatchObject({ phase: 'answered', ending: 'credential-refused', signedIn: false });
+  });
+
+  it('a host that cannot store the record says so and keeps nothing', async () => {
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    refuseWrites = true;
+    await typeAndAnswer();
+    await signInAndPoll();
+    expect(row()).toMatchObject({ phase: 'answered', ending: 'not-stored', signedIn: true });
+    expect(getRowInProgress().pendingRecordId).toBeNull();
+    expect(getBackends()).toEqual([]);
+  });
+
+  it('ending the row while waiting forgets the handle; a row that is syncing cannot be ended', async () => {
+    await typeAndAnswer();
+    submitRow();
+    await advance(0);
+    endRow();
+    expect(rig.cancel).toHaveBeenCalledWith({ handle: 'h1' });
+    expect(row()).toBeNull();
+    expect(rig.signOut).not.toHaveBeenCalled();
+
+    let welcome: (result: ProbeConnectionResult) => void = () => undefined;
+    rig.probe.mockReturnValueOnce(new Promise((resolve) => (welcome = resolve)));
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    await typeAndAnswer();
+    await signInAndPoll();
+    expect(row()).toMatchObject({ phase: 'syncing' });
+    endRow();
+    expect(row()).toMatchObject({ phase: 'syncing' });
+    welcome(WELCOMED);
+    await advance(0);
+    expect(getBackends()).toHaveLength(1);
+  });
+});
+
+describe('a pairing code or a token', () => {
+  beforeEach(() => {
+    rig.meta = CODE_ONLY_SERVER;
+  });
+
+  it('a code is exchanged at the address and connects with the token it mints', async () => {
+    await typeAndAnswer();
+    await pairRowWithCode('123456');
+    await advance(0);
+    expect(rig.pair).toHaveBeenCalledWith({ url: URL_WS, code: '123456' });
+    expect(getBackends()[0]).toMatchObject({ url: URL_WS, authToken: 'oh_paired', enabled: true });
+    expect(row()).toBeNull();
+  });
+
+  it('a refused code says why and keeps the row', async () => {
+    rig.pair.mockResolvedValueOnce({ ok: false, reason: 'expired' });
+    await typeAndAnswer();
+    await pairRowWithCode('000000');
+    expect(row()).toMatchObject({ phase: 'answered', credentialRefusal: 'expired', pairing: false, signedIn: false });
+    expect(getBackends()).toEqual([]);
+  });
+
+  it('a pasted token connects; one the server refuses is said under the field, and nothing is signed out', async () => {
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'handshake-rejected', rejectReason: 'auth-required' });
+    await typeAndAnswer();
+    connectRowWithToken('  oh_wrong  ');
+    await advance(0);
+    expect(rig.probe).toHaveBeenCalledWith(URL_WS, expect.objectContaining({ authToken: 'oh_wrong' }));
+    expect(row()).toMatchObject({ phase: 'answered', credentialRefusal: 'token', ending: null, signedIn: false });
+
+    connectRowWithToken('oh_right');
+    await advance(0);
+    expect(getBackends()[0]).toMatchObject({ authToken: 'oh_right', enabled: true });
+    expect(rig.signOut).not.toHaveBeenCalled();
+  });
+
+  it("ending the row with a paired token in hand leaves the server's ledger alone", async () => {
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'open-failed' });
+    await typeAndAnswer();
+    await pairRowWithCode('123456');
+    await advance(0);
+    expect(row()).toMatchObject({ ending: 'blocked', signedIn: true });
+    endRow();
+    expect(rig.signOut).not.toHaveBeenCalled();
+  });
+});

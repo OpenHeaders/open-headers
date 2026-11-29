@@ -6,6 +6,7 @@
  * SettingRow → CodeField → CodeEditor, Monaco — into their bundle.
  */
 
+export { default as BackendRowOutcomeToast } from './components/BackendRowOutcomeToast';
 export { default as SettingsModal } from './components/SettingsModal';
 export { default as SettingsShell } from './components/SettingsShell';
 export { default as SettingsTab } from './components/SettingsTab';

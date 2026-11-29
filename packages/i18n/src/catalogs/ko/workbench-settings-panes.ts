@@ -140,6 +140,43 @@ export const workbenchSettingsPanes = {
     '{place} 위치는 이전과 다른 설치입니다. 이전 워크스페이스는 로컬 사본으로 유지됩니다.',
   'workbench.settings.backendPane.connections.identityChanged.dismiss': '닫기',
 
+  // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.check.silent.title': '{host} 호스트에서 아무 응답이 없습니다.',
+  'workbench.settings.backendPane.signInRow.check.silent.detail':
+    '주소를 확인하고, 이 기기가 서버의 네트워크나 VPN 네트워크에 있는지 확인하세요.',
+  'workbench.settings.backendPane.signInRow.check.throttled.title':
+    '{host} 호스트가 현재 이 기기의 요청을 거부하고 있습니다.',
+  'workbench.settings.backendPane.signInRow.check.throttled.detail': '나중에 다시 시도하세요.',
+  'workbench.settings.backendPane.signInRow.ending.declined': '서버 페이지에서 로그인이 거부되었습니다.',
+  'workbench.settings.backendPane.signInRow.ending.closed': '브라우저에서 로그인이 완료되지 않았습니다.',
+  'workbench.settings.backendPane.signInRow.ending.expired': '로그인 요청이 승인되기 전에 만료되었습니다.',
+  'workbench.settings.backendPane.signInRow.ending.lost': '서버가 이 로그인 요청을 더 이상 보유하지 않습니다.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.title':
+    '{host} 호스트에 대기 중인 로그인이 너무 많습니다.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.detail': '몇 분 후에 다시 시도하세요.',
+  'workbench.settings.backendPane.signInRow.ending.forbidden': '{host} 호스트가 이 기기의 로그인 요청을 거부했습니다.',
+  'workbench.settings.backendPane.signInRow.ending.error': '로그인을 시작할 수 없습니다.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.title': '로그인했지만 실시간 연결이 차단되었습니다.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.detail':
+    '서버 앞의 프록시가 WebSocket 연결을 통과시켜야 합니다.',
+  'workbench.settings.backendPane.signInRow.ending.credentialRefused': '서버가 이 로그인을 받아들이지 않았습니다.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.extension':
+    '이 서버가 이 확장 프로그램보다 최신 버전입니다.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.desktop': '이 서버가 이 앱보다 최신 버전입니다.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.extension':
+    '확장 프로그램을 업데이트한 다음 로그인하세요.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.desktop': '앱을 업데이트한 다음 로그인하세요.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.extension':
+    '이 서버가 이 확장 프로그램보다 오래된 버전입니다.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': '이 서버가 이 앱보다 오래된 버전입니다.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.detail': '관리자가 서버를 업데이트한 다음 로그인하세요.',
+  'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
+    plural(locale, Number(count), {
+      other: `${String(place)}에 연결했습니다. 워크스페이스 {count}개를 동기화했습니다.`,
+    }),
+  'workbench.settings.backendPane.signInRow.toast.connectedNone':
+    '{place}에 연결했습니다. 아직 공유된 워크스페이스가 없습니다.',
+
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': '{label}에 연결하는 중…',
   'workbench.settings.backendPane.enable.connected': '{label}에 연결했습니다.',

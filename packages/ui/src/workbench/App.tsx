@@ -164,7 +164,7 @@ import { EnvSwitcherProvider } from './services/env-switcher';
 import { ConnectionProvider } from './settings/ConnectionContext';
 import { saveDiagnosticsBundle } from './settings/diagnostics-bundle';
 import { get as getSetting } from './settings/store';
-import { SettingsModal } from './settings/ui';
+import { BackendRowOutcomeToast, SettingsModal } from './settings/ui';
 import { openReportIssueDialog, ReportIssueDialog } from './support';
 import { noteToolWindowFeatureUsed } from './feature-usage';
 import { getFocusedDock } from './stores/focus-region-store';
@@ -1910,6 +1910,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
             onOpenWhatsNew={openWhatsNew}
           />
           <DownloadFeedbackToast />
+          <BackendRowOutcomeToast />
           <UpdateDialog onConfigureUpdates={() => openSettings({ categoryId: 'updates' })} />
           <ReportIssueDialog />
 

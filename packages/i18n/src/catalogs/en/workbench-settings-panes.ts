@@ -117,6 +117,43 @@ export const workbenchSettingsPanes = {
     '{place} is a different installation than before — its earlier workspaces are kept as local copies.',
   'workbench.settings.backendPane.connections.identityChanged.dismiss': 'Dismiss',
 
+  // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.check.silent.title': 'Nothing answered at {host}.',
+  'workbench.settings.backendPane.signInRow.check.silent.detail':
+    "Check the address, and that this device is on the server's network or VPN.",
+  'workbench.settings.backendPane.signInRow.check.throttled.title':
+    '{host} is refusing requests from this device for now.',
+  'workbench.settings.backendPane.signInRow.check.throttled.detail': 'Try again later.',
+  'workbench.settings.backendPane.signInRow.ending.declined': "The sign-in was declined on the server's page.",
+  'workbench.settings.backendPane.signInRow.ending.closed': 'The sign-in did not finish in the browser.',
+  'workbench.settings.backendPane.signInRow.ending.expired': 'The sign-in request expired before it was approved.',
+  'workbench.settings.backendPane.signInRow.ending.lost': 'The server no longer holds this sign-in request.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.title': '{host} has too many sign-ins waiting.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.detail': 'Try again in a few minutes.',
+  'workbench.settings.backendPane.signInRow.ending.forbidden': '{host} refused the sign-in request from this device.',
+  'workbench.settings.backendPane.signInRow.ending.error': 'The sign-in could not be started.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.title': 'Signed in, but the live connection is blocked.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.detail':
+    'A proxy in front of the server must let WebSocket connections through.',
+  'workbench.settings.backendPane.signInRow.ending.credentialRefused': 'The server did not accept this sign-in.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.extension':
+    'This server is newer than this extension.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.desktop': 'This server is newer than this app.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.extension': 'Update the extension, then sign in.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.desktop': 'Update the app, then sign in.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.extension':
+    'This server is older than this extension.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': 'This server is older than this app.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
+    'Its administrator updates it, then you sign in.',
+  'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
+    plural(locale, Number(count), {
+      one: `Connected to ${String(place)}. {count} workspace synced.`,
+      other: `Connected to ${String(place)}. {count} workspaces synced.`,
+    }),
+  'workbench.settings.backendPane.signInRow.toast.connectedNone':
+    'Connected to {place}. No workspaces are shared with you yet.',
+
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Connecting to {label}…',
   'workbench.settings.backendPane.enable.connected': 'Connected to {label}.',

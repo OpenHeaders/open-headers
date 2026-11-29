@@ -164,6 +164,51 @@ export const workbenchSettingsPanes = {
     'Locul {place} este o altă instalare decât înainte — spațiile de lucru anterioare sunt păstrate drept copii locale.',
   'workbench.settings.backendPane.connections.identityChanged.dismiss': 'Închidere',
 
+  // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.check.silent.title': 'Nimic nu a răspuns la {host}.',
+  'workbench.settings.backendPane.signInRow.check.silent.detail':
+    'Verificați adresa și dacă acest dispozitiv se află în rețeaua serverului sau în rețeaua sa VPN.',
+  'workbench.settings.backendPane.signInRow.check.throttled.title':
+    'Gazda {host} refuză deocamdată cererile de la acest dispozitiv.',
+  'workbench.settings.backendPane.signInRow.check.throttled.detail': 'Reîncercați mai târziu.',
+  'workbench.settings.backendPane.signInRow.ending.declined': 'Conectarea a fost refuzată pe pagina serverului.',
+  'workbench.settings.backendPane.signInRow.ending.closed': 'Conectarea nu s-a finalizat în browser.',
+  'workbench.settings.backendPane.signInRow.ending.expired': 'Cererea de conectare a expirat înainte de a fi aprobată.',
+  'workbench.settings.backendPane.signInRow.ending.lost': 'Serverul nu mai păstrează această cerere de conectare.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.title':
+    'Gazda {host} are prea multe conectări în așteptare.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.detail': 'Reîncercați peste câteva minute.',
+  'workbench.settings.backendPane.signInRow.ending.forbidden':
+    'Gazda {host} a refuzat cererea de conectare a acestui dispozitiv.',
+  'workbench.settings.backendPane.signInRow.ending.error': 'Conectarea nu a putut fi pornită.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.title':
+    'Conectat, dar conexiunea în timp real este blocată.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.detail':
+    'Un proxy aflat în fața serverului trebuie să lase să treacă conexiunile WebSocket.',
+  'workbench.settings.backendPane.signInRow.ending.credentialRefused': 'Serverul nu a acceptat această conectare.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.extension':
+    'Acest server este mai nou decât această extensie.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.desktop':
+    'Acest server este mai nou decât această aplicație.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.extension':
+    'Actualizați extensia, apoi conectați-vă.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.desktop':
+    'Actualizați aplicația, apoi conectați-vă.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.extension':
+    'Acest server este mai vechi decât această extensie.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop':
+    'Acest server este mai vechi decât această aplicație.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
+    'Administratorul său îl actualizează, apoi vă conectați.',
+  'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
+    plural(locale, Number(count), {
+      one: `Conectat la ${String(place)}. {count} spațiu de lucru sincronizat.`,
+      few: `Conectat la ${String(place)}. {count} spații de lucru sincronizate.`,
+      other: `Conectat la ${String(place)}. {count} de spații de lucru sincronizate.`,
+    }),
+  'workbench.settings.backendPane.signInRow.toast.connectedNone':
+    'Conectat la {place}. Niciun spațiu de lucru nu este încă partajat cu dvs.',
+
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Se conectează la {label}…',
   'workbench.settings.backendPane.enable.connected': 'Conectat la {label}.',

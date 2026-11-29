@@ -146,6 +146,46 @@ export const workbenchSettingsPanes = {
     'Место {place} — другая установка, чем раньше — его прежние рабочие пространства сохранены как локальные копии.',
   'workbench.settings.backendPane.connections.identityChanged.dismiss': 'Скрыть',
 
+  // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.check.silent.title': 'По адресу {host} ничего не ответило.',
+  'workbench.settings.backendPane.signInRow.check.silent.detail':
+    'Проверьте адрес и то, что это устройство находится в сети сервера или в его сети VPN.',
+  'workbench.settings.backendPane.signInRow.check.throttled.title':
+    'Хост {host} пока отклоняет запросы с этого устройства.',
+  'workbench.settings.backendPane.signInRow.check.throttled.detail': 'Повторите позже.',
+  'workbench.settings.backendPane.signInRow.ending.declined': 'Вход отклонён на странице сервера.',
+  'workbench.settings.backendPane.signInRow.ending.closed': 'Вход в браузере не был завершён.',
+  'workbench.settings.backendPane.signInRow.ending.expired': 'Запрос на вход истёк до подтверждения.',
+  'workbench.settings.backendPane.signInRow.ending.lost': 'Сервер больше не хранит этот запрос на вход.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.title':
+    'На хосте {host} слишком много ожидающих входов.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.detail': 'Повторите через несколько минут.',
+  'workbench.settings.backendPane.signInRow.ending.forbidden':
+    'Хост {host} отклонил запрос на вход с этого устройства.',
+  'workbench.settings.backendPane.signInRow.ending.error': 'Не удалось начать вход.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.title':
+    'Вход выполнен, но постоянное соединение заблокировано.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.detail':
+    'Прокси перед сервером должен пропускать соединения WebSocket.',
+  'workbench.settings.backendPane.signInRow.ending.credentialRefused': 'Сервер не принял этот вход.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.extension': 'Этот сервер новее этого расширения.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.desktop': 'Этот сервер новее этого приложения.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.extension': 'Обновите расширение, затем войдите.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.desktop': 'Обновите приложение, затем войдите.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.extension': 'Этот сервер старее этого расширения.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': 'Этот сервер старее этого приложения.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
+    'Администратор обновляет сервер, затем вы входите.',
+  'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
+    plural(locale, Number(count), {
+      one: `Подключено к ${String(place)}. Синхронизировано {count} рабочее пространство.`,
+      few: `Подключено к ${String(place)}. Синхронизировано {count} рабочих пространства.`,
+      many: `Подключено к ${String(place)}. Синхронизировано {count} рабочих пространств.`,
+      other: `Подключено к ${String(place)}. Синхронизировано {count} рабочих пространств.`,
+    }),
+  'workbench.settings.backendPane.signInRow.toast.connectedNone':
+    'Подключено к {place}. С вами пока не поделились ни одним рабочим пространством.',
+
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Подключение к {label}…',
   'workbench.settings.backendPane.enable.connected': 'Подключено к {label}.',

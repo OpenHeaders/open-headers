@@ -149,6 +149,49 @@ export const workbenchSettingsPanes = {
     '{place} ist eine andere Installation als zuvor — die früheren Arbeitsbereiche bleiben als lokale Kopien erhalten.',
   'workbench.settings.backendPane.connections.identityChanged.dismiss': 'Ausblenden',
 
+  // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.check.silent.title': 'Unter {host} hat nichts geantwortet.',
+  'workbench.settings.backendPane.signInRow.check.silent.detail':
+    'Prüfe die Adresse und ob dieses Gerät im Netzwerk oder VPN des Servers ist.',
+  'workbench.settings.backendPane.signInRow.check.throttled.title':
+    '{host} weist Anfragen von diesem Gerät derzeit ab.',
+  'workbench.settings.backendPane.signInRow.check.throttled.detail': 'Versuche es später erneut.',
+  'workbench.settings.backendPane.signInRow.ending.declined':
+    'Die Anmeldung wurde auf der Seite des Servers abgelehnt.',
+  'workbench.settings.backendPane.signInRow.ending.closed': 'Die Anmeldung wurde im Browser nicht abgeschlossen.',
+  'workbench.settings.backendPane.signInRow.ending.expired':
+    'Die Anmeldeanfrage ist abgelaufen, bevor sie bestätigt wurde.',
+  'workbench.settings.backendPane.signInRow.ending.lost': 'Der Server kennt diese Anmeldeanfrage nicht mehr.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.title': 'Bei {host} warten zu viele Anmeldungen.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.detail': 'Versuche es in ein paar Minuten erneut.',
+  'workbench.settings.backendPane.signInRow.ending.forbidden': '{host} hat die Anmeldeanfrage dieses Geräts abgelehnt.',
+  'workbench.settings.backendPane.signInRow.ending.error': 'Die Anmeldung konnte nicht gestartet werden.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.title':
+    'Angemeldet, aber die Live-Verbindung ist blockiert.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.detail':
+    'Ein Proxy vor dem Server muss WebSocket-Verbindungen durchlassen.',
+  'workbench.settings.backendPane.signInRow.ending.credentialRefused':
+    'Der Server hat diese Anmeldung nicht angenommen.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.extension':
+    'Dieser Server ist neuer als diese Erweiterung.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.desktop': 'Dieser Server ist neuer als diese App.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.extension':
+    'Aktualisiere die Erweiterung und melde dich dann an.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.desktop':
+    'Aktualisiere die App und melde dich dann an.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.extension':
+    'Dieser Server ist älter als diese Erweiterung.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': 'Dieser Server ist älter als diese App.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
+    'Sein Administrator aktualisiert ihn, dann meldest du dich an.',
+  'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
+    plural(locale, Number(count), {
+      one: `Mit ${String(place)} verbunden. {count} Arbeitsbereich synchronisiert.`,
+      other: `Mit ${String(place)} verbunden. {count} Arbeitsbereiche synchronisiert.`,
+    }),
+  'workbench.settings.backendPane.signInRow.toast.connectedNone':
+    'Mit {place} verbunden. Mit dir sind noch keine Arbeitsbereiche geteilt.',
+
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Verbinden mit {label}…',
   'workbench.settings.backendPane.enable.connected': 'Mit {label} verbunden.',

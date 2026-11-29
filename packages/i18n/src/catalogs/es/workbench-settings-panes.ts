@@ -145,6 +145,54 @@ export const workbenchSettingsPanes = {
     '{place} es una instalación distinta a la anterior — sus espacios de trabajo anteriores se conservan como copias locales.',
   'workbench.settings.backendPane.connections.identityChanged.dismiss': 'Descartar',
 
+  // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.check.silent.title': 'Nada respondió en {host}.',
+  'workbench.settings.backendPane.signInRow.check.silent.detail':
+    'Comprueba la dirección y que este dispositivo esté en la red o la VPN del servidor.',
+  'workbench.settings.backendPane.signInRow.check.throttled.title':
+    '{host} rechaza por ahora las solicitudes de este dispositivo.',
+  'workbench.settings.backendPane.signInRow.check.throttled.detail': 'Inténtalo más tarde.',
+  'workbench.settings.backendPane.signInRow.ending.declined':
+    'El inicio de sesión se denegó en la página del servidor.',
+  'workbench.settings.backendPane.signInRow.ending.closed': 'El inicio de sesión no se completó en el navegador.',
+  'workbench.settings.backendPane.signInRow.ending.expired':
+    'La solicitud de inicio de sesión caducó antes de aprobarse.',
+  'workbench.settings.backendPane.signInRow.ending.lost':
+    'El servidor ya no conserva esta solicitud de inicio de sesión.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.title':
+    '{host} tiene demasiados inicios de sesión en espera.',
+  'workbench.settings.backendPane.signInRow.ending.tooManyPending.detail': 'Inténtalo de nuevo en unos minutos.',
+  'workbench.settings.backendPane.signInRow.ending.forbidden':
+    '{host} rechazó la solicitud de inicio de sesión de este dispositivo.',
+  'workbench.settings.backendPane.signInRow.ending.error': 'No se pudo iniciar la sesión.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.title':
+    'Sesión iniciada, pero la conexión en directo está bloqueada.',
+  'workbench.settings.backendPane.signInRow.ending.blocked.detail':
+    'Un proxy delante del servidor debe dejar pasar las conexiones WebSocket.',
+  'workbench.settings.backendPane.signInRow.ending.credentialRefused': 'El servidor no aceptó este inicio de sesión.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.extension':
+    'Este servidor es más reciente que esta extensión.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.title.desktop':
+    'Este servidor es más reciente que esta aplicación.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.extension':
+    'Actualiza la extensión y luego inicia sesión.',
+  'workbench.settings.backendPane.signInRow.ending.serverNewer.detail.desktop':
+    'Actualiza la aplicación y luego inicia sesión.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.extension':
+    'Este servidor es más antiguo que esta extensión.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop':
+    'Este servidor es más antiguo que esta aplicación.',
+  'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
+    'Su administrador lo actualiza y luego inicias sesión.',
+  'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
+    plural(locale, Number(count), {
+      one: `Conectado a ${String(place)}. {count} espacio de trabajo sincronizado.`,
+      many: `Conectado a ${String(place)}. {count} espacios de trabajo sincronizados.`,
+      other: `Conectado a ${String(place)}. {count} espacios de trabajo sincronizados.`,
+    }),
+  'workbench.settings.backendPane.signInRow.toast.connectedNone':
+    'Conectado a {place}. Aún no se ha compartido contigo ningún espacio de trabajo.',
+
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Conectando con {label}…',
   'workbench.settings.backendPane.enable.connected': 'Conectado a {label}.',
