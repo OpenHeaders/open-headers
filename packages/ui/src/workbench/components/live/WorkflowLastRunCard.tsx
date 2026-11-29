@@ -55,7 +55,10 @@ const WorkflowLastRunCard: React.FC<{ run: ShownWorkflowRun | null }> = ({ run }
   const environment = environmentName(record.environmentId);
   const figures: Figure[] = [
     { key: 'passed', label: t('workbench.editors.live.run.verdict.passed'), value: String(totals.passed) },
-    { key: 'failed', label: t('workbench.editors.live.run.verdict.failed'), value: String(totals.failed) },
+    // A stopped run holds no failed step: its Stopped figure stands where Failed would.
+    ...(verdict !== 'stopped'
+      ? [{ key: 'failed', label: t('workbench.editors.live.run.verdict.failed'), value: String(totals.failed) }]
+      : []),
     ...(totals.skipped > 0
       ? [{ key: 'skipped', label: t('workbench.editors.live.run.row.skipped'), value: String(totals.skipped) }]
       : []),

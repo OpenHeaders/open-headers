@@ -180,6 +180,8 @@ describe('where the host stops a run', () => {
 
     expect(stop.textContent).toBe('Stop');
     expect(stop.querySelector('.oh-wf-held-label--stop')?.getAttribute('data-other')).toBe('Run');
-    expect(stop.querySelector('[aria-hidden="true"]')?.getAttribute('style')).toContain('border-radius: 2px');
+    const face = stop.querySelector('.oh-wf-held-label--stop > .oh-wf-stop-face');
+    expect(face?.firstElementChild?.className).toBe('oh-wf-stop-square');
+    expect(face?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
   });
 });

@@ -461,6 +461,7 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
           />
         ) : (
           <Button
+            type="primary"
             size="small"
             icon={<CaretRightOutlined />}
             data-testid="wf-status-run"

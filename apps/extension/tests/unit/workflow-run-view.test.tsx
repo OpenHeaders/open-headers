@@ -442,7 +442,7 @@ describe('a run in the workflow view', () => {
     expect(lastRun.textContent).toContain('The run was stopped at profile.');
     expect(lastRun.textContent).toContain('Nothing was published. The last good values stay.');
     expect(screen.getByTestId('wf-last-run-passed').textContent).toBe('Passed1');
-    expect(screen.getByTestId('wf-last-run-failed').textContent).toBe('Failed0');
+    expect(screen.queryByTestId('wf-last-run-failed')).toBeNull();
     expect(screen.getByTestId('wf-last-run-stopped').textContent).toBe('Stopped1');
     const profile = screen.getByTestId('wf-run-row-profile');
     expect(profile.getAttribute('data-run-state')).toBe('stopped');

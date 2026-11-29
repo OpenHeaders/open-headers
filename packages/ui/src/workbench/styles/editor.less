@@ -688,9 +688,10 @@
 }
 
 // A workflow's Run and its Stop are one button with two faces, and the
-// button keeps one width: each face's word also holds, unseen, the width
-// the other face's word would take. A Run's icon is 14 px wide and a
-// Stop's square 9 px, so the two words stand 5 px apart.
+// button keeps one width: each face also holds, unseen, the width the
+// other face would take. A Run's icon (14 px) is the button's own, 8 px
+// from its word; a Stop's square (9 px) stands with its word, so the pair
+// sits in the middle of a wider Run's width.
 .oh-wf-held-label {
   display: inline-flex;
   flex-direction: column;
@@ -709,8 +710,22 @@
   }
 
   &--stop::after {
-    margin-inline-end: 5px;
+    margin-inline-end: 22px;
   }
+}
+
+.oh-wf-stop-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oh-wf-stop-square {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: currentcolor;
 }
 
 .oh-workflow-view-panel {

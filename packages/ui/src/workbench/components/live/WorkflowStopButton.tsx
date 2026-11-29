@@ -36,14 +36,13 @@ const WorkflowStopButton: React.FC<Props> = ({ testId, disabled, onStop, runWord
         data-testid={testId}
         disabled={disabled}
         onClick={onStop}
-        icon={
-          <span
-            aria-hidden="true"
-            style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: 'currentcolor' }}
-          />
-        }
       >
-        <span {...heldLabel('stop', runWord)}>{t('workbench.editors.live.workflow.stop')}</span>
+        <span {...heldLabel('stop', runWord)}>
+          <span className="oh-wf-stop-face">
+            <span aria-hidden="true" className="oh-wf-stop-square" />
+            {t('workbench.editors.live.workflow.stop')}
+          </span>
+        </span>
       </Button>
     </ConfigProvider>
   );
