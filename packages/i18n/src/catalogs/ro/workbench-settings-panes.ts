@@ -165,6 +165,75 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.identityChanged.dismiss': 'Închidere',
 
   // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.address.label': 'Adresa serverului',
+  'workbench.settings.backendPane.signInRow.address.placeholder': 'Adresa serverului — oh.example.com',
+  'workbench.settings.backendPane.signInRow.signIn': 'Conectare',
+  'workbench.settings.backendPane.signInRow.tryAgain': 'Reîncercare',
+  'workbench.settings.backendPane.signInRow.connectAgain': 'Reconectare',
+  'workbench.settings.backendPane.signInRow.pair': 'Asociere',
+  'workbench.settings.backendPane.signInRow.openPlace': 'Deschidere {place}',
+  'workbench.settings.backendPane.signInRow.check.hint':
+    'Adresa primită de la administratorul dvs.: un nume, nume:port sau linkul către pagina serverului.',
+  'workbench.settings.backendPane.signInRow.check.invalid.title': 'Textul nu se citește ca o adresă.',
+  'workbench.settings.backendPane.signInRow.check.invalid.detail':
+    'Un nume, nume:port sau linkul către pagina serverului.',
+  'workbench.settings.backendPane.signInRow.check.looking': 'Se caută un server la {host}…',
+  'workbench.settings.backendPane.signInRow.check.lookingQueued': 'Conectarea se deschide imediat ce răspunde.',
+  'workbench.settings.backendPane.signInRow.check.server': 'OpenHeaders Server',
+  'workbench.settings.backendPane.signInRow.check.method.password': 'Vă conectați pe pagina sa, cu propriul cont.',
+  'workbench.settings.backendPane.signInRow.check.method.sso': 'Vă conectați pe pagina sa, prin furnizorul {provider}.',
+  'workbench.settings.backendPane.signInRow.check.method.code':
+    'Acceptă un cod de asociere sau un token de la administratorul său.',
+  'workbench.settings.backendPane.signInRow.check.insecure':
+    'Necriptat. Conectarea și datele dvs. traversează rețeaua în clar.',
+  'workbench.settings.backendPane.signInRow.check.connected.title': 'Deja conectat — {place}.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.extension':
+    'Acest browser se sincronizează deja cu acel server.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.desktop':
+    'Acest computer se sincronizează deja cu acel server.',
+  'workbench.settings.backendPane.signInRow.check.showInList': 'Afișare în listă',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.title':
+    'Aceasta este aplicația desktop de pe acest computer.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.listed': 'Este deja în listă.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.offer':
+    'Se conectează dintr-un clic, fără conectare la un cont.',
+  'workbench.settings.backendPane.signInRow.check.other.title':
+    'Gazda {host} răspunde, dar nu este un OpenHeaders Server.',
+  'workbench.settings.backendPane.signInRow.check.other.detail': 'Folosiți adresa paginii serverului.',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.title': 'Acest server nu are încă un administrator.',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.detail':
+    'Creați unul pe pagina sa. Verificarea se reia când reveniți.',
+  'workbench.settings.backendPane.signInRow.check.refused.title': 'Gazda {host} răspunde, dar nu acceptă acest nume.',
+  'workbench.settings.backendPane.signInRow.check.refused.detail':
+    'Administratorul său adaugă numele la gazdele permise ale serverului. Adresa sa IP funcționează fără aceasta.',
+  'workbench.settings.backendPane.signInRow.waiting.window': 'Sunteți așteptat în browser…',
+  'workbench.settings.backendPane.signInRow.waiting.code': 'Aprobați codul în browser…',
+  'workbench.settings.backendPane.signInRow.waiting.openAgain': 'Redeschidere pagină',
+  'workbench.settings.backendPane.signInRow.waiting.codeLabel': 'Cod de conectare',
+  'workbench.settings.backendPane.signInRow.waiting.linkHint': 'Browserul nu s-a deschis?',
+  'workbench.settings.backendPane.signInRow.syncing': 'Se sincronizează spațiile de lucru…',
+  'workbench.settings.backendPane.signInRow.syncingAs': 'Conectat ca {person}. Se sincronizează spațiile de lucru…',
+  'workbench.settings.backendPane.signInRow.credential.offer': 'Aveți un cod de asociere sau un token?',
+  'workbench.settings.backendPane.signInRow.credential.codeLabel': 'Cod de asociere',
+  'workbench.settings.backendPane.signInRow.credential.tokenLabel': 'Token',
+  'workbench.settings.backendPane.signInRow.credential.tokenPlaceholder': 'Lipiți un token',
+  'workbench.settings.backendPane.signInRow.credential.useToken': 'Folosire token în schimb',
+  'workbench.settings.backendPane.signInRow.credential.useCode': 'Folosire cod de asociere în schimb',
+  'workbench.settings.backendPane.signInRow.credential.usePage': 'Conectare pe pagina serverului în schimb',
+  'workbench.settings.backendPane.signInRow.credential.codeRefused': 'Acest cod nu a fost acceptat.',
+  'workbench.settings.backendPane.signInRow.credential.tokenRefused': 'Acest token nu a fost acceptat.',
+  'workbench.settings.backendPane.signInRow.credential.refusedDetail': 'Obțineți unul nou și încercați din nou.',
+  'workbench.settings.backendPane.signInRow.landed.synced': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} spațiu de lucru sincronizat.',
+      few: '{count} spații de lucru sincronizate.',
+      other: '{count} de spații de lucru sincronizate.',
+    }),
+  'workbench.settings.backendPane.signInRow.landed.open': 'Spațiul de lucru {name} este deschis.',
+  'workbench.settings.backendPane.signInRow.landed.none.title': 'Niciun spațiu de lucru nu este încă partajat cu dvs.',
+  'workbench.settings.backendPane.signInRow.landed.none.detail': 'Un administrator le acordă.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Conectat ca {person}.',
+  'workbench.settings.backendPane.signInRow.landed.dismiss': 'Închidere',
   'workbench.settings.backendPane.signInRow.check.silent.title': 'Nimic nu a răspuns la {host}.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
     'Verificați adresa și dacă acest dispozitiv se află în rețeaua serverului sau în rețeaua sa VPN.',

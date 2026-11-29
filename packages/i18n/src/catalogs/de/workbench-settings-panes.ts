@@ -150,6 +150,74 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.identityChanged.dismiss': 'Ausblenden',
 
   // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.address.label': 'Serveradresse',
+  'workbench.settings.backendPane.signInRow.address.placeholder': 'Serveradresse — oh.example.com',
+  'workbench.settings.backendPane.signInRow.signIn': 'Anmelden',
+  'workbench.settings.backendPane.signInRow.tryAgain': 'Erneut versuchen',
+  'workbench.settings.backendPane.signInRow.connectAgain': 'Erneut verbinden',
+  'workbench.settings.backendPane.signInRow.pair': 'Koppeln',
+  'workbench.settings.backendPane.signInRow.openPlace': '{place} öffnen',
+  'workbench.settings.backendPane.signInRow.check.hint':
+    'Die Adresse, die dir dein Administrator gegeben hat: ein Name, Name:Port oder der Link zur Seite des Servers.',
+  'workbench.settings.backendPane.signInRow.check.invalid.title': 'Das liest sich nicht als Adresse.',
+  'workbench.settings.backendPane.signInRow.check.invalid.detail':
+    'Ein Name, Name:Port oder der Link zur Seite des Servers.',
+  'workbench.settings.backendPane.signInRow.check.looking': 'Suche nach einem Server unter {host}…',
+  'workbench.settings.backendPane.signInRow.check.lookingQueued': 'Die Anmeldung öffnet sich, sobald er antwortet.',
+  'workbench.settings.backendPane.signInRow.check.server': 'OpenHeaders Server',
+  'workbench.settings.backendPane.signInRow.check.method.password':
+    'Du meldest dich auf seiner Seite an, mit deinem eigenen Konto.',
+  'workbench.settings.backendPane.signInRow.check.method.sso': 'Du meldest dich auf seiner Seite an, mit {provider}.',
+  'workbench.settings.backendPane.signInRow.check.method.code':
+    'Er nimmt einen Kopplungscode oder einen Token von seinem Administrator.',
+  'workbench.settings.backendPane.signInRow.check.insecure':
+    'Nicht verschlüsselt. Die Anmeldung und deine Daten gehen im Klartext durchs Netzwerk.',
+  'workbench.settings.backendPane.signInRow.check.connected.title': 'Bereits verbunden — {place}.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.extension':
+    'Dieser Browser synchronisiert bereits mit diesem Server.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.desktop':
+    'Dieser Computer synchronisiert bereits mit diesem Server.',
+  'workbench.settings.backendPane.signInRow.check.showInList': 'In der Liste zeigen',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.title': 'Das ist die Desktop-App auf diesem Computer.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.listed': 'Sie steht bereits in der Liste.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.offer':
+    'Sie verbindet sich mit einem Klick, ohne Anmeldung.',
+  'workbench.settings.backendPane.signInRow.check.other.title': '{host} antwortet, ist aber kein OpenHeaders Server.',
+  'workbench.settings.backendPane.signInRow.check.other.detail': 'Verwende die Adresse der Seite des Servers.',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.title': 'Dieser Server hat noch keinen Administrator.',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.detail':
+    'Lege einen auf seiner Seite an. Bei deiner Rückkehr wird erneut geprüft.',
+  'workbench.settings.backendPane.signInRow.check.refused.title': '{host} antwortet, nimmt diesen Namen aber nicht an.',
+  'workbench.settings.backendPane.signInRow.check.refused.detail':
+    'Sein Administrator trägt den Namen in die erlaubten Hosts des Servers ein. Seine IP-Adresse funktioniert ohne das.',
+  'workbench.settings.backendPane.signInRow.waiting.window': 'Warte im Browser auf dich…',
+  'workbench.settings.backendPane.signInRow.waiting.code': 'Bestätige den Code im Browser…',
+  'workbench.settings.backendPane.signInRow.waiting.openAgain': 'Seite erneut öffnen',
+  'workbench.settings.backendPane.signInRow.waiting.codeLabel': 'Anmeldecode',
+  'workbench.settings.backendPane.signInRow.waiting.linkHint': 'Browser nicht geöffnet?',
+  'workbench.settings.backendPane.signInRow.syncing': 'Arbeitsbereiche werden synchronisiert…',
+  'workbench.settings.backendPane.signInRow.syncingAs':
+    'Angemeldet als {person}. Arbeitsbereiche werden synchronisiert…',
+  'workbench.settings.backendPane.signInRow.credential.offer': 'Hast du einen Kopplungscode oder einen Token?',
+  'workbench.settings.backendPane.signInRow.credential.codeLabel': 'Kopplungscode',
+  'workbench.settings.backendPane.signInRow.credential.tokenLabel': 'Token',
+  'workbench.settings.backendPane.signInRow.credential.tokenPlaceholder': 'Token einfügen',
+  'workbench.settings.backendPane.signInRow.credential.useToken': 'Stattdessen einen Token verwenden',
+  'workbench.settings.backendPane.signInRow.credential.useCode': 'Stattdessen einen Kopplungscode verwenden',
+  'workbench.settings.backendPane.signInRow.credential.usePage': 'Stattdessen auf der Seite des Servers anmelden',
+  'workbench.settings.backendPane.signInRow.credential.codeRefused': 'Dieser Code wurde nicht angenommen.',
+  'workbench.settings.backendPane.signInRow.credential.tokenRefused': 'Dieser Token wurde nicht angenommen.',
+  'workbench.settings.backendPane.signInRow.credential.refusedDetail': 'Hol dir einen neuen und versuche es erneut.',
+  'workbench.settings.backendPane.signInRow.landed.synced': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} Arbeitsbereich synchronisiert.',
+      other: '{count} Arbeitsbereiche synchronisiert.',
+    }),
+  'workbench.settings.backendPane.signInRow.landed.open': '{name} ist geöffnet.',
+  'workbench.settings.backendPane.signInRow.landed.none.title': 'Mit dir sind noch keine Arbeitsbereiche geteilt.',
+  'workbench.settings.backendPane.signInRow.landed.none.detail': 'Ein Administrator gewährt sie.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Angemeldet als {person}.',
+  'workbench.settings.backendPane.signInRow.landed.dismiss': 'Ausblenden',
   'workbench.settings.backendPane.signInRow.check.silent.title': 'Unter {host} hat nichts geantwortet.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
     'Prüfe die Adresse und ob dieses Gerät im Netzwerk oder VPN des Servers ist.',

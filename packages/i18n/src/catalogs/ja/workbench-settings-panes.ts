@@ -136,6 +136,74 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.identityChanged.dismiss': '閉じる',
 
   // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.address.label': 'サーバーのアドレス',
+  'workbench.settings.backendPane.signInRow.address.placeholder': 'サーバーのアドレス — oh.example.com',
+  'workbench.settings.backendPane.signInRow.signIn': 'サインイン',
+  'workbench.settings.backendPane.signInRow.tryAgain': '再試行',
+  'workbench.settings.backendPane.signInRow.connectAgain': 'もう一度接続',
+  'workbench.settings.backendPane.signInRow.pair': 'ペアリング',
+  'workbench.settings.backendPane.signInRow.openPlace': '{place} を開く',
+  'workbench.settings.backendPane.signInRow.check.hint':
+    '管理者から伝えられたアドレス：名前、名前:ポート、またはサーバーのページへのリンク。',
+  'workbench.settings.backendPane.signInRow.check.invalid.title': 'アドレスとして読み取れません。',
+  'workbench.settings.backendPane.signInRow.check.invalid.detail':
+    '名前、名前:ポート、またはサーバーのページへのリンクを入力してください。',
+  'workbench.settings.backendPane.signInRow.check.looking': '{host} でサーバーを探しています…',
+  'workbench.settings.backendPane.signInRow.check.lookingQueued': '応答があり次第、サインインが開きます。',
+  'workbench.settings.backendPane.signInRow.check.server': 'OpenHeaders Server',
+  'workbench.settings.backendPane.signInRow.check.method.password':
+    'サーバーのページで、ご自身のアカウントを使ってサインインします。',
+  'workbench.settings.backendPane.signInRow.check.method.sso':
+    'サーバーのページで、{provider} を使ってサインインします。',
+  'workbench.settings.backendPane.signInRow.check.method.code':
+    '管理者からのペアリングコードまたは token を受け付けます。',
+  'workbench.settings.backendPane.signInRow.check.insecure':
+    '暗号化されていません。サインインとデータは平文のままネットワークを通ります。',
+  'workbench.settings.backendPane.signInRow.check.connected.title': '接続済みです — {place}。',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.extension':
+    'このブラウザーはすでにそのサーバーと同期しています。',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.desktop':
+    'このコンピューターはすでにそのサーバーと同期しています。',
+  'workbench.settings.backendPane.signInRow.check.showInList': '一覧で表示',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.title':
+    'これはこのコンピューターのデスクトップアプリです。',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.listed': 'すでに一覧にあります。',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.offer': 'サインインなしで、ワンクリックで接続できます。',
+  'workbench.settings.backendPane.signInRow.check.other.title':
+    '{host} は応答していますが、OpenHeaders Server ではありません。',
+  'workbench.settings.backendPane.signInRow.check.other.detail': 'サーバー自身のページのアドレスを使ってください。',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.title': 'このサーバーにはまだ管理者がいません。',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.detail':
+    'サーバーのページで作成してください。戻ってきたときにもう一度確認します。',
+  'workbench.settings.backendPane.signInRow.check.refused.title':
+    '{host} は応答していますが、この名前を受け付けません。',
+  'workbench.settings.backendPane.signInRow.check.refused.detail':
+    '管理者がサーバーの許可ホストにこの名前を追加します。IP アドレスならそのまま使えます。',
+  'workbench.settings.backendPane.signInRow.waiting.window': 'ブラウザーでの操作を待っています…',
+  'workbench.settings.backendPane.signInRow.waiting.code': 'ブラウザーでコードを承認してください…',
+  'workbench.settings.backendPane.signInRow.waiting.openAgain': 'ページをもう一度開く',
+  'workbench.settings.backendPane.signInRow.waiting.codeLabel': 'サインインコード',
+  'workbench.settings.backendPane.signInRow.waiting.linkHint': 'ブラウザーが開きませんか？',
+  'workbench.settings.backendPane.signInRow.syncing': 'ワークスペースを同期しています…',
+  'workbench.settings.backendPane.signInRow.syncingAs':
+    '{person} としてサインインしました。ワークスペースを同期しています…',
+  'workbench.settings.backendPane.signInRow.credential.offer': 'ペアリングコードまたは token をお持ちですか？',
+  'workbench.settings.backendPane.signInRow.credential.codeLabel': 'ペアリングコード',
+  'workbench.settings.backendPane.signInRow.credential.tokenLabel': 'token',
+  'workbench.settings.backendPane.signInRow.credential.tokenPlaceholder': 'token を貼り付け',
+  'workbench.settings.backendPane.signInRow.credential.useToken': '代わりに token を使う',
+  'workbench.settings.backendPane.signInRow.credential.useCode': '代わりにペアリングコードを使う',
+  'workbench.settings.backendPane.signInRow.credential.usePage': '代わりにサーバーのページでサインイン',
+  'workbench.settings.backendPane.signInRow.credential.codeRefused': 'そのコードは受け付けられませんでした。',
+  'workbench.settings.backendPane.signInRow.credential.tokenRefused': 'その token は受け付けられませんでした。',
+  'workbench.settings.backendPane.signInRow.credential.refusedDetail': '新しいものを入手して、もう一度お試しください。',
+  'workbench.settings.backendPane.signInRow.landed.synced': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 個のワークスペースを同期しました。' }),
+  'workbench.settings.backendPane.signInRow.landed.open': '{name} を開いています。',
+  'workbench.settings.backendPane.signInRow.landed.none.title': '共有されているワークスペースはまだありません。',
+  'workbench.settings.backendPane.signInRow.landed.none.detail': '管理者がアクセス権を付与します。',
+  'workbench.settings.backendPane.signInRow.landed.signedInAs': '{person} としてサインインしました。',
+  'workbench.settings.backendPane.signInRow.landed.dismiss': '閉じる',
   'workbench.settings.backendPane.signInRow.check.silent.title': '{host} からは何も応答がありませんでした。',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
     'アドレスと、このデバイスがサーバーのネットワークまたは VPN 上にあることを確認してください。',

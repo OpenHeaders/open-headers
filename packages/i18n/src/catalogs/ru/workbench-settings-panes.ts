@@ -147,6 +147,76 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.identityChanged.dismiss': 'Скрыть',
 
   // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.address.label': 'Адрес сервера',
+  'workbench.settings.backendPane.signInRow.address.placeholder': 'Адрес сервера — oh.example.com',
+  'workbench.settings.backendPane.signInRow.signIn': 'Войти',
+  'workbench.settings.backendPane.signInRow.tryAgain': 'Повторить',
+  'workbench.settings.backendPane.signInRow.connectAgain': 'Подключить снова',
+  'workbench.settings.backendPane.signInRow.pair': 'Сопрячь',
+  'workbench.settings.backendPane.signInRow.openPlace': 'Открыть {place}',
+  'workbench.settings.backendPane.signInRow.check.hint':
+    'Адрес, который дал вам администратор: имя, имя:порт или ссылка на страницу сервера.',
+  'workbench.settings.backendPane.signInRow.check.invalid.title': 'Это не читается как адрес.',
+  'workbench.settings.backendPane.signInRow.check.invalid.detail': 'Имя, имя:порт или ссылка на страницу сервера.',
+  'workbench.settings.backendPane.signInRow.check.looking': 'Поиск сервера по адресу {host}…',
+  'workbench.settings.backendPane.signInRow.check.lookingQueued': 'Вход откроется, как только он ответит.',
+  'workbench.settings.backendPane.signInRow.check.server': 'OpenHeaders Server',
+  'workbench.settings.backendPane.signInRow.check.method.password':
+    'Вы входите на его странице под своей учётной записью.',
+  'workbench.settings.backendPane.signInRow.check.method.sso':
+    'Вы входите на его странице через провайдера {provider}.',
+  'workbench.settings.backendPane.signInRow.check.method.code':
+    'Он принимает код сопряжения или токен от своего администратора.',
+  'workbench.settings.backendPane.signInRow.check.insecure':
+    'Без шифрования. Вход и ваши данные идут по сети в открытом виде.',
+  'workbench.settings.backendPane.signInRow.check.connected.title': 'Уже подключено — {place}.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.extension':
+    'Этот браузер уже синхронизируется с этим сервером.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.desktop':
+    'Этот компьютер уже синхронизируется с этим сервером.',
+  'workbench.settings.backendPane.signInRow.check.showInList': 'Показать в списке',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.title': 'Это настольное приложение на этом компьютере.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.listed': 'Оно уже есть в списке.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.offer': 'Оно подключается одним нажатием, без входа.',
+  'workbench.settings.backendPane.signInRow.check.other.title': 'Хост {host} отвечает, но это не OpenHeaders Server.',
+  'workbench.settings.backendPane.signInRow.check.other.detail': 'Используйте адрес страницы сервера.',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.title': 'У этого сервера ещё нет администратора.',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.detail':
+    'Создайте его на странице сервера. Проверка повторится, когда вы вернётесь.',
+  'workbench.settings.backendPane.signInRow.check.refused.title': 'Хост {host} отвечает, но не принимает это имя.',
+  'workbench.settings.backendPane.signInRow.check.refused.detail':
+    'Администратор добавляет имя в список разрешённых хостов сервера. IP-адрес сервера работает и без этого.',
+  'workbench.settings.backendPane.signInRow.waiting.window': 'Ожидание вас в браузере…',
+  'workbench.settings.backendPane.signInRow.waiting.code': 'Подтвердите код в браузере…',
+  'workbench.settings.backendPane.signInRow.waiting.openAgain': 'Открыть страницу снова',
+  'workbench.settings.backendPane.signInRow.waiting.codeLabel': 'Код входа',
+  'workbench.settings.backendPane.signInRow.waiting.linkHint': 'Браузер не открылся?',
+  'workbench.settings.backendPane.signInRow.syncing': 'Синхронизация рабочих пространств…',
+  'workbench.settings.backendPane.signInRow.syncingAs':
+    'Выполнен вход как {person}. Синхронизация рабочих пространств…',
+  'workbench.settings.backendPane.signInRow.credential.offer': 'Есть код сопряжения или токен?',
+  'workbench.settings.backendPane.signInRow.credential.codeLabel': 'Код сопряжения',
+  'workbench.settings.backendPane.signInRow.credential.tokenLabel': 'Токен',
+  'workbench.settings.backendPane.signInRow.credential.tokenPlaceholder': 'Вставьте токен',
+  'workbench.settings.backendPane.signInRow.credential.useToken': 'Использовать токен',
+  'workbench.settings.backendPane.signInRow.credential.useCode': 'Использовать код сопряжения',
+  'workbench.settings.backendPane.signInRow.credential.usePage': 'Войти на странице сервера',
+  'workbench.settings.backendPane.signInRow.credential.codeRefused': 'Этот код не принят.',
+  'workbench.settings.backendPane.signInRow.credential.tokenRefused': 'Этот токен не принят.',
+  'workbench.settings.backendPane.signInRow.credential.refusedDetail': 'Получите новый и попробуйте снова.',
+  'workbench.settings.backendPane.signInRow.landed.synced': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Синхронизировано {count} рабочее пространство.',
+      few: 'Синхронизировано {count} рабочих пространства.',
+      many: 'Синхронизировано {count} рабочих пространств.',
+      other: 'Синхронизировано {count} рабочих пространств.',
+    }),
+  'workbench.settings.backendPane.signInRow.landed.open': 'Открыто рабочее пространство {name}.',
+  'workbench.settings.backendPane.signInRow.landed.none.title':
+    'С вами пока не поделились ни одним рабочим пространством.',
+  'workbench.settings.backendPane.signInRow.landed.none.detail': 'Доступ к ним выдаёт администратор.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Выполнен вход как {person}.',
+  'workbench.settings.backendPane.signInRow.landed.dismiss': 'Скрыть',
   'workbench.settings.backendPane.signInRow.check.silent.title': 'По адресу {host} ничего не ответило.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
     'Проверьте адрес и то, что это устройство находится в сети сервера или в его сети VPN.',

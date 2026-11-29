@@ -141,6 +141,68 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.identityChanged.dismiss': '닫기',
 
   // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.address.label': '서버 주소',
+  'workbench.settings.backendPane.signInRow.address.placeholder': '서버 주소 — oh.example.com',
+  'workbench.settings.backendPane.signInRow.signIn': '로그인',
+  'workbench.settings.backendPane.signInRow.tryAgain': '다시 시도',
+  'workbench.settings.backendPane.signInRow.connectAgain': '다시 연결',
+  'workbench.settings.backendPane.signInRow.pair': '페어링',
+  'workbench.settings.backendPane.signInRow.openPlace': '{place} 열기',
+  'workbench.settings.backendPane.signInRow.check.hint': '관리자에게 받은 주소: 이름, 이름:포트 또는 서버 페이지 링크.',
+  'workbench.settings.backendPane.signInRow.check.invalid.title': '주소로 읽을 수 없습니다.',
+  'workbench.settings.backendPane.signInRow.check.invalid.detail':
+    '이름, 이름:포트 또는 서버 페이지 링크를 입력하세요.',
+  'workbench.settings.backendPane.signInRow.check.looking': '{host} 호스트에서 서버를 찾는 중…',
+  'workbench.settings.backendPane.signInRow.check.lookingQueued': '응답하는 즉시 로그인이 열립니다.',
+  'workbench.settings.backendPane.signInRow.check.server': 'OpenHeaders Server',
+  'workbench.settings.backendPane.signInRow.check.method.password': '서버 페이지에서 내 계정으로 로그인합니다.',
+  'workbench.settings.backendPane.signInRow.check.method.sso': '서버 페이지에서 {provider} 공급자로 로그인합니다.',
+  'workbench.settings.backendPane.signInRow.check.method.code': '관리자가 발급한 페어링 코드나 token 값을 사용합니다.',
+  'workbench.settings.backendPane.signInRow.check.insecure':
+    '암호화되지 않았습니다. 로그인과 데이터가 네트워크를 평문으로 지나갑니다.',
+  'workbench.settings.backendPane.signInRow.check.connected.title': '이미 연결됨 — {place}.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.extension':
+    '이 브라우저는 이미 해당 서버와 동기화하고 있습니다.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.desktop':
+    '이 컴퓨터는 이미 해당 서버와 동기화하고 있습니다.',
+  'workbench.settings.backendPane.signInRow.check.showInList': '목록에서 보기',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.title': '이 컴퓨터의 데스크톱 앱입니다.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.listed': '이미 목록에 있습니다.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.offer': '로그인 없이 클릭 한 번으로 연결됩니다.',
+  'workbench.settings.backendPane.signInRow.check.other.title':
+    '{host} 호스트가 응답하지만 OpenHeaders Server가 아닙니다.',
+  'workbench.settings.backendPane.signInRow.check.other.detail': '서버 자체 페이지의 주소를 사용하세요.',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.title': '이 서버에는 아직 관리자가 없습니다.',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.detail':
+    '서버 페이지에서 관리자를 만드세요. 돌아오면 다시 확인합니다.',
+  'workbench.settings.backendPane.signInRow.check.refused.title':
+    '{host} 호스트가 응답하지만 이 이름을 받아들이지 않습니다.',
+  'workbench.settings.backendPane.signInRow.check.refused.detail':
+    '관리자가 서버의 허용 호스트 목록에 이 이름을 추가해야 합니다. IP 주소는 그대로 사용할 수 있습니다.',
+  'workbench.settings.backendPane.signInRow.waiting.window': '브라우저에서 기다리고 있습니다…',
+  'workbench.settings.backendPane.signInRow.waiting.code': '브라우저에서 코드를 승인하세요…',
+  'workbench.settings.backendPane.signInRow.waiting.openAgain': '페이지 다시 열기',
+  'workbench.settings.backendPane.signInRow.waiting.codeLabel': '로그인 코드',
+  'workbench.settings.backendPane.signInRow.waiting.linkHint': '브라우저가 열리지 않았나요?',
+  'workbench.settings.backendPane.signInRow.syncing': '워크스페이스 동기화 중…',
+  'workbench.settings.backendPane.signInRow.syncingAs': '{person} 계정으로 로그인했습니다. 워크스페이스 동기화 중…',
+  'workbench.settings.backendPane.signInRow.credential.offer': '페어링 코드나 token 값이 있나요?',
+  'workbench.settings.backendPane.signInRow.credential.codeLabel': '페어링 코드',
+  'workbench.settings.backendPane.signInRow.credential.tokenLabel': 'token 값',
+  'workbench.settings.backendPane.signInRow.credential.tokenPlaceholder': 'token 붙여넣기',
+  'workbench.settings.backendPane.signInRow.credential.useToken': '대신 token 값 사용',
+  'workbench.settings.backendPane.signInRow.credential.useCode': '대신 페어링 코드 사용',
+  'workbench.settings.backendPane.signInRow.credential.usePage': '대신 서버 페이지에서 로그인',
+  'workbench.settings.backendPane.signInRow.credential.codeRefused': '이 코드는 받아들여지지 않았습니다.',
+  'workbench.settings.backendPane.signInRow.credential.tokenRefused': '이 token 값은 받아들여지지 않았습니다.',
+  'workbench.settings.backendPane.signInRow.credential.refusedDetail': '새로 발급받아 다시 시도하세요.',
+  'workbench.settings.backendPane.signInRow.landed.synced': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '워크스페이스 {count}개를 동기화했습니다.' }),
+  'workbench.settings.backendPane.signInRow.landed.open': '{name} 워크스페이스가 열려 있습니다.',
+  'workbench.settings.backendPane.signInRow.landed.none.title': '아직 공유된 워크스페이스가 없습니다.',
+  'workbench.settings.backendPane.signInRow.landed.none.detail': '관리자가 권한을 부여합니다.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAs': '{person} 계정으로 로그인했습니다.',
+  'workbench.settings.backendPane.signInRow.landed.dismiss': '닫기',
   'workbench.settings.backendPane.signInRow.check.silent.title': '{host} 호스트에서 아무 응답이 없습니다.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
     '주소를 확인하고, 이 기기가 서버의 네트워크나 VPN 네트워크에 있는지 확인하세요.',

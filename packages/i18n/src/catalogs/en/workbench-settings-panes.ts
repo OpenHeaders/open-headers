@@ -118,6 +118,68 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.identityChanged.dismiss': 'Dismiss',
 
   // ── Backend pane: the row in progress ──────────────────────────────
+  'workbench.settings.backendPane.signInRow.address.label': 'Server address',
+  'workbench.settings.backendPane.signInRow.address.placeholder': 'Server address — oh.example.com',
+  'workbench.settings.backendPane.signInRow.signIn': 'Sign in',
+  'workbench.settings.backendPane.signInRow.tryAgain': 'Try again',
+  'workbench.settings.backendPane.signInRow.connectAgain': 'Connect again',
+  'workbench.settings.backendPane.signInRow.pair': 'Pair',
+  'workbench.settings.backendPane.signInRow.openPlace': 'Open {place}',
+  'workbench.settings.backendPane.signInRow.check.hint':
+    "The address your administrator gave you: a name, name:port or the link to the server's page.",
+  'workbench.settings.backendPane.signInRow.check.invalid.title': 'That does not read as an address.',
+  'workbench.settings.backendPane.signInRow.check.invalid.detail':
+    "A name, name:port or the link to the server's page.",
+  'workbench.settings.backendPane.signInRow.check.looking': 'Looking for a server at {host}…',
+  'workbench.settings.backendPane.signInRow.check.lookingQueued': 'The sign-in opens as soon as it answers.',
+  'workbench.settings.backendPane.signInRow.check.server': 'OpenHeaders Server',
+  'workbench.settings.backendPane.signInRow.check.method.password': 'You sign in on its page, with your own account.',
+  'workbench.settings.backendPane.signInRow.check.method.sso': 'You sign in on its page, with {provider}.',
+  'workbench.settings.backendPane.signInRow.check.method.code':
+    'It takes a pairing code or a token from its administrator.',
+  'workbench.settings.backendPane.signInRow.check.insecure':
+    'Not encrypted. The sign-in and your data cross the network in the clear.',
+  'workbench.settings.backendPane.signInRow.check.connected.title': 'Already connected — {place}.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.extension':
+    'This browser syncs with that server now.',
+  'workbench.settings.backendPane.signInRow.check.connected.detail.desktop':
+    'This computer syncs with that server now.',
+  'workbench.settings.backendPane.signInRow.check.showInList': 'Show it in the list',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.title': 'That is the desktop app on this computer.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.listed': 'It is in the list already.',
+  'workbench.settings.backendPane.signInRow.check.desktopApp.offer': 'It connects in one click, with no sign-in.',
+  'workbench.settings.backendPane.signInRow.check.other.title': '{host} answers, but it is not an OpenHeaders Server.',
+  'workbench.settings.backendPane.signInRow.check.other.detail': "Use the address of the server's own page.",
+  'workbench.settings.backendPane.signInRow.check.unclaimed.title': 'This server has no administrator yet.',
+  'workbench.settings.backendPane.signInRow.check.unclaimed.detail':
+    'Create one on its page. This checks again when you come back.',
+  'workbench.settings.backendPane.signInRow.check.refused.title': '{host} answers, but does not accept that name.',
+  'workbench.settings.backendPane.signInRow.check.refused.detail':
+    "Its administrator adds the name to the server's allowed hosts. Its IP address works without that.",
+  'workbench.settings.backendPane.signInRow.waiting.window': 'Waiting for you in the browser…',
+  'workbench.settings.backendPane.signInRow.waiting.code': 'Approve the code in the browser…',
+  'workbench.settings.backendPane.signInRow.waiting.openAgain': 'Open the page again',
+  'workbench.settings.backendPane.signInRow.waiting.codeLabel': 'Sign-in code',
+  'workbench.settings.backendPane.signInRow.waiting.linkHint': 'Browser did not open?',
+  'workbench.settings.backendPane.signInRow.syncing': 'Syncing workspaces…',
+  'workbench.settings.backendPane.signInRow.syncingAs': 'Signed in as {person}. Syncing workspaces…',
+  'workbench.settings.backendPane.signInRow.credential.offer': 'Have a pairing code or token?',
+  'workbench.settings.backendPane.signInRow.credential.codeLabel': 'Pairing code',
+  'workbench.settings.backendPane.signInRow.credential.tokenLabel': 'Token',
+  'workbench.settings.backendPane.signInRow.credential.tokenPlaceholder': 'Paste a token',
+  'workbench.settings.backendPane.signInRow.credential.useToken': 'Use a token instead',
+  'workbench.settings.backendPane.signInRow.credential.useCode': 'Use a pairing code instead',
+  'workbench.settings.backendPane.signInRow.credential.usePage': "Sign in on the server's page instead",
+  'workbench.settings.backendPane.signInRow.credential.codeRefused': 'That code was not accepted.',
+  'workbench.settings.backendPane.signInRow.credential.tokenRefused': 'That token was not accepted.',
+  'workbench.settings.backendPane.signInRow.credential.refusedDetail': 'Get a fresh one and try again.',
+  'workbench.settings.backendPane.signInRow.landed.synced': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} workspace synced.', other: '{count} workspaces synced.' }),
+  'workbench.settings.backendPane.signInRow.landed.open': '{name} is open.',
+  'workbench.settings.backendPane.signInRow.landed.none.title': 'No workspaces are shared with you yet.',
+  'workbench.settings.backendPane.signInRow.landed.none.detail': 'An administrator grants them.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Signed in as {person}.',
+  'workbench.settings.backendPane.signInRow.landed.dismiss': 'Dismiss',
   'workbench.settings.backendPane.signInRow.check.silent.title': 'Nothing answered at {host}.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
     "Check the address, and that this device is on the server's network or VPN.",
