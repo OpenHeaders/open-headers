@@ -84,7 +84,7 @@ function registerSwitch(
   start: Ask = async () => ({ phase: 'working' }),
 ): { read: ReturnType<typeof vi.fn<Ask>>; start: ReturnType<typeof vi.fn<Ask>> } {
   const asks = { read: vi.fn<Ask>(read), start: vi.fn<Ask>(start) };
-  registerCapability('packageSwitch', () => ({ ...asks, updateOffer: async () => ({ version: null }) }));
+  registerCapability('packageSwitch', () => asks);
   return asks;
 }
 

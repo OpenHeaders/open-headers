@@ -32,8 +32,6 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { readIgnoredVersion } from '../updates/release-notes';
-import { openUpdateDialog } from '../updates/store';
-import { useSwitchingUpdateVersion } from '../updates/use-switching-update';
 
 const UPDATE_ACK_KEY = 'oh.gearUpdateAck';
 
@@ -96,7 +94,6 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
   const [activeIndex, setActiveIndex] = useState(0);
   const [update, setUpdate] = useState<PendingUpdate | null>(null);
   const [acked, setAcked] = useState<string | null>(() => readAck());
-  const switchingVersion = useSwitchingUpdateVersion();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<InputRef>(null);
 
@@ -209,12 +206,6 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
               else window.open(update.url, '_blank', 'noopener');
               return;
             }
-            // An update that also switches the install says so in the
-            // dialog, beside the button that restarts.
-            if (switchingVersion === update.version && update.phase !== 'downloading') {
-              openUpdateDialog();
-              return;
-            }
             // In-app updater host — each phase's item does exactly what
             // it says, same as the native menu items.
             const bridge = getHostBridge();
@@ -291,7 +282,7 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
       ]);
     }
     return out;
-  }, [update, switchingVersion, onOpenSettings, openSettingsLabel, onOpenTour, t]);
+  }, [update, onOpenSettings, openSettingsLabel, onOpenTour, t]);
 
   const flat = useMemo(() => groups.flat(), [groups]);
   const trimmed = query.trim().toLowerCase();

@@ -129,7 +129,6 @@ export const sharedChrome = {
   'shared.chrome.updates.releaseNotes': '릴리스 노트',
   'shared.chrome.updates.updatingTo': '{from} 버전에서 {to} 버전으로 업데이트하는 중입니다.',
   'shared.chrome.updates.configure': '업데이트 구성…',
-  'shared.chrome.updates.switchesToPackage': '이 업데이트는 앱을 Windows 패키지로도 전환합니다. 데이터는 유지됩니다.',
 
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': '{version} 버전 다운로드',

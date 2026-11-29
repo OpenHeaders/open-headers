@@ -109,7 +109,6 @@ export type {
 export type {
   PackageSwitchBlocker,
   PackageSwitchState,
-  PackageSwitchUpdateOffer,
   PackageSwitchVerdict,
 } from './package-switch';
 export type { ProductTelemetryLogEntryWire, ProductTelemetrySnapshot } from './product-telemetry';

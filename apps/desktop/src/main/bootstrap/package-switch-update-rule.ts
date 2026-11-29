@@ -4,12 +4,12 @@
  * into an update and takes that update's place.
  *
  * More must hold than for a switch by hand
- * (`package-switch-eligibility`): the setting that allows it, a tree of
- * the PC's own arch, a record that can be kept and does not end it, a
- * bucket under the share the feed gives this arch, and a package that is
- * newer than the last one tried and no older than the update it replaces
- * — so the same package is never tried twice, and the switch never gives
- * the person less than the update they asked for.
+ * (`package-switch-eligibility`): a tree of the PC's own arch, a record
+ * that can be kept and does not end it, a bucket under the share the feed
+ * gives this arch, and a package that is newer than the last one tried
+ * and no older than the update it replaces — so the same package is never
+ * tried twice, and the switch never gives the person less than the update
+ * they asked for.
  *
  * What is read is handed in: the rule itself reads nothing.
  */
@@ -26,7 +26,6 @@ export const UPDATE_SWITCH_CANCELS = 2;
 /** Why an update does not switch this install. For the log; nothing of it is shown. */
 export type UpdateSwitchHold =
   | 'not-eligible'
-  | 'switched-off'
   | 'another-arch'
   | 'no-record'
   | 'came-back'
@@ -40,8 +39,6 @@ export type UpdateSwitchHold =
 export interface UpdateSwitchFacts {
   /** This PC and the feed, as a switch by hand reads them. */
   readonly facts: PackageSwitchFacts;
-  /** The setting "Switch with an update". */
-  readonly enabled: boolean;
   /** The install's record; null where it cannot be read or kept. */
   readonly record: PackageSwitchRecord | null;
   /** The update the install is offered. */
@@ -57,10 +54,9 @@ function held(hold: UpdateSwitchHold): UpdateSwitchVerdict {
   return { switches: false, hold };
 }
 
-export function updateSwitchVerdict({ facts, enabled, record, updateVersion }: UpdateSwitchFacts): UpdateSwitchVerdict {
+export function updateSwitchVerdict({ facts, record, updateVersion }: UpdateSwitchFacts): UpdateSwitchVerdict {
   const eligibility = packageSwitchEligibility(facts);
   if (!eligibility.eligible) return held('not-eligible');
-  if (!enabled) return held('switched-off');
   if (!facts.treeIsPcArch) return held('another-arch');
   if (record === null) return held('no-record');
   if (record.never !== null) return held(record.never);

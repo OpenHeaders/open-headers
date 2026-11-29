@@ -7,20 +7,20 @@
  * here installs implicitly — the row only ever calls the RPC matching
  * the button the user pressed.
  *
- * Where the offered update also switches the install to the Windows
- * package, one line under the button says so, and the button is busy
- * from the click until the installer is started.
+ * On a classic Windows install the host may read the PC before it
+ * restarts: there the button that restarts is busy from the click until
+ * the host answers.
  */
 
 import { ReloadOutlined, SyncOutlined } from '@ant-design/icons';
 import type { AppUpdateState, BridgeRpcType } from '@openheaders/core/bridge';
 import { getHostBridge } from '@openheaders/core/bridge';
-import { getCapability } from '@openheaders/core/capabilities';
-import { Button, Progress, Typography, theme } from 'antd';
+import { getCapability, hasCapability } from '@openheaders/core/capabilities';
+import { Button, Progress, Typography } from 'antd';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { UpdateActionButton, useSwitchingUpdateVersion } from '@openheaders/ui/shared/updates';
+import { UpdateActionButton } from '@openheaders/ui/shared/updates';
 import FieldRow from '../fields/FieldRow';
 import { resolveDescription, resolveLabel } from '../localize';
 import type { SettingDef } from '../types';
@@ -29,9 +29,7 @@ const { Text } = Typography;
 
 const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
   const t = useT();
-  const { token } = theme.useToken();
   const [state, setState] = useState<AppUpdateState | null>(null);
-  const switchingVersion = useSwitchingUpdateVersion();
   const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
@@ -60,30 +58,16 @@ const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
     void bridge.call(type).then(setState);
   };
 
-  const switches = switchingVersion !== null && switchingVersion === state?.availableVersion;
-
   const restart = (type: 'oh.updates.updateAndRestart' | 'oh.updates.install'): void => {
     const bridge = getHostBridge();
-    if (!switches || !bridge) {
+    if (!bridge || !hasCapability('packageSwitch')) {
       run(type);
       return;
     }
-    // A switch reads this PC before its installer is started.
     setRestarting(true);
     const settled = (): void => setRestarting(false);
     void bridge.call(type).then(setState).then(settled, settled);
   };
-
-  // Said where a button restarts into the update: found, or downloaded.
-  const switchLine =
-    switches && (state?.phase === 'available' || state?.phase === 'downloaded') ? (
-      <div
-        style={{ fontSize: 12, color: token.colorTextSecondary, marginTop: 4 }}
-        data-testid="app-update-switch-line"
-      >
-        {t('shared.chrome.updates.switchesToPackage')}
-      </div>
-    ) : null;
 
   const releaseNotesLink =
     state?.releaseNotesUrl !== null && state?.releaseNotesUrl !== undefined ? (
@@ -213,7 +197,6 @@ const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
   return (
     <FieldRow settingKey={def.key} label={resolveLabel(def, t)} description={resolveDescription(def, t)} block>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>{body}</div>
-      {switchLine}
       {lastChecked && (
         <Text type="secondary" style={{ fontSize: 12 }}>
           {lastChecked}

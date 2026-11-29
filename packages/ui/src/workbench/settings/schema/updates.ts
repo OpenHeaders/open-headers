@@ -40,7 +40,6 @@ declare module '@openheaders/ui/workbench/settings/types' {
     'updates.autoDownload': boolean;
     'updates.showWhatsNew': boolean;
     'updates.installType': string;
-    'updates.switchWithUpdate': boolean;
   }
 }
 
@@ -143,21 +142,4 @@ registerSetting({
   scope: 'user',
   when: () => hasCapability('packageSwitch'),
   customEditor: PackageSwitchRow,
-});
-
-// The same install switches by itself when its person restarts into an
-// update that offers the package: on until it is turned off here. The
-// host reads the key; no other host shows the row.
-registerSetting({
-  key: 'updates.switchWithUpdate',
-  subcategory: 'installation',
-  type: 'boolean',
-  default: true,
-  schema: v.boolean(),
-  labelKey: 'workbench.settings.def.updates.switchWithUpdate.label',
-  descriptionKey: 'workbench.settings.def.updates.switchWithUpdate.description',
-  category: 'updates',
-  tags: ['install', 'windows', 'package', 'msix', 'switch', 'update', 'automatic'],
-  scope: 'user',
-  when: () => hasCapability('packageSwitch'),
 });

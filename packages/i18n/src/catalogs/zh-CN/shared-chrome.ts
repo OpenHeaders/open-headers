@@ -124,7 +124,6 @@ export const sharedChrome = {
   'shared.chrome.updates.releaseNotes': '发行说明',
   'shared.chrome.updates.updatingTo': '正在从 {from} 更新到 {to}。',
   'shared.chrome.updates.configure': '配置更新…',
-  'shared.chrome.updates.switchesToPackage': '此更新还会将应用切换到 Windows 应用包。你的数据会保留。',
 
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': '下载 {version}',

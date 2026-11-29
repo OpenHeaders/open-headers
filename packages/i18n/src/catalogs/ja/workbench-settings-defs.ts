@@ -770,9 +770,6 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.updates.installType.stopped.appStayed':
     'アプリが時間内に終了しませんでした。何も変更されていません。',
   'workbench.settings.def.updates.installType.stopped.other': '切り替えが中止されました。何も変更されていません。',
-  'workbench.settings.def.updates.switchWithUpdate.label': 'アップデート時に切り替える',
-  'workbench.settings.def.updates.switchWithUpdate.description':
-    'アップデートのインストール時に、アプリが自動的に Windows パッケージに切り替わります。切り替えてもデータは保持されます。',
 
   // ── About category defs ────────────────────────────────────────────
   'workbench.settings.def.about.version.label': 'バージョン',

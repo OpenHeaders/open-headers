@@ -47,7 +47,7 @@ function makeRecord(overrides: Partial<PackageSwitchRecord> = {}): PackageSwitch
 
 /** An install every rule lets switch with the update it is offered. */
 function makeCase(overrides: Partial<UpdateSwitchFacts> = {}): UpdateSwitchFacts {
-  return { facts: makeFacts(), enabled: true, record: makeRecord(), updateVersion: UPDATE_VERSION, ...overrides };
+  return { facts: makeFacts(), record: makeRecord(), updateVersion: UPDATE_VERSION, ...overrides };
 }
 
 function held(hold: UpdateSwitchHold) {
@@ -64,7 +64,6 @@ describe('whether an update switches the install', () => {
     ['not-eligible', { facts: makeFacts({ installKind: 'msi' }) }],
     ['not-eligible', { facts: makeFacts({ offer: makeOffer({ stop: true }) }) }],
     ['not-eligible', { facts: makeFacts({ offer: { state: 'unread' } }) }],
-    ['switched-off', { enabled: false }],
     ['another-arch', { facts: makeFacts({ treeIsPcArch: false }) }],
     ['no-record', { record: null }],
     ['came-back', { record: makeRecord({ never: 'came-back' }) }],
@@ -114,16 +113,8 @@ describe('whether an update switches the install', () => {
 
   describe('the order', () => {
     it("asks the switch's own rule first: an install that may not switch reads no record", () => {
-      expect(
-        updateSwitchVerdict(
-          makeCase({ facts: makeFacts({ packageDirIsAbsent: false }), enabled: false, record: null }),
-        ),
-      ).toEqual(held('not-eligible'));
-    });
-
-    it('asks the setting before anything of the record', () => {
-      expect(updateSwitchVerdict(makeCase({ enabled: false, record: makeRecord({ never: 'came-back' }) }))).toEqual(
-        held('switched-off'),
+      expect(updateSwitchVerdict(makeCase({ facts: makeFacts({ packageDirIsAbsent: false }), record: null }))).toEqual(
+        held('not-eligible'),
       );
     });
 

@@ -1,12 +1,10 @@
 /**
  * The automatic switch's main-process side: when an offered update is
- * judged, what the page is told, what the person's restart into that
- * update does, and what is written into the install's record on the way.
- * The rule and the record are pinned where they live; the plane is a
- * stand-in here.
+ * judged, what the person's restart into that update does, and what is
+ * written into the install's record on the way. The rule and the record
+ * are pinned where they live; the plane is a stand-in here.
  */
 
-import type { PackageSwitchUpdateOffer } from '@openheaders/core/bridge';
 import { describe, expect, it, vi } from 'vitest';
 import type { InstallKind } from '@/main/bootstrap/install-kind';
 import type { PackageSwitchFacts } from '@/main/bootstrap/package-switch-eligibility';
@@ -16,14 +14,15 @@ import {
   createPackageSwitchUpdate,
   type OfferedUpdate,
   type PackageSwitchUpdateOptions,
-  readSwitchWithUpdateSetting,
 } from '@/main/package-switch-update';
 
 const APP_VERSION = '2026.11.3-beta.14';
 const UPDATE_VERSION = '2026.11.3-beta.15';
 const HOME = 'C:\\Users\\John Doe';
 const DATA_DIR = `${HOME}\\AppData\\Roaming\\OpenHeaders`;
-const GET_OFFER = 'oh.desktop.packageSwitch.getUpdateOffer';
+const RAMP_CLOSED: Partial<PackageSwitchFacts> = {
+  offer: { state: 'read', version: UPDATE_VERSION, stop: false, forThisArch: true, ramp: 0 },
+};
 
 function makeFacts(overrides: Partial<PackageSwitchFacts> = {}): PackageSwitchFacts {
   return {
@@ -54,13 +53,11 @@ function found(overrides: Partial<OfferedUpdate> = {}): OfferedUpdate {
 interface RigOptions {
   installKind?: InstallKind | null;
   record?: PackageSwitchRecord | null;
-  enabled?: boolean;
 }
 
 function makeRig(rigOptions: RigOptions = {}) {
   let facts = makeFacts();
   let record: PackageSwitchRecord | null = rigOptions.record === undefined ? makeRecord() : rigOptions.record;
-  let enabled = rigOptions.enabled ?? true;
   let working = false;
   let hooks: UpdateSwitchHooks | null = null;
   /** What the plane's click reading says, and whether the installer then starts. */
@@ -73,7 +70,6 @@ function makeRig(rigOptions: RigOptions = {}) {
     working = began;
     return began;
   });
-  const broadcast = vi.fn<(offer: PackageSwitchUpdateOffer) => void>();
   const saved: PackageSwitchRecord[] = [];
   const saveRecord = vi.fn((_dir: string, next: PackageSwitchRecord) => {
     record = next;
@@ -86,8 +82,6 @@ function makeRig(rigOptions: RigOptions = {}) {
     installKind: rigOptions.installKind === undefined ? 'nsis' : rigOptions.installKind,
     dataDir: DATA_DIR,
     plane: { read, working: () => working, beginWithUpdate },
-    isEnabled: () => enabled,
-    broadcast,
     log,
     seams: { loadRecord, saveRecord },
   };
@@ -96,7 +90,6 @@ function makeRig(rigOptions: RigOptions = {}) {
     update,
     read,
     beginWithUpdate,
-    broadcast,
     saveRecord,
     loadRecord,
     saved,
@@ -107,9 +100,6 @@ function makeRig(rigOptions: RigOptions = {}) {
     },
     setClickFacts: (next: Partial<PackageSwitchFacts>) => {
       clickFacts = makeFacts(next);
-    },
-    setEnabled: (next: boolean) => {
-      enabled = next;
     },
     setWorking: (next: boolean) => {
       working = next;
@@ -132,71 +122,46 @@ async function offered(rig: ReturnType<typeof makeRig>): Promise<void> {
   await settled();
 }
 
-describe('the setting', () => {
-  it('is on until it is turned off', () => {
-    expect(readSwitchWithUpdateSetting(undefined)).toBe(true);
-    expect(readSwitchWithUpdateSetting({})).toBe(true);
-    expect(readSwitchWithUpdateSetting({ 'updates.switchWithUpdate': true })).toBe(true);
-    expect(readSwitchWithUpdateSetting({ 'updates.switchWithUpdate': false })).toBe(false);
-  });
-});
-
 describe('an install that is not the classic one', () => {
   it.each<InstallKind | null>(['msix', 'msi', 'dev', null])('does nothing (%s)', async (installKind) => {
     const rig = makeRig({ installKind });
     const carryOn = vi.fn();
 
     rig.update.updateStateChanged(found());
-    rig.update.settingChanged();
     await settled();
 
-    expect(rig.update.dispatch(GET_OFFER)).toBeUndefined();
     expect(await rig.update.takeRestart(UPDATE_VERSION, carryOn)).toBe(false);
     expect(rig.read).not.toHaveBeenCalled();
     expect(rig.beginWithUpdate).not.toHaveBeenCalled();
     expect(rig.loadRecord).not.toHaveBeenCalled();
-    expect(rig.broadcast).not.toHaveBeenCalled();
     expect(carryOn).not.toHaveBeenCalled();
   });
 });
 
 describe('an update that is found', () => {
-  it('is judged, and the page is told it switches', async () => {
+  it('is judged, and nothing begins or is written down before a restart', async () => {
     const rig = makeRig();
-    expect(await rig.update.dispatch(GET_OFFER)).toEqual({ version: null });
 
     await offered(rig);
 
     expect(rig.read).toHaveBeenCalledOnce();
-    expect(rig.broadcast.mock.calls).toEqual([[{ version: UPDATE_VERSION }]]);
-    expect(await rig.update.dispatch(GET_OFFER)).toEqual({ version: UPDATE_VERSION });
+    expect(rig.beginWithUpdate).not.toHaveBeenCalled();
     expect(rig.saveRecord).not.toHaveBeenCalled();
   });
 
-  it('answers only its own channel', () => {
-    const rig = makeRig();
-    expect(rig.update.dispatch('oh.desktop.packageSwitch.getState')).toBeUndefined();
-    expect(rig.update.dispatch('oh.updates.getState')).toBeUndefined();
-  });
-
   it.each<[string, RigOptions, Partial<PackageSwitchFacts>]>([
-    ['the setting is off', { enabled: false }, {}],
-    [
-      'the install is outside the ramp',
-      {},
-      { offer: { state: 'read', version: UPDATE_VERSION, stop: false, forThisArch: true, ramp: 0 } },
-    ],
+    ['the install is outside the ramp', {}, RAMP_CLOSED],
     ['the record ends it', { record: makeRecord({ never: 'came-back' }) }, {}],
     ['the record cannot be kept', { record: null }, {}],
     ['a package is installed', {}, { packageInstalled: true }],
-  ])('tells the page nothing where %s', async (_name, rigOptions, facts) => {
+  ])('leaves the restart to the update service where %s', async (_name, rigOptions, facts) => {
     const rig = makeRig(rigOptions);
     rig.setFacts(facts);
 
     await offered(rig);
 
-    expect(rig.broadcast).not.toHaveBeenCalled();
-    expect(await rig.update.dispatch(GET_OFFER)).toEqual({ version: null });
+    expect(await rig.update.takeRestart(UPDATE_VERSION, vi.fn())).toBe(false);
+    expect(rig.beginWithUpdate).not.toHaveBeenCalled();
   });
 
   it('reads no record for an install that may not switch at all', async () => {
@@ -220,80 +185,52 @@ describe('an update that is found', () => {
     rig.update.updateStateChanged(found({ lastCheckedAt: 2_000 }));
     await settled();
     expect(rig.read).toHaveBeenCalledTimes(2);
-    expect(rig.broadcast).toHaveBeenCalledOnce();
   });
 
-  it('keeps what it told the page while the next check runs', async () => {
+  it('still switches while the next check runs', async () => {
     const rig = makeRig();
     await offered(rig);
 
     rig.update.updateStateChanged(found({ phase: 'checking' }));
 
-    expect(await rig.update.dispatch(GET_OFFER)).toEqual({ version: UPDATE_VERSION });
+    expect(await rig.update.takeRestart(UPDATE_VERSION, vi.fn())).toBe(true);
   });
 
-  it('takes the offer back when the next check finds the ramp closed', async () => {
+  it('switches no more once the next check finds the ramp closed', async () => {
     const rig = makeRig();
     await offered(rig);
 
-    rig.setFacts({ offer: { state: 'read', version: UPDATE_VERSION, stop: false, forThisArch: true, ramp: 0 } });
+    rig.setFacts(RAMP_CLOSED);
     rig.update.updateStateChanged(found({ lastCheckedAt: 2_000 }));
     await settled();
-
-    expect(rig.broadcast.mock.calls).toEqual([[{ version: UPDATE_VERSION }], [{ version: null }]]);
-  });
-
-  it.each(['idle', 'error'])('takes the offer back when the update is gone (%s)', async (phase) => {
-    const rig = makeRig();
-    await offered(rig);
-
-    rig.update.updateStateChanged({ phase, availableVersion: null, lastCheckedAt: 2_000 });
-
-    expect(rig.broadcast.mock.calls).toEqual([[{ version: UPDATE_VERSION }], [{ version: null }]]);
-  });
-
-  it('is judged again when the setting changes', async () => {
-    const rig = makeRig();
-    await offered(rig);
-
-    rig.setEnabled(false);
-    rig.update.settingChanged();
-    await settled();
-    expect(await rig.update.dispatch(GET_OFFER)).toEqual({ version: null });
-
-    rig.setEnabled(true);
-    rig.update.settingChanged();
-    await settled();
-    expect(await rig.update.dispatch(GET_OFFER)).toEqual({ version: UPDATE_VERSION });
-  });
-
-  it('leaves the setting alone while no update is offered', async () => {
-    const rig = makeRig();
-    rig.update.settingChanged();
-    await settled();
-    expect(rig.read).not.toHaveBeenCalled();
-  });
-
-  it('tells the page nothing when this PC cannot be read', async () => {
-    const rig = makeRig();
-    rig.read.mockRejectedValueOnce(new Error('EIO'));
-
-    await offered(rig);
-
-    expect(rig.broadcast).not.toHaveBeenCalled();
-    expect(rig.log.warn).toHaveBeenCalledOnce();
-  });
-});
-
-describe('the restart into an update', () => {
-  it('is the update service own where no offered update switches', async () => {
-    const rig = makeRig({ enabled: false });
-    await offered(rig);
 
     expect(await rig.update.takeRestart(UPDATE_VERSION, vi.fn())).toBe(false);
     expect(rig.beginWithUpdate).not.toHaveBeenCalled();
   });
 
+  it.each(['idle', 'error'])('switches no more once the update is gone (%s)', async (phase) => {
+    const rig = makeRig();
+    await offered(rig);
+
+    rig.update.updateStateChanged({ phase, availableVersion: null, lastCheckedAt: 2_000 });
+
+    expect(await rig.update.takeRestart(UPDATE_VERSION, vi.fn())).toBe(false);
+    expect(rig.beginWithUpdate).not.toHaveBeenCalled();
+  });
+
+  it('does not switch when this PC cannot be read', async () => {
+    const rig = makeRig();
+    rig.read.mockRejectedValueOnce(new Error('EIO'));
+
+    await offered(rig);
+
+    expect(rig.log.warn).toHaveBeenCalledOnce();
+    expect(await rig.update.takeRestart(UPDATE_VERSION, vi.fn())).toBe(false);
+    expect(rig.beginWithUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('the restart into an update', () => {
   it('is the update service own for another update than the one that was judged', async () => {
     const rig = makeRig();
     await offered(rig);
@@ -313,19 +250,18 @@ describe('the restart into an update', () => {
     expect(rig.beginWithUpdate).toHaveBeenCalledOnce();
     expect(rig.saved).toEqual([makeRecord({ tries: 1, lastTriedVersion: UPDATE_VERSION })]);
     expect(carryOn).not.toHaveBeenCalled();
-    // The line stays on the page while the installer works.
-    expect(rig.broadcast).toHaveBeenCalledOnce();
   });
 
-  it('judges again on the click own reading: a ramp closed meanwhile holds', async () => {
+  it('judges again on the click own reading: a ramp closed meanwhile holds, and the next restart asks nothing', async () => {
     const rig = makeRig();
     await offered(rig);
-    rig.setClickFacts({ offer: { state: 'read', version: UPDATE_VERSION, stop: false, forThisArch: true, ramp: 0 } });
+    rig.setClickFacts(RAMP_CLOSED);
 
     expect(await rig.update.takeRestart(UPDATE_VERSION, vi.fn())).toBe(false);
-
     expect(rig.saveRecord).not.toHaveBeenCalled();
-    expect(rig.broadcast.mock.calls).toEqual([[{ version: UPDATE_VERSION }], [{ version: null }]]);
+
+    expect(await rig.update.takeRestart(UPDATE_VERSION, vi.fn())).toBe(false);
+    expect(rig.beginWithUpdate).toHaveBeenCalledOnce();
   });
 
   it('is the update service own where the try cannot be written down', async () => {
@@ -355,7 +291,7 @@ describe('the restart into an update', () => {
     ['the person cancelled', 40, { cancels: 1 }],
     ['this PC takes no package', 12, { never: 'this-pc' }],
     ['the installer ended without a word', null, {}],
-  ])('hands the restart back when %s, and the same package is not offered again', async (_name, code, written) => {
+  ])('hands the restart back when %s, and the same package is not tried again', async (_name, code, written) => {
     const rig = makeRig();
     const carryOn = vi.fn();
     await offered(rig);
@@ -365,14 +301,14 @@ describe('the restart into an update', () => {
 
     expect(carryOn).toHaveBeenCalledOnce();
     expect(rig.record()).toEqual(makeRecord({ tries: 1, lastTriedVersion: UPDATE_VERSION, ...written }));
-    expect(rig.broadcast.mock.calls).toEqual([[{ version: UPDATE_VERSION }], [{ version: null }]]);
-    expect(rig.broadcast.mock.invocationCallOrder[1]).toBeLessThan(carryOn.mock.invocationCallOrder[0] ?? 0);
+    // The restart handed back is the update's own.
+    expect(await rig.update.takeRestart(UPDATE_VERSION, carryOn)).toBe(false);
 
     // The check that follows judges the same package as tried.
     rig.update.updateStateChanged(found({ lastCheckedAt: 2_000 }));
     await settled();
-    expect(await rig.update.dispatch(GET_OFFER)).toEqual({ version: null });
     expect(await rig.update.takeRestart(UPDATE_VERSION, carryOn)).toBe(false);
+    expect(rig.beginWithUpdate).toHaveBeenCalledOnce();
   });
 
   it('waits while its own switch is at work: a second restart installs nothing beside it', async () => {
@@ -387,80 +323,12 @@ describe('the restart into an update', () => {
   });
 
   it('waits while a switch by hand is at work', async () => {
-    const rig = makeRig({ enabled: false });
+    const rig = makeRig();
+    rig.setFacts(RAMP_CLOSED);
     await offered(rig);
     rig.setWorking(true);
 
     expect(await rig.update.takeRestart(UPDATE_VERSION, vi.fn())).toBe(true);
     expect(rig.beginWithUpdate).not.toHaveBeenCalled();
   });
-
-  it('keeps the offer through a state change while its switch is at work', async () => {
-    const rig = makeRig();
-    await offered(rig);
-    await rig.update.takeRestart(UPDATE_VERSION, vi.fn());
-
-    rig.update.updateStateChanged(found({ lastCheckedAt: 2_000 }));
-    await settled();
-
-    expect(rig.broadcast).toHaveBeenCalledOnce();
-  });
-});
-
-describe('a restart asked where there is no room to say that the update switches', () => {
-  it('is the page to ask for, for the update that switches', async () => {
-    const rig = makeRig();
-    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
-
-    await offered(rig);
-
-    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(true);
-    expect(rig.update.asksOnPage('2026.11.3-beta.16')).toBe(false);
-    expect(rig.update.asksOnPage(null)).toBe(false);
-    // Asking is not restarting: nothing began.
-    expect(rig.beginWithUpdate).not.toHaveBeenCalled();
-  });
-
-  it('is the caller own where no offered update switches', async () => {
-    const rig = makeRig({ enabled: false });
-    await offered(rig);
-
-    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
-  });
-
-  it('is not the page to ask for while a switch is at work: its windows are off the screen', async () => {
-    const rig = makeRig();
-    await offered(rig);
-    await rig.update.takeRestart(UPDATE_VERSION, vi.fn());
-
-    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
-  });
-
-  it('is not the page to ask for while a switch by hand is at work', async () => {
-    const rig = makeRig();
-    await offered(rig);
-    rig.setWorking(true);
-
-    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
-  });
-
-  it('is the caller own once the switch stopped: the update goes on by itself', async () => {
-    const rig = makeRig();
-    await offered(rig);
-    await rig.update.takeRestart(UPDATE_VERSION, vi.fn());
-
-    rig.stop(21);
-
-    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
-  });
-
-  it.each<InstallKind | null>(['msix', 'msi', 'dev', null])(
-    'is the caller own off a classic install (%s)',
-    async (kind) => {
-      const rig = makeRig({ installKind: kind });
-      await offered(rig);
-
-      expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
-    },
-  );
 });

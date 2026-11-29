@@ -811,9 +811,6 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.updates.installType.stopped.appStayed':
     'Aplicația nu s-a închis la timp. Nimic nu a fost modificat.',
   'workbench.settings.def.updates.installType.stopped.other': 'Trecerea s-a oprit. Nimic nu a fost modificat.',
-  'workbench.settings.def.updates.switchWithUpdate.label': 'Trecere odată cu o actualizare',
-  'workbench.settings.def.updates.switchWithUpdate.description':
-    'Când se instalează o actualizare, aplicația trece singură la pachetul Windows. Trecerea vă păstrează datele.',
 
   // ── About category defs ────────────────────────────────────────────
   'workbench.settings.def.about.version.label': 'Versiune',

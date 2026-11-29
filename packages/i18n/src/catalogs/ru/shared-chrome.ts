@@ -137,8 +137,6 @@ export const sharedChrome = {
   'shared.chrome.updates.releaseNotes': 'примечания к выпуску',
   'shared.chrome.updates.updatingTo': 'Обновление с версии {from} до версии {to}.',
   'shared.chrome.updates.configure': 'Настроить обновления…',
-  'shared.chrome.updates.switchesToPackage':
-    'Это обновление также переводит приложение на пакет Windows. Ваши данные сохраняются.',
 
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': 'Скачать версию {version}',

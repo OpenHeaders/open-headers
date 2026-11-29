@@ -61,7 +61,7 @@ import type {
 import type { WorkspaceSnapshot } from './common';
 import type { EnvironmentsSnapshot } from './environments';
 import type { LiveWorkflowRunEventWire, LiveWorkflowStepSignalWire } from './live';
-import type { PackageSwitchState, PackageSwitchUpdateOffer } from './package-switch';
+import type { PackageSwitchState } from './package-switch';
 import type { GrpcStreamEventWire, MqttStreamEventWire, RequestStreamEventWire, WsStreamEventWire } from './requests';
 import type { SecretsStorageState } from './secrets';
 import type { AppUpdateState } from './updates';
@@ -184,12 +184,6 @@ export interface BridgeBroadcastContract {
    */
   packageSwitchState: PackageSwitchState;
   /**
-   * Fires when the update that switches a classic Windows install to the
-   * Windows package changes: one newly found, or none any more. Only that
-   * install emits it.
-   */
-  packageSwitchUpdateOffer: PackageSwitchUpdateOffer;
-  /**
    * Fires on every observed at-rest-cipher status transition — the
    * secrets-storage banner's feed. Payload is the full state so
    * listeners never re-query; late joiners hydrate via the
@@ -290,7 +284,6 @@ export interface BridgeBroadcastContract {
    *   - `saveDiagnostics` → compose and save the diagnostic bundle
    *   - `reportIssue` / `requestFeature` → open the report dialog on that kind
    *   - `openActivityMonitor` → open the Activity Monitor tool window, or front it where it is open
-   *   - `openUpdateDialog` → open the Update dialog on the update on offer
    */
   menuCommand: {
     command:
@@ -301,8 +294,7 @@ export interface BridgeBroadcastContract {
       | 'saveDiagnostics'
       | 'reportIssue'
       | 'requestFeature'
-      | 'openActivityMonitor'
-      | 'openUpdateDialog';
+      | 'openActivityMonitor';
   };
 
   /**

@@ -13,13 +13,13 @@
  * version only ({@link writeIgnoredVersion}); the updater state and the
  * Settings row are untouched.
  *
- * Where the offered update also switches the install to the Windows
- * package the dialog says so above its fine print, and its button is busy
- * from the click until the installer is started.
+ * On a classic Windows install the host may read the PC before it
+ * restarts: there the button is busy from the click until the host
+ * answers.
  */
 
 import { type AppUpdateState, getHostBridge } from '@openheaders/core/bridge';
-import { getCapability } from '@openheaders/core/capabilities';
+import { getCapability, hasCapability } from '@openheaders/core/capabilities';
 import { Button, Modal, theme } from 'antd';
 import type React from 'react';
 import { useEffect, useState } from 'react';
@@ -27,7 +27,6 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { releasePageUrl, writeIgnoredVersion } from './release-notes';
 import { closeUpdateDialog, useUpdateDialogOpen } from './store';
 import UpdateActionButton from './UpdateActionButton';
-import { useSwitchingUpdateVersion } from './use-switching-update';
 
 interface UpdateDialogProps {
   /** Route to the Settings update row (Configure updates…). */
@@ -36,8 +35,8 @@ interface UpdateDialogProps {
 
 const LINK_STYLE: React.CSSProperties = { padding: 0, height: 'auto', fontSize: 'inherit' };
 
-// Over a dialog that is already open: the toast's link and the native
-// menu's item summon this one while Settings may be up.
+// Over a dialog that is already open: the toast's link summons this one
+// while Settings may be up.
 const OVER_DIALOGS_Z = 1100;
 
 const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
@@ -45,7 +44,6 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
   const { token } = theme.useToken();
   const open = useUpdateDialogOpen();
   const [state, setState] = useState<AppUpdateState | null>(null);
-  const switchingVersion = useSwitchingUpdateVersion();
   const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
@@ -79,12 +77,9 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
 
   if (!pending || state === null || version === null) return null;
 
-  const switches = switchingVersion === version;
-
   const updateAndRestart = (): void => {
     const asked = getHostBridge()?.call('oh.updates.updateAndRestart');
-    if (!asked || !switches) return;
-    // A switch reads this PC before its installer is started.
+    if (!asked || !hasCapability('packageSwitch')) return;
     setRestarting(true);
     const settled = (): void => setRestarting(false);
     void asked.then(settled, settled);
@@ -147,18 +142,13 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
         <div style={{ marginBottom: 8 }}>
           <strong>v{version}</strong> {t('shared.chrome.updates.nowAvailableSuffix')}
         </div>
-        <div style={{ marginBottom: switches ? 8 : 14 }}>
+        <div style={{ marginBottom: 14 }}>
           {t('shared.chrome.updates.moreDetailsPrefix')}{' '}
           <Button type="link" size="small" style={LINK_STYLE} onClick={openReleaseNotes}>
             {t('shared.chrome.updates.releaseNotes')}
           </Button>
           .
         </div>
-        {switches && (
-          <div style={{ marginBottom: 14, textWrap: 'balance' }} data-testid="update-dialog-switch-line">
-            {t('shared.chrome.updates.switchesToPackage')}
-          </div>
-        )}
         <div
           style={{
             fontSize: 12,

@@ -47,16 +47,6 @@ export type PackageSwitchState =
   /** The installer is at work; the app closes when it says so. */
   | { readonly phase: 'working' };
 
-/**
- * The update that switches this install to the package when the person
- * restarts into it: the switch is made in that update's place. `version`
- * is the update's own, as the updater's state names it; null while no
- * offered update switches.
- */
-export interface PackageSwitchUpdateOffer {
-  readonly version: string | null;
-}
-
 export interface PackageSwitchRpc {
   /** Reads this PC and the feed, and answers whether a switch may begin. While one is at work, answers that. */
   'oh.desktop.packageSwitch.getState': { req: Record<string, never>; res: PackageSwitchState };
@@ -66,6 +56,4 @@ export interface PackageSwitchRpc {
    * with the reason it was not. One switch at a time.
    */
   'oh.desktop.packageSwitch.start': { req: Record<string, never>; res: PackageSwitchState };
-  /** Which offered update, if any, switches this install — as judged when the update was last found. */
-  'oh.desktop.packageSwitch.getUpdateOffer': { req: Record<string, never>; res: PackageSwitchUpdateOffer };
 }
