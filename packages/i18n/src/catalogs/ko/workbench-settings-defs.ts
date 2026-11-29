@@ -758,6 +758,9 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.updates.installType.stopped.appStayed':
     '앱이 제때 닫히지 않았습니다. 아무것도 변경되지 않았습니다.',
   'workbench.settings.def.updates.installType.stopped.other': '전환이 중단되었습니다. 아무것도 변경되지 않았습니다.',
+  'workbench.settings.def.updates.switchWithUpdate.label': '업데이트와 함께 전환',
+  'workbench.settings.def.updates.switchWithUpdate.description':
+    '업데이트가 설치될 때 앱이 자동으로 Windows 패키지로 전환됩니다. 전환해도 데이터는 유지됩니다.',
 
   // ── About category defs ────────────────────────────────────────────
   'workbench.settings.def.about.version.label': '버전',

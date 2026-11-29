@@ -49,7 +49,7 @@ import type { DiagnosticsLogFile } from '../diagnostics/bundle';
 import type { DiagnosticsRoot } from '../diagnostics/redact';
 import type { ProbeConnectionResult, ProbeOptions } from '../identity/probe-connection';
 import type { LocalDataRemovalResult } from '../protocol/channels/local-data';
-import type { PackageSwitchState } from '../protocol/channels/package-switch';
+import type { PackageSwitchState, PackageSwitchUpdateOffer } from '../protocol/channels/package-switch';
 import type { CompanionRevealTarget } from '../protocol/messages';
 import type { PublicWorkspaceSnapshotSummary } from '../protocol/public-workspace-snapshot';
 import type { ScriptExecutionMode } from '../scripts';
@@ -461,6 +461,8 @@ export interface PackageSwitch {
   read(): Promise<PackageSwitchState>;
   /** Starts the switch where it may begin; answers the state it left. */
   start(): Promise<PackageSwitchState>;
+  /** Which offered update, if any, switches this install when the person restarts into it. */
+  updateOffer(): Promise<PackageSwitchUpdateOffer>;
 }
 
 /**
@@ -1055,7 +1057,7 @@ export interface Capabilities {
    * {@link PackageSwitch}). Registered only by the desktop app installed
    * by the classic Windows installer, which carries the installer program
    * that makes the move. Where it is absent the surface names no install
-   * type and offers no switch.
+   * type, offers no switch and says of no update that it switches.
    */
   packageSwitch?: () => PackageSwitch;
 

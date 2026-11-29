@@ -157,7 +157,7 @@ import {
   useSeedNotifications,
   useUpdatedNotification,
 } from '@openheaders/ui/shared/notifications';
-import { UpdateDialog } from '@openheaders/ui/shared/updates';
+import { openUpdateDialog, UpdateDialog } from '@openheaders/ui/shared/updates';
 import type { RequestKind } from './request-kind-menu';
 import { TEMPLATES_BY_TYPE } from './rule-templates';
 import { EnvSwitcherProvider } from './services/env-switcher';
@@ -914,6 +914,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
         else if (command === 'reportIssue') openReportIssueDialog('bug');
         else if (command === 'requestFeature') openReportIssueDialog('feature');
         else if (command === 'openActivityMonitor') openActivityMonitor();
+        else if (command === 'openUpdateDialog') openUpdateDialog();
       }),
     [openCreateMenu, openCreateRequestTab, handleCloseActiveTab, openActivityMonitor, zeroWorkspaces],
   );

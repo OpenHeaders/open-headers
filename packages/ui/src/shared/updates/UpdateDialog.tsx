@@ -12,6 +12,10 @@
  * Ignore This Update mutes the toast and gear dot for the offered
  * version only ({@link writeIgnoredVersion}); the updater state and the
  * Settings row are untouched.
+ *
+ * Where the offered update also switches the install to the Windows
+ * package the dialog says so above its fine print, and its button is busy
+ * from the click until the installer is started.
  */
 
 import { type AppUpdateState, getHostBridge } from '@openheaders/core/bridge';
@@ -23,6 +27,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { releasePageUrl, writeIgnoredVersion } from './release-notes';
 import { closeUpdateDialog, useUpdateDialogOpen } from './store';
 import UpdateActionButton from './UpdateActionButton';
+import { useSwitchingUpdateVersion } from './use-switching-update';
 
 interface UpdateDialogProps {
   /** Route to the Settings update row (Configure updates…). */
@@ -36,6 +41,8 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
   const { token } = theme.useToken();
   const open = useUpdateDialogOpen();
   const [state, setState] = useState<AppUpdateState | null>(null);
+  const switchingVersion = useSwitchingUpdateVersion();
+  const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     const bridge = getHostBridge();
@@ -68,6 +75,17 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
 
   if (!pending || state === null || version === null) return null;
 
+  const switches = switchingVersion === version;
+
+  const updateAndRestart = (): void => {
+    const asked = getHostBridge()?.call('oh.updates.updateAndRestart');
+    if (!asked || !switches) return;
+    // A switch reads this PC before its installer is started.
+    setRestarting(true);
+    const settled = (): void => setRestarting(false);
+    void asked.then(settled, settled);
+  };
+
   const openReleaseNotes = (): void => {
     const url = state.releaseNotesUrl ?? releasePageUrl(version);
     const openUrl = getCapability('openExternalUrl');
@@ -76,7 +94,6 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
   };
 
   const primary = (() => {
-    const bridge = getHostBridge();
     switch (phase) {
       case 'downloading':
         return (
@@ -91,7 +108,7 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
         // if needed, then restart into the update. The dialog stays open
         // so the button mirrors download progress until the restart.
         return (
-          <UpdateActionButton onClick={() => void bridge?.call('oh.updates.updateAndRestart')}>
+          <UpdateActionButton loading={restarting} onClick={updateAndRestart}>
             {t('shared.chrome.updates.updateAndRestart')}
           </UpdateActionButton>
         );
@@ -125,13 +142,18 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
         <div style={{ marginBottom: 8 }}>
           <strong>v{version}</strong> {t('shared.chrome.updates.nowAvailableSuffix')}
         </div>
-        <div style={{ marginBottom: 14 }}>
+        <div style={{ marginBottom: switches ? 8 : 14 }}>
           {t('shared.chrome.updates.moreDetailsPrefix')}{' '}
           <Button type="link" size="small" style={LINK_STYLE} onClick={openReleaseNotes}>
             {t('shared.chrome.updates.releaseNotes')}
           </Button>
           .
         </div>
+        {switches && (
+          <div style={{ marginBottom: 14 }} data-testid="update-dialog-switch-line">
+            {t('shared.chrome.updates.switchesToPackage')}
+          </div>
+        )}
         <div
           style={{
             fontSize: 12,

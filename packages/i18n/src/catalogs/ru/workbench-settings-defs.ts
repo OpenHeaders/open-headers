@@ -789,6 +789,9 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.updates.installType.stopped.appStayed':
     'Приложение не закрылось вовремя. Ничего не изменено.',
   'workbench.settings.def.updates.installType.stopped.other': 'Переход остановлен. Ничего не изменено.',
+  'workbench.settings.def.updates.switchWithUpdate.label': 'Переходить вместе с обновлением',
+  'workbench.settings.def.updates.switchWithUpdate.description':
+    'При установке обновления приложение само переходит на пакет Windows. При переходе ваши данные сохраняются.',
 
   // ── About category defs ────────────────────────────────────────────
   'workbench.settings.def.about.version.label': 'Версия',

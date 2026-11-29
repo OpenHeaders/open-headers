@@ -406,3 +406,61 @@ describe('the restart into an update', () => {
     expect(rig.broadcast).toHaveBeenCalledOnce();
   });
 });
+
+describe('a restart asked where there is no room to say that the update switches', () => {
+  it('is the page to ask for, for the update that switches', async () => {
+    const rig = makeRig();
+    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
+
+    await offered(rig);
+
+    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(true);
+    expect(rig.update.asksOnPage('2026.11.3-beta.16')).toBe(false);
+    expect(rig.update.asksOnPage(null)).toBe(false);
+    // Asking is not restarting: nothing began.
+    expect(rig.beginWithUpdate).not.toHaveBeenCalled();
+  });
+
+  it('is the caller own where no offered update switches', async () => {
+    const rig = makeRig({ enabled: false });
+    await offered(rig);
+
+    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
+  });
+
+  it('is not the page to ask for while a switch is at work: its windows are off the screen', async () => {
+    const rig = makeRig();
+    await offered(rig);
+    await rig.update.takeRestart(UPDATE_VERSION, vi.fn());
+
+    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
+  });
+
+  it('is not the page to ask for while a switch by hand is at work', async () => {
+    const rig = makeRig();
+    await offered(rig);
+    rig.setWorking(true);
+
+    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
+  });
+
+  it('is the caller own once the switch stopped: the update goes on by itself', async () => {
+    const rig = makeRig();
+    await offered(rig);
+    await rig.update.takeRestart(UPDATE_VERSION, vi.fn());
+
+    rig.stop(21);
+
+    expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
+  });
+
+  it.each<InstallKind | null>(['msix', 'msi', 'dev', null])(
+    'is the caller own off a classic install (%s)',
+    async (kind) => {
+      const rig = makeRig({ installKind: kind });
+      await offered(rig);
+
+      expect(rig.update.asksOnPage(UPDATE_VERSION)).toBe(false);
+    },
+  );
+});

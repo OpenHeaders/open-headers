@@ -707,6 +707,9 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.updates.installType.stopped.packageStart': 'Windows 应用包未能启动。未作任何更改。',
   'workbench.settings.def.updates.installType.stopped.appStayed': '应用未能及时关闭。未作任何更改。',
   'workbench.settings.def.updates.installType.stopped.other': '切换已停止。未作任何更改。',
+  'workbench.settings.def.updates.switchWithUpdate.label': '随更新切换',
+  'workbench.settings.def.updates.switchWithUpdate.description':
+    '安装更新时，应用会自动切换到 Windows 应用包。切换会保留你的数据。',
 
   // ── About category defs ────────────────────────────────────────────
   'workbench.settings.def.about.version.label': '版本',

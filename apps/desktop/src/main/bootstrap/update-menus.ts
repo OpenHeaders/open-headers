@@ -10,7 +10,9 @@
  *
  * Every click maps 1:1 onto one `oh.updates.*` action — checking never
  * downloads, and only the explicit Update & Restart / Restart items
- * restart the app. A manual check never opens a dialog: it shows the
+ * restart the app. What those two do is the host's to wire: where an
+ * update has more to say than a menu label holds, they open the page's
+ * Update dialog. A manual check never opens a dialog: it shows the
  * main window and runs the check, and the renderer carries the outcome
  * — footer progress while it runs, a corner toast + notification entry
  * when it settles.

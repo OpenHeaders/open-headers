@@ -6,6 +6,10 @@
  * needed, then restart into the update), Restart to install. Nothing
  * here installs implicitly — the row only ever calls the RPC matching
  * the button the user pressed.
+ *
+ * Where the offered update also switches the install to the Windows
+ * package, one line under the button says so, and the button is busy
+ * from the click until the installer is started.
  */
 
 import { ReloadOutlined, SyncOutlined } from '@ant-design/icons';
@@ -16,7 +20,7 @@ import { Button, Progress, Typography } from 'antd';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { UpdateActionButton } from '@openheaders/ui/shared/updates';
+import { UpdateActionButton, useSwitchingUpdateVersion } from '@openheaders/ui/shared/updates';
 import FieldRow from '../fields/FieldRow';
 import { resolveDescription, resolveLabel } from '../localize';
 import type { SettingDef } from '../types';
@@ -26,6 +30,8 @@ const { Text } = Typography;
 const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
   const t = useT();
   const [state, setState] = useState<AppUpdateState | null>(null);
+  const switchingVersion = useSwitchingUpdateVersion();
+  const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     const bridge = getHostBridge();
@@ -52,6 +58,32 @@ const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
     if (!bridge) return;
     void bridge.call(type).then(setState);
   };
+
+  const switches = switchingVersion !== null && switchingVersion === state?.availableVersion;
+
+  const restart = (type: 'oh.updates.updateAndRestart' | 'oh.updates.install'): void => {
+    const bridge = getHostBridge();
+    if (!switches || !bridge) {
+      run(type);
+      return;
+    }
+    // A switch reads this PC before its installer is started.
+    setRestarting(true);
+    const settled = (): void => setRestarting(false);
+    void bridge.call(type).then(setState).then(settled, settled);
+  };
+
+  // Said where a button restarts into the update: found, or downloaded.
+  const switchLine =
+    switches && (state?.phase === 'available' || state?.phase === 'downloaded') ? (
+      <Text
+        type="secondary"
+        style={{ display: 'block', fontSize: 12, marginTop: 4 }}
+        data-testid="app-update-switch-line"
+      >
+        {t('shared.chrome.updates.switchesToPackage')}
+      </Text>
+    ) : null;
 
   const releaseNotesLink =
     state?.releaseNotesUrl !== null && state?.releaseNotesUrl !== undefined ? (
@@ -103,7 +135,8 @@ const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
               <UpdateActionButton
                 size="small"
                 icon={<ReloadOutlined />}
-                onClick={() => run('oh.updates.updateAndRestart')}
+                loading={restarting}
+                onClick={() => restart('oh.updates.updateAndRestart')}
               >
                 {t('workbench.settings.updatesRow.updateAndRestart')}
               </UpdateActionButton>
@@ -134,7 +167,12 @@ const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
         body = (
           <>
             <Text>{t('workbench.settings.updatesRow.readyToInstall', { version: state.availableVersion ?? '' })}</Text>
-            <UpdateActionButton size="small" icon={<ReloadOutlined />} onClick={() => run('oh.updates.install')}>
+            <UpdateActionButton
+              size="small"
+              icon={<ReloadOutlined />}
+              loading={restarting}
+              onClick={() => restart('oh.updates.install')}
+            >
               {t('workbench.settings.updatesRow.restartToInstall')}
             </UpdateActionButton>
             {releaseNotesLink}
@@ -175,6 +213,7 @@ const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
   return (
     <FieldRow settingKey={def.key} label={resolveLabel(def, t)} description={resolveDescription(def, t)} block>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>{body}</div>
+      {switchLine}
       {lastChecked && (
         <Text type="secondary" style={{ fontSize: 12 }}>
           {lastChecked}

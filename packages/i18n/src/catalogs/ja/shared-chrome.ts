@@ -127,6 +127,8 @@ export const sharedChrome = {
   'shared.chrome.updates.releaseNotes': 'リリースノート',
   'shared.chrome.updates.updatingTo': '{from} から {to} に更新しています。',
   'shared.chrome.updates.configure': '更新を設定…',
+  'shared.chrome.updates.switchesToPackage':
+    'この更新では、アプリも Windows パッケージに切り替わります。データは保持されます。',
 
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': '{version} をダウンロード',

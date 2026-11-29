@@ -759,6 +759,9 @@ export const workbenchSettingsDefs = {
     'The Windows package didn’t start. Nothing was changed.',
   'workbench.settings.def.updates.installType.stopped.appStayed': 'The app didn’t close in time. Nothing was changed.',
   'workbench.settings.def.updates.installType.stopped.other': 'The switch stopped. Nothing was changed.',
+  'workbench.settings.def.updates.switchWithUpdate.label': 'Switch with an update',
+  'workbench.settings.def.updates.switchWithUpdate.description':
+    'When an update is installed, the app switches to the Windows package by itself. Switching keeps your data.',
 
   // ── About category defs ────────────────────────────────────────────
   'workbench.settings.def.about.version.label': 'Version',

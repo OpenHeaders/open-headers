@@ -254,12 +254,14 @@ if (window.oh.startupData.localDataRemoval) {
 
 // An install from the classic Windows installer can switch to the
 // Windows package: main judges whether it may, and on the person's word
-// starts the installer program the app carries. No other install
-// registers this.
+// starts the installer program the app carries — or makes the switch in
+// the place of an update the person restarts into, and says which update
+// that is. No other install registers this.
 if (window.oh.startupData.packageSwitch) {
   registerCapability('packageSwitch', () => ({
     read: () => hostBridge.call('oh.desktop.packageSwitch.getState'),
     start: () => hostBridge.call('oh.desktop.packageSwitch.start'),
+    updateOffer: () => hostBridge.call('oh.desktop.packageSwitch.getUpdateOffer'),
   }));
 }
 

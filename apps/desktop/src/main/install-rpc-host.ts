@@ -97,6 +97,7 @@ import { createBackendIdentityRpc } from './backend-identity';
 import { createBackendProbeRpc } from './backend-probe';
 import { dataDir } from './bootstrap/app-paths';
 import { revealAppSurface } from './bootstrap/app-reveal';
+import { sendMenuCommand } from './bootstrap/application-menu';
 import { installKind, installKindReading } from './bootstrap/install-kind';
 import { writeRestartHiddenFlag } from './bootstrap/launch-flags';
 import { EXIT_GRACE_MS, registerTeardown, requestQuit } from './bootstrap/lifecycle';
@@ -513,13 +514,24 @@ export async function installRpcHost(): Promise<void> {
     return update();
   };
 
+  // A native menu item has no room to say that an update switches the
+  // install: where it does, the item opens the page's Update dialog, which
+  // says so beside the button that restarts.
+  const restartFromMenu = async (
+    type: 'oh.updates.updateAndRestart' | 'oh.updates.install',
+  ): Promise<AppUpdateState> => {
+    if (!packageSwitchUpdate.asksOnPage(updateService.state().availableVersion)) return restartIntoUpdate(type);
+    sendMenuCommand('openUpdateDialog');
+    return updateService.state();
+  };
+
   // Hand the native menu items their three consent actions. `dispatchRpc`
   // answers every `oh.updates.*` type with the post-action state; the
   // fallback covers the type-level `undefined` branch it can't take here.
   installUpdateMenuActions({
     checkNow: async () => (await updateService.dispatchRpc('oh.updates.checkNow')) ?? updateService.state(),
-    updateAndRestart: () => restartIntoUpdate('oh.updates.updateAndRestart'),
-    install: () => restartIntoUpdate('oh.updates.install'),
+    updateAndRestart: () => restartFromMenu('oh.updates.updateAndRestart'),
+    install: () => restartFromMenu('oh.updates.install'),
   });
 
   // Traffic-session seal key (the agent-traffic plan §9.5): a random

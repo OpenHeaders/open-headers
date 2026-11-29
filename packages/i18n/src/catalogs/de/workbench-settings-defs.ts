@@ -937,6 +937,9 @@ export const workbenchSettingsDefs = {
     'Die App hat sich nicht rechtzeitig geschlossen. Es wurde nichts geändert.',
   'workbench.settings.def.updates.installType.stopped.other':
     'Der Wechsel wurde abgebrochen. Es wurde nichts geändert.',
+  'workbench.settings.def.updates.switchWithUpdate.label': 'Mit einem Update wechseln',
+  'workbench.settings.def.updates.switchWithUpdate.description':
+    'Wenn ein Update installiert wird, wechselt die App von selbst zum Windows-Paket. Beim Wechsel bleiben deine Daten erhalten.',
 
   // ── About category defs ────────────────────────────────────────────
   'workbench.settings.def.about.version.label': 'Version',

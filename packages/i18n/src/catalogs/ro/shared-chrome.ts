@@ -141,6 +141,8 @@ export const sharedChrome = {
   'shared.chrome.updates.releaseNotes': 'notele de lansare',
   'shared.chrome.updates.updatingTo': 'Actualizare de la versiunea {from} la versiunea {to}.',
   'shared.chrome.updates.configure': 'Configurare actualizări…',
+  'shared.chrome.updates.switchesToPackage':
+    'Această actualizare trece și aplicația la pachetul Windows. Datele dvs. sunt păstrate.',
 
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': 'Descărcare versiunea {version}',

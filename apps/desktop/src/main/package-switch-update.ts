@@ -17,6 +17,10 @@
  * While any switch is at work a restart into an update waits: two
  * installers must not meet.
  *
+ * The page says that an update switches beside the buttons that restart
+ * into it. A restart asked where there is no room to say so — a native
+ * menu — is handed to the page.
+ *
  * An install that is not the classic one does nothing here.
  */
 
@@ -74,6 +78,13 @@ export interface PackageSwitchUpdate {
    * where the update is the caller's to install now.
    */
   takeRestart(version: string | null, carryOn: () => void): Promise<boolean>;
+  /**
+   * Whether a restart into the update `version` is the page's to ask for:
+   * true where that update switches this install and no switch is at work.
+   * A native menu has no room to say that an update switches, so its
+   * restart opens the page's dialog, which says so beside its button.
+   */
+  asksOnPage(version: string | null): boolean;
   /** Answers `oh.desktop.packageSwitch.getUpdateOffer`; undefined for any other type, and off a classic install. */
   dispatch(type: unknown): Promise<PackageSwitchUpdateOffer> | undefined;
 }
@@ -197,6 +208,9 @@ export function createPackageSwitchUpdate(options: PackageSwitchUpdateOptions): 
       if (classic && pendingVersion !== null) void judgeOffer(pendingVersion);
     },
     takeRestart,
+    asksOnPage(version) {
+      return classic && !taking && !options.plane.working() && offered !== null && version === offered;
+    },
     dispatch(type) {
       if (!classic || type !== 'oh.desktop.packageSwitch.getUpdateOffer') return undefined;
       return Promise.resolve({ version: offered });

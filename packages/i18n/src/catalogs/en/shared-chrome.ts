@@ -127,6 +127,8 @@ export const sharedChrome = {
   'shared.chrome.updates.releaseNotes': 'release notes',
   'shared.chrome.updates.updatingTo': 'Updating {from} to {to}.',
   'shared.chrome.updates.configure': 'Configure updates…',
+  'shared.chrome.updates.switchesToPackage':
+    'This update also switches the app to the Windows package. Your data is kept.',
 
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': 'Download {version}',

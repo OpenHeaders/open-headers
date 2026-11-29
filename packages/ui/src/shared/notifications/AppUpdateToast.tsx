@@ -29,6 +29,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { readIgnoredVersion, releasePageUrl, writeIgnoredVersion } from '../updates/release-notes';
 import { openUpdateDialog } from '../updates/store';
+import { useSwitchingUpdateVersion } from '../updates/use-switching-update';
 import './corner-notifications.css';
 import { pushNotification } from './store';
 
@@ -119,6 +120,9 @@ const AppUpdateToast: React.FC<AppUpdateToastProps> = ({ onOpenUpdateSettings, o
   onOpenUpdateSettingsRef.current = onOpenUpdateSettings;
   const onOpenWhatsNewRef = useRef(onOpenWhatsNew);
   onOpenWhatsNewRef.current = onOpenWhatsNew;
+  // Read at the click: a balloon outlives the render that drew it.
+  const switchingVersionRef = useRef<string | null>(null);
+  switchingVersionRef.current = useSwitchingUpdateVersion();
   // `${version}:${phase}` whose balloon closed — that phase stays
   // quiet. Any close counts: a ✕ is a dismissal, an action click means
   // the user already acted, a programmatic close precedes a quiet
@@ -289,7 +293,10 @@ const AppUpdateToast: React.FC<AppUpdateToastProps> = ({ onOpenUpdateSettings, o
             marker,
             t('shared.notifications.toast.readyToInstall', { version }),
             updateLink(t('shared.notifications.toast.restartToInstall'), () => {
-              void bridge?.call('oh.updates.install');
+              // An update that also switches the install says so in the
+              // dialog, beside the button that restarts.
+              if (switchingVersionRef.current === version) openUpdateDialog();
+              else void bridge?.call('oh.updates.install');
             }),
             version,
           );

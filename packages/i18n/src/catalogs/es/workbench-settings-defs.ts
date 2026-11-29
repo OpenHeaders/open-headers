@@ -974,6 +974,9 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.updates.installType.stopped.appStayed':
     'La aplicación no se ha cerrado a tiempo. No se ha cambiado nada.',
   'workbench.settings.def.updates.installType.stopped.other': 'El cambio se ha detenido. No se ha cambiado nada.',
+  'workbench.settings.def.updates.switchWithUpdate.label': 'Cambiar con una actualización',
+  'workbench.settings.def.updates.switchWithUpdate.description':
+    'Cuando se instala una actualización, la aplicación cambia por sí sola al paquete de Windows. El cambio conserva tus datos.',
 
   // ── About category defs ────────────────────────────────────────────
   'workbench.settings.def.about.version.label': 'Versión',

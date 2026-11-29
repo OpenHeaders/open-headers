@@ -290,6 +290,7 @@ export interface BridgeBroadcastContract {
    *   - `saveDiagnostics` → compose and save the diagnostic bundle
    *   - `reportIssue` / `requestFeature` → open the report dialog on that kind
    *   - `openActivityMonitor` → open the Activity Monitor tool window, or front it where it is open
+   *   - `openUpdateDialog` → open the Update dialog on the update on offer
    */
   menuCommand: {
     command:
@@ -300,7 +301,8 @@ export interface BridgeBroadcastContract {
       | 'saveDiagnostics'
       | 'reportIssue'
       | 'requestFeature'
-      | 'openActivityMonitor';
+      | 'openActivityMonitor'
+      | 'openUpdateDialog';
   };
 
   /**

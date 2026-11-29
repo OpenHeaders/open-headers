@@ -72,7 +72,7 @@ function hardwareAccelerationMenuItem(t: Translator): MenuItemConstructorOptions
 // reachable) they reveal the primary window first and land there. The
 // tray-resident renderer is mounted while hidden, so its subscription
 // is live before the send.
-function sendMenuCommand(
+export function sendMenuCommand(
   command:
     | 'newItem'
     | 'newTab'
@@ -80,7 +80,8 @@ function sendMenuCommand(
     | 'saveDiagnostics'
     | 'reportIssue'
     | 'requestFeature'
-    | 'openActivityMonitor',
+    | 'openActivityMonitor'
+    | 'openUpdateDialog',
 ): void {
   const focused = BrowserWindow.getFocusedWindow();
   if (focused) {
