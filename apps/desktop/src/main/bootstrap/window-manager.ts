@@ -181,11 +181,16 @@ export function showMainWindow(): void {
  * way back: the windows it took are shown again, the one the person was
  * in last and so in front. Not a close to the tray — the person closed
  * nothing, so no renderer is told the app closed.
+ *
+ * The pages keep drawing while their windows are off the screen. A
+ * hidden window draws nothing on Windows, and would come back showing
+ * what it showed when it left until its page caught up.
  */
 export function hideOpenWindows(): () => void {
   const front = BrowserWindow.getFocusedWindow();
   const taken = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && win.isVisible());
   for (const win of taken) {
+    win.webContents.setBackgroundThrottling(false);
     win.hide();
     if (win === mainWindow) surfaceViewers.set(win.webContents.id, false);
   }
@@ -196,6 +201,7 @@ export function hideOpenWindows(): () => void {
       if (win.isDestroyed()) continue;
       if (win === mainWindow) showMainWindow();
       else win.show();
+      win.webContents.setBackgroundThrottling(true);
     }
     // Another program had the foreground meanwhile, and Windows grants
     // a plain focus only to the program that has it.

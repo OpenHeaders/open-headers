@@ -5,8 +5,13 @@ const fake = await vi.hoisted(async () => {
   const state = { launchHidden: false, quitting: false, nextSurfaceId: 1 };
 
   class FakeWebContents extends EventEmitter {
+    /** Whether a hidden page rests: Electron's default. */
+    throttled = true;
     constructor(readonly id: number) {
       super();
+    }
+    setBackgroundThrottling(allowed: boolean): void {
+      this.throttled = allowed;
     }
   }
 
@@ -33,8 +38,11 @@ const fake = await vi.hoisted(async () => {
       this.visible = true;
       FakeWindow.shown.push(this);
     }
+    /** Whether the page was still told to rest when the window was last hidden. */
+    hiddenThrottled: boolean | null = null;
     hide(): void {
       this.visible = false;
+      this.hiddenThrottled = this.webContents.throttled;
     }
     isVisible(): boolean {
       return this.visible;
@@ -213,6 +221,30 @@ describe("window manager — the windows off the screen for another program's wi
     expect(primary.visible).toBe(false);
     expect(child.visible).toBe(false);
     expect(surfaceViewers.isViewer(primary.webContents.id)).toBe(false);
+  });
+
+  it('keeps the pages drawing while they are off the screen, and lets them rest once back', async () => {
+    const { manager } = await loadWindowManager();
+    const primary = fakeOf(manager.createMainWindow());
+    const child = openChildWindow(manager);
+
+    const showAgain = manager.hideOpenWindows();
+    expect([primary.hiddenThrottled, child.hiddenThrottled]).toEqual([false, false]);
+    expect([primary.webContents.throttled, child.webContents.throttled]).toEqual([false, false]);
+
+    showAgain();
+    expect([primary.webContents.throttled, child.webContents.throttled]).toEqual([true, true]);
+  });
+
+  it('leaves a page closed to the tray at rest', async () => {
+    const { manager } = await loadWindowManager();
+    const primary = fakeOf(manager.createMainWindow());
+    closeButton(primary);
+
+    manager.hideOpenWindows()();
+
+    expect(primary.hiddenThrottled).toBe(true);
+    expect(primary.webContents.throttled).toBe(true);
   });
 
   it('tells no renderer the app closed: the person closed nothing', async () => {
