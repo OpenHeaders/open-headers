@@ -52,7 +52,11 @@ note, over a pipe (the installer's standard handles). The installer
 
 A move that stops says `stopped <exit code>` on the pipe, for an app
 that still runs — at once, where its own exit can wait on the
-download's delete. The installer never touches the data folder but to
+download's delete. A quiet move (`--move-quiet`) is one the app shows
+the stop of: while the app listens no dialog asks the person, and the
+app hears the stop at once; once the app has its go it listens no
+more, and a stop is asked about as in any run. The installer never
+touches the data folder but to
 take the note of a move it gives up away. The switches and the words
 on the pipe are between one version of the app and the installer it
 carries; the package's alias, its two switches and the note are the
@@ -107,6 +111,9 @@ A move takes four more, all of them or none, and never `--no-launch`:
 | `--move-app-pid <number>` | the running app's process, waited for |
 | `--move-uninstaller <file>` | the classic uninstaller, in the install folder |
 | `--move-note <file>` | where the app writes its request note |
+
+and may take `--move-quiet` beside them: a stop is told to the app
+alone, with no dialog, for as long as the app listens.
 
 ## Exit codes
 

@@ -6,6 +6,7 @@ use std::io::{BufRead, ErrorKind, Write};
 use std::os::windows::io::OwnedHandle;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -17,6 +18,8 @@ pub struct Mover {
     app: OwnedHandle,
     /// Where the uninstaller's copy lies while it runs.
     work_dir: PathBuf,
+    /// The app gave its go: it quits, and hears nothing more.
+    went: AtomicBool,
 }
 
 impl Mover {
@@ -28,7 +31,17 @@ impl Mover {
         process::keep_to_self(&std::io::stdin());
         process::keep_to_self(&std::io::stdout());
         process::keep_to_self(&std::io::stderr());
-        Ok(Mover { install, app, work_dir })
+        Ok(Mover {
+            install,
+            app,
+            work_dir,
+            went: AtomicBool::new(false),
+        })
+    }
+
+    /// Whether the app gave its go.
+    pub fn app_has_the_go(&self) -> bool {
+        self.went.load(Ordering::Relaxed)
     }
 
     /// Tells the app a move stopped, as soon as it has: this program may
@@ -58,7 +71,10 @@ impl Classic for Mover {
         });
         match hears.recv_timeout(Duration::from_millis(within_ms)) {
             Ok(Ok((0, _))) => Err("the pipe closed without a word".to_string()),
-            Ok(Ok((_, line))) if is_go(&line) => Ok(()),
+            Ok(Ok((_, line))) if is_go(&line) => {
+                self.went.store(true, Ordering::Relaxed);
+                Ok(())
+            }
             Ok(Ok((_, line))) => Err(format!("it answered '{}'", line.trim())),
             Ok(Err(error)) => Err(format!("the pipe could not be read: {error}")),
             Err(_) => Err(format!("no word in {} s", within_ms / 1000)),

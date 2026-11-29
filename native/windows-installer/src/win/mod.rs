@@ -137,7 +137,17 @@ fn plan_of(args: &Args) -> Plan {
     }
 }
 
-fn watched(plan: Plan, mover: Option<classic::Mover>, log: Arc<Log>) -> i32 {
+/// Whether the person is asked about a stop. In a quiet move the app is
+/// told alone, for as long as it listens.
+fn asks_the_person(mover: Option<&classic::Mover>, quiet: bool, log: &Log) -> bool {
+    let asked = classic_move::stop_is_asked(quiet, mover.is_some_and(classic::Mover::app_has_the_go));
+    if !asked {
+        log.line("a quiet move: the stop is told to the app alone");
+    }
+    asked
+}
+
+fn watched(plan: Plan, mover: Option<classic::Mover>, quiet: bool, log: Arc<Log>) -> i32 {
     // The window's thread opens the log from the stop dialog's button: the shell wants a single-threaded apartment there.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     let log_path = log.path().to_path_buf();
@@ -149,6 +159,7 @@ fn watched(plan: Plan, mover: Option<classic::Mover>, log: Arc<Log>) -> i32 {
             match &result {
                 Err(stop)
                     if stop.failure != Failure::Cancelled
+                        && asks_the_person(mover.as_ref(), quiet, &log)
                         && window.stopped(stop.failure) == dialog::Answer::TryAgain =>
                 {
                     log.line("trying again");
@@ -188,9 +199,10 @@ pub fn run() -> i32 {
         },
         match &args.classic {
             Some(install) => format!(
-                "takes the place of the classic install of {} (process {})",
+                "takes the place of the classic install of {} (process {}){}",
                 install.app.display(),
-                install.app_pid
+                install.app_pid,
+                if args.move_quiet { ", quietly" } else { "" }
             ),
             None if plan.open_app => "opens the app".to_string(),
             None => "does not open the app".to_string(),
@@ -215,7 +227,7 @@ pub fn run() -> i32 {
         let result = attempt(&plan, mover.as_ref(), &Unwatched, &log, &mut Carry::default());
         exit_code_of(&result, mover.as_ref())
     } else {
-        watched(plan, mover, log.clone())
+        watched(plan, mover, args.move_quiet, log.clone())
     };
     cleanup::remove_download_dir(
         &download_dir(),

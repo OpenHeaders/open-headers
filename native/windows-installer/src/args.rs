@@ -14,6 +14,10 @@
 //!   --move-uninstaller <file>  its uninstaller, in the install folder
 //!   --move-note <file>         where it writes its request note
 //!
+//! and may take one beside them:
+//!
+//!   --move-quiet               a stop is told to the app alone, with no dialog
+//!
 //! A value may also follow its switch after `=`.
 
 use std::path::PathBuf;
@@ -30,6 +34,8 @@ pub struct Args {
     pub log: Option<PathBuf>,
     /// The classic install a move takes the place of.
     pub classic: Option<ClassicInstall>,
+    /// A move whose stop the app shows for itself.
+    pub move_quiet: bool,
 }
 
 pub fn parse<I>(args: I) -> Result<Args, String>
@@ -75,9 +81,12 @@ where
             }
             "--move-uninstaller" => uninstaller = Some(PathBuf::from(value("--move-uninstaller")?)),
             "--move-note" => note = Some(PathBuf::from(value("--move-note")?)),
-            "--silent" | "--no-launch" if inline.is_some() => return Err(format!("{name} takes no value")),
+            "--silent" | "--no-launch" | "--move-quiet" if inline.is_some() => {
+                return Err(format!("{name} takes no value"));
+            }
             "--silent" => parsed.silent = true,
             "--no-launch" => parsed.no_launch = true,
+            "--move-quiet" => parsed.move_quiet = true,
             other => return Err(format!("unknown switch '{other}'")),
         }
     }
@@ -98,6 +107,9 @@ where
     // A move ends by starting the package: there is nothing to leave closed.
     if parsed.classic.is_some() && parsed.no_launch {
         return Err("--no-launch does not go with a move".to_string());
+    }
+    if parsed.move_quiet && parsed.classic.is_none() {
+        return Err("--move-quiet goes with a move".to_string());
     }
     Ok(parsed)
 }
@@ -179,7 +191,23 @@ mod tests {
                 note: PathBuf::from(MOVE[7]),
             })
         );
-        assert!(!args.silent && args.package.is_none());
+        assert!(!args.silent && !args.move_quiet && args.package.is_none());
+    }
+
+    #[test]
+    fn a_quiet_move_is_a_move_with_one_more_switch() {
+        let mut words = MOVE.to_vec();
+        words.push("--move-quiet");
+        let args = parse_words(&words).unwrap();
+        assert!(args.move_quiet && args.classic.is_some());
+
+        assert_eq!(
+            parse_words(&["--move-quiet"]),
+            Err("--move-quiet goes with a move".to_string())
+        );
+        words.pop();
+        words.push("--move-quiet=1");
+        assert_eq!(parse_words(&words), Err("--move-quiet takes no value".to_string()));
     }
 
     #[test]

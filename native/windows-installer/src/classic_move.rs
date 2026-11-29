@@ -12,6 +12,11 @@
 //! that stops is said on the pipe too ([`STOPPED_WORD`]), for an app that
 //! still runs.
 //!
+//! A quiet move is one the app shows the stop of: while the app listens
+//! the person is not asked, and the app hears the stop at once. An app
+//! that has its go listens no more, and from there the person is asked
+//! as in any run ([`stop_is_asked`]).
+//!
 //! It is the installer that reads the uninstaller's answer because no
 //! process of the classic install is alive when its uninstaller ends.
 //!
@@ -88,6 +93,13 @@ pub fn is_go(line: &str) -> bool {
 /// The line that tells the app a move stopped, and how the installer ends.
 pub fn stopped_line(exit_code: i32) -> String {
     format!("{STOPPED_WORD} {exit_code}")
+}
+
+/// Whether a move that stops asks the person why. A quiet move leaves a
+/// stop to the app for as long as the app can hear of it; once the app has
+/// its go nobody else is left to say what became of it.
+pub fn stop_is_asked(quiet: bool, app_has_the_go: bool) -> bool {
+    !quiet || app_has_the_go
 }
 
 /// The classic install's side of a move.
@@ -472,6 +484,13 @@ mod tests {
     fn a_stop_is_said_with_the_code_the_installer_ends_with() {
         assert_eq!(stopped_line(Failure::ClassicRemains.exit_code()), "stopped 34");
         assert_eq!(stopped_line(Failure::Download.exit_code()), "stopped 21");
+    }
+
+    #[test]
+    fn a_quiet_move_asks_the_person_only_once_the_app_has_its_go() {
+        assert!(stop_is_asked(false, false) && stop_is_asked(false, true));
+        assert!(!stop_is_asked(true, false));
+        assert!(stop_is_asked(true, true));
     }
 
     #[test]
