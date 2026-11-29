@@ -36,6 +36,7 @@ import { REQUEST_TREE } from '../post-state/request-folder-post-state';
 import { TEMPLATE_TREE } from '../post-state/template-folder-post-state';
 import { driftRecorder } from '../storage-drift';
 import { mergedChildSlots } from '../tree-child-slots';
+import { createBatchedProjection } from './batched-projection';
 
 const TREES: ReadonlyArray<FolderTreeKinds> = [RULE_TREE, REQUEST_TREE, TEMPLATE_TREE];
 
@@ -93,14 +94,13 @@ export function createTreeOrderCache(
   oracle: EntityOracle,
   broadcast: InMemoryBroadcast,
 ): TreeOrderCache {
-  let record: TreeOrderRecord = EMPTY_TREE_ORDER;
   // The persisted record is what THIS boot's re-seed reads; it must
   // not be overwritten by the seeding batches' own slot writes before
   // the reconciler has read it, so the cache stays quiet until its
   // hydrate — which runs after the re-seed.
   let armed = false;
 
-  const persist = async (): Promise<void> => {
+  const persist = async (record: TreeOrderRecord): Promise<void> => {
     try {
       await hostStorage.set(wsKeys(workspaceId).treeOrder, record);
     } catch (err) {
@@ -110,25 +110,30 @@ export function createTreeOrderCache(
     }
   };
 
-  const refreshFromOracle = (): void => {
-    record = projectTreeOrder(oracle);
-    void persist();
-  };
+  // Re-made and persisted once per applied batch — never per envelope
+  // (`batched-projection.ts`).
+  const projection = createBatchedProjection<TreeOrderRecord>(
+    EMPTY_TREE_ORDER,
+    () => projectTreeOrder(oracle),
+    (record) => void persist(record),
+  );
 
   const unsubscribe = broadcast.subscribe((event: BroadcastEvent) => {
     if (!armed || !affectsTreeOrder(event)) return;
-    refreshFromOracle();
+    projection.invalidate();
   });
+  const unsubscribeSettled = broadcast.subscribeSettled(projection.settle);
 
   return {
     workspaceId,
-    getTreeOrder: () => record,
+    getTreeOrder: projection.read,
     async hydrateFromStorage(): Promise<void> {
       armed = true;
-      refreshFromOracle();
+      projection.refresh();
     },
     dispose(): void {
       unsubscribe();
+      unsubscribeSettled();
     },
   };
 }

@@ -23,6 +23,7 @@ import { hostStorage, type StorageKey } from '@openheaders/oracle/storage';
 import type { BroadcastEvent, InMemoryBroadcast } from '../broadcast';
 import type { EntityOracle } from '../oracle';
 import type { SwMutatorContextFactory } from '../sw-context';
+import { createBatchedProjection } from './batched-projection';
 
 export interface FlatEntityCacheConfig<E extends { uid: string }, T extends string> {
   entityType: T;
@@ -111,34 +112,39 @@ export function createFlatEntityCache<E extends { uid: string }, T extends strin
   contextFactory: SwMutatorContextFactory,
   config: FlatEntityCacheConfig<E, T>,
 ): FlatEntityCacheCore<E> {
-  let entities: E[] = [];
   let seeding = false;
   const listeners = new Set<() => void>();
   const filter = config.filterBroadcastByType ?? true;
 
-  const refreshFromOracle = (): void => {
-    entities = projectAll(oracle, config);
-    void persist(workspaceId, entities, config);
-    for (const l of listeners) {
-      try {
-        l();
-      } catch (err) {
-        logger.info(config.loggerTag, 'listener threw:', (err as Error).message);
+  // Re-made, persisted and announced once per applied batch — never per
+  // envelope (`batched-projection.ts`).
+  const projection = createBatchedProjection<E[]>(
+    [],
+    () => projectAll(oracle, config),
+    (entities) => {
+      void persist(workspaceId, entities, config);
+      for (const l of listeners) {
+        try {
+          l();
+        } catch (err) {
+          logger.info(config.loggerTag, 'listener threw:', (err as Error).message);
+        }
       }
-    }
-  };
+    },
+  );
+  const refreshFromOracle = projection.refresh;
 
   const unsubscribe = broadcast.subscribe((event: BroadcastEvent) => {
-    // Broadcasts fire synchronously per applied mutation, so a bulk
-    // seed would otherwise re-project + persist once per entity; the
-    // seed loop's end-of-loop refresh covers everything applied
-    // meanwhile (it projects the whole oracle).
+    // A bulk seed applies one batch an entity; its end-of-loop refresh
+    // covers everything applied meanwhile (it projects the whole
+    // oracle), so the batches in between mark nothing.
     if (seeding) return;
     if (config.affects) {
       if (!config.affects(event)) return;
     } else if (filter && event.envelope.body.type !== config.entityType) return;
-    refreshFromOracle();
+    projection.invalidate();
   });
+  const unsubscribeSettled = broadcast.subscribeSettled(projection.settle);
 
   const seedFromPersisted = async (persisted: readonly E[]): Promise<void> => {
     seeding = true;
@@ -164,7 +170,7 @@ export function createFlatEntityCache<E extends { uid: string }, T extends strin
 
   return {
     workspaceId,
-    getEntities: () => entities,
+    getEntities: projection.read,
 
     seedFromPersisted: (persisted) => seedFromPersisted(persisted),
 
@@ -206,6 +212,7 @@ export function createFlatEntityCache<E extends { uid: string }, T extends strin
 
     dispose() {
       unsubscribe();
+      unsubscribeSettled();
       listeners.clear();
     },
   };

@@ -326,10 +326,14 @@ export class EntityOracle {
     const intents = novel.flatMap(deriveSideEffectsForEnvelope);
     if (intents.length > 0) await this.cfg.intents.enqueueAll(intents);
 
-    for (const { envelope, outcome } of outcomes) {
-      if (outcome.status === 'duplicate') continue;
-      this.cfg.broadcast.publish({ envelope, outcome, batchId: batch.batchId, applyOrigin });
-    }
+    // One announcement for the batch: its events in order, then settled
+    // once — a projection of the store is re-made per batch, not per
+    // envelope.
+    this.cfg.broadcast.publishBatch(
+      outcomes
+        .filter(({ outcome }) => outcome.status !== 'duplicate')
+        .map(({ envelope, outcome }) => ({ envelope, outcome, batchId: batch.batchId, applyOrigin })),
+    );
     this.observeEnvelopes(batch.mutations);
     return { ok: true, outcomes };
   }

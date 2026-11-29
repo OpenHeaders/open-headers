@@ -29,6 +29,7 @@ import type { BroadcastEvent, InMemoryBroadcast } from '../broadcast';
 import type { EntityOracle } from '../oracle';
 import { driftRecorder } from '../storage-drift';
 import type { SwMutatorContextFactory } from '../sw-context';
+import { createBatchedProjection } from './batched-projection';
 import { loadTreeOrderRanks } from './tree-order-cache';
 
 /**
@@ -85,31 +86,36 @@ export function createFolderTreeCache<P extends ParentRefShape>(
   contextFactory: SwMutatorContextFactory,
   config: FolderTreeCacheConfig<P>,
 ): FolderTreeCacheCore {
-  let folders: Folder[] = [];
   let seeding = false;
   const listeners = new Set<() => void>();
 
-  const refreshFromOracle = (): void => {
-    folders = config.projectAllFolders(oracle);
-    void persist(workspaceId, folders, config);
-    for (const l of listeners) {
-      try {
-        l();
-      } catch (err) {
-        logger.info(config.loggerTag, 'listener threw:', (err as Error).message);
+  // Re-made, persisted and announced once per applied batch — never per
+  // envelope (`batched-projection.ts`).
+  const projection = createBatchedProjection<Folder[]>(
+    [],
+    () => config.projectAllFolders(oracle),
+    (folders) => {
+      void persist(workspaceId, folders, config);
+      for (const l of listeners) {
+        try {
+          l();
+        } catch (err) {
+          logger.info(config.loggerTag, 'listener threw:', (err as Error).message);
+        }
       }
-    }
-  };
+    },
+  );
+  const refreshFromOracle = projection.refresh;
 
   const unsubscribe = broadcast.subscribe((event: BroadcastEvent) => {
-    // Broadcasts fire synchronously per applied mutation, so a bulk
-    // seed would otherwise re-project + persist once per folder; the
-    // seed loop's own end-of-loop refresh covers everything applied
-    // meanwhile (it projects the whole oracle).
+    // A bulk seed applies one batch a folder; its end-of-loop refresh
+    // covers everything applied meanwhile (it projects the whole
+    // oracle), so the batches in between mark nothing.
     if (seeding) return;
     if (!affectsFolders(event, config)) return;
-    refreshFromOracle();
+    projection.invalidate();
   });
+  const unsubscribeSettled = broadcast.subscribeSettled(projection.settle);
 
   const seedFromPersisted = async (
     persistedFolders: PersistedLocalFolder[],
@@ -173,7 +179,7 @@ export function createFolderTreeCache<P extends ParentRefShape>(
 
   return {
     workspaceId,
-    getFolders: () => folders,
+    getFolders: projection.read,
     seedFromPersisted,
 
     async hydrateFromStorage(): Promise<void> {
@@ -212,6 +218,7 @@ export function createFolderTreeCache<P extends ParentRefShape>(
 
     dispose() {
       unsubscribe();
+      unsubscribeSettled();
       listeners.clear();
     },
   };

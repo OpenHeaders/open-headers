@@ -10,6 +10,7 @@ import {
   type ChildPlacement,
   createRequestFolder,
   deleteRequest,
+  mintBatch,
   moveRequestFolder,
   REQUEST_COLLECTION_ENTITY_TYPE,
   REQUEST_ENTITY_TYPE,
@@ -255,6 +256,63 @@ describe('RequestCache', () => {
       `${collection.path}/v2-rfol0002/v1-rfol0001/req-zzz`,
       `${collection.path}/v2-rfol0002/v1-rfol0001/req-aaa`,
     ]);
+    cache.dispose();
+  });
+});
+
+describe('RequestCache × a batch of many mutations', () => {
+  // The slot reconciler's pass, an import, a pull: one batch, many
+  // envelopes. The store holds the whole batch's result before the
+  // first envelope is announced, so the cache re-projects, persists and
+  // tells its listeners ONCE — and a read in between is never stale.
+  it('re-projects and tells its listeners once, on the batch — not once an envelope', async () => {
+    const cache = createRequestCache('ws-1', oracle, broadcast, ctxFactory);
+    await cache.seedFromPersistedRequests([makeRequest('a'), makeRequest('b'), makeRequest('c')]);
+    let fires = 0;
+    cache.onChange(() => {
+      fires += 1;
+    });
+    const namesSeenPerEnvelope: string[][] = [];
+    broadcast.subscribe(() => {
+      namesSeenPerEnvelope.push(
+        cache
+          .getRequests()
+          .map((r) => r.name)
+          .sort(),
+      );
+    });
+
+    const bodies = ['a', 'b', 'c'].flatMap((uid) =>
+      setRequestField(ctxFactory(), { requestUid: uid, path: 'name', value: `renamed-${uid}` }).batch.mutations.map(
+        (envelope) => envelope.body,
+      ),
+    );
+    const result = await oracle.apply(mintBatch(ctxFactory(), bodies));
+
+    expect(result.ok).toBe(true);
+    expect(fires).toBe(1);
+    const renamed = ['renamed-a', 'renamed-b', 'renamed-c'];
+    expect(namesSeenPerEnvelope).toEqual([renamed, renamed, renamed]);
+    expect(
+      cache
+        .getRequests()
+        .map((r) => r.name)
+        .sort(),
+    ).toEqual(renamed);
+    cache.dispose();
+  });
+
+  it('a batch that touches no request leaves the cache as it was — nothing re-made, nobody told', async () => {
+    const cache = createRequestCache('ws-1', oracle, broadcast, ctxFactory);
+    await cache.seedFromPersistedRequests([makeRequest('a')]);
+    const before = cache.getRequests();
+    let fires = 0;
+    cache.onChange(() => {
+      fires += 1;
+    });
+    broadcast.publishBatch([]);
+    expect(fires).toBe(0);
+    expect(cache.getRequests()).toBe(before);
     cache.dispose();
   });
 });

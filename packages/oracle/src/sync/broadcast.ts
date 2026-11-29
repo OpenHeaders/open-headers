@@ -27,7 +27,16 @@ export interface BroadcastEvent {
 }
 
 export interface MutationBroadcast {
+  /** One committed envelope on its own — a batch of one. */
   publish(event: BroadcastEvent): void;
+  /**
+   * The committed envelopes of ONE applied batch, in batch order. Every
+   * event is delivered, then the batch is announced settled — once. The
+   * store held the whole batch's result before the first event went
+   * out, so a listener that re-derives from the store does it on the
+   * settle, never per event (`caches/batched-projection.ts`).
+   */
+  publishBatch(events: readonly BroadcastEvent[]): void;
 }
 
 /**
@@ -36,13 +45,28 @@ export interface MutationBroadcast {
  */
 export class InMemoryBroadcast implements MutationBroadcast {
   private readonly listeners = new Set<(e: BroadcastEvent) => void>();
+  private readonly settledListeners = new Set<() => void>();
 
   publish(event: BroadcastEvent): void {
-    for (const l of this.listeners) l(event);
+    this.publishBatch([event]);
+  }
+
+  publishBatch(events: readonly BroadcastEvent[]): void {
+    if (events.length === 0) return;
+    for (const event of events) {
+      for (const l of this.listeners) l(event);
+    }
+    for (const l of this.settledListeners) l();
   }
 
   subscribe(listener: (e: BroadcastEvent) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** After every event of a published batch was delivered to every listener. */
+  subscribeSettled(listener: () => void): () => void {
+    this.settledListeners.add(listener);
+    return () => this.settledListeners.delete(listener);
   }
 }

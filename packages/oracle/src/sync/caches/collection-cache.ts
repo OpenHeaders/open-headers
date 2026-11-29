@@ -26,6 +26,7 @@ import type { EntityOracle } from '../oracle';
 import { affectsRoots, arrangeInRootsOrder } from '../post-state/workspace-roots-post-state';
 import { driftRecorder } from '../storage-drift';
 import type { SwMutatorContextFactory } from '../sw-context';
+import { createBatchedProjection } from './batched-projection';
 
 export type CollectionCacheListener = () => void;
 
@@ -54,27 +55,32 @@ export function createCollectionCache(
   broadcast: InMemoryBroadcast,
   contextFactory: SwMutatorContextFactory,
 ): CollectionCache {
-  let collections: Collection[] = [];
   const listeners = new Set<CollectionCacheListener>();
 
-  const refreshFromOracle = (): void => {
-    const next = projectAllCollections(oracle);
-    collections = next;
-    void persist(workspaceId, next);
-    for (const l of listeners) {
-      try {
-        l();
-      } catch (err) {
-        logger.info('CollectionCache', 'listener threw:', (err as Error).message);
+  // Re-made, persisted and announced once per applied batch — never per
+  // envelope (`batched-projection.ts`).
+  const projection = createBatchedProjection<Collection[]>(
+    [],
+    () => projectAllCollections(oracle),
+    (collections) => {
+      void persist(workspaceId, collections);
+      for (const l of listeners) {
+        try {
+          l();
+        } catch (err) {
+          logger.info('CollectionCache', 'listener threw:', (err as Error).message);
+        }
       }
-    }
-  };
+    },
+  );
+  const refreshFromOracle = projection.refresh;
 
   const unsubscribe = broadcast.subscribe((event: BroadcastEvent) => {
     const body = event.envelope.body;
     if (body.type !== COLLECTION_ENTITY_TYPE && !affectsRoots(body, WORKSPACE_ROOTS_RULE_COLLECTIONS_PATH)) return;
-    refreshFromOracle();
+    projection.invalidate();
   });
+  const unsubscribeSettled = broadcast.subscribeSettled(projection.settle);
 
   const seedFromPersistedCollections = async (persisted: Collection[]): Promise<void> => {
     for (const coll of persisted) {
@@ -93,7 +99,7 @@ export function createCollectionCache(
 
   return {
     workspaceId,
-    getCollections: () => collections,
+    getCollections: projection.read,
 
     seedFromPersistedCollections,
 
@@ -127,6 +133,7 @@ export function createCollectionCache(
 
     dispose() {
       unsubscribe();
+      unsubscribeSettled();
       listeners.clear();
     },
   };
