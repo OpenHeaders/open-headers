@@ -6,16 +6,15 @@
  * one primary gesture a broken wire needs; Auto-connect stays a
  * checkbox.
  *
- * Life of a record: Sign in to a server… opens the row in progress
- * after the rows (`backend-draft-row.tsx`), and the record exists only
- * once its sign-in landed. Connect desktop app creates its record
- * disabled, pairs over native messaging first and opens the wizard
- * (`backend-wizard.tsx`) only as its fallback
- * (`use-connect-desktop-app.ts`); the row's Edit reopens the same wizard
- * on the place. **Connect is the probe gate** — off→on verifies
- * reachability + auth and hard-aborts without committing on failure, so
- * nothing connects until the probe passes; an enabled record's wizard
- * goes disable-first.
+ * Life of a record: both verbs open the row in progress after the rows
+ * (`backend-draft-row.tsx`) — Sign in to a server… on an address field,
+ * Connect desktop app on the hand-off already out — and the record
+ * exists only once that row landed. The desktop app's verb is drawn
+ * until the desktop app has a row. The row's Edit opens the wizard
+ * (`backend-wizard.tsx`) on the place. **Connect is the probe gate** —
+ * off→on verifies reachability + auth and hard-aborts without committing
+ * on failure, so nothing connects until the probe passes; an enabled
+ * record's wizard goes disable-first.
  *
  * Remove delegates to `backend-remove-flow.tsx`: a plain confirm for
  * records with no consumed Orgs, the Keep-local-copies / Discard outcome
@@ -37,7 +36,7 @@ import { hostBridge } from '@openheaders/core/bridge';
 import { getOrgBackendBindings, type IdentitySnapshot } from '@openheaders/core/identity';
 import type { BackendIdentityChange, BackendOrgConflict } from '@openheaders/core/storage';
 import type { BackendConnection, Org } from '@openheaders/core/types';
-import { backendAddressText, backendPlace, useBackends } from '../../../shared/backend';
+import { backendAddressText, backendPlace, desktopAppRecord, useBackends } from '../../../shared/backend';
 import { getCurrentHost, type Host, viewerHostKind } from '../../../shared/host-vocabulary';
 import { useBackendIdentityChanges } from '../../../shared/hooks/useBackendIdentityChanges';
 import { useBackendOrgConflicts } from '../../../shared/hooks/useBackendOrgConflicts';
@@ -48,6 +47,7 @@ import { BackendIcon, backendModeIcon } from './backend-icons';
 import { backendDisplayLabel } from './backend-record-context';
 import { useBackendRemove } from './backend-remove-flow';
 import {
+  beginDesktopRow,
   beginRow,
   dismissRowLanding,
   endRow,
@@ -63,7 +63,6 @@ import { PaneSection } from './pane-chrome';
 import { type BackendEnableSwitchHandle, useBackendEnableSwitch } from './use-backend-enable-switch';
 import { useBackendRegistryWrite } from './use-backend-registry-write';
 import { BACKEND_ROW_STATUS_LABEL, useBackendRowStatus } from './use-backend-row-status';
-import { useConnectDesktopApp } from './use-connect-desktop-app';
 
 export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   const { token } = theme.useToken();
@@ -77,16 +76,15 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   const { row, pendingRecordId, landings } = useRowInProgress();
   const listRef = useRef<HTMLDivElement>(null);
   // The desktop-app verb exists where the desktop app is a place to join
-  // — a browser viewer; the desktop app IS the desktop app.
-  const offersDesktopApp = viewerHostKind(host) === 'browser';
-  const desktopApp = useConnectDesktopApp(enableSwitch, setWizard);
-  // A record being added is the verb's, not the list's yet: the wizard
-  // holds it (a cancel removes it), the desktop handoff does (paired,
-  // then enabled), or the row in progress does until its join settled.
-  // It joins the rows once it is connected or the wizard finishes
-  // without connecting — never as an "Off" row behind a modal.
-  const addingId = wizard?.mode === 'add' ? wizard.recordId : desktopApp.pendingRecordId;
-  const rows = backends.filter((record) => record.id !== addingId && record.id !== pendingRecordId);
+  // — a browser viewer; the desktop app IS the desktop app — and until
+  // it has a row, landed or in progress.
+  const offersDesktopApp =
+    viewerHostKind(host) === 'browser' &&
+    desktopAppRecord(host, backends) === undefined &&
+    row?.kind !== 'desktop-app';
+  // The record of a row that is landing is the row's, not the list's
+  // yet: it joins the rows once its join settled.
+  const rows = backends.filter((record) => record.id !== pendingRecordId);
 
   // What becomes of the row is toasted only while this page is away; here the row says it.
   useEffect(() => {
@@ -147,7 +145,7 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
               onShowRow={showRow}
               onConnectDesktopApp={() => {
                 endRow();
-                void desktopApp.connect();
+                beginDesktopRow();
               }}
             />
           )}
@@ -155,12 +153,7 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         {offersDesktopApp && (
-          <Button
-            size="small"
-            loading={desktopApp.busy}
-            disabled={row !== null}
-            onClick={() => void desktopApp.connect()}
-          >
+          <Button size="small" disabled={row !== null} onClick={beginDesktopRow}>
             {t('workbench.settings.backendPane.connections.connectDesktop')}
           </Button>
         )}
@@ -317,7 +310,7 @@ const ConnectionRow: React.FC<{
         <OrgConflictNotice key={conflict.orgId} conflict={conflict} />
       ))}
       {identityChange && <IdentityChangeNotice change={identityChange} placeText={placeText} />}
-      {landing && <LandedStrip record={record} landing={landing} placeText={placeText} />}
+      {landing && <LandedStrip record={record} landing={landing} kind={place.kind} placeText={placeText} />}
       {removal.element}
     </div>
   );

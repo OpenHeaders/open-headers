@@ -5,13 +5,18 @@
  * that is kept here is what the person is typing under the row — the
  * pairing code or the token, and whether that panel is open.
  *
+ * Two kinds of row: a server's, which starts on an address field, and
+ * the desktop app's, which has none — the hand-off is already out when
+ * it opens, and its fallback offers the code where that did not pair.
+ *
  * Esc in a field of the row ends the row and goes no further: Settings
  * closes on Esc, and must not close on this one.
  */
 
 import { CloseOutlined, LoadingOutlined } from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
-import { backendAddressCandidates, wsUrlToHttpOrigin } from '@openheaders/core/identity';
+import { backendAddressCandidates, type ProvidingBackendKind, wsUrlToHttpOrigin } from '@openheaders/core/identity';
+import { WS_SERVER_URL } from '@openheaders/core/protocol';
 import type { MessageKey } from '@openheaders/i18n';
 import { Button, Input, Typography, theme } from 'antd';
 import type React from 'react';
@@ -20,19 +25,20 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { backendAddressText, urlHost } from '../../../shared/backend';
 import type { Host } from '../../../shared/host-vocabulary';
 import { openServerPage } from '../../../shared/workspace-org/server-page';
-import { deriveBackendMode } from '../schema/backend';
+import { deriveBackendMode, useNmIdentityRequired } from '../schema/backend';
 import { BackendIcon, backendModeIcon } from './backend-icons';
 import { rowEndingCopy } from './backend-row-endings';
 import {
   type CredentialRefusal,
   cancelRowSignIn,
   connectRowWithToken,
+  type DesktopAppRowInProgress,
   endRow,
   pairRowWithCode,
   type RowInProgress,
   recheckRow,
   reopenRowSignInPage,
-  type ServerAddressCheck,
+  type ServerRowInProgress,
   setRowText,
   submitRow,
 } from './backend-row-in-progress';
@@ -52,7 +58,8 @@ const ELLIPSIS: React.CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden'
 const LINK_STYLE: React.CSSProperties = { flex: 'none', fontSize: 12 };
 const LINKS_STYLE: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: 8 };
 
-type AddressRow = Exclude<RowInProgress, { phase: 'waiting' | 'syncing' }>;
+type AddressRow = Exclude<ServerRowInProgress, { phase: 'waiting' | 'syncing' }>;
+type LeadState = 'idle' | 'busy' | 'warning';
 
 export interface BackendDraftRowProps {
   row: RowInProgress;
@@ -103,7 +110,9 @@ export const BackendDraftRow: React.FC<BackendDraftRowProps> = (props) => {
         scrollMargin: 8,
       }}
     >
-      {row.phase === 'waiting' ? (
+      {row.kind === 'desktop-app' ? (
+        <DesktopAppRow row={row} host={host} />
+      ) : row.phase === 'waiting' ? (
         <WaitingRow row={row} host={host} />
       ) : row.phase === 'syncing' ? (
         <SyncingRow row={row} host={host} />
@@ -115,14 +124,21 @@ export const BackendDraftRow: React.FC<BackendDraftRowProps> = (props) => {
 };
 
 /** The slot a listed row's status dot fills; the spinner is centred on the same spot. */
-const Lead: React.FC<{ busy: boolean }> = ({ busy }) => {
+const Lead: React.FC<{ state: LeadState }> = ({ state }) => {
   const { token } = theme.useToken();
   return (
     <span aria-hidden style={{ flex: 'none', width: 8, display: 'inline-flex', justifyContent: 'center' }}>
-      {busy ? (
+      {state === 'busy' ? (
         <LoadingOutlined style={{ flex: 'none', fontSize: 14, color: token.colorPrimary }} />
       ) : (
-        <span style={{ width: 8, height: 8, borderRadius: 999, background: token.colorTextQuaternary }} />
+        <span
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: 999,
+            background: state === 'warning' ? token.colorWarning : token.colorTextQuaternary,
+          }}
+        />
       )}
     </span>
   );
@@ -138,18 +154,25 @@ const Glyph: React.FC<{ host: Host; url: string | null }> = ({ host, url }) => (
   </span>
 );
 
-/** The row once the address is settled: the server's host as its name, what is happening, the address read back. */
-const NamedLine: React.FC<{ host: Host; check: ServerAddressCheck; state: string; children?: ReactNode }> = ({
-  host,
-  check,
-  state,
-  children,
-}) => {
+/**
+ * The row once it is settled where it connects: the place as its name —
+ * a server's host, the desktop app as the list names it — what is
+ * happening, and the address read back.
+ */
+const NamedLine: React.FC<{
+  host: Host;
+  kind: ProvidingBackendKind;
+  url: string;
+  lead: LeadState;
+  state: string;
+  children?: ReactNode;
+}> = ({ host, kind, url, lead, state, children }) => {
   const { token } = theme.useToken();
+  const t = useT();
   return (
     <div style={MAIN_STYLE}>
-      <Lead busy />
-      <Glyph host={host} url={check.url} />
+      <Lead state={lead} />
+      <Glyph host={host} url={url} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, overflow: 'hidden' }}>
           <span
@@ -162,14 +185,14 @@ const NamedLine: React.FC<{ host: Host; check: ServerAddressCheck; state: string
               ...ELLIPSIS,
             }}
           >
-            {urlHost(check.url)}
+            {kind === 'server' ? urlHost(url) : t('workbench.settings.backendPane.connections.place.desktopApp')}
           </span>
           <span role="status" style={{ minWidth: 0, fontSize: 11, color: token.colorTextSecondary, ...ELLIPSIS }}>
             {state}
           </span>
         </div>
         <div style={{ fontSize: 11, color: token.colorTextTertiary, ...ELLIPSIS }}>
-          {backendAddressText('server', check.url)}
+          {backendAddressText(kind, url)}
         </div>
       </div>
       {children}
@@ -177,7 +200,10 @@ const NamedLine: React.FC<{ host: Host; check: ServerAddressCheck; state: string
   );
 };
 
-const WaitingRow: React.FC<{ row: Extract<RowInProgress, { phase: 'waiting' }>; host: Host }> = ({ row, host }) => {
+const WaitingRow: React.FC<{ row: Extract<ServerRowInProgress, { phase: 'waiting' }>; host: Host }> = ({
+  row,
+  host,
+}) => {
   const { token } = theme.useToken();
   const t = useT();
   const { grant } = row;
@@ -185,7 +211,9 @@ const WaitingRow: React.FC<{ row: Extract<RowInProgress, { phase: 'waiting' }>; 
     <>
       <NamedLine
         host={host}
-        check={row.check}
+        kind="server"
+        url={row.check.url}
+        lead="busy"
         state={t(
           grant.kind === 'device'
             ? 'workbench.settings.backendPane.signInRow.waiting.code'
@@ -239,12 +267,17 @@ const WaitingRow: React.FC<{ row: Extract<RowInProgress, { phase: 'waiting' }>; 
   );
 };
 
-const SyncingRow: React.FC<{ row: Extract<RowInProgress, { phase: 'syncing' }>; host: Host }> = ({ row, host }) => {
+const SyncingRow: React.FC<{ row: Extract<ServerRowInProgress, { phase: 'syncing' }>; host: Host }> = ({
+  row,
+  host,
+}) => {
   const t = useT();
   return (
     <NamedLine
       host={host}
-      check={row.check}
+      kind="server"
+      url={row.check.url}
+      lead="busy"
       state={
         row.person === null
           ? t('workbench.settings.backendPane.signInRow.syncing')
@@ -258,27 +291,121 @@ type Primary =
   | { readonly label: MessageKey; readonly state: 'off' | 'loading' }
   | { readonly label: MessageKey; readonly state: 'on'; readonly run: () => void };
 
+const TRY_AGAIN: MessageKey = 'workbench.settings.backendPane.signInRow.tryAgain';
+
+/** The row's one primary, and the ✕ that ends the row. */
+const RowActions: React.FC<{ primary: Primary }> = ({ primary }) => {
+  const t = useT();
+  return (
+    <>
+      <Button
+        type="primary"
+        size="middle"
+        loading={primary.state === 'loading'}
+        disabled={primary.state === 'off'}
+        onClick={primary.state === 'on' ? primary.run : undefined}
+      >
+        {t(primary.label)}
+      </Button>
+      <Button
+        size="small"
+        type="text"
+        icon={<CloseOutlined />}
+        aria-label={t('shared.action.cancel')}
+        onClick={endRow}
+      />
+    </>
+  );
+};
+
+/** What is typed under the row — the code or the token — and whether that panel is open. */
+interface CredentialEntry {
+  /** This host can exchange a pairing code; without that a token is the one thing to enter. */
+  readonly canPair: boolean;
+  readonly open: boolean;
+  readonly byToken: boolean;
+  readonly secret: string;
+  readonly takesFocus: boolean;
+  /** Six digits, or a token: there is something to pair with. */
+  readonly ready: boolean;
+  setSecret: (secret: string) => void;
+  show: () => void;
+  hide: () => void;
+  /** From the code to the token, or back. */
+  switchKind: () => void;
+  /** Shut and empty, as before anything was typed. */
+  reset: () => void;
+  submit: () => void;
+}
+
+/** A refused token brings the row back from syncing, and its panel reopens on the token. */
+function useCredentialEntry(
+  refusal: CredentialRefusal | null,
+  initial: { open: boolean; takesFocus: boolean },
+): CredentialEntry {
+  const canPair = hasCapability('pairWithCode');
+  const [open, setOpen] = useState(initial.open);
+  const [byToken, setByToken] = useState(!canPair || refusal === 'token');
+  const [secret, setSecret] = useState('');
+  const [takesFocus, setTakesFocus] = useState(initial.takesFocus);
+  const ready = byToken ? secret.trim() !== '' : secret.length === PAIRING_CODE_LENGTH;
+  return {
+    canPair,
+    open,
+    byToken,
+    secret,
+    takesFocus,
+    ready,
+    setSecret,
+    show: () => {
+      setOpen(true);
+      setTakesFocus(true);
+    },
+    hide: () => {
+      setOpen(false);
+      setSecret('');
+    },
+    switchKind: () => {
+      setByToken(!byToken);
+      setSecret('');
+      setTakesFocus(true);
+    },
+    reset: () => {
+      setOpen(false);
+      setByToken(!canPair);
+      setSecret('');
+    },
+    submit: () => {
+      if (!ready) return;
+      if (byToken) connectRowWithToken(secret);
+      else void pairRowWithCode(secret);
+    },
+  };
+}
+
+/** "Pair", once the code or the token is whole. */
+function pairPrimary(busy: boolean, entry: CredentialEntry): Primary {
+  const label: MessageKey = 'workbench.settings.backendPane.signInRow.pair';
+  if (busy) return { label, state: 'loading' };
+  return entry.ready ? { label, state: 'on', run: entry.submit } : { label, state: 'off' };
+}
+
 /** The one primary the row offers, by what the address answered and what is in hand. */
-function primaryOf(row: AddressRow, pairing: { ready: boolean; run: () => void } | null): Primary {
+function primaryOf(row: AddressRow, entry: CredentialEntry | null): Primary {
   const signIn: MessageKey = 'workbench.settings.backendPane.signInRow.signIn';
-  const tryAgain: MessageKey = 'workbench.settings.backendPane.signInRow.tryAgain';
   if (row.phase === 'typing') return { label: signIn, state: 'off' };
   if (row.phase === 'checking') return { label: signIn, state: row.queued ? 'loading' : 'off' };
   if (row.phase === 'starting') return { label: signIn, state: 'loading' };
   const { kind } = row.check;
   if (kind !== 'server') {
     const unfound = kind === 'silent' || kind === 'other' || kind === 'refused' || kind === 'throttled';
-    return unfound ? { label: tryAgain, state: 'on', run: recheckRow } : { label: signIn, state: 'off' };
+    return unfound ? { label: TRY_AGAIN, state: 'on', run: recheckRow } : { label: signIn, state: 'off' };
   }
   if (row.signedIn) {
     return { label: 'workbench.settings.backendPane.signInRow.connectAgain', state: 'on', run: submitRow };
   }
-  if (pairing !== null) {
-    const label: MessageKey = 'workbench.settings.backendPane.signInRow.pair';
-    if (row.pairing) return { label, state: 'loading' };
-    return pairing.ready ? { label, state: 'on', run: pairing.run } : { label, state: 'off' };
-  }
-  return { label: row.ending === null ? signIn : tryAgain, state: 'on', run: submitRow };
+  if (entry !== null) return pairPrimary(row.pairing, entry);
+  return { label: row.ending === null ? signIn : TRY_AGAIN, state: 'on', run: submitRow };
 }
 
 const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
@@ -289,25 +416,14 @@ const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
   onConnectDesktopApp,
 }) => {
   const t = useT();
-  const canPair = hasCapability('pairWithCode');
   const answered = row.phase === 'answered' ? row : null;
   const server = answered?.check.kind === 'server' ? answered.check : null;
   const refusal = answered?.credentialRefusal ?? null;
-  // A token the server refused brings the row back from syncing: its panel reopens on the token.
-  const [panelOpen, setPanelOpen] = useState(refusal !== null);
-  const [byToken, setByToken] = useState(!canPair || refusal === 'token');
-  const [secret, setSecret] = useState('');
-  const [panelTakesFocus, setPanelTakesFocus] = useState(false);
+  const entry = useCredentialEntry(refusal, { open: refusal !== null, takesFocus: false });
 
   const credentialWanted = answered !== null && server !== null && !answered.signedIn;
-  const showPanel = credentialWanted && (server.method.kind === 'code' || panelOpen);
-  const secretReady = byToken ? secret.trim() !== '' : secret.length === PAIRING_CODE_LENGTH;
-  const pair = (): void => {
-    if (!secretReady) return;
-    if (byToken) connectRowWithToken(secret);
-    else void pairRowWithCode(secret);
-  };
-  const primary = primaryOf(row, showPanel ? { ready: secretReady, run: pair } : null);
+  const showPanel = credentialWanted && (server.method.kind === 'code' || entry.open);
+  const primary = primaryOf(row, showPanel ? entry : null);
 
   const awaitsAdministrator = answered?.check.kind === 'unclaimed';
   useEffect(() => {
@@ -317,9 +433,7 @@ const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
   }, [awaitsAdministrator]);
 
   const changeAddress = (text: string): void => {
-    setPanelOpen(false);
-    setByToken(!canPair);
-    setSecret('');
+    entry.reset();
     setRowText(text);
   };
   const onEnter = (): void => {
@@ -330,7 +444,7 @@ const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
   return (
     <>
       <div style={MAIN_STYLE}>
-        <Lead busy={false} />
+        <Lead state="idle" />
         <Glyph host={host} url={server?.url ?? null} />
         <Input
           size="middle"
@@ -345,22 +459,7 @@ const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
           onChange={(e) => changeAddress(e.target.value)}
           onPressEnter={onEnter}
         />
-        <Button
-          type="primary"
-          size="middle"
-          loading={primary.state === 'loading'}
-          disabled={primary.state === 'off'}
-          onClick={primary.state === 'on' ? primary.run : undefined}
-        >
-          {t(primary.label)}
-        </Button>
-        <Button
-          size="small"
-          type="text"
-          icon={<CloseOutlined />}
-          aria-label={t('shared.action.cancel')}
-          onClick={endRow}
-        />
+        <RowActions primary={primary} />
       </div>
       <RowStrip>
         <AddressStatus
@@ -372,40 +471,114 @@ const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
         />
         {showPanel ? (
           <CredentialPanel
-            byToken={byToken}
-            canSwitch={canPair}
-            pageSignIn={server.method.kind !== 'code'}
+            entry={entry}
             busy={answered.pairing}
-            takesFocus={panelTakesFocus}
             refusal={refusal}
-            serverName={urlHost(server.url)}
-            secret={secret}
-            onSecret={setSecret}
-            onSwitch={() => {
-              setByToken(!byToken);
-              setSecret('');
-              setPanelTakesFocus(true);
-            }}
-            onUsePage={() => {
-              setPanelOpen(false);
-              setSecret('');
-            }}
-            onSubmit={pair}
+            placeName={urlHost(server.url)}
+            back={
+              server.method.kind === 'code'
+                ? null
+                : { label: t('workbench.settings.backendPane.signInRow.credential.usePage'), run: entry.hide }
+            }
           />
         ) : (
           credentialWanted && (
             <div style={LINKS_STYLE}>
-              <Typography.Link
-                style={LINK_STYLE}
-                onClick={() => {
-                  setPanelOpen(true);
-                  setPanelTakesFocus(true);
-                }}
-              >
+              <Typography.Link style={LINK_STYLE} onClick={entry.show}>
                 {t('workbench.settings.backendPane.signInRow.credential.offer')}
               </Typography.Link>
             </div>
           )
+        )}
+      </RowStrip>
+    </>
+  );
+};
+
+/** The desktop app's row: the hand-off out, or landing — and its fallback where the hand-off did not pair. */
+const DesktopAppRow: React.FC<{ row: DesktopAppRowInProgress; host: Host }> = ({ row, host }) => {
+  const t = useT();
+  if (row.phase === 'fallback') return <DesktopFallback row={row} host={host} />;
+  return (
+    <NamedLine
+      host={host}
+      kind="desktop-app"
+      url={WS_SERVER_URL}
+      lead="busy"
+      state={t(
+        row.phase === 'hand-off'
+          ? 'workbench.settings.backendPane.signInRow.desktop.pairing'
+          : 'workbench.settings.backendPane.signInRow.syncing',
+      )}
+    />
+  );
+};
+
+/**
+ * The desktop app did not pair this browser: how the last try ended,
+ * the hand-off to try again, and the code from the desktop app as the
+ * other way in. A host with no hand-off has the code alone, so its panel
+ * is open from the start. Under "Require verified pairing" there is no
+ * code and no token, and the row says so.
+ */
+const DesktopFallback: React.FC<{ row: Extract<DesktopAppRowInProgress, { phase: 'fallback' }>; host: Host }> = ({
+  row,
+  host,
+}) => {
+  const t = useT();
+  const canHandOff = hasCapability('nmAutoPair');
+  const verifiedOnly = useNmIdentityRequired(WS_SERVER_URL);
+  const opens = !canHandOff || row.credentialRefusal !== null;
+  const entry = useCredentialEntry(row.credentialRefusal, { open: opens, takesFocus: opens });
+  const showPanel = !verifiedOnly && entry.open;
+  const ending = row.ending === null ? null : rowEndingCopy(row.ending, host);
+  const address = backendAddressText('desktop-app', WS_SERVER_URL);
+  const primary: Primary = showPanel
+    ? pairPrimary(row.pairing, entry)
+    : canHandOff
+      ? { label: TRY_AGAIN, state: 'on', run: submitRow }
+      : { label: TRY_AGAIN, state: 'off' };
+
+  return (
+    <>
+      <NamedLine
+        host={host}
+        kind="desktop-app"
+        url={WS_SERVER_URL}
+        lead="warning"
+        state={t('workbench.settings.backendPane.signInRow.desktop.notPaired')}
+      >
+        <RowActions primary={primary} />
+      </NamedLine>
+      <RowStrip>
+        {ending !== null && (
+          <StatusLine
+            tone={ending.tone}
+            title={t(ending.title, { host: address })}
+            detail={ending.detail === undefined ? undefined : t(ending.detail)}
+          />
+        )}
+        {verifiedOnly ? (
+          <StatusLine tone="quiet" title={t('workbench.settings.backendPane.signInRow.desktop.verifiedOnly')} />
+        ) : showPanel ? (
+          <CredentialPanel
+            entry={entry}
+            busy={row.pairing}
+            refusal={row.credentialRefusal}
+            placeName={address}
+            codeLabel={t('workbench.settings.backendPane.signInRow.desktop.codeLabel')}
+            back={
+              canHandOff
+                ? { label: t('workbench.settings.backendPane.signInRow.desktop.useHandOff'), run: submitRow }
+                : null
+            }
+          />
+        ) : (
+          <div style={LINKS_STYLE}>
+            <Typography.Link style={LINK_STYLE} onClick={entry.show}>
+              {t('workbench.settings.backendPane.signInRow.desktop.useCode')}
+            </Typography.Link>
+          </div>
         )}
       </RowStrip>
     </>
@@ -579,42 +752,24 @@ const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: Address
   }
 };
 
-/** The pairing code or the token an administrator handed over, under the row. */
+/** The pairing code or the token that was handed over, under the row. */
 const CredentialPanel: React.FC<{
-  byToken: boolean;
-  /** This host can exchange a pairing code; without that a token is the one thing to enter. */
-  canSwitch: boolean;
-  /** The server also takes a sign-in on its page, so there is a way back to it. */
-  pageSignIn: boolean;
+  entry: CredentialEntry;
   busy: boolean;
-  takesFocus: boolean;
   refusal: CredentialRefusal | null;
-  serverName: string;
-  secret: string;
-  onSecret: (secret: string) => void;
-  onSwitch: () => void;
-  onUsePage: () => void;
-  onSubmit: () => void;
-}> = ({
-  byToken,
-  canSwitch,
-  pageSignIn,
-  busy,
-  takesFocus,
-  refusal,
-  serverName,
-  secret,
-  onSecret,
-  onSwitch,
-  onUsePage,
-  onSubmit,
-}) => {
+  placeName: string;
+  /** The code's label where it also says where the code comes from; the plain one otherwise. */
+  codeLabel?: string;
+  /** The way back to what the row offers first — the server's page, the desktop app's hand-off — if it has one. */
+  back: { readonly label: string; readonly run: () => void } | null;
+}> = ({ entry, busy, refusal, placeName, codeLabel, back }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const { byToken, canPair } = entry;
   const shownRefusal = refusal !== null && (refusal === 'token') === byToken ? refusal : null;
 
   const onKeyDown = (e: React.KeyboardEvent): void => {
-    if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement) onSubmit();
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement) entry.submit();
   };
 
   return (
@@ -629,37 +784,35 @@ const CredentialPanel: React.FC<{
       }}
     >
       <div style={{ marginBottom: 5, fontSize: 12, color: token.colorTextSecondary }}>
-        {t(
-          byToken
-            ? 'workbench.settings.backendPane.signInRow.credential.tokenLabel'
-            : 'workbench.settings.backendPane.signInRow.credential.codeLabel',
-        )}
+        {byToken
+          ? t('workbench.settings.backendPane.signInRow.credential.tokenLabel')
+          : (codeLabel ?? t('workbench.settings.backendPane.signInRow.credential.codeLabel'))}
       </div>
       {byToken ? (
         <Input.Password
           size="middle"
-          autoFocus={takesFocus}
-          value={secret}
+          autoFocus={entry.takesFocus}
+          value={entry.secret}
           placeholder={t('workbench.settings.backendPane.signInRow.credential.tokenPlaceholder')}
           aria-label={t('workbench.settings.backendPane.signInRow.credential.tokenLabel')}
-          onChange={(e) => onSecret(e.target.value)}
+          onChange={(e) => entry.setSecret(e.target.value)}
         />
       ) : (
         <Input.OTP
           size="middle"
           length={PAIRING_CODE_LENGTH}
-          autoFocus={takesFocus}
+          autoFocus={entry.takesFocus}
           disabled={busy}
           aria-label={t('workbench.settings.backendPane.signInRow.credential.codeLabel')}
           formatter={(text) => text.replace(/\D/g, '')}
-          onInput={(cells) => onSecret(cells.join(''))}
+          onInput={(cells) => entry.setSecret(cells.join(''))}
         />
       )}
-      {shownRefusal !== null && <CredentialRefusalLine refusal={shownRefusal} serverName={serverName} />}
-      {(canSwitch || pageSignIn) && (
+      {shownRefusal !== null && <CredentialRefusalLine refusal={shownRefusal} placeName={placeName} />}
+      {(canPair || back !== null) && (
         <div style={LINKS_STYLE}>
-          {canSwitch && (
-            <Typography.Link style={LINK_STYLE} onClick={onSwitch}>
+          {canPair && (
+            <Typography.Link style={LINK_STYLE} onClick={entry.switchKind}>
               {t(
                 byToken
                   ? 'workbench.settings.backendPane.signInRow.credential.useCode'
@@ -667,9 +820,9 @@ const CredentialPanel: React.FC<{
               )}
             </Typography.Link>
           )}
-          {pageSignIn && (
-            <Typography.Link style={LINK_STYLE} onClick={onUsePage}>
-              {t('workbench.settings.backendPane.signInRow.credential.usePage')}
+          {back !== null && (
+            <Typography.Link style={LINK_STYLE} onClick={back.run}>
+              {back.label}
             </Typography.Link>
           )}
         </div>
@@ -678,9 +831,9 @@ const CredentialPanel: React.FC<{
   );
 };
 
-const CredentialRefusalLine: React.FC<{ refusal: CredentialRefusal; serverName: string }> = ({
+const CredentialRefusalLine: React.FC<{ refusal: CredentialRefusal; placeName: string }> = ({
   refusal,
-  serverName,
+  placeName,
 }) => {
   const t = useT();
   switch (refusal) {
@@ -706,7 +859,7 @@ const CredentialRefusalLine: React.FC<{ refusal: CredentialRefusal; serverName: 
       return (
         <StatusLine
           tone="error"
-          title={t('workbench.settings.backendPane.signInRow.check.silent.title', { host: serverName })}
+          title={t('workbench.settings.backendPane.signInRow.check.silent.title', { host: placeName })}
         />
       );
     case 'error':

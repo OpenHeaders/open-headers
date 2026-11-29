@@ -24,9 +24,10 @@
  *     disable; connection fields never render for a live wire.
  *   - Cancelling a fresh add removes the just-created record (it was
  *     born disabled and unbound; nothing synced from it).
- *   - The desktop verb's automatic pairing happens BEFORE the wizard
- *     (`use-connect-desktop-app.ts`); the wizard is its fallback, and
- *     `autoPairFailed` puts the explanation on the address step.
+ *   - Both verbs now connect in a row of the list
+ *     (`backend-draft-row.tsx`), so nothing opens this wizard on a fresh
+ *     add any more; the add mode and `autoPairFailed` stay until the
+ *     wizard itself goes.
  */
 
 import { removeBackend } from '@openheaders/core/backends';

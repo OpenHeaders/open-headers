@@ -246,6 +246,19 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': 'Этот сервер старее этого приложения.',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
     'Администратор обновляет сервер, затем вы входите.',
+  'workbench.settings.backendPane.signInRow.desktop.pairing': 'Сопряжение…',
+  'workbench.settings.backendPane.signInRow.desktop.notPaired': 'Не сопряжено',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.title':
+    'Настольное приложение не ответило или не смогло проверить этот браузер.',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.detail':
+    'Откройте его на этом компьютере и повторите попытку.',
+  'workbench.settings.backendPane.signInRow.desktop.verifiedOnly':
+    'Код сопряжения здесь недоступен: включён параметр «Требовать проверенное сопряжение».',
+  'workbench.settings.backendPane.signInRow.desktop.useCode': 'Выполнить сопряжение по коду',
+  'workbench.settings.backendPane.signInRow.desktop.useHandOff': 'Попробовать автоматическое сопряжение',
+  'workbench.settings.backendPane.signInRow.desktop.codeLabel':
+    'Код сопряжения — из настольного приложения: Резервное копирование и синхронизация › Ваши устройства › Сопрячь устройство',
+  'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Подключено к настольному приложению.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Подключено к ${String(place)}. Синхронизировано {count} рабочее пространство.`,

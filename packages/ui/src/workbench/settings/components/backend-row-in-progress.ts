@@ -18,12 +18,20 @@
  * until its join settled. Ending the row with a sign-in's credential in
  * hand signs that session out on the server.
  *
- * One row at a time: {@link beginRow} refuses while one is open.
+ * The desktop app's row has no address to type: {@link beginDesktopRow}
+ * sends the hand-off that has the desktop app verify this browser, and
+ * what it grants lands the same way. Where it does not pair, the row
+ * rests on its fallback, and the hand-off, a pairing code or a token is
+ * tried from there.
+ *
+ * One row at a time: {@link beginRow} and {@link beginDesktopRow} refuse
+ * while one is open.
  */
 
 import { createBackend, getBackends, removeBackend, updateBackend } from '@openheaders/core/backends';
 import { getCapability, type PairWithCodeResult, type ServerSignInStartResult } from '@openheaders/core/capabilities';
 import { backendAddressCandidates } from '@openheaders/core/identity';
+import { WS_SERVER_URL } from '@openheaders/core/protocol';
 import { useSyncExternalStore } from 'react';
 import {
   type AddressCheck,
@@ -32,6 +40,7 @@ import {
   liveConnectionRefusal,
 } from '../../../shared/backend';
 import { getCurrentHost } from '../../../shared/host-vocabulary';
+import { nmIdentityRequiredFor } from '../schema/backend';
 import { probeForEnable, waitForJoin } from './backend-enable-gate';
 
 /** The pause after the last keystroke before the address is asked. */
@@ -52,7 +61,8 @@ type StartRefusal = Extract<ServerSignInStartResult, { ok: false }>['reason'];
 /**
  * How a try ended short of a connection: the browser leg (`declined`,
  * `closed`, `expired`, `lost`), the start being refused, the signed-in
- * dial not being welcomed, or this host refusing to store the record.
+ * dial not being welcomed, this host refusing to store the record, or
+ * the desktop app not answering this browser or not verifying it.
  */
 export type RowEnding =
   | 'declined'
@@ -61,7 +71,8 @@ export type RowEnding =
   | 'lost'
   | StartRefusal
   | LiveConnectionRefusal
-  | 'not-stored';
+  | 'not-stored'
+  | 'desktop-unanswered';
 
 /** What the person is shown while the host runs the grant: a browser window says it all, a code comes with its link. */
 export type RowGrant =
@@ -71,11 +82,13 @@ export type RowGrant =
 /** Why a pairing code or a pasted token did not bring this device in. */
 export type CredentialRefusal = Extract<PairWithCodeResult, { ok: false }>['reason'] | 'token';
 
-export type RowInProgress =
-  | { readonly phase: 'typing'; readonly text: string; readonly invalid: boolean }
+/** A server's row: an address typed and asked, then a sign-in there. */
+export type ServerRowInProgress =
+  | { readonly kind: 'server'; readonly phase: 'typing'; readonly text: string; readonly invalid: boolean }
   /** `queued`: Enter was pressed — the sign-in opens when the address answers. */
-  | { readonly phase: 'checking'; readonly text: string; readonly queued: boolean }
+  | { readonly kind: 'server'; readonly phase: 'checking'; readonly text: string; readonly queued: boolean }
   | {
+      readonly kind: 'server';
       readonly phase: 'answered';
       readonly text: string;
       readonly check: AddressCheck;
@@ -85,8 +98,9 @@ export type RowInProgress =
       readonly pairing: boolean;
       readonly credentialRefusal: CredentialRefusal | null;
     }
-  | { readonly phase: 'starting'; readonly text: string; readonly check: ServerAddressCheck }
+  | { readonly kind: 'server'; readonly phase: 'starting'; readonly text: string; readonly check: ServerAddressCheck }
   | {
+      readonly kind: 'server';
       readonly phase: 'waiting';
       readonly text: string;
       readonly check: ServerAddressCheck;
@@ -94,11 +108,41 @@ export type RowInProgress =
     }
   /** `person` once the signed-in dial was welcomed and named one. */
   | {
+      readonly kind: 'server';
       readonly phase: 'syncing';
       readonly text: string;
       readonly check: ServerAddressCheck;
       readonly person: string | null;
     };
+
+/**
+ * The desktop app's row. Its address is known, so no phase of it holds
+ * text or a check: the hand-off is out, or the row rests on `fallback`
+ * with the code or the token as the other ways in, or it is landing.
+ */
+export type DesktopAppRowInProgress =
+  | { readonly kind: 'desktop-app'; readonly phase: 'hand-off' }
+  | {
+      readonly kind: 'desktop-app';
+      readonly phase: 'fallback';
+      /** How the last try ended; null where none was made — a host with no hand-off opens here. */
+      readonly ending: RowEnding | null;
+      readonly pairing: boolean;
+      readonly credentialRefusal: CredentialRefusal | null;
+    }
+  | { readonly kind: 'desktop-app'; readonly phase: 'syncing' };
+
+export type RowInProgress = ServerRowInProgress | DesktopAppRowInProgress;
+
+/** A row between tries: the phase a code or a token is entered on. */
+type RestingRow = Extract<RowInProgress, { phase: 'answered' | 'fallback' }>;
+
+/** Where a row connects once that is settled: the server its address answered as, or the desktop app. */
+type RowPlace =
+  | { readonly kind: 'server'; readonly text: string; readonly check: ServerAddressCheck }
+  | { readonly kind: 'desktop-app' };
+
+const DESKTOP_APP: RowPlace = { kind: 'desktop-app' };
 
 /** A row that landed — what its strip says until dismissed. */
 export interface RowLanding {
@@ -127,7 +171,8 @@ const outcomeListeners = new Set<(outcome: RowOutcome) => void>();
 /** Bumped by every step that supersedes what is in flight — a late answer checks it and stands down. */
 let step = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
-let credential: { readonly token: string; readonly origin: 'sign-in' | 'pairing' | 'pasted' } | null = null;
+let credential: { readonly token: string; readonly origin: 'sign-in' | 'hand-off' | 'pairing' | 'pasted' } | null =
+  null;
 let flight: { readonly handle: string; readonly expiresAt: number } | null = null;
 let surfaceMounted = false;
 let adoptIntoSurface: (() => Promise<void>) | null = null;
@@ -165,6 +210,7 @@ function answered(
 ): void {
   publish({
     row: {
+      kind: 'server',
       phase: 'answered',
       text,
       check,
@@ -176,9 +222,42 @@ function answered(
   });
 }
 
+function rowPlace(row: RowInProgress | null): RowPlace | null {
+  if (row === null) return null;
+  if (row.kind === 'desktop-app') return DESKTOP_APP;
+  return 'check' in row && row.check.kind === 'server' ? { kind: 'server', text: row.text, check: row.check } : null;
+}
+
+function placeUrl(place: RowPlace): string {
+  return place.kind === 'server' ? place.check.url : WS_SERVER_URL;
+}
+
+/**
+ * The row back where a try is made from, with how the last one went: a
+ * server's on its answered address, the desktop app's on its fallback.
+ * The desktop app's row keeps no credential past a try — the hand-off
+ * mints a fresh one.
+ */
+function rest(place: RowPlace, patch: { ending?: RowEnding; refusal?: CredentialRefusal } = {}): void {
+  if (place.kind === 'server') {
+    answered(place.text, place.check, patch);
+    return;
+  }
+  credential = null;
+  publish({
+    row: {
+      kind: 'desktop-app',
+      phase: 'fallback',
+      ending: patch.ending ?? null,
+      pairing: false,
+      credentialRefusal: patch.refusal ?? null,
+    },
+  });
+}
+
 /** A try ended on its own clock — said on the row, and to whoever watches for the page being away. */
-function endTry(text: string, check: ServerAddressCheck, ending: RowEnding): void {
-  answered(text, check, { ending });
+function endTry(place: RowPlace, ending: RowEnding): void {
+  rest(place, { ending });
   emit({ kind: 'ended', ending });
 }
 
@@ -235,18 +314,48 @@ export function setRowSurfaceAdopt(adopt: (() => Promise<void>) | null): void {
 /** Open the draft row. False while a row is already in progress. */
 export function beginRow(): boolean {
   if (snapshot.row !== null) return false;
-  publish({ row: { phase: 'typing', text: '', invalid: false } });
+  publish({ row: { kind: 'server', phase: 'typing', text: '', invalid: false } });
   return true;
+}
+
+/** Open the desktop app's row; the hand-off goes out at once. False while a row is already in progress. */
+export function beginDesktopRow(): boolean {
+  if (snapshot.row !== null) return false;
+  void handOff();
+  return true;
+}
+
+/**
+ * Have the desktop app verify this browser and pair it. Where it does
+ * not — or this host has no hand-off at all — the row rests on its
+ * fallback.
+ */
+async function handOff(): Promise<void> {
+  const autoPair = getCapability('nmAutoPair');
+  if (!autoPair) {
+    rest(DESKTOP_APP);
+    return;
+  }
+  const mine = ++step;
+  publish({ row: { kind: 'desktop-app', phase: 'hand-off' } });
+  const result = await autoPair({ url: WS_SERVER_URL });
+  if (step !== mine) return;
+  if (!result.ok) {
+    endTry(DESKTOP_APP, 'desktop-unanswered');
+    return;
+  }
+  credential = { token: result.token, origin: 'hand-off' };
+  void land();
 }
 
 /** The field changed: whatever was in flight for the old text stands down, and the new text is asked after a pause. */
 export function setRowText(text: string): void {
   const row = snapshot.row;
-  if (row === null || row.phase === 'syncing') return;
+  if (row?.kind !== 'server' || row.phase === 'syncing') return;
   step += 1;
   dropFlight();
   if (row.phase === 'answered' && row.check.kind === 'server') dropCredential(row.check.url);
-  publish({ row: { phase: 'typing', text, invalid: false } });
+  publish({ row: { kind: 'server', phase: 'typing', text, invalid: false } });
   const typed = text.trim();
   if (typed === '') {
     clearTimer();
@@ -254,7 +363,9 @@ export function setRowText(text: string): void {
   }
   const reads = backendAddressCandidates(text).length > 0;
   if (reads && typed.length >= MIN_CHECKED_LENGTH) after(ADDRESS_CHECK_PAUSE_MS, () => void check(false));
-  else after(ADDRESS_INVALID_PAUSE_MS, () => publish({ row: { phase: 'typing', text, invalid: !reads } }));
+  else {
+    after(ADDRESS_INVALID_PAUSE_MS, () => publish({ row: { kind: 'server', phase: 'typing', text, invalid: !reads } }));
+  }
 }
 
 async function check(queued: boolean): Promise<void> {
@@ -263,7 +374,7 @@ async function check(queued: boolean): Promise<void> {
   const { text } = row;
   clearTimer();
   const mine = ++step;
-  publish({ row: { phase: 'checking', text, queued } });
+  publish({ row: { kind: 'server', phase: 'checking', text, queued } });
   const api = signInApi();
   const result = await checkBackendAddress(text, {
     host: getCurrentHost(),
@@ -272,7 +383,7 @@ async function check(queued: boolean): Promise<void> {
   });
   if (step !== mine) return;
   if (result.kind === 'invalid') {
-    publish({ row: { phase: 'typing', text, invalid: true } });
+    publish({ row: { kind: 'server', phase: 'typing', text, invalid: true } });
     return;
   }
   const current = snapshot.row;
@@ -289,11 +400,16 @@ export function recheckRow(): void {
 /**
  * Enter, and the row's primary button: ask the address now and sign in
  * when it answers; sign in on an address that already answered; or make
- * the connection a credential in hand is waiting for.
+ * the connection a credential in hand is waiting for. On the desktop
+ * app's row it sends the hand-off again.
  */
 export function submitRow(): void {
   const row = snapshot.row;
   if (row === null) return;
+  if (row.kind === 'desktop-app') {
+    if (row.phase === 'fallback' && !row.pairing) void handOff();
+    return;
+  }
   if (row.phase === 'typing') {
     if (backendAddressCandidates(row.text).length > 0) void check(true);
     return;
@@ -315,31 +431,32 @@ async function startSignIn(): Promise<void> {
   const row = snapshot.row;
   if (row?.phase !== 'answered' || row.check.kind !== 'server') return;
   const { text, check: server } = row;
+  const place: RowPlace = { kind: 'server', text, check: server };
   const api = signInApi();
   if (api === null) {
-    endTry(text, server, 'error');
+    endTry(place, 'error');
     return;
   }
   const mine = ++step;
-  publish({ row: { phase: 'starting', text, check: server } });
+  publish({ row: { kind: 'server', phase: 'starting', text, check: server } });
   const started = await api.start({ url: server.url });
   if (step !== mine) {
     if (started.ok) void api.cancel({ handle: started.handle });
     return;
   }
   if (!started.ok) {
-    endTry(text, server, started.reason);
+    endTry(place, started.reason);
     return;
   }
   flight = { handle: started.handle, expiresAt: started.expiresAt };
   if (started.kind === 'device') {
     void getCapability('openExternalUrl')?.(started.verificationUriComplete);
     const grant: RowGrant = { kind: 'device', code: started.userCode, link: started.verificationUriComplete };
-    publish({ row: { phase: 'waiting', text, check: server, grant } });
+    publish({ row: { kind: 'server', phase: 'waiting', text, check: server, grant } });
     after(Math.min(started.intervalSeconds * 1_000, MAX_POLL_MS), () => void poll());
     return;
   }
-  publish({ row: { phase: 'waiting', text, check: server, grant: { kind: 'redirect' } } });
+  publish({ row: { kind: 'server', phase: 'waiting', text, check: server, grant: { kind: 'redirect' } } });
   after(MIN_POLL_MS, () => void poll());
 }
 
@@ -347,7 +464,7 @@ async function poll(): Promise<void> {
   const row = snapshot.row;
   const api = signInApi();
   if (row?.phase !== 'waiting' || flight === null || api === null) return;
-  const { text, check: server } = row;
+  const place: RowPlace = { kind: 'server', text: row.text, check: row.check };
   const { handle, expiresAt } = flight;
   const mine = step;
   const polled = await api.poll({ handle });
@@ -367,23 +484,23 @@ async function poll(): Promise<void> {
         return;
       }
       flight = null;
-      endTry(text, server, 'expired');
+      endTry(place, 'expired');
       return;
     case 'denied':
       flight = null;
-      endTry(text, server, 'declined');
+      endTry(place, 'declined');
       return;
     case 'abandoned':
       flight = null;
-      endTry(text, server, 'closed');
+      endTry(place, 'closed');
       return;
     case 'expired':
       flight = null;
-      endTry(text, server, 'expired');
+      endTry(place, 'expired');
       return;
     case 'unknown':
       flight = null;
-      endTry(text, server, 'lost');
+      endTry(place, 'lost');
       return;
   }
 }
@@ -414,31 +531,64 @@ export function reopenRowSignInPage(): void {
   void startSignIn();
 }
 
-/** Exchange an administrator's pairing code for this device's token, and connect with it. */
-export async function pairRowWithCode(code: string): Promise<void> {
+/**
+ * The row as a code or a token can be entered on it, with where that
+ * credential goes: an answered server, or the desktop app's fallback —
+ * unless "Require verified pairing" leaves the hand-off as the one way
+ * to pair this browser with it.
+ */
+function credentialEntry(): { row: RestingRow; place: RowPlace } | null {
   const row = snapshot.row;
+  if ((row?.phase !== 'answered' && row?.phase !== 'fallback') || row.pairing) return null;
+  const place = rowPlace(row);
+  if (place === null) return null;
+  if (place.kind === 'desktop-app' && nmIdentityRequiredFor(WS_SERVER_URL)) return null;
+  return { row, place };
+}
+
+/** Exchange a pairing code — an administrator's, or the desktop app's own — for this device's token, and connect with it. */
+export async function pairRowWithCode(code: string): Promise<void> {
+  const entry = credentialEntry();
   const exchange = getCapability('pairWithCode');
-  if (row?.phase !== 'answered' || row.check.kind !== 'server' || row.pairing || !exchange) return;
-  const { text, check: server } = row;
+  if (entry === null || !exchange) return;
+  const { row, place } = entry;
   const mine = ++step;
   publish({ row: { ...row, pairing: true, credentialRefusal: null, ending: null } });
-  const result = await exchange({ url: server.url, code });
+  const result = await exchange({ url: placeUrl(place), code });
   if (step !== mine) return;
   if (!result.ok) {
-    answered(text, server, { refusal: result.reason });
+    // The desktop app is a place, not an address: nobody at its port is the app not answering.
+    if (place.kind === 'desktop-app' && result.reason === 'unreachable') endTry(place, 'desktop-unanswered');
+    else rest(place, { refusal: result.reason });
     return;
   }
   credential = { token: result.token, origin: 'pairing' };
   void land();
 }
 
-/** Connect with a token an administrator handed over. */
+/** Connect with a token that was handed over. */
 export function connectRowWithToken(token: string): void {
-  const row = snapshot.row;
   const pasted = token.trim();
-  if (row?.phase !== 'answered' || row.check.kind !== 'server' || row.pairing || pasted === '') return;
+  if (credentialEntry() === null || pasted === '') return;
   credential = { token: pasted, origin: 'pasted' };
   void land();
+}
+
+function syncing(place: RowPlace, person: string | null): RowInProgress {
+  return place.kind === 'server'
+    ? { kind: 'server', phase: 'syncing', text: place.text, check: place.check, person }
+    : { kind: 'desktop-app', phase: 'syncing' };
+}
+
+/**
+ * How a dial that was not welcomed ends the try. The desktop app has no
+ * proxy in front of it and no person's sign-in to turn down: a socket
+ * that did not open and a credential it did not take both read as the
+ * app not answering this browser.
+ */
+function refusedDialEnding(place: RowPlace, refusal: LiveConnectionRefusal): RowEnding {
+  const unanswered = refusal === 'blocked' || refusal === 'credential-refused';
+  return place.kind === 'desktop-app' && unanswered ? 'desktop-unanswered' : refusal;
 }
 
 /**
@@ -446,31 +596,28 @@ export function connectRowWithToken(token: string): void {
  * create the record, enable it and wait out the join.
  */
 async function land(): Promise<void> {
-  const row = snapshot.row;
+  const place = rowPlace(snapshot.row);
   const held = credential;
-  if (held === null || row === null || !('check' in row) || row.check.kind !== 'server') return;
-  const { text, check: server } = row;
+  if (held === null || place === null) return;
+  const url = placeUrl(place);
   clearTimer();
   const mine = ++step;
-  publish({ row: { phase: 'syncing', text, check: server, person: null } });
-  const probed = await probeForEnable({ url: server.url, authToken: held.token });
+  publish({ row: syncing(place, null) });
+  const probed = await probeForEnable({ url, authToken: held.token });
   if (step !== mine) return;
   if (!probed.ok) {
     const refusal = liveConnectionRefusal(probed);
-    if (refusal === 'credential-refused') {
-      credential = null;
-      if (held.origin === 'pasted') answered(text, server, { refusal: 'token' });
-      else endTry(text, server, refusal);
-      return;
-    }
-    endTry(text, server, refusal);
+    if (refusal === 'credential-refused') credential = null;
+    if (refusal === 'credential-refused' && held.origin === 'pasted') rest(place, { refusal: 'token' });
+    else endTry(place, refusedDialEnding(place, refusal));
     return;
   }
-  const person = probed.user?.displayName ?? null;
-  publish({ row: { phase: 'syncing', text, check: server, person } });
-  const created = await createBackend({ url: server.url, authToken: held.token }).catch(() => null);
+  // The desktop app is joined as this computer's own, not as a person.
+  const person = place.kind === 'server' ? (probed.user?.displayName ?? null) : null;
+  publish({ row: syncing(place, person) });
+  const created = await createBackend({ url, authToken: held.token }).catch(() => null);
   if (created === null) {
-    endTry(text, server, 'not-stored');
+    endTry(place, 'not-stored');
     return;
   }
   publish({ pendingRecordId: created.id });
@@ -479,7 +626,7 @@ async function land(): Promise<void> {
   if (enabled === null) {
     await removeBackend(created.id).catch(() => false);
     publish({ pendingRecordId: null });
-    endTry(text, server, 'not-stored');
+    endTry(place, 'not-stored');
     return;
   }
   const joined = await waitForJoin({ backendId: created.id, flippedAtMs, adopt: adoptIntoSurface });
@@ -501,7 +648,8 @@ export function endRow(): void {
   step += 1;
   clearTimer();
   dropFlight();
-  if ('check' in row && row.check.kind === 'server') dropCredential(row.check.url);
+  const place = rowPlace(row);
+  if (place?.kind === 'server') dropCredential(place.check.url);
   credential = null;
   publish({ row: null });
 }

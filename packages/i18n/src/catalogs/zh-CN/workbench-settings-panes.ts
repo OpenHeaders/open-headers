@@ -202,6 +202,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.ending.serverOlder.title.extension': '此服务器比此扩展旧。',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': '此服务器比此应用旧。',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.detail': '由其管理员更新服务器后，你再登录。',
+  'workbench.settings.backendPane.signInRow.desktop.pairing': '正在配对…',
+  'workbench.settings.backendPane.signInRow.desktop.notPaired': '未配对',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.title': '桌面端应用没有响应，或无法验证此浏览器。',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.detail': '请在此电脑上打开它，然后重试。',
+  'workbench.settings.backendPane.signInRow.desktop.verifiedOnly': '此处不能使用配对码：“要求经验证的配对”已开启。',
+  'workbench.settings.backendPane.signInRow.desktop.useCode': '改用配对码配对',
+  'workbench.settings.backendPane.signInRow.desktop.useHandOff': '改为尝试自动配对',
+  'workbench.settings.backendPane.signInRow.desktop.codeLabel':
+    '配对码——来自桌面端应用：备份与同步 › 你的设备 › 配对设备',
+  'workbench.settings.backendPane.signInRow.desktop.toast.connected': '已连接到桌面端应用。',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       other: `已连接到 ${String(place)}。已同步 {count} 个工作区。`,

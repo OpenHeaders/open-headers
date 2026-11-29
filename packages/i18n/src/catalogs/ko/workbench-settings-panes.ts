@@ -232,6 +232,18 @@ export const workbenchSettingsPanes = {
     '이 서버가 이 확장 프로그램보다 오래된 버전입니다.',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': '이 서버가 이 앱보다 오래된 버전입니다.',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.detail': '관리자가 서버를 업데이트한 다음 로그인하세요.',
+  'workbench.settings.backendPane.signInRow.desktop.pairing': '페어링 중…',
+  'workbench.settings.backendPane.signInRow.desktop.notPaired': '페어링 안 됨',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.title':
+    '데스크톱 앱이 응답하지 않았거나 이 브라우저를 검증하지 못했습니다.',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.detail': '이 컴퓨터에서 앱을 연 다음 다시 시도하세요.',
+  'workbench.settings.backendPane.signInRow.desktop.verifiedOnly':
+    '“검증된 페어링 필수” 설정이 켜져 있어 여기서는 페어링 코드를 사용할 수 없습니다.',
+  'workbench.settings.backendPane.signInRow.desktop.useCode': '대신 코드로 페어링',
+  'workbench.settings.backendPane.signInRow.desktop.useHandOff': '대신 자동 페어링 시도',
+  'workbench.settings.backendPane.signInRow.desktop.codeLabel':
+    '페어링 코드: 데스크톱 앱의 백업 및 동기화 › 내 기기 › 기기 페어링',
+  'workbench.settings.backendPane.signInRow.desktop.toast.connected': '데스크톱 앱에 연결했습니다.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       other: `${String(place)}에 연결했습니다. 워크스페이스 {count}개를 동기화했습니다.`,

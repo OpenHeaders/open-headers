@@ -250,6 +250,18 @@ export const workbenchSettingsPanes = {
     'Ce serveur est plus ancien que cette application.',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
     'Son administrateur le met à jour, puis vous vous connectez.',
+  'workbench.settings.backendPane.signInRow.desktop.pairing': 'Appairage…',
+  'workbench.settings.backendPane.signInRow.desktop.notPaired': 'Non appairée',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.title':
+    "L'application de bureau n'a pas répondu, ou n'a pas pu vérifier ce navigateur.",
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.detail': 'Ouvrez-la sur cet ordinateur, puis réessayez.',
+  'workbench.settings.backendPane.signInRow.desktop.verifiedOnly':
+    "Un code d'appairage n'est pas possible ici : « Exiger un appairage vérifié » est activé.",
+  'workbench.settings.backendPane.signInRow.desktop.useCode': 'Appairer plutôt avec un code',
+  'workbench.settings.backendPane.signInRow.desktop.useHandOff': "Essayer plutôt l'appairage automatique",
+  'workbench.settings.backendPane.signInRow.desktop.codeLabel':
+    "Code d'appairage — depuis l'application de bureau : Sauvegarde et synchronisation › Vos appareils › Appairer un appareil",
+  'workbench.settings.backendPane.signInRow.desktop.toast.connected': "Connecté à l'application de bureau.",
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Connecté à ${String(place)}. {count} espace de travail synchronisé.`,

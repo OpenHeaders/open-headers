@@ -239,6 +239,19 @@ export const workbenchSettingsPanes = {
     'このサーバーはこのアプリより古いバージョンです。',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
     '管理者がサーバーを更新してから、サインインしてください。',
+  'workbench.settings.backendPane.signInRow.desktop.pairing': 'ペアリングしています…',
+  'workbench.settings.backendPane.signInRow.desktop.notPaired': '未ペアリング',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.title':
+    'デスクトップアプリが応答しなかったか、このブラウザーを検証できませんでした。',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.detail':
+    'このコンピューターで開いてから、もう一度お試しください。',
+  'workbench.settings.backendPane.signInRow.desktop.verifiedOnly':
+    '「検証済みのペアリングを必須にする」がオンのため、ここではペアリングコードを使えません。',
+  'workbench.settings.backendPane.signInRow.desktop.useCode': '代わりにコードでペアリング',
+  'workbench.settings.backendPane.signInRow.desktop.useHandOff': '代わりに自動ペアリングを試す',
+  'workbench.settings.backendPane.signInRow.desktop.codeLabel':
+    'ペアリングコード（デスクトップアプリ：バックアップと同期 › あなたのデバイス › デバイスをペアリング）',
+  'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'デスクトップアプリに接続しました。',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       other: `${String(place)} に接続しました。{count} 個のワークスペースを同期しました。`,

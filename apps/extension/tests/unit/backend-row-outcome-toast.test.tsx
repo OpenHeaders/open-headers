@@ -2,7 +2,8 @@
  * `BackendRowOutcomeToast` — the workbench shell's always-mounted piece
  * for the row in progress. Pins that a landing and an ended try are
  * said aloud while the Sync page is away and not while it is on screen,
- * and that the flow is handed this surface's re-pin.
+ * that the flow is handed this surface's re-pin, and that the desktop
+ * app is named as a place.
  */
 
 import { __clearBackendsForTests, getBackends, refreshBackendsFromHostStorage } from '@openheaders/core/backends';
@@ -19,6 +20,7 @@ import { SurfaceWorkspaceAdoptProvider } from '@openheaders/ui/workbench/hooks/S
 import BackendRowOutcomeToast from '@openheaders/ui/workbench/settings/components/BackendRowOutcomeToast';
 import {
   __resetRowInProgressForTests,
+  beginDesktopRow,
   beginRow,
   connectRowWithToken,
   getRowInProgress,
@@ -114,6 +116,7 @@ afterEach(() => {
   cleanup();
   unregisterCapability('serverSignIn');
   unregisterCapability('backendProbe');
+  unregisterCapability('nmAutoPair');
 });
 
 describe('BackendRowOutcomeToast', () => {
@@ -147,6 +150,24 @@ describe('BackendRowOutcomeToast', () => {
       expect(document.body.textContent).toContain(
         'Connected to team.openheaders.io. No workspaces are shared with you yet.',
       ),
+    );
+  });
+
+  it('names the desktop app, not its address, for a landing nobody watched', async () => {
+    registerCapability('nmAutoPair', async () => ({ ok: true, token: 'nm_session', browser: 'chrome' }));
+    mount();
+    beginDesktopRow();
+    await waitFor(() => expect(getRowInProgress().landings).toHaveLength(1));
+    await waitFor(() => expect(document.body.textContent).toContain('Connected to the desktop app.'));
+    expect(document.body.textContent).not.toContain('127.0.0.1');
+  });
+
+  it('says the desktop app did not answer while the Sync page is away', async () => {
+    registerCapability('nmAutoPair', async () => ({ ok: false, reason: 'unreachable' }));
+    mount();
+    beginDesktopRow();
+    await waitFor(() =>
+      expect(document.body.textContent).toContain('The desktop app did not answer, or could not verify this browser.'),
     );
   });
 });

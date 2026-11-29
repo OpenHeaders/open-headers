@@ -49,6 +49,11 @@ const ENDINGS: Record<Exclude<RowEnding, 'server-newer' | 'server-older'>, RowEn
     tone: 'error',
   },
   'not-stored': { title: 'workbench.settings.backendPane.connections.writeFailed', tone: 'error' },
+  'desktop-unanswered': {
+    title: 'workbench.settings.backendPane.signInRow.desktop.unanswered.title',
+    detail: 'workbench.settings.backendPane.signInRow.desktop.unanswered.detail',
+    tone: 'warning',
+  },
 };
 
 const SERVER_NEWER: Record<'extension' | 'desktop', RowEndingCopy> = {

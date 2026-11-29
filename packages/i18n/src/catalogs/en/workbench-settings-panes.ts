@@ -208,6 +208,18 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': 'This server is older than this app.',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
     'Its administrator updates it, then you sign in.',
+  'workbench.settings.backendPane.signInRow.desktop.pairing': 'Pairing…',
+  'workbench.settings.backendPane.signInRow.desktop.notPaired': 'Not paired',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.title':
+    'The desktop app did not answer, or could not verify this browser.',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.detail': 'Open it on this computer, then try again.',
+  'workbench.settings.backendPane.signInRow.desktop.verifiedOnly':
+    'A pairing code is not an option here: "Require verified pairing" is on.',
+  'workbench.settings.backendPane.signInRow.desktop.useCode': 'Pair with a code instead',
+  'workbench.settings.backendPane.signInRow.desktop.useHandOff': 'Try automatic pairing instead',
+  'workbench.settings.backendPane.signInRow.desktop.codeLabel':
+    'Pairing code — from the desktop app: Backup and Sync › Your devices › Pair a device',
+  'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Connected to the desktop app.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Connected to ${String(place)}. {count} workspace synced.`,

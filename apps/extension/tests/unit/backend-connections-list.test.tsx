@@ -12,7 +12,10 @@
  *   - Esc in a field of the row ends the row and reaches nobody above;
  *   - the record of a row that is landing stays off the list, then
  *     carries a strip that says what joining brought, until dismissed;
- *   - a row's address reads as its page, never as the socket URL.
+ *   - a row's address reads as its page, never as the socket URL;
+ *   - "Connect desktop app" opens the desktop app's row already pairing,
+ *     with no field; its fallback's lines, primary and code; "Require
+ *     verified pairing"; its landing; the verb gone once it has a row.
  */
 
 import {
@@ -22,6 +25,7 @@ import {
   refreshBackendsFromHostStorage,
 } from '@openheaders/core/backends';
 import {
+  type NmAutoPairResult,
   type PairWithCodeResult,
   registerCapability,
   type ServerMetaRead,
@@ -49,6 +53,7 @@ import {
   isRowSurfaceMounted,
   setRowSurfaceAdopt,
 } from '@openheaders/ui/workbench/settings/components/backend-row-in-progress';
+import { set as setSetting } from '@openheaders/ui/workbench/settings/store';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -63,6 +68,7 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useWorkspaces', () => ({
 const ADDRESS = 'https://team.openheaders.io';
 const URL_WS = 'wss://team.openheaders.io';
 const LINK = 'https://team.openheaders.io/auth/oauth/verify?user_code=BCDF-GHJK';
+const DESKTOP_WS = 'ws://127.0.0.1:8137';
 const ACME: Org = { id: 'org-acme', name: 'Acme', hostKind: 'desktop', isPrivate: false };
 
 /** A pause of the flow plus room for the answer to be drawn. */
@@ -71,17 +77,6 @@ const AFTER_PAUSE = { timeout: ADDRESS_INVALID_PAUSE_MS + 1_500 };
 const scrolledIntoView: Element[] = [];
 
 beforeAll(() => {
-  // Ant's responsive observer (the fallback wizard's Modal) probes matchMedia, which jsdom lacks.
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia;
   // The row brings itself into view from a ResizeObserver; this one reports once, on observe.
   class ResizeObserverStub implements ResizeObserver {
     constructor(private readonly report: ResizeObserverCallback) {}
@@ -160,6 +155,7 @@ const WELCOMED: ProbeConnectionResult = {
   user: { displayName: 'John Doe', email: 'john.doe@openheaders.io' },
 };
 const NOT_WELCOMED: ProbeConnectionResult = { ok: false, reason: 'handshake-rejected', rejectReason: 'auth-required' };
+const GRANTED: NmAutoPairResult = { ok: true, token: 'nm_session', browser: 'chrome' };
 
 interface Rig {
   /** What each meta route answers; a route left out answers as a page that is not the server's. */
@@ -171,6 +167,7 @@ interface Rig {
   probe: ReturnType<typeof vi.fn<(url: string, opts: { authToken?: string }) => Promise<ProbeConnectionResult>>>;
   pair: ReturnType<typeof vi.fn<(input: { url: string; code: string }) => Promise<PairWithCodeResult>>>;
   open: ReturnType<typeof vi.fn<(url: string) => Promise<{ ok: boolean }>>>;
+  handOff: ReturnType<typeof vi.fn<(input: { url: string }) => Promise<NmAutoPairResult>>>;
 }
 
 function makeRig(): Rig {
@@ -183,6 +180,7 @@ function makeRig(): Rig {
     probe: vi.fn(async () => WELCOMED),
     pair: vi.fn(async (): Promise<PairWithCodeResult> => ({ ok: true, token: 'oh_paired', tokenId: 't1' })),
     open: vi.fn(async () => ({ ok: true })),
+    handOff: vi.fn(async (): Promise<NmAutoPairResult> => GRANTED),
   };
   const api: ServerSignInApi = {
     start: rig.start,
@@ -195,6 +193,7 @@ function makeRig(): Rig {
   registerCapability('backendProbe', rig.probe);
   registerCapability('pairWithCode', rig.pair);
   registerCapability('openExternalUrl', rig.open);
+  registerCapability('nmAutoPair', rig.handOff);
   return rig;
 }
 
@@ -233,6 +232,12 @@ async function ready(word: string): Promise<HTMLButtonElement> {
 function openRow(): void {
   fireEvent.click(button('Sign in to a server…'));
 }
+
+function connectDesktopApp(): void {
+  fireEvent.click(button('Connect desktop app'));
+}
+
+const desktopVerb = (): HTMLElement | null => screen.queryByRole('button', { name: 'Connect desktop app' });
 
 function typeAddress(text: string): void {
   fireEvent.change(field(), { target: { value: text } });
@@ -415,7 +420,8 @@ describe('what the address answered', () => {
     expect(rig.fetchMeta).not.toHaveBeenCalled();
   });
 
-  it("the desktop app's own address offers its verb, which ends the draft", async () => {
+  it("the desktop app's own address offers its verb, which ends the draft and starts the desktop app's row", async () => {
+    rig.handOff.mockReturnValue(new Promise(() => undefined));
     mount();
     ask('127.0.0.1:8137');
     expect(await screen.findByText('That is the desktop app on this computer.')).toBeTruthy();
@@ -423,13 +429,15 @@ describe('what the address answered', () => {
 
     fireEvent.click(within(draft() as HTMLElement).getByRole('button', { name: 'Connect desktop app' }));
 
-    expect(draft()).toBeNull();
-    expect(await screen.findByRole('dialog', { name: 'Connect desktop app' })).toBeTruthy();
-    expect(getBackends().map((record) => record.url)).toEqual(['ws://127.0.0.1:8137']);
+    const row = within(draft() as HTMLElement);
+    expect(row.getByText('Pairing…')).toBeTruthy();
+    expect(row.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(getBackends()).toEqual([]);
   });
 
   it('the desktop app that already has a row is shown in the list', async () => {
-    await createBackend({ url: 'ws://127.0.0.1:8137' });
+    await createBackend({ url: DESKTOP_WS });
     mount();
     ask('127.0.0.1:8137');
     expect(await screen.findByText('It is in the list already.')).toBeTruthy();
@@ -677,11 +685,192 @@ describe('landing', () => {
 describe('the rows', () => {
   it("a server's address reads as its page and the desktop app's as host and port", async () => {
     await createBackend({ url: URL_WS, label: 'Acme' });
-    await createBackend({ url: 'ws://127.0.0.1:8137' });
+    await createBackend({ url: DESKTOP_WS });
     mount();
     const rows = screen.getAllByTestId('synced-row');
     expect(within(rows[0]).getByText(ADDRESS)).toBeTruthy();
     expect(within(rows[1]).getByText('127.0.0.1:8137')).toBeTruthy();
     expect(screen.queryByText(URL_WS)).toBeNull();
+  });
+});
+
+describe('the desktop app', () => {
+  const UNANSWERED = 'The desktop app did not answer, or could not verify this browser.';
+
+  afterEach(() => {
+    setSetting('backend.requireNmIdentity', false);
+  });
+
+  it('the verb opens its row already pairing: no field, no button, both verbs out of reach, nothing stored', () => {
+    rig.handOff.mockReturnValue(new Promise(() => undefined));
+    mount();
+    connectDesktopApp();
+
+    const row = within(draft() as HTMLElement);
+    expect(row.getByText('Desktop app on this computer')).toBeTruthy();
+    expect(row.getByText('Pairing…')).toBeTruthy();
+    expect(row.getByText('127.0.0.1:8137')).toBeTruthy();
+    expect(row.queryByRole('textbox')).toBeNull();
+    expect(row.queryByRole('button')).toBeNull();
+    expect(desktopVerb()).toBeNull();
+    expect(button('Sign in to a server…').disabled).toBe(true);
+    expect(rig.handOff).toHaveBeenCalledWith({ url: DESKTOP_WS });
+    expect(getBackends()).toEqual([]);
+  });
+
+  it('a granted hand-off lands as its row: the count and the open workspace, no person, no page, the verb gone', async () => {
+    let settle: () => void = () => undefined;
+    setRowSurfaceAdopt(() => new Promise<void>((resolve) => (settle = resolve)));
+    const page = mount('ws-payments');
+    connectDesktopApp();
+
+    expect(await screen.findByText('Syncing workspaces…')).toBeTruthy();
+    await waitFor(() => expect(getRowInProgress().pendingRecordId).not.toBeNull());
+    const [record] = getBackends();
+    expect(record).toMatchObject({ url: DESKTOP_WS, authToken: 'nm_session', enabled: true });
+    expect(screen.queryAllByTestId('synced-row')).toEqual([]);
+
+    await recordJoinedOrg(ACME, record.id);
+    await refreshIdentitySnapshotFromHostStorage();
+    live.workspaces = [
+      { id: 'ws-payments', name: 'Payments API', orgId: ACME.id },
+      { id: 'ws-billing', name: 'Billing', orgId: ACME.id },
+    ];
+    settle();
+
+    const strip = within(await screen.findByTestId('synced-row-landed'));
+    expect(strip.getByText('2 workspaces synced. Payments API is open.')).toBeTruthy();
+    expect(strip.queryByText(/Signed in as/)).toBeNull();
+    expect(strip.queryByRole('button', { name: /^Open / })).toBeNull();
+    expect(desktopVerb()).toBeNull();
+    expect(button('Sign in to a server…').disabled).toBe(false);
+    page.unmount();
+  });
+
+  it('a desktop app that has brought no workspace yet says the count alone', async () => {
+    mount();
+    connectDesktopApp();
+    const strip = within(await screen.findByTestId('synced-row-landed'));
+    expect(strip.getByText('0 workspaces synced.')).toBeTruthy();
+    expect(strip.queryByText('No workspaces are shared with you yet.')).toBeNull();
+    expect(strip.queryByRole('button', { name: /^Open / })).toBeNull();
+  });
+
+  it('a desktop app that does not answer says so on the row, and "Try again" sends the hand-off again', async () => {
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'unreachable' });
+    mount();
+    connectDesktopApp();
+
+    expect(await screen.findByText(UNANSWERED)).toBeTruthy();
+    const row = within(draft() as HTMLElement);
+    expect(row.getByText('Not paired')).toBeTruthy();
+    expect(row.getByText('Open it on this computer, then try again.')).toBeTruthy();
+    expect(row.getByText('Pair with a code instead')).toBeTruthy();
+    expect(codePanel()).toBeNull();
+    expect(desktopVerb()).toBeNull();
+    expect(getBackends()).toEqual([]);
+
+    fireEvent.click(await ready('Try again'));
+
+    await landed();
+    expect(rig.handOff).toHaveBeenCalledTimes(2);
+    expect(getBackends()[0]).toMatchObject({ url: DESKTOP_WS, authToken: 'nm_session', enabled: true });
+  });
+
+  it('"Pair with a code instead" opens the code and says where it comes from; the way back sends the hand-off', async () => {
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'refused' });
+    rig.pair.mockResolvedValueOnce({ ok: false, reason: 'expired' });
+    mount();
+    connectDesktopApp();
+    fireEvent.click(await screen.findByText('Pair with a code instead'));
+
+    expect(
+      screen.getByText('Pairing code — from the desktop app: Backup and Sync › Your devices › Pair a device'),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(codeCells()[0]);
+    expect(primary('Pair').disabled).toBe(true);
+
+    fireEvent.input(codeCells()[0], { target: { value: '000000' } });
+    pressEnter(codeCells()[5]);
+
+    expect(await screen.findByText('That code was not accepted.')).toBeTruthy();
+    expect(rig.pair).toHaveBeenCalledWith({ url: DESKTOP_WS, code: '000000' });
+    expect(codeCells().map((cell) => cell.value)).toEqual(['0', '0', '0', '0', '0', '0']);
+    expect(getBackends()).toEqual([]);
+
+    fireEvent.click(screen.getByText('Try automatic pairing instead'));
+
+    await landed();
+    expect(rig.handOff).toHaveBeenCalledTimes(2);
+  });
+
+  it('a code from the desktop app pairs on six digits', async () => {
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'refused' });
+    mount();
+    connectDesktopApp();
+    fireEvent.click(await screen.findByText('Pair with a code instead'));
+    fireEvent.input(codeCells()[0], { target: { value: '123456' } });
+    fireEvent.click(await ready('Pair'));
+
+    await landed();
+    expect(getBackends()[0]).toMatchObject({ url: DESKTOP_WS, authToken: 'oh_paired', enabled: true });
+    expect(rig.handOff).toHaveBeenCalledTimes(1);
+  });
+
+  it('a token the desktop app refuses brings the row back open on the token', async () => {
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'refused' });
+    rig.probe.mockResolvedValueOnce(NOT_WELCOMED);
+    mount();
+    connectDesktopApp();
+    fireEvent.click(await screen.findByText('Pair with a code instead'));
+    fireEvent.click(screen.getByText('Use a token instead'));
+    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'oh_wrong' } });
+    fireEvent.click(await ready('Pair'));
+
+    expect(await screen.findByText('That token was not accepted.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('Token'));
+    expect(screen.queryByText(UNANSWERED)).toBeNull();
+    expect(getBackends()).toEqual([]);
+  });
+
+  it('under "Require verified pairing" the row says why there is no code, and offers "Try again" alone', async () => {
+    setSetting('backend.requireNmIdentity', true);
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'refused' });
+    mount();
+    connectDesktopApp();
+
+    expect(await screen.findByText(UNANSWERED)).toBeTruthy();
+    expect(screen.getByText('A pairing code is not an option here: "Require verified pairing" is on.')).toBeTruthy();
+    expect(screen.queryByText('Pair with a code instead')).toBeNull();
+    expect(codePanel()).toBeNull();
+    expect((await ready('Try again')).disabled).toBe(false);
+  });
+
+  it('a browser with no hand-off opens on the code, and Esc in a cell ends the row', () => {
+    unregisterCapability('nmAutoPair');
+    mount();
+    connectDesktopApp();
+
+    expect(codeCells()).toHaveLength(6);
+    expect(document.activeElement).toBe(codeCells()[0]);
+    expect(primary('Pair').disabled).toBe(true);
+    expect(screen.queryByText('Try automatic pairing instead')).toBeNull();
+    expect(screen.queryByText(UNANSWERED)).toBeNull();
+
+    fireEvent.keyDown(codeCells()[0], { key: 'Escape' });
+    expect(draft()).toBeNull();
+    expect(button('Connect desktop app').disabled).toBe(false);
+  });
+
+  it('the verb is not drawn once the desktop app has a row; a daemon on another port is a server', async () => {
+    await createBackend({ url: 'ws://127.0.0.1:9000' });
+    const page = mount();
+    expect(desktopVerb()).not.toBeNull();
+    page.unmount();
+
+    await createBackend({ url: DESKTOP_WS });
+    mount();
+    expect(desktopVerb()).toBeNull();
+    expect(button('Sign in to a server…').disabled).toBe(false);
   });
 });

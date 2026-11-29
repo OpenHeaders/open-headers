@@ -14,7 +14,7 @@ import {
   InfoCircleFilled,
   LoadingOutlined,
 } from '@ant-design/icons';
-import { wsUrlToHttpOrigin } from '@openheaders/core/identity';
+import { type ProvidingBackendKind, wsUrlToHttpOrigin } from '@openheaders/core/identity';
 import type { BackendConnection } from '@openheaders/core/types';
 import { Button, theme } from 'antd';
 import type React from 'react';
@@ -99,13 +99,16 @@ function sentences(...parts: readonly (string | null)[]): string {
  * What joining a place brought, under the row that just landed: how many
  * workspaces synced and which one this surface is on, or that none are
  * shared yet with the way to the server's page. Read live — the count is
- * the list's own, not a number taken at the landing.
+ * the list's own, not a number taken at the landing. The desktop app
+ * has no administrator to grant a workspace and no page to open: its
+ * strip is the count and the open workspace alone.
  */
-export const LandedStrip: React.FC<{ record: BackendConnection; landing: RowLanding; placeText: string }> = ({
-  record,
-  landing,
-  placeText,
-}) => {
+export const LandedStrip: React.FC<{
+  record: BackendConnection;
+  landing: RowLanding;
+  kind: ProvidingBackendKind;
+  placeText: string;
+}> = ({ record, landing, kind, placeText }) => {
   const t = useT();
   const identity = useIdentitySnapshot();
   const { workspaces } = useWorkspaces();
@@ -121,7 +124,7 @@ export const LandedStrip: React.FC<{ record: BackendConnection; landing: RowLand
     <RowStrip>
       <div data-testid="synced-row-landed" style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          {landed.workspaces === 0 ? (
+          {kind === 'server' && landed.workspaces === 0 ? (
             <StatusLine
               tone="info"
               title={t('workbench.settings.backendPane.signInRow.landed.none.title')}

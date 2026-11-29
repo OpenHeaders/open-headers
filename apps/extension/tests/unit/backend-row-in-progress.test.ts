@@ -4,11 +4,14 @@
  * page. Pins the flow from a typed address to a landed record, each way
  * a try ends, that nothing is stored before the signed-in dial is
  * welcomed, that the flow runs with nobody subscribed, and that ending
- * a row with a sign-in's credential in hand signs it out.
+ * a row with a sign-in's credential in hand signs it out. And the
+ * desktop app's row: the hand-off, the same landing, the fallback each
+ * refusal reaches, and the code and the token from there.
  */
 
 import { __clearBackendsForTests, getBackends, refreshBackendsFromHostStorage } from '@openheaders/core/backends';
 import {
+  type NmAutoPairResult,
   type PairWithCodeResult,
   registerCapability,
   type ServerMetaRead,
@@ -24,6 +27,7 @@ import {
   __resetRowInProgressForTests,
   ADDRESS_CHECK_PAUSE_MS,
   ADDRESS_INVALID_PAUSE_MS,
+  beginDesktopRow,
   beginRow,
   cancelRowSignIn,
   connectRowWithToken,
@@ -41,11 +45,13 @@ import {
   subscribeRowInProgress,
   subscribeRowOutcomes,
 } from '@openheaders/ui/workbench/settings/components/backend-row-in-progress';
+import { set as setSetting } from '@openheaders/ui/workbench/settings/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ADDRESS = 'https://team.openheaders.io';
 const URL_WS = 'wss://team.openheaders.io';
 const LINK = 'https://team.openheaders.io/auth/oauth/verify?user_code=BCDF-GHJK';
+const DESKTOP_WS = 'ws://127.0.0.1:8137';
 
 let refuseWrites = false;
 
@@ -97,6 +103,7 @@ const DEVICE: ServerSignInStartResult = {
 };
 const PENDING: ServerSignInPollResult = { status: 'pending', retryAfterMs: 1_000 };
 const APPROVED: ServerSignInPollResult = { status: 'approved', secret: 'oh_session' };
+const GRANTED: NmAutoPairResult = { ok: true, token: 'nm_session', browser: 'chrome' };
 
 const WELCOMED: ProbeConnectionResult = {
   ok: true,
@@ -117,6 +124,7 @@ interface Rig {
   probe: ReturnType<typeof vi.fn<(url: string, opts: { authToken?: string }) => Promise<ProbeConnectionResult>>>;
   pair: ReturnType<typeof vi.fn<(input: { url: string; code: string }) => Promise<PairWithCodeResult>>>;
   open: ReturnType<typeof vi.fn<(url: string) => Promise<{ ok: boolean }>>>;
+  handOff: ReturnType<typeof vi.fn<(input: { url: string }) => Promise<NmAutoPairResult>>>;
   outcomes: RowOutcome[];
 }
 
@@ -130,6 +138,7 @@ function makeRig(): Rig {
     probe: vi.fn(async () => WELCOMED),
     pair: vi.fn(async (): Promise<PairWithCodeResult> => ({ ok: true, token: 'oh_paired', tokenId: 't1' })),
     open: vi.fn(async () => ({ ok: true })),
+    handOff: vi.fn(async (): Promise<NmAutoPairResult> => GRANTED),
     outcomes: [],
   };
   const api: ServerSignInApi = {
@@ -144,6 +153,7 @@ function makeRig(): Rig {
   registerCapability('backendProbe', rig.probe);
   registerCapability('pairWithCode', rig.pair);
   registerCapability('openExternalUrl', rig.open);
+  registerCapability('nmAutoPair', rig.handOff);
   subscribeRowOutcomes((outcome) => rig.outcomes.push(outcome));
   return rig;
 }
@@ -180,7 +190,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  for (const name of ['serverSignIn', 'backendProbe', 'pairWithCode', 'openExternalUrl'] as const) {
+  for (const name of ['serverSignIn', 'backendProbe', 'pairWithCode', 'openExternalUrl', 'nmAutoPair'] as const) {
     unregisterCapability(name);
   }
   vi.useRealTimers();
@@ -190,8 +200,9 @@ describe('the draft row and its address', () => {
   it('opens on an empty field, and one row at a time', () => {
     expect(row()).toBeNull();
     expect(beginRow()).toBe(true);
-    expect(row()).toEqual({ phase: 'typing', text: '', invalid: false });
+    expect(row()).toEqual({ kind: 'server', phase: 'typing', text: '', invalid: false });
     expect(beginRow()).toBe(false);
+    expect(beginDesktopRow()).toBe(false);
   });
 
   it('asks the address after a pause in the typing, and says what answered', async () => {
@@ -214,10 +225,10 @@ describe('the draft row and its address', () => {
     beginRow();
     setRowText('nope host');
     await advance(ADDRESS_INVALID_PAUSE_MS);
-    expect(row()).toEqual({ phase: 'typing', text: 'nope host', invalid: true });
+    expect(row()).toEqual({ kind: 'server', phase: 'typing', text: 'nope host', invalid: true });
     setRowText('');
     await advance(ADDRESS_INVALID_PAUSE_MS);
-    expect(row()).toEqual({ phase: 'typing', text: '', invalid: false });
+    expect(row()).toEqual({ kind: 'server', phase: 'typing', text: '', invalid: false });
     expect(rig.start).not.toHaveBeenCalled();
   });
 
@@ -225,7 +236,7 @@ describe('the draft row and its address', () => {
     beginRow();
     setRowText(ADDRESS);
     submitRow();
-    expect(row()).toEqual({ phase: 'checking', text: ADDRESS, queued: true });
+    expect(row()).toEqual({ kind: 'server', phase: 'checking', text: ADDRESS, queued: true });
     await advance(0);
     expect(rig.start).toHaveBeenCalledWith({ url: URL_WS });
     expect(row()).toMatchObject({ phase: 'waiting', grant: { kind: 'redirect' } });
@@ -255,7 +266,12 @@ describe('the draft row and its address', () => {
   it('new text stands the old answer down', async () => {
     await typeAndAnswer();
     setRowText('https://team.openheaders.io/x');
-    expect(row()).toEqual({ phase: 'typing', text: 'https://team.openheaders.io/x', invalid: false });
+    expect(row()).toEqual({
+      kind: 'server',
+      phase: 'typing',
+      text: 'https://team.openheaders.io/x',
+      invalid: false,
+    });
   });
 });
 
@@ -289,7 +305,7 @@ describe('the sign-in', () => {
     const people = new Set<string | null>();
     subscribeRowInProgress(() => {
       const current = row();
-      if (current?.phase === 'syncing') people.add(current.person);
+      if (current?.kind === 'server' && current.phase === 'syncing') people.add(current.person);
     });
     await typeAndAnswer();
     await signInAndPoll();
@@ -531,5 +547,159 @@ describe('a pairing code or a token', () => {
     expect(row()).toMatchObject({ ending: 'blocked', signedIn: true });
     endRow();
     expect(rig.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe("the desktop app's row", () => {
+  const FALLBACK = { kind: 'desktop-app', phase: 'fallback', pairing: false } as const;
+
+  afterEach(() => {
+    setSetting('backend.requireNmIdentity', false);
+  });
+
+  it('opens with the hand-off out, stores nothing, and is the one row in progress', () => {
+    rig.handOff.mockReturnValueOnce(new Promise(() => undefined));
+    expect(beginDesktopRow()).toBe(true);
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'hand-off' });
+    expect(rig.handOff).toHaveBeenCalledWith({ url: DESKTOP_WS });
+    expect(beginDesktopRow()).toBe(false);
+    expect(beginRow()).toBe(false);
+    setRowText('team.openheaders.io');
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'hand-off' });
+    expect(getBackends()).toEqual([]);
+  });
+
+  it('a granted hand-off lands: nothing stored before the welcome, then the record, enabled, with no person', async () => {
+    let welcome: (result: ProbeConnectionResult) => void = () => undefined;
+    rig.probe.mockReturnValueOnce(new Promise((resolve) => (welcome = resolve)));
+    beginDesktopRow();
+    await advance(0);
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'syncing' });
+    expect(rig.probe).toHaveBeenCalledWith(DESKTOP_WS, expect.objectContaining({ authToken: 'nm_session' }));
+    expect(getBackends()).toEqual([]);
+
+    welcome(WELCOMED);
+    await advance(0);
+    const [record] = getBackends();
+    expect(record).toMatchObject({ url: DESKTOP_WS, authToken: 'nm_session', enabled: true, label: '' });
+    const landing = { backendId: record.id, person: null, joined: true };
+    expect(getRowInProgress()).toEqual({ row: null, pendingRecordId: null, landings: [landing] });
+    expect(rig.outcomes).toEqual([{ kind: 'landed', landing }]);
+  });
+
+  it.each(['refused', 'unreachable', 'unavailable'] as const)(
+    'a hand-off that is %s rests on the fallback, says so, and dials nothing',
+    async (reason) => {
+      rig.handOff.mockResolvedValueOnce({ ok: false, reason });
+      beginDesktopRow();
+      await advance(0);
+      expect(row()).toEqual({ ...FALLBACK, ending: 'desktop-unanswered', credentialRefusal: null });
+      expect(rig.outcomes).toEqual([{ kind: 'ended', ending: 'desktop-unanswered' }]);
+      expect(rig.probe).not.toHaveBeenCalled();
+      expect(getBackends()).toEqual([]);
+    },
+  );
+
+  it('a host with no hand-off opens on the fallback, with no try to speak of', () => {
+    unregisterCapability('nmAutoPair');
+    beginDesktopRow();
+    expect(row()).toEqual({ ...FALLBACK, ending: null, credentialRefusal: null });
+    expect(rig.outcomes).toEqual([]);
+  });
+
+  it('the primary sends the hand-off again', async () => {
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'unreachable' });
+    beginDesktopRow();
+    await advance(0);
+    submitRow();
+    await advance(0);
+    expect(rig.handOff).toHaveBeenCalledTimes(2);
+    expect(getBackends()[0]).toMatchObject({ url: DESKTOP_WS, authToken: 'nm_session', enabled: true });
+    expect(row()).toBeNull();
+  });
+
+  it("a code is exchanged at the desktop app's address; a refused one is said and the row stays", async () => {
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'refused' });
+    rig.pair.mockResolvedValueOnce({ ok: false, reason: 'expired' });
+    beginDesktopRow();
+    await advance(0);
+    await pairRowWithCode('000000');
+    expect(rig.pair).toHaveBeenCalledWith({ url: DESKTOP_WS, code: '000000' });
+    expect(row()).toEqual({ ...FALLBACK, ending: null, credentialRefusal: 'expired' });
+
+    await pairRowWithCode('123456');
+    await advance(0);
+    expect(getBackends()[0]).toMatchObject({ url: DESKTOP_WS, authToken: 'oh_paired', enabled: true });
+    expect(row()).toBeNull();
+  });
+
+  it('a code that finds nobody at the port reads as the desktop app not answering', async () => {
+    unregisterCapability('nmAutoPair');
+    rig.pair.mockResolvedValueOnce({ ok: false, reason: 'unreachable' });
+    beginDesktopRow();
+    await pairRowWithCode('123456');
+    expect(row()).toEqual({ ...FALLBACK, ending: 'desktop-unanswered', credentialRefusal: null });
+  });
+
+  it('a pasted token connects; one the desktop app refuses is said under the field', async () => {
+    unregisterCapability('nmAutoPair');
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'handshake-rejected', rejectReason: 'auth-required' });
+    beginDesktopRow();
+    connectRowWithToken('oh_wrong');
+    await advance(0);
+    expect(row()).toEqual({ ...FALLBACK, ending: null, credentialRefusal: 'token' });
+
+    connectRowWithToken('oh_right');
+    await advance(0);
+    expect(getBackends()[0]).toMatchObject({ url: DESKTOP_WS, authToken: 'oh_right', enabled: true });
+  });
+
+  it('a dial that is not welcomed keeps no credential: the fallback, and the hand-off mints another', async () => {
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'open-failed' });
+    beginDesktopRow();
+    await advance(0);
+    expect(row()).toEqual({ ...FALLBACK, ending: 'desktop-unanswered', credentialRefusal: null });
+    expect(getBackends()).toEqual([]);
+
+    rig.handOff.mockResolvedValueOnce({ ok: true, token: 'nm_second', browser: 'chrome' });
+    submitRow();
+    await advance(0);
+    expect(getBackends()[0]).toMatchObject({ authToken: 'nm_second', enabled: true });
+  });
+
+  it('"Require verified pairing" leaves the hand-off as the one way in', async () => {
+    setSetting('backend.requireNmIdentity', true);
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'refused' });
+    beginDesktopRow();
+    await advance(0);
+    await pairRowWithCode('123456');
+    connectRowWithToken('oh_token');
+    await advance(0);
+    expect(rig.pair).not.toHaveBeenCalled();
+    expect(rig.probe).not.toHaveBeenCalled();
+    expect(row()).toEqual({ ...FALLBACK, ending: 'desktop-unanswered', credentialRefusal: null });
+  });
+
+  it('ending the row signs nobody out and a late grant is never read; a row that is syncing cannot be ended', async () => {
+    let grant: (result: NmAutoPairResult) => void = () => undefined;
+    rig.handOff.mockReturnValueOnce(new Promise((resolve) => (grant = resolve)));
+    beginDesktopRow();
+    endRow();
+    expect(row()).toBeNull();
+    grant(GRANTED);
+    await advance(0);
+    expect(row()).toBeNull();
+    expect(rig.probe).not.toHaveBeenCalled();
+    expect(rig.signOut).not.toHaveBeenCalled();
+
+    let welcome: (result: ProbeConnectionResult) => void = () => undefined;
+    rig.probe.mockReturnValueOnce(new Promise((resolve) => (welcome = resolve)));
+    beginDesktopRow();
+    await advance(0);
+    endRow();
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'syncing' });
+    welcome(WELCOMED);
+    await advance(0);
+    expect(getBackends()).toHaveLength(1);
   });
 });

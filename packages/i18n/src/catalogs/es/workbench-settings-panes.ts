@@ -254,6 +254,18 @@ export const workbenchSettingsPanes = {
     'Este servidor es más antiguo que esta aplicación.',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
     'Su administrador lo actualiza y luego inicias sesión.',
+  'workbench.settings.backendPane.signInRow.desktop.pairing': 'Emparejando…',
+  'workbench.settings.backendPane.signInRow.desktop.notPaired': 'Sin emparejar',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.title':
+    'La aplicación de escritorio no respondió, o no pudo verificar este navegador.',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.detail': 'Ábrela en este equipo y vuelve a intentarlo.',
+  'workbench.settings.backendPane.signInRow.desktop.verifiedOnly':
+    'Aquí no se puede usar un código de emparejamiento: «Exigir un emparejamiento verificado» está activado.',
+  'workbench.settings.backendPane.signInRow.desktop.useCode': 'Emparejar con un código en su lugar',
+  'workbench.settings.backendPane.signInRow.desktop.useHandOff': 'Probar el emparejamiento automático en su lugar',
+  'workbench.settings.backendPane.signInRow.desktop.codeLabel':
+    'Código de emparejamiento — desde la aplicación de escritorio: Copia de seguridad y sincronización › Tus dispositivos › Emparejar un dispositivo',
+  'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Conectado a la aplicación de escritorio.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Conectado a ${String(place)}. {count} espacio de trabajo sincronizado.`,

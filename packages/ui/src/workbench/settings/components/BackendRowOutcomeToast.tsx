@@ -59,14 +59,6 @@ export default function BackendRowOutcomeToast(): null {
       }
       const record = getBackend(outcome.landing.backendId);
       if (record === null) return;
-      const label = record.label.trim() || record.url;
-      if (!outcome.landing.joined) {
-        message.warning({
-          content: t('workbench.settings.backendPane.enable.orgNotJoined', { label }),
-          duration: TOAST_SECONDS,
-        });
-        return;
-      }
       const mirror = getActiveExtensionWorkspaceSyncMirror();
       const landed = landedPlace(
         record.id,
@@ -74,12 +66,26 @@ export default function BackendRowOutcomeToast(): null {
         mirror.liveWorkspaces(),
         mirror.liveActiveWorkspaceId(),
       );
-      const place = backendPlace(host, record, landed.orgNames).name ?? label;
+      // The desktop app is said as a place, never as its address.
+      const place = backendPlace(host, record, landed.orgNames);
+      const name = place.name ?? t('workbench.settings.backendPane.connections.place.desktopApp');
+      if (!outcome.landing.joined) {
+        message.warning({
+          content: t('workbench.settings.backendPane.enable.orgNotJoined', { label: name }),
+          duration: TOAST_SECONDS,
+        });
+        return;
+      }
       message.success({
         content:
-          landed.workspaces === 0
-            ? t('workbench.settings.backendPane.signInRow.toast.connectedNone', { place })
-            : t('workbench.settings.backendPane.signInRow.toast.connected', { place, count: landed.workspaces }),
+          place.kind === 'desktop-app'
+            ? t('workbench.settings.backendPane.signInRow.desktop.toast.connected')
+            : landed.workspaces === 0
+              ? t('workbench.settings.backendPane.signInRow.toast.connectedNone', { place: name })
+              : t('workbench.settings.backendPane.signInRow.toast.connected', {
+                  place: name,
+                  count: landed.workspaces,
+                }),
         duration: TOAST_SECONDS,
       });
     };

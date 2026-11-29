@@ -252,6 +252,19 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.ending.serverOlder.title.desktop': 'Dieser Server ist älter als diese App.',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
     'Sein Administrator aktualisiert ihn, dann meldest du dich an.',
+  'workbench.settings.backendPane.signInRow.desktop.pairing': 'Wird gekoppelt…',
+  'workbench.settings.backendPane.signInRow.desktop.notPaired': 'Nicht gekoppelt',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.title':
+    'Die Desktop-App hat nicht geantwortet oder konnte diesen Browser nicht verifizieren.',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.detail':
+    'Öffne sie auf diesem Computer und versuche es dann erneut.',
+  'workbench.settings.backendPane.signInRow.desktop.verifiedOnly':
+    'Ein Kopplungscode ist hier nicht möglich: „Verifizierte Kopplung erzwingen“ ist aktiviert.',
+  'workbench.settings.backendPane.signInRow.desktop.useCode': 'Stattdessen mit einem Code koppeln',
+  'workbench.settings.backendPane.signInRow.desktop.useHandOff': 'Stattdessen automatische Kopplung versuchen',
+  'workbench.settings.backendPane.signInRow.desktop.codeLabel':
+    'Kopplungscode — aus der Desktop-App: Sicherung und Synchronisierung › Deine Geräte › Gerät koppeln',
+  'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Mit der Desktop-App verbunden.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Mit ${String(place)} verbunden. {count} Arbeitsbereich synchronisiert.`,

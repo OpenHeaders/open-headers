@@ -269,6 +269,19 @@ export const workbenchSettingsPanes = {
     'Acest server este mai vechi decât această aplicație.',
   'workbench.settings.backendPane.signInRow.ending.serverOlder.detail':
     'Administratorul său îl actualizează, apoi vă conectați.',
+  'workbench.settings.backendPane.signInRow.desktop.pairing': 'Se asociază…',
+  'workbench.settings.backendPane.signInRow.desktop.notPaired': 'Neasociată',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.title':
+    'Aplicația desktop nu a răspuns sau nu a putut verifica acest browser.',
+  'workbench.settings.backendPane.signInRow.desktop.unanswered.detail':
+    'Deschideți-o pe acest computer, apoi încercați din nou.',
+  'workbench.settings.backendPane.signInRow.desktop.verifiedOnly':
+    'Un cod de asociere nu poate fi folosit aici: setarea „Necesită asociere verificată” este activată.',
+  'workbench.settings.backendPane.signInRow.desktop.useCode': 'Asociere prin cod în schimb',
+  'workbench.settings.backendPane.signInRow.desktop.useHandOff': 'Încercare asociere automată în schimb',
+  'workbench.settings.backendPane.signInRow.desktop.codeLabel':
+    'Cod de asociere — din aplicația desktop: Copie de rezervă și sincronizare › Dispozitivele dvs. › Asociere dispozitiv',
+  'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Conectat la aplicația desktop.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Conectat la ${String(place)}. {count} spațiu de lucru sincronizat.`,
