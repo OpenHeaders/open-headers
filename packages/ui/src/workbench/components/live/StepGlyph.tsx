@@ -22,6 +22,10 @@ const ACCENT = 'var(--oh-wf-accent)';
 const QUIET = 'var(--oh-wf-quiet)';
 const ON_FILL = 'var(--oh-wf-on-fill)';
 const DASH = 'M5.8 9 h6.4';
+/** The Stop button's square: 5.8 units a side, its corners rounded by 1.3. */
+const SQUARE =
+  'M7.4 6.1 h3.2 a1.3 1.3 0 0 1 1.3 1.3 v3.2 a1.3 1.3 0 0 1 -1.3 1.3 ' +
+  'h-3.2 a1.3 1.3 0 0 1 -1.3 -1.3 v-3.2 a1.3 1.3 0 0 1 1.3 -1.3 Z';
 
 const SHAPES: Record<StepMarkKind, GlyphShape> = {
   idle: { ring: stroked('var(--oh-wf-idle)') },
@@ -47,6 +51,7 @@ const SHAPES: Record<StepMarkKind, GlyphShape> = {
   },
   'timed-out': { ring: filled('var(--oh-wf-timeout)'), path: { d: 'M9 5.2 V9 l2.6 1.7', style: stroked(ON_FILL) } },
   skipped: { ring: filled(QUIET), path: { d: DASH, style: stroked(ON_FILL) } },
+  stopped: { ring: stroked(QUIET), path: { d: SQUARE, style: { fill: QUIET, stroke: 'none' } } },
   'not-run': { ring: stroked(QUIET), path: { d: DASH, style: stroked(QUIET) } },
   'cannot-run': {
     ring: filled('var(--oh-wf-blocked)'),
@@ -66,6 +71,7 @@ export const STEP_MARK_INK: Record<StepMarkKind, string> = {
   failed: 'var(--oh-wf-failure)',
   'timed-out': 'var(--oh-wf-timeout)',
   skipped: 'var(--oh-wf-text-secondary)',
+  stopped: 'var(--oh-wf-text-secondary)',
   'not-run': 'var(--oh-wf-text-secondary)',
   'cannot-run': 'var(--oh-wf-blocked)',
 };
@@ -82,6 +88,7 @@ export const STEP_MARK_FILL: Record<StepMarkKind, string> = {
   failed: 'var(--oh-wf-failure)',
   'timed-out': 'var(--oh-wf-timeout)',
   skipped: QUIET,
+  stopped: QUIET,
   'not-run': QUIET,
   'cannot-run': 'var(--oh-wf-blocked)',
 };

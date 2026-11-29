@@ -193,6 +193,15 @@ describe('a call’s Last run', () => {
       sentence: 'A workflow with session steps runs elsewhere.',
     });
   });
+
+  it('that was going when the run was stopped says so, with no figure beyond the state', () => {
+    expect(lastRunOf(CALL, settled(CALL, { state: 'stopped' }))).toEqual({
+      kind: 'stopped',
+      word: 'Stopped',
+      sentence: 'The run was stopped during this step.',
+      figures: [{ key: 'status', label: 'Status', value: 'Stopped' }],
+    });
+  });
 });
 
 describe('a Listen’s Last run', () => {

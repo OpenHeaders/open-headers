@@ -66,7 +66,7 @@ export interface SessionOpening {
   /** The run's one capture map, by reference: a later send reads captures made after the open. */
   stepCaptures: ReadonlyMap<string, ReadonlyMap<string, string>>;
   context: ChainExecutionContext;
-  /** Aborted when the step's deadline passes before the session is ready. */
+  /** Aborted when the step's deadline passes, or the run is stopped, before the session is ready. */
   signal: AbortSignal;
   /** Every inbound message, in order, from the first — before `open` answers too. */
   onMessage(message: SessionMessage): void;

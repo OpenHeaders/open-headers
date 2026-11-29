@@ -32,6 +32,7 @@ const STATE_WORD: Record<StepMarkKind, MessageKey> = {
   failed: 'workbench.editors.live.run.row.failed',
   'timed-out': 'workbench.editors.live.run.row.timedOut',
   skipped: 'workbench.editors.live.run.row.skipped',
+  stopped: 'workbench.editors.live.run.row.stopped',
   'not-run': 'workbench.editors.live.run.row.notRun',
   'cannot-run': 'workbench.editors.live.run.row.cannotRun',
 };
@@ -94,6 +95,8 @@ function sentenceOf({ mark, row, runButton }: StepLastRunInput, t: Translate): s
       return t('workbench.editors.live.lastRun.sent');
     case 'matched':
       return t('workbench.editors.live.lastRun.matched');
+    case 'stopped':
+      return t('workbench.editors.live.lastRun.stopped');
     case 'not-run':
       return t('workbench.editors.live.lastRun.notRun');
     default:

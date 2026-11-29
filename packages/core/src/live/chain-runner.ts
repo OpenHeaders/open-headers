@@ -62,6 +62,7 @@ import { matchStatus, unmetGateClauses } from './gate-evaluator';
 import { comparePriority, priorityValue } from './priority-evaluator';
 import type { AttemptRetryCause, SessionClose, StepFailurePhase, StepProduct, WorkflowRunEvent } from './run-events';
 import { stepsThisRunCannotRun } from './run-requirements';
+import { untilStopped } from './run-stop';
 import type { SessionHost } from './session-port';
 import { createSessionStepRunner, type SessionStepRunner } from './session-step-runner';
 import { isCallStep, isKnownStep } from './step-actions';
@@ -113,6 +114,11 @@ export interface StepSend {
   onHeld(): void;
   /** The call leaves for the wire. */
   onLeave(): void;
+  /**
+   * Aborted when a person stops the run: a call that waits never leaves,
+   * one on the wire is cut. Present only for a run that can be stopped.
+   */
+  signal?: AbortSignal;
 }
 
 /**
@@ -191,9 +197,20 @@ export interface ChainRunFailure {
 
 export type ChainRunOutcome = ChainRunSuccess | ChainRunFailure;
 
+/**
+ * A run a person stopped: neither passed nor failed. Nothing of it is
+ * for the cache — no capture, no error.
+ */
+export interface ChainRunStopped {
+  ok: false;
+  stopped: true;
+  /** The step in flight when the stop came; `null` when it came between two steps. */
+  stoppedStepId: string | null;
+}
+
 // ── Internal state ────────────────────────────────────────────────
 
-type StepState = 'pending' | 'complete' | 'skipped' | 'failed';
+type StepState = 'pending' | 'complete' | 'skipped' | 'failed' | 'stopped';
 
 /**
  * Resolve a step's effective `dependsOn` list. Absent = implicit
@@ -247,11 +264,22 @@ export interface RunChainArgs {
   timer?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 
+/** A run a person can stop: `stop` aborts when they do. */
+export type StoppableRunChainArgs = RunChainArgs & { stop: AbortSignal };
+
 /**
  * Run a workflow's steps. A run that opened a session ends it on every
  * path, a throw out of the walk included.
+ *
+ * A run handed `stop` ends when it aborts: the wait the run is in is cut,
+ * the step in flight settles as stopped, and the answer is a stopped
+ * run's. Only a caller that hands `stop` can be answered that way.
  */
-export async function runChain(args: RunChainArgs): Promise<ChainRunOutcome> {
+export function runChain(args: StoppableRunChainArgs): Promise<ChainRunOutcome | ChainRunStopped>;
+export function runChain(args: RunChainArgs): Promise<ChainRunOutcome>;
+export async function runChain(
+  args: RunChainArgs & { stop?: AbortSignal },
+): Promise<ChainRunOutcome | ChainRunStopped> {
   const { workflow, context, resolveTemplate, now = () => Date.now(), timer = deadlineTimer } = args;
   const stepCaptures = new Map<string, Map<string, string>>();
   const resolveText = async (template: string): Promise<string> =>
@@ -266,6 +294,7 @@ export async function runChain(args: RunChainArgs): Promise<ChainRunOutcome> {
     resolveText,
     now,
     timer,
+    stop: args.stop,
   });
   try {
     return await walkChain({ ...args, now }, stepCaptures, resolveText, sessionSteps);
@@ -282,11 +311,11 @@ function deadlineTimer(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 async function walkChain(
-  args: RunChainArgs & { now: () => number },
+  args: RunChainArgs & { now: () => number; stop?: AbortSignal },
   stepCaptures: Map<string, Map<string, string>>,
   resolveText: (template: string) => Promise<string>,
   sessionSteps: SessionStepRunner,
-): Promise<ChainRunOutcome> {
+): Promise<ChainRunOutcome | ChainRunStopped> {
   const {
     workflow,
     adapter,
@@ -294,6 +323,7 @@ async function walkChain(
     now,
     sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
     onEvent,
+    stop,
   } = args;
 
   const stepResponseBytes = new Map<string, number>();
@@ -335,19 +365,42 @@ async function walkChain(
   }
 
   /** Close the run's events: every step still pending never ran. */
-  const endEvents = (ok: boolean, sessions: SessionClose[]): void => {
+  const endEvents = (ok: boolean, sessions: SessionClose[], stopped: boolean): void => {
     if (!onEvent) return;
     for (const pending of workflow.steps) {
       if (state.get(pending.id) !== 'pending') continue;
       onEvent({ type: 'step-settle', at: now(), stepId: pending.id, settlement: { state: 'not-run' } });
     }
     const at = now();
-    onEvent({ type: 'end', at, ok, durationMs: at - beganAt, ...(sessions.length > 0 ? { sessions } : {}) });
+    onEvent({
+      type: 'end',
+      at,
+      ok,
+      durationMs: at - beganAt,
+      ...(stopped ? { stopped: true } : {}),
+      ...(sessions.length > 0 ? { sessions } : {}),
+    });
   };
 
   /** End the run: its sessions first, last opened first, then its events. */
-  const finish = async (ok: boolean): Promise<void> => {
-    endEvents(ok, await sessionSteps.close());
+  const finish = async (ok: boolean, stopped = false): Promise<void> => {
+    endEvents(ok, await sessionSteps.close(), stopped);
+  };
+
+  /** End a run a person stopped: the step in flight says so, the steps it never reached never ran. */
+  const stoppedAt = async (stepId: string | null, product?: StepProduct): Promise<ChainRunStopped> => {
+    if (stepId !== null) {
+      state.set(stepId, 'stopped');
+      onEvent?.({
+        type: 'step-settle',
+        at: now(),
+        stepId,
+        settlement: { state: 'stopped' },
+        ...(product !== undefined ? { product } : {}),
+      });
+    }
+    await finish(false, true);
+    return { ok: false, stopped: true, stoppedStepId: stepId };
   };
 
   const failure = (
@@ -381,6 +434,9 @@ async function walkChain(
 
   // Main loop. Terminates when every step has a terminal state.
   while (Array.from(state.values()).some((s) => s === 'pending')) {
+    // A stop that came between two steps: none is in flight, the rest never run.
+    if (stop?.aborted === true) return stoppedAt(null);
+
     // Ready set = pending steps whose deps are all {complete, skipped}.
     // Failed deps would have aborted the run already, so we only check
     // for terminal-non-failed states here.
@@ -464,6 +520,7 @@ async function walkChain(
       }
       const outcome = await sessionSteps.run(step);
       if (!outcome.ok) {
+        if ('stopped' in outcome) return stoppedAt(stepId, outcome.product);
         state.set(stepId, 'failed');
         onEvent?.({
           type: 'step-settle',
@@ -524,11 +581,14 @@ async function walkChain(
     let sends = 0;
     let left = false;
     let held = false;
+    // A call left behind by a stop may still be told of its slot: the run has ended, and says nothing more.
     const onHeld = (): void => {
+      if (stop?.aborted === true) return;
       held = true;
       onEvent?.({ type: 'step-hold', at: now(), stepId, held: true });
     };
     const onLeave = (): void => {
+      if (stop?.aborted === true) return;
       // The window of an `expect` this call triggers opens at its first send.
       if (!left) sessionSteps.triggerLeft(step);
       left = true;
@@ -539,18 +599,20 @@ async function walkChain(
     let verdict: CriteriaVerdict = { ok: true };
     for (;;) {
       sends += 1;
-      attempt = await executeStepWithRetry(
+      const tried = await executeStepWithRetry(
         step,
         adapter,
         stepCaptures,
         context,
-        { resend: sends > 1, onHeld, onLeave },
+        { resend: sends > 1, onHeld, onLeave, ...(stop !== undefined ? { signal: stop } : {}) },
         sleep,
         onEvent && poll === undefined
           ? (ended, cause, retryInMs) =>
               onEvent({ type: 'attempt-end', at: now(), stepId, attempt: ended, maxAttempts, cause, retryInMs })
           : undefined,
       );
+      if ('stopped' in tried) return stoppedAt(stepId);
+      attempt = tried;
       if (!attempt.ok) break;
       verdict = judgeCriteria(criteria, attempt.response);
       if (verdict.ok || poll === undefined || sends >= poll.maxAttempts) break;
@@ -564,7 +626,7 @@ async function walkChain(
         cause: { kind: 'criteria', message: verdict.reason },
         retryInMs: poll.delayMs,
       });
-      await sleep(poll.delayMs);
+      if ((await untilStopped(stop, sleep(poll.delayMs))).stopped) return stoppedAt(stepId);
     }
     const attempts = poll === undefined ? attempt.attempts : sends;
     if (!attempt.ok) {
@@ -727,24 +789,32 @@ async function executeStepWithRetry(
   send: StepSend,
   sleep: (ms: number) => Promise<void>,
   onRetry: ((attempt: number, cause: AttemptRetryCause, retryInMs: number) => void) | undefined,
-): Promise<StepAttemptOutcome> {
+): Promise<StepAttemptOutcome | { stopped: true }> {
   const policy = step.retry;
   const maxAttempts = policy?.maxAttempts ?? 1;
+  const stop = send.signal;
+  const stopCame = (): boolean => stop?.aborted === true;
   let lastError = '';
   let lastSnapshot: ExecutedRequestSnapshot | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (attempt > 1 && policy) {
       const delay = retryDelayMs(policy, attempt);
-      if (delay > 0) await sleep(delay);
+      if (delay > 0 && (await untilStopped(stop, sleep(delay))).stopped) return { stopped: true };
     }
+    // A call the stop found before it left is never sent.
+    if (stopCame()) return { stopped: true };
     let response: StepResponse;
     try {
       // A retry is a start like any other: only a poll's own re-send goes uncounted.
-      response = await adapter.executeStep(step, stepCaptures, context, {
-        ...send,
-        resend: send.resend && attempt === 1,
-      });
+      const sent = await untilStopped(
+        stop,
+        adapter.executeStep(step, stepCaptures, context, { ...send, resend: send.resend && attempt === 1 }),
+      );
+      if (sent.stopped) return { stopped: true };
+      response = sent.value;
     } catch (err) {
+      // An adapter cut by the stop throws as it is cut: that is the stop, not a failure.
+      if (stopCame()) return { stopped: true };
       lastError = err instanceof Error ? err.message : String(err);
       lastSnapshot = err instanceof StepExecutionError ? err.snapshot : undefined;
       if (policy && attempt < maxAttempts) {

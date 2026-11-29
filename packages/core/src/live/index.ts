@@ -12,10 +12,12 @@ export type {
   ChainExecutionContext,
   ChainRunFailure,
   ChainRunOutcome,
+  ChainRunStopped,
   ChainRunSuccess,
   FetchAdapter,
   RunChainArgs,
   StepSend,
+  StoppableRunChainArgs,
   TemplateResolver,
 } from './chain-runner';
 export { effectiveDependsOn, retryDelayMs, runChain, StepExecutionError } from './chain-runner';

@@ -754,7 +754,14 @@ describe('what the page keeps of a run with session steps', () => {
     );
 
     expect(record && runVerdict(record)).toBe('passed');
-    expect(record && runTotals(record)).toEqual({ passed: 4, failed: 0, skipped: 0, notRun: 0, cannotRun: 0 });
+    expect(record && runTotals(record)).toEqual({
+      passed: 4,
+      failed: 0,
+      skipped: 0,
+      stopped: 0,
+      notRun: 0,
+      cannotRun: 0,
+    });
     expect(facts.flatMap((fact) => (fact.type === 'step-settle' ? [[fact.stepId, fact.hasProduct]] : []))).toEqual([
       ['probe', false],
       ['rename', true],

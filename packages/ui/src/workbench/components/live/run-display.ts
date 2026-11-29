@@ -16,7 +16,7 @@ import {
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { formatDurationRolled } from '../request-editor/response/response-meta';
 
-export type RunRowTone = 'waiting' | 'running' | 'passed' | 'failed' | 'skipped' | 'not-run' | 'cannot-run';
+export type RunRowTone = 'waiting' | 'running' | 'passed' | 'failed' | 'skipped' | 'stopped' | 'not-run' | 'cannot-run';
 
 export type RunStepAction = 'call' | 'listen' | 'send' | 'expect';
 
@@ -165,6 +165,8 @@ export function describeRunRow(row: WorkflowRunStepRow, t: Translate, context: R
         facts: [t('workbench.editors.live.run.row.skipped')],
         sub: { text: t('workbench.editors.live.run.row.skippedReason'), tone: 'secondary' },
       };
+    case 'stopped':
+      return { tone: 'stopped', facts: [t('workbench.editors.live.run.row.stopped')] };
     case 'not-run':
       return { tone: 'not-run', facts: [t('workbench.editors.live.run.row.notRun')] };
     case 'cannot-run':
@@ -207,6 +209,8 @@ export function describeRunVerdict(verdict: WorkflowRunVerdict, t: Translate): s
       return t('workbench.editors.live.run.verdict.passed');
     case 'failed':
       return t('workbench.editors.live.run.verdict.failed');
+    case 'stopped':
+      return t('workbench.editors.live.run.verdict.stopped');
     case 'cannot-run':
       return t('workbench.editors.live.run.verdict.cannotRun');
   }
@@ -227,6 +231,11 @@ function failedStepOf(record: WorkflowRunRecord): { id: string; timedOut: boolea
   return undefined;
 }
 
+/** The step that was going when a person stopped the run — none where the stop came between two steps. */
+function stoppedStepOf(record: WorkflowRunRecord): string | undefined {
+  return record.steps.find((row) => row.state === 'settled' && row.settlement.state === 'stopped')?.id;
+}
+
 /** One phrase for a run — what a workflow's header says of the run its view shows. */
 export function describeRunStatus(record: WorkflowRunRecord, t: Translate): RunStatusPhrase {
   const verdict = runVerdict(record);
@@ -245,6 +254,16 @@ export function describeRunStatus(record: WorkflowRunRecord, t: Translate): RunS
           ? describeRunVerdict(verdict, t)
           : t('workbench.editors.live.workflow.statusFailedAt', { step: failed.id }),
       tone: 'danger',
+    };
+  }
+  if (verdict === 'stopped') {
+    const step = stoppedStepOf(record);
+    return {
+      text:
+        step === undefined
+          ? describeRunVerdict(verdict, t)
+          : t('workbench.editors.live.workflow.statusStoppedAt', { step }),
+      tone: 'secondary',
     };
   }
   return { text: describeRunVerdict(verdict, t), tone: verdict === 'cannot-run' ? 'warning' : 'secondary' };
@@ -272,6 +291,7 @@ export function describeRunSteps(record: WorkflowRunRecord, t: Translate): strin
     [t('workbench.editors.live.run.verdict.passed'), totals.passed],
     [t('workbench.editors.live.run.verdict.failed'), totals.failed],
     [t('workbench.editors.live.run.row.skipped'), totals.skipped],
+    [t('workbench.editors.live.run.row.stopped'), totals.stopped],
     [t('workbench.editors.live.run.row.notRun'), totals.notRun],
     [t('workbench.editors.live.run.row.cannotRun'), totals.cannotRun],
   ];
@@ -291,6 +311,12 @@ export function describeRunSentence(record: WorkflowRunRecord, t: Translate): st
       : t('workbench.editors.live.overview.runningAt', { step: going.id });
   }
   if (verdict === 'cannot-run') return t('workbench.editors.live.run.footer.cannotRun');
+  if (verdict === 'stopped') {
+    const step = stoppedStepOf(record);
+    return step === undefined
+      ? t('workbench.editors.live.overview.stopped')
+      : t('workbench.editors.live.overview.stoppedAt', { step });
+  }
   if (verdict === 'failed') {
     const failed = failedStepOf(record);
     if (failed === undefined) return describeRunVerdict(verdict, t);

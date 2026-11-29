@@ -420,6 +420,38 @@ describe('a run in the workflow view', () => {
     expect(lastRun.textContent).toContain('Nothing was published. The last good values stay.');
   });
 
+  it('a run a person stopped — its step reads Stopped in grey, nothing needs attention, nothing was published', async () => {
+    render(<SavedWorkflowView workflow={workflow} />);
+
+    for (const fact of [
+      BEGIN,
+      LOGIN_START,
+      LOGIN_PASSED,
+      PROFILE_START,
+      { type: 'step-settle', at: 4_112, stepId: 'profile', settlement: { state: 'stopped' }, hasProduct: false },
+      { type: 'end', at: 4_113, ok: false, durationMs: 4_013, stopped: true },
+    ] satisfies WorkflowRunFact[]) {
+      await feed(fact);
+    }
+
+    const verdict = screen.getByTestId('wf-run-verdict');
+    expect(verdict.textContent).toBe('Stopped');
+    expect(verdict.style.color).toBe('var(--oh-wf-text-secondary)');
+    expect(screen.getByTestId('wf-view').getAttribute('data-run-verdict')).toBe('stopped');
+    const lastRun = screen.getByTestId('wf-last-run');
+    expect(lastRun.textContent).toContain('The run was stopped at profile.');
+    expect(lastRun.textContent).toContain('Nothing was published. The last good values stay.');
+    expect(screen.getByTestId('wf-last-run-passed').textContent).toBe('Passed1');
+    expect(screen.getByTestId('wf-last-run-failed').textContent).toBe('Failed0');
+    expect(screen.getByTestId('wf-last-run-stopped').textContent).toBe('Stopped1');
+    const profile = screen.getByTestId('wf-run-row-profile');
+    expect(profile.getAttribute('data-run-state')).toBe('stopped');
+    expect(profile.textContent).toBe('profileHTTPCallStopped');
+    expect(screen.getByTestId('wf-graph-run-profile').getAttribute('data-run-state')).toBe('stopped');
+    expect(screen.getByTestId('wf-graph-result-profile').textContent).toBe('Stopped');
+    expect(screen.queryByTestId('wf-attention-profile')).toBeNull();
+  });
+
   it('what needs attention is the step the run stopped at, with its reason, and its row opens the step on its last run', async () => {
     render(<SavedWorkflowView workflow={workflow} />);
     const attention = () => screen.getByTestId('wf-attention').textContent ?? '';

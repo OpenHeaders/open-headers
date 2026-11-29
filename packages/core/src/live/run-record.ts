@@ -22,8 +22,8 @@ export interface WorkflowRunRecord {
   trigger?: RunTrigger;
   /** The run's steps in declared order. */
   steps: WorkflowRunStepRow[];
-  /** `null` while the run is going. `sessions`: how each session it opened closed. */
-  ended: { ok: boolean; durationMs: number; sessions?: SessionClose[] } | null;
+  /** `null` while the run is going. `stopped`: a person ended it. `sessions`: how each session it opened closed. */
+  ended: { ok: boolean; durationMs: number; stopped?: true; sessions?: SessionClose[] } | null;
 }
 
 /**
@@ -85,6 +85,7 @@ export function applyRunFact(
         ended: {
           ok: fact.ok,
           durationMs: fact.durationMs,
+          ...(fact.stopped === true ? { stopped: true } : {}),
           ...(fact.sessions !== undefined ? { sessions: fact.sessions } : {}),
         },
       };
@@ -99,12 +100,16 @@ function withRow(
   return { ...record, steps: record.steps.map((row) => (row.id === stepId ? next(row) : row)) };
 }
 
-export type WorkflowRunVerdict = 'running' | 'passed' | 'failed' | 'cannot-run';
+export type WorkflowRunVerdict = 'running' | 'passed' | 'failed' | 'stopped' | 'cannot-run';
 
-/** The run's verdict: a step that cannot run outranks a failure — nothing was judged. */
+/**
+ * The run's verdict: a step that cannot run outranks a failure — nothing
+ * was judged. A run a person stopped neither passed nor failed.
+ */
 export function runVerdict(record: WorkflowRunRecord): WorkflowRunVerdict {
   if (record.ended === null) return 'running';
   if (record.steps.some((row) => row.state === 'settled' && row.settlement.state === 'cannot-run')) return 'cannot-run';
+  if (record.ended.stopped === true) return 'stopped';
   return record.ended.ok ? 'passed' : 'failed';
 }
 
@@ -112,6 +117,7 @@ export interface WorkflowRunTotals {
   passed: number;
   failed: number;
   skipped: number;
+  stopped: number;
   notRun: number;
   cannotRun: number;
 }
@@ -123,6 +129,7 @@ export function runTotals(record: WorkflowRunRecord): WorkflowRunTotals {
     passed: count('passed', 'ready', 'sent', 'matched'),
     failed: count('failed'),
     skipped: count('skipped'),
+    stopped: count('stopped'),
     notRun: count('not-run'),
     cannotRun: count('cannot-run'),
   };

@@ -345,6 +345,43 @@ describe('a run in one phrase — the workflow header’s', () => {
   });
 });
 
+describe('a run a person stopped', () => {
+  const settled = (id: string, state: 'stopped' | 'not-run'): WorkflowRunStepRow => ({
+    id,
+    uid: 'stpother',
+    state: 'settled',
+    hasProduct: false,
+    settlement: { state },
+  });
+  const LOGIN: WorkflowRunStepRow = { ...passed(1, 1, []), id: 'login', uid: 'stplogin' };
+  const stoppedAt: WorkflowRunRecord = {
+    runId: 'run-1',
+    environmentId: null,
+    startedAt: 100,
+    steps: [LOGIN, settled('status', 'stopped'), settled('report', 'not-run')],
+    ended: { ok: false, durationMs: 12_400, stopped: true },
+  };
+  const stoppedBetween: WorkflowRunRecord = {
+    ...stoppedAt,
+    steps: [LOGIN, settled('status', 'not-run'), settled('report', 'not-run')],
+  };
+
+  it('its step says Stopped, with no sentence under it', () => {
+    expect(describeRunRow(settled('status', 'stopped'), t)).toEqual({ tone: 'stopped', facts: ['Stopped'] });
+  });
+
+  it('the header names the step it was stopped at, in grey', () => {
+    expect(describeRunStatus(stoppedAt, t)).toEqual({ text: 'Stopped at status', tone: 'secondary' });
+    expect(describeRunStatus(stoppedBetween, t)).toEqual({ text: 'Stopped', tone: 'secondary' });
+  });
+
+  it('in one sentence, and as a row of the History', () => {
+    expect(describeRunSentence(stoppedAt, t)).toBe('The run was stopped at status.');
+    expect(describeRunSentence(stoppedBetween, t)).toBe('The run was stopped.');
+    expect(describeRunSteps(stoppedAt, t)).toBe('Passed 1 · Stopped 1 · Not run 1');
+  });
+});
+
 describe('when a run began, on the clock', () => {
   const now = new Date(2026, 10, 27, 16, 30, 0).getTime();
 

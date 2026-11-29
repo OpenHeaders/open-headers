@@ -10,6 +10,10 @@
  * call its host's rate limit made wait: once as it waits, once as it
  * leaves.
  *
+ * A run a person stopped ends as any other does: the step in flight
+ * settles as stopped, the steps it never reached as not run, and `end`
+ * says the run was stopped.
+ *
  * Events are additive: the run's outcome, its report and what the cache
  * is handed are the same with or without a listener.
  */
@@ -99,7 +103,9 @@ export type StepSettlement =
     }
   /** Its run condition was not met. `unmet`: the clauses that did not hold, by uid, where the run says. */
   | { state: 'skipped'; unmet?: string[] }
-  /** An earlier step failed, or the run was refused before it. */
+  /** A person stopped the run while this step was going — neither passed nor failed. */
+  | { state: 'stopped' }
+  /** An earlier step failed, the run was stopped, or the run was refused before it. */
   | { state: 'not-run' }
   /** This build cannot run the step — an error, never a skip, never a failed test. */
   | { state: 'cannot-run'; reason: string };
@@ -149,6 +155,8 @@ export type WorkflowRunEvent =
       at: number;
       ok: boolean;
       durationMs: number;
+      /** A person stopped the run. Present only then, beside `ok: false`: the run neither passed nor failed. */
+      stopped?: true;
       /** Present only for a run that opened a session: each one's close, last opened first. */
       sessions?: SessionClose[];
     };

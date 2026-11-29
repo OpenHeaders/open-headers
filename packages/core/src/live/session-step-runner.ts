@@ -14,6 +14,8 @@
  *   - Every wait has a deadline: becoming ready, a match, a close.
  *   - A session that ended on its own is not reopened: the steps that
  *     need it fail, naming the end.
+ *   - A stop ends the wait a step is in: a `listen` still becoming ready
+ *     is given up, an `expect` keeps what its window held.
  */
 
 import type {
@@ -36,6 +38,7 @@ import type {
   StepSettlement,
   WindowEntry,
 } from './run-events';
+import { untilStopped } from './run-stop';
 import {
   type RunSession,
   type SessionHost,
@@ -55,17 +58,21 @@ import { isExpectStep } from './step-actions';
 /** How long a session's clean close may take when its run ends. */
 export const SESSION_CLOSE_DEADLINE_MS = 5_000;
 
+interface SessionStepFailure {
+  ok: false;
+  phase: StepFailurePhase;
+  reason: string;
+  /** The step's own deadline passed. */
+  timedOut?: true;
+  extractorFailure?: { captureName: string; kind: string; message: string };
+  product?: StepProduct;
+}
+
 export type SessionStepOutcome =
   | { ok: true; captures: Map<string, string>; settlement: StepSettlement; product?: StepProduct }
-  | {
-      ok: false;
-      phase: StepFailurePhase;
-      reason: string;
-      /** The step's own deadline passed. */
-      timedOut?: true;
-      extractorFailure?: { captureName: string; kind: string; message: string };
-      product?: StepProduct;
-    };
+  | SessionStepFailure
+  /** The run was stopped while the step waited. `product`: what an `expect`'s window held by then. */
+  | { ok: false; stopped: true; product?: StepProduct };
 
 export interface SessionStepRunner {
   /** Open the window of every `expect` this step triggers — asked as the step starts. */
@@ -102,8 +109,10 @@ export function createSessionStepRunner(deps: {
   resolveText: (template: string) => Promise<string>;
   now: () => number;
   timer: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** Aborted when a person stops the run. Absent for a run nothing can stop. */
+  stop?: AbortSignal;
 }): SessionStepRunner {
-  const { workflow, sessions, stepCaptures, context, resolveText, now, timer } = deps;
+  const { workflow, sessions, stepCaptures, context, resolveText, now, timer, stop } = deps;
   const expects = workflow.steps.filter(isExpectStep);
   const budget = createRunWindowBudget();
   const holds = new Map<string, SessionHold>();
@@ -119,15 +128,25 @@ export function createSessionStepRunner(deps: {
     return created;
   };
 
-  /** Settles `true` when `work` does, `false` when `ms` pass first. */
-  const within = async <T>(ms: number, work: Promise<T>): Promise<{ inTime: true; value: T } | { inTime: false }> => {
+  /**
+   * Settles in time when `work` does, out of it when `ms` pass first —
+   * or, for a wait `stopping` may end, when the stop comes first.
+   */
+  const within = async <T>(
+    ms: number,
+    work: Promise<T>,
+    stopping?: AbortSignal,
+  ): Promise<{ inTime: true; value: T } | { inTime: false; stopped: boolean }> => {
     const waiting = new AbortController();
-    const raced = await Promise.race([
-      work.then((value) => ({ inTime: true as const, value })),
-      timer(ms, waiting.signal).then(() => ({ inTime: false as const })),
-    ]);
+    const raced = await untilStopped(
+      stopping,
+      Promise.race([
+        work.then((value) => ({ inTime: true as const, value })),
+        timer(ms, waiting.signal).then(() => ({ inTime: false as const, stopped: false })),
+      ]),
+    );
     waiting.abort();
-    return raced;
+    return raced.stopped ? { inTime: false, stopped: true } : raced.value;
   };
 
   const listen = async (step: ListenWorkflowStep): Promise<SessionStepOutcome> => {
@@ -144,11 +163,12 @@ export function createSessionStepRunner(deps: {
         onEnded: (reason) => hold.end(reason),
       })
       .catch((error: unknown) => ({ ok: false, reason: messageOf(error) }));
-    const opened = await within(step.timeoutMs, opening);
+    const opened = await within(step.timeoutMs, opening, stop);
     if (!opened.inTime) {
       deadline.abort();
-      // A session that becomes ready after its deadline is nobody's: end it.
+      // A session that becomes ready after its deadline or the stop is nobody's: end it.
       void opening.then((late) => (late.ok ? late.session.end() : undefined)).catch(() => undefined);
+      if (opened.stopped) return { ok: false, stopped: true };
       return {
         ok: false,
         phase: 'listen',
@@ -190,11 +210,15 @@ export function createSessionStepRunner(deps: {
     let ackMs: number | undefined;
     try {
       if (step.messageUid !== undefined) {
-        const sent = await target.session.send(step);
+        const sending = await untilStopped(stop, target.session.send(step));
+        if (sending.stopped) return { ok: false, stopped: true };
+        const sent = sending.value;
         if (!sent.ok) return { ok: false, phase: 'send', reason: sent.reason };
         ({ message, reply, ackMs } = sent);
       }
-      if (step.endInput === true) await target.session.endInput();
+      if (step.endInput === true && (await untilStopped(stop, target.session.endInput())).stopped) {
+        return { ok: false, stopped: true };
+      }
     } catch (error) {
       return { ok: false, phase: 'send', reason: messageOf(error) };
     }
@@ -214,7 +238,7 @@ export function createSessionStepRunner(deps: {
   };
 
   const expect = async (step: ExpectWorkflowStep): Promise<SessionStepOutcome> => {
-    const fail = (reason: string, window?: WindowEntry[]): Extract<SessionStepOutcome, { ok: false }> => ({
+    const fail = (reason: string, window?: WindowEntry[]): SessionStepFailure => ({
       ok: false,
       phase: 'expect',
       reason,
@@ -281,7 +305,10 @@ export function createSessionStepRunner(deps: {
           timedOut: true,
         };
       }
-      await within(remaining, hold.changed());
+      const waited = await within(remaining, hold.changed(), stop);
+      if (!waited.inTime && waited.stopped) {
+        return { ok: false, stopped: true, product: { kind: 'message', message: null, window: seen } };
+      }
     }
   };
 

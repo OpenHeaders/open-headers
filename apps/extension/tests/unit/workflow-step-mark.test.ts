@@ -115,6 +115,14 @@ describe('a step’s mark from a kept run’s row', () => {
       detail: 'Needs a newer version.',
     });
   });
+
+  it('a step a person’s stop found going is stopped: a mark of its own, one word, no sentence', () => {
+    expect(markOfRunRow(settled({ state: 'stopped' }), t)).toEqual({
+      kind: 'stopped',
+      text: 'Stopped',
+      label: 'Stopped',
+    });
+  });
 });
 
 describe('a step’s mark from the cache row, where no run is kept', () => {

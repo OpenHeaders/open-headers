@@ -125,7 +125,35 @@ describe('the record of a run, fact by fact', () => {
     ]);
     expect(record?.ended).toEqual({ ok: false, durationMs: 171 });
     expect(record && runVerdict(record)).toBe('failed');
-    expect(record && runTotals(record)).toEqual({ passed: 1, failed: 1, skipped: 0, notRun: 0, cannotRun: 0 });
+    expect(record && runTotals(record)).toEqual({
+      passed: 1,
+      failed: 1,
+      skipped: 0,
+      stopped: 0,
+      notRun: 0,
+      cannotRun: 0,
+    });
+  });
+
+  it('a run a person stopped is stopped — the step in flight says so, the rest never ran', () => {
+    const record = replay([
+      BEGIN,
+      { type: 'step-start', at: 110, stepId: 'login', maxAttempts: 1 },
+      { type: 'step-settle', at: 4_110, stepId: 'login', settlement: { state: 'stopped' }, hasProduct: false },
+      { type: 'step-settle', at: 4_110, stepId: 'profile', settlement: { state: 'not-run' }, hasProduct: false },
+      { type: 'end', at: 4_111, ok: false, durationMs: 4_011, stopped: true },
+    ]);
+
+    expect(record?.ended).toEqual({ ok: false, durationMs: 4_011, stopped: true });
+    expect(record && runVerdict(record)).toBe('stopped');
+    expect(record && runTotals(record)).toEqual({
+      passed: 0,
+      failed: 0,
+      skipped: 0,
+      stopped: 1,
+      notRun: 1,
+      cannotRun: 0,
+    });
   });
 
   it('a fact of another run changes nothing; its begin replaces the record', () => {
@@ -164,6 +192,13 @@ describe('the record of a run, fact by fact', () => {
     const record = replay(refusedRunEvents(workflow, 7).map(runFactOf));
 
     expect(record && runVerdict(record)).toBe('cannot-run');
-    expect(record && runTotals(record)).toEqual({ passed: 0, failed: 0, skipped: 0, notRun: 1, cannotRun: 1 });
+    expect(record && runTotals(record)).toEqual({
+      passed: 0,
+      failed: 0,
+      skipped: 0,
+      stopped: 0,
+      notRun: 1,
+      cannotRun: 1,
+    });
   });
 });

@@ -5,10 +5,11 @@
  * row's own words; with none kept it is what the cache row says of the
  * last run. Pure.
  *
- * The design draws eight states. The engine has four more, each with a
+ * The design draws eight states. The engine has five more, each with a
  * mark of its own: a step that never ran because an earlier one failed,
- * a step this host cannot run, a call held on the rate limit, and an
- * attempt after the first.
+ * a step this host cannot run, a call held on the rate limit, an attempt
+ * after the first, and a step that was going when a person stopped the
+ * run.
  */
 
 import type { LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
@@ -28,6 +29,7 @@ export type StepMarkKind =
   | 'failed'
   | 'timed-out'
   | 'skipped'
+  | 'stopped'
   | 'not-run'
   | 'cannot-run';
 
@@ -58,6 +60,8 @@ function kindOfRunRow(row: WorkflowRunStepRow, context: RunRowContext): StepMark
       return row.settlement.timedOut === true ? 'timed-out' : 'failed';
     case 'skipped':
       return 'skipped';
+    case 'stopped':
+      return 'stopped';
     case 'not-run':
       return 'not-run';
     case 'cannot-run':

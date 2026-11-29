@@ -59,6 +59,9 @@ const WorkflowLastRunCard: React.FC<{ run: ShownWorkflowRun | null }> = ({ run }
     ...(totals.skipped > 0
       ? [{ key: 'skipped', label: t('workbench.editors.live.run.row.skipped'), value: String(totals.skipped) }]
       : []),
+    ...(totals.stopped > 0
+      ? [{ key: 'stopped', label: t('workbench.editors.live.run.row.stopped'), value: String(totals.stopped) }]
+      : []),
     ...(totals.notRun > 0
       ? [{ key: 'not-run', label: t('workbench.editors.live.run.row.notRun'), value: String(totals.notRun) }]
       : []),
@@ -94,7 +97,9 @@ const WorkflowLastRunCard: React.FC<{ run: ShownWorkflowRun | null }> = ({ run }
       fold={{ id: 'lastRun', summary: state }}
       line={describeRunSentence(record, t)}
       extra={state}
-      footer={verdict === 'failed' ? t('workbench.editors.live.run.footer.failed') : undefined}
+      footer={
+        verdict === 'failed' || verdict === 'stopped' ? t('workbench.editors.live.run.footer.failed') : undefined
+      }
     >
       <div className="oh-wf-figures">
         {figures.map((figure) => (
