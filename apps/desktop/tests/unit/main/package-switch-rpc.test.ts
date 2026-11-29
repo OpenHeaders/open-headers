@@ -98,6 +98,8 @@ function makePlane(overrides: Partial<PackageSwitchRpcOptions> = {}) {
   const broadcast = vi.fn<(state: PackageSwitchState) => void>();
   const showWindows = vi.fn();
   const hideWindows = vi.fn(() => showWindows);
+  const releaseStagedUpdate = vi.fn();
+  const holdStagedUpdate = vi.fn(() => releaseStagedUpdate);
   const plane = createPackageSwitchRpc({
     install: makeInstall(),
     tempDir: TEMP,
@@ -107,6 +109,7 @@ function makePlane(overrides: Partial<PackageSwitchRpcOptions> = {}) {
     fetch: vi.fn(),
     broadcast,
     hideWindows,
+    holdStagedUpdate,
     log: { info: vi.fn(), warn: vi.fn() },
     seams: { readFacts, start, quit },
     ...overrides,
@@ -119,6 +122,8 @@ function makePlane(overrides: Partial<PackageSwitchRpcOptions> = {}) {
     broadcast,
     hideWindows,
     showWindows,
+    holdStagedUpdate,
+    releaseStagedUpdate,
     installer,
     setFacts: (next: Partial<PackageSwitchFacts>) => {
       facts = makeFacts(next);
@@ -287,12 +292,31 @@ describe('desktop packageSwitch rpc', () => {
       expect(hideWindows).not.toHaveBeenCalled();
     });
 
+    it('keeps a downloaded classic update from installing itself once the installer is started', async () => {
+      const { plane, start, holdStagedUpdate, releaseStagedUpdate } = makePlane();
+      await plane.dispatch(GET_STATE);
+      expect(holdStagedUpdate).not.toHaveBeenCalled();
+
+      await plane.dispatch(START);
+      expect(holdStagedUpdate).toHaveBeenCalledOnce();
+      expect(start.mock.invocationCallOrder[0]).toBeLessThan(holdStagedUpdate.mock.invocationCallOrder[0] ?? 0);
+      expect(releaseStagedUpdate).not.toHaveBeenCalled();
+    });
+
+    it("leaves the classic update's own quit alone when the switch may not begin", async () => {
+      const { plane, holdStagedUpdate, setFacts } = makePlane();
+      setFacts({ packageInstalled: true });
+      await plane.dispatch(START);
+      expect(holdStagedUpdate).not.toHaveBeenCalled();
+    });
+
     it('says a start Windows refused as a switch that stopped, and may start again', async () => {
-      const { plane, start, broadcast, hideWindows } = makePlane();
+      const { plane, start, broadcast, hideWindows, holdStagedUpdate } = makePlane();
       start.mockResolvedValueOnce({ started: false, reason: 'EPERM' });
       expect(await plane.dispatch(START)).toEqual(idle({ lastStop: { code: null } }));
       expect(broadcast).not.toHaveBeenCalled();
       expect(hideWindows).not.toHaveBeenCalled();
+      expect(holdStagedUpdate).not.toHaveBeenCalled();
 
       expect(await plane.dispatch(START)).toEqual(WORKING);
       expect(start).toHaveBeenCalledTimes(2);
@@ -339,8 +363,21 @@ describe('desktop packageSwitch rpc', () => {
       expect(broadcast.mock.invocationCallOrder[1]).toBeLessThan(showWindows.mock.invocationCallOrder[0] ?? 0);
     });
 
+    it.each<[string, number | null]>([
+      ['the download did not finish', 21],
+      ['the person cancelled', 40],
+      ['the installer ended without a word', null],
+    ])('lets the classic update apply at a quit again when %s', async (_case, code) => {
+      const { plane, releaseStagedUpdate, installer } = makePlane();
+      await plane.dispatch(START);
+      installer.end({ outcome: 'stopped', code });
+      await settled();
+
+      expect(releaseStagedUpdate).toHaveBeenCalledOnce();
+    });
+
     it('shows the windows again when this PC cannot be read after the stop', async () => {
-      const { plane, readFacts, broadcast, showWindows, installer } = makePlane();
+      const { plane, readFacts, broadcast, showWindows, releaseStagedUpdate, installer } = makePlane();
       await plane.dispatch(START);
       readFacts.mockRejectedValueOnce(new Error('EIO'));
       installer.end({ outcome: 'stopped', code: 21 });
@@ -348,6 +385,7 @@ describe('desktop packageSwitch rpc', () => {
 
       expect(broadcast.mock.calls).toEqual([[WORKING]]);
       expect(showWindows).toHaveBeenCalledOnce();
+      expect(releaseStagedUpdate).toHaveBeenCalledOnce();
       expect(await plane.dispatch(GET_STATE)).toEqual(idle({ lastStop: { code: 21 } }));
     });
 
@@ -380,12 +418,14 @@ describe('desktop packageSwitch rpc', () => {
     });
 
     it('tells nothing more once the installer has the go: the app is quitting', async () => {
-      const { plane, readFacts, broadcast, showWindows, installer } = makePlane();
+      const { plane, readFacts, broadcast, showWindows, releaseStagedUpdate, installer } = makePlane();
       await plane.dispatch(START);
       installer.end({ outcome: 'handed-over' });
       await settled();
 
       expect(showWindows).not.toHaveBeenCalled();
+      // The quit that follows is the move's: no classic installer beside it.
+      expect(releaseStagedUpdate).not.toHaveBeenCalled();
       expect(broadcast.mock.calls).toEqual([[WORKING]]);
       expect(await plane.dispatch(GET_STATE)).toEqual(WORKING);
       expect(await plane.dispatch(START)).toEqual(WORKING);

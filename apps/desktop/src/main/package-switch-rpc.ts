@@ -12,7 +12,10 @@
  *
  * While the installer works its window has the person: the app's own
  * windows leave the screen once it is started, and a switch that stops
- * brings them back with the stop already on the page.
+ * brings them back with the stop already on the page. For as long, a
+ * classic update that is already downloaded is kept from installing
+ * itself at a quit: the quit a switch ends in would start that installer
+ * beside the move's uninstaller.
  *
  * An install that is not the classic one answers nothing here: no other
  * install gains a channel.
@@ -41,6 +44,12 @@ export interface PackageSwitchRpcOptions {
   readonly broadcast: (state: PackageSwitchState) => void;
   /** Takes the app's windows off the screen; what it answers shows them again. */
   readonly hideWindows: () => () => void;
+  /**
+   * Keeps a classic update that is already downloaded from installing
+   * itself at a quit; what it answers lets it again. The quit a switch
+   * ends in is the one the move's uninstaller waits for.
+   */
+  readonly holdStagedUpdate: () => () => void;
   readonly log: { info(message: string): void; warn(message: string): void };
   /** Test seams; default to the app's own readers, start and quit. */
   readonly seams?: {
@@ -69,6 +78,7 @@ export function createPackageSwitchRpc(options: PackageSwitchRpcOptions): Packag
   let working = false;
   let lastStop: { readonly code: number | null } | null = null;
   let showWindows: (() => void) | null = null;
+  let releaseStagedUpdate: (() => void) | null = null;
 
   async function judge(askWindows: boolean): Promise<Judged> {
     const channel = options.getChannel();
@@ -100,6 +110,9 @@ export function createPackageSwitchRpc(options: PackageSwitchRpcOptions): Packag
     if (end.outcome === 'handed-over') return;
     lastStop = { code: end.code };
     working = false;
+    // This install stays: its own update applies again at a quit.
+    releaseStagedUpdate?.();
+    releaseStagedUpdate = null;
     try {
       options.broadcast(idle(await judge(false)));
     } finally {
@@ -137,6 +150,7 @@ export function createPackageSwitchRpc(options: PackageSwitchRpcOptions): Packag
         return idle(judged);
       }
       lastStop = null;
+      releaseStagedUpdate = options.holdStagedUpdate();
       showWindows = options.hideWindows();
       void started.ended.then(stopped).catch((error: unknown) => {
         options.log.warn(`the switch's end could not be told: ${error instanceof Error ? error.message : error}`);

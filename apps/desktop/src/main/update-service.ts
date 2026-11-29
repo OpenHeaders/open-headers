@@ -190,6 +190,13 @@ export interface UpdateService {
    * through to the engine dispatcher).
    */
   dispatchRpc(type: unknown): Promise<AppUpdateState | undefined>;
+  /**
+   * Keeps a staged download from applying at a quit, whatever the machine
+   * itself wants, until the answer is called: a quit made for something
+   * that replaces this install must not start its installer beside it.
+   * The answer hands the quit back to the machine as it then stands.
+   */
+  holdInstallOnQuit(): () => void;
   dispose(): void;
 }
 
@@ -219,6 +226,10 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
   // `downloaded` without re-downloading; different or gone → the stale
   // stage is blocked from installing on quit.
   let stagedVersion: string | null = null;
+  // What the machine wants of a quit that happens anyway — the port
+  // starts allowing it — and whether a hold overrides that for now.
+  let installOnQuit = true;
+  let installOnQuitHeld = false;
   // Whether an update is ever downloaded and installed here; `onRequest`
   // adds that the two only happen together.
   const installs = deps.capability === 'self' || deps.capability === 'onRequest';
@@ -227,6 +238,11 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
     state = { ...state, ...next };
     deps.broadcast(state);
     return state;
+  }
+
+  function setInstallOnQuit(enabled: boolean): void {
+    installOnQuit = enabled;
+    if (!installOnQuitHeld) deps.updater.setInstallOnQuit(enabled);
   }
 
   function cancelTimer(): void {
@@ -292,7 +308,7 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
         // The feed no longer offers what sits staged on disk (rollback,
         // or a newer release superseding it). Block the stale stage from
         // applying on quit; a fresh download re-enables it.
-        deps.updater.setInstallOnQuit(false);
+        setInstallOnQuit(false);
         deps.log.warn(`staged update ${stagedVersion} no longer offered — install on quit disabled`);
         stagedVersion = null;
       }
@@ -341,7 +357,7 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
       });
       transition({ phase: 'downloaded', progressPercent: 100 });
       stagedVersion = state.availableVersion;
-      deps.updater.setInstallOnQuit(true);
+      setInstallOnQuit(true);
       deps.log.info(`update ${state.availableVersion} downloaded — installs on restart`);
       if (installAfterDownload) {
         installAfterDownload = false;
@@ -405,6 +421,15 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
         default:
           return undefined;
       }
+    },
+
+    holdInstallOnQuit(): () => void {
+      installOnQuitHeld = true;
+      deps.updater.setInstallOnQuit(false);
+      return () => {
+        installOnQuitHeld = false;
+        deps.updater.setInstallOnQuit(installOnQuit);
+      };
     },
 
     dispose(): void {

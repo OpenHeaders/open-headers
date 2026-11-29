@@ -658,6 +658,7 @@ export async function installRpcHost(): Promise<void> {
     fetch,
     broadcast: (state) => broadcastToAllRenderers('packageSwitchState', state),
     hideWindows: hideOpenWindows,
+    holdStagedUpdate: () => updateService.holdInstallOnQuit(),
     log: {
       info: (msg) => engineLogger.info(SCOPE, msg),
       warn: (msg) => engineLogger.warn(SCOPE, msg),

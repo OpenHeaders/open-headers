@@ -291,6 +291,42 @@ describe('update service state machine', () => {
     expect(h.updater.installOnQuitFlips).toEqual([true, false, true]);
   });
 
+  it('a hold keeps a staged update from applying at a quit until it is let go', async () => {
+    const h = makeHarness({
+      checkResult: { version: '2026.8.0', releaseNotesUrl: null },
+      preferences: { autoDownload: true },
+    });
+    await h.service.dispatchRpc('oh.updates.checkNow');
+    const letGo = h.service.holdInstallOnQuit();
+    expect(h.updater.installOnQuitFlips).toEqual([true, false]);
+    letGo();
+    expect(h.updater.installOnQuitFlips).toEqual([true, false, true]);
+  });
+
+  it('a download that lands under a hold stays held', async () => {
+    const h = makeHarness({ checkResult: { version: '2026.8.0', releaseNotesUrl: null } });
+    await h.service.dispatchRpc('oh.updates.checkNow');
+    const letGo = h.service.holdInstallOnQuit();
+    await h.service.dispatchRpc('oh.updates.download');
+    expect(h.service.state().phase).toBe('downloaded');
+    expect(h.updater.installOnQuitFlips).toEqual([false]);
+    letGo();
+    expect(h.updater.installOnQuitFlips).toEqual([false, true]);
+  });
+
+  it('a hold let go leaves a stage the feed took back blocked', async () => {
+    const h = makeHarness({
+      checkResult: { version: '2026.8.0', releaseNotesUrl: null },
+      preferences: { autoDownload: true },
+    });
+    await h.service.dispatchRpc('oh.updates.checkNow');
+    const letGo = h.service.holdInstallOnQuit();
+    h.setCheckResult(null);
+    await h.service.dispatchRpc('oh.updates.checkNow');
+    letGo();
+    expect(h.updater.installOnQuitFlips).toEqual([true, false, false]);
+  });
+
   it('security-only scheduled silence preserves a pending offer instead of wiping it', async () => {
     const h = makeHarness({
       checkResult: { version: '2026.8.0', releaseNotesUrl: null },
