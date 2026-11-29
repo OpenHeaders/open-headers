@@ -373,7 +373,6 @@ describe('a run that holds a session, in the page', () => {
       environmentId: null,
       step: rebootStep,
       stepCaptures: { probe: {} },
-      resend: false,
     });
     expect(worker.commits).toEqual([
       {

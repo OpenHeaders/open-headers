@@ -108,8 +108,6 @@ export interface FetchAdapter {
 
 /** One send of a call, between the run and the host's rate limit. */
 export interface StepSend {
-  /** A poll sends the call again, paced by its own wait: the limit does not count this start. */
-  resend: boolean;
   /** The call waits on the rate limit. */
   onHeld(): void;
   /** The call leaves for the wire. */
@@ -604,7 +602,7 @@ async function walkChain(
         adapter,
         stepCaptures,
         context,
-        { resend: sends > 1, onHeld, onLeave, ...(stop !== undefined ? { signal: stop } : {}) },
+        { onHeld, onLeave, ...(stop !== undefined ? { signal: stop } : {}) },
         sleep,
         onEvent && poll === undefined
           ? (ended, cause, retryInMs) =>
@@ -805,11 +803,7 @@ async function executeStepWithRetry(
     if (stopCame()) return { stopped: true };
     let response: StepResponse;
     try {
-      // A retry is a start like any other: only a poll's own re-send goes uncounted.
-      const sent = await untilStopped(
-        stop,
-        adapter.executeStep(step, stepCaptures, context, { ...send, resend: send.resend && attempt === 1 }),
-      );
+      const sent = await untilStopped(stop, adapter.executeStep(step, stepCaptures, context, send));
       if (sent.stopped) return { stopped: true };
       response = sent.value;
     } catch (err) {

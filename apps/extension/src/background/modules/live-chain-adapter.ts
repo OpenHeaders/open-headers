@@ -110,7 +110,9 @@ export function buildFetchAdapter(
         throw new Error(`Step request ${step.requestUid} not found`);
       }
 
-      // Per-origin rate limit on the step's resolved URL. The request
+      // One call in flight per origin of the step's URL; the minute
+      // window never counts a workflow's step — a person or a schedule
+      // with its backoff paces it. The request
       // executor resolves `{{VAR}}` inside the URL string, so for
       // rate-limiting purposes we key on the pre-resolution URL — it's
       // good enough as a bucket key (same template → same bucket) and
@@ -130,7 +132,7 @@ export function buildFetchAdapter(
       const snapshot = await withRefreshRateLimit(
         request.url,
         beforeWire === undefined ? execute : () => beforeWire().then(execute),
-        { uncounted: send?.resend, onHeld: send?.onHeld, onLeave: send?.onLeave },
+        { uncounted: true, onHeld: send?.onHeld, onLeave: send?.onLeave },
       );
 
       if (snapshot.error != null) {

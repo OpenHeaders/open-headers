@@ -54,7 +54,7 @@ export function ackPageRunStepLeave(callId: string): boolean {
 export async function callPageRunStep(
   req: BridgeRpcRequest<'callLiveWorkflowStep'>,
 ): Promise<BridgeRpcResponse<'callLiveWorkflowStep'>> {
-  const { callId, workspaceId, workflowUid, environmentId, resend } = req;
+  const { callId, workspaceId, workflowUid, environmentId } = req;
   const step = v.safeParse(WorkflowStepSchema, req.step);
   if (!step.success || !isCallStep(step.output)) {
     return { success: false, error: 'The step handed over is not a valid call step.' };
@@ -70,7 +70,6 @@ export async function callPageRunStep(
       stepCaptures,
       { workflowUid, workspaceId, environmentId },
       {
-        resend,
         onHeld: () => broadcast('liveWorkflowStepSignal', { callId, signal: 'held' }),
         onLeave: () => {
           leaving = leaveNoted(callId);

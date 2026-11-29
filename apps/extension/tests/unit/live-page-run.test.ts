@@ -144,7 +144,7 @@ const workflow: LiveWorkflow = {
   published: true,
 };
 
-function callOf(callId: string, over: { step?: CallWorkflowStep; resend?: boolean } = {}) {
+function callOf(callId: string, over: { step?: CallWorkflowStep } = {}) {
   return {
     callId,
     workspaceId: WS,
@@ -152,7 +152,6 @@ function callOf(callId: string, over: { step?: CallWorkflowStep; resend?: boolea
     environmentId: null,
     step: rebootStep,
     stepCaptures: { probe: {} },
-    resend: false,
     ...over,
   };
 }

@@ -134,21 +134,21 @@ describe('buildChainFetchAdapter', () => {
     runStepRequestMock.mockResolvedValue(makeSnapshot());
     const adapter = buildChainFetchAdapter({ workspaceId: 'ws-1', environmentId: null, transport });
     await adapter.executeStep(makeStep(), new Map(), ctx);
-    expect(withRefreshRateLimitMock).toHaveBeenCalledWith('https://api.openheaders.io/auth', expect.any(Function), {});
+    expect(withRefreshRateLimitMock).toHaveBeenCalledWith('https://api.openheaders.io/auth', expect.any(Function), {
+      uncounted: true,
+    });
   });
 
-  it('hands the run’s signals to the rate limiter, a poll’s re-send as an uncounted start', async () => {
+  it('hands the run’s signals to the rate limiter, a step’s start never counted by the minute window', async () => {
     getRequestInWorkspaceMock.mockReturnValue(makeRequest({ url: 'https://api.openheaders.io/auth' }));
     runStepRequestMock.mockResolvedValue(makeSnapshot());
     const adapter = buildChainFetchAdapter({ workspaceId: 'ws-1', environmentId: null, transport });
     const onHeld = vi.fn();
     const onLeave = vi.fn();
 
-    await adapter.executeStep(makeStep(), new Map(), ctx, { resend: false, onHeld, onLeave });
-    await adapter.executeStep(makeStep(), new Map(), ctx, { resend: true, onHeld, onLeave });
+    await adapter.executeStep(makeStep(), new Map(), ctx, { onHeld, onLeave });
 
     expect(withRefreshRateLimitMock.mock.calls.map(([, , call]) => call)).toEqual([
-      { uncounted: false, onHeld, onLeave },
       { uncounted: true, onHeld, onLeave },
     ]);
   });
@@ -161,8 +161,8 @@ describe('buildChainFetchAdapter', () => {
     const onLeave = vi.fn();
     const { signal } = new AbortController();
 
-    await adapter.executeStep(makeStep(), new Map(), ctx, { resend: false, onHeld, onLeave, signal });
-    await adapter.executeStep(makeStep(), new Map(), ctx, { resend: false, onHeld, onLeave });
+    await adapter.executeStep(makeStep(), new Map(), ctx, { onHeld, onLeave, signal });
+    await adapter.executeStep(makeStep(), new Map(), ctx, { onHeld, onLeave });
 
     expect(withRefreshRateLimitMock.mock.calls[0][2].signal).toBe(signal);
     expect(runStepRequestMock.mock.calls[0][1].signal).toBe(signal);

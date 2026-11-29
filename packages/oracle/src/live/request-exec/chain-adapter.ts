@@ -83,7 +83,9 @@ export function buildChainFetchAdapter(options: ChainFetchAdapterOptions): Fetch
             scriptRunner: step.runScripts === true ? scriptRunner : undefined,
             ...stop,
           }),
-        { uncounted: send?.resend, onHeld: send?.onHeld, onLeave: send?.onLeave, ...stop },
+        // A workflow's step is paced by who starts it — a person, or a schedule
+        // with its backoff: the minute window never counts one.
+        { uncounted: true, onHeld: send?.onHeld, onLeave: send?.onLeave, ...stop },
       );
 
       if (snapshot.error != null) {

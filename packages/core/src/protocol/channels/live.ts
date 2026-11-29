@@ -250,8 +250,6 @@ export interface LiveRpc {
       step: CallWorkflowStep;
       /** `stepId → captureName → value`, the run's captures so far. */
       stepCaptures: Record<string, Record<string, string>>;
-      /** A poll sends the call again: the rate limit does not count this start. */
-      resend: boolean;
     };
     res:
       | { success: true; response: StepResponse }

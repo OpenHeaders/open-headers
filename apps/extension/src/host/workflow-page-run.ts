@@ -177,7 +177,6 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
             ...target,
             step,
             stepCaptures: recordsOf(stepCaptures),
-            resend: send?.resend === true,
           });
           if (answer.success) return answer.response;
           if (answer.snapshot !== undefined) throw new StepExecutionError(answer.error, answer.snapshot);

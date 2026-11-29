@@ -13,7 +13,7 @@
 
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
-import { type FetchAdapter, runChain, type StepSend } from '../../src/live/chain-runner';
+import { type FetchAdapter, runChain } from '../../src/live/chain-runner';
 import type { StepResponse } from '../../src/live/extractor';
 import type { WorkflowRunEvent } from '../../src/live/run-events';
 import type { SessionHost, SessionMessage, SessionOpening } from '../../src/live/session-port';
@@ -231,36 +231,5 @@ describe('what a session step’s row is told', () => {
         awaiting: { address: STATUS_TOPIC, since: 20_000, timeoutMs: 5_000 },
       },
     ]);
-  });
-});
-
-describe('a poll, to the rate limit', () => {
-  it('asks for an uncounted start on its own re-send alone — never the first send, never a retry', async () => {
-    const polled = {
-      ...CALL,
-      retry: { maxAttempts: 2, delayMs: 0 },
-      successCriteria: [
-        { kind: 'equals', uid: 'crtdone0', extractor: { kind: 'json-path', path: '$.done' }, value: 'yes' },
-      ],
-      poll: { maxAttempts: 3, delayMs: 200 },
-    };
-    const { start } = rig([polled]);
-    const asked: boolean[] = [];
-    const answers: Array<() => StepResponse> = [
-      () => response('{"done":"no"}'),
-      () => {
-        throw new Error('Connection refused by 127.0.0.1:3000.');
-      },
-      () => response('{"done":"yes"}'),
-    ];
-    const outcome = await start({
-      executeStep: async (_step, _captures, _context, send?: StepSend) => {
-        asked.push(send?.resend === true);
-        return answers[asked.length - 1]();
-      },
-    });
-
-    expect(outcome.ok).toBe(true);
-    expect(asked).toEqual([false, true, false]);
   });
 });

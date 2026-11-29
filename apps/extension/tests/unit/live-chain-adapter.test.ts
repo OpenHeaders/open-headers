@@ -216,6 +216,22 @@ describe('single-step workflow', () => {
     expect(input.expiresAt).toBe(input.extractedAt + 300_000);
   });
 
+  it('a step’s start is never held by the minute window — seven runs to one origin go one after the other', async () => {
+    getRequestMock.mockReturnValue(makeRequest());
+    executeForLiveChainMock.mockResolvedValue(makeSnapshot(JSON.stringify({ access_token: 'tok-abc' })));
+
+    for (let run = 0; run < 7; run += 1) {
+      await adapterModule.liveChainAdapter.refreshWorkflow({
+        workspaceId: 'ws-1',
+        workflow: makeWorkflow(),
+        environmentId: 'env-prod',
+      });
+    }
+
+    expect(executeForLiveChainMock).toHaveBeenCalledTimes(7);
+    expect(putWorkflowRunCacheMock).toHaveBeenCalledTimes(7);
+  });
+
   it('publishes the exposed live vars a successful run produced', async () => {
     getRequestMock.mockReturnValue(makeRequest());
     executeForLiveChainMock.mockResolvedValue(makeSnapshot(JSON.stringify({ access_token: 'tok-abc' })));

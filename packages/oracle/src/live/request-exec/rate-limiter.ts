@@ -27,8 +27,10 @@
  *     fallthrough keeps callers simple.
  *   - A caller may be told when its call waits for a slot and when it
  *     starts, and may ask for a start the minute window passes over —
- *     a poll's re-send, paced by the poll's own wait. One in flight per
- *     origin holds for every call.
+ *     a workflow's step, paced by the person who runs it or by its
+ *     schedule and backoff. One in flight per origin holds for every
+ *     call. The minute window is for calls nothing else paces: a token
+ *     endpoint's, an agent's.
  *   - A caller may give a call up while it waits: it leaves the queue
  *     and never starts.
  *
