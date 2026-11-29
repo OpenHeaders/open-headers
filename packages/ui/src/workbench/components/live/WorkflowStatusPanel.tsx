@@ -7,7 +7,9 @@
  * message, and a live ticking countdown to `nextAttemptAt` for
  * paused circuits. Per-row actions:
  *   • Run now — forces a probe, bypassing both the canSchedule
- *     binding gate AND the circuit's `canAttempt` gate when open.
+ *     binding gate AND the circuit's `canAttempt` gate when open. It
+ *     reads Stop while a run by hand of the row goes, where the host
+ *     stops a run.
  *   • Reset circuit — clears failure counters + nextAttemptAt
  *     without running a probe.
  *
@@ -35,6 +37,8 @@ import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/doc
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { classifyRun, describeCircuit, describeRunSchedule, formatCountdown, statusColor } from './live-display';
 import { canRunWorkflowHere } from './run-availability';
+import { useRunByHand } from './use-run-by-hand';
+import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
 
 const { Text } = Typography;
 
@@ -145,11 +149,12 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
   }, [needsTick]);
 
   const handleRefresh = useCallback(
-    async (workflowUid: string, environmentId: string | null) => {
+    async (workflowUid: string, environmentId: string | null, runId: string) => {
       const resp = await hostBridge.call('refreshLiveWorkflowNow', {
         workflowUid,
         environmentId,
         workspaceId: editingWorkspaceId,
+        runId,
       });
       // A run the person stopped neither passed nor failed: no toast.
       if (resp.success) {
@@ -228,8 +233,9 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
           <WorkflowStatusRow
             key={`${row.workflowUid}:${row.environmentId ?? '__none__'}`}
             row={row}
+            workspaceId={editingWorkspaceId}
             isActiveEnv={row.environmentId === activeEnvironmentId}
-            onRefresh={() => void handleRefresh(row.workflowUid, row.environmentId)}
+            onRefresh={(runId) => handleRefresh(row.workflowUid, row.environmentId, runId)}
             onResetCircuit={() => void handleResetCircuit(row.workflowUid, row.environmentId)}
             onOpenWorkflow={onOpenWorkflow ? () => onOpenWorkflow(row.workflowUid) : undefined}
           />
@@ -306,15 +312,28 @@ const OverallSummary: React.FC<{ rows: Row[] }> = ({ rows }) => {
 
 interface RowProps {
   row: Row;
+  /** The workspace the panel shows — where the row's run by hand is looked for. */
+  workspaceId: string | undefined;
   isActiveEnv: boolean;
-  onRefresh: () => void;
+  /** Run the row's workflow under the id the row minted for the run. */
+  onRefresh: (runId: string) => Promise<void>;
   onResetCircuit: () => void;
   onOpenWorkflow?: () => void;
 }
 
-const WorkflowStatusRow: React.FC<RowProps> = ({ row, isActiveEnv, onRefresh, onResetCircuit, onOpenWorkflow }) => {
+const WorkflowStatusRow: React.FC<RowProps> = ({
+  row,
+  workspaceId,
+  isActiveEnv,
+  onRefresh,
+  onResetCircuit,
+  onOpenWorkflow,
+}) => {
   const { token } = theme.useToken();
   const t = useT();
+  // The row's run by hand: started here, in the workflow's tab or by a live variable's Refresh.
+  const byHand = useRunByHand(workspaceId, row.workflowUid, row.environmentId);
+  const runNow = t('workbench.editors.live.status.runNow');
   const level = classifyRun(row.run);
   const descriptor = describeCircuit(row.run, t);
   const c = row.run.circuit;
@@ -433,9 +452,28 @@ const WorkflowStatusRow: React.FC<RowProps> = ({ row, isActiveEnv, onRefresh, on
 
       {/* Row 3 — actions */}
       <div style={{ display: 'flex', gap: 6 }}>
-        <Button size="small" icon={<CaretRightOutlined />} disabled={!row.canRun} onClick={onRefresh}>
-          {t('workbench.editors.live.status.runNow')}
-        </Button>
+        {byHand.stoppableRunId !== null ? (
+          <WorkflowStopButton
+            testId="wf-status-stop"
+            disabled={byHand.stopping}
+            onStop={byHand.stop}
+            runWord={runNow}
+          />
+        ) : (
+          <Button
+            size="small"
+            icon={<CaretRightOutlined />}
+            data-testid="wf-status-run"
+            disabled={!row.canRun}
+            onClick={() => void byHand.press(onRefresh)}
+          >
+            {byHand.stopsHere ? (
+              <span {...heldLabel('run', t('workbench.editors.live.workflow.stop'))}>{runNow}</span>
+            ) : (
+              runNow
+            )}
+          </Button>
+        )}
         {c && (c.state !== 'closed' || c.consecutiveFailures > 0 || c.consecutiveOpenings > 0) && (
           <Tooltip title={t('workbench.editors.live.status.resetCircuitTooltip')}>
             <Button size="small" icon={<RollbackIcon />} onClick={onResetCircuit}>

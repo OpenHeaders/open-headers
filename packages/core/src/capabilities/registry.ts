@@ -1121,6 +1121,18 @@ export interface Capabilities {
   workflowSessionAuthoring?: () => boolean;
 
   /**
+   * Declares that this surface's host stops a workflow run a person
+   * started (the workflow runs plan, Decisions log, S45): it answers
+   * `stopLiveWorkflowRun`, cuts the step in flight and writes nothing.
+   * Registered by the desktop app; a host that does not yet stop a run
+   * leaves it absent. Where it is present a workflow's Run reads Stop
+   * while a run by hand goes, in the workflow's tab and on its row of
+   * Workflow Status; where it is absent Run stays as it is. Presence is
+   * the whole signal.
+   */
+  workflowRunStop?: () => boolean;
+
+  /**
    * Declares that this surface's own page runs a workflow that holds a
    * session (the workflow runs plan, Laws — "The run lives with its
    * session"): the page's engine stores are empty, so the workbench

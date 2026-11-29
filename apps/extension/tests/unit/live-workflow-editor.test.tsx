@@ -2286,6 +2286,36 @@ describe('LiveWorkflowEditor — a run in the view', () => {
     expect(refreshNowMock).toHaveBeenCalledWith('wftestfxt', null, expect.stringMatching(/.+/));
   });
 
+  it('where the host stops a run, Run reads Stop from its press to its answer, and a stopped run raises no toast', async () => {
+    registerCapability('workflowRunStop', () => true);
+    try {
+      let answer: (value: { success: boolean }) => void = () => undefined;
+      refreshNowMock.mockImplementationOnce(
+        () =>
+          new Promise<{ success: boolean }>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      renderEditor();
+      // Each face's word holds the other's width, so the button keeps one.
+      expect(runButton().querySelector('.oh-wf-held-label')?.getAttribute('data-other')).toBe('Stop');
+      fireEvent.click(runButton());
+
+      const stop = await screen.findByTestId('wf-stop');
+      expect(stop.textContent).toBe('Stop');
+      expect(stop.querySelector('.oh-wf-held-label')?.getAttribute('data-other')).toBe('Run');
+      expect(screen.queryByTestId('wf-run')).toBeNull();
+
+      const stopped = { success: false, stopped: true };
+      await act(async () => answer(stopped));
+      expect(runButton()).toHaveProperty('disabled', false);
+      expect(screen.queryByTestId('wf-stop')).toBeNull();
+      expect(screen.queryByText(/Run passed|Run failed/)).toBeNull();
+    } finally {
+      unregisterCapability('workflowRunStop');
+    }
+  });
+
   it('a workflow that needs a newer version shows which steps cannot run', () => {
     workflowState = needsUpdateFixture;
     renderEditor();

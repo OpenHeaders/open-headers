@@ -364,6 +364,7 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownRun': 'Se afișează rularea de la {when}',
   'workbench.editors.live.history.backToLatest': 'Înapoi la cea mai recentă',
   'workbench.editors.live.workflow.run': 'Rulare',
+  'workbench.editors.live.workflow.stop': 'Oprire',
   'workbench.editors.live.workflow.runUnavailable': 'Fluxurile de lucru nu rulează într-o copie publică.',
   'workbench.editors.live.workflow.saveToRun': 'Salvați fluxul de lucru pentru a-l rula.',
   'workbench.editors.live.workflow.statusRunning': 'În curs, {done} din {total} gata',

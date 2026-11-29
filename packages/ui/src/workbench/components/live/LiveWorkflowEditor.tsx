@@ -101,7 +101,9 @@ import { firstStepWithNothingPicked } from './step-action';
 import type { StepRequestOpeners } from './step-facts';
 import { useArrangedDraft } from './use-arranged-draft';
 import { keepNodePlaces, useKeptNodePlaces } from './use-kept-node-places';
+import { useRunByHand } from './use-run-by-hand';
 import { useShownWorkflowRun } from './use-workflow-run';
+import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
 import WorkflowView from './WorkflowView';
 
 const { Text, Title } = Typography;
@@ -151,12 +153,15 @@ const draftFromWorkflow = draftFromWorkflowCore;
 
 // ── The header's Run (both modes) ──────────────────────────────────
 
-const RunButton: React.FC<{ disabled: boolean; running?: boolean; onRun?: () => void }> = ({
+/** `stopWord`: the word of the Stop this Run turns into, where the host stops a run — the button holds its width. */
+const RunButton: React.FC<{ disabled: boolean; running?: boolean; onRun?: () => void; stopWord?: string }> = ({
   disabled,
   running = false,
   onRun,
+  stopWord,
 }) => {
   const t = useT();
+  const word = t('workbench.editors.live.workflow.run');
   return (
     <Button
       size="small"
@@ -166,7 +171,7 @@ const RunButton: React.FC<{ disabled: boolean; running?: boolean; onRun?: () => 
       disabled={disabled}
       onClick={onRun}
     >
-      {t('workbench.editors.live.workflow.run')}
+      {stopWord === undefined ? word : <span {...heldLabel('run', stopWord)}>{word}</span>}
     </Button>
   );
 };
@@ -256,7 +261,9 @@ const EditMode: React.FC<EditProps> = ({
   } = useArrangedDraft<Draft | null>(() => (workflow ? draftFromWorkflow(workflow, variables) : null));
   useKeptNodePlaces(editingWorkspaceId, workflowUid, places, placesRead);
 
-  const [refreshing, setRefreshing] = useState(false);
+  // The run by hand the header starts and stops: the one going in the active environment.
+  const byHand = useRunByHand(editingWorkspaceId, workflowUid, activeEnvironmentId ?? null);
+  const pressRun = byHand.press;
   // The step the view's panel shows, by uid so a rename keeps it.
   // Ephemeral UI state — never persisted, never on the draft, so it
   // can't move `isDirty` by construction.
@@ -476,16 +483,14 @@ const EditMode: React.FC<EditProps> = ({
 
   const handleRefreshNow = useCallback(async () => {
     if (!workflow) return;
-    setRefreshing(true);
-    const resp = await refreshNow(workflow.uid, activeEnvironmentId, generateUid());
-    setRefreshing(false);
+    const resp = await pressRun((runId) => refreshNow(workflow.uid, activeEnvironmentId, runId));
     // A run the person stopped neither passed nor failed: the header says it, no toast does.
     if (resp.success) {
       message.success(t('workbench.editors.live.workflow.runPassed'));
     } else if ('error' in resp) {
       message.error(t('workbench.editors.live.workflow.runFailed', { error: resp.error ?? 'unknown error' }));
     }
-  }, [workflow, refreshNow, activeEnvironmentId, message, t]);
+  }, [workflow, pressRun, refreshNow, activeEnvironmentId, message, t]);
 
   const run = useMemo(() => pickActiveRun(runs, activeEnvironmentId ?? null), [runs, activeEnvironmentId]);
   const level = classifyRun(run);
@@ -538,7 +543,21 @@ const EditMode: React.FC<EditProps> = ({
         onChange={(refresh) => editDraft({ ...draft, refresh })}
         readOnly={needsUpdate}
       />
-      <RunButton disabled={!canRun} running={refreshing} onRun={() => void handleRefreshNow()} />
+      {byHand.stoppableRunId !== null ? (
+        <WorkflowStopButton
+          testId="wf-stop"
+          disabled={byHand.stopping}
+          onStop={byHand.stop}
+          runWord={t('workbench.editors.live.workflow.run')}
+        />
+      ) : (
+        <RunButton
+          disabled={!canRun}
+          running={byHand.pressed}
+          onRun={() => void handleRefreshNow()}
+          stopWord={byHand.stopsHere ? t('workbench.editors.live.workflow.stop') : undefined}
+        />
+      )}
       {!runsHere ? <RunUnavailableInfo /> : sessionRunsElsewhere(workflow) && <SessionRunElsewhereInfo />}
     </>
   );

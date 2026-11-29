@@ -322,6 +322,7 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownRun': '{when} の実行を表示中',
   'workbench.editors.live.history.backToLatest': '最新に戻る',
   'workbench.editors.live.workflow.run': '実行',
+  'workbench.editors.live.workflow.stop': '停止',
   'workbench.editors.live.workflow.runUnavailable': 'ワークフローは公開コピーでは実行できません。',
   'workbench.editors.live.workflow.saveToRun': '実行するにはワークフローを保存してください。',
   'workbench.editors.live.workflow.statusRunning': '実行中、{total} 件中 {done} 件完了',

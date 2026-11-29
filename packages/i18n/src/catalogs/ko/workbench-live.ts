@@ -326,6 +326,7 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownRun': '{when} 실행을 표시 중',
   'workbench.editors.live.history.backToLatest': '최신 실행으로 돌아가기',
   'workbench.editors.live.workflow.run': '실행',
+  'workbench.editors.live.workflow.stop': '중지',
   'workbench.editors.live.workflow.runUnavailable': '워크플로는 공개 사본에서 실행되지 않습니다.',
   'workbench.editors.live.workflow.saveToRun': '실행하려면 워크플로를 저장하세요.',
   'workbench.editors.live.workflow.statusRunning': '실행 중, {total}개 중 {done}개 완료',

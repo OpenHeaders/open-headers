@@ -351,6 +351,7 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownRun': 'Se muestra la ejecución de {when}',
   'workbench.editors.live.history.backToLatest': 'Volver a la última',
   'workbench.editors.live.workflow.run': 'Ejecutar',
+  'workbench.editors.live.workflow.stop': 'Detener',
   'workbench.editors.live.workflow.runUnavailable': 'Los workflows no se ejecutan en una copia pública.',
   'workbench.editors.live.workflow.saveToRun': 'Guarda el workflow para ejecutarlo.',
   'workbench.editors.live.workflow.statusRunning': 'En ejecución, {done} de {total} terminados',
