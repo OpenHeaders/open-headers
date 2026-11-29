@@ -96,6 +96,8 @@ function makePlane(overrides: Partial<PackageSwitchRpcOptions> = {}) {
   const start = vi.fn<typeof startPackageSwitch>(async () => installer.start);
   const quit = vi.fn();
   const broadcast = vi.fn<(state: PackageSwitchState) => void>();
+  const showWindows = vi.fn();
+  const hideWindows = vi.fn(() => showWindows);
   const plane = createPackageSwitchRpc({
     install: makeInstall(),
     tempDir: TEMP,
@@ -104,6 +106,7 @@ function makePlane(overrides: Partial<PackageSwitchRpcOptions> = {}) {
     getChannel: () => 'beta',
     fetch: vi.fn(),
     broadcast,
+    hideWindows,
     log: { info: vi.fn(), warn: vi.fn() },
     seams: { readFacts, start, quit },
     ...overrides,
@@ -114,6 +117,8 @@ function makePlane(overrides: Partial<PackageSwitchRpcOptions> = {}) {
     start,
     quit,
     broadcast,
+    hideWindows,
+    showWindows,
     installer,
     setFacts: (next: Partial<PackageSwitchFacts>) => {
       facts = makeFacts(next);
@@ -264,11 +269,30 @@ describe('desktop packageSwitch rpc', () => {
       expect(await opening).toEqual(WORKING);
     });
 
+    it("takes the app's windows off the screen once the installer is started", async () => {
+      const { plane, start, hideWindows, showWindows } = makePlane();
+      await plane.dispatch(GET_STATE);
+      expect(hideWindows).not.toHaveBeenCalled();
+
+      await plane.dispatch(START);
+      expect(hideWindows).toHaveBeenCalledOnce();
+      expect(start.mock.invocationCallOrder[0]).toBeLessThan(hideWindows.mock.invocationCallOrder[0] ?? 0);
+      expect(showWindows).not.toHaveBeenCalled();
+    });
+
+    it('leaves the windows where they are when the switch may not begin', async () => {
+      const { plane, hideWindows, setFacts } = makePlane();
+      setFacts({ packageInstalled: true });
+      await plane.dispatch(START);
+      expect(hideWindows).not.toHaveBeenCalled();
+    });
+
     it('says a start Windows refused as a switch that stopped, and may start again', async () => {
-      const { plane, start, broadcast } = makePlane();
+      const { plane, start, broadcast, hideWindows } = makePlane();
       start.mockResolvedValueOnce({ started: false, reason: 'EPERM' });
       expect(await plane.dispatch(START)).toEqual(idle({ lastStop: { code: null } }));
       expect(broadcast).not.toHaveBeenCalled();
+      expect(hideWindows).not.toHaveBeenCalled();
 
       expect(await plane.dispatch(START)).toEqual(WORKING);
       expect(start).toHaveBeenCalledTimes(2);
@@ -300,6 +324,33 @@ describe('desktop packageSwitch rpc', () => {
       expect(await plane.dispatch(GET_STATE)).toEqual(idle({ lastStop: { code } }));
     });
 
+    it.each<[string, number | null]>([
+      ['the download did not finish', 21],
+      ['the person cancelled', 40],
+      ['a package is there already', 35],
+      ['the installer ended without a word', null],
+    ])('shows the windows again when %s, the stop already told', async (_case, code) => {
+      const { plane, broadcast, showWindows, installer } = makePlane();
+      await plane.dispatch(START);
+      installer.end({ outcome: 'stopped', code });
+      await settled();
+
+      expect(showWindows).toHaveBeenCalledOnce();
+      expect(broadcast.mock.invocationCallOrder[1]).toBeLessThan(showWindows.mock.invocationCallOrder[0] ?? 0);
+    });
+
+    it('shows the windows again when this PC cannot be read after the stop', async () => {
+      const { plane, readFacts, broadcast, showWindows, installer } = makePlane();
+      await plane.dispatch(START);
+      readFacts.mockRejectedValueOnce(new Error('EIO'));
+      installer.end({ outcome: 'stopped', code: 21 });
+      await settled();
+
+      expect(broadcast.mock.calls).toEqual([[WORKING]]);
+      expect(showWindows).toHaveBeenCalledOnce();
+      expect(await plane.dispatch(GET_STATE)).toEqual(idle({ lastStop: { code: 21 } }));
+    });
+
     it('says the package that is there already as the reason the read gives', async () => {
       const { plane, broadcast, installer, setFacts } = makePlane();
       await plane.dispatch(START);
@@ -313,7 +364,7 @@ describe('desktop packageSwitch rpc', () => {
     });
 
     it('starts again after a stop, and the new switch carries no earlier stop', async () => {
-      const { plane, start, installer } = makePlane();
+      const { plane, start, hideWindows, showWindows, installer } = makePlane();
       await plane.dispatch(START);
       installer.end({ outcome: 'stopped', code: 21 });
       await settled();
@@ -321,17 +372,20 @@ describe('desktop packageSwitch rpc', () => {
       const again = startedInstaller();
       start.mockResolvedValueOnce(again.start);
       expect(await plane.dispatch(START)).toEqual(WORKING);
+      expect(hideWindows).toHaveBeenCalledTimes(2);
       again.end({ outcome: 'stopped', code: 40 });
       await settled();
       expect(await plane.dispatch(GET_STATE)).toEqual(idle({ lastStop: { code: 40 } }));
+      expect(showWindows).toHaveBeenCalledTimes(2);
     });
 
     it('tells nothing more once the installer has the go: the app is quitting', async () => {
-      const { plane, readFacts, broadcast, installer } = makePlane();
+      const { plane, readFacts, broadcast, showWindows, installer } = makePlane();
       await plane.dispatch(START);
       installer.end({ outcome: 'handed-over' });
       await settled();
 
+      expect(showWindows).not.toHaveBeenCalled();
       expect(broadcast.mock.calls).toEqual([[WORKING]]);
       expect(await plane.dispatch(GET_STATE)).toEqual(WORKING);
       expect(await plane.dispatch(START)).toEqual(WORKING);

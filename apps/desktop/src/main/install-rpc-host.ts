@@ -107,7 +107,7 @@ import { relaunchApp } from './bootstrap/relaunch';
 import { broadcastToAllRenderers } from './bootstrap/renderer-broadcast';
 import { installUpdateMenuActions, updateMenusOnState } from './bootstrap/update-menus';
 import { installWindowChromeSubscription } from './bootstrap/window-chrome';
-import { getMainWindow } from './bootstrap/window-manager';
+import { getMainWindow, hideOpenWindows } from './bootstrap/window-manager';
 import { createCompanionRevealPeerRpc } from './companion-reveal-plane';
 import { buildDesktopDiagnosticsFacts, desktopDiagnosticsDeps } from './diagnostics-facts';
 import { createElectronUpdaterPort, updateCapability } from './electron-updater-port';
@@ -657,6 +657,7 @@ export async function installRpcHost(): Promise<void> {
     getChannel: () => updatePreferences.channel,
     fetch,
     broadcast: (state) => broadcastToAllRenderers('packageSwitchState', state),
+    hideWindows: hideOpenWindows,
     log: {
       info: (msg) => engineLogger.info(SCOPE, msg),
       warn: (msg) => engineLogger.warn(SCOPE, msg),

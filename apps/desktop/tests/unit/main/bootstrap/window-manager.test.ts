@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fake = await vi.hoisted(async () => {
   const { EventEmitter } = await import('node:events');
@@ -11,13 +11,33 @@ const fake = await vi.hoisted(async () => {
   }
 
   class FakeWindow extends EventEmitter {
+    static all: FakeWindow[] = [];
+    static focused: FakeWindow | null = null;
+    /** Every window shown, in the order it was. */
+    static shown: FakeWindow[] = [];
+    static getAllWindows(): FakeWindow[] {
+      return FakeWindow.all;
+    }
+    static getFocusedWindow(): FakeWindow | null {
+      return FakeWindow.focused;
+    }
+
     readonly webContents = new FakeWebContents(state.nextSurfaceId++);
     visible = false;
+    destroyed = false;
+    constructor() {
+      super();
+      FakeWindow.all.push(this);
+    }
     show(): void {
       this.visible = true;
+      FakeWindow.shown.push(this);
     }
     hide(): void {
       this.visible = false;
+    }
+    isVisible(): boolean {
+      return this.visible;
     }
     focus(): void {}
     maximize(): void {}
@@ -27,7 +47,7 @@ const fake = await vi.hoisted(async () => {
       return false;
     }
     isDestroyed(): boolean {
-      return false;
+      return this.destroyed;
     }
     loadURL(): Promise<void> {
       return Promise.resolve();
@@ -60,14 +80,35 @@ vi.mock('@/main/bootstrap/window-chrome', () => ({
 }));
 vi.mock('@/main/bootstrap/window-state', () => ({ attachWindowStateTracking() {}, loadWindowState: () => null }));
 vi.mock('@/main/bootstrap/window-supervisor', () => ({ attachWindowSupervisor() {} }));
-vi.mock('@/main/bootstrap/windows-foreground', () => ({ forceForegroundWindow() {} }));
+vi.mock('@/main/bootstrap/windows-foreground', () => ({ forceForegroundWindow: vi.fn() }));
 
-/** A fresh window manager and the viewers it writes to — both hold module state. */
+const realPlatform = process.platform;
+
+function setPlatform(platform: NodeJS.Platform): void {
+  Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+}
+
+/** A fresh window manager and what it writes to — all hold module state. */
 async function loadWindowManager() {
   vi.resetModules();
+  fake.FakeWindow.all = [];
+  fake.FakeWindow.focused = null;
+  fake.FakeWindow.shown = [];
   const manager = await import('@/main/bootstrap/window-manager');
   const { surfaceViewers } = await import('@/main/lifeline/surface-viewers');
-  return { manager, surfaceViewers };
+  const { sendToRendererWindow } = await import('@/main/bootstrap/renderer-broadcast');
+  const { forceForegroundWindow } = await import('@/main/bootstrap/windows-foreground');
+  // The stand-ins outlive a module reset, and so do their calls.
+  vi.mocked(sendToRendererWindow).mockClear();
+  vi.mocked(forceForegroundWindow).mockClear();
+  return { manager, surfaceViewers, sendToRendererWindow, forceForegroundWindow };
+}
+
+/** A second window, on screen as it is once its page has painted. */
+function openChildWindow(manager: Awaited<ReturnType<typeof loadWindowManager>>['manager']): FakeWindow {
+  const child = fakeOf(manager.createChildWindow());
+  child.emit('ready-to-show');
+  return child;
 }
 
 type FakeWindow = InstanceType<typeof fake.FakeWindow>;
@@ -149,5 +190,120 @@ describe('window manager — the window as a viewer', () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
     expect(released).toBe(true);
+  });
+});
+
+describe("window manager — the windows off the screen for another program's window", () => {
+  beforeEach(() => {
+    fake.state.launchHidden = false;
+    fake.state.quitting = false;
+  });
+
+  afterEach(() => {
+    setPlatform(realPlatform);
+  });
+
+  it('takes every window on screen off it, and the primary stops counting as a viewer', async () => {
+    const { manager, surfaceViewers } = await loadWindowManager();
+    const primary = fakeOf(manager.createMainWindow());
+    const child = openChildWindow(manager);
+
+    manager.hideOpenWindows();
+
+    expect(primary.visible).toBe(false);
+    expect(child.visible).toBe(false);
+    expect(surfaceViewers.isViewer(primary.webContents.id)).toBe(false);
+  });
+
+  it('tells no renderer the app closed: the person closed nothing', async () => {
+    const { manager, sendToRendererWindow } = await loadWindowManager();
+    manager.createMainWindow();
+
+    manager.hideOpenWindows()();
+
+    expect(sendToRendererWindow).not.toHaveBeenCalled();
+  });
+
+  it('shows again the windows it took, the primary a viewer again', async () => {
+    const { manager, surfaceViewers } = await loadWindowManager();
+    const primary = fakeOf(manager.createMainWindow());
+    const child = openChildWindow(manager);
+
+    manager.hideOpenWindows()();
+
+    expect(primary.visible).toBe(true);
+    expect(child.visible).toBe(true);
+    expect(surfaceViewers.isViewer(primary.webContents.id)).toBe(true);
+  });
+
+  it('shows the window the person was in last, and so in front', async () => {
+    const { manager } = await loadWindowManager();
+    const primary = fakeOf(manager.createMainWindow());
+    const child = openChildWindow(manager);
+    fake.FakeWindow.focused = primary;
+    const showAgain = manager.hideOpenWindows();
+    fake.FakeWindow.shown = [];
+
+    showAgain();
+
+    expect(fake.FakeWindow.shown).toEqual([child, primary]);
+  });
+
+  it('leaves a window that was closed to the tray where it is', async () => {
+    const { manager, surfaceViewers } = await loadWindowManager();
+    const primary = fakeOf(manager.createMainWindow());
+    const child = openChildWindow(manager);
+    closeButton(primary);
+
+    manager.hideOpenWindows()();
+
+    expect(child.visible).toBe(true);
+    expect(primary.visible).toBe(false);
+    expect(surfaceViewers.isViewer(primary.webContents.id)).toBe(false);
+  });
+
+  it('passes by a window that was destroyed meanwhile', async () => {
+    const { manager } = await loadWindowManager();
+    const primary = fakeOf(manager.createMainWindow());
+    const child = openChildWindow(manager);
+    const showAgain = manager.hideOpenWindows();
+    child.destroyed = true;
+
+    showAgain();
+
+    expect(primary.visible).toBe(true);
+    expect(child.visible).toBe(false);
+  });
+
+  it('shows nothing once the app is quitting', async () => {
+    const { manager } = await loadWindowManager();
+    const primary = fakeOf(manager.createMainWindow());
+    const showAgain = manager.hideOpenWindows();
+    fake.state.quitting = true;
+
+    showAgain();
+
+    expect(primary.visible).toBe(false);
+  });
+
+  it('asks Windows for the foreground when the windows return', async () => {
+    setPlatform('win32');
+    const { manager, forceForegroundWindow } = await loadWindowManager();
+    manager.createMainWindow();
+    vi.mocked(forceForegroundWindow).mockClear();
+
+    manager.hideOpenWindows()();
+
+    expect(forceForegroundWindow).toHaveBeenCalledExactlyOnceWith(process.pid);
+  });
+
+  it('asks no other system for it', async () => {
+    setPlatform('darwin');
+    const { manager, forceForegroundWindow } = await loadWindowManager();
+    manager.createMainWindow();
+
+    manager.hideOpenWindows()();
+
+    expect(forceForegroundWindow).not.toHaveBeenCalled();
   });
 });

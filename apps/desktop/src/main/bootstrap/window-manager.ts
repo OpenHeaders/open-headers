@@ -176,6 +176,34 @@ export function showMainWindow(): void {
 }
 
 /**
+ * Takes every window the app has on screen off it, for a stretch in
+ * which another program's window has the person, and answers with the
+ * way back: the windows it took are shown again, the one the person was
+ * in last and so in front. Not a close to the tray — the person closed
+ * nothing, so no renderer is told the app closed.
+ */
+export function hideOpenWindows(): () => void {
+  const front = BrowserWindow.getFocusedWindow();
+  const taken = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && win.isVisible());
+  for (const win of taken) {
+    win.hide();
+    if (win === mainWindow) surfaceViewers.set(win.webContents.id, false);
+  }
+  const frontLast = [...taken].sort((a, b) => Number(a === front) - Number(b === front));
+  return () => {
+    if (isQuitting()) return;
+    for (const win of frontLast) {
+      if (win.isDestroyed()) continue;
+      if (win === mainWindow) showMainWindow();
+      else win.show();
+    }
+    // Another program had the foreground meanwhile, and Windows grants
+    // a plain focus only to the program that has it.
+    if (process.platform === 'win32') forceForegroundWindow(process.pid);
+  };
+}
+
+/**
  * Open an additional window. Unlike the tray-resident primary, child
  * windows are destroyable on close, skip the launch-hidden gate, and
  * don't participate in window-state persistence (their bounds reset on

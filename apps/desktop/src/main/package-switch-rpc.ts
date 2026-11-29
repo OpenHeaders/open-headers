@@ -10,6 +10,10 @@
  * reads again with Windows asked too, here, where the page's own answer
  * is never trusted. One switch at a time.
  *
+ * While the installer works its window has the person: the app's own
+ * windows leave the screen once it is started, and a switch that stops
+ * brings them back with the stop already on the page.
+ *
  * An install that is not the classic one answers nothing here: no other
  * install gains a channel.
  */
@@ -35,6 +39,8 @@ export interface PackageSwitchRpcOptions {
   readonly fetch: typeof fetch;
   /** Hands the state to every open window. */
   readonly broadcast: (state: PackageSwitchState) => void;
+  /** Takes the app's windows off the screen; what it answers shows them again. */
+  readonly hideWindows: () => () => void;
   readonly log: { info(message: string): void; warn(message: string): void };
   /** Test seams; default to the app's own readers, start and quit. */
   readonly seams?: {
@@ -62,6 +68,7 @@ export function createPackageSwitchRpc(options: PackageSwitchRpcOptions): Packag
   const quit = options.seams?.quit ?? (() => requestQuit({ reason: 'package-switch' }));
   let working = false;
   let lastStop: { readonly code: number | null } | null = null;
+  let showWindows: (() => void) | null = null;
 
   async function judge(askWindows: boolean): Promise<Judged> {
     const channel = options.getChannel();
@@ -93,7 +100,14 @@ export function createPackageSwitchRpc(options: PackageSwitchRpcOptions): Packag
     if (end.outcome === 'handed-over') return;
     lastStop = { code: end.code };
     working = false;
-    options.broadcast(idle(await judge(false)));
+    try {
+      options.broadcast(idle(await judge(false)));
+    } finally {
+      // After the telling, so the stop is on the page when it is seen;
+      // and whatever the read said, so no stop leaves the app off screen.
+      showWindows?.();
+      showWindows = null;
+    }
   }
 
   async function start(): Promise<PackageSwitchState> {
@@ -123,6 +137,7 @@ export function createPackageSwitchRpc(options: PackageSwitchRpcOptions): Packag
         return idle(judged);
       }
       lastStop = null;
+      showWindows = options.hideWindows();
       void started.ended.then(stopped).catch((error: unknown) => {
         options.log.warn(`the switch's end could not be told: ${error instanceof Error ? error.message : error}`);
       });
