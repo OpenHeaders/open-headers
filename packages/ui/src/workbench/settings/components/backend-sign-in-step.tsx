@@ -38,7 +38,7 @@
  */
 
 import { getCapability, hasCapability, type ServerSignInApi } from '@openheaders/core/capabilities';
-import { wsUrlToHttpOrigin } from '@openheaders/core/identity';
+import { metaReadPayload, wsUrlToHttpOrigin } from '@openheaders/core/identity';
 import type { MessageKey } from '@openheaders/i18n';
 import { Alert, Button, Typography, theme } from 'antd';
 import type React from 'react';
@@ -129,7 +129,7 @@ const BackendSignInStep: React.FC<BackendSignInStepProps> = ({ verdict, probing,
     const api = getCapability('serverSignIn')?.();
     if (!api) return;
     let cancelled = false;
-    void resolveGateMode((path) => api.fetchMeta({ url, path })).then((mode) => {
+    void resolveGateMode((path) => api.fetchMeta({ url, path }).then(metaReadPayload)).then((mode) => {
       if (!cancelled) setGate(mode);
     });
     return () => {

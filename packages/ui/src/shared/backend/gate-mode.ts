@@ -67,19 +67,23 @@ export function parsePasswordMeta(payload: unknown): { enabled: boolean } {
 }
 
 /**
- * Ask the three meta routes at once. Their answers are consistent by
- * contract — an IdP-fronted server is never unclaimed, an unclaimed one
- * holds no password — so a single round trip decides, and the order
- * below is precedence, not dependence: sso → setup → password →
- * no-login (exactly the server's own resolver).
+ * The three answers' precedence — sso → setup → password → no-login,
+ * exactly the server's own resolver. Their answers are consistent by
+ * contract (an IdP-fronted server is never unclaimed, an unclaimed one
+ * holds no password), so the order is precedence, not dependence.
  */
+export function gateModeOf(oidc: OidcMeta, setup: SetupMeta, password: { readonly enabled: boolean }): GateMode {
+  if (oidc.enabled) return { kind: 'sso', provider: oidc.provider ?? 'SSO' };
+  if (setup.unclaimed) return { kind: 'setup', requiresCode: setup.requiresCode };
+  return password.enabled ? { kind: 'password' } : { kind: 'no-login' };
+}
+
+/** Ask the three meta routes at once — a single round trip decides. */
 export async function resolveGateMode(fetchJson: MetaJsonFetch): Promise<GateMode> {
   const [oidc, setup, password] = await Promise.all([
     fetchJson(OIDC_META_PATH).then(parseOidcMeta),
     fetchJson(SETUP_META_PATH).then(parseSetupMeta),
     fetchJson(PASSWORD_META_PATH).then(parsePasswordMeta),
   ]);
-  if (oidc.enabled) return { kind: 'sso', provider: oidc.provider ?? 'SSO' };
-  if (setup.unclaimed) return { kind: 'setup', requiresCode: setup.requiresCode };
-  return password.enabled ? { kind: 'password' } : { kind: 'no-login' };
+  return gateModeOf(oidc, setup, password);
 }

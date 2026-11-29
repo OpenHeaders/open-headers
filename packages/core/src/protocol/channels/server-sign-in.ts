@@ -13,6 +13,7 @@
  */
 
 import type {
+  ServerMetaRead,
   ServerSignInPollInput,
   ServerSignInPollResult,
   ServerSignInSignOutInput,
@@ -29,6 +30,6 @@ export interface ServerSignInRpc {
   'oh.serverSignIn.cancel': { req: ServerSignInPollInput; res: { ok: true } };
   /** RFC 7009 revocation of the presented credential. */
   'oh.serverSignIn.signOut': { req: ServerSignInSignOutInput; res: { ok: boolean } };
-  /** A JSON-only GET of `path` on the back-end's HTTP origin — the gate resolver's seam. */
-  'oh.serverSignIn.meta': { req: { url: string; path: string }; res: { payload: unknown | null } };
+  /** A GET of `path` on the back-end's HTTP origin, and what came back — the gate resolver's and the address check's seam. */
+  'oh.serverSignIn.meta': { req: { url: string; path: string }; res: ServerMetaRead };
 }

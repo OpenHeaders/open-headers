@@ -176,6 +176,18 @@ export interface ServerSignInSignOutInput {
   readonly token: string;
 }
 
+/**
+ * What a GET of a meta route came back with. `json` is a JSON 2xx — the
+ * only answer a parser reads. `other` is any other HTTP answer, with
+ * its status: a page, a refusal, another product at the address. `none`
+ * is no HTTP answer at all — a dead socket, a name that does not
+ * resolve, the abort.
+ */
+export type ServerMetaRead =
+  | { readonly answer: 'json'; readonly payload: unknown }
+  | { readonly answer: 'other'; readonly status: number }
+  | { readonly answer: 'none' };
+
 export interface ServerSignInApi {
   start(input: ServerSignInStartInput): Promise<ServerSignInStartResult>;
   poll(input: ServerSignInPollInput): Promise<ServerSignInPollResult>;
@@ -184,12 +196,13 @@ export interface ServerSignInApi {
   /** RFC 7009 revocation of the presented credential; `ok` false when the server did not take it. */
   signOut(input: ServerSignInSignOutInput): Promise<{ readonly ok: boolean }>;
   /**
-   * A JSON-only GET of `path` on the back-end's HTTP origin — the seam
-   * the shared gate resolver reads the three meta routes through. Null
-   * for anything that is not a JSON 2xx, which every parser fails
-   * towards the safe reading.
+   * A GET of `path` on the back-end's HTTP origin — the seam the shared
+   * gate resolver and the address check read the three meta routes
+   * through. Only a JSON 2xx carries a payload; the gate's parsers fail
+   * every other answer towards the safe reading, and the check tells an
+   * address that answered something else from one that answered nothing.
    */
-  fetchMeta(input: { readonly url: string; readonly path: string }): Promise<unknown | null>;
+  fetchMeta(input: { readonly url: string; readonly path: string }): Promise<ServerMetaRead>;
 }
 
 /**

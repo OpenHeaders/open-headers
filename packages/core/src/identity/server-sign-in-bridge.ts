@@ -16,6 +16,6 @@ export function createBridgedServerSignIn(): ServerSignInApi {
     poll: (input) => hostBridge.call('oh.serverSignIn.poll', input),
     cancel: (input) => hostBridge.call('oh.serverSignIn.cancel', input).then(() => undefined),
     signOut: (input) => hostBridge.call('oh.serverSignIn.signOut', input),
-    fetchMeta: (input) => hostBridge.call('oh.serverSignIn.meta', input).then((resp) => resp.payload),
+    fetchMeta: (input) => hostBridge.call('oh.serverSignIn.meta', input),
   };
 }

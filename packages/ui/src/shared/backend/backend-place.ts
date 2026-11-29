@@ -12,7 +12,7 @@
  * place.
  */
 
-import { type ProvidingBackendKind, providingBackendKind } from '@openheaders/core/identity';
+import { type ProvidingBackendKind, providingBackendKind, wsUrlToHttpOrigin } from '@openheaders/core/identity';
 import type { BackendConnection } from '@openheaders/core/types';
 import { type Host, viewerHostKind } from '../host-vocabulary';
 
@@ -40,6 +40,22 @@ export function urlHost(url: string): string {
   try {
     const parsed = new URL(url);
     return parsed.hostname.length > 0 ? parsed.hostname : url;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * A stored address as a person reads it — the tertiary line under the
+ * place. A server's is the address of its page (`https://…`, `http://…`),
+ * what its administrator hands out and a browser opens; the desktop
+ * app's is its `host:port`, which has no page. Storage keeps the
+ * canonical socket URL; the raw string shows when it does not parse.
+ */
+export function backendAddressText(kind: ProvidingBackendKind, url: string): string {
+  if (kind === 'server') return wsUrlToHttpOrigin(url) ?? url;
+  try {
+    return new URL(url).host || url;
   } catch {
     return url;
   }

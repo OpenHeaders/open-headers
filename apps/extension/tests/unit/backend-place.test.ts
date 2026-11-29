@@ -5,7 +5,7 @@
  * desktop app carries no name, it IS this computer.
  */
 
-import { backendPlace, desktopAppRecord, urlHost } from '@openheaders/ui/shared/backend';
+import { backendAddressText, backendPlace, desktopAppRecord, urlHost } from '@openheaders/ui/shared/backend';
 import { describe, expect, it } from 'vitest';
 
 describe('backendPlace', () => {
@@ -76,5 +76,24 @@ describe('backendPlace', () => {
   it("a backend present by construction — the web tab's serving daemon — is the server its group names", () => {
     expect(backendPlace('web', null, ['Acme'])).toEqual({ kind: 'server', name: 'Acme' });
     expect(backendPlace('web', null, [])).toEqual({ kind: 'server', name: null });
+  });
+});
+
+describe('backendAddressText', () => {
+  it("a server's stored address reads as the address of its page", () => {
+    expect(backendAddressText('server', 'wss://acme.openheaders.io')).toBe('https://acme.openheaders.io');
+    expect(backendAddressText('server', 'wss://acme.openheaders.io:8443')).toBe('https://acme.openheaders.io:8443');
+    expect(backendAddressText('server', 'ws://192.168.1.20:8137')).toBe('http://192.168.1.20:8137');
+    expect(backendAddressText('server', 'ws://127.0.0.1:19337')).toBe('http://127.0.0.1:19337');
+  });
+
+  it("the desktop app's reads as its host and port", () => {
+    expect(backendAddressText('desktop-app', 'ws://127.0.0.1:8137')).toBe('127.0.0.1:8137');
+    expect(backendAddressText('desktop-app', 'ws://localhost:8137')).toBe('localhost:8137');
+  });
+
+  it('an address that does not parse shows as stored', () => {
+    expect(backendAddressText('server', 'ws://')).toBe('ws://');
+    expect(backendAddressText('desktop-app', 'not a url')).toBe('not a url');
   });
 });

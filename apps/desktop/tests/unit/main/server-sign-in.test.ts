@@ -16,7 +16,7 @@ function makeRig(overrides: Partial<ServerSignInApi> = {}) {
     poll: vi.fn(async () => ({ status: 'pending' as const, retryAfterMs: 1000 })),
     cancel: vi.fn(async () => undefined),
     signOut: vi.fn(async () => ({ ok: true })),
-    fetchMeta: vi.fn(async () => ({ enabled: true })),
+    fetchMeta: vi.fn(async () => ({ answer: 'json' as const, payload: { enabled: true } })),
     ...overrides,
   };
   const plane = createServerSignInRpc({
@@ -69,11 +69,11 @@ describe('desktop serverSignIn rpc', () => {
     expect(client.signOut).toHaveBeenCalledWith({ url: 'ws://10.0.0.5:8137', token: 'oh_s' });
   });
 
-  it('reads the gate meta through the client and wraps the payload', async () => {
+  it('reads the gate meta through the client and answers what came back', async () => {
     const { plane, client } = makeRig();
     expect(
       await plane.dispatch('oh.serverSignIn.meta', { url: 'ws://10.0.0.5:8137', path: '/auth/password/meta' }),
-    ).toEqual({ payload: { enabled: true } });
+    ).toEqual({ answer: 'json', payload: { enabled: true } });
     expect(client.fetchMeta).toHaveBeenCalledWith({ url: 'ws://10.0.0.5:8137', path: '/auth/password/meta' });
   });
 });

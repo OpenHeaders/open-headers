@@ -1,5 +1,12 @@
+export type {
+  AddressCheck,
+  AddressCheckInput,
+  LiveConnectionRefusal,
+  ServerSignInMethod,
+} from './address-check';
+export { checkBackendAddress, liveConnectionRefusal } from './address-check';
 export type { BackendPlace } from './backend-place';
-export { backendPlace, desktopAppRecord, urlHost } from './backend-place';
+export { backendAddressText, backendPlace, desktopAppRecord, urlHost } from './backend-place';
 export {
   ensureBackendsHydrated,
   primaryBackendUrl,
@@ -9,6 +16,7 @@ export {
 } from './backend-registry';
 export type { GateMode, MetaJsonFetch, OidcMeta, SetupMeta } from './gate-mode';
 export {
+  gateModeOf,
   OIDC_META_PATH,
   PASSWORD_META_PATH,
   parseOidcMeta,

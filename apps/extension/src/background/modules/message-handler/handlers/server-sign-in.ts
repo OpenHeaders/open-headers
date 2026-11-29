@@ -75,10 +75,7 @@ export function createServerSignInHandlers(getClient: () => ServerSignInApi): Ha
     'oh.serverSignIn.meta': ({ message, respond }) => {
       getClient()
         .fetchMeta({ url: str(message.url), path: str(message.path) })
-        .then(
-          (payload) => respond({ payload }),
-          () => respond({ payload: null }),
-        );
+        .then(respond, () => respond({ answer: 'none' }));
       return true;
     },
   };

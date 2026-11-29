@@ -36,7 +36,7 @@ function makeClient(): ServerSignInApi & { [K in keyof ServerSignInApi]: ReturnT
     poll: vi.fn(async () => ({ status: 'pending' as const, retryAfterMs: 1000 })),
     cancel: vi.fn(async () => undefined),
     signOut: vi.fn(async () => ({ ok: true })),
-    fetchMeta: vi.fn(async () => ({ enabled: true })),
+    fetchMeta: vi.fn(async () => ({ answer: 'json' as const, payload: { enabled: true } })),
   };
 }
 
@@ -90,6 +90,7 @@ describe('the serverSignIn channels', () => {
     expect(
       await invoke(handlers, 'oh.serverSignIn.meta', { url: 'ws://10.0.0.5:8137', path: '/auth/oidc/meta' }),
     ).toEqual({
+      answer: 'json',
       payload: { enabled: true },
     });
     expect(client.fetchMeta).toHaveBeenCalledWith({ url: 'ws://10.0.0.5:8137', path: '/auth/oidc/meta' });
@@ -103,7 +104,7 @@ describe('the serverSignIn channels', () => {
     const handlers = createServerSignInHandlers(() => client);
     expect(await invoke(handlers, 'oh.serverSignIn.start', { url: 'x' })).toEqual({ ok: false, reason: 'error' });
     expect(await invoke(handlers, 'oh.serverSignIn.poll', { handle: 'h' })).toEqual({ status: 'offline' });
-    expect(await invoke(handlers, 'oh.serverSignIn.meta', { url: 'x', path: '/p' })).toEqual({ payload: null });
+    expect(await invoke(handlers, 'oh.serverSignIn.meta', { url: 'x', path: '/p' })).toEqual({ answer: 'none' });
   });
 });
 

@@ -53,7 +53,7 @@ export function createServerSignInRpc(options: ServerSignInRpcOptions): ServerSi
         case 'oh.serverSignIn.signOut':
           return client.signOut({ url: str(message.url), token: str(message.token) });
         case 'oh.serverSignIn.meta':
-          return client.fetchMeta({ url: str(message.url), path: str(message.path) }).then((payload) => ({ payload }));
+          return client.fetchMeta({ url: str(message.url), path: str(message.path) });
         default:
           return undefined;
       }

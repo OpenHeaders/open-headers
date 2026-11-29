@@ -12,6 +12,7 @@ export type {
   PairWithCodeInput,
   PairWithCodeResult,
   RequestRuntimeKind,
+  ServerMetaRead,
   ServerSignInApi,
   ServerSignInPollInput,
   ServerSignInPollResult,

@@ -18,6 +18,8 @@ import {
   type AuthorizationUserAgent,
   createServerSignInClient,
   fetchJsonDocument,
+  metaReadPayload,
+  readJsonDocument,
   wsUrlToHttpOrigin,
 } from '../../src/identity';
 
@@ -550,8 +552,8 @@ describe('signOut', () => {
   });
 });
 
-describe('fetchMeta / fetchJsonDocument', () => {
-  it('reads a JSON 2xx at the path on the back-end origin and nulls everything else', async () => {
+describe('fetchMeta / readJsonDocument / fetchJsonDocument', () => {
+  it('reads a JSON 2xx at the path on the back-end origin and says what any other answer was', async () => {
     const answers: Record<string, Response> = {
       'http://10.0.0.5:8137/auth/oidc/meta': json({ enabled: true, provider: 'Okta' }),
       'http://10.0.0.5:8137/auth/setup/meta': html(200),
@@ -559,23 +561,39 @@ describe('fetchMeta / fetchJsonDocument', () => {
     };
     const fetchFn = vi.fn(async (url: string) => answers[url] ?? html(404));
     const api = createServerSignInClient({ client: 'extension', fetch: fetchFn as unknown as typeof fetch });
-    expect(await api.fetchMeta({ url: URL_WS, path: '/auth/oidc/meta' })).toEqual({ enabled: true, provider: 'Okta' });
-    expect(await api.fetchMeta({ url: URL_WS, path: '/auth/setup/meta' })).toBeNull();
-    expect(await api.fetchMeta({ url: URL_WS, path: '/auth/password/meta' })).toBeNull();
-    expect(await api.fetchMeta({ url: URL_WS, path: '/nothing' })).toBeNull();
+    expect(await api.fetchMeta({ url: URL_WS, path: '/auth/oidc/meta' })).toEqual({
+      answer: 'json',
+      payload: { enabled: true, provider: 'Okta' },
+    });
+    expect(await api.fetchMeta({ url: URL_WS, path: '/auth/setup/meta' })).toEqual({ answer: 'other', status: 200 });
+    expect(await api.fetchMeta({ url: URL_WS, path: '/auth/password/meta' })).toEqual({ answer: 'other', status: 403 });
+    expect(await api.fetchMeta({ url: URL_WS, path: '/nothing' })).toEqual({ answer: 'other', status: 404 });
     const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(init.headers).toMatchObject({ Accept: 'application/json' });
   });
 
-  it('nulls a dead socket and a non-ws back-end URL', async () => {
-    expect(
-      await fetchJsonDocument('http://10.0.0.5:8137/auth/oidc/meta', (async () => {
-        throw new Error('offline');
-      }) as typeof fetch),
-    ).toBeNull();
+  it('reads a dead socket and a non-ws back-end URL as no answer', async () => {
+    const dead = (async () => {
+      throw new Error('offline');
+    }) as typeof fetch;
+    expect(await readJsonDocument('http://10.0.0.5:8137/auth/oidc/meta', dead)).toEqual({ answer: 'none' });
+    expect(await fetchJsonDocument('http://10.0.0.5:8137/auth/oidc/meta', dead)).toBeNull();
     const fetchFn = vi.fn();
     const api = createServerSignInClient({ client: 'extension', fetch: fetchFn as unknown as typeof fetch });
-    expect(await api.fetchMeta({ url: 'http://10.0.0.5:8137', path: '/auth/oidc/meta' })).toBeNull();
+    expect(await api.fetchMeta({ url: 'http://10.0.0.5:8137', path: '/auth/oidc/meta' })).toEqual({ answer: 'none' });
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('a 2xx that says JSON and is not reads as another answer, and only JSON carries a payload', async () => {
+    const broken = (async () =>
+      new Response('<!doctype html>', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })) as typeof fetch;
+    const read = await readJsonDocument('http://10.0.0.5:8137/auth/setup/meta', broken);
+    expect(read).toEqual({ answer: 'other', status: 200 });
+    expect(metaReadPayload(read)).toBeNull();
+    expect(metaReadPayload({ answer: 'none' })).toBeNull();
+    expect(metaReadPayload({ answer: 'json', payload: { unclaimed: false } })).toEqual({ unclaimed: false });
   });
 });

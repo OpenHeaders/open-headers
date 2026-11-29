@@ -32,6 +32,7 @@
  */
 
 import type {
+  ServerMetaRead,
   ServerSignInApi,
   ServerSignInPollResult,
   ServerSignInSignOutInput,
@@ -86,6 +87,42 @@ function isJson(response: Response): boolean {
 }
 
 /**
+ * GET a JSON document with a short abort, and say what came back: the
+ * JSON of a 2xx, some other HTTP answer, or no answer at all.
+ */
+export async function readJsonDocument(
+  url: string,
+  fetchFn: typeof fetch = fetch,
+  timeoutMs: number = META_TIMEOUT_MS,
+): Promise<ServerMetaRead> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  try {
+    response = await fetchFn(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+  } catch {
+    return { answer: 'none' };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+  if (!response.ok || !isJson(response)) return { answer: 'other', status: response.status };
+  try {
+    return { answer: 'json', payload: (await response.json()) as unknown };
+  } catch {
+    return { answer: 'other', status: response.status };
+  }
+}
+
+/** The JSON a meta read carried; null for every other answer — what the gate's parsers fail safe on. */
+export function metaReadPayload(read: ServerMetaRead): unknown | null {
+  return read.answer === 'json' ? read.payload : null;
+}
+
+/**
  * GET a JSON document with a short abort. Null when the socket is dead,
  * the answer is not a 2xx, or the body is not JSON — the meta routes'
  * "fail towards claimed / disabled" guard, shared by every caller.
@@ -95,20 +132,7 @@ export async function fetchJsonDocument(
   fetchFn: typeof fetch = fetch,
   timeoutMs: number = META_TIMEOUT_MS,
 ): Promise<unknown | null> {
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-    const response = await fetchFn(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-    if (!response.ok || !isJson(response)) return null;
-    return (await response.json()) as unknown;
-  } catch {
-    return null;
-  }
+  return metaReadPayload(await readJsonDocument(url, fetchFn, timeoutMs));
 }
 
 /**
@@ -506,10 +530,10 @@ export function createServerSignInClient(options: ServerSignInClientOptions): Se
       return { ok: response?.ok === true };
     },
 
-    async fetchMeta(input): Promise<unknown | null> {
+    async fetchMeta(input): Promise<ServerMetaRead> {
       const origin = wsUrlToHttpOrigin(input.url);
-      if (!origin) return null;
-      return fetchJsonDocument(`${origin}${input.path}`, fetchFn);
+      if (!origin) return { answer: 'none' };
+      return readJsonDocument(`${origin}${input.path}`, fetchFn);
     },
   };
 }

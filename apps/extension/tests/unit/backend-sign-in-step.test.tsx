@@ -117,7 +117,7 @@ function fakeApi(meta: Record<string, unknown>): FakeApi {
     poll,
     cancel,
     signOut: async () => ({ ok: true }),
-    fetchMeta: async ({ path }) => meta[path] ?? null,
+    fetchMeta: async ({ path }) => (path in meta ? { answer: 'json', payload: meta[path] } : { answer: 'none' }),
   };
   return { api, start, poll, cancel };
 }

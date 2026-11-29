@@ -24,7 +24,12 @@ export {
   resetAuditSink,
   setAuditSink,
 } from './audit';
-export { DEFAULT_BACKEND_PORT, parseBackendAddress } from './backend-address';
+export {
+  backendAddressCandidates,
+  DEFAULT_BACKEND_PORT,
+  isPrivateBackendHost,
+  parseBackendAddress,
+} from './backend-address';
 export { createBridgedBackendProbe } from './backend-probe-bridge';
 export {
   type BootstrapSyntheticIdentityInput,
@@ -212,6 +217,8 @@ export {
   type AuthorizationUserAgent,
   createServerSignInClient,
   fetchJsonDocument,
+  metaReadPayload,
+  readJsonDocument,
   type ServerSignInClientOptions,
   wsUrlToHttpOrigin,
 } from './server-sign-in-client';
