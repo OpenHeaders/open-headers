@@ -5,7 +5,8 @@
  * offers at the head's right, its content, and a note at its foot. No
  * frame: one hairline sets a section off from the one above it.
  *
- * A section that folds has a caret before its title. Shut, it is one
+ * A section that folds has a caret before its title, and its whole head
+ * row is the caret's press. Shut, it is one
  * line: its title, then what it holds in a word — and a dot where it
  * holds an error. What a caret was left at is the device's
  * (`section-folds`).
@@ -51,6 +52,19 @@ interface Props {
   children?: React.ReactNode;
 }
 
+/**
+ * A press that folds the section: on the head's own ground, on its title
+ * or on its shut line — never on its mark, on what the head offers, or in
+ * a popover one of them opened.
+ */
+function isHeadPress(e: React.MouseEvent<HTMLElement>): boolean {
+  const target = e.target;
+  if (!(target instanceof Element)) return false;
+  if (target === e.currentTarget) return true;
+  if (target.closest('.oh-info-trigger') !== null) return false;
+  return target.closest('.oh-wf-card-heading, .oh-wf-card-summary') !== null;
+}
+
 const WorkflowCard: React.FC<Props> = ({
   title,
   info,
@@ -75,11 +89,22 @@ const WorkflowCard: React.FC<Props> = ({
       data-shut={shut ? 'true' : undefined}
       data-error={shut && fold.error === true ? 'true' : undefined}
     >
-      <div className="oh-wf-card-head">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the row is the caret's press, made wide */}
+      <div
+        className={fold !== undefined ? 'oh-wf-card-head oh-wf-card-head--fold' : 'oh-wf-card-head'}
+        onClick={
+          fold !== undefined
+            ? (e) => {
+                if (isHeadPress(e)) toggle();
+              }
+            : undefined
+        }
+        onKeyDown={() => {}}
+      >
         <div className="oh-wf-card-heading">
           <h3 className="oh-wf-card-title">
             {fold !== undefined ? (
-              <button type="button" className="oh-wf-caret" aria-expanded={open} onClick={toggle}>
+              <button type="button" className="oh-wf-caret" aria-expanded={open}>
                 <span className="oh-wf-caret-glyph" aria-hidden="true">&#9654;</span>
                 {title}
               </button>

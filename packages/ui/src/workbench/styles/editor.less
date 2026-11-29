@@ -656,6 +656,19 @@
   }
 }
 
+// The bar of the selected step rests dim over the graph, and is whole under the pointer, under the keys, and while
+// its step picker is open.
+.oh-wf-graph-bar {
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+
+  &:hover,
+  &:focus-within,
+  &[data-picker-open='true'] {
+    opacity: 1;
+  }
+}
+
 // A going step's glyph turns its arc about the ring's centre.
 .oh-workflow-glyph-turning {
   transform-origin: 9px 9px;
@@ -812,6 +825,18 @@
   }
 }
 
+// A head that folds its section is one press, the row wide, and says so under the pointer.
+.oh-wf-card-head--fold {
+  margin: -4px -8px 2px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--oh-wf-card-head);
+  }
+}
+
 // The title, then the mark that says what the section is.
 .oh-wf-card-heading {
   flex: 1 1 150px;
@@ -847,10 +872,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-
-  &:hover {
-    background: var(--oh-wf-tag-bg);
-  }
 }
 
 // The sidebar's fold mark: one triangle, turned down while its section is open.
@@ -872,7 +893,7 @@
 
   > .oh-wf-card-head {
     min-height: 0;
-    padding-bottom: 0;
+    margin-bottom: -4px;
   }
 
   .oh-wf-card-heading {

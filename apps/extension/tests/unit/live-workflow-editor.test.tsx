@@ -923,6 +923,28 @@ describe('LiveWorkflowEditor — a section’s caret', () => {
     expect(within(captures).getByRole('button', { name: 'Add capture' })).toBeTruthy();
   });
 
+  it('the whole head row folds a section; its mark and its action keep their own press', () => {
+    renderEditor();
+    openStep('only');
+    const captures = screen.getByTestId('wf-step-0-captures');
+    const part = (selector: string): HTMLElement => {
+      const found = captures.querySelector<HTMLElement>(selector);
+      if (found === null) throw new Error(`no ${selector}`);
+      return found;
+    };
+
+    fireEvent.click(part('.oh-wf-card-head'));
+    expect(isShut('wf-step-0-captures')).toBe(true);
+
+    fireEvent.click(part('.oh-wf-card-summary'));
+    expect(isShut('wf-step-0-captures')).toBe(false);
+
+    fireEvent.click(within(captures).getByRole('button', { name: 'About Captures' }));
+    expect(isShut('wf-step-0-captures')).toBe(false);
+    fireEvent.click(within(captures).getByRole('button', { name: 'Add capture' }));
+    expect(isShut('wf-step-0-captures')).toBe(false);
+  });
+
   it('a caret is left as it was pressed on every step, and the device keeps it by section', async () => {
     renderEditor();
     addCallStep();
@@ -1670,11 +1692,10 @@ describe('LiveWorkflowEditor — the step picker', () => {
     expect(stepNameAt(1)).toBe('step2');
   });
 
-  it('the canvas menu’s Add step opens the picker where the menu was', () => {
+  it('a right-click on the canvas opens the picker where the pointer is, with no menu between', () => {
     renderEditor();
 
     fireEvent.contextMenu(screen.getByTestId('wf-graph-pane'), { clientX: 120, clientY: 90 });
-    fireEvent.click(screen.getByTestId('wf-graph-menu-add-step'));
 
     expect(screen.queryByTestId('wf-graph-context-menu')).toBeNull();
     expect(screen.queryByTestId('wf-graph-node-step2')).toBeNull();
@@ -1935,17 +1956,17 @@ describe('LiveWorkflowEditor — the bar of the selected step', () => {
   it('a menu opens toward the pane’s middle: from its far half it hangs from that side, and the pane cuts none', () => {
     withSizedPane(() => {
       renderEditor();
-      const pane = screen.getByTestId('wf-graph-pane');
+      const node = screen.getByTestId('wf-graph-node-only');
       const edges = (): string[] => {
         const { style } = screen.getByTestId('wf-graph-context-menu');
         return [style.left, style.top, style.right, style.bottom];
       };
 
       // The pane is 800 by 600.
-      fireEvent.contextMenu(pane, { clientX: 120, clientY: 90 });
+      fireEvent.contextMenu(node, { clientX: 120, clientY: 90 });
       expect(edges()).toEqual(['120px', '90px', '', '']);
 
-      fireEvent.contextMenu(pane, { clientX: 700, clientY: 500 });
+      fireEvent.contextMenu(node, { clientX: 700, clientY: 500 });
       expect(edges()).toEqual(['', '', '100px', '100px']);
     });
   });

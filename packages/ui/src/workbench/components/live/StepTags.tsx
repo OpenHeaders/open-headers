@@ -26,20 +26,12 @@ export const KIND_TAG_COLORS: React.CSSProperties = {
   color: 'var(--oh-wf-tag-text)',
 };
 
-/** The design draws three protocol tags; a kind it does not draw wears the app's own colour for that kind. */
-const DESIGNED_PROTOCOL_TAG: Partial<Record<RequestKind, React.CSSProperties>> = {
-  http: { color: 'var(--oh-wf-tag-http)', background: 'var(--oh-wf-tag-http-bg)' },
-  graphql: { color: 'var(--oh-wf-tag-graphql)', background: 'var(--oh-wf-tag-graphql-bg)' },
-  mqtt: { color: 'var(--oh-wf-tag-mqtt)', background: 'var(--oh-wf-tag-mqtt-bg)' },
-};
-
+/** A protocol's tag wears the app's own colour for that kind of request, as the step's node does. */
 function protocolTagColors(kind: RequestKind): React.CSSProperties {
-  return (
-    DESIGNED_PROTOCOL_TAG[kind] ?? {
-      color: REQUEST_KIND_COLORS[kind],
-      background: `color-mix(in srgb, ${REQUEST_KIND_COLORS[kind]} 14%, transparent)`,
-    }
-  );
+  return {
+    color: REQUEST_KIND_COLORS[kind],
+    background: `color-mix(in srgb, ${REQUEST_KIND_COLORS[kind]} 14%, transparent)`,
+  };
 }
 
 /** A protocol's tag. `children` are its words where they are not the protocol's own name — a request's method. */

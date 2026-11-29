@@ -58,9 +58,10 @@
  * moved — Auto-arrange; at the right zoom in and zoom out), a bar of the
  * selected step's actions by its node (`WorkflowGraphActionBar`: a copy,
  * a step added after it, its request opened, its removal — a read-only
- * workflow keeps the request alone), a compact right-click context menu
- * on the background (add step) and on nodes (the bar's actions, and the
- * step's rename), and keyboard shortcuts on the focused pane (⌫ delete
+ * workflow keeps the request alone), a right-click on the background that
+ * opens the step picker where the pointer is, a compact right-click
+ * context menu on nodes (the bar's actions, and the step's rename), and
+ * keyboard shortcuts on the focused pane (⌫ delete
  * node or selected line, Esc dismiss). From two steps up the whole graph
  * sits small in the bottom-right corner (`WorkflowGraphMinimap`), the
  * zoom group at its left, and a step that waits on no other wears a bar
@@ -246,9 +247,12 @@ interface NodePress {
   moved: boolean;
 }
 
-/** Right-click context menu — pane-relative position + target (the
+/** A node's right-click menu — pane-relative position + its step (the
  *  pane never transforms, so the menu doesn't scale with the zoom). */
-type GraphMenu = { x: number; y: number; hang: MenuHang } & ({ kind: 'canvas' } | { kind: 'node'; stepId: string });
+interface GraphMenu {
+  hang: MenuHang;
+  stepId: string;
+}
 
 /** The edges of the pane a menu is placed from: it opens toward the pane's middle, so the pane never cuts it. */
 type MenuHang = Pick<React.CSSProperties, 'left' | 'right' | 'top' | 'bottom'>;
@@ -491,17 +495,13 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
 
   // Where a right-click's menu goes: at the pointer, opening away from
   // the pane's nearer edges.
-  const menuAt = (e: { clientX: number; clientY: number }): { x: number; y: number; hang: MenuHang } => {
+  const menuHangAt = (e: { clientX: number; clientY: number }): MenuHang => {
     const rect = paneRef.current?.getBoundingClientRect();
     const { x, y } = panePoint(e);
-    if (!rect) return { x, y, hang: { left: x, top: y } };
+    if (!rect) return { left: x, top: y };
     return {
-      x,
-      y,
-      hang: {
-        ...(x > rect.width / 2 ? { right: rect.width - x } : { left: x }),
-        ...(y > rect.height / 2 ? { bottom: rect.height - y } : { top: y }),
-      },
+      ...(x > rect.width / 2 ? { right: rect.width - x } : { left: x }),
+      ...(y > rect.height / 2 ? { bottom: rect.height - y } : { top: y }),
     };
   };
 
@@ -852,11 +852,14 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
     }
   };
 
+  // A right-click on the canvas adds a step: the step picker opens where the pointer is.
   const handleCanvasContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!editable) return;
     e.preventDefault();
     setSelectedEdge(null);
-    setMenu({ ...menuAt(e), kind: 'canvas' });
+    setMenu(null);
+    setPickerPoint(panePoint(e));
+    setPicker('point');
   };
 
   const handleNodeContextMenu = (step: WorkflowStep) => (e: React.MouseEvent) => {
@@ -865,29 +868,12 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
     e.preventDefault();
     e.stopPropagation();
     onSelectStep?.(step.uid);
-    setMenu({ ...menuAt(e), kind: 'node', stepId: step.id });
+    setMenu({ hang: menuHangAt(e), stepId: step.id });
   };
 
   const selectedStep = selectedStepId == null ? undefined : draft.steps.find((step) => step.id === selectedStepId);
-  const menuStep = menu?.kind === 'node' ? draft.steps.find((step) => step.id === menu.stepId) : undefined;
-  const menuActions: GraphAction[] =
-    menu === null
-      ? []
-      : menu.kind === 'canvas'
-        ? [
-            {
-              key: 'add-step',
-              icon: <PlusOutlined />,
-              text: t('workbench.editors.live.graph.menuAddStep'),
-              onClick: () => {
-                setPickerPoint({ x: menu.x, y: menu.y });
-                setPicker('point');
-              },
-            },
-          ]
-        : menuStep !== undefined
-          ? stepActionsOf(menuStep)
-          : [];
+  const menuStep = menu === null ? undefined : draft.steps.find((step) => step.id === menu.stepId);
+  const menuActions: GraphAction[] = menuStep !== undefined ? stepActionsOf(menuStep) : [];
 
   // ── What a node says of its step ───────────────────────────────────
 
@@ -995,7 +981,7 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
               {t('workbench.editors.live.form.addStepButton')}
             </Button>
           </StepPickerPopover>
-          {/* The canvas menu's door has no button to hang the picker on: it hangs on the point pressed. */}
+          {/* A right-click on the canvas has no button to hang the picker on: it hangs on the point pressed. */}
           <StepPickerPopover
             open={picker === 'point'}
             onOpenChange={(open) => {

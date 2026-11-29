@@ -97,7 +97,12 @@ const WorkflowGraphActionBar: React.FC<Props> = ({
   const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
   return (
-    <div data-testid="wf-graph-bar" style={{ position: 'absolute', left: at.x, top: at.y, zIndex: 3 }}>
+    <div
+      className="oh-wf-graph-bar"
+      data-testid="wf-graph-bar"
+      data-picker-open={picker?.open === true ? 'true' : undefined}
+      style={{ position: 'absolute', left: at.x, top: at.y, zIndex: 3 }}
+    >
       <GraphControlGroup>
         {actions.map((action) => {
           const hangsPicker = action.opensPicker === true && picker !== undefined;
