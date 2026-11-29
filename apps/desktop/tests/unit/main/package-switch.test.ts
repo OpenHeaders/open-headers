@@ -10,13 +10,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MOVE_REQUEST_FILE_NAME } from '@/main/bootstrap/data-folder-move';
+import { MOVE_REQUEST_FILE_NAME, type PackageSwitchAsker } from '@/main/bootstrap/data-folder-move';
 import { CLASSIC_UNINSTALLER_FILE_NAME } from '@/main/bootstrap/install-kind';
 import {
   GO_WORD,
   type MoveInstaller,
   moveInstallerArguments,
-  type PackageSwitchAsker,
   type PackageSwitchEnd,
   type PackageSwitchPlan,
   type PackageSwitchSeams,

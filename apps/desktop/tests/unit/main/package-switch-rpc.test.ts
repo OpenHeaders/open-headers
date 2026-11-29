@@ -10,6 +10,7 @@
 import * as path from 'node:path';
 import type { PackageSwitchBlocker, PackageSwitchState } from '@openheaders/core/bridge';
 import { describe, expect, it, vi } from 'vitest';
+import type { PackageSwitchAsker } from '@/main/bootstrap/data-folder-move';
 import type { InstallKind } from '@/main/bootstrap/install-kind';
 import type { PackageSwitchFacts } from '@/main/bootstrap/package-switch-eligibility';
 import type { PackageSwitchEnd, PackageSwitchStart, startPackageSwitch } from '@/main/package-switch';
@@ -101,6 +102,7 @@ function makePlane(overrides: Partial<PackageSwitchRpcOptions> = {}) {
   const hideWindows = vi.fn(() => showWindows);
   const releaseStagedUpdate = vi.fn();
   const holdStagedUpdate = vi.fn(() => releaseStagedUpdate);
+  const tellStop = vi.fn<(asked: PackageSwitchAsker, code: number | null) => void>();
   const plane = createPackageSwitchRpc({
     install: makeInstall(),
     tempDir: TEMP,
@@ -111,6 +113,7 @@ function makePlane(overrides: Partial<PackageSwitchRpcOptions> = {}) {
     broadcast,
     hideWindows,
     holdStagedUpdate,
+    tellStop,
     log: { info: vi.fn(), warn: vi.fn() },
     seams: { readFacts, start, quit },
     ...overrides,
@@ -125,6 +128,7 @@ function makePlane(overrides: Partial<PackageSwitchRpcOptions> = {}) {
     showWindows,
     holdStagedUpdate,
     releaseStagedUpdate,
+    tellStop,
     installer,
     setFacts: (next: Partial<PackageSwitchFacts>) => {
       facts = makeFacts(next);
@@ -580,6 +584,80 @@ describe('desktop packageSwitch rpc', () => {
       expect(showWindows).not.toHaveBeenCalled();
       expect(releaseStagedUpdate).not.toHaveBeenCalled();
       expect(plane.working()).toBe(true);
+    });
+  });
+
+  describe('a stop, told to whoever counts how switches end', () => {
+    it.each<[string, number | null]>([
+      ['the download did not finish', 21],
+      ['the app stayed open', 33],
+      ['the person cancelled', 40],
+      ['the installer ended without a word', null],
+    ])('is told once by hand when %s', async (_case, code) => {
+      const { plane, tellStop, installer } = makePlane();
+      await plane.dispatch(START);
+      expect(tellStop).not.toHaveBeenCalled();
+      installer.end({ outcome: 'stopped', code });
+      await settled();
+      expect(tellStop.mock.calls).toEqual([['hand', code]]);
+    });
+
+    it.each<[string, number | null]>([
+      ['the download did not finish', 21],
+      ['the person cancelled', 40],
+      ['the installer ended without a word', null],
+    ])('is told with an update when %s, before the update is handed back', async (_case, code) => {
+      const { plane, tellStop, installer } = makePlane();
+      const hooks = { admit: vi.fn(() => true), onStopped: vi.fn<(code: number | null) => void>() };
+      await plane.beginWithUpdate(hooks);
+      installer.end({ outcome: 'stopped', code });
+      await settled();
+      expect(tellStop.mock.calls).toEqual([['update', code]]);
+      expect(tellStop.mock.invocationCallOrder[0]).toBeLessThan(hooks.onStopped.mock.invocationCallOrder[0] ?? 0);
+    });
+
+    it('is told with no code where Windows refused to start the installer, by either way in', async () => {
+      const byHand = makePlane();
+      byHand.start.mockResolvedValueOnce({ started: false, reason: 'EPERM' });
+      await byHand.plane.dispatch(START);
+      expect(byHand.tellStop.mock.calls).toEqual([['hand', null]]);
+
+      const withUpdate = makePlane();
+      withUpdate.start.mockResolvedValueOnce({ started: false, reason: 'EPERM' });
+      await withUpdate.plane.beginWithUpdate({ admit: () => true, onStopped: vi.fn() });
+      expect(withUpdate.tellStop.mock.calls).toEqual([['update', null]]);
+    });
+
+    it('is still told when this PC cannot be read after the stop', async () => {
+      const { plane, readFacts, tellStop, installer } = makePlane();
+      await plane.dispatch(START);
+      readFacts.mockRejectedValueOnce(new Error('EIO'));
+      installer.end({ outcome: 'stopped', code: 21 });
+      await settled();
+      expect(tellStop.mock.calls).toEqual([['hand', 21]]);
+    });
+
+    it('is not told once the installer has the go: that end is the package’s to tell, or nobody’s', async () => {
+      const byHand = makePlane();
+      await byHand.plane.dispatch(START);
+      byHand.installer.end({ outcome: 'handed-over' });
+      const withUpdate = makePlane();
+      await withUpdate.plane.beginWithUpdate({ admit: () => true, onStopped: vi.fn() });
+      withUpdate.installer.end({ outcome: 'handed-over' });
+      await settled();
+      expect(byHand.tellStop).not.toHaveBeenCalled();
+      expect(withUpdate.tellStop).not.toHaveBeenCalled();
+    });
+
+    it('is not told where no switch began: the rule said no, or the hooks did', async () => {
+      const ineligible = makePlane();
+      ineligible.setFacts({ packageInstalled: true });
+      await ineligible.plane.dispatch(START);
+      expect(ineligible.tellStop).not.toHaveBeenCalled();
+
+      const refused = makePlane();
+      expect(await refused.plane.beginWithUpdate({ admit: () => false, onStopped: vi.fn() })).toBe(false);
+      expect(refused.tellStop).not.toHaveBeenCalled();
     });
   });
 });

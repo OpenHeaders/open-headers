@@ -31,7 +31,7 @@ import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createInterface } from 'node:readline';
-import { MOVE_REQUEST_FILE_NAME } from './bootstrap/data-folder-move';
+import { MOVE_REQUEST_FILE_NAME, type PackageSwitchAsker } from './bootstrap/data-folder-move';
 import { errorCode } from './bootstrap/data-folder-return';
 import { CLASSIC_UNINSTALLER_FILE_NAME } from './bootstrap/install-kind';
 import type { UpdateChannel } from './update-feed';
@@ -51,9 +51,6 @@ const NO_WORD = 'no';
  * not the data folder, whose rename a program running inside would hold.
  */
 export const SWITCH_COPY_DIR_NAME = 'OpenHeaders-Switch';
-
-/** Who asked for a switch: the person, on its row, or an update it is made in the place of. */
-export type PackageSwitchAsker = 'hand' | 'update';
 
 export interface PackageSwitchPlanFacts {
   /** The installer program this tree carries. */

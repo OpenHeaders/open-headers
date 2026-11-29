@@ -29,6 +29,8 @@ import {
   FINISH_MOVE_SWITCH,
   MOVE_REQUEST_FILE_NAME,
   moveDataFolderToPackage,
+  type PackageSwitchAsker,
+  watchForLeftMoveRequest,
   withdrawLeftMoveRequest,
 } from '@/main/bootstrap/data-folder-move';
 import type { InstallKind } from '@/main/bootstrap/install-kind';
@@ -72,7 +74,7 @@ describe('the data folder taken in by the Windows package', () => {
   it('renames the classic folder into its own when the request is there and the classic install is gone', () => {
     seedClassicData();
     const result = moveDataFolderToPackage(makeFacts(), { isClassicInstalled: classicGone, sleep });
-    expect(result).toEqual({ outcome: 'moved', from: classicDir, sharedFilesLeft: [] });
+    expect(result).toEqual({ outcome: 'moved', from: classicDir, asked: 'hand', sharedFilesLeft: [] });
     expect(readFileSync(join(ownDir, 'data', 'settings.json'), 'utf8')).toBe('{"owner":"John Doe"}');
     expect(existsSync(classicDir)).toBe(false);
     expect(existsSync(join(ownDir, MOVE_REQUEST_FILE_NAME))).toBe(false);
@@ -85,7 +87,7 @@ describe('the data folder taken in by the Windows package', () => {
     writeFileSync(join(classicDir, 'telemetry-outbox.json'), '{}');
     writeFileSync(join(classicDir, 'desktop-traffic-seal.key'), 'key');
     const result = moveDataFolderToPackage(makeFacts(), { isClassicInstalled: classicGone, sleep });
-    expect(result).toEqual({ outcome: 'moved', from: classicDir, sharedFilesLeft: [] });
+    expect(result).toEqual({ outcome: 'moved', from: classicDir, asked: 'hand', sharedFilesLeft: [] });
     expect(readdirSync(classicDir).sort()).toEqual(['cli.json', 'desktop-traffic-seal.key', 'telemetry-outbox.json']);
     expect(readFileSync(join(classicDir, 'cli.json'), 'utf8')).toBe('{"token":"t"}');
     expect(readdirSync(ownDir)).toEqual(['data']);
@@ -173,7 +175,7 @@ describe('the data folder taken in by the Windows package', () => {
       .mockReturnValueOnce(true)
       .mockReturnValue(false);
     const result = moveDataFolderToPackage(makeFacts({ awaitClassicUninstall: true }), { isClassicInstalled, sleep });
-    expect(result).toEqual({ outcome: 'moved', from: classicDir, sharedFilesLeft: [] });
+    expect(result).toEqual({ outcome: 'moved', from: classicDir, asked: 'hand', sharedFilesLeft: [] });
     expect(isClassicInstalled).toHaveBeenCalledTimes(4);
     expect(sleep).toHaveBeenCalledTimes(3);
     expect(sleep).toHaveBeenCalledWith(500);
@@ -204,7 +206,7 @@ describe('the data folder taken in by the Windows package', () => {
       rmSync(from, { recursive: true });
     });
     const result = moveDataFolderToPackage(makeFacts(), { isClassicInstalled: classicGone, rename, sleep });
-    expect(result).toEqual({ outcome: 'moved', from: classicDir, sharedFilesLeft: [] });
+    expect(result).toEqual({ outcome: 'moved', from: classicDir, asked: 'hand', sharedFilesLeft: [] });
     expect(rename).toHaveBeenCalledTimes(4);
     expect(sleep).toHaveBeenCalledTimes(3);
   });
@@ -228,7 +230,7 @@ describe('the data folder taken in by the Windows package', () => {
       throw fileError('EXDEV');
     });
     const first = moveDataFolderToPackage(makeFacts(), { isClassicInstalled: classicGone, rename, sleep });
-    expect(first).toEqual({ outcome: 'ineligible', from: classicDir, code: 'EXDEV' });
+    expect(first).toEqual({ outcome: 'ineligible', from: classicDir, asked: 'hand', code: 'EXDEV' });
     expect(rename).toHaveBeenCalledOnce();
     expect(sleep).not.toHaveBeenCalled();
     expect(JSON.parse(readFileSync(join(classicDir, MOVE_REQUEST_FILE_NAME), 'utf8'))).toEqual({
@@ -240,6 +242,32 @@ describe('the data folder taken in by the Windows package', () => {
     const second = moveDataFolderToPackage(makeFacts(), { isClassicInstalled: classicGone, rename, sleep });
     expect(second).toEqual({ outcome: 'nothing-to-move' });
     expect(rename).toHaveBeenCalledOnce();
+  });
+
+  describe('who asked for the switch, read before the request goes with the folder', () => {
+    it.each<[string, PackageSwitchAsker]>([
+      ['{"requestedAt":"2026-11-29T10:00:00.000Z","asked":"update"}', 'update'],
+      ['{"requestedAt":"2026-11-29T10:00:00.000Z","asked":"hand"}', 'hand'],
+      // Written before a request said who: no other way than by hand existed.
+      ['{"requestedAt":"2026-11-29T10:00:00.000Z"}', 'hand'],
+      ['{"requestedAt":"2026-11-29T10:00:00.000Z","asked":"tray"}', 'hand'],
+      ['not json', 'hand'],
+      ['[]', 'hand'],
+    ])('reads %s as asked by %s', (request, asked) => {
+      seedClassicData(request);
+      const result = moveDataFolderToPackage(makeFacts(), { isClassicInstalled: classicGone, sleep });
+      expect(result).toEqual({ outcome: 'moved', from: classicDir, asked, sharedFilesLeft: [] });
+      expect(existsSync(join(ownDir, MOVE_REQUEST_FILE_NAME))).toBe(false);
+    });
+
+    it('says it where the data stays behind too, though the request then carries the verdict alone', () => {
+      seedClassicData('{"requestedAt":"2026-11-29T10:00:00.000Z","asked":"update"}');
+      const rename = vi.fn(() => {
+        throw fileError('EXDEV');
+      });
+      const result = moveDataFolderToPackage(makeFacts(), { isClassicInstalled: classicGone, rename, sleep });
+      expect(result).toEqual({ outcome: 'ineligible', from: classicDir, asked: 'update', code: 'EXDEV' });
+    });
   });
 
   describe('the data a move left behind, as a later start of the package finds it', () => {
@@ -298,28 +326,118 @@ describe('the data folder taken in by the Windows package', () => {
 
     it('goes at a classic start once it is older than any move in flight', () => {
       seedClassicData();
-      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 11 * MINUTE_MS)).toBe(true);
+      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 11 * MINUTE_MS)).toEqual({
+        found: 'left',
+        asked: 'hand',
+      });
       expect(existsSync(join(classicDir, MOVE_REQUEST_FILE_NAME))).toBe(false);
       expect(existsSync(join(classicDir, 'data', 'settings.json'))).toBe(true);
     });
 
+    it('says whose switch left it', () => {
+      seedClassicData('{"requestedAt":"2026-11-29T10:00:00.000Z","asked":"update"}');
+      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 11 * MINUTE_MS)).toEqual({
+        found: 'left',
+        asked: 'update',
+      });
+    });
+
     it('stays while it may be the request of a switch under way: the package takes the data in on its word', () => {
       seedClassicData();
-      expect(withdrawLeftMoveRequest(classicDir)).toBe(false);
-      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 9 * MINUTE_MS)).toBe(false);
+      const written = Date.now();
+      const atOnce = withdrawLeftMoveRequest(classicDir, written);
+      expect(atOnce.found).toBe('under-way');
+      // The file's own time may lie a moment before or after the test's clock.
+      if (atOnce.found === 'under-way') expect(Math.abs(atOnce.dueInMs - 10 * MINUTE_MS)).toBeLessThan(5_000);
+      expect(withdrawLeftMoveRequest(classicDir, written + 9 * MINUTE_MS).found).toBe('under-way');
       expect(readFileSync(join(classicDir, MOVE_REQUEST_FILE_NAME), 'utf8')).toBe('{"requestedBy":"2026.11.3"}');
     });
 
     it('goes when it was judged too: a package installed later would read it as data left behind', () => {
       seedClassicData('{"verdict":"ineligible","code":"EXDEV"}');
-      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 11 * MINUTE_MS)).toBe(true);
+      // No switch's own request: nobody asked for anything it could say.
+      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 11 * MINUTE_MS)).toEqual({ found: 'left', asked: null });
       expect(existsSync(join(classicDir, MOVE_REQUEST_FILE_NAME))).toBe(false);
     });
 
     it('answers no where there is none, and where there is no folder', () => {
-      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 11 * MINUTE_MS)).toBe(false);
+      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 11 * MINUTE_MS)).toEqual({ found: 'none' });
       seedClassicData(null);
-      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 11 * MINUTE_MS)).toBe(false);
+      expect(withdrawLeftMoveRequest(classicDir, Date.now() + 11 * MINUTE_MS)).toEqual({ found: 'none' });
+    });
+
+    describe('as a classic start looks for it', () => {
+      /** A clock the test moves, and the one later look a start may ask for. */
+      function makeStart() {
+        let now = Date.now();
+        const looks: Array<{ look: () => void; ms: number }> = [];
+        const onLeft = vi.fn<(asked: PackageSwitchAsker | null) => void>();
+        return {
+          onLeft,
+          looks,
+          seams: { now: () => now, later: (look: () => void, ms: number) => void looks.push({ look, ms }) },
+          pass: (ms: number) => {
+            now += ms;
+          },
+        };
+      }
+
+      it('tells a left one at the start, and looks no more', () => {
+        seedClassicData('{"requestedAt":"2026-11-29T10:00:00.000Z","asked":"update"}');
+        const start = makeStart();
+        start.pass(11 * MINUTE_MS);
+        watchForLeftMoveRequest(classicDir, start.onLeft, start.seams);
+        expect(start.onLeft.mock.calls).toEqual([['update']]);
+        expect(start.looks).toEqual([]);
+      });
+
+      it('looks once more when a young one has aged: an app the installer started again after a stop is not being moved', () => {
+        seedClassicData('{"requestedAt":"2026-11-29T10:00:00.000Z","asked":"update"}');
+        const start = makeStart();
+        watchForLeftMoveRequest(classicDir, start.onLeft, start.seams);
+        expect(start.onLeft).not.toHaveBeenCalled();
+        expect(start.looks).toHaveLength(1);
+        expect(Math.abs(start.looks[0].ms - 10 * MINUTE_MS)).toBeLessThan(5_000);
+        expect(existsSync(join(classicDir, MOVE_REQUEST_FILE_NAME))).toBe(true);
+
+        start.pass(start.looks[0].ms);
+        start.looks[0].look();
+        expect(start.onLeft.mock.calls).toEqual([['update']]);
+        expect(existsSync(join(classicDir, MOVE_REQUEST_FILE_NAME))).toBe(false);
+        expect(start.looks).toHaveLength(1);
+      });
+
+      it('tells nothing when the request is gone by the second look: the package took the data in', () => {
+        seedClassicData();
+        const start = makeStart();
+        watchForLeftMoveRequest(classicDir, start.onLeft, start.seams);
+        rmSync(join(classicDir, MOVE_REQUEST_FILE_NAME));
+        start.pass(start.looks[0].ms);
+        start.looks[0].look();
+        expect(start.onLeft).not.toHaveBeenCalled();
+      });
+
+      it('asks for no third look of a request written again meanwhile', () => {
+        seedClassicData();
+        const start = makeStart();
+        watchForLeftMoveRequest(classicDir, start.onLeft, start.seams);
+        start.pass(5 * MINUTE_MS);
+        start.looks[0].look();
+        expect(start.onLeft).not.toHaveBeenCalled();
+        expect(start.looks).toHaveLength(1);
+        expect(existsSync(join(classicDir, MOVE_REQUEST_FILE_NAME))).toBe(true);
+      });
+
+      it('hears a removed verdict as nobody’s switch, and nothing where there is no request', () => {
+        seedClassicData('{"verdict":"ineligible","code":"EXDEV"}');
+        const start = makeStart();
+        start.pass(11 * MINUTE_MS);
+        watchForLeftMoveRequest(classicDir, start.onLeft, start.seams);
+        expect(start.onLeft.mock.calls).toEqual([[null]]);
+        watchForLeftMoveRequest(classicDir, start.onLeft, start.seams);
+        expect(start.onLeft).toHaveBeenCalledOnce();
+        expect(start.looks).toEqual([]);
+      });
     });
   });
 

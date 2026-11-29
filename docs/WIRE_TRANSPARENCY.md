@@ -235,7 +235,8 @@ byte, sent or suppressed.
     { "name": "upgrade_cta_shown", "surface": "license-pane" },
     { "name": "upgrade_cta_clicked", "surface": "grace-banner" },
     { "name": "mcp_client_connected", "client": "claude-code" },
-    { "name": "viewport_seen", "surface": "workbench", "width": 1280, "height": 800 }
+    { "name": "viewport_seen", "surface": "workbench", "width": 1280, "height": 800 },
+    { "name": "package_switch", "asked": "update", "outcome": "stopped", "exitCode": 40, "installKind": "nsis" }
   ]
 }
 ```
@@ -403,8 +404,24 @@ byte, sent or suppressed.
     `feature_used` value, `extension-paired`, which the desktop app
     records when a browser extension completes the sync handshake
     against it (the desktop and the extension are in use together);
-    it carries nothing about the extension. Every other per-process
-    fact rides the envelope.
+    it carries nothing about the extension. `package_switch` (2026-11)
+    fires from the desktop app on Windows each time a switch of a
+    classic install to the Windows package ends, and says how. `asked`
+    is who asked for it: `hand` (the person, on its row in Settings) or
+    `update` (an update the switch was made in the place of). `outcome`
+    is `switched` (the package took the install's data in), `stopped`
+    (the installer stopped and the install is as it was), `unheard`
+    (the switch was handed to the installer and no end of it was heard
+    — the classic app says so when it finds its request left behind),
+    or `data-left` (the package started on a folder of its own and the
+    data stayed where it lay). `exitCode` is present only where the
+    installer named one, and is one of its sixteen exit codes (`1`,
+    `2`, `10`–`12`, `20`–`23`, `30`–`35`, `40`): which of its checks or
+    steps ended the run — never a Windows error code, a path or a
+    message. `installKind` is the kind of install that tells it,
+    `nsis` (the classic installer's) or `msix` (the package). Nothing
+    about the PC, its folders or the package is expressible. Every
+    other per-process fact rides the envelope.
 - **Response**: `202` when the envelope validates, `4xx` otherwise.
   The client never acts on the status either way — failures are
   silent, the batch simply rides the next flush, and nothing ever
@@ -559,6 +576,10 @@ definition.
 | `code` | text | `event.code` | error_beacon |
 | `reason` | text | `web.reason` | uninstall_reason |
 | `sent_at` | timestamptz | `envelope.sentAt` | every row |
+| `switch_asked` | text | `event.asked` | package_switch |
+| `switch_outcome` | text | `event.outcome` | package_switch |
+| `switch_exit_code` | integer | `event.exitCode` | package_switch |
+| `switch_install_kind` | text | `event.installKind` | package_switch |
 
 ### Crash and error reports (2026-10)
 

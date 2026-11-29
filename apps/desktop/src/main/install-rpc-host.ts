@@ -104,6 +104,7 @@ import { EXIT_GRACE_MS, registerTeardown, requestQuit } from './bootstrap/lifecy
 import { localDataRemovalTarget } from './bootstrap/local-data-removal';
 import { installLocaleSubscription, mainTranslator } from './bootstrap/locale';
 import { createEngineHostLogger } from './bootstrap/logger';
+import { hearPackageSwitchReports, packageSwitchEvent, reportPackageSwitch } from './bootstrap/package-switch-report';
 import { relaunchApp } from './bootstrap/relaunch';
 import { broadcastToAllRenderers } from './bootstrap/renderer-broadcast';
 import { installUpdateMenuActions, updateMenusOnState } from './bootstrap/update-menus';
@@ -365,6 +366,14 @@ export async function installRpcHost(): Promise<void> {
     sessionStore: telemetrySessionStore,
   };
   const productTelemetry = await installProductTelemetry(telemetryDeps);
+  // How a switch to the Windows package ended: the ends this start learned
+  // before the client was up, then each stop as it is heard. Sent at the
+  // tell and not waited for — a stop made with an update is followed by
+  // that update's own quit.
+  hearPackageSwitchReports((report) => {
+    productTelemetry.track(packageSwitchEvent(report));
+    void productTelemetry.flush();
+  });
   // Crash and error reports (the error reports plan §4): the second
   // channel on the SAME session store, booted AFTER the usage one so
   // exactly one session id is minted. Ring 0's buffered observations
@@ -477,6 +486,7 @@ export async function installRpcHost(): Promise<void> {
     broadcast: (state) => broadcastToAllRenderers('packageSwitchState', state),
     hideWindows: hideOpenWindows,
     holdStagedUpdate: () => updateService.holdInstallOnQuit(),
+    tellStop: (asked, code) => reportPackageSwitch({ asked, outcome: 'stopped', exitCode: code, installKind: 'nsis' }),
     log: {
       info: (msg) => engineLogger.info(SCOPE, msg),
       warn: (msg) => engineLogger.warn(SCOPE, msg),

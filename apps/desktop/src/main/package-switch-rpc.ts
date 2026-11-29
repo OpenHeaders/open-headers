@@ -23,19 +23,17 @@
  * while the app listens, and a stop leaves no line — the windows come
  * back, the staged update is free again, and the update carries on.
  *
+ * Every stop is told once, to whoever counts how switches end.
+ *
  * An install that is not the classic one answers nothing here: no other
  * install gains a channel.
  */
 
 import type { PackageSwitchState } from '@openheaders/core/bridge';
+import type { PackageSwitchAsker } from './bootstrap/data-folder-move';
 import { requestQuit } from './bootstrap/lifecycle';
 import { type PackageSwitchFacts, packageSwitchEligibility } from './bootstrap/package-switch-eligibility';
-import {
-  type PackageSwitchAsker,
-  type PackageSwitchEnd,
-  packageSwitchPlan,
-  startPackageSwitch,
-} from './package-switch';
+import { type PackageSwitchEnd, packageSwitchPlan, startPackageSwitch } from './package-switch';
 import { carriedInstallerPath, type PackageSwitchInstall, readPackageSwitchFacts } from './package-switch-facts';
 import type { UpdateChannel } from './update-feed';
 
@@ -64,6 +62,12 @@ export interface PackageSwitchRpcOptions {
    * ends in is the one the move's uninstaller waits for.
    */
   readonly holdStagedUpdate: () => () => void;
+  /**
+   * Hears each switch that stopped with this install as it was, by either
+   * way in: who asked, and the installer's exit code — null where it
+   * ended without saying, or never started.
+   */
+  readonly tellStop: (asked: PackageSwitchAsker, code: number | null) => void;
   readonly log: { info(message: string): void; warn(message: string): void };
   /** Test seams; default to the app's own readers, start, quit and wait. */
   readonly seams?: {
@@ -225,6 +229,7 @@ export function createPackageSwitchRpc(options: PackageSwitchRpcOptions): Packag
     );
     if (!started.started) {
       working = false;
+      options.tellStop(asked, null);
       if (!hooks) {
         lastStop = { code: null };
         return false;
@@ -243,6 +248,8 @@ export function createPackageSwitchRpc(options: PackageSwitchRpcOptions): Packag
         // This install stays: its own update applies again at a quit.
         releaseStagedUpdate?.();
         releaseStagedUpdate = null;
+        // Told before the update is handed back: carrying on with it quits the app.
+        options.tellStop(asked, end.code);
         return hooks ? stoppedWithUpdate(end.code, judged, hooks) : stoppedByHand(end.code);
       })
       .catch((error: unknown) => {

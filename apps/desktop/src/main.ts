@@ -60,7 +60,7 @@ import {
   FINISH_MOVE_EXIT,
   FINISH_MOVE_SWITCH,
   moveDataFolderToPackage,
-  withdrawLeftMoveRequest,
+  watchForLeftMoveRequest,
 } from './main/bootstrap/data-folder-move';
 import {
   claimDataFolder,
@@ -87,6 +87,7 @@ import { missingPackageAliases } from './main/bootstrap/package-aliases';
 import { handOverToPackage } from './main/bootstrap/package-hand-over';
 import { CHECK_PACKAGE_START_SWITCH, runPackageStartCheck } from './main/bootstrap/package-start-check';
 import { markDataCameBack } from './main/bootstrap/package-switch-record';
+import { reportPackageSwitch } from './main/bootstrap/package-switch-report';
 import { installProcessDiagnostics } from './main/bootstrap/process-diagnostics';
 import {
   drainPendingProtocolUrls,
@@ -322,8 +323,10 @@ function bootstrapDesktopApp(): void {
     if (dataFolderMove.sharedFilesLeft.length > 0) {
       logger.warn(`not put back in ${dataFolderMove.from}: ${dataFolderMove.sharedFilesLeft.join(', ')}`);
     }
+    reportPackageSwitch({ asked: dataFolderMove.asked, outcome: 'switched', installKind: 'msix' });
   } else if (dataFolderMove?.outcome === 'ineligible') {
     logger.warn(`data folder left at ${dataFolderMove.from}: it cannot be moved (${dataFolderMove.code})`);
+    reportPackageSwitch({ asked: dataFolderMove.asked, outcome: 'data-left', installKind: 'msix' });
   } else if (dataFolderMove?.outcome === 'classic-still-installed') {
     logger.warn(`data folder left at ${dataFolderMove.from}: the classic app is still installed`);
   }
@@ -332,10 +335,15 @@ function bootstrapDesktopApp(): void {
     // The person left the package once: no update switches this install by itself again.
     if (!markDataCameBack(ownDataDir)) logger.warn('the data folder could not be marked as come back from a package');
   }
-  // A classic app that starts is not being moved: a request a switch left
-  // behind goes. One young enough to be a switch under way stays.
-  if (install.kind === 'nsis' && !userDataOverride && withdrawLeftMoveRequest(ownDataDir)) {
-    logger.info('a request to move to the Windows package was left in the data folder: removed');
+  // A classic app that runs is not being moved: a request a switch left
+  // behind goes. One young enough to be a switch under way stays, and is
+  // looked at once more when it has aged. A request left by a switch is
+  // one that had the app's go and never ended in a package.
+  if (install.kind === 'nsis' && !userDataOverride) {
+    watchForLeftMoveRequest(ownDataDir, (asked) => {
+      logger.info('a request to move to the Windows package was left in the data folder: removed');
+      if (asked !== null) reportPackageSwitch({ asked, outcome: 'unheard', installKind: 'nsis' });
+    });
   }
 
   // Then process diagnostics — any throw in later bootstrap calls

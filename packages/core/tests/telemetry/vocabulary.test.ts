@@ -22,6 +22,7 @@ import {
   planBucketFromLicenseSnapshot,
   resolveTelemetrySyncKind,
   TELEMETRY_EVENT_POLICY,
+  TELEMETRY_INSTALLER_EXIT_CODES,
   TELEMETRY_LEGACY_SCHEMA_VERSION,
   TELEMETRY_SCHEMA_VERSION,
   TELEMETRY_VIEWPORT_HEIGHT_FLOORS,
@@ -39,6 +40,7 @@ import {
   type TelemetryState,
   TelemetryStateSchema,
   toTelemetryArch,
+  toTelemetryInstallerExitCode,
   toTelemetryLocale,
   toTelemetryMcpClient,
   windowsMajorFromClientHintPlatformVersion,
@@ -100,6 +102,12 @@ const SAMPLE_EVENTS: TelemetryEvent[] = [
   { name: 'share_accepted', route: 'server' },
   { name: 'share_accepted', route: 'idp', role: 'viewer' },
   { name: 'limit_hit', limit: 'seats' },
+  // A switch to the Windows package, as each teller says it.
+  { name: 'package_switch', asked: 'update', outcome: 'stopped', exitCode: 40, installKind: 'nsis' },
+  { name: 'package_switch', asked: 'hand', outcome: 'stopped', installKind: 'nsis' },
+  { name: 'package_switch', asked: 'update', outcome: 'switched', installKind: 'msix' },
+  { name: 'package_switch', asked: 'hand', outcome: 'unheard', installKind: 'nsis' },
+  { name: 'package_switch', asked: 'update', outcome: 'data-left', installKind: 'msix' },
 ];
 
 const SAMPLE_STATE: TelemetryState = {
@@ -383,6 +391,24 @@ describe('telemetry vocabulary — rejections', () => {
     }
   });
 
+  it('rejects a package switch outside its four closed lists — no exit code off the installer’s, no free word', () => {
+    const told = { name: 'package_switch', asked: 'update', outcome: 'stopped', exitCode: 33, installKind: 'nsis' };
+    expect(v.safeParse(TelemetryEventSchema, told).success).toBe(true);
+    for (const forged of [
+      { ...told, exitCode: 0 },
+      { ...told, exitCode: 41 },
+      { ...told, exitCode: 3221225477 },
+      { ...told, exitCode: '33' },
+      { ...told, asked: 'tray' },
+      { ...told, outcome: 'failed' },
+      { ...told, installKind: 'msi' },
+      { ...told, version: '2026.11.3' },
+      { name: 'package_switch', asked: 'update', outcome: 'stopped' },
+    ]) {
+      expect(v.safeParse(TelemetryEventSchema, forged).success).toBe(false);
+    }
+  });
+
   it('rejects a sync kind outside the picklist — a backend URL never passes through', () => {
     for (const sync of ['wss://sync.openheaders.io', 'daemon', '']) {
       expect(v.safeParse(TelemetryEventSchema, { name: 'session_start', sync }).success).toBe(false);
@@ -585,6 +611,20 @@ describe('telemetry vocabulary — viewport floors (S35)', () => {
       expect([...floors]).toEqual([...floors].sort((a, b) => a - b));
       expect(new Set(floors).size).toBe(floors.length);
     }
+  });
+});
+
+describe('telemetry vocabulary — the installer’s exit codes', () => {
+  it('passes a listed code through and reads anything else as none', () => {
+    for (const code of TELEMETRY_INSTALLER_EXIT_CODES) expect(toTelemetryInstallerExitCode(code)).toBe(code);
+    for (const code of [null, 0, 3, 41, -1, 3221225477, Number.NaN]) {
+      expect(toTelemetryInstallerExitCode(code)).toBeNull();
+    }
+  });
+
+  it('keeps the list ascending with no code twice', () => {
+    expect([...TELEMETRY_INSTALLER_EXIT_CODES]).toEqual([...TELEMETRY_INSTALLER_EXIT_CODES].sort((a, b) => a - b));
+    expect(new Set(TELEMETRY_INSTALLER_EXIT_CODES).size).toBe(TELEMETRY_INSTALLER_EXIT_CODES.length);
   });
 });
 

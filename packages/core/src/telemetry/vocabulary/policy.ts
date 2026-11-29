@@ -57,6 +57,7 @@ export const TELEMETRY_EVENT_POLICY: PolicyTable = {
   upgrade_cta_clicked: { name: 'upgrade_cta_clicked', cadence: 'every', volume: 'precious' },
   mcp_client_connected: { name: 'mcp_client_connected', cadence: 'daily', latchBy: 'client', volume: 'firehose' },
   viewport_seen: { name: 'viewport_seen', cadence: 'daily', latchBy: 'surface', volume: 'firehose' },
+  package_switch: { name: 'package_switch', cadence: 'every', volume: 'precious' },
 };
 
 export function telemetryPolicyFor(name: TelemetryEventName): AnyTelemetryEventPolicy {

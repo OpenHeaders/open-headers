@@ -301,3 +301,41 @@ describe('installProductTelemetry — inspector snapshot', () => {
     handle.dispose();
   });
 });
+
+describe('installProductTelemetry — an event sent at the tell', () => {
+  const STOPPED = {
+    name: 'package_switch',
+    asked: 'update',
+    outcome: 'stopped',
+    exitCode: 40,
+    installKind: 'nsis',
+  } as const;
+
+  it('carries an event tracked right before a flush in that flush, not the next one', async () => {
+    const { install, sent } = makeRig({ platform: 'win32' });
+    const handle = await install();
+    await handle.flush();
+    expect(sent).toHaveLength(1);
+
+    // The two calls a stop makes: nothing waits between them.
+    handle.track(STOPPED);
+    void handle.flush();
+    await settle();
+    expect(sent).toHaveLength(2);
+    expect(sent[1].events).toEqual([STOPPED]);
+    expect(sent[1].installId).toBe(sent[0].installId);
+    handle.dispose();
+  });
+
+  it('sends nothing of it while usage counting is off', async () => {
+    const { install, sent } = makeRig({ platform: 'win32', settings: { 'telemetry.enabled': false } });
+    const handle = await install();
+    handle.track(STOPPED);
+    void handle.flush();
+    await settle();
+    expect(sent).toEqual([]);
+    const snapshot = await handle.snapshot();
+    expect(snapshot.entries.at(-1)).toEqual({ event: STOPPED, at: 1_760_000_000_000, disposition: 'suppressed' });
+    handle.dispose();
+  });
+});

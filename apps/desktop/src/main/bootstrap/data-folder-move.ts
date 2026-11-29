@@ -80,13 +80,30 @@ export interface DataFolderMoveSeams {
   readonly sleep?: (ms: number) => void;
 }
 
+/** Who asked for a switch: the person, on its row, or an update it is made in the place of. */
+export type PackageSwitchAsker = 'hand' | 'update';
+
 export type DataFolderMove =
   | { readonly outcome: 'nothing-to-move' }
-  /** `sharedFilesLeft` names the files of `oh` and the hosts that could not be put back where they are read. */
-  | { readonly outcome: 'moved'; readonly from: string; readonly sharedFilesLeft: readonly string[] }
+  /**
+   * `asked` is whose switch brought the data. `sharedFilesLeft` names the
+   * files of `oh` and the hosts that could not be put back where they are
+   * read.
+   */
+  | {
+      readonly outcome: 'moved';
+      readonly from: string;
+      readonly asked: PackageSwitchAsker;
+      readonly sharedFilesLeft: readonly string[];
+    }
   | { readonly outcome: 'classic-still-installed'; readonly from: string }
   | { readonly outcome: 'held'; readonly from: string; readonly code: string }
-  | { readonly outcome: 'ineligible'; readonly from: string; readonly code: string };
+  | {
+      readonly outcome: 'ineligible';
+      readonly from: string;
+      readonly asked: PackageSwitchAsker;
+      readonly code: string;
+    };
 
 const NOTHING_TO_MOVE: DataFolderMove = { outcome: 'nothing-to-move' };
 
@@ -110,23 +127,29 @@ function askWindowsForClassicInstall(): boolean | null {
   }
 }
 
-type MoveRequest = 'absent' | 'pending' | 'ineligible';
+type MoveRequest =
+  | { readonly state: 'absent' | 'ineligible' }
+  | { readonly state: 'pending'; readonly asked: PackageSwitchAsker };
 
-/** The request's presence is the classic app's word; its content only carries a verdict. */
+/**
+ * The request's presence is the classic app's word; its content carries a
+ * verdict, or who asked. A request written before it said who was asked
+ * for by hand: no other way existed then.
+ */
 function readMoveRequest(classicDir: string): MoveRequest {
   let text: string;
   try {
     text = fs.readFileSync(path.join(classicDir, MOVE_REQUEST_FILE_NAME), 'utf8');
   } catch {
-    return 'absent';
+    return { state: 'absent' };
   }
   try {
     const request: unknown = JSON.parse(text);
-    const judged =
-      typeof request === 'object' && request !== null && 'verdict' in request && request.verdict === 'ineligible';
-    return judged ? 'ineligible' : 'pending';
+    if (typeof request !== 'object' || request === null) return { state: 'pending', asked: 'hand' };
+    if ('verdict' in request && request.verdict === 'ineligible') return { state: 'ineligible' };
+    return { state: 'pending', asked: 'asked' in request && request.asked === 'update' ? 'update' : 'hand' };
   } catch {
-    return 'pending';
+    return { state: 'pending', asked: 'hand' };
   }
 }
 
@@ -146,7 +169,10 @@ export function moveDataFolderToPackage(facts: DataFolderMoveFacts, seams: DataF
   if (!isAbsent(facts.ownDir)) return NOTHING_TO_MOVE;
   const from = facts.classicDir;
   if (!isPlainDirectory(from)) return NOTHING_TO_MOVE;
-  if (readMoveRequest(from) !== 'pending') return NOTHING_TO_MOVE;
+  // Read before the rename: the request goes with the folder it is taken in from.
+  const request = readMoveRequest(from);
+  if (request.state !== 'pending') return NOTHING_TO_MOVE;
+  const { asked } = request;
 
   const isClassicInstalled = seams.isClassicInstalled ?? askWindowsForClassicInstall;
   const sleep = seams.sleep ?? sleepSync;
@@ -170,7 +196,7 @@ export function moveDataFolderToPackage(facts: DataFolderMoveFacts, seams: DataF
       const code = errorCode(error);
       if (!HELD_CODES.has(code)) {
         recordIneligible(from, code);
-        return { outcome: 'ineligible', from, code };
+        return { outcome: 'ineligible', from, asked, code };
       }
       if (attempt === RENAME_ATTEMPTS) return { outcome: 'held', from, code };
       sleep(POLL_INTERVAL_MS);
@@ -183,7 +209,7 @@ export function moveDataFolderToPackage(facts: DataFolderMoveFacts, seams: DataF
   }
   const shared = readSharedConfigFiles(facts.ownDir);
   const sharedFilesLeft = shared === null ? [] : moveSharedConfigFiles(facts.ownDir, from, shared.names);
-  return { outcome: 'moved', from, sharedFilesLeft };
+  return { outcome: 'moved', from, asked, sharedFilesLeft };
 }
 
 /**
@@ -195,28 +221,72 @@ export function moveDataFolderToPackage(facts: DataFolderMoveFacts, seams: DataF
 export function dataLeftByMove(facts: Pick<DataFolderMoveFacts, 'installKind' | 'classicDir'>): string | null {
   if (facts.installKind !== 'msix') return null;
   if (!isPlainDirectory(facts.classicDir)) return null;
-  return readMoveRequest(facts.classicDir) === 'absent' ? null : facts.classicDir;
+  return readMoveRequest(facts.classicDir).state === 'absent' ? null : facts.classicDir;
 }
 
 /** A move in flight ends within minutes of its request: one older than this was left behind. */
 const LEFT_REQUEST_AGE_MS = 10 * 60_000;
 
+/** What a classic app found of a request in its own data folder. */
+export type LeftMoveRequest =
+  /** None there — or one that cannot be removed, which the next start meets again. */
+  | { readonly found: 'none' }
+  /** One young enough to be a switch under way: it stays, and is a left one in `dueInMs`. */
+  | { readonly found: 'under-way'; readonly dueInMs: number }
+  /**
+   * A left one, removed: a switch that had the app's go and never ended
+   * in a package. `asked` is whose switch it was; null for a request that
+   * only carried a package's verdict.
+   */
+  | { readonly found: 'left'; readonly asked: PackageSwitchAsker | null };
+
 /**
  * Takes a request out of a classic install's own data folder once it is
- * a left one. A classic app that starts is not being moved — but it may
+ * a left one. A classic app that runs is not being moved — but it may
  * start while a switch is under way, in the seconds between its go and
  * its uninstaller's end, and that switch's request has to stay: the
  * package takes the data in on its word. So only a request older than any
- * move in flight goes. Returns whether one was removed.
+ * move in flight goes.
  */
-export function withdrawLeftMoveRequest(classicDir: string, now: number = Date.now()): boolean {
+export function withdrawLeftMoveRequest(classicDir: string, now: number = Date.now()): LeftMoveRequest {
   const note = path.join(classicDir, MOVE_REQUEST_FILE_NAME);
   try {
-    if (now - fs.lstatSync(note).mtimeMs < LEFT_REQUEST_AGE_MS) return false;
+    const age = now - fs.lstatSync(note).mtimeMs;
+    if (age < LEFT_REQUEST_AGE_MS) return { found: 'under-way', dueInMs: LEFT_REQUEST_AGE_MS - age };
+    const request = readMoveRequest(classicDir);
     fs.rmSync(note);
-    return true;
+    return { found: 'left', asked: request.state === 'pending' ? request.asked : null };
   } catch {
-    // None there — or one that cannot be removed, which the next start meets again.
-    return false;
+    return { found: 'none' };
   }
+}
+
+export interface LeftMoveRequestSeams {
+  /** Defaults to the clock. */
+  readonly now?: () => number;
+  /** Defaults to a timer that does not keep the app alive. */
+  readonly later?: (look: () => void, ms: number) => void;
+}
+
+/**
+ * A classic start's look at its own data folder for a left request, and
+ * one more look where the request was too young to tell: an installer
+ * whose move stops after the app's go starts the app again at once, so
+ * that start always finds a young request. An app still running when the
+ * request has aged is not being moved either. `onLeft` hears each request
+ * removed.
+ */
+export function watchForLeftMoveRequest(
+  classicDir: string,
+  onLeft: (asked: PackageSwitchAsker | null) => void,
+  seams: LeftMoveRequestSeams = {},
+): void {
+  const now = seams.now ?? Date.now;
+  const later = seams.later ?? ((look, ms) => void setTimeout(look, ms).unref());
+  const look = (again: boolean): void => {
+    const left = withdrawLeftMoveRequest(classicDir, now());
+    if (left.found === 'left') onLeft(left.asked);
+    else if (left.found === 'under-way' && again) later(() => look(false), left.dueInMs);
+  };
+  look(true);
 }

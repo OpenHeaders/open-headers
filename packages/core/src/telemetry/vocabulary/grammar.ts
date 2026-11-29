@@ -387,6 +387,39 @@ export const TelemetryShareRoleSchema = v.picklist(['owner', 'editor', 'viewer']
  */
 export const TelemetryLimitKindSchema = v.picklist(['seats', 'service-accounts', 'dnr-rules']);
 
+/**
+ * Who asked for a classic Windows install's switch to the Windows
+ * package: the person, on its row, or an update it is made in the place
+ * of.
+ */
+export const TelemetryPackageSwitchAskedSchema = v.picklist(['hand', 'update']);
+
+/**
+ * How a switch to the Windows package ended: the package took the
+ * install's data in (`switched`); the installer stopped with the install
+ * as it was (`stopped`); the switch was handed to the installer and no
+ * end of it was heard (`unheard`); the package started on a folder of
+ * its own with the data left where it lay (`data-left`).
+ */
+export const TelemetryPackageSwitchOutcomeSchema = v.picklist(['switched', 'stopped', 'unheard', 'data-left']);
+
+/**
+ * The installer program's exit codes for a run that did not install
+ * (`native/windows-installer`, `outcome.rs`). A closed number picklist:
+ * a code the list does not hold is inexpressible, and a stop that named
+ * none carries none.
+ */
+export const TELEMETRY_INSTALLER_EXIT_CODES = [1, 2, 10, 11, 12, 20, 21, 22, 23, 30, 31, 32, 33, 34, 35, 40] as const;
+export const TelemetryInstallerExitCodeSchema = v.picklist([...TELEMETRY_INSTALLER_EXIT_CODES]);
+
+/** An exit code as the wire may carry it; null for one the list does not hold, and for none. */
+export function toTelemetryInstallerExitCode(code: number | null): TelemetryInstallerExitCode | null {
+  return TELEMETRY_INSTALLER_EXIT_CODES.find((listed) => listed === code) ?? null;
+}
+
+/** The kind of Windows install that tells how a switch ended: the classic one, or the package. */
+export const TelemetryInstallKindSchema = v.picklist(['nsis', 'msix']);
+
 export const wholeNumber = () => v.pipe(v.number(), v.integer());
 
 /** A coarse MAJOR version on the envelope (S35): a small positive integer, never a build or a dotted string. */
@@ -446,3 +479,7 @@ export type TelemetryShareSentRoute = v.InferOutput<typeof TelemetryShareSentRou
 export type TelemetryShareAcceptedRoute = v.InferOutput<typeof TelemetryShareAcceptedRouteSchema>;
 export type TelemetryShareRole = v.InferOutput<typeof TelemetryShareRoleSchema>;
 export type TelemetryLimitKind = v.InferOutput<typeof TelemetryLimitKindSchema>;
+export type TelemetryPackageSwitchAsked = v.InferOutput<typeof TelemetryPackageSwitchAskedSchema>;
+export type TelemetryPackageSwitchOutcome = v.InferOutput<typeof TelemetryPackageSwitchOutcomeSchema>;
+export type TelemetryInstallerExitCode = v.InferOutput<typeof TelemetryInstallerExitCodeSchema>;
+export type TelemetryInstallKind = v.InferOutput<typeof TelemetryInstallKindSchema>;

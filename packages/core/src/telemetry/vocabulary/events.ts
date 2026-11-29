@@ -25,11 +25,15 @@ import {
   TelemetryFeatureIdSchema,
   TelemetryHostKindSchema,
   TelemetryImportSourceIdSchema,
+  TelemetryInstallerExitCodeSchema,
+  TelemetryInstallKindSchema,
   TelemetryLimitKindSchema,
   TelemetryLocaleSchema,
   TelemetryMcpClientSchema,
   TelemetryMilestoneKindSchema,
   TelemetryMonetizationSurfaceSchema,
+  TelemetryPackageSwitchAskedSchema,
+  TelemetryPackageSwitchOutcomeSchema,
   TelemetryPlanBucketSchema,
   TelemetryPlatformSchema,
   TelemetryRequestProtocolSchema,
@@ -182,6 +186,18 @@ export const TelemetryEventSchema = v.variant('name', [
     surface: TelemetryViewportSurfaceSchema,
     width: TelemetryViewportWidthSchema,
     height: TelemetryViewportHeightSchema,
+  }),
+  // How a classic Windows install's switch to the Windows package ended
+  // (2026-11), every occurrence: who asked, the outcome, the installer's
+  // exit code where it named one, and the kind of install that tells —
+  // the classic one a stop or an end nobody heard, the package a switch
+  // made. Desktop on Windows only by construction.
+  v.strictObject({
+    name: v.literal('package_switch'),
+    asked: TelemetryPackageSwitchAskedSchema,
+    outcome: TelemetryPackageSwitchOutcomeSchema,
+    exitCode: v.optional(TelemetryInstallerExitCodeSchema),
+    installKind: TelemetryInstallKindSchema,
   }),
 ]);
 
