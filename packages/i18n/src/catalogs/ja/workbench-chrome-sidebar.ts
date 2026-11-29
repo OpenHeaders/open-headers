@@ -272,7 +272,8 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.all': 'すべて',
   'workbench.overview.filter.kinds': '種類で絞り込む',
   'workbench.overview.filter.clear': 'クリア',
-  'workbench.overview.filter.shownOf': ({ shown, count }) => `${count} 件中 ${shown} 件のリクエスト`,
+  'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
+    `${plural(locale, Number(count), { other: '{count} 件中' })} ${shown} 件のリクエスト`,
   'workbench.overview.empty.templatesCollection':
     'このコレクションにテンプレートはありません。ルールをテンプレートとして保存すると、このコレクションに並びます。',
   'workbench.overview.empty.templatesFolder':

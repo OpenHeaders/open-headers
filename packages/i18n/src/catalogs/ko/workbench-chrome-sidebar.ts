@@ -269,7 +269,8 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.all': '전체',
   'workbench.overview.filter.kinds': '종류별 필터',
   'workbench.overview.filter.clear': '지우기',
-  'workbench.overview.filter.shownOf': ({ shown, count }) => `요청 ${count}개 중 ${shown}개`,
+  'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
+    `요청 ${plural(locale, Number(count), { other: '{count}개' })} 중 ${shown}개`,
   'workbench.overview.empty.templatesCollection':
     '이 컬렉션에 템플릿이 없습니다. 규칙을 템플릿으로 저장하면 이 컬렉션이 채워집니다.',
   'workbench.overview.empty.templatesFolder':

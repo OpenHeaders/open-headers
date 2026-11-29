@@ -259,7 +259,8 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.all': '全部',
   'workbench.overview.filter.kinds': '按类型筛选',
   'workbench.overview.filter.clear': '清除',
-  'workbench.overview.filter.shownOf': ({ shown, count }) => `${count} 个请求中的 ${shown} 个`,
+  'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
+    `${plural(locale, Number(count), { other: '{count} 个请求' })}中的 ${shown} 个`,
   'workbench.overview.empty.templatesCollection': '此集合中没有模板。将规则保存为模板即可填充此集合。',
   'workbench.overview.empty.templatesFolder': '还没有模板——在规则编辑器中将规则保存为模板即可填充此文件夹。',
 
