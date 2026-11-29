@@ -244,25 +244,11 @@ export const workbenchChromeSidebar = {
       one: '· {count} subfolder',
       other: '· {count} subfolders',
     }),
-  'workbench.overview.stats.activeTag': '{count} active',
-  'workbench.overview.stats.disabledTag': '{count} disabled',
-  'workbench.overview.stats.draftTag': '{count} draft',
-  'workbench.overview.stats.pausedTag': 'Paused',
-  'workbench.overview.cell.folderRules': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Folder · {count} rule',
-      other: 'Folder · {count} rules',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Folder · {count} template',
       other: 'Folder · {count} templates',
     }),
-  'workbench.overview.status.draft': 'Draft',
-  'workbench.overview.status.incomplete': 'Incomplete',
-  'workbench.overview.status.disabled': 'Disabled',
-  'workbench.overview.status.paused': 'Paused',
-  'workbench.overview.status.active': 'Active',
   'workbench.overview.action.addRule': 'Add Rule',
   'workbench.overview.action.addRequest': 'Add Request',
   'workbench.overview.action.pause': 'Pause',
@@ -293,6 +279,15 @@ export const workbenchChromeSidebar = {
       one: '{count} request',
       other: '{count} requests',
     })}`,
+  'workbench.overview.filter.shownOfRules': ({ shown, count }, locale) =>
+    `${shown} of ${plural(locale, Number(count), {
+      one: '{count} rule',
+      other: '{count} rules',
+    })}`,
+  'workbench.overview.filter.states': 'Filter by status',
+  'workbench.overview.filter.types': 'Filter by type',
+  'workbench.overview.search.placeholderRules': 'Search by name or match',
+  'workbench.overview.state.active': 'active',
   'workbench.overview.empty.templatesCollection':
     'No templates in this collection. Save a rule as a template to populate this collection.',
   'workbench.overview.empty.templatesFolder':

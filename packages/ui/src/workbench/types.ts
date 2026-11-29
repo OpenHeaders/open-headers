@@ -125,7 +125,7 @@ export interface WorkbenchTab {
   seedRequestContent?: Omit<Request, 'uid' | 'path' | 'schemaVersion'>;
   /**
    * For request-create tabs opened from a specific collection/folder
-   * (sidebar "Add Request", CollectionOverview, FolderOverview): the
+   * (sidebar "Add Request", a container's Overview): the
    * destination the user picked. When set, the Save flow skips the
    * SaveToCollectionModal and persists directly to this location.
    */

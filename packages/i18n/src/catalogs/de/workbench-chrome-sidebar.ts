@@ -259,25 +259,11 @@ export const workbenchChromeSidebar = {
       one: '· {count} Unterordner',
       other: '· {count} Unterordner',
     }),
-  'workbench.overview.stats.activeTag': '{count} aktiv',
-  'workbench.overview.stats.disabledTag': '{count} deaktiviert',
-  'workbench.overview.stats.draftTag': '{count} im Entwurf',
-  'workbench.overview.stats.pausedTag': 'Pausiert',
-  'workbench.overview.cell.folderRules': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Ordner · {count} Regel',
-      other: 'Ordner · {count} Regeln',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Ordner · {count} Vorlage',
       other: 'Ordner · {count} Vorlagen',
     }),
-  'workbench.overview.status.draft': 'Entwurf',
-  'workbench.overview.status.incomplete': 'Unvollständig',
-  'workbench.overview.status.disabled': 'Deaktiviert',
-  'workbench.overview.status.paused': 'Pausiert',
-  'workbench.overview.status.active': 'Aktiv',
   'workbench.overview.action.addRule': 'Regel hinzufügen',
   'workbench.overview.action.addRequest': 'Anfrage hinzufügen',
   'workbench.overview.action.pause': 'Pausieren',
@@ -309,6 +295,15 @@ export const workbenchChromeSidebar = {
       one: '{count} Anfrage',
       other: '{count} Anfragen',
     })}`,
+  'workbench.overview.filter.shownOfRules': ({ shown, count }, locale) =>
+    `${shown} von ${plural(locale, Number(count), {
+      one: '{count} Regel',
+      other: '{count} Regeln',
+    })}`,
+  'workbench.overview.filter.states': 'Nach Status filtern',
+  'workbench.overview.filter.types': 'Nach Typ filtern',
+  'workbench.overview.search.placeholderRules': 'Nach Name oder Bedingung suchen',
+  'workbench.overview.state.active': 'aktiv',
   'workbench.overview.empty.templatesCollection':
     'Keine Vorlagen in dieser Sammlung. Speichere eine Regel als Vorlage, um diese Sammlung zu füllen.',
   'workbench.overview.empty.templatesFolder':

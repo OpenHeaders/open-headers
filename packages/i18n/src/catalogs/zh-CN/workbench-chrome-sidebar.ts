@@ -221,19 +221,8 @@ export const workbenchChromeSidebar = {
     plural(locale, Number(count), { other: '· {count} 个文件夹' }),
   'workbench.overview.stats.subfoldersSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { other: '· {count} 个子文件夹' }),
-  'workbench.overview.stats.activeTag': '{count} 个活动',
-  'workbench.overview.stats.disabledTag': '{count} 个已禁用',
-  'workbench.overview.stats.draftTag': '{count} 个草稿',
-  'workbench.overview.stats.pausedTag': '已暂停',
-  'workbench.overview.cell.folderRules': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '文件夹 · {count} 条规则' }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), { other: '文件夹 · {count} 个模板' }),
-  'workbench.overview.status.draft': '草稿',
-  'workbench.overview.status.incomplete': '不完整',
-  'workbench.overview.status.disabled': '已禁用',
-  'workbench.overview.status.paused': '已暂停',
-  'workbench.overview.status.active': '活动',
   'workbench.overview.action.addRule': '添加规则',
   'workbench.overview.action.addRequest': '添加请求',
   'workbench.overview.action.pause': '暂停',
@@ -261,6 +250,12 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.clear': '清除',
   'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
     `${plural(locale, Number(count), { other: '{count} 个请求' })}中的 ${shown} 个`,
+  'workbench.overview.filter.shownOfRules': ({ shown, count }, locale) =>
+    `${plural(locale, Number(count), { other: '{count} 条规则' })}中的 ${shown} 条`,
+  'workbench.overview.filter.states': '按状态筛选',
+  'workbench.overview.filter.types': '按类型筛选',
+  'workbench.overview.search.placeholderRules': '按名称或条件搜索',
+  'workbench.overview.state.active': '活动',
   'workbench.overview.empty.templatesCollection': '此集合中没有模板。将规则保存为模板即可填充此集合。',
   'workbench.overview.empty.templatesFolder': '还没有模板——在规则编辑器中将规则保存为模板即可填充此文件夹。',
 

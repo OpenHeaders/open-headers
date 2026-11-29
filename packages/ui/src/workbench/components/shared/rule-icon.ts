@@ -27,6 +27,9 @@ const GRAY = 'var(--ant-color-text-tertiary, #999)';
 const BLUE = '#1677ff';
 const YELLOW = 'var(--ant-color-warning, #faad14)';
 
+/** The code's colour per state — for a surface that names the state in words beside the mark. */
+export const RULE_ICON_COLORS = { active: BLUE, paused: YELLOW, idle: GRAY } as const;
+
 interface RuleIconOptions {
   ruleType: string;
   /** Full rule object — used for action details (direction). */

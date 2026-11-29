@@ -9,28 +9,35 @@
  * inside at any depth, and a row says which folder it lives in.
  *
  * The head (the description, the search, the kinds, Add request) stays;
- * only the list scrolls, and it mounts the rows in view alone
- * (`shared/virtual-window`) — a collection of any size draws as a short
- * one does. The model is built once per change of the tree
- * (`request-overview-model`), so a keystroke costs one `includes` a
- * request.
+ * only the list scrolls, and it mounts the rows in view alone — the
+ * parts every Overview list shares (`overview-parts`), so a collection
+ * of any size draws as a short one does. The model is built once per
+ * change of the tree (`request-overview-model`), so a keystroke costs
+ * one `includes` a request.
  *
  * The keyboard: Up / Down walk the rows from the search field or the
  * list, Enter opens the row they stand on, Esc empties the search.
  */
 
-import { FolderOutlined, PlusOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
+import { FolderOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import type { HttpMethod } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { findFolderByUid } from '@openheaders/ui/shared/variables';
-import { useFixedRowWindow } from '@openheaders/ui/shared/virtual-window';
-import { Button, Dropdown, Empty, Input } from 'antd';
+import { Button, Dropdown } from 'antd';
 import type React from 'react';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { requestKindAddMenuItems } from '../../request-kind-menu';
 import { METHOD_COLORS, REQUEST_KIND_COLORS } from '../sidebar/icons';
 import { highlightLabel } from '../sidebar/search-highlight';
+import {
+  OverviewChip,
+  OverviewCount,
+  OverviewEmpty,
+  OverviewList,
+  OverviewSearch,
+  useOverviewRows,
+} from './overview-parts';
 import {
   buildOverviewModel,
   type OverviewMark,
@@ -59,9 +66,6 @@ export interface RequestOverviewProps {
   onCreateGraphqlRequest?: (context: CreateContext) => void;
   onOpenFolderOverview: (uid: string, name: string) => void;
 }
-
-/** One row's height — the window's and the stylesheet's (`.oh-overview-row`). */
-const ROW_PX = 32;
 
 const FAMILY_COLORS: Readonly<Record<string, string>> = {
   grpc: REQUEST_KIND_COLORS.grpc,
@@ -133,7 +137,7 @@ const Row = memo(function Row({ index, row, query, located, onCursor, folderMeta
       {located && request.folders.length > 0 ? (
         <span className="oh-overview-meta">
           <FolderOutlined />
-          {request.folders.join(' / ')}
+          <span className="oh-overview-crumb">{request.folders.join(' / ')}</span>
         </span>
       ) : (
         <span />
@@ -205,22 +209,9 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
     return matchingRequests(model.requests, query, kinds).map((request): OverviewRow => ({ kind: 'request', request }));
   }, [model, narrowed, query, kinds]);
 
-  const listRef = useRef<HTMLDivElement>(null);
-  const rowWindow = useFixedRowWindow(listRef, rows.length, ROW_PX);
-
-  // The row the keyboard stands on; none until an arrow is pressed.
-  const [cursor, setCursor] = useState<number | null>(null);
-
-  // A search or a filter is a new list: read from its top, the cursor on no row.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the search and the kinds are what make the list new
-  useLayoutEffect(() => {
-    setCursor(null);
-    if (listRef.current !== null) listRef.current.scrollTop = 0;
-    rowWindow.remeasure();
-  }, [query, kinds, uid]);
-
   const open = useCallback(
-    (row: OverviewRow | undefined): void => {
+    (index: number): void => {
+      const row = rows[index];
       if (row === undefined) return;
       if (row.kind === 'folder') {
         onOpenFolderOverview(row.folder.uid, row.folder.name);
@@ -235,6 +226,7 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
       else if (type === 'graphql-request') onSelectGraphqlRequest(requestUid, name);
     },
     [
+      rows,
       onOpenFolderOverview,
       onSelectRequest,
       onSelectGrpcRequest,
@@ -244,30 +236,9 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
     ],
   );
 
-  const handleListClick = (event: React.MouseEvent): void => {
-    const hit = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-row]') : null;
-    if (hit !== null) open(rows[Number(hit.dataset.row)]);
-  };
-
-  // Up / Down walk the rows and Enter opens the one they stand on — from the search field and from the list alike.
-  const handleKeys = (event: React.KeyboardEvent): void => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (rows.length === 0) return;
-      event.preventDefault();
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      const from = cursor ?? (step === 1 ? -1 : rows.length);
-      const next = Math.min(rows.length - 1, Math.max(0, from + step));
-      setCursor(next);
-      const top = rowWindow.scrollTopFor(next, 'nearest');
-      if (top !== null && listRef.current !== null) {
-        listRef.current.scrollTop = top;
-        rowWindow.remeasure();
-      }
-    } else if (event.key === 'Enter' && cursor !== null) {
-      event.preventDefault();
-      open(rows[cursor]);
-    }
-  };
+  // A search or a filter is a new list: read from its top, the cursor on no row.
+  const list = useMemo(() => [uid, query, kinds] as const, [uid, query, kinds]);
+  const overviewRows = useOverviewRows(rows.length, open, list);
 
   const toggleKind = (key: string): void =>
     setKinds((prev) => {
@@ -321,16 +292,13 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
 
   if (container === null || model === null) {
     return (
-      <div className="oh-overview oh-overview--empty">
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={
-            kind === 'collection'
-              ? t('workbench.overview.empty.requestCollectionNotFound')
-              : t('workbench.overview.empty.folderNotFound')
-          }
-        />
-      </div>
+      <OverviewEmpty
+        description={
+          kind === 'collection'
+            ? t('workbench.overview.empty.requestCollectionNotFound')
+            : t('workbench.overview.empty.folderNotFound')
+        }
+      />
     );
   }
 
@@ -344,139 +312,89 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
 
   if (model.level.length === 0) {
     return (
-      <div className="oh-overview oh-overview--empty">
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={
-            kind === 'collection' ? t('workbench.overview.empty.noRequests') : t('workbench.overview.empty.noItems')
-          }
-        >
-          {addButton}
-        </Empty>
-      </div>
+      <OverviewEmpty
+        description={
+          kind === 'collection' ? t('workbench.overview.empty.noRequests') : t('workbench.overview.empty.noItems')
+        }
+      >
+        {addButton}
+      </OverviewEmpty>
     );
   }
 
   const total = model.requests.length;
-  const mounted: React.ReactNode[] = [];
-  for (let index = rowWindow.start; index < Math.min(rowWindow.end, rows.length); index += 1) {
-    const row = rows[index];
-    mounted.push(
-      <Row
-        key={row.kind === 'folder' ? row.folder.uid : row.request.uid}
-        index={index}
-        row={row}
-        query={query.trim()}
-        located={narrowed}
-        onCursor={cursor === index}
-        folderMeta={
-          row.kind === 'folder' ? t('workbench.overview.stats.requests', { count: row.folder.requestCount }) : ''
-        }
-      />,
-    );
-  }
 
   return (
-    <div className="oh-overview" onKeyDown={handleKeys}>
+    <div className="oh-overview" onKeyDown={overviewRows.handleKeys}>
       <div className="oh-overview-head">
         {container.description ? <p className="oh-overview-description">{container.description}</p> : null}
         <div className="oh-overview-bar">
           {total > 0 ? (
-            <Input
-              size="small"
-              allowClear
-              className="oh-overview-search"
-              data-testid="oh-overview-search"
-              prefix={<SearchOutlined />}
-              placeholder={t('workbench.overview.search.placeholder')}
+            <OverviewSearch
               value={query}
-              aria-controls="oh-overview-list"
-              aria-activedescendant={cursor === null ? undefined : `oh-overview-row-${cursor}`}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && query !== '') {
-                  event.stopPropagation();
-                  setQuery('');
-                }
-              }}
+              onChange={setQuery}
+              placeholder={t('workbench.overview.search.placeholder')}
+              cursor={overviewRows.cursor}
             />
           ) : null}
-          <span className="oh-overview-count" data-testid="oh-overview-count">
-            {narrowed ? (
+          <OverviewCount
+            shownOf={narrowed ? t('workbench.overview.filter.shownOf', { shown: rows.length, count: total }) : null}
+            onClear={clear}
+          >
+            {t('workbench.overview.stats.requests', { count: total })}
+            {model.folderCount > 0 ? (
               <>
-                {t('workbench.overview.filter.shownOf', { shown: rows.length, count: total })}
-                <Button type="link" size="small" onClick={clear}>
-                  {t('workbench.overview.filter.clear')}
-                </Button>
+                {' '}
+                {kind === 'collection'
+                  ? t('workbench.overview.stats.foldersSuffix', { count: model.folderCount })
+                  : t('workbench.overview.stats.subfoldersSuffix', { count: model.folderCount })}
               </>
-            ) : (
-              <>
-                {t('workbench.overview.stats.requests', { count: total })}
-                {model.folderCount > 0 ? (
-                  <>
-                    {' '}
-                    {kind === 'collection'
-                      ? t('workbench.overview.stats.foldersSuffix', { count: model.folderCount })
-                      : t('workbench.overview.stats.subfoldersSuffix', { count: model.folderCount })}
-                  </>
-                ) : null}
-              </>
-            )}
-          </span>
+            ) : null}
+          </OverviewCount>
           {addButton}
         </div>
         {total > 0 ? (
           <fieldset className="oh-overview-kinds" aria-label={t('workbench.overview.filter.kinds')}>
-            <button
-              type="button"
-              className="oh-overview-kind"
-              aria-pressed={kinds.size === 0}
-              data-testid="oh-overview-kind-all"
-              onClick={() => setKinds(NO_KINDS)}
+            <OverviewChip
+              pressed={kinds.size === 0}
+              onPress={() => setKinds(NO_KINDS)}
+              count={total}
+              testId="oh-overview-kind-all"
             >
               {t('workbench.overview.filter.all')}
-              <i>{total}</i>
-            </button>
+            </OverviewChip>
             {model.marks.map((mark) => (
-              <button
+              <OverviewChip
                 key={mark.key}
-                type="button"
-                className="oh-overview-kind"
-                aria-pressed={kinds.has(mark.key)}
-                data-testid={`oh-overview-kind-${mark.key}`}
-                onClick={() => toggleKind(mark.key)}
+                pressed={kinds.has(mark.key)}
+                onPress={() => toggleKind(mark.key)}
+                count={mark.count}
+                testId={`oh-overview-kind-${mark.key}`}
               >
                 <span style={{ color: markColor(mark) }}>{mark.label}</span>
-                <i>{mark.count}</i>
-              </button>
+              </OverviewChip>
             ))}
           </fieldset>
         ) : null}
       </div>
-      <div
-        ref={listRef}
-        id="oh-overview-list"
-        role="listbox"
-        tabIndex={0}
-        aria-label={t('workbench.overview.caption.contents')}
-        aria-activedescendant={cursor === null ? undefined : `oh-overview-row-${cursor}`}
-        className="oh-overview-list"
-        data-testid="oh-overview-list"
-        data-total={rows.length}
-        onScroll={rowWindow.onScroll}
-        onClick={handleListClick}
-      >
-        {rows.length === 0 ? (
-          <div className="oh-overview-none">
-            <b>{t('workbench.overview.empty.noMatch')}</b>
-            {t('workbench.overview.empty.noMatchHint')}
-          </div>
-        ) : (
-          <div className="oh-overview-rows" style={{ height: rowWindow.spacerPx }}>
-            <div style={{ transform: `translateY(${rowWindow.offsetPx}px)` }}>{mounted}</div>
-          </div>
-        )}
-      </div>
+      <OverviewList rows={overviewRows} count={rows.length} located={narrowed}>
+        {(index) => {
+          const row = rows[index];
+          return (
+            <Row
+              key={row.kind === 'folder' ? row.folder.uid : row.request.uid}
+              index={index}
+              row={row}
+              query={query.trim()}
+              located={narrowed}
+              onCursor={overviewRows.cursor === index}
+              folderMeta={
+                row.kind === 'folder' ? t('workbench.overview.stats.requests', { count: row.folder.requestCount }) : ''
+              }
+            />
+          );
+        }}
+      </OverviewList>
     </div>
   );
 };

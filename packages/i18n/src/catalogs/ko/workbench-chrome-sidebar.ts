@@ -231,19 +231,8 @@ export const workbenchChromeSidebar = {
     plural(locale, Number(count), { other: '· 폴더 {count}개' }),
   'workbench.overview.stats.subfoldersSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { other: '· 하위 폴더 {count}개' }),
-  'workbench.overview.stats.activeTag': '활성 {count}개',
-  'workbench.overview.stats.disabledTag': '비활성 {count}개',
-  'workbench.overview.stats.draftTag': '초안 {count}개',
-  'workbench.overview.stats.pausedTag': '일시 중지됨',
-  'workbench.overview.cell.folderRules': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '폴더 · 규칙 {count}개' }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), { other: '폴더 · 템플릿 {count}개' }),
-  'workbench.overview.status.draft': '초안',
-  'workbench.overview.status.incomplete': '미완성',
-  'workbench.overview.status.disabled': '비활성',
-  'workbench.overview.status.paused': '일시 중지됨',
-  'workbench.overview.status.active': '활성',
   'workbench.overview.action.addRule': '규칙 추가',
   'workbench.overview.action.addRequest': '요청 추가',
   'workbench.overview.action.pause': '일시 중지',
@@ -271,6 +260,12 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.clear': '지우기',
   'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
     `요청 ${plural(locale, Number(count), { other: '{count}개' })} 중 ${shown}개`,
+  'workbench.overview.filter.shownOfRules': ({ shown, count }, locale) =>
+    `규칙 ${plural(locale, Number(count), { other: '{count}개' })} 중 ${shown}개`,
+  'workbench.overview.filter.states': '상태별 필터',
+  'workbench.overview.filter.types': '유형별 필터',
+  'workbench.overview.search.placeholderRules': '이름 또는 조건으로 검색',
+  'workbench.overview.state.active': '활성',
   'workbench.overview.empty.templatesCollection':
     '이 컬렉션에 템플릿이 없습니다. 규칙을 템플릿으로 저장하면 이 컬렉션이 채워집니다.',
   'workbench.overview.empty.templatesFolder':

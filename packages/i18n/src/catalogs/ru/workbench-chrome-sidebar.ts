@@ -286,17 +286,6 @@ export const workbenchChromeSidebar = {
       many: '· {count} подпапок',
       other: '· {count} подпапок',
     }),
-  'workbench.overview.stats.activeTag': 'активных: {count}',
-  'workbench.overview.stats.disabledTag': 'выключенных: {count}',
-  'workbench.overview.stats.draftTag': 'черновиков: {count}',
-  'workbench.overview.stats.pausedTag': 'На паузе',
-  'workbench.overview.cell.folderRules': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Папка · {count} правило',
-      few: 'Папка · {count} правила',
-      many: 'Папка · {count} правил',
-      other: 'Папка · {count} правил',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Папка · {count} шаблон',
@@ -304,11 +293,6 @@ export const workbenchChromeSidebar = {
       many: 'Папка · {count} шаблонов',
       other: 'Папка · {count} шаблонов',
     }),
-  'workbench.overview.status.draft': 'Черновик',
-  'workbench.overview.status.incomplete': 'Не завершено',
-  'workbench.overview.status.disabled': 'Выключено',
-  'workbench.overview.status.paused': 'На паузе',
-  'workbench.overview.status.active': 'Активно',
   'workbench.overview.action.addRule': 'Добавить правило',
   'workbench.overview.action.addRequest': 'Добавить запрос',
   'workbench.overview.action.pause': 'Приостановить',
@@ -341,6 +325,17 @@ export const workbenchChromeSidebar = {
       many: '{count} запросов',
       other: '{count} запросов',
     })}`,
+  'workbench.overview.filter.shownOfRules': ({ shown, count }, locale) =>
+    `${shown} из ${plural(locale, Number(count), {
+      one: '{count} правила',
+      few: '{count} правил',
+      many: '{count} правил',
+      other: '{count} правил',
+    })}`,
+  'workbench.overview.filter.states': 'Фильтр по состоянию',
+  'workbench.overview.filter.types': 'Фильтр по типу',
+  'workbench.overview.search.placeholderRules': 'Поиск по имени или условию',
+  'workbench.overview.state.active': 'активно',
   'workbench.overview.empty.templatesCollection':
     'В этой коллекции нет шаблонов. Сохраните правило как шаблон, чтобы заполнить коллекцию.',
   'workbench.overview.empty.templatesFolder':

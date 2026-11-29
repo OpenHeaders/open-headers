@@ -18,11 +18,9 @@ import { lazy, memo, Suspense } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { findFolderByUid } from '@openheaders/ui/shared/variables';
 import type { UseWorkspacesApi } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
-import CollectionOverview from '../overviews/CollectionOverview';
 import CollectionVariablesEditor from '../variables/CollectionVariablesEditor';
 import ServerAdminTab from '../server-admin/ServerAdminTab';
 import EnvironmentEditor from '../variables/EnvironmentEditor';
-import FolderOverview from '../overviews/FolderOverview';
 import LiveVariablesEditor from '../variables/LiveVariablesEditor';
 import LiveVariableEditor from '../live/LiveVariableEditor';
 import LiveWorkflowEditor from '../live/LiveWorkflowEditor';
@@ -46,6 +44,7 @@ const LiveNetworkRequestInspectTab = lazy(() => import('../panels/LiveNetworkReq
 const SessionReplayRequestInspectTab = lazy(() => import('../panels/SessionReplayRequestInspectTab'));
 const LiveStorageDocInspectTab = lazy(() => import('../panels/LiveStorageDocInspectTab'));
 import SpecEditorTab from '../specs/SpecEditorTab';
+import RuleOverview from '../overviews/RuleOverview';
 import TemplateCollectionOverview from '../overviews/TemplateCollectionOverview';
 import TemplateEditor from '../template/TemplateEditor';
 import TemplateFolderOverview from '../overviews/TemplateFolderOverview';
@@ -133,6 +132,8 @@ interface WorkbenchTabBodyProps {
   requestCollectionTrees: CollectionTree[];
   templateCollectionTrees: CollectionTree[];
   liveWorkflows: LiveWorkflow[];
+  /** Rules naming a variable that resolves to nothing — a rule Overview's rows say so, as the sidebar's do. */
+  unresolvableRuleUids: ReadonlySet<string>;
 }
 
 const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
@@ -192,6 +193,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   requestCollectionTrees,
   templateCollectionTrees,
   liveWorkflows,
+  unresolvableRuleUids,
 }) => {
   const t = useT();
   // The Auth tabs' "Edit in …" opener under Inherit — dispatches to
@@ -273,8 +275,10 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       );
     }
     return (
-      <CollectionOverview
-        collectionUid={tab.entityId}
+      <RuleOverview
+        kind="collection"
+        uid={tab.entityId}
+        unresolvableRuleUids={unresolvableRuleUids}
         onSelectRule={openEditTab}
         onCreateRule={openCreateTab}
         onOpenFolderOverview={openFolderOverview}
@@ -286,7 +290,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     // Family-dispatch by folder uid lookup. Folder uids — like
     // collection uids — are globally unique, so a single uid picks
     // the right component. Falls through to the rule-family
-    // FolderOverview for the still-loading case (no match in any
+    // overview for the still-loading case (no match in any
     // family yet) so the user sees a brief "Folder not found" empty
     // state instead of nothing.
     const owner = findFolderByUid(tab.entityId, {
@@ -333,8 +337,10 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       );
     }
     return (
-      <FolderOverview
-        folderUid={tab.entityId}
+      <RuleOverview
+        kind="folder"
+        uid={tab.entityId}
+        unresolvableRuleUids={unresolvableRuleUids}
         onSelectRule={openEditTab}
         onCreateRule={openCreateTab}
         onOpenFolderOverview={openFolderOverview}

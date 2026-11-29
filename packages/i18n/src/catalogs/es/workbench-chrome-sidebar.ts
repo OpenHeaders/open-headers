@@ -266,27 +266,12 @@ export const workbenchChromeSidebar = {
       many: '· {count} subcarpetas',
       other: '· {count} subcarpetas',
     }),
-  'workbench.overview.stats.activeTag': '{count} activas',
-  'workbench.overview.stats.disabledTag': '{count} desactivadas',
-  'workbench.overview.stats.draftTag': '{count} en borrador',
-  'workbench.overview.stats.pausedTag': 'Pausada',
-  'workbench.overview.cell.folderRules': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Carpeta · {count} regla',
-      many: 'Carpeta · {count} reglas',
-      other: 'Carpeta · {count} reglas',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Carpeta · {count} plantilla',
       many: 'Carpeta · {count} plantillas',
       other: 'Carpeta · {count} plantillas',
     }),
-  'workbench.overview.status.draft': 'Borrador',
-  'workbench.overview.status.incomplete': 'Incompleta',
-  'workbench.overview.status.disabled': 'Desactivada',
-  'workbench.overview.status.paused': 'Pausada',
-  'workbench.overview.status.active': 'Activa',
   'workbench.overview.action.addRule': 'Añadir regla',
   'workbench.overview.action.addRequest': 'Añadir solicitud',
   'workbench.overview.action.pause': 'Pausar',
@@ -318,6 +303,16 @@ export const workbenchChromeSidebar = {
       many: '{count} solicitudes',
       other: '{count} solicitudes',
     })}`,
+  'workbench.overview.filter.shownOfRules': ({ shown, count }, locale) =>
+    `${shown} de ${plural(locale, Number(count), {
+      one: '{count} regla',
+      many: '{count} reglas',
+      other: '{count} reglas',
+    })}`,
+  'workbench.overview.filter.states': 'Filtrar por estado',
+  'workbench.overview.filter.types': 'Filtrar por tipo',
+  'workbench.overview.search.placeholderRules': 'Buscar por nombre o condición',
+  'workbench.overview.state.active': 'activa',
   'workbench.overview.empty.templatesCollection':
     'No hay plantillas en esta colección. Guarda una regla como plantilla para llenar esta colección.',
   'workbench.overview.empty.templatesFolder':

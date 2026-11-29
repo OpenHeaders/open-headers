@@ -1,6 +1,6 @@
 /**
  * Shared rule type menu definitions — used by Sidebar, TabBar, EmptyState,
- * CollectionOverview, FolderOverview, and popup RulesTable.
+ * RuleOverview, and popup RulesTable.
  *
  * Extension-supported types are clickable. Desktop-only types are shown
  * disabled with a tooltip explaining why.

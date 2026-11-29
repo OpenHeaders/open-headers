@@ -276,27 +276,12 @@ export const workbenchChromeSidebar = {
       few: '· {count} subfoldere',
       other: '· {count} de subfoldere',
     }),
-  'workbench.overview.stats.activeTag': 'active: {count}',
-  'workbench.overview.stats.disabledTag': 'dezactivate: {count}',
-  'workbench.overview.stats.draftTag': 'ciorne: {count}',
-  'workbench.overview.stats.pausedTag': 'În pauză',
-  'workbench.overview.cell.folderRules': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Folder · {count} regulă',
-      few: 'Folder · {count} reguli',
-      other: 'Folder · {count} de reguli',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Folder · {count} șablon',
       few: 'Folder · {count} șabloane',
       other: 'Folder · {count} de șabloane',
     }),
-  'workbench.overview.status.draft': 'Ciornă',
-  'workbench.overview.status.incomplete': 'Incomplet',
-  'workbench.overview.status.disabled': 'Dezactivat',
-  'workbench.overview.status.paused': 'În pauză',
-  'workbench.overview.status.active': 'Activ',
   'workbench.overview.action.addRule': 'Adăugare regulă',
   'workbench.overview.action.addRequest': 'Adăugare cerere',
   'workbench.overview.action.pause': 'Pauză',
@@ -328,6 +313,16 @@ export const workbenchChromeSidebar = {
       few: '{count} cereri',
       other: '{count} de cereri',
     })}`,
+  'workbench.overview.filter.shownOfRules': ({ shown, count }, locale) =>
+    `${shown} din ${plural(locale, Number(count), {
+      one: '{count} regulă',
+      few: '{count} reguli',
+      other: '{count} de reguli',
+    })}`,
+  'workbench.overview.filter.states': 'Filtrează după stare',
+  'workbench.overview.filter.types': 'Filtrează după tip',
+  'workbench.overview.search.placeholderRules': 'Caută după nume sau condiție',
+  'workbench.overview.state.active': 'activă',
   'workbench.overview.empty.templatesCollection':
     'Niciun șablon în această colecție. Salvați o regulă ca șablon pentru a popula această colecție.',
   'workbench.overview.empty.templatesFolder':

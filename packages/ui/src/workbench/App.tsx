@@ -1442,6 +1442,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           requestCollectionTrees={requestsApi.collectionTrees}
           templateCollectionTrees={templateCollectionTrees}
           liveWorkflows={liveWorkflowsApi.workflows}
+          unresolvableRuleUids={unresolvableRuleUids}
         />
       </ErrorBoundary>
     ),
@@ -1488,6 +1489,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       editingScopeWorkspaceId,
       handleSwitchWorkspace,
       localCollectionTrees,
+      unresolvableRuleUids,
       openCreateRequestTab,
       openCreateGrpcRequestTab,
       openCreateWebSocketRequestTab,

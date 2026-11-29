@@ -1,6 +1,7 @@
 import type { ActionDetail } from '@openheaders/core/utils';
 import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import { CONDITION_SHORT_LABEL_KEYS } from '@openheaders/ui/shared/condition-short-labels';
 import { buildRuleIcon } from '@openheaders/ui/workbench/components/shared/rule-icon';
 import { Space, Tag, Tooltip, Typography } from 'antd';
 import React from 'react';
@@ -130,23 +131,6 @@ export type { ActionDetail } from '@openheaders/core/utils';
 
 // ── Conditions summary ──────────────────────────────────────────
 
-/** Short labels for inline tags (cell display). */
-const CONDITION_TYPE_SHORT: Record<string, MessageKey> = {
-  'url-filter': 'popup.conditions.short.urlFilter',
-  'url-regex': 'popup.conditions.short.urlRegex',
-  'request-domains': 'popup.conditions.short.requestDomains',
-  'exclude-request-domains': 'popup.conditions.short.excludeRequestDomains',
-  'initiator-domains': 'popup.conditions.short.initiatorDomains',
-  'exclude-initiator-domains': 'popup.conditions.short.excludeInitiatorDomains',
-  'request-methods': 'popup.conditions.short.requestMethods',
-  'exclude-request-methods': 'popup.conditions.short.excludeRequestMethods',
-  'resource-types': 'popup.conditions.short.resourceTypes',
-  'exclude-resource-types': 'popup.conditions.short.excludeResourceTypes',
-  'domain-type': 'popup.conditions.short.domainType',
-  'response-header': 'popup.conditions.short.responseHeader',
-  'exclude-response-header': 'popup.conditions.short.excludeResponseHeader',
-};
-
 /** Full labels for tooltip tags. */
 const CONDITION_TYPE_LABEL: Record<string, MessageKey> = {
   'url-filter': 'popup.conditions.full.urlFilter',
@@ -197,7 +181,7 @@ function conditionTypeLabel(map: Record<string, MessageKey>, type: string, t: Tr
 
 /** Build a compact inline label for a condition. */
 function conditionToLabel(cond: { type: string; values: string[] }, t: Translate): string {
-  if (cond.values.length === 0) return conditionTypeLabel(CONDITION_TYPE_SHORT, cond.type, t);
+  if (cond.values.length === 0) return conditionTypeLabel(CONDITION_SHORT_LABEL_KEYS, cond.type, t);
 
   const firstVal = cond.values[0];
 
@@ -210,7 +194,7 @@ function conditionToLabel(cond: { type: string; values: string[] }, t: Translate
   }
 
   // Other conditions: prefix + short value
-  const prefix = conditionTypeLabel(CONDITION_TYPE_SHORT, cond.type, t);
+  const prefix = conditionTypeLabel(CONDITION_SHORT_LABEL_KEYS, cond.type, t);
   const short = firstVal.length > 10 ? `${firstVal.substring(0, 8)}…` : firstVal;
   return `${prefix}: ${short}`;
 }

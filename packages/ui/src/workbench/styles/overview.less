@@ -1,9 +1,9 @@
-// ── Request overview (a request collection's or folder's Overview) ──
+// ── The Overview of a collection or a folder — requests' and rules' ──
 //
-// A head that stays (the description, the search, the kinds, Add
-// request) over ONE scroll box that fits the space it is given — the
-// list. Its rows are all one height (`ROW_PX` in RequestOverview.tsx),
-// so the list mounts the rows in view alone.
+// A head that stays (the description, the search, the chips, the
+// actions) over ONE scroll box that fits the space it is given — the
+// list. Its rows are all one height (`OVERVIEW_ROW_PX` in
+// overview-parts.tsx), so the list mounts the rows in view alone.
 
 .oh-overview {
   display: flex;
@@ -114,6 +114,11 @@
     font-weight: 700;
   }
 
+  // A rule's state is a word of the language, not a code.
+  > span.oh-overview-state {
+    font: inherit;
+  }
+
   > i {
     font-style: normal;
     font-size: 11px;
@@ -164,6 +169,18 @@
   font-weight: 500;
 }
 
+// Every row is a grid of its own, so a last track sized by its content
+// (`auto`) would start each row's second column at a different place.
+// Where rows carry something there — a rule's state, the folders a
+// narrowed row lives in — the track is a fixed one.
+.oh-overview-row--rule {
+  grid-template-columns: 46px minmax(0, 5fr) minmax(0, 6fr) 88px;
+}
+
+.oh-overview-rows--located .oh-overview-row {
+  grid-template-columns: 46px minmax(0, 5fr) minmax(0, 6fr) minmax(0, 4fr);
+}
+
 .oh-overview-mark {
   display: inline-flex;
   justify-content: flex-end;
@@ -182,6 +199,16 @@
   }
 }
 
+// A rule's mark is the sidebar's code, read from its first letter; the
+// code and its arrow bring their own colour (rule-icon.ts).
+.oh-overview-mark--rule {
+  justify-content: flex-start;
+
+  &.is-paused > .anticon {
+    color: var(--ant-color-warning);
+  }
+}
+
 .oh-overview-name,
 .oh-overview-address {
   overflow: hidden;
@@ -197,16 +224,43 @@
 
 .oh-overview-meta {
   display: inline-flex;
+  justify-self: end;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   font-size: 12px;
   color: var(--ant-color-text-tertiary);
   white-space: nowrap;
 
   .anticon {
+    flex: none;
     font-size: 11px;
     color: var(--ant-color-text-quaternary);
   }
+}
+
+// The folders a narrowed row lives in give way before its state does.
+.oh-overview-crumb {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oh-overview-state {
+  flex: none;
+}
+
+// A paused container's Resume wears the pause's own colour.
+.oh-overview-action.is-paused.ant-btn {
+  border-color: var(--ant-color-warning);
+  color: var(--ant-color-warning);
+}
+
+// A container that holds nothing yet: the head stays, with its actions.
+.oh-overview-nothing {
+  margin: 48px 0;
 }
 
 .oh-overview-none {
@@ -222,10 +276,28 @@
   }
 }
 
-// A split pane: the name keeps the larger share.
+// A split pane: the name keeps the larger share, and an action beside
+// Add says itself by its icon (its tooltip keeps the words).
 @container editor (max-width: 700px) {
   .oh-overview-row {
     grid-template-columns: 46px minmax(0, 6fr) minmax(0, 5fr) auto;
     column-gap: 8px;
+  }
+
+  .oh-overview-row--rule {
+    grid-template-columns: 46px minmax(0, 6fr) minmax(0, 5fr) 72px;
+  }
+
+  .oh-overview-rows--located .oh-overview-row {
+    grid-template-columns: 46px minmax(0, 6fr) minmax(0, 5fr) minmax(0, 4fr);
+  }
+
+  .oh-overview-action.ant-btn {
+    width: 24px;
+    padding-inline: 0;
+
+    > span:not(.ant-btn-icon) {
+      display: none;
+    }
   }
 }

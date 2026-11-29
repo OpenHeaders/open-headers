@@ -262,27 +262,12 @@ export const workbenchChromeSidebar = {
       many: '· {count} sous-dossiers',
       other: '· {count} sous-dossiers',
     }),
-  'workbench.overview.stats.activeTag': '{count} actives',
-  'workbench.overview.stats.disabledTag': '{count} désactivées',
-  'workbench.overview.stats.draftTag': '{count} en brouillon',
-  'workbench.overview.stats.pausedTag': 'Suspendue',
-  'workbench.overview.cell.folderRules': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Dossier · {count} règle',
-      many: 'Dossier · {count} règles',
-      other: 'Dossier · {count} règles',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Dossier · {count} modèle',
       many: 'Dossier · {count} modèles',
       other: 'Dossier · {count} modèles',
     }),
-  'workbench.overview.status.draft': 'Brouillon',
-  'workbench.overview.status.incomplete': 'Incomplète',
-  'workbench.overview.status.disabled': 'Désactivée',
-  'workbench.overview.status.paused': 'Suspendue',
-  'workbench.overview.status.active': 'Active',
   'workbench.overview.action.addRule': 'Ajouter une règle',
   'workbench.overview.action.addRequest': 'Ajouter une requête',
   'workbench.overview.action.pause': 'Suspendre',
@@ -314,6 +299,16 @@ export const workbenchChromeSidebar = {
       many: '{count} requêtes',
       other: '{count} requêtes',
     })}`,
+  'workbench.overview.filter.shownOfRules': ({ shown, count }, locale) =>
+    `${shown} sur ${plural(locale, Number(count), {
+      one: '{count} règle',
+      many: '{count} règles',
+      other: '{count} règles',
+    })}`,
+  'workbench.overview.filter.states': 'Filtrer par état',
+  'workbench.overview.filter.types': 'Filtrer par type',
+  'workbench.overview.search.placeholderRules': 'Rechercher par nom ou condition',
+  'workbench.overview.state.active': 'active',
   'workbench.overview.empty.templatesCollection':
     'Aucun modèle dans cette collection. Enregistrez une règle comme modèle pour remplir cette collection.',
   'workbench.overview.empty.templatesFolder':
