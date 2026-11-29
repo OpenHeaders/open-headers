@@ -36,6 +36,10 @@ interface UpdateDialogProps {
 
 const LINK_STYLE: React.CSSProperties = { padding: 0, height: 'auto', fontSize: 'inherit' };
 
+// Over a dialog that is already open: the toast's link and the native
+// menu's item summon this one while Settings may be up.
+const OVER_DIALOGS_Z = 1100;
+
 const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
   const t = useT();
   const { token } = theme.useToken();
@@ -121,6 +125,7 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
       onCancel={closeUpdateDialog}
       centered
       width={520}
+      zIndex={OVER_DIALOGS_Z}
       title={t('shared.chrome.updates.title')}
       footer={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -150,7 +155,7 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ onConfigureUpdates }) => {
           .
         </div>
         {switches && (
-          <div style={{ marginBottom: 14 }} data-testid="update-dialog-switch-line">
+          <div style={{ marginBottom: 14, textWrap: 'balance' }} data-testid="update-dialog-switch-line">
             {t('shared.chrome.updates.switchesToPackage')}
           </div>
         )}

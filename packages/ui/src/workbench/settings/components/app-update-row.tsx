@@ -16,7 +16,7 @@ import { ReloadOutlined, SyncOutlined } from '@ant-design/icons';
 import type { AppUpdateState, BridgeRpcType } from '@openheaders/core/bridge';
 import { getHostBridge } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
-import { Button, Progress, Typography } from 'antd';
+import { Button, Progress, Typography, theme } from 'antd';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -29,6 +29,7 @@ const { Text } = Typography;
 
 const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
   const t = useT();
+  const { token } = theme.useToken();
   const [state, setState] = useState<AppUpdateState | null>(null);
   const switchingVersion = useSwitchingUpdateVersion();
   const [restarting, setRestarting] = useState(false);
@@ -76,13 +77,12 @@ const AppUpdateRow: React.FC<{ def: SettingDef }> = ({ def }) => {
   // Said where a button restarts into the update: found, or downloaded.
   const switchLine =
     switches && (state?.phase === 'available' || state?.phase === 'downloaded') ? (
-      <Text
-        type="secondary"
-        style={{ display: 'block', fontSize: 12, marginTop: 4 }}
+      <div
+        style={{ fontSize: 12, color: token.colorTextSecondary, marginTop: 4 }}
         data-testid="app-update-switch-line"
       >
         {t('shared.chrome.updates.switchesToPackage')}
-      </Text>
+      </div>
     ) : null;
 
   const releaseNotesLink =

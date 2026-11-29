@@ -258,6 +258,15 @@ describe('the line in the Update dialog', () => {
     expect(screen.getByText('Update & Restart')).toBeTruthy();
   });
 
+  it('opens over a dialog that is already up: a native menu item summons it while Settings may be open', async () => {
+    installHost(makeState());
+    renderDialog();
+
+    await screen.findByText('Update & Restart');
+    // Dialogs stack at 1000 in the order they first opened; this one is told to stand above.
+    expect(document.querySelector<HTMLElement>('.ant-modal-wrap')?.style.zIndex).toBe('1100');
+  });
+
   it('is not drawn where the update does not switch', async () => {
     installHost(makeState());
     const updateOffer = registerSwitch(null);
