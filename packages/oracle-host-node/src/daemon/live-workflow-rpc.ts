@@ -7,11 +7,11 @@
  */
 
 import { handleLiveWorkflowRpc as handleLiveWorkflowRpcOver } from '@openheaders/oracle/live/workflow-route/route';
-import { runWorkflowRefresh } from './live/chain-runner';
+import { runStoppableWorkflowRefresh } from './live/chain-runner';
 
 export { isLiveWorkflowRpc, type LiveWorkflowRpcType } from '@openheaders/oracle/live/workflow-route/route';
 
 /** Route one bridge message; `undefined` when the type is not ours. */
 export function handleLiveWorkflowRpc(type: string, message: Record<string, unknown>): Promise<unknown> {
-  return handleLiveWorkflowRpcOver(type, message, runWorkflowRefresh);
+  return handleLiveWorkflowRpcOver(type, message, runStoppableWorkflowRefresh);
 }

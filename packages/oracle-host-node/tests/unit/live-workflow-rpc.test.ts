@@ -40,9 +40,18 @@ const CTX = { tokenId: 'token-1', userId: 'user-1' };
 let server: Server;
 let port = 0;
 let refusedPort = 0;
+/** What `/hang` saw: an exchange that arrived and is never answered, and one cut before any answer. */
+let hang = { arrived: 0, cut: 0 };
 
 beforeAll(async () => {
   server = createServer((req, res) => {
+    if (req.url === '/hang') {
+      hang.arrived += 1;
+      res.on('close', () => {
+        hang.cut += 1;
+      });
+      return;
+    }
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(req.url === '/token' ? '{"access_token":"tok-abc","expires_in":3600}' : '{"name":"John Doe"}');
   });
@@ -56,6 +65,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -71,11 +81,15 @@ async function saveRequest(request: Record<string, unknown>): Promise<string> {
 }
 
 /** The token chain: a login whose token the profile call carries. A later step arrives as a peer's does. */
-async function seedWorkflow(profilePort: number, laterSteps: unknown[] = []): Promise<LiveWorkflow> {
+async function seedWorkflow(
+  profilePort: number,
+  laterSteps: unknown[] = [],
+  profilePath = '/profile',
+): Promise<LiveWorkflow> {
   const login = await saveRequest({ name: 'Token', method: 'POST', url: `http://127.0.0.1:${port}/token` });
   const profile = await saveRequest({
     name: 'Profile',
-    url: `http://127.0.0.1:${profilePort}/profile`,
+    url: `http://127.0.0.1:${profilePort}${profilePath}`,
     headers: [{ key: 'Authorization', value: 'Bearer {{step.login.token}}' }],
   });
   const workflow: LiveWorkflow = v.parse(LiveWorkflowSchema, {
@@ -129,6 +143,19 @@ function productOf(runId: string, stepId: string): Promise<unknown> {
   return handleLiveWorkflowRpc('getLiveWorkflowRunProduct', { runId, stepId });
 }
 
+function stopRun(runId: string): Promise<unknown> {
+  return handleLiveWorkflowRpc('stopLiveWorkflowRun', { runId });
+}
+
+/** Wait for what another party does — the loopback server, a run in flight. */
+async function until(reached: () => boolean): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (!reached()) {
+    if (Date.now() > deadline) throw new Error('not reached within 5 s');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
 /** Each frame as its type and, for a settle, the step and how it ended. */
 function outline(): string[] {
   return frames.map(({ fact }) =>
@@ -147,6 +174,7 @@ beforeEach(() => {
   __resetRateLimiterForTests();
   __configureRateLimiterForTests({ maxConcurrent: 8, maxPerMinute: 1_000 });
   frames = [];
+  hang = { arrived: 0, cut: 0 };
   setWorkflowRunEventSink((frame) => frames.push(frame));
 });
 
@@ -159,8 +187,9 @@ afterEach(() => {
 // ── The doors ───────────────────────────────────────────────────────
 
 describe('the node host’s live-workflow doors', () => {
-  it('owns the four calls and no other', () => {
+  it('owns the five calls and no other', () => {
     expect(isLiveWorkflowRpc('refreshLiveWorkflowNow')).toBe(true);
+    expect(isLiveWorkflowRpc('stopLiveWorkflowRun')).toBe(true);
     expect(isLiveWorkflowRpc('getLiveCacheForWorkflow')).toBe(true);
     expect(isLiveWorkflowRpc('resetLiveWorkflowCircuit')).toBe(true);
     expect(isLiveWorkflowRpc('getLiveWorkflowRunProduct')).toBe(true);
@@ -258,6 +287,41 @@ describe('the node host’s live-workflow doors', () => {
     const reset = await readRow();
     expect(reset?.circuit).toMatchObject({ state: 'closed', consecutiveFailures: 0, consecutiveOpenings: 0 });
     expect(reset?.lastErrorMessage).toBeUndefined();
+  });
+
+  it('a stop cuts the call on the wire: the press answers stopped, nothing is written, and the door knows the run only while it goes', async () => {
+    await seedWorkflow(port, [], '/hang');
+
+    const pressed = press('run-stop');
+    await until(() => hang.arrived === 1);
+
+    expect(await stopRun('run-other')).toEqual({ success: false });
+    expect(await stopRun('run-stop')).toEqual({ success: true });
+    expect(await pressed).toEqual({ success: false, stopped: true });
+
+    expect(outline()).toEqual([
+      'begin',
+      'start login',
+      'settle login passed +product',
+      'start profile',
+      'settle profile stopped',
+      'end',
+    ]);
+    expect(frames.at(-1)?.fact).toMatchObject({ type: 'end', ok: false, stopped: true });
+    // No capture of the step that passed, no error of the one that was cut.
+    expect(await readRow()).toBeUndefined();
+    await until(() => hang.cut === 1);
+    expect(await stopRun('run-stop')).toEqual({ success: false });
+  });
+
+  it('a press that names no run is stopped by the id its facts carry', async () => {
+    await seedWorkflow(port, [], '/hang');
+
+    const pressed = press();
+    await until(() => hang.arrived === 1);
+
+    expect(await stopRun(frames[0].runId)).toEqual({ success: true });
+    expect(await pressed).toEqual({ success: false, stopped: true });
   });
 
   it('a workflow with a step this build does not know is refused: no step starts, its rows say which cannot run', async () => {

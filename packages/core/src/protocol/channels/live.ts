@@ -186,10 +186,29 @@ export interface LiveRpc {
    * `runId?` — a caller-minted id the run's `liveWorkflowRunEvent`
    * frames are tagged with, so the caller knows its own run from the
    * first frame. Omit ⇒ the host mints one.
+   *
+   * `stopped` — the person stopped the run ({@link stopLiveWorkflowRun}):
+   * it neither passed nor failed and wrote nothing, so the answer holds
+   * neither a row nor an error.
    */
   refreshLiveWorkflowNow: {
     req: { workflowUid: string; environmentId?: string | null; workspaceId?: string; runId?: string };
-    res: { success: true; run: LiveWorkflowRunSnapshot } | { success: false; error: string };
+    res:
+      | { success: true; run: LiveWorkflowRunSnapshot }
+      | { success: false; error: string }
+      | { success: false; stopped: true };
+  };
+
+  /**
+   * Stop a run a person started, by the id its `liveWorkflowRunEvent`
+   * frames carry. The step in flight is cut, the run ends as stopped, and
+   * the `refreshLiveWorkflowNow` call that started it answers `stopped`.
+   * `success: false` = no run by that id can be stopped here: it ended, or
+   * it was not started by hand.
+   */
+  stopLiveWorkflowRun: {
+    req: { runId: string };
+    res: { success: boolean };
   };
 
   /**

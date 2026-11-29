@@ -41,6 +41,7 @@ import {
   beginManualRefresh,
   type ManualRefreshHost,
   type ManualRefreshRun,
+  ManualRunStopped,
   refreshWorkflowByUser,
   settleManualRefresh,
 } from '../../src/live/manual-refresh';
@@ -198,6 +199,16 @@ describe('refreshWorkflowByUser', () => {
     await refreshWorkflowByUser(target, { run });
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it('a run the person stopped is told to no hook — neither failed nor succeeded — and reaches the caller as stopped', async () => {
+    const { host } = makeHost({
+      run: async () => {
+        throw new ManualRunStopped();
+      },
+    });
+    await expect(refreshWorkflowByUser(target, host)).rejects.toBeInstanceOf(ManualRunStopped);
+    expect(state.calls).toEqual([`acquire ${WS}`, 'fired', `release ${WS}`]);
+  });
 });
 
 describe('the rule in two halves, around a run in another realm', () => {
@@ -241,6 +252,16 @@ describe('the rule in two halves, around a run in another realm', () => {
       }),
     ).rejects.toBe(failure);
     expect(seen).toEqual([after]);
+    expect(state.calls).toEqual([`acquire ${WS}`, `release ${WS}`]);
+  });
+
+  it('a stopped run’s second half tells no hook', async () => {
+    const { host } = makeHost();
+    await expect(
+      settleManualRefresh(target, host, async () => {
+        throw new ManualRunStopped();
+      }),
+    ).rejects.toBeInstanceOf(ManualRunStopped);
     expect(state.calls).toEqual([`acquire ${WS}`, `release ${WS}`]);
   });
 });

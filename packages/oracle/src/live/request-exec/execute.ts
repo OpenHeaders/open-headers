@@ -46,6 +46,9 @@ import {
  *  here discards only bytes that would have been sliced off anyway. */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
+/** What a send stopped before its response head says. */
+const STOPPED_BEFORE_RESPONSE = 'Request stopped before a response arrived.';
+
 /**
  * The streaming leg of an INTERACTIVE send — set only by the hosts'
  * `executeRequest` handlers when the caller minted a `sendId`. Chains,
@@ -79,6 +82,11 @@ export interface ExecuteOverTransportOptions {
    * nothing — the RPC contract is unchanged either way.
    */
   stream?: ExecuteStreamOptions;
+  /**
+   * Aborts a buffered send from outside — a workflow step of a run a
+   * person stopped. A streamed send is stopped by its id instead.
+   */
+  signal?: AbortSignal;
 }
 
 /**
@@ -344,6 +352,10 @@ export async function executeOverTransport(
     anchorCounts !== undefined && anchorCounts.workspace > 0 ? anchorCounts.workspace : undefined;
   const deviceTrustApplied = anchorCounts !== undefined && anchorCounts.device > 0 ? anchorCounts.device : undefined;
 
+  // A send stopped from outside before it left never goes out.
+  const cutFromOutside = (): boolean => options.signal?.aborted === true;
+  if (cutFromOutside()) return errorSnapshot(STOPPED_BEFORE_RESPONSE);
+
   // ── Streaming leg (interactive sends only) ──
   // The emitter batches live frames (time-engaged flush — an ordinary
   // response completes inside the first window and emits no chunk
@@ -382,7 +394,9 @@ export async function executeOverTransport(
             },
             controller.signal,
           )
-        : await transport.send(request);
+        : options.signal !== undefined
+          ? await transport.send(request, options.signal)
+          : await transport.send(request);
     emitter?.done();
     const streamedCapture = streamedCaptureOf(response, stopped, (emitter?.chunkFramesSent() ?? 0) > 0);
     const durationMs = Math.round(performance.now() - startedAt);
@@ -460,10 +474,11 @@ export async function executeOverTransport(
     const durationMs = Math.round(performance.now() - startedAt);
     // A user Stop that fired before any response head arrived reaches
     // here as the transport's opaque abort — name what happened (a Stop
-    // mid-body materializes a partial snapshot above instead).
+    // mid-body materializes a partial snapshot above instead). A
+    // buffered send cut from outside has no head to arrive.
     const message =
-      stopped && !headArrived
-        ? 'Request stopped before a response arrived.'
+      (stopped || cutFromOutside()) && !headArrived
+        ? STOPPED_BEFORE_RESPONSE
         : // The transport classifies network failures into a user-
           // actionable message; anything else surfaces its raw message.
           err instanceof TransportError

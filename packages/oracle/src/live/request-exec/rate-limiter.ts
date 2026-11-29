@@ -29,6 +29,8 @@
  *     starts, and may ask for a start the minute window passes over —
  *     a poll's re-send, paced by the poll's own wait. One in flight per
  *     origin holds for every call.
+ *   - A caller may give a call up while it waits: it leaves the queue
+ *     and never starts.
  *
  * The module exposes a single process-level singleton so both OAuth
  * and Live see the same bucket for `accounts.google.com` (OAuth refresh
@@ -70,7 +72,12 @@ export interface RateLimitedCall {
   onHeld?: () => void;
   /** The call starts now — at once for a URL the limiter does not gate. */
   onLeave?: () => void;
+  /** Aborted when the caller gives the call up: one that still waits leaves the queue and never starts. */
+  signal?: AbortSignal;
 }
+
+/** What a call given up while it waited is refused with. */
+const GIVEN_UP = 'Stopped before it was sent.';
 
 let config: RateLimiterConfig = { ...DEFAULT_CONFIG };
 const buckets: Map<string, HostBucket> = new Map();
@@ -186,14 +193,31 @@ export async function withRefreshRateLimit<T>(
 function acquire(origin: string, call: RateLimitedCall): Promise<void> {
   const bucket = bucketFor(origin);
   const counted = call.uncounted !== true;
+  const { signal } = call;
+  if (signal?.aborted === true) return Promise.reject(new Error(GIVEN_UP));
   if (canStart(bucket, Date.now(), counted)) {
     start(bucket, counted);
     return Promise.resolve();
   }
   logger.debug('RefreshRateLimit', `Queued request for ${origin} (inFlight=${bucket.inFlight})`);
   call.onHeld?.();
-  return new Promise<void>((resolve) => {
-    bucket.waiters.push({ counted, resolve });
+  return new Promise<void>((resolve, reject) => {
+    // A call given up while it waits leaves the queue: it took no slot, so none is freed.
+    const giveUp = (): void => {
+      const index = bucket.waiters.indexOf(waiter);
+      if (index === -1) return;
+      bucket.waiters.splice(index, 1);
+      reject(new Error(GIVEN_UP));
+    };
+    const waiter = {
+      counted,
+      resolve: (): void => {
+        signal?.removeEventListener('abort', giveUp);
+        resolve();
+      },
+    };
+    signal?.addEventListener('abort', giveUp, { once: true });
+    bucket.waiters.push(waiter);
     // Arm a drain for the minute-window case — concurrency releases
     // trigger `drainWaiters` via `releaseSlot`, but a purely rate-limit
     // wait only drains when the oldest start ages out.

@@ -1503,6 +1503,58 @@ describe('executeOverTransport — streaming capture mode (F1)', () => {
   });
 });
 
+describe('executeOverTransport — a buffered send cut from outside', () => {
+  it('hands the transport the signal, and a send cut on the wire says it was stopped', async () => {
+    const cutting = new AbortController();
+    const seen: Array<AbortSignal | undefined> = [];
+    const transport: RequestTransport = {
+      send(_request, signal) {
+        seen.push(signal);
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new TransportError('This operation was aborted.')));
+        });
+      },
+    };
+    const pending = executeOverTransport(makeResolved(), transport, { signal: cutting.signal });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    cutting.abort();
+
+    const snap = await pending;
+    expect(seen).toEqual([cutting.signal]);
+    expect(snap.status).toBe(0);
+    expect(snap.error).toBe('Request stopped before a response arrived.');
+  });
+
+  it('a send cut before it left never reaches the transport', async () => {
+    const cutting = new AbortController();
+    cutting.abort();
+    let sent = 0;
+    const transport: RequestTransport = {
+      async send(request) {
+        sent += 1;
+        return baseResponse(request.url, 'sent');
+      },
+    };
+
+    const snap = await executeOverTransport(makeResolved(), transport, { signal: cutting.signal });
+    expect(snap.error).toBe('Request stopped before a response arrived.');
+    expect(sent).toBe(0);
+  });
+
+  it('a send with no signal is handed none', async () => {
+    const calls: unknown[][] = [];
+    const transport: RequestTransport = {
+      async send(...args) {
+        calls.push(args);
+        return baseResponse(args[0].url, 'sent');
+      },
+    };
+
+    await executeOverTransport(makeResolved(), transport);
+    expect(calls[0]).toHaveLength(1);
+  });
+});
+
 describe('executeOverTransport — inherited settings attribution', () => {
   const INHERITED = [{ key: 'timeoutMs' as const, level: 'collection' as const, uid: 'rcol0001', name: 'API' }];
 

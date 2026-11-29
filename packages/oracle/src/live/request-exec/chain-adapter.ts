@@ -66,6 +66,9 @@ export function buildChainFetchAdapter(options: ChainFetchAdapterOptions): Fetch
         throw new Error(`Step request ${step.requestUid} not found`);
       }
       const prepared = prepareRequest ? prepareRequest(request) : request;
+      // A run a person can stop: its signal takes a waiting call out of
+      // the rate limit's queue, and cuts one on the wire.
+      const stop = send?.signal !== undefined ? { signal: send.signal } : {};
 
       const snapshot = await withRefreshRateLimit(
         request.url,
@@ -78,8 +81,9 @@ export function buildChainFetchAdapter(options: ChainFetchAdapterOptions): Fetch
             refreshOAuth,
             timeoutMs: step.timeoutMs,
             scriptRunner: step.runScripts === true ? scriptRunner : undefined,
+            ...stop,
           }),
-        { uncounted: send?.resend, onHeld: send?.onHeld, onLeave: send?.onLeave },
+        { uncounted: send?.resend, onHeld: send?.onHeld, onLeave: send?.onLeave, ...stop },
       );
 
       if (snapshot.error != null) {

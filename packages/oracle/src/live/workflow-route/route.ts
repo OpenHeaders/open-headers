@@ -3,8 +3,8 @@
  * host that runs a workflow in the realm of its stores gives for the
  * calls the workflow editor, its status strip, Workflow Status and the
  * Run view make (the workflow runs plan, Decisions log, S5): a run on a
- * person's press, the cache read, the circuit reset, and what one step
- * of a run produced.
+ * person's press and its stop, the cache read, the circuit reset, and
+ * what one step of a run produced.
  *
  * The press goes through the manual-refresh rule, whole, over the
  * runner the host hands in — this directory's `runWorkflowRefresh` bound
@@ -13,14 +13,17 @@
  */
 
 import type { BridgeRpcResponse } from '@openheaders/core/bridge';
+import { generateUid } from '@openheaders/core/utils';
 import { getActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { getWorkflowRunCache, listCachesForWorkflow, resetCircuitForRun } from '../live-cache-store';
-import { refreshWorkflowByUser } from '../manual-refresh';
+import { ManualRunStopped, refreshWorkflowByUser } from '../manual-refresh';
 import { getWorkflowRunProduct } from '../workflow-run-feed';
-import type { WorkflowRefreshArgs, WorkflowRefreshResult } from './run';
+import { registerStoppableRun, stopWorkflowRun } from '../workflow-run-stops';
+import type { WorkflowRefreshArgs, WorkflowRefreshResult, WorkflowRefreshStopped } from './run';
 
 const LIVE_WORKFLOW_TYPES = new Set([
   'refreshLiveWorkflowNow',
+  'stopLiveWorkflowRun',
   'getLiveCacheForWorkflow',
   'resetLiveWorkflowCircuit',
   'getLiveWorkflowRunProduct',
@@ -28,12 +31,20 @@ const LIVE_WORKFLOW_TYPES = new Set([
 
 export type LiveWorkflowRpcType =
   | 'refreshLiveWorkflowNow'
+  | 'stopLiveWorkflowRun'
   | 'getLiveCacheForWorkflow'
   | 'resetLiveWorkflowCircuit'
   | 'getLiveWorkflowRunProduct';
 
-/** The host's runner — a failed run is a value, never a throw. */
-export type LiveWorkflowRunner = (args: WorkflowRefreshArgs) => Promise<WorkflowRefreshResult>;
+/**
+ * The host's runner — a failed run is a value, never a throw. `stop`
+ * aborts when the person stops the run; a runner that ends its run on it
+ * answers the run as stopped.
+ */
+export type LiveWorkflowRunner = (
+  args: WorkflowRefreshArgs,
+  stop: AbortSignal,
+) => Promise<WorkflowRefreshResult | WorkflowRefreshStopped>;
 
 export function isLiveWorkflowRpc(type: unknown): type is LiveWorkflowRpcType {
   return typeof type === 'string' && LIVE_WORKFLOW_TYPES.has(type);
@@ -58,31 +69,41 @@ export async function handleRefreshLiveWorkflowNow(
   const workflowUid = stringOf(message.workflowUid);
   const environmentId = environmentOf(message);
   const workspaceId = workspaceOf(message);
+  // The run's id is the caller's, or minted here: its facts carry it, and its stop names it.
+  const runId = typeof message.runId === 'string' ? message.runId : generateUid();
+  const stopping = new AbortController();
+  const unregister = registerStoppableRun(runId, () => stopping.abort());
   let thrown: string | null = null;
   try {
     await refreshWorkflowByUser(
+      { workspaceId, workflowUid, environmentId, runId },
       {
-        workspaceId,
-        workflowUid,
-        environmentId,
-        ...(typeof message.runId === 'string' ? { runId: message.runId } : {}),
-      },
-      {
-        // The runner returns a failed run as a value; the rule takes a throw.
+        // The runner returns a failed run and a stopped one as values; the rule takes a throw for each.
         run: async (args) => {
-          const result = await runWorkflow(args);
-          if (!result.ok) throw new Error(result.message);
+          const result = await runWorkflow(args, stopping.signal);
+          if (result.ok) return;
+          if ('stopped' in result) throw new ManualRunStopped();
+          throw new Error(result.message);
         },
       },
     );
   } catch (err) {
+    // A stopped run wrote nothing and failed at nothing: there is no row and no error to answer with.
+    if (err instanceof ManualRunStopped) return { success: false, stopped: true };
     thrown = err instanceof Error ? err.message : String(err);
+  } finally {
+    unregister();
   }
   // The cache row carries the failed step's own sentence where the run got that far.
   const run = await getWorkflowRunCache(workflowUid, environmentId, workspaceId);
   if (thrown !== null) return { success: false, error: run?.lastErrorMessage ?? thrown };
   if (run === null) return { success: false, error: `Workflow ${workflowUid} left no run to read` };
   return { success: true, run };
+}
+
+/** Stop a run a person started here, by its id. */
+export function handleStopLiveWorkflowRun(message: Record<string, unknown>): BridgeRpcResponse<'stopLiveWorkflowRun'> {
+  return { success: stopWorkflowRun(stringOf(message.runId)) };
 }
 
 export async function handleGetLiveCacheForWorkflow(
@@ -122,6 +143,8 @@ export async function handleLiveWorkflowRpc(
   switch (type) {
     case 'refreshLiveWorkflowNow':
       return handleRefreshLiveWorkflowNow(message, runWorkflow);
+    case 'stopLiveWorkflowRun':
+      return handleStopLiveWorkflowRun(message);
     case 'getLiveCacheForWorkflow':
       return handleGetLiveCacheForWorkflow(message);
     case 'resetLiveWorkflowCircuit':

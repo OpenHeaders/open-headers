@@ -19,6 +19,10 @@
  * Success is the same on both paths — the cache write closes the circuit.
  * A failure reaches the caller as the runner's own error.
  *
+ * A run the person stopped is neither: it wrote nothing, and the rule
+ * tells no hook. An open circuit it was probing stays half-open — the
+ * next attempt is still the probe.
+ *
  * A host that runs in the realm of its stores calls the rule whole. One
  * whose run lives elsewhere calls its two halves, around the run.
  */
@@ -59,8 +63,22 @@ export interface ManualRefreshHooks {
 }
 
 export interface ManualRefreshHost extends ManualRefreshHooks {
-  /** Run the workflow and write its outcome to the cache. Throws when the run fails. */
+  /**
+   * Run the workflow and write its outcome to the cache. Throws when the
+   * run fails; throws {@link ManualRunStopped} when the person stopped it.
+   */
   run(args: ManualRefreshRun): Promise<void>;
+}
+
+/**
+ * What a runner throws for a run the person stopped: it neither passed
+ * nor failed, and wrote nothing. The rule passes it on and tells no hook.
+ */
+export class ManualRunStopped extends Error {
+  constructor() {
+    super('The run was stopped.');
+    this.name = 'ManualRunStopped';
+  }
 }
 
 /** What the rule decided before the run. */
@@ -113,6 +131,7 @@ async function settle(target: ManualRefreshTarget, hooks: ManualRefreshHooks, ru
   try {
     await run();
   } catch (err) {
+    if (err instanceof ManualRunStopped) throw err;
     const error = err instanceof Error ? err : new Error(String(err));
     hooks.onFailed?.(error, await readRow(target));
     throw error;

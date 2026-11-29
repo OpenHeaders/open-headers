@@ -207,10 +207,11 @@ const EditMode: React.FC<EditProps> = ({ variableUid, onDirtyChange, registerSav
     setRefreshing(true);
     const resp = await refreshNow(lv.workflowUid, activeEnvironmentId);
     setRefreshing(false);
-    if (!resp.success) {
-      message.error(t('workbench.editors.live.variable.refreshFailed', { error: resp.error ?? 'unknown error' }));
-    } else {
+    // A run the person stopped neither passed nor failed: no toast.
+    if (resp.success) {
       message.success(t('workbench.editors.live.variable.refreshed'));
+    } else if ('error' in resp) {
+      message.error(t('workbench.editors.live.variable.refreshFailed', { error: resp.error ?? 'unknown error' }));
     }
   }, [lv, refreshNow, activeEnvironmentId, message, t]);
 

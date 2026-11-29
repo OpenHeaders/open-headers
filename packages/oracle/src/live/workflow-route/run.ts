@@ -11,7 +11,8 @@
  *   - This module owns the glue between them: the check before the run,
  *     the adapter and the session host over the host's two transports
  *     (`./host`), and the commit of the outcome to the live cache
- *     (success → `putWorkflowRunCache`; failure → `recordRefreshError`).
+ *     (success → `putWorkflowRunCache`; failure → `recordRefreshError`;
+ *     a run the person stopped → nothing).
  *
  * There is no `prepareRequest`: no host that runs here has a rule engine
  * whose rules the fetch must dodge. Failure is returned, not thrown — a
@@ -39,6 +40,7 @@ import {
   type ChainRunSuccess,
   classifyRefreshHealth,
   deriveExpiresAt,
+  type RunChainArgs,
   type RunRefusal,
   type RunTrigger,
   runChain,
@@ -89,6 +91,12 @@ export type WorkflowRefreshResult =
       message: string;
     };
 
+/** A run the person stopped: it neither passed nor failed, and wrote nothing. */
+export interface WorkflowRefreshStopped {
+  ok: false;
+  stopped: true;
+}
+
 /**
  * Run a workflow once over the host's transports and commit the outcome
  * to the live cache. Returns the outcome for the caller to log and re-arm
@@ -100,6 +108,37 @@ export async function runWorkflowRefresh(
   args: WorkflowRefreshArgs,
   host: WorkflowRouteHost,
 ): Promise<WorkflowRefreshResult> {
+  const prepared = await prepareRun(args, host);
+  if ('refused' in prepared) return prepared.refused;
+  return commitOutcome(args, await runChain(prepared.chain));
+}
+
+/**
+ * The same run for a caller that may stop it — a person's press. A run
+ * `stop` ends is answered as stopped and commits nothing: no capture, no
+ * error, the circuit and the health as they were.
+ */
+export async function runStoppableWorkflowRefresh(
+  args: WorkflowRefreshArgs,
+  host: WorkflowRouteHost,
+  stop: AbortSignal,
+): Promise<WorkflowRefreshResult | WorkflowRefreshStopped> {
+  const prepared = await prepareRun(args, host);
+  if ('refused' in prepared) return prepared.refused;
+  const outcome = await runChain({ ...prepared.chain, stop });
+  if ('stopped' in outcome) {
+    const where = outcome.stoppedStepId === null ? 'between two steps' : `at step ${outcome.stoppedStepId}`;
+    logger.info(SCOPE, `Workflow ${args.workflow.uid} was stopped ${where}`);
+    return { ok: false, stopped: true };
+  }
+  return commitOutcome(args, outcome);
+}
+
+/** The check before the run and everything the run goes over — or the refusal, already recorded. */
+async function prepareRun(
+  args: WorkflowRefreshArgs,
+  host: WorkflowRouteHost,
+): Promise<{ refused: WorkflowRefreshResult } | { chain: RunChainArgs }> {
   const { workspaceId, workflow, environmentId, bypass = false, runId, trigger } = args;
   const onEvent = openWorkflowRunFeed({ workspaceId, workflowUid: workflow.uid, environmentId, runId, trigger });
   const findMqttRequest = (uid: string): MqttRequest | null =>
@@ -107,7 +146,7 @@ export async function runWorkflowRefresh(
   const checked = checkWorkflowRun(workflow, { findMqttRequest, runsScripts: getHostScriptCapability() !== null });
   if (!checked.ok) {
     for (const event of runRefusalEvents(workflow, Date.now(), checked.refusals)) onEvent(event);
-    return refuseRun(workspaceId, workflow, environmentId, bypass, checked.refusals[0]);
+    return { refused: await refuseRun(workspaceId, workflow, environmentId, bypass, checked.refusals[0]) };
   }
   // Host script capability, consulted per refresh: only steps with
   // `runScripts: true` reach the runner (the adapter gates per step),
@@ -127,22 +166,28 @@ export async function runWorkflowRefresh(
     // 401 speaks).
     refreshOAuth: buildRefreshOAuthHook(workspaceId, transport),
   });
-  const outcome: ChainRunOutcome = await runChain({
-    workflow: checked.workflow,
-    adapter,
-    context: { workflowUid: workflow.uid, workspaceId, environmentId },
-    onEvent,
-    resolveTemplate: createChainTemplateResolver(),
-    sessions: createMqttRunSessionHost({
-      workspaceId,
-      environmentId,
-      transport: host.mqttTransportFor(workspaceId),
-      findRequest: findMqttRequest,
-      // A run's session rides the run's tier, never the editor's.
-      resolveScriptHost: () => resolveSessionScriptHost({ workspaceId, hostContext: 'chain' }),
-    }),
-  });
+  return {
+    chain: {
+      workflow: checked.workflow,
+      adapter,
+      context: { workflowUid: workflow.uid, workspaceId, environmentId },
+      onEvent,
+      resolveTemplate: createChainTemplateResolver(),
+      sessions: createMqttRunSessionHost({
+        workspaceId,
+        environmentId,
+        transport: host.mqttTransportFor(workspaceId),
+        findRequest: findMqttRequest,
+        // A run's session rides the run's tier, never the editor's.
+        resolveScriptHost: () => resolveSessionScriptHost({ workspaceId, hostContext: 'chain' }),
+      }),
+    },
+  };
+}
 
+/** Write a run's outcome to the live cache, and answer it. */
+async function commitOutcome(args: WorkflowRefreshArgs, outcome: ChainRunOutcome): Promise<WorkflowRefreshResult> {
+  const { workspaceId, workflow, environmentId, bypass = false } = args;
   if (outcome.ok) {
     await commitSuccess(workspaceId, workflow, environmentId, outcome);
     return { ok: true, skippedStepIds: outcome.skippedStepIds };

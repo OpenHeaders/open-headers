@@ -153,6 +153,23 @@ describe('buildChainFetchAdapter', () => {
     ]);
   });
 
+  it('hands a stoppable run’s signal to the rate limiter and to the send; a run nothing can stop hands neither', async () => {
+    getRequestInWorkspaceMock.mockReturnValue(makeRequest({ url: 'https://api.openheaders.io/auth' }));
+    runStepRequestMock.mockResolvedValue(makeSnapshot());
+    const adapter = buildChainFetchAdapter({ workspaceId: 'ws-1', environmentId: null, transport });
+    const onHeld = vi.fn();
+    const onLeave = vi.fn();
+    const { signal } = new AbortController();
+
+    await adapter.executeStep(makeStep(), new Map(), ctx, { resend: false, onHeld, onLeave, signal });
+    await adapter.executeStep(makeStep(), new Map(), ctx, { resend: false, onHeld, onLeave });
+
+    expect(withRefreshRateLimitMock.mock.calls[0][2].signal).toBe(signal);
+    expect(runStepRequestMock.mock.calls[0][1].signal).toBe(signal);
+    expect(withRefreshRateLimitMock.mock.calls[1][2]).not.toHaveProperty('signal');
+    expect(runStepRequestMock.mock.calls[1][1]).not.toHaveProperty('signal');
+  });
+
   it('applies the prepareRequest hook before resolve (DNR-bypass stamping)', async () => {
     getRequestInWorkspaceMock.mockReturnValue(makeRequest());
     runStepRequestMock.mockResolvedValue(makeSnapshot());

@@ -20,9 +20,11 @@
 
 import type { WorkflowRouteHost } from '@openheaders/oracle/live/workflow-route/host';
 import {
+  runStoppableWorkflowRefresh as runStoppableWorkflowRefreshOver,
   runWorkflowRefresh as runWorkflowRefreshOver,
   type WorkflowRefreshArgs,
   type WorkflowRefreshResult,
+  type WorkflowRefreshStopped,
 } from '@openheaders/oracle/live/workflow-route/run';
 import { createNodeMqttTransport } from '../../live/node-mqtt-transport';
 import { createNodeRequestTransport } from '../../live/node-request-transport';
@@ -43,4 +45,12 @@ const nodeWorkflowRouteHost: WorkflowRouteHost = {
 /** Run a workflow once against the Node transports and commit the outcome to the live cache. */
 export function runWorkflowRefresh(args: WorkflowRefreshArgs): Promise<WorkflowRefreshResult> {
   return runWorkflowRefreshOver(args, nodeWorkflowRouteHost);
+}
+
+/** The same run for a person's press: `stop` ends it, and a stopped run commits nothing. */
+export function runStoppableWorkflowRefresh(
+  args: WorkflowRefreshArgs,
+  stop: AbortSignal,
+): Promise<WorkflowRefreshResult | WorkflowRefreshStopped> {
+  return runStoppableWorkflowRefreshOver(args, nodeWorkflowRouteHost, stop);
 }

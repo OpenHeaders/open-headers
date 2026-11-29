@@ -599,7 +599,12 @@ export interface TransportStreamObserver {
 }
 
 export interface RequestTransport {
-  send(request: TransportRequest): Promise<TransportResponse>;
+  /**
+   * `signal` aborts the exchange from outside — a workflow run a person
+   * stopped. A transport that can cut its exchange throws as it is cut; one
+   * that cannot lets the exchange end by itself.
+   */
+  send(request: TransportRequest, signal?: AbortSignal): Promise<TransportResponse>;
   /**
    * OPTIONAL streaming twin of `send` for the interactive Send: same
    * request in, same materialized {@link TransportResponse} out (capped,

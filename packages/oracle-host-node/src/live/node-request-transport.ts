@@ -585,6 +585,7 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
   const dispatchSend = async (
     incoming: TransportRequest,
     streaming: StreamingLeg | null,
+    outsideSignal?: AbortSignal,
   ): Promise<TransportResponse> => {
     // A timeout-less pinned-pipeline send gets the seam's backstop
     // deadline — the hand-rolled pipelines have no library watchdog
@@ -603,8 +604,9 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
     // cancels a body stream stalled mid-read, which a fetch-only
     // signal would miss. A streaming leg's caller signal (Stop) merges
     // onto the same abort, so both triggers cancel connection AND read
-    // alike.
-    const deadline = startDeadline(request.timeoutMs, streaming?.signal);
+    // alike; a buffered send's outside signal — a stopped workflow run —
+    // merges the same way.
+    const deadline = startDeadline(request.timeoutMs, streaming?.signal ?? outsideSignal);
     try {
       let lastDialFailure: WireExchangeError | undefined;
       for (let i = 0; i < attempts.length; i += 1) {
@@ -637,8 +639,8 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
     }
   };
   return {
-    send(request: TransportRequest): Promise<TransportResponse> {
-      return dispatchSend(request, null);
+    send(request: TransportRequest, signal?: AbortSignal): Promise<TransportResponse> {
+      return dispatchSend(request, null, signal);
     },
     sendStreaming(
       request: TransportRequest,

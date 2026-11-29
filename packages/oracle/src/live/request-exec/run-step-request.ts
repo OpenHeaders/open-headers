@@ -67,6 +67,8 @@ export interface RunStepRequestOptions {
    * contract untouched. See {@link ExecuteStreamOptions}.
    */
   stream?: ExecuteStreamOptions;
+  /** Aborts the send from outside — a workflow step of a run a person stopped. */
+  signal?: AbortSignal;
 }
 
 export async function runStepRequest(
@@ -136,6 +138,7 @@ export async function runStepRequest(
   const wireResult = await executeOverTransport(finalResolved, options.transport, {
     timeoutMs: options.timeoutMs,
     ...(options.stream !== undefined ? { stream: options.stream } : {}),
+    ...(options.signal !== undefined ? { signal: options.signal } : {}),
   });
 
   // ── TOTP cooldown record ──

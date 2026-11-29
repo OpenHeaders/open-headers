@@ -479,10 +479,11 @@ const EditMode: React.FC<EditProps> = ({
     setRefreshing(true);
     const resp = await refreshNow(workflow.uid, activeEnvironmentId, generateUid());
     setRefreshing(false);
-    if (!resp.success) {
-      message.error(t('workbench.editors.live.workflow.runFailed', { error: resp.error ?? 'unknown error' }));
-    } else {
+    // A run the person stopped neither passed nor failed: the header says it, no toast does.
+    if (resp.success) {
       message.success(t('workbench.editors.live.workflow.runPassed'));
+    } else if ('error' in resp) {
+      message.error(t('workbench.editors.live.workflow.runFailed', { error: resp.error ?? 'unknown error' }));
     }
   }, [workflow, refreshNow, activeEnvironmentId, message, t]);
 

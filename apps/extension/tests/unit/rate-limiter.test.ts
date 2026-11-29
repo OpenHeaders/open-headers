@@ -237,3 +237,62 @@ describe('what a caller hears and may ask', () => {
     }
   });
 });
+
+describe('a call given up while it waits', () => {
+  it('leaves the queue and never starts; the call behind it starts when the slot opens', async () => {
+    __configureRateLimiterForTests({ maxConcurrent: 1, maxPerMinute: 100 });
+    const first = defer<string>();
+    const giving = new AbortController();
+    const started: string[] = [];
+
+    const a = withRefreshRateLimit('https://openheaders.io/a', () => first.promise);
+    await Promise.resolve();
+    const givenUp = withRefreshRateLimit('https://openheaders.io/b', async () => started.push('given up'), {
+      signal: giving.signal,
+    });
+    const behind = withRefreshRateLimit('https://openheaders.io/c', async () => started.push('behind'));
+    await Promise.resolve();
+    expect(inspectRateLimiter('https://openheaders.io')).toEqual(expect.objectContaining({ inFlight: 1, queued: 2 }));
+
+    giving.abort();
+    await expect(givenUp).rejects.toThrow('Stopped before it was sent.');
+    expect(inspectRateLimiter('https://openheaders.io')).toEqual(expect.objectContaining({ inFlight: 1, queued: 1 }));
+
+    first.resolve('A');
+    await a;
+    await behind;
+    expect(started).toEqual(['behind']);
+    expect(inspectRateLimiter('https://openheaders.io')).toEqual(expect.objectContaining({ inFlight: 0, queued: 0 }));
+  });
+
+  it('given up before it asked, it takes no slot and hears nothing', async () => {
+    const giving = new AbortController();
+    giving.abort();
+    const heard: string[] = [];
+
+    await expect(
+      withRefreshRateLimit('https://openheaders.io/a', async () => 'sent', {
+        signal: giving.signal,
+        onHeld: () => heard.push('held'),
+        onLeave: () => heard.push('leave'),
+      }),
+    ).rejects.toThrow('Stopped before it was sent.');
+    expect(heard).toEqual([]);
+    expect(inspectRateLimiter('https://openheaders.io')).toEqual(expect.objectContaining({ inFlight: 0, queued: 0 }));
+  });
+
+  it('a call that already started is not the limiter’s to give up: its slot frees when it ends', async () => {
+    __configureRateLimiterForTests({ maxConcurrent: 1, maxPerMinute: 100 });
+    const giving = new AbortController();
+    const wire = defer<string>();
+
+    const going = withRefreshRateLimit('https://openheaders.io/a', () => wire.promise, { signal: giving.signal });
+    await Promise.resolve();
+    giving.abort();
+    expect(inspectRateLimiter('https://openheaders.io')?.inFlight).toBe(1);
+
+    wire.resolve('A');
+    expect(await going).toBe('A');
+    expect(inspectRateLimiter('https://openheaders.io')?.inFlight).toBe(0);
+  });
+});

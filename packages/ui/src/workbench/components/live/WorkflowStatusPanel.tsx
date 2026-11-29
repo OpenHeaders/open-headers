@@ -151,9 +151,10 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
         environmentId,
         workspaceId: editingWorkspaceId,
       });
+      // A run the person stopped neither passed nor failed: no toast.
       if (resp.success) {
         message.success(t('workbench.editors.live.workflow.runPassed'));
-      } else {
+      } else if ('error' in resp) {
         message.error(t('workbench.editors.live.workflow.runFailed', { error: resp.error }));
       }
     },
