@@ -14,6 +14,7 @@
 import { CodeOutlined, SearchOutlined } from '@ant-design/icons';
 import type { ExtensionRuleType } from '@openheaders/core/types';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
+import { renderTwoToneIcon } from '@openheaders/ui/workbench/components/shared/TwoToneIconPicker';
 import { TEMPLATES_BY_TYPE } from '@openheaders/ui/workbench/rule-templates';
 import { ALL_RULE_TYPES, ruleTypeBadge } from '@openheaders/ui/workbench/rule-type-menu';
 import { Empty, Input, Modal, Typography } from 'antd';
@@ -52,7 +53,7 @@ function buildPaletteItems(t: Translate): PaletteItem[] {
         templateKey: tpl.key,
         title: t(tpl.nameKey),
         subtitle: t(tpl.descriptionKey),
-        icon: <span style={{ fontSize: 14 }}>{tpl.icon}</span>,
+        icon: renderTwoToneIcon(tpl.icon, { fontSize: 14 }),
         group: t(type.labelKey),
         groupIcon: ruleTypeBadge(type.key),
       });
@@ -94,7 +95,7 @@ export function AddRulePalette({ open, onClose, onSelect }: AddRulePaletteProps)
   }, [allItems, query]);
 
   // Group items by their parent rule type so the list reads as
-  // "Modify Headers / Blank, CORS Bypass, ..." rather than a flat 80-row
+  // "Modify Headers / Blank, API key from the vault, ..." rather than a flat 80-row
   // dump. Group order matches `ALL_RULE_TYPES` (definitive sort order).
   const grouped = useMemo(() => {
     const order = new Map<string, { groupIcon: React.ReactNode; items: PaletteItem[] }>();

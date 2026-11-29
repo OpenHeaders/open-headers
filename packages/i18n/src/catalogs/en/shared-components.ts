@@ -292,79 +292,100 @@ export const sharedComponents = {
   //    embedded code/URLs inside descriptions travel inside the value. ──
   'shared.ruleTemplates.blankRule': 'Blank Rule',
 
-  'shared.ruleTemplates.folder.corsSecurity': 'CORS & Security',
   'shared.ruleTemplates.folder.authentication': 'Authentication',
-  'shared.ruleTemplates.folder.privacy': 'Privacy',
-  'shared.ruleTemplates.folder.testing': 'Testing',
-  'shared.ruleTemplates.folder.urlHandling': 'URL Handling',
-  'shared.ruleTemplates.folder.tracking': 'Tracking',
-  'shared.ruleTemplates.folder.debugging': 'Debugging',
-  'shared.ruleTemplates.folder.appearance': 'Appearance',
-  'shared.ruleTemplates.folder.rest': 'REST',
-  'shared.ruleTemplates.folder.graphql': 'GraphQL',
-  'shared.ruleTemplates.folder.statusCodes': 'Status Codes',
-  'shared.ruleTemplates.folder.dynamic': 'Dynamic',
+  'shared.ruleTemplates.folder.classics': 'Classics',
+  'shared.ruleTemplates.folder.development': 'Development',
+  'shared.ruleTemplates.folder.mocks': 'Mocks',
+  'shared.ruleTemplates.folder.errors': 'Errors',
+  'shared.ruleTemplates.folder.realResponses': 'Real Responses',
 
-  'shared.ruleTemplates.corsBypass.name': 'CORS Bypass',
+  'shared.ruleTemplates.liveBearer.name': 'Bearer token kept fresh by a workflow',
+  'shared.ruleTemplates.liveBearer.description':
+    'Sends the live variable accessToken as a bearer token — create it and let a workflow keep it current.',
+  'shared.ruleTemplates.apiAuth.name': 'API key from the vault',
+  'shared.ruleTemplates.apiAuth.description': 'Sends X-API-Key from the vault — create a vault secret named API_KEY.',
+  'shared.ruleTemplates.corsBypass.name': 'Allow cross-origin calls (CORS)',
   'shared.ruleTemplates.corsBypass.description':
-    'Remove restrictive CORS headers to allow cross-origin requests during development',
-  'shared.ruleTemplates.removeCsp.name': 'Remove CSP',
-  'shared.ruleTemplates.removeCsp.description': 'Strip Content-Security-Policy headers for development',
-  'shared.ruleTemplates.allowEmbedding.name': 'Allow Embedding',
-  'shared.ruleTemplates.allowEmbedding.description': 'Remove X-Frame-Options to allow iframing',
-  'shared.ruleTemplates.apiAuth.name': 'API Auth Injection',
-  'shared.ruleTemplates.apiAuth.description': 'Auto-inject Authorization header into API calls',
-  'shared.ruleTemplates.customUa.name': 'Custom User-Agent',
-  'shared.ruleTemplates.customUa.description': 'Override the User-Agent header for specific domains',
-  'shared.ruleTemplates.blockCookies.name': 'Block Cookies',
-  'shared.ruleTemplates.blockCookies.description': 'Remove Cookie header from outgoing requests',
-  'shared.ruleTemplates.testMerge.name': 'Test Merge (httpbin)',
-  'shared.ruleTemplates.testMerge.description':
-    'Test the Merge operation by appending to a response header.\n1. Enable this rule\n2. Open httpbin.org in a ' +
-    'new tab\n3. Run in console: fetch("https://httpbin.org/get").then(r=>{console.log("Content-Type:",' +
-    'r.headers.get("Content-Type"))})\n4. Content-Type should show "application/json, x-openheaders-merged"',
-  'shared.ruleTemplates.blockTrackers.name': 'Block Trackers',
-  'shared.ruleTemplates.blockTrackers.description': 'Block analytics and tracking scripts',
-  'shared.ruleTemplates.blockAds.name': 'Block Ads',
-  'shared.ruleTemplates.blockAds.description': 'Block common ad network domains',
-  'shared.ruleTemplates.redirectDomain.name': 'Redirect Domain',
-  'shared.ruleTemplates.redirectDomain.description': 'Redirect all traffic from one domain to another',
-  'shared.ruleTemplates.forceHttps.name': 'Force HTTPS',
-  'shared.ruleTemplates.forceHttps.description':
-    'Upgrade HTTP to HTTPS — uses regex capture group to preserve the full path',
-  'shared.ruleTemplates.removeUtm.name': 'Remove UTM Params',
-  'shared.ruleTemplates.removeUtm.description': 'Strip UTM tracking parameters from URLs',
-  'shared.ruleTemplates.addDebug.name': 'Add Debug Flag',
-  'shared.ruleTemplates.addDebug.description': 'Add a debug=true query parameter to API calls',
-  'shared.ruleTemplates.darkMode.name': 'Dark Mode CSS',
-  'shared.ruleTemplates.darkMode.description': 'Inject a basic dark mode stylesheet',
-  'shared.ruleTemplates.consoleLogger.name': 'Console Logger',
-  'shared.ruleTemplates.consoleLogger.description': 'Log all fetch requests to the console',
-  'shared.ruleTemplates.slowApi.name': 'Slow API (2s)',
-  'shared.ruleTemplates.slowApi.description': 'Add 2 second delay to API calls — test loading states',
-  'shared.ruleTemplates.timeoutTest.name': 'Timeout Test (5s)',
-  'shared.ruleTemplates.timeoutTest.description': 'Add 5 second delay — test timeout handling',
-  'shared.ruleTemplates.restBodyOverride.name': 'REST Body Override',
-  'shared.ruleTemplates.restBodyOverride.description': 'Replace the request body with a static JSON payload',
-  'shared.ruleTemplates.graphqlOverride.name': 'GraphQL Override',
+    'Adds the response headers that let a page on another origin call this host.',
+  'shared.ruleTemplates.removeCsp.name': 'Remove Content-Security-Policy',
+  'shared.ruleTemplates.removeCsp.description':
+    'Removes both Content-Security-Policy response headers, so an injected script can run.',
+  'shared.ruleTemplates.envHeader.name': 'A header that follows the environment',
+  'shared.ruleTemplates.envHeader.description':
+    'Sends X-Tenant from the active environment — create an environment variable named TENANT.',
+  'shared.ruleTemplates.noCache.name': 'No cache while developing',
+  'shared.ruleTemplates.noCache.description':
+    'Asks for a fresh copy on every request and tells the browser to keep none.',
+  'shared.ruleTemplates.customUa.name': 'Mobile User-Agent',
+  'shared.ruleTemplates.customUa.description':
+    "Sends a phone browser's User-Agent, so the site serves its mobile page.",
+  'shared.ruleTemplates.restBodyOverride.name': 'Replace a JSON body',
+  'shared.ruleTemplates.restBodyOverride.description': 'Replaces the request body with a fixed JSON note.',
+  'shared.ruleTemplates.graphqlOverride.name': "Pin one GraphQL operation's variables",
   'shared.ruleTemplates.graphqlOverride.description':
-    'Override a GraphQL request body with a custom query and variables',
-  'shared.ruleTemplates.mock200.name': 'Mock 200 JSON',
-  'shared.ruleTemplates.mock200.description': 'Return a successful JSON response for a REST API endpoint',
-  'shared.ruleTemplates.mock404.name': 'Mock 404',
-  'shared.ruleTemplates.mock404.description': 'Return a 404 Not Found response',
-  'shared.ruleTemplates.mock500.name': 'Mock Server Error',
-  'shared.ruleTemplates.mock500.description': 'Return a 500 Internal Server Error — test error handling',
-  'shared.ruleTemplates.mockGraphql.name': 'Mock GraphQL Response',
-  'shared.ruleTemplates.mockGraphql.description': 'Return a custom response for a specific GraphQL operation',
-  'shared.ruleTemplates.mockDynamic.name': 'Dynamic REST Response',
-  'shared.ruleTemplates.mockDynamic.description':
-    'Intercept the real REST API response and modify it with JavaScript — inject test data, remove fields, or ' +
-    'transform the response shape',
-  'shared.ruleTemplates.mockDynamicGraphql.name': 'Dynamic GraphQL Response',
+    'Replaces the body of the CreateNote operation; every other operation passes.',
+  'shared.ruleTemplates.bodyAddField.name': 'Add a field to every POST',
+  'shared.ruleTemplates.bodyAddField.description':
+    'A short function that adds one field to the JSON body of each POST.',
+  'shared.ruleTemplates.mock200.name': 'Mock an endpoint that does not exist yet',
+  'shared.ruleTemplates.mock200.description':
+    'Answers /api/notes with a list of notes; the request never leaves the browser.',
+  'shared.ruleTemplates.mockEmpty.name': 'Empty list',
+  'shared.ruleTemplates.mockEmpty.description': 'Answers /api/notes with an empty list, to see the empty state.',
+  'shared.ruleTemplates.mockGraphql.name': 'Mock one GraphQL operation',
+  'shared.ruleTemplates.mockGraphql.description':
+    'Answers the ViewerNotes operation from here; every other operation reaches the server.',
+  'shared.ruleTemplates.mock401.name': 'Signed out (401)',
+  'shared.ruleTemplates.mock401.description':
+    'Answers /api/notes with 401, to see what the page does when the session ends.',
+  'shared.ruleTemplates.mock429.name': 'Rate limited (429)',
+  'shared.ruleTemplates.mock429.description': 'Answers /api/notes with 429 and a Retry-After header of 30 seconds.',
+  'shared.ruleTemplates.mock500.name': 'Server error on demand',
+  'shared.ruleTemplates.mock500.description': 'Answers /api/notes with 500, to see the error screen.',
+  'shared.ruleTemplates.mockDynamic.name': 'Edit the real response',
+  'shared.ruleTemplates.mockDynamic.description': 'A short function that changes one field of the real JSON response.',
+  'shared.ruleTemplates.mockDynamicGraphql.name': 'A GraphQL answer with one field in error',
   'shared.ruleTemplates.mockDynamicGraphql.description':
-    'Intercept a specific GraphQL operation response and modify it with JavaScript — reshape data, inject mock ' +
-    'fields, or simulate errors',
+    'A short function that keeps the real data and adds one entry to errors.',
+  'shared.ruleTemplates.addDebug.name': 'Debug flag on API calls',
+  'shared.ruleTemplates.addDebug.description': 'Adds debug=true to every call under /api.',
+  'shared.ruleTemplates.featureFlag.name': 'Turn a feature flag on',
+  'shared.ruleTemplates.featureFlag.description': 'Adds feature=new-editor to the address of every page on the site.',
+  'shared.ruleTemplates.envRibbon.name': 'Environment ribbon',
+  'shared.ruleTemplates.envRibbon.description': 'Draws a colored strip reading STAGING across the top of the page.',
+  'shared.ruleTemplates.seedFlags.name': 'Feature flags before the app starts',
+  'shared.ruleTemplates.seedFlags.description':
+    "Writes flags into localStorage before the page's own scripts read them.",
+  'shared.ruleTemplates.consoleLogger.name': 'Log every fetch',
+  'shared.ruleTemplates.consoleLogger.description': 'Logs each fetch call the page makes to the console.',
+  'shared.ruleTemplates.wsInjectOpen.name': 'A server message when the socket opens',
+  'shared.ruleTemplates.wsInjectOpen.description':
+    'Delivers one message to the page, as if the server sent it, when the socket opens.',
+  'shared.ruleTemplates.wsRewrite.name': 'Rewrite a matching message',
+  'shared.ruleTemplates.wsRewrite.description': 'Replaces each incoming message that contains "change":"updated".',
+  'shared.ruleTemplates.wsDrop.name': 'Drop matching messages',
+  'shared.ruleTemplates.wsDrop.description': 'Drops each incoming message that contains heartbeat.',
+  'shared.ruleTemplates.sseInjectOpen.name': 'An event when the stream opens',
+  'shared.ruleTemplates.sseInjectOpen.description': 'Delivers one event named notification when the stream opens.',
+  'shared.ruleTemplates.sseRewrite.name': "Replace an event's data",
+  'shared.ruleTemplates.sseRewrite.description': 'Replaces the data of every event named update.',
+  'shared.ruleTemplates.blockTrackers.name': 'Analytics off while testing',
+  'shared.ruleTemplates.blockTrackers.description':
+    'Blocks scripts and calls to two analytics hosts, so test sessions stay out of the numbers.',
+  'shared.ruleTemplates.blockDependency.name': 'Break one dependency',
+  'shared.ruleTemplates.blockDependency.description':
+    'Blocks scripts from one host, to see how the page copes without it.',
+  'shared.ruleTemplates.redirectDomain.name': 'Production page, local build',
+  'shared.ruleTemplates.redirectDomain.description':
+    "Loads the site's /assets files from the server on localhost:5173 — the browser asks once before the page may reach your machine.",
+  'shared.ruleTemplates.redirectEnv.name': "API calls to the environment's server",
+  'shared.ruleTemplates.redirectEnv.description':
+    "Sends /api calls to the environment's server — create an environment variable named API_URL.",
+  'shared.ruleTemplates.slowApi.name': 'Slow API (2 s)',
+  'shared.ruleTemplates.slowApi.description': 'Adds two seconds to each call under /api, to see loading states.',
+  'shared.ruleTemplates.authStaging.name': 'Staging sign-in from the vault',
+  'shared.ruleTemplates.authStaging.description':
+    "Answers the browser's password prompt on a tab in Debug mode — create STAGING_USER in the environment and STAGING_PW in the vault.",
 
   // ── Dock-layout chrome (shared shell: workbench + devtools panel).
   //    Slot labels feed the Move-to submenu, drop-zone overlays, and

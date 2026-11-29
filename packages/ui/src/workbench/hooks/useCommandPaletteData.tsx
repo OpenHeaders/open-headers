@@ -131,7 +131,7 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
           title: getRuleTypeLabel(ruleType, t),
           items: tpls.map((tpl) => ({
             id: `sys-tpl-${tpl.key}`,
-            icon: <span style={{ fontSize: 12 }}>{tpl.icon}</span>,
+            icon: renderTwoToneIcon(tpl.icon, { fontSize: 12 }),
             label: t(tpl.nameKey),
             scope: t(tpl.descriptionKey),
             onSelect: () => openCreateTab(ruleType, undefined, tpl.key),
@@ -274,6 +274,7 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
       'response',
       'ws',
       'sse',
+      'auth',
     ] as const;
     if (!zeroWorkspaces) {
       result.push({

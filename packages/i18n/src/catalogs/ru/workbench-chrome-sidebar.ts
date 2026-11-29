@@ -177,6 +177,9 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.ruleType.delay': 'Задержка',
   'workbench.sidebar.ruleType.requestBody': 'Тело API-запроса',
   'workbench.sidebar.ruleType.response': 'API-ответ',
+  'workbench.sidebar.ruleType.ws': 'WebSocket',
+  'workbench.sidebar.ruleType.sse': 'SSE',
+  'workbench.sidebar.ruleType.auth': 'Аутентификация',
 
   // ── Sidebar: variables-view singleton rows ──────────────────────────
   'workbench.sidebar.singleton.vault': 'Vault',

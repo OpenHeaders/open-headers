@@ -31,7 +31,7 @@ export function buildSystemMenuItems(
       key: `sys:${tpl.key}`,
       label: (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <span>{tpl.icon}</span>
+          {renderTwoToneIcon(tpl.icon, { fontSize: 14 })}
           <span>{t(tpl.nameKey)}</span>
         </span>
       ),

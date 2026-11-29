@@ -377,6 +377,7 @@ export const workbenchChrome = {
   'workbench.shell.ruleTypeName.response': 'Regulă de răspuns API',
   'workbench.shell.ruleTypeName.ws': 'Regulă WebSocket',
   'workbench.shell.ruleTypeName.sse': 'Regulă SSE',
+  'workbench.shell.ruleTypeName.auth': 'Regulă de autentificare',
   'workbench.shell.ruleTypeName.fallback': 'Regulă',
   'workbench.shell.ruleTypeName.draftName': '{name} (nouă)',
 

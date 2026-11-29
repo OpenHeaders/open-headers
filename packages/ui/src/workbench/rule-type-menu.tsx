@@ -25,6 +25,7 @@ import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 import { codeBadge } from './components/shared/code-badge';
 import { RULE_TYPE_CODES } from './components/shared/rule-codes';
+import { renderTwoToneIcon } from './components/shared/TwoToneIconPicker';
 import { TEMPLATES_BY_TYPE } from './rule-templates';
 
 export interface RuleTypeMenuItem {
@@ -139,12 +140,14 @@ export function buildRuleTypeMenuItems(onClick: (type: string) => void, t: Trans
  * Build cascading menu: each rule type expands into Blank + its templates.
  *
  *   Modify Headers  →  Blank
- *                      🔓 CORS Bypass
- *                      🕵️ Custom User-Agent
+ *                      Bearer token kept fresh by a workflow
+ *                      API key from the vault
  *                      ...
  *   Block Requests  →  Blank
- *                      🛡️ Block Trackers
+ *                      Analytics off while testing
  *                      ...
+ *
+ * A template row carries its two-tone mark, as a user template's row does.
  */
 export function buildRuleTypeMenuItemsWithTemplates(
   onClickType: (type: string) => void,
@@ -178,7 +181,12 @@ export function buildRuleTypeMenuItemsWithTemplates(
         { type: 'divider' as const, key: `${rt.key}-div` },
         ...templates.map((tpl) => ({
           key: `${rt.key}-${tpl.key}`,
-          label: `${tpl.icon} ${t(tpl.nameKey)}`,
+          label: (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              {renderTwoToneIcon(tpl.icon, { fontSize: 14 })}
+              <span>{t(tpl.nameKey)}</span>
+            </span>
+          ),
           onClick: () => onClickTemplate(rt.key, tpl.key),
         })),
       ],

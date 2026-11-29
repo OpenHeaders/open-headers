@@ -293,81 +293,106 @@ export const sharedComponents = {
   //    embedded code/URLs inside descriptions travel inside the value. ──
   'shared.ruleTemplates.blankRule': 'Leere Regel',
 
-  'shared.ruleTemplates.folder.corsSecurity': 'CORS & Sicherheit',
   'shared.ruleTemplates.folder.authentication': 'Authentifizierung',
-  'shared.ruleTemplates.folder.privacy': 'Privatsphäre',
-  'shared.ruleTemplates.folder.testing': 'Testen',
-  'shared.ruleTemplates.folder.urlHandling': 'URL-Handling',
-  'shared.ruleTemplates.folder.tracking': 'Tracking',
-  'shared.ruleTemplates.folder.debugging': 'Debugging',
-  'shared.ruleTemplates.folder.appearance': 'Erscheinungsbild',
-  'shared.ruleTemplates.folder.rest': 'REST',
-  'shared.ruleTemplates.folder.graphql': 'GraphQL',
-  'shared.ruleTemplates.folder.statusCodes': 'Statuscodes',
-  'shared.ruleTemplates.folder.dynamic': 'Dynamisch',
+  'shared.ruleTemplates.folder.classics': 'Klassiker',
+  'shared.ruleTemplates.folder.development': 'Entwicklung',
+  'shared.ruleTemplates.folder.mocks': 'Mocks',
+  'shared.ruleTemplates.folder.errors': 'Fehler',
+  'shared.ruleTemplates.folder.realResponses': 'Echte Antworten',
 
-  'shared.ruleTemplates.corsBypass.name': 'CORS umgehen',
+  'shared.ruleTemplates.liveBearer.name': 'Bearer-Token, den ein Workflow aktuell hält',
+  'shared.ruleTemplates.liveBearer.description':
+    'Sendet die Live-Variable accessToken als Bearer-Token — erstelle sie und lass einen Workflow sie aktuell halten.',
+  'shared.ruleTemplates.apiAuth.name': 'API-Schlüssel aus dem vault',
+  'shared.ruleTemplates.apiAuth.description':
+    'Sendet X-API-Key aus dem vault — erstelle ein Secret im vault mit dem Namen API_KEY.',
+  'shared.ruleTemplates.corsBypass.name': 'Cross-Origin-Aufrufe erlauben (CORS)',
   'shared.ruleTemplates.corsBypass.description':
-    'Restriktive CORS-Header entfernen, um Cross-Origin-Anfragen während der Entwicklung zu erlauben',
-  'shared.ruleTemplates.removeCsp.name': 'CSP entfernen',
-  'shared.ruleTemplates.removeCsp.description': 'Content-Security-Policy-Header für die Entwicklung entfernen',
-  'shared.ruleTemplates.allowEmbedding.name': 'Einbetten erlauben',
-  'shared.ruleTemplates.allowEmbedding.description': 'X-Frame-Options entfernen, um iframes zu erlauben',
-  'shared.ruleTemplates.apiAuth.name': 'API-Auth-Injektion',
-  'shared.ruleTemplates.apiAuth.description': 'Authorization-Header automatisch in API-Aufrufe injizieren',
-  'shared.ruleTemplates.customUa.name': 'Eigener User-Agent',
-  'shared.ruleTemplates.customUa.description': 'Den User-Agent-Header für bestimmte Domains überschreiben',
-  'shared.ruleTemplates.blockCookies.name': 'Cookies blockieren',
-  'shared.ruleTemplates.blockCookies.description': 'Cookie-Header aus ausgehenden Anfragen entfernen',
-  'shared.ruleTemplates.testMerge.name': 'Merge testen (httpbin)',
-  'shared.ruleTemplates.testMerge.description':
-    'Teste die Merge-Operation durch Anfügen an einen Antwort-Header.\n1. Aktiviere diese Regel\n2. Öffne ' +
-    'httpbin.org in einem neuen Tab\n3. Führe in der Konsole aus: fetch("https://httpbin.org/get").then(r=>{' +
-    'console.log("Content-Type:",r.headers.get("Content-Type"))})\n4. Content-Type sollte ' +
-    '"application/json, x-openheaders-merged" anzeigen',
-  'shared.ruleTemplates.blockTrackers.name': 'Tracker blockieren',
-  'shared.ruleTemplates.blockTrackers.description': 'Analyse- und Tracking-Skripte blockieren',
-  'shared.ruleTemplates.blockAds.name': 'Werbung blockieren',
-  'shared.ruleTemplates.blockAds.description': 'Gängige Werbenetzwerk-Domains blockieren',
-  'shared.ruleTemplates.redirectDomain.name': 'Domain umleiten',
-  'shared.ruleTemplates.redirectDomain.description': 'Den gesamten Traffic von einer Domain auf eine andere umleiten',
-  'shared.ruleTemplates.forceHttps.name': 'HTTPS erzwingen',
-  'shared.ruleTemplates.forceHttps.description':
-    'HTTP auf HTTPS anheben — nutzt eine Regex-Capture-Gruppe, um den vollen Pfad zu erhalten',
-  'shared.ruleTemplates.removeUtm.name': 'UTM-Parameter entfernen',
-  'shared.ruleTemplates.removeUtm.description': 'UTM-Tracking-Parameter aus URLs entfernen',
-  'shared.ruleTemplates.addDebug.name': 'Debug-Flag hinzufügen',
-  'shared.ruleTemplates.addDebug.description': 'API-Aufrufen einen debug=true-Query-Parameter hinzufügen',
-  'shared.ruleTemplates.darkMode.name': 'Dark-Mode-CSS',
-  'shared.ruleTemplates.darkMode.description': 'Ein einfaches Dark-Mode-Stylesheet injizieren',
-  'shared.ruleTemplates.consoleLogger.name': 'Konsolen-Logger',
-  'shared.ruleTemplates.consoleLogger.description': 'Alle fetch-Anfragen in der Konsole protokollieren',
-  'shared.ruleTemplates.slowApi.name': 'Langsame API (2s)',
-  'shared.ruleTemplates.slowApi.description': 'API-Aufrufe um 2 Sekunden verzögern — Ladezustände testen',
-  'shared.ruleTemplates.timeoutTest.name': 'Timeout-Test (5s)',
-  'shared.ruleTemplates.timeoutTest.description': '5 Sekunden Verzögerung hinzufügen — Timeout-Behandlung testen',
-  'shared.ruleTemplates.restBodyOverride.name': 'REST-Body-Override',
-  'shared.ruleTemplates.restBodyOverride.description': 'Den Anfrage-Body durch einen statischen JSON-Payload ersetzen',
-  'shared.ruleTemplates.graphqlOverride.name': 'GraphQL-Override',
+    'Fügt die Antwort-Header hinzu, mit denen eine Seite eines anderen Ursprungs diesen Host aufrufen darf.',
+  'shared.ruleTemplates.removeCsp.name': 'Content-Security-Policy entfernen',
+  'shared.ruleTemplates.removeCsp.description':
+    'Entfernt beide Content-Security-Policy-Antwort-Header, damit ein injiziertes Skript laufen kann.',
+  'shared.ruleTemplates.envHeader.name': 'Ein Header, der der Umgebung folgt',
+  'shared.ruleTemplates.envHeader.description':
+    'Sendet X-Tenant aus der aktiven Umgebung — erstelle eine Umgebungsvariable mit dem Namen TENANT.',
+  'shared.ruleTemplates.noCache.name': 'Kein Cache beim Entwickeln',
+  'shared.ruleTemplates.noCache.description':
+    'Fordert bei jeder Anfrage eine frische Kopie an und weist den Browser an, keine zu behalten.',
+  'shared.ruleTemplates.customUa.name': 'Mobiler User-Agent',
+  'shared.ruleTemplates.customUa.description':
+    'Sendet den User-Agent eines Smartphone-Browsers, damit die Website ihre mobile Seite ausliefert.',
+  'shared.ruleTemplates.restBodyOverride.name': 'Einen JSON-Body ersetzen',
+  'shared.ruleTemplates.restBodyOverride.description': 'Ersetzt den Anfrage-Body durch eine feste JSON-Notiz.',
+  'shared.ruleTemplates.graphqlOverride.name': 'Variablen einer GraphQL-Operation festlegen',
   'shared.ruleTemplates.graphqlOverride.description':
-    'Einen GraphQL-Anfrage-Body mit eigener Query und Variablen überschreiben',
-  'shared.ruleTemplates.mock200.name': '200-JSON simulieren',
-  'shared.ruleTemplates.mock200.description': 'Eine erfolgreiche JSON-Antwort für einen REST-API-Endpunkt zurückgeben',
-  'shared.ruleTemplates.mock404.name': '404 simulieren',
-  'shared.ruleTemplates.mock404.description': 'Eine 404-Not-Found-Antwort zurückgeben',
-  'shared.ruleTemplates.mock500.name': 'Serverfehler simulieren',
-  'shared.ruleTemplates.mock500.description': 'Einen 500 Internal Server Error zurückgeben — Fehlerbehandlung testen',
-  'shared.ruleTemplates.mockGraphql.name': 'GraphQL-Antwort simulieren',
+    'Ersetzt den Body der Operation CreateNote; jede andere Operation geht unverändert durch.',
+  'shared.ruleTemplates.bodyAddField.name': 'Jedem POST ein Feld hinzufügen',
+  'shared.ruleTemplates.bodyAddField.description':
+    'Eine kurze Funktion, die dem JSON-Body jedes POST ein Feld hinzufügt.',
+  'shared.ruleTemplates.mock200.name': 'Einen Endpunkt simulieren, den es noch nicht gibt',
+  'shared.ruleTemplates.mock200.description':
+    'Beantwortet /api/notes mit einer Liste von Notizen; die Anfrage verlässt den Browser nie.',
+  'shared.ruleTemplates.mockEmpty.name': 'Leere Liste',
+  'shared.ruleTemplates.mockEmpty.description':
+    'Beantwortet /api/notes mit einer leeren Liste, um den Leerzustand zu sehen.',
+  'shared.ruleTemplates.mockGraphql.name': 'Eine GraphQL-Operation simulieren',
   'shared.ruleTemplates.mockGraphql.description':
-    'Eine eigene Antwort für eine bestimmte GraphQL-Operation zurückgeben',
-  'shared.ruleTemplates.mockDynamic.name': 'Dynamische REST-Antwort',
-  'shared.ruleTemplates.mockDynamic.description':
-    'Die echte REST-API-Antwort abfangen und mit JavaScript verändern — Testdaten injizieren, Felder entfernen ' +
-    'oder die Antwortform transformieren',
-  'shared.ruleTemplates.mockDynamicGraphql.name': 'Dynamische GraphQL-Antwort',
+    'Beantwortet die Operation ViewerNotes von hier aus; jede andere Operation erreicht den Server.',
+  'shared.ruleTemplates.mock401.name': 'Abgemeldet (401)',
+  'shared.ruleTemplates.mock401.description':
+    'Beantwortet /api/notes mit 401, um zu sehen, was die Seite tut, wenn die Sitzung endet.',
+  'shared.ruleTemplates.mock429.name': 'Ratenlimit erreicht (429)',
+  'shared.ruleTemplates.mock429.description':
+    'Beantwortet /api/notes mit 429 und einem Retry-After-Header von 30 Sekunden.',
+  'shared.ruleTemplates.mock500.name': 'Serverfehler auf Abruf',
+  'shared.ruleTemplates.mock500.description': 'Beantwortet /api/notes mit 500, um den Fehlerbildschirm zu sehen.',
+  'shared.ruleTemplates.mockDynamic.name': 'Die echte Antwort bearbeiten',
+  'shared.ruleTemplates.mockDynamic.description': 'Eine kurze Funktion, die ein Feld der echten JSON-Antwort ändert.',
+  'shared.ruleTemplates.mockDynamicGraphql.name': 'Eine GraphQL-Antwort mit einem fehlerhaften Feld',
   'shared.ruleTemplates.mockDynamicGraphql.description':
-    'Die Antwort einer bestimmten GraphQL-Operation abfangen und mit JavaScript verändern — Daten umformen, ' +
-    'Mock-Felder injizieren oder Fehler simulieren',
+    'Eine kurze Funktion, die die echten Daten behält und errors um einen Eintrag ergänzt.',
+  'shared.ruleTemplates.addDebug.name': 'Debug-Flag für API-Aufrufe',
+  'shared.ruleTemplates.addDebug.description': 'Hängt debug=true an jeden Aufruf unter /api an.',
+  'shared.ruleTemplates.featureFlag.name': 'Ein Feature-Flag einschalten',
+  'shared.ruleTemplates.featureFlag.description': 'Hängt feature=new-editor an die Adresse jeder Seite der Website an.',
+  'shared.ruleTemplates.envRibbon.name': 'Umgebungsband',
+  'shared.ruleTemplates.envRibbon.description':
+    'Zeichnet oben auf der Seite einen farbigen Streifen mit der Aufschrift STAGING.',
+  'shared.ruleTemplates.seedFlags.name': 'Feature-Flags, bevor die App startet',
+  'shared.ruleTemplates.seedFlags.description':
+    'Schreibt Flags in localStorage, bevor die Skripte der Seite sie lesen.',
+  'shared.ruleTemplates.consoleLogger.name': 'Jeden fetch protokollieren',
+  'shared.ruleTemplates.consoleLogger.description': 'Protokolliert jeden fetch-Aufruf der Seite in der Konsole.',
+  'shared.ruleTemplates.wsInjectOpen.name': 'Eine Servernachricht, wenn der Socket sich öffnet',
+  'shared.ruleTemplates.wsInjectOpen.description':
+    'Stellt der Seite eine Nachricht zu, als hätte der Server sie gesendet, sobald der Socket sich öffnet.',
+  'shared.ruleTemplates.wsRewrite.name': 'Eine passende Nachricht umschreiben',
+  'shared.ruleTemplates.wsRewrite.description': 'Ersetzt jede eingehende Nachricht, die "change":"updated" enthält.',
+  'shared.ruleTemplates.wsDrop.name': 'Passende Nachrichten verwerfen',
+  'shared.ruleTemplates.wsDrop.description': 'Verwirft jede eingehende Nachricht, die heartbeat enthält.',
+  'shared.ruleTemplates.sseInjectOpen.name': 'Ein Ereignis, wenn der Stream sich öffnet',
+  'shared.ruleTemplates.sseInjectOpen.description':
+    'Stellt ein Ereignis mit dem Namen notification zu, sobald der Stream sich öffnet.',
+  'shared.ruleTemplates.sseRewrite.name': 'Die Daten eines Ereignisses ersetzen',
+  'shared.ruleTemplates.sseRewrite.description': 'Ersetzt die Daten jedes Ereignisses mit dem Namen update.',
+  'shared.ruleTemplates.blockTrackers.name': 'Keine Analyse beim Testen',
+  'shared.ruleTemplates.blockTrackers.description':
+    'Blockiert Skripte und Aufrufe an zwei Analyse-Hosts, damit Testsitzungen nicht in die Zahlen einfließen.',
+  'shared.ruleTemplates.blockDependency.name': 'Eine Abhängigkeit ausfallen lassen',
+  'shared.ruleTemplates.blockDependency.description':
+    'Blockiert Skripte von einem Host, um zu sehen, wie die Seite ohne ihn zurechtkommt.',
+  'shared.ruleTemplates.redirectDomain.name': 'Produktionsseite, lokaler Build',
+  'shared.ruleTemplates.redirectDomain.description':
+    'Lädt die /assets-Dateien der Website vom Server auf localhost:5173 — der Browser fragt einmal, bevor die Seite deinen Rechner erreichen darf.',
+  'shared.ruleTemplates.redirectEnv.name': 'API-Aufrufe an den Server der Umgebung',
+  'shared.ruleTemplates.redirectEnv.description':
+    'Sendet /api-Aufrufe an den Server der Umgebung — erstelle eine Umgebungsvariable mit dem Namen API_URL.',
+  'shared.ruleTemplates.slowApi.name': 'Langsame API (2 s)',
+  'shared.ruleTemplates.slowApi.description':
+    'Verzögert jeden Aufruf unter /api um zwei Sekunden, um Ladezustände zu sehen.',
+  'shared.ruleTemplates.authStaging.name': 'Staging-Anmeldung aus dem vault',
+  'shared.ruleTemplates.authStaging.description':
+    'Beantwortet die Passwortabfrage des Browsers auf einem Tab im Debug-Modus — erstelle STAGING_USER in der Umgebung und STAGING_PW im vault.',
 
   // ── Dock-layout chrome (shared shell: workbench + devtools panel).
   //    Slot labels feed the Move-to submenu, drop-zone overlays, and

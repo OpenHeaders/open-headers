@@ -46,6 +46,7 @@ export const RULE_TYPE_NAME_KEYS: Record<string, MessageKey> = {
   response: 'workbench.shell.ruleTypeName.response',
   ws: 'workbench.shell.ruleTypeName.ws',
   sse: 'workbench.shell.ruleTypeName.sse',
+  auth: 'workbench.shell.ruleTypeName.auth',
 };
 
 export function getRuleTypeLabel(type: string, t: Translate): string {

@@ -5,7 +5,7 @@ import {
   TEMPLATE_FOLDER_ENTITY_TYPE,
 } from '@openheaders/core/sync';
 import type { Template, TemplateNode, TreeNode as CoreTreeNode } from '@openheaders/core/types';
-import { createElement, useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { TEMPLATES_BY_TYPE } from '../../rule-templates';
@@ -30,6 +30,9 @@ const RULE_TYPE_LABEL_KEY: Record<string, MessageKey> = {
   delay: 'workbench.sidebar.ruleType.delay',
   'request-body': 'workbench.sidebar.ruleType.requestBody',
   response: 'workbench.sidebar.ruleType.response',
+  ws: 'workbench.sidebar.ruleType.ws',
+  sse: 'workbench.sidebar.ruleType.sse',
+  auth: 'workbench.sidebar.ruleType.auth',
 };
 
 interface UseTemplateTreeNodesParams {
@@ -286,7 +289,7 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
               depth: 2,
               expandable: false,
               parentId: folderId,
-              icon: createElement('span', { style: { fontSize: 12 } }, tpl.icon),
+              icon: renderTwoToneIcon(tpl.icon, { fontSize: 12 }),
               canRename: false,
               canDelete: false,
               canAddChild: false,

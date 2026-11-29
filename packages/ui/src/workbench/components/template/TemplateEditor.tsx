@@ -49,6 +49,7 @@ import ConditionEditor from '../rule/ConditionEditor';
 import EditorHeader from '../shell/EditorHeader';
 import { mergeTemplateForSave } from './merge-template-for-save';
 import { ActionValueBanner } from '../rule-fields/ActionValueBanner';
+import AuthRuleFields from '../rule-fields/AuthRuleFields';
 import BlockRuleFields from '../rule-fields/BlockRuleFields';
 import RequestBodyRuleFields, { REQUEST_BODY_DYNAMIC_TEMPLATE } from '../rule-fields/RequestBodyRuleFields';
 import DelayRuleFields from '../rule-fields/DelayRuleFields';
@@ -74,6 +75,9 @@ const RULE_TYPE_OPTION_VALUES = [
   'delay',
   'request-body',
   'response',
+  'ws',
+  'sse',
+  'auth',
 ];
 
 const META_KEYS = new Set([
@@ -475,6 +479,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({ templateUid, onDirtyCha
             {selectedType === 'response' && <ResponseRuleFields />}
             {selectedType === 'ws' && <WsRuleFields />}
             {selectedType === 'sse' && <SseRuleFields />}
+            {selectedType === 'auth' && <AuthRuleFields />}
             {selectedType && <ActionValueBanner ruleType={selectedType} />}
 
             {/* ── Conditions ── */}

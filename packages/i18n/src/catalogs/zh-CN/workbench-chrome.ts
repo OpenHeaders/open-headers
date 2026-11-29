@@ -347,6 +347,7 @@ export const workbenchChrome = {
   'workbench.shell.ruleTypeName.response': 'API 响应规则',
   'workbench.shell.ruleTypeName.ws': 'WebSocket 规则',
   'workbench.shell.ruleTypeName.sse': 'SSE 规则',
+  'workbench.shell.ruleTypeName.auth': '身份验证规则',
   'workbench.shell.ruleTypeName.fallback': '规则',
   'workbench.shell.ruleTypeName.draftName': '新{name}',
 

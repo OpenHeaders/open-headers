@@ -150,6 +150,9 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.ruleType.delay': '지연',
   'workbench.sidebar.ruleType.requestBody': 'API 요청 본문',
   'workbench.sidebar.ruleType.response': 'API 응답',
+  'workbench.sidebar.ruleType.ws': 'WebSocket',
+  'workbench.sidebar.ruleType.sse': 'SSE',
+  'workbench.sidebar.ruleType.auth': '인증',
 
   // ── Sidebar: variables-view singleton rows ──────────────────────────
   'workbench.sidebar.singleton.vault': 'Vault',

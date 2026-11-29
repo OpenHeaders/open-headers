@@ -601,8 +601,9 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
   ];
 
   const activeTemplateSuffix = activeSystemTemplate ? (
-    <span>
-      {activeSystemTemplate.icon} {t(activeSystemTemplate.nameKey)}
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      {renderTwoToneIcon(activeSystemTemplate.icon, { fontSize: 12 })}
+      {t(activeSystemTemplate.nameKey)}
     </span>
   ) : activeUserTemplate ? (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>

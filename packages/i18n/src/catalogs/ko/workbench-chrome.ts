@@ -353,6 +353,7 @@ export const workbenchChrome = {
   'workbench.shell.ruleTypeName.response': 'API 응답 규칙',
   'workbench.shell.ruleTypeName.ws': 'WebSocket 규칙',
   'workbench.shell.ruleTypeName.sse': 'SSE 규칙',
+  'workbench.shell.ruleTypeName.auth': '인증 규칙',
   'workbench.shell.ruleTypeName.fallback': '규칙',
   'workbench.shell.ruleTypeName.draftName': '새 {name}',
 

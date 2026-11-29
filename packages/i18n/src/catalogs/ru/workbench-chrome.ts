@@ -367,6 +367,7 @@ export const workbenchChrome = {
   'workbench.shell.ruleTypeName.response': 'Правило API-ответа',
   'workbench.shell.ruleTypeName.ws': 'Правило WebSocket',
   'workbench.shell.ruleTypeName.sse': 'Правило SSE',
+  'workbench.shell.ruleTypeName.auth': 'Правило аутентификации',
   'workbench.shell.ruleTypeName.fallback': 'Правило',
   'workbench.shell.ruleTypeName.draftName': '{name} (новое)',
 

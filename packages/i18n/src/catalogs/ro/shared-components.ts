@@ -304,82 +304,103 @@ export const sharedComponents = {
   //    embedded code/URLs inside descriptions travel inside the value. ──
   'shared.ruleTemplates.blankRule': 'Regulă goală',
 
-  'shared.ruleTemplates.folder.corsSecurity': 'CORS și securitate',
   'shared.ruleTemplates.folder.authentication': 'Autentificare',
-  'shared.ruleTemplates.folder.privacy': 'Confidențialitate',
-  'shared.ruleTemplates.folder.testing': 'Testare',
-  'shared.ruleTemplates.folder.urlHandling': 'Gestionare URL',
-  'shared.ruleTemplates.folder.tracking': 'Urmărire',
-  'shared.ruleTemplates.folder.debugging': 'Depanare',
-  'shared.ruleTemplates.folder.appearance': 'Aspect',
-  'shared.ruleTemplates.folder.rest': 'REST',
-  'shared.ruleTemplates.folder.graphql': 'GraphQL',
-  'shared.ruleTemplates.folder.statusCodes': 'Coduri de stare',
-  'shared.ruleTemplates.folder.dynamic': 'Dinamic',
+  'shared.ruleTemplates.folder.classics': 'Clasice',
+  'shared.ruleTemplates.folder.development': 'Dezvoltare',
+  'shared.ruleTemplates.folder.mocks': 'Simulări',
+  'shared.ruleTemplates.folder.errors': 'Erori',
+  'shared.ruleTemplates.folder.realResponses': 'Răspunsuri reale',
 
-  'shared.ruleTemplates.corsBypass.name': 'Ocolire CORS',
+  'shared.ruleTemplates.liveBearer.name': 'Token Bearer ținut la zi de un flux de lucru',
+  'shared.ruleTemplates.liveBearer.description':
+    'Trimite variabila Live accessToken ca token bearer — creați-o și lăsați un flux de lucru să o țină la zi.',
+  'shared.ruleTemplates.apiAuth.name': 'Cheie API din vault',
+  'shared.ruleTemplates.apiAuth.description':
+    'Trimite antetul X-API-Key din vault — creați un secret din vault numit API_KEY.',
+  'shared.ruleTemplates.corsBypass.name': 'Permitere apeluri între origini (CORS)',
   'shared.ruleTemplates.corsBypass.description':
-    'Elimină antetele CORS restrictive pentru a permite cereri cross-origin în timpul dezvoltării',
-  'shared.ruleTemplates.removeCsp.name': 'Eliminare CSP',
-  'shared.ruleTemplates.removeCsp.description': 'Elimină antetele Content-Security-Policy pentru dezvoltare',
-  'shared.ruleTemplates.allowEmbedding.name': 'Permitere încorporare',
-  'shared.ruleTemplates.allowEmbedding.description': 'Elimină X-Frame-Options pentru a permite încorporarea în iframe',
-  'shared.ruleTemplates.apiAuth.name': 'Injectare autentificare API',
-  'shared.ruleTemplates.apiAuth.description': 'Injectează automat antetul Authorization în apelurile API',
-  'shared.ruleTemplates.customUa.name': 'User-Agent personalizat',
-  'shared.ruleTemplates.customUa.description': 'Suprascrie antetul User-Agent pentru anumite domenii',
-  'shared.ruleTemplates.blockCookies.name': 'Blocare cookie-uri',
-  'shared.ruleTemplates.blockCookies.description': 'Elimină antetul Cookie din cererile trimise',
-  'shared.ruleTemplates.testMerge.name': 'Test îmbinare (httpbin)',
-  'shared.ruleTemplates.testMerge.description':
-    'Testați operația Îmbinare adăugând la sfârșitul unui antet de răspuns.\n1. Activați această regulă\n2. Deschideți ' +
-    'httpbin.org într-o filă nouă\n3. Rulați în consolă: fetch("https://httpbin.org/get").then(r=>{console.log("Content-Type:",' +
-    'r.headers.get("Content-Type"))})\n4. Content-Type ar trebui să afișeze "application/json, x-openheaders-merged"',
-  'shared.ruleTemplates.blockTrackers.name': 'Blocare trackere',
-  'shared.ruleTemplates.blockTrackers.description': 'Blochează scripturile de analiză și urmărire',
-  'shared.ruleTemplates.blockAds.name': 'Blocare reclame',
-  'shared.ruleTemplates.blockAds.description': 'Blochează domeniile obișnuite ale rețelelor de publicitate',
-  'shared.ruleTemplates.redirectDomain.name': 'Redirecționare domeniu',
-  'shared.ruleTemplates.redirectDomain.description': 'Redirecționează tot traficul de la un domeniu la altul',
-  'shared.ruleTemplates.forceHttps.name': 'Forțare HTTPS',
-  'shared.ruleTemplates.forceHttps.description':
-    'Trece de la HTTP la HTTPS — folosește un grup de captură regex pentru a păstra calea completă',
-  'shared.ruleTemplates.removeUtm.name': 'Eliminare parametri UTM',
-  'shared.ruleTemplates.removeUtm.description': 'Elimină parametrii de urmărire UTM din adresele URL',
-  'shared.ruleTemplates.addDebug.name': 'Adăugare indicator de depanare',
-  'shared.ruleTemplates.addDebug.description': 'Adaugă un parametru de interogare debug=true la apelurile API',
-  'shared.ruleTemplates.darkMode.name': 'CSS pentru modul întunecat',
-  'shared.ruleTemplates.darkMode.description': 'Injectează o foaie de stil de bază pentru modul întunecat',
-  'shared.ruleTemplates.consoleLogger.name': 'Jurnal în consolă',
-  'shared.ruleTemplates.consoleLogger.description': 'Înregistrează toate cererile fetch în consolă',
-  'shared.ruleTemplates.slowApi.name': 'API lent (2s)',
-  'shared.ruleTemplates.slowApi.description':
-    'Adaugă o întârziere de 2 secunde apelurilor API — testați stările de încărcare',
-  'shared.ruleTemplates.timeoutTest.name': 'Test de expirare (5s)',
-  'shared.ruleTemplates.timeoutTest.description': 'Adaugă o întârziere de 5 secunde — testați gestionarea expirării',
-  'shared.ruleTemplates.restBodyOverride.name': 'Suprascriere corp REST',
-  'shared.ruleTemplates.restBodyOverride.description': 'Înlocuiește corpul cererii cu un payload JSON static',
-  'shared.ruleTemplates.graphqlOverride.name': 'Suprascriere GraphQL',
+    'Adaugă antetele de răspuns care îi permit unei pagini de la altă origine să apeleze această gazdă.',
+  'shared.ruleTemplates.removeCsp.name': 'Eliminare Content-Security-Policy',
+  'shared.ruleTemplates.removeCsp.description':
+    'Elimină ambele antete de răspuns Content-Security-Policy, astfel încât un script injectat să poată rula.',
+  'shared.ruleTemplates.envHeader.name': 'Un antet care urmează mediul',
+  'shared.ruleTemplates.envHeader.description':
+    'Trimite antetul X-Tenant din mediul activ — creați o variabilă de mediu numită TENANT.',
+  'shared.ruleTemplates.noCache.name': 'Fără cache în timpul dezvoltării',
+  'shared.ruleTemplates.noCache.description':
+    'Cere o copie proaspătă la fiecare cerere și îi spune browserului să nu păstreze niciuna.',
+  'shared.ruleTemplates.customUa.name': 'User-Agent de mobil',
+  'shared.ruleTemplates.customUa.description':
+    'Trimite antetul User-Agent al unui browser de telefon, astfel încât site-ul să servească pagina de mobil.',
+  'shared.ruleTemplates.restBodyOverride.name': 'Înlocuire corp JSON',
+  'shared.ruleTemplates.restBodyOverride.description': 'Înlocuiește corpul cererii cu o notă JSON fixă.',
+  'shared.ruleTemplates.graphqlOverride.name': 'Fixare variabile pentru o operație GraphQL',
   'shared.ruleTemplates.graphqlOverride.description':
-    'Suprascrie corpul unei cereri GraphQL cu o interogare și variabile personalizate',
-  'shared.ruleTemplates.mock200.name': 'Simulare 200 JSON',
-  'shared.ruleTemplates.mock200.description': 'Returnează un răspuns JSON reușit pentru un endpoint API REST',
-  'shared.ruleTemplates.mock404.name': 'Simulare 404',
-  'shared.ruleTemplates.mock404.description': 'Returnează un răspuns 404 Not Found',
-  'shared.ruleTemplates.mock500.name': 'Simulare eroare de server',
-  'shared.ruleTemplates.mock500.description':
-    'Returnează un răspuns 500 Internal Server Error — testați gestionarea erorilor',
-  'shared.ruleTemplates.mockGraphql.name': 'Simulare răspuns GraphQL',
+    'Înlocuiește corpul operației CreateNote; celelalte operații trec neschimbate.',
+  'shared.ruleTemplates.bodyAddField.name': 'Adăugare câmp la fiecare POST',
+  'shared.ruleTemplates.bodyAddField.description':
+    'O funcție scurtă care adaugă un câmp în corpul JSON al fiecărei cereri POST.',
+  'shared.ruleTemplates.mock200.name': 'Simulare endpoint care nu există încă',
+  'shared.ruleTemplates.mock200.description':
+    'Răspunde la /api/notes cu o listă de note; cererea nu părăsește niciodată browserul.',
+  'shared.ruleTemplates.mockEmpty.name': 'Listă goală',
+  'shared.ruleTemplates.mockEmpty.description': 'Răspunde la /api/notes cu o listă goală, pentru a vedea starea goală.',
+  'shared.ruleTemplates.mockGraphql.name': 'Simulare operație GraphQL',
   'shared.ruleTemplates.mockGraphql.description':
-    'Returnează un răspuns personalizat pentru o anumită operație GraphQL',
-  'shared.ruleTemplates.mockDynamic.name': 'Răspuns REST dinamic',
-  'shared.ruleTemplates.mockDynamic.description':
-    'Interceptează răspunsul real al API-ului REST și îl modifică cu JavaScript — injectați date de test, eliminați ' +
-    'câmpuri sau transformați forma răspunsului',
-  'shared.ruleTemplates.mockDynamicGraphql.name': 'Răspuns GraphQL dinamic',
+    'Răspunde de aici la operația ViewerNotes; celelalte operații ajung la server.',
+  'shared.ruleTemplates.mock401.name': 'Deconectat (401)',
+  'shared.ruleTemplates.mock401.description':
+    'Răspunde la /api/notes cu 401, pentru a vedea ce face pagina când se încheie sesiunea.',
+  'shared.ruleTemplates.mock429.name': 'Limită de cereri atinsă (429)',
+  'shared.ruleTemplates.mock429.description': 'Răspunde la /api/notes cu 429 și un antet Retry-After de 30 de secunde.',
+  'shared.ruleTemplates.mock500.name': 'Eroare de server la cerere',
+  'shared.ruleTemplates.mock500.description': 'Răspunde la /api/notes cu 500, pentru a vedea ecranul de eroare.',
+  'shared.ruleTemplates.mockDynamic.name': 'Editare răspuns real',
+  'shared.ruleTemplates.mockDynamic.description': 'O funcție scurtă care schimbă un câmp din răspunsul JSON real.',
+  'shared.ruleTemplates.mockDynamicGraphql.name': 'Un răspuns GraphQL cu un câmp în eroare',
   'shared.ruleTemplates.mockDynamicGraphql.description':
-    'Interceptează răspunsul unei anumite operații GraphQL și îl modifică cu JavaScript — remodelați datele, injectați ' +
-    'câmpuri simulate sau simulați erori',
+    'O funcție scurtă care păstrează datele reale și adaugă o intrare în errors.',
+  'shared.ruleTemplates.addDebug.name': 'Indicator de depanare pe apelurile API',
+  'shared.ruleTemplates.addDebug.description': 'Adaugă debug=true la fiecare apel de sub /api.',
+  'shared.ruleTemplates.featureFlag.name': 'Activare indicator de funcționalitate',
+  'shared.ruleTemplates.featureFlag.description': 'Adaugă feature=new-editor la adresa fiecărei pagini a site-ului.',
+  'shared.ruleTemplates.envRibbon.name': 'Panglică de mediu',
+  'shared.ruleTemplates.envRibbon.description':
+    'Desenează în partea de sus a paginii o bandă colorată pe care scrie STAGING.',
+  'shared.ruleTemplates.seedFlags.name': 'Indicatori de funcționalitate înainte de pornirea aplicației',
+  'shared.ruleTemplates.seedFlags.description':
+    'Scrie indicatori în localStorage înainte ca scripturile paginii să îi citească.',
+  'shared.ruleTemplates.consoleLogger.name': 'Jurnalizare pentru fiecare fetch',
+  'shared.ruleTemplates.consoleLogger.description': 'Înregistrează în consolă fiecare apel fetch făcut de pagină.',
+  'shared.ruleTemplates.wsInjectOpen.name': 'Un mesaj de la server la deschiderea socketului',
+  'shared.ruleTemplates.wsInjectOpen.description':
+    'Livrează paginii un mesaj, ca și cum l-ar fi trimis serverul, la deschiderea socketului.',
+  'shared.ruleTemplates.wsRewrite.name': 'Rescriere mesaj potrivit',
+  'shared.ruleTemplates.wsRewrite.description': 'Înlocuiește fiecare mesaj primit care conține "change":"updated".',
+  'shared.ruleTemplates.wsDrop.name': 'Eliminare mesaje potrivite',
+  'shared.ruleTemplates.wsDrop.description': 'Elimină fiecare mesaj primit care conține heartbeat.',
+  'shared.ruleTemplates.sseInjectOpen.name': 'Un eveniment la deschiderea fluxului',
+  'shared.ruleTemplates.sseInjectOpen.description': 'Livrează un eveniment numit notification la deschiderea fluxului.',
+  'shared.ruleTemplates.sseRewrite.name': 'Înlocuire date eveniment',
+  'shared.ruleTemplates.sseRewrite.description': 'Înlocuiește datele fiecărui eveniment numit update.',
+  'shared.ruleTemplates.blockTrackers.name': 'Fără analiză în timpul testării',
+  'shared.ruleTemplates.blockTrackers.description':
+    'Blochează scripturile și apelurile către două gazde de analiză, astfel încât sesiunile de test să nu intre în cifre.',
+  'shared.ruleTemplates.blockDependency.name': 'Întrerupere dependență',
+  'shared.ruleTemplates.blockDependency.description':
+    'Blochează scripturile de la o gazdă, pentru a vedea cum se descurcă pagina fără ea.',
+  'shared.ruleTemplates.redirectDomain.name': 'Pagină de producție, build local',
+  'shared.ruleTemplates.redirectDomain.description':
+    'Încarcă fișierele /assets ale site-ului de pe serverul de la localhost:5173 — browserul întreabă o dată înainte ca pagina să poată accesa computerul dvs.',
+  'shared.ruleTemplates.redirectEnv.name': 'Apeluri API către serverul mediului',
+  'shared.ruleTemplates.redirectEnv.description':
+    'Trimite apelurile /api către serverul mediului — creați o variabilă de mediu numită API_URL.',
+  'shared.ruleTemplates.slowApi.name': 'API lent (2 s)',
+  'shared.ruleTemplates.slowApi.description':
+    'Adaugă două secunde la fiecare apel de sub /api, pentru a vedea stările de încărcare.',
+  'shared.ruleTemplates.authStaging.name': 'Autentificare pe staging din vault',
+  'shared.ruleTemplates.authStaging.description':
+    'Răspunde la solicitarea de parolă a browserului pe o filă în modul Depanare — creați STAGING_USER în mediu și STAGING_PW în vault.',
 
   // ── Dock-layout chrome (shared shell: workbench + devtools panel).
   //    Slot labels feed the Move-to submenu, drop-zone overlays, and

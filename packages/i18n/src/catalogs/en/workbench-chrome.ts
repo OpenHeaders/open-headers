@@ -329,6 +329,7 @@ export const workbenchChrome = {
   'workbench.shell.ruleTypeName.response': 'API Response Rule',
   'workbench.shell.ruleTypeName.ws': 'WebSocket Rule',
   'workbench.shell.ruleTypeName.sse': 'SSE Rule',
+  'workbench.shell.ruleTypeName.auth': 'Auth Rule',
   'workbench.shell.ruleTypeName.fallback': 'Rule',
   'workbench.shell.ruleTypeName.draftName': 'New {name}',
 
