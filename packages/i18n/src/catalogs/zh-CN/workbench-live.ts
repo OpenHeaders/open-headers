@@ -125,13 +125,10 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.noCaptures': '还没有定义捕获。',
   'workbench.editors.live.refreshPolicy.subMinuteWarning':
     '低于一分钟的间隔会碰到 MV3 的 alarm 下限，并快速消耗配额。仅在必要时使用。',
-  'workbench.editors.live.refreshPolicy.expiresInHelpPrefix': '捕获值 = 距过期的秒数 (例如 OAuth',
-  'workbench.editors.live.refreshPolicy.expiresInHelpMid': '). 工作流会提前 `lead` 秒运行',
-  'workbench.editors.live.refreshPolicy.expiresInHelpSuffix': '.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpPrefix': '捕获值 = 绝对 unix epoch，单位为',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds': '毫秒',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMid': '(e.g.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpSuffix': '). 工作流会在该时刻前 `lead` 秒运行。',
+  'workbench.editors.live.refreshPolicy.exampleCaption': '计划示例',
+  'workbench.editors.live.refreshPolicy.intervalSays': '每次运行后 {interval} 再次运行。',
+  'workbench.editors.live.refreshPolicy.expiresInSays': '将捕获值读作距运行的秒数，并在其结束前 {lead} 秒再次运行。',
+  'workbench.editors.live.refreshPolicy.expiresAtSays': '将捕获值读作 epoch 毫秒时刻，并在该时刻前 {lead} 秒再次运行。',
   'workbench.editors.live.refreshPolicy.noCapturesWarning': '先给工作流添加一个捕获，让过期计算有一个来源。',
 
   // ── Workflow editor shell (LiveWorkflowEditor) ──────────────────────
@@ -466,7 +463,7 @@ export const workbenchLive = {
   'workbench.editors.live.graph.menuRenameStep': '重命名步骤',
   'workbench.editors.live.graph.menuDeleteStep': '删除步骤',
   'workbench.editors.live.graph.addStepAfter': '在其后添加步骤',
-  'workbench.editors.live.picker.search': '搜索步骤类型和请求',
+  'workbench.editors.live.picker.search': '添加新步骤',
   'workbench.editors.live.picker.kinds': '步骤类型',
   'workbench.editors.live.picker.requests': '已保存的请求',
   'workbench.editors.live.picker.empty': '无匹配项',

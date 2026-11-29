@@ -152,15 +152,12 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.noCaptures': 'Nicio captură definită încă.',
   'workbench.editors.live.refreshPolicy.subMinuteWarning':
     'Intervalele sub un minut ating pragul minim al alarmelor MV3 și consumă rapid cota. Folosiți-le doar când este necesar.',
-  'workbench.editors.live.refreshPolicy.expiresInHelpPrefix':
-    'Valoarea capturii = secunde până la expirare (de ex. OAuth',
-  'workbench.editors.live.refreshPolicy.expiresInHelpMid': '). Fluxul de lucru rulează cu `lead` secunde înainte de',
-  'workbench.editors.live.refreshPolicy.expiresInHelpSuffix': '.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpPrefix': 'Valoarea capturii = timp unix epoch absolut în',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds': 'milisecunde',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMid': '(e.g.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpSuffix':
-    '). Fluxul de lucru rulează cu `lead` secunde înainte de acel moment.',
+  'workbench.editors.live.refreshPolicy.exampleCaption': 'Exemplu de programare',
+  'workbench.editors.live.refreshPolicy.intervalSays': 'Rulează din nou la {interval} după fiecare rulare.',
+  'workbench.editors.live.refreshPolicy.expiresInSays':
+    'Citește captura ca secunde de la rulare și rulează din nou cu {lead} s înainte să treacă.',
+  'workbench.editors.live.refreshPolicy.expiresAtSays':
+    'Citește captura ca un moment în milisecunde epoch și rulează din nou cu {lead} s înainte.',
   'workbench.editors.live.refreshPolicy.noCapturesWarning':
     'Adăugați mai întâi o captură în fluxul de lucru, pentru ca aritmetica expirării să aibă o sursă.',
 
@@ -527,7 +524,7 @@ export const workbenchLive = {
   'workbench.editors.live.graph.menuRenameStep': 'Redenumire pas',
   'workbench.editors.live.graph.menuDeleteStep': 'Ștergere pas',
   'workbench.editors.live.graph.addStepAfter': 'Adăugare pas după',
-  'workbench.editors.live.picker.search': 'Căutare tipuri de pași și cereri',
+  'workbench.editors.live.picker.search': 'Adăugare pas nou',
   'workbench.editors.live.picker.kinds': 'Tipuri de pași',
   'workbench.editors.live.picker.requests': 'Cereri salvate',
   'workbench.editors.live.picker.empty': 'Nicio potrivire',

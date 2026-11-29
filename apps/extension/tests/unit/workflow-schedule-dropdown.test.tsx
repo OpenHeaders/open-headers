@@ -3,7 +3,8 @@
  * The schedule in a workflow's header (the workflow runs plan, Decisions
  * log, S42): when the workflow runs, in a word; under a press the four
  * kinds of schedule with the one in force checked, and that kind's own
- * fields under the list.
+ * fields under the list — and under the fields the kind's slice of one
+ * example (S43).
  */
 
 import type { DraftWorkflow } from '@openheaders/core/live';
@@ -79,6 +80,11 @@ const checked = () =>
   (['manual', 'interval', 'expires-in', 'expires-at'] as const).filter(
     (id) => kind(id).getAttribute('data-checked') === 'true',
   );
+/** The lit slice of the example under the fields, in the card's order. */
+const lit = () =>
+  Array.from(screen.getByTestId('wf-schedule-example').querySelectorAll('.oh-info-eg-hl')).map(
+    (token) => token.textContent,
+  );
 
 describe('the header’s schedule', () => {
   it('says a run by hand in a word, and a press lists the four kinds with that one checked and no fields', () => {
@@ -107,9 +113,13 @@ describe('the header’s schedule', () => {
     expect(word().textContent).toBe('Every 5 min');
     expect(checked()).toEqual(['interval']);
     expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Fixed interval' }).value).toBe('5 min');
+    // Under the field: the example with the interval's row lit, the run on a line, the kind's sentence.
+    expect(lit()).toEqual(['EVERY', '5 min', 'next run 10:05:00']);
+    expect(screen.getByTestId('wf-schedule-line').textContent).toBe('run 10:00:00next run 10:05:00');
+    expect(screen.getByTestId('wf-schedule-says').textContent).toBe('Runs again 5 min after each run.');
   });
 
-  it('an expiry reads the workflow’s first capture thirty seconds ahead, and says what the capture must hold', () => {
+  it('an expiry reads the workflow’s first capture thirty seconds ahead, and shows what the capture must hold', () => {
     const onRefresh = vi.fn();
     render(<Harness initial={{ kind: 'interval', seconds: 300 }} onRefresh={onRefresh} />);
     fireEvent.click(word());
@@ -125,7 +135,43 @@ describe('the header’s schedule', () => {
     expect(word().textContent).toBe('Before expiry');
     expect(screen.getByTestId('wf-settings-capture').textContent).toContain('login.expires');
     expect(screen.getByTestId('wf-settings-lead')).toHaveProperty('value', '30');
-    expect(screen.getByTestId('wf-schedule-menu').textContent).toContain('The workflow runs `lead` seconds before');
+    // The example reads the capture by the workflow's own name for it, and lights the seconds' slice.
+    expect(lit()).toEqual([
+      'IN',
+      'login.expires: 3600',
+      'EXPIRES',
+      '11:00:00',
+      'LEAD',
+      '30 s before',
+      'next run 10:59:30',
+    ]);
+    expect(screen.getByTestId('wf-schedule-line').textContent).toBe(
+      'run 10:00:00next run 10:59:30expires 11:00:0030 s',
+    );
+    expect(screen.getByTestId('wf-schedule-says').textContent).toBe(
+      'Reads the capture as seconds from the run, and runs again 30 s before they are up.',
+    );
+
+    // The lead typed is the example's lead.
+    fireEvent.change(screen.getByTestId('wf-settings-lead'), { target: { value: '90' } });
+    expect(lit()).toContain('next run 10:58:30');
+  });
+
+  it('an expiry at a moment lights the epoch’s slice, by the example’s capture while the workflow has none', () => {
+    render(
+      <Harness
+        initial={{ kind: 'expires-at', stepId: '', captureName: '', leadSeconds: 30 }}
+        steps={[{ uid: 'stplogin', id: 'login', requestUid: 'reqlogin', captures: [] }]}
+      />,
+    );
+    fireEvent.click(word());
+
+    expect(screen.getByTestId('wf-schedule-example').getAttribute('data-kind')).toBe('expires-at');
+    expect(lit()[0]).toBe('AT');
+    expect(lit()[1]).toMatch(/^login\.exp: \d{13}$/);
+    expect(screen.getByTestId('wf-schedule-says').textContent).toBe(
+      'Reads the capture as a moment in epoch milliseconds, and runs again 30 s before it.',
+    );
   });
 
   it('the kind already in force, pressed again, keeps what was set under it', () => {

@@ -1,7 +1,9 @@
 /**
  * WorkflowStepsCard — every step of a workflow in run order (the
  * workflows redesign, Workflow panel): its tags, and its last result or,
- * while no run has reached any step, what it does. A row opens its step;
+ * while no run has reached any step, what it does. A step no run has
+ * reached shows its place in the list; steps that stand beside each other
+ * in the graph are set in. A row opens its step;
  * the grip at a row's start drags the step to its place among the steps,
  * and the card's head opens the step picker to add one more.
  */
@@ -45,12 +47,14 @@ const restrictVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 interface SortableStepRowProps {
   step: OverviewStepFacts;
+  /** The step's place among the steps, from 1. */
+  place: number;
   showResult: boolean;
   readOnly: boolean;
   onOpen: (stepUid: string) => void;
 }
 
-const SortableStepRow: React.FC<SortableStepRowProps> = ({ step, showResult, readOnly, onOpen }) => {
+const SortableStepRow: React.FC<SortableStepRowProps> = ({ step, place, showResult, readOnly, onOpen }) => {
   const t = useT();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: step.uid,
@@ -65,6 +69,8 @@ const SortableStepRow: React.FC<SortableStepRowProps> = ({ step, showResult, rea
       onOpen={onOpen}
       testId={`wf-run-row-${step.id}`}
       lineTestId={`wf-run-facts-${step.id}`}
+      place={place}
+      setIn={step.beside}
       rowRef={setNodeRef}
       rowStyle={{ transform: CSS.Translate.toString(transform), transition }}
       dragging={isDragging}
@@ -145,8 +151,15 @@ const WorkflowStepsCard: React.FC<Props> = ({ steps, readOnly, onOpen, onMove, s
         onDragEnd={handleDragEnd}
       >
         <SortableContext items={steps.map((step) => step.uid)} strategy={verticalListSortingStrategy}>
-          {steps.map((step) => (
-            <SortableStepRow key={step.uid} step={step} showResult={showResult} readOnly={readOnly} onOpen={onOpen} />
+          {steps.map((step, index) => (
+            <SortableStepRow
+              key={step.uid}
+              step={step}
+              place={index + 1}
+              showResult={showResult}
+              readOnly={readOnly}
+              onOpen={onOpen}
+            />
           ))}
         </SortableContext>
       </DndContext>

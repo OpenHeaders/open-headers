@@ -148,15 +148,12 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.noCaptures': 'Захваты ещё не определены.',
   'workbench.editors.live.refreshPolicy.subMinuteWarning':
     'Интервалы короче минуты упираются в нижний предел будильников MV3 и быстро расходуют квоту. Используйте только при необходимости.',
-  'workbench.editors.live.refreshPolicy.expiresInHelpPrefix':
-    'Значение захвата = секунды до истечения (например, OAuth',
-  'workbench.editors.live.refreshPolicy.expiresInHelpMid': '). Рабочий процесс запускается за `lead` секунд до',
-  'workbench.editors.live.refreshPolicy.expiresInHelpSuffix': '.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpPrefix': 'Значение захвата = абсолютное время unix epoch в',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds': 'миллисекундах',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMid': '(e.g.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpSuffix':
-    '). Рабочий процесс запускается за `lead` секунд до этого момента.',
+  'workbench.editors.live.refreshPolicy.exampleCaption': 'Пример расписания',
+  'workbench.editors.live.refreshPolicy.intervalSays': 'Запускается снова через {interval} после каждого запуска.',
+  'workbench.editors.live.refreshPolicy.expiresInSays':
+    'Читает захват как секунды от запуска и запускается снова за {lead} с до их истечения.',
+  'workbench.editors.live.refreshPolicy.expiresAtSays':
+    'Читает захват как момент в миллисекундах epoch и запускается снова за {lead} с до него.',
   'workbench.editors.live.refreshPolicy.noCapturesWarning':
     'Сначала добавьте в рабочий процесс захват, чтобы у расчёта истечения был источник.',
 
@@ -530,7 +527,7 @@ export const workbenchLive = {
   'workbench.editors.live.graph.menuRenameStep': 'Переименовать шаг',
   'workbench.editors.live.graph.menuDeleteStep': 'Удалить шаг',
   'workbench.editors.live.graph.addStepAfter': 'Добавить шаг после',
-  'workbench.editors.live.picker.search': 'Поиск по видам шагов и запросам',
+  'workbench.editors.live.picker.search': 'Добавить новый шаг',
   'workbench.editors.live.picker.kinds': 'Виды шагов',
   'workbench.editors.live.picker.requests': 'Сохранённые запросы',
   'workbench.editors.live.picker.empty': 'Нет совпадений',

@@ -2,7 +2,8 @@
  * RefreshPolicyEditor — the fields of the kind of schedule a workflow
  * runs on, under the header's list of kinds (`ScheduleDropdown`): a fixed
  * interval's length, or the capture an expiry is read from and how long
- * ahead of it the workflow runs. A workflow run by hand has none.
+ * ahead of it the workflow runs; under them, the kind's slice of one
+ * example (`ScheduleExample`). A workflow run by hand has none.
  *
  * The expiry kinds pick their source from the workflow's steps and
  * captures, so the user picks a real capture rather than typing a step
@@ -16,6 +17,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { ComboKnob, durationMsInterpreter, formatDurationMs, numericPresets } from '@openheaders/ui/shared/combo-knob';
 import { InputNumber, Select } from 'antd';
 import type React from 'react';
+import ScheduleExample from './ScheduleExample';
 import { CardField } from './WorkflowCard';
 
 /** Interval knob domain — the ComboKnob speaks milliseconds (shared
@@ -159,29 +161,12 @@ const RefreshPolicyEditor: React.FC<Props> = ({ value, onChange, availableCaptur
           {t('workbench.editors.live.refreshPolicy.subMinuteWarning')}
         </div>
       )}
-      {value.kind === 'expires-in' && (
-        <div className="oh-wf-row-line oh-wf-quiet">
-          {t('workbench.editors.live.refreshPolicy.expiresInHelpPrefix')}{' '}
-          <code className="oh-wf-code">{'{"expires_in": 3600}'}</code>
-          {t('workbench.editors.live.refreshPolicy.expiresInHelpMid')}{' '}
-          <code className="oh-wf-code">run_time + captured_seconds</code>
-          {t('workbench.editors.live.refreshPolicy.expiresInHelpSuffix')}
-        </div>
-      )}
-      {value.kind === 'expires-at' && (
-        <div className="oh-wf-row-line oh-wf-quiet">
-          {t('workbench.editors.live.refreshPolicy.expiresAtHelpPrefix')}{' '}
-          <strong>{t('workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds')}</strong>{' '}
-          {t('workbench.editors.live.refreshPolicy.expiresAtHelpMid')}{' '}
-          <code className="oh-wf-code">1745312000000</code>
-          {t('workbench.editors.live.refreshPolicy.expiresAtHelpSuffix')}
-        </div>
-      )}
       {value.kind !== 'interval' && availableCaptures.length === 0 && (
         <div className="oh-wf-row-line" style={{ color: 'var(--oh-wf-blocked)' }}>
           {t('workbench.editors.live.refreshPolicy.noCapturesWarning')}
         </div>
       )}
+      <ScheduleExample policy={value} />
     </div>
   );
 };

@@ -123,6 +123,11 @@ const WorkflowView: React.FC<Props> = ({
     setStepTab('setup');
     onSelectStep(stepUid);
   };
+  // And for a step whose row says the last run left it wrong: it opens on what the row says.
+  const openStepOnLastRun = (stepUid: string) => {
+    setStepTab('last-run');
+    onSelectStep(stepUid);
+  };
   // The step a node's menu asked to rename: its panel opens on Setup, where its name is, with the name focused, once.
   const [renamingStepUid, setRenamingStepUid] = useState<string | null>(null);
   const renameStep = (stepUid: string) => {
@@ -252,6 +257,7 @@ const WorkflowView: React.FC<Props> = ({
               model={model}
               readOnly={readOnly}
               onSelectStep={onSelectStep}
+              onOpenStepRun={openStepOnLastRun}
               onStepAdded={openAddedStep}
               tab={panelTab}
               onTabChange={setPanelTab}

@@ -9,8 +9,8 @@
  * `expires-in` and `expires-at` look similar but drive different math —
  * one reads a RELATIVE duration (seconds until expiry, like OAuth's
  * `expires_in`), the other an ABSOLUTE timestamp (epoch milliseconds,
- * like a JWT `exp` claim). Their words say which, and the line under
- * their fields says it again with an example.
+ * like a JWT `exp` claim). Their words say which, and the example under
+ * their fields shows it, one run with each kind a slice of it.
  *
  * A workflow that holds a session step runs by hand: the word stays, the
  * list is off, and an (i) beside it says why. A policy that is not
@@ -42,7 +42,7 @@ const KINDS: { kind: RefreshPolicy['kind']; labelKey: MessageKey }[] = [
 
 const isKind = (key: string): key is RefreshPolicy['kind'] => KINDS.some((each) => each.kind === key);
 
-const POPUP_WIDTH = 300;
+const POPUP_WIDTH = 330;
 
 interface Props {
   draft: DraftWorkflow;

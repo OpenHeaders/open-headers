@@ -132,15 +132,12 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.subMinuteWarning':
     "Les intervalles sous la minute butent sur le plancher d'alarme MV3 et brûlent le quota rapidement. À " +
     "n'utiliser qu'en cas de nécessité.",
-  'workbench.editors.live.refreshPolicy.expiresInHelpPrefix':
-    'Valeur de capture = secondes avant expiration (p. ex. OAuth',
-  'workbench.editors.live.refreshPolicy.expiresInHelpMid': "). Le workflow s'exécute `lead` secondes avant",
-  'workbench.editors.live.refreshPolicy.expiresInHelpSuffix': '.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpPrefix': 'Valeur de capture = epoch unix absolu en',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds': 'millisecondes',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMid': '(e.g.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpSuffix':
-    "). Le workflow s'exécute `lead` secondes avant ce moment.",
+  'workbench.editors.live.refreshPolicy.exampleCaption': 'Exemple de planification',
+  'workbench.editors.live.refreshPolicy.intervalSays': "S'exécute à nouveau {interval} après chaque exécution.",
+  'workbench.editors.live.refreshPolicy.expiresInSays':
+    "Lit la capture comme des secondes depuis l'exécution et s'exécute à nouveau {lead} s avant leur fin.",
+  'workbench.editors.live.refreshPolicy.expiresAtSays':
+    "Lit la capture comme un moment en millisecondes epoch et s'exécute à nouveau {lead} s avant.",
   'workbench.editors.live.refreshPolicy.noCapturesWarning':
     "Ajoutez d'abord une capture au workflow pour que le calcul d'expiration ait une source.",
 
@@ -521,7 +518,7 @@ export const workbenchLive = {
   'workbench.editors.live.graph.menuRenameStep': "Renommer l'étape",
   'workbench.editors.live.graph.menuDeleteStep': "Supprimer l'étape",
   'workbench.editors.live.graph.addStepAfter': 'Ajouter une étape après',
-  'workbench.editors.live.picker.search': "Rechercher des types d'étape et des requêtes",
+  'workbench.editors.live.picker.search': 'Ajouter une nouvelle étape',
   'workbench.editors.live.picker.kinds': "Types d'étape",
   'workbench.editors.live.picker.requests': 'Requêtes enregistrées',
   'workbench.editors.live.picker.empty': 'Aucun résultat',

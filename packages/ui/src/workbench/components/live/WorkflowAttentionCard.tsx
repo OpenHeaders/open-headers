@@ -16,6 +16,9 @@ import { workflowSectionInfo } from './workflow-section-info';
 
 const NEEDS_ATTENTION: ReadonlySet<StepMarkKind> = new Set(['failed', 'timed-out', 'skipped', 'cannot-run']);
 
+/** Whether the last run left a step in a state that needs a look. */
+export const needsAttention = (kind: StepMarkKind): boolean => NEEDS_ATTENTION.has(kind);
+
 /** How far the last run got, for the line of a card with nothing to list. */
 export type AttentionPhase = 'never-run' | 'running' | 'done';
 
@@ -29,7 +32,7 @@ interface Props {
 
 const WorkflowAttentionCard: React.FC<Props> = ({ steps, issues, phase, onOpen }) => {
   const t = useT();
-  const listed = steps.filter((step) => NEEDS_ATTENTION.has(step.mark.kind));
+  const listed = steps.filter((step) => needsAttention(step.mark.kind));
   const emptyLine =
     phase === 'never-run'
       ? t('workbench.editors.live.overview.attentionIdle')

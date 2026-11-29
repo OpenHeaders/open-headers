@@ -137,14 +137,12 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.subMinuteWarning':
     'Intervalle unter einer Minute stoßen an die Alarm-Untergrenze von MV3 und verbrennen das Kontingent ' +
     'schnell. Nur wenn nötig verwenden.',
-  'workbench.editors.live.refreshPolicy.expiresInHelpPrefix': 'Erfasster Wert = Sekunden bis zum Ablauf (z. B. OAuth',
-  'workbench.editors.live.refreshPolicy.expiresInHelpMid': '). Der Workflow läuft `lead` Sekunden vorher',
-  'workbench.editors.live.refreshPolicy.expiresInHelpSuffix': '.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpPrefix': 'Erfasster Wert = absolute Unix-Epoch in',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds': 'Millisekunden',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMid': '(e.g.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpSuffix':
-    '). Der Workflow läuft `lead` Sekunden vor diesem Zeitpunkt.',
+  'workbench.editors.live.refreshPolicy.exampleCaption': 'Beispielzeitplan',
+  'workbench.editors.live.refreshPolicy.intervalSays': 'Läuft {interval} nach jedem Lauf erneut.',
+  'workbench.editors.live.refreshPolicy.expiresInSays':
+    'Liest den erfassten Wert als Sekunden ab dem Lauf und läuft {lead} s vor deren Ablauf erneut.',
+  'workbench.editors.live.refreshPolicy.expiresAtSays':
+    'Liest den erfassten Wert als Zeitpunkt in Epoch-Millisekunden und läuft {lead} s davor erneut.',
   'workbench.editors.live.refreshPolicy.noCapturesWarning':
     'Füge dem Workflow zuerst eine Erfassung hinzu, damit die Ablaufrechnung eine Quelle hat.',
 
@@ -519,7 +517,7 @@ export const workbenchLive = {
   'workbench.editors.live.graph.menuRenameStep': 'Schritt umbenennen',
   'workbench.editors.live.graph.menuDeleteStep': 'Schritt löschen',
   'workbench.editors.live.graph.addStepAfter': 'Schritt danach hinzufügen',
-  'workbench.editors.live.picker.search': 'Schrittarten und Anfragen suchen',
+  'workbench.editors.live.picker.search': 'Neuen Schritt hinzufügen',
   'workbench.editors.live.picker.kinds': 'Schrittarten',
   'workbench.editors.live.picker.requests': 'Gespeicherte Anfragen',
   'workbench.editors.live.picker.empty': 'Kein Treffer',

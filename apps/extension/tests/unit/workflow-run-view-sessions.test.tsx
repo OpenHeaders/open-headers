@@ -248,9 +248,9 @@ afterEach(() => {
 describe('a run with session steps in the workflow view', () => {
   it('names each row by its protocol and its kind: what it acts on before a run, how the run left it after', async () => {
     render(<SavedWorkflowView workflow={workflow} />);
-    expect(rowText('probe')).toBe('probeMQTTListenProbe MQTT');
-    expect(rowText('reboot')).toBe('rebootHTTPCallPOST Reboot dev-1');
-    expect(rowText('status')).toBe(`statusMQTTWait${STATUS_TOPIC}`);
+    expect(rowText('probe')).toBe('1probeMQTTListenProbe MQTT');
+    expect(rowText('reboot')).toBe('2rebootHTTPCallPOST Reboot dev-1');
+    expect(rowText('status')).toBe(`3statusMQTTWait${STATUS_TOPIC}`);
 
     await feed(BEGIN);
 

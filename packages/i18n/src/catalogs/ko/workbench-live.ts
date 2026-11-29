@@ -134,13 +134,12 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.noCaptures': '아직 정의된 캡처가 없습니다.',
   'workbench.editors.live.refreshPolicy.subMinuteWarning':
     '1분 미만 간격은 MV3 환경의 알람 하한에 걸리며 할당량을 빠르게 소진합니다. 꼭 필요할 때만 쓰세요.',
-  'workbench.editors.live.refreshPolicy.expiresInHelpPrefix': '캡처 값 = 만료까지의 초 (예: OAuth 응답의',
-  'workbench.editors.live.refreshPolicy.expiresInHelpMid': '). 워크플로는 다음 시점보다 `lead`초 전에 실행됩니다:',
-  'workbench.editors.live.refreshPolicy.expiresInHelpSuffix': '.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpPrefix': '캡처 값 = 절대 unix epoch 시각, 단위는',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds': '밀리초',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMid': '(e.g.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpSuffix': '). 워크플로는 그 시각보다 `lead`초 전에 실행됩니다.',
+  'workbench.editors.live.refreshPolicy.exampleCaption': '일정 예시',
+  'workbench.editors.live.refreshPolicy.intervalSays': '실행할 때마다 {interval} 후에 다시 실행합니다.',
+  'workbench.editors.live.refreshPolicy.expiresInSays':
+    '캡처 값을 실행 시점부터의 초로 읽고, 그 {lead}초 전에 다시 실행합니다.',
+  'workbench.editors.live.refreshPolicy.expiresAtSays':
+    '캡처 값을 epoch 밀리초 시각으로 읽고, 그 {lead}초 전에 다시 실행합니다.',
   'workbench.editors.live.refreshPolicy.noCapturesWarning':
     '만료 계산의 소스가 생기도록 먼저 워크플로에 캡처를 추가하세요.',
 
@@ -485,7 +484,7 @@ export const workbenchLive = {
   'workbench.editors.live.graph.menuRenameStep': '단계 이름 바꾸기',
   'workbench.editors.live.graph.menuDeleteStep': '단계 삭제',
   'workbench.editors.live.graph.addStepAfter': '뒤에 단계 추가',
-  'workbench.editors.live.picker.search': '단계 종류 및 요청 검색',
+  'workbench.editors.live.picker.search': '새 단계 추가',
   'workbench.editors.live.picker.kinds': '단계 종류',
   'workbench.editors.live.picker.requests': '저장된 요청',
   'workbench.editors.live.picker.empty': '일치하는 항목 없음',

@@ -121,6 +121,17 @@ export function spreadApart(items: readonly RowItem[], gap: number): number[] {
   return centres;
 }
 
+/** Each step's layer, in declared order: 0 for a step that depends on none, else one past its deepest parent. */
+export function stepLayersOf(workflow: LiveWorkflow): number[] {
+  const depth = new Map<string, number>();
+  return workflow.steps.map((step, i) => {
+    const parents = effectiveDependsOn(step, i, workflow);
+    const layer = parents.length === 0 ? 0 : 1 + parents.reduce((m, p) => Math.max(m, depth.get(p) ?? 0), 0);
+    depth.set(step.id, layer);
+    return layer;
+  });
+}
+
 /**
  * Build the layered layout for every step in declared order.
  */
@@ -128,13 +139,13 @@ export function buildWorkflowGraphLayout(workflow: LiveWorkflow, metrics: GraphL
   const { nodeWidth, gap, laneWidth } = metrics;
   const ancestors = computeTransitiveAncestors(workflow);
   const knownIds = new Set(workflow.steps.map((s) => s.id));
-  const depth = new Map<string, number>();
+  const layers = stepLayersOf(workflow);
+  const depth = new Map(workflow.steps.map((step, i) => [step.id, layers[i]]));
   const edges: GraphEdge[] = [];
 
   const nodes: GraphNode[] = workflow.steps.map((step, i) => {
     const parents = effectiveDependsOn(step, i, workflow);
-    const layer = parents.length === 0 ? 0 : 1 + parents.reduce((m, p) => Math.max(m, depth.get(p) ?? 0), 0);
-    depth.set(step.id, layer);
+    const layer = layers[i];
     for (const parent of parents) {
       if (knownIds.has(parent)) edges.push({ from: parent, to: step.id, lanes: [] });
     }

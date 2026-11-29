@@ -1062,6 +1062,128 @@
   padding: 6px 8px 8px;
 }
 
+// What the kind in force does, under its fields: the example card, its line of time, its sentence.
+.oh-wf-schedule-example {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  // Every row of this card has an opener a kind lights: lit, it is a pill its word's size, not its cell's.
+  .oh-info-eg-method {
+    align-self: start;
+    justify-self: start;
+    border-radius: 3px;
+  }
+}
+
+.oh-wf-schedule-says {
+  font-size: 0.9167em;
+  line-height: 1.45;
+}
+
+// One run and the next on a line, not to scale: the run at its start; the next run at its end, or ahead of an
+// expiry there by the lead. It wears the tokens the card above it does: the list is drawn outside the workflow
+// view, where the view's own do not reach in the dark theme.
+.oh-wf-schedule-line {
+  --oh-wf-schedule-next: 94%;
+  --oh-wf-schedule-lit: var(--ant-color-primary);
+
+  position: relative;
+  height: 46px;
+  margin: 0 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.oh-wf-schedule-line--expiry {
+  --oh-wf-schedule-next: 70%;
+}
+
+.oh-wf-schedule-line-axis,
+.oh-wf-schedule-line-span {
+  position: absolute;
+  top: 22px;
+  height: 2px;
+}
+
+.oh-wf-schedule-line-axis {
+  left: 0;
+  right: 0;
+  background: var(--ant-color-border-secondary);
+}
+
+.oh-wf-schedule-line-span {
+  left: 6%;
+  right: calc(100% - var(--oh-wf-schedule-next));
+  background: var(--oh-wf-schedule-lit);
+}
+
+.oh-wf-schedule-line-lead {
+  position: absolute;
+  top: 19px;
+  left: var(--oh-wf-schedule-next);
+  right: 6%;
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--oh-wf-schedule-lit) 22%, transparent);
+}
+
+.oh-wf-schedule-line-mark {
+  position: absolute;
+  top: 18px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border: 2px solid var(--ant-color-text-tertiary);
+  border-radius: 50%;
+  background: var(--ant-color-bg-elevated);
+}
+
+.oh-wf-schedule-line-mark--run {
+  left: 6%;
+}
+
+.oh-wf-schedule-line-mark--next {
+  left: var(--oh-wf-schedule-next);
+  border-color: var(--oh-wf-schedule-lit);
+  background: var(--oh-wf-schedule-lit);
+}
+
+.oh-wf-schedule-line-mark--expires {
+  left: 94%;
+  border-color: var(--ant-color-error);
+}
+
+.oh-wf-schedule-line-word {
+  position: absolute;
+  color: var(--ant-color-text-secondary);
+}
+
+.oh-wf-schedule-line-word--run {
+  top: 0;
+  left: 0;
+}
+
+.oh-wf-schedule-line-word--expires {
+  top: 0;
+  right: 0;
+}
+
+// The next run's words end under its mark; the lead's stand under its band.
+.oh-wf-schedule-line-word--next {
+  top: 32px;
+  right: calc(100% - var(--oh-wf-schedule-next) - 5px);
+  color: var(--oh-wf-schedule-lit);
+  font-weight: 700;
+}
+
+.oh-wf-schedule-line-word--lead {
+  top: 32px;
+  left: calc(var(--oh-wf-schedule-next) + 8%);
+}
+
 // A section's fields in two columns; one column where the panel is narrow.
 .oh-wf-field-grid {
   display: grid;
@@ -1368,6 +1490,33 @@ button.oh-wf-steps-grip {
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+// A step beside another in the graph is set in, past a rail the row's whole height.
+.oh-wf-steps-name--set-in {
+  padding-left: 16px;
+
+  &::before {
+    content: '';
+    flex: none;
+    align-self: stretch;
+    width: 2px;
+    margin: -5px 0;
+    border-radius: 1px;
+    background: var(--oh-wf-card-border);
+  }
+}
+
+// A step's place in the list, where its state mark stands once a run reaches it.
+.oh-wf-steps-place {
+  flex: none;
+  width: 14px;
+  color: var(--oh-wf-quiet);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8333em;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
 }
 
 .oh-wf-steps-tags {

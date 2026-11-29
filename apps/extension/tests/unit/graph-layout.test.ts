@@ -15,7 +15,11 @@
  */
 
 import type { LiveWorkflow, WorkflowStep } from '@openheaders/core/types';
-import { buildWorkflowGraphLayout, type GraphNode } from '@openheaders/ui/workbench/components/live/graph-layout';
+import {
+  buildWorkflowGraphLayout,
+  type GraphNode,
+  stepLayersOf,
+} from '@openheaders/ui/workbench/components/live/graph-layout';
 import { describe, expect, it } from 'vitest';
 
 const METRICS = { nodeWidth: 100, gap: 20, laneWidth: 10 };
@@ -43,6 +47,26 @@ function nodeOf(nodes: GraphNode[], id: string): GraphNode {
   if (node === undefined) throw new Error(`no node ${id}`);
   return node;
 }
+
+describe('stepLayersOf', () => {
+  it('gives each step its layer in declared order: a branch shares one, the step that joins it is one past', () => {
+    const layers = stepLayersOf(
+      mkWorkflow([
+        mkStep('start'),
+        mkStep('left', { dependsOn: ['start'] }),
+        mkStep('right', { dependsOn: ['start'] }),
+        mkStep('join', { dependsOn: ['left', 'right'] }),
+        mkStep('tail'),
+      ]),
+    );
+    expect(layers).toEqual([0, 1, 1, 2, 3]);
+  });
+
+  it('a chain that names no dependency is one step a layer, however long', () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `s${i}`);
+    expect(stepLayersOf(mkWorkflow(ids.map((id) => mkStep(id))))).toEqual(ids.map((_, i) => i));
+  });
+});
 
 describe('buildWorkflowGraphLayout', () => {
   it('linear chain: one node per layer, each under the last, full edge chain', () => {

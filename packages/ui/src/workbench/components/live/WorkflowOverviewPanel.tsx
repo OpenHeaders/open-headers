@@ -42,7 +42,7 @@ import { useWaitClock } from './use-wait-clock';
 import type { WorkflowFormModel } from './use-workflow-form-model';
 import type { KeptWorkflowRun } from '../../data/workflow-run-store';
 import type { ShownWorkflowRun } from './use-workflow-run';
-import WorkflowAttentionCard, { type AttentionPhase } from './WorkflowAttentionCard';
+import WorkflowAttentionCard, { type AttentionPhase, needsAttention } from './WorkflowAttentionCard';
 import WorkflowCapturesCard, { type OverviewCapture } from './WorkflowCapturesCard';
 import WorkflowEnvironmentsCard from './WorkflowEnvironmentsCard';
 import WorkflowHistoryCard from './WorkflowHistoryCard';
@@ -60,6 +60,8 @@ interface Props {
   /** The workflow is read-only here: every control is off but the Enabled switch. */
   readOnly: boolean;
   onSelectStep: (stepUid: string) => void;
+  /** A row that says the last run left its step wrong was pressed: the step opens on its Last run. */
+  onOpenStepRun: (stepUid: string) => void;
   /** The Steps card's picker added a step: it takes the panel. */
   onStepAdded: (stepUid: string) => void;
   /** The page the panel is on. A workflow with no History is on its Overview, whatever this says. */
@@ -87,6 +89,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
   model,
   readOnly,
   onSelectStep,
+  onOpenStepRun,
   onStepAdded,
   tab,
   onTabChange,
@@ -107,7 +110,9 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
   const page: WorkflowPanelTab = hasHistory ? tab : 'overview';
 
   const markSources: StepMarkSources = { run, cacheRun, now };
-  const steps: OverviewStepFacts[] = draft.steps.map((step) => {
+  const stepsInLayer = new Map<number, number>();
+  for (const layer of model.stepLayers) stepsInLayer.set(layer, (stepsInLayer.get(layer) ?? 0) + 1);
+  const steps: OverviewStepFacts[] = draft.steps.map((step, index) => {
     const mark = markOfStep(step, markSources, t);
     const display = runRowDisplayOfStep(step, markSources, t);
     const action = actionOfStep(step);
@@ -126,6 +131,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
       result: mark.text,
       does: doesOfStep(step, draft.steps, stepRequests, t),
       ...(sub !== undefined ? { sub } : {}),
+      beside: (stepsInLayer.get(model.stepLayers[index]) ?? 0) > 1,
     };
   });
 
@@ -157,6 +163,12 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
     { id: 'overview', label: t('workbench.editors.live.panel.tabOverview') },
     { id: 'history', label: t('workbench.editors.live.panel.tabHistory'), count: keptRuns.length },
   ];
+
+  const openStep = (stepUid: string) => {
+    const row = steps.find((step) => step.uid === stepUid);
+    if (row !== undefined && needsAttention(row.mark.kind)) onOpenStepRun(stepUid);
+    else onSelectStep(stepUid);
+  };
 
   const handleAddStep = (pick: StepPick) => {
     const added = addPickedStep(draft, pick);
@@ -209,13 +221,13 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                     steps={steps}
                     issues={model.workflowLevelErrors}
                     phase={attentionPhase}
-                    onOpen={onSelectStep}
+                    onOpen={openStep}
                   />
                 )}
                 <WorkflowStepsCard
                   steps={steps}
                   readOnly={readOnly}
-                  onOpen={onSelectStep}
+                  onOpen={openStep}
                   onMove={model.moveStep}
                   stepChoices={model.stepChoices}
                   onAdd={handleAddStep}

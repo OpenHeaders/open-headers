@@ -322,8 +322,11 @@ describe('a run in the workflow view', () => {
     render(<SavedWorkflowView workflow={workflow} />);
     const steps = () => screen.getByTestId('wf-steps').textContent ?? '';
     expect(steps()).toContain('StepTypeDoes');
-    expect(screen.getByTestId('wf-run-row-login').textContent).toBe('loginHTTPCallPOST Login');
+    // A step no run has reached shows its place in the list, and no state mark.
+    expect(screen.getByTestId('wf-run-row-login').textContent).toBe('1loginHTTPCallPOST Login');
     expect(screen.getByTestId('wf-run-row-login').getAttribute('data-run-state')).toBe('idle');
+    expect(screen.getByTestId('wf-run-row-login').querySelector('svg')).toBeNull();
+    expect(screen.getByTestId('wf-run-row-profile').querySelector('.oh-wf-steps-place')?.textContent).toBe('2');
 
     await feed(BEGIN);
     expect(steps()).toContain('StepTypeLast run');
@@ -337,10 +340,32 @@ describe('a run in the workflow view', () => {
     const login = screen.getByTestId('wf-run-row-login');
     expect(login.getAttribute('data-run-state')).toBe('passed');
     expect(login.textContent).toBe('loginHTTPCall200 · 10 ms · 1 capture');
+    expect(login.querySelector('.oh-wf-steps-place')).toBeNull();
+    expect(login.querySelector('svg')).not.toBeNull();
 
     await feed(PROFILE_START);
     await feed(PROFILE_RETRY);
     expect(screen.getByTestId('wf-run-row-profile').textContent).toContain('Sending… · Attempt 2 of 3');
+  });
+
+  it('steps that stand beside each other in the graph are set in; a step alone on its level is not', () => {
+    const branched: LiveWorkflow = {
+      ...workflow,
+      steps: [
+        workflow.steps[0],
+        { ...workflow.steps[1], dependsOn: ['login'] },
+        { uid: 'stpteam0', id: 'team', requestUid: 'reqprofl', captures: [], dependsOn: ['login'] },
+      ],
+    };
+    render(<SavedWorkflowView workflow={branched} />);
+    const setIn = (stepId: string) =>
+      screen.getByTestId(`wf-run-row-${stepId}`).querySelector('.oh-wf-steps-name--set-in') !== null;
+
+    expect(['login', 'profile', 'team'].map(setIn)).toEqual([false, true, true]);
+    // The grip keeps its place at the row's start, outside what is set in.
+    expect(screen.getByTestId('wf-step-grip-profile').nextElementSibling).toBe(
+      screen.getByTestId('wf-run-row-profile'),
+    );
   });
 
   it('the graph’s nodes wear the run’s marks as it goes, each with the row’s words on its last line', async () => {
@@ -395,7 +420,7 @@ describe('a run in the workflow view', () => {
     expect(lastRun.textContent).toContain('Nothing was published. The last good values stay.');
   });
 
-  it('what needs attention is the step the run stopped at, with its reason, and its row opens the step', async () => {
+  it('what needs attention is the step the run stopped at, with its reason, and its row opens the step on its last run', async () => {
     render(<SavedWorkflowView workflow={workflow} />);
     const attention = () => screen.getByTestId('wf-attention').textContent ?? '';
     expect(attention()).toContain('Nothing yet. Run the workflow first.');
@@ -411,6 +436,18 @@ describe('a run in the workflow view', () => {
     expect(screen.getByTestId('wf-panel').querySelector('[data-step-card]')?.getAttribute('data-step-card')).toBe(
       'profile',
     );
+    expect(screen.getByTestId('wf-step-tab-last-run').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('wf-run-product').getAttribute('data-step')).toBe('profile');
+  });
+
+  it('a row of a step the last run passed opens it on the tab the panel was on', async () => {
+    render(<SavedWorkflowView workflow={workflow} />);
+    for (const fact of [BEGIN, LOGIN_START, LOGIN_PASSED, PROFILE_START, PROFILE_FAILED, END]) await feed(fact);
+
+    fireEvent.click(screen.getByTestId('wf-run-row-login'));
+
+    expect(screen.getByTestId('wf-step-tab-setup').getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByTestId('wf-run-product')).toBeNull();
   });
 
   it('the grip at a row’s start drags the step to its place, and the card’s head adds a step and opens it', async () => {
@@ -459,10 +496,8 @@ describe('a run in the workflow view', () => {
     for (const fact of [BEGIN, LOGIN_START, LOGIN_PASSED, PROFILE_START, PROFILE_FAILED, END]) await feed(fact);
     expect(screen.queryByTestId('wf-run-product')).toBeNull();
 
+    // The step the run failed at opens on its Last run, where what it produced is a card.
     fireEvent.click(screen.getByTestId('wf-run-row-profile'));
-    // What a step produced is a card of its Last run tab.
-    expect(screen.queryByTestId('wf-run-product')).toBeNull();
-    openStepTab('last-run');
 
     const pane = screen.getByTestId('wf-run-product');
     expect(pane.getAttribute('data-step')).toBe('profile');

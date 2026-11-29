@@ -130,13 +130,12 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.noCaptures': 'キャプチャはまだ定義されていません。',
   'workbench.editors.live.refreshPolicy.subMinuteWarning':
     '1 分未満の間隔は MV3 のアラームの下限に当たり、クォータを急速に消費します。必要な場合にのみ使ってください。',
-  'workbench.editors.live.refreshPolicy.expiresInHelpPrefix': 'キャプチャ値 = 期限切れまでの秒数 (例：OAuth の',
-  'workbench.editors.live.refreshPolicy.expiresInHelpMid': ')。ワークフローは次の時刻の `lead` 秒前に実行されます：',
-  'workbench.editors.live.refreshPolicy.expiresInHelpSuffix': '.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpPrefix': 'キャプチャ値 = 絶対的な unix epoch、単位は',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds': 'ミリ秒',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMid': '(e.g.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpSuffix': ')。ワークフローはその時刻の `lead` 秒前に実行されます。',
+  'workbench.editors.live.refreshPolicy.exampleCaption': 'スケジュールの例',
+  'workbench.editors.live.refreshPolicy.intervalSays': '実行のたびに、その {interval} 後に再実行します。',
+  'workbench.editors.live.refreshPolicy.expiresInSays':
+    'キャプチャ値を実行からの秒数として読み取り、その {lead} 秒前に再実行します。',
+  'workbench.editors.live.refreshPolicy.expiresAtSays':
+    'キャプチャ値を epoch ミリ秒の時刻として読み取り、その {lead} 秒前に再実行します。',
   'workbench.editors.live.refreshPolicy.noCapturesWarning':
     '期限の計算に元となる値が必要です。まずワークフローにキャプチャを追加してください。',
 
@@ -482,7 +481,7 @@ export const workbenchLive = {
   'workbench.editors.live.graph.menuRenameStep': 'ステップの名前を変更',
   'workbench.editors.live.graph.menuDeleteStep': 'ステップを削除',
   'workbench.editors.live.graph.addStepAfter': '後にステップを追加',
-  'workbench.editors.live.picker.search': 'ステップの種類とリクエストを検索',
+  'workbench.editors.live.picker.search': '新しいステップを追加',
   'workbench.editors.live.picker.kinds': 'ステップの種類',
   'workbench.editors.live.picker.requests': '保存済みのリクエスト',
   'workbench.editors.live.picker.empty': '一致する項目がありません',

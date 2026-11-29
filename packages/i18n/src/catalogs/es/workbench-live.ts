@@ -137,15 +137,12 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.subMinuteWarning':
     'Los intervalos por debajo del minuto chocan con el suelo de alarmas de MV3 y queman la cuota rápido. ' +
     'Úsalos solo cuando sea necesario.',
-  'workbench.editors.live.refreshPolicy.expiresInHelpPrefix':
-    'Valor de la captura = segundos hasta la caducidad (p. ej. OAuth',
-  'workbench.editors.live.refreshPolicy.expiresInHelpMid': '). El workflow se ejecuta `lead` segundos antes',
-  'workbench.editors.live.refreshPolicy.expiresInHelpSuffix': '.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpPrefix': 'Valor de la captura = epoch unix absoluto en',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds': 'milisegundos',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMid': '(e.g.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpSuffix':
-    '). El workflow se ejecuta `lead` segundos antes de ese momento.',
+  'workbench.editors.live.refreshPolicy.exampleCaption': 'Programación de ejemplo',
+  'workbench.editors.live.refreshPolicy.intervalSays': 'Se ejecuta de nuevo {interval} después de cada ejecución.',
+  'workbench.editors.live.refreshPolicy.expiresInSays':
+    'Lee la captura como segundos desde la ejecución y se ejecuta de nuevo {lead} s antes de que pasen.',
+  'workbench.editors.live.refreshPolicy.expiresAtSays':
+    'Lee la captura como un momento en milisegundos epoch y se ejecuta de nuevo {lead} s antes.',
   'workbench.editors.live.refreshPolicy.noCapturesWarning':
     'Añade primero una captura al workflow para que el cálculo de caducidad tenga una fuente.',
 
@@ -522,7 +519,7 @@ export const workbenchLive = {
   'workbench.editors.live.graph.menuRenameStep': 'Renombrar el paso',
   'workbench.editors.live.graph.menuDeleteStep': 'Eliminar el paso',
   'workbench.editors.live.graph.addStepAfter': 'Añadir paso después',
-  'workbench.editors.live.picker.search': 'Buscar tipos de paso y solicitudes',
+  'workbench.editors.live.picker.search': 'Añadir un paso nuevo',
   'workbench.editors.live.picker.kinds': 'Tipos de paso',
   'workbench.editors.live.picker.requests': 'Solicitudes guardadas',
   'workbench.editors.live.picker.empty': 'Sin coincidencias',

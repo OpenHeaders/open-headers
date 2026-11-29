@@ -22,6 +22,7 @@ import { useMemo } from 'react';
 import { computeRequestTrail } from '../../breadcrumbs';
 import { buildDependencyRows } from './dependencies-view';
 import { addGraphDependency, duplicateDraftStep, removeGraphDependency } from './graph-edit';
+import { stepLayersOf } from './graph-layout';
 import { rebindCaptureReferences } from './rebind-capture-references';
 import { rebindStepReferences } from './rebind-step-references';
 import { type StepAction, withStepAction } from './step-action';
@@ -95,6 +96,9 @@ export function useWorkflowFormModel(draft: DraftWorkflow, setDraft: (next: Draf
   const workflowLevelErrors = useMemo(() => validationErrors.filter((e) => e.stepId === null), [validationErrors]);
 
   const dependencyRows = useMemo(() => buildDependencyRows(draftWorkflow), [draftWorkflow]);
+
+  // Each step's layer of the graph, in the steps' order: the Steps list sets in the steps that share one.
+  const stepLayers = useMemo(() => stepLayersOf(draftWorkflow), [draftWorkflow]);
 
   const capturesByStepId = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -244,6 +248,7 @@ export function useWorkflowFormModel(draft: DraftWorkflow, setDraft: (next: Draf
     errorsByStepId,
     workflowLevelErrors,
     dependencyRows,
+    stepLayers,
     capturesByStepId,
     availableRequests,
     sessionRequests,

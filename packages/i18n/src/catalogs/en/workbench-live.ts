@@ -126,13 +126,12 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.noCaptures': 'No captures defined yet.',
   'workbench.editors.live.refreshPolicy.subMinuteWarning':
     'Sub-minute intervals hit the MV3 alarm floor and burn quota fast. Use only when necessary.',
-  'workbench.editors.live.refreshPolicy.expiresInHelpPrefix': 'Capture value = seconds until expiry (e.g. OAuth',
-  'workbench.editors.live.refreshPolicy.expiresInHelpMid': '). The workflow runs `lead` seconds before',
-  'workbench.editors.live.refreshPolicy.expiresInHelpSuffix': '.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpPrefix': 'Capture value = absolute unix epoch in',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMilliseconds': 'milliseconds',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpMid': '(e.g.',
-  'workbench.editors.live.refreshPolicy.expiresAtHelpSuffix': '). The workflow runs `lead` seconds before that moment.',
+  'workbench.editors.live.refreshPolicy.exampleCaption': 'Example schedule',
+  'workbench.editors.live.refreshPolicy.intervalSays': 'Runs again {interval} after each run.',
+  'workbench.editors.live.refreshPolicy.expiresInSays':
+    'Reads the capture as seconds from the run, and runs again {lead} s before they are up.',
+  'workbench.editors.live.refreshPolicy.expiresAtSays':
+    'Reads the capture as a moment in epoch milliseconds, and runs again {lead} s before it.',
   'workbench.editors.live.refreshPolicy.noCapturesWarning':
     'Add a capture to the workflow first so expiry math has a source.',
 
@@ -490,7 +489,7 @@ export const workbenchLive = {
   'workbench.editors.live.graph.menuRenameStep': 'Rename step',
   'workbench.editors.live.graph.menuDeleteStep': 'Delete step',
   'workbench.editors.live.graph.addStepAfter': 'Add step after',
-  'workbench.editors.live.picker.search': 'Search step kinds and requests',
+  'workbench.editors.live.picker.search': 'Add a new step',
   'workbench.editors.live.picker.kinds': 'Step kinds',
   'workbench.editors.live.picker.requests': 'Saved requests',
   'workbench.editors.live.picker.empty': 'No match',

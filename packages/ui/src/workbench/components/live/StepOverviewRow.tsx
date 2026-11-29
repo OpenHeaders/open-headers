@@ -5,6 +5,11 @@
  * of it, or what it does while no run has reached any step — and under
  * them the sentence a failure, a skip or a session left. A press opens
  * the step.
+ *
+ * In the list of every step a step no run has reached shows its place in
+ * the list where the glyph would be, and a step beside another in the
+ * graph is set in past a rail (the workflow runs plan, Decisions log,
+ * S43).
  */
 
 import type React from 'react';
@@ -38,6 +43,8 @@ export interface OverviewStepFacts {
   does: StepDoes;
   /** The sentence under the row. */
   sub?: { text: string; tone: SubTone };
+  /** The step shares its level of the graph with another step. */
+  beside: boolean;
 }
 
 interface Props {
@@ -52,6 +59,10 @@ interface Props {
   lineTestId?: string;
   /** What sits at the row's start, outside the press that opens the step. */
   lead?: React.ReactNode;
+  /** The step's place in a list of every step: it stands where the state mark does until a run reaches the step. */
+  place?: number;
+  /** The row's name is set in past a rail — a step beside another, in a list that shows it. */
+  setIn?: boolean;
   /** The row's own element and what moves it, where a list drags its rows. */
   rowRef?: React.Ref<HTMLDivElement>;
   rowStyle?: React.CSSProperties;
@@ -67,11 +78,14 @@ const StepOverviewRow: React.FC<Props> = ({
   testId,
   lineTestId,
   lead,
+  place,
+  setIn = false,
   rowRef,
   rowStyle,
   dragging = false,
 }) => {
   const { does } = step;
+  const showsPlace = place !== undefined && step.mark.kind === 'idle';
   return (
     <div
       ref={rowRef}
@@ -86,8 +100,12 @@ const StepOverviewRow: React.FC<Props> = ({
         data-run-state={step.mark.kind}
         onClick={() => onOpen(step.uid)}
       >
-        <span className="oh-wf-steps-name">
-          <StepGlyph kind={step.mark.kind} label={step.mark.label} size={14} />
+        <span className={setIn ? 'oh-wf-steps-name oh-wf-steps-name--set-in' : 'oh-wf-steps-name'}>
+          {showsPlace ? (
+            <span className="oh-wf-steps-place">{place}</span>
+          ) : (
+            <StepGlyph kind={step.mark.kind} label={step.mark.label} size={14} />
+          )}
           <b className="oh-wf-mini-name">{step.id}</b>
         </span>
         <span className="oh-wf-steps-tags">
