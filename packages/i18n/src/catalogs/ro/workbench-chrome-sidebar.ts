@@ -276,12 +276,6 @@ export const workbenchChromeSidebar = {
       few: '· {count} subfoldere',
       other: '· {count} de subfoldere',
     }),
-  'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Folder · {count} șablon',
-      few: 'Folder · {count} șabloane',
-      other: 'Folder · {count} de șabloane',
-    }),
   'workbench.overview.action.addRule': 'Adăugare regulă',
   'workbench.overview.action.addRequest': 'Adăugare cerere',
   'workbench.overview.action.pause': 'Pauză',
@@ -291,8 +285,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'Pune în pauză toate regulile din acest folder',
   'workbench.overview.action.resumeFolderTooltip': 'Reia toate regulile din acest folder',
   'workbench.overview.action.variables': 'Variabile',
-  'workbench.overview.action.variablesTooltipTemplate': 'Editați variabilele cu sfera acestei colecții de șabloane',
-  'workbench.overview.caption.description': 'Descriere',
   'workbench.overview.caption.contents': 'Cuprins',
   'workbench.overview.empty.collectionNotFound': 'Colecția nu a fost găsită',
   'workbench.overview.empty.folderNotFound': 'Folderul nu a fost găsit',
@@ -321,6 +313,13 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.states': 'Filtrează după stare',
   'workbench.overview.filter.types': 'Filtrează după tip',
   'workbench.overview.search.placeholderRules': 'Caută după nume sau condiție',
+  'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
+    `${shown} din ${plural(locale, Number(count), {
+      one: '{count} șablon',
+      few: '{count} șabloane',
+      other: '{count} de șabloane',
+    })}`,
+  'workbench.overview.search.placeholderTemplates': 'Caută după nume sau descriere',
   'workbench.overview.state.active': 'activă',
   'workbench.overview.empty.templatesCollection':
     'Niciun șablon în această colecție. Salvați o regulă ca șablon pentru a popula această colecție.',

@@ -240,8 +240,6 @@ export const workbenchVariables = {
   'workbench.variables.environment.updateFailedDetail': 'Actualizarea mediului a eșuat: {message}',
 
   // ── Collection variables page ───────────────────────────────────────
-  'workbench.variables.collection.notFound': 'Colecția nu a fost găsită.',
-  'workbench.variables.collection.title': '{name} · Variabile',
   'workbench.variables.collection.descriptionRule':
     'Variabile disponibile fiecărei reguli din această colecție. Suprascrise de sferele de mediu și vault; suprascriu sfera de spațiu de lucru. Stocate în text clar — folosiți Vault pentru secrete.',
   'workbench.variables.collection.descriptionRequest':

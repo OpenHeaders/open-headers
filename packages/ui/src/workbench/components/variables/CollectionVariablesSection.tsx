@@ -1,8 +1,8 @@
 /**
  * CollectionVariablesSection — a collection's variables as the body of
  * an editor: the conflict banner, what the scope is, the table, and the
- * merge dialog. The Variables section of a container editor (requests',
- * rules') and the body of the template collection's variables tab.
+ * merge dialog. The Variables section of a container editor — requests',
+ * rules' and templates'.
  *
  * The caller owns the draft and its Save; this is the surface.
  */

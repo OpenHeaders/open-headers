@@ -1407,7 +1407,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           onRequestScriptsViewed={markRequestScriptsReviewed}
           openRequestEditTab={openRequestEditTab}
           openTemplateEditTab={openTemplateEditTab}
-          openTemplateCollectionVariables={openTemplateCollectionVariables}
           openLiveWorkflowEdit={openLiveWorkflowEdit}
           openLiveVariableEdit={openLiveVariableEdit}
           openCreateLiveVariable={openCreateLiveVariable}
@@ -1496,7 +1495,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       setContainerSection,
       markRequestScriptsReviewed,
       openRequestEditTab,
-      openTemplateCollectionVariables,
       openTemplateEditTab,
       requestsApi.collectionTrees,
       requestsApi.collections,

@@ -217,8 +217,6 @@ export const workbenchVariables = {
   'workbench.variables.environment.updateFailedDetail': '環境の更新に失敗しました：{message}',
 
   // ── Collection variables page ───────────────────────────────────────
-  'workbench.variables.collection.notFound': 'コレクションが見つかりません。',
-  'workbench.variables.collection.title': '{name} · 変数',
   'workbench.variables.collection.descriptionRule':
     'このコレクション内のすべてのルールで使える変数です。環境と vault のスコープに上書きされ、ワークスペースのスコープを上書きします。平文で保存されるため、シークレットには Vault を使ってください。',
   'workbench.variables.collection.descriptionRequest':

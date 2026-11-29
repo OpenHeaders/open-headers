@@ -259,11 +259,6 @@ export const workbenchChromeSidebar = {
       one: '· {count} Unterordner',
       other: '· {count} Unterordner',
     }),
-  'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Ordner · {count} Vorlage',
-      other: 'Ordner · {count} Vorlagen',
-    }),
   'workbench.overview.action.addRule': 'Regel hinzufügen',
   'workbench.overview.action.addRequest': 'Anfrage hinzufügen',
   'workbench.overview.action.pause': 'Pausieren',
@@ -273,9 +268,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'Alle Regeln in diesem Ordner pausieren',
   'workbench.overview.action.resumeFolderTooltip': 'Alle Regeln in diesem Ordner fortsetzen',
   'workbench.overview.action.variables': 'Variablen',
-  'workbench.overview.action.variablesTooltipTemplate':
-    'Die auf diese Vorlagen-Sammlung begrenzten Variablen bearbeiten',
-  'workbench.overview.caption.description': 'Beschreibung',
   'workbench.overview.caption.contents': 'Inhalt',
   'workbench.overview.empty.collectionNotFound': 'Sammlung nicht gefunden',
   'workbench.overview.empty.folderNotFound': 'Ordner nicht gefunden',
@@ -302,6 +294,12 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.states': 'Nach Status filtern',
   'workbench.overview.filter.types': 'Nach Typ filtern',
   'workbench.overview.search.placeholderRules': 'Nach Name oder Bedingung suchen',
+  'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
+    `${shown} von ${plural(locale, Number(count), {
+      one: '{count} Vorlage',
+      other: '{count} Vorlagen',
+    })}`,
+  'workbench.overview.search.placeholderTemplates': 'Nach Name oder Beschreibung suchen',
   'workbench.overview.state.active': 'aktiv',
   'workbench.overview.empty.templatesCollection':
     'Keine Vorlagen in dieser Sammlung. Speichere eine Regel als Vorlage, um diese Sammlung zu füllen.',

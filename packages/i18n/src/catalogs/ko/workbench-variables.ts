@@ -219,8 +219,6 @@ export const workbenchVariables = {
   'workbench.variables.environment.updateFailedDetail': '환경을 업데이트하지 못했습니다: {message}',
 
   // ── Collection variables page ───────────────────────────────────────
-  'workbench.variables.collection.notFound': '컬렉션을 찾을 수 없습니다.',
-  'workbench.variables.collection.title': '{name} · 변수',
   'workbench.variables.collection.descriptionRule':
     '이 컬렉션 안의 모든 규칙에서 쓸 수 있는 변수입니다. 환경과 vault 범위가 재정의하며, 워크스페이스 범위를 재정의합니다. 평문으로 저장되니 시크릿은 Vault 저장소를 쓰세요.',
   'workbench.variables.collection.descriptionRequest':

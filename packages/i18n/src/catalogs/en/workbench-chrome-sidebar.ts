@@ -244,11 +244,6 @@ export const workbenchChromeSidebar = {
       one: '· {count} subfolder',
       other: '· {count} subfolders',
     }),
-  'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Folder · {count} template',
-      other: 'Folder · {count} templates',
-    }),
   'workbench.overview.action.addRule': 'Add Rule',
   'workbench.overview.action.addRequest': 'Add Request',
   'workbench.overview.action.pause': 'Pause',
@@ -258,8 +253,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'Pause all rules in this folder',
   'workbench.overview.action.resumeFolderTooltip': 'Resume all rules in this folder',
   'workbench.overview.action.variables': 'Variables',
-  'workbench.overview.action.variablesTooltipTemplate': 'Edit variables scoped to this template collection',
-  'workbench.overview.caption.description': 'Description',
   'workbench.overview.caption.contents': 'Contents',
   'workbench.overview.empty.collectionNotFound': 'Collection not found',
   'workbench.overview.empty.folderNotFound': 'Folder not found',
@@ -286,6 +279,12 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.states': 'Filter by status',
   'workbench.overview.filter.types': 'Filter by type',
   'workbench.overview.search.placeholderRules': 'Search by name or match',
+  'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
+    `${shown} of ${plural(locale, Number(count), {
+      one: '{count} template',
+      other: '{count} templates',
+    })}`,
+  'workbench.overview.search.placeholderTemplates': 'Search by name or description',
   'workbench.overview.state.active': 'active',
   'workbench.overview.empty.templatesCollection':
     'No templates in this collection. Save a rule as a template to populate this collection.',

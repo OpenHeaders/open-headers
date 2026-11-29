@@ -114,6 +114,7 @@ export interface UseTabOpenersApi {
   openRequestCollectionSettings: (uid: string, name: string) => void;
   /** Open a request folder's tab on its Settings section. */
   openRequestFolderSettings: (uid: string, name: string) => void;
+  /** Open a template collection's tab on its Variables section. */
   openTemplateCollectionVariables: (uid: string, name: string) => void;
   openRequestEditTab: (uid: string, name: string, method?: string, autoRename?: boolean) => void;
   /**

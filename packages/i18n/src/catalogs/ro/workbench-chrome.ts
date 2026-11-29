@@ -268,7 +268,6 @@ export const workbenchChrome = {
   'workbench.shell.breadcrumbs.rules': 'Reguli',
   'workbench.shell.breadcrumbs.requests': 'Cereri',
   'workbench.shell.breadcrumbs.templates': 'Șabloane',
-  'workbench.shell.breadcrumbs.variables': 'Variabile',
   'workbench.shell.breadcrumbs.apiRequests': 'Cereri API',
   'workbench.shell.breadcrumbs.workflows': 'Fluxuri de lucru',
   'workbench.shell.breadcrumbs.liveVariables': 'Variabile Live',
@@ -282,7 +281,6 @@ export const workbenchChrome = {
   // labels resolve live through the breadcrumb root nouns; only copy
   // with no breadcrumb twin lives here. Draft seeds persist as entity
   // names BY DESIGN (V5 fresh start) — keyed at mint time. ────────────
-  'workbench.shell.tabLabel.collectionVariables': '{name} · Variabile',
   'workbench.shell.tabLabel.newRequest': 'Cerere nouă',
   'workbench.shell.tabLabel.newGrpcRequest': 'Cerere gRPC nouă',
   'workbench.shell.tabLabel.newWebSocketRequest': 'Cerere WebSocket nouă',

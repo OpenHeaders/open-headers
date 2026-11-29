@@ -1,4 +1,4 @@
-// ── The Overview of a collection or a folder — requests' and rules' ──
+// ── The Overview of a collection or a folder — requests', rules', templates' ──
 //
 // A head that stays (the description, the search, the chips, the add
 // action) over ONE scroll box that fits the space it is given — the
@@ -181,6 +181,27 @@
   grid-template-columns: 46px minmax(0, 5fr) minmax(0, 6fr) minmax(0, 4fr);
 }
 
+// A template list's mark is an icon on every row — the template's own,
+// a folder's — so the mark's track is the icon's. Its last track holds
+// the code of the rule type the template is for.
+.oh-overview--templates {
+  .oh-overview-row {
+    grid-template-columns: 22px minmax(0, 5fr) minmax(0, 6fr) auto;
+  }
+
+  .oh-overview-row--template {
+    grid-template-columns: 22px minmax(0, 5fr) minmax(0, 6fr) 56px;
+  }
+
+  .oh-overview-rows--located .oh-overview-row {
+    grid-template-columns: 22px minmax(0, 5fr) minmax(0, 6fr) minmax(0, 4fr);
+  }
+
+  .oh-overview-mark {
+    justify-content: flex-start;
+  }
+}
+
 .oh-overview-mark {
   display: inline-flex;
   justify-content: flex-end;
@@ -210,7 +231,8 @@
 }
 
 .oh-overview-name,
-.oh-overview-address {
+.oh-overview-address,
+.oh-overview-note {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -218,6 +240,13 @@
 
 .oh-overview-address {
   font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
+}
+
+// A second column of prose — a template's description — reads in the
+// text's own face, not an address's.
+.oh-overview-note {
   font-size: 12px;
   color: var(--ant-color-text-tertiary);
 }
@@ -250,6 +279,16 @@
 
 .oh-overview-state {
   flex: none;
+}
+
+// A rule type's code at a row's end, in the face its chip wears.
+.oh-overview-code {
+  flex: none;
+  font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--ant-color-text-secondary);
 }
 
 // A paused rule container's Resume, in its editor's header, wears the
@@ -290,5 +329,19 @@
 
   .oh-overview-rows--located .oh-overview-row {
     grid-template-columns: 46px minmax(0, 6fr) minmax(0, 5fr) minmax(0, 4fr);
+  }
+
+  .oh-overview--templates {
+    .oh-overview-row {
+      grid-template-columns: 22px minmax(0, 6fr) minmax(0, 5fr) auto;
+    }
+
+    .oh-overview-row--template {
+      grid-template-columns: 22px minmax(0, 6fr) minmax(0, 5fr) 48px;
+    }
+
+    .oh-overview-rows--located .oh-overview-row {
+      grid-template-columns: 22px minmax(0, 6fr) minmax(0, 5fr) minmax(0, 4fr);
+    }
   }
 }

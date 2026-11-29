@@ -1,7 +1,8 @@
 /**
  * ContainerSections — a container editor's row of sections over the
  * body of the one shown. One tab per container, its concerns as
- * sections: the request container's and the rule collection's row.
+ * sections: the request container's row, the rule collection's and the
+ * template collection's.
  */
 
 import { Tabs } from 'antd';

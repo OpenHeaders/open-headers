@@ -3,8 +3,8 @@
  * tabs carry a concrete entity whose templates the panel walks — a
  * rule, a template, or a request of any wire kind (HTTP, gRPC,
  * WebSocket, MQTT, GraphQL; the tab mode names the kind, the uid field
- * follows it); the *-collection-vars + overview surfaces carry only a
- * collection uid. The collection lookup walks every family so the
+ * follows it); a container's overview tab carries only its collection's
+ * or its folder's uid. The collection lookup walks every family so the
  * resolver's collection scope works regardless of which family the
  * focused entity belongs to.
  */
@@ -123,8 +123,6 @@ export function resolveScopeContext(input: ScopeContextInput): ScopeContext {
         }
       }
     }
-  } else if (activeTab.mode === 'template-collection-vars' && activeTab.collectionUid) {
-    collId = activeTab.collectionUid;
   } else if (entity) {
     collId = findCollectionByPath(entity.entity.path, families)?.uid ?? null;
   }

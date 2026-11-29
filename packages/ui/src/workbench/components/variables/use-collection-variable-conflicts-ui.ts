@@ -1,9 +1,9 @@
 /**
  * `useCollectionVariableConflictsUi` — the per-leaf conflict wiring a
  * collection-variables table needs (baseline, auto-rebase, the table
- * bridge, the banner counts and the merge dialog's texts), lifted out
- * of {@link CollectionVariablesEditor} so the request container editor
- * hosts the same table with the same discipline. The caller owns the
+ * bridge, the banner counts and the merge dialog's texts), one hook so
+ * every container editor's Variables section hosts the same table with
+ * the same discipline. The caller owns the
  * draft and the reprime; this hook owns everything conflict-shaped.
  */
 

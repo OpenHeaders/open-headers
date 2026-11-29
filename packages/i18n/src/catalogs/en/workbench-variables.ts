@@ -219,8 +219,6 @@ export const workbenchVariables = {
   'workbench.variables.environment.updateFailedDetail': 'Failed to update environment: {message}',
 
   // ── Collection variables page ───────────────────────────────────────
-  'workbench.variables.collection.notFound': 'Collection not found.',
-  'workbench.variables.collection.title': '{name} · Variables',
   'workbench.variables.collection.descriptionRule':
     'Variables available to every rule inside this collection. Overridden by environment and vault scopes; overrides the workspace scope. Stored in plain text — use the Vault for secrets.',
   'workbench.variables.collection.descriptionRequest':

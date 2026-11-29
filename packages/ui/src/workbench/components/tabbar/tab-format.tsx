@@ -134,7 +134,6 @@ export function tabIcon(
             : TAB_ICON_GRAY;
     return <SisternodeOutlined style={{ fontSize: 12, color }} />;
   }
-  if (tab.mode === 'template-collection-vars') return scopeBadge('collection');
   if (
     tab.mode === 'response-example' ||
     tab.mode === 'grpc-response-example' ||

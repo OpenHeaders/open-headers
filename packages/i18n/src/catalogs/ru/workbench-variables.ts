@@ -234,8 +234,6 @@ export const workbenchVariables = {
   'workbench.variables.environment.updateFailedDetail': 'Не удалось обновить окружение: {message}',
 
   // ── Collection variables page ───────────────────────────────────────
-  'workbench.variables.collection.notFound': 'Коллекция не найдена.',
-  'workbench.variables.collection.title': '{name} · Переменные',
   'workbench.variables.collection.descriptionRule':
     'Переменные, доступные каждому правилу в этой коллекции. Перекрываются областями окружения и vault; перекрывают область рабочего пространства. Хранятся в открытом виде — для секретов используйте Vault.',
   'workbench.variables.collection.descriptionRequest':

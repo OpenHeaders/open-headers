@@ -29,46 +29,54 @@ export interface EditorGroupsState {
   nextId: number;
 }
 
-/** The id of the tab a rule collection's variables had to themselves, before they became a section of its own tab. */
-const RETIRED_RULE_VARIABLES_TAB_PREFIX = 'coll-vars-';
+/**
+ * The tab a collection's variables had to themselves, before they became
+ * a section of the collection's own tab — a rule collection's, then a
+ * template collection's: the old tab's id prefix, and the prefix of the
+ * collection's tab that succeeds it.
+ */
+const RETIRED_VARIABLES_TABS: readonly { prefix: string; collectionTabPrefix: string }[] = [
+  { prefix: 'coll-vars-', collectionTabPrefix: 'col-' },
+  { prefix: 'tpl-coll-vars-', collectionTabPrefix: 'tpl-col-' },
+];
 
 /**
- * A saved session, with the tab a rule collection's variables once had
- * (`coll-vars-<uid>`) read as what it is today: the collection's tab,
- * at its Variables section. Where the collection's tab is open too, the
- * two are one — that tab, at Variables.
+ * A saved session, with the tab a collection's variables once had
+ * (`coll-vars-<uid>`, `tpl-coll-vars-<uid>`) read as what it is today:
+ * the collection's tab, at its Variables section. Where the collection's
+ * tab is open too, the two are one — that tab, at Variables.
  */
 function withoutRetiredTabs(session: PersistedTabSession<WorkbenchTab>): PersistedTabSession<WorkbenchTab> {
-  // Each retired tab's collection, by the tab's id.
-  const collectionOf = new Map<string, string>();
+  // Each retired tab's successor, by the tab's id: the collection's own tab, and the collection.
+  const successorOf = new Map<string, { tabId: string; collectionUid: string }>();
   for (const tab of session.tabs) {
-    if (tab.id.startsWith(RETIRED_RULE_VARIABLES_TAB_PREFIX)) {
-      collectionOf.set(tab.id, tab.collectionUid ?? tab.id.slice(RETIRED_RULE_VARIABLES_TAB_PREFIX.length));
-    }
+    const retired = RETIRED_VARIABLES_TABS.find((each) => tab.id.startsWith(each.prefix));
+    if (retired === undefined) continue;
+    const collectionUid = tab.collectionUid ?? tab.id.slice(retired.prefix.length);
+    successorOf.set(tab.id, { tabId: `${retired.collectionTabPrefix}${collectionUid}`, collectionUid });
   }
-  if (collectionOf.size === 0) return session;
-  const tabIdOf = (collectionUid: string): string => `col-${collectionUid}`;
+  if (successorOf.size === 0) return session;
   const open = new Set(session.tabs.map((tab) => tab.id));
-  const reached = new Set([...collectionOf.values()].map(tabIdOf));
+  const reached = new Set([...successorOf.values()].map((each) => each.tabId));
   const tabs: WorkbenchTab[] = [];
   for (const tab of session.tabs) {
-    const collectionUid = collectionOf.get(tab.id);
-    if (collectionUid === undefined) {
+    const successor = successorOf.get(tab.id);
+    if (successor === undefined) {
       tabs.push(reached.has(tab.id) ? { ...tab, containerSection: 'variables' } : tab);
-    } else if (!open.has(tabIdOf(collectionUid))) {
+    } else if (!open.has(successor.tabId)) {
       tabs.push({
-        id: tabIdOf(collectionUid),
+        id: successor.tabId,
         label: tab.label,
         ruleType: '',
         dirty: false,
         mode: 'collection-overview',
-        entityId: collectionUid,
+        entityId: successor.collectionUid,
         containerSection: 'variables',
       });
     }
   }
-  const activeCollection = session.activeTabId === null ? undefined : collectionOf.get(session.activeTabId);
-  return { tabs, activeTabId: activeCollection === undefined ? session.activeTabId : tabIdOf(activeCollection) };
+  const active = session.activeTabId === null ? undefined : successorOf.get(session.activeTabId);
+  return { tabs, activeTabId: active === undefined ? session.activeTabId : active.tabId };
 }
 
 export function stateFromTabSession(saved: PersistedTabSession<WorkbenchTab>): EditorGroupsState {

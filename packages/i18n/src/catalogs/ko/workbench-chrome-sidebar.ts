@@ -231,8 +231,6 @@ export const workbenchChromeSidebar = {
     plural(locale, Number(count), { other: '· 폴더 {count}개' }),
   'workbench.overview.stats.subfoldersSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { other: '· 하위 폴더 {count}개' }),
-  'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '폴더 · 템플릿 {count}개' }),
   'workbench.overview.action.addRule': '규칙 추가',
   'workbench.overview.action.addRequest': '요청 추가',
   'workbench.overview.action.pause': '일시 중지',
@@ -242,8 +240,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': '이 폴더의 모든 규칙 일시 중지',
   'workbench.overview.action.resumeFolderTooltip': '이 폴더의 모든 규칙 재개',
   'workbench.overview.action.variables': '변수',
-  'workbench.overview.action.variablesTooltipTemplate': '이 템플릿 컬렉션 범위의 변수 편집',
-  'workbench.overview.caption.description': '설명',
   'workbench.overview.caption.contents': '내용',
   'workbench.overview.empty.collectionNotFound': '컬렉션을 찾을 수 없습니다',
   'workbench.overview.empty.folderNotFound': '폴더를 찾을 수 없습니다',
@@ -264,6 +260,9 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.states': '상태별 필터',
   'workbench.overview.filter.types': '유형별 필터',
   'workbench.overview.search.placeholderRules': '이름 또는 조건으로 검색',
+  'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
+    `템플릿 ${plural(locale, Number(count), { other: '{count}개' })} 중 ${shown}개`,
+  'workbench.overview.search.placeholderTemplates': '이름 또는 설명으로 검색',
   'workbench.overview.state.active': '활성',
   'workbench.overview.empty.templatesCollection':
     '이 컬렉션에 템플릿이 없습니다. 규칙을 템플릿으로 저장하면 이 컬렉션이 채워집니다.',

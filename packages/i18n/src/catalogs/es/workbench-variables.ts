@@ -214,8 +214,6 @@ export const workbenchVariables = {
   'workbench.variables.environment.updateFailedDetail': 'No se pudo actualizar el entorno: {message}',
 
   // ── Collection variables page ───────────────────────────────────────
-  'workbench.variables.collection.notFound': 'Colección no encontrada.',
-  'workbench.variables.collection.title': '{name} · Variables',
   'workbench.variables.collection.descriptionRule':
     'Variables disponibles para todas las reglas de esta colección. Sustituidas por los ámbitos de entorno y ' +
     'vault; sustituyen al ámbito del espacio de trabajo. Se guardan en texto plano — usa el Vault para los ' +

@@ -7,9 +7,9 @@
  * Polymorphic over `kind`: which list the collection is read from,
  * which write the Save makes, which entity type the scope carries. The
  * editor that hosts it owns the header and the layout — the rule
- * collection's container editor, the template collection's variables
- * tab. (A request collection's variables are one slot of its container
- * editor's larger draft.)
+ * collection's container editor, the template collection's. (A request
+ * collection's variables are one slot of its container editor's larger
+ * draft.)
  *
  * Collection variables sit between workspace and environment scope in
  * priority and reach only what is inside the collection. Secrets are

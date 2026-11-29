@@ -266,12 +266,6 @@ export const workbenchChromeSidebar = {
       many: '· {count} subcarpetas',
       other: '· {count} subcarpetas',
     }),
-  'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Carpeta · {count} plantilla',
-      many: 'Carpeta · {count} plantillas',
-      other: 'Carpeta · {count} plantillas',
-    }),
   'workbench.overview.action.addRule': 'Añadir regla',
   'workbench.overview.action.addRequest': 'Añadir solicitud',
   'workbench.overview.action.pause': 'Pausar',
@@ -281,8 +275,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'Pausar todas las reglas de esta carpeta',
   'workbench.overview.action.resumeFolderTooltip': 'Reanudar todas las reglas de esta carpeta',
   'workbench.overview.action.variables': 'Variables',
-  'workbench.overview.action.variablesTooltipTemplate': 'Editar las variables limitadas a esta colección de plantillas',
-  'workbench.overview.caption.description': 'Descripción',
   'workbench.overview.caption.contents': 'Contenido',
   'workbench.overview.empty.collectionNotFound': 'Colección no encontrada',
   'workbench.overview.empty.folderNotFound': 'Carpeta no encontrada',
@@ -311,6 +303,13 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.states': 'Filtrar por estado',
   'workbench.overview.filter.types': 'Filtrar por tipo',
   'workbench.overview.search.placeholderRules': 'Buscar por nombre o condición',
+  'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
+    `${shown} de ${plural(locale, Number(count), {
+      one: '{count} plantilla',
+      many: '{count} plantillas',
+      other: '{count} plantillas',
+    })}`,
+  'workbench.overview.search.placeholderTemplates': 'Buscar por nombre o descripción',
   'workbench.overview.state.active': 'activa',
   'workbench.overview.empty.templatesCollection':
     'No hay plantillas en esta colección. Guarda una regla como plantilla para llenar esta colección.',

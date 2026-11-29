@@ -212,8 +212,6 @@ export const workbenchVariables = {
   'workbench.variables.environment.updateFailedDetail': "Échec de la mise à jour de l'environnement : {message}",
 
   // ── Collection variables page ───────────────────────────────────────
-  'workbench.variables.collection.notFound': 'Collection introuvable.',
-  'workbench.variables.collection.title': '{name} · Variables',
   'workbench.variables.collection.descriptionRule':
     'Variables disponibles pour chaque règle de cette collection. Substituées par les portées environnement ' +
     'et vault ; substituent la portée espace de travail. Stockées en clair — utilisez le Vault pour les secrets.',

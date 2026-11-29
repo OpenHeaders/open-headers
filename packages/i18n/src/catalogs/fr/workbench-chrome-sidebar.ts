@@ -262,12 +262,6 @@ export const workbenchChromeSidebar = {
       many: '· {count} sous-dossiers',
       other: '· {count} sous-dossiers',
     }),
-  'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Dossier · {count} modèle',
-      many: 'Dossier · {count} modèles',
-      other: 'Dossier · {count} modèles',
-    }),
   'workbench.overview.action.addRule': 'Ajouter une règle',
   'workbench.overview.action.addRequest': 'Ajouter une requête',
   'workbench.overview.action.pause': 'Suspendre',
@@ -277,8 +271,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'Suspendre toutes les règles de ce dossier',
   'workbench.overview.action.resumeFolderTooltip': 'Reprendre toutes les règles de ce dossier',
   'workbench.overview.action.variables': 'Variables',
-  'workbench.overview.action.variablesTooltipTemplate': 'Modifier les variables limitées à cette collection de modèles',
-  'workbench.overview.caption.description': 'Description',
   'workbench.overview.caption.contents': 'Contenu',
   'workbench.overview.empty.collectionNotFound': 'Collection introuvable',
   'workbench.overview.empty.folderNotFound': 'Dossier introuvable',
@@ -307,6 +299,13 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.states': 'Filtrer par état',
   'workbench.overview.filter.types': 'Filtrer par type',
   'workbench.overview.search.placeholderRules': 'Rechercher par nom ou condition',
+  'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
+    `${shown} sur ${plural(locale, Number(count), {
+      one: '{count} modèle',
+      many: '{count} modèles',
+      other: '{count} modèles',
+    })}`,
+  'workbench.overview.search.placeholderTemplates': 'Rechercher par nom ou description',
   'workbench.overview.state.active': 'active',
   'workbench.overview.empty.templatesCollection':
     'Aucun modèle dans cette collection. Enregistrez une règle comme modèle pour remplir cette collection.',

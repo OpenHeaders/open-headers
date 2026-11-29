@@ -78,12 +78,6 @@ export function computeBreadcrumbs(
   if (tab.mode === 'workspace-vars') return [t('workbench.shell.breadcrumbs.workspaceVariables')];
   if (tab.mode === 'vault') return [t('workbench.shell.breadcrumbs.vault')];
   if (tab.mode === 'script-packages') return [t('workbench.shell.breadcrumbs.packageLibrary')];
-  if (tab.mode === 'template-collection-vars') {
-    const col = tab.collectionUid ? templateCollectionTrees.find((c) => c.uid === tab.collectionUid) : null;
-    return col
-      ? [t('workbench.shell.breadcrumbs.templates'), col.name, t('workbench.shell.breadcrumbs.variables')]
-      : [t('workbench.shell.breadcrumbs.variables')];
-  }
   if (tab.mode === 'request-edit' && tab.requestUid) {
     const req = requests.find((r) => r.uid === tab.requestUid);
     if (req) {

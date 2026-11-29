@@ -206,8 +206,6 @@ export const workbenchVariables = {
   'workbench.variables.environment.updateFailedDetail': '更新环境失败：{message}',
 
   // ── Collection variables page ───────────────────────────────────────
-  'workbench.variables.collection.notFound': '未找到集合。',
-  'workbench.variables.collection.title': '{name} · 变量',
   'workbench.variables.collection.descriptionRule':
     '对此集合内每条规则可用的变量。会被环境和 vault 作用域覆盖；覆盖工作区作用域。以明文存储——机密请使用 Vault。',
   'workbench.variables.collection.descriptionRequest':

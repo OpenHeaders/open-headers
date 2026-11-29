@@ -234,8 +234,6 @@ export const workbenchChromeSidebar = {
     plural(locale, Number(count), { other: '· {count} 個のフォルダー' }),
   'workbench.overview.stats.subfoldersSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { other: '· {count} 個のサブフォルダー' }),
-  'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
-    plural(locale, Number(count), { other: 'フォルダー · {count} 件のテンプレート' }),
   'workbench.overview.action.addRule': 'ルールを追加',
   'workbench.overview.action.addRequest': 'リクエストを追加',
   'workbench.overview.action.pause': '一時停止',
@@ -245,8 +243,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'このフォルダーのすべてのルールを一時停止',
   'workbench.overview.action.resumeFolderTooltip': 'このフォルダーのすべてのルールを再開',
   'workbench.overview.action.variables': '変数',
-  'workbench.overview.action.variablesTooltipTemplate': 'このテンプレートコレクションをスコープとする変数を編集',
-  'workbench.overview.caption.description': '説明',
   'workbench.overview.caption.contents': '内容',
   'workbench.overview.empty.collectionNotFound': 'コレクションが見つかりません',
   'workbench.overview.empty.folderNotFound': 'フォルダーが見つかりません',
@@ -267,6 +263,9 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.states': '状態で絞り込む',
   'workbench.overview.filter.types': 'タイプで絞り込む',
   'workbench.overview.search.placeholderRules': '名前または条件で検索',
+  'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
+    `${plural(locale, Number(count), { other: '{count} 件中' })} ${shown} 件のテンプレート`,
+  'workbench.overview.search.placeholderTemplates': '名前または説明で検索',
   'workbench.overview.state.active': 'アクティブ',
   'workbench.overview.empty.templatesCollection':
     'このコレクションにテンプレートはありません。ルールをテンプレートとして保存すると、このコレクションに並びます。',

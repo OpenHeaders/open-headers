@@ -18,7 +18,6 @@ import { lazy, memo, Suspense } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { findFolderByUid } from '@openheaders/ui/shared/variables';
 import type { UseWorkspacesApi } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
-import CollectionVariablesEditor from '../variables/CollectionVariablesEditor';
 import ServerAdminTab from '../server-admin/ServerAdminTab';
 import EnvironmentEditor from '../variables/EnvironmentEditor';
 import LiveVariablesEditor from '../variables/LiveVariablesEditor';
@@ -45,9 +44,10 @@ const LiveNetworkRequestInspectTab = lazy(() => import('../panels/LiveNetworkReq
 const SessionReplayRequestInspectTab = lazy(() => import('../panels/SessionReplayRequestInspectTab'));
 const LiveStorageDocInspectTab = lazy(() => import('../panels/LiveStorageDocInspectTab'));
 import SpecEditorTab from '../specs/SpecEditorTab';
-import TemplateCollectionOverview from '../overviews/TemplateCollectionOverview';
 import TemplateEditor from '../template/TemplateEditor';
-import TemplateFolderOverview from '../overviews/TemplateFolderOverview';
+import TemplateContainerEditor, {
+  type TemplateContainerOverviewActions,
+} from '../template-container/TemplateContainerEditor';
 import PackageLibrary from '../script-packages/PackageLibrary';
 import VaultEditor from '../variables/VaultEditor';
 import WhatsNewTab from '../whats-new/WhatsNewTab';
@@ -92,7 +92,6 @@ interface WorkbenchTabBodyProps {
   onRequestScriptsViewed: (uid: string) => void;
   openRequestEditTab: UseTabOpenersApi['openRequestEditTab'];
   openTemplateEditTab: UseTabOpenersApi['openTemplateEditTab'];
-  openTemplateCollectionVariables: UseTabOpenersApi['openTemplateCollectionVariables'];
   openLiveWorkflowEdit: UseTabOpenersApi['openLiveWorkflowEdit'];
   openLiveVariableEdit: UseTabOpenersApi['openLiveVariableEdit'];
   openCreateLiveVariable: UseTabOpenersApi['openCreateLiveVariable'];
@@ -157,7 +156,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   onRequestScriptsViewed,
   openRequestEditTab,
   openTemplateEditTab,
-  openTemplateCollectionVariables,
   openLiveWorkflowEdit,
   openLiveVariableEdit,
   openCreateLiveVariable,
@@ -219,6 +217,11 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     onCreateRule: openCreateTab,
     onOpenFolderOverview: openFolderOverview,
   };
+  // A template container's Overview — what its rows open.
+  const templateOverview: TemplateContainerOverviewActions = {
+    onSelectTemplate: openTemplateEditTab,
+    onOpenFolderOverview: openTemplateFolderOverview,
+  };
   if (tab.mode === 'edit' && tab.ruleUid) {
     return (
       <RuleEditor
@@ -269,11 +272,14 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     }
     if (templateCollections.some((c) => c.uid === tab.entityId)) {
       return (
-        <TemplateCollectionOverview
-          collectionUid={tab.entityId}
-          onSelectTemplate={openTemplateEditTab}
-          onOpenFolderOverview={openTemplateFolderOverview}
-          onOpenCollectionVariables={openTemplateCollectionVariables}
+        <TemplateContainerEditor
+          kind="collection"
+          entityUid={tab.entityId}
+          section={tab.containerSection}
+          onSectionChange={(section) => setContainerSection(tab.id, section)}
+          overview={templateOverview}
+          onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+          registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         />
       );
     }
@@ -332,13 +338,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       );
     }
     if (owner?.family === 'template') {
-      return (
-        <TemplateFolderOverview
-          folderUid={tab.entityId}
-          onSelectTemplate={openTemplateEditTab}
-          onOpenFolderOverview={openTemplateFolderOverview}
-        />
-      );
+      return <TemplateContainerEditor kind="folder" entityUid={tab.entityId} overview={templateOverview} />;
     }
     return (
       <RuleContainerEditor
@@ -479,15 +479,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenWorkflow={openLiveWorkflowEdit}
         onEditBinding={openLiveVariableEdit}
         onCreateLiveVariable={openCreateLiveVariable}
-      />
-    );
-  }
-  if (tab.mode === 'template-collection-vars' && tab.collectionUid) {
-    return (
-      <CollectionVariablesEditor
-        collectionUid={tab.collectionUid}
-        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
-        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
     );
   }

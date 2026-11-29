@@ -286,13 +286,6 @@ export const workbenchChromeSidebar = {
       many: '· {count} подпапок',
       other: '· {count} подпапок',
     }),
-  'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Папка · {count} шаблон',
-      few: 'Папка · {count} шаблона',
-      many: 'Папка · {count} шаблонов',
-      other: 'Папка · {count} шаблонов',
-    }),
   'workbench.overview.action.addRule': 'Добавить правило',
   'workbench.overview.action.addRequest': 'Добавить запрос',
   'workbench.overview.action.pause': 'Приостановить',
@@ -302,8 +295,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'Приостановить все правила в этой папке',
   'workbench.overview.action.resumeFolderTooltip': 'Возобновить все правила в этой папке',
   'workbench.overview.action.variables': 'Переменные',
-  'workbench.overview.action.variablesTooltipTemplate': 'Изменить переменные в области этой коллекции шаблонов',
-  'workbench.overview.caption.description': 'Описание',
   'workbench.overview.caption.contents': 'Содержимое',
   'workbench.overview.empty.collectionNotFound': 'Коллекция не найдена',
   'workbench.overview.empty.folderNotFound': 'Папка не найдена',
@@ -334,6 +325,14 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.states': 'Фильтр по состоянию',
   'workbench.overview.filter.types': 'Фильтр по типу',
   'workbench.overview.search.placeholderRules': 'Поиск по имени или условию',
+  'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
+    `${shown} из ${plural(locale, Number(count), {
+      one: '{count} шаблона',
+      few: '{count} шаблонов',
+      many: '{count} шаблонов',
+      other: '{count} шаблонов',
+    })}`,
+  'workbench.overview.search.placeholderTemplates': 'Поиск по имени или описанию',
   'workbench.overview.state.active': 'активно',
   'workbench.overview.empty.templatesCollection':
     'В этой коллекции нет шаблонов. Сохраните правило как шаблон, чтобы заполнить коллекцию.',

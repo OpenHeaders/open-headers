@@ -1,7 +1,7 @@
 /**
  * ContainerTitle — who a container editor's header says it is: the
  * collection's or the folder's glyph, its name, and who else has it
- * open. The request container's and the rule container's alike.
+ * open. The request, the rule and the template container's alike.
  */
 
 import { FolderOpenOutlined, FolderOutlined } from '@ant-design/icons';

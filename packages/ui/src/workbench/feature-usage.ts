@@ -22,7 +22,6 @@ const TAB_MODE_FEATURES: Partial<Record<TabMode, TelemetryFeatureId>> = {
   vault: 'vault',
   'script-packages': 'devtools-scripts',
   'workspace-vars': 'variables',
-  'template-collection-vars': 'variables',
   'env-edit': 'variables',
   'spec-edit': 'api-specs',
   'response-example': 'response-examples',

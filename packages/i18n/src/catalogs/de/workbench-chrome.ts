@@ -245,7 +245,6 @@ export const workbenchChrome = {
   'workbench.shell.breadcrumbs.rules': 'Regeln',
   'workbench.shell.breadcrumbs.requests': 'Anfragen',
   'workbench.shell.breadcrumbs.templates': 'Vorlagen',
-  'workbench.shell.breadcrumbs.variables': 'Variablen',
   'workbench.shell.breadcrumbs.apiRequests': 'API-Anfragen',
   'workbench.shell.breadcrumbs.workflows': 'Workflows',
   'workbench.shell.breadcrumbs.liveVariables': 'Live-Variablen',
@@ -259,7 +258,6 @@ export const workbenchChrome = {
   // labels resolve live through the breadcrumb root nouns; only copy
   // with no breadcrumb twin lives here. Draft seeds persist as entity
   // names BY DESIGN (V5 fresh start) — keyed at mint time. ────────────
-  'workbench.shell.tabLabel.collectionVariables': '{name} · Variablen',
   'workbench.shell.tabLabel.newRequest': 'Neue Anfrage',
   'workbench.shell.tabLabel.newGrpcRequest': 'Neue gRPC-Anfrage',
   'workbench.shell.tabLabel.newWebSocketRequest': 'Neue WebSocket-Anfrage',

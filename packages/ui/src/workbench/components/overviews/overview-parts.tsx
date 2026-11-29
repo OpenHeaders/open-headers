@@ -1,7 +1,8 @@
 /**
  * The parts an Overview list is made of, whichever family it lists —
- * the request family's ({@link RequestOverview}) and the rule family's
- * ({@link RuleOverview}): the windowed listbox with its keyboard, the
+ * the request family's ({@link RequestOverview}), the rule family's
+ * ({@link RuleOverview}) and the template family's
+ * ({@link TemplateOverview}): the windowed listbox with its keyboard, the
  * search field, the chips, the count with its Clear, the empty state.
  *
  * What a row shows, the model behind it and what the head offers stay

@@ -221,8 +221,6 @@ export const workbenchChromeSidebar = {
     plural(locale, Number(count), { other: '· {count} 个文件夹' }),
   'workbench.overview.stats.subfoldersSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { other: '· {count} 个子文件夹' }),
-  'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '文件夹 · {count} 个模板' }),
   'workbench.overview.action.addRule': '添加规则',
   'workbench.overview.action.addRequest': '添加请求',
   'workbench.overview.action.pause': '暂停',
@@ -232,8 +230,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': '暂停此文件夹中的所有规则',
   'workbench.overview.action.resumeFolderTooltip': '恢复此文件夹中的所有规则',
   'workbench.overview.action.variables': '变量',
-  'workbench.overview.action.variablesTooltipTemplate': '编辑作用域为此模板集合的变量',
-  'workbench.overview.caption.description': '描述',
   'workbench.overview.caption.contents': '内容',
   'workbench.overview.empty.collectionNotFound': '未找到集合',
   'workbench.overview.empty.folderNotFound': '未找到文件夹',
@@ -254,6 +250,9 @@ export const workbenchChromeSidebar = {
   'workbench.overview.filter.states': '按状态筛选',
   'workbench.overview.filter.types': '按类型筛选',
   'workbench.overview.search.placeholderRules': '按名称或条件搜索',
+  'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
+    `${plural(locale, Number(count), { other: '{count} 个模板' })}中的 ${shown} 个`,
+  'workbench.overview.search.placeholderTemplates': '按名称或描述搜索',
   'workbench.overview.state.active': '活动',
   'workbench.overview.empty.templatesCollection': '此集合中没有模板。将规则保存为模板即可填充此集合。',
   'workbench.overview.empty.templatesFolder': '还没有模板——在规则编辑器中将规则保存为模板即可填充此文件夹。',

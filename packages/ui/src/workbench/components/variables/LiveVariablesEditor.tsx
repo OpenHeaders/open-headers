@@ -3,7 +3,7 @@
  * in the active workspace as a row.
  *
  * Matches the visual language of VariableTable (the shared editor used
- * by WorkspaceVariablesEditor / CollectionVariablesEditor / EnvironmentEditor)
+ * by WorkspaceVariablesEditor / CollectionVariablesSection / EnvironmentEditor)
  * so live variables read as "just another variable scope" to the user.
  * Each row is one binding: NAME | VALUE | WORKFLOW. Values are captured
  * at runtime by the backing Workflow, not entered here — the cell is

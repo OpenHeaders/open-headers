@@ -54,7 +54,6 @@ export type TabMode =
   | 'vault'
   | 'script-packages'
   | 'live-vars'
-  | 'template-collection-vars'
   | 'request-edit'
   | 'request-create'
   | 'grpc-edit'
@@ -80,8 +79,8 @@ export type TabMode =
  * `collection-overview` / `folder-overview` tab): one tab per
  * container, the concerns as sections — never a tab mode per concern.
  * A request container offers all of them (a folder none of Variables);
- * a rule collection offers Overview and Variables, a rule folder the
- * Overview alone.
+ * a rule collection and a template collection offer Overview and
+ * Variables, their folders the Overview alone.
  */
 export type RequestContainerSection = 'overview' | 'authorization' | 'scripts' | 'settings' | 'variables';
 
@@ -175,9 +174,11 @@ export interface WorkbenchTab {
   environmentUid?: string;
   /** For spec-edit tabs: the Spec uid being edited. */
   specUid?: string;
-  /** For template-collection-vars tabs: the template collection whose variables are being edited. */
+  /** On a saved session's retired variables tab (`coll-vars-<uid>`,
+   *  `tpl-coll-vars-<uid>`): the collection it was of — read where the
+   *  session is, to open that collection's tab at Variables. */
   collectionUid?: string;
-  /** For a request or rule container's overview tab: the section the
+  /** For a request, rule or template container's overview tab: the section the
    *  container editor shows. An opener that targets a section
    *  (the env selector's Collection footer, an intent link) writes it;
    *  absent = the editor's own choice (Overview on first mount). */

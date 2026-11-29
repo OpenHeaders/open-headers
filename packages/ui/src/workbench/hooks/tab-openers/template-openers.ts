@@ -1,6 +1,6 @@
 /**
- * Template-family tab openers — edit tabs plus template collection /
- * folder overviews and collection variables.
+ * Template-family tab openers — edit tabs plus the template collection
+ * / folder container tabs (and the collection's Variables section).
  */
 
 import type { Template } from '@openheaders/core/types';
@@ -22,7 +22,7 @@ export type TemplateOpeners = Pick<
 
 export function useTemplateOpeners(
   { templates }: UseTemplateOpenersOptions,
-  { allTabs, addTab, switchTab, setPendingRenameTabId }: TabOpenerContext,
+  { allTabs, addTab, switchTab, updateTab, setPendingRenameTabId }: TabOpenerContext,
 ): TemplateOpeners {
   const t = useT();
   const openTemplateEditTab = useCallback(
@@ -71,23 +71,28 @@ export function useTemplateOpeners(
     [allTabs, addTab, switchTab, setPendingRenameTabId],
   );
 
+  // Variables is a section of the collection's ONE tab: the opener lands
+  // on that tab and asks for the section — an open tab is switched to
+  // and re-pointed, never duplicated.
   const openTemplateCollectionVariables = useCallback(
     (uid: string, name: string) => {
-      const id = `tpl-coll-vars-${uid}`;
+      const id = `tpl-col-${uid}`;
       if (allTabs.some((t) => t.id === id)) {
+        updateTab(id, { containerSection: 'variables' });
         switchTab(id);
         return;
       }
       addTab({
         id,
-        label: t('workbench.shell.tabLabel.collectionVariables', { name }),
+        label: name,
         ruleType: '',
         dirty: false,
-        mode: 'template-collection-vars',
-        collectionUid: uid,
+        mode: 'collection-overview',
+        entityId: uid,
+        containerSection: 'variables',
       });
     },
-    [allTabs, addTab, switchTab, t],
+    [allTabs, addTab, switchTab, updateTab],
   );
 
   return {

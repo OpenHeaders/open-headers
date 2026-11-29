@@ -218,8 +218,6 @@ export const workbenchVariables = {
   'workbench.variables.environment.updateFailedDetail': 'Umgebung konnte nicht aktualisiert werden: {message}',
 
   // ── Collection variables page ───────────────────────────────────────
-  'workbench.variables.collection.notFound': 'Sammlung nicht gefunden.',
-  'workbench.variables.collection.title': '{name} · Variablen',
   'workbench.variables.collection.descriptionRule':
     'Variablen, die jeder Regel in dieser Sammlung zur Verfügung stehen. Überschrieben von den ' +
     'Geltungsbereichen Umgebung und vault; überschreiben den Geltungsbereich des Arbeitsbereichs. Im Klartext ' +

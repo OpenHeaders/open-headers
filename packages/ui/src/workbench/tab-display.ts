@@ -174,11 +174,6 @@ export function tabDisplayLabel(tab: WorkbenchTab, lookups: TabDisplayLookups, t
         findFolderNameInTrees(lookups.templateCollectionTrees, tab.entityId);
       return name ?? tab.label;
     }
-    case 'template-collection-vars': {
-      if (!tab.collectionUid) return tab.label;
-      const col = lookups.templateCollectionTrees.find((c) => c.uid === tab.collectionUid);
-      return col ? t('workbench.shell.tabLabel.collectionVariables', { name: col.name }) : tab.label;
-    }
     // Singleton tabs resolve live through the breadcrumb root nouns so
     // the strip follows a locale switch — the minted seed label is only
     // the session-persisted fallback.
