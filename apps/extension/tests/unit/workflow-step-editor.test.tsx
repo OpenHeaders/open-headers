@@ -345,10 +345,10 @@ describe('WorkflowStepEditor — a call’s sections', () => {
     expect(within(card).getByRole('heading', { name: 'Request' })).toBeTruthy();
     // The caret, the title and its (i), its action, the field's label, the picked request as the picker draws it,
     // the scripts line and its (i).
-    expect(card.textContent).toBe("▾RequestiOpen requestSaved requestauth›oauth›POSTrefreshRun the request's scriptsi");
+    expect(card.textContent).toBe("▶RequestiOpen requestSaved requestauth›oauth›POSTrefreshRun the request's scriptsi");
     // Shut, it is its title and the request's name.
     pressCaret('wf-step-1-request');
-    expect(card.textContent).toBe('▸RequestiPOST refresh');
+    expect(card.textContent).toBe('▶RequestiPOST refresh');
   });
 
   // ── The Description card ────────────────────────────────────────────
@@ -953,7 +953,7 @@ describe('WorkflowStepEditor — what a step keeps, what it reads, and its prior
     renderStep(mkStep());
     const unset = screen.getByTestId('wf-step-1-priority');
     expect(within(unset).getByRole('button', { name: 'About Priority' })).toBeTruthy();
-    expect(unset.textContent).toBe('▸PriorityiOff');
+    expect(unset.textContent).toBe('▶PriorityiOff');
     pressCaret('wf-step-1-priority');
     expect(unset.textContent).toContain('The lowest value runs first. Missing values sort last.');
     expect(within(unset).queryByRole('button', { name: /^Clear$/ })).toBeNull();

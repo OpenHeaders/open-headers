@@ -80,9 +80,7 @@ const WorkflowCard: React.FC<Props> = ({
           <h3 className="oh-wf-card-title">
             {fold !== undefined ? (
               <button type="button" className="oh-wf-caret" aria-expanded={open} onClick={toggle}>
-                <span className="oh-wf-caret-glyph" aria-hidden="true">
-                  {open ? '▾' : '▸'}
-                </span>
+                <span className="oh-wf-caret-glyph" aria-hidden="true">&#9654;</span>
                 {title}
               </button>
             ) : (

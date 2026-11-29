@@ -691,7 +691,7 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
       return textarea;
     };
     // Its caret and its title alone: a note needs no mark to say what it is.
-    expect(screen.getByTestId('wf-step-1-description').textContent).toBe('▾Description');
+    expect(screen.getByTestId('wf-step-1-description').textContent).toBe('▶Description');
 
     fireEvent.change(field(1), { target: { value: 'Asks the device\nto restart' } });
     expect(field(1).value).toBe('Asks the device\nto restart');
@@ -710,7 +710,7 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
 
     expect(cards.at(-1)).toBe('wf-description');
     expect(cards.at(-2)).toBe('wf-panel-policy');
-    expect(card.textContent).toBe('▾Description');
+    expect(card.textContent).toBe('▶Description');
     expect(card.querySelector('[data-field-path="description"] textarea')).not.toBeNull();
     // Neither head holds a description any more.
     expect(
@@ -912,7 +912,7 @@ describe('LiveWorkflowEditor — a section’s caret', () => {
 
     pressCaret('wf-step-0-captures');
 
-    expect(captures.textContent).toBe('▸Capturesi1 capture');
+    expect(captures.textContent).toBe('▶Capturesi1 capture');
     expect(within(captures).queryByRole('button', { name: 'Add capture' })).toBeNull();
     expect(within(captures).getByRole('button', { name: 'Captures' }).getAttribute('aria-expanded')).toBe('false');
     // The heading keeps its name, and the mark that says what the section is stays.

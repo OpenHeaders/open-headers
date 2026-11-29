@@ -480,7 +480,7 @@ describe('a run in the workflow view', () => {
 
     // The caret, the title and its (i), then the line.
     expect(screen.getByTestId('wf-step-product').textContent).toBe(
-      '▾ResponseiThe response of this step is no longer kept.',
+      '▶ResponseiThe response of this step is no longer kept.',
     );
     expect(screen.getByTestId('wf-run-product').getAttribute('data-step')).toBe('login');
   });
@@ -493,7 +493,7 @@ describe('a run in the workflow view', () => {
     const state = () => screen.getByTestId('wf-step-last-run-state');
     expect(state().getAttribute('data-run-state')).toBe('idle');
     // The caret, the title and its (i), the state's word, then the sentence under the head.
-    expect(card().textContent).toBe('▾Last runiNot run yetPress Run to see what this step does.StatusNot run yet');
+    expect(card().textContent).toBe('▶Last runiNot run yetPress Run to see what this step does.StatusNot run yet');
 
     await feed(BEGIN);
     expect(state().textContent).toBe('Waiting');
