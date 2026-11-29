@@ -237,11 +237,13 @@ export function useWorkflowFormModel(draft: DraftWorkflow, setDraft: (next: Draf
     return copied.stepUid;
   };
 
-  const moveStep = (idx: number, delta: -1 | 1) => {
-    const target = idx + delta;
-    if (target < 0 || target >= draft.steps.length) return;
+  /** The step at `from` takes the place `to`; the steps between close up. */
+  const moveStep = (from: number, to: number) => {
+    const count = draft.steps.length;
+    if (from === to || from < 0 || to < 0 || from >= count || to >= count) return;
     const next = draft.steps.slice();
-    [next[idx], next[target]] = [next[target], next[idx]];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
     setDraft({ ...draft, steps: next });
   };
 

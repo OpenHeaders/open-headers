@@ -50,14 +50,35 @@ interface Props {
   testId: string;
   /** Names the line's own element for a test. */
   lineTestId?: string;
-  /** What sits at the row's end, outside the press that opens the step. */
-  extra?: React.ReactNode;
+  /** What sits at the row's start, outside the press that opens the step. */
+  lead?: React.ReactNode;
+  /** The row's own element and what moves it, where a list drags its rows. */
+  rowRef?: React.Ref<HTMLDivElement>;
+  rowStyle?: React.CSSProperties;
+  /** The row is the one being dragged. */
+  dragging?: boolean;
 }
 
-const StepOverviewRow: React.FC<Props> = ({ step, showResult, idleWord, onOpen, testId, lineTestId, extra }) => {
+const StepOverviewRow: React.FC<Props> = ({
+  step,
+  showResult,
+  idleWord,
+  onOpen,
+  testId,
+  lineTestId,
+  lead,
+  rowRef,
+  rowStyle,
+  dragging = false,
+}) => {
   const { does } = step;
   return (
-    <div className="oh-wf-steps-row">
+    <div
+      ref={rowRef}
+      style={rowStyle}
+      className={dragging ? 'oh-wf-steps-row oh-wf-steps-row--dragging' : 'oh-wf-steps-row'}
+    >
+      {lead}
       <button
         type="button"
         className="oh-wf-steps-open oh-wf-steps-grid"
@@ -96,7 +117,6 @@ const StepOverviewRow: React.FC<Props> = ({ step, showResult, idleWord, onOpen, 
           </span>
         )}
       </button>
-      {extra}
     </div>
   );
 };

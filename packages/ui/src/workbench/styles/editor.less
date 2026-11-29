@@ -1290,9 +1290,9 @@
   align-items: center;
 }
 
-// The column heads stop where the rows' arrows begin.
+// The column heads begin where the rows' words do, past the grip.
 .oh-wf-steps-head {
-  padding-right: 52px;
+  padding: 0 5px 0 23px;
 }
 
 .oh-wf-steps-row {
@@ -1300,6 +1300,43 @@
   align-items: center;
   gap: 2px;
   border-top: 1px solid var(--oh-wf-row-border);
+}
+
+// The row in the hand rides over its neighbours.
+.oh-wf-steps-row--dragging {
+  position: relative;
+  z-index: 1;
+  background: var(--oh-wf-card-head);
+  opacity: 0.85;
+}
+
+// The grip a step's row is dragged by, ahead of its name — the same width, empty, where nothing moves.
+.oh-wf-steps-grip {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ant-color-text-quaternary);
+  font-size: 1em;
+}
+
+button.oh-wf-steps-grip {
+  cursor: grab;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--oh-wf-text-secondary);
+  }
+}
+
+// Past a grip the row's ground starts at the grip's edge.
+.oh-wf-steps-grip + .oh-wf-steps-open {
+  margin-left: 0;
 }
 
 .oh-wf-steps-open {

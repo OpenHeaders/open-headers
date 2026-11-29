@@ -413,17 +413,32 @@ describe('a run in the workflow view', () => {
     );
   });
 
-  it('the arrows at a row’s end set the step’s place, and the card’s head adds a step and opens it', () => {
+  it('the grip at a row’s start drags the step to its place, and the card’s head adds a step and opens it', async () => {
+    // jsdom lays nothing out: each row stands 30 px under the one before it, as the page draws them.
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const index = Array.from(document.querySelectorAll('.oh-wf-steps-row')).indexOf(this);
+      return index === -1 ? new DOMRect(0, 0, 0, 0) : new DOMRect(0, index * 30, 300, 30);
+    });
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     render(<SavedWorkflowView workflow={workflow} />);
     const order = () =>
       Array.from(screen.getByTestId('wf-steps').querySelectorAll('[data-testid^="wf-run-row-"]')).map((row) =>
         row.getAttribute('data-testid'),
       );
     expect(order()).toEqual(['wf-run-row-login', 'wf-run-row-profile']);
-    expect(screen.getByTestId('wf-step-up-login')).toHaveProperty('disabled', true);
-    expect(screen.getByTestId('wf-step-down-profile')).toHaveProperty('disabled', true);
+    const grip = screen.getByTestId('wf-step-grip-login');
+    expect(grip.getAttribute('aria-label')).toBe('Drag to reorder');
 
-    fireEvent.click(screen.getByTestId('wf-step-down-login'));
+    // By the keys, as by the pointer: Space lifts the row, an arrow moves it, Space sets it down.
+    fireEvent.keyDown(grip, { code: 'Space' });
+    await settle();
+    fireEvent.keyDown(grip, { code: 'ArrowDown' });
+    await settle();
+    fireEvent.keyDown(grip, { code: 'Space' });
+    await settle();
+    rects.mockRestore();
     expect(order()).toEqual(['wf-run-row-profile', 'wf-run-row-login']);
 
     // The step added is the third, and its panel opens on Setup, whose first card names it.
@@ -538,6 +553,8 @@ describe('a run in the workflow view', () => {
     expect(probe.textContent).toContain('Step "probe" needs a newer version of OpenHeaders (action "watch").');
     expect(screen.getByTestId('wf-run-row-login').getAttribute('data-run-state')).toBe('not-run');
     expect(screen.getByTestId('wf-last-run').textContent).toContain('No step ran.');
+    // Nothing moves in a read-only workflow: its rows have no grip.
+    expect(screen.queryByTestId('wf-step-grip-login')).toBeNull();
   });
 });
 

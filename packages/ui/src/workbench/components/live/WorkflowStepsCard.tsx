@@ -2,11 +2,20 @@
  * WorkflowStepsCard — every step of a workflow in run order (the
  * workflows redesign, Workflow panel): its tags, and its last result or,
  * while no run has reached any step, what it does. A row opens its step;
- * the arrows at a row's end set the step's place among the steps, and the
- * card's head opens the step picker to add one more.
+ * the grip at a row's start drags the step to its place among the steps,
+ * and the card's head opens the step picker to add one more.
  */
 
-import { DownOutlined, UpOutlined } from '@ant-design/icons';
+import { HolderOutlined } from '@ant-design/icons';
+import type { DragEndEvent, Modifier } from '@dnd-kit/core';
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button } from 'antd';
 import type React from 'react';
@@ -23,18 +32,79 @@ interface Props {
   /** The workflow is read-only here: a row still opens its step, and nothing moves or is added. */
   readOnly: boolean;
   onOpen: (stepUid: string) => void;
-  onMove: (index: number, delta: -1 | 1) => void;
+  /** The step at `from` was dropped at the place `to`. */
+  onMove: (from: number, to: number) => void;
   /** What the step picker lists. */
   stepChoices: StepPickerChoices;
   /** A row of the step picker was taken. */
   onAdd: (pick: StepPick) => void;
 }
 
+// A row moves up and down its list alone.
+const restrictVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+interface SortableStepRowProps {
+  step: OverviewStepFacts;
+  showResult: boolean;
+  readOnly: boolean;
+  onOpen: (stepUid: string) => void;
+}
+
+const SortableStepRow: React.FC<SortableStepRowProps> = ({ step, showResult, readOnly, onOpen }) => {
+  const t = useT();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: step.uid,
+    disabled: readOnly,
+  });
+
+  return (
+    <StepOverviewRow
+      step={step}
+      showResult={showResult}
+      idleWord={t('workbench.editors.live.lastRun.stateIdle')}
+      onOpen={onOpen}
+      testId={`wf-run-row-${step.id}`}
+      lineTestId={`wf-run-facts-${step.id}`}
+      rowRef={setNodeRef}
+      rowStyle={{ transform: CSS.Translate.toString(transform), transition }}
+      dragging={isDragging}
+      lead={
+        readOnly ? (
+          <span className="oh-wf-steps-grip" />
+        ) : (
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            className="oh-wf-steps-grip"
+            data-testid={`wf-step-grip-${step.id}`}
+            {...attributes}
+            {...listeners}
+            aria-label={t('workbench.editors.live.panel.dragToReorder')}
+          >
+            <HolderOutlined />
+          </button>
+        )
+      }
+    />
+  );
+};
+
 const WorkflowStepsCard: React.FC<Props> = ({ steps, readOnly, onOpen, onMove, stepChoices, onAdd }) => {
   const t = useT();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   // One column says how the last run left each step once a run has reached any of them.
   const showResult = steps.some((step) => step.mark.kind !== 'idle');
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over === null || active.id === over.id) return;
+    const from = steps.findIndex((step) => step.uid === active.id);
+    const to = steps.findIndex((step) => step.uid === over.id);
+    if (from !== -1 && to !== -1) onMove(from, to);
+  };
 
   return (
     <WorkflowCard
@@ -68,37 +138,18 @@ const WorkflowStepsCard: React.FC<Props> = ({ steps, readOnly, onOpen, onMove, s
           {showResult ? t('workbench.editors.live.panel.lastRun') : t('workbench.editors.live.overview.colDoes')}
         </span>
       </div>
-      {steps.map((step, index) => (
-        <StepOverviewRow
-          key={step.uid}
-          step={step}
-          showResult={showResult}
-          idleWord={t('workbench.editors.live.lastRun.stateIdle')}
-          onOpen={onOpen}
-          testId={`wf-run-row-${step.id}`}
-          lineTestId={`wf-run-facts-${step.id}`}
-          extra={
-            <>
-              <Button
-                type="text"
-                icon={<UpOutlined />}
-                data-testid={`wf-step-up-${step.id}`}
-                aria-label={t('workbench.editors.live.panel.moveUp')}
-                disabled={readOnly || index === 0}
-                onClick={() => onMove(index, -1)}
-              />
-              <Button
-                type="text"
-                icon={<DownOutlined />}
-                data-testid={`wf-step-down-${step.id}`}
-                aria-label={t('workbench.editors.live.panel.moveDown')}
-                disabled={readOnly || index === steps.length - 1}
-                onClick={() => onMove(index, 1)}
-              />
-            </>
-          }
-        />
-      ))}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        modifiers={[restrictVertical]}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext items={steps.map((step) => step.uid)} strategy={verticalListSortingStrategy}>
+          {steps.map((step) => (
+            <SortableStepRow key={step.uid} step={step} showResult={showResult} readOnly={readOnly} onOpen={onOpen} />
+          ))}
+        </SortableContext>
+      </DndContext>
     </WorkflowCard>
   );
 };
