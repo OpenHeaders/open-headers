@@ -21,9 +21,9 @@ import { useCallback } from 'react';
 import { readWorkspaceFallThrough, type WorkbenchViewState } from './useToolLayout';
 
 /**
- * Upper bound on how long the switch overlay waits for the new host's
- * active workspace to sync down before giving up and re-pinning to
- * whatever active resolves to (or leaving the surface as-is).
+ * Upper bound on the wait for the new host's active workspace to sync
+ * down. Past it, a join that never repointed the active workspace leaves
+ * the surface where it is.
  */
 const SETTLE_TIMEOUT_MS = 8_000;
 
@@ -51,7 +51,10 @@ export function useAdoptActiveWorkspaceIntoSurface(
         unsub();
         resolve(id);
       };
-      const timer = setTimeout(() => finish(mirror.liveActiveWorkspaceId()), SETTLE_TIMEOUT_MS);
+      const timer = setTimeout(() => {
+        const id = mirror.liveActiveWorkspaceId();
+        finish(id === before ? null : id);
+      }, SETTLE_TIMEOUT_MS);
       const unsub = mirror.subscribeMirror(() => {
         const id = mirror.liveActiveWorkspaceId();
         if (inList(id) && id !== before) finish(id);

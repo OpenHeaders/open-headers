@@ -106,4 +106,23 @@ describe('useAdoptActiveWorkspaceIntoSurface', () => {
 
     expect(onPersist).not.toHaveBeenCalled();
   });
+
+  it('leaves a surface on another workspace where it is when the join never repoints the active one', async () => {
+    vi.useFakeTimers();
+    try {
+      mirror.workspaces = [{ id: 'ws-old' }, { id: 'ws-home' }];
+      const { api, onPersist } = makePerTab('ws-home');
+      const { result } = renderHook(() => useAdoptActiveWorkspaceIntoSurface(api));
+
+      await act(async () => {
+        const pending = result.current();
+        await vi.advanceTimersByTimeAsync(8_000);
+        await pending;
+      });
+
+      expect(onPersist).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
