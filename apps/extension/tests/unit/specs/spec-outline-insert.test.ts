@@ -123,7 +123,7 @@ paths:
   it('security requirement references the first declared scheme', () => {
     const withScheme = apply(OPENAPI_31_SCAFFOLD, { kind: 'securityRequirement' });
     const outline = buildSpecOutline(withScheme);
-    expect(outline?.security.children.map((s) => s.label)).toEqual(['ApiKey', 'ApiKey']);
+    expect(outline?.security.children.map((s) => s.label)).toEqual(['BearerAuth', 'BearerAuth']);
     const withoutScheme = apply(SAMPLE, { kind: 'securityRequirement' });
     expect(buildSpecOutline(withoutScheme)?.security.children.map((s) => s.label)).toEqual(['NewSecurityScheme']);
   });
@@ -159,7 +159,7 @@ servers:
       { kind: 'server' },
       { kind: 'tag' },
       { kind: 'path' },
-      { kind: 'operation', pathKey: '/spacecrafts/{spacecraftId}' },
+      { kind: 'operation', pathKey: '/notes/{noteId}' },
       { kind: 'schema' },
       { kind: 'securityScheme' },
       { kind: 'securityRequirement' },
@@ -170,9 +170,13 @@ servers:
       expect(validateSpecSource(doc, 'openapi-3.1').errors).toEqual([]);
     }
     const outline = buildSpecOutline(doc);
-    expect(outline?.servers.children).toHaveLength(1);
-    expect(outline?.tags.children).toHaveLength(1);
-    expect(outline?.paths.children).toHaveLength(2);
+    // The scaffold fills every group, so each insert lands beside a sibling.
+    expect(outline?.servers.children).toHaveLength(2);
+    expect(outline?.tags.children).toHaveLength(2);
+    expect(outline?.paths.children).toHaveLength(3);
+    expect(outline?.paths.children[1].children.map((op) => op.method)).toEqual(['GET', 'DELETE', 'POST']);
+    expect(outline?.components.children[0].children).toHaveLength(5);
     expect(outline?.components.children[1].children).toHaveLength(2);
+    expect(outline?.security.children).toHaveLength(2);
   });
 });

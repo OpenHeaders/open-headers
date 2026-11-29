@@ -11,25 +11,47 @@
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
-import { ASYNCAPI_30_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import {
+  ASYNCAPI_30_MQTT_SCAFFOLD,
+  ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
+} from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { describe, expect, it } from 'vitest';
 
 describe('buildAsyncApiOutline', () => {
   it('derives the four groups from the scaffold in vendor anatomy order', () => {
-    const groups = buildAsyncApiOutline(ASYNCAPI_30_SCAFFOLD);
+    const groups = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
     expect(groups).not.toBeNull();
     if (groups === null) return;
     expect(groups.map((g) => g.key)).toEqual(['servers', 'channels', 'operations', 'components']);
     expect(groups[0].children.map((n) => n.label)).toEqual(['production', 'development']);
-    expect(groups[1].children.map((n) => n.label)).toEqual(['/ws/events', '/ws/control']);
-    expect(groups[2].children.map((n) => n.label)).toEqual(['sendSubscribe', 'onEvent', 'sendPing']);
+    expect(groups[1].children.map((n) => n.label)).toEqual(['/notes/events', '/notes/presence']);
+    expect(groups[2].children.map((n) => n.label)).toEqual(['sendSubscribe', 'onNoteEvent', 'sendPing']);
     expect(groups[3].children.map((n) => n.key)).toEqual(['components:schemas', 'components:messages']);
-    expect(groups[3].children[0].children.map((n) => n.label)).toEqual(['Event']);
-    expect(groups[3].children[1].children.map((n) => n.label)).toEqual(['Subscribe', 'Event']);
+    expect(groups[3].children[0].children.map((n) => n.label)).toEqual(['NoteEvent', 'Note']);
+    expect(groups[3].children[1].children.map((n) => n.label)).toEqual(['Subscribe', 'NoteEvent']);
+  });
+
+  it('derives the same groups from the MQTT scaffold — topics for channels, a broker for servers', () => {
+    const groups = buildAsyncApiOutline(ASYNCAPI_30_MQTT_SCAFFOLD);
+    expect(groups).not.toBeNull();
+    if (groups === null) return;
+    expect(groups.map((g) => g.key)).toEqual(['servers', 'channels', 'operations', 'components']);
+    expect(groups[0].children.map((n) => [n.label, n.protocol])).toEqual([
+      ['production', 'mqtts'],
+      ['development', 'mqtt'],
+    ]);
+    expect(groups[1].children.map((n) => n.label)).toEqual(['notes/events', 'notes/commands', 'notes/presence']);
+    expect(groups[2].children.map((n) => [n.label, n.action])).toEqual([
+      ['onNoteEvent', 'receive'],
+      ['sendCreateNote', 'send'],
+      ['sendStatus', 'send'],
+    ]);
+    expect(groups[3].children[0].children.map((n) => n.label)).toEqual(['NoteEvent', 'Note']);
+    expect(groups[3].children[1].children.map((n) => n.label)).toEqual(['NoteEvent', 'CreateNote']);
   });
 
   it('server rows carry protocol chips, operation rows their action', () => {
-    const groups = buildAsyncApiOutline(ASYNCAPI_30_SCAFFOLD);
+    const groups = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
     if (groups === null) return;
     expect(groups[0].children.map((n) => [n.kind, n.protocol])).toEqual([
       ['server', 'wss'],
@@ -43,23 +65,23 @@ describe('buildAsyncApiOutline', () => {
   });
 
   it('channels nest their messages under the channel row', () => {
-    const groups = buildAsyncApiOutline(ASYNCAPI_30_SCAFFOLD);
+    const groups = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
     const events = groups?.[1].children[0];
     expect(events?.kind).toBe('channel');
     expect(events?.children.map((n) => [n.label, n.kind])).toEqual([
       ['subscribe', 'message'],
-      ['event', 'message'],
+      ['noteEvent', 'message'],
     ]);
   });
 
   it('carries declaration offsets that point at each node', () => {
-    const groups = buildAsyncApiOutline(ASYNCAPI_30_SCAFFOLD);
+    const groups = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
     if (groups === null) return;
-    expect(groups[0].children[0].offset).toBe(ASYNCAPI_30_SCAFFOLD.indexOf('production:'));
-    expect(groups[1].children[0].offset).toBe(ASYNCAPI_30_SCAFFOLD.indexOf('events:'));
-    expect(groups[2].children[1].offset).toBe(ASYNCAPI_30_SCAFFOLD.indexOf('onEvent:'));
+    expect(groups[0].children[0].offset).toBe(ASYNCAPI_30_WEBSOCKET_SCAFFOLD.indexOf('production:'));
+    expect(groups[1].children[0].offset).toBe(ASYNCAPI_30_WEBSOCKET_SCAFFOLD.indexOf('noteEvents:'));
+    expect(groups[2].children[1].offset).toBe(ASYNCAPI_30_WEBSOCKET_SCAFFOLD.indexOf('onNoteEvent:'));
     expect(groups[3].children[0].children[0].offset).toBe(
-      ASYNCAPI_30_SCAFFOLD.indexOf('Event:', ASYNCAPI_30_SCAFFOLD.indexOf('schemas:')),
+      ASYNCAPI_30_WEBSOCKET_SCAFFOLD.indexOf('NoteEvent:', ASYNCAPI_30_WEBSOCKET_SCAFFOLD.indexOf('schemas:')),
     );
   });
 

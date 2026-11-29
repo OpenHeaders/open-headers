@@ -161,14 +161,19 @@ describe('buildSpecOutline', () => {
   it('outlines the blank scaffold', () => {
     const outline = buildSpecOutline(OPENAPI_31_SCAFFOLD);
     expect(outline).not.toBeNull();
-    expect(outline?.paths.children.map((p) => p.label)).toEqual(['/spacecrafts/{spacecraftId}']);
-    expect(outline?.paths.children[0].children.map((op) => op.method)).toEqual(['GET']);
+    // Every group is filled on a fresh spec.
+    expect(outline?.servers.children.map((s) => s.label)).toEqual(['https://api.openheaders.com/v1']);
+    expect(outline?.tags.children.map((tag) => tag.label)).toEqual(['notes']);
+    expect(outline?.paths.children.map((p) => p.label)).toEqual(['/notes', '/notes/{noteId}']);
+    expect(outline?.paths.children[0].children.map((op) => op.method)).toEqual(['GET', 'POST']);
+    expect(outline?.paths.children[1].children.map((op) => op.method)).toEqual(['GET', 'DELETE']);
     expect(outline?.components.children[0].children.map((s) => s.label)).toEqual([
-      'SpacecraftId',
-      'Spacecraft',
+      'NoteId',
+      'Note',
+      'NoteInput',
       'Error',
     ]);
-    expect(outline?.components.children[1].children.map((s) => s.label)).toEqual(['ApiKey']);
-    expect(outline?.security.children.map((s) => s.label)).toEqual(['ApiKey']);
+    expect(outline?.components.children[1].children.map((s) => s.label)).toEqual(['BearerAuth']);
+    expect(outline?.security.children.map((s) => s.label)).toEqual(['BearerAuth']);
   });
 });

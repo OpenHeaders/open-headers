@@ -579,9 +579,9 @@ test('B8 — "Use example message" synthesizes the scaffold payload; the channel
     .first()
     .click();
   // Poll: Monaco repaints a beat after the pick lands the synthesis.
-  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toContain('"topics"');
+  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toContain('"tags"');
   const composed = await workbench.monacoText(0);
-  expect(composed).toContain('"orders"');
+  expect(composed).toContain('"release"');
   expect(composed).toContain('"format": "full"');
 
   // The Spec tab's channel browser: picking the `ping` message row

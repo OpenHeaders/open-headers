@@ -10,7 +10,8 @@
  */
 
 import {
-  ASYNCAPI_30_SCAFFOLD,
+  ASYNCAPI_30_MQTT_SCAFFOLD,
+  ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
   GRAPHQL_SDL_SCAFFOLD,
   OPENAPI_31_SCAFFOLD,
   PROTO3_SCAFFOLD,
@@ -109,8 +110,11 @@ describe('validateSpecSource', () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it('asyncapi scaffold validates clean through the census parser', () => {
-    const result = validateSpecSource(ASYNCAPI_30_SCAFFOLD, 'asyncapi');
+  it.each([
+    ['websocket', ASYNCAPI_30_WEBSOCKET_SCAFFOLD],
+    ['mqtt', ASYNCAPI_30_MQTT_SCAFFOLD],
+  ])('asyncapi %s scaffold validates clean through the census parser', (_kind, scaffold) => {
+    const result = validateSpecSource(scaffold, 'asyncapi');
     expect(result.errors).toEqual([]);
     expect(result.warnings).toEqual([]);
   });

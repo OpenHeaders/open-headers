@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /**
- * The sidebar SPECS header's `+` menu: every format row leads with the
- * badge of the request kind the format feeds (HTTP / gRPC / WS+MQTT / GQL),
- * the same code badge the New Request menu teaches — the menu reads as
- * a mapping, not a glossary of spec formats.
+ * The sidebar SPECS header's `+` menu: one row per request kind a spec
+ * feeds (HTTP / gRPC / WS / MQTT / GQL), led by the same code badge the
+ * New Request menu teaches — the menu reads as a mapping, not a
+ * glossary of spec formats. AsyncAPI feeds two kinds, so it has two
+ * rows, and each row creates its own kind's spec.
  */
 
 import SpecsSection from '@openheaders/ui/workbench/components/sidebar/SpecsSection';
@@ -27,20 +28,22 @@ afterEach(() => {
 });
 
 describe('specs section create menu', () => {
-  it('leads each format with the request-kind badge it feeds', async () => {
+  it('offers one row per request kind, led by its badge, and creates that kind', async () => {
+    const createNewSpec = vi.fn(async () => undefined);
     render(
       <SpecsSection
         sectionsExpanded={{ specs: true }}
         toggleSection={() => undefined}
-        createNewSpec={vi.fn(async () => undefined)}
+        createNewSpec={createNewSpec}
         specNodes={[]}
         renderNodes={() => null}
       />,
     );
     fireEvent.click(screen.getByTestId('sidebar-create-spec'));
-    const rows = (await screen.findAllByRole('menuitem')).map((el) =>
-      (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
-    );
-    expect(rows).toEqual(['HTTPOpenAPI 3.1', 'gRPCProtobuf 3', 'WS/MQTTAsyncAPI 3.0', 'GQLGraphQL']);
+    const items = await screen.findAllByRole('menuitem');
+    const rows = items.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim());
+    expect(rows).toEqual(['HTTPOpenAPI 3.1', 'gRPCProtobuf 3', 'WSAsyncAPI 3.0', 'MQTTAsyncAPI 3.0', 'GQLGraphQL']);
+    fireEvent.click(items[3]);
+    expect(createNewSpec).toHaveBeenCalledWith('mqtt');
   });
 });

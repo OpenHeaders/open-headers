@@ -422,15 +422,15 @@ test('E3 — on 3.1.1 the CONNECT user-properties grid is inert with the honest 
 // ── E4: AsyncAPI spec binding persists ──────────────────────────────
 
 test('E4 — an AsyncAPI spec binds through the picker and the specLink persists', async () => {
-  // Mint the spec from the SPECS section's format menu (AsyncAPI 3.0
-  // scaffold), naming it through the same primed rename (the spec-edit
-  // mode rides the same StatusBar rename gate).
+  // Mint the spec from the SPECS section's create menu — the MQTT row
+  // of the two AsyncAPI 3.0 rows — naming it through the same primed
+  // rename (the spec-edit mode rides the same StatusBar rename gate).
   await page.getByTestId('sidebar-create-spec').click();
   await page
     .locator('.ant-dropdown')
     .filter({ visible: true })
     .getByRole('menuitem', { name: 'AsyncAPI 3.0' })
-    .first()
+    .filter({ hasText: 'MQTT' })
     .click();
   await commitAutoRename(/^New Specification/, SPEC_NAME);
 
@@ -643,36 +643,36 @@ test('E8 — SSL verification off rides the honesty notice for the session’s w
 test('E9 — "Use example message" synthesizes the scaffold payload and prefills the topic; the channel browser composes on pick', async () => {
   await editorTab('Message').click();
 
-  // The Message-tab picker lists the census's messages; `subscribe`
-  // synthesizes from the scaffold's authored examples + default, and
-  // its channel's ADDRESS lands as the publish topic (the mqtt-only
+  // The Message-tab picker lists the census's messages; `createNote`
+  // synthesizes from the scaffold's authored examples, and its
+  // channel's ADDRESS lands as the publish topic (the mqtt-only
   // affordance — on MQTT the address IS the topic).
   await page.getByTestId('mqtt-use-example-message').filter({ visible: true }).first().click();
   await page
     .locator('.ant-select-dropdown')
     .filter({ visible: true })
     .locator('.ant-select-item-option')
-    .filter({ hasText: 'subscribe' })
+    .filter({ hasText: 'createNote' })
     .first()
     .click();
   // Poll: Monaco repaints a beat after the pick lands the synthesis.
-  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toContain('"topics"');
+  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toContain('"title"');
   const composed = await workbench.monacoText(0);
-  expect(composed).toContain('"orders"');
-  expect(composed).toContain('"format": "full"');
-  await expect(page.getByTestId('mqtt-topic-input').filter({ visible: true }).first()).toHaveText('/ws/events');
+  expect(composed).toContain('"Release checklist"');
+  expect(composed).toContain('"release"');
+  await expect(page.getByTestId('mqtt-topic-input').filter({ visible: true }).first()).toHaveText('notes/commands');
 
-  // The Spec tab's channel browser: picking the `ping` message row
-  // composes its example (const op), prefills the topic with its own
-  // channel address, and switches back to Message.
+  // The Spec tab's channel browser: picking the `status` message row
+  // composes its example (const online), prefills the topic with its
+  // own channel address, and switches back to Message.
   await editorTab('Spec').click();
   const browser = page.getByTestId('mqtt-asyncapi-browser').filter({ visible: true }).first();
   await browser.waitFor({ state: 'visible', timeout: 5_000 });
-  await browser.getByText('ping', { exact: true }).first().click();
+  await browser.getByText('status', { exact: true }).first().click();
   await editorTab('Message').waitFor({ state: 'visible' });
   // Poll: Monaco repaints a beat after the tab switch lands the text.
-  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toContain('"op": "ping"');
-  await expect(page.getByTestId('mqtt-topic-input').filter({ visible: true }).first()).toHaveText('/ws/control');
+  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toContain('"online": true');
+  await expect(page.getByTestId('mqtt-topic-input').filter({ visible: true }).first()).toHaveText('notes/presence');
 });
 
 // ── E10: Save Response — the settled session freezes into an example ─

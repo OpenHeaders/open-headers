@@ -33,18 +33,18 @@ describe('buildProtoOutline', () => {
     expect(groups).not.toBeNull();
     if (groups === null) return;
     expect(groups.map((g) => g.key)).toEqual(['package', 'imports', 'services', 'messages', 'enums']);
-    expect(groups[0].children.map((n) => n.label)).toEqual(['sample.library.v1']);
+    expect(groups[0].children.map((n) => n.label)).toEqual(['sample.notes.v1']);
     expect(groups[1].children.map((n) => n.label)).toEqual(['google/protobuf/timestamp.proto']);
-    expect(groups[2].children.map((n) => n.label)).toEqual(['LibraryService']);
+    expect(groups[2].children.map((n) => n.label)).toEqual(['NotesService']);
     expect(groups[3].children.map((n) => n.label)).toEqual([
-      'Book',
-      'GetBookRequest',
-      'ListBooksRequest',
-      'AddBookRequest',
-      'AddBooksSummary',
-      'ChatMessage',
+      'Note',
+      'GetNoteRequest',
+      'ListNotesRequest',
+      'ImportNoteRequest',
+      'ImportNotesSummary',
+      'NoteEdit',
     ]);
-    expect(groups[4].children.map((n) => n.label)).toEqual(['Genre']);
+    expect(groups[4].children.map((n) => n.label)).toEqual(['Visibility']);
   });
 
   it('rpc rows carry their streaming shape', () => {
@@ -52,10 +52,10 @@ describe('buildProtoOutline', () => {
     const service = groups?.[2].children[0];
     expect(service?.kind).toBe('service');
     expect(service?.children.map((rpc) => [rpc.label, rpc.streaming])).toEqual([
-      ['GetBook', 'unary'],
-      ['ListBooks', 'server-streaming'],
-      ['AddBooks', 'client-streaming'],
-      ['Chat', 'bidi-streaming'],
+      ['GetNote', 'unary'],
+      ['ListNotes', 'server-streaming'],
+      ['ImportNotes', 'client-streaming'],
+      ['SyncNotes', 'bidi-streaming'],
     ]);
     expect(service?.children.every((rpc) => rpc.kind === 'rpc')).toBe(true);
   });
@@ -64,9 +64,9 @@ describe('buildProtoOutline', () => {
     const groups = buildProtoOutline(PROTO3_SCAFFOLD);
     if (groups === null) return;
     expect(groups[0].offset).toBe(PROTO3_SCAFFOLD.indexOf('package '));
-    expect(groups[2].children[0].offset).toBe(PROTO3_SCAFFOLD.indexOf('service LibraryService'));
-    expect(groups[2].children[0].children[0].offset).toBe(PROTO3_SCAFFOLD.indexOf('rpc GetBook'));
-    expect(groups[4].children[0].offset).toBe(PROTO3_SCAFFOLD.indexOf('enum Genre'));
+    expect(groups[2].children[0].offset).toBe(PROTO3_SCAFFOLD.indexOf('service NotesService'));
+    expect(groups[2].children[0].children[0].offset).toBe(PROTO3_SCAFFOLD.indexOf('rpc GetNote'));
+    expect(groups[4].children[0].offset).toBe(PROTO3_SCAFFOLD.indexOf('enum Visibility'));
   });
 
   it('nests inner messages and enums under their message row, without fields', () => {

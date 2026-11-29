@@ -1,25 +1,29 @@
 /**
  * Blank "New Specification" scaffolds — the seed content for a spec
- * created from the sidebar, one per creatable format.
+ * created from the sidebar, one per request kind a spec feeds, all on
+ * one sample subject (notes).
  *
- * The OpenAPI template is the captured vendor scaffold recorded
- * verbatim in the API-specs scaffolds doc (the spacecraft sample):
- * one root `index.yaml`, OpenAPI 3.1, fully parseable out of the box.
- * The Protobuf template is a proto3 library sample covering all four
- * rpc call shapes plus nested/enum/map/oneof anatomy, so the outline
- * and the future method selector demonstrate themselves on a fresh
- * spec. The AsyncAPI template is a 3.0 live-events sample covering
- * servers (protocol chips) / channels / send+receive operations /
- * component messages and schemas with `$ref`s, so every outline group
- * demonstrates itself. The GraphQL template is an SDL notes sample
- * covering every outline group — the three root types, object /
- * interface / union / enum / input / scalar types and a directive.
+ * Each demonstrates its format on a fresh spec: it opens with no
+ * problems, fills every outline group, and generates a collection.
+ * The OpenAPI template is a 3.1 notes API whose request body and
+ * responses carry concrete examples, so generated requests arrive
+ * with a body and saved response examples. The Protobuf template is a
+ * proto3 notes service covering all four rpc call shapes plus
+ * enum/map/oneof anatomy. AsyncAPI feeds two kinds and a document is
+ * written for one transport, so it has two 3.0 note-events templates:
+ * the WebSocket one names ws servers and addresses that are URL
+ * paths, the MQTT one a broker and addresses that are topics; both
+ * carry send+receive operations and component messages and schemas
+ * behind `$ref`s. The GraphQL template is an SDL notes schema covering
+ * the three root types, object / interface / union / enum / input /
+ * scalar types and a directive.
  * Creation only ever mints the single root file; the schema's
  * multi-file shape is exercised by future phases.
  */
 
 import type { Spec, SpecFormat } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
+import type { RequestKind } from '../../request-kind-menu';
 import {
   GRAPHQL_INTROSPECTION_ROOT_FILE_NAME,
   GRAPHQL_SDL_ROOT_FILE_NAME,
@@ -34,65 +38,159 @@ export const PROTO_SPEC_ROOT_FILE_NAME = 'index.proto';
 export const OPENAPI_31_SCAFFOLD = `openapi: '3.1.0'
 info:
   version: '1.0.0'
-  title: 'Sample API'
-  description: Buy or rent spacecrafts
+  title: 'Notes API'
+  description: Write, tag and find notes
 
+servers:
+  - url: https://api.openheaders.com/v1
+    description: Production
+tags:
+  - name: notes
+    description: Notes and their tags
 paths:
-  /spacecrafts/{spacecraftId}:
-    parameters:
-      - name: spacecraftId
-        description: The unique identifier of the spacecraft
-        in: path
-        required: true
-        schema:
-          $ref: '#/components/schemas/SpacecraftId'
+  /notes:
     get:
-      summary: Read a spacecraft
+      tags:
+        - notes
+      summary: List notes
+      parameters:
+        - name: tag
+          description: Only the notes carrying this tag
+          in: query
+          schema:
+            type: string
+        - name: limit
+          description: How many notes to return
+          in: query
+          schema:
+            type: integer
+            default: 20
       responses:
         '200':
-          description: The spacecraft corresponding to the provided \`spacecraftId\`
+          description: The notes, newest first
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Spacecraft'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Note'
+              example:
+                - id: note_1
+                  title: Release checklist
+                  body: Tag the build, then publish.
+                  tags:
+                    - release
+                  createdAt: '2026-01-15T09:30:00Z'
+    post:
+      tags:
+        - notes
+      summary: Create a note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteInput'
+            example:
+              title: Release checklist
+              body: Tag the build, then publish.
+              tags:
+                - release
+      responses:
+        '201':
+          description: The created note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+              example:
+                id: note_1
+                title: Release checklist
+                body: Tag the build, then publish.
+                tags:
+                  - release
+                createdAt: '2026-01-15T09:30:00Z'
+  /notes/{noteId}:
+    parameters:
+      - name: noteId
+        description: The unique identifier of the note
+        in: path
+        required: true
+        example: note_1
+        schema:
+          $ref: '#/components/schemas/NoteId'
+    get:
+      tags:
+        - notes
+      summary: Read a note
+      responses:
+        '200':
+          description: The note with the provided id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+              example:
+                id: note_1
+                title: Release checklist
+                body: Tag the build, then publish.
+                tags:
+                  - release
+                createdAt: '2026-01-15T09:30:00Z'
         '404':
-          description: No spacecraft found for the provided \`spacecraftId\`
+          description: No note has the provided id
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '500':
-          description: Unexpected error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+              example:
+                message: Note not found
+    delete:
+      tags:
+        - notes
+      summary: Delete a note
+      responses:
+        '204':
+          description: The note is deleted
 components:
   schemas:
-    SpacecraftId:
-      description: The unique identifier of a spacecraft
+    NoteId:
+      description: The unique identifier of a note
       type: string
-    Spacecraft:
+    Note:
       type: object
       required:
         - id
-        - name
-        - type
+        - title
+        - tags
+        - createdAt
       properties:
         id:
-          $ref: '#/components/schemas/SpacecraftId'
-        name:
+          $ref: '#/components/schemas/NoteId'
+        title:
           type: string
-        type:
+        body:
           type: string
-          enum:
-            - capsule
-            - probe
-            - satellite
-            - spaceplane
-            - station
-        description:
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
           type: string
+          format: date-time
+    NoteInput:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+        body:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
     Error:
       type: object
       required:
@@ -102,79 +200,80 @@ components:
           description: A human readable error message
           type: string
   securitySchemes:
-    ApiKey:
-      type: apiKey
-      in: header
-      name: X-Api-Key
+    BearerAuth:
+      type: http
+      scheme: bearer
 security:
-  - ApiKey: []
+  - BearerAuth: []
 `;
 
 export const PROTO3_SCAFFOLD = `syntax = "proto3";
 
-package sample.library.v1;
+package sample.notes.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// Sample catalog service covering the four gRPC call shapes.
-service LibraryService {
+// Sample notes service covering the four gRPC call shapes.
+service NotesService {
   // Unary: one request, one response.
-  rpc GetBook(GetBookRequest) returns (Book);
+  rpc GetNote(GetNoteRequest) returns (Note);
   // Server streaming: one request, a stream of responses.
-  rpc ListBooks(ListBooksRequest) returns (stream Book);
+  rpc ListNotes(ListNotesRequest) returns (stream Note);
   // Client streaming: a stream of requests, one response.
-  rpc AddBooks(stream AddBookRequest) returns (AddBooksSummary);
+  rpc ImportNotes(stream ImportNoteRequest) returns (ImportNotesSummary);
   // Bidirectional streaming: both sides stream.
-  rpc Chat(stream ChatMessage) returns (stream ChatMessage);
+  rpc SyncNotes(stream NoteEdit) returns (stream NoteEdit);
 }
 
-message Book {
+message Note {
   string id = 1;
   string title = 2;
-  repeated string authors = 3;
-  Genre genre = 4;
-  google.protobuf.Timestamp published_at = 5;
-  map<string, string> labels = 6;
+  string body = 3;
+  repeated string tags = 4;
+  Visibility visibility = 5;
+  google.protobuf.Timestamp created_at = 6;
+  map<string, string> labels = 7;
 
-  oneof availability {
-    bool in_stock = 7;
-    google.protobuf.Timestamp restock_at = 8;
+  oneof placement {
+    bool pinned = 8;
+    google.protobuf.Timestamp archived_at = 9;
   }
 }
 
-enum Genre {
-  GENRE_UNSPECIFIED = 0;
-  FICTION = 1;
-  REFERENCE = 2;
+enum Visibility {
+  VISIBILITY_UNSPECIFIED = 0;
+  PRIVATE = 1;
+  SHARED = 2;
 }
 
-message GetBookRequest {
+message GetNoteRequest {
   string id = 1;
 }
 
-message ListBooksRequest {
-  optional Genre genre = 1;
+message ListNotesRequest {
+  optional Visibility visibility = 1;
   uint32 page_size = 2;
 }
 
-message AddBookRequest {
-  Book book = 1;
+message ImportNoteRequest {
+  Note note = 1;
 }
 
-message AddBooksSummary {
-  uint32 added = 1;
+message ImportNotesSummary {
+  uint32 imported = 1;
 }
 
-message ChatMessage {
-  string text = 1;
+message NoteEdit {
+  string note_id = 1;
+  string body = 2;
 }
 `;
 
-export const ASYNCAPI_30_SCAFFOLD = `asyncapi: 3.0.0
+export const ASYNCAPI_30_WEBSOCKET_SCAFFOLD = `asyncapi: 3.0.0
 info:
-  title: Live Events API
+  title: Note Events API
   version: 1.0.0
-  description: Real-time event stream over WebSocket
+  description: Live changes to notes, over WebSocket
 
 servers:
   production:
@@ -187,16 +286,16 @@ servers:
     description: Local playground
 
 channels:
-  events:
-    address: /ws/events
-    description: The event feed — subscribe, then events arrive.
+  noteEvents:
+    address: /notes/events
+    description: Every change to a note — subscribe, then events arrive.
     messages:
       subscribe:
         $ref: '#/components/messages/Subscribe'
-      event:
-        $ref: '#/components/messages/Event'
-  control:
-    address: /ws/control
+      noteEvent:
+        $ref: '#/components/messages/NoteEvent'
+  presence:
+    address: /notes/presence
     messages:
       ping:
         name: ping
@@ -210,54 +309,195 @@ operations:
   sendSubscribe:
     action: send
     channel:
-      $ref: '#/channels/events'
-    summary: Subscribe to one or more event topics
-  onEvent:
+      $ref: '#/channels/noteEvents'
+    summary: Follow the notes carrying a tag
+  onNoteEvent:
     action: receive
     channel:
-      $ref: '#/channels/events'
-    summary: An event arrives on a subscribed topic
+      $ref: '#/channels/noteEvents'
+    summary: A note was created, updated or deleted
   sendPing:
     action: send
     channel:
-      $ref: '#/channels/control'
+      $ref: '#/channels/presence'
     summary: Keep the session alive
 
 components:
   messages:
     Subscribe:
-      summary: Topic subscription request
+      summary: Which notes to follow
       payload:
         type: object
         required:
-          - topics
+          - tags
         properties:
-          topics:
+          tags:
             type: array
             items:
               type: string
             examples:
-              - [orders, trades]
+              - [release]
           format:
             enum: [full, compact]
             default: full
-    Event:
-      summary: One event on a subscribed topic
+    NoteEvent:
+      summary: One change to one note
       payload:
-        $ref: '#/components/schemas/Event'
+        $ref: '#/components/schemas/NoteEvent'
   schemas:
-    Event:
+    NoteEvent:
       type: object
       required:
-        - topic
+        - change
+        - note
         - sequence
       properties:
-        topic:
-          type: string
+        change:
+          enum: [created, updated, deleted]
+        note:
+          $ref: '#/components/schemas/Note'
         sequence:
           type: integer
+    Note:
+      type: object
+      required:
+        - id
+        - title
+      properties:
+        id:
+          type: string
+          examples:
+            - note_1
+        title:
+          type: string
+          examples:
+            - Release checklist
+        tags:
+          type: array
+          items:
+            type: string
+          examples:
+            - [release]
+`;
+
+export const ASYNCAPI_30_MQTT_SCAFFOLD = `asyncapi: 3.0.0
+info:
+  title: Note Topics API
+  version: 1.0.0
+  description: Live changes to notes, over MQTT
+
+servers:
+  production:
+    host: mqtt.openheaders.com
+    protocol: mqtts
+    description: Public broker
+  development:
+    host: localhost:1883
+    protocol: mqtt
+    description: Local broker
+
+channels:
+  noteEvents:
+    address: notes/events
+    description: Every change to a note — subscribe to the topic, then events arrive.
+    messages:
+      noteEvent:
+        $ref: '#/components/messages/NoteEvent'
+  noteCommands:
+    address: notes/commands
+    description: What a client asks the service to do.
+    messages:
+      createNote:
+        $ref: '#/components/messages/CreateNote'
+  presence:
+    address: notes/presence
+    messages:
+      status:
+        name: status
         payload:
           type: object
+          properties:
+            online:
+              const: true
+
+operations:
+  onNoteEvent:
+    action: receive
+    channel:
+      $ref: '#/channels/noteEvents'
+    summary: A note was created, updated or deleted
+  sendCreateNote:
+    action: send
+    channel:
+      $ref: '#/channels/noteCommands'
+    summary: Create a note
+  sendStatus:
+    action: send
+    channel:
+      $ref: '#/channels/presence'
+    summary: Announce that this client is online
+
+components:
+  messages:
+    NoteEvent:
+      summary: One change to one note
+      payload:
+        $ref: '#/components/schemas/NoteEvent'
+    CreateNote:
+      summary: The fields a new note carries
+      payload:
+        type: object
+        required:
+          - title
+        properties:
+          title:
+            type: string
+            examples:
+              - Release checklist
+          body:
+            type: string
+            examples:
+              - Tag the build, then publish.
+          tags:
+            type: array
+            items:
+              type: string
+            examples:
+              - [release]
+  schemas:
+    NoteEvent:
+      type: object
+      required:
+        - change
+        - note
+        - sequence
+      properties:
+        change:
+          enum: [created, updated, deleted]
+        note:
+          $ref: '#/components/schemas/Note'
+        sequence:
+          type: integer
+    Note:
+      type: object
+      required:
+        - id
+        - title
+      properties:
+        id:
+          type: string
+          examples:
+            - note_1
+        title:
+          type: string
+          examples:
+            - Release checklist
+        tags:
+          type: array
+          items:
+            type: string
+          examples:
+            - [release]
 `;
 
 export const GRAPHQL_SDL_SCAFFOLD = `"""
@@ -341,28 +581,30 @@ type Subscription {
 directive @cost(weight: Int! = 1) on FIELD_DEFINITION
 `;
 
-/** The formats the sidebar's create menu offers. */
-export type SpecCreateFormat = Extract<SpecFormat, 'openapi-3.1' | 'protobuf' | 'asyncapi' | 'graphql'>;
+/** The request kinds the sidebar's create menu offers a spec for. A
+ *  Socket.IO request links the WebSocket kind's spec. */
+export type SpecCreateKind = Exclude<RequestKind, 'socketio'>;
 
-/** Each creatable format's blank root file. */
-const BLANK_ROOTS: Record<SpecCreateFormat, { fileName: string; content: string }> = {
-  'openapi-3.1': { fileName: SPEC_ROOT_FILE_NAME, content: OPENAPI_31_SCAFFOLD },
-  protobuf: { fileName: PROTO_SPEC_ROOT_FILE_NAME, content: PROTO3_SCAFFOLD },
-  asyncapi: { fileName: SPEC_ROOT_FILE_NAME, content: ASYNCAPI_30_SCAFFOLD },
-  graphql: { fileName: GRAPHQL_SDL_ROOT_FILE_NAME, content: GRAPHQL_SDL_SCAFFOLD },
+/** Each kind's blank root file, in the format that feeds the kind. */
+export const BLANK_ROOTS: Record<SpecCreateKind, { format: SpecFormat; fileName: string; content: string }> = {
+  http: { format: 'openapi-3.1', fileName: SPEC_ROOT_FILE_NAME, content: OPENAPI_31_SCAFFOLD },
+  grpc: { format: 'protobuf', fileName: PROTO_SPEC_ROOT_FILE_NAME, content: PROTO3_SCAFFOLD },
+  websocket: { format: 'asyncapi', fileName: SPEC_ROOT_FILE_NAME, content: ASYNCAPI_30_WEBSOCKET_SCAFFOLD },
+  mqtt: { format: 'asyncapi', fileName: SPEC_ROOT_FILE_NAME, content: ASYNCAPI_30_MQTT_SCAFFOLD },
+  graphql: { format: 'graphql', fileName: GRAPHQL_SDL_ROOT_FILE_NAME, content: GRAPHQL_SDL_SCAFFOLD },
 };
 
 /**
- * Seed for `applySpecCreate`: a named spec of the chosen format
+ * Seed for `applySpecCreate`: a named spec for the chosen request kind
  * holding the one root file. Mints the file uid and marks it as the
  * document root.
  */
 export function createBlankSpecSeed(
   name: string,
-  format: SpecCreateFormat = 'openapi-3.1',
+  kind: SpecCreateKind = 'http',
 ): Omit<Spec, 'uid' | 'path' | 'schemaVersion'> {
   const rootFileUid = generateUid();
-  const { fileName, content } = BLANK_ROOTS[format];
+  const { format, fileName, content } = BLANK_ROOTS[kind];
   return {
     name,
     format,

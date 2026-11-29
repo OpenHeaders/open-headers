@@ -21,8 +21,10 @@ import { schemaFromSdl } from '@openheaders/core/graphql';
 import { parseOpenApi } from '@openheaders/core/import';
 import { parseProto } from '@openheaders/core/proto';
 import { SpecSchema } from '@openheaders/core/schemas';
+import { buildProtoCollectionPlan } from '@openheaders/ui/workbench/components/specs/proto-collection-plan';
 import {
-  ASYNCAPI_30_SCAFFOLD,
+  ASYNCAPI_30_MQTT_SCAFFOLD,
+  ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
   createBlankSpecSeed,
   createImportedGraphqlSpecSeed,
   GRAPHQL_SDL_SCAFFOLD,
@@ -31,6 +33,7 @@ import {
   PROTO3_SCAFFOLD,
   SPEC_ROOT_FILE_NAME,
 } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import { buildWsCollectionPlan } from '@openheaders/ui/workbench/components/specs/ws-collection-plan';
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 
@@ -57,14 +60,35 @@ describe('createBlankSpecSeed', () => {
 
   it('template fully parses through parseOpenApi', () => {
     const result = parseOpenApi(OPENAPI_31_SCAFFOLD);
-    expect(result.collectionName).toBe('Sample API');
-    expect(result.requests).toHaveLength(1);
-    expect(result.requests[0].request.url).toBe('{{baseUrl}}/spacecrafts/:spacecraftId');
-    expect(result.requests[0].request.pathParams?.map((p) => p.key)).toEqual(['spacecraftId']);
+    expect(result.collectionName).toBe('Notes API');
+    expect(result.requests.map((r) => `${r.request.method} ${r.request.url}`)).toEqual([
+      'GET {{baseUrl}}/notes',
+      'POST {{baseUrl}}/notes',
+      'GET {{baseUrl}}/notes/:noteId',
+      'DELETE {{baseUrl}}/notes/:noteId',
+    ]);
+    expect(result.requests[2].request.pathParams?.map((p) => [p.key, p.value])).toEqual([['noteId', 'note_1']]);
+  });
+
+  it('template generates a collection that arrives filled: base URL, folder, auth, a body and response examples', () => {
+    const result = parseOpenApi(OPENAPI_31_SCAFFOLD, { responseExamples: true });
+    expect(result.report.drops).toEqual([]);
+    expect(result.collectionVariables).toEqual([
+      { name: 'baseUrl', value: 'https://api.openheaders.com/v1', type: 'default' },
+    ]);
+    expect(result.collectionAuth).toEqual({ type: 'bearer', token: '' });
+    expect(result.folders.map((f) => f.path)).toEqual([['notes']]);
+    expect(result.requests[1].request.body).toMatchObject({ type: 'json' });
+    expect(result.requests.map((r) => (r.examples ?? []).map((e) => e.response.status))).toEqual([
+      [200],
+      [201],
+      [200, 404],
+      [],
+    ]);
   });
 
   it('seeds a single root index.proto carrying the proto3 template', () => {
-    const seed = createBlankSpecSeed('My Proto Spec', 'protobuf');
+    const seed = createBlankSpecSeed('My Proto Spec', 'grpc');
     expect(seed.format).toBe('protobuf');
     expect(seed.files).toHaveLength(1);
     expect(seed.files[0].uid).toBe(seed.rootFileUid);
@@ -74,26 +98,100 @@ describe('createBlankSpecSeed', () => {
     expect(() => v.parse(SpecSchema, spec)).not.toThrow();
   });
 
-  it('seeds a single root index.yaml carrying the AsyncAPI 3.0 template', () => {
-    const seed = createBlankSpecSeed('My Events Spec', 'asyncapi');
+  it.each([
+    ['websocket', ASYNCAPI_30_WEBSOCKET_SCAFFOLD],
+    ['mqtt', ASYNCAPI_30_MQTT_SCAFFOLD],
+  ] as const)('seeds a single root index.yaml carrying the AsyncAPI 3.0 %s template', (kind, scaffold) => {
+    const seed = createBlankSpecSeed('My Events Spec', kind);
     expect(seed.format).toBe('asyncapi');
     expect(seed.files).toHaveLength(1);
     expect(seed.files[0].uid).toBe(seed.rootFileUid);
     expect(seed.files[0].fileName).toBe(SPEC_ROOT_FILE_NAME);
-    expect(seed.files[0].content).toBe(ASYNCAPI_30_SCAFFOLD);
+    expect(seed.files[0].content).toBe(scaffold);
     const spec = { ...seed, schemaVersion: 5, uid: 'spec0003', path: 'specs/my-events-spec-spec0003' };
     expect(() => v.parse(SpecSchema, spec)).not.toThrow();
   });
 
-  it('asyncapi template censuses issue-free with every outline group populated', () => {
-    const census = parseAsyncApi(ASYNCAPI_30_SCAFFOLD);
-    expect(census.issues).toEqual([]);
-    expect(census.title).toBe('Live Events API');
-    expect(census.servers.map((s) => s.protocol)).toEqual(['wss', 'ws']);
-    expect(census.channels).toHaveLength(2);
-    expect(census.operations.map((o) => o.action)).toEqual(['send', 'receive', 'send']);
-    expect(census.componentMessages.length).toBeGreaterThan(0);
-    expect(census.componentSchemas.length).toBeGreaterThan(0);
+  it('each asyncapi template censuses issue-free, names servers of its own transport only, and fills every outline group', () => {
+    const websocket = parseAsyncApi(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
+    expect(websocket.issues).toEqual([]);
+    expect(websocket.title).toBe('Note Events API');
+    expect(websocket.servers.map((s) => s.protocol)).toEqual(['wss', 'ws']);
+    expect(websocket.channels).toHaveLength(2);
+    expect(websocket.operations.map((o) => o.action)).toEqual(['send', 'receive', 'send']);
+    expect(websocket.componentMessages.length).toBeGreaterThan(0);
+    expect(websocket.componentSchemas.length).toBeGreaterThan(0);
+
+    const mqtt = parseAsyncApi(ASYNCAPI_30_MQTT_SCAFFOLD);
+    expect(mqtt.issues).toEqual([]);
+    expect(mqtt.title).toBe('Note Topics API');
+    expect(mqtt.servers.map((s) => s.protocol)).toEqual(['mqtts', 'mqtt']);
+    expect(mqtt.channels).toHaveLength(3);
+    expect(mqtt.operations.map((o) => o.action)).toEqual(['receive', 'send', 'send']);
+    expect(mqtt.componentMessages.length).toBeGreaterThan(0);
+    expect(mqtt.componentSchemas.length).toBeGreaterThan(0);
+  });
+
+  it('the websocket template plans WebSocket requests only — URL paths, a message ready to send', () => {
+    const seed = createBlankSpecSeed('My Events Spec', 'websocket');
+    const plan = buildWsCollectionPlan({
+      ...seed,
+      schemaVersion: 5,
+      uid: 'spec0003',
+      path: 'specs/my-events-spec-spec0003',
+    });
+    expect(plan.parseError).toBeNull();
+    expect(plan.skipped).toEqual([]);
+    expect(plan.mqttServer).toBeNull();
+    expect(plan.mqttRequests).toEqual([]);
+    expect(plan.requests.map((r) => [r.name, r.seed.url])).toEqual([
+      ['sendSubscribe', 'wss://ws.openheaders.com/notes/events'],
+      ['onNoteEvent', 'wss://ws.openheaders.com/notes/events'],
+      ['sendPing', 'wss://ws.openheaders.com/notes/presence'],
+    ]);
+    expect(JSON.parse(plan.requests[0].seed.message ?? '')).toEqual({ tags: ['release'], format: 'full' });
+    expect(JSON.parse(plan.requests[2].seed.message ?? '')).toEqual({ op: 'ping' });
+  });
+
+  it('the mqtt template plans MQTT requests only — topics, a subscription on receive, a payload on send', () => {
+    const seed = createBlankSpecSeed('My Topics Spec', 'mqtt');
+    const plan = buildWsCollectionPlan({
+      ...seed,
+      schemaVersion: 5,
+      uid: 'spec0005',
+      path: 'specs/my-topics-spec-spec0005',
+    });
+    expect(plan.parseError).toBeNull();
+    expect(plan.skipped).toEqual([]);
+    expect(plan.server).toBeNull();
+    expect(plan.requests).toEqual([]);
+    expect(plan.mqttRequests.map((r) => [r.name, r.seed.url, r.seed.topic])).toEqual([
+      ['onNoteEvent', 'mqtts://mqtt.openheaders.com', 'notes/events'],
+      ['sendCreateNote', 'mqtts://mqtt.openheaders.com', 'notes/commands'],
+      ['sendStatus', 'mqtts://mqtt.openheaders.com', 'notes/presence'],
+    ]);
+    expect(plan.mqttRequests[0].seed.topics?.map((t) => t.topicFilter)).toEqual(['notes/events']);
+    expect(JSON.parse(plan.mqttRequests[1].seed.payload ?? '')).toEqual({
+      title: 'Release checklist',
+      body: 'Tag the build, then publish.',
+      tags: ['release'],
+    });
+    expect(JSON.parse(plan.mqttRequests[2].seed.payload ?? '')).toEqual({ online: true });
+  });
+
+  it('proto template plans one request per rpc, each with an example message', () => {
+    const seed = createBlankSpecSeed('My Proto Spec', 'grpc');
+    const plan = buildProtoCollectionPlan({
+      ...seed,
+      schemaVersion: 5,
+      uid: 'spec0002',
+      path: 'specs/my-proto-spec-spec0002',
+    });
+    expect(plan.parseFailures).toEqual([]);
+    expect(plan.issues).toEqual([]);
+    expect(plan.services.map((s) => s.service)).toEqual(['sample.notes.v1.NotesService']);
+    expect(plan.services[0].requests.map((r) => r.name)).toEqual(['GetNote', 'ListNotes', 'ImportNotes', 'SyncNotes']);
+    expect(plan.services[0].requests.every((r) => typeof r.seed.message === 'string')).toBe(true);
   });
 
   it('seeds a single root index.graphql carrying the SDL template, which builds clean with three roots', () => {
@@ -125,7 +223,7 @@ describe('createBlankSpecSeed', () => {
 
   it('proto template parses through the census parser with all four call shapes', () => {
     const census = parseProto(PROTO3_SCAFFOLD);
-    expect(census.packageName).toBe('sample.library.v1');
+    expect(census.packageName).toBe('sample.notes.v1');
     expect(census.services).toHaveLength(1);
     expect(census.services[0].rpcs.map((r) => r.streaming)).toEqual([
       'unary',
