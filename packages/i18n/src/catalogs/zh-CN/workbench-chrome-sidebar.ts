@@ -250,10 +250,10 @@ export const workbenchChromeSidebar = {
     `${plural(locale, Number(count), { other: '{count} 条规则' })}中的 ${shown} 条`,
   'workbench.overview.filter.states': '按状态筛选',
   'workbench.overview.filter.types': '按类型筛选',
-  'workbench.overview.search.placeholderRules': '按名称或条件搜索',
+  'workbench.overview.search.placeholderRules': '搜索规则',
   'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
     `${plural(locale, Number(count), { other: '{count} 个模板' })}中的 ${shown} 个`,
-  'workbench.overview.search.placeholderTemplates': '按名称或描述搜索',
+  'workbench.overview.search.placeholderTemplates': '搜索模板',
   'workbench.overview.state.active': '活动',
   'workbench.overview.empty.templatesCollection': '此集合中没有模板。将规则保存为模板即可填充此集合。',
   'workbench.overview.empty.templatesFolder': '还没有模板——在规则编辑器中将规则保存为模板即可填充此文件夹。',

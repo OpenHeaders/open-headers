@@ -14,6 +14,12 @@
  * on the container, or on a folder between it and the rule, is the
  * rule's. The pause itself is set from the editor's header.
  *
+ * The search answers twice, as the request Overview's does. A name or a
+ * match answers on the keystroke, from the model. What a rule HOLDS —
+ * its action — is read off the UI thread (`use-content-search`) and its
+ * hits stand after the name hits, each saying where it matched in its
+ * second column: the field of the editor's Actions, then the line.
+ *
  * The list's parts are the request Overview's (`overview-parts`): a head
  * that stays over one scroll box that mounts the rows in view alone.
  */
@@ -22,14 +28,13 @@ import { FolderOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import type { Rule } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { CONDITION_SHORT_LABEL_KEYS } from '@openheaders/ui/shared/condition-short-labels';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
+import type { SearchDocInput, SearchFirstHit } from '@openheaders/ui/shared/search';
 import { findFolderByUid } from '@openheaders/ui/shared/variables';
 import { Button, Dropdown, Empty } from 'antd';
 import type React from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ALL_RULE_TYPES, buildRuleTypeMenuItems } from '../../rule-type-menu';
-import { DOMAIN_TYPES } from '../rule/condition-types';
 import { RULE_TYPE_CODES } from '../shared/rule-codes';
 import { buildRuleIcon, RULE_ICON_COLORS } from '../shared/rule-icon';
 import { highlightLabel } from '../sidebar/search-highlight';
@@ -37,18 +42,23 @@ import {
   OverviewChip,
   OverviewCount,
   OverviewEmpty,
+  OverviewHit,
   OverviewList,
   OverviewSearch,
   useOverviewRows,
 } from './overview-parts';
 import {
   buildRuleOverviewModel,
-  type MatchWords,
+  contentMatches,
   matchingRules,
   type RuleOverviewRow,
   type RuleOverviewState,
   ruleMatchText,
 } from './rule-overview-model';
+import { isWithheldRuleField, RULE_SEARCH_SOURCE, type RuleSearchDoc, ruleDocInputs } from './rule-search-docs';
+import { ruleFieldLabelKey } from './rule-search-labels';
+import { useContentSearch } from './use-content-search';
+import { useMatchWords } from './use-match-words';
 
 type CreateContext = { collectionId: string; folderPath?: string };
 
@@ -87,6 +97,25 @@ const STATE_COLORS: Readonly<Record<RuleOverviewState, string>> = {
 const RULE_MARK_CLASS = 'oh-overview-mark oh-overview-mark--rule';
 
 const typeCode = (type: string): string => (RULE_TYPE_CODES as Readonly<Record<string, string>>)[type] ?? type;
+
+interface HitProps {
+  hit: SearchFirstHit;
+  ruleType: string;
+  query: string;
+}
+
+/**
+ * Where a rule's action says the query: the editor's label for the
+ * field, then its line (`OverviewHit`). A password is named, never
+ * printed in a list.
+ */
+const Hit: React.FC<HitProps> = ({ hit, ruleType, query }) => {
+  const t = useT();
+  const fieldKey = ruleFieldLabelKey(ruleType, hit.section);
+  const field = fieldKey === null ? null : t(fieldKey);
+  if (isWithheldRuleField(hit.section)) return <OverviewHit field={field} hit={hit} query={query} named="" />;
+  return <OverviewHit field={field} hit={hit} query={query} />;
+};
 
 interface RowProps {
   index: number;
@@ -149,7 +178,11 @@ const Row = memo(function Row({ index, row, query, located, onCursor, word, paus
         })}
       </span>
       <span className="oh-overview-name">{highlightLabel(rule.name, query)}</span>
-      <span className="oh-overview-address">{highlightLabel(rule.match, query)}</span>
+      {row.kind === 'hit' ? (
+        <Hit hit={row.hit} ruleType={rule.ruleType} query={query} />
+      ) : (
+        <span className="oh-overview-address">{highlightLabel(rule.match, query)}</span>
+      )}
       <span className="oh-overview-meta">
         {located && rule.folders.length > 0 ? (
           <>
@@ -209,17 +242,7 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
     return byUid;
   }, [rules]);
 
-  // A condition that needs naming is named in a word or two, as the popup's rule tables name it.
-  const matchWords = useMemo(
-    (): MatchWords => ({
-      label: (type) => t(CONDITION_SHORT_LABEL_KEYS[type]),
-      domainType: (value) => {
-        const known = DOMAIN_TYPES.find((each) => each.value === value);
-        return known === undefined ? value : t(known.labelKey);
-      },
-    }),
-    [t],
-  );
+  const matchWords = useMatchWords();
 
   const model = useMemo(
     () =>
@@ -251,11 +274,27 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
   const [states, setStates] = useState<ReadonlySet<RuleOverviewState>>(NO_STATES);
   const narrowed = query.trim() !== '' || types.size > 0 || states.size > 0;
 
+  // What each rule holds, as documents — built when a content search first asks, once per change of the data.
+  const contentDocs = useMemo(() => {
+    let built: readonly SearchDocInput<RuleSearchDoc>[] | null = null;
+    return (): readonly SearchDocInput<RuleSearchDoc>[] => {
+      built ??= ruleDocInputs(model === null ? [] : model.rules, (each) => rulesByUid.get(each));
+      return built;
+    };
+  }, [model, rulesByUid]);
+  const content = useContentSearch(query, RULE_SEARCH_SOURCE, contentDocs);
+
+  // Name and match hits first, content hits after them — each in the tree's order, so a hit that arrives adds its
+  // row under the rows already shown.
   const rows = useMemo((): readonly RuleOverviewRow[] => {
     if (model === null) return [];
     if (!narrowed) return model.level;
-    return matchingRules(model.rules, query, types, states).map((rule): RuleOverviewRow => ({ kind: 'rule', rule }));
-  }, [model, narrowed, query, types, states]);
+    const named = matchingRules(model.rules, query, types, states).map(
+      (rule): RuleOverviewRow => ({ kind: 'rule', rule }),
+    );
+    const held = contentMatches(model.rules, query, types, states, content.hits);
+    return held.length === 0 ? named : [...named, ...held];
+  }, [model, narrowed, query, types, states, content.hits]);
 
   const open = useCallback(
     (index: number): void => {
@@ -331,7 +370,11 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
           ) : null}
           <OverviewCount
             shownOf={
-              narrowed ? t('workbench.overview.filter.shownOfRules', { shown: rows.length, count: total }) : null
+              narrowed
+                ? `${t('workbench.overview.filter.shownOfRules', { shown: rows.length, count: total })}${
+                    content.slow ? ` ${t('workbench.overview.filter.readingSuffix')}` : ''
+                  }`
+                : null
             }
             onClear={clear}
           >
@@ -398,7 +441,7 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
           description={t('workbench.overview.empty.noItems')}
         />
       ) : (
-        <OverviewList rows={overviewRows} count={rows.length} located={narrowed}>
+        <OverviewList rows={overviewRows} count={rows.length} located={narrowed} reading={content.reading}>
           {(index) => {
             const row = rows[index];
             const word =

@@ -260,10 +260,10 @@ export const workbenchChromeSidebar = {
     `규칙 ${plural(locale, Number(count), { other: '{count}개' })} 중 ${shown}개`,
   'workbench.overview.filter.states': '상태별 필터',
   'workbench.overview.filter.types': '유형별 필터',
-  'workbench.overview.search.placeholderRules': '이름 또는 조건으로 검색',
+  'workbench.overview.search.placeholderRules': '규칙 검색',
   'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
     `템플릿 ${plural(locale, Number(count), { other: '{count}개' })} 중 ${shown}개`,
-  'workbench.overview.search.placeholderTemplates': '이름 또는 설명으로 검색',
+  'workbench.overview.search.placeholderTemplates': '템플릿 검색',
   'workbench.overview.state.active': '활성',
   'workbench.overview.empty.templatesCollection':
     '이 컬렉션에 템플릿이 없습니다. 규칙을 템플릿으로 저장하면 이 컬렉션이 채워집니다.',

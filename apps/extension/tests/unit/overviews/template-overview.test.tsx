@@ -11,13 +11,17 @@
  *     which folder it lives in; a type narrows; Clear brings the level
  *     back;
  *   - the bar offers no action: a template is made from a rule;
- *   - a container that holds nothing says where a template comes from.
+ *   - a container that holds nothing says where a template comes from;
+ *   - the search reads what a template holds too — the rest of its
+ *     description, the actions and the conditions it carries: those rows
+ *     stand after the name hits and say where they matched; what a
+ *     template does not carry is not read.
  */
 
 import type { CollectionTree, RuleType, Template } from '@openheaders/core/types';
 import { RuleContext, type RuleContextValue } from '@openheaders/ui/context';
 import TemplateOverview from '@openheaders/ui/workbench/components/overviews/TemplateOverview';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 window.matchMedia = ((query: string) => ({
@@ -74,6 +78,36 @@ const TEMPLATES: Template[] = [
   makeTemplate('tpllimit', 'Rate limited', 'response', { description: '429 with a Retry-After of thirty seconds.' }),
   makeTemplate('tplaccts', 'Accounts, two tenants', 'response'),
 ];
+
+/** The same five, holding something: actions, conditions, and one whose actions its switch leaves out. */
+const HOLDING: Template[] = TEMPLATES.map((template): Template => {
+  switch (template.uid) {
+    case 'tpltrace':
+      return {
+        ...template,
+        formValues: {
+          requestHeaders: [
+            { uid: 'hmd00001', operation: 'override', headerName: 'X-Trace-Token', value: '{{traceToken}}' },
+          ],
+          responseHeaders: [],
+        },
+      };
+    case 'tplbundl':
+      return {
+        ...template,
+        conditions: [{ uid: 'cnd00001', type: 'url-filter', values: ['*://cdn.openheaders.io/app.js'] }],
+        formValues: { redirectTo: 'http://localhost:5173/src/main.tsx' },
+      };
+    case 'tpllimit':
+      return {
+        ...template,
+        includes: { conditions: true, formValues: false },
+        formValues: { responseBodyType: 'static', responseStaticBody: '{ "error": "quota-exceeded" }' },
+      };
+    default:
+      return template;
+  }
+});
 
 const node = (uid: string, folderPath = ''): CollectionTree['tree'][number] => {
   const template = TEMPLATES.find((each) => each.uid === uid);
@@ -159,10 +193,10 @@ function makeRulesValue(overrides: Partial<RuleContextValue> = {}): RuleContextV
   };
 }
 
-function renderOverview(kind: 'collection' | 'folder', uid: string) {
+function renderOverview(kind: 'collection' | 'folder', uid: string, overrides: Partial<RuleContextValue> = {}) {
   const opened = { onSelectTemplate: vi.fn(), onOpenFolderOverview: vi.fn() };
   render(
-    <RuleContext.Provider value={makeRulesValue()}>
+    <RuleContext.Provider value={makeRulesValue(overrides)}>
       <TemplateOverview
         kind={kind}
         uid={uid}
@@ -275,6 +309,49 @@ describe('TemplateOverview — a collection', () => {
 
     fireEvent.keyDown(search(), { key: 'Escape' });
     expect(rowNames()).toEqual(['Mock answers', 'Bearer token', 'Trace header', 'App bundle from the dev server']);
+  });
+
+  it('reads what a template holds: those rows stand after the name hits and say where they matched', async () => {
+    renderOverview('collection', 'tcl00001', { templates: HOLDING });
+    fireEvent.change(search(), { target: { value: 'token' } });
+    // On the keystroke: the names and the descriptions' first lines.
+    expect(rowNames()).toEqual(['Bearer token']);
+
+    await waitFor(() => expect(rowNames()).toEqual(['Bearer token', 'Trace header']));
+    expect(count()).toContain('2 of 5 templates');
+    const [named, trace] = options();
+    // A template its name answers for keeps its description, whatever it holds.
+    expect(named.querySelector('.oh-overview-note')?.textContent).toBe('Sends the staging token on every call.');
+    expect(named.querySelector('.oh-overview-hit')).toBeNull();
+
+    expect(trace.querySelector('.oh-overview-note')).toBeNull();
+    expect(trace.querySelector('.oh-overview-hit-field')?.textContent).toBe('Request Headers');
+    expect(trace.querySelector('.oh-overview-hit-text')?.textContent).toBe('X-Trace-Token: {{traceToken}}');
+    // A content row ends as any template's row does: the code of the rule type it is for.
+    expect(trace.querySelector('.oh-overview-code')?.textContent).toBe('HEAD');
+  });
+
+  it('a description past its first line, and the conditions a template carries, are content', async () => {
+    renderOverview('collection', 'tcl00001', { templates: HOLDING });
+    fireEvent.change(search(), { target: { value: 'rotated' } });
+    await waitFor(() => expect(rowNames()).toEqual(['Bearer token']));
+    const [token] = options();
+    expect(token.querySelector('.oh-overview-hit-field')?.textContent).toBe('Description');
+    expect(token.querySelector('.oh-overview-hit-text')?.textContent).toBe('Rotated weekly.');
+
+    fireEvent.change(search(), { target: { value: 'cdn.openheaders' } });
+    await waitFor(() => expect(rowNames()).toEqual(['App bundle from the dev server']));
+    expect(options()[0].querySelector('.oh-overview-hit-field')?.textContent).toBe('Conditions');
+    expect(options()[0].querySelector('.oh-overview-hit-text')?.textContent).toBe('*://cdn.openheaders.io/app.js');
+  });
+
+  it('what a template does not carry is not read: "nothing matches", once the content was read', async () => {
+    renderOverview('collection', 'tcl00001', { templates: HOLDING });
+    fireEvent.change(search(), { target: { value: 'quota-exceeded' } });
+    expect(within(screen.getByTestId('oh-overview-list')).queryAllByRole('option')).toHaveLength(0);
+    expect(screen.queryByText('Nothing here matches')).toBeNull();
+    await waitFor(() => expect(screen.getByText('Nothing here matches')).toBeTruthy());
+    expect(count()).toContain('0 of 5 templates');
   });
 
   it('the bar offers no action: a template is made from a rule, and Variables is the editor’s', () => {

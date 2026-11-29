@@ -263,10 +263,10 @@ export const workbenchChromeSidebar = {
     `${plural(locale, Number(count), { other: '{count} 件中' })} ${shown} 件のルール`,
   'workbench.overview.filter.states': '状態で絞り込む',
   'workbench.overview.filter.types': 'タイプで絞り込む',
-  'workbench.overview.search.placeholderRules': '名前または条件で検索',
+  'workbench.overview.search.placeholderRules': 'ルールを検索',
   'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
     `${plural(locale, Number(count), { other: '{count} 件中' })} ${shown} 件のテンプレート`,
-  'workbench.overview.search.placeholderTemplates': '名前または説明で検索',
+  'workbench.overview.search.placeholderTemplates': 'テンプレートを検索',
   'workbench.overview.state.active': 'アクティブ',
   'workbench.overview.empty.templatesCollection':
     'このコレクションにテンプレートはありません。ルールをテンプレートとして保存すると、このコレクションに並びます。',

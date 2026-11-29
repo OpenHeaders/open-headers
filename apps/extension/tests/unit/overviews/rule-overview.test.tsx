@@ -13,13 +13,17 @@
  *     brings the level back;
  *   - a paused container's rules all read paused;
  *   - the bar's one action is Add Rule, on a container that holds
- *     nothing too.
+ *     nothing too;
+ *   - the search reads what a rule holds too: those rows stand after the
+ *     name hits and say in which field of the editor they matched, a
+ *     password by its field alone; a state narrows them with the name
+ *     hits; "nothing matches" is said once the content was read.
  */
 
-import type { BlockRule, CollectionTree, HeaderRule, Rule } from '@openheaders/core/types';
+import type { AuthRule, BlockRule, CollectionTree, HeaderRule, Rule } from '@openheaders/core/types';
 import { RuleContext, type RuleContextValue } from '@openheaders/ui/context';
 import RuleOverview from '@openheaders/ui/workbench/components/overviews/RuleOverview';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 window.matchMedia = ((query: string) => ({
@@ -307,6 +311,98 @@ describe('RuleOverview — a collection', () => {
 
     fireEvent.keyDown(search(), { key: 'Escape' });
     expect(rowNames()).toEqual(['Chaos', 'Bearer token', 'Tenant header', 'Strip the cookie']);
+  });
+
+  it('reads what a rule holds: those rows stand after the name hits and say where they matched', async () => {
+    renderOverview('collection', 'col00001');
+    fireEvent.change(search(), { target: { value: 'tenant' } });
+    // On the keystroke: the names and the matches.
+    expect(rowNames()).toEqual(['Tenant header']);
+
+    await waitFor(() =>
+      expect(rowNames()).toEqual(['Tenant header', 'Lag on search', 'Bearer token', 'Strip the cookie']),
+    );
+    expect(count()).toContain('4 of 5 rules');
+    const [named, lag, token, cookie] = options();
+    // A rule its name answers for keeps its match, whatever it holds.
+    expect(named.querySelector('.oh-overview-address')?.textContent).toBe('api.openheaders.io');
+    expect(named.querySelector('.oh-overview-hit')).toBeNull();
+
+    expect(token.querySelector('.oh-overview-address')).toBeNull();
+    expect(token.querySelector('.oh-overview-hit-field')?.textContent).toBe('Request Headers');
+    expect(token.querySelector('.oh-overview-hit-text')?.textContent).toBe('X-Tenant: acme');
+    expect(token.querySelector('.oh-overview-hit-text .rules-sidebar-search-hit')?.textContent).toBe('Tenant');
+    // The line keeps the room of its match and of the ellipsis before it: the field's label gives way, never the match.
+    expect(token.querySelector<HTMLElement>('.oh-overview-hit-text')?.style.minWidth).toBe('7ch');
+    // A content row ends as any rule's row does: the folders it lives in, the word for why it does not run.
+    expect(lag.querySelector('.oh-overview-crumb')?.textContent).toBe('Chaos');
+    expect(lag.querySelector('.oh-overview-state')?.textContent).toBe('paused');
+    expect(cookie.querySelector('.oh-overview-state')?.textContent).toBe('off');
+  });
+
+  it('a state narrows the content hits with the name hits', async () => {
+    renderOverview('collection', 'col00001');
+    fireEvent.change(search(), { target: { value: 'acme' } });
+    await waitFor(() =>
+      expect(rowNames()).toEqual(['Lag on search', 'Bearer token', 'Tenant header', 'Strip the cookie']),
+    );
+    fireEvent.click(chip('state-off'));
+    await waitFor(() => expect(rowNames()).toEqual(['Strip the cookie']));
+    fireEvent.click(chip('type-block'));
+    await waitFor(() => expect(screen.getByText('Nothing here matches')).toBeTruthy());
+  });
+
+  it('a hit in a password names the field and never prints what it holds; a press opens the rule', async () => {
+    const proxy: AuthRule = {
+      schemaVersion: 5,
+      uid: 'rulproxy',
+      path: 'rules/staging-col00001/rulproxy',
+      name: 'Proxy sign-in',
+      type: 'auth',
+      enabled: true,
+      published: true,
+      conditions: [{ uid: 'cnd00001', type: 'request-domains', values: ['gateway.openheaders.io'] }],
+      action: { username: '{{env.GATEWAY_USER}}', password: 'live-secret-0451' },
+    };
+    const opened = renderOverview('collection', 'col00001', {
+      rules: [...RULES, proxy],
+      localCollectionTrees: [
+        {
+          ...COLLECTION_TREE,
+          tree: [
+            ...COLLECTION_TREE.tree,
+            {
+              type: 'rule',
+              uid: 'rulproxy',
+              name: 'Proxy sign-in',
+              path: 'rules/staging-col00001/rulproxy',
+              ruleType: 'auth',
+              enabled: true,
+            },
+          ],
+        },
+      ],
+    });
+    fireEvent.change(search(), { target: { value: 'secret-0451' } });
+    await waitFor(() => expect(rowNames()).toEqual(['Proxy sign-in']));
+    const [row] = options();
+    expect(row.querySelector('.oh-overview-hit')?.textContent).toBe('Password');
+    expect(row.textContent).not.toContain('0451');
+    fireEvent.click(row);
+    expect(opened.onSelectRule).toHaveBeenCalledWith('rulproxy');
+
+    fireEvent.change(search(), { target: { value: 'gateway_user' } });
+    await waitFor(() => expect(options()[0]?.querySelector('.oh-overview-hit-field')?.textContent).toBe('Username'));
+    expect(options()[0].querySelector('.oh-overview-hit-text')?.textContent).toBe('{{env.GATEWAY_USER}}');
+  });
+
+  it('says so when nothing matches — once what the rules hold was read too', async () => {
+    renderOverview('collection', 'col00001');
+    fireEvent.change(search(), { target: { value: 'no-rule-says-this' } });
+    expect(within(screen.getByTestId('oh-overview-list')).queryAllByRole('option')).toHaveLength(0);
+    expect(screen.queryByText('Nothing here matches')).toBeNull();
+    await waitFor(() => expect(screen.getByText('Nothing here matches')).toBeTruthy());
+    expect(count()).toContain('0 of 5 rules');
   });
 
   it('a paused collection’s rules all read paused', () => {

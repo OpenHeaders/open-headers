@@ -294,13 +294,13 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.filter.states': 'Nach Status filtern',
   'workbench.overview.filter.types': 'Nach Typ filtern',
-  'workbench.overview.search.placeholderRules': 'Nach Name oder Bedingung suchen',
+  'workbench.overview.search.placeholderRules': 'Regeln durchsuchen',
   'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
     `${shown} von ${plural(locale, Number(count), {
       one: '{count} Vorlage',
       other: '{count} Vorlagen',
     })}`,
-  'workbench.overview.search.placeholderTemplates': 'Nach Name oder Beschreibung suchen',
+  'workbench.overview.search.placeholderTemplates': 'Vorlagen durchsuchen',
   'workbench.overview.state.active': 'aktiv',
   'workbench.overview.empty.templatesCollection':
     'Keine Vorlagen in dieser Sammlung. Speichere eine Regel als Vorlage, um diese Sammlung zu füllen.',

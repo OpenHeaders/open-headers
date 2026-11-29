@@ -325,7 +325,7 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.filter.states': 'Фильтр по состоянию',
   'workbench.overview.filter.types': 'Фильтр по типу',
-  'workbench.overview.search.placeholderRules': 'Поиск по имени или условию',
+  'workbench.overview.search.placeholderRules': 'Поиск правил',
   'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
     `${shown} из ${plural(locale, Number(count), {
       one: '{count} шаблона',
@@ -333,7 +333,7 @@ export const workbenchChromeSidebar = {
       many: '{count} шаблонов',
       other: '{count} шаблонов',
     })}`,
-  'workbench.overview.search.placeholderTemplates': 'Поиск по имени или описанию',
+  'workbench.overview.search.placeholderTemplates': 'Поиск шаблонов',
   'workbench.overview.state.active': 'активно',
   'workbench.overview.empty.templatesCollection':
     'В этой коллекции нет шаблонов. Сохраните правило как шаблон, чтобы заполнить коллекцию.',

@@ -6,8 +6,10 @@
  */
 
 import type { BlockRule, HeaderRule, RedirectRule, Rule, RuleCondition, TreeNode } from '@openheaders/core/types';
+import type { SearchFirstHit } from '@openheaders/ui/shared/search';
 import {
   buildRuleOverviewModel,
+  contentMatches,
   type MatchWords,
   matchingRules,
   type RuleOverviewFacts,
@@ -291,5 +293,55 @@ describe('matchingRules', () => {
     expect(names('', ['block'], ['paused'])).toEqual(['Block the font CDN']);
     expect(names('tenant', ['header'], ['unresolved'])).toEqual(['Tenant header from the environment']);
     expect(names('', ['redirect'], ['off'])).toEqual([]);
+  });
+});
+
+describe('contentMatches', () => {
+  const hit = (docId: string): SearchFirstHit => ({
+    docId,
+    section: 'requestHeaders',
+    text: 'X-Tenant: acme',
+    at: 2,
+    length: 6,
+    cut: false,
+  });
+  const hits = new Map(['rulofff1', 'rulunres', 'rulchaos', 'rultoken', 'rulgone1'].map((uid) => [uid, hit(uid)]));
+  const found = (query: string, types: string[] = [], states: RuleOverviewState[] = []) =>
+    contentMatches(model.rules, query, new Set(types), new Set(states), hits).map((row) =>
+      row.kind === 'hit' ? `${row.rule.name} @ ${row.hit.section}` : row.kind,
+    );
+
+  it('lists the rules found by what they hold in the tree’s order, whatever order the hits came in', () => {
+    expect(found('acme')).toEqual([
+      'Block the font CDN @ requestHeaders',
+      'Bearer token for the staging API @ requestHeaders',
+      'Tenant header from the environment @ requestHeaders',
+      'Strip the tracking cookie @ requestHeaders',
+    ]);
+  });
+
+  it('leaves out a rule its name or its match already answers for: it keeps its match', () => {
+    expect(found('tenant')).toEqual([
+      'Block the font CDN @ requestHeaders',
+      'Bearer token for the staging API @ requestHeaders',
+      'Strip the tracking cookie @ requestHeaders',
+    ]);
+    expect(found('openheaders')).toEqual([]);
+  });
+
+  it('holds a type and a state as the name hits do', () => {
+    expect(found('acme', ['header'])).toEqual([
+      'Bearer token for the staging API @ requestHeaders',
+      'Tenant header from the environment @ requestHeaders',
+      'Strip the tracking cookie @ requestHeaders',
+    ]);
+    expect(found('acme', [], ['paused', 'off'])).toEqual([
+      'Block the font CDN @ requestHeaders',
+      'Strip the tracking cookie @ requestHeaders',
+    ]);
+  });
+
+  it('is nothing while no hit has come', () => {
+    expect(contentMatches(model.rules, 'acme', new Set(), new Set(), new Map())).toEqual([]);
   });
 });

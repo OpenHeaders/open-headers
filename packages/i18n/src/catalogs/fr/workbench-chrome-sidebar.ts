@@ -299,14 +299,14 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.filter.states': 'Filtrer par état',
   'workbench.overview.filter.types': 'Filtrer par type',
-  'workbench.overview.search.placeholderRules': 'Rechercher par nom ou condition',
+  'workbench.overview.search.placeholderRules': 'Rechercher des règles',
   'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
     `${shown} sur ${plural(locale, Number(count), {
       one: '{count} modèle',
       many: '{count} modèles',
       other: '{count} modèles',
     })}`,
-  'workbench.overview.search.placeholderTemplates': 'Rechercher par nom ou description',
+  'workbench.overview.search.placeholderTemplates': 'Rechercher des modèles',
   'workbench.overview.state.active': 'active',
   'workbench.overview.empty.templatesCollection':
     'Aucun modèle dans cette collection. Enregistrez une règle comme modèle pour remplir cette collection.',

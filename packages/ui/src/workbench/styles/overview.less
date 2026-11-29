@@ -244,23 +244,34 @@
   color: var(--ant-color-text-tertiary);
 }
 
-// A second column that says where a request's content matched: the
-// editor tab in the text's own face, then the line in an address's.
+// A second column that says where a request's, a rule's or a
+// template's content matched: the editor's name for the place in the
+// text's own face, then the line in an address's.
 .oh-overview-hit {
   display: flex;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
   font-size: 12px;
 }
 
+// The place's name gives way last, and only to the match: a rule's
+// field can be a long one ("Replacement frame") in a column a split
+// pane leaves a dozen characters.
 .oh-overview-hit-field {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--ant-color-text-secondary);
 }
 
-// An authorization is named, never shown.
+// A credential is named, never shown — by its type or its field, which
+// gives way before the place's name does.
 .oh-overview-hit-name {
+  flex: 0 10000 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -271,8 +282,10 @@
 // The line is parts in a row, so the match is in view at any width:
 // the match keeps its size, the text after it gives way first and
 // whole (cut at its end), the few characters before it only then (cut
-// at their START). The ellipsis before them shows where the line began
-// earlier than what is drawn.
+// at their START), the place's name last — the line keeps the room of
+// its match (the cell sets it, in characters of this face). The
+// ellipsis before the line shows where it began earlier than what is
+// drawn.
 .oh-overview-hit-text {
   display: flex;
   flex: 1 1 0;

@@ -11,9 +11,14 @@
  *
  * A template has no state — nothing in it is on, off, a draft or
  * paused — so the model carries none.
+ *
+ * What a template HOLDS past its description's first line is not in the
+ * model: the search reads it off the UI thread (`use-content-search`)
+ * and the list places what comes back ({@link contentMatches}).
  */
 
 import type { RuleType, TemplateNode, TreeNode } from '@openheaders/core/types';
+import type { SearchFirstHit } from '@openheaders/ui/shared/search';
 
 export interface OverviewTemplate {
   uid: string;
@@ -38,7 +43,9 @@ export interface OverviewTemplateFolder {
 
 export type TemplateOverviewRow =
   | { kind: 'folder'; folder: OverviewTemplateFolder }
-  | { kind: 'template'; template: OverviewTemplate };
+  | { kind: 'template'; template: OverviewTemplate }
+  /** A template the search found by what it holds, with where. */
+  | { kind: 'hit'; template: OverviewTemplate; hit: SearchFirstHit };
 
 export interface TemplateOverviewModel {
   /** The container's own level, in the tree's order. */
@@ -133,6 +140,31 @@ export function matchingTemplates(
     if (types.size > 0 && !types.has(template.ruleType)) continue;
     if (needle !== '' && !template.haystack.includes(needle)) continue;
     out.push(template);
+  }
+  return out;
+}
+
+/**
+ * The templates a search found by what they hold alone, in the tree's
+ * order — the rows that stand after {@link matchingTemplates}'. A
+ * template its name or its description's first line already answers for
+ * is not among them: it keeps its description.
+ */
+export function contentMatches(
+  templates: readonly OverviewTemplate[],
+  query: string,
+  types: ReadonlySet<RuleType>,
+  hits: ReadonlyMap<string, SearchFirstHit>,
+): TemplateOverviewRow[] {
+  const out: TemplateOverviewRow[] = [];
+  if (hits.size === 0) return out;
+  const needle = query.trim().toLowerCase();
+  for (const template of templates) {
+    const hit = hits.get(template.uid);
+    if (hit === undefined) continue;
+    if (types.size > 0 && !types.has(template.ruleType)) continue;
+    if (template.haystack.includes(needle)) continue;
+    out.push({ kind: 'hit', template, hit });
   }
   return out;
 }

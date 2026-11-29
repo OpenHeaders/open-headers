@@ -313,14 +313,14 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.filter.states': 'Filtrează după stare',
   'workbench.overview.filter.types': 'Filtrează după tip',
-  'workbench.overview.search.placeholderRules': 'Caută după nume sau condiție',
+  'workbench.overview.search.placeholderRules': 'Caută reguli',
   'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
     `${shown} din ${plural(locale, Number(count), {
       one: '{count} șablon',
       few: '{count} șabloane',
       other: '{count} de șabloane',
     })}`,
-  'workbench.overview.search.placeholderTemplates': 'Caută după nume sau descriere',
+  'workbench.overview.search.placeholderTemplates': 'Caută șabloane',
   'workbench.overview.state.active': 'activă',
   'workbench.overview.empty.templatesCollection':
     'Niciun șablon în această colecție. Salvați o regulă ca șablon pentru a popula această colecție.',

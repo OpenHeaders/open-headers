@@ -5,8 +5,10 @@
  */
 
 import type { RuleType, TreeNode } from '@openheaders/core/types';
+import type { SearchFirstHit } from '@openheaders/ui/shared/search';
 import {
   buildTemplateOverviewModel,
+  contentMatches,
   matchingTemplates,
   type TemplateOverviewFacts,
 } from '@openheaders/ui/workbench/components/overviews/template-overview-model';
@@ -141,5 +143,45 @@ describe('matchingTemplates', () => {
     expect(names('trace', ['header'])).toEqual(['Trace header']);
     expect(names('trace', ['response'])).toEqual([]);
     expect(names('')).toHaveLength(6);
+  });
+});
+
+describe('contentMatches', () => {
+  const { templates } = buildTemplateOverviewModel(TREE, FACTS);
+  const hit = (docId: string, section: string): SearchFirstHit => ({
+    docId,
+    section,
+    text: 'Used by the onboarding walkthrough.',
+    at: 12,
+    length: 10,
+    cut: false,
+  });
+  const hits = new Map([
+    ['tpltrace', hit('tpltrace', 'requestHeaders')],
+    ['tplaccts', hit('tplaccts', 'description')],
+    ['tplrefnd', hit('tplrefnd', 'responseBody')],
+    ['tplgone1', hit('tplgone1', 'conditions')],
+  ]);
+  const found = (query: string, types: RuleType[] = []): string[] =>
+    contentMatches(templates, query, new Set(types), hits).map((row) =>
+      row.kind === 'hit' ? `${row.template.name} @ ${row.hit.section}` : row.kind,
+    );
+
+  it('lists the templates found by what they hold in the tree’s order, whatever order the hits came in', () => {
+    expect(found('onboarding')).toEqual([
+      'A refund in flight @ responseBody',
+      'Accounts, two tenants @ description',
+      'Trace header @ requestHeaders',
+    ]);
+  });
+
+  it('leaves out a template its name or its first line already answers for: it keeps its description', () => {
+    expect(found('tenants')).toEqual(['A refund in flight @ responseBody', 'Trace header @ requestHeaders']);
+    expect(found('refund')).toEqual(['Accounts, two tenants @ description', 'Trace header @ requestHeaders']);
+  });
+
+  it('holds a type as the name hits do, and is nothing while no hit has come', () => {
+    expect(found('onboarding', ['header'])).toEqual(['Trace header @ requestHeaders']);
+    expect(contentMatches(templates, 'onboarding', new Set(), new Map())).toEqual([]);
   });
 });

@@ -13,14 +13,22 @@
  * made from a rule ("Save as template") and nowhere else, so the bar
  * offers no Add.
  *
+ * The search answers twice, as the other families' does. A name or a
+ * description's first line answers on the keystroke, from the model.
+ * What a template HOLDS — the rest of its description, the actions and
+ * the conditions it carries — is read off the UI thread
+ * (`use-content-search`) and its hits stand after the name hits, each
+ * saying where it matched in its second column.
+ *
  * The list's parts are the other families' (`overview-parts`): a head
  * that stays over one scroll box that mounts the rows in view alone.
  */
 
 import { FileTextOutlined, FolderOutlined, RightOutlined } from '@ant-design/icons';
-import type { RuleType } from '@openheaders/core/types';
+import type { RuleCondition, RuleType, Template } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
+import type { SearchDocInput, SearchFirstHit } from '@openheaders/ui/shared/search';
 import { findFolderByUid } from '@openheaders/ui/shared/variables';
 import type React from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
@@ -32,11 +40,23 @@ import {
   OverviewChip,
   OverviewCount,
   OverviewEmpty,
+  OverviewHit,
   OverviewList,
   OverviewSearch,
   useOverviewRows,
 } from './overview-parts';
-import { buildTemplateOverviewModel, matchingTemplates, type TemplateOverviewRow } from './template-overview-model';
+import { ruleMatchText } from './rule-overview-model';
+import { isWithheldRuleField } from './rule-search-docs';
+import {
+  buildTemplateOverviewModel,
+  contentMatches,
+  matchingTemplates,
+  type TemplateOverviewRow,
+} from './template-overview-model';
+import { TEMPLATE_SEARCH_SOURCE, type TemplateSearchDoc, templateDocInputs } from './template-search-docs';
+import { templateFieldLabelKey } from './template-search-labels';
+import { useContentSearch } from './use-content-search';
+import { useMatchWords } from './use-match-words';
 
 export interface TemplateOverviewProps {
   kind: 'collection' | 'folder';
@@ -47,6 +67,25 @@ export interface TemplateOverviewProps {
 }
 
 const TYPE_ORDER: readonly RuleType[] = ALL_RULE_TYPES.map((each) => each.key);
+
+interface HitProps {
+  hit: SearchFirstHit;
+  ruleType: RuleType;
+  query: string;
+}
+
+/**
+ * Where a template says the query: its description, its conditions or
+ * the field of the actions it carries, then the line (`OverviewHit`). A
+ * password is named, never printed in a list.
+ */
+const Hit: React.FC<HitProps> = ({ hit, ruleType, query }) => {
+  const t = useT();
+  const fieldKey = templateFieldLabelKey(ruleType, hit.section);
+  const field = fieldKey === null ? null : t(fieldKey);
+  if (isWithheldRuleField(hit.section)) return <OverviewHit field={field} hit={hit} query={query} named="" />;
+  return <OverviewHit field={field} hit={hit} query={query} />;
+};
 
 interface RowProps {
   index: number;
@@ -93,7 +132,11 @@ const Row = memo(function Row({ index, row, query, located, onCursor, folderMeta
     >
       <span className="oh-overview-mark">{renderTwoToneIcon(template.icon) || <FileTextOutlined />}</span>
       <span className="oh-overview-name">{highlightLabel(template.name, query)}</span>
-      <span className="oh-overview-note">{highlightLabel(template.description, query)}</span>
+      {row.kind === 'hit' ? (
+        <Hit hit={row.hit} ruleType={template.ruleType} query={query} />
+      ) : (
+        <span className="oh-overview-note">{highlightLabel(template.description, query)}</span>
+      )}
       <span className="oh-overview-meta">
         {located && template.folders.length > 0 ? (
           <>
@@ -123,10 +166,10 @@ const TemplateOverview: React.FC<TemplateOverviewProps> = ({ kind, uid, onSelect
     return found === null ? null : { nodes: found.folder.children, description: null };
   }, [kind, uid, templateCollectionTrees]);
 
-  // What each template's author wrote about it, by uid — the tree carries a template's name, type and icon alone.
-  const descriptions = useMemo(() => {
-    const byUid = new Map<string, string>();
-    for (const each of templates) byUid.set(each.uid, each.description);
+  // A template by its uid — the tree carries a template's name, type and icon alone.
+  const templatesByUid = useMemo(() => {
+    const byUid = new Map<string, Template>();
+    for (const each of templates) byUid.set(each.uid, each);
     return byUid;
   }, [templates]);
 
@@ -135,23 +178,39 @@ const TemplateOverview: React.FC<TemplateOverviewProps> = ({ kind, uid, onSelect
       container === null
         ? null
         : buildTemplateOverviewModel(container.nodes, {
-            descriptionOf: (each) => descriptions.get(each) ?? '',
+            descriptionOf: (each) => templatesByUid.get(each)?.description ?? '',
             typeOrder: TYPE_ORDER,
           }),
-    [container, descriptions],
+    [container, templatesByUid],
   );
 
   const [query, setQuery] = useState('');
   const [types, setTypes] = useState<ReadonlySet<RuleType>>(NO_TYPES);
   const narrowed = query.trim() !== '' || types.size > 0;
 
+  // What each template holds, as documents — built when a content search first asks, once per change of the data.
+  const matchWords = useMatchWords();
+  const contentDocs = useMemo(() => {
+    let built: readonly SearchDocInput<TemplateSearchDoc>[] | null = null;
+    const matchOf = (conditions: readonly RuleCondition[]): string => ruleMatchText(conditions, matchWords);
+    return (): readonly SearchDocInput<TemplateSearchDoc>[] => {
+      built ??= templateDocInputs(model === null ? [] : model.templates, (each) => templatesByUid.get(each), matchOf);
+      return built;
+    };
+  }, [model, templatesByUid, matchWords]);
+  const content = useContentSearch(query, TEMPLATE_SEARCH_SOURCE, contentDocs);
+
+  // Name and description hits first, content hits after them — each in the tree's order, so a hit that arrives adds
+  // its row under the rows already shown.
   const rows = useMemo((): readonly TemplateOverviewRow[] => {
     if (model === null) return [];
     if (!narrowed) return model.level;
-    return matchingTemplates(model.templates, query, types).map(
+    const named = matchingTemplates(model.templates, query, types).map(
       (template): TemplateOverviewRow => ({ kind: 'template', template }),
     );
-  }, [model, narrowed, query, types]);
+    const held = contentMatches(model.templates, query, types, content.hits);
+    return held.length === 0 ? named : [...named, ...held];
+  }, [model, narrowed, query, types, content.hits]);
 
   const open = useCallback(
     (index: number): void => {
@@ -230,7 +289,11 @@ const TemplateOverview: React.FC<TemplateOverviewProps> = ({ kind, uid, onSelect
           ) : null}
           <OverviewCount
             shownOf={
-              narrowed ? t('workbench.overview.filter.shownOfTemplates', { shown: rows.length, count: total }) : null
+              narrowed
+                ? `${t('workbench.overview.filter.shownOfTemplates', { shown: rows.length, count: total })}${
+                    content.slow ? ` ${t('workbench.overview.filter.readingSuffix')}` : ''
+                  }`
+                : null
             }
             onClear={clear}
           >
@@ -269,7 +332,7 @@ const TemplateOverview: React.FC<TemplateOverviewProps> = ({ kind, uid, onSelect
           </fieldset>
         ) : null}
       </div>
-      <OverviewList rows={overviewRows} count={rows.length} located={narrowed}>
+      <OverviewList rows={overviewRows} count={rows.length} located={narrowed} reading={content.reading}>
         {(index) => {
           const row = rows[index];
           const folderMeta =

@@ -279,13 +279,13 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.filter.states': 'Filter by status',
   'workbench.overview.filter.types': 'Filter by type',
-  'workbench.overview.search.placeholderRules': 'Search by name or match',
+  'workbench.overview.search.placeholderRules': 'Search rules',
   'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
     `${shown} of ${plural(locale, Number(count), {
       one: '{count} template',
       other: '{count} templates',
     })}`,
-  'workbench.overview.search.placeholderTemplates': 'Search by name or description',
+  'workbench.overview.search.placeholderTemplates': 'Search templates',
   'workbench.overview.state.active': 'active',
   'workbench.overview.empty.templatesCollection':
     'No templates in this collection. Save a rule as a template to populate this collection.',

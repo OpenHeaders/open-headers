@@ -3,7 +3,8 @@
  * the request family's ({@link RequestOverview}), the rule family's
  * ({@link RuleOverview}) and the template family's
  * ({@link TemplateOverview}): the windowed listbox with its keyboard, the
- * search field, the chips, the count with its Clear, the empty state.
+ * search field, the chips, the count with its Clear, the empty state,
+ * and the cell that says where an entity's content matched.
  *
  * What a row shows, the model behind it and what the head offers stay
  * with each family.
@@ -11,10 +12,12 @@
 
 import { SearchOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import type { SearchFirstHit } from '@openheaders/ui/shared/search';
 import { type FixedRowWindowApi, useFixedRowWindow } from '@openheaders/ui/shared/virtual-window';
 import { Button, Empty, Input } from 'antd';
 import type React from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { highlightLabel } from '../sidebar/search-highlight';
 
 /** One row's height — the window's and the stylesheet's (`.oh-overview-row`). */
 export const OVERVIEW_ROW_PX = 32;
@@ -193,6 +196,59 @@ export const OverviewList: React.FC<OverviewListProps> = ({ rows, count, located
         </div>
       )}
     </div>
+  );
+};
+
+interface OverviewHitProps {
+  /** The editor's own name for the place the text lives in; null where it has none. */
+  field: string | null;
+  hit: SearchFirstHit;
+  /** What the search lights in the text after the match. */
+  query: string;
+  /** Given where the found text is not a list's to print — a credential: what stands in its place. */
+  named?: string;
+}
+
+/** How much of its line a hit shows before the match: enough to place it, little enough to leave the match the room. */
+const HIT_LEAD_CHARS = 12;
+
+/**
+ * A row's second column where the search found the entity by what it
+ * HOLDS: the editor's name for the place, then the line — a few
+ * characters before the match, the match, what follows. What follows
+ * gives way first (the stylesheet's), a split pane drops the lead
+ * altogether, and the place's name gives way last: the line keeps the
+ * room of its match and of the ellipsis that stands wherever the line
+ * began before what is shown, so the match is in view at any width. A
+ * credential is named, never printed.
+ */
+export const OverviewHit: React.FC<OverviewHitProps> = ({ field, hit, query, named }) => {
+  const place = field === null ? null : <span className="oh-overview-hit-field">{field}</span>;
+  if (named !== undefined) {
+    return (
+      <span className="oh-overview-hit">
+        {place}
+        <span className="oh-overview-hit-name">{named}</span>
+      </span>
+    );
+  }
+  const before = hit.cut ? hit.text.slice(0, hit.at) : hit.text.slice(0, hit.at).trimStart();
+  const elided = hit.cut || before.length > HIT_LEAD_CHARS;
+  const end = hit.at + hit.length;
+  return (
+    <span className="oh-overview-hit">
+      {place}
+      <span className="oh-overview-hit-text" style={{ minWidth: `${hit.length + 1}ch` }}>
+        {before === '' ? null : (
+          <>
+            <span className={elided ? 'oh-overview-hit-cut is-cut' : 'oh-overview-hit-cut'} aria-hidden />
+            <span className="oh-overview-hit-before">{elided ? before.slice(-HIT_LEAD_CHARS) : before}</span>
+          </>
+        )}
+        <span className="rules-sidebar-search-hit">{hit.text.slice(hit.at, end)}</span>
+        <span className="oh-overview-hit-after">{highlightLabel(hit.text.slice(end), query)}</span>
+      </span>
+    </span>
   );
 };
 

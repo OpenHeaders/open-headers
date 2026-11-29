@@ -42,6 +42,7 @@ import {
   OverviewChip,
   OverviewCount,
   OverviewEmpty,
+  OverviewHit,
   OverviewList,
   OverviewSearch,
   useOverviewRows,
@@ -112,50 +113,19 @@ interface HitProps {
   query: string;
 }
 
-/** How much of its line a hit shows before the match: enough to place it, little enough to leave the match the room. */
-const HIT_LEAD_CHARS = 12;
-
 /**
- * Where a request's content says the query: the editor tab, then the
- * line — a few characters before the match, the match, what follows.
- * What follows gives way first (the stylesheet's), and a split pane
- * drops the lead altogether, so the match is in view at any width; an
- * ellipsis stands wherever the line began before what is shown. An
- * authorization is named by its type; its value is never printed in a
- * list.
+ * Where a request's content says the query: the editor tab its text
+ * lives under, then its line (`OverviewHit`). An authorization is named
+ * by its type; its value is never printed in a list.
  */
 const Hit: React.FC<HitProps> = ({ hit, type, query }) => {
   const t = useT();
   const { tab, authType } = requestSearchSection(hit.section);
   const tabKey = searchTabLabelKey(type, tab);
-  const field = tabKey === null ? null : <span className="oh-overview-hit-field">{t(tabKey)}</span>;
-  if (authType !== null) {
-    const authKey = searchAuthLabelKey(authType);
-    return (
-      <span className="oh-overview-hit">
-        {field}
-        <span className="oh-overview-hit-name">{authKey === null ? '' : t(authKey)}</span>
-      </span>
-    );
-  }
-  const before = hit.cut ? hit.text.slice(0, hit.at) : hit.text.slice(0, hit.at).trimStart();
-  const elided = hit.cut || before.length > HIT_LEAD_CHARS;
-  const end = hit.at + hit.length;
-  return (
-    <span className="oh-overview-hit">
-      {field}
-      <span className="oh-overview-hit-text">
-        {before === '' ? null : (
-          <>
-            <span className={elided ? 'oh-overview-hit-cut is-cut' : 'oh-overview-hit-cut'} aria-hidden />
-            <span className="oh-overview-hit-before">{elided ? before.slice(-HIT_LEAD_CHARS) : before}</span>
-          </>
-        )}
-        <span className="rules-sidebar-search-hit">{hit.text.slice(hit.at, end)}</span>
-        <span className="oh-overview-hit-after">{highlightLabel(hit.text.slice(end), query)}</span>
-      </span>
-    </span>
-  );
+  const field = tabKey === null ? null : t(tabKey);
+  if (authType === null) return <OverviewHit field={field} hit={hit} query={query} />;
+  const authKey = searchAuthLabelKey(authType);
+  return <OverviewHit field={field} hit={hit} query={query} named={authKey === null ? '' : t(authKey)} />;
 };
 
 interface RowProps {

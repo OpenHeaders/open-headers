@@ -13,10 +13,15 @@
  * it: paused from a container above it, then draft (not saved to live,
  * or missing what it needs to run), unresolved (a variable it names
  * resolves to nothing), off — and active when none of them holds.
+ *
+ * What a rule HOLDS — its action — is not in the model: the search reads
+ * it off the UI thread (`use-content-search`) and the list places what
+ * comes back ({@link contentMatches}).
  */
 
 import type { ConditionType, Rule, RuleCondition, RuleNode, TreeNode } from '@openheaders/core/types';
 import { getActionDetail, isRuleComplete, isRuleDraft } from '@openheaders/core/utils';
+import type { SearchFirstHit } from '@openheaders/ui/shared/search';
 
 export type RuleOverviewState = 'active' | 'paused' | 'draft' | 'unresolved' | 'off';
 
@@ -47,7 +52,11 @@ export interface OverviewRuleFolder {
   paused: boolean;
 }
 
-export type RuleOverviewRow = { kind: 'folder'; folder: OverviewRuleFolder } | { kind: 'rule'; rule: OverviewRule };
+export type RuleOverviewRow =
+  | { kind: 'folder'; folder: OverviewRuleFolder }
+  | { kind: 'rule'; rule: OverviewRule }
+  /** A rule the search found by what it holds, with where. */
+  | { kind: 'hit'; rule: OverviewRule; hit: SearchFirstHit };
 
 export interface RuleOverviewModel {
   /** The container's own level, in the tree's order. */
@@ -232,6 +241,32 @@ export function matchingRules(
     if (states.size > 0 && !states.has(rule.state)) continue;
     if (needle !== '' && !rule.haystack.includes(needle)) continue;
     out.push(rule);
+  }
+  return out;
+}
+
+/**
+ * The rules a search found by what they hold alone, in the tree's order
+ * — the rows that stand after {@link matchingRules}'. A rule its name or
+ * its match already answers for is not among them: it keeps its match.
+ */
+export function contentMatches(
+  rules: readonly OverviewRule[],
+  query: string,
+  types: ReadonlySet<string>,
+  states: ReadonlySet<RuleOverviewState>,
+  hits: ReadonlyMap<string, SearchFirstHit>,
+): RuleOverviewRow[] {
+  const out: RuleOverviewRow[] = [];
+  if (hits.size === 0) return out;
+  const needle = query.trim().toLowerCase();
+  for (const rule of rules) {
+    const hit = hits.get(rule.uid);
+    if (hit === undefined) continue;
+    if (types.size > 0 && !types.has(rule.ruleType)) continue;
+    if (states.size > 0 && !states.has(rule.state)) continue;
+    if (rule.haystack.includes(needle)) continue;
+    out.push({ kind: 'hit', rule, hit });
   }
   return out;
 }

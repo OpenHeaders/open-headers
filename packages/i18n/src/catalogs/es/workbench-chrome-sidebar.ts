@@ -303,14 +303,14 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.filter.states': 'Filtrar por estado',
   'workbench.overview.filter.types': 'Filtrar por tipo',
-  'workbench.overview.search.placeholderRules': 'Buscar por nombre o condición',
+  'workbench.overview.search.placeholderRules': 'Buscar reglas',
   'workbench.overview.filter.shownOfTemplates': ({ shown, count }, locale) =>
     `${shown} de ${plural(locale, Number(count), {
       one: '{count} plantilla',
       many: '{count} plantillas',
       other: '{count} plantillas',
     })}`,
-  'workbench.overview.search.placeholderTemplates': 'Buscar por nombre o descripción',
+  'workbench.overview.search.placeholderTemplates': 'Buscar plantillas',
   'workbench.overview.state.active': 'activa',
   'workbench.overview.empty.templatesCollection':
     'No hay plantillas en esta colección. Guarda una regla como plantilla para llenar esta colección.',
