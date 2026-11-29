@@ -216,6 +216,8 @@ export const workbenchSettingsPanes = {
     "Aucun espace de travail n'est encore partagé avec vous.",
   'workbench.settings.backendPane.signInRow.landed.none.detail': 'Un administrateur les accorde.',
   'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Connecté en tant que {person}.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAgainAs': 'De nouveau connecté en tant que {person}.',
+  'workbench.settings.backendPane.signInRow.landed.notYou': "Ce n'est pas vous ?",
   'workbench.settings.backendPane.signInRow.landed.dismiss': 'Ignorer',
   'workbench.settings.backendPane.signInRow.check.silent.title': "Rien n'a répondu sur {host}.",
   'workbench.settings.backendPane.signInRow.check.silent.detail':
@@ -262,6 +264,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.desktop.codeLabel':
     "Code d'appairage — depuis l'application de bureau : Sauvegarde et synchronisation › Vos appareils › Appairer un appareil",
   'workbench.settings.backendPane.signInRow.desktop.toast.connected': "Connecté à l'application de bureau.",
+  'workbench.settings.backendPane.signInRow.repair.signInNeeded': 'Connexion requise',
+  'workbench.settings.backendPane.signInRow.repair.pairingNeeded': 'Appairage requis',
+  'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Se reconnecter',
+  'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Réappairer',
+  'workbench.settings.backendPane.signInRow.repair.checking': 'Vérification…',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Connecté à ${String(place)}. {count} espace de travail synchronisé.`,
@@ -270,6 +277,7 @@ export const workbenchSettingsPanes = {
     }),
   'workbench.settings.backendPane.signInRow.toast.connectedNone':
     "Connecté à {place}. Aucun espace de travail n'est encore partagé avec vous.",
+  'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'De nouveau connecté à {place}.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Connexion à {label}…',

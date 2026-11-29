@@ -9,6 +9,11 @@
  * the desktop app's, which has none — the hand-off is already out when
  * it opens, and its fallback offers the code where that did not pair.
  *
+ * A row that repairs a listed connection is drawn in that row's place,
+ * under its own name and address, and has no field either: it reads
+ * "Checking…" while its address is asked and the sign-in started, then
+ * the wait, or the state word with the primary and the strip.
+ *
  * Esc in a field of the row ends the row and goes no further: Settings
  * closes on Esc, and must not close on this one.
  */
@@ -38,6 +43,8 @@ import {
   type RowInProgress,
   recheckRow,
   reopenRowSignInPage,
+  repairedRecord,
+  type ServerAddressCheck,
   type ServerRowInProgress,
   setRowText,
   submitRow,
@@ -59,6 +66,8 @@ const LINK_STYLE: React.CSSProperties = { flex: 'none', fontSize: 12 };
 const LINKS_STYLE: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: 8 };
 
 type AddressRow = Exclude<ServerRowInProgress, { phase: 'waiting' | 'syncing' }>;
+/** A listed server's row between its tries — every phase of it has the record, and none is typed. */
+type ListedServerRow = Exclude<AddressRow, { phase: 'typing' }>;
 type LeadState = 'idle' | 'busy' | 'warning';
 
 export interface BackendDraftRowProps {
@@ -76,6 +85,9 @@ export const BackendDraftRow: React.FC<BackendDraftRowProps> = (props) => {
   const { token } = theme.useToken();
   const { row, host } = props;
   const rootRef = useRef<HTMLDivElement>(null);
+  const forRecord = repairedRecord(row);
+  // A repaired row keeps the name its listed row reads as.
+  const listedName = forRecord === null ? undefined : (props.placeOf(forRecord) ?? undefined);
 
   // Whole in view when it opens and whenever it grows — the person never hunts for it.
   useEffect(() => {
@@ -111,11 +123,13 @@ export const BackendDraftRow: React.FC<BackendDraftRowProps> = (props) => {
       }}
     >
       {row.kind === 'desktop-app' ? (
-        <DesktopAppRow row={row} host={host} />
+        <DesktopAppRow row={row} host={host} name={listedName} />
       ) : row.phase === 'waiting' ? (
-        <WaitingRow row={row} host={host} />
+        <WaitingRow row={row} host={host} name={listedName} />
       ) : row.phase === 'syncing' ? (
-        <SyncingRow row={row} host={host} />
+        <SyncingRow row={row} host={host} name={listedName} />
+      ) : row.phase !== 'typing' && row.forRecord !== null ? (
+        <ListedServerFields {...props} row={row} name={listedName} />
       ) : (
         <AddressFields {...props} row={row} />
       )}
@@ -156,17 +170,19 @@ const Glyph: React.FC<{ host: Host; url: string | null }> = ({ host, url }) => (
 
 /**
  * The row once it is settled where it connects: the place as its name —
- * a server's host, the desktop app as the list names it — what is
- * happening, and the address read back.
+ * a server's host, the desktop app as the list names it, or the name a
+ * listed row being repaired already reads as — what is happening, and
+ * the address read back.
  */
 const NamedLine: React.FC<{
   host: Host;
   kind: ProvidingBackendKind;
   url: string;
+  name?: string;
   lead: LeadState;
   state: string;
   children?: ReactNode;
-}> = ({ host, kind, url, lead, state, children }) => {
+}> = ({ host, kind, url, name, lead, state, children }) => {
   const { token } = theme.useToken();
   const t = useT();
   return (
@@ -185,7 +201,8 @@ const NamedLine: React.FC<{
               ...ELLIPSIS,
             }}
           >
-            {kind === 'server' ? urlHost(url) : t('workbench.settings.backendPane.connections.place.desktopApp')}
+            {name ??
+              (kind === 'server' ? urlHost(url) : t('workbench.settings.backendPane.connections.place.desktopApp'))}
           </span>
           <span role="status" style={{ minWidth: 0, fontSize: 11, color: token.colorTextSecondary, ...ELLIPSIS }}>
             {state}
@@ -200,10 +217,11 @@ const NamedLine: React.FC<{
   );
 };
 
-const WaitingRow: React.FC<{ row: Extract<ServerRowInProgress, { phase: 'waiting' }>; host: Host }> = ({
-  row,
-  host,
-}) => {
+const WaitingRow: React.FC<{
+  row: Extract<ServerRowInProgress, { phase: 'waiting' }>;
+  host: Host;
+  name?: string;
+}> = ({ row, host, name }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { grant } = row;
@@ -213,6 +231,7 @@ const WaitingRow: React.FC<{ row: Extract<ServerRowInProgress, { phase: 'waiting
         host={host}
         kind="server"
         url={row.check.url}
+        name={name}
         lead="busy"
         state={t(
           grant.kind === 'device'
@@ -267,16 +286,18 @@ const WaitingRow: React.FC<{ row: Extract<ServerRowInProgress, { phase: 'waiting
   );
 };
 
-const SyncingRow: React.FC<{ row: Extract<ServerRowInProgress, { phase: 'syncing' }>; host: Host }> = ({
-  row,
-  host,
-}) => {
+const SyncingRow: React.FC<{
+  row: Extract<ServerRowInProgress, { phase: 'syncing' }>;
+  host: Host;
+  name?: string;
+}> = ({ row, host, name }) => {
   const t = useT();
   return (
     <NamedLine
       host={host}
       kind="server"
       url={row.check.url}
+      name={name}
       lead="busy"
       state={
         row.person === null
@@ -390,16 +411,23 @@ function pairPrimary(busy: boolean, entry: CredentialEntry): Primary {
   return entry.ready ? { label, state: 'on', run: entry.submit } : { label, state: 'off' };
 }
 
-/** The one primary the row offers, by what the address answered and what is in hand. */
+/**
+ * The one primary the row offers, by what the address answered and what
+ * is in hand. A listed row being repaired signs in "again", and asks its
+ * address again on every answer that is not its server.
+ */
 function primaryOf(row: AddressRow, entry: CredentialEntry | null): Primary {
-  const signIn: MessageKey = 'workbench.settings.backendPane.signInRow.signIn';
+  const listed = repairedRecord(row) !== null;
+  const signIn: MessageKey = listed
+    ? 'workbench.settings.backendPane.signInRow.repair.signInAgain'
+    : 'workbench.settings.backendPane.signInRow.signIn';
   if (row.phase === 'typing') return { label: signIn, state: 'off' };
   if (row.phase === 'checking') return { label: signIn, state: row.queued ? 'loading' : 'off' };
   if (row.phase === 'starting') return { label: signIn, state: 'loading' };
   const { kind } = row.check;
   if (kind !== 'server') {
     const unfound = kind === 'silent' || kind === 'other' || kind === 'refused' || kind === 'throttled';
-    return unfound ? { label: TRY_AGAIN, state: 'on', run: recheckRow } : { label: signIn, state: 'off' };
+    return listed || unfound ? { label: TRY_AGAIN, state: 'on', run: submitRow } : { label: signIn, state: 'off' };
   }
   if (row.signedIn) {
     return { label: 'workbench.settings.backendPane.signInRow.connectAgain', state: 'on', run: submitRow };
@@ -407,6 +435,57 @@ function primaryOf(row: AddressRow, entry: CredentialEntry | null): Primary {
   if (entry !== null) return pairPrimary(row.pairing, entry);
   return { label: row.ending === null ? signIn : TRY_AGAIN, state: 'on', run: submitRow };
 }
+
+/** What an answered server's row offers beside its page sign-in: the code or the token. */
+interface ServerCredential {
+  readonly entry: CredentialEntry;
+  /** The panel is open — the row's primary pairs — with the server it pairs at. */
+  readonly panel: {
+    readonly server: ServerAddressCheck;
+    readonly busy: boolean;
+    readonly refusal: CredentialRefusal | null;
+  } | null;
+  /** The panel is shut, and a link opens it. */
+  readonly offered: boolean;
+}
+
+function useServerCredential(row: AddressRow): ServerCredential {
+  const answered = row.phase === 'answered' ? row : null;
+  const server = answered?.check.kind === 'server' ? answered.check : null;
+  const refusal = answered?.credentialRefusal ?? null;
+  const entry = useCredentialEntry(refusal, { open: refusal !== null, takesFocus: false });
+  if (answered === null || server === null || answered.signedIn) return { entry, panel: null, offered: false };
+  if (server.method.kind !== 'code' && !entry.open) return { entry, panel: null, offered: true };
+  return { entry, panel: { server, busy: answered.pairing, refusal }, offered: false };
+}
+
+const ServerCredentialBlock: React.FC<{ credential: ServerCredential }> = ({ credential }) => {
+  const t = useT();
+  const { entry, panel } = credential;
+  if (panel !== null) {
+    return (
+      <CredentialPanel
+        entry={entry}
+        busy={panel.busy}
+        refusal={panel.refusal}
+        placeName={urlHost(panel.server.url)}
+        back={
+          panel.server.method.kind === 'code'
+            ? null
+            : { label: t('workbench.settings.backendPane.signInRow.credential.usePage'), run: entry.hide }
+        }
+      />
+    );
+  }
+  if (!credential.offered) return null;
+  return (
+    <div style={LINKS_STYLE}>
+      <Typography.Link style={LINK_STYLE} onClick={entry.show}>
+        {t('workbench.settings.backendPane.signInRow.credential.offer')}
+      </Typography.Link>
+    </div>
+  );
+};
 
 const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
   row,
@@ -416,16 +495,12 @@ const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
   onConnectDesktopApp,
 }) => {
   const t = useT();
-  const answered = row.phase === 'answered' ? row : null;
-  const server = answered?.check.kind === 'server' ? answered.check : null;
-  const refusal = answered?.credentialRefusal ?? null;
-  const entry = useCredentialEntry(refusal, { open: refusal !== null, takesFocus: false });
+  const credential = useServerCredential(row);
+  const { entry } = credential;
+  const check = row.phase === 'answered' ? row.check : null;
+  const primary = primaryOf(row, credential.panel === null ? null : entry);
 
-  const credentialWanted = answered !== null && server !== null && !answered.signedIn;
-  const showPanel = credentialWanted && (server.method.kind === 'code' || entry.open);
-  const primary = primaryOf(row, showPanel ? entry : null);
-
-  const awaitsAdministrator = answered?.check.kind === 'unclaimed';
+  const awaitsAdministrator = check?.kind === 'unclaimed';
   useEffect(() => {
     if (!awaitsAdministrator) return;
     window.addEventListener('focus', recheckRow);
@@ -445,7 +520,7 @@ const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
     <>
       <div style={MAIN_STYLE}>
         <Lead state="idle" />
-        <Glyph host={host} url={server?.url ?? null} />
+        <Glyph host={host} url={check?.kind === 'server' ? check.url : null} />
         <Input
           size="middle"
           autoFocus
@@ -469,41 +544,80 @@ const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
           onShowRow={onShowRow}
           onConnectDesktopApp={onConnectDesktopApp}
         />
-        {showPanel ? (
-          <CredentialPanel
-            entry={entry}
-            busy={answered.pairing}
-            refusal={refusal}
-            placeName={urlHost(server.url)}
-            back={
-              server.method.kind === 'code'
-                ? null
-                : { label: t('workbench.settings.backendPane.signInRow.credential.usePage'), run: entry.hide }
-            }
-          />
-        ) : (
-          credentialWanted && (
-            <div style={LINKS_STYLE}>
-              <Typography.Link style={LINK_STYLE} onClick={entry.show}>
-                {t('workbench.settings.backendPane.signInRow.credential.offer')}
-              </Typography.Link>
-            </div>
-          )
-        )}
+        <ServerCredentialBlock credential={credential} />
+      </RowStrip>
+    </>
+  );
+};
+
+/**
+ * A listed server's row being signed in to again. Its address is the
+ * record's, so there is no field: one line while that address is asked
+ * and the sign-in started, then the state word with the primary and the
+ * ✕, over what the address answered and how a try ended.
+ */
+const ListedServerFields: React.FC<BackendDraftRowProps & { row: ListedServerRow; name?: string }> = ({
+  row,
+  name,
+  host,
+  placeOf,
+  onShowRow,
+  onConnectDesktopApp,
+}) => {
+  const t = useT();
+  const credential = useServerCredential(row);
+  if (row.phase !== 'answered') {
+    return (
+      <NamedLine
+        host={host}
+        kind="server"
+        url={row.text}
+        name={name}
+        lead="busy"
+        state={t('workbench.settings.backendPane.signInRow.repair.checking')}
+      />
+    );
+  }
+  return (
+    <>
+      <NamedLine
+        host={host}
+        kind="server"
+        url={row.text}
+        name={name}
+        lead="warning"
+        state={t('workbench.settings.backendPane.signInRow.repair.signInNeeded')}
+      >
+        <RowActions primary={primaryOf(row, credential.panel === null ? null : credential.entry)} />
+      </NamedLine>
+      <RowStrip>
+        <AddressStatus
+          row={row}
+          host={host}
+          placeOf={placeOf}
+          onShowRow={onShowRow}
+          onConnectDesktopApp={onConnectDesktopApp}
+        />
+        <ServerCredentialBlock credential={credential} />
       </RowStrip>
     </>
   );
 };
 
 /** The desktop app's row: the hand-off out, or landing — and its fallback where the hand-off did not pair. */
-const DesktopAppRow: React.FC<{ row: DesktopAppRowInProgress; host: Host }> = ({ row, host }) => {
+const DesktopAppRow: React.FC<{ row: DesktopAppRowInProgress; host: Host; name?: string }> = ({
+  row,
+  host,
+  name,
+}) => {
   const t = useT();
-  if (row.phase === 'fallback') return <DesktopFallback row={row} host={host} />;
+  if (row.phase === 'fallback') return <DesktopFallback row={row} host={host} name={name} />;
   return (
     <NamedLine
       host={host}
       kind="desktop-app"
       url={WS_SERVER_URL}
+      name={name}
       lead="busy"
       state={t(
         row.phase === 'hand-off'
@@ -521,10 +635,11 @@ const DesktopAppRow: React.FC<{ row: DesktopAppRowInProgress; host: Host }> = ({
  * is open from the start. Under "Require verified pairing" there is no
  * code and no token, and the row says so.
  */
-const DesktopFallback: React.FC<{ row: Extract<DesktopAppRowInProgress, { phase: 'fallback' }>; host: Host }> = ({
-  row,
-  host,
-}) => {
+const DesktopFallback: React.FC<{
+  row: Extract<DesktopAppRowInProgress, { phase: 'fallback' }>;
+  host: Host;
+  name?: string;
+}> = ({ row, host, name }) => {
   const t = useT();
   const canHandOff = hasCapability('nmAutoPair');
   const verifiedOnly = useNmIdentityRequired(WS_SERVER_URL);
@@ -545,6 +660,7 @@ const DesktopFallback: React.FC<{ row: Extract<DesktopAppRowInProgress, { phase:
         host={host}
         kind="desktop-app"
         url={WS_SERVER_URL}
+        name={name}
         lead="warning"
         state={t('workbench.settings.backendPane.signInRow.desktop.notPaired')}
       >
@@ -585,7 +701,11 @@ const DesktopFallback: React.FC<{ row: Extract<DesktopAppRowInProgress, { phase:
   );
 };
 
-/** What the address answered — one block per answer, and one more line for a try that ended. */
+/**
+ * What the address answered — one block per answer, and one more line
+ * for a try that ended. A listed row already names its server, so its
+ * answer is how a person signs in there, and nothing once a try ended.
+ */
 const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: AddressRow }> = ({
   row,
   host,
@@ -632,6 +752,7 @@ const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: Address
       return null;
     case 'server': {
       const ending = row.phase === 'answered' && row.ending !== null ? rowEndingCopy(row.ending, host) : null;
+      const signedIn = row.phase === 'answered' && row.signedIn;
       const method =
         check.method.kind === 'sso'
           ? t('workbench.settings.backendPane.signInRow.check.method.sso', { provider: check.method.provider })
@@ -640,18 +761,22 @@ const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: Address
             : t('workbench.settings.backendPane.signInRow.check.method.password');
       return (
         <>
-          <StatusLine
-            tone="success"
-            title={
-              <>
-                {t('workbench.settings.backendPane.signInRow.check.server')}
-                <span style={{ marginLeft: 6, fontFamily: MONO, fontSize: 11.5, color: token.colorTextTertiary }}>
-                  {backendAddressText('server', check.url)}
-                </span>
-              </>
-            }
-            detail={row.phase === 'answered' && row.signedIn ? undefined : method}
-          />
+          {repairedRecord(row) === null ? (
+            <StatusLine
+              tone="success"
+              title={
+                <>
+                  {t('workbench.settings.backendPane.signInRow.check.server')}
+                  <span style={{ marginLeft: 6, fontFamily: MONO, fontSize: 11.5, color: token.colorTextTertiary }}>
+                    {backendAddressText('server', check.url)}
+                  </span>
+                </>
+              }
+              detail={signedIn ? undefined : method}
+            />
+          ) : (
+            ending === null && !signedIn && <StatusLine tone="quiet" title={method} />
+          )}
           {check.insecure && (
             <StatusLine tone="warning" title={t('workbench.settings.backendPane.signInRow.check.insecure')} />
           )}

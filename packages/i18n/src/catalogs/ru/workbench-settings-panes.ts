@@ -216,6 +216,8 @@ export const workbenchSettingsPanes = {
     'С вами пока не поделились ни одним рабочим пространством.',
   'workbench.settings.backendPane.signInRow.landed.none.detail': 'Доступ к ним выдаёт администратор.',
   'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Выполнен вход как {person}.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAgainAs': 'Снова выполнен вход как {person}.',
+  'workbench.settings.backendPane.signInRow.landed.notYou': 'Это не вы?',
   'workbench.settings.backendPane.signInRow.landed.dismiss': 'Скрыть',
   'workbench.settings.backendPane.signInRow.check.silent.title': 'По адресу {host} ничего не ответило.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
@@ -259,6 +261,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.desktop.codeLabel':
     'Код сопряжения — из настольного приложения: Резервное копирование и синхронизация › Ваши устройства › Сопрячь устройство',
   'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Подключено к настольному приложению.',
+  'workbench.settings.backendPane.signInRow.repair.signInNeeded': 'Нужен вход',
+  'workbench.settings.backendPane.signInRow.repair.pairingNeeded': 'Нужно сопряжение',
+  'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Войти снова',
+  'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Сопрячь снова',
+  'workbench.settings.backendPane.signInRow.repair.checking': 'Проверка…',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Подключено к ${String(place)}. Синхронизировано {count} рабочее пространство.`,
@@ -268,6 +275,7 @@ export const workbenchSettingsPanes = {
     }),
   'workbench.settings.backendPane.signInRow.toast.connectedNone':
     'Подключено к {place}. С вами пока не поделились ни одним рабочим пространством.',
+  'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'Снова выполнен вход: {place}.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Подключение к {label}…',

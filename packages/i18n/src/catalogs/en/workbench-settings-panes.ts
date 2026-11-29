@@ -179,6 +179,8 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.landed.none.title': 'No workspaces are shared with you yet.',
   'workbench.settings.backendPane.signInRow.landed.none.detail': 'An administrator grants them.',
   'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Signed in as {person}.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAgainAs': 'Signed in again as {person}.',
+  'workbench.settings.backendPane.signInRow.landed.notYou': 'Not you?',
   'workbench.settings.backendPane.signInRow.landed.dismiss': 'Dismiss',
   'workbench.settings.backendPane.signInRow.check.silent.title': 'Nothing answered at {host}.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
@@ -220,6 +222,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.desktop.codeLabel':
     'Pairing code — from the desktop app: Backup and Sync › Your devices › Pair a device',
   'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Connected to the desktop app.',
+  'workbench.settings.backendPane.signInRow.repair.signInNeeded': 'Sign-in needed',
+  'workbench.settings.backendPane.signInRow.repair.pairingNeeded': 'Pairing needed',
+  'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Sign in again',
+  'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Pair again',
+  'workbench.settings.backendPane.signInRow.repair.checking': 'Checking…',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Connected to ${String(place)}. {count} workspace synced.`,
@@ -227,6 +234,7 @@ export const workbenchSettingsPanes = {
     }),
   'workbench.settings.backendPane.signInRow.toast.connectedNone':
     'Connected to {place}. No workspaces are shared with you yet.',
+  'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'Signed in to {place} again.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Connecting to {label}…',

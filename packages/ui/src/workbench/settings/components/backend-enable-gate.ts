@@ -2,9 +2,9 @@
  * The probe-gated enable, as plain functions — the moment a record earns
  * its wire (the multi-backend plan §4: nothing connects until the probe
  * passes). Two callers share it: the row's own Connect, behind the
- * overlay hook (`use-backend-enable-switch.tsx`), and a new connection
- * landing in its row in progress, which has no overlay and no React
- * around it.
+ * overlay hook (`use-backend-enable-switch.tsx`), and a row in progress
+ * landing — a new connection, or a listed one whose credential was
+ * replaced — which has no overlay and no React around it.
  *
  *   1. {@link probeForEnable} — a reachability + auth dial of the address
  *      with its credential. A failure aborts; nothing is committed.
@@ -143,6 +143,17 @@ export interface JoinWait {
   readonly adopt: (() => Promise<void>) | null;
   /** The least the wait lasts — an overlay's dwell, so an instant commit does not flash. */
   readonly minDwellMs?: number;
+  /**
+   * With nothing to adopt, how long the wait holds for the wire's green
+   * or a refusal. Left out, such a wait is the dwell alone.
+   */
+  readonly settleMs?: number;
+}
+
+/** What the wait holds for besides the wire: the adopt's own settle, or the patience it was given. */
+function settleOf(wait: JoinWait): Promise<void> {
+  if (wait.adopt) return wait.adopt();
+  return wait.settleMs === undefined ? Promise.resolve() : sleep(wait.settleMs);
 }
 
 /**
@@ -158,7 +169,7 @@ export async function waitForJoin(wait: JoinWait): Promise<'joined' | 'refused'>
     await Promise.all([
       sleep(wait.minDwellMs ?? 0),
       Promise.race([
-        wait.adopt ? wait.adopt() : Promise.resolve(),
+        settleOf(wait),
         // A join that leaves the active workspace unchanged never fires
         // the adopt settle — end the wait on the wire's green instead.
         joinSettled.synced.then(() => sleep(SYNCED_GRACE_MS)),

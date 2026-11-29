@@ -2,11 +2,18 @@
  * `BackendRowOutcomeToast` — the workbench shell's always-mounted piece
  * for the row in progress. Pins that a landing and an ended try are
  * said aloud while the Sync page is away and not while it is on screen,
- * that the flow is handed this surface's re-pin, and that the desktop
- * app is named as a place.
+ * that the flow is handed this surface's re-pin, that the desktop app
+ * is named as a place, and that a repaired sign-in is said as made
+ * again.
  */
 
-import { __clearBackendsForTests, getBackends, refreshBackendsFromHostStorage } from '@openheaders/core/backends';
+import {
+  __clearBackendsForTests,
+  createBackend,
+  getBackends,
+  refreshBackendsFromHostStorage,
+  updateBackend,
+} from '@openheaders/core/backends';
 import {
   registerCapability,
   type ServerMetaRead,
@@ -21,6 +28,7 @@ import BackendRowOutcomeToast from '@openheaders/ui/workbench/settings/component
 import {
   __resetRowInProgressForTests,
   beginDesktopRow,
+  beginRepair,
   beginRow,
   connectRowWithToken,
   getRowInProgress,
@@ -151,6 +159,21 @@ describe('BackendRowOutcomeToast', () => {
         'Connected to team.openheaders.io. No workspaces are shared with you yet.',
       ),
     );
+  });
+
+  it('says a sign-in was made again for a listed server repaired while nobody watched', async () => {
+    const record = await createBackend({ url: 'wss://team.openheaders.io', authToken: 'oh_old' });
+    await updateBackend(record.id, { enabled: true });
+    mount();
+    setRowSurfaceMounted(true);
+    beginRepair(record.id);
+    await waitFor(() => expect(getRowInProgress().row).toMatchObject({ phase: 'answered', ending: 'forbidden' }));
+    setRowSurfaceMounted(false);
+    connectRowWithToken('oh_token');
+    await waitFor(() => expect(getRowInProgress().landings).toHaveLength(1));
+    expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'oh_token' }]);
+    await waitFor(() => expect(document.body.textContent).toContain('Signed in to team.openheaders.io again.'));
+    expect(document.body.textContent).not.toContain('Connected to team.openheaders.io');
   });
 
   it('names the desktop app, not its address, for a landing nobody watched', async () => {

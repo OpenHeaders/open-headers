@@ -215,6 +215,8 @@ export const workbenchSettingsPanes = {
     'Aún no se ha compartido contigo ningún espacio de trabajo.',
   'workbench.settings.backendPane.signInRow.landed.none.detail': 'Un administrador los concede.',
   'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Sesión iniciada como {person}.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAgainAs': 'Sesión iniciada de nuevo como {person}.',
+  'workbench.settings.backendPane.signInRow.landed.notYou': '¿No eres tú?',
   'workbench.settings.backendPane.signInRow.landed.dismiss': 'Descartar',
   'workbench.settings.backendPane.signInRow.check.silent.title': 'Nada respondió en {host}.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
@@ -266,6 +268,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.desktop.codeLabel':
     'Código de emparejamiento — desde la aplicación de escritorio: Copia de seguridad y sincronización › Tus dispositivos › Emparejar un dispositivo',
   'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Conectado a la aplicación de escritorio.',
+  'workbench.settings.backendPane.signInRow.repair.signInNeeded': 'Hace falta iniciar sesión',
+  'workbench.settings.backendPane.signInRow.repair.pairingNeeded': 'Hace falta emparejar',
+  'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Iniciar sesión de nuevo',
+  'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Emparejar de nuevo',
+  'workbench.settings.backendPane.signInRow.repair.checking': 'Comprobando…',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Conectado a ${String(place)}. {count} espacio de trabajo sincronizado.`,
@@ -274,6 +281,7 @@ export const workbenchSettingsPanes = {
     }),
   'workbench.settings.backendPane.signInRow.toast.connectedNone':
     'Conectado a {place}. Aún no se ha compartido contigo ningún espacio de trabajo.',
+  'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'Sesión iniciada de nuevo en {place}.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Conectando con {label}…',

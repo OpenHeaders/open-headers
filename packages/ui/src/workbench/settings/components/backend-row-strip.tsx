@@ -16,7 +16,7 @@ import {
 } from '@ant-design/icons';
 import { type ProvidingBackendKind, wsUrlToHttpOrigin } from '@openheaders/core/identity';
 import type { BackendConnection } from '@openheaders/core/types';
-import { Button, theme } from 'antd';
+import { Button, Typography, theme } from 'antd';
 import type React from 'react';
 import type { ReactNode } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -24,7 +24,7 @@ import { useIdentitySnapshot } from '../../../shared/hooks/useIdentitySnapshot';
 import { useWorkspaces } from '../../../shared/hooks/readers/useWorkspaces';
 import { openServerPage } from '../../../shared/workspace-org/server-page';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
-import { dismissRowLanding, type RowLanding } from './backend-row-in-progress';
+import { dismissRowLanding, type RowLanding, signOutRowLanding, useRowInProgress } from './backend-row-in-progress';
 import { landedPlace } from './backend-row-landing';
 
 /** Where a strip's lines start: under the row's glyph, so their text falls under its name. */
@@ -102,6 +102,11 @@ function sentences(...parts: readonly (string | null)[]): string {
  * the list's own, not a number taken at the landing. The desktop app
  * has no administrator to grant a workspace and no page to open: its
  * strip is the count and the open workspace alone.
+ *
+ * A row whose sign-in was repaired says who is signed in again, and
+ * nothing of what joining brought: that was said the first time. Where
+ * the strip names a person whose session this row's own sign-in minted,
+ * "Not you?" signs it out and opens the sign-in again on the row.
  */
 export const LandedStrip: React.FC<{
   record: BackendConnection;
@@ -115,20 +120,45 @@ export const LandedStrip: React.FC<{
   const surfaceWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
   const landed = landedPlace(record.id, identity, workspaces, surfaceWorkspaceId);
   const page = wsUrlToHttpOrigin(record.url);
+  const rowOpen = useRowInProgress().row !== null;
   const signedInAs =
     landing.person === null
       ? null
       : t('workbench.settings.backendPane.signInRow.landed.signedInAs', { person: landing.person });
+  const notYou = landing.person !== null && landing.ownSession && (
+    <Typography.Link
+      disabled={rowOpen}
+      style={{ marginLeft: 6, fontSize: 'inherit' }}
+      onClick={() => signOutRowLanding(record.id)}
+    >
+      {t('workbench.settings.backendPane.signInRow.landed.notYou')}
+    </Typography.Link>
+  );
 
   return (
     <RowStrip>
       <div data-testid="synced-row-landed" style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          {kind === 'server' && landed.workspaces === 0 ? (
+          {kind === 'server' && landing.repaired && landing.person !== null ? (
+            <StatusLine
+              tone="success"
+              title={
+                <>
+                  {t('workbench.settings.backendPane.signInRow.landed.signedInAgainAs', { person: landing.person })}
+                  {notYou}
+                </>
+              }
+            />
+          ) : kind === 'server' && landed.workspaces === 0 ? (
             <StatusLine
               tone="info"
               title={t('workbench.settings.backendPane.signInRow.landed.none.title')}
-              detail={sentences(t('workbench.settings.backendPane.signInRow.landed.none.detail'), signedInAs)}
+              detail={
+                <>
+                  {sentences(t('workbench.settings.backendPane.signInRow.landed.none.detail'), signedInAs)}
+                  {notYou}
+                </>
+              }
               action={
                 page !== null && (
                   <Button size="small" onClick={() => openServerPage(page)}>
@@ -146,7 +176,14 @@ export const LandedStrip: React.FC<{
                   ? null
                   : t('workbench.settings.backendPane.signInRow.landed.open', { name: landed.open }),
               )}
-              detail={signedInAs}
+              detail={
+                signedInAs !== null && (
+                  <>
+                    {signedInAs}
+                    {notYou}
+                  </>
+                )
+              }
             />
           )}
         </div>

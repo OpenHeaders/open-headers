@@ -217,6 +217,8 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.landed.none.title': 'Mit dir sind noch keine Arbeitsbereiche geteilt.',
   'workbench.settings.backendPane.signInRow.landed.none.detail': 'Ein Administrator gewährt sie.',
   'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Angemeldet als {person}.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAgainAs': 'Wieder angemeldet als {person}.',
+  'workbench.settings.backendPane.signInRow.landed.notYou': 'Nicht du?',
   'workbench.settings.backendPane.signInRow.landed.dismiss': 'Ausblenden',
   'workbench.settings.backendPane.signInRow.check.silent.title': 'Unter {host} hat nichts geantwortet.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
@@ -265,6 +267,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.desktop.codeLabel':
     'Kopplungscode — aus der Desktop-App: Sicherung und Synchronisierung › Deine Geräte › Gerät koppeln',
   'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Mit der Desktop-App verbunden.',
+  'workbench.settings.backendPane.signInRow.repair.signInNeeded': 'Anmeldung nötig',
+  'workbench.settings.backendPane.signInRow.repair.pairingNeeded': 'Kopplung nötig',
+  'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Erneut anmelden',
+  'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Erneut koppeln',
+  'workbench.settings.backendPane.signInRow.repair.checking': 'Wird geprüft…',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Mit ${String(place)} verbunden. {count} Arbeitsbereich synchronisiert.`,
@@ -272,6 +279,7 @@ export const workbenchSettingsPanes = {
     }),
   'workbench.settings.backendPane.signInRow.toast.connectedNone':
     'Mit {place} verbunden. Mit dir sind noch keine Arbeitsbereiche geteilt.',
+  'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'Wieder bei {place} angemeldet.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Verbinden mit {label}…',

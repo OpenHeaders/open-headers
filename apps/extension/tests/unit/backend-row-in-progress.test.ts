@@ -6,10 +6,21 @@
  * welcomed, that the flow runs with nobody subscribed, and that ending
  * a row with a sign-in's credential in hand signs it out. And the
  * desktop app's row: the hand-off, the same landing, the fallback each
- * refusal reaches, and the code and the token from there.
+ * refusal reaches, and the code and the token from there. And the
+ * repair of a listed connection: the same way in on the record's own
+ * address, the credential replaced only after the welcome, the record
+ * left as it was by every ending, and "Not you?" on a landing.
  */
 
-import { __clearBackendsForTests, getBackends, refreshBackendsFromHostStorage } from '@openheaders/core/backends';
+import {
+  __clearBackendsForTests,
+  createBackend,
+  getBackends,
+  refreshBackendsFromHostStorage,
+  removeBackend,
+  updateBackend,
+} from '@openheaders/core/backends';
+import { getHostBridge, type HostBridge, setHostBridge } from '@openheaders/core/bridge';
 import {
   type NmAutoPairResult,
   type PairWithCodeResult,
@@ -20,14 +31,21 @@ import {
   type ServerSignInStartResult,
   unregisterCapability,
 } from '@openheaders/core/capabilities';
-import type { ProbeConnectionResult } from '@openheaders/core/identity';
+import {
+  clearIdentitySnapshot,
+  ensureSyntheticIdentity,
+  type ProbeConnectionResult,
+  recordJoinedOrg,
+} from '@openheaders/core/identity';
 import { type HostStorage, setHostStorage } from '@openheaders/core/storage';
+import type { BackendConnection, BackendSyncStatusSnapshot, Org } from '@openheaders/core/types';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import {
   __resetRowInProgressForTests,
   ADDRESS_CHECK_PAUSE_MS,
   ADDRESS_INVALID_PAUSE_MS,
   beginDesktopRow,
+  beginRepair,
   beginRow,
   cancelRowSignIn,
   connectRowWithToken,
@@ -36,11 +54,13 @@ import {
   getRowInProgress,
   isRowSurfaceMounted,
   pairRowWithCode,
+  REPAIR_SETTLE_MS,
   type RowOutcome,
   reopenRowSignInPage,
   setRowSurfaceAdopt,
   setRowSurfaceMounted,
   setRowText,
+  signOutRowLanding,
   submitRow,
   subscribeRowInProgress,
   subscribeRowOutcomes,
@@ -114,6 +134,9 @@ const WELCOMED: ProbeConnectionResult = {
   orgName: 'Acme',
   user: { displayName: 'John Doe', email: 'john.doe@openheaders.io' },
 };
+/** What a landing says of a new connection a person signed in to on the server's page. */
+const SIGNED_IN = { person: 'John Doe', joined: true, repaired: false, ownSession: true } as const;
+const ACME: Org = { id: 'org-acme', name: 'Acme', hostKind: 'desktop', isPrivate: false };
 
 interface Rig {
   meta: Record<string, ServerMetaRead>;
@@ -184,6 +207,7 @@ beforeEach(async () => {
   setHostStorage(createHostStorageFake());
   __clearBackendsForTests();
   await refreshBackendsFromHostStorage();
+  clearIdentitySnapshot();
   __resetRowInProgressForTests();
   setRowSurfaceAdopt(async () => undefined);
   rig = makeRig();
@@ -236,7 +260,7 @@ describe('the draft row and its address', () => {
     beginRow();
     setRowText(ADDRESS);
     submitRow();
-    expect(row()).toEqual({ kind: 'server', phase: 'checking', text: ADDRESS, queued: true });
+    expect(row()).toEqual({ kind: 'server', phase: 'checking', text: ADDRESS, queued: true, forRecord: null });
     await advance(0);
     expect(rig.start).toHaveBeenCalledWith({ url: URL_WS });
     expect(row()).toMatchObject({ phase: 'waiting', grant: { kind: 'redirect' } });
@@ -292,11 +316,9 @@ describe('the sign-in', () => {
     expect(getRowInProgress()).toEqual({
       row: null,
       pendingRecordId: null,
-      landings: [{ backendId: record.id, person: 'John Doe', joined: true }],
+      landings: [{ backendId: record.id, ...SIGNED_IN }],
     });
-    expect(rig.outcomes).toEqual([
-      { kind: 'landed', landing: { backendId: record.id, person: 'John Doe', joined: true } },
-    ]);
+    expect(rig.outcomes).toEqual([{ kind: 'landed', landing: { backendId: record.id, ...SIGNED_IN } }]);
     expect(rig.signOut).not.toHaveBeenCalled();
   });
 
@@ -419,7 +441,7 @@ describe('leaving the page mid-wait', () => {
     await advance(1_000);
     const [record] = getBackends();
     expect(record.enabled).toBe(true);
-    expect(getRowInProgress().landings).toEqual([{ backendId: record.id, person: 'John Doe', joined: true }]);
+    expect(getRowInProgress().landings).toEqual([{ backendId: record.id, ...SIGNED_IN }]);
     dismissRowLanding(record.id);
     expect(getRowInProgress().landings).toEqual([]);
   });
@@ -551,7 +573,7 @@ describe('a pairing code or a token', () => {
 });
 
 describe("the desktop app's row", () => {
-  const FALLBACK = { kind: 'desktop-app', phase: 'fallback', pairing: false } as const;
+  const FALLBACK = { kind: 'desktop-app', phase: 'fallback', forRecord: null, pairing: false } as const;
 
   afterEach(() => {
     setSetting('backend.requireNmIdentity', false);
@@ -560,12 +582,12 @@ describe("the desktop app's row", () => {
   it('opens with the hand-off out, stores nothing, and is the one row in progress', () => {
     rig.handOff.mockReturnValueOnce(new Promise(() => undefined));
     expect(beginDesktopRow()).toBe(true);
-    expect(row()).toEqual({ kind: 'desktop-app', phase: 'hand-off' });
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'hand-off', forRecord: null });
     expect(rig.handOff).toHaveBeenCalledWith({ url: DESKTOP_WS });
     expect(beginDesktopRow()).toBe(false);
     expect(beginRow()).toBe(false);
     setRowText('team.openheaders.io');
-    expect(row()).toEqual({ kind: 'desktop-app', phase: 'hand-off' });
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'hand-off', forRecord: null });
     expect(getBackends()).toEqual([]);
   });
 
@@ -574,7 +596,7 @@ describe("the desktop app's row", () => {
     rig.probe.mockReturnValueOnce(new Promise((resolve) => (welcome = resolve)));
     beginDesktopRow();
     await advance(0);
-    expect(row()).toEqual({ kind: 'desktop-app', phase: 'syncing' });
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'syncing', forRecord: null });
     expect(rig.probe).toHaveBeenCalledWith(DESKTOP_WS, expect.objectContaining({ authToken: 'nm_session' }));
     expect(getBackends()).toEqual([]);
 
@@ -582,7 +604,7 @@ describe("the desktop app's row", () => {
     await advance(0);
     const [record] = getBackends();
     expect(record).toMatchObject({ url: DESKTOP_WS, authToken: 'nm_session', enabled: true, label: '' });
-    const landing = { backendId: record.id, person: null, joined: true };
+    const landing = { backendId: record.id, person: null, joined: true, repaired: false, ownSession: false };
     expect(getRowInProgress()).toEqual({ row: null, pendingRecordId: null, landings: [landing] });
     expect(rig.outcomes).toEqual([{ kind: 'landed', landing }]);
   });
@@ -697,9 +719,282 @@ describe("the desktop app's row", () => {
     beginDesktopRow();
     await advance(0);
     endRow();
-    expect(row()).toEqual({ kind: 'desktop-app', phase: 'syncing' });
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'syncing', forRecord: null });
     welcome(WELCOMED);
     await advance(0);
     expect(getBackends()).toHaveLength(1);
+  });
+});
+
+describe('repairing a listed connection', () => {
+  const SILENT: Record<string, ServerMetaRead> = { '/auth/setup/meta': { answer: 'none' } };
+  let restoreBridge: () => void = () => undefined;
+
+  /** A listed connection its place no longer takes the credential of: enabled, joined before, the old token stored. */
+  async function expired(url = URL_WS): Promise<BackendConnection> {
+    const created = await createBackend({ url, authToken: 'oh_old' });
+    await updateBackend(created.id, { enabled: true });
+    await recordJoinedOrg(ACME, created.id);
+    return created;
+  }
+
+  /** A bridge whose per-backend slots this pin turns green. */
+  function installSlots(): (backendId: string) => void {
+    const previous = getHostBridge();
+    const listeners = new Set<(payload: BackendSyncStatusSnapshot) => void>();
+    const bridge: HostBridge = {
+      call: () => Promise.reject(new Error('not implemented')),
+      broadcast: () => {},
+      subscribe: (type, handler) => {
+        const fn = handler as (payload: BackendSyncStatusSnapshot) => void;
+        if (type === 'backendSyncStatusUpdated') listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+      presence: () => () => {},
+    };
+    setHostBridge(bridge);
+    restoreBridge = () => {
+      if (previous) setHostBridge(previous);
+    };
+    return (backendId) => {
+      for (const fn of [...listeners]) fn({ [backendId]: { state: 'green', message: 'Synced' } });
+    };
+  }
+
+  /** The repair through its sign-in: the address answered, the page opened, the poll that the queue answers. */
+  async function repairAndPoll(backendId: string): Promise<void> {
+    beginRepair(backendId);
+    await advance(0);
+    await advance(1_000);
+  }
+
+  beforeEach(async () => {
+    await ensureSyntheticIdentity({ hostKind: 'browser', now: '2026-11-29T00:00:00.000Z' });
+  });
+
+  afterEach(() => {
+    restoreBridge();
+    restoreBridge = () => undefined;
+    setSetting('backend.requireNmIdentity', false);
+  });
+
+  it("asks the record's own address at once and opens the sign-in when it answers — the one row in progress, with no field", async () => {
+    const record = await expired();
+    expect(beginRepair(record.id)).toBe(true);
+    expect(row()).toEqual({ kind: 'server', phase: 'checking', text: URL_WS, queued: true, forRecord: record.id });
+    expect(beginRepair(record.id)).toBe(false);
+    expect(beginRow()).toBe(false);
+    expect(beginDesktopRow()).toBe(false);
+
+    await advance(0);
+    expect(rig.start).toHaveBeenCalledWith({ url: URL_WS });
+    expect(row()).toMatchObject({ phase: 'waiting', forRecord: record.id, check: { kind: 'server', url: URL_WS } });
+    setRowText('https://other.openheaders.io');
+    expect(row()).toMatchObject({ phase: 'waiting', forRecord: record.id });
+  });
+
+  it('refuses a record the list no longer holds', () => {
+    expect(beginRepair('gone')).toBe(false);
+    expect(row()).toBeNull();
+  });
+
+  it('lands by replacing the credential: the record untouched before the welcome, no second record, never off the list', async () => {
+    const record = await expired();
+    let welcome: (result: ProbeConnectionResult) => void = () => undefined;
+    rig.probe.mockReturnValueOnce(new Promise((resolve) => (welcome = resolve)));
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    const pending = new Set<string | null>();
+    subscribeRowInProgress(() => pending.add(getRowInProgress().pendingRecordId));
+
+    await repairAndPoll(record.id);
+    expect(row()).toMatchObject({ phase: 'syncing', forRecord: record.id, person: null });
+    expect(rig.probe).toHaveBeenCalledWith(URL_WS, expect.objectContaining({ authToken: 'oh_session' }));
+    expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'oh_old' }]);
+
+    welcome(WELCOMED);
+    await advance(0);
+    expect(getBackends()).toMatchObject([{ id: record.id, url: URL_WS, authToken: 'oh_session', enabled: true }]);
+    expect(row()).toMatchObject({ phase: 'syncing', person: 'John Doe' });
+
+    await advance(REPAIR_SETTLE_MS);
+    const landing = { backendId: record.id, person: 'John Doe', joined: true, repaired: true, ownSession: true };
+    expect(getRowInProgress()).toEqual({ row: null, pendingRecordId: null, landings: [landing] });
+    expect(rig.outcomes).toEqual([{ kind: 'landed', landing }]);
+    expect([...pending]).toEqual([null]);
+    expect(rig.signOut).not.toHaveBeenCalled();
+  });
+
+  it("the wire's green ends the wait", async () => {
+    const turnGreen = installSlots();
+    const record = await expired();
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    await repairAndPoll(record.id);
+    expect(row()).toMatchObject({ phase: 'syncing' });
+
+    turnGreen(record.id);
+    await advance(300);
+    expect(row()).toBeNull();
+    expect(getRowInProgress().landings).toHaveLength(1);
+  });
+
+  it.each([
+    ['denied', 'declined'],
+    ['abandoned', 'closed'],
+    ['expired', 'expired'],
+    ['unknown', 'lost'],
+  ] as const)('a %s sign-in rests on the row as %s, and the record is as it was', async (status, ending) => {
+    const record = await expired();
+    rig.poll.mockResolvedValueOnce({ status });
+    await repairAndPoll(record.id);
+    expect(row()).toMatchObject({ phase: 'answered', forRecord: record.id, ending, signedIn: false });
+    expect(rig.outcomes).toEqual([{ kind: 'ended', ending }]);
+    expect(getBackends()).toMatchObject([{ authToken: 'oh_old', enabled: true }]);
+  });
+
+  it('a blocked live connection keeps the new sign-in and the old credential; the primary connects again', async () => {
+    const record = await expired();
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'open-failed' });
+    await repairAndPoll(record.id);
+    expect(row()).toMatchObject({ phase: 'answered', forRecord: record.id, ending: 'blocked', signedIn: true });
+    expect(getBackends()[0]).toMatchObject({ authToken: 'oh_old' });
+
+    submitRow();
+    await advance(0);
+    expect(rig.start).toHaveBeenCalledTimes(1);
+    expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'oh_session' }]);
+  });
+
+  it("ending the row signs out the session its own sign-in minted, and leaves the record's credential", async () => {
+    const record = await expired();
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'timeout' });
+    await repairAndPoll(record.id);
+    endRow();
+    expect(rig.signOut).toHaveBeenCalledTimes(1);
+    expect(rig.signOut).toHaveBeenCalledWith({ url: URL_WS, token: 'oh_session' });
+    expect(row()).toBeNull();
+    expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'oh_old', enabled: true }]);
+  });
+
+  it('a server that takes a code only rests on the code, and a code replaces the credential', async () => {
+    const record = await expired();
+    rig.meta = CODE_ONLY_SERVER;
+    beginRepair(record.id);
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'answered', forRecord: record.id, check: { method: { kind: 'code' } } });
+    expect(rig.start).not.toHaveBeenCalled();
+
+    await pairRowWithCode('123456');
+    await advance(REPAIR_SETTLE_MS);
+    expect(rig.pair).toHaveBeenCalledWith({ url: URL_WS, code: '123456' });
+    expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'oh_paired' }]);
+    expect(getRowInProgress().landings).toMatchObject([{ repaired: true, ownSession: false }]);
+  });
+
+  it('an address that no longer answers rests on its answer; asked again, the sign-in opens when it answers', async () => {
+    const record = await expired();
+    rig.meta = SILENT;
+    beginRepair(record.id);
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'answered', forRecord: record.id, check: { kind: 'silent' }, ending: null });
+    expect(rig.start).not.toHaveBeenCalled();
+
+    rig.meta = PASSWORD_SERVER;
+    submitRow();
+    await advance(0);
+    expect(rig.start).toHaveBeenCalledWith({ url: URL_WS });
+    expect(row()).toMatchObject({ phase: 'waiting', forRecord: record.id });
+  });
+
+  it('a record removed meanwhile ends the try as not stored, and nothing is created in its place', async () => {
+    const record = await expired();
+    let welcome: (result: ProbeConnectionResult) => void = () => undefined;
+    rig.probe.mockReturnValueOnce(new Promise((resolve) => (welcome = resolve)));
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    await repairAndPoll(record.id);
+    await removeBackend(record.id);
+    welcome(WELCOMED);
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'answered', ending: 'not-stored', signedIn: true });
+    expect(getBackends()).toEqual([]);
+  });
+
+  it("the desktop app's sends the hand-off, and what it grants replaces the credential", async () => {
+    const record = await expired(DESKTOP_WS);
+    rig.handOff.mockReturnValueOnce(new Promise(() => undefined));
+    expect(beginRepair(record.id)).toBe(true);
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'hand-off', forRecord: record.id });
+    expect(rig.handOff).toHaveBeenCalledWith({ url: DESKTOP_WS });
+    endRow();
+
+    beginRepair(record.id);
+    await advance(0);
+    expect(row()).toEqual({ kind: 'desktop-app', phase: 'syncing', forRecord: record.id });
+    expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'nm_session' }]);
+    await advance(REPAIR_SETTLE_MS);
+    const landing = { backendId: record.id, person: null, joined: true, repaired: true, ownSession: false };
+    expect(getRowInProgress()).toEqual({ row: null, pendingRecordId: null, landings: [landing] });
+    expect(rig.start).not.toHaveBeenCalled();
+  });
+
+  it('a desktop app that does not answer rests on its fallback with the record as it was; the primary tries again', async () => {
+    const record = await expired(DESKTOP_WS);
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'unreachable' });
+    beginRepair(record.id);
+    await advance(0);
+    expect(row()).toEqual({
+      kind: 'desktop-app',
+      phase: 'fallback',
+      forRecord: record.id,
+      ending: 'desktop-unanswered',
+      pairing: false,
+      credentialRefusal: null,
+    });
+    expect(getBackends()).toMatchObject([{ authToken: 'oh_old' }]);
+
+    submitRow();
+    await advance(0);
+    expect(rig.handOff).toHaveBeenCalledTimes(2);
+    expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'nm_session' }]);
+  });
+
+  it('"Not you?" signs the landed session out once and opens the sign-in again on the row', async () => {
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    await typeAndAnswer();
+    await signInAndPoll();
+    const [record] = getBackends();
+    expect(getRowInProgress().landings).toMatchObject([{ ownSession: true }]);
+
+    beginRow();
+    signOutRowLanding(record.id);
+    expect(rig.signOut).not.toHaveBeenCalled();
+    endRow();
+
+    signOutRowLanding(record.id);
+    expect(rig.signOut).toHaveBeenCalledTimes(1);
+    expect(rig.signOut).toHaveBeenCalledWith({ url: URL_WS, token: 'oh_session' });
+    expect(getRowInProgress().landings).toEqual([]);
+    expect(row()).toMatchObject({ phase: 'checking', forRecord: record.id });
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'waiting', forRecord: record.id });
+    expect(getBackends()).toMatchObject([{ authToken: 'oh_session' }]);
+
+    signOutRowLanding(record.id);
+    expect(rig.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Not you?" is not for a token that was paired or pasted', async () => {
+    rig.meta = CODE_ONLY_SERVER;
+    await typeAndAnswer();
+    await pairRowWithCode('123456');
+    await advance(0);
+    const [record] = getBackends();
+    expect(getRowInProgress().landings).toMatchObject([{ ownSession: false }]);
+
+    signOutRowLanding(record.id);
+    expect(rig.signOut).not.toHaveBeenCalled();
+    expect(row()).toBeNull();
+    expect(getRowInProgress().landings).toHaveLength(1);
   });
 });

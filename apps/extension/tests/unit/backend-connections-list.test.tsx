@@ -15,7 +15,12 @@
  *   - a row's address reads as its page, never as the socket URL;
  *   - "Connect desktop app" opens the desktop app's row already pairing,
  *     with no field; its fallback's lines, primary and code; "Require
- *     verified pairing"; its landing; the verb gone once it has a row.
+ *     verified pairing"; its landing; the verb gone once it has a row;
+ *   - a row whose credential expired says what brings it back, by place;
+ *     its button draws the row in progress in that row's place, under
+ *     its own name, with every other way in off; the ✕ gives the listed
+ *     row back; landed, it says who is signed in again, and "Not you?"
+ *     signs that session out; no popover opens from the list.
  */
 
 import {
@@ -23,7 +28,9 @@ import {
   createBackend,
   getBackends,
   refreshBackendsFromHostStorage,
+  updateBackend,
 } from '@openheaders/core/backends';
+import { getHostBridge, type HostBridge, setHostBridge } from '@openheaders/core/bridge';
 import {
   type NmAutoPairResult,
   type PairWithCodeResult,
@@ -42,7 +49,13 @@ import {
   refreshIdentitySnapshotFromHostStorage,
 } from '@openheaders/core/identity';
 import { type HostStorage, setHostStorage } from '@openheaders/core/storage';
-import type { ExtensionWorkspace, Org } from '@openheaders/core/types';
+import type {
+  BackendConnection,
+  BackendSyncStatus,
+  BackendSyncStatusSnapshot,
+  ExtensionWorkspace,
+  Org,
+} from '@openheaders/core/types';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
 import { BackendConnectionsList } from '@openheaders/ui/workbench/settings/components/backend-connections-list';
@@ -164,6 +177,7 @@ interface Rig {
   start: ReturnType<typeof vi.fn<ServerSignInApi['start']>>;
   poll: ReturnType<typeof vi.fn<ServerSignInApi['poll']>>;
   cancel: ReturnType<typeof vi.fn<ServerSignInApi['cancel']>>;
+  signOut: ReturnType<typeof vi.fn<ServerSignInApi['signOut']>>;
   probe: ReturnType<typeof vi.fn<(url: string, opts: { authToken?: string }) => Promise<ProbeConnectionResult>>>;
   pair: ReturnType<typeof vi.fn<(input: { url: string; code: string }) => Promise<PairWithCodeResult>>>;
   open: ReturnType<typeof vi.fn<(url: string) => Promise<{ ok: boolean }>>>;
@@ -177,6 +191,7 @@ function makeRig(): Rig {
     start: vi.fn(async () => REDIRECT),
     poll: vi.fn(async () => PENDING),
     cancel: vi.fn(async () => undefined),
+    signOut: vi.fn(async () => ({ ok: true })),
     probe: vi.fn(async () => WELCOMED),
     pair: vi.fn(async (): Promise<PairWithCodeResult> => ({ ok: true, token: 'oh_paired', tokenId: 't1' })),
     open: vi.fn(async () => ({ ok: true })),
@@ -186,7 +201,7 @@ function makeRig(): Rig {
     start: rig.start,
     poll: rig.poll,
     cancel: rig.cancel,
-    signOut: async () => ({ ok: true }),
+    signOut: rig.signOut,
     fetchMeta: rig.fetchMeta,
   };
   registerCapability('serverSignIn', () => api);
@@ -872,5 +887,270 @@ describe('the desktop app', () => {
     mount();
     expect(desktopVerb()).toBeNull();
     expect(button('Sign in to a server…').disabled).toBe(false);
+  });
+});
+
+describe('a credential the place no longer takes', () => {
+  const EXPIRED: BackendSyncStatus = {
+    state: 'red',
+    message: 'Back-end requires authentication',
+    context: { phase: 'rejected', reason: 'auth-required' },
+  };
+  const GREEN: BackendSyncStatus = { state: 'green', message: 'Synced' };
+
+  let slots: BackendSyncStatusSnapshot = {};
+  let slotListeners = new Set<(payload: BackendSyncStatusSnapshot) => void>();
+  let restoreBridge: () => void = () => undefined;
+
+  /** The wire's slot of one connection, as the background would report it. */
+  function setSlot(backendId: string, entry: BackendSyncStatus): void {
+    slots = { ...slots, [backendId]: entry };
+    for (const fn of [...slotListeners]) fn(slots);
+  }
+
+  /** A listed connection whose credential expired: enabled, the old token stored, its slot refused. */
+  async function expired(url: string, label = ''): Promise<BackendConnection> {
+    const created = await createBackend({ url, label, authToken: 'oh_old' });
+    await updateBackend(created.id, { enabled: true });
+    setSlot(created.id, EXPIRED);
+    return created;
+  }
+
+  const listed = (): HTMLElement[] => screen.queryAllByTestId('synced-row');
+  const xButton = (): HTMLElement => within(draft() as HTMLElement).getByRole('button', { name: 'Cancel' });
+
+  beforeEach(() => {
+    slots = {};
+    slotListeners = new Set();
+    const previous = getHostBridge();
+    const bridge: HostBridge = {
+      async call(type, ..._args) {
+        if (type === 'getBackendSyncStatusSnapshot') return { snapshot: slots } as never;
+        throw new Error(`unexpected rpc ${String(type)}`);
+      },
+      broadcast: () => {},
+      subscribe: (type, handler) => {
+        const fn = handler as (payload: BackendSyncStatusSnapshot) => void;
+        if (type === 'backendSyncStatusUpdated') slotListeners.add(fn);
+        return () => slotListeners.delete(fn);
+      },
+      presence: () => () => {},
+    };
+    setHostBridge(bridge);
+    restoreBridge = () => {
+      if (previous) setHostBridge(previous);
+    };
+  });
+
+  afterEach(() => {
+    cleanup();
+    restoreBridge();
+  });
+
+  it('says what brings it back, by place, with the one button that does it — and opens no popover', async () => {
+    await expired(URL_WS, 'Acme');
+    await expired(DESKTOP_WS);
+    rig.fetchMeta.mockReturnValue(new Promise(() => undefined));
+    mount();
+
+    const [server, desktopApp] = await waitFor(() => {
+      expect(screen.getByText('Sign-in needed')).toBeTruthy();
+      return listed();
+    });
+    expect(within(server).getByRole('status', { name: 'Sign-in needed' })).toBeTruthy();
+    expect(within(server).getByRole('button', { name: 'Sign in again' })).toBeTruthy();
+    expect(within(desktopApp).getByText('Pairing needed')).toBeTruthy();
+    expect(within(desktopApp).getByRole('button', { name: 'Pair again' })).toBeTruthy();
+    expect(screen.queryByText('Re-pair needed')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Re-pair' })).toBeNull();
+
+    fireEvent.click(button('Sign in again'));
+    expect(document.querySelector('.ant-popover')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('"Sign in again" draws the row in its place under its own name, with every other way in off', async () => {
+    const record = await expired(URL_WS, 'Acme');
+    await expired(DESKTOP_WS);
+    let answer: (read: ServerMetaRead) => void = () => undefined;
+    rig.fetchMeta.mockImplementation(
+      ({ path }) =>
+        new Promise((resolve) => {
+          if (path === '/auth/setup/meta') answer = resolve;
+          else resolve(rig.meta[path] ?? { answer: 'other', status: 200 });
+        }),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+
+    const row = within(draft() as HTMLElement);
+    expect(row.getByText('Acme')).toBeTruthy();
+    expect(row.getByText('Checking…')).toBeTruthy();
+    expect(row.getByText(ADDRESS)).toBeTruthy();
+    expect(row.queryByRole('textbox')).toBeNull();
+    expect(row.queryByRole('button')).toBeNull();
+    expect(listed()).toHaveLength(1);
+    expect(draft()?.nextElementSibling).toBe(listed()[0]);
+    expect(button('Pair again').disabled).toBe(true);
+    expect(button('Sign in to a server…').disabled).toBe(true);
+    expect(getBackends()[0]).toMatchObject({ id: record.id, authToken: 'oh_old' });
+
+    answer(CLAIMED);
+    expect(await screen.findByText('Waiting for you in the browser…')).toBeTruthy();
+    expect(within(draft() as HTMLElement).getByText('Acme')).toBeTruthy();
+    expect(rig.start).toHaveBeenCalledWith({ url: URL_WS });
+    expect(getBackends()).toHaveLength(2);
+  });
+
+  it('a sign-in that was declined is said on the row; the ✕ gives the listed row back as it was', async () => {
+    const record = await expired(URL_WS, 'Acme');
+    rig.poll.mockResolvedValueOnce({ status: 'denied' });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+
+    expect(await screen.findByText("The sign-in was declined on the server's page.", {}, AFTER_PAUSE)).toBeTruthy();
+    const row = within(draft() as HTMLElement);
+    expect(row.getByText('Acme')).toBeTruthy();
+    expect(row.getByText('Sign-in needed')).toBeTruthy();
+    expect(row.getByText('Have a pairing code or token?')).toBeTruthy();
+    expect(row.queryByText('OpenHeaders Server')).toBeNull();
+    expect(row.queryByText('You sign in on its page, with your own account.')).toBeNull();
+    expect((await ready('Try again')).disabled).toBe(false);
+
+    fireEvent.click(xButton());
+
+    expect(draft()).toBeNull();
+    expect(listed()).toHaveLength(1);
+    expect(button('Sign in again').disabled).toBe(false);
+    expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'oh_old', enabled: true }]);
+  }, 10_000);
+
+  it('a cancelled wait rests on "Sign in again" with how a person signs in there', async () => {
+    await expired(URL_WS, 'Acme');
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    await screen.findByText('Waiting for you in the browser…');
+    fireEvent.click(within(draft() as HTMLElement).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByText('You sign in on its page, with your own account.')).toBeTruthy();
+    fireEvent.click(await ready('Sign in again'));
+    expect(await screen.findByText('Waiting for you in the browser…')).toBeTruthy();
+    expect(rig.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('a server that takes a code only rests on the code', async () => {
+    await expired(URL_WS, 'Acme');
+    rig.meta = CODE_ONLY_SERVER;
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+
+    expect(await screen.findByText('It takes a pairing code or a token from its administrator.')).toBeTruthy();
+    expect(codeCells()).toHaveLength(6);
+    expect(primary('Pair').disabled).toBe(true);
+    expect(within(draft() as HTMLElement).getByText('Sign-in needed')).toBeTruthy();
+    expect(rig.start).not.toHaveBeenCalled();
+  });
+
+  it('an address that no longer answers says so, and "Try again" signs in once it does', async () => {
+    await expired(URL_WS, 'Acme');
+    rig.meta = { '/auth/setup/meta': { answer: 'none' } };
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+
+    expect(await screen.findByText('Nothing answered at team.openheaders.io.')).toBeTruthy();
+    expect(within(draft() as HTMLElement).getByText('Sign-in needed')).toBeTruthy();
+    expect(rig.start).not.toHaveBeenCalled();
+
+    rig.meta = PASSWORD_SERVER;
+    fireEvent.click(await ready('Try again'));
+    expect(await screen.findByText('Waiting for you in the browser…')).toBeTruthy();
+  });
+
+  it('landed, the listed row says who is signed in again; "Not you?" signs that session out and signs in again', async () => {
+    const record = await expired(URL_WS, 'Acme');
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+
+    expect(await screen.findByText('Signed in as John Doe. Syncing workspaces…', {}, AFTER_PAUSE)).toBeTruthy();
+    await waitFor(() => expect(getBackends()[0].authToken).toBe('oh_session'));
+    expect(getRowInProgress().pendingRecordId).toBeNull();
+    setSlot(record.id, GREEN);
+
+    const strip = within(await screen.findByTestId('synced-row-landed'));
+    expect(draft()).toBeNull();
+    expect(strip.getByText('Signed in again as John Doe.')).toBeTruthy();
+    expect(strip.queryByText(/workspaces synced/)).toBeNull();
+    expect(within(listed()[0]).getByText('Connected')).toBeTruthy();
+    expect(getBackends()).toHaveLength(1);
+    expect(button('Sign in to a server…').disabled).toBe(false);
+
+    fireEvent.click(strip.getByText('Not you?'));
+
+    expect(rig.signOut).toHaveBeenCalledTimes(1);
+    expect(rig.signOut).toHaveBeenCalledWith({ url: URL_WS, token: 'oh_session' });
+    expect(screen.queryByTestId('synced-row-landed')).toBeNull();
+    expect(await screen.findByText('Waiting for you in the browser…')).toBeTruthy();
+    expect(within(draft() as HTMLElement).getByText('Acme')).toBeTruthy();
+  }, 10_000);
+
+  it('a landing a code made names nobody to sign out', async () => {
+    const record = await expired(URL_WS, 'Acme');
+    rig.meta = CODE_ONLY_SERVER;
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    await screen.findByText('It takes a pairing code or a token from its administrator.');
+    fireEvent.input(codeCells()[0], { target: { value: '123456' } });
+    fireEvent.click(await ready('Pair'));
+    await waitFor(() => expect(getBackends()[0].authToken).toBe('oh_paired'));
+    setSlot(record.id, GREEN);
+
+    const strip = within(await screen.findByTestId('synced-row-landed'));
+    expect(strip.getByText('Signed in again as John Doe.')).toBeTruthy();
+    expect(strip.queryByText('Not you?')).toBeNull();
+  });
+
+  it('"Pair again" sends the hand-off from the desktop app\'s own row, and lands with its count', async () => {
+    const record = await expired(DESKTOP_WS);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pair again' }));
+
+    await waitFor(() => expect(getBackends()[0].authToken).toBe('nm_session'));
+    expect(rig.handOff).toHaveBeenCalledWith({ url: DESKTOP_WS });
+    expect(within(draft() as HTMLElement).getByText('Desktop app on this computer')).toBeTruthy();
+    setSlot(record.id, GREEN);
+
+    const strip = within(await screen.findByTestId('synced-row-landed'));
+    expect(strip.getByText('0 workspaces synced.')).toBeTruthy();
+    expect(strip.queryByText(/Signed in/)).toBeNull();
+    expect(getBackends()).toHaveLength(1);
+    expect(desktopVerb()).toBeNull();
+  });
+
+  it('a desktop app that does not answer says so in its row, and the ✕ gives "Pair again" back', async () => {
+    await expired(DESKTOP_WS);
+    rig.handOff.mockResolvedValueOnce({ ok: false, reason: 'unreachable' });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pair again' }));
+
+    expect(await screen.findByText('The desktop app did not answer, or could not verify this browser.')).toBeTruthy();
+    const row = within(draft() as HTMLElement);
+    expect(row.getByText('Desktop app on this computer')).toBeTruthy();
+    expect(row.getByText('Not paired')).toBeTruthy();
+    expect(row.getByText('Pair with a code instead')).toBeTruthy();
+    expect(desktopVerb()).toBeNull();
+
+    fireEvent.click(xButton());
+    expect(draft()).toBeNull();
+    expect(button('Pair again').disabled).toBe(false);
+    expect(getBackends()).toMatchObject([{ authToken: 'oh_old' }]);
+  });
+
+  it('a new row in progress turns every repair button off', async () => {
+    await expired(URL_WS, 'Acme');
+    mount();
+    await screen.findByRole('button', { name: 'Sign in again' });
+    openRow();
+    expect(button('Sign in again').disabled).toBe(true);
   });
 });

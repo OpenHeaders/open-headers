@@ -202,6 +202,8 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.landed.none.title': '아직 공유된 워크스페이스가 없습니다.',
   'workbench.settings.backendPane.signInRow.landed.none.detail': '관리자가 권한을 부여합니다.',
   'workbench.settings.backendPane.signInRow.landed.signedInAs': '{person} 계정으로 로그인했습니다.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAgainAs': '{person} 계정으로 다시 로그인했습니다.',
+  'workbench.settings.backendPane.signInRow.landed.notYou': '본인이 아닌가요?',
   'workbench.settings.backendPane.signInRow.landed.dismiss': '닫기',
   'workbench.settings.backendPane.signInRow.check.silent.title': '{host} 호스트에서 아무 응답이 없습니다.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
@@ -244,12 +246,18 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.desktop.codeLabel':
     '페어링 코드: 데스크톱 앱의 백업 및 동기화 › 내 기기 › 기기 페어링',
   'workbench.settings.backendPane.signInRow.desktop.toast.connected': '데스크톱 앱에 연결했습니다.',
+  'workbench.settings.backendPane.signInRow.repair.signInNeeded': '로그인 필요',
+  'workbench.settings.backendPane.signInRow.repair.pairingNeeded': '페어링 필요',
+  'workbench.settings.backendPane.signInRow.repair.signInAgain': '다시 로그인',
+  'workbench.settings.backendPane.signInRow.repair.pairAgain': '다시 페어링',
+  'workbench.settings.backendPane.signInRow.repair.checking': '확인 중…',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       other: `${String(place)}에 연결했습니다. 워크스페이스 {count}개를 동기화했습니다.`,
     }),
   'workbench.settings.backendPane.signInRow.toast.connectedNone':
     '{place}에 연결했습니다. 아직 공유된 워크스페이스가 없습니다.',
+  'workbench.settings.backendPane.signInRow.toast.signedInAgain': '{place}에 다시 로그인했습니다.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': '{label}에 연결하는 중…',

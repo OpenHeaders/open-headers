@@ -7,8 +7,9 @@
  *     providers can reach;
  *   - says what became of a row while the Sync page was not on screen —
  *     Settings closed, or another of its pages open: a landing, with
- *     what it brought, or the way a try ended. With the page on screen
- *     the row says it itself and nothing is toasted.
+ *     what it brought or that the sign-in was made again, or the way a
+ *     try ended. With the page on screen the row says it itself and
+ *     nothing is toasted.
  */
 
 import { getBackend } from '@openheaders/core/backends';
@@ -80,12 +81,14 @@ export default function BackendRowOutcomeToast(): null {
         content:
           place.kind === 'desktop-app'
             ? t('workbench.settings.backendPane.signInRow.desktop.toast.connected')
-            : landed.workspaces === 0
-              ? t('workbench.settings.backendPane.signInRow.toast.connectedNone', { place: name })
-              : t('workbench.settings.backendPane.signInRow.toast.connected', {
-                  place: name,
-                  count: landed.workspaces,
-                }),
+            : outcome.landing.repaired
+              ? t('workbench.settings.backendPane.signInRow.toast.signedInAgain', { place: name })
+              : landed.workspaces === 0
+                ? t('workbench.settings.backendPane.signInRow.toast.connectedNone', { place: name })
+                : t('workbench.settings.backendPane.signInRow.toast.connected', {
+                    place: name,
+                    count: landed.workspaces,
+                  }),
         duration: TOAST_SECONDS,
       });
     };

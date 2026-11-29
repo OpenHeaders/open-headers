@@ -233,6 +233,8 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.landed.none.title': 'Niciun spațiu de lucru nu este încă partajat cu dvs.',
   'workbench.settings.backendPane.signInRow.landed.none.detail': 'Un administrator le acordă.',
   'workbench.settings.backendPane.signInRow.landed.signedInAs': 'Conectat ca {person}.',
+  'workbench.settings.backendPane.signInRow.landed.signedInAgainAs': 'Conectat din nou ca {person}.',
+  'workbench.settings.backendPane.signInRow.landed.notYou': 'Nu sunteți dvs.?',
   'workbench.settings.backendPane.signInRow.landed.dismiss': 'Închidere',
   'workbench.settings.backendPane.signInRow.check.silent.title': 'Nimic nu a răspuns la {host}.',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
@@ -282,6 +284,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.desktop.codeLabel':
     'Cod de asociere — din aplicația desktop: Copie de rezervă și sincronizare › Dispozitivele dvs. › Asociere dispozitiv',
   'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'Conectat la aplicația desktop.',
+  'workbench.settings.backendPane.signInRow.repair.signInNeeded': 'Necesită conectare',
+  'workbench.settings.backendPane.signInRow.repair.pairingNeeded': 'Necesită asociere',
+  'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Conectare din nou',
+  'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Reasociere',
+  'workbench.settings.backendPane.signInRow.repair.checking': 'Se verifică…',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Conectat la ${String(place)}. {count} spațiu de lucru sincronizat.`,
@@ -290,6 +297,7 @@ export const workbenchSettingsPanes = {
     }),
   'workbench.settings.backendPane.signInRow.toast.connectedNone':
     'Conectat la {place}. Niciun spațiu de lucru nu este încă partajat cu dvs.',
+  'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'Conectat din nou la {place}.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': 'Se conectează la {label}…',

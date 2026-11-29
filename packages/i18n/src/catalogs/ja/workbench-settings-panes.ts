@@ -203,6 +203,8 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.landed.none.title': '共有されているワークスペースはまだありません。',
   'workbench.settings.backendPane.signInRow.landed.none.detail': '管理者がアクセス権を付与します。',
   'workbench.settings.backendPane.signInRow.landed.signedInAs': '{person} としてサインインしました。',
+  'workbench.settings.backendPane.signInRow.landed.signedInAgainAs': '{person} としてもう一度サインインしました。',
+  'workbench.settings.backendPane.signInRow.landed.notYou': 'ご本人ではありませんか？',
   'workbench.settings.backendPane.signInRow.landed.dismiss': '閉じる',
   'workbench.settings.backendPane.signInRow.check.silent.title': '{host} からは何も応答がありませんでした。',
   'workbench.settings.backendPane.signInRow.check.silent.detail':
@@ -252,12 +254,18 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.desktop.codeLabel':
     'ペアリングコード（デスクトップアプリ：バックアップと同期 › あなたのデバイス › デバイスをペアリング）',
   'workbench.settings.backendPane.signInRow.desktop.toast.connected': 'デスクトップアプリに接続しました。',
+  'workbench.settings.backendPane.signInRow.repair.signInNeeded': 'サインインが必要',
+  'workbench.settings.backendPane.signInRow.repair.pairingNeeded': 'ペアリングが必要',
+  'workbench.settings.backendPane.signInRow.repair.signInAgain': 'もう一度サインイン',
+  'workbench.settings.backendPane.signInRow.repair.pairAgain': 'もう一度ペアリング',
+  'workbench.settings.backendPane.signInRow.repair.checking': '確認中…',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       other: `${String(place)} に接続しました。{count} 個のワークスペースを同期しました。`,
     }),
   'workbench.settings.backendPane.signInRow.toast.connectedNone':
     '{place} に接続しました。共有されているワークスペースはまだありません。',
+  'workbench.settings.backendPane.signInRow.toast.signedInAgain': '{place} にもう一度サインインしました。',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': '{label} に接続中…',

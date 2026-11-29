@@ -2,9 +2,13 @@
  * "Synced with" — band 2 of the Sync page (the Backup and Sync UX plan
  * §5.2): one row per `OH.backends` record, the place first, the state
  * second, the address as the tertiary line. The row's ⋯ carries
- * Connect / Disconnect, Edit and Remove; Re-pair stays inline as the
- * one primary gesture a broken wire needs; Auto-connect stays a
+ * Connect / Disconnect, Edit and Remove; Auto-connect stays a
  * checkbox.
+ *
+ * A row whose credential its place no longer takes says what brings it
+ * back — "Sign-in needed" at a server, "Pairing needed" with the desktop
+ * app — with the one primary that does it. That draws the row in
+ * progress in the row's own place: the same way in as the first time.
  *
  * Life of a record: both verbs open the row in progress after the rows
  * (`backend-draft-row.tsx`) — Sign in to a server… on an address field,
@@ -35,11 +39,12 @@ import {
 import { hostBridge } from '@openheaders/core/bridge';
 import { getOrgBackendBindings, type IdentitySnapshot } from '@openheaders/core/identity';
 import type { BackendIdentityChange, BackendOrgConflict } from '@openheaders/core/storage';
-import type { BackendConnection, Org } from '@openheaders/core/types';
+import type { BackendConnection, BackendSyncStatus, Org } from '@openheaders/core/types';
 import { backendAddressText, backendPlace, desktopAppRecord, useBackends } from '../../../shared/backend';
 import { getCurrentHost, type Host, viewerHostKind } from '../../../shared/host-vocabulary';
 import { useBackendIdentityChanges } from '../../../shared/hooks/useBackendIdentityChanges';
 import { useBackendOrgConflicts } from '../../../shared/hooks/useBackendOrgConflicts';
+import { useBackendSyncStatus } from '../../../shared/hooks/useBackendSyncStatus';
 import { useIdentitySnapshot } from '../../../shared/hooks/useIdentitySnapshot';
 import { deriveBackendMode } from '../schema/backend';
 import { BackendDraftRow } from './backend-draft-row';
@@ -48,21 +53,22 @@ import { backendDisplayLabel } from './backend-record-context';
 import { useBackendRemove } from './backend-remove-flow';
 import {
   beginDesktopRow,
+  beginRepair,
   beginRow,
   dismissRowLanding,
   endRow,
   type RowLanding,
+  repairedRecord,
   setRowSurfaceMounted,
   useRowInProgress,
 } from './backend-row-in-progress';
 import { BackendRowStatusDot } from './backend-row-status-dot';
 import { LandedStrip } from './backend-row-strip';
 import { BackendWizard, type BackendWizardTarget } from './backend-wizard';
-import { PairPopover } from './pair-popover';
 import { PaneSection } from './pane-chrome';
 import { type BackendEnableSwitchHandle, useBackendEnableSwitch } from './use-backend-enable-switch';
 import { useBackendRegistryWrite } from './use-backend-registry-write';
-import { BACKEND_ROW_STATUS_LABEL, useBackendRowStatus } from './use-backend-row-status';
+import { backendRowStatus, backendRowStatusLabel } from './use-backend-row-status';
 
 export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   const { token } = theme.useToken();
@@ -71,6 +77,7 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   const orgConflicts = useBackendOrgConflicts();
   const identityChanges = useBackendIdentityChanges();
   const identity = useIdentitySnapshot();
+  const { snapshot: slots } = useBackendSyncStatus();
   const enableSwitch = useBackendEnableSwitch();
   const [wizard, setWizard] = useState<BackendWizardTarget | null>(null);
   const { row, pendingRecordId, landings } = useRowInProgress();
@@ -85,6 +92,14 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   // The record of a row that is landing is the row's, not the list's
   // yet: it joins the rows once its join settled.
   const rows = backends.filter((record) => record.id !== pendingRecordId);
+  // A row that repairs a listed connection is drawn in that row's place.
+  const repaired = repairedRecord(row);
+  const repairedGone = repaired !== null && !rows.some((record) => record.id === repaired);
+
+  // The record a row was repairing is gone from the list: the row has no place left to be drawn.
+  useEffect(() => {
+    if (repairedGone) endRow();
+  }, [repairedGone]);
 
   // What becomes of the row is toasted only while this page is away; here the row says it.
   useEffect(() => {
@@ -118,35 +133,50 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
     });
   };
 
+  const connectDesktopAppInstead = (): void => {
+    endRow();
+    beginDesktopRow();
+  };
+
   return (
     <PaneSection title={t('workbench.settings.backendPane.connections.title')}>
       {(rows.length > 0 || row !== null) && (
         <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
-          {rows.map((record) => (
-            <ConnectionRow
-              key={record.id}
-              record={record}
-              orgConflicts={orgConflicts.filter((c) => c.backendId === record.id)}
-              identityChange={identityChanges.find((c) => c.backendId === record.id) ?? null}
-              landing={landings.find((landing) => landing.backendId === record.id && landing.joined) ?? null}
-              enableSwitch={enableSwitch}
-              onEdit={(place) => setWizard({ recordId: record.id, mode: 'edit', place })}
-              onRemoved={() => {
-                setWizard(null);
-                dismissRowLanding(record.id);
-              }}
-            />
-          ))}
-          {row !== null && (
+          {rows.map((record) =>
+            row !== null && record.id === repaired ? (
+              <BackendDraftRow
+                key={record.id}
+                row={row}
+                host={host}
+                placeOf={placeOf}
+                onShowRow={showRow}
+                onConnectDesktopApp={connectDesktopAppInstead}
+              />
+            ) : (
+              <ConnectionRow
+                key={record.id}
+                record={record}
+                slot={slots[record.id]}
+                orgConflicts={orgConflicts.filter((c) => c.backendId === record.id)}
+                identityChange={identityChanges.find((c) => c.backendId === record.id) ?? null}
+                landing={landings.find((landing) => landing.backendId === record.id && landing.joined) ?? null}
+                enableSwitch={enableSwitch}
+                rowOpen={row !== null}
+                onEdit={(place) => setWizard({ recordId: record.id, mode: 'edit', place })}
+                onRemoved={() => {
+                  setWizard(null);
+                  dismissRowLanding(record.id);
+                }}
+              />
+            ),
+          )}
+          {row !== null && repaired === null && (
             <BackendDraftRow
               row={row}
               host={host}
               placeOf={placeOf}
               onShowRow={showRow}
-              onConnectDesktopApp={() => {
-                endRow();
-                beginDesktopRow();
-              }}
+              onConnectDesktopApp={connectDesktopAppInstead}
             />
           )}
         </div>
@@ -175,18 +205,22 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
 
 const ConnectionRow: React.FC<{
   record: BackendConnection;
+  /** The wire's live slot; absent until it has spoken. */
+  slot: BackendSyncStatus | undefined;
   orgConflicts: BackendOrgConflict[];
   identityChange: BackendIdentityChange | null;
   /** The row landed a moment ago and has not been dismissed: its strip says what joining brought. */
   landing: RowLanding | null;
   enableSwitch: BackendEnableSwitchHandle;
+  /** A row is in progress somewhere in the list: no second one opens from here. */
+  rowOpen: boolean;
   onEdit: (place: string) => void;
   onRemoved: () => void;
-}> = ({ record, orgConflicts, identityChange, landing, enableSwitch, onEdit, onRemoved }) => {
+}> = ({ record, slot, orgConflicts, identityChange, landing, enableSwitch, rowOpen, onEdit, onRemoved }) => {
   const { token } = theme.useToken();
   const t = useT();
   const host = getCurrentHost();
-  const { status, detail } = useBackendRowStatus(record);
+  const { status, detail } = backendRowStatus(record, slot);
   const identity = useIdentitySnapshot();
   const orgs = consumedOrgs(identity, record.id);
   const write = useBackendRegistryWrite();
@@ -200,6 +234,7 @@ const ConnectionRow: React.FC<{
     orgs.map((org) => org.name),
   );
   const placeText = place.name ?? t('workbench.settings.backendPane.connections.place.desktopApp');
+  const statusLabel = t(backendRowStatusLabel(status, place.kind));
   const icon = backendModeIcon(deriveBackendMode(host, { ...record, enabled: true }));
   const removal = useBackendRemove(record, label, orgs, onRemoved);
 
@@ -219,7 +254,7 @@ const ConnectionRow: React.FC<{
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px' }}>
-        <BackendRowStatusDot status={status} detail={detail} />
+        <BackendRowStatusDot status={status} label={statusLabel} detail={detail} />
         <span style={{ flex: 'none', display: 'inline-flex' }} aria-hidden>
           <BackendIcon kind={icon} size={24} />
         </span>
@@ -238,7 +273,7 @@ const ConnectionRow: React.FC<{
               {placeText}
             </span>
             <span style={{ fontSize: 11, color: token.colorTextSecondary, whiteSpace: 'nowrap' }}>
-              {t(BACKEND_ROW_STATUS_LABEL[status])}
+              {statusLabel}
             </span>
           </div>
           <div
@@ -254,12 +289,13 @@ const ConnectionRow: React.FC<{
           </div>
         </div>
         {status === 'auth-required' && (
-          <PairPopover
-            url={record.url}
-            onPaired={(next) => patch({ authToken: next })}
-            buttonLabel={t('workbench.settings.backendPane.connections.repair')}
-            buttonType="primary"
-          />
+          <Button size="small" type="primary" disabled={rowOpen} onClick={() => beginRepair(record.id)}>
+            {t(
+              place.kind === 'server'
+                ? 'workbench.settings.backendPane.signInRow.repair.signInAgain'
+                : 'workbench.settings.backendPane.signInRow.repair.pairAgain',
+            )}
+          </Button>
         )}
         <Checkbox checked={record.autoConnect} onChange={(e) => patch({ autoConnect: e.target.checked })}>
           <span style={{ fontSize: 12, color: token.colorTextSecondary }}>

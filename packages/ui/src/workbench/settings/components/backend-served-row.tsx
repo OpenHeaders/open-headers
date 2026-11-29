@@ -33,6 +33,7 @@ export const BackendServedRow: React.FC<{ administer: (() => void) | null }> = (
   // One wire, one slot — whichever id the host filed it under.
   const slot = Object.values(slots)[0];
   const status = slotStatus(slot);
+  const statusLabel = t(BACKEND_ROW_STATUS_LABEL[status]);
   const server = useMemo(() => orgCatalogue(snapshot).find((descriptor) => !descriptor.isHome) ?? null, [snapshot]);
   const place = server?.name ?? window.location.hostname;
 
@@ -55,7 +56,7 @@ export const BackendServedRow: React.FC<{ administer: (() => void) | null }> = (
         borderRadius: 10,
       }}
     >
-      <BackendRowStatusDot status={status} detail={slot?.message ?? null} />
+      <BackendRowStatusDot status={status} label={statusLabel} detail={slot?.message ?? null} />
       <span style={{ flex: 'none', display: 'inline-flex' }} aria-hidden>
         <BackendIcon kind="vm" size={24} />
       </span>
@@ -77,7 +78,7 @@ export const BackendServedRow: React.FC<{ administer: (() => void) | null }> = (
             style={{ fontSize: 11, color: token.colorTextSecondary, whiteSpace: 'nowrap' }}
             data-testid="synced-row-status"
           >
-            {t(BACKEND_ROW_STATUS_LABEL[status])}
+            {statusLabel}
           </span>
         </div>
         <div

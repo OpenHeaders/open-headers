@@ -24,13 +24,20 @@
  * rests on its fallback, and the hand-off, a pairing code or a token is
  * tried from there.
  *
- * One row at a time: {@link beginRow} and {@link beginDesktopRow} refuse
- * while one is open.
+ * A listed connection whose credential its place no longer takes is
+ * repaired the same way in, on its own row ({@link beginRepair}): a
+ * server's stored address is asked and its sign-in opened, the desktop
+ * app's hand-off sent. The record keeps its old credential until the new
+ * one was welcomed, and then takes it in place — no second record, and
+ * ending the row leaves the record as it was.
+ *
+ * One row at a time: {@link beginRow}, {@link beginDesktopRow} and
+ * {@link beginRepair} refuse while one is open.
  */
 
-import { createBackend, getBackends, removeBackend, updateBackend } from '@openheaders/core/backends';
+import { createBackend, getBackend, getBackends, removeBackend, updateBackend } from '@openheaders/core/backends';
 import { getCapability, type PairWithCodeResult, type ServerSignInStartResult } from '@openheaders/core/capabilities';
-import { backendAddressCandidates } from '@openheaders/core/identity';
+import { backendAddressCandidates, providingBackendKind } from '@openheaders/core/identity';
 import { WS_SERVER_URL } from '@openheaders/core/protocol';
 import { useSyncExternalStore } from 'react';
 import {
@@ -39,9 +46,9 @@ import {
   type LiveConnectionRefusal,
   liveConnectionRefusal,
 } from '../../../shared/backend';
-import { getCurrentHost } from '../../../shared/host-vocabulary';
+import { getCurrentHost, viewerHostKind } from '../../../shared/host-vocabulary';
 import { nmIdentityRequiredFor } from '../schema/backend';
-import { probeForEnable, waitForJoin } from './backend-enable-gate';
+import { isRejoin, probeForEnable, waitForJoin } from './backend-enable-gate';
 
 /** The pause after the last keystroke before the address is asked. */
 export const ADDRESS_CHECK_PAUSE_MS = 700;
@@ -53,6 +60,11 @@ const MIN_CHECKED_LENGTH = 3;
 const OFFLINE_POLL_MS = 2_000;
 const MIN_POLL_MS = 500;
 const MAX_POLL_MS = 5_000;
+/**
+ * How long a repaired row waits for its wire to come back with the new
+ * credential. Past it the listed row is given back and says its own state.
+ */
+export const REPAIR_SETTLE_MS = 8_000;
 
 export type ServerAddressCheck = Extract<AddressCheck, { kind: 'server' }>;
 
@@ -82,12 +94,30 @@ export type RowGrant =
 /** Why a pairing code or a pasted token did not bring this device in. */
 export type CredentialRefusal = Extract<PairWithCodeResult, { ok: false }>['reason'] | 'token';
 
-/** A server's row: an address typed and asked, then a sign-in there. */
+/**
+ * The listed record a row repairs: its credential is replaced when the
+ * row lands. Null on a row that makes a new connection.
+ */
+interface ForRecord {
+  readonly forRecord: string | null;
+}
+
+/**
+ * A server's row: an address typed and asked, then a sign-in there. A
+ * row that repairs a listed record starts on `checking` with the
+ * record's own address and never holds `typing` — that phase carries no
+ * record, so no field is drawn over a listed row.
+ */
 export type ServerRowInProgress =
   | { readonly kind: 'server'; readonly phase: 'typing'; readonly text: string; readonly invalid: boolean }
   /** `queued`: Enter was pressed — the sign-in opens when the address answers. */
-  | { readonly kind: 'server'; readonly phase: 'checking'; readonly text: string; readonly queued: boolean }
-  | {
+  | ({
+      readonly kind: 'server';
+      readonly phase: 'checking';
+      readonly text: string;
+      readonly queued: boolean;
+    } & ForRecord)
+  | ({
       readonly kind: 'server';
       readonly phase: 'answered';
       readonly text: string;
@@ -97,23 +127,28 @@ export type ServerRowInProgress =
       readonly signedIn: boolean;
       readonly pairing: boolean;
       readonly credentialRefusal: CredentialRefusal | null;
-    }
-  | { readonly kind: 'server'; readonly phase: 'starting'; readonly text: string; readonly check: ServerAddressCheck }
-  | {
+    } & ForRecord)
+  | ({
+      readonly kind: 'server';
+      readonly phase: 'starting';
+      readonly text: string;
+      readonly check: ServerAddressCheck;
+    } & ForRecord)
+  | ({
       readonly kind: 'server';
       readonly phase: 'waiting';
       readonly text: string;
       readonly check: ServerAddressCheck;
       readonly grant: RowGrant;
-    }
+    } & ForRecord)
   /** `person` once the signed-in dial was welcomed and named one. */
-  | {
+  | ({
       readonly kind: 'server';
       readonly phase: 'syncing';
       readonly text: string;
       readonly check: ServerAddressCheck;
       readonly person: string | null;
-    };
+    } & ForRecord);
 
 /**
  * The desktop app's row. Its address is known, so no phase of it holds
@@ -121,16 +156,16 @@ export type ServerRowInProgress =
  * with the code or the token as the other ways in, or it is landing.
  */
 export type DesktopAppRowInProgress =
-  | { readonly kind: 'desktop-app'; readonly phase: 'hand-off' }
-  | {
+  | ({ readonly kind: 'desktop-app'; readonly phase: 'hand-off' } & ForRecord)
+  | ({
       readonly kind: 'desktop-app';
       readonly phase: 'fallback';
       /** How the last try ended; null where none was made — a host with no hand-off opens here. */
       readonly ending: RowEnding | null;
       readonly pairing: boolean;
       readonly credentialRefusal: CredentialRefusal | null;
-    }
-  | { readonly kind: 'desktop-app'; readonly phase: 'syncing' };
+    } & ForRecord)
+  | ({ readonly kind: 'desktop-app'; readonly phase: 'syncing' } & ForRecord);
 
 export type RowInProgress = ServerRowInProgress | DesktopAppRowInProgress;
 
@@ -139,10 +174,8 @@ type RestingRow = Extract<RowInProgress, { phase: 'answered' | 'fallback' }>;
 
 /** Where a row connects once that is settled: the server its address answered as, or the desktop app. */
 type RowPlace =
-  | { readonly kind: 'server'; readonly text: string; readonly check: ServerAddressCheck }
-  | { readonly kind: 'desktop-app' };
-
-const DESKTOP_APP: RowPlace = { kind: 'desktop-app' };
+  | ({ readonly kind: 'server'; readonly text: string; readonly check: ServerAddressCheck } & ForRecord)
+  | ({ readonly kind: 'desktop-app' } & ForRecord);
 
 /** A row that landed — what its strip says until dismissed. */
 export interface RowLanding {
@@ -151,6 +184,10 @@ export interface RowLanding {
   readonly person: string | null;
   /** False when the server's WELCOME was refused — the row's own notice says why. */
   readonly joined: boolean;
+  /** The row repaired a listed connection: it says who is signed in again, not what joining brought. */
+  readonly repaired: boolean;
+  /** The credential is a session this row's own sign-in minted — the one kind "Not you?" may sign out. */
+  readonly ownSession: boolean;
 }
 
 export interface RowInProgressSnapshot {
@@ -206,6 +243,7 @@ function signInApi() {
 function answered(
   text: string,
   check: AddressCheck,
+  forRecord: string | null,
   patch: { ending?: RowEnding; refusal?: CredentialRefusal } = {},
 ): void {
   publish({
@@ -214,6 +252,7 @@ function answered(
       phase: 'answered',
       text,
       check,
+      forRecord,
       ending: patch.ending ?? null,
       signedIn: credential !== null,
       pairing: false,
@@ -222,10 +261,17 @@ function answered(
   });
 }
 
+/** The listed record `row` repairs; null for a row that makes a new connection. */
+export function repairedRecord(row: RowInProgress | null): string | null {
+  return row !== null && 'forRecord' in row ? row.forRecord : null;
+}
+
 function rowPlace(row: RowInProgress | null): RowPlace | null {
   if (row === null) return null;
-  if (row.kind === 'desktop-app') return DESKTOP_APP;
-  return 'check' in row && row.check.kind === 'server' ? { kind: 'server', text: row.text, check: row.check } : null;
+  if (row.kind === 'desktop-app') return { kind: 'desktop-app', forRecord: row.forRecord };
+  return 'check' in row && row.check.kind === 'server'
+    ? { kind: 'server', text: row.text, check: row.check, forRecord: row.forRecord }
+    : null;
 }
 
 function placeUrl(place: RowPlace): string {
@@ -240,7 +286,7 @@ function placeUrl(place: RowPlace): string {
  */
 function rest(place: RowPlace, patch: { ending?: RowEnding; refusal?: CredentialRefusal } = {}): void {
   if (place.kind === 'server') {
-    answered(place.text, place.check, patch);
+    answered(place.text, place.check, place.forRecord, patch);
     return;
   }
   credential = null;
@@ -248,6 +294,7 @@ function rest(place: RowPlace, patch: { ending?: RowEnding; refusal?: Credential
     row: {
       kind: 'desktop-app',
       phase: 'fallback',
+      forRecord: place.forRecord,
       ending: patch.ending ?? null,
       pairing: false,
       credentialRefusal: patch.refusal ?? null,
@@ -321,7 +368,27 @@ export function beginRow(): boolean {
 /** Open the desktop app's row; the hand-off goes out at once. False while a row is already in progress. */
 export function beginDesktopRow(): boolean {
   if (snapshot.row !== null) return false;
-  void handOff();
+  void handOff(null);
+  return true;
+}
+
+/**
+ * Repair a listed connection on its own row, the same way in as the
+ * first time: a server's stored address is asked at once and its sign-in
+ * opens when it answers; the desktop app's hand-off goes out. False
+ * while a row is already in progress, or when the list no longer holds
+ * the record.
+ */
+export function beginRepair(backendId: string): boolean {
+  if (snapshot.row !== null) return false;
+  const record = getBackend(backendId);
+  if (record === null) return false;
+  if (providingBackendKind(viewerHostKind(getCurrentHost()), record.url) === 'desktop-app') {
+    void handOff(backendId);
+    return true;
+  }
+  publish({ row: { kind: 'server', phase: 'checking', text: record.url, queued: true, forRecord: backendId } });
+  void check(true);
   return true;
 }
 
@@ -330,28 +397,33 @@ export function beginDesktopRow(): boolean {
  * not — or this host has no hand-off at all — the row rests on its
  * fallback.
  */
-async function handOff(): Promise<void> {
+async function handOff(forRecord: string | null): Promise<void> {
+  const place: RowPlace = { kind: 'desktop-app', forRecord };
   const autoPair = getCapability('nmAutoPair');
   if (!autoPair) {
-    rest(DESKTOP_APP);
+    rest(place);
     return;
   }
   const mine = ++step;
-  publish({ row: { kind: 'desktop-app', phase: 'hand-off' } });
+  publish({ row: { kind: 'desktop-app', phase: 'hand-off', forRecord } });
   const result = await autoPair({ url: WS_SERVER_URL });
   if (step !== mine) return;
   if (!result.ok) {
-    endTry(DESKTOP_APP, 'desktop-unanswered');
+    endTry(place, 'desktop-unanswered');
     return;
   }
   credential = { token: result.token, origin: 'hand-off' };
   void land();
 }
 
-/** The field changed: whatever was in flight for the old text stands down, and the new text is asked after a pause. */
+/**
+ * The field changed: whatever was in flight for the old text stands down,
+ * and the new text is asked after a pause. A row that repairs a listed
+ * record has no field: its address is the record's.
+ */
 export function setRowText(text: string): void {
   const row = snapshot.row;
-  if (row?.kind !== 'server' || row.phase === 'syncing') return;
+  if (row?.kind !== 'server' || row.phase === 'syncing' || repairedRecord(row) !== null) return;
   step += 1;
   dropFlight();
   if (row.phase === 'answered' && row.check.kind === 'server') dropCredential(row.check.url);
@@ -372,23 +444,25 @@ async function check(queued: boolean): Promise<void> {
   const row = snapshot.row;
   if (row?.phase !== 'typing' && row?.phase !== 'checking' && row?.phase !== 'answered') return;
   const { text } = row;
+  const forRecord = repairedRecord(row);
   clearTimer();
   const mine = ++step;
-  publish({ row: { kind: 'server', phase: 'checking', text, queued } });
+  publish({ row: { kind: 'server', phase: 'checking', text, queued, forRecord } });
   const api = signInApi();
   const result = await checkBackendAddress(text, {
     host: getCurrentHost(),
-    backends: getBackends(),
+    // A repaired record's own address is not one the list "already holds".
+    backends: getBackends().filter((record) => record.id !== forRecord),
     readMeta: api ? (url, path) => api.fetchMeta({ url, path }) : null,
   });
   if (step !== mine) return;
-  if (result.kind === 'invalid') {
+  if (result.kind === 'invalid' && forRecord === null) {
     publish({ row: { kind: 'server', phase: 'typing', text, invalid: true } });
     return;
   }
   const current = snapshot.row;
   const signInQueued = current?.phase === 'checking' && current.queued;
-  answered(text, result);
+  answered(text, result, forRecord);
   if (signInQueued && result.kind === 'server' && result.method.kind !== 'code') void startSignIn();
 }
 
@@ -401,13 +475,14 @@ export function recheckRow(): void {
  * Enter, and the row's primary button: ask the address now and sign in
  * when it answers; sign in on an address that already answered; or make
  * the connection a credential in hand is waiting for. On the desktop
- * app's row it sends the hand-off again.
+ * app's row it sends the hand-off again. A repaired row that asks its
+ * address again signs in when it answers, as when it opened.
  */
 export function submitRow(): void {
   const row = snapshot.row;
   if (row === null) return;
   if (row.kind === 'desktop-app') {
-    if (row.phase === 'fallback' && !row.pairing) void handOff();
+    if (row.phase === 'fallback' && !row.pairing) void handOff(row.forRecord);
     return;
   }
   if (row.phase === 'typing') {
@@ -420,7 +495,7 @@ export function submitRow(): void {
   }
   if (row.phase !== 'answered' || row.pairing) return;
   if (row.check.kind !== 'server') {
-    void check(false);
+    void check(row.forRecord !== null);
     return;
   }
   if (credential !== null) void land();
@@ -430,15 +505,15 @@ export function submitRow(): void {
 async function startSignIn(): Promise<void> {
   const row = snapshot.row;
   if (row?.phase !== 'answered' || row.check.kind !== 'server') return;
-  const { text, check: server } = row;
-  const place: RowPlace = { kind: 'server', text, check: server };
+  const { text, check: server, forRecord } = row;
+  const place: RowPlace = { kind: 'server', text, check: server, forRecord };
   const api = signInApi();
   if (api === null) {
     endTry(place, 'error');
     return;
   }
   const mine = ++step;
-  publish({ row: { kind: 'server', phase: 'starting', text, check: server } });
+  publish({ row: { kind: 'server', phase: 'starting', text, check: server, forRecord } });
   const started = await api.start({ url: server.url });
   if (step !== mine) {
     if (started.ok) void api.cancel({ handle: started.handle });
@@ -452,11 +527,11 @@ async function startSignIn(): Promise<void> {
   if (started.kind === 'device') {
     void getCapability('openExternalUrl')?.(started.verificationUriComplete);
     const grant: RowGrant = { kind: 'device', code: started.userCode, link: started.verificationUriComplete };
-    publish({ row: { kind: 'server', phase: 'waiting', text, check: server, grant } });
+    publish({ row: { kind: 'server', phase: 'waiting', text, check: server, forRecord, grant } });
     after(Math.min(started.intervalSeconds * 1_000, MAX_POLL_MS), () => void poll());
     return;
   }
-  publish({ row: { kind: 'server', phase: 'waiting', text, check: server, grant: { kind: 'redirect' } } });
+  publish({ row: { kind: 'server', phase: 'waiting', text, check: server, forRecord, grant: { kind: 'redirect' } } });
   after(MIN_POLL_MS, () => void poll());
 }
 
@@ -464,7 +539,7 @@ async function poll(): Promise<void> {
   const row = snapshot.row;
   const api = signInApi();
   if (row?.phase !== 'waiting' || flight === null || api === null) return;
-  const place: RowPlace = { kind: 'server', text: row.text, check: row.check };
+  const place: RowPlace = { kind: 'server', text: row.text, check: row.check, forRecord: row.forRecord };
   const { handle, expiresAt } = flight;
   const mine = step;
   const polled = await api.poll({ handle });
@@ -512,7 +587,7 @@ export function cancelRowSignIn(): void {
   step += 1;
   clearTimer();
   dropFlight();
-  answered(row.text, row.check);
+  answered(row.text, row.check, row.forRecord);
 }
 
 /**
@@ -575,9 +650,55 @@ export function connectRowWithToken(token: string): void {
 }
 
 function syncing(place: RowPlace, person: string | null): RowInProgress {
+  const { forRecord } = place;
   return place.kind === 'server'
-    ? { kind: 'server', phase: 'syncing', text: place.text, check: place.check, person }
-    : { kind: 'desktop-app', phase: 'syncing' };
+    ? { kind: 'server', phase: 'syncing', text: place.text, check: place.check, forRecord, person }
+    : { kind: 'desktop-app', phase: 'syncing', forRecord };
+}
+
+/** A landing's record, and whether its join went through. */
+interface Stored {
+  readonly backendId: string;
+  readonly joined: boolean;
+}
+
+/**
+ * A new connection, stored: the record created and enabled, and kept off
+ * the list until its join settled. Null when this host would not store it.
+ */
+async function storeConnection(url: string, token: string): Promise<Stored | null> {
+  const created = await createBackend({ url, authToken: token }).catch(() => null);
+  if (created === null) return null;
+  publish({ pendingRecordId: created.id });
+  const flippedAtMs = Date.now();
+  const enabled = await updateBackend(created.id, { enabled: true }).catch(() => null);
+  if (enabled === null) {
+    await removeBackend(created.id).catch(() => false);
+    publish({ pendingRecordId: null });
+    return null;
+  }
+  const joined = await waitForJoin({ backendId: created.id, flippedAtMs, adopt: adoptIntoSurface });
+  return { backendId: created.id, joined: joined === 'joined' };
+}
+
+/**
+ * A repair, stored: the listed record takes the welcomed credential, and
+ * the connection manager dials its wire again with it. A record that
+ * joined before adopts nothing, so the wait is for that wire's green or
+ * a refusal, and no longer than {@link REPAIR_SETTLE_MS}. Null when the
+ * record is gone or this host would not store the credential.
+ */
+async function replaceCredential(backendId: string, token: string): Promise<Stored | null> {
+  const flippedAtMs = Date.now();
+  const updated = await updateBackend(backendId, { authToken: token }).catch(() => null);
+  if (updated === null) return null;
+  const joined = await waitForJoin({
+    backendId,
+    flippedAtMs,
+    adopt: isRejoin(backendId) ? null : adoptIntoSurface,
+    settleMs: REPAIR_SETTLE_MS,
+  });
+  return { backendId, joined: joined === 'joined' };
 }
 
 /**
@@ -593,7 +714,8 @@ function refusedDialEnding(place: RowPlace, refusal: LiveConnectionRefusal): Row
 
 /**
  * The credential is in hand: dial once with it, and only on a welcome
- * create the record, enable it and wait out the join.
+ * store it — a new record created and enabled, or the repaired record's
+ * credential replaced — and wait out the join.
  */
 async function land(): Promise<void> {
   const place = rowPlace(snapshot.row);
@@ -615,32 +737,32 @@ async function land(): Promise<void> {
   // The desktop app is joined as this computer's own, not as a person.
   const person = place.kind === 'server' ? (probed.user?.displayName ?? null) : null;
   publish({ row: syncing(place, person) });
-  const created = await createBackend({ url, authToken: held.token }).catch(() => null);
-  if (created === null) {
+  const stored =
+    place.forRecord === null
+      ? await storeConnection(url, held.token)
+      : await replaceCredential(place.forRecord, held.token);
+  if (stored === null) {
     endTry(place, 'not-stored');
     return;
   }
-  publish({ pendingRecordId: created.id });
-  const flippedAtMs = Date.now();
-  const enabled = await updateBackend(created.id, { enabled: true }).catch(() => null);
-  if (enabled === null) {
-    await removeBackend(created.id).catch(() => false);
-    publish({ pendingRecordId: null });
-    endTry(place, 'not-stored');
-    return;
-  }
-  const joined = await waitForJoin({ backendId: created.id, flippedAtMs, adopt: adoptIntoSurface });
   credential = null;
   step += 1;
-  const landing: RowLanding = { backendId: created.id, person, joined: joined === 'joined' };
-  publish({ row: null, pendingRecordId: null, landings: [...snapshot.landings, landing] });
+  const landing: RowLanding = {
+    ...stored,
+    person,
+    repaired: place.forRecord !== null,
+    ownSession: held.origin === 'sign-in',
+  };
+  const others = snapshot.landings.filter((earlier) => earlier.backendId !== landing.backendId);
+  publish({ row: null, pendingRecordId: null, landings: [...others, landing] });
   emit({ kind: 'landed', landing });
 }
 
 /**
  * The row's ✕, and Esc in one of its fields. Whatever is in flight is
  * forgotten; a session this row's sign-in minted is signed out. A row
- * whose record is already joining cannot be ended — it lands.
+ * whose record is already joining cannot be ended — it lands. A repaired
+ * record is left as it was, its old credential included.
  */
 export function endRow(): void {
   const row = snapshot.row;
@@ -658,6 +780,21 @@ export function endRow(): void {
 export function dismissRowLanding(backendId: string): void {
   if (!snapshot.landings.some((landing) => landing.backendId === backendId)) return;
   publish({ landings: snapshot.landings.filter((landing) => landing.backendId !== backendId) });
+}
+
+/**
+ * "Not you?" on a landed row's strip: the session that row's own sign-in
+ * minted is signed out on the server, and the sign-in opens again on the
+ * row. Nothing for a credential that was pasted or paired — it is not a
+ * person's session to end — or while a row is in progress.
+ */
+export function signOutRowLanding(backendId: string): void {
+  const landing = snapshot.landings.find((candidate) => candidate.backendId === backendId);
+  const record = getBackend(backendId);
+  if (snapshot.row !== null || !landing?.ownSession || record === null) return;
+  void signInApi()?.signOut({ url: record.url, token: record.authToken });
+  dismissRowLanding(backendId);
+  beginRepair(backendId);
 }
 
 /** Drop everything held here. Test-only. */

@@ -179,6 +179,8 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.landed.none.title': '尚未与你共享任何工作区。',
   'workbench.settings.backendPane.signInRow.landed.none.detail': '由管理员授予。',
   'workbench.settings.backendPane.signInRow.landed.signedInAs': '已以 {person} 身份登录。',
+  'workbench.settings.backendPane.signInRow.landed.signedInAgainAs': '已重新以 {person} 身份登录。',
+  'workbench.settings.backendPane.signInRow.landed.notYou': '不是你？',
   'workbench.settings.backendPane.signInRow.landed.dismiss': '关闭',
   'workbench.settings.backendPane.signInRow.check.silent.title': '{host} 没有任何响应。',
   'workbench.settings.backendPane.signInRow.check.silent.detail': '请检查地址，并确认此设备位于服务器的网络或 VPN 中。',
@@ -212,11 +214,17 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.desktop.codeLabel':
     '配对码——来自桌面端应用：备份与同步 › 你的设备 › 配对设备',
   'workbench.settings.backendPane.signInRow.desktop.toast.connected': '已连接到桌面端应用。',
+  'workbench.settings.backendPane.signInRow.repair.signInNeeded': '需要登录',
+  'workbench.settings.backendPane.signInRow.repair.pairingNeeded': '需要配对',
+  'workbench.settings.backendPane.signInRow.repair.signInAgain': '重新登录',
+  'workbench.settings.backendPane.signInRow.repair.pairAgain': '重新配对',
+  'workbench.settings.backendPane.signInRow.repair.checking': '正在检查…',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       other: `已连接到 ${String(place)}。已同步 {count} 个工作区。`,
     }),
   'workbench.settings.backendPane.signInRow.toast.connectedNone': '已连接到 {place}。尚未与你共享任何工作区。',
+  'workbench.settings.backendPane.signInRow.toast.signedInAgain': '已重新登录到 {place}。',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
   'workbench.settings.backendPane.enable.connectingTo': '正在连接到 {label}…',
