@@ -38,67 +38,6 @@ export const workbenchSettingsPanes = {
     'ワークスペースはこのサーバーにあります。ここにサインインするすべてのブラウザーとデバイスが同じコピーで作業します。',
   'workbench.settings.backendPane.tierZero.alwaysOn': '常にオン',
   'workbench.settings.backendPane.tierZero.administer': '管理…',
-  'workbench.settings.backendPane.wizard.step.connect': '接続',
-  'workbench.settings.backendPane.wizard.editTitle': '{label} を編集',
-  'workbench.settings.backendPane.wizard.title.desktop': 'デスクトップアプリを接続',
-  'workbench.settings.backendPane.wizard.title.server': 'サーバーにサインイン',
-  'workbench.settings.backendPane.wizard.step.address': 'アドレス',
-  'workbench.settings.backendPane.wizard.step.signIn': 'サインイン',
-  'workbench.settings.backendPane.wizard.connect': '接続',
-  'workbench.settings.backendPane.wizard.checkAgain': 'もう一度確認',
-  'workbench.settings.backendPane.wizard.checking': '{host} を確認中…',
-  'workbench.settings.backendPane.wizard.verdict.needsPairing': '{host} はこのデバイスにサインインを求めています。',
-  'workbench.settings.backendPane.wizard.verdict.signedIn': '{name} にサインインしました。',
-  'workbench.settings.backendPane.wizard.verdict.signedInUnnamed': 'サインインしました。',
-  'workbench.settings.backendPane.wizard.verdict.signedInAs': '{person} として {name} にサインインしました。',
-  'workbench.settings.backendPane.wizard.verdict.signedInAsUnnamed': '{person} としてサインインしました。',
-  'workbench.settings.backendPane.wizard.signIn.primary': '{host} でサインイン',
-  'workbench.settings.backendPane.wizard.signIn.intro':
-    '{host} のページがブラウザーで開きます。そこでご自身のアカウントでサインインし、このデバイスを承認してください。ここでは何も入力しません。',
-  'workbench.settings.backendPane.wizard.signIn.codeLabel': 'サインインコード',
-  'workbench.settings.backendPane.wizard.signIn.waiting': 'ブラウザーでこのデバイスが承認されるのを待っています…',
-  'workbench.settings.backendPane.wizard.signIn.openAgain': 'ページをもう一度開く',
-  'workbench.settings.backendPane.wizard.signIn.waitingBrowser':
-    'ブラウザーでサインインを完了してから、ここに戻ってください…',
-  'workbench.settings.backendPane.wizard.signIn.linkHint':
-    'ブラウザーが開かない場合は、このリンクを任意のブラウザーで開いてください：',
-  'workbench.settings.backendPane.wizard.signIn.tryAgain': '再試行',
-  'workbench.settings.backendPane.wizard.signIn.cancelSignIn': 'サインインをキャンセル',
-  'workbench.settings.backendPane.wizard.signIn.unclaimed':
-    'このサーバーにはまだ管理者がいません。まず {url} でセットアップしてから、ここでサインインしてください。',
-  'workbench.settings.backendPane.wizard.signIn.noLogin':
-    'ブラウザーから {host} にサインインできる人はいません。管理者からのペアリングコードまたは token だけが唯一の方法です。',
-  'workbench.settings.backendPane.wizard.signIn.secondary': '管理者からのペアリングコードまたは token をお持ちですか？',
-  'workbench.settings.backendPane.wizard.signIn.fail.denied': 'サーバーのページでサインインが拒否されました。',
-  'workbench.settings.backendPane.wizard.signIn.fail.expired': 'サインイン要求は承認される前に期限切れになりました。',
-  'workbench.settings.backendPane.wizard.signIn.fail.lost':
-    'サーバーはこのサインイン要求を保持していません。もう一度開始してください。',
-  'workbench.settings.backendPane.wizard.signIn.fail.abandoned':
-    'ブラウザーでサインインが完了しませんでした。もう一度お試しください。',
-  'workbench.settings.backendPane.wizard.signIn.fail.tooManyPending':
-    '{host} では待機中のサインインが多すぎます。数分後にもう一度お試しください。',
-  'workbench.settings.backendPane.wizard.signIn.fail.throttled':
-    '{host} は現在このデバイスからの要求を拒否しています。しばらくしてからもう一度お試しください。',
-  'workbench.settings.backendPane.wizard.signIn.fail.forbidden':
-    '{host} はこのデバイスからのサインイン要求を拒否しました。',
-  'workbench.settings.backendPane.wizard.signIn.fail.offline':
-    '{host} からは何も応答がありませんでした。そのアドレスで動作していますか？',
-  'workbench.settings.backendPane.wizard.signIn.fail.generic':
-    'サインインを開始できませんでした。もう一度お試しください。',
-  'workbench.settings.backendPane.wizard.next': '次へ',
-  'workbench.settings.backendPane.wizard.connectIntro':
-    'このデバイスが接続するアドレスです。最後のステップで検証するまで何も接続されません。',
-  'workbench.settings.backendPane.wizard.autoPairFallback':
-    'デスクトップアプリとの自動ペアリングが通りませんでした。アプリが動作していないか、このブラウザーを検証できなかった可能性があります。代わりにコードまたは token でペアリングしてください。',
-  'workbench.settings.backendPane.wizard.readyIntroPaired':
-    '準備完了：{url} の {label}、サインイン済み。接続はまずアドレスとサインインを検証し、その後ワークスペースが同期され、オフラインでも使えるようになります。',
-  'workbench.settings.backendPane.wizard.readyIntroPairedUnnamed':
-    '準備完了：{url}、サインイン済み。接続はまずアドレスとサインインを検証し、その後ワークスペースが同期され、オフラインでも使えるようになります。',
-  'workbench.settings.backendPane.wizard.additionalConnection':
-    'これは追加の接続です。そのワークスペースはワークスペース切り替えに新しいグループとして現れ、ステータスポップオーバーにその行が加わり、各グループは正確に 1 つの場所から同期します。別の接続が既に提供しているグループは二重には参加しません。',
-  'workbench.settings.backendPane.wizard.disableFirst':
-    '{label} は接続中です。接続の編集は生きた配線を動かすことなので、まず切断します。設定とペアリングは保持され、再びオンにすると新しい構成を検証してから接続します。',
-  'workbench.settings.backendPane.wizard.disconnectEdit': '切断して編集',
 
   // ── Backend pane: connections list ─────────────────────────────────
   'workbench.settings.backendPane.connections.title': '同期先',
@@ -110,8 +49,10 @@ export const workbenchSettingsPanes = {
     'デバイス間やチームと同期：OpenHeaders Server にサインインします。',
   'workbench.settings.backendPane.connections.menu.connect': '接続',
   'workbench.settings.backendPane.connections.menu.disconnect': '切断',
-  'workbench.settings.backendPane.connections.menu.edit': '編集…',
+  'workbench.settings.backendPane.connections.menu.rename': '名前を変更',
+  'workbench.settings.backendPane.connections.menu.changeAddress': 'アドレスを変更…',
   'workbench.settings.backendPane.connections.menu.remove': '削除…',
+  'workbench.settings.backendPane.connections.rename.label': '接続名',
   'workbench.settings.backendPane.connections.place.desktopApp': 'このコンピューターのデスクトップアプリ',
   'workbench.settings.backendPane.placement.section': '新しいワークスペース',
   'workbench.settings.backendPane.placement.label': '置き先',
@@ -123,7 +64,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.status.authRequired': '再ペアリングが必要',
   'workbench.settings.backendPane.connections.status.error': '接続断',
   'workbench.settings.backendPane.connections.status.off': 'オフ',
-  'workbench.settings.backendPane.connections.repair': '再ペアリング',
   'workbench.settings.backendPane.connections.autoConnect': '自動接続',
   'workbench.settings.backendPane.connections.orgConflict':
     'Org「{org}」は既に {provider} が提供しています。参加しません',
@@ -259,6 +199,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.repair.signInAgain': 'もう一度サインイン',
   'workbench.settings.backendPane.signInRow.repair.pairAgain': 'もう一度ペアリング',
   'workbench.settings.backendPane.signInRow.repair.checking': '確認中…',
+  'workbench.settings.backendPane.signInRow.change.placeholder': '新しいアドレス',
+  'workbench.settings.backendPane.signInRow.change.staysConnected':
+    '保存するまで、{place} は現在のアドレスで接続されたままです。',
+  'workbench.settings.backendPane.signInRow.change.answers': '{place} はこのアドレスで応答しています。',
+  'workbench.settings.backendPane.signInRow.change.current': 'これは現在のアドレスです。',
+  'workbench.settings.backendPane.signInRow.change.different.title': 'このアドレスでは別のサーバーが応答しています。',
+  'workbench.settings.backendPane.signInRow.change.different.detail':
+    'そのサーバーには別の接続としてサインインしてください。',
+  'workbench.settings.backendPane.signInRow.change.blocked': 'このアドレスではライブ接続がブロックされています。',
+  'workbench.settings.backendPane.signInRow.change.saved': '新しいアドレスで接続しました。',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       other: `${String(place)} に接続しました。{count} 個のワークスペースを同期しました。`,
@@ -268,8 +218,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.toast.signedInAgain': '{place} にもう一度サインインしました。',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
-  'workbench.settings.backendPane.enable.connectingTo': '{label} に接続中…',
-  'workbench.settings.backendPane.enable.connected': '{label} に接続しました。',
   'workbench.settings.backendPane.enable.orgNotJoined':
     '{label} は接続しましたが、その Org には参加していません。接続の行を確認してください。',
 
@@ -316,54 +264,7 @@ export const workbenchSettingsPanes = {
 
   // ── Backend pane: pair with a code ─────────────────────────────────
   'workbench.settings.backendPane.pair.pairWithCode': 'コードでペアリング',
-  'workbench.settings.backendPane.pair.pasteTokenTitle': 'token を貼り付け',
-  'workbench.settings.backendPane.pair.codeBlurb':
-    'デスクトップアプリまたはサーバーに表示されるコードを入力してください。このデバイスをサインインさせる token と交換されます。',
-  'workbench.settings.backendPane.pair.tokenBlurb':
-    'デスクトップアプリまたはサーバーに表示される token を貼り付けてください。ローテーションでは新しいシークレットが一度だけ表示されます。このデバイスの資格情報として保存されます。',
-  'workbench.settings.backendPane.pair.codePlaceholder': '6 桁のコード',
-  'workbench.settings.backendPane.pair.deviceNamePlaceholder': 'デバイス名（省略可）',
-  'workbench.settings.backendPane.pair.codeRequired':
-    'デスクトップアプリまたはサーバーに表示されるペアリングコードを入力してください。',
-  'workbench.settings.backendPane.pair.pasteTokenRequired':
-    'デスクトップアプリまたはサーバーに表示される token を貼り付けてください。',
-  'workbench.settings.backendPane.pair.pairAction': 'ペアリング',
-  'workbench.settings.backendPane.pair.saveToken': 'token を保存',
-  'workbench.settings.backendPane.pair.tokenSaved': '認証 token を保存しました。',
-  'workbench.settings.backendPane.pair.pairedSaved': 'ペアリング完了。認証 token を保存しました。',
-  'workbench.settings.backendPane.pair.switchToToken': 'token をお持ちですか？代わりに貼り付ける',
-  'workbench.settings.backendPane.pair.switchToCode': 'ペアリングコードをお持ちですか？',
-  'workbench.settings.backendPane.pair.fail.unknown':
-    'そのコードは不明か、期限切れです。新しいコードを求めてもう一度お試しください。',
-  'workbench.settings.backendPane.pair.fail.expired':
-    'そのペアリングコードは期限切れです。デスクトップアプリまたはサーバーで新しいものを生成してください。',
-  'workbench.settings.backendPane.pair.fail.consumed':
-    'そのコードは既に使われています。デスクトップアプリまたはサーバーで新しいものを生成してください。',
-  'workbench.settings.backendPane.pair.fail.unreachable':
-    '{url} で何も応答しませんでした。そのアドレスで動作していますか？',
   'workbench.settings.backendPane.pair.fail.generic': 'ペアリングに失敗しました。もう一度お試しください。',
-  'workbench.settings.backendPane.pair.nmRequired':
-    'デスクトップアプリとの手動ペアリングはオフです。このブラウザーは検証済みのペアリングでのみ接続します。「検証済みのペアリングを必須にする」の設定を参照してください。',
-
-  // ── Backend pane: record field editors ─────────────────────────────
-  'workbench.settings.backendPane.field.label.label': '名前',
-  'workbench.settings.backendPane.field.label.description':
-    'アプリ全体でこの接続が呼ばれる名前です。デフォルトはそのアドレスです。',
-  'workbench.settings.backendPane.field.label.placeholder': '仕事用 VM',
-  'workbench.settings.backendPane.field.label.aria': '接続名',
-  'workbench.settings.backendPane.field.url.label': 'サーバーのアドレス',
-  'workbench.settings.backendPane.field.url.description':
-    '管理者から伝えられたアドレスまたは URL です。このコンピューターやネットワークには `http` か `ws`、リモートのサーバーには `https` か `wss` を使います。',
-  'workbench.settings.backendPane.field.url.invalid': 'ホスト、ホスト:ポート、または URL を入力してください。',
-  'workbench.settings.backendPane.field.auth.label': 'サインイン',
-  'workbench.settings.backendPane.field.auth.description':
-    'このデバイスのサインイン方法です。コードでペアリングするか、token を直接貼り付けます。',
-  'workbench.settings.backendPane.field.auth.codeAria': 'ペアリングコード',
-  'workbench.settings.backendPane.field.auth.tokenAria': '認証 token',
-  'workbench.settings.backendPane.field.auth.tokenPlaceholder': 'token を貼り付け',
-  'workbench.settings.backendPane.field.auth.paired': 'ペアリング済み。アクセス token を保存しました',
-  'workbench.settings.backendPane.field.auth.useToken': '代わりに認証 token を使う',
-  'workbench.settings.backendPane.field.auth.useCode': '代わりにコードでペアリング',
 
   // ── Backend pane: port validation hints ────────────────────────────
   // The IANA boundary numbers (1024 / 49152 / 65535) are protocol

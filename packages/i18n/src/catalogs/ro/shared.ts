@@ -112,35 +112,4 @@ export const shared = {
   // ── Invalidated-context notice (DevTools panel orphan watch) ────────
   'shared.contextInvalidated.title': 'Extensia Open Headers a fost actualizată sau reîncărcată',
   'shared.contextInvalidated.body': 'Închideți și redeschideți fereastra DevTools pentru a continua.',
-
-  // ── Connection-probe notices ─────────────────────────────────────────
-  'shared.probe.connectionOk': 'Conexiune stabilită',
-  'shared.probe.reachableDescription': 'Conexiunea cu {label} a fost stabilită.',
-  'shared.probe.notReachable': 'Inaccesibil',
-  'shared.probe.title.authRequired': 'Accesibil, dar necesită autentificare',
-  'shared.probe.title.workspaceUnknown': 'Accesibil, dar nu partajează acest spațiu de lucru',
-  'shared.probe.title.versionMismatch': 'Accesibil, dar versiunile nu corespund',
-  'shared.probe.title.notReady': 'Accesibil, dar nu este pregătit',
-  'shared.probe.fail.invalidUrl': 'Adresă URL nevalidă.',
-  'shared.probe.fail.invalidUrlDetail': 'Adresă URL nevalidă. {detail}',
-  'shared.probe.fail.timeout': 'Timpul de așteptare a răspunsului a expirat — backend-ul rulează?',
-  'shared.probe.fail.closedBeforeWelcome':
-    'Conexiunea s-a închis înainte de handshake — probabil backend-ul nu rulează pe acel port.',
-  'shared.probe.fail.openFailed': 'Conexiunea WebSocket nu a putut fi deschisă.',
-  'shared.probe.fail.openFailedDetail': 'Conexiunea WebSocket nu a putut fi deschisă: {detail}.',
-  'shared.probe.fail.protocolMismatch':
-    'Accesibil, dar versiunile de protocol sunt incompatibile — actualizați ambele aplicații.',
-  'shared.probe.fail.workspaceUnknown':
-    'Accesibil — backend-ul rulează, dar încă nu partajează acest spațiu de lucru. Comutarea le va asocia.',
-  'shared.probe.fail.protocolTooOld':
-    'Accesibil — dar această aplicație este mai veche decât backend-ul. Actualizați această parte.',
-  'shared.probe.fail.protocolTooNew':
-    'Accesibil — dar backend-ul este mai vechi decât această aplicație. Actualizați backend-ul.',
-  'shared.probe.fail.authRequired':
-    'Accesibil — dar acest dispozitiv nu este încă autentificat. Asociați-l cu un cod sau lipiți un token mai sus, ' +
-    'apoi apăsați „Comutare”.',
-  'shared.probe.fail.rejected': 'Respins: {reason}',
-  'shared.probe.fail.rejectedUnknown': 'Respins: motiv necunoscut',
-  'shared.probe.fail.malformedWelcome': 'S-a găsit un server, dar nu vorbește protocolul Open Headers.',
-  'shared.probe.fail.generic': 'Verificarea a eșuat.',
 } as const satisfies Catalog;

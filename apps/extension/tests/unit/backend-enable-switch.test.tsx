@@ -1,9 +1,16 @@
 /**
- * Probe-gated enable toggle — `useBackendEnableSwitch.setEnabled`.
+ * A listed row's own Connect and Disconnect —
+ * `useBackendEnableSwitch.setEnabled`.
  *
- * Pins the verify-then-enable flow over the `OH.backends` registry:
- *   - a probe failure HARD-ABORTS — the record is NOT enabled;
- *   - a probe success enables the record after the overlay dwell;
+ * Pins the gate over the `OH.backends` registry:
+ *   - a dial nothing took, or one a place of another protocol version
+ *     took, turns the Connect down: nothing is enabled, and the reason is
+ *     held for the row until dismissed or tried again;
+ *   - a credential the place no longer takes is not turned down: the
+ *     record is enabled, so its row can say what brings it back;
+ *   - while the gate's dial is out the record is the one connecting;
+ *   - a welcomed dial enables the record, and a first join follows the
+ *     surface onto the workspace it adopts;
  *   - disabling never probes and never forgets config (kill switch);
  *   - the probe presents the record's own URL + paired token.
  */
@@ -22,7 +29,7 @@ import { type HostStorage, requireHostStorage, setHostStorage } from '@openheade
 import type { BackendSyncStatusSnapshot } from '@openheaders/core/types';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { SurfaceWorkspaceAdoptProvider } from '@openheaders/ui/workbench/hooks/SurfaceWorkspaceAdoptContext';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -117,34 +124,114 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const WELCOMED = { ok: true, latencyMs: 5, protocolVersion: 1, role: 'extension', agent: 'x' };
+
 describe('useBackendEnableSwitch.setEnabled', () => {
-  it('hard-aborts and does NOT enable when the probe fails', async () => {
+  it('a dial nothing took turns the Connect down: not enabled, and the reason held until dismissed', async () => {
     const record = await createBackend({ url: 'ws://127.0.0.1:8137' });
     mockProbe.mockResolvedValue({ ok: false, reason: 'timeout' });
+    const { result } = renderHook(() => useBackendEnableSwitch(), { wrapper });
+
+    let flipped = true;
+    await act(async () => {
+      flipped = await result.current.setEnabled(record, true);
+    });
+
+    expect(flipped).toBe(false);
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(getBackend(record.id)?.enabled).toBe(false);
+    expect(result.current.refusalOf(record.id)).toBe('unanswered');
+    expect(result.current.busy).toBe(false);
+
+    act(() => result.current.dismissRefusal(record.id));
+    expect(result.current.refusalOf(record.id)).toBeNull();
+  });
+
+  it.each([
+    ['protocol-too-old', 'server-newer'],
+    ['protocol-too-new', 'server-older'],
+  ] as const)('a place that answers %s is turned down as %s', async (rejectReason, refusal) => {
+    const record = await createBackend({ url: 'wss://team.openheaders.io' });
+    mockProbe.mockResolvedValue({ ok: false, reason: 'handshake-rejected', rejectReason });
     const { result } = renderHook(() => useBackendEnableSwitch(), { wrapper });
 
     await act(async () => {
       await result.current.setEnabled(record, true);
     });
 
-    expect(mockProbe).toHaveBeenCalledTimes(1);
     expect(getBackend(record.id)?.enabled).toBe(false);
+    expect(result.current.refusalOf(record.id)).toBe(refusal);
   });
 
-  it('enables the record after the overlay dwell when the probe passes', async () => {
+  it('a credential the place no longer takes is not turned down: the record is enabled for its row to repair', async () => {
+    const record = await createBackend({ url: 'wss://team.openheaders.io', authToken: 'oh_old' });
+    mockProbe.mockResolvedValue({ ok: false, reason: 'handshake-rejected', rejectReason: 'auth-required' });
+    const adopt = vi.fn(async () => undefined);
+    const adopting = ({ children }: { children: ReactNode }): ReactNode => (
+      <AntApp>
+        <SurfaceWorkspaceAdoptProvider adopt={adopt}>{children}</SurfaceWorkspaceAdoptProvider>
+      </AntApp>
+    );
+    const { result } = renderHook(() => useBackendEnableSwitch(), { wrapper: adopting });
+
+    let flipped = false;
+    await act(async () => {
+      flipped = await result.current.setEnabled(record, true);
+    });
+
+    expect(flipped).toBe(true);
+    expect(getBackend(record.id)).toMatchObject({ enabled: true, authToken: 'oh_old' });
+    expect(result.current.refusalOf(record.id)).toBeNull();
+    expect(adopt).not.toHaveBeenCalled();
+  });
+
+  it('the record is the one connecting while the dial is out, and a try again forgets the last reason', async () => {
     const record = await createBackend({ url: 'ws://127.0.0.1:8137' });
-    mockProbe.mockResolvedValue({ ok: true, latencyMs: 5, protocolVersion: 1, role: 'extension', agent: 'x' });
-    vi.useFakeTimers();
+    mockProbe.mockResolvedValueOnce({ ok: false, reason: 'timeout' });
     const { result } = renderHook(() => useBackendEnableSwitch(), { wrapper });
+    await act(async () => {
+      await result.current.setEnabled(record, true);
+    });
+    expect(result.current.refusalOf(record.id)).toBe('unanswered');
+
+    let welcome: (probed: unknown) => void = () => undefined;
+    mockProbe.mockReturnValueOnce(new Promise((resolve) => (welcome = resolve)));
+    let pending: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      pending = result.current.setEnabled(record, true);
+    });
+
+    await waitFor(() => expect(result.current.connectingId).toBe(record.id));
+    expect(result.current.busy).toBe(true);
+    expect(result.current.refusalOf(record.id)).toBeNull();
+    expect(getBackend(record.id)?.enabled).toBe(false);
 
     await act(async () => {
-      const pending = result.current.setEnabled(record, true);
-      await vi.advanceTimersByTimeAsync(1_000);
+      welcome(WELCOMED);
       await pending;
+    });
+    expect(result.current.connectingId).toBeNull();
+    expect(getBackend(record.id)?.enabled).toBe(true);
+  });
+
+  it('a welcomed dial enables the record, and a first join follows the surface onto what it adopts', async () => {
+    const record = await createBackend({ url: 'ws://127.0.0.1:8137' });
+    mockProbe.mockResolvedValue(WELCOMED);
+    const adopt = vi.fn(async () => undefined);
+    const adopting = ({ children }: { children: ReactNode }): ReactNode => (
+      <AntApp>
+        <SurfaceWorkspaceAdoptProvider adopt={adopt}>{children}</SurfaceWorkspaceAdoptProvider>
+      </AntApp>
+    );
+    const { result } = renderHook(() => useBackendEnableSwitch(), { wrapper: adopting });
+
+    await act(async () => {
+      await result.current.setEnabled(record, true);
     });
 
     expect(mockProbe).toHaveBeenCalledTimes(1);
     expect(getBackend(record.id)?.enabled).toBe(true);
+    expect(adopt).toHaveBeenCalledTimes(1);
     expect(result.current.busy).toBe(false);
   });
 
@@ -178,9 +265,9 @@ describe('useBackendEnableSwitch.setEnabled', () => {
     );
   });
 
-  it('ends the overlay dwell as soon as a WELCOME refusal lands (never adopts)', async () => {
+  it('a first join that is refused ends the wait at once (never adopts)', async () => {
     const record = await createBackend({ url: 'ws://127.0.0.1:8137' });
-    mockProbe.mockResolvedValue({ ok: true, latencyMs: 5, protocolVersion: 1, role: 'extension', agent: 'x' });
+    mockProbe.mockResolvedValue(WELCOMED);
     // Adoption never settles — a refused join has nothing to adopt. The
     // flip must resolve via the refusal race, not the settle timeout.
     const hangingAdopt = () => new Promise<void>(() => {});
@@ -194,7 +281,7 @@ describe('useBackendEnableSwitch.setEnabled', () => {
 
     await act(async () => {
       const pending = result.current.setEnabled(record, true);
-      await vi.advanceTimersByTimeAsync(1_000);
+      await vi.advanceTimersByTimeAsync(100);
       await recordBackendOrgConflict({
         backendId: record.id,
         orgId: 'org-refused',
@@ -209,9 +296,9 @@ describe('useBackendEnableSwitch.setEnabled', () => {
     expect(result.current.busy).toBe(false);
   });
 
-  it('ends the overlay dwell as soon as a held identity change lands (a different host answers)', async () => {
+  it('a held identity change ends the wait at once (a different host answers)', async () => {
     const record = await createBackend({ url: 'ws://192.168.1.20:8137' });
-    mockProbe.mockResolvedValue({ ok: true, latencyMs: 5, protocolVersion: 1, role: 'extension', agent: 'x' });
+    mockProbe.mockResolvedValue(WELCOMED);
     const hangingAdopt = () => new Promise<void>(() => {});
     const heldWrapper = ({ children }: { children: ReactNode }): ReactNode => (
       <AntApp>
@@ -223,7 +310,7 @@ describe('useBackendEnableSwitch.setEnabled', () => {
 
     await act(async () => {
       const pending = result.current.setEnabled(record, true);
-      await vi.advanceTimersByTimeAsync(1_000);
+      await vi.advanceTimersByTimeAsync(100);
       await recordBackendIdentityChange({
         backendId: record.id,
         previousOrgId: 'org-before',
@@ -240,13 +327,13 @@ describe('useBackendEnableSwitch.setEnabled', () => {
     expect(result.current.busy).toBe(false);
   });
 
-  it('ends the overlay dwell on the wire going green when the active workspace never changes', async () => {
+  it('the wire going green ends the wait when the active workspace never changes', async () => {
     const record = await createBackend({ url: 'ws://127.0.0.1:8137' });
-    mockProbe.mockResolvedValue({ ok: true, latencyMs: 5, protocolVersion: 1, role: 'extension', agent: 'x' });
+    mockProbe.mockResolvedValue(WELCOMED);
     const fake = createSyncStatusBridgeFake();
     setHostBridge(fake.bridge);
     // The join promotes the workspace this surface is already on — the
-    // adopt settle never fires; the green race must end the dwell.
+    // adopt settle never fires; the green race must end the wait.
     const hangingAdopt = () => new Promise<void>(() => {});
     const greenWrapper = ({ children }: { children: ReactNode }): ReactNode => (
       <AntApp>
@@ -258,7 +345,7 @@ describe('useBackendEnableSwitch.setEnabled', () => {
 
     await act(async () => {
       const pending = result.current.setEnabled(record, true);
-      await vi.advanceTimersByTimeAsync(1_000);
+      await vi.advanceTimersByTimeAsync(100);
       fake.emitGreen(record.id);
       await vi.advanceTimersByTimeAsync(300);
       await pending;
@@ -270,7 +357,7 @@ describe('useBackendEnableSwitch.setEnabled', () => {
 
   it('aborts the flip when the host refuses to store the record', async () => {
     const record = await createBackend({ url: 'ws://127.0.0.1:8137' });
-    mockProbe.mockResolvedValue({ ok: true, latencyMs: 5, protocolVersion: 1, role: 'extension', agent: 'x' });
+    mockProbe.mockResolvedValue(WELCOMED);
     // A cipher-less host refuses the sensitive registry slot — the probe
     // passed, but the commit cannot land, so nothing may claim it did.
     setHostStorage({

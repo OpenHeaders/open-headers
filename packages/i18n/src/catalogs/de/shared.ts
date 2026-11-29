@@ -45,36 +45,4 @@ export const shared = {
   // ── Invalidated-context notice (DevTools panel orphan watch) ────────
   'shared.contextInvalidated.title': 'Open Headers wurde aktualisiert oder neu geladen',
   'shared.contextInvalidated.body': 'Schließe DevTools und öffne es erneut, um fortzufahren.',
-
-  // ── Connection-probe notices ─────────────────────────────────────────
-  'shared.probe.connectionOk': 'Verbindung OK',
-  'shared.probe.reachableDescription': '{label} ist erreichbar.',
-  'shared.probe.notReachable': 'Nicht erreichbar',
-  'shared.probe.title.authRequired': 'Erreichbar, aber Authentifizierung erforderlich',
-  'shared.probe.title.workspaceUnknown': 'Erreichbar, aber der Arbeitsbereich ist nicht freigegeben',
-  'shared.probe.title.versionMismatch': 'Erreichbar, aber die Versionen stimmen nicht überein',
-  'shared.probe.title.notReady': 'Erreichbar, aber nicht bereit',
-  'shared.probe.fail.invalidUrl': 'Ungültige URL.',
-  'shared.probe.fail.invalidUrlDetail': 'Ungültige URL. {detail}',
-  'shared.probe.fail.timeout': 'Zeitüberschreitung beim Warten auf eine Antwort — läuft das Back-end?',
-  'shared.probe.fail.closedBeforeWelcome':
-    'Verbindung vor dem Handshake geschlossen — wahrscheinlich läuft das Back-end nicht auf diesem Port.',
-  'shared.probe.fail.openFailed': 'WebSocket konnte nicht geöffnet werden.',
-  'shared.probe.fail.openFailedDetail': 'WebSocket konnte nicht geöffnet werden: {detail}.',
-  'shared.probe.fail.protocolMismatch':
-    'Erreichbar, aber die Protokollversionen sind inkompatibel — aktualisiere beide Apps.',
-  'shared.probe.fail.workspaceUnknown':
-    'Erreichbar — das Back-end läuft, gibt diesen Arbeitsbereich aber noch nicht frei. Wechseln koppelt die beiden.',
-  'shared.probe.fail.protocolTooOld':
-    'Erreichbar — aber diese App ist älter als das Back-end. Aktualisiere diese Seite.',
-  'shared.probe.fail.protocolTooNew':
-    'Erreichbar — aber das Back-end ist älter als diese App. Aktualisiere das Back-end.',
-  'shared.probe.fail.authRequired':
-    'Erreichbar — aber dieses Gerät ist noch nicht authentifiziert. Kopple mit einem Code oder füge oben einen Token ' +
-    'ein und drücke dann Wechseln.',
-  'shared.probe.fail.rejected': 'Abgelehnt: {reason}',
-  'shared.probe.fail.rejectedUnknown': 'Abgelehnt: unbekannter Grund',
-  'shared.probe.fail.malformedWelcome':
-    'Ein Server hat geantwortet, spricht aber nicht das Protokoll von Open Headers.',
-  'shared.probe.fail.generic': 'Verbindungstest fehlgeschlagen.',
 } as const satisfies Catalog;

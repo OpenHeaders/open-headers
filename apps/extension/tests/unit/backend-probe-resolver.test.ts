@@ -25,6 +25,7 @@ const ACCEPTED: ProbeConnectionResult = {
   protocolVersion: 1,
   role: 'daemon',
   agent: 'test',
+  orgId: 'org-access-rig',
   orgName: 'Access Rig',
   user: null,
 };

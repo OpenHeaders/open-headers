@@ -38,76 +38,6 @@ export const workbenchSettingsPanes = {
     'les mêmes copies.',
   'workbench.settings.backendPane.tierZero.alwaysOn': 'Toujours actif',
   'workbench.settings.backendPane.tierZero.administer': 'Administrer…',
-  'workbench.settings.backendPane.wizard.step.connect': 'Connexion',
-  'workbench.settings.backendPane.wizard.editTitle': 'Modifier {label}',
-  'workbench.settings.backendPane.wizard.title.desktop': "Connecter l'application de bureau",
-  'workbench.settings.backendPane.wizard.title.server': 'Se connecter à un serveur',
-  'workbench.settings.backendPane.wizard.step.address': 'Adresse',
-  'workbench.settings.backendPane.wizard.step.signIn': 'Connexion',
-  'workbench.settings.backendPane.wizard.connect': 'Connecter',
-  'workbench.settings.backendPane.wizard.checkAgain': 'Vérifier à nouveau',
-  'workbench.settings.backendPane.wizard.checking': 'Vérification de {host}…',
-  'workbench.settings.backendPane.wizard.verdict.needsPairing': '{host} demande à cet appareil de se connecter.',
-  'workbench.settings.backendPane.wizard.verdict.signedIn': 'Connecté à {name}.',
-  'workbench.settings.backendPane.wizard.verdict.signedInUnnamed': 'Connecté.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAs': 'Connecté en tant que {person} · {name}.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAsUnnamed': 'Connecté en tant que {person}.',
-  'workbench.settings.backendPane.wizard.signIn.primary': 'Se connecter sur {host}',
-  'workbench.settings.backendPane.wizard.signIn.intro':
-    "Une page de {host} s'ouvre dans votre navigateur. Connectez-vous là-bas avec votre propre compte et approuvez cet appareil ; rien n'est saisi ici.",
-  'workbench.settings.backendPane.wizard.signIn.codeLabel': 'Code de connexion',
-  'workbench.settings.backendPane.wizard.signIn.waiting':
-    "En attente de l'approbation de cet appareil dans le navigateur…",
-  'workbench.settings.backendPane.wizard.signIn.openAgain': 'Rouvrir la page',
-  'workbench.settings.backendPane.wizard.signIn.waitingBrowser':
-    'Terminez la connexion dans le navigateur, puis revenez ici…',
-  'workbench.settings.backendPane.wizard.signIn.linkHint':
-    "Le navigateur ne s'est pas ouvert ? Ouvrez ce lien dans le navigateur de votre choix :",
-  'workbench.settings.backendPane.wizard.signIn.tryAgain': 'Réessayer',
-  'workbench.settings.backendPane.wizard.signIn.cancelSignIn': 'Annuler la connexion',
-  'workbench.settings.backendPane.wizard.signIn.unclaimed':
-    "Ce serveur n'a pas encore d'administrateur. Configurez-le d'abord sur {url}, puis connectez-vous depuis ici.",
-  'workbench.settings.backendPane.wizard.signIn.noLogin':
-    "Personne ne peut se connecter à {host} depuis un navigateur : un code d'appairage ou un jeton de son administrateur est la seule voie d'accès.",
-  'workbench.settings.backendPane.wizard.signIn.secondary':
-    "Vous avez un code d'appairage ou un jeton d'un administrateur ?",
-  'workbench.settings.backendPane.wizard.signIn.fail.denied': 'La connexion a été refusée sur la page du serveur.',
-  'workbench.settings.backendPane.wizard.signIn.fail.expired':
-    "La demande de connexion a expiré avant d'être approuvée.",
-  'workbench.settings.backendPane.wizard.signIn.fail.lost':
-    'Le serveur ne détient plus cette demande de connexion. Relancez-la.',
-  'workbench.settings.backendPane.wizard.signIn.fail.abandoned':
-    "La connexion ne s'est pas terminée dans le navigateur. Réessayez.",
-  'workbench.settings.backendPane.wizard.signIn.fail.tooManyPending':
-    '{host} a trop de connexions en attente. Réessayez dans quelques minutes.',
-  'workbench.settings.backendPane.wizard.signIn.fail.throttled':
-    '{host} refuse pour le moment les demandes de cet appareil. Réessayez plus tard.',
-  'workbench.settings.backendPane.wizard.signIn.fail.forbidden':
-    '{host} a refusé la demande de connexion de cet appareil.',
-  'workbench.settings.backendPane.wizard.signIn.fail.offline':
-    "Rien n'a répondu sur {host}. Est-il en cours d'exécution à cette adresse ?",
-  'workbench.settings.backendPane.wizard.signIn.fail.generic': "La connexion n'a pas pu démarrer. Réessayez.",
-  'workbench.settings.backendPane.wizard.next': 'Suivant',
-  'workbench.settings.backendPane.wizard.connectIntro':
-    "L'adresse à laquelle cet appareil se connecte. Rien ne se connecte avant que la dernière étape ne la vérifie.",
-  'workbench.settings.backendPane.wizard.autoPairFallback':
-    "L'appairage automatique avec l'application de bureau n'a pas abouti — elle n'est peut-être pas lancée, ou " +
-    "ce navigateur n'a pas pu être vérifié. Appairez plutôt avec le code ou le jeton.",
-  'workbench.settings.backendPane.wizard.readyIntroPaired':
-    "Prêt : {label} sur {url}, connecté. Connecter vérifie d'abord l'adresse et la connexion ; ses espaces de " +
-    'travail se synchronisent ensuite et restent utilisables hors ligne.',
-  'workbench.settings.backendPane.wizard.readyIntroPairedUnnamed':
-    "Prêt : {url}, connecté. Connecter vérifie d'abord l'adresse et la connexion ; ses espaces de travail se " +
-    'synchronisent ensuite et restent utilisables hors ligne.',
-  'workbench.settings.backendPane.wizard.additionalConnection':
-    "C'est une connexion supplémentaire. Ses espaces de travail apparaissent comme un nouveau groupe dans le " +
-    'sélecteur, le popover de statut gagne une ligne pour elle, et chaque groupe se synchronise depuis un seul ' +
-    'endroit — un groupe déjà fourni par une autre connexion ne rejoint pas deux fois.',
-  'workbench.settings.backendPane.wizard.disableFirst':
-    '{label} est connecté. Modifier la connexion revient à déplacer un fil sous tension, donc elle se ' +
-    "déconnecte d'abord — vos réglages et l'appairage sont conservés, et la réactivation vérifie la nouvelle " +
-    'configuration avant toute connexion.',
-  'workbench.settings.backendPane.wizard.disconnectEdit': 'Déconnecter et modifier',
 
   // ── Backend pane: connections list ─────────────────────────────────
   'workbench.settings.backendPane.connections.title': 'Synchronisé avec',
@@ -119,8 +49,10 @@ export const workbenchSettingsPanes = {
     'Synchroniser entre vos appareils ou avec une équipe : connectez-vous à un OpenHeaders Server.',
   'workbench.settings.backendPane.connections.menu.connect': 'Connecter',
   'workbench.settings.backendPane.connections.menu.disconnect': 'Déconnecter',
-  'workbench.settings.backendPane.connections.menu.edit': 'Modifier…',
+  'workbench.settings.backendPane.connections.menu.rename': 'Renommer',
+  'workbench.settings.backendPane.connections.menu.changeAddress': "Changer d'adresse…",
   'workbench.settings.backendPane.connections.menu.remove': 'Supprimer…',
+  'workbench.settings.backendPane.connections.rename.label': 'Nom de la connexion',
   'workbench.settings.backendPane.connections.place.desktopApp': 'Application de bureau sur cet ordinateur',
   'workbench.settings.backendPane.placement.section': 'Nouveaux espaces de travail',
   'workbench.settings.backendPane.placement.label': 'Où ils vont',
@@ -132,7 +64,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.status.authRequired': 'Réappairage requis',
   'workbench.settings.backendPane.connections.status.error': 'Connexion coupée',
   'workbench.settings.backendPane.connections.status.off': 'Désactivé',
-  'workbench.settings.backendPane.connections.repair': 'Réappairer',
   'workbench.settings.backendPane.connections.autoConnect': 'Connexion automatique',
   'workbench.settings.backendPane.connections.orgConflict':
     "L'Org « {org} » est déjà fournie par {provider} — non jointe",
@@ -269,6 +200,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Se reconnecter',
   'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Réappairer',
   'workbench.settings.backendPane.signInRow.repair.checking': 'Vérification…',
+  'workbench.settings.backendPane.signInRow.change.placeholder': 'Nouvelle adresse',
+  'workbench.settings.backendPane.signInRow.change.staysConnected':
+    "{place} reste connecté à son adresse actuelle jusqu'à l'enregistrement.",
+  'workbench.settings.backendPane.signInRow.change.answers': '{place} répond à cette adresse.',
+  'workbench.settings.backendPane.signInRow.change.current': "C'est son adresse actuelle.",
+  'workbench.settings.backendPane.signInRow.change.different.title': 'Un autre serveur répond à cette adresse.',
+  'workbench.settings.backendPane.signInRow.change.different.detail':
+    'Connectez-vous à ce serveur en tant que connexion distincte.',
+  'workbench.settings.backendPane.signInRow.change.blocked': 'La connexion en direct est bloquée à cette adresse.',
+  'workbench.settings.backendPane.signInRow.change.saved': 'Connecté à la nouvelle adresse.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Connecté à ${String(place)}. {count} espace de travail synchronisé.`,
@@ -280,8 +221,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'De nouveau connecté à {place}.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
-  'workbench.settings.backendPane.enable.connectingTo': 'Connexion à {label}…',
-  'workbench.settings.backendPane.enable.connected': 'Connecté à {label}.',
   'workbench.settings.backendPane.enable.orgNotJoined':
     "{label} est connecté, mais son Org n'a pas été jointe — voir la ligne de connexion.",
 
@@ -336,56 +275,7 @@ export const workbenchSettingsPanes = {
 
   // ── Backend pane: pair with a code ─────────────────────────────────
   'workbench.settings.backendPane.pair.pairWithCode': 'Appairer avec un code',
-  'workbench.settings.backendPane.pair.pasteTokenTitle': 'Coller un jeton',
-  'workbench.settings.backendPane.pair.codeBlurb':
-    "Saisissez le code affiché par l'application de bureau ou le serveur. Il est échangé contre un jeton qui " +
-    'connecte cet appareil.',
-  'workbench.settings.backendPane.pair.tokenBlurb':
-    "Collez le jeton affiché par l'application de bureau ou le serveur — un renouvellement n'affiche le nouveau " +
-    "secret qu'une fois. Il est enregistré comme identifiant de cet appareil.",
-  'workbench.settings.backendPane.pair.codePlaceholder': 'Code à 6 chiffres',
-  'workbench.settings.backendPane.pair.deviceNamePlaceholder': "Nom de l'appareil (facultatif)",
-  'workbench.settings.backendPane.pair.codeRequired':
-    "Saisissez le code d'appairage affiché par l'application de bureau ou le serveur.",
-  'workbench.settings.backendPane.pair.pasteTokenRequired':
-    "Collez le jeton affiché par l'application de bureau ou le serveur.",
-  'workbench.settings.backendPane.pair.pairAction': 'Appairer',
-  'workbench.settings.backendPane.pair.saveToken': 'Enregistrer le jeton',
-  'workbench.settings.backendPane.pair.tokenSaved': "Jeton d'authentification enregistré.",
-  'workbench.settings.backendPane.pair.pairedSaved': "Appairé — jeton d'authentification enregistré.",
-  'workbench.settings.backendPane.pair.switchToToken': 'Vous avez un jeton ? Collez-le plutôt',
-  'workbench.settings.backendPane.pair.switchToCode': "Plutôt un code d'appairage ?",
-  'workbench.settings.backendPane.pair.fail.unknown':
-    'Ce code est inconnu ou a expiré. Demandez un code neuf et réessayez.',
-  'workbench.settings.backendPane.pair.fail.expired':
-    "Ce code d'appairage a expiré. Générez-en un nouveau sur l'application de bureau ou le serveur.",
-  'workbench.settings.backendPane.pair.fail.consumed':
-    "Ce code a déjà été utilisé. Générez-en un nouveau sur l'application de bureau ou le serveur.",
-  'workbench.settings.backendPane.pair.fail.unreachable':
-    "Rien n'a répondu sur {url}. S'exécute-t-il à cette adresse ?",
   'workbench.settings.backendPane.pair.fail.generic': "Échec de l'appairage. Réessayez.",
-  'workbench.settings.backendPane.pair.nmRequired':
-    "L'appairage manuel avec l'application de bureau est désactivé — ce navigateur ne se connecte que par appairage vérifié. Voir le réglage « Exiger un appairage vérifié ».",
-
-  // ── Backend pane: record field editors ─────────────────────────────
-  'workbench.settings.backendPane.field.label.label': 'Nom',
-  'workbench.settings.backendPane.field.label.description':
-    "Le nom de cette connexion dans toute l'application. Par défaut, son adresse.",
-  'workbench.settings.backendPane.field.label.placeholder': 'VM du travail',
-  'workbench.settings.backendPane.field.label.aria': 'Nom de la connexion',
-  'workbench.settings.backendPane.field.url.label': 'Adresse du serveur',
-  'workbench.settings.backendPane.field.url.description':
-    "L'adresse ou l'URL que l'administrateur vous a donnée. `http` ou `ws` pour cet ordinateur ou votre réseau, `https` ou `wss` pour un serveur distant.",
-  'workbench.settings.backendPane.field.url.invalid': 'Saisissez un hôte, hôte:port ou une URL.',
-  'workbench.settings.backendPane.field.auth.label': 'Connexion',
-  'workbench.settings.backendPane.field.auth.description':
-    'Comment cet appareil se connecte. Appairez avec un code, ou collez un jeton directement.',
-  'workbench.settings.backendPane.field.auth.codeAria': "Code d'appairage",
-  'workbench.settings.backendPane.field.auth.tokenAria': "Jeton d'authentification",
-  'workbench.settings.backendPane.field.auth.tokenPlaceholder': 'Collez un jeton',
-  'workbench.settings.backendPane.field.auth.paired': "Appairé — jeton d'accès enregistré",
-  'workbench.settings.backendPane.field.auth.useToken': "Utiliser plutôt un jeton d'authentification",
-  'workbench.settings.backendPane.field.auth.useCode': 'Appairer plutôt avec un code',
 
   // ── Backend pane: port validation hints ────────────────────────────
   // The IANA boundary numbers (1024 / 49152 / 65535) are protocol

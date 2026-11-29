@@ -1,6 +1,6 @@
 /**
- * The backend probe as shared UI runs it (the wizard's sign-in step,
- * "Test connection", the enable gate): the host's `backendProbe`
+ * The backend probe as shared UI runs it (the enable gate, a row in
+ * progress landing, a changed address): the host's `backendProbe`
  * capability when one is registered — the desktop renderer, whose CSP
  * forbids a dial, relays to MAIN over the bridge — else the core probe
  * over this surface's own socket (the extension's pages, the served

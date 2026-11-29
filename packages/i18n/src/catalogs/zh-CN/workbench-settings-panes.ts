@@ -40,57 +40,6 @@ export const workbenchSettingsPanes = {
     '你的工作区在此服务器上。在这里登录的每个浏览器和设备都在处理同一份副本。',
   'workbench.settings.backendPane.tierZero.alwaysOn': '始终开启',
   'workbench.settings.backendPane.tierZero.administer': '管理…',
-  'workbench.settings.backendPane.wizard.step.connect': '连接',
-  'workbench.settings.backendPane.wizard.editTitle': '编辑 {label}',
-  'workbench.settings.backendPane.wizard.title.desktop': '连接桌面端应用',
-  'workbench.settings.backendPane.wizard.title.server': '登录服务器',
-  'workbench.settings.backendPane.wizard.step.address': '地址',
-  'workbench.settings.backendPane.wizard.step.signIn': '登录',
-  'workbench.settings.backendPane.wizard.connect': '连接',
-  'workbench.settings.backendPane.wizard.checkAgain': '再次检查',
-  'workbench.settings.backendPane.wizard.checking': '正在检查 {host}…',
-  'workbench.settings.backendPane.wizard.verdict.needsPairing': '{host} 要求此设备登录。',
-  'workbench.settings.backendPane.wizard.verdict.signedIn': '已登录到 {name}。',
-  'workbench.settings.backendPane.wizard.verdict.signedInUnnamed': '已登录。',
-  'workbench.settings.backendPane.wizard.verdict.signedInAs': '已以 {person} 身份登录到 {name}。',
-  'workbench.settings.backendPane.wizard.verdict.signedInAsUnnamed': '已以 {person} 身份登录。',
-  'workbench.settings.backendPane.wizard.signIn.primary': '在 {host} 上登录',
-  'workbench.settings.backendPane.wizard.signIn.intro':
-    '{host} 的页面会在你的浏览器中打开。在那里用你自己的账户登录并批准此设备——这里不需要输入任何内容。',
-  'workbench.settings.backendPane.wizard.signIn.codeLabel': '登录代码',
-  'workbench.settings.backendPane.wizard.signIn.waiting': '正在等待你在浏览器中批准此设备…',
-  'workbench.settings.backendPane.wizard.signIn.openAgain': '再次打开页面',
-  'workbench.settings.backendPane.wizard.signIn.waitingBrowser': '在浏览器中完成登录，然后回到这里…',
-  'workbench.settings.backendPane.wizard.signIn.linkHint': '浏览器没有打开？在任意浏览器中打开此链接：',
-  'workbench.settings.backendPane.wizard.signIn.tryAgain': '重试',
-  'workbench.settings.backendPane.wizard.signIn.cancelSignIn': '取消登录',
-  'workbench.settings.backendPane.wizard.signIn.unclaimed':
-    '此服务器还没有管理员。请先在 {url} 完成设置，然后从这里登录。',
-  'workbench.settings.backendPane.wizard.signIn.noLogin':
-    '没有人能从浏览器登录 {host}，因此只能使用其管理员提供的配对码或 token。',
-  'workbench.settings.backendPane.wizard.signIn.secondary': '有管理员提供的配对码或 token？',
-  'workbench.settings.backendPane.wizard.signIn.fail.denied': '登录在服务器页面上被拒绝。',
-  'workbench.settings.backendPane.wizard.signIn.fail.expired': '登录请求在获批准前已过期。',
-  'workbench.settings.backendPane.wizard.signIn.fail.lost': '服务器已不再保留此登录请求。请重新开始。',
-  'workbench.settings.backendPane.wizard.signIn.fail.abandoned': '浏览器中的登录未完成。请重试。',
-  'workbench.settings.backendPane.wizard.signIn.fail.tooManyPending': '{host} 上等待中的登录过多。请几分钟后重试。',
-  'workbench.settings.backendPane.wizard.signIn.fail.throttled': '{host} 目前拒绝来自此设备的请求。请稍后重试。',
-  'workbench.settings.backendPane.wizard.signIn.fail.forbidden': '{host} 拒绝了此设备的登录请求。',
-  'workbench.settings.backendPane.wizard.signIn.fail.offline': '{host} 没有任何响应。它是否在该地址上运行？',
-  'workbench.settings.backendPane.wizard.signIn.fail.generic': '无法开始登录。请重试。',
-  'workbench.settings.backendPane.wizard.next': '下一步',
-  'workbench.settings.backendPane.wizard.connectIntro': '此设备连接到的地址。在最后一步验证通过前不会建立任何连接。',
-  'workbench.settings.backendPane.wizard.autoPairFallback':
-    '未能自动与桌面应用配对——它可能未在运行，或无法验证此浏览器。请改用配对码或 token 配对。',
-  'workbench.settings.backendPane.wizard.readyIntroPaired':
-    '就绪：{label}，地址 {url}，已登录。连接会先验证地址和登录；随后其工作区同步下来，并可离线使用。',
-  'workbench.settings.backendPane.wizard.readyIntroPairedUnnamed':
-    '就绪：{url}，已登录。连接会先验证地址和登录；随后其工作区同步下来，并可离线使用。',
-  'workbench.settings.backendPane.wizard.additionalConnection':
-    '这是一个额外的连接。它的工作区会作为新分组出现在工作区切换器中，状态弹出框为它增加一行，每个分组只从一个位置同步——已由其他连接提供的分组不会重复加入。',
-  'workbench.settings.backendPane.wizard.disableFirst':
-    '{label} 已连接。编辑连接等于挪动带电的线路，所以会先断开——你的设置和配对保留，重新开启时会先验证新配置再连接。',
-  'workbench.settings.backendPane.wizard.disconnectEdit': '断开并编辑',
 
   // ── Backend pane: connections list ─────────────────────────────────
   'workbench.settings.backendPane.connections.title': '同步对象',
@@ -101,8 +50,10 @@ export const workbenchSettingsPanes = {
     '在你的多台设备之间或与团队同步：登录 OpenHeaders Server。',
   'workbench.settings.backendPane.connections.menu.connect': '连接',
   'workbench.settings.backendPane.connections.menu.disconnect': '断开',
-  'workbench.settings.backendPane.connections.menu.edit': '编辑…',
+  'workbench.settings.backendPane.connections.menu.rename': '重命名',
+  'workbench.settings.backendPane.connections.menu.changeAddress': '更改地址…',
   'workbench.settings.backendPane.connections.menu.remove': '移除…',
+  'workbench.settings.backendPane.connections.rename.label': '连接名称',
   'workbench.settings.backendPane.connections.place.desktopApp': '此电脑上的桌面端应用',
   'workbench.settings.backendPane.placement.section': '新工作区',
   'workbench.settings.backendPane.placement.label': '归入位置',
@@ -113,7 +64,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.status.authRequired': '需要重新配对',
   'workbench.settings.backendPane.connections.status.error': '连接中断',
   'workbench.settings.backendPane.connections.status.off': '关闭',
-  'workbench.settings.backendPane.connections.repair': '重新配对',
   'workbench.settings.backendPane.connections.autoConnect': '自动连接',
   'workbench.settings.backendPane.connections.orgConflict': 'Org“{org}”已由 {provider} 提供——未加入',
   'workbench.settings.backendPane.connections.removedBackend': '一个已移除的连接',
@@ -219,6 +169,14 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.repair.signInAgain': '重新登录',
   'workbench.settings.backendPane.signInRow.repair.pairAgain': '重新配对',
   'workbench.settings.backendPane.signInRow.repair.checking': '正在检查…',
+  'workbench.settings.backendPane.signInRow.change.placeholder': '新地址',
+  'workbench.settings.backendPane.signInRow.change.staysConnected': '在你保存之前，{place} 会保持以当前地址连接。',
+  'workbench.settings.backendPane.signInRow.change.answers': '{place} 在此地址有响应。',
+  'workbench.settings.backendPane.signInRow.change.current': '这是它当前的地址。',
+  'workbench.settings.backendPane.signInRow.change.different.title': '此地址上应答的是另一台服务器。',
+  'workbench.settings.backendPane.signInRow.change.different.detail': '请将它作为单独的连接登录。',
+  'workbench.settings.backendPane.signInRow.change.blocked': '实时连接在此地址被阻止。',
+  'workbench.settings.backendPane.signInRow.change.saved': '已通过新地址连接。',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       other: `已连接到 ${String(place)}。已同步 {count} 个工作区。`,
@@ -227,8 +185,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.toast.signedInAgain': '已重新登录到 {place}。',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
-  'workbench.settings.backendPane.enable.connectingTo': '正在连接到 {label}…',
-  'workbench.settings.backendPane.enable.connected': '已连接到 {label}。',
   'workbench.settings.backendPane.enable.orgNotJoined': '{label} 已连接，但其 Org 未加入——见连接行。',
 
   // ── Backend pane: remove flow ──────────────────────────────────────
@@ -268,46 +224,7 @@ export const workbenchSettingsPanes = {
 
   // ── Backend pane: pair with a code ─────────────────────────────────
   'workbench.settings.backendPane.pair.pairWithCode': '用配对码配对',
-  'workbench.settings.backendPane.pair.pasteTokenTitle': '粘贴 token',
-  'workbench.settings.backendPane.pair.codeBlurb':
-    '输入桌面端应用或服务器显示的配对码。它会换取一个令此设备登录的 token。',
-  'workbench.settings.backendPane.pair.tokenBlurb':
-    '粘贴桌面端应用或服务器显示的 token——轮换只显示新机密一次。它会被保存为此设备的凭据。',
-  'workbench.settings.backendPane.pair.codePlaceholder': '6 位配对码',
-  'workbench.settings.backendPane.pair.deviceNamePlaceholder': '设备名称（可选）',
-  'workbench.settings.backendPane.pair.codeRequired': '请输入桌面端应用或服务器显示的配对码。',
-  'workbench.settings.backendPane.pair.pasteTokenRequired': '请粘贴桌面端应用或服务器显示的 token。',
-  'workbench.settings.backendPane.pair.pairAction': '配对',
-  'workbench.settings.backendPane.pair.saveToken': '保存 token',
-  'workbench.settings.backendPane.pair.tokenSaved': '身份验证 token 已保存。',
-  'workbench.settings.backendPane.pair.pairedSaved': '已配对——身份验证 token 已保存。',
-  'workbench.settings.backendPane.pair.switchToToken': '有 token？改为粘贴它',
-  'workbench.settings.backendPane.pair.switchToCode': '改用配对码？',
-  'workbench.settings.backendPane.pair.fail.unknown': '该配对码未知或已过期。请索取新的配对码后重试。',
-  'workbench.settings.backendPane.pair.fail.expired': '该配对码已过期。请在桌面端应用或服务器上生成一个新的。',
-  'workbench.settings.backendPane.pair.fail.consumed': '该配对码已被使用。请在桌面端应用或服务器上生成一个新的。',
-  'workbench.settings.backendPane.pair.fail.unreachable': '{url} 没有任何响应。它在那个地址上运行吗？',
   'workbench.settings.backendPane.pair.fail.generic': '配对失败。请重试。',
-  'workbench.settings.backendPane.pair.nmRequired':
-    '与桌面应用的手动配对已关闭——此浏览器仅通过经验证的配对进行连接。请参阅"要求经验证的配对"设置。',
-
-  // ── Backend pane: record field editors ─────────────────────────────
-  'workbench.settings.backendPane.field.label.label': '名称',
-  'workbench.settings.backendPane.field.label.description': '此连接在整个应用中的叫法。默认为它的地址。',
-  'workbench.settings.backendPane.field.label.placeholder': '工作 VM',
-  'workbench.settings.backendPane.field.label.aria': '连接名称',
-  'workbench.settings.backendPane.field.url.label': '服务器地址',
-  'workbench.settings.backendPane.field.url.description':
-    '管理员给你的地址或 URL。这台电脑或你的网络用 `http` 或 `ws`，远程服务器用 `https` 或 `wss`。',
-  'workbench.settings.backendPane.field.url.invalid': '请输入主机、主机:端口或 URL。',
-  'workbench.settings.backendPane.field.auth.label': '登录',
-  'workbench.settings.backendPane.field.auth.description': '这台设备如何登录。用配对码配对，或直接粘贴 token。',
-  'workbench.settings.backendPane.field.auth.codeAria': '配对码',
-  'workbench.settings.backendPane.field.auth.tokenAria': '身份验证 token',
-  'workbench.settings.backendPane.field.auth.tokenPlaceholder': '粘贴 token',
-  'workbench.settings.backendPane.field.auth.paired': '已配对——访问 token 已保存',
-  'workbench.settings.backendPane.field.auth.useToken': '改用身份验证 token',
-  'workbench.settings.backendPane.field.auth.useCode': '改用配对码配对',
 
   // ── Backend pane: port validation hints ────────────────────────────
   // The IANA boundary numbers (1024 / 49152 / 65535) are protocol

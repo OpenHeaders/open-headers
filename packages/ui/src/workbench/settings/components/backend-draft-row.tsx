@@ -14,6 +14,10 @@
  * "Checking…" while its address is asked and the sign-in started, then
  * the wait, or the state word with the primary and the strip.
  *
+ * A row that changes a listed server's address is drawn in that row's
+ * place too, on a field holding the address it has, behind the dot of
+ * the wire it still has, with "Save" as its primary.
+ *
  * Esc in a field of the row ends the row and goes no further: Settings
  * closes on Esc, and must not close on this one.
  */
@@ -22,6 +26,7 @@ import { CloseOutlined, LoadingOutlined } from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
 import { backendAddressCandidates, type ProvidingBackendKind, wsUrlToHttpOrigin } from '@openheaders/core/identity';
 import { WS_SERVER_URL } from '@openheaders/core/protocol';
+import type { BackendConnection, BackendSyncStatus } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import { Button, Input, Typography, theme } from 'antd';
 import type React from 'react';
@@ -34,22 +39,27 @@ import { deriveBackendMode, useNmIdentityRequired } from '../schema/backend';
 import { BackendIcon, backendModeIcon } from './backend-icons';
 import { rowEndingCopy } from './backend-row-endings';
 import {
+  type AddressChangeRowInProgress,
   type CredentialRefusal,
   cancelRowSignIn,
   connectRowWithToken,
   type DesktopAppRowInProgress,
   endRow,
+  isAddressChange,
+  listedRecord,
   pairRowWithCode,
   type RowInProgress,
   recheckRow,
   reopenRowSignInPage,
-  repairedRecord,
   type ServerAddressCheck,
   type ServerRowInProgress,
   setRowText,
   submitRow,
+  type UnfoundAddressCheck,
 } from './backend-row-in-progress';
+import { BackendRowStatusDot } from './backend-row-status-dot';
 import { RowStrip, StatusLine } from './backend-row-strip';
+import { backendRowStatus, backendRowStatusLabel } from './use-backend-row-status';
 
 const PAIRING_CODE_LENGTH = 6;
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -70,9 +80,14 @@ type AddressRow = Exclude<ServerRowInProgress, { phase: 'waiting' | 'syncing' }>
 type ListedServerRow = Exclude<AddressRow, { phase: 'typing' }>;
 type LeadState = 'idle' | 'busy' | 'warning';
 
-export interface BackendDraftRowProps {
-  row: RowInProgress;
-  host: Host;
+/** The listed connection a row is drawn in the place of, with the slot its wire reports. */
+export interface ListedConnection {
+  readonly record: BackendConnection;
+  readonly slot: BackendSyncStatus | undefined;
+}
+
+/** What an answer that is no server offers: the row it names, or the desktop app's own verb. */
+interface AnswerActions {
   /** The place a listed connection reads as; null when the list no longer holds it. */
   placeOf: (backendId: string) => string | null;
   /** "Show it in the list": the draft ends and that row is brought forward. */
@@ -81,12 +96,19 @@ export interface BackendDraftRowProps {
   onConnectDesktopApp: () => void;
 }
 
+export interface BackendDraftRowProps extends AnswerActions {
+  row: RowInProgress;
+  host: Host;
+  /** The listed connection the row belongs to; absent on a row that makes a new one. */
+  listed?: ListedConnection;
+}
+
 export const BackendDraftRow: React.FC<BackendDraftRowProps> = (props) => {
   const { token } = theme.useToken();
   const { row, host } = props;
   const rootRef = useRef<HTMLDivElement>(null);
-  const forRecord = repairedRecord(row);
-  // A repaired row keeps the name its listed row reads as.
+  const forRecord = listedRecord(row);
+  // A row drawn in a listed row's place keeps the name that row reads as.
   const listedName = forRecord === null ? undefined : (props.placeOf(forRecord) ?? undefined);
 
   // Whole in view when it opens and whenever it grows — the person never hunts for it.
@@ -124,6 +146,8 @@ export const BackendDraftRow: React.FC<BackendDraftRowProps> = (props) => {
     >
       {row.kind === 'desktop-app' ? (
         <DesktopAppRow row={row} host={host} name={listedName} />
+      ) : isAddressChange(row) ? (
+        props.listed !== undefined && <AddressChangeFields {...props} row={row} listed={props.listed} />
       ) : row.phase === 'waiting' ? (
         <WaitingRow row={row} host={host} name={listedName} />
       ) : row.phase === 'syncing' ? (
@@ -417,7 +441,7 @@ function pairPrimary(busy: boolean, entry: CredentialEntry): Primary {
  * address again on every answer that is not its server.
  */
 function primaryOf(row: AddressRow, entry: CredentialEntry | null): Primary {
-  const listed = repairedRecord(row) !== null;
+  const listed = listedRecord(row) !== null;
   const signIn: MessageKey = listed
     ? 'workbench.settings.backendPane.signInRow.repair.signInAgain'
     : 'workbench.settings.backendPane.signInRow.signIn';
@@ -604,6 +628,153 @@ const ListedServerFields: React.FC<BackendDraftRowProps & { row: ListedServerRow
   );
 };
 
+/**
+ * A listed server's address being changed. The field holds the address
+ * the record has; the dot is its wire's own, since that wire stays up at
+ * the old address until the new one is saved. "Save" is on once the new
+ * address answered as the same server.
+ */
+const AddressChangeFields: React.FC<
+  BackendDraftRowProps & { row: AddressChangeRowInProgress; listed: ListedConnection }
+> = ({ row, host, listed, placeOf, onShowRow, onConnectDesktopApp }) => {
+  const t = useT();
+  const { record, slot } = listed;
+  const { status, detail } = backendRowStatus(record, slot);
+  const place = placeOf(record.id) ?? urlHost(record.url);
+  const saving = row.phase === 'address-saving';
+  const save: MessageKey = 'shared.action.save';
+  const primary: Primary = saving
+    ? { label: save, state: 'loading' }
+    : row.phase === 'address-answered' && row.answer.kind === 'same'
+      ? { label: save, state: 'on', run: submitRow }
+      : { label: save, state: 'off' };
+  const connected = status === 'connected';
+
+  return (
+    <>
+      <div style={MAIN_STYLE}>
+        <BackendRowStatusDot status={status} label={t(backendRowStatusLabel(status, 'server'))} detail={detail} />
+        <Glyph host={host} url={record.url} />
+        <Input
+          size="middle"
+          autoFocus
+          value={row.text}
+          disabled={saving}
+          status={row.phase === 'address-typing' && row.invalid ? 'error' : undefined}
+          placeholder={t('workbench.settings.backendPane.signInRow.change.placeholder')}
+          aria-label={t('workbench.settings.backendPane.signInRow.address.label')}
+          autoComplete="off"
+          spellCheck={false}
+          style={{ flex: 1, minWidth: 0 }}
+          onChange={(e) => setRowText(e.target.value)}
+          onPressEnter={submitRow}
+        />
+        <RowActions primary={primary} />
+      </div>
+      {(row.phase !== 'address-typing' || row.invalid || connected) && (
+        <RowStrip>
+          <AddressChangeStatus
+            row={row}
+            host={host}
+            place={place}
+            placeOf={placeOf}
+            onShowRow={onShowRow}
+            onConnectDesktopApp={onConnectDesktopApp}
+          />
+        </RowStrip>
+      )}
+    </>
+  );
+};
+
+/**
+ * What the new address answered for the server it would move. Before
+ * anything is asked it says the wire stays up, which the row draws only
+ * for a wire that is.
+ */
+const AddressChangeStatus: React.FC<
+  AnswerActions & { row: AddressChangeRowInProgress; host: Host; place: string }
+> = ({ row, host, place, placeOf, onShowRow, onConnectDesktopApp }) => {
+  const t = useT();
+  const answers = t('workbench.settings.backendPane.signInRow.change.answers', { place });
+
+  if (row.phase === 'address-typing') {
+    return row.invalid ? (
+      <InvalidAddressLine />
+    ) : (
+      <StatusLine
+        tone="quiet"
+        title={t('workbench.settings.backendPane.signInRow.change.staysConnected', { place })}
+      />
+    );
+  }
+  if (row.phase === 'address-checking') return <LookingLine text={row.text} />;
+  if (row.phase === 'address-saving') return <StatusLine tone="success" title={answers} />;
+
+  const { answer } = row;
+  switch (answer.kind) {
+    case 'same': {
+      const notStored = rowEndingCopy('not-stored', host);
+      return (
+        <>
+          <StatusLine tone="success" title={answers} />
+          {answer.insecure && (
+            <StatusLine tone="warning" title={t('workbench.settings.backendPane.signInRow.check.insecure')} />
+          )}
+          {row.notStored && <StatusLine tone={notStored.tone} title={t(notStored.title)} />}
+        </>
+      );
+    }
+    case 'current':
+      return (
+        <StatusLine
+          tone="success"
+          title={answers}
+          detail={t('workbench.settings.backendPane.signInRow.change.current')}
+        />
+      );
+    case 'different':
+      return (
+        <StatusLine
+          tone="warning"
+          title={t('workbench.settings.backendPane.signInRow.change.different.title')}
+          detail={t('workbench.settings.backendPane.signInRow.change.different.detail')}
+        />
+      );
+    case 'unwelcome': {
+      // Nobody signed in just now: the blocked ending's own title says they did.
+      if (answer.refusal === 'blocked') {
+        return (
+          <StatusLine
+            tone="error"
+            title={t('workbench.settings.backendPane.signInRow.change.blocked')}
+            detail={t('workbench.settings.backendPane.signInRow.ending.blocked.detail')}
+          />
+        );
+      }
+      const copy = rowEndingCopy(answer.refusal, host);
+      return (
+        <StatusLine
+          tone={copy.tone}
+          title={t(copy.title, { host: urlHost(answer.url) })}
+          detail={copy.detail === undefined ? undefined : t(copy.detail)}
+        />
+      );
+    }
+    case 'unfound':
+      return (
+        <UnfoundStatus
+          check={answer.check}
+          text={row.text}
+          host={host}
+          placeOf={placeOf}
+          onShowRow={onShowRow}
+          onConnectDesktopApp={onConnectDesktopApp}
+        />
+      );
+  }
+};
+
 /** The desktop app's row: the hand-off out, or landing — and its fallback where the hand-off did not pair. */
 const DesktopAppRow: React.FC<{ row: DesktopAppRowInProgress; host: Host; name?: string }> = ({
   row,
@@ -718,35 +889,21 @@ const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: Address
 
   if (row.phase === 'typing') {
     return row.invalid ? (
-      <StatusLine
-        tone="error"
-        title={t('workbench.settings.backendPane.signInRow.check.invalid.title')}
-        detail={t('workbench.settings.backendPane.signInRow.check.invalid.detail')}
-      />
+      <InvalidAddressLine />
     ) : (
       <StatusLine tone="quiet" title={t('workbench.settings.backendPane.signInRow.check.hint')} />
     );
   }
   if (row.phase === 'checking') {
-    const asked = backendAddressCandidates(row.text)[0];
     return (
-      <StatusLine
-        tone="looking"
-        title={t('workbench.settings.backendPane.signInRow.check.looking', {
-          host: asked === undefined ? row.text.trim() : urlHost(asked),
-        })}
+      <LookingLine
+        text={row.text}
         detail={row.queued ? t('workbench.settings.backendPane.signInRow.check.lookingQueued') : undefined}
       />
     );
   }
 
   const { check } = row;
-  const showInList = (backendId: string): ReactNode => (
-    <Button size="small" onClick={() => onShowRow(backendId)}>
-      {t('workbench.settings.backendPane.signInRow.check.showInList')}
-    </Button>
-  );
-
   switch (check.kind) {
     case 'invalid':
       return null;
@@ -761,7 +918,7 @@ const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: Address
             : t('workbench.settings.backendPane.signInRow.check.method.password');
       return (
         <>
-          {repairedRecord(row) === null ? (
+          {listedRecord(row) === null ? (
             <StatusLine
               tone="success"
               title={
@@ -790,12 +947,69 @@ const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: Address
         </>
       );
     }
+    default:
+      return (
+        <UnfoundStatus
+          check={check}
+          text={row.text}
+          host={host}
+          placeOf={placeOf}
+          onShowRow={onShowRow}
+          onConnectDesktopApp={onConnectDesktopApp}
+        />
+      );
+  }
+};
+
+const InvalidAddressLine: React.FC = () => {
+  const t = useT();
+  return (
+    <StatusLine
+      tone="error"
+      title={t('workbench.settings.backendPane.signInRow.check.invalid.title')}
+      detail={t('workbench.settings.backendPane.signInRow.check.invalid.detail')}
+    />
+  );
+};
+
+/** The address is being asked: the host it is asked at, as far as the text reads as one. */
+const LookingLine: React.FC<{ text: string; detail?: string }> = ({ text, detail }) => {
+  const t = useT();
+  const asked = backendAddressCandidates(text)[0];
+  return (
+    <StatusLine
+      tone="looking"
+      title={t('workbench.settings.backendPane.signInRow.check.looking', {
+        host: asked === undefined ? text.trim() : urlHost(asked),
+      })}
+      detail={detail}
+    />
+  );
+};
+
+/** An answer that is no server to connect to — one block per answer, with the one action it offers. */
+const UnfoundStatus: React.FC<AnswerActions & { check: UnfoundAddressCheck; text: string; host: Host }> = ({
+  check,
+  text,
+  host,
+  placeOf,
+  onShowRow,
+  onConnectDesktopApp,
+}) => {
+  const t = useT();
+  const showInList = (backendId: string): ReactNode => (
+    <Button size="small" onClick={() => onShowRow(backendId)}>
+      {t('workbench.settings.backendPane.signInRow.check.showInList')}
+    </Button>
+  );
+
+  switch (check.kind) {
     case 'connected':
       return (
         <StatusLine
           tone="info"
           title={t('workbench.settings.backendPane.signInRow.check.connected.title', {
-            place: placeOf(check.backendId) ?? row.text.trim(),
+            place: placeOf(check.backendId) ?? text.trim(),
           })}
           detail={t(
             host === 'desktop'

@@ -3,8 +3,8 @@
  * for the row in progress. Pins that a landing and an ended try are
  * said aloud while the Sync page is away and not while it is on screen,
  * that the flow is handed this surface's re-pin, that the desktop app
- * is named as a place, and that a repaired sign-in is said as made
- * again.
+ * is named as a place, that a repaired sign-in is said as made again,
+ * and that a changed address is said once its wire opened there.
  */
 
 import {
@@ -27,6 +27,7 @@ import { SurfaceWorkspaceAdoptProvider } from '@openheaders/ui/workbench/hooks/S
 import BackendRowOutcomeToast from '@openheaders/ui/workbench/settings/components/BackendRowOutcomeToast';
 import {
   __resetRowInProgressForTests,
+  beginAddressChange,
   beginDesktopRow,
   beginRepair,
   beginRow,
@@ -76,6 +77,7 @@ const WELCOMED: ProbeConnectionResult = {
   protocolVersion: 1,
   role: 'daemon',
   agent: 'daemon',
+  orgId: 'org-acme',
   orgName: 'Acme',
   user: null,
 };
@@ -174,6 +176,22 @@ describe('BackendRowOutcomeToast', () => {
     expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'oh_token' }]);
     await waitFor(() => expect(document.body.textContent).toContain('Signed in to team.openheaders.io again.'));
     expect(document.body.textContent).not.toContain('Connected to team.openheaders.io');
+  });
+
+  it('says a changed address is connected once its wire opened there while nobody watched', async () => {
+    const record = await createBackend({ url: 'wss://team.openheaders.io', authToken: 'oh_token' });
+    await updateBackend(record.id, { enabled: true, lastConnectedAt: '2026-11-29T10:00:00.000Z' });
+    mount();
+    beginAddressChange(record.id);
+    setRowText('https://acme.openheaders.io');
+    submitRow();
+    await waitFor(() => expect(getRowInProgress().row).toMatchObject({ answer: { kind: 'same' } }));
+    submitRow();
+    await waitFor(() => expect(getBackends()[0].url).toBe('wss://acme.openheaders.io'));
+    expect(document.body.textContent).not.toContain('Connected at the new address.');
+
+    await updateBackend(record.id, { lastConnectedAt: '2026-11-29T10:05:00.000Z' });
+    await waitFor(() => expect(document.body.textContent).toContain('Connected at the new address.'));
   });
 
   it('names the desktop app, not its address, for a landing nobody watched', async () => {

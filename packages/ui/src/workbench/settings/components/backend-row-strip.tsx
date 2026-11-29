@@ -3,7 +3,8 @@
  * in under its name: lines of a tone mark, a title, a detail and at most
  * one small action. The row in progress says there what its address
  * answered and how a try ended (`backend-draft-row.tsx`); a row that
- * just landed says what joining brought, until it is dismissed.
+ * just landed says what joining brought, and a row whose Connect was
+ * turned down says why, each until it is dismissed.
  */
 
 import {
@@ -23,9 +24,13 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useIdentitySnapshot } from '../../../shared/hooks/useIdentitySnapshot';
 import { useWorkspaces } from '../../../shared/hooks/readers/useWorkspaces';
 import { openServerPage } from '../../../shared/workspace-org/server-page';
+import { urlHost } from '../../../shared/backend';
+import type { Host } from '../../../shared/host-vocabulary';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
+import { type RowEndingCopy, rowEndingCopy } from './backend-row-endings';
 import { dismissRowLanding, type RowLanding, signOutRowLanding, useRowInProgress } from './backend-row-in-progress';
 import { landedPlace } from './backend-row-landing';
+import type { ConnectRefusal } from './use-backend-enable-switch';
 
 /** Where a strip's lines start: under the row's glyph, so their text falls under its name. */
 const STRIP_INDENT = 48;
@@ -90,6 +95,66 @@ export const StatusLine: React.FC<{
   );
 };
 
+/** A strip that stays until its ✕: what it says, and the ✕ beside it. */
+const DismissableStrip: React.FC<{ testId: string; onDismiss: () => void; children: ReactNode }> = ({
+  testId,
+  onDismiss,
+  children,
+}) => {
+  const t = useT();
+  return (
+    <RowStrip>
+      <div data-testid={testId} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
+        <Button
+          size="small"
+          type="text"
+          icon={<CloseOutlined />}
+          style={{ flex: 'none', marginTop: 6 }}
+          aria-label={t('workbench.settings.backendPane.signInRow.landed.dismiss')}
+          onClick={onDismiss}
+        />
+      </div>
+    </RowStrip>
+  );
+};
+
+const NOTHING_ANSWERED: RowEndingCopy = {
+  title: 'workbench.settings.backendPane.signInRow.check.silent.title',
+  detail: 'workbench.settings.backendPane.signInRow.check.silent.detail',
+  tone: 'error',
+};
+
+/**
+ * Why a listed row's own Connect was turned down at its gate. Nothing
+ * was asked of a server's page, so a dial nothing took reads as nothing
+ * answering at its address; the desktop app is said as the app.
+ */
+export const ConnectRefusalStrip: React.FC<{
+  refusal: ConnectRefusal;
+  host: Host;
+  kind: ProvidingBackendKind;
+  url: string;
+  onDismiss: () => void;
+}> = ({ refusal, host, kind, url, onDismiss }) => {
+  const t = useT();
+  const copy =
+    refusal !== 'unanswered'
+      ? rowEndingCopy(refusal, host)
+      : kind === 'server'
+        ? NOTHING_ANSWERED
+        : rowEndingCopy('desktop-unanswered', host);
+  return (
+    <DismissableStrip testId="synced-row-connect-refused" onDismiss={onDismiss}>
+      <StatusLine
+        tone={copy.tone}
+        title={t(copy.title, { host: urlHost(url) })}
+        detail={copy.detail === undefined ? undefined : t(copy.detail)}
+      />
+    </DismissableStrip>
+  );
+};
+
 /** Sentences set on one line; each is a message of its own. */
 function sentences(...parts: readonly (string | null)[]): string {
   return parts.filter((part) => part !== null).join(' ');
@@ -107,6 +172,8 @@ function sentences(...parts: readonly (string | null)[]): string {
  * nothing of what joining brought: that was said the first time. Where
  * the strip names a person whose session this row's own sign-in minted,
  * "Not you?" signs it out and opens the sign-in again on the row.
+ *
+ * A row whose address was changed says it is connected at the new one.
  */
 export const LandedStrip: React.FC<{
   record: BackendConnection;
@@ -136,66 +203,56 @@ export const LandedStrip: React.FC<{
   );
 
   return (
-    <RowStrip>
-      <div data-testid="synced-row-landed" style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {kind === 'server' && landing.repaired && landing.person !== null ? (
-            <StatusLine
-              tone="success"
-              title={
-                <>
-                  {t('workbench.settings.backendPane.signInRow.landed.signedInAgainAs', { person: landing.person })}
-                  {notYou}
-                </>
-              }
-            />
-          ) : kind === 'server' && landed.workspaces === 0 ? (
-            <StatusLine
-              tone="info"
-              title={t('workbench.settings.backendPane.signInRow.landed.none.title')}
-              detail={
-                <>
-                  {sentences(t('workbench.settings.backendPane.signInRow.landed.none.detail'), signedInAs)}
-                  {notYou}
-                </>
-              }
-              action={
-                page !== null && (
-                  <Button size="small" onClick={() => openServerPage(page)}>
-                    {t('workbench.settings.backendPane.signInRow.openPlace', { place: placeText })}
-                  </Button>
-                )
-              }
-            />
-          ) : (
-            <StatusLine
-              tone="success"
-              title={sentences(
-                t('workbench.settings.backendPane.signInRow.landed.synced', { count: landed.workspaces }),
-                landed.open === null
-                  ? null
-                  : t('workbench.settings.backendPane.signInRow.landed.open', { name: landed.open }),
-              )}
-              detail={
-                signedInAs !== null && (
-                  <>
-                    {signedInAs}
-                    {notYou}
-                  </>
-                )
-              }
-            />
-          )}
-        </div>
-        <Button
-          size="small"
-          type="text"
-          icon={<CloseOutlined />}
-          style={{ flex: 'none', marginTop: 6 }}
-          aria-label={t('workbench.settings.backendPane.signInRow.landed.dismiss')}
-          onClick={() => dismissRowLanding(record.id)}
+    <DismissableStrip testId="synced-row-landed" onDismiss={() => dismissRowLanding(record.id)}>
+      {landing.made === 'moved' ? (
+        <StatusLine tone="success" title={t('workbench.settings.backendPane.signInRow.change.saved')} />
+      ) : kind === 'server' && landing.made === 'repaired' && landing.person !== null ? (
+        <StatusLine
+          tone="success"
+          title={
+            <>
+              {t('workbench.settings.backendPane.signInRow.landed.signedInAgainAs', { person: landing.person })}
+              {notYou}
+            </>
+          }
         />
-      </div>
-    </RowStrip>
+      ) : kind === 'server' && landed.workspaces === 0 ? (
+        <StatusLine
+          tone="info"
+          title={t('workbench.settings.backendPane.signInRow.landed.none.title')}
+          detail={
+            <>
+              {sentences(t('workbench.settings.backendPane.signInRow.landed.none.detail'), signedInAs)}
+              {notYou}
+            </>
+          }
+          action={
+            page !== null && (
+              <Button size="small" onClick={() => openServerPage(page)}>
+                {t('workbench.settings.backendPane.signInRow.openPlace', { place: placeText })}
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <StatusLine
+          tone="success"
+          title={sentences(
+            t('workbench.settings.backendPane.signInRow.landed.synced', { count: landed.workspaces }),
+            landed.open === null
+              ? null
+              : t('workbench.settings.backendPane.signInRow.landed.open', { name: landed.open }),
+          )}
+          detail={
+            signedInAs !== null && (
+              <>
+                {signedInAs}
+                {notYou}
+              </>
+            )
+          }
+        />
+      )}
+    </DismissableStrip>
   );
 };

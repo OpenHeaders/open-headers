@@ -16,6 +16,7 @@ const ACCEPTED: ProbeConnectionResult = {
   protocolVersion: 1,
   role: 'daemon',
   agent: '@openheaders/daemon@2026.9.3',
+  orgId: 'org-access-rig',
   orgName: 'Access Rig',
   user: { displayName: 'John Doe', email: 'john@openheaders.io' },
 };

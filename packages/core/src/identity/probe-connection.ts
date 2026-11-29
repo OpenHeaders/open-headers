@@ -6,9 +6,9 @@
  * scratch (HELLO → WELCOME) and closes cleanly. It never subscribes to
  * syncBroadcast, never queues pending-out, never updates the status
  * pill, never touches any mirror — a pure one-shot reachability + auth
- * check. Behind the backend wizard's sign-in step, "Test connection"
- * and the enable gate, so each verifies a URL works (and this device is
- * authenticated) BEFORE committing a record's wire.
+ * check. Behind the enable gate and the Sync page's row in progress, so
+ * each verifies a URL works (and this device is authenticated) BEFORE
+ * committing a record's wire.
  *
  * Host-neutral: the socket is the WHATWG `WebSocket` of whichever
  * process runs the probe — a browser page's on the extension and the
@@ -56,6 +56,8 @@ export type ProbeConnectionResult =
       protocolVersion: number;
       role: string;
       agent: string;
+      /** The responder's home Org id — which installation answered; null when the WELCOME carried none. */
+      orgId: string | null;
       /** The responder's home Org name — what the place is called; null when the WELCOME carried none. */
       orgName: string | null;
       /** The person a BOUND credential acts as (the client sign-in plan D3); null on an unbound token or an older responder. */
@@ -200,6 +202,7 @@ export async function probeBackendConnection(
         protocolVersion: welcome.protocolVersion,
         role: welcome.role,
         agent: welcome.agent,
+        orgId: welcome.org?.id ?? null,
         orgName: welcome.org?.name ?? null,
         user: welcome.user ?? null,
       });

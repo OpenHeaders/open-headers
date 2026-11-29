@@ -45,65 +45,6 @@ export const workbenchSettingsPanes = {
     '워크스페이스는 이 서버에 있습니다. 여기에 로그인하는 모든 브라우저와 기기가 같은 사본으로 작업합니다.',
   'workbench.settings.backendPane.tierZero.alwaysOn': '항상 켜짐',
   'workbench.settings.backendPane.tierZero.administer': '관리…',
-  'workbench.settings.backendPane.wizard.step.connect': '연결',
-  'workbench.settings.backendPane.wizard.editTitle': '{label} 편집',
-  'workbench.settings.backendPane.wizard.title.desktop': '데스크톱 앱 연결',
-  'workbench.settings.backendPane.wizard.title.server': '서버에 로그인',
-  'workbench.settings.backendPane.wizard.step.address': '주소',
-  'workbench.settings.backendPane.wizard.step.signIn': '로그인',
-  'workbench.settings.backendPane.wizard.connect': '연결',
-  'workbench.settings.backendPane.wizard.checkAgain': '다시 확인',
-  'workbench.settings.backendPane.wizard.checking': '{host} 확인 중…',
-  'workbench.settings.backendPane.wizard.verdict.needsPairing': '{host} 호스트가 이 기기의 로그인을 요청합니다.',
-  'workbench.settings.backendPane.wizard.verdict.signedIn': '{name}에 로그인했습니다.',
-  'workbench.settings.backendPane.wizard.verdict.signedInUnnamed': '로그인했습니다.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAs': '{person} 계정으로 {name}에 로그인했습니다.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAsUnnamed': '{person} 계정으로 로그인했습니다.',
-  'workbench.settings.backendPane.wizard.signIn.primary': '{host}에서 로그인',
-  'workbench.settings.backendPane.wizard.signIn.intro':
-    '{host} 호스트의 페이지가 브라우저에서 열립니다. 그곳에서 본인 계정으로 로그인하고 이 기기를 승인하세요. 여기에는 아무것도 입력하지 않습니다.',
-  'workbench.settings.backendPane.wizard.signIn.codeLabel': '로그인 코드',
-  'workbench.settings.backendPane.wizard.signIn.waiting': '브라우저에서 이 기기를 승인할 때까지 기다리는 중…',
-  'workbench.settings.backendPane.wizard.signIn.openAgain': '페이지 다시 열기',
-  'workbench.settings.backendPane.wizard.signIn.waitingBrowser': '브라우저에서 로그인을 마친 다음 여기로 돌아오세요…',
-  'workbench.settings.backendPane.wizard.signIn.linkHint':
-    '브라우저가 열리지 않았나요? 이 링크를 원하는 브라우저에서 여세요:',
-  'workbench.settings.backendPane.wizard.signIn.tryAgain': '다시 시도',
-  'workbench.settings.backendPane.wizard.signIn.cancelSignIn': '로그인 취소',
-  'workbench.settings.backendPane.wizard.signIn.unclaimed':
-    '이 서버에는 아직 관리자가 없습니다. 먼저 {url}에서 설정한 다음 여기에서 로그인하세요.',
-  'workbench.settings.backendPane.wizard.signIn.noLogin':
-    '브라우저에서 {host} 호스트에 로그인할 수 있는 사람이 없으므로, 관리자가 발급한 페어링 코드나 token 값이 유일한 방법입니다.',
-  'workbench.settings.backendPane.wizard.signIn.secondary': '관리자에게 받은 페어링 코드나 token 값이 있나요?',
-  'workbench.settings.backendPane.wizard.signIn.fail.denied': '서버 페이지에서 로그인이 거부되었습니다.',
-  'workbench.settings.backendPane.wizard.signIn.fail.expired': '로그인 요청이 승인되기 전에 만료되었습니다.',
-  'workbench.settings.backendPane.wizard.signIn.fail.lost':
-    '서버가 이 로그인 요청을 더 이상 보유하지 않습니다. 다시 시작하세요.',
-  'workbench.settings.backendPane.wizard.signIn.fail.abandoned':
-    '브라우저에서 로그인이 완료되지 않았습니다. 다시 시도하세요.',
-  'workbench.settings.backendPane.wizard.signIn.fail.tooManyPending':
-    '{host} 호스트에 대기 중인 로그인이 너무 많습니다. 몇 분 후에 다시 시도하세요.',
-  'workbench.settings.backendPane.wizard.signIn.fail.throttled':
-    '{host} 호스트가 현재 이 기기의 요청을 거부하고 있습니다. 나중에 다시 시도하세요.',
-  'workbench.settings.backendPane.wizard.signIn.fail.forbidden':
-    '{host} 호스트가 이 기기의 로그인 요청을 거부했습니다.',
-  'workbench.settings.backendPane.wizard.signIn.fail.offline':
-    '{host} 호스트에서 아무 응답이 없습니다. 해당 주소에서 실행 중인가요?',
-  'workbench.settings.backendPane.wizard.signIn.fail.generic': '로그인을 시작할 수 없습니다. 다시 시도하세요.',
-  'workbench.settings.backendPane.wizard.next': '다음',
-  'workbench.settings.backendPane.wizard.connectIntro':
-    '이 기기가 연결하는 주소입니다. 마지막 단계에서 검증하기 전까지 아무것도 연결되지 않습니다.',
-  'workbench.settings.backendPane.wizard.autoPairFallback':
-    '데스크톱 앱과의 자동 페어링이 진행되지 않았습니다. 실행 중이 아니거나 이 브라우저를 검증할 수 없었을 수 있습니다. 대신 코드나 token 값으로 페어링하세요.',
-  'workbench.settings.backendPane.wizard.readyIntroPaired':
-    '준비됨: {url}의 {label}, 로그인됨. 연결은 먼저 주소와 로그인을 검증합니다. 그다음 워크스페이스가 내려와 동기화되고 오프라인에서도 쓸 수 있습니다.',
-  'workbench.settings.backendPane.wizard.readyIntroPairedUnnamed':
-    '준비됨: {url}, 로그인됨. 연결은 먼저 주소와 로그인을 검증합니다. 그다음 워크스페이스가 내려와 동기화되고 오프라인에서도 쓸 수 있습니다.',
-  'workbench.settings.backendPane.wizard.additionalConnection':
-    '추가 연결입니다. 그 워크스페이스는 워크스페이스 전환기에 새 그룹으로 나타나고, 상태 팝오버에 행이 하나 늘며, 각 그룹은 정확히 한 곳에서만 동기화됩니다. 다른 연결이 이미 제공하는 그룹은 두 번 참여하지 않습니다.',
-  'workbench.settings.backendPane.wizard.disableFirst':
-    '{label} 항목이 연결되어 있습니다. 연결을 편집하는 것은 살아 있는 선을 옮기는 일이므로 먼저 연결을 끊습니다. 설정과 페어링은 유지되며, 다시 켜면 연결 전에 새 구성을 검증합니다.',
-  'workbench.settings.backendPane.wizard.disconnectEdit': '연결 끊고 편집',
 
   // ── Backend pane: connections list ─────────────────────────────────
   'workbench.settings.backendPane.connections.title': '동기화 대상',
@@ -115,8 +56,10 @@ export const workbenchSettingsPanes = {
     '내 기기 간 또는 팀과의 동기화: OpenHeaders Server에 로그인하세요.',
   'workbench.settings.backendPane.connections.menu.connect': '연결',
   'workbench.settings.backendPane.connections.menu.disconnect': '연결 끊기',
-  'workbench.settings.backendPane.connections.menu.edit': '편집…',
+  'workbench.settings.backendPane.connections.menu.rename': '이름 바꾸기',
+  'workbench.settings.backendPane.connections.menu.changeAddress': '주소 변경…',
   'workbench.settings.backendPane.connections.menu.remove': '제거…',
+  'workbench.settings.backendPane.connections.rename.label': '연결 이름',
   'workbench.settings.backendPane.connections.place.desktopApp': '이 컴퓨터의 데스크톱 앱',
   'workbench.settings.backendPane.placement.section': '새 워크스페이스',
   'workbench.settings.backendPane.placement.label': '저장 위치',
@@ -128,7 +71,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.status.authRequired': '다시 페어링 필요',
   'workbench.settings.backendPane.connections.status.error': '연결 끊김',
   'workbench.settings.backendPane.connections.status.off': '꺼짐',
-  'workbench.settings.backendPane.connections.repair': '다시 페어링',
   'workbench.settings.backendPane.connections.autoConnect': '자동 연결',
   'workbench.settings.backendPane.connections.orgConflict':
     'Org “{org}” 조직은 이미 {provider}에서 제공합니다. 참여하지 않음',
@@ -251,6 +193,15 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.repair.signInAgain': '다시 로그인',
   'workbench.settings.backendPane.signInRow.repair.pairAgain': '다시 페어링',
   'workbench.settings.backendPane.signInRow.repair.checking': '확인 중…',
+  'workbench.settings.backendPane.signInRow.change.placeholder': '새 주소',
+  'workbench.settings.backendPane.signInRow.change.staysConnected':
+    '저장할 때까지 {place} 위치는 현재 주소로 연결된 상태를 유지합니다.',
+  'workbench.settings.backendPane.signInRow.change.answers': '{place} 위치가 이 주소에서 응답합니다.',
+  'workbench.settings.backendPane.signInRow.change.current': '현재 주소입니다.',
+  'workbench.settings.backendPane.signInRow.change.different.title': '이 주소에서 다른 서버가 응답합니다.',
+  'workbench.settings.backendPane.signInRow.change.different.detail': '해당 서버에는 별도의 연결로 로그인하세요.',
+  'workbench.settings.backendPane.signInRow.change.blocked': '이 주소에서는 실시간 연결이 차단되었습니다.',
+  'workbench.settings.backendPane.signInRow.change.saved': '새 주소로 연결되었습니다.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       other: `${String(place)}에 연결했습니다. 워크스페이스 {count}개를 동기화했습니다.`,
@@ -260,8 +211,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.toast.signedInAgain': '{place}에 다시 로그인했습니다.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
-  'workbench.settings.backendPane.enable.connectingTo': '{label}에 연결하는 중…',
-  'workbench.settings.backendPane.enable.connected': '{label}에 연결했습니다.',
   'workbench.settings.backendPane.enable.orgNotJoined':
     '{label} 항목은 연결되었지만 그 Org 조직에는 참여하지 않았습니다. 연결 행을 확인하세요.',
 
@@ -307,51 +256,7 @@ export const workbenchSettingsPanes = {
 
   // ── Backend pane: pair with a code ─────────────────────────────────
   'workbench.settings.backendPane.pair.pairWithCode': '코드로 페어링',
-  'workbench.settings.backendPane.pair.pasteTokenTitle': 'token 붙여넣기',
-  'workbench.settings.backendPane.pair.codeBlurb':
-    '데스크톱 앱이나 서버에 표시된 코드를 입력하세요. 이 기기를 로그인시키는 token 값으로 교환됩니다.',
-  'workbench.settings.backendPane.pair.tokenBlurb':
-    '데스크톱 앱이나 서버에 표시된 token 값을 붙여넣으세요. 교체하면 새 시크릿이 한 번 표시됩니다. 이 기기의 자격 증명으로 저장됩니다.',
-  'workbench.settings.backendPane.pair.codePlaceholder': '6자리 코드',
-  'workbench.settings.backendPane.pair.deviceNamePlaceholder': '기기 이름 (선택 사항)',
-  'workbench.settings.backendPane.pair.codeRequired': '데스크톱 앱이나 서버에 표시된 페어링 코드를 입력하세요.',
-  'workbench.settings.backendPane.pair.pasteTokenRequired': '데스크톱 앱이나 서버에 표시된 token 값을 붙여넣으세요.',
-  'workbench.settings.backendPane.pair.pairAction': '페어링',
-  'workbench.settings.backendPane.pair.saveToken': 'token 저장',
-  'workbench.settings.backendPane.pair.tokenSaved': '인증 token 값을 저장했습니다.',
-  'workbench.settings.backendPane.pair.pairedSaved': '페어링됨. 인증 token 값을 저장했습니다.',
-  'workbench.settings.backendPane.pair.switchToToken': 'token 값이 있나요? 대신 붙여넣기',
-  'workbench.settings.backendPane.pair.switchToCode': '대신 페어링 코드가 있나요?',
-  'workbench.settings.backendPane.pair.fail.unknown':
-    '알 수 없거나 만료된 코드입니다. 새 코드를 요청해 다시 시도하세요.',
-  'workbench.settings.backendPane.pair.fail.expired':
-    '페어링 코드가 만료되었습니다. 데스크톱 앱이나 서버에서 새로 생성하세요.',
-  'workbench.settings.backendPane.pair.fail.consumed':
-    '이미 사용된 코드입니다. 데스크톱 앱이나 서버에서 새로 생성하세요.',
-  'workbench.settings.backendPane.pair.fail.unreachable': '{url}에서 아무 응답이 없습니다. 그 주소에서 실행 중인가요?',
   'workbench.settings.backendPane.pair.fail.generic': '페어링에 실패했습니다. 다시 시도하세요.',
-  'workbench.settings.backendPane.pair.nmRequired':
-    '데스크톱 앱과의 수동 페어링이 꺼져 있습니다. 이 브라우저는 검증된 페어링으로만 연결합니다. “검증된 페어링 필수” 설정을 확인하세요.',
-
-  // ── Backend pane: record field editors ─────────────────────────────
-  'workbench.settings.backendPane.field.label.label': '이름',
-  'workbench.settings.backendPane.field.label.description':
-    '앱 전체에서 이 연결을 부르는 이름입니다. 기본값은 주소입니다.',
-  'workbench.settings.backendPane.field.label.placeholder': '업무용 VM',
-  'workbench.settings.backendPane.field.label.aria': '연결 이름',
-  'workbench.settings.backendPane.field.url.label': '서버 주소',
-  'workbench.settings.backendPane.field.url.description':
-    '관리자가 알려 준 주소나 URL 값입니다. 이 컴퓨터나 내 네트워크에는 `http` 또는 `ws`, 원격 서버에는 `https` 또는 `wss` 스킴을 사용합니다.',
-  'workbench.settings.backendPane.field.url.invalid': '호스트, 호스트:포트 또는 URL 형식을 입력하세요.',
-  'workbench.settings.backendPane.field.auth.label': '로그인',
-  'workbench.settings.backendPane.field.auth.description':
-    '이 기기가 로그인하는 방법입니다. 코드로 페어링하거나 token 값을 직접 붙여넣습니다.',
-  'workbench.settings.backendPane.field.auth.codeAria': '페어링 코드',
-  'workbench.settings.backendPane.field.auth.tokenAria': '인증 token',
-  'workbench.settings.backendPane.field.auth.tokenPlaceholder': 'token 붙여넣기',
-  'workbench.settings.backendPane.field.auth.paired': '페어링됨. 접근 token 값 저장됨',
-  'workbench.settings.backendPane.field.auth.useToken': '대신 인증 token 사용',
-  'workbench.settings.backendPane.field.auth.useCode': '대신 코드로 페어링',
 
   // ── Backend pane: port validation hints ────────────────────────────
   // The IANA boundary numbers (1024 / 49152 / 65535) are protocol

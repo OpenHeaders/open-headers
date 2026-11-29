@@ -92,32 +92,4 @@ export const shared = {
   // ── Invalidated-context notice (DevTools panel orphan watch) ────────
   'shared.contextInvalidated.title': 'Расширение Open Headers было обновлено или перезагружено',
   'shared.contextInvalidated.body': 'Закройте и снова откройте DevTools, чтобы продолжить.',
-
-  // ── Connection-probe notices ─────────────────────────────────────────
-  'shared.probe.connectionOk': 'Соединение установлено',
-  'shared.probe.reachableDescription': 'Соединение с {label} установлено.',
-  'shared.probe.notReachable': 'Нет соединения',
-  'shared.probe.title.authRequired': 'Доступен, но требуется аутентификация',
-  'shared.probe.title.workspaceUnknown': 'Доступен, но это рабочее пространство ему неизвестно',
-  'shared.probe.title.versionMismatch': 'Доступен, но версии не совпадают',
-  'shared.probe.title.notReady': 'Доступен, но не готов',
-  'shared.probe.fail.invalidUrl': 'Недопустимый URL-адрес.',
-  'shared.probe.fail.invalidUrlDetail': 'Недопустимый URL-адрес. {detail}',
-  'shared.probe.fail.timeout': 'Истекло время ожидания ответа — бэкенд запущен?',
-  'shared.probe.fail.closedBeforeWelcome':
-    'Соединение закрыто до рукопожатия — вероятно, бэкенд на этом порту не запущен.',
-  'shared.probe.fail.openFailed': 'Не удалось открыть соединение WebSocket.',
-  'shared.probe.fail.openFailedDetail': 'Не удалось открыть соединение WebSocket: {detail}.',
-  'shared.probe.fail.protocolMismatch': 'Доступен, но версии протокола несовместимы — обновите оба приложения.',
-  'shared.probe.fail.workspaceUnknown':
-    'Доступен — бэкенд запущен, но пока не знает это рабочее пространство. Переключение выполнит сопряжение.',
-  'shared.probe.fail.protocolTooOld': 'Доступен — но это приложение старее бэкенда. Обновите эту сторону.',
-  'shared.probe.fail.protocolTooNew': 'Доступен — но бэкенд старее этого приложения. Обновите бэкенд.',
-  'shared.probe.fail.authRequired':
-    'Доступен — но это устройство ещё не аутентифицировано. Выполните сопряжение по коду или вставьте токен выше, ' +
-    'затем нажмите «Переключить».',
-  'shared.probe.fail.rejected': 'Отклонено: {reason}',
-  'shared.probe.fail.rejectedUnknown': 'Отклонено: причина неизвестна',
-  'shared.probe.fail.malformedWelcome': 'Сервер ответил, но не говорит на протоколе Open Headers.',
-  'shared.probe.fail.generic': 'Проверка не удалась.',
 } as const satisfies Catalog;

@@ -67,67 +67,6 @@ export const workbenchSettingsPanes = {
     'Spațiile dvs. de lucru se află pe acest server. Fiecare browser și dispozitiv care se conectează aici lucrează pe aceleași copii.',
   'workbench.settings.backendPane.tierZero.alwaysOn': 'Mereu activ',
   'workbench.settings.backendPane.tierZero.administer': 'Administrare…',
-  'workbench.settings.backendPane.wizard.step.connect': 'Conectare',
-  'workbench.settings.backendPane.wizard.editTitle': 'Editare {label}',
-  'workbench.settings.backendPane.wizard.title.desktop': 'Conectare aplicație desktop',
-  'workbench.settings.backendPane.wizard.title.server': 'Conectare la un server',
-  'workbench.settings.backendPane.wizard.step.address': 'Adresă',
-  'workbench.settings.backendPane.wizard.step.signIn': 'Autentificare',
-  'workbench.settings.backendPane.wizard.connect': 'Conectare',
-  'workbench.settings.backendPane.wizard.checkAgain': 'Verificare din nou',
-  'workbench.settings.backendPane.wizard.checking': 'Se verifică gazda {host}…',
-  'workbench.settings.backendPane.wizard.verdict.needsPairing': 'Gazda {host} cere conectarea acestui dispozitiv.',
-  'workbench.settings.backendPane.wizard.verdict.signedIn': 'Conectat la {name}.',
-  'workbench.settings.backendPane.wizard.verdict.signedInUnnamed': 'Conectat.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAs': 'Conectat ca {person} · {name}.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAsUnnamed': 'Conectat ca {person}.',
-  'workbench.settings.backendPane.wizard.signIn.primary': 'Conectare pe {host}',
-  'workbench.settings.backendPane.wizard.signIn.intro':
-    'O pagină de pe {host} se deschide în browserul dvs. Conectați-vă acolo cu propriul cont și aprobați acest dispozitiv — aici nu se tastează nimic.',
-  'workbench.settings.backendPane.wizard.signIn.codeLabel': 'Cod de conectare',
-  'workbench.settings.backendPane.wizard.signIn.waiting': 'Se așteaptă să aprobați acest dispozitiv în browser…',
-  'workbench.settings.backendPane.wizard.signIn.openAgain': 'Redeschidere pagină',
-  'workbench.settings.backendPane.wizard.signIn.waitingBrowser':
-    'Finalizați conectarea în browser, apoi reveniți aici…',
-  'workbench.settings.backendPane.wizard.signIn.linkHint':
-    'Browserul nu s-a deschis? Deschideți acest link în orice browser:',
-  'workbench.settings.backendPane.wizard.signIn.tryAgain': 'Reîncercare',
-  'workbench.settings.backendPane.wizard.signIn.cancelSignIn': 'Anulare conectare',
-  'workbench.settings.backendPane.wizard.signIn.unclaimed':
-    'Acest server nu are încă un administrator. Configurați-l mai întâi la {url}, apoi conectați-vă de aici.',
-  'workbench.settings.backendPane.wizard.signIn.noLogin':
-    'Nimeni nu se poate conecta la {host} dintr-un browser, așa că un cod de asociere sau un token de la administratorul său este singura cale.',
-  'workbench.settings.backendPane.wizard.signIn.secondary':
-    'Aveți un cod de asociere sau un token de la un administrator?',
-  'workbench.settings.backendPane.wizard.signIn.fail.denied': 'Conectarea a fost refuzată pe pagina serverului.',
-  'workbench.settings.backendPane.wizard.signIn.fail.expired':
-    'Cererea de conectare a expirat înainte de a fi aprobată.',
-  'workbench.settings.backendPane.wizard.signIn.fail.lost':
-    'Serverul nu mai păstrează această cerere de conectare. Porniți-o din nou.',
-  'workbench.settings.backendPane.wizard.signIn.fail.abandoned':
-    'Conectarea nu s-a finalizat în browser. Încercați din nou.',
-  'workbench.settings.backendPane.wizard.signIn.fail.tooManyPending':
-    'Gazda {host} are prea multe conectări în așteptare. Reîncercați peste câteva minute.',
-  'workbench.settings.backendPane.wizard.signIn.fail.throttled':
-    'Gazda {host} refuză deocamdată cererile de la acest dispozitiv. Reîncercați mai târziu.',
-  'workbench.settings.backendPane.wizard.signIn.fail.forbidden':
-    'Gazda {host} a refuzat cererea de conectare a acestui dispozitiv.',
-  'workbench.settings.backendPane.wizard.signIn.fail.offline': 'Nimic nu a răspuns la {host}. Rulează la acea adresă?',
-  'workbench.settings.backendPane.wizard.signIn.fail.generic': 'Conectarea nu a putut fi pornită. Reîncercați.',
-  'workbench.settings.backendPane.wizard.next': 'Înainte',
-  'workbench.settings.backendPane.wizard.connectIntro':
-    'Adresa la care se conectează acest dispozitiv. Nimic nu se conectează până când ultimul pas nu o verifică.',
-  'workbench.settings.backendPane.wizard.autoPairFallback':
-    'Asocierea automată cu aplicația desktop nu a reușit — este posibil să nu ruleze sau acest browser nu a putut fi verificat. Asociați în schimb cu codul sau cu tokenul.',
-  'workbench.settings.backendPane.wizard.readyIntroPaired':
-    'Pregătit: {label} la {url}, autentificat. Conectarea verifică mai întâi adresa și autentificarea; apoi spațiile ei de lucru se sincronizează local și rămân utilizabile offline.',
-  'workbench.settings.backendPane.wizard.readyIntroPairedUnnamed':
-    'Pregătit: {url}, autentificat. Conectarea verifică mai întâi adresa și autentificarea; apoi spațiile ei de lucru se sincronizează local și rămân utilizabile offline.',
-  'workbench.settings.backendPane.wizard.additionalConnection':
-    'Aceasta este o conexiune suplimentară. Spațiile ei de lucru apar ca un grup nou în comutatorul de spații de lucru, popover-ul de stare primește un rând pentru ea și fiecare grup se sincronizează dintr-un singur loc — un grup furnizat deja de altă conexiune nu se alătură de două ori.',
-  'workbench.settings.backendPane.wizard.disableFirst':
-    'Conexiunea {label} este activă. Editarea conexiunii înseamnă mutarea unui fir viu, așa că se deconectează mai întâi — setările și asocierea se păstrează, iar reactivarea verifică noua configurație înainte ca ceva să se conecteze.',
-  'workbench.settings.backendPane.wizard.disconnectEdit': 'Deconectare și editare',
 
   // ── Backend pane: connections list ─────────────────────────────────
   'workbench.settings.backendPane.connections.title': 'Se sincronizează cu',
@@ -139,8 +78,10 @@ export const workbenchSettingsPanes = {
     'Sincronizare între dispozitivele dvs. sau cu o echipă: conectați-vă la un OpenHeaders Server.',
   'workbench.settings.backendPane.connections.menu.connect': 'Conectare',
   'workbench.settings.backendPane.connections.menu.disconnect': 'Deconectare',
-  'workbench.settings.backendPane.connections.menu.edit': 'Editare…',
+  'workbench.settings.backendPane.connections.menu.rename': 'Redenumire',
+  'workbench.settings.backendPane.connections.menu.changeAddress': 'Schimbare adresă…',
   'workbench.settings.backendPane.connections.menu.remove': 'Eliminare…',
+  'workbench.settings.backendPane.connections.rename.label': 'Numele conexiunii',
   'workbench.settings.backendPane.connections.place.desktopApp': 'Aplicația desktop de pe acest computer',
   'workbench.settings.backendPane.placement.section': 'Spații de lucru noi',
   'workbench.settings.backendPane.placement.label': 'Unde ajung',
@@ -152,7 +93,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.status.authRequired': 'Necesită reasociere',
   'workbench.settings.backendPane.connections.status.error': 'Conexiune căzută',
   'workbench.settings.backendPane.connections.status.off': 'Dezactivat',
-  'workbench.settings.backendPane.connections.repair': 'Reasociere',
   'workbench.settings.backendPane.connections.autoConnect': 'Conectare automată',
   'workbench.settings.backendPane.connections.orgConflict':
     'Org „{org}” este furnizată deja de {provider} — nu s-a alăturat',
@@ -289,6 +229,15 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Conectare din nou',
   'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Reasociere',
   'workbench.settings.backendPane.signInRow.repair.checking': 'Se verifică…',
+  'workbench.settings.backendPane.signInRow.change.placeholder': 'Adresă nouă',
+  'workbench.settings.backendPane.signInRow.change.staysConnected':
+    'Locul {place} rămâne conectat la adresa actuală până salvați.',
+  'workbench.settings.backendPane.signInRow.change.answers': 'Locul {place} răspunde la această adresă.',
+  'workbench.settings.backendPane.signInRow.change.current': 'Aceasta este adresa sa actuală.',
+  'workbench.settings.backendPane.signInRow.change.different.title': 'La această adresă răspunde alt server.',
+  'workbench.settings.backendPane.signInRow.change.different.detail': 'Conectați-vă la el ca la o conexiune separată.',
+  'workbench.settings.backendPane.signInRow.change.blocked': 'Conexiunea în timp real este blocată la această adresă.',
+  'workbench.settings.backendPane.signInRow.change.saved': 'Conectat la noua adresă.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Conectat la ${String(place)}. {count} spațiu de lucru sincronizat.`,
@@ -300,8 +249,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'Conectat din nou la {place}.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
-  'workbench.settings.backendPane.enable.connectingTo': 'Se conectează la {label}…',
-  'workbench.settings.backendPane.enable.connected': 'Conectat la {label}.',
   'workbench.settings.backendPane.enable.orgNotJoined':
     'Conexiunea {label} este activă, dar Org-ul ei nu s-a alăturat — vedeți rândul conexiunii.',
 
@@ -352,52 +299,7 @@ export const workbenchSettingsPanes = {
 
   // ── Backend pane: pair with a code ─────────────────────────────────
   'workbench.settings.backendPane.pair.pairWithCode': 'Asociere prin cod',
-  'workbench.settings.backendPane.pair.pasteTokenTitle': 'Lipire token',
-  'workbench.settings.backendPane.pair.codeBlurb':
-    'Introduceți codul afișat pe aplicația desktop sau pe server. Este schimbat pe un token care conectează acest dispozitiv.',
-  'workbench.settings.backendPane.pair.tokenBlurb':
-    'Lipiți tokenul afișat pe aplicația desktop sau pe server — o rotire afișează noul secret o singură dată. Este salvat ca acreditare a acestui dispozitiv.',
-  'workbench.settings.backendPane.pair.codePlaceholder': 'Cod din 6 cifre',
-  'workbench.settings.backendPane.pair.deviceNamePlaceholder': 'Nume dispozitiv (opțional)',
-  'workbench.settings.backendPane.pair.codeRequired':
-    'Introduceți codul de asociere afișat pe aplicația desktop sau pe server.',
-  'workbench.settings.backendPane.pair.pasteTokenRequired': 'Lipiți tokenul afișat pe aplicația desktop sau pe server.',
-  'workbench.settings.backendPane.pair.pairAction': 'Asociere',
-  'workbench.settings.backendPane.pair.saveToken': 'Salvare token',
-  'workbench.settings.backendPane.pair.tokenSaved': 'Tokenul de autentificare a fost salvat.',
-  'workbench.settings.backendPane.pair.pairedSaved': 'Asociat — tokenul de autentificare a fost salvat.',
-  'workbench.settings.backendPane.pair.switchToToken': 'Aveți un token? Lipiți-l în schimb',
-  'workbench.settings.backendPane.pair.switchToCode': 'Aveți mai degrabă un cod de asociere?',
-  'workbench.settings.backendPane.pair.fail.unknown':
-    'Acest cod este necunoscut sau a expirat. Cereți un cod nou și încercați din nou.',
-  'workbench.settings.backendPane.pair.fail.expired':
-    'Acest cod de asociere a expirat. Generați unul nou pe aplicația desktop sau pe server.',
-  'workbench.settings.backendPane.pair.fail.consumed':
-    'Acest cod a fost deja folosit. Generați unul nou pe aplicația desktop sau pe server.',
-  'workbench.settings.backendPane.pair.fail.unreachable': 'Nimic nu a răspuns la {url}. Rulează ceva la acea adresă?',
   'workbench.settings.backendPane.pair.fail.generic': 'Asocierea a eșuat. Încercați din nou.',
-  'workbench.settings.backendPane.pair.nmRequired':
-    'Asocierea manuală cu aplicația desktop este dezactivată — acest browser se conectează doar prin asociere verificată. Vedeți setarea „Necesită asociere verificată”.',
-
-  // ── Backend pane: record field editors ─────────────────────────────
-  'workbench.settings.backendPane.field.label.label': 'Nume',
-  'workbench.settings.backendPane.field.label.description':
-    'Cum se numește această conexiune în aplicație. Implicit, adresa ei.',
-  'workbench.settings.backendPane.field.label.placeholder': 'VM de lucru',
-  'workbench.settings.backendPane.field.label.aria': 'Numele conexiunii',
-  'workbench.settings.backendPane.field.url.label': 'Adresa serverului',
-  'workbench.settings.backendPane.field.url.description':
-    'Adresa sau adresa URL primită de la administrator. `http` sau `ws` pentru acest computer sau rețeaua dvs., `https` sau `wss` pentru un server la distanță.',
-  'workbench.settings.backendPane.field.url.invalid': 'Introduceți un host, host:port sau o adresă URL.',
-  'workbench.settings.backendPane.field.auth.label': 'Autentificare',
-  'workbench.settings.backendPane.field.auth.description':
-    'Cum se autentifică acest dispozitiv. Asociați prin cod sau lipiți direct un token.',
-  'workbench.settings.backendPane.field.auth.codeAria': 'Cod de asociere',
-  'workbench.settings.backendPane.field.auth.tokenAria': 'Token de autentificare',
-  'workbench.settings.backendPane.field.auth.tokenPlaceholder': 'Lipiți un token',
-  'workbench.settings.backendPane.field.auth.paired': 'Asociat — tokenul de acces a fost salvat',
-  'workbench.settings.backendPane.field.auth.useToken': 'Folosire token de autentificare în schimb',
-  'workbench.settings.backendPane.field.auth.useCode': 'Asociere prin cod în schimb',
 
   // ── Backend pane: port validation hints ────────────────────────────
   // The IANA boundary numbers (1024 / 49152 / 65535) are protocol

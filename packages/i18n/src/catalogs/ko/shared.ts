@@ -69,31 +69,4 @@ export const shared = {
   // ── Invalidated-context notice (DevTools panel orphan watch) ────────
   'shared.contextInvalidated.title': 'Open Headers 확장 프로그램이 업데이트되었거나 다시 로드되었습니다',
   'shared.contextInvalidated.body': '계속하려면 DevTools 창을 닫았다가 다시 여세요.',
-
-  // ── Connection-probe notices ─────────────────────────────────────────
-  'shared.probe.connectionOk': '연결 OK',
-  'shared.probe.reachableDescription': '{label}에 연결할 수 있습니다.',
-  'shared.probe.notReachable': '연결할 수 없음',
-  'shared.probe.title.authRequired': '연결은 되지만 인증이 필요합니다',
-  'shared.probe.title.workspaceUnknown': '연결은 되지만 워크스페이스가 공유되지 않았습니다',
-  'shared.probe.title.versionMismatch': '연결은 되지만 버전이 일치하지 않습니다',
-  'shared.probe.title.notReady': '연결은 되지만 아직 준비되지 않았습니다',
-  'shared.probe.fail.invalidUrl': 'URL 형식이 잘못되었습니다.',
-  'shared.probe.fail.invalidUrlDetail': 'URL 형식이 잘못되었습니다. {detail}',
-  'shared.probe.fail.timeout': '응답을 기다리다 시간이 초과되었습니다. 백엔드가 실행 중인가요?',
-  'shared.probe.fail.closedBeforeWelcome':
-    '핸드셰이크 전에 연결이 닫혔습니다. 해당 포트에서 백엔드가 실행되고 있지 않은 것 같습니다.',
-  'shared.probe.fail.openFailed': 'WebSocket 연결을 열 수 없습니다.',
-  'shared.probe.fail.openFailedDetail': 'WebSocket 연결을 열 수 없습니다: {detail}.',
-  'shared.probe.fail.protocolMismatch': '연결은 되지만 프로토콜 버전이 호환되지 않습니다. 두 앱을 모두 업데이트하세요.',
-  'shared.probe.fail.workspaceUnknown':
-    '연결은 됩니다. 백엔드는 실행 중이지만 아직 이 워크스페이스를 공유하지 않습니다. 전환하면 둘이 페어링됩니다.',
-  'shared.probe.fail.protocolTooOld': '연결은 되지만 이 앱이 백엔드보다 오래된 버전입니다. 이쪽을 업데이트하세요.',
-  'shared.probe.fail.protocolTooNew': '연결은 되지만 백엔드가 이 앱보다 오래된 버전입니다. 백엔드를 업데이트하세요.',
-  'shared.probe.fail.authRequired':
-    '연결은 되지만 이 기기는 아직 인증되지 않았습니다. 코드로 페어링하거나 위에 token 값을 붙여넣은 다음 “전환”을 누르세요.',
-  'shared.probe.fail.rejected': '거부됨: {reason}',
-  'shared.probe.fail.rejectedUnknown': '거부됨: 원인 불명',
-  'shared.probe.fail.malformedWelcome': '서버에 연결했지만 Open Headers 프로토콜을 사용하지 않습니다.',
-  'shared.probe.fail.generic': '프로브에 실패했습니다.',
 } as const satisfies Catalog;

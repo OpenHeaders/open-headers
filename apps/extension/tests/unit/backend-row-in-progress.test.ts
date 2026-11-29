@@ -9,7 +9,11 @@
  * refusal reaches, and the code and the token from there. And the
  * repair of a listed connection: the same way in on the record's own
  * address, the credential replaced only after the welcome, the record
- * left as it was by every ending, and "Not you?" on a landing.
+ * left as it was by every ending, and "Not you?" on a landing. And a
+ * listed server's address changed: nothing asked until it is typed, the
+ * same server told by the Org one dial with the record's own credential
+ * is welcomed as, the address written only at Save, and the record and
+ * its wire untouched by everything short of that.
  */
 
 import {
@@ -44,6 +48,7 @@ import {
   __resetRowInProgressForTests,
   ADDRESS_CHECK_PAUSE_MS,
   ADDRESS_INVALID_PAUSE_MS,
+  beginAddressChange,
   beginDesktopRow,
   beginRepair,
   beginRow,
@@ -131,14 +136,17 @@ const WELCOMED: ProbeConnectionResult = {
   protocolVersion: 1,
   role: 'daemon',
   agent: 'daemon',
+  orgId: 'org-acme',
   orgName: 'Acme',
   user: { displayName: 'John Doe', email: 'john.doe@openheaders.io' },
 };
 /** What a landing says of a new connection a person signed in to on the server's page. */
-const SIGNED_IN = { person: 'John Doe', joined: true, repaired: false, ownSession: true } as const;
+const SIGNED_IN = { person: 'John Doe', joined: true, made: 'new', ownSession: true } as const;
 const ACME: Org = { id: 'org-acme', name: 'Acme', hostKind: 'desktop', isPrivate: false };
 
 interface Rig {
+  /** The addresses a server's page answers at. */
+  answering: string[];
   meta: Record<string, ServerMetaRead>;
   start: ReturnType<typeof vi.fn<ServerSignInApi['start']>>;
   poll: ReturnType<typeof vi.fn<ServerSignInApi['poll']>>;
@@ -153,6 +161,7 @@ interface Rig {
 
 function makeRig(): Rig {
   const rig: Rig = {
+    answering: [URL_WS],
     meta: PASSWORD_SERVER,
     start: vi.fn(async () => REDIRECT),
     poll: vi.fn(async () => PENDING),
@@ -170,7 +179,7 @@ function makeRig(): Rig {
     cancel: rig.cancel,
     signOut: rig.signOut,
     fetchMeta: async ({ url, path }) =>
-      url === URL_WS ? (rig.meta[path] ?? { answer: 'other', status: 200 }) : { answer: 'none' },
+      rig.answering.includes(url) ? (rig.meta[path] ?? { answer: 'other', status: 200 }) : { answer: 'none' },
   };
   registerCapability('serverSignIn', () => api);
   registerCapability('backendProbe', rig.probe);
@@ -604,7 +613,7 @@ describe("the desktop app's row", () => {
     await advance(0);
     const [record] = getBackends();
     expect(record).toMatchObject({ url: DESKTOP_WS, authToken: 'nm_session', enabled: true, label: '' });
-    const landing = { backendId: record.id, person: null, joined: true, repaired: false, ownSession: false };
+    const landing = { backendId: record.id, person: null, joined: true, made: 'new', ownSession: false };
     expect(getRowInProgress()).toEqual({ row: null, pendingRecordId: null, landings: [landing] });
     expect(rig.outcomes).toEqual([{ kind: 'landed', landing }]);
   });
@@ -817,7 +826,7 @@ describe('repairing a listed connection', () => {
     expect(row()).toMatchObject({ phase: 'syncing', person: 'John Doe' });
 
     await advance(REPAIR_SETTLE_MS);
-    const landing = { backendId: record.id, person: 'John Doe', joined: true, repaired: true, ownSession: true };
+    const landing = { backendId: record.id, person: 'John Doe', joined: true, made: 'repaired', ownSession: true };
     expect(getRowInProgress()).toEqual({ row: null, pendingRecordId: null, landings: [landing] });
     expect(rig.outcomes).toEqual([{ kind: 'landed', landing }]);
     expect([...pending]).toEqual([null]);
@@ -889,7 +898,7 @@ describe('repairing a listed connection', () => {
     await advance(REPAIR_SETTLE_MS);
     expect(rig.pair).toHaveBeenCalledWith({ url: URL_WS, code: '123456' });
     expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'oh_paired' }]);
-    expect(getRowInProgress().landings).toMatchObject([{ repaired: true, ownSession: false }]);
+    expect(getRowInProgress().landings).toMatchObject([{ made: 'repaired', ownSession: false }]);
   });
 
   it('an address that no longer answers rests on its answer; asked again, the sign-in opens when it answers', async () => {
@@ -933,7 +942,7 @@ describe('repairing a listed connection', () => {
     expect(row()).toEqual({ kind: 'desktop-app', phase: 'syncing', forRecord: record.id });
     expect(getBackends()).toMatchObject([{ id: record.id, authToken: 'nm_session' }]);
     await advance(REPAIR_SETTLE_MS);
-    const landing = { backendId: record.id, person: null, joined: true, repaired: true, ownSession: false };
+    const landing = { backendId: record.id, person: null, joined: true, made: 'repaired', ownSession: false };
     expect(getRowInProgress()).toEqual({ row: null, pendingRecordId: null, landings: [landing] });
     expect(rig.start).not.toHaveBeenCalled();
   });
@@ -996,5 +1005,275 @@ describe('repairing a listed connection', () => {
     expect(rig.signOut).not.toHaveBeenCalled();
     expect(row()).toBeNull();
     expect(getRowInProgress().landings).toHaveLength(1);
+  });
+});
+
+describe("changing a listed server's address", () => {
+  const NEW_ADDRESS = 'https://acme.openheaders.io';
+  const NEW_WS = 'wss://acme.openheaders.io';
+  const OPENED_BEFORE = '2026-11-29T10:00:00.000Z';
+  const NOT_WELCOMED: ProbeConnectionResult = {
+    ok: false,
+    reason: 'handshake-rejected',
+    rejectReason: 'auth-required',
+  };
+
+  /** A listed server that is connected: enabled, its wire opened once, joined as Acme. */
+  async function connected(url = URL_WS): Promise<BackendConnection> {
+    const created = await createBackend({ url, authToken: 'oh_token' });
+    await updateBackend(created.id, { enabled: true, lastConnectedAt: OPENED_BEFORE });
+    await recordJoinedOrg(ACME, created.id);
+    return created;
+  }
+
+  /** The row open on `record`, the new address typed, and the pause that asks it — answered. */
+  async function changeTo(record: BackendConnection, text = NEW_ADDRESS): Promise<void> {
+    beginAddressChange(record.id);
+    setRowText(text);
+    await advance(ADDRESS_CHECK_PAUSE_MS);
+  }
+
+  beforeEach(async () => {
+    await ensureSyntheticIdentity({ hostKind: 'browser', now: '2026-11-29T00:00:00.000Z' });
+    rig.answering = [URL_WS, NEW_WS];
+  });
+
+  it('opens on the address the record has, read back as its page, asks nobody, and is the one row in progress', async () => {
+    const record = await connected();
+    expect(beginAddressChange(record.id)).toBe(true);
+    expect(row()).toEqual({
+      kind: 'server',
+      phase: 'address-typing',
+      forRecord: record.id,
+      text: ADDRESS,
+      invalid: false,
+    });
+    expect(beginAddressChange(record.id)).toBe(false);
+    expect(beginRow()).toBe(false);
+    expect(beginRepair(record.id)).toBe(false);
+
+    await advance(ADDRESS_INVALID_PAUSE_MS);
+    expect(row()).toMatchObject({ phase: 'address-typing' });
+    expect(rig.probe).not.toHaveBeenCalled();
+  });
+
+  it('refuses the desktop app, which has no address to change, and a record the list no longer holds', async () => {
+    const desktopApp = await createBackend({ url: DESKTOP_WS });
+    expect(beginAddressChange(desktopApp.id)).toBe(false);
+    expect(beginAddressChange('gone')).toBe(false);
+    expect(row()).toBeNull();
+  });
+
+  it("the same server is told by one dial with the record's own credential, and nothing is written before Save", async () => {
+    const record = await connected();
+    await changeTo(record);
+
+    expect(row()).toEqual({
+      kind: 'server',
+      phase: 'address-answered',
+      forRecord: record.id,
+      text: NEW_ADDRESS,
+      answer: { kind: 'same', url: NEW_WS, insecure: false },
+      notStored: false,
+    });
+    expect(rig.probe).toHaveBeenCalledTimes(1);
+    expect(rig.probe).toHaveBeenCalledWith(NEW_WS, expect.objectContaining({ authToken: 'oh_token' }));
+    expect(getBackends()).toMatchObject([{ id: record.id, url: URL_WS, lastConnectedAt: OPENED_BEFORE }]);
+    expect(rig.start).not.toHaveBeenCalled();
+  });
+
+  it('Save writes the address and gives the row back at once; the wire opening again is what lands', async () => {
+    const record = await connected();
+    await changeTo(record);
+
+    submitRow();
+    await advance(0);
+    expect(getBackends()).toMatchObject([{ id: record.id, url: NEW_WS, authToken: 'oh_token', enabled: true }]);
+    expect(row()).toBeNull();
+    expect(getRowInProgress().landings).toEqual([]);
+    expect(beginRow()).toBe(true);
+    endRow();
+
+    await updateBackend(record.id, { lastConnectedAt: '2026-11-29T10:05:00.000Z' });
+    await advance(0);
+    const landing = { backendId: record.id, person: null, joined: true, made: 'moved', ownSession: false };
+    expect(getRowInProgress().landings).toEqual([landing]);
+    expect(rig.outcomes).toEqual([{ kind: 'landed', landing }]);
+  });
+
+  it('a wire that does not open again at the new address is never said to be connected there', async () => {
+    const record = await connected();
+    await changeTo(record);
+    submitRow();
+    await advance(REPAIR_SETTLE_MS);
+
+    expect(getBackends()).toMatchObject([{ url: NEW_WS }]);
+    expect(getRowInProgress().landings).toEqual([]);
+    expect(rig.outcomes).toEqual([]);
+  });
+
+  it('a record that is off has no wire to wait for: saved, and nothing more said', async () => {
+    const record = await connected();
+    await updateBackend(record.id, { enabled: false });
+    await changeTo(record);
+    submitRow();
+    await advance(0);
+    await updateBackend(record.id, { lastConnectedAt: '2026-11-29T10:05:00.000Z' });
+    await advance(REPAIR_SETTLE_MS);
+
+    expect(getBackends()).toMatchObject([{ url: NEW_WS, enabled: false }]);
+    expect(getRowInProgress()).toEqual({ row: null, pendingRecordId: null, landings: [] });
+  });
+
+  it('a server welcomed as another Org is a different one, and cannot be saved', async () => {
+    const record = await connected();
+    rig.probe.mockResolvedValueOnce({ ...WELCOMED, orgId: 'org-other', orgName: 'Other' });
+    await changeTo(record);
+
+    expect(row()).toMatchObject({ phase: 'address-answered', answer: { kind: 'different', url: NEW_WS } });
+    submitRow();
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'address-answered' });
+    expect(getBackends()).toMatchObject([{ url: URL_WS }]);
+  });
+
+  it('a server that names no Org is not taken as the one a record is bound to', async () => {
+    const record = await connected();
+    rig.probe.mockResolvedValueOnce({ ...WELCOMED, orgId: null, orgName: null });
+    await changeTo(record);
+    expect(row()).toMatchObject({ answer: { kind: 'different' } });
+  });
+
+  it('a record no Org is bound to yet takes the server that welcomed it, unless another record holds that Org', async () => {
+    const unbound = await createBackend({ url: 'wss://lab.openheaders.io', authToken: 'oh_lab' });
+    rig.probe.mockResolvedValueOnce({ ...WELCOMED, orgId: 'org-lab', orgName: 'Lab' });
+    await changeTo(unbound);
+    expect(row()).toMatchObject({ answer: { kind: 'same', url: NEW_WS } });
+    endRow();
+
+    await connected();
+    await changeTo(unbound, 'https://acme.openheaders.io/');
+    expect(row()).toMatchObject({ answer: { kind: 'different' } });
+  });
+
+  it('a credential the new address refuses is not said as a different server', async () => {
+    const record = await connected();
+    rig.probe.mockResolvedValueOnce(NOT_WELCOMED);
+    await changeTo(record);
+
+    expect(row()).toMatchObject({
+      phase: 'address-answered',
+      answer: { kind: 'unwelcome', url: NEW_WS, refusal: 'credential-refused' },
+    });
+    submitRow();
+    await advance(0);
+    expect(rig.probe).toHaveBeenCalledTimes(1);
+    expect(getBackends()).toMatchObject([{ url: URL_WS, authToken: 'oh_token' }]);
+  });
+
+  it('a socket that does not open at the new address reads as blocked', async () => {
+    const record = await connected();
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'timeout' });
+    await changeTo(record);
+    expect(row()).toMatchObject({ answer: { kind: 'unwelcome', refusal: 'blocked' } });
+  });
+
+  it('the address the record already has is not dialed', async () => {
+    const record = await connected();
+    await changeTo(record, 'team.openheaders.io');
+
+    expect(row()).toMatchObject({ phase: 'address-answered', answer: { kind: 'current', url: URL_WS } });
+    expect(rig.probe).not.toHaveBeenCalled();
+    submitRow();
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'address-answered' });
+  });
+
+  it("an address nothing answers at, or another row's, rests on the check's own answer; Enter asks again", async () => {
+    const record = await connected();
+    const other = await createBackend({ url: 'wss://staging.openheaders.io' });
+    await changeTo(record, 'https://gone.openheaders.io');
+    expect(row()).toMatchObject({
+      phase: 'address-answered',
+      answer: { kind: 'unfound', check: { kind: 'silent', url: 'wss://gone.openheaders.io' } },
+    });
+    expect(rig.probe).not.toHaveBeenCalled();
+
+    rig.answering = [...rig.answering, 'wss://gone.openheaders.io'];
+    submitRow();
+    expect(row()).toMatchObject({ phase: 'address-checking' });
+    await advance(0);
+    expect(row()).toMatchObject({ answer: { kind: 'same', url: 'wss://gone.openheaders.io' } });
+
+    setRowText('https://staging.openheaders.io');
+    await advance(ADDRESS_CHECK_PAUSE_MS);
+    expect(row()).toMatchObject({ answer: { kind: 'unfound', check: { kind: 'connected', backendId: other.id } } });
+  });
+
+  it('text that does not read as an address is said not to, and Enter on it asks nobody', async () => {
+    const record = await connected();
+    beginAddressChange(record.id);
+    setRowText('nope host');
+    await advance(ADDRESS_INVALID_PAUSE_MS);
+    expect(row()).toEqual({
+      kind: 'server',
+      phase: 'address-typing',
+      forRecord: record.id,
+      text: 'nope host',
+      invalid: true,
+    });
+    submitRow();
+    expect(row()).toMatchObject({ phase: 'address-typing' });
+  });
+
+  it('new text stands the old answer down, and a late welcome is never read', async () => {
+    const record = await connected();
+    let welcome: (result: ProbeConnectionResult) => void = () => undefined;
+    rig.probe.mockReturnValueOnce(new Promise((resolve) => (welcome = resolve)));
+    beginAddressChange(record.id);
+    setRowText(NEW_ADDRESS);
+    await advance(ADDRESS_CHECK_PAUSE_MS);
+    expect(row()).toMatchObject({ phase: 'address-checking' });
+
+    setRowText('https://acme.openhead');
+    welcome(WELCOMED);
+    await advance(0);
+    expect(row()).toEqual({
+      kind: 'server',
+      phase: 'address-typing',
+      forRecord: record.id,
+      text: 'https://acme.openhead',
+      invalid: false,
+    });
+  });
+
+  it('ending the row leaves the record, its credential and its wire as they were', async () => {
+    const record = await connected();
+    await changeTo(record);
+    endRow();
+
+    expect(row()).toBeNull();
+    expect(getBackends()).toMatchObject([
+      { id: record.id, url: URL_WS, authToken: 'oh_token', enabled: true, lastConnectedAt: OPENED_BEFORE },
+    ]);
+    expect(rig.signOut).not.toHaveBeenCalled();
+    expect(rig.outcomes).toEqual([]);
+  });
+
+  it('a host that will not store the address says so, and the row stays to be saved again', async () => {
+    const record = await connected();
+    await changeTo(record);
+    refuseWrites = true;
+    submitRow();
+    await advance(0);
+
+    expect(row()).toMatchObject({ phase: 'address-answered', answer: { kind: 'same' }, notStored: true });
+    expect(rig.outcomes).toEqual([{ kind: 'ended', ending: 'not-stored' }]);
+    expect(getBackends()).toMatchObject([{ url: URL_WS }]);
+
+    refuseWrites = false;
+    submitRow();
+    await advance(0);
+    expect(getBackends()).toMatchObject([{ url: NEW_WS }]);
   });
 });

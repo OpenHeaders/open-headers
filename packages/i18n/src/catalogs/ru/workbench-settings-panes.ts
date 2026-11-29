@@ -53,63 +53,6 @@ export const workbenchSettingsPanes = {
     'Ваши рабочие пространства живут на этом сервере. Каждый браузер и устройство, выполнившие вход сюда, работают с теми же копиями.',
   'workbench.settings.backendPane.tierZero.alwaysOn': 'Всегда включено',
   'workbench.settings.backendPane.tierZero.administer': 'Администрировать…',
-  'workbench.settings.backendPane.wizard.step.connect': 'Подключение',
-  'workbench.settings.backendPane.wizard.editTitle': 'Изменить: {label}',
-  'workbench.settings.backendPane.wizard.title.desktop': 'Подключить настольное приложение',
-  'workbench.settings.backendPane.wizard.title.server': 'Войти на сервер',
-  'workbench.settings.backendPane.wizard.step.address': 'Адрес',
-  'workbench.settings.backendPane.wizard.step.signIn': 'Вход',
-  'workbench.settings.backendPane.wizard.connect': 'Подключить',
-  'workbench.settings.backendPane.wizard.checkAgain': 'Проверить снова',
-  'workbench.settings.backendPane.wizard.checking': 'Проверяем {host}…',
-  'workbench.settings.backendPane.wizard.verdict.needsPairing': 'Хост {host} просит это устройство выполнить вход.',
-  'workbench.settings.backendPane.wizard.verdict.signedIn': 'Выполнен вход: {name}.',
-  'workbench.settings.backendPane.wizard.verdict.signedInUnnamed': 'Вход выполнен.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAs': 'Выполнен вход как {person} · {name}.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAsUnnamed': 'Выполнен вход как {person}.',
-  'workbench.settings.backendPane.wizard.signIn.primary': 'Войти на {host}',
-  'workbench.settings.backendPane.wizard.signIn.intro':
-    'В браузере откроется страница хоста {host}. Войдите там со своей учётной записью и подтвердите это устройство — здесь ничего вводить не нужно.',
-  'workbench.settings.backendPane.wizard.signIn.codeLabel': 'Код входа',
-  'workbench.settings.backendPane.wizard.signIn.waiting': 'Ожидаем, пока вы подтвердите это устройство в браузере…',
-  'workbench.settings.backendPane.wizard.signIn.openAgain': 'Открыть страницу снова',
-  'workbench.settings.backendPane.wizard.signIn.waitingBrowser': 'Завершите вход в браузере, затем вернитесь сюда…',
-  'workbench.settings.backendPane.wizard.signIn.linkHint': 'Браузер не открылся? Откройте эту ссылку в любом браузере:',
-  'workbench.settings.backendPane.wizard.signIn.tryAgain': 'Повторить',
-  'workbench.settings.backendPane.wizard.signIn.cancelSignIn': 'Отменить вход',
-  'workbench.settings.backendPane.wizard.signIn.unclaimed':
-    'У этого сервера ещё нет администратора. Сначала настройте его по адресу {url}, затем войдите отсюда.',
-  'workbench.settings.backendPane.wizard.signIn.noLogin':
-    'Никто не может войти на {host} из браузера, поэтому единственный путь — код сопряжения или токен от администратора.',
-  'workbench.settings.backendPane.wizard.signIn.secondary': 'Есть код сопряжения или токен от администратора?',
-  'workbench.settings.backendPane.wizard.signIn.fail.denied': 'Вход отклонён на странице сервера.',
-  'workbench.settings.backendPane.wizard.signIn.fail.expired': 'Запрос на вход истёк до подтверждения.',
-  'workbench.settings.backendPane.wizard.signIn.fail.lost':
-    'Сервер больше не хранит этот запрос на вход. Начните заново.',
-  'workbench.settings.backendPane.wizard.signIn.fail.abandoned': 'Вход в браузере не был завершён. Попробуйте ещё раз.',
-  'workbench.settings.backendPane.wizard.signIn.fail.tooManyPending':
-    'На хосте {host} слишком много ожидающих входов. Повторите через несколько минут.',
-  'workbench.settings.backendPane.wizard.signIn.fail.throttled':
-    'Хост {host} пока отклоняет запросы с этого устройства. Повторите позже.',
-  'workbench.settings.backendPane.wizard.signIn.fail.forbidden':
-    'Хост {host} отклонил запрос на вход с этого устройства.',
-  'workbench.settings.backendPane.wizard.signIn.fail.offline':
-    'По адресу {host} ничего не ответило. Он запущен на этом адресе?',
-  'workbench.settings.backendPane.wizard.signIn.fail.generic': 'Не удалось начать вход. Повторите попытку.',
-  'workbench.settings.backendPane.wizard.next': 'Далее',
-  'workbench.settings.backendPane.wizard.connectIntro':
-    'Адрес, к которому подключается это устройство. Ничего не подключается, пока последний шаг его не проверит.',
-  'workbench.settings.backendPane.wizard.autoPairFallback':
-    'Автоматическое сопряжение с настольным приложением не прошло — возможно, оно не запущено или этот браузер не удалось проверить. Выполните сопряжение по коду или токену.',
-  'workbench.settings.backendPane.wizard.readyIntroPaired':
-    'Готово: {label} по адресу {url}, вход выполнен. Подключение сначала проверяет адрес и вход; затем его рабочие пространства синхронизируются сюда и остаются доступными офлайн.',
-  'workbench.settings.backendPane.wizard.readyIntroPairedUnnamed':
-    'Готово: {url}, вход выполнен. Подключение сначала проверяет адрес и вход; затем его рабочие пространства синхронизируются сюда и остаются доступными офлайн.',
-  'workbench.settings.backendPane.wizard.additionalConnection':
-    'Это дополнительное соединение. Его рабочие пространства появятся новой группой в переключателе рабочих пространств, поповер состояния получит строку для него, и каждая группа синхронизируется ровно из одного места — группа, которую уже предоставляет другое соединение, не присоединится дважды.',
-  'workbench.settings.backendPane.wizard.disableFirst':
-    'Соединение с {label} установлено. Правка соединения — это перенос живого провода, поэтому оно сначала отключается — ваши настройки и сопряжение сохраняются, а повторное включение проверяет новую конфигурацию, прежде чем что-либо подключится.',
-  'workbench.settings.backendPane.wizard.disconnectEdit': 'Отключить и изменить',
 
   // ── Backend pane: connections list ─────────────────────────────────
   'workbench.settings.backendPane.connections.title': 'Синхронизируется с',
@@ -121,8 +64,10 @@ export const workbenchSettingsPanes = {
     'Синхронизация между вашими устройствами или с командой: войдите на OpenHeaders Server.',
   'workbench.settings.backendPane.connections.menu.connect': 'Подключить',
   'workbench.settings.backendPane.connections.menu.disconnect': 'Отключить',
-  'workbench.settings.backendPane.connections.menu.edit': 'Изменить…',
+  'workbench.settings.backendPane.connections.menu.rename': 'Переименовать',
+  'workbench.settings.backendPane.connections.menu.changeAddress': 'Изменить адрес…',
   'workbench.settings.backendPane.connections.menu.remove': 'Удалить…',
+  'workbench.settings.backendPane.connections.rename.label': 'Имя соединения',
   'workbench.settings.backendPane.connections.place.desktopApp': 'Настольное приложение на этом компьютере',
   'workbench.settings.backendPane.placement.section': 'Новые рабочие пространства',
   'workbench.settings.backendPane.placement.label': 'Куда попадают',
@@ -134,7 +79,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.status.authRequired': 'Нужно повторное сопряжение',
   'workbench.settings.backendPane.connections.status.error': 'Соединение потеряно',
   'workbench.settings.backendPane.connections.status.off': 'Выключено',
-  'workbench.settings.backendPane.connections.repair': 'Повторное сопряжение',
   'workbench.settings.backendPane.connections.autoConnect': 'Автоподключение',
   'workbench.settings.backendPane.connections.orgConflict':
     'Org «{org}» уже предоставляется через {provider} — не присоединена',
@@ -266,6 +210,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Войти снова',
   'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Сопрячь снова',
   'workbench.settings.backendPane.signInRow.repair.checking': 'Проверка…',
+  'workbench.settings.backendPane.signInRow.change.placeholder': 'Новый адрес',
+  'workbench.settings.backendPane.signInRow.change.staysConnected':
+    'Место {place} остаётся подключённым по текущему адресу, пока вы не сохраните.',
+  'workbench.settings.backendPane.signInRow.change.answers': 'Место {place} отвечает по этому адресу.',
+  'workbench.settings.backendPane.signInRow.change.current': 'Это его текущий адрес.',
+  'workbench.settings.backendPane.signInRow.change.different.title': 'По этому адресу отвечает другой сервер.',
+  'workbench.settings.backendPane.signInRow.change.different.detail':
+    'Подключите его как отдельное соединение, выполнив вход.',
+  'workbench.settings.backendPane.signInRow.change.blocked': 'Постоянное соединение по этому адресу заблокировано.',
+  'workbench.settings.backendPane.signInRow.change.saved': 'Подключено по новому адресу.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Подключено к ${String(place)}. Синхронизировано {count} рабочее пространство.`,
@@ -278,8 +232,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'Снова выполнен вход: {place}.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
-  'workbench.settings.backendPane.enable.connectingTo': 'Подключение к {label}…',
-  'workbench.settings.backendPane.enable.connected': 'Подключено к {label}.',
   'workbench.settings.backendPane.enable.orgNotJoined':
     'Соединение с {label} установлено, но его Org не присоединена — см. строку соединения.',
 
@@ -334,54 +286,7 @@ export const workbenchSettingsPanes = {
 
   // ── Backend pane: pair with a code ─────────────────────────────────
   'workbench.settings.backendPane.pair.pairWithCode': 'Сопряжение по коду',
-  'workbench.settings.backendPane.pair.pasteTokenTitle': 'Вставить токен',
-  'workbench.settings.backendPane.pair.codeBlurb':
-    'Введите код, показанный в настольном приложении или на сервере. Он обменивается на токен, который выполняет вход этого устройства.',
-  'workbench.settings.backendPane.pair.tokenBlurb':
-    'Вставьте токен, показанный в настольном приложении или на сервере — перевыпуск показывает новый секрет один раз. Он сохраняется как учётные данные этого устройства.',
-  'workbench.settings.backendPane.pair.codePlaceholder': '6-значный код',
-  'workbench.settings.backendPane.pair.deviceNamePlaceholder': 'Имя устройства (необязательно)',
-  'workbench.settings.backendPane.pair.codeRequired':
-    'Введите код сопряжения, показанный в настольном приложении или на сервере.',
-  'workbench.settings.backendPane.pair.pasteTokenRequired':
-    'Вставьте токен, показанный в настольном приложении или на сервере.',
-  'workbench.settings.backendPane.pair.pairAction': 'Сопрячь',
-  'workbench.settings.backendPane.pair.saveToken': 'Сохранить токен',
-  'workbench.settings.backendPane.pair.tokenSaved': 'Токен авторизации сохранён.',
-  'workbench.settings.backendPane.pair.pairedSaved': 'Сопряжено — токен авторизации сохранён.',
-  'workbench.settings.backendPane.pair.switchToToken': 'Есть токен? Вставьте его вместо кода',
-  'workbench.settings.backendPane.pair.switchToCode': 'Есть код сопряжения?',
-  'workbench.settings.backendPane.pair.fail.unknown':
-    'Этот код неизвестен или истёк. Запросите новый код и попробуйте снова.',
-  'workbench.settings.backendPane.pair.fail.expired':
-    'Срок действия этого кода сопряжения истёк. Создайте новый в настольном приложении или на сервере.',
-  'workbench.settings.backendPane.pair.fail.consumed':
-    'Этот код уже использован. Создайте новый в настольном приложении или на сервере.',
-  'workbench.settings.backendPane.pair.fail.unreachable':
-    'По адресу {url} никто не ответил. Оно запущено по этому адресу?',
   'workbench.settings.backendPane.pair.fail.generic': 'Сопряжение не удалось. Попробуйте снова.',
-  'workbench.settings.backendPane.pair.nmRequired':
-    'Ручное сопряжение с настольным приложением выключено — этот браузер подключается только через проверенное сопряжение. См. параметр «Требовать проверенное сопряжение».',
-
-  // ── Backend pane: record field editors ─────────────────────────────
-  'workbench.settings.backendPane.field.label.label': 'Имя',
-  'workbench.settings.backendPane.field.label.description':
-    'Как это соединение называется в приложении. По умолчанию — его адрес.',
-  'workbench.settings.backendPane.field.label.placeholder': 'Рабочая ВМ',
-  'workbench.settings.backendPane.field.label.aria': 'Имя соединения',
-  'workbench.settings.backendPane.field.url.label': 'Адрес сервера',
-  'workbench.settings.backendPane.field.url.description':
-    'Адрес или URL-адрес, который вам дал администратор. `http` или `ws` для этого компьютера или вашей сети, `https` или `wss` для удалённого сервера.',
-  'workbench.settings.backendPane.field.url.invalid': 'Введите хост, хост:порт или URL-адрес.',
-  'workbench.settings.backendPane.field.auth.label': 'Вход',
-  'workbench.settings.backendPane.field.auth.description':
-    'Как это устройство выполняет вход. Сопряжение по коду или прямая вставка токена.',
-  'workbench.settings.backendPane.field.auth.codeAria': 'Код сопряжения',
-  'workbench.settings.backendPane.field.auth.tokenAria': 'Токен авторизации',
-  'workbench.settings.backendPane.field.auth.tokenPlaceholder': 'Вставьте токен',
-  'workbench.settings.backendPane.field.auth.paired': 'Сопряжено — токен доступа сохранён',
-  'workbench.settings.backendPane.field.auth.useToken': 'Использовать токен авторизации',
-  'workbench.settings.backendPane.field.auth.useCode': 'Выполнить сопряжение по коду',
 
   // ── Backend pane: port validation hints ────────────────────────────
   // The IANA boundary numbers (1024 / 49152 / 65535) are protocol

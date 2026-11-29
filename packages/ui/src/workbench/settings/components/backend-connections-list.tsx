@@ -2,8 +2,8 @@
  * "Synced with" — band 2 of the Sync page (the Backup and Sync UX plan
  * §5.2): one row per `OH.backends` record, the place first, the state
  * second, the address as the tertiary line. The row's ⋯ carries
- * Connect / Disconnect, Edit and Remove; Auto-connect stays a
- * checkbox.
+ * Connect / Disconnect, Rename, Change address… for a server, and
+ * Remove; Auto-connect stays a checkbox.
  *
  * A row whose credential its place no longer takes says what brings it
  * back — "Sign-in needed" at a server, "Pairing needed" with the desktop
@@ -14,11 +14,15 @@
  * (`backend-draft-row.tsx`) — Sign in to a server… on an address field,
  * Connect desktop app on the hand-off already out — and the record
  * exists only once that row landed. The desktop app's verb is drawn
- * until the desktop app has a row. The row's Edit opens the wizard
- * (`backend-wizard.tsx`) on the place. **Connect is the probe gate** —
- * off→on verifies reachability + auth and hard-aborts without committing
- * on failure, so nothing connects until the probe passes; an enabled
- * record's wizard goes disable-first.
+ * until the desktop app has a row.
+ *
+ * Nothing on this page opens a dialog over Settings but Remove. Rename
+ * turns the row's name into a field and touches no wire: a name is not
+ * in a connection's shape. Change address… draws the row in progress in
+ * the row's place, and the record keeps its address until the new one is
+ * saved. **Connect is the probe gate** (`use-backend-enable-switch.ts`):
+ * the row reads "Connecting…" while the gate's dial is out, and says
+ * under itself why a Connect was turned down.
  *
  * Remove delegates to `backend-remove-flow.tsx`: a plain confirm for
  * records with no consumed Orgs, the Keep-local-copies / Discard outcome
@@ -26,7 +30,7 @@
  */
 
 import { CloseOutlined, MoreOutlined } from '@ant-design/icons';
-import { Button, Checkbox, Dropdown, theme } from 'antd';
+import { Button, Checkbox, Dropdown, Input, type InputRef, theme } from 'antd';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -40,7 +44,13 @@ import { hostBridge } from '@openheaders/core/bridge';
 import { getOrgBackendBindings, type IdentitySnapshot } from '@openheaders/core/identity';
 import type { BackendIdentityChange, BackendOrgConflict } from '@openheaders/core/storage';
 import type { BackendConnection, BackendSyncStatus, Org } from '@openheaders/core/types';
-import { backendAddressText, backendPlace, desktopAppRecord, useBackends } from '../../../shared/backend';
+import {
+  type BackendPlace,
+  backendAddressText,
+  backendPlace,
+  desktopAppRecord,
+  useBackends,
+} from '../../../shared/backend';
 import { getCurrentHost, type Host, viewerHostKind } from '../../../shared/host-vocabulary';
 import { useBackendIdentityChanges } from '../../../shared/hooks/useBackendIdentityChanges';
 import { useBackendOrgConflicts } from '../../../shared/hooks/useBackendOrgConflicts';
@@ -49,26 +59,28 @@ import { useIdentitySnapshot } from '../../../shared/hooks/useIdentitySnapshot';
 import { deriveBackendMode } from '../schema/backend';
 import { BackendDraftRow } from './backend-draft-row';
 import { BackendIcon, backendModeIcon } from './backend-icons';
-import { backendDisplayLabel } from './backend-record-context';
 import { useBackendRemove } from './backend-remove-flow';
 import {
+  beginAddressChange,
   beginDesktopRow,
   beginRepair,
   beginRow,
   dismissRowLanding,
   endRow,
+  listedRecord,
   type RowLanding,
-  repairedRecord,
   setRowSurfaceMounted,
   useRowInProgress,
 } from './backend-row-in-progress';
 import { BackendRowStatusDot } from './backend-row-status-dot';
-import { LandedStrip } from './backend-row-strip';
-import { BackendWizard, type BackendWizardTarget } from './backend-wizard';
+import { ConnectRefusalStrip, LandedStrip } from './backend-row-strip';
 import { PaneSection } from './pane-chrome';
 import { type BackendEnableSwitchHandle, useBackendEnableSwitch } from './use-backend-enable-switch';
 import { useBackendRegistryWrite } from './use-backend-registry-write';
-import { backendRowStatus, backendRowStatusLabel } from './use-backend-row-status';
+import { type BackendRowStatusApi, backendRowStatus, backendRowStatusLabel } from './use-backend-row-status';
+
+/** The longest name a connection takes. */
+const MAX_NAME_LENGTH = 64;
 
 export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   const { token } = theme.useToken();
@@ -79,7 +91,6 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   const identity = useIdentitySnapshot();
   const { snapshot: slots } = useBackendSyncStatus();
   const enableSwitch = useBackendEnableSwitch();
-  const [wizard, setWizard] = useState<BackendWizardTarget | null>(null);
   const { row, pendingRecordId, landings } = useRowInProgress();
   const listRef = useRef<HTMLDivElement>(null);
   // The desktop-app verb exists where the desktop app is a place to join
@@ -92,14 +103,15 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   // The record of a row that is landing is the row's, not the list's
   // yet: it joins the rows once its join settled.
   const rows = backends.filter((record) => record.id !== pendingRecordId);
-  // A row that repairs a listed connection is drawn in that row's place.
-  const repaired = repairedRecord(row);
-  const repairedGone = repaired !== null && !rows.some((record) => record.id === repaired);
+  // A row that belongs to a listed connection — repairing it, or changing
+  // its address — is drawn in that row's place.
+  const listed = listedRecord(row);
+  const listedGone = listed !== null && !rows.some((record) => record.id === listed);
 
-  // The record a row was repairing is gone from the list: the row has no place left to be drawn.
+  // The record a row belonged to is gone from the list: the row has no place left to be drawn.
   useEffect(() => {
-    if (repairedGone) endRow();
-  }, [repairedGone]);
+    if (listedGone) endRow();
+  }, [listedGone]);
 
   // What becomes of the row is toasted only while this page is away; here the row says it.
   useEffect(() => {
@@ -143,11 +155,12 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
       {(rows.length > 0 || row !== null) && (
         <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
           {rows.map((record) =>
-            row !== null && record.id === repaired ? (
+            row !== null && record.id === listed ? (
               <BackendDraftRow
                 key={record.id}
                 row={row}
                 host={host}
+                listed={{ record, slot: slots[record.id] }}
                 placeOf={placeOf}
                 onShowRow={showRow}
                 onConnectDesktopApp={connectDesktopAppInstead}
@@ -162,15 +175,11 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
                 landing={landings.find((landing) => landing.backendId === record.id && landing.joined) ?? null}
                 enableSwitch={enableSwitch}
                 rowOpen={row !== null}
-                onEdit={(place) => setWizard({ recordId: record.id, mode: 'edit', place })}
-                onRemoved={() => {
-                  setWizard(null);
-                  dismissRowLanding(record.id);
-                }}
+                onRemoved={() => dismissRowLanding(record.id)}
               />
             ),
           )}
-          {row !== null && repaired === null && (
+          {row !== null && listed === null && (
             <BackendDraftRow
               row={row}
               host={host}
@@ -197,8 +206,6 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
           <div>{t('workbench.settings.backendPane.connections.emptyServerLine')}</div>
         </div>
       )}
-      {wizard && <BackendWizard target={wizard} enableSwitch={enableSwitch} onClose={() => setWizard(null)} />}
-      {enableSwitch.overlayElement}
     </PaneSection>
   );
 };
@@ -214,32 +221,40 @@ const ConnectionRow: React.FC<{
   enableSwitch: BackendEnableSwitchHandle;
   /** A row is in progress somewhere in the list: no second one opens from here. */
   rowOpen: boolean;
-  onEdit: (place: string) => void;
   onRemoved: () => void;
-}> = ({ record, slot, orgConflicts, identityChange, landing, enableSwitch, rowOpen, onEdit, onRemoved }) => {
+}> = ({ record, slot, orgConflicts, identityChange, landing, enableSwitch, rowOpen, onRemoved }) => {
   const { token } = theme.useToken();
   const t = useT();
   const host = getCurrentHost();
-  const { status, detail } = backendRowStatus(record, slot);
+  // A Connect at its gate has no wire yet to say it is connecting.
+  const { status, detail }: BackendRowStatusApi =
+    enableSwitch.connectingId === record.id
+      ? { status: 'connecting', detail: null }
+      : backendRowStatus(record, slot);
+  const refusal = enableSwitch.refusalOf(record.id);
   const identity = useIdentitySnapshot();
   const orgs = consumedOrgs(identity, record.id);
   const write = useBackendRegistryWrite();
+  const [renaming, setRenaming] = useState(false);
 
-  // Dialog titles and toasts keep the record's own name (label, else
-  // its address); the row itself names the place.
-  const label = backendDisplayLabel(record);
-  const place = backendPlace(
-    host,
-    record,
-    orgs.map((org) => org.name),
-  );
-  const placeText = place.name ?? t('workbench.settings.backendPane.connections.place.desktopApp');
+  const nameOf = (place: BackendPlace): string =>
+    place.name ?? t('workbench.settings.backendPane.connections.place.desktopApp');
+  const orgNames = orgs.map((org) => org.name);
+  const place = backendPlace(host, record, orgNames);
+  const placeText = nameOf(place);
   const statusLabel = t(backendRowStatusLabel(status, place.kind));
   const icon = backendModeIcon(deriveBackendMode(host, { ...record, enabled: true }));
-  const removal = useBackendRemove(record, label, orgs, onRemoved);
+  // The remove dialog and its toasts keep the record's own name: its label, else its address.
+  const removal = useBackendRemove(record, record.label.trim() || record.url, orgs, onRemoved);
 
   const patch = (next: BackendConnectionPatch): void => {
     void write(() => updateBackend(record.id, next));
+  };
+
+  // The name a row reads as with no name of its own is not one to store: stored, it would stop following its place.
+  const rename = (typed: string): void => {
+    const label = typed === nameOf(backendPlace(host, { ...record, label: '' }, orgNames)) ? '' : typed;
+    if (label !== record.label) patch({ label });
   };
 
   return (
@@ -259,23 +274,27 @@ const ConnectionRow: React.FC<{
           <BackendIcon kind={icon} size={24} />
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-            <span
-              style={{
-                fontSize: 12.5,
-                fontWeight: 600,
-                color: token.colorText,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {placeText}
-            </span>
-            <span style={{ fontSize: 11, color: token.colorTextSecondary, whiteSpace: 'nowrap' }}>
-              {statusLabel}
-            </span>
-          </div>
+          {renaming ? (
+            <NameField name={placeText} onSave={rename} onLeave={() => setRenaming(false)} />
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+              <span
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: token.colorText,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {placeText}
+              </span>
+              <span style={{ fontSize: 11, color: token.colorTextSecondary, whiteSpace: 'nowrap' }}>
+                {statusLabel}
+              </span>
+            </div>
+          )}
           <div
             style={{
               fontSize: 11,
@@ -319,11 +338,23 @@ const ConnectionRow: React.FC<{
                 },
               },
               {
-                key: 'edit',
-                label: t('workbench.settings.backendPane.connections.menu.edit'),
-                onClick: () => onEdit(placeText),
+                key: 'rename',
+                label: t('workbench.settings.backendPane.connections.menu.rename'),
+                onClick: () => setRenaming(true),
               },
-              { type: 'divider' },
+              ...(place.kind === 'server'
+                ? [
+                    {
+                      key: 'address',
+                      label: t('workbench.settings.backendPane.connections.menu.changeAddress'),
+                      disabled: rowOpen,
+                      onClick: () => {
+                        beginAddressChange(record.id);
+                      },
+                    },
+                  ]
+                : []),
+              { type: 'divider' as const },
               {
                 key: 'remove',
                 label: t('workbench.settings.backendPane.connections.menu.remove'),
@@ -346,9 +377,69 @@ const ConnectionRow: React.FC<{
         <OrgConflictNotice key={conflict.orgId} conflict={conflict} />
       ))}
       {identityChange && <IdentityChangeNotice change={identityChange} placeText={placeText} />}
+      {refusal !== null && (
+        <ConnectRefusalStrip
+          refusal={refusal}
+          host={host}
+          kind={place.kind}
+          url={record.url}
+          onDismiss={() => enableSwitch.dismissRefusal(record.id)}
+        />
+      )}
       {landing && <LandedStrip record={record} landing={landing} kind={place.kind} placeText={placeText} />}
       {removal.element}
     </div>
+  );
+};
+
+/**
+ * A row's name as a field, the way the sidebar renames in place: it
+ * opens holding the name with all of it selected, Enter and a press
+ * anywhere else save what it holds, and Esc leaves the name as it was.
+ * Esc goes no further than the field: Settings closes on Esc, and must
+ * not close on this one.
+ */
+const NameField: React.FC<{ name: string; onSave: (name: string) => void; onLeave: () => void }> = ({
+  name,
+  onSave,
+  onLeave,
+}) => {
+  const t = useT();
+  const [text, setText] = useState(name);
+  const inputRef = useRef<InputRef>(null);
+  // Enter saves and takes the field away, which blurs it: the name is saved once.
+  const left = useRef(false);
+
+  useEffect(() => {
+    inputRef.current?.focus({ cursor: 'all' });
+  }, []);
+
+  const leave = (save: boolean): void => {
+    if (left.current) return;
+    left.current = true;
+    if (save) onSave(text.trim());
+    onLeave();
+  };
+
+  return (
+    <Input
+      ref={inputRef}
+      size="small"
+      value={text}
+      maxLength={MAX_NAME_LENGTH}
+      aria-label={t('workbench.settings.backendPane.connections.rename.label')}
+      autoComplete="off"
+      spellCheck={false}
+      style={{ maxWidth: 260, fontSize: 12.5, fontWeight: 600 }}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => leave(true)}
+      onPressEnter={() => leave(true)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
+        e.stopPropagation();
+        leave(false);
+      }}
+    />
   );
 };
 

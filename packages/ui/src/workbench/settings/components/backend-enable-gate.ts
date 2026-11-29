@@ -1,10 +1,10 @@
 /**
  * The probe-gated enable, as plain functions — the moment a record earns
  * its wire (the multi-backend plan §4: nothing connects until the probe
- * passes). Two callers share it: the row's own Connect, behind the
- * overlay hook (`use-backend-enable-switch.tsx`), and a row in progress
- * landing — a new connection, or a listed one whose credential was
- * replaced — which has no overlay and no React around it.
+ * passes). Two callers share it: a listed row's own Connect
+ * (`use-backend-enable-switch.ts`), and a row in progress landing — a
+ * new connection, or a listed one whose credential was replaced — which
+ * has no React around it.
  *
  *   1. {@link probeForEnable} — a reachability + auth dial of the address
  *      with its credential. A failure aborts; nothing is committed.
@@ -15,6 +15,7 @@
  *      backend's), or the wire went green, or the WELCOME was refused.
  */
 
+import { getBackend, subscribeBackends } from '@openheaders/core/backends';
 import { getHostBridge } from '@openheaders/core/bridge';
 import { getOrgBackendBindings } from '@openheaders/core/identity';
 import { getHostStorage, OH } from '@openheaders/core/storage';
@@ -138,14 +139,12 @@ export interface JoinWait {
   /**
    * Re-pins this surface onto the workspace a first join adopts. Null
    * where nothing follows — a rejoin, a surface that follows global
-   * active — and the wait is then the dwell alone.
+   * active.
    */
   readonly adopt: (() => Promise<void>) | null;
-  /** The least the wait lasts — an overlay's dwell, so an instant commit does not flash. */
-  readonly minDwellMs?: number;
   /**
    * With nothing to adopt, how long the wait holds for the wire's green
-   * or a refusal. Left out, such a wait is the dwell alone.
+   * or a refusal. Left out, such a wait ends at once.
    */
   readonly settleMs?: number;
 }
@@ -166,21 +165,43 @@ export async function waitForJoin(wait: JoinWait): Promise<'joined' | 'refused'>
   const joinSettled = watchBackendSynced(wait.backendId);
   let refused = false;
   try {
-    await Promise.all([
-      sleep(wait.minDwellMs ?? 0),
-      Promise.race([
-        settleOf(wait),
-        // A join that leaves the active workspace unchanged never fires
-        // the adopt settle — end the wait on the wire's green instead.
-        joinSettled.synced.then(() => sleep(SYNCED_GRACE_MS)),
-        refusal.refused.then(() => {
-          refused = true;
-        }),
-      ]),
+    await Promise.race([
+      settleOf(wait),
+      // A join that leaves the active workspace unchanged never fires
+      // the adopt settle — end the wait on the wire's green instead.
+      joinSettled.synced.then(() => sleep(SYNCED_GRACE_MS)),
+      refusal.refused.then(() => {
+        refused = true;
+      }),
     ]);
   } finally {
     refusal.cancel();
     joinSettled.cancel();
   }
   return refused ? 'refused' : 'joined';
+}
+
+/**
+ * Wait for a connected record's wire to open again after its address
+ * changed. Its slot is green before the change and green after, so the
+ * slot cannot tell the two apart; the stamp the connection manager
+ * writes each time a wire opens can. False when no wire opened within
+ * `settleMs`, or the record is gone.
+ */
+export function waitForRedial(backendId: string, openedBefore: string | null, settleMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const settle = (opened: boolean): void => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(opened);
+    };
+    const check = (): void => {
+      const record = getBackend(backendId);
+      if (record === null) settle(false);
+      else if (record.lastConnectedAt !== openedBefore) settle(true);
+    };
+    const timer = setTimeout(() => settle(false), settleMs);
+    const unsubscribe = subscribeBackends(check);
+    check();
+  });
 }

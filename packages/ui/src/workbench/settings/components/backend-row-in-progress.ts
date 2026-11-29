@@ -31,24 +31,37 @@
  * one was welcomed, and then takes it in place — no second record, and
  * ending the row leaves the record as it was.
  *
- * One row at a time: {@link beginRow}, {@link beginDesktopRow} and
- * {@link beginRepair} refuse while one is open.
+ * A listed server's address is changed on its own row too
+ * ({@link beginAddressChange}), in phases of its own: the new address is
+ * typed and asked, and the record keeps its address, and its wire, until
+ * that one answered as the same server and was saved.
+ *
+ * One row at a time: {@link beginRow}, {@link beginDesktopRow},
+ * {@link beginRepair} and {@link beginAddressChange} refuse while one is
+ * open.
  */
 
 import { createBackend, getBackend, getBackends, removeBackend, updateBackend } from '@openheaders/core/backends';
 import { getCapability, type PairWithCodeResult, type ServerSignInStartResult } from '@openheaders/core/capabilities';
-import { backendAddressCandidates, providingBackendKind } from '@openheaders/core/identity';
+import {
+  backendAddressCandidates,
+  getOrgBackendBindings,
+  parseBackendAddress,
+  providingBackendKind,
+} from '@openheaders/core/identity';
 import { WS_SERVER_URL } from '@openheaders/core/protocol';
+import type { BackendConnection } from '@openheaders/core/types';
 import { useSyncExternalStore } from 'react';
 import {
   type AddressCheck,
+  backendAddressText,
   checkBackendAddress,
   type LiveConnectionRefusal,
   liveConnectionRefusal,
 } from '../../../shared/backend';
 import { getCurrentHost, viewerHostKind } from '../../../shared/host-vocabulary';
 import { nmIdentityRequiredFor } from '../schema/backend';
-import { isRejoin, probeForEnable, waitForJoin } from './backend-enable-gate';
+import { isRejoin, probeForEnable, waitForJoin, waitForRedial } from './backend-enable-gate';
 
 /** The pause after the last keystroke before the address is asked. */
 export const ADDRESS_CHECK_PAUSE_MS = 700;
@@ -167,7 +180,45 @@ export type DesktopAppRowInProgress =
     } & ForRecord)
   | ({ readonly kind: 'desktop-app'; readonly phase: 'syncing' } & ForRecord);
 
-export type RowInProgress = ServerRowInProgress | DesktopAppRowInProgress;
+/** What the address check answers that is no server to move a connection to. */
+export type UnfoundAddressCheck = Exclude<AddressCheck, { kind: 'server' | 'invalid' }>;
+
+/** What a new address answered for the listed server it would move. `same` alone can be saved. */
+export type AddressChangeAnswer =
+  /** The record's own server answers there. `insecure` is plain http to a public name. */
+  | { readonly kind: 'same'; readonly url: string; readonly insecure: boolean }
+  /** The address the record already has, and a server answers there. */
+  | { readonly kind: 'current'; readonly url: string }
+  /** A server welcomed the record's credential, and it is another one. */
+  | { readonly kind: 'different'; readonly url: string }
+  /** A server answers, and the dial with the record's credential was not welcomed. */
+  | { readonly kind: 'unwelcome'; readonly url: string; readonly refusal: LiveConnectionRefusal }
+  | { readonly kind: 'unfound'; readonly check: UnfoundAddressCheck };
+
+interface AddressChange {
+  readonly kind: 'server';
+  /** The listed record whose address is being changed. */
+  readonly forRecord: string;
+  readonly text: string;
+}
+
+/**
+ * A listed server's address being changed. These phases are the only
+ * ones that type over a listed record, and none of them signs in: the
+ * record's own credential is what tells its server at the new address.
+ */
+export type AddressChangeRowInProgress =
+  | ({ readonly phase: 'address-typing'; readonly invalid: boolean } & AddressChange)
+  | ({ readonly phase: 'address-checking' } & AddressChange)
+  | ({
+      readonly phase: 'address-answered';
+      readonly answer: AddressChangeAnswer;
+      /** This host would not store the new address. */
+      readonly notStored: boolean;
+    } & AddressChange)
+  | ({ readonly phase: 'address-saving'; readonly url: string } & AddressChange);
+
+export type RowInProgress = ServerRowInProgress | DesktopAppRowInProgress | AddressChangeRowInProgress;
 
 /** A row between tries: the phase a code or a token is entered on. */
 type RestingRow = Extract<RowInProgress, { phase: 'answered' | 'fallback' }>;
@@ -184,8 +235,12 @@ export interface RowLanding {
   readonly person: string | null;
   /** False when the server's WELCOME was refused — the row's own notice says why. */
   readonly joined: boolean;
-  /** The row repaired a listed connection: it says who is signed in again, not what joining brought. */
-  readonly repaired: boolean;
+  /**
+   * How the row was made: a connection that is new, a listed one signed
+   * in to again, or a listed one moved to a new address. Only a new one
+   * says what joining brought.
+   */
+  readonly made: 'new' | 'repaired' | 'moved';
   /** The credential is a session this row's own sign-in minted — the one kind "Not you?" may sign out. */
   readonly ownSession: boolean;
 }
@@ -261,9 +316,18 @@ function answered(
   });
 }
 
-/** The listed record `row` repairs; null for a row that makes a new connection. */
-export function repairedRecord(row: RowInProgress | null): string | null {
+/** The listed record `row` belongs to — repaired, or given a new address; null for a row that makes a new connection. */
+export function listedRecord(row: RowInProgress | null): string | null {
   return row !== null && 'forRecord' in row ? row.forRecord : null;
+}
+
+export function isAddressChange(row: RowInProgress): row is AddressChangeRowInProgress {
+  return (
+    row.phase === 'address-typing' ||
+    row.phase === 'address-checking' ||
+    row.phase === 'address-answered' ||
+    row.phase === 'address-saving'
+  );
 }
 
 function rowPlace(row: RowInProgress | null): RowPlace | null {
@@ -417,34 +481,67 @@ async function handOff(forRecord: string | null): Promise<void> {
 }
 
 /**
- * The field changed: whatever was in flight for the old text stands down,
- * and the new text is asked after a pause. A row that repairs a listed
- * record has no field: its address is the record's.
+ * Change a listed server's address on its own row. The field opens on
+ * the address the record has, and nothing is asked until it is typed in.
+ * False while a row is already in progress, when the list no longer
+ * holds the record, or for the desktop app, which has no address to
+ * change.
  */
-export function setRowText(text: string): void {
-  const row = snapshot.row;
-  if (row?.kind !== 'server' || row.phase === 'syncing' || repairedRecord(row) !== null) return;
-  step += 1;
-  dropFlight();
-  if (row.phase === 'answered' && row.check.kind === 'server') dropCredential(row.check.url);
-  publish({ row: { kind: 'server', phase: 'typing', text, invalid: false } });
+export function beginAddressChange(backendId: string): boolean {
+  if (snapshot.row !== null) return false;
+  const record = getBackend(backendId);
+  if (record === null) return false;
+  if (providingBackendKind(viewerHostKind(getCurrentHost()), record.url) !== 'server') return false;
+  const text = backendAddressText('server', record.url);
+  publish({ row: { kind: 'server', phase: 'address-typing', forRecord: backendId, text, invalid: false } });
+  return true;
+}
+
+/** After a pause in the typing: text that reads as an address is asked, and text that does not is said not to. */
+function afterTypingPause(text: string, ask: () => void, settle: (invalid: boolean) => void): void {
   const typed = text.trim();
   if (typed === '') {
     clearTimer();
     return;
   }
   const reads = backendAddressCandidates(text).length > 0;
-  if (reads && typed.length >= MIN_CHECKED_LENGTH) after(ADDRESS_CHECK_PAUSE_MS, () => void check(false));
-  else {
-    after(ADDRESS_INVALID_PAUSE_MS, () => publish({ row: { kind: 'server', phase: 'typing', text, invalid: !reads } }));
+  if (reads && typed.length >= MIN_CHECKED_LENGTH) after(ADDRESS_CHECK_PAUSE_MS, ask);
+  else after(ADDRESS_INVALID_PAUSE_MS, () => settle(!reads));
+}
+
+/**
+ * The field changed: whatever was in flight for the old text stands down,
+ * and the new text is asked after a pause. A row that repairs a listed
+ * record has no field: its address is the record's.
+ */
+export function setRowText(text: string): void {
+  const row = snapshot.row;
+  if (row?.kind !== 'server') return;
+  if (isAddressChange(row)) {
+    if (row.phase === 'address-saving') return;
+    const { forRecord } = row;
+    const typing = (invalid: boolean): void => {
+      publish({ row: { kind: 'server', phase: 'address-typing', forRecord, text, invalid } });
+    };
+    step += 1;
+    typing(false);
+    afterTypingPause(text, () => void checkAddressChange(), typing);
+    return;
   }
+  if (row.phase === 'syncing' || listedRecord(row) !== null) return;
+  step += 1;
+  dropFlight();
+  if (row.phase === 'answered' && row.check.kind === 'server') dropCredential(row.check.url);
+  const typing = (invalid: boolean): void => publish({ row: { kind: 'server', phase: 'typing', text, invalid } });
+  typing(false);
+  afterTypingPause(text, () => void check(false), typing);
 }
 
 async function check(queued: boolean): Promise<void> {
   const row = snapshot.row;
   if (row?.phase !== 'typing' && row?.phase !== 'checking' && row?.phase !== 'answered') return;
   const { text } = row;
-  const forRecord = repairedRecord(row);
+  const forRecord = listedRecord(row);
   clearTimer();
   const mine = ++step;
   publish({ row: { kind: 'server', phase: 'checking', text, queued, forRecord } });
@@ -472,17 +569,113 @@ export function recheckRow(): void {
 }
 
 /**
+ * One record binds one Org: the server that welcomed the record's
+ * credential is the record's own when it names the Org bound to it. A
+ * record no Org is bound to yet has no identity to contradict, so an Org
+ * no other record holds is taken as its server's.
+ */
+function answersAsRecord(backendId: string, orgId: string | null): boolean {
+  const bindings = getOrgBackendBindings();
+  if (orgId !== null && bindings.has(orgId)) return bindings.get(orgId) === backendId;
+  return !isRejoin(backendId);
+}
+
+/**
+ * A server answers at the new address: whether it is the record's own.
+ * The server's page names nobody, so the address is dialed once with the
+ * record's credential and the welcome says which server took it. The
+ * address the record already has is not dialed.
+ */
+async function serverAnswer(record: BackendConnection, server: ServerAddressCheck): Promise<AddressChangeAnswer> {
+  const { url } = server;
+  if (url === (parseBackendAddress(record.url) ?? record.url)) return { kind: 'current', url };
+  const probed = await probeForEnable({ url, authToken: record.authToken });
+  if (!probed.ok) return { kind: 'unwelcome', url, refusal: liveConnectionRefusal(probed) };
+  return answersAsRecord(record.id, probed.orgId)
+    ? { kind: 'same', url, insecure: server.insecure }
+    : { kind: 'different', url };
+}
+
+async function checkAddressChange(): Promise<void> {
+  const row = snapshot.row;
+  if (row?.phase !== 'address-typing' && row?.phase !== 'address-answered') return;
+  const { forRecord, text } = row;
+  const record = getBackend(forRecord);
+  if (record === null) return;
+  clearTimer();
+  const mine = ++step;
+  publish({ row: { kind: 'server', phase: 'address-checking', forRecord, text } });
+  const api = signInApi();
+  const result = await checkBackendAddress(text, {
+    host: getCurrentHost(),
+    backends: getBackends().filter((other) => other.id !== forRecord),
+    readMeta: api ? (url, path) => api.fetchMeta({ url, path }) : null,
+  });
+  if (step !== mine) return;
+  if (result.kind === 'invalid') {
+    publish({ row: { kind: 'server', phase: 'address-typing', forRecord, text, invalid: true } });
+    return;
+  }
+  const answer: AddressChangeAnswer =
+    result.kind === 'server' ? await serverAnswer(record, result) : { kind: 'unfound', check: result };
+  if (step !== mine) return;
+  publish({ row: { kind: 'server', phase: 'address-answered', forRecord, text, answer, notStored: false } });
+}
+
+/**
+ * Save: the record takes the address that answered as its own server,
+ * and the row is given back — the connection manager dials that wire
+ * again, and the listed row reads it. Once it opened, the row's strip
+ * says so.
+ */
+async function saveAddressChange(): Promise<void> {
+  const row = snapshot.row;
+  if (row?.phase !== 'address-answered' || row.answer.kind !== 'same') return;
+  const { forRecord, text, answer } = row;
+  const before = getBackend(forRecord);
+  if (before === null) return;
+  const mine = ++step;
+  publish({ row: { kind: 'server', phase: 'address-saving', forRecord, text, url: answer.url } });
+  const saved = await updateBackend(forRecord, { url: answer.url }).catch(() => null);
+  if (step !== mine) return;
+  if (saved === null) {
+    publish({ row: { kind: 'server', phase: 'address-answered', forRecord, text, answer, notStored: true } });
+    emit({ kind: 'ended', ending: 'not-stored' });
+    return;
+  }
+  step += 1;
+  publish({ row: null });
+  if (!saved.enabled || !saved.autoConnect) return;
+  if (!(await waitForRedial(forRecord, before.lastConnectedAt, REPAIR_SETTLE_MS))) return;
+  const landing: RowLanding = { backendId: forRecord, person: null, joined: true, made: 'moved', ownSession: false };
+  const others = snapshot.landings.filter((earlier) => earlier.backendId !== forRecord);
+  publish({ landings: [...others, landing] });
+  emit({ kind: 'landed', landing });
+}
+
+/**
  * Enter, and the row's primary button: ask the address now and sign in
  * when it answers; sign in on an address that already answered; or make
  * the connection a credential in hand is waiting for. On the desktop
  * app's row it sends the hand-off again. A repaired row that asks its
- * address again signs in when it answers, as when it opened.
+ * address again signs in when it answers, as when it opened. On a row
+ * that changes an address it asks the address now, and saves one that
+ * answered as the same server.
  */
 export function submitRow(): void {
   const row = snapshot.row;
   if (row === null) return;
   if (row.kind === 'desktop-app') {
     if (row.phase === 'fallback' && !row.pairing) void handOff(row.forRecord);
+    return;
+  }
+  if (isAddressChange(row)) {
+    if (row.phase === 'address-typing') {
+      if (backendAddressCandidates(row.text).length > 0) void checkAddressChange();
+    } else if (row.phase === 'address-answered') {
+      if (row.answer.kind === 'same') void saveAddressChange();
+      else if (row.answer.kind === 'unfound') void checkAddressChange();
+    }
     return;
   }
   if (row.phase === 'typing') {
@@ -750,7 +943,7 @@ async function land(): Promise<void> {
   const landing: RowLanding = {
     ...stored,
     person,
-    repaired: place.forRecord !== null,
+    made: place.forRecord === null ? 'new' : 'repaired',
     ownSession: held.origin === 'sign-in',
   };
   const others = snapshot.landings.filter((earlier) => earlier.backendId !== landing.backendId);
@@ -761,12 +954,14 @@ async function land(): Promise<void> {
 /**
  * The row's ✕, and Esc in one of its fields. Whatever is in flight is
  * forgotten; a session this row's sign-in minted is signed out. A row
- * whose record is already joining cannot be ended — it lands. A repaired
- * record is left as it was, its old credential included.
+ * whose record is already joining cannot be ended — it lands — and
+ * neither can one whose new address is being stored. A repaired record
+ * is left as it was, its old credential included; so is one whose
+ * address was not saved.
  */
 export function endRow(): void {
   const row = snapshot.row;
-  if (row === null || row.phase === 'syncing') return;
+  if (row === null || row.phase === 'syncing' || row.phase === 'address-saving') return;
   step += 1;
   clearTimer();
   dropFlight();

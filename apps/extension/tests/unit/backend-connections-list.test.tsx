@@ -20,7 +20,18 @@
  *     its button draws the row in progress in that row's place, under
  *     its own name, with every other way in off; the ✕ gives the listed
  *     row back; landed, it says who is signed in again, and "Not you?"
- *     signs that session out; no popover opens from the list.
+ *     signs that session out; no popover opens from the list;
+ *   - the ⋯ menu by kind: Connect or Disconnect, Rename, Change address…
+ *     for a server, Remove…, and no Edit;
+ *   - Rename turns the name into a field holding what the row reads as;
+ *     Enter and a press elsewhere save the label, Esc leaves it, and no
+ *     wire is touched; a name saved as the row's default is saved empty;
+ *   - Change address… draws the field in the row's place behind the
+ *     row's own dot, with Save off until the new address answers as the
+ *     same server; Save writes it, and the strip says so once the wire
+ *     opened again; the ✕ gives the row back as it was;
+ *   - the row's own Connect opens no overlay: the row reads
+ *     "Connecting…", and says under itself why a Connect was turned down.
  */
 
 import {
@@ -164,6 +175,7 @@ const WELCOMED: ProbeConnectionResult = {
   protocolVersion: 1,
   role: 'daemon',
   agent: 'daemon',
+  orgId: 'org-acme',
   orgName: 'Acme',
   user: { displayName: 'John Doe', email: 'john.doe@openheaders.io' },
 };
@@ -273,6 +285,57 @@ function ask(text = ADDRESS): void {
   openRow();
   typeAddress(text);
   pressEnter(field());
+}
+
+const EXPIRED: BackendSyncStatus = {
+  state: 'red',
+  message: 'Back-end requires authentication',
+  context: { phase: 'rejected', reason: 'auth-required' },
+};
+const GREEN: BackendSyncStatus = { state: 'green', message: 'Synced' };
+
+let slots: BackendSyncStatusSnapshot = {};
+let slotListeners = new Set<(payload: BackendSyncStatusSnapshot) => void>();
+let restoreBridge: () => void = () => undefined;
+
+/** The wire's slot of one connection, as the background would report it. */
+function setSlot(backendId: string, entry: BackendSyncStatus): void {
+  slots = { ...slots, [backendId]: entry };
+  for (const fn of [...slotListeners]) fn(slots);
+}
+
+/** A bridge that answers the per-backend slots a pin sets; {@link restoreBridge} puts the earlier one back. */
+function installSlotFeed(): void {
+  slots = {};
+  slotListeners = new Set();
+  const previous = getHostBridge();
+  const bridge: HostBridge = {
+    async call(type, ..._args) {
+      if (type === 'getBackendSyncStatusSnapshot') return { snapshot: slots } as never;
+      throw new Error(`unexpected rpc ${String(type)}`);
+    },
+    broadcast: () => {},
+    subscribe: (type, handler) => {
+      const fn = handler as (payload: BackendSyncStatusSnapshot) => void;
+      if (type === 'backendSyncStatusUpdated') slotListeners.add(fn);
+      return () => slotListeners.delete(fn);
+    },
+    presence: () => () => {},
+  };
+  setHostBridge(bridge);
+  restoreBridge = () => {
+    if (previous) setHostBridge(previous);
+  };
+}
+
+const listed = (): HTMLElement[] => screen.queryAllByTestId('synced-row');
+const xButton = (): HTMLElement => within(draft() as HTMLElement).getByRole('button', { name: 'Cancel' });
+
+/** Open a listed row's ⋯ and answer one of its items: the menu is drawn outside the row. */
+async function menuItem(row: HTMLElement, name: string): Promise<HTMLElement> {
+  fireEvent.click(within(row).getByTestId('synced-row-menu'));
+  const found = await screen.findAllByRole('menuitem', { name });
+  return found[found.length - 1];
 }
 
 let rig: Rig;
@@ -891,23 +954,6 @@ describe('the desktop app', () => {
 });
 
 describe('a credential the place no longer takes', () => {
-  const EXPIRED: BackendSyncStatus = {
-    state: 'red',
-    message: 'Back-end requires authentication',
-    context: { phase: 'rejected', reason: 'auth-required' },
-  };
-  const GREEN: BackendSyncStatus = { state: 'green', message: 'Synced' };
-
-  let slots: BackendSyncStatusSnapshot = {};
-  let slotListeners = new Set<(payload: BackendSyncStatusSnapshot) => void>();
-  let restoreBridge: () => void = () => undefined;
-
-  /** The wire's slot of one connection, as the background would report it. */
-  function setSlot(backendId: string, entry: BackendSyncStatus): void {
-    slots = { ...slots, [backendId]: entry };
-    for (const fn of [...slotListeners]) fn(slots);
-  }
-
   /** A listed connection whose credential expired: enabled, the old token stored, its slot refused. */
   async function expired(url: string, label = ''): Promise<BackendConnection> {
     const created = await createBackend({ url, label, authToken: 'oh_old' });
@@ -916,31 +962,7 @@ describe('a credential the place no longer takes', () => {
     return created;
   }
 
-  const listed = (): HTMLElement[] => screen.queryAllByTestId('synced-row');
-  const xButton = (): HTMLElement => within(draft() as HTMLElement).getByRole('button', { name: 'Cancel' });
-
-  beforeEach(() => {
-    slots = {};
-    slotListeners = new Set();
-    const previous = getHostBridge();
-    const bridge: HostBridge = {
-      async call(type, ..._args) {
-        if (type === 'getBackendSyncStatusSnapshot') return { snapshot: slots } as never;
-        throw new Error(`unexpected rpc ${String(type)}`);
-      },
-      broadcast: () => {},
-      subscribe: (type, handler) => {
-        const fn = handler as (payload: BackendSyncStatusSnapshot) => void;
-        if (type === 'backendSyncStatusUpdated') slotListeners.add(fn);
-        return () => slotListeners.delete(fn);
-      },
-      presence: () => () => {},
-    };
-    setHostBridge(bridge);
-    restoreBridge = () => {
-      if (previous) setHostBridge(previous);
-    };
-  });
+  beforeEach(installSlotFeed);
 
   afterEach(() => {
     cleanup();
@@ -1152,5 +1174,337 @@ describe('a credential the place no longer takes', () => {
     await screen.findByRole('button', { name: 'Sign in again' });
     openRow();
     expect(button('Sign in again').disabled).toBe(true);
+  });
+});
+
+describe('the ⋯ menu, Rename, Change address… and Connect', () => {
+  const NEW_ADDRESS = 'https://acme.openheaders.io';
+  const NEW_WS = 'wss://acme.openheaders.io';
+  const OPENED_BEFORE = '2026-11-29T10:00:00.000Z';
+
+  /** A listed server that is connected: enabled, its wire green, joined as Acme. */
+  async function connected(label = ''): Promise<BackendConnection> {
+    const created = await createBackend({ url: URL_WS, label, authToken: 'oh_token' });
+    await updateBackend(created.id, { enabled: true, lastConnectedAt: OPENED_BEFORE });
+    await recordJoinedOrg(ACME, created.id);
+    await refreshIdentitySnapshotFromHostStorage();
+    setSlot(created.id, GREEN);
+    return created;
+  }
+
+  const nameField = (): HTMLInputElement =>
+    screen.getByRole('textbox', { name: 'Connection name' }) as HTMLInputElement;
+  const noNameField = (): boolean => screen.queryByRole('textbox', { name: 'Connection name' }) === null;
+  const save = (): HTMLButtonElement => primary('Save');
+
+  async function changeAddress(row: HTMLElement, text?: string): Promise<void> {
+    fireEvent.click(await menuItem(row, 'Change address…'));
+    if (text !== undefined) typeAddress(text);
+  }
+
+  beforeEach(installSlotFeed);
+
+  afterEach(() => {
+    cleanup();
+    restoreBridge();
+  });
+
+  it("a server's menu is Disconnect, Rename, Change address… and Remove…; the desktop app's has no address", async () => {
+    await connected();
+    const desktopApp = await createBackend({ url: DESKTOP_WS });
+    await updateBackend(desktopApp.id, { enabled: true });
+    setSlot(desktopApp.id, GREEN);
+    mount();
+    await screen.findAllByText('Connected');
+
+    await menuItem(listed()[0], 'Disconnect');
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Disconnect',
+      'Rename',
+      'Change address…',
+      'Remove…',
+    ]);
+    expect(screen.queryByRole('menuitem', { name: 'Edit…' })).toBeNull();
+    cleanup();
+
+    mount();
+    await screen.findAllByText('Connected');
+    await menuItem(listed()[1], 'Rename');
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Disconnect',
+      'Rename',
+      'Remove…',
+    ]);
+  });
+
+  it('Rename turns the name into a field holding what the row reads as; Enter saves it and touches no wire', async () => {
+    const record = await connected();
+    mount();
+    await screen.findByText('Connected');
+    fireEvent.click(await menuItem(listed()[0], 'Rename'));
+
+    expect(nameField().value).toBe('Acme');
+    expect(document.activeElement).toBe(nameField());
+    expect([nameField().selectionStart, nameField().selectionEnd]).toEqual([0, 4]);
+    expect(draft()).toBeNull();
+
+    fireEvent.change(nameField(), { target: { value: '  Acme prod ' } });
+    pressEnter(nameField());
+
+    await waitFor(() => expect(getBackends()[0].label).toBe('Acme prod'));
+    expect(noNameField()).toBe(true);
+    expect(within(listed()[0]).getByText('Acme prod')).toBeTruthy();
+    expect(within(listed()[0]).getByText('Connected')).toBeTruthy();
+    expect(getBackends()).toMatchObject([
+      { id: record.id, url: URL_WS, authToken: 'oh_token', enabled: true, lastConnectedAt: OPENED_BEFORE },
+    ]);
+    expect(rig.probe).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a press elsewhere saves the name too, and Esc leaves it — heard by nobody above the row', async () => {
+    await connected('Acme');
+    const above = vi.fn();
+    render(
+      <AntApp>
+        <div role="dialog" aria-label="Settings" onKeyDown={(e) => e.key === 'Escape' && above()}>
+          <BackendConnectionsList host="extension" />
+        </div>
+      </AntApp>,
+    );
+    await screen.findByText('Connected');
+
+    fireEvent.click(await menuItem(listed()[0], 'Rename'));
+    fireEvent.change(nameField(), { target: { value: 'Staging' } });
+    fireEvent.blur(nameField());
+    await waitFor(() => expect(getBackends()[0].label).toBe('Staging'));
+    expect(noNameField()).toBe(true);
+
+    fireEvent.click(await menuItem(listed()[0], 'Rename'));
+    fireEvent.change(nameField(), { target: { value: 'Never saved' } });
+    fireEvent.keyDown(nameField(), { key: 'Escape' });
+    expect(noNameField()).toBe(true);
+    expect(within(listed()[0]).getByText('Staging')).toBeTruthy();
+    expect(getBackends()[0].label).toBe('Staging');
+    expect(above).not.toHaveBeenCalled();
+  });
+
+  it("a name saved as the row's own default is saved empty, for the desktop app and for a server", async () => {
+    const desktopApp = await createBackend({ url: DESKTOP_WS });
+    const server = await connected();
+    mount();
+    await screen.findByText('Connected');
+
+    fireEvent.click(await menuItem(listed()[0], 'Rename'));
+    expect(nameField().value).toBe('Desktop app on this computer');
+    fireEvent.change(nameField(), { target: { value: 'Mac mini' } });
+    pressEnter(nameField());
+    await waitFor(() => expect(getBackends()[0]).toMatchObject({ id: desktopApp.id, label: 'Mac mini' }));
+
+    fireEvent.click(await menuItem(listed()[0], 'Rename'));
+    fireEvent.change(nameField(), { target: { value: 'Desktop app on this computer' } });
+    pressEnter(nameField());
+    await waitFor(() => expect(getBackends()[0].label).toBe(''));
+
+    fireEvent.click(await menuItem(listed()[1], 'Rename'));
+    expect(nameField().value).toBe('Acme');
+    pressEnter(nameField());
+    expect(noNameField()).toBe(true);
+    expect(getBackends()[1]).toMatchObject({ id: server.id, label: '' });
+
+    fireEvent.click(await menuItem(listed()[1], 'Rename'));
+    fireEvent.change(nameField(), { target: { value: '   ' } });
+    pressEnter(nameField());
+    expect(noNameField()).toBe(true);
+    expect(within(listed()[1]).getByText('Acme')).toBeTruthy();
+  });
+
+  it("Change address… draws the field in the row's place behind its own dot, Save off, every other way in off", async () => {
+    const record = await connected();
+    const desktopApp = await createBackend({ url: DESKTOP_WS, authToken: 'oh_old' });
+    await updateBackend(desktopApp.id, { enabled: true });
+    setSlot(desktopApp.id, EXPIRED);
+    mount();
+    await screen.findByText('Connected');
+    await changeAddress(listed()[0]);
+
+    const row = within(draft() as HTMLElement);
+    expect(field().value).toBe(ADDRESS);
+    expect(document.activeElement).toBe(field());
+    expect(row.getByRole('status', { name: 'Connected' })).toBeTruthy();
+    expect(row.getByText('Acme stays connected at its current address until you save.')).toBeTruthy();
+    expect(save().disabled).toBe(true);
+    expect(listed()).toHaveLength(1);
+    expect(draft()?.nextElementSibling).toBe(listed()[0]);
+    expect(button('Pair again').disabled).toBe(true);
+    expect(button('Sign in to a server…').disabled).toBe(true);
+    expect(getBackends()[0]).toMatchObject({ id: record.id, url: URL_WS });
+    expect(rig.probe).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(xButton());
+    expect(draft()).toBeNull();
+    expect(listed()).toHaveLength(2);
+    expect(within(listed()[0]).getByText(ADDRESS)).toBeTruthy();
+    expect(getBackends()[0]).toMatchObject({ url: URL_WS, authToken: 'oh_token', enabled: true });
+  });
+
+  it('an address that answers as the same server turns Save on; saved, the strip says so once the wire opened again', async () => {
+    const record = await connected();
+    mount();
+    await screen.findByText('Connected');
+    await changeAddress(listed()[0], NEW_ADDRESS);
+
+    expect(await screen.findByText('Acme answers at this address.', {}, AFTER_PAUSE)).toBeTruthy();
+    expect(screen.queryByText('This is its current address.')).toBeNull();
+    expect(rig.probe).toHaveBeenCalledWith(NEW_WS, expect.objectContaining({ authToken: 'oh_token' }));
+    expect(getBackends()[0].url).toBe(URL_WS);
+
+    fireEvent.click(await ready('Save'));
+    await waitFor(() => expect(getBackends()[0].url).toBe(NEW_WS));
+    await waitFor(() => expect(draft()).toBeNull());
+    expect(within(listed()[0]).getByText(NEW_ADDRESS)).toBeTruthy();
+    expect(screen.queryByTestId('synced-row-landed')).toBeNull();
+    expect(button('Sign in to a server…').disabled).toBe(false);
+
+    await updateBackend(record.id, { lastConnectedAt: '2026-11-29T10:05:00.000Z' });
+    const strip = within(await screen.findByTestId('synced-row-landed'));
+    expect(strip.getByText('Connected at the new address.')).toBeTruthy();
+    expect(strip.queryByText(/workspaces synced/)).toBeNull();
+    fireEvent.click(strip.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('synced-row-landed')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  }, 10_000);
+
+  it('its own address reads as its current one, and cannot be saved', async () => {
+    await connected();
+    mount();
+    await screen.findByText('Connected');
+    await changeAddress(listed()[0], 'team.openheaders.io');
+    pressEnter(field());
+
+    expect(await screen.findByText('This is its current address.')).toBeTruthy();
+    expect(screen.getByText('Acme answers at this address.')).toBeTruthy();
+    expect(save().disabled).toBe(true);
+    expect(rig.probe).not.toHaveBeenCalled();
+  });
+
+  it('another server, a refused credential and silence each say their own line, and Save stays off', async () => {
+    await connected();
+    mount();
+    await screen.findByText('Connected');
+
+    rig.probe.mockResolvedValueOnce({ ...WELCOMED, orgId: 'org-other', orgName: 'Other' });
+    await changeAddress(listed()[0], NEW_ADDRESS);
+    pressEnter(field());
+    expect(await screen.findByText('A different server answers at this address.')).toBeTruthy();
+    expect(screen.getByText('Sign in to it as its own connection.')).toBeTruthy();
+    expect(save().disabled).toBe(true);
+
+    rig.probe.mockResolvedValueOnce(NOT_WELCOMED);
+    typeAddress('https://moved.openheaders.io');
+    pressEnter(field());
+    expect(await screen.findByText('The server did not accept this sign-in.')).toBeTruthy();
+    expect(screen.queryByText('A different server answers at this address.')).toBeNull();
+    expect(save().disabled).toBe(true);
+
+    rig.meta = { '/auth/setup/meta': { answer: 'none' } };
+    typeAddress('https://gone.openheaders.io');
+    pressEnter(field());
+    expect(await screen.findByText('Nothing answered at gone.openheaders.io.')).toBeTruthy();
+    expect(save().disabled).toBe(true);
+
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(draft()).toBeNull();
+    expect(getBackends()[0]).toMatchObject({ url: URL_WS, authToken: 'oh_token' });
+  });
+
+  it('a row that is off says nothing under its field until it is typed in', async () => {
+    const record = await connected();
+    await updateBackend(record.id, { enabled: false });
+    mount();
+    await screen.findByText('Off');
+    await changeAddress(listed()[0]);
+
+    expect(field().value).toBe(ADDRESS);
+    expect(within(draft() as HTMLElement).getByRole('status', { name: 'Off' })).toBeTruthy();
+    expect(screen.queryByText(/stays connected/)).toBeNull();
+  });
+
+  it('while a row is open Change address… is off, and Rename is not', async () => {
+    await connected();
+    mount();
+    await screen.findByText('Connected');
+    openRow();
+
+    const item = await menuItem(listed()[0], 'Change address…');
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(item);
+    expect(field().value).toBe('');
+
+    fireEvent.click(screen.getAllByRole('menuitem', { name: 'Rename' })[0]);
+    expect(nameField().value).toBe('Acme');
+  });
+
+  it("Connect opens no overlay: the row reads Connecting… while the gate's dial is out, then its own wire", async () => {
+    const record = await connected();
+    await updateBackend(record.id, { enabled: false });
+    let welcome: (result: ProbeConnectionResult) => void = () => undefined;
+    rig.probe.mockReturnValueOnce(new Promise((resolve) => (welcome = resolve)));
+    mount();
+    await screen.findByText('Off');
+
+    fireEvent.click(await menuItem(listed()[0], 'Connect'));
+    expect(await within(listed()[0]).findByText('Connecting…')).toBeTruthy();
+    expect(document.querySelector('.ant-modal')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(getBackends()[0].enabled).toBe(false);
+    expect(rig.probe).toHaveBeenCalledWith(URL_WS, expect.objectContaining({ authToken: 'oh_token' }));
+
+    welcome(WELCOMED);
+    await waitFor(() => expect(getBackends()[0].enabled).toBe(true));
+    expect(await within(listed()[0]).findByText('Connected')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Connected to');
+  });
+
+  it('a Connect nothing answered says so under the row until dismissed, and the row stays off', async () => {
+    const record = await connected();
+    await updateBackend(record.id, { enabled: false });
+    const desktopApp = await createBackend({ url: DESKTOP_WS });
+    rig.probe.mockResolvedValue({ ok: false, reason: 'timeout' });
+    mount();
+    await screen.findAllByText('Off');
+
+    fireEvent.click(await menuItem(listed()[0], 'Connect'));
+    const strip = within(await within(listed()[0]).findByTestId('synced-row-connect-refused'));
+    expect(strip.getByText('Nothing answered at team.openheaders.io.')).toBeTruthy();
+    expect(within(listed()[0]).getByText('Off')).toBeTruthy();
+    expect(getBackends()[0].enabled).toBe(false);
+    expect(document.querySelector('.ant-notification')).toBeNull();
+    fireEvent.click(strip.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('synced-row-connect-refused')).toBeNull();
+
+    fireEvent.click(screen.getAllByTestId('synced-row-menu')[1]);
+    const connects = await screen.findAllByRole('menuitem', { name: 'Connect' });
+    fireEvent.click(connects[connects.length - 1]);
+    expect(
+      await within(listed()[1]).findByText('The desktop app did not answer, or could not verify this browser.'),
+    ).toBeTruthy();
+    expect(getBackends()[1]).toMatchObject({ id: desktopApp.id, enabled: false });
+  });
+
+  it('a Connect whose credential the place no longer takes turns the row on, to be signed in to again', async () => {
+    const record = await connected();
+    await updateBackend(record.id, { enabled: false });
+    rig.probe.mockResolvedValueOnce(NOT_WELCOMED);
+    mount();
+    await screen.findByText('Off');
+
+    fireEvent.click(await menuItem(listed()[0], 'Connect'));
+    await waitFor(() => expect(getBackends()[0].enabled).toBe(true));
+    setSlot(record.id, EXPIRED);
+
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeTruthy();
+    expect(screen.queryByTestId('synced-row-connect-refused')).toBeNull();
   });
 });

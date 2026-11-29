@@ -1,6 +1,6 @@
 /**
  * Workbench settings — custom pane components: the backend pane
- * (wizard, connections, device details), daemon tokens,
+ * (connections, device details), daemon tokens,
  * MCP pane, license pane, and keymap pane.
  */
 
@@ -23,65 +23,6 @@ export const workbenchSettingsPanes = {
     'Your workspaces live on this server. Every browser and device that signs in here works on the same copies.',
   'workbench.settings.backendPane.tierZero.alwaysOn': 'Always on',
   'workbench.settings.backendPane.tierZero.administer': 'Administer…',
-  'workbench.settings.backendPane.wizard.step.connect': 'Connect',
-  'workbench.settings.backendPane.wizard.editTitle': 'Edit {label}',
-  'workbench.settings.backendPane.wizard.title.desktop': 'Connect desktop app',
-  'workbench.settings.backendPane.wizard.title.server': 'Sign in to a server',
-  'workbench.settings.backendPane.wizard.step.address': 'Address',
-  'workbench.settings.backendPane.wizard.step.signIn': 'Sign in',
-  'workbench.settings.backendPane.wizard.connect': 'Connect',
-  'workbench.settings.backendPane.wizard.checkAgain': 'Check again',
-  'workbench.settings.backendPane.wizard.checking': 'Checking {host}…',
-  'workbench.settings.backendPane.wizard.verdict.needsPairing': '{host} asks this device to sign in.',
-  'workbench.settings.backendPane.wizard.verdict.signedIn': 'Signed in to {name}.',
-  'workbench.settings.backendPane.wizard.verdict.signedInUnnamed': 'Signed in.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAs': 'Signed in as {person} · {name}.',
-  'workbench.settings.backendPane.wizard.verdict.signedInAsUnnamed': 'Signed in as {person}.',
-  'workbench.settings.backendPane.wizard.signIn.primary': 'Sign in on {host}',
-  'workbench.settings.backendPane.wizard.signIn.intro':
-    'A page on {host} opens in your browser. Sign in there with your own account and approve this device — nothing is typed here.',
-  'workbench.settings.backendPane.wizard.signIn.codeLabel': 'Sign-in code',
-  'workbench.settings.backendPane.wizard.signIn.waiting': 'Waiting for you to approve this device in the browser…',
-  'workbench.settings.backendPane.wizard.signIn.openAgain': 'Open the page again',
-  'workbench.settings.backendPane.wizard.signIn.waitingBrowser':
-    'Finish the sign-in in the browser, then come back here…',
-  'workbench.settings.backendPane.wizard.signIn.linkHint': "Browser didn't open? Open this link in any browser:",
-  'workbench.settings.backendPane.wizard.signIn.tryAgain': 'Try again',
-  'workbench.settings.backendPane.wizard.signIn.cancelSignIn': 'Cancel sign-in',
-  'workbench.settings.backendPane.wizard.signIn.unclaimed':
-    'This server has no administrator yet — set it up at {url} first, then sign in from here.',
-  'workbench.settings.backendPane.wizard.signIn.noLogin':
-    'Nobody can sign in to {host} from a browser, so a pairing code or token from its administrator is the only way in.',
-  'workbench.settings.backendPane.wizard.signIn.secondary': 'Have a pairing code or token from an administrator?',
-  'workbench.settings.backendPane.wizard.signIn.fail.denied': "The sign-in was denied on the server's page.",
-  'workbench.settings.backendPane.wizard.signIn.fail.expired': 'The sign-in request expired before it was approved.',
-  'workbench.settings.backendPane.wizard.signIn.fail.lost':
-    'The server no longer holds this sign-in request. Start it again.',
-  'workbench.settings.backendPane.wizard.signIn.fail.abandoned':
-    'The sign-in did not finish in the browser. Try again.',
-  'workbench.settings.backendPane.wizard.signIn.fail.tooManyPending':
-    '{host} has too many sign-ins waiting. Try again in a few minutes.',
-  'workbench.settings.backendPane.wizard.signIn.fail.throttled':
-    '{host} is refusing requests from this device for now. Try again later.',
-  'workbench.settings.backendPane.wizard.signIn.fail.forbidden': '{host} refused the sign-in request from this device.',
-  'workbench.settings.backendPane.wizard.signIn.fail.offline':
-    'Nothing answered at {host}. Is it running on that address?',
-  'workbench.settings.backendPane.wizard.signIn.fail.generic': 'The sign-in could not be started. Try again.',
-  'workbench.settings.backendPane.wizard.next': 'Next',
-  'workbench.settings.backendPane.wizard.connectIntro':
-    'The address this device connects to. Nothing connects until the last step verifies it.',
-  'workbench.settings.backendPane.wizard.autoPairFallback':
-    "Automatic pairing with the desktop app didn't go through — it may not be running, or this browser could not be verified. Pair with the code or token instead.",
-  'workbench.settings.backendPane.wizard.readyIntroPaired':
-    'Ready: {label} at {url}, signed in. Connect verifies the address and the sign-in first; its workspaces then sync down and stay usable offline.',
-  'workbench.settings.backendPane.wizard.readyIntroPairedUnnamed':
-    'Ready: {url}, signed in. Connect verifies the address and the sign-in first; its workspaces then sync down and ' +
-    'stay usable offline.',
-  'workbench.settings.backendPane.wizard.additionalConnection':
-    "This is an additional connection. Its workspaces appear as a new group in the workspace switcher, the status popover gains a row for it, and each group syncs from exactly one place — a group another connection already provides won't join twice.",
-  'workbench.settings.backendPane.wizard.disableFirst':
-    '{label} is connected. Editing the connection means moving a live wire, so it disconnects first — your settings and pairing are kept, and turning it back on verifies the new configuration before anything connects.',
-  'workbench.settings.backendPane.wizard.disconnectEdit': 'Disconnect and edit',
 
   // ── Backend pane: connections list ─────────────────────────────────
   'workbench.settings.backendPane.connections.title': 'Synced with',
@@ -93,8 +34,10 @@ export const workbenchSettingsPanes = {
     'Sync across your devices or with a team: sign in to an OpenHeaders Server.',
   'workbench.settings.backendPane.connections.menu.connect': 'Connect',
   'workbench.settings.backendPane.connections.menu.disconnect': 'Disconnect',
-  'workbench.settings.backendPane.connections.menu.edit': 'Edit…',
+  'workbench.settings.backendPane.connections.menu.rename': 'Rename',
+  'workbench.settings.backendPane.connections.menu.changeAddress': 'Change address…',
   'workbench.settings.backendPane.connections.menu.remove': 'Remove…',
+  'workbench.settings.backendPane.connections.rename.label': 'Connection name',
   'workbench.settings.backendPane.connections.place.desktopApp': 'Desktop app on this computer',
   'workbench.settings.backendPane.placement.section': 'New workspaces',
   'workbench.settings.backendPane.placement.label': 'Where they go',
@@ -105,7 +48,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.connections.status.authRequired': 'Re-pair needed',
   'workbench.settings.backendPane.connections.status.error': 'Connection down',
   'workbench.settings.backendPane.connections.status.off': 'Off',
-  'workbench.settings.backendPane.connections.repair': 'Re-pair',
   'workbench.settings.backendPane.connections.autoConnect': 'Auto-connect',
   'workbench.settings.backendPane.connections.orgConflict':
     'Org “{org}” is already provided by {provider} — not joined',
@@ -227,6 +169,15 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.repair.signInAgain': 'Sign in again',
   'workbench.settings.backendPane.signInRow.repair.pairAgain': 'Pair again',
   'workbench.settings.backendPane.signInRow.repair.checking': 'Checking…',
+  'workbench.settings.backendPane.signInRow.change.placeholder': 'New address',
+  'workbench.settings.backendPane.signInRow.change.staysConnected':
+    '{place} stays connected at its current address until you save.',
+  'workbench.settings.backendPane.signInRow.change.answers': '{place} answers at this address.',
+  'workbench.settings.backendPane.signInRow.change.current': 'This is its current address.',
+  'workbench.settings.backendPane.signInRow.change.different.title': 'A different server answers at this address.',
+  'workbench.settings.backendPane.signInRow.change.different.detail': 'Sign in to it as its own connection.',
+  'workbench.settings.backendPane.signInRow.change.blocked': 'The live connection is blocked at this address.',
+  'workbench.settings.backendPane.signInRow.change.saved': 'Connected at the new address.',
   'workbench.settings.backendPane.signInRow.toast.connected': ({ place, count }, locale) =>
     plural(locale, Number(count), {
       one: `Connected to ${String(place)}. {count} workspace synced.`,
@@ -237,8 +188,6 @@ export const workbenchSettingsPanes = {
   'workbench.settings.backendPane.signInRow.toast.signedInAgain': 'Signed in to {place} again.',
 
   // ── Backend pane: probe-gated enable ───────────────────────────────
-  'workbench.settings.backendPane.enable.connectingTo': 'Connecting to {label}…',
-  'workbench.settings.backendPane.enable.connected': 'Connected to {label}.',
   'workbench.settings.backendPane.enable.orgNotJoined':
     "{label} connected, but its Org wasn't joined — see the connection row.",
 
@@ -285,51 +234,7 @@ export const workbenchSettingsPanes = {
 
   // ── Backend pane: pair with a code ─────────────────────────────────
   'workbench.settings.backendPane.pair.pairWithCode': 'Pair with a code',
-  'workbench.settings.backendPane.pair.pasteTokenTitle': 'Paste a token',
-  'workbench.settings.backendPane.pair.codeBlurb':
-    'Enter the code shown on the desktop app or server. It is exchanged for a token that signs this device in.',
-  'workbench.settings.backendPane.pair.tokenBlurb':
-    "Paste the token shown on the desktop app or server — a rotation shows the new secret once. It's saved as this device's credential.",
-  'workbench.settings.backendPane.pair.codePlaceholder': '6-digit code',
-  'workbench.settings.backendPane.pair.deviceNamePlaceholder': 'Device name (optional)',
-  'workbench.settings.backendPane.pair.codeRequired': 'Enter the pairing code shown on the desktop app or server.',
-  'workbench.settings.backendPane.pair.pasteTokenRequired': 'Paste the token shown on the desktop app or server.',
-  'workbench.settings.backendPane.pair.pairAction': 'Pair',
-  'workbench.settings.backendPane.pair.saveToken': 'Save token',
-  'workbench.settings.backendPane.pair.tokenSaved': 'Auth token saved.',
-  'workbench.settings.backendPane.pair.pairedSaved': 'Paired — auth token saved.',
-  'workbench.settings.backendPane.pair.switchToToken': 'Have a token? Paste it instead',
-  'workbench.settings.backendPane.pair.switchToCode': 'Have a pairing code instead?',
-  'workbench.settings.backendPane.pair.fail.unknown':
-    'That code is unknown or has expired. Ask for a fresh code and try again.',
-  'workbench.settings.backendPane.pair.fail.expired':
-    'That pairing code has expired. Generate a new one on the desktop app or server.',
-  'workbench.settings.backendPane.pair.fail.consumed':
-    'That code was already used. Generate a new one on the desktop app or server.',
-  'workbench.settings.backendPane.pair.fail.unreachable': 'Nothing answered at {url}. Is it running on that address?',
   'workbench.settings.backendPane.pair.fail.generic': 'Pairing failed. Try again.',
-  'workbench.settings.backendPane.pair.nmRequired':
-    'Manual pairing with the desktop app is turned off — this browser connects only through verified pairing. See the "Require verified pairing" setting.',
-
-  // ── Backend pane: record field editors ─────────────────────────────
-  'workbench.settings.backendPane.field.label.label': 'Name',
-  'workbench.settings.backendPane.field.label.description':
-    'What this connection is called across the app. Defaults to its address.',
-  'workbench.settings.backendPane.field.label.placeholder': 'Work VM',
-  'workbench.settings.backendPane.field.label.aria': 'Connection name',
-  'workbench.settings.backendPane.field.url.label': 'Server address',
-  'workbench.settings.backendPane.field.url.description':
-    'The address or URL the administrator gave you. Plain `http` or `ws` for this computer or your network, `https` or `wss` for a remote server.',
-  'workbench.settings.backendPane.field.url.invalid': 'Enter a host, host:port or URL.',
-  'workbench.settings.backendPane.field.auth.label': 'Sign in',
-  'workbench.settings.backendPane.field.auth.description':
-    'How this device signs in. Pair with a code, or paste a token directly.',
-  'workbench.settings.backendPane.field.auth.codeAria': 'Pairing code',
-  'workbench.settings.backendPane.field.auth.tokenAria': 'Auth token',
-  'workbench.settings.backendPane.field.auth.tokenPlaceholder': 'Paste a token',
-  'workbench.settings.backendPane.field.auth.paired': 'Paired — access token saved',
-  'workbench.settings.backendPane.field.auth.useToken': 'Use an auth token instead',
-  'workbench.settings.backendPane.field.auth.useCode': 'Pair with a code instead',
 
   // ── Backend pane: port validation hints ────────────────────────────
   // The IANA boundary numbers (1024 / 49152 / 65535) are protocol

@@ -86,6 +86,7 @@ describe('probeBackendConnection', () => {
       protocolVersion: PROTOCOL_VERSION,
       role: 'daemon',
       agent: '@openheaders/daemon@2026.9.3',
+      orgId: null,
       orgName: null,
       user: { displayName: 'John Doe', email: 'john@openheaders.io' },
     });
@@ -94,6 +95,14 @@ describe('probeBackendConnection', () => {
     const bare = dial();
     bare.socket.open();
     expect(JSON.parse(bare.socket.sent[0] ?? '')).not.toHaveProperty('authToken');
+  });
+
+  it('names the Org a WELCOME carries, by its id and its name', async () => {
+    const { socket, result } = dial();
+    socket.open();
+    const id = '0193a5f0-7c3e-7a1b-8c2d-0123456789ab';
+    socket.message({ ...ACCEPT, org: { id, name: 'Acme', hostKind: 'desktop', isPrivate: false } });
+    expect(await result).toMatchObject({ ok: true, orgId: id, orgName: 'Acme' });
   });
 
   it("reads a refused WELCOME as the server's reason", async () => {
