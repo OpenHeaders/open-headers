@@ -53,10 +53,18 @@ bundle — the server renders the same page itself, with the email and
 password form on it.
 
 In the extension or the desktop app: **Settings → Backup and Sync →
-Sign in to a server…**, enter the server's address, and on the sign-in
-step click **Sign in on …**. Finish the sign-in in the browser; back
-in the wizard the line reads **Signed in as** you, and **Connect**
-finishes the join.
+Sign in to a server…** opens a row in the **Synced with** list, with
+one field. Type the server's address — the row says what answers
+there as you type — and press Enter, or click **Sign in**. Finish the
+sign-in in the browser; the row then reads **Signed in as** you and
+how many workspaces synced. Nothing is stored until the sign-in
+lands, and closing Settings while the browser is open does not cancel
+it.
+
+The row keeps the rest on its **⋯** menu: **Connect** and
+**Disconnect**, **Rename**, **Remove…**, and **Change address…** for a
+server that moved — the connection stays up at the old address until
+the new one answers as the same server, and **Save** moves it.
 
 From the CLI:
 
@@ -77,7 +85,8 @@ devices** in the admin console as a session bound to that person,
 expires after the server's `sessionTtlDays` (default 30 — the one policy
 every session on the server follows), and can be revoked on its own.
 Deactivating the person revokes all of theirs at once. When a session
-expires, the client asks to sign in again.
+expires, its row reads **Sign-in needed**, and **Sign in again** goes
+the same way in.
 
 What the page shows follows the server's state: an unclaimed server
 says it has no administrator yet and points at the
@@ -116,9 +125,13 @@ console**, and use **Paired devices** to either
 
 - **Generate token** — mint a secret to paste into a client, optionally
   bound to a directory user, or
-- **Pair a device** — show a short code the device enters under the
-  wizard's **Have a pairing code or token from an administrator?**
-  link, for when someone else sets the device up.
+- **Pair a device** — show a short code for the device to enter, for
+  when someone else sets the device up.
+
+In the extension or the desktop app both go in under the server's
+row: type its address after **Sign in to a server…**, then **Have a
+pairing code or token?** for the code, and **Use a token instead** for
+a token.
 
 Both add an entry to the same ledger, and both can be rotated or
 revoked from that list. Revoking disconnects whatever was using the
@@ -142,7 +155,9 @@ prints it with every URL a client might join at. It exists for one
 case: **attaching a native client to a headless box before any browser
 is involved** — no console to open yet, or none you can reach. It is
 not how people get into the server, and it is not the first step of a
-normal install.
+normal install. In the extension or the desktop app the row says the
+server has no administrator yet, and takes the token under **Have a
+pairing code or token?**.
 
 It requires the daemon to be stopped (`storage.json` is single-writer)
 and the secret is shown once.

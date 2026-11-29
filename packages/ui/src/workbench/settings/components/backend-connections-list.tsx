@@ -216,7 +216,11 @@ const ConnectionRow: React.FC<{
   slot: BackendSyncStatus | undefined;
   orgConflicts: BackendOrgConflict[];
   identityChange: BackendIdentityChange | null;
-  /** The row landed a moment ago and has not been dismissed: its strip says what joining brought. */
+  /**
+   * The row landed a moment ago and has not been dismissed: its strip
+   * says what joining brought — until its place stops taking the
+   * credential, which the row then says instead.
+   */
   landing: RowLanding | null;
   enableSwitch: BackendEnableSwitchHandle;
   /** A row is in progress somewhere in the list: no second one opens from here. */
@@ -386,7 +390,9 @@ const ConnectionRow: React.FC<{
           onDismiss={() => enableSwitch.dismissRefusal(record.id)}
         />
       )}
-      {landing && <LandedStrip record={record} landing={landing} kind={place.kind} placeText={placeText} />}
+      {landing && status !== 'auth-required' && (
+        <LandedStrip record={record} landing={landing} kind={place.kind} placeText={placeText} />
+      )}
       {removal.element}
     </div>
   );

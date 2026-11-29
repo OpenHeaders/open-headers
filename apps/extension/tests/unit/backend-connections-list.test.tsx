@@ -80,12 +80,18 @@ import {
 import { set as setSetting } from '@openheaders/ui/workbench/settings/store';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
+import type { ReactElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const live = vi.hoisted(() => ({ workspaces: [] as Array<{ id: string; name: string; orgId: string }> }));
+const live = vi.hoisted(() => ({
+  workspaces: [] as Array<{ id: string; name: string; orgId: string }>,
+  /** The workspace list has been read: a surface draws once before it has. */
+  ready: true,
+}));
 vi.mock('@openheaders/ui/shared/hooks/readers/useWorkspaces', () => ({
-  useWorkspaces: (): { workspaces: Array<Pick<ExtensionWorkspace, 'id' | 'name' | 'orgId'>> } => ({
-    workspaces: live.workspaces,
+  useWorkspaces: (): { workspaces: Array<Pick<ExtensionWorkspace, 'id' | 'name' | 'orgId'>>; isReady: boolean } => ({
+    workspaces: live.ready ? live.workspaces : [],
+    isReady: live.ready,
   }),
 }));
 
@@ -224,14 +230,18 @@ function makeRig(): Rig {
   return rig;
 }
 
-function mount(surfaceWorkspaceId: string | null = null): ReturnType<typeof render> {
-  return render(
+function page(surfaceWorkspaceId: string | null): ReactElement {
+  return (
     <AntApp>
       <EditingScopeWorkspaceProvider workspaceId={surfaceWorkspaceId}>
         <BackendConnectionsList host="extension" />
       </EditingScopeWorkspaceProvider>
-    </AntApp>,
+    </AntApp>
   );
+}
+
+function mount(surfaceWorkspaceId: string | null = null): ReturnType<typeof render> {
+  return render(page(surfaceWorkspaceId));
 }
 
 const button = (name: string): HTMLButtonElement => screen.getByRole('button', { name }) as HTMLButtonElement;
@@ -349,6 +359,7 @@ beforeEach(async () => {
   await ensureSyntheticIdentity({ hostKind: 'browser', now: '2026-11-29T00:00:00.000Z' });
   __resetRowInProgressForTests();
   live.workspaces = [];
+  live.ready = true;
   scrolledIntoView.length = 0;
   rig = makeRig();
 });
@@ -663,6 +674,52 @@ describe('a pairing code or a token', () => {
     expect(codePanel()).toBeNull();
     expect(primary('Sign in').disabled).toBe(false);
   }, 10_000);
+
+  it('a server with no administrator yet offers the code under its line, and a token connects', async () => {
+    rig.meta = UNCLAIMED_SERVER;
+    mount();
+    ask();
+    expect(await screen.findByText('This server has no administrator yet.')).toBeTruthy();
+    expect(codePanel()).toBeNull();
+
+    fireEvent.click(screen.getByText('Have a pairing code or token?'));
+    expect(codeCells()).toHaveLength(6);
+    expect(primary('Pair').disabled).toBe(true);
+    expect(screen.queryByText("Sign in on the server's page instead")).toBeNull();
+    expect(screen.getByText('This server has no administrator yet.')).toBeTruthy();
+
+    // The window coming back asks the address again only while nothing is being typed under the row.
+    rig.fetchMeta.mockClear();
+    fireEvent(window, new Event('focus'));
+    expect(rig.fetchMeta).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText('Use a token instead'));
+    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'oh_operator' } });
+    fireEvent.click(await ready('Pair'));
+
+    await landed();
+    expect(rig.start).not.toHaveBeenCalled();
+    expect(getBackends()[0]).toMatchObject({ url: URL_WS, authToken: 'oh_operator', enabled: true });
+  });
+
+  it('a connection blocked at a server with no administrator yet is said under its line', async () => {
+    rig.meta = UNCLAIMED_SERVER;
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'open-failed' });
+    mount();
+    ask();
+    fireEvent.click(await screen.findByText('Have a pairing code or token?'));
+    fireEvent.click(screen.getByText('Use a token instead'));
+    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'oh_operator' } });
+    fireEvent.click(await ready('Pair'));
+
+    expect(await screen.findByText('Signed in, but the live connection is blocked.')).toBeTruthy();
+    expect(screen.getByText('This server has no administrator yet.')).toBeTruthy();
+    expect(getBackends()).toEqual([]);
+
+    fireEvent.click(await ready('Connect again'));
+    await landed();
+    expect(getBackends()).toHaveLength(1);
+  });
 });
 
 describe('Esc', () => {
@@ -757,6 +814,25 @@ describe('landing', () => {
 
     fireEvent.click(strip.getByRole('button', { name: 'Open team.openheaders.io' }));
     expect(rig.open).toHaveBeenCalledWith(ADDRESS);
+  });
+
+  it('says nothing of what joining brought until the workspace list is read', async () => {
+    rig.meta = CODE_ONLY_SERVER;
+    live.ready = false;
+    const mounted = mount();
+    ask();
+    await screen.findByText('It takes a pairing code or a token from its administrator.');
+    fireEvent.input(codeCells()[0], { target: { value: '123456' } });
+    fireEvent.click(await ready('Pair'));
+
+    await landed();
+    await waitFor(() => expect(listed()).toHaveLength(1));
+    expect(screen.queryByTestId('synced-row-landed')).toBeNull();
+    expect(screen.queryByText('No workspaces are shared with you yet.')).toBeNull();
+
+    live.ready = true;
+    mounted.rerender(page(null));
+    expect(await screen.findByText('No workspaces are shared with you yet.')).toBeTruthy();
   });
 });
 
@@ -967,6 +1043,22 @@ describe('a credential the place no longer takes', () => {
   afterEach(() => {
     cleanup();
     restoreBridge();
+  });
+
+  it('a row that landed and then needs a sign-in says that, and no longer who is signed in', async () => {
+    rig.meta = CODE_ONLY_SERVER;
+    mount();
+    ask();
+    await screen.findByText('It takes a pairing code or a token from its administrator.');
+    fireEvent.input(codeCells()[0], { target: { value: '123456' } });
+    fireEvent.click(await ready('Pair'));
+    expect(await screen.findByTestId('synced-row-landed')).toBeTruthy();
+
+    setSlot(getBackends()[0].id, EXPIRED);
+
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeTruthy();
+    expect(screen.queryByTestId('synced-row-landed')).toBeNull();
+    expect(screen.queryByText(/Signed in as John Doe/)).toBeNull();
   });
 
   it('says what brings it back, by place, with the one button that does it — and opens no popover', async () => {

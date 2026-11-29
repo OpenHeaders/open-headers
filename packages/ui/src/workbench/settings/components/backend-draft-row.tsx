@@ -46,12 +46,14 @@ import {
   type DesktopAppRowInProgress,
   endRow,
   isAddressChange,
+  isJoinableCheck,
+  type JoinableAddressCheck,
   listedRecord,
   pairRowWithCode,
+  type RowEnding,
   type RowInProgress,
   recheckRow,
   reopenRowSignInPage,
-  type ServerAddressCheck,
   type ServerRowInProgress,
   setRowText,
   submitRow,
@@ -438,7 +440,9 @@ function pairPrimary(busy: boolean, entry: CredentialEntry): Primary {
 /**
  * The one primary the row offers, by what the address answered and what
  * is in hand. A listed row being repaired signs in "again", and asks its
- * address again on every answer that is not its server.
+ * address again on every answer that is not its server. A server with
+ * no administrator yet has no sign-in to offer: its primary pairs once
+ * the code or the token is asked for.
  */
 function primaryOf(row: AddressRow, entry: CredentialEntry | null): Primary {
   const listed = listedRecord(row) !== null;
@@ -448,24 +452,31 @@ function primaryOf(row: AddressRow, entry: CredentialEntry | null): Primary {
   if (row.phase === 'typing') return { label: signIn, state: 'off' };
   if (row.phase === 'checking') return { label: signIn, state: row.queued ? 'loading' : 'off' };
   if (row.phase === 'starting') return { label: signIn, state: 'loading' };
-  const { kind } = row.check;
-  if (kind !== 'server') {
+  const { check } = row;
+  if (isJoinableCheck(check)) {
+    if (row.signedIn) {
+      return { label: 'workbench.settings.backendPane.signInRow.connectAgain', state: 'on', run: submitRow };
+    }
+    if (entry !== null) return pairPrimary(row.pairing, entry);
+  }
+  if (check.kind !== 'server') {
+    const { kind } = check;
     const unfound = kind === 'silent' || kind === 'other' || kind === 'refused' || kind === 'throttled';
     return listed || unfound ? { label: TRY_AGAIN, state: 'on', run: submitRow } : { label: signIn, state: 'off' };
   }
-  if (row.signedIn) {
-    return { label: 'workbench.settings.backendPane.signInRow.connectAgain', state: 'on', run: submitRow };
-  }
-  if (entry !== null) return pairPrimary(row.pairing, entry);
   return { label: row.ending === null ? signIn : TRY_AGAIN, state: 'on', run: submitRow };
 }
 
-/** What an answered server's row offers beside its page sign-in: the code or the token. */
+/**
+ * What an answered server's row offers beside its page sign-in: the code
+ * or the token. A server with no administrator yet offers it too — a
+ * token minted on its own machine connects before anyone signs in there.
+ */
 interface ServerCredential {
   readonly entry: CredentialEntry;
   /** The panel is open — the row's primary pairs — with the server it pairs at. */
   readonly panel: {
-    readonly server: ServerAddressCheck;
+    readonly server: JoinableAddressCheck;
     readonly busy: boolean;
     readonly refusal: CredentialRefusal | null;
   } | null;
@@ -475,11 +486,13 @@ interface ServerCredential {
 
 function useServerCredential(row: AddressRow): ServerCredential {
   const answered = row.phase === 'answered' ? row : null;
-  const server = answered?.check.kind === 'server' ? answered.check : null;
+  const server = answered !== null && isJoinableCheck(answered.check) ? answered.check : null;
   const refusal = answered?.credentialRefusal ?? null;
   const entry = useCredentialEntry(refusal, { open: refusal !== null, takesFocus: false });
   if (answered === null || server === null || answered.signedIn) return { entry, panel: null, offered: false };
-  if (server.method.kind !== 'code' && !entry.open) return { entry, panel: null, offered: true };
+  // Only a server whose one way in is the code opens on it.
+  const opensOnPanel = server.kind === 'server' && server.method.kind === 'code';
+  if (!opensOnPanel && !entry.open) return { entry, panel: null, offered: true };
   return { entry, panel: { server, busy: answered.pairing, refusal }, offered: false };
 }
 
@@ -494,9 +507,9 @@ const ServerCredentialBlock: React.FC<{ credential: ServerCredential }> = ({ cre
         refusal={panel.refusal}
         placeName={urlHost(panel.server.url)}
         back={
-          panel.server.method.kind === 'code'
-            ? null
-            : { label: t('workbench.settings.backendPane.signInRow.credential.usePage'), run: entry.hide }
+          panel.server.kind === 'server' && panel.server.method.kind !== 'code'
+            ? { label: t('workbench.settings.backendPane.signInRow.credential.usePage'), run: entry.hide }
+            : null
         }
       />
     );
@@ -524,7 +537,8 @@ const AddressFields: React.FC<BackendDraftRowProps & { row: AddressRow }> = ({
   const check = row.phase === 'answered' ? row.check : null;
   const primary = primaryOf(row, credential.panel === null ? null : entry);
 
-  const awaitsAdministrator = check?.kind === 'unclaimed';
+  // Asked again when the person comes back from the server's page — not over a code or a token being typed.
+  const awaitsAdministrator = check?.kind === 'unclaimed' && !entry.open;
   useEffect(() => {
     if (!awaitsAdministrator) return;
     window.addEventListener('focus', recheckRow);
@@ -908,7 +922,7 @@ const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: Address
     case 'invalid':
       return null;
     case 'server': {
-      const ending = row.phase === 'answered' && row.ending !== null ? rowEndingCopy(row.ending, host) : null;
+      const ending = row.phase === 'answered' ? row.ending : null;
       const signedIn = row.phase === 'answered' && row.signedIn;
       const method =
         check.method.kind === 'sso'
@@ -937,16 +951,24 @@ const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: Address
           {check.insecure && (
             <StatusLine tone="warning" title={t('workbench.settings.backendPane.signInRow.check.insecure')} />
           )}
-          {ending !== null && (
-            <StatusLine
-              tone={ending.tone}
-              title={t(ending.title, { host: urlHost(check.url) })}
-              detail={ending.detail === undefined ? undefined : t(ending.detail)}
-            />
-          )}
+          <EndingLine ending={ending} host={host} url={check.url} />
         </>
       );
     }
+    case 'unclaimed':
+      return (
+        <>
+          <UnfoundStatus
+            check={check}
+            text={row.text}
+            host={host}
+            placeOf={placeOf}
+            onShowRow={onShowRow}
+            onConnectDesktopApp={onConnectDesktopApp}
+          />
+          <EndingLine ending={row.phase === 'answered' ? row.ending : null} host={host} url={check.url} />
+        </>
+      );
     default:
       return (
         <UnfoundStatus
@@ -959,6 +981,20 @@ const AddressStatus: React.FC<Omit<BackendDraftRowProps, 'row'> & { row: Address
         />
       );
   }
+};
+
+/** How the last try at a server ended. */
+const EndingLine: React.FC<{ ending: RowEnding | null; host: Host; url: string }> = ({ ending, host, url }) => {
+  const t = useT();
+  if (ending === null) return null;
+  const copy = rowEndingCopy(ending, host);
+  return (
+    <StatusLine
+      tone={copy.tone}
+      title={t(copy.title, { host: urlHost(url) })}
+      detail={copy.detail === undefined ? undefined : t(copy.detail)}
+    />
+  );
 };
 
 const InvalidAddressLine: React.FC = () => {

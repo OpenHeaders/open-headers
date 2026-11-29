@@ -15,27 +15,31 @@
  *      server address, the email and the password. Nothing is minted
  *      for their devices.
  *   4. Launch Chromium with the built extension and join the daemon
- *      through the REAL wizard on the machine's LAN address — the
- *      person's own sign-in (the client sign-in plan §14): "Sign in on …"
- *      runs the authorization code grant with PKCE in the service
- *      worker, whose identity API opens the server's authorize URL in a
- *      window of its own. This bind serves no web bundle and the window
- *      reaches it at a plain-http LAN address, so the daemon renders the
- *      consent page itself; the person signs in there with the email +
- *      password and approves, the browser is sent to the extension's
- *      registered redirect with the one-shot code, the identity API
- *      closes the window, the worker redeems the code with its verifier,
- *      the wizard reads "Signed in as <person>" off a real handshake,
- *      Connect, and the daemon's workspace + rule sync down
- *      (consume-only join, ADR-9). No credential is ever seeded into
- *      the extension, and no page ever carries the secret.
+ *      in its own row of the Sync page, on the machine's LAN address —
+ *      the person's own sign-in (the client sign-in plan §14): Enter in
+ *      the address field is Sign in, and runs the authorization code
+ *      grant with PKCE in the service worker, whose identity API opens
+ *      the server's authorize URL in a window of its own. This bind
+ *      serves no web bundle and the window reaches it at a plain-http
+ *      LAN address, so the daemon renders the consent page itself; the
+ *      person signs in there with the email + password and approves,
+ *      the browser is sent to the extension's registered redirect with
+ *      the one-shot code, the identity API closes the window, the
+ *      worker redeems the code with its verifier, the one signed-in
+ *      dial is welcomed, the row lands — its strip reads "Signed in as
+ *      <person>" off a real handshake — and the daemon's workspace +
+ *      rule sync down (consume-only join, ADR-9). No dialog opens over
+ *      Settings, no credential is ever seeded into the extension, and
+ *      no page ever carries the secret.
  *   5. Mutate through MCP while the extension is connected — the
  *      rename must replicate live over the WS pipe.
  *   6. Assert nothing pollutes upward: the extension's own local
  *      workspace never appears on the daemon.
  *   7. The secondary path still pairs from a real extension page — an
- *      admin-issued six-cell code confirms from the extension's own
- *      origin (the F0-a proof).
+ *      admin-issued six-cell code, typed under a row, confirms from the
+ *      extension's own origin (the F0-a proof). The row is opened on
+ *      the daemon's other address: the one the list already holds is
+ *      not asked twice.
  *   8. The ledger carries the person's device session; SIGTERM shuts
  *      the daemon down clean.
  *
@@ -228,25 +232,24 @@ async function openBackendSettings(): Promise<void> {
 }
 
 /**
- * Open the server wizard and walk its address step to the sign-in step
- * on the daemon's LAN address. Returns the modal.
+ * Open the row in progress on `address` — one string, as the admin
+ * would say it: host:port — and wait for the server's page to answer
+ * it. The address is asked after the typing pause, with no dial of the
+ * socket: the row says an OpenHeaders Server answers, and how a person
+ * signs in there. Returns the row.
  */
-async function openWizardAtSignInStep(label: string): Promise<Locator> {
+async function openRowAtServer(address: string): Promise<Locator> {
   await workbench.getByRole('button', { name: 'Sign in to a server…' }).click();
-  const modal = workbench.getByRole('dialog', { name: 'Sign in to a server' });
-  await expect(modal).toBeVisible();
-  const nameField = modal.getByRole('textbox', { name: 'Connection name', exact: true });
-  await nameField.fill(label);
-  await nameField.press('Enter');
-  // One string, as the admin would say it: host:port.
-  const addressField = modal.getByRole('textbox', { name: 'Server address', exact: true });
-  await addressField.fill(`${lanIpv4()}:${DAEMON_PORT}`);
-  await addressField.press('Enter');
-  await modal.getByRole('button', { name: 'Next' }).click();
-  // The probe's verdict without a credential: the daemon asks this
-  // device to sign in.
-  await expect(modal.getByText(/asks this device to sign in/)).toBeVisible();
-  return modal;
+  const draft = workbench.getByTestId('synced-draft-row');
+  await draft.getByRole('textbox', { name: 'Server address', exact: true }).fill(address);
+  await expect(draft.getByText('OpenHeaders Server')).toBeVisible();
+  await expect(draft.getByText('You sign in on its page, with your own account.')).toBeVisible();
+  return draft;
+}
+
+/** One Synced-with row, keyed by the address it reads back. */
+function syncedRow(page: string): Locator {
+  return workbench.getByTestId('synced-row').filter({ hasText: page });
 }
 
 /**
@@ -447,21 +450,22 @@ test('the extension signs the person in on the code grant over the LAN bind and 
   });
 
   await openBackendSettings();
-  const modal = await openWizardAtSignInStep('t3 daemon');
+  // The three meta reads (from the extension's own origin — the
+  // auth-meta admission row) answer the address before anything is
+  // pressed; nothing is stored yet.
+  const lanAddress = `${lanIpv4()}:${DAEMON_PORT}`;
+  const draft = await openRowAtServer(lanAddress);
+  await expect(syncedRow(`http://${lanAddress}`)).toHaveCount(0);
 
-  // The primary stays loading until the three meta reads (from the
-  // extension's own origin — the auth-meta admission row) resolve the
-  // gate; a loading button ignores clicks.
-  const primary = modal.getByRole('button', { name: /^Sign in on / });
-  await expect(primary).not.toHaveClass(/ant-btn-loading/);
-  // The service worker runs the code grant: the identity API opens the
-  // authorize URL in a window of its own, registered to come back at
-  // https://<id>.chromiumapp.org/callback. The step draws the waiting
-  // line and nothing else — no code, the PKCE verifier binds this
-  // client.
-  let [consentPage] = await Promise.all([extensionContext.waitForEvent('page'), primary.click()]);
-  await expect(modal.getByText('Finish the sign-in in the browser, then come back here…')).toBeVisible();
-  await expect(modal.getByTestId('backend-sign-in-code')).toHaveCount(0);
+  // Enter is Sign in. The service worker runs the code grant: the
+  // identity API opens the authorize URL in a window of its own,
+  // registered to come back at https://<id>.chromiumapp.org/callback.
+  // The row takes the server's name and draws the waiting line and
+  // nothing else — no code, the PKCE verifier binds this client.
+  const addressField = draft.getByRole('textbox', { name: 'Server address', exact: true });
+  let [consentPage] = await Promise.all([extensionContext.waitForEvent('page'), addressField.press('Enter')]);
+  await expect(draft.getByText('Waiting for you in the browser…')).toBeVisible();
+  await expect(draft.getByTestId('draft-row-sign-in-code')).toHaveCount(0);
 
   // The daemon parks the request and hands the window to the consent
   // rendering — on this bind the server's own page (no web bundle, a
@@ -478,16 +482,18 @@ test('the extension signs the person in on the code grant over the LAN bind and 
   // Not me takes the same road with the refusal (RFC 6749 §4.1.2.1):
   // the browser is sent to the registered redirect with
   // error=access_denied, the identity API intercepts it and closes the
-  // window, and the step reads the denial off its poll. Try again
+  // window, and the row reads the refusal off its poll: the address
+  // field is back, with how the try ended on the strip. Try again
   // starts a fresh grant in a fresh window.
   await Promise.all([
     consentPage.waitForEvent('close', { timeout: 5_000 }),
     consentPage.getByRole('button', { name: 'Not me' }).click(),
   ]);
-  await expect(modal.getByText("The sign-in was denied on the server's page.")).toBeVisible({ timeout: 10_000 });
+  await expect(draft.getByText("The sign-in was declined on the server's page.")).toBeVisible({ timeout: 10_000 });
+  await expect(addressField).toHaveValue(lanAddress);
   [consentPage] = await Promise.all([
     extensionContext.waitForEvent('page'),
-    modal.getByRole('button', { name: 'Try again' }).click(),
+    draft.getByRole('button', { name: 'Try again', exact: true }).click(),
   ]);
   await consentPage.waitForLoadState();
   await expect(consentPage.getByRole('heading', { name: 'Approve this device?' })).toBeVisible();
@@ -505,14 +511,14 @@ test('the extension signs the person in on the code grant over the LAN bind and 
   ]);
 
   // The worker redeems the code with its verifier at the token endpoint;
-  // the step writes the session credential onto the record like a pasted
-  // token; the wizard's probe re-runs and the REAL handshake names the
-  // person.
-  await expect(modal.getByText(new RegExp(`^Signed in as ${PERSON.name}`))).toBeVisible({ timeout: 10_000 });
-  await modal.getByRole('button', { name: 'Next' }).click();
-  await modal.getByRole('button', { name: /^Connect$/ }).click();
-  // Probe + enable + join-adopt dwell; the modal closes on commit.
-  await expect(modal).toBeHidden({ timeout: 20_000 });
+  // the row dials once with the session credential, and only the
+  // welcome stores the record. The row in progress leaves once the join
+  // settled, and the listed row's strip names the person off the REAL
+  // handshake.
+  await expect(draft).toHaveCount(0, { timeout: 20_000 });
+  const row = syncedRow(`http://${lanAddress}`);
+  await expect(row.getByText('Connected', { exact: true })).toBeVisible();
+  await expect(row.getByTestId('synced-row-landed')).toContainText(`Signed in as ${PERSON.name}.`);
 
   // Consume-only join: the daemon's workspace (and the MCP-created rule
   // inside it) replicates into chrome.storage under oh.ws.<id>.rules.
@@ -545,23 +551,35 @@ test('the secondary path still pairs — an admin-issued six-cell code confirms 
   expect(pair.ok, pair.error).toBe(true);
   const code = pair.code as string;
 
-  const modal = await openWizardAtSignInStep(F0A_DEVICE_LABEL);
-  await modal.getByText('Have a pairing code or token from an administrator?').click();
+  // The daemon binds every interface, so it answers under another
+  // address than the one the list holds.
+  const otherAddress = `localhost:${DAEMON_PORT}`;
+  const draft = await openRowAtServer(otherAddress);
+  await draft.getByText('Have a pairing code or token?').click();
   // The six cells advance on their own; the confirm POSTs from the
   // extension's own origin — the pairing row admits it (F0-a).
-  await modal.getByTestId('backend-pair-code').locator('input').first().click();
+  await draft.getByRole('group', { name: 'Pairing code' }).locator('input').first().click();
   await workbench.keyboard.type(code);
-  await modal.getByRole('button', { name: 'Pair', exact: true }).click();
-  await expect(modal.getByText('Paired — access token saved')).toBeVisible();
-  await expect(modal.getByText(/^Signed in/)).toBeVisible({ timeout: 10_000 });
+  await draft.getByRole('button', { name: 'Pair', exact: true }).click();
+  // A code pairs and connects in one act: the row in progress leaves.
+  await expect(draft).toHaveCount(0, { timeout: 20_000 });
 
   // Proof on the server: the confirm minted the token under the code's
-  // label. A fresh add that never connected leaves no trace — Cancel.
+  // label.
   const [tokens] = await adminOverWire([{ type: 'oh.daemon.tokens.list' }]);
   const rows = (tokens.payload as { tokens: Array<{ label?: string; kind?: string }> }).tokens;
   expect(rows.some((row) => row.label === F0A_DEVICE_LABEL)).toBe(true);
-  await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(modal).toBeHidden();
+
+  // It is the same server under a second record: its claim on the Org
+  // is refused on its own row, and the first row keeps syncing. The
+  // second record consumed nothing, so its remove is the plain confirm.
+  const twin = syncedRow(`http://${otherAddress}`);
+  await expect(twin.getByRole('alert').filter({ hasText: 'is already provided by' })).toBeVisible();
+  await twin.getByTestId('synced-row-menu').click();
+  await workbench.getByRole('menuitem', { name: 'Remove…', exact: true }).click();
+  await workbench.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(twin).toHaveCount(0);
+  await expect(syncedRow(`http://${lanIpv4()}:${DAEMON_PORT}`).getByText('Connected', { exact: true })).toBeVisible();
 });
 
 // ── Ledger + clean shutdown ─────────────────────────────────────────

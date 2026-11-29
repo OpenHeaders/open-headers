@@ -174,6 +174,10 @@ function sentences(...parts: readonly (string | null)[]): string {
  * "Not you?" signs it out and opens the sign-in again on the row.
  *
  * A row whose address was changed says it is connected at the new one.
+ *
+ * The workspace list is read a frame after the strip is first drawn.
+ * What joining brought is not said off that empty first read: the strip
+ * waits for the list, so a landing never opens on "none are shared".
  */
 export const LandedStrip: React.FC<{
   record: BackendConnection;
@@ -183,7 +187,7 @@ export const LandedStrip: React.FC<{
 }> = ({ record, landing, kind, placeText }) => {
   const t = useT();
   const identity = useIdentitySnapshot();
-  const { workspaces } = useWorkspaces();
+  const { workspaces, isReady } = useWorkspaces();
   const surfaceWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
   const landed = landedPlace(record.id, identity, workspaces, surfaceWorkspaceId);
   const page = wsUrlToHttpOrigin(record.url);
@@ -201,6 +205,10 @@ export const LandedStrip: React.FC<{
       {t('workbench.settings.backendPane.signInRow.landed.notYou')}
     </Typography.Link>
   );
+
+  const countsWorkspaces =
+    landing.made !== 'moved' && !(kind === 'server' && landing.made === 'repaired' && landing.person !== null);
+  if (countsWorkspaces && !isReady) return null;
 
   return (
     <DismissableStrip testId="synced-row-landed" onDismiss={() => dismissRowLanding(record.id)}>

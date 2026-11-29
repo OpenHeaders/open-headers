@@ -6,10 +6,12 @@
  *      a second spawned daemon by default; set OH_DROPLET_TOKEN to run
  *      the wss:// leg against a standing WAN daemon instead (the epic's
  *      live-acceptance shape — TLS, real DNS, reverse proxy).
- *   2. Both backends join through the REAL Sync-page wizard (Sign in to
- *      a server… → address → the sign-in step's probe verdict → pasted
- *      token → Connect, the probe-gated enable), the second add
- *      carrying the additional-connection note.
+ *   2. Both backends join through the REAL Sync page, each in its own
+ *      row of "Synced with" (Sign in to a server… → the address, asked
+ *      as typed → the token an operator minted, pasted under the row →
+ *      the one credentialed dial → the row lands with its strip). The
+ *      spawned daemons have no administrator yet: the row says so and
+ *      takes the token all the same. Each row is then named from its ⋯.
  *   3. Both Org groups show in the workspace switcher headed by their
  *      place — the record's label, "· server"; the status pill lists
  *      one row per backend; Copy to appears once joined targets exist.
@@ -18,8 +20,10 @@
  *      neither backend ever gains a foreign workspace.
  *   5. Independent flush: with A's kill switch off, edits queue for A
  *      while B's pipe keeps replicating; re-enabling A flushes them.
- *   6. Org uniqueness: a second record dialing the same backend has its
- *      WELCOME claim refused and surfaced on the connection row.
+ *   6. Org uniqueness: the address a row already holds is not asked
+ *      twice — the row in progress shows the one in the list. The same
+ *      backend reached under another name gets a second record, whose
+ *      WELCOME claim is refused and surfaced on its row.
  *   7. Remove: Keep orphans B's group as "No longer syncing" and leaves
  *      A untouched; Discard on A downloads backups, deletes the local
  *      copies, leaves the daemon's own data intact; re-joining A syncs
@@ -35,7 +39,15 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import path from 'node:path';
-import { type BrowserContext, type Download, expect, type Page, test, type Worker } from '@playwright/test';
+import {
+  type BrowserContext,
+  type Download,
+  expect,
+  type Locator,
+  type Page,
+  test,
+  type Worker,
+} from '@playwright/test';
 import { launchExtensionContext } from './fixtures/launch-extension';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
@@ -79,7 +91,10 @@ interface SpawnedDaemon {
 
 interface BackendRig {
   label: string;
-  wsParts: { scheme: 'ws' | 'wss'; address: string; port: string };
+  /** The address as an administrator hands it out, typed into the row as it is. */
+  address: string;
+  /** The same address as a listed row reads it back: the server's page. */
+  page: string;
   mcpUrl: string;
   token: string;
   daemon: SpawnedDaemon | null;
@@ -318,67 +333,70 @@ async function closeSettings(): Promise<void> {
   await expect(workbench.getByRole('button', { name: 'Sign in to a server…' })).toBeHidden();
 }
 
-interface WizardJoin {
-  label: string;
-  scheme: 'ws' | 'wss';
-  address: string;
-  port: string;
-  token: string;
-  expectAdditionalNote: boolean;
+/** The row in progress — the one connection being made in "Synced with". */
+function draftRow(): Locator {
+  return workbench.getByTestId('synced-draft-row');
 }
 
-/** Add + enable one backend through the real wizard. Settings must be open. */
-async function addBackendViaWizard(join: WizardJoin): Promise<void> {
-  await workbench.getByRole('button', { name: 'Sign in to a server…' }).click();
-  const modal = workbench.getByRole('dialog', { name: 'Sign in to a server' });
-  await expect(modal).toBeVisible();
-
-  // Address step — name + the one address string (commit on Enter).
-  const nameField = modal.getByRole('textbox', { name: 'Connection name', exact: true });
-  await nameField.fill(join.label);
-  await nameField.press('Enter');
-  const addressField = modal.getByRole('textbox', { name: 'Server address', exact: true });
-  await addressField.fill(`${join.scheme}://${join.address}:${join.port}`);
-  await addressField.press('Enter');
-  await modal.getByRole('button', { name: 'Next' }).click();
-
-  // Sign-in step — the probe's verdict without a credential is the
-  // daemon asking this device to sign in; the admin-issued path sits
-  // behind the secondary link, and the pasted token re-probes into
-  // signed in.
-  await expect(modal.getByText(/asks this device to sign in/)).toBeVisible();
-  await modal.getByText('Have a pairing code or token from an administrator?').click();
-  await modal.getByText('Use an auth token instead').click();
-  const tokenField = modal.getByRole('textbox', { name: 'Auth token', exact: true });
-  await tokenField.fill(join.token);
-  await tokenField.press('Enter');
-  await expect(modal.getByText(/^Signed in/)).toBeVisible();
-  await modal.getByRole('button', { name: 'Next' }).click();
-
-  // Connect step — the second-connection onboarding note (S8 surface).
-  const note = modal.getByText(/This is an additional connection/);
-  if (join.expectAdditionalNote) await expect(note).toBeVisible();
-  else await expect(note).toBeHidden();
-
-  await modal.getByRole('button', { name: /^Connect$/ }).click();
-  // Probe + enable + join-adopt dwell; the modal closes on commit.
-  await expect(modal).toBeHidden({ timeout: 20_000 });
+/**
+ * One Synced-with row, keyed by text it carries: the place it names
+ * (the record's label) once it has one, the address it reads back
+ * until then.
+ */
+function syncedRow(hasText: string): Locator {
+  return workbench.getByTestId('synced-row').filter({ hasText });
 }
 
-/** One Synced-with row, keyed by the place it names (the record's label). */
-function syncedRow(label: string) {
-  return workbench.getByTestId('synced-row').filter({ hasText: label });
-}
-
-/** Open the row's ⋯ menu and pick one item by its label. */
-async function rowMenuAction(label: string, item: string): Promise<void> {
-  await workbench.getByRole('button', { name: `Actions for ${label}` }).click();
+/** Open a row's ⋯ menu and pick one item by its label. */
+async function rowMenuAction(row: Locator, item: string): Promise<void> {
+  await row.getByTestId('synced-row-menu').click();
   await workbench.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
+/**
+ * Open the row in progress on `address` and connect with `token`, the
+ * way a machine's token goes in: the address is asked after the typing
+ * pause (Enter would open a person's sign-in on a server that has
+ * one), the code-or-token link opens the panel under the row, and Enter
+ * in the token field makes the one credentialed dial. Settings must be
+ * open. Returns once the row in progress is gone.
+ */
+async function connectWithToken(address: string, token: string): Promise<void> {
+  await workbench.getByRole('button', { name: 'Sign in to a server…' }).click();
+  const draft = draftRow();
+  await draft.getByRole('textbox', { name: 'Server address', exact: true }).fill(address);
+  await draft.getByText('Have a pairing code or token?').click();
+  await draft.getByText('Use a token instead').click();
+  const tokenField = draft.getByLabel('Token', { exact: true });
+  await tokenField.fill(token);
+  await tokenField.press('Enter');
+  // The dial, the record, the join: the row in progress leaves once it landed.
+  await expect(draft).toHaveCount(0, { timeout: 20_000 });
+}
+
+/**
+ * Join one backend through its row and name it. The row lands under the
+ * name its server gave it — spawned daemons all take the host machine's
+ * — so it is found by its address, its strip says what joining brought,
+ * and Rename on its ⋯ gives it the label the rest of the suite keys on.
+ */
+async function joinBackend(rig: BackendRig, label: string): Promise<void> {
+  await connectWithToken(rig.address, rig.token);
+  const row = syncedRow(rig.page);
+  await expect(row.getByTestId('synced-row-landed')).toBeVisible();
+
+  await rowMenuAction(row, 'Rename');
+  const nameField = row.getByRole('textbox', { name: 'Connection name', exact: true });
+  // The field keeps the caret as the menu closes: a press elsewhere would save it as it stands.
+  await expect(nameField).toBeFocused();
+  await nameField.fill(label);
+  await nameField.press('Enter');
+  await expect(syncedRow(label)).toBeVisible();
 }
 
 /** Connect / Disconnect on the row's ⋯ menu. On-flips ride the probe gate. */
 async function toggleBackendEnabled(label: string, on: boolean): Promise<void> {
-  await rowMenuAction(label, on ? 'Connect' : 'Disconnect');
+  await rowMenuAction(syncedRow(label), on ? 'Connect' : 'Disconnect');
   await expect(syncedRow(label).getByText(on ? 'Connected' : 'Off', { exact: true })).toBeVisible({
     timeout: 10_000,
   });
@@ -472,7 +490,8 @@ test.beforeAll(async () => {
   const daemonA = await spawnDaemon(DAEMON_A_PORT, tokenA);
   rigA = {
     label: LABEL_A,
-    wsParts: { scheme: 'ws', address: '127.0.0.1', port: String(DAEMON_A_PORT) },
+    address: `127.0.0.1:${DAEMON_A_PORT}`,
+    page: `http://127.0.0.1:${DAEMON_A_PORT}`,
     mcpUrl: `http://127.0.0.1:${DAEMON_A_PORT}/mcp`,
     token: tokenA,
     daemon: daemonA,
@@ -481,7 +500,8 @@ test.beforeAll(async () => {
   if (DROPLET_TOKEN) {
     rigB = {
       label: LABEL_B,
-      wsParts: { scheme: 'wss', address: DROPLET_DOMAIN, port: '' },
+      address: DROPLET_DOMAIN,
+      page: `https://${DROPLET_DOMAIN}`,
       mcpUrl: `https://${DROPLET_DOMAIN}/mcp`,
       token: DROPLET_TOKEN,
       daemon: null,
@@ -492,7 +512,8 @@ test.beforeAll(async () => {
     const tokenB = `oh_${randomBytes(32).toString('base64url')}`;
     rigB = {
       label: LABEL_B,
-      wsParts: { scheme: 'ws', address: '127.0.0.1', port: String(DAEMON_B_PORT) },
+      address: `127.0.0.1:${DAEMON_B_PORT}`,
+      page: `http://127.0.0.1:${DAEMON_B_PORT}`,
       mcpUrl: `http://127.0.0.1:${DAEMON_B_PORT}/mcp`,
       token: tokenB,
       daemon: await spawnDaemon(DAEMON_B_PORT, tokenB),
@@ -555,36 +576,23 @@ test.afterAll(async () => {
   }
 });
 
-// ── Join leg — both backends through the real wizard ────────────────
+// ── Join leg — both backends, each in its own row ───────────────────
 
 let orgA: JoinedOrgRow;
 let orgB: JoinedOrgRow;
 
-test('backend A joins through the wizard and its data syncs down', async () => {
+test('backend A joins in its row and its data syncs down', async () => {
   await openBackendSettings();
-  await addBackendViaWizard({
-    label: LABEL_A,
-    scheme: rigA.wsParts.scheme,
-    address: rigA.wsParts.address,
-    port: rigA.wsParts.port,
-    token: rigA.token,
-    expectAdditionalNote: false,
-  });
+  await joinBackend(rigA, LABEL_A);
   await expect.poll(() => ruleVisibleInExtension(SEEDED_A), { timeout: 20_000 }).toBe(true);
   const rows = await joinedOrgRows();
   expect(rows.length).toBe(1);
   orgA = rows[0];
 });
 
-test('backend B joins through the wizard with the additional-connection note', async () => {
-  await addBackendViaWizard({
-    label: LABEL_B,
-    scheme: rigB.wsParts.scheme,
-    address: rigB.wsParts.address,
-    port: rigB.wsParts.port,
-    token: rigB.token,
-    expectAdditionalNote: true,
-  });
+test('backend B joins in a second row beside the first', async () => {
+  await joinBackend(rigB, LABEL_B);
+  await expect(syncedRow(LABEL_A).getByText('Connected', { exact: true })).toBeVisible();
   await expect.poll(() => ruleVisibleInExtension(sentinelB), { timeout: 20_000 }).toBe(true);
   const rows = await joinedOrgRows();
   expect(rows.length).toBe(2);
@@ -630,9 +638,7 @@ test('hold the stack open for manual inspection', async () => {
   test.skip(process.env.OH_E2E_HOLD !== '1', 'set OH_E2E_HOLD=1 to keep the stack open with both backends joined');
   test.setTimeout(0);
   for (const rig of [rigA, rigB]) {
-    console.log(
-      `[multi-backend] ${rig.label}: ${rig.wsParts.scheme}://${rig.wsParts.address}:${rig.wsParts.port} token ${rig.token}`,
-    );
+    console.log(`[multi-backend] ${rig.label}: ${rig.page} token ${rig.token}`);
   }
   console.log('[multi-backend] holding the extension + both daemons open — stop the runner to tear down');
   await new Promise(() => {});
@@ -682,23 +688,30 @@ test('offline edits flush independently per backend', async () => {
 
 test('a second record claiming the same Org is refused and surfaced', async () => {
   await openBackendSettings();
-  await addBackendViaWizard({
-    label: `${LABEL_A} twin`,
-    scheme: rigA.wsParts.scheme,
-    address: rigA.wsParts.address,
-    port: rigA.wsParts.port,
-    token: rigA.token,
-    expectAdditionalNote: true,
-  });
-  await expect(workbench.getByRole('alert').filter({ hasText: 'is already provided by' })).toBeVisible({
-    timeout: 5_000,
-  });
+
+  // The address a row already holds is not asked again: the row in
+  // progress names the one in the list, and offers no way to sign in.
+  await workbench.getByRole('button', { name: 'Sign in to a server…' }).click();
+  const draft = draftRow();
+  await draft.getByRole('textbox', { name: 'Server address', exact: true }).fill(rigA.address);
+  await expect(draft.getByText(`Already connected — ${LABEL_A}.`)).toBeVisible();
+  await expect(draft.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled();
+  await draft.getByRole('button', { name: 'Show it in the list' }).click();
+  await expect(draft).toHaveCount(0);
+
+  // The same daemon under another name is a second record. Its dial is
+  // welcomed; its claim on the Org is not, and its own row says so.
+  const twinAddress = `localhost:${DAEMON_A_PORT}`;
+  await connectWithToken(twinAddress, rigA.token);
+  const twin = syncedRow(`http://${twinAddress}`);
+  await expect(twin.getByRole('alert').filter({ hasText: 'is already provided by' })).toBeVisible();
+  await expect(twin.getByTestId('synced-row-landed')).toHaveCount(0);
   // The Org stayed bound to the original record.
   const rows = await joinedOrgRows();
   expect(rows.find((row) => row.org.id === orgA.org.id)?.backendId).toBe(orgA.backendId);
 
   // The twin consumed nothing, so its remove is the plain confirm.
-  await rowMenuAction(`${LABEL_A} twin`, 'Remove…');
+  await rowMenuAction(twin, 'Remove…');
   await workbench.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(workbench.getByRole('alert').filter({ hasText: 'is already provided by' })).toBeHidden();
   await closeSettings();
@@ -709,7 +722,7 @@ test('a second record claiming the same Org is refused and surfaced', async () =
 test('remove with Keep orphans the group and leaves the other backend untouched', async () => {
   const rulesOnB = await backendRuleNames(rigB);
   await openBackendSettings();
-  await rowMenuAction(LABEL_B, 'Remove…');
+  await rowMenuAction(syncedRow(LABEL_B), 'Remove…');
   const dialog = workbench.getByRole('dialog', { name: `Remove ${LABEL_B}?` });
   await expect(dialog).toBeVisible();
   // Keep local copies is the pre-selected recommended card.
@@ -739,7 +752,7 @@ test('remove with Discard backs up, deletes locally, and leaves the daemon data 
 
   const downloadsBefore = downloads.length;
   await openBackendSettings();
-  await rowMenuAction(LABEL_A, 'Remove…');
+  await rowMenuAction(syncedRow(LABEL_A), 'Remove…');
   const dialog = workbench.getByRole('dialog', { name: `Remove ${LABEL_A}?` });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('radio', { name: /Discard local copies/ }).click();
@@ -758,14 +771,7 @@ test('remove with Discard backs up, deletes locally, and leaves the daemon data 
 
 test('re-joining the discarded backend syncs its workspaces back down', async () => {
   await openBackendSettings();
-  await addBackendViaWizard({
-    label: `${LABEL_A} rejoined`,
-    scheme: rigA.wsParts.scheme,
-    address: rigA.wsParts.address,
-    port: rigA.wsParts.port,
-    token: rigA.token,
-    expectAdditionalNote: false,
-  });
+  await joinBackend(rigA, `${LABEL_A} rejoined`);
   await closeSettings();
   // The re-join re-binds the Org through a fresh WELCOME claim — the
   // Discard pruned the old rows, so this is a genuine first join.

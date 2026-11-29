@@ -142,12 +142,13 @@ Pair them again from the admin console.
 
 A person signs in from their client on the server's own page. In the
 browser extension or the desktop app, open **Settings → Backup and
-Sync → Sign in to a server…**, add the server's address, and click
-**Sign in on …**: the server's page opens, you sign in there with
-your email and password, approve the device, and the client is signed
-in as you. Those clients dial `ws://<server>:8137` from any machine on
-the network, with no TLS involved — the normal way to use a headless
-server. For the CLI:
+Sync → Sign in to a server…**. A row opens in the **Synced with** list
+with one field: type the server's address and press Enter. The
+server's page opens, you sign in there with your email and password
+and approve the device, and the row reads **Signed in as** you with
+the workspaces that synced. Those clients dial `ws://<server>:8137`
+from any machine on the network, with no TLS involved — the normal way
+to use a headless server. For the CLI:
 
 ```sh
 oh login --daemon http://<server>:8137

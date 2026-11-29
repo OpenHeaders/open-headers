@@ -4,8 +4,10 @@
  * page. Pins the flow from a typed address to a landed record, each way
  * a try ends, that nothing is stored before the signed-in dial is
  * welcomed, that the flow runs with nobody subscribed, and that ending
- * a row with a sign-in's credential in hand signs it out. And the
- * desktop app's row: the hand-off, the same landing, the fallback each
+ * a row with a sign-in's credential in hand signs it out, and that a
+ * row lands knowing its place. And a server
+ * with no administrator yet: no sign-in is opened there, and a code or a
+ * token connects all the same. And the desktop app's row: the hand-off, the same landing, the fallback each
  * refusal reaches, and the code and the token from there. And the
  * repair of a listed connection: the same way in on the record's own
  * address, the credential replaced only after the welcome, the record
@@ -38,10 +40,11 @@ import {
 import {
   clearIdentitySnapshot,
   ensureSyntheticIdentity,
+  getOrgBackendBindings,
   type ProbeConnectionResult,
   recordJoinedOrg,
 } from '@openheaders/core/identity';
-import { type HostStorage, setHostStorage } from '@openheaders/core/storage';
+import { getHostStorage, type HostStorage, OH, setHostStorage } from '@openheaders/core/storage';
 import type { BackendConnection, BackendSyncStatusSnapshot, Org } from '@openheaders/core/types';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import {
@@ -113,6 +116,9 @@ const PASSWORD_SERVER: Record<string, ServerMetaRead> = {
 };
 const CODE_ONLY_SERVER: Record<string, ServerMetaRead> = {
   '/auth/setup/meta': json({ unclaimed: false, requiresCode: false }),
+};
+const UNCLAIMED_SERVER: Record<string, ServerMetaRead> = {
+  '/auth/setup/meta': json({ unclaimed: true, requiresCode: false }),
 };
 
 const REDIRECT: ServerSignInStartResult = { ok: true, kind: 'redirect', handle: 'h1', expiresAt: Date.now() + 600_000 };
@@ -456,6 +462,27 @@ describe('leaving the page mid-wait', () => {
   });
 });
 
+describe('what the page knows when a row lands', () => {
+  it("the page's own copy of the joined place is read before the row is given to the list", async () => {
+    await ensureSyntheticIdentity({ hostKind: 'browser', now: '2026-11-29T00:00:00.000Z' });
+    // The background records the joined place in storage while the join runs; nothing refreshes the page's copy.
+    setRowSurfaceAdopt(async () => {
+      const backendId = getRowInProgress().pendingRecordId;
+      if (backendId !== null) await getHostStorage()?.set(OH.joinedOrgs, [{ org: ACME, backendId }]);
+    });
+    const boundAtLanding: Array<string | undefined> = [];
+    subscribeRowOutcomes((outcome) => {
+      if (outcome.kind === 'landed') boundAtLanding.push(getOrgBackendBindings().get(ACME.id));
+    });
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    await typeAndAnswer();
+    await signInAndPoll();
+
+    expect(row()).toBeNull();
+    expect(boundAtLanding).toEqual([getBackends()[0].id]);
+  });
+});
+
 describe('the credential in hand', () => {
   it('a blocked live connection keeps the sign-in: nothing stored, and the primary connects again without one', async () => {
     rig.poll.mockResolvedValueOnce(APPROVED);
@@ -578,6 +605,73 @@ describe('a pairing code or a token', () => {
     expect(row()).toMatchObject({ ending: 'blocked', signedIn: true });
     endRow();
     expect(rig.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('a server with no administrator yet', () => {
+  beforeEach(() => {
+    rig.meta = UNCLAIMED_SERVER;
+  });
+
+  it('opens no sign-in, and a token minted on its own machine connects', async () => {
+    await typeAndAnswer();
+    expect(row()).toMatchObject({ phase: 'answered', check: { kind: 'unclaimed', url: URL_WS }, signedIn: false });
+    submitRow();
+    await advance(0);
+    expect(rig.start).not.toHaveBeenCalled();
+    expect(row()).toMatchObject({ phase: 'answered', check: { kind: 'unclaimed' } });
+
+    connectRowWithToken('oh_operator');
+    await advance(0);
+    expect(rig.probe).toHaveBeenCalledWith(URL_WS, expect.objectContaining({ authToken: 'oh_operator' }));
+    expect(getBackends()[0]).toMatchObject({ url: URL_WS, authToken: 'oh_operator', enabled: true });
+    expect(row()).toBeNull();
+    expect(rig.signOut).not.toHaveBeenCalled();
+  });
+
+  it('a code pairs there, and a token it refuses is said under the field', async () => {
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'handshake-rejected', rejectReason: 'auth-required' });
+    await typeAndAnswer();
+    connectRowWithToken('oh_wrong');
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'answered', credentialRefusal: 'token', ending: null, signedIn: false });
+    expect(getBackends()).toEqual([]);
+
+    await pairRowWithCode('123456');
+    await advance(0);
+    expect(rig.pair).toHaveBeenCalledWith({ url: URL_WS, code: '123456' });
+    expect(getBackends()[0]).toMatchObject({ url: URL_WS, authToken: 'oh_paired', enabled: true });
+  });
+
+  it('a blocked live connection keeps the token: the primary connects again with it', async () => {
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'open-failed' });
+    await typeAndAnswer();
+    connectRowWithToken('oh_operator');
+    await advance(0);
+    expect(row()).toMatchObject({ phase: 'answered', ending: 'blocked', signedIn: true });
+    expect(getBackends()).toEqual([]);
+
+    submitRow();
+    await advance(0);
+    expect(rig.probe).toHaveBeenLastCalledWith(URL_WS, expect.objectContaining({ authToken: 'oh_operator' }));
+    expect(getBackends()).toHaveLength(1);
+    expect(row()).toBeNull();
+  });
+
+  it('retyping the address forgets a token in hand', async () => {
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'open-failed' });
+    await typeAndAnswer();
+    connectRowWithToken('oh_operator');
+    await advance(0);
+    expect(row()).toMatchObject({ signedIn: true });
+
+    rig.answering = ['wss://other.openheaders.io'];
+    setRowText('https://other.openheaders.io');
+    await advance(ADDRESS_CHECK_PAUSE_MS);
+    expect(row()).toMatchObject({ phase: 'answered', check: { kind: 'unclaimed' }, signedIn: false });
+    submitRow();
+    await advance(0);
+    expect(rig.probe).toHaveBeenCalledTimes(1);
   });
 });
 

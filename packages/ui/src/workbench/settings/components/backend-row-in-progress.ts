@@ -48,6 +48,7 @@ import {
   getOrgBackendBindings,
   parseBackendAddress,
   providingBackendKind,
+  refreshIdentitySnapshotFromHostStorage,
 } from '@openheaders/core/identity';
 import { WS_SERVER_URL } from '@openheaders/core/protocol';
 import type { BackendConnection } from '@openheaders/core/types';
@@ -80,6 +81,18 @@ const MAX_POLL_MS = 5_000;
 export const REPAIR_SETTLE_MS = 8_000;
 
 export type ServerAddressCheck = Extract<AddressCheck, { kind: 'server' }>;
+
+/**
+ * An OpenHeaders Server a credential can be taken to: one a person signs
+ * in to, or one with no administrator yet. Nobody signs in on that one's
+ * page, and a token minted on its own machine, or a pairing code, still
+ * connects to it.
+ */
+export type JoinableAddressCheck = Extract<AddressCheck, { kind: 'server' | 'unclaimed' }>;
+
+export function isJoinableCheck(check: AddressCheck): check is JoinableAddressCheck {
+  return check.kind === 'server' || check.kind === 'unclaimed';
+}
 
 type StartRefusal = Extract<ServerSignInStartResult, { ok: false }>['reason'];
 
@@ -159,7 +172,7 @@ export type ServerRowInProgress =
       readonly kind: 'server';
       readonly phase: 'syncing';
       readonly text: string;
-      readonly check: ServerAddressCheck;
+      readonly check: JoinableAddressCheck;
       readonly person: string | null;
     } & ForRecord);
 
@@ -225,7 +238,7 @@ type RestingRow = Extract<RowInProgress, { phase: 'answered' | 'fallback' }>;
 
 /** Where a row connects once that is settled: the server its address answered as, or the desktop app. */
 type RowPlace =
-  | ({ readonly kind: 'server'; readonly text: string; readonly check: ServerAddressCheck } & ForRecord)
+  | ({ readonly kind: 'server'; readonly text: string; readonly check: JoinableAddressCheck } & ForRecord)
   | ({ readonly kind: 'desktop-app' } & ForRecord);
 
 /** A row that landed — what its strip says until dismissed. */
@@ -333,7 +346,7 @@ export function isAddressChange(row: RowInProgress): row is AddressChangeRowInPr
 function rowPlace(row: RowInProgress | null): RowPlace | null {
   if (row === null) return null;
   if (row.kind === 'desktop-app') return { kind: 'desktop-app', forRecord: row.forRecord };
-  return 'check' in row && row.check.kind === 'server'
+  return 'check' in row && isJoinableCheck(row.check)
     ? { kind: 'server', text: row.text, check: row.check, forRecord: row.forRecord }
     : null;
 }
@@ -531,7 +544,7 @@ export function setRowText(text: string): void {
   if (row.phase === 'syncing' || listedRecord(row) !== null) return;
   step += 1;
   dropFlight();
-  if (row.phase === 'answered' && row.check.kind === 'server') dropCredential(row.check.url);
+  if (row.phase === 'answered' && isJoinableCheck(row.check)) dropCredential(row.check.url);
   const typing = (invalid: boolean): void => publish({ row: { kind: 'server', phase: 'typing', text, invalid } });
   typing(false);
   afterTypingPause(text, () => void check(false), typing);
@@ -656,11 +669,12 @@ async function saveAddressChange(): Promise<void> {
 /**
  * Enter, and the row's primary button: ask the address now and sign in
  * when it answers; sign in on an address that already answered; or make
- * the connection a credential in hand is waiting for. On the desktop
- * app's row it sends the hand-off again. A repaired row that asks its
- * address again signs in when it answers, as when it opened. On a row
- * that changes an address it asks the address now, and saves one that
- * answered as the same server.
+ * the connection a credential in hand is waiting for — at a server with
+ * no administrator yet too, where there is no sign-in to open. On the
+ * desktop app's row it sends the hand-off again. A repaired row that
+ * asks its address again signs in when it answers, as when it opened. On
+ * a row that changes an address it asks the address now, and saves one
+ * that answered as the same server.
  */
 export function submitRow(): void {
   const row = snapshot.row;
@@ -687,12 +701,15 @@ export function submitRow(): void {
     return;
   }
   if (row.phase !== 'answered' || row.pairing) return;
+  if (credential !== null && isJoinableCheck(row.check)) {
+    void land();
+    return;
+  }
   if (row.check.kind !== 'server') {
     void check(row.forRecord !== null);
     return;
   }
-  if (credential !== null) void land();
-  else if (row.check.method.kind !== 'code') void startSignIn();
+  if (row.check.method.kind !== 'code') void startSignIn();
 }
 
 async function startSignIn(): Promise<void> {
@@ -801,9 +818,10 @@ export function reopenRowSignInPage(): void {
 
 /**
  * The row as a code or a token can be entered on it, with where that
- * credential goes: an answered server, or the desktop app's fallback —
- * unless "Require verified pairing" leaves the hand-off as the one way
- * to pair this browser with it.
+ * credential goes: an answered server, one with no administrator yet
+ * included, or the desktop app's fallback — unless "Require verified
+ * pairing" leaves the hand-off as the one way to pair this browser with
+ * it.
  */
 function credentialEntry(): { row: RestingRow; place: RowPlace } | null {
   const row = snapshot.row;
@@ -938,6 +956,10 @@ async function land(): Promise<void> {
     endTry(place, 'not-stored');
     return;
   }
+  // A surface keeps its own copy of the joined Orgs, read a moment after
+  // the wire was welcomed. The row is given to the list once that copy
+  // holds its place, so it opens under its name with what joining brought.
+  if (stored.joined) await refreshIdentitySnapshotFromHostStorage().catch(() => null);
   credential = null;
   step += 1;
   const landing: RowLanding = {
