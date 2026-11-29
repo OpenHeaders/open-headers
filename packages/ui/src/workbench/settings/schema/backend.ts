@@ -80,7 +80,7 @@ export function hostJoinsBackends(host: Host): boolean {
  * from a browser host is the desktop app (core's `providingBackendKind`
  * owns that rule), anything else is a local / LAN daemon.
  */
-export function deriveBackendMode(host: Host, primary: BackendConnection | null): BackendMode {
+export function deriveBackendMode(host: Host, primary: Pick<BackendConnection, 'url' | 'enabled'> | null): BackendMode {
   if (!primary?.enabled) return tierZeroMode(host);
   if (/^wss:/i.test(primary.url)) return 'remote-self-hosted';
   if (providingBackendKind(viewerHostKind(host), primary.url) === 'desktop-app') return 'desktop-app';

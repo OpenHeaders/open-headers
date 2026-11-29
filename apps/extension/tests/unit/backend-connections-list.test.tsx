@@ -1,0 +1,687 @@
+/**
+ * "Synced with" and its row in progress — `BackendConnectionsList` with
+ * `BackendDraftRow` over the flow in `backend-row-in-progress.ts`.
+ *
+ * Pins what the page shows and what each press reaches:
+ *   - "Sign in to a server…" opens the row with the caret in its field
+ *     and turns both verbs off; nothing is stored;
+ *   - one line per answer of the address, with its one action;
+ *   - Enter signs in; the waiting line for a browser window and for a
+ *     code; how a try that ended reads;
+ *   - the pairing code and the token under the row, and their refusals;
+ *   - Esc in a field of the row ends the row and reaches nobody above;
+ *   - the record of a row that is landing stays off the list, then
+ *     carries a strip that says what joining brought, until dismissed;
+ *   - a row's address reads as its page, never as the socket URL.
+ */
+
+import {
+  __clearBackendsForTests,
+  createBackend,
+  getBackends,
+  refreshBackendsFromHostStorage,
+} from '@openheaders/core/backends';
+import {
+  type PairWithCodeResult,
+  registerCapability,
+  type ServerMetaRead,
+  type ServerSignInApi,
+  type ServerSignInPollResult,
+  type ServerSignInStartResult,
+  unregisterCapability,
+} from '@openheaders/core/capabilities';
+import {
+  clearIdentitySnapshot,
+  ensureSyntheticIdentity,
+  type ProbeConnectionResult,
+  recordJoinedOrg,
+  refreshIdentitySnapshotFromHostStorage,
+} from '@openheaders/core/identity';
+import { type HostStorage, setHostStorage } from '@openheaders/core/storage';
+import type { ExtensionWorkspace, Org } from '@openheaders/core/types';
+import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
+import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
+import { BackendConnectionsList } from '@openheaders/ui/workbench/settings/components/backend-connections-list';
+import {
+  __resetRowInProgressForTests,
+  ADDRESS_INVALID_PAUSE_MS,
+  getRowInProgress,
+  isRowSurfaceMounted,
+  setRowSurfaceAdopt,
+} from '@openheaders/ui/workbench/settings/components/backend-row-in-progress';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { App as AntApp } from 'antd';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const live = vi.hoisted(() => ({ workspaces: [] as Array<{ id: string; name: string; orgId: string }> }));
+vi.mock('@openheaders/ui/shared/hooks/readers/useWorkspaces', () => ({
+  useWorkspaces: (): { workspaces: Array<Pick<ExtensionWorkspace, 'id' | 'name' | 'orgId'>> } => ({
+    workspaces: live.workspaces,
+  }),
+}));
+
+const ADDRESS = 'https://team.openheaders.io';
+const URL_WS = 'wss://team.openheaders.io';
+const LINK = 'https://team.openheaders.io/auth/oauth/verify?user_code=BCDF-GHJK';
+const ACME: Org = { id: 'org-acme', name: 'Acme', hostKind: 'desktop', isPrivate: false };
+
+/** A pause of the flow plus room for the answer to be drawn. */
+const AFTER_PAUSE = { timeout: ADDRESS_INVALID_PAUSE_MS + 1_500 };
+
+const scrolledIntoView: Element[] = [];
+
+beforeAll(() => {
+  // Ant's responsive observer (the fallback wizard's Modal) probes matchMedia, which jsdom lacks.
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  // The row brings itself into view from a ResizeObserver; this one reports once, on observe.
+  class ResizeObserverStub implements ResizeObserver {
+    constructor(private readonly report: ResizeObserverCallback) {}
+    observe(): void {
+      this.report([], this);
+    }
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  (globalThis as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver = ResizeObserverStub;
+  Element.prototype.scrollIntoView = function scrollIntoView(this: Element): void {
+    scrolledIntoView.push(this);
+  };
+});
+
+function createHostStorageFake(): HostStorage {
+  const map = new Map<string, unknown>();
+  return {
+    get: async (spec) => map.get(spec.key) as never,
+    getMany: async (specs) => {
+      const out: Record<string, unknown> = {};
+      for (const [k, spec] of Object.entries(specs)) out[k] = map.get(spec.key);
+      return out as never;
+    },
+    set: async (spec, value) => {
+      map.set(spec.key, value);
+    },
+    setMany: async (writes) => {
+      for (const [spec, value] of writes) map.set(spec.key, value);
+    },
+    remove: async (specs) => {
+      const list = Array.isArray(specs) ? specs : [specs];
+      for (const spec of list) map.delete(spec.key);
+    },
+    getValidated: async () => null,
+    getValidatedArray: async () => [],
+    subscribe: () => () => undefined,
+  };
+}
+
+const json = (payload: unknown): ServerMetaRead => ({ answer: 'json', payload });
+const CLAIMED = json({ unclaimed: false, requiresCode: false });
+const PASSWORD_SERVER: Record<string, ServerMetaRead> = {
+  '/auth/setup/meta': CLAIMED,
+  '/auth/password/meta': json({ enabled: true }),
+};
+const SSO_SERVER: Record<string, ServerMetaRead> = {
+  '/auth/setup/meta': CLAIMED,
+  '/auth/oidc/meta': json({ enabled: true, provider: 'Company SSO' }),
+};
+const CODE_ONLY_SERVER: Record<string, ServerMetaRead> = { '/auth/setup/meta': CLAIMED };
+const UNCLAIMED_SERVER: Record<string, ServerMetaRead> = {
+  '/auth/setup/meta': json({ unclaimed: true, requiresCode: false }),
+};
+
+const REDIRECT: ServerSignInStartResult = { ok: true, kind: 'redirect', handle: 'h1', expiresAt: Date.now() + 600_000 };
+const DEVICE: ServerSignInStartResult = {
+  ok: true,
+  kind: 'device',
+  handle: 'h1',
+  userCode: 'BCDF-GHJK',
+  verificationUri: 'https://team.openheaders.io/auth/oauth/verify',
+  verificationUriComplete: LINK,
+  expiresAt: Date.now() + 300_000,
+  intervalSeconds: 5,
+};
+const PENDING: ServerSignInPollResult = { status: 'pending', retryAfterMs: 1_000 };
+const APPROVED: ServerSignInPollResult = { status: 'approved', secret: 'oh_session' };
+const WELCOMED: ProbeConnectionResult = {
+  ok: true,
+  latencyMs: 4,
+  protocolVersion: 1,
+  role: 'daemon',
+  agent: 'daemon',
+  orgName: 'Acme',
+  user: { displayName: 'John Doe', email: 'john.doe@openheaders.io' },
+};
+const NOT_WELCOMED: ProbeConnectionResult = { ok: false, reason: 'handshake-rejected', rejectReason: 'auth-required' };
+
+interface Rig {
+  /** What each meta route answers; a route left out answers as a page that is not the server's. */
+  meta: Record<string, ServerMetaRead>;
+  fetchMeta: ReturnType<typeof vi.fn<ServerSignInApi['fetchMeta']>>;
+  start: ReturnType<typeof vi.fn<ServerSignInApi['start']>>;
+  poll: ReturnType<typeof vi.fn<ServerSignInApi['poll']>>;
+  cancel: ReturnType<typeof vi.fn<ServerSignInApi['cancel']>>;
+  probe: ReturnType<typeof vi.fn<(url: string, opts: { authToken?: string }) => Promise<ProbeConnectionResult>>>;
+  pair: ReturnType<typeof vi.fn<(input: { url: string; code: string }) => Promise<PairWithCodeResult>>>;
+  open: ReturnType<typeof vi.fn<(url: string) => Promise<{ ok: boolean }>>>;
+}
+
+function makeRig(): Rig {
+  const rig: Rig = {
+    meta: PASSWORD_SERVER,
+    fetchMeta: vi.fn(async ({ path }) => rig.meta[path] ?? { answer: 'other', status: 200 }),
+    start: vi.fn(async () => REDIRECT),
+    poll: vi.fn(async () => PENDING),
+    cancel: vi.fn(async () => undefined),
+    probe: vi.fn(async () => WELCOMED),
+    pair: vi.fn(async (): Promise<PairWithCodeResult> => ({ ok: true, token: 'oh_paired', tokenId: 't1' })),
+    open: vi.fn(async () => ({ ok: true })),
+  };
+  const api: ServerSignInApi = {
+    start: rig.start,
+    poll: rig.poll,
+    cancel: rig.cancel,
+    signOut: async () => ({ ok: true }),
+    fetchMeta: rig.fetchMeta,
+  };
+  registerCapability('serverSignIn', () => api);
+  registerCapability('backendProbe', rig.probe);
+  registerCapability('pairWithCode', rig.pair);
+  registerCapability('openExternalUrl', rig.open);
+  return rig;
+}
+
+function mount(surfaceWorkspaceId: string | null = null): ReturnType<typeof render> {
+  return render(
+    <AntApp>
+      <EditingScopeWorkspaceProvider workspaceId={surfaceWorkspaceId}>
+        <BackendConnectionsList host="extension" />
+      </EditingScopeWorkspaceProvider>
+    </AntApp>,
+  );
+}
+
+const button = (name: string): HTMLButtonElement => screen.getByRole('button', { name }) as HTMLButtonElement;
+const field = (): HTMLInputElement => screen.getByRole('textbox', { name: 'Server address' }) as HTMLInputElement;
+const draft = (): HTMLElement | null => screen.queryByTestId('synced-draft-row');
+const codePanel = (): HTMLElement | null => screen.queryByRole('group', { name: 'Pairing code' });
+const codeCells = (): HTMLInputElement[] => Array.from(codePanel()?.querySelectorAll('input') ?? []);
+
+/** The row's primary, by its word: while its spinner leaves, its accessible name still carries "loading". */
+function primary(word: string): HTMLButtonElement {
+  const found = within(draft() as HTMLElement)
+    .getByText(word)
+    .closest('button');
+  if (found === null) throw new Error(`"${word}" is not on a button`);
+  return found;
+}
+
+/** The primary once it is no longer busy — a button drops a press while its loading state lingers. */
+async function ready(word: string): Promise<HTMLButtonElement> {
+  const found = primary(word);
+  await waitFor(() => expect(found.className).not.toContain('ant-btn-loading'));
+  return found;
+}
+
+function openRow(): void {
+  fireEvent.click(button('Sign in to a server…'));
+}
+
+function typeAddress(text: string): void {
+  fireEvent.change(field(), { target: { value: text } });
+}
+
+function pressEnter(element: Element): void {
+  fireEvent.keyDown(element, { key: 'Enter' });
+  fireEvent.keyUp(element, { key: 'Enter' });
+}
+
+/** The row landed and its join settled — a pin that ends sooner leaves the flow running into the next one. */
+async function landed(): Promise<void> {
+  await waitFor(() => expect(getRowInProgress().landings).toHaveLength(1));
+}
+
+/** The row open on `text`, asked at once by Enter. */
+function ask(text = ADDRESS): void {
+  openRow();
+  typeAddress(text);
+  pressEnter(field());
+}
+
+let rig: Rig;
+
+beforeEach(async () => {
+  setCurrentHost('extension');
+  setHostStorage(createHostStorageFake());
+  __clearBackendsForTests();
+  await refreshBackendsFromHostStorage();
+  clearIdentitySnapshot();
+  await ensureSyntheticIdentity({ hostKind: 'browser', now: '2026-11-29T00:00:00.000Z' });
+  __resetRowInProgressForTests();
+  live.workspaces = [];
+  scrolledIntoView.length = 0;
+  rig = makeRig();
+});
+
+afterEach(() => {
+  cleanup();
+  for (const name of ['serverSignIn', 'backendProbe', 'pairWithCode', 'openExternalUrl', 'nmAutoPair'] as const) {
+    unregisterCapability(name);
+  }
+});
+
+describe('the verb and the draft row', () => {
+  it('opens the row with the caret in its field, turns both verbs off, and stores nothing', () => {
+    mount();
+    expect(isRowSurfaceMounted()).toBe(true);
+    expect(draft()).toBeNull();
+
+    openRow();
+
+    expect(document.activeElement).toBe(field());
+    expect(button('Sign in to a server…').disabled).toBe(true);
+    expect(button('Connect desktop app').disabled).toBe(true);
+    expect(primary('Sign in').disabled).toBe(true);
+    expect(screen.getByText(/^The address your administrator gave you/)).toBeTruthy();
+    expect(scrolledIntoView).toContain(draft());
+    expect(getBackends()).toEqual([]);
+  });
+
+  it('the ✕ ends the row and gives the verbs back', () => {
+    mount();
+    openRow();
+    fireEvent.click(within(draft() as HTMLElement).getByRole('button', { name: 'Cancel' }));
+    expect(draft()).toBeNull();
+    expect(button('Sign in to a server…').disabled).toBe(false);
+  });
+
+  it('leaving the page says so to the flow, and the row is there on return', () => {
+    const page = mount();
+    openRow();
+    typeAddress('team');
+    page.unmount();
+    expect(isRowSurfaceMounted()).toBe(false);
+
+    mount();
+    expect(field().value).toBe('team');
+  });
+});
+
+describe('what the address answered', () => {
+  it('says the text does not read as an address, after its pause', async () => {
+    mount();
+    openRow();
+    typeAddress('nope host');
+    expect(await screen.findByText('That does not read as an address.', {}, AFTER_PAUSE)).toBeTruthy();
+    expect(primary('Sign in').disabled).toBe(true);
+  });
+
+  it('says it is looking, and that the sign-in opens when the address answers', () => {
+    rig.fetchMeta.mockReturnValue(new Promise(() => undefined));
+    mount();
+    ask();
+    expect(screen.getByText('Looking for a server at team.openheaders.io…')).toBeTruthy();
+    expect(screen.getByText('The sign-in opens as soon as it answers.')).toBeTruthy();
+    expect(primary('Sign in').className).toContain('ant-btn-loading');
+    expect(rig.start).not.toHaveBeenCalled();
+  });
+
+  it('names a server, reads its address back as its page, and says how a person signs in there', async () => {
+    mount();
+    openRow();
+    typeAddress('team.openheaders.io');
+    expect(await screen.findByText('OpenHeaders Server', {}, AFTER_PAUSE)).toBeTruthy();
+    expect(screen.getByText(ADDRESS)).toBeTruthy();
+    expect(screen.getByText('You sign in on its page, with your own account.')).toBeTruthy();
+    expect(primary('Sign in').disabled).toBe(false);
+    expect(rig.start).not.toHaveBeenCalled();
+  }, 10_000);
+
+  it('names the identity provider of a server that signs in through one', async () => {
+    rig.meta = SSO_SERVER;
+    mount();
+    openRow();
+    typeAddress(ADDRESS);
+    expect(await screen.findByText('You sign in on its page, with Company SSO.', {}, AFTER_PAUSE)).toBeTruthy();
+  }, 10_000);
+
+  it('warns of plain http to a public name', async () => {
+    mount();
+    openRow();
+    typeAddress('http://team.openheaders.io');
+    expect(await screen.findByText(/^Not encrypted\./, {}, AFTER_PAUSE)).toBeTruthy();
+  }, 10_000);
+
+  it.each([
+    ['a page that is not the server', {}, 'team.openheaders.io answers, but it is not an OpenHeaders Server.'],
+    [
+      'a name the server does not accept',
+      { '/auth/setup/meta': { answer: 'other', status: 403 } },
+      'team.openheaders.io answers, but does not accept that name.',
+    ],
+    [
+      'a device the server refuses for now',
+      { '/auth/setup/meta': { answer: 'other', status: 429 } },
+      'team.openheaders.io is refusing requests from this device for now.',
+    ],
+    ['silence', { '/auth/setup/meta': { answer: 'none' } }, 'Nothing answered at team.openheaders.io.'],
+  ] as const)('%s reads as its own line, and the primary asks again', async (_name, meta, title) => {
+    rig.meta = meta;
+    mount();
+    ask();
+    expect(await screen.findByText(title)).toBeTruthy();
+
+    rig.meta = PASSWORD_SERVER;
+    fireEvent.click(await ready('Try again'));
+    expect(await screen.findByText('OpenHeaders Server')).toBeTruthy();
+    expect(rig.start).not.toHaveBeenCalled();
+  });
+
+  it('a server with no administrator opens its page, and is asked again when the window comes back', async () => {
+    rig.meta = UNCLAIMED_SERVER;
+    mount();
+    ask();
+    expect(await screen.findByText('This server has no administrator yet.')).toBeTruthy();
+    expect(primary('Sign in').disabled).toBe(true);
+
+    fireEvent.click(button('Open team.openheaders.io'));
+    expect(rig.open).toHaveBeenCalledWith(ADDRESS);
+
+    rig.meta = PASSWORD_SERVER;
+    fireEvent(window, new Event('focus'));
+    expect(await screen.findByText('OpenHeaders Server')).toBeTruthy();
+  });
+
+  it('an address the list already holds shows that row, and the draft ends', async () => {
+    const held = await createBackend({ url: URL_WS, label: 'Acme' });
+    mount();
+    ask();
+    expect(await screen.findByText('Already connected — Acme.')).toBeTruthy();
+    expect(screen.getByText('This browser syncs with that server now.')).toBeTruthy();
+    expect(primary('Sign in').disabled).toBe(true);
+    scrolledIntoView.length = 0;
+
+    fireEvent.click(button('Show it in the list'));
+
+    expect(draft()).toBeNull();
+    expect(scrolledIntoView.map((row) => (row as HTMLElement).dataset.backendId)).toEqual([held.id]);
+    expect(rig.fetchMeta).not.toHaveBeenCalled();
+  });
+
+  it("the desktop app's own address offers its verb, which ends the draft", async () => {
+    mount();
+    ask('127.0.0.1:8137');
+    expect(await screen.findByText('That is the desktop app on this computer.')).toBeTruthy();
+    expect(screen.getByText('It connects in one click, with no sign-in.')).toBeTruthy();
+
+    fireEvent.click(within(draft() as HTMLElement).getByRole('button', { name: 'Connect desktop app' }));
+
+    expect(draft()).toBeNull();
+    expect(await screen.findByRole('dialog', { name: 'Connect desktop app' })).toBeTruthy();
+    expect(getBackends().map((record) => record.url)).toEqual(['ws://127.0.0.1:8137']);
+  });
+
+  it('the desktop app that already has a row is shown in the list', async () => {
+    await createBackend({ url: 'ws://127.0.0.1:8137' });
+    mount();
+    ask('127.0.0.1:8137');
+    expect(await screen.findByText('It is in the list already.')).toBeTruthy();
+    fireEvent.click(button('Show it in the list'));
+    expect(draft()).toBeNull();
+  });
+});
+
+describe('the sign-in', () => {
+  it('Enter signs in; the wait names the host, reads the address back, and can be cancelled', async () => {
+    mount();
+    ask();
+    expect(await screen.findByText('Waiting for you in the browser…')).toBeTruthy();
+    expect(rig.start).toHaveBeenCalledWith({ url: URL_WS });
+    const row = within(draft() as HTMLElement);
+    expect(row.getByText('team.openheaders.io')).toBeTruthy();
+    expect(row.getByText(ADDRESS)).toBeTruthy();
+    expect(row.queryByRole('textbox')).toBeNull();
+
+    fireEvent.click(row.getByRole('button', { name: 'Cancel' }));
+
+    expect(rig.cancel).toHaveBeenCalledWith({ handle: 'h1' });
+    expect(field().value).toBe(ADDRESS);
+    expect(primary('Sign in').disabled).toBe(false);
+  });
+
+  it('"Open the page again" starts a fresh browser window', async () => {
+    mount();
+    ask();
+    fireEvent.click(await screen.findByText('Open the page again'));
+    await waitFor(() => expect(rig.start).toHaveBeenCalledTimes(2));
+    expect(rig.cancel).toHaveBeenCalledWith({ handle: 'h1' });
+  });
+
+  it('a code grant shows the code and its link, and opens the link again when asked', async () => {
+    rig.start.mockResolvedValue(DEVICE);
+    mount();
+    ask();
+    expect(await screen.findByText('Approve the code in the browser…')).toBeTruthy();
+    expect(screen.getByTestId('draft-row-sign-in-code').textContent).toBe('BCDF-GHJK');
+    expect(screen.getByTestId('draft-row-sign-in-link').textContent).toContain(LINK);
+    expect(rig.open).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByText('Open the page again'));
+    expect(rig.open).toHaveBeenCalledTimes(2);
+    expect(rig.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('a try that ended is one more line, and the primary tries again', async () => {
+    rig.start.mockResolvedValueOnce({ ok: false, reason: 'too-many-pending' });
+    mount();
+    ask();
+    expect(await screen.findByText('team.openheaders.io has too many sign-ins waiting.')).toBeTruthy();
+    expect(screen.getByText('Try again in a few minutes.')).toBeTruthy();
+    expect(screen.getByText('OpenHeaders Server')).toBeTruthy();
+
+    fireEvent.click(await ready('Try again'));
+    expect(await screen.findByText('Waiting for you in the browser…')).toBeTruthy();
+  });
+
+  it('a sign-in the live connection refused keeps its credential: the primary connects again', async () => {
+    rig.poll.mockResolvedValueOnce(APPROVED);
+    rig.probe.mockResolvedValueOnce({ ok: false, reason: 'open-failed' });
+    mount();
+    ask();
+    expect(await screen.findByText('Signed in, but the live connection is blocked.', {}, AFTER_PAUSE)).toBeTruthy();
+    expect(screen.queryByText('Have a pairing code or token?')).toBeNull();
+
+    fireEvent.click(await ready('Connect again'));
+    await landed();
+    expect(getBackends()).toHaveLength(1);
+    expect(rig.start).toHaveBeenCalledTimes(1);
+  }, 10_000);
+});
+
+describe('a pairing code or a token', () => {
+  it('a server that takes a code only opens the code at once, and pairs on six digits', async () => {
+    rig.meta = CODE_ONLY_SERVER;
+    mount();
+    ask();
+    expect(await screen.findByText('It takes a pairing code or a token from its administrator.')).toBeTruthy();
+    expect(codeCells()).toHaveLength(6);
+    expect(document.activeElement).toBe(field());
+    expect(primary('Pair').disabled).toBe(true);
+    expect(screen.queryByText("Sign in on the server's page instead")).toBeNull();
+    expect(rig.start).not.toHaveBeenCalled();
+
+    fireEvent.input(codeCells()[0], { target: { value: '123456' } });
+    expect(primary('Pair').disabled).toBe(false);
+    fireEvent.click(await ready('Pair'));
+
+    await landed();
+    expect(rig.pair).toHaveBeenCalledWith({ url: URL_WS, code: '123456' });
+    expect(getBackends()[0]).toMatchObject({ url: URL_WS, authToken: 'oh_paired', enabled: true });
+  });
+
+  it('a refused code is said under the cells and the code stays to be fixed; Enter in a cell pairs', async () => {
+    rig.meta = CODE_ONLY_SERVER;
+    rig.pair.mockResolvedValueOnce({ ok: false, reason: 'expired' });
+    mount();
+    ask();
+    await screen.findByText('It takes a pairing code or a token from its administrator.');
+
+    fireEvent.input(codeCells()[0], { target: { value: '000000' } });
+    pressEnter(codeCells()[5]);
+
+    expect(await screen.findByText('That code was not accepted.')).toBeTruthy();
+    expect(screen.getByText('Get a fresh one and try again.')).toBeTruthy();
+    expect(codeCells().map((cell) => cell.value)).toEqual(['0', '0', '0', '0', '0', '0']);
+    expect(getBackends()).toEqual([]);
+  });
+
+  it('a token the server refuses is said under the field once the row is back', async () => {
+    rig.meta = CODE_ONLY_SERVER;
+    rig.probe.mockResolvedValueOnce(NOT_WELCOMED);
+    mount();
+    ask();
+    fireEvent.click(await screen.findByText('Use a token instead'));
+    const token = screen.getByLabelText('Token') as HTMLInputElement;
+    expect(document.activeElement).toBe(token);
+    expect(primary('Pair').disabled).toBe(true);
+
+    fireEvent.change(token, { target: { value: 'oh_wrong' } });
+    fireEvent.click(await ready('Pair'));
+
+    expect(await screen.findByText('That token was not accepted.')).toBeTruthy();
+    expect(rig.probe).toHaveBeenCalledWith(URL_WS, expect.objectContaining({ authToken: 'oh_wrong' }));
+    expect((screen.getByLabelText('Token') as HTMLInputElement).value).toBe('');
+    expect(screen.getByText('Use a pairing code instead')).toBeTruthy();
+    expect(getBackends()).toEqual([]);
+  });
+
+  it('a server with a page sign-in offers the code on a link, and the way back to its page', async () => {
+    mount();
+    openRow();
+    typeAddress(ADDRESS);
+    fireEvent.click(await screen.findByText('Have a pairing code or token?', {}, AFTER_PAUSE));
+
+    expect(document.activeElement).toBe(codeCells()[0]);
+    expect(primary('Pair').disabled).toBe(true);
+    pressEnter(field());
+    expect(rig.start).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Sign in on the server's page instead"));
+    expect(codePanel()).toBeNull();
+    expect(primary('Sign in').disabled).toBe(false);
+  }, 10_000);
+});
+
+describe('Esc', () => {
+  it('in a field of the row ends the row, and nobody above the row hears it', async () => {
+    rig.meta = CODE_ONLY_SERVER;
+    const above = vi.fn();
+    const onWindow = vi.fn();
+    const hearEscape = (hear: () => void) => (e: { key: string }) => {
+      if (e.key === 'Escape') hear();
+    };
+    const onWindowKey = hearEscape(onWindow);
+    window.addEventListener('keydown', onWindowKey);
+    render(
+      <AntApp>
+        <div role="dialog" aria-label="Settings" onKeyDown={hearEscape(above)}>
+          <BackendConnectionsList host="extension" />
+        </div>
+      </AntApp>,
+    );
+
+    openRow();
+    typeAddress('team');
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(draft()).toBeNull();
+
+    ask();
+    await screen.findByText('It takes a pairing code or a token from its administrator.');
+    fireEvent.keyDown(codeCells()[0], { key: 'Escape' });
+    expect(draft()).toBeNull();
+    expect(above).not.toHaveBeenCalled();
+    expect(onWindow).not.toHaveBeenCalled();
+
+    openRow();
+    fireEvent.keyDown(within(draft() as HTMLElement).getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+    expect(draft()).not.toBeNull();
+    expect(above).toHaveBeenCalledTimes(1);
+    expect(onWindow).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', onWindowKey);
+  });
+});
+
+describe('landing', () => {
+  it('the record of a row that is landing stays off the list; landed, its row says what joining brought', async () => {
+    let settle: () => void = () => undefined;
+    setRowSurfaceAdopt(() => new Promise<void>((resolve) => (settle = resolve)));
+    rig.meta = CODE_ONLY_SERVER;
+    const page = mount('ws-payments');
+    ask();
+    await screen.findByText('It takes a pairing code or a token from its administrator.');
+    fireEvent.input(codeCells()[0], { target: { value: '123456' } });
+    fireEvent.click(await ready('Pair'));
+
+    expect(await screen.findByText('Signed in as John Doe. Syncing workspaces…')).toBeTruthy();
+    await waitFor(() => expect(getRowInProgress().pendingRecordId).not.toBeNull());
+    const [record] = getBackends();
+    expect(screen.queryAllByTestId('synced-row')).toEqual([]);
+    expect(within(draft() as HTMLElement).queryByRole('button')).toBeNull();
+
+    await recordJoinedOrg(ACME, record.id);
+    await refreshIdentitySnapshotFromHostStorage();
+    live.workspaces = [
+      { id: 'ws-payments', name: 'Payments API', orgId: ACME.id },
+      { id: 'ws-billing', name: 'Billing', orgId: ACME.id },
+      { id: 'ws-own', name: 'Personal', orgId: 'org-home' },
+    ];
+    settle();
+
+    const strip = within(await screen.findByTestId('synced-row-landed'));
+    expect(draft()).toBeNull();
+    expect(screen.getAllByTestId('synced-row')).toHaveLength(1);
+    expect(strip.getByText('2 workspaces synced. Payments API is open.')).toBeTruthy();
+    expect(strip.getByText('Signed in as John Doe.')).toBeTruthy();
+    expect(button('Sign in to a server…').disabled).toBe(false);
+
+    fireEvent.click(strip.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('synced-row-landed')).toBeNull();
+    expect(getRowInProgress().landings).toEqual([]);
+    page.unmount();
+  });
+
+  it('a place that shares no workspace yet says so, with the way to its page', async () => {
+    rig.meta = CODE_ONLY_SERVER;
+    mount();
+    ask();
+    await screen.findByText('It takes a pairing code or a token from its administrator.');
+    fireEvent.input(codeCells()[0], { target: { value: '123456' } });
+    fireEvent.click(await ready('Pair'));
+
+    const strip = within(await screen.findByTestId('synced-row-landed'));
+    expect(strip.getByText('No workspaces are shared with you yet.')).toBeTruthy();
+    expect(strip.getByText('An administrator grants them. Signed in as John Doe.')).toBeTruthy();
+
+    fireEvent.click(strip.getByRole('button', { name: 'Open team.openheaders.io' }));
+    expect(rig.open).toHaveBeenCalledWith(ADDRESS);
+  });
+});
+
+describe('the rows', () => {
+  it("a server's address reads as its page and the desktop app's as host and port", async () => {
+    await createBackend({ url: URL_WS, label: 'Acme' });
+    await createBackend({ url: 'ws://127.0.0.1:8137' });
+    mount();
+    const rows = screen.getAllByTestId('synced-row');
+    expect(within(rows[0]).getByText(ADDRESS)).toBeTruthy();
+    expect(within(rows[1]).getByText('127.0.0.1:8137')).toBeTruthy();
+    expect(screen.queryByText(URL_WS)).toBeNull();
+  });
+});

@@ -6,15 +6,16 @@
  * one primary gesture a broken wire needs; Auto-connect stays a
  * checkbox.
  *
- * Life of a record: the two verbs under the list create it disabled.
- * Connect desktop app pairs over native messaging first and opens the
- * wizard (`backend-wizard.tsx`) only as its fallback
- * (`use-connect-desktop-app.ts`); Sign in to a server… opens the wizard
- * on an empty address; the row's Edit reopens the same wizard on the
- * place. **Connect is the probe gate** — off→on verifies reachability +
- * auth and hard-aborts without committing on failure, so nothing
- * connects until the probe passes; an enabled record's wizard goes
- * disable-first.
+ * Life of a record: Sign in to a server… opens the row in progress
+ * after the rows (`backend-draft-row.tsx`), and the record exists only
+ * once its sign-in landed. Connect desktop app creates its record
+ * disabled, pairs over native messaging first and opens the wizard
+ * (`backend-wizard.tsx`) only as its fallback
+ * (`use-connect-desktop-app.ts`); the row's Edit reopens the same wizard
+ * on the place. **Connect is the probe gate** — off→on verifies
+ * reachability + auth and hard-aborts without committing on failure, so
+ * nothing connects until the probe passes; an enabled record's wizard
+ * goes disable-first.
  *
  * Remove delegates to `backend-remove-flow.tsx`: a plain confirm for
  * records with no consumed Orgs, the Keep-local-copies / Discard outcome
@@ -24,29 +25,38 @@
 import { CloseOutlined, MoreOutlined } from '@ant-design/icons';
 import { Button, Checkbox, Dropdown, theme } from 'antd';
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
   type BackendConnectionPatch,
-  createBackend,
   dismissBackendIdentityChange,
   getBackend,
   updateBackend,
 } from '@openheaders/core/backends';
 import { hostBridge } from '@openheaders/core/bridge';
-import { getOrgBackendBindings } from '@openheaders/core/identity';
+import { getOrgBackendBindings, type IdentitySnapshot } from '@openheaders/core/identity';
 import type { BackendIdentityChange, BackendOrgConflict } from '@openheaders/core/storage';
 import type { BackendConnection, Org } from '@openheaders/core/types';
-import { backendPlace, useBackends } from '../../../shared/backend';
+import { backendAddressText, backendPlace, useBackends } from '../../../shared/backend';
 import { getCurrentHost, type Host, viewerHostKind } from '../../../shared/host-vocabulary';
 import { useBackendIdentityChanges } from '../../../shared/hooks/useBackendIdentityChanges';
 import { useBackendOrgConflicts } from '../../../shared/hooks/useBackendOrgConflicts';
 import { useIdentitySnapshot } from '../../../shared/hooks/useIdentitySnapshot';
 import { deriveBackendMode } from '../schema/backend';
+import { BackendDraftRow } from './backend-draft-row';
 import { BackendIcon, backendModeIcon } from './backend-icons';
 import { backendDisplayLabel } from './backend-record-context';
 import { useBackendRemove } from './backend-remove-flow';
+import {
+  beginRow,
+  dismissRowLanding,
+  endRow,
+  type RowLanding,
+  setRowSurfaceMounted,
+  useRowInProgress,
+} from './backend-row-in-progress';
 import { BackendRowStatusDot } from './backend-row-status-dot';
+import { LandedStrip } from './backend-row-strip';
 import { BackendWizard, type BackendWizardTarget } from './backend-wizard';
 import { PairPopover } from './pair-popover';
 import { PaneSection } from './pane-chrome';
@@ -61,56 +71,104 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   const backends = useBackends();
   const orgConflicts = useBackendOrgConflicts();
   const identityChanges = useBackendIdentityChanges();
+  const identity = useIdentitySnapshot();
   const enableSwitch = useBackendEnableSwitch();
-  const write = useBackendRegistryWrite();
   const [wizard, setWizard] = useState<BackendWizardTarget | null>(null);
+  const { row, pendingRecordId, landings } = useRowInProgress();
+  const listRef = useRef<HTMLDivElement>(null);
   // The desktop-app verb exists where the desktop app is a place to join
   // — a browser viewer; the desktop app IS the desktop app.
   const offersDesktopApp = viewerHostKind(host) === 'browser';
   const desktopApp = useConnectDesktopApp(enableSwitch, setWizard);
   // A record being added is the verb's, not the list's yet: the wizard
-  // holds it (a cancel removes it) or the desktop handoff does (paired,
-  // then enabled). It joins the rows once it is connected or the wizard
-  // finishes without connecting — never as an "Off" row behind a modal.
+  // holds it (a cancel removes it), the desktop handoff does (paired,
+  // then enabled), or the row in progress does until its join settled.
+  // It joins the rows once it is connected or the wizard finishes
+  // without connecting — never as an "Off" row behind a modal.
   const addingId = wizard?.mode === 'add' ? wizard.recordId : desktopApp.pendingRecordId;
-  const rows = addingId === null ? backends : backends.filter((record) => record.id !== addingId);
+  const rows = backends.filter((record) => record.id !== addingId && record.id !== pendingRecordId);
 
-  const signInToServer = async (): Promise<void> => {
-    // A host that cannot store the record refuses here; the wizard must
-    // not open on a record that was never created. The bare scheme is
-    // the empty address the wizard opens on.
-    const created = await write(() => createBackend({ url: 'ws://' }));
-    if (created) setWizard({ recordId: created.id, mode: 'add', kind: 'server' });
+  // What becomes of the row is toasted only while this page is away; here the row says it.
+  useEffect(() => {
+    setRowSurfaceMounted(true);
+    return () => setRowSurfaceMounted(false);
+  }, []);
+
+  const placeOf = (backendId: string): string | null => {
+    const record = backends.find((candidate) => candidate.id === backendId);
+    if (!record) return null;
+    const place = backendPlace(
+      host,
+      record,
+      consumedOrgs(identity, backendId).map((org) => org.name),
+    );
+    return place.name ?? t('workbench.settings.backendPane.connections.place.desktopApp');
+  };
+
+  const showRow = (backendId: string): void => {
+    endRow();
+    const shown = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-backend-id]') ?? []).find(
+      (element) => element.dataset.backendId === backendId,
+    );
+    if (!shown) return;
+    shown.scrollIntoView({ block: 'nearest' });
+    if (typeof shown.animate !== 'function') return;
+    const ring = `0 0 0 2px ${token.colorPrimary}`;
+    shown.animate([{ boxShadow: ring }, { boxShadow: ring, offset: 0.8 }, { boxShadow: '0 0 0 2px transparent' }], {
+      duration: 1600,
+      easing: 'ease-out',
+    });
   };
 
   return (
     <PaneSection title={t('workbench.settings.backendPane.connections.title')}>
-      {rows.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+      {(rows.length > 0 || row !== null) && (
+        <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
           {rows.map((record) => (
             <ConnectionRow
               key={record.id}
               record={record}
               orgConflicts={orgConflicts.filter((c) => c.backendId === record.id)}
               identityChange={identityChanges.find((c) => c.backendId === record.id) ?? null}
+              landing={landings.find((landing) => landing.backendId === record.id && landing.joined) ?? null}
               enableSwitch={enableSwitch}
               onEdit={(place) => setWizard({ recordId: record.id, mode: 'edit', place })}
-              onRemoved={() => setWizard(null)}
+              onRemoved={() => {
+                setWizard(null);
+                dismissRowLanding(record.id);
+              }}
             />
           ))}
+          {row !== null && (
+            <BackendDraftRow
+              row={row}
+              host={host}
+              placeOf={placeOf}
+              onShowRow={showRow}
+              onConnectDesktopApp={() => {
+                endRow();
+                void desktopApp.connect();
+              }}
+            />
+          )}
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         {offersDesktopApp && (
-          <Button size="small" loading={desktopApp.busy} onClick={() => void desktopApp.connect()}>
+          <Button
+            size="small"
+            loading={desktopApp.busy}
+            disabled={row !== null}
+            onClick={() => void desktopApp.connect()}
+          >
             {t('workbench.settings.backendPane.connections.connectDesktop')}
           </Button>
         )}
-        <Button size="small" onClick={() => void signInToServer()}>
+        <Button size="small" disabled={row !== null} onClick={beginRow}>
           {t('workbench.settings.backendPane.connections.signInServer')}
         </Button>
       </div>
-      {rows.length === 0 && (
+      {rows.length === 0 && row === null && (
         <div style={{ marginTop: 8, fontSize: 12, color: token.colorTextTertiary, lineHeight: 1.5 }}>
           {offersDesktopApp && <div>{t('workbench.settings.backendPane.connections.emptyDesktopLine')}</div>}
           <div>{t('workbench.settings.backendPane.connections.emptyServerLine')}</div>
@@ -126,15 +184,18 @@ const ConnectionRow: React.FC<{
   record: BackendConnection;
   orgConflicts: BackendOrgConflict[];
   identityChange: BackendIdentityChange | null;
+  /** The row landed a moment ago and has not been dismissed: its strip says what joining brought. */
+  landing: RowLanding | null;
   enableSwitch: BackendEnableSwitchHandle;
   onEdit: (place: string) => void;
   onRemoved: () => void;
-}> = ({ record, orgConflicts, identityChange, enableSwitch, onEdit, onRemoved }) => {
+}> = ({ record, orgConflicts, identityChange, landing, enableSwitch, onEdit, onRemoved }) => {
   const { token } = theme.useToken();
   const t = useT();
   const host = getCurrentHost();
   const { status, detail } = useBackendRowStatus(record);
-  const consumedOrgs = useConsumedOrgs(record.id);
+  const identity = useIdentitySnapshot();
+  const orgs = consumedOrgs(identity, record.id);
   const write = useBackendRegistryWrite();
 
   // Dialog titles and toasts keep the record's own name (label, else
@@ -143,11 +204,11 @@ const ConnectionRow: React.FC<{
   const place = backendPlace(
     host,
     record,
-    consumedOrgs.map((org) => org.name),
+    orgs.map((org) => org.name),
   );
   const placeText = place.name ?? t('workbench.settings.backendPane.connections.place.desktopApp');
   const icon = backendModeIcon(deriveBackendMode(host, { ...record, enabled: true }));
-  const removal = useBackendRemove(record, label, consumedOrgs, onRemoved);
+  const removal = useBackendRemove(record, label, orgs, onRemoved);
 
   const patch = (next: BackendConnectionPatch): void => {
     void write(() => updateBackend(record.id, next));
@@ -156,6 +217,7 @@ const ConnectionRow: React.FC<{
   return (
     <div
       data-testid="synced-row"
+      data-backend-id={record.id}
       style={{
         background: token.colorBgContainer,
         border: `1px solid ${token.colorBorderSecondary}`,
@@ -195,7 +257,7 @@ const ConnectionRow: React.FC<{
               textOverflow: 'ellipsis',
             }}
           >
-            {record.url}
+            {backendAddressText(place.kind, record.url)}
           </div>
         </div>
         {status === 'auth-required' && (
@@ -255,6 +317,7 @@ const ConnectionRow: React.FC<{
         <OrgConflictNotice key={conflict.orgId} conflict={conflict} />
       ))}
       {identityChange && <IdentityChangeNotice change={identityChange} placeText={placeText} />}
+      {landing && <LandedStrip record={record} landing={landing} placeText={placeText} />}
       {removal.element}
     </div>
   );
@@ -366,8 +429,7 @@ const OrgConflictNotice: React.FC<{ conflict: BackendOrgConflict }> = ({ conflic
  * snapshot hook re-hydrates on either identity slot, so a join arriving
  * over the wire updates the row without a reload.
  */
-function useConsumedOrgs(backendId: string): Org[] {
-  const snapshot = useIdentitySnapshot();
+function consumedOrgs(snapshot: IdentitySnapshot | null, backendId: string): Org[] {
   if (!snapshot) return [];
   const orgs: Org[] = [];
   for (const [orgId, boundBackendId] of getOrgBackendBindings()) {
