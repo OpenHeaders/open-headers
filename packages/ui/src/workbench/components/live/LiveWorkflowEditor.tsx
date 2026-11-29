@@ -29,8 +29,8 @@
  *
  * The header is the screen's toolbar in both modes (the workflows
  * redesign, Screen layout): after the name one phrase for the run the
- * view shows, then the schedule in a word — a press opens the
- * workflow's panel at that setting — and Run.
+ * view shows, then the schedule in a word — a press lists the kinds
+ * of schedule and sets one in place — and Run.
  *
  * A workflow that holds a step of an action the model does not know
  * (the workflow runs plan, Laws) opens read-only in edit mode: one
@@ -53,7 +53,7 @@
  *     per the show-but-disable catalog.
  */
 
-import { CaretRightOutlined, DownOutlined, LoadingOutlined } from '@ant-design/icons';
+import { CaretRightOutlined, LoadingOutlined } from '@ant-design/icons';
 import { useEnvironments } from '@openheaders/ui/shared/hooks/readers/useEnvironments';
 import { useLiveWorkflowCache } from '@openheaders/ui/shared/hooks/readers/useLiveCache';
 import { useLiveVariables } from '@openheaders/ui/shared/hooks/readers/useLiveVariables';
@@ -78,7 +78,7 @@ import { useLiveWorkflowConflictResolution } from './use-live-workflow-conflict-
 import { applyLiveWorkflowPublish } from '@openheaders/ui/shared/sync/live-workflow-write-client';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import type { WorkflowSeedStep } from '../../types';
-import type { LiveWorkflow, RefreshPolicy } from '@openheaders/core/types';
+import type { LiveWorkflow } from '@openheaders/core/types';
 import { Alert, App, Button, Tag, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -86,7 +86,7 @@ import EditorHeader from '../shell/EditorHeader';
 import { readFieldPath } from '@openheaders/ui/shared/awareness/field-path';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
 import { appendDraftStep } from './graph-edit';
-import { classifyRun, describeSchedule, pickActiveRun, statusColor } from './live-display';
+import { classifyRun, pickActiveRun, statusColor } from './live-display';
 import {
   canRunWorkflowHere,
   RunUnavailableInfo,
@@ -96,6 +96,7 @@ import {
   workflowRunsHere,
 } from './run-availability';
 import { describeRunStatus } from './run-display';
+import ScheduleDropdown from './ScheduleDropdown';
 import { firstStepWithNothingPicked } from './step-action';
 import type { StepRequestOpeners } from './step-facts';
 import { useArrangedDraft } from './use-arranged-draft';
@@ -148,17 +149,7 @@ function emptyDraft(seedSteps?: readonly WorkflowSeedStep[]): Draft {
 // Re-aliased to match existing component call sites.
 const draftFromWorkflow = draftFromWorkflowCore;
 
-// ── The header's schedule word and Run (both modes) ────────────────
-
-const ScheduleButton: React.FC<{ refresh: RefreshPolicy; onOpen: () => void }> = ({ refresh, onOpen }) => {
-  const t = useT();
-  return (
-    <Button size="small" type="text" data-testid="wf-header-schedule" onClick={onOpen}>
-      {describeSchedule(refresh, t)}
-      <DownOutlined style={{ fontSize: 9 }} />
-    </Button>
-  );
-};
+// ── The header's Run (both modes) ──────────────────────────────────
 
 const RunButton: React.FC<{ disabled: boolean; running?: boolean; onRun?: () => void }> = ({
   disabled,
@@ -270,7 +261,6 @@ const EditMode: React.FC<EditProps> = ({
   // Ephemeral UI state — never persisted, never on the draft, so it
   // can't move `isDirty` by construction.
   const [selectedStepUid, setSelectedStepUid] = useState<string | null>(null);
-  const [revealSettings, setRevealSettings] = useState(false);
   const shownRun = useShownWorkflowRun(workflow, needsUpdate);
 
   const formFingerprint = useMemo(() => (draft ? fingerprint(draft) : ''), [draft]);
@@ -379,12 +369,6 @@ const EditMode: React.FC<EditProps> = ({
     },
     [workflow, draft, setActiveFieldFocus],
   );
-
-  const handleOpenSettings = useCallback(() => {
-    handleSelectStep(null);
-    setRevealSettings(true);
-  }, [handleSelectStep]);
-  const handleSettingsRevealed = useCallback(() => setRevealSettings(false), []);
 
   const handleSave = useCallback(async () => {
     if (!workflow || !draft) return;
@@ -548,7 +532,11 @@ const EditMode: React.FC<EditProps> = ({
 
   const editHeaderActions = (
     <>
-      <ScheduleButton refresh={draft.refresh} onOpen={handleOpenSettings} />
+      <ScheduleDropdown
+        draft={draft}
+        onChange={(refresh) => editDraft({ ...draft, refresh })}
+        readOnly={needsUpdate}
+      />
       <RunButton disabled={!canRun} running={refreshing} onRun={() => void handleRefreshNow()} />
       {!runsHere ? <RunUnavailableInfo /> : sessionRunsElsewhere(workflow) && <SessionRunElsewhereInfo />}
     </>
@@ -593,8 +581,6 @@ const EditMode: React.FC<EditProps> = ({
         runs={runs}
         boundVars={boundVars}
         requestOpeners={requestOpeners}
-        revealSettings={revealSettings}
-        onSettingsRevealed={handleSettingsRevealed}
       />
       <EntityConflictDialog
         open={isConflictDialogOpen}
@@ -637,12 +623,6 @@ const CreateMode: React.FC<CreateProps> = ({
   // The same ephemeral selection as EditMode, with no awareness
   // publishing: a draft has no entity id until save.
   const [selectedStepUid, setSelectedStepUid] = useState<string | null>(null);
-  const [revealSettings, setRevealSettings] = useState(false);
-  const handleOpenSettings = useCallback(() => {
-    setSelectedStepUid(null);
-    setRevealSettings(true);
-  }, []);
-  const handleSettingsRevealed = useCallback(() => setRevealSettings(false), []);
 
   // Dirty the moment the user touches anything. Comparing against the
   // initial seed-derived fingerprint keeps empty drafts from being
@@ -729,7 +709,7 @@ const CreateMode: React.FC<CreateProps> = ({
 
   const createHeaderActions = (
     <>
-      <ScheduleButton refresh={draft.refresh} onOpen={handleOpenSettings} />
+      <ScheduleDropdown draft={draft} onChange={(refresh) => editDraft({ ...draft, refresh })} />
       <RunButton disabled />
       <SaveToRunInfo />
     </>
@@ -748,8 +728,6 @@ const CreateMode: React.FC<CreateProps> = ({
         selectedStepUid={selectedStepUid}
         onSelectStep={setSelectedStepUid}
         requestOpeners={requestOpeners}
-        revealSettings={revealSettings}
-        onSettingsRevealed={handleSettingsRevealed}
       />
     </div>
     </EntityScopeProvider>

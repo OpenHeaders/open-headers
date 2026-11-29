@@ -2295,31 +2295,38 @@ describe('LiveWorkflowEditor — a run in the view', () => {
 //
 // The workflows redesign, Screen layout: after the name, one phrase for
 // the run the view shows; then when the workflow runs, in a word that
-// opens the workflow's panel at that setting; then Run.
+// lists the kinds of schedule and sets one in place; then Run.
 
 describe('LiveWorkflowEditor — the header is the toolbar', () => {
-  it('says when the workflow runs in a word, and a press of it shows the workflow at that setting', () => {
+  it('says when the workflow runs in a word, and a kind picked under it is the draft’s, the open step staying', () => {
     renderEditor();
     const schedule = screen.getByTestId('wf-header-schedule');
     expect(schedule.textContent).toBe('Manual');
 
     openStep('only');
-    expect(screen.queryByTestId('wf-panel-policy')).toBeNull();
     fireEvent.click(schedule);
+    expect(screen.getByTestId('wf-schedule-kind-manual').getAttribute('data-checked')).toBe('true');
+    fireEvent.click(screen.getByTestId('wf-schedule-kind-interval'));
 
-    expect(screen.getByTestId('wf-panel-policy')).toBeTruthy();
-    expect(screen.getByTestId('wf-graph-node-only').getAttribute('data-selected')).not.toBe('true');
+    expect(schedule.textContent).toBe('Every 5 min');
+    expect(screen.getByTestId('wf-graph-node-only').getAttribute('data-selected')).toBe('true');
+    expect(screen.queryByTestId('wf-panel-policy')).toBeNull();
   });
 
-  it('a press of that word from History returns the panel to its Overview, at the setting', async () => {
+  it('a press of that word from History leaves the panel on History', () => {
     renderEditor();
     fireEvent.click(screen.getByTestId('wf-panel-tab-history'));
-    expect(screen.queryByTestId('wf-panel-policy')).toBeNull();
 
     fireEvent.click(screen.getByTestId('wf-header-schedule'));
 
-    await waitFor(() => expect(screen.getByTestId('wf-panel-policy')).toBeTruthy());
-    expect(screen.getByTestId('wf-panel-tab-overview').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('wf-schedule-kind-manual')).toBeTruthy();
+    expect(screen.getByTestId('wf-panel-tab-history').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('the workflow’s Settings hold nothing of when it runs', () => {
+    renderEditor();
+
+    expect(within(screen.getByTestId('wf-panel-policy')).queryByRole('combobox')).toBeNull();
   });
 
   it('says nothing of a run before one was seen', () => {
@@ -2577,8 +2584,8 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     };
     const { container } = renderWorkflow(captured);
 
-    const policy = within(screen.getByTestId('wf-panel-policy')).getAllByRole('combobox')[0];
-    expect(policy).toHaveProperty('disabled', true);
+    expect(screen.getByTestId('wf-header-schedule').textContent).toBe('Manual');
+    expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', true);
     expect(screen.getByTestId('wf-form-session-verdict').textContent).toBe(
       'A workflow with session steps gives a verdict; its captures are not exposed as live variables.',
     );
@@ -2594,8 +2601,7 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
   it('a workflow of calls keeps its policy open and its exposure rows', () => {
     renderEditor();
 
-    const policy = within(screen.getByTestId('wf-panel-policy')).getAllByRole('combobox')[0];
-    expect(policy).toHaveProperty('disabled', false);
+    expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', false);
     expect(screen.queryByTestId('wf-form-session-verdict')).toBeNull();
     openStep('only');
     expect(screen.getByRole('switch', { name: 'Expose capture v as live variable' })).toBeTruthy();
@@ -2711,6 +2717,6 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     expect(screen.getByTestId('wf-step-0-session-request').textContent).toContain('Select an MQTT request');
     closeStep();
     expect(screen.getByTestId('wf-form-session-verdict')).toBeTruthy();
-    expect(within(screen.getByTestId('wf-panel-policy')).getAllByRole('combobox')[0]).toHaveProperty('disabled', true);
+    expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', true);
   });
 });

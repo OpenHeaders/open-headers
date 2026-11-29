@@ -142,8 +142,6 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.interval': 'Фиксированный интервал',
   'workbench.editors.live.refreshPolicy.expiresIn': 'Истекает через N секунд (относительно)',
   'workbench.editors.live.refreshPolicy.expiresAt': 'Истекает в момент epoch ms (абсолютно)',
-  'workbench.editors.live.refreshPolicy.scheduled': 'По расписанию',
-  'workbench.editors.live.refreshPolicy.schedule': 'Расписание',
   'workbench.editors.live.refreshPolicy.every': 'Каждые',
   'workbench.editors.live.refreshPolicy.lead': 'Упреждение (с)',
   'workbench.editors.live.refreshPolicy.selectCapture': 'Выберите захват',
@@ -349,7 +347,7 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': 'Окружения',
   'workbench.editors.live.overview.environmentsDescription': 'Последний запуск в каждом окружении, активное — первым.',
   'workbench.editors.live.overview.settingsTitle': 'Настройки',
-  'workbench.editors.live.overview.settingsDescription': 'Когда запускается этот рабочий процесс.',
+  'workbench.editors.live.overview.settingsDescription': 'Включён ли этот рабочий процесс.',
   'workbench.editors.live.history.title': 'Запуски',
   'workbench.editors.live.history.description':
     'Последние 20 запусков этого сеанса, сначала новые. Нажмите запуск, чтобы показать его на графе.',

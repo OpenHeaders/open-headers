@@ -95,9 +95,6 @@ interface Props {
   boundVars?: LiveVariable[];
   /** What opens a request's own tab — a step's panel opens the request the step names. */
   requestOpeners?: StepRequestOpeners;
-  /** The header's schedule word was pressed: the workflow's panel brings its setting to the top. */
-  revealSettings?: boolean;
-  onSettingsRevealed?: () => void;
 }
 
 const WorkflowView: React.FC<Props> = ({
@@ -115,8 +112,6 @@ const WorkflowView: React.FC<Props> = ({
   runs,
   boundVars,
   requestOpeners,
-  revealSettings,
-  onSettingsRevealed,
 }) => {
   const model = useWorkflowFormModel(draft, setDraft);
   // Held here, above the panel: a step opened and closed returns to the page that was open.
@@ -267,8 +262,6 @@ const WorkflowView: React.FC<Props> = ({
               cacheRun={cacheRun}
               runs={runs}
               boundCount={boundVars?.length}
-              revealSettings={revealSettings}
-              onSettingsRevealed={onSettingsRevealed}
             />
           )}
         </KeptSectionFolds>

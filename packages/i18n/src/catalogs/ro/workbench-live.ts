@@ -146,8 +146,6 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.interval': 'Interval fix',
   'workbench.editors.live.refreshPolicy.expiresIn': 'Expiră în N secunde (relativ)',
   'workbench.editors.live.refreshPolicy.expiresAt': 'Expiră la epoch ms (absolut)',
-  'workbench.editors.live.refreshPolicy.scheduled': 'Programat',
-  'workbench.editors.live.refreshPolicy.schedule': 'Programare',
   'workbench.editors.live.refreshPolicy.every': 'La fiecare',
   'workbench.editors.live.refreshPolicy.lead': 'Avans (s)',
   'workbench.editors.live.refreshPolicy.selectCapture': 'Selectare captură',
@@ -348,7 +346,7 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': 'Medii',
   'workbench.editors.live.overview.environmentsDescription': 'Ultima rulare din fiecare mediu, cel activ primul.',
   'workbench.editors.live.overview.settingsTitle': 'Setări',
-  'workbench.editors.live.overview.settingsDescription': 'Când rulează acest flux de lucru.',
+  'workbench.editors.live.overview.settingsDescription': 'Dacă acest flux de lucru este activat.',
   'workbench.editors.live.history.title': 'Rulări',
   'workbench.editors.live.history.description':
     'Ultimele 20 de rulări din această sesiune, cea mai recentă prima. Apăsați o rulare pentru a o afișa pe graf.',

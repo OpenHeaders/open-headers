@@ -2,8 +2,9 @@
 /**
  * The last two cards of a workflow's own panel (the workflows redesign,
  * Workflow panel): Environments — how the last run left each
- * environment, the active one first — and Settings — when the workflow
- * runs, by hand or on a schedule of one of three kinds.
+ * environment, the active one first — and Settings — whether the
+ * workflow is enabled. When it runs is its header's
+ * (`workflow-schedule-dropdown.test.tsx`).
  */
 
 import type { LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
@@ -158,45 +159,18 @@ describe('the Environments card', () => {
   });
 });
 
-const CAPTURES = [{ stepId: 'login', captureName: 'expires', label: 'login · expires' }];
-
-const SettingsHarness: React.FC<{
-  initial: RefreshPolicy;
-  holdsSession?: boolean;
-  onRefresh?: (next: RefreshPolicy) => void;
-}> = ({ initial, holdsSession = false, onRefresh }) => {
-  const [refresh, setRefresh] = useState(initial);
+const SettingsHarness: React.FC<{ holdsSession?: boolean }> = ({ holdsSession = false }) => {
   const [enabled, setEnabled] = useState(true);
-  return (
-    <WorkflowSettingsCard
-      refresh={refresh}
-      onRefreshChange={(next) => {
-        setRefresh(next);
-        onRefresh?.(next);
-      }}
-      enabled={enabled}
-      onEnabledChange={setEnabled}
-      availableCaptures={CAPTURES}
-      holdsSession={holdsSession}
-    />
-  );
+  return <WorkflowSettingsCard enabled={enabled} onEnabledChange={setEnabled} holdsSession={holdsSession} />;
 };
 
-function pick(testId: string, option: string): void {
-  const combobox = within(screen.getByTestId(testId)).getByRole('combobox');
-  fireEvent.mouseDown(combobox);
-  fireEvent.click(combobox);
-  fireEvent.click(screen.getByText(option, { selector: '.ant-select-item-option-content' }));
-}
-
 describe('the Settings card', () => {
-  it('a workflow run by hand shows Runs alone, with both switches', () => {
-    render(<SettingsHarness initial={MANUAL} />);
+  it('holds both switches and nothing of when the workflow runs', () => {
+    render(<SettingsHarness />);
 
     const card = screen.getByTestId('wf-panel-policy');
     expect(within(card).getByRole('heading', { name: 'Settings' })).toBeTruthy();
-    expect(screen.getByTestId('wf-settings-runs').textContent).toContain('Manual only');
-    expect(screen.queryByTestId('wf-settings-schedule')).toBeNull();
+    expect(within(card).queryByRole('combobox')).toBeNull();
     expect(within(card).getByRole('switch', { name: 'Workflow enabled' }).getAttribute('aria-checked')).toBe('true');
     expect(within(card).getByRole('switch', { name: 'Run independent steps in parallel' })).toHaveProperty(
       'disabled',
@@ -205,49 +179,19 @@ describe('the Settings card', () => {
     expect(screen.queryByTestId('wf-form-session-verdict')).toBeNull();
   });
 
-  it('On a schedule starts at a fixed interval of five minutes and offers the three kinds', () => {
-    const onRefresh = vi.fn();
-    render(<SettingsHarness initial={MANUAL} onRefresh={onRefresh} />);
+  it('the Enabled switch says the workflow’s state in a word', () => {
+    render(<SettingsHarness />);
+    const card = screen.getByTestId('wf-panel-policy');
+    expect(card.textContent).toContain('Enabled');
 
-    pick('wf-settings-runs', 'On a schedule');
+    fireEvent.click(within(card).getByRole('switch', { name: 'Workflow enabled' }));
 
-    expect(onRefresh).toHaveBeenLastCalledWith({ kind: 'interval', seconds: 300 });
-    expect(screen.getByTestId('wf-settings-schedule').textContent).toContain('Fixed interval');
-    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Fixed interval' }).value).toBe('5 min');
-
-    pick('wf-settings-schedule', 'Expires in N seconds (relative)');
-
-    expect(onRefresh).toHaveBeenLastCalledWith({
-      kind: 'expires-in',
-      stepId: 'login',
-      captureName: 'expires',
-      leadSeconds: 30,
-    });
-    expect(screen.getByTestId('wf-settings-capture').textContent).toContain('login · expires');
-    expect(screen.getByTestId('wf-panel-policy').textContent).toContain('The workflow runs `lead` seconds before');
+    expect(card.textContent).toContain('Disabled');
   });
 
-  it('Manual only takes a scheduled workflow back to a run by hand', () => {
-    const onRefresh = vi.fn();
-    render(
-      <SettingsHarness
-        initial={{ kind: 'expires-at', stepId: 'login', captureName: 'expires', leadSeconds: 30 }}
-        onRefresh={onRefresh}
-      />,
-    );
+  it('a workflow that holds a session step says what it gives at the card’s foot', () => {
+    render(<SettingsHarness holdsSession />);
 
-    expect(screen.getByTestId('wf-settings-runs').textContent).toContain('On a schedule');
-    pick('wf-settings-runs', 'Manual only');
-
-    expect(onRefresh).toHaveBeenLastCalledWith({ kind: 'manual' });
-    expect(screen.queryByTestId('wf-settings-schedule')).toBeNull();
-  });
-
-  it('a workflow that holds a session step has Runs fixed, says why at its head, and what it gives at its foot', () => {
-    render(<SettingsHarness initial={MANUAL} holdsSession />);
-
-    expect(within(screen.getByTestId('wf-settings-runs')).getByRole('combobox')).toHaveProperty('disabled', true);
-    expect(screen.getByRole('button', { name: 'About Runs' })).toBeTruthy();
     expect(screen.getByTestId('wf-form-session-verdict').textContent).toBe(
       'A workflow with session steps gives a verdict; its captures are not exposed as live variables.',
     );

@@ -3,8 +3,9 @@
  * is selected (the workflows redesign, Workflow panel): the workflow as
  * a whole, one scrolling page of cards: its last run, what needs a look,
  * its steps in run order, its captures, how each environment stands, its
- * settings, and last its description. The workflow's name is its tab's
- * header's to say (the workflow runs plan, Decisions log, S39).
+ * settings, and last its description. The workflow's name and when it
+ * runs are its tab's header's to say (the workflow runs plan, Decisions
+ * log, S39 and S42).
  *
  * A saved workflow where it runs has a second page, History, the runs
  * this page saw: the panel's head is then its row of two tabs, and a
@@ -21,7 +22,6 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
 import { ConfigProvider } from 'antd';
 import type React from 'react';
-import { useEffect, useRef } from 'react';
 import { captureUsesOf } from './capture-uses';
 import DescriptionCard from './DescriptionCard';
 import { addPickedStep } from './graph-edit';
@@ -79,9 +79,6 @@ interface Props {
   runs?: LiveWorkflowRunSnapshot[];
   /** How many live variables read the workflow. */
   boundCount?: number;
-  /** The header's schedule word was pressed: bring the workflow's settings into view. */
-  revealSettings?: boolean;
-  onSettingsRevealed?: () => void;
 }
 
 const WorkflowOverviewPanel: React.FC<Props> = ({
@@ -100,33 +97,14 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
   cacheRun,
   runs,
   boundCount = 0,
-  revealSettings = false,
-  onSettingsRevealed,
 }) => {
   const t = useT();
   const { fontSize, theme: sizes } = usePanelSizes();
   const stepRequests = useStepRequests();
   const now = useWaitClock(run?.record ?? null);
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const settingsRef = useRef<HTMLElement>(null);
 
   const hasHistory = workflow !== undefined;
   const page: WorkflowPanelTab = hasHistory ? tab : 'overview';
-
-  useEffect(() => {
-    if (!revealSettings) return;
-    // The settings are a card of the Overview: go there first.
-    if (page !== 'overview') {
-      onTabChange('overview');
-      return;
-    }
-    const scroller = scrollerRef.current;
-    const settings = settingsRef.current;
-    if (scroller && settings) {
-      scroller.scrollTop += settings.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    }
-    onSettingsRevealed?.();
-  }, [revealSettings, page, onTabChange, onSettingsRevealed]);
 
   const markSources: StepMarkSources = { run, cacheRun, now };
   const steps: OverviewStepFacts[] = draft.steps.map((step) => {
@@ -213,7 +191,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
             </div>
           </div>
         )}
-        <div ref={scrollerRef} className="oh-persistent-scroll" style={{ flex: 1, minHeight: 0 }}>
+        <div className="oh-persistent-scroll" style={{ flex: 1, minHeight: 0 }}>
           <ConfigProvider componentDisabled={readOnly}>
             {page === 'history' ? (
               <div className="oh-wf-panel-body">
@@ -252,12 +230,8 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                   />
                 )}
                 <WorkflowSettingsCard
-                  ref={settingsRef}
-                  refresh={draft.refresh}
-                  onRefreshChange={(refresh) => setDraft({ ...draft, refresh })}
                   enabled={draft.enabled}
                   onEnabledChange={(enabled) => setDraft({ ...draft, enabled })}
-                  availableCaptures={model.availableCaptures}
                   holdsSession={model.holdsSession}
                 />
                 <DescriptionCard

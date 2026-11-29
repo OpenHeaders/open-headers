@@ -128,8 +128,6 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.interval': '고정 간격',
   'workbench.editors.live.refreshPolicy.expiresIn': 'N초 후 만료 (상대)',
   'workbench.editors.live.refreshPolicy.expiresAt': 'epoch ms 시점에 만료 (절대)',
-  'workbench.editors.live.refreshPolicy.scheduled': '일정에 따라',
-  'workbench.editors.live.refreshPolicy.schedule': '일정',
   'workbench.editors.live.refreshPolicy.every': '간격',
   'workbench.editors.live.refreshPolicy.lead': '선행(초)',
   'workbench.editors.live.refreshPolicy.selectCapture': '캡처 선택',
@@ -308,7 +306,7 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': '환경',
   'workbench.editors.live.overview.environmentsDescription': '각 환경의 마지막 실행이며, 활성 환경이 맨 위에 있습니다.',
   'workbench.editors.live.overview.settingsTitle': '설정',
-  'workbench.editors.live.overview.settingsDescription': '이 워크플로가 실행되는 시점입니다.',
+  'workbench.editors.live.overview.settingsDescription': '이 워크플로가 활성인지 여부입니다.',
   'workbench.editors.live.history.title': '실행',
   'workbench.editors.live.history.description':
     '이 세션의 최근 실행 20개를 최신순으로 표시합니다. 실행을 누르면 그래프에 표시됩니다.',

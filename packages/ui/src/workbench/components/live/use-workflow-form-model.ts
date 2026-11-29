@@ -7,7 +7,6 @@
 
 import { hasCapability } from '@openheaders/core/capabilities';
 import {
-  callStepsOf,
   type DraftKnownStep,
   type DraftWorkflow,
   isKnownStep,
@@ -108,14 +107,6 @@ export function useWorkflowFormModel(draft: DraftWorkflow, setDraft: (next: Draf
     }
     return map;
   }, [draft.steps]);
-
-  const availableCaptures = useMemo(
-    () =>
-      callStepsOf(draft).flatMap((s) =>
-        s.captures.map((c) => ({ stepId: s.id, captureName: c.name, label: `${s.id}.${c.name}` })),
-      ),
-    [draft],
-  );
 
   // Requests with their structured `Collection > Folder[...]` trail: the
   // step's picker builds a rich option label from the segments.
@@ -254,7 +245,6 @@ export function useWorkflowFormModel(draft: DraftWorkflow, setDraft: (next: Draf
     workflowLevelErrors,
     dependencyRows,
     capturesByStepId,
-    availableCaptures,
     availableRequests,
     sessionRequests,
     stepChoices,

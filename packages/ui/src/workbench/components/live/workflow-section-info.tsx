@@ -132,7 +132,7 @@ const LIT: Record<WorkflowSection, readonly TokenId[]> = {
   steps: ['call', 'listen', 'send', 'wait'],
   workflowCaptures: ['captures', 'reads'],
   environments: ['env'],
-  settings: ['manual'],
+  settings: ['run'],
   runs: ['run'],
 };
 

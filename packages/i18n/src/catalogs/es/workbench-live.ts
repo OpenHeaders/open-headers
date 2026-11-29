@@ -130,8 +130,6 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.interval': 'Intervalo fijo',
   'workbench.editors.live.refreshPolicy.expiresIn': 'Caduca en N segundos (relativo)',
   'workbench.editors.live.refreshPolicy.expiresAt': 'Caduca en epoch ms (absoluto)',
-  'workbench.editors.live.refreshPolicy.scheduled': 'Programada',
-  'workbench.editors.live.refreshPolicy.schedule': 'Programación',
   'workbench.editors.live.refreshPolicy.every': 'Cada',
   'workbench.editors.live.refreshPolicy.lead': 'Margen (s)',
   'workbench.editors.live.refreshPolicy.selectCapture': 'Seleccionar la captura',
@@ -335,7 +333,7 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': 'Entornos',
   'workbench.editors.live.overview.environmentsDescription': 'La última ejecución en cada entorno, el activo primero.',
   'workbench.editors.live.overview.settingsTitle': 'Configuración',
-  'workbench.editors.live.overview.settingsDescription': 'Cuándo se ejecuta este workflow.',
+  'workbench.editors.live.overview.settingsDescription': 'Si este workflow está activado.',
   'workbench.editors.live.history.title': 'Ejecuciones',
   'workbench.editors.live.history.description':
     'Las últimas 20 ejecuciones de esta sesión, la más reciente primero. Pulsa una ejecución para mostrarla en el grafo.',

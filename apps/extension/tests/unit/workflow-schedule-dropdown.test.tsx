@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+/**
+ * The schedule in a workflow's header (the workflow runs plan, Decisions
+ * log, S42): when the workflow runs, in a word; under a press the four
+ * kinds of schedule with the one in force checked, and that kind's own
+ * fields under the list.
+ */
+
+import type { DraftWorkflow } from '@openheaders/core/live';
+import type { RefreshPolicy } from '@openheaders/core/types';
+import ScheduleDropdown from '@openheaders/ui/workbench/components/live/ScheduleDropdown';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type React from 'react';
+import { useState } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// The antd dropdown measures itself via rc-resize-observer; jsdom
+// doesn't ship a ResizeObserver.
+beforeAll(() => {
+  class ResizeObserverStub implements ResizeObserver {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  const scope = globalThis as unknown as { ResizeObserver?: typeof ResizeObserver };
+  if (typeof scope.ResizeObserver === 'undefined') {
+    scope.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+  }
+});
+
+afterEach(cleanup);
+
+const MANUAL: RefreshPolicy = { kind: 'manual' };
+
+const CALLS: DraftWorkflow['steps'] = [
+  {
+    uid: 'stplogin',
+    id: 'login',
+    requestUid: 'reqlogin',
+    captures: [
+      {
+        uid: 'capexprs',
+        name: 'expires',
+        extractor: { kind: 'json-path', path: '$.expires_in' },
+        exposed: false,
+        liveName: '',
+      },
+    ],
+  },
+];
+
+const WITH_SESSION: DraftWorkflow['steps'] = [
+  { uid: 'stplistn', id: 'probe', action: 'listen', sessionRequestUid: 'mqttreq1', timeoutMs: 10_000, captures: [] },
+  ...CALLS,
+];
+
+const Harness: React.FC<{
+  initial: RefreshPolicy;
+  steps?: DraftWorkflow['steps'];
+  readOnly?: boolean;
+  onRefresh?: (next: RefreshPolicy) => void;
+}> = ({ initial, steps = CALLS, readOnly, onRefresh }) => {
+  const [refresh, setRefresh] = useState(initial);
+  return (
+    <ScheduleDropdown
+      draft={{ name: 'Token chain', description: '', steps, refresh, enabled: true }}
+      readOnly={readOnly}
+      onChange={(next) => {
+        setRefresh(next);
+        onRefresh?.(next);
+      }}
+    />
+  );
+};
+
+const word = () => screen.getByTestId('wf-header-schedule');
+const kind = (id: RefreshPolicy['kind']) => screen.getByTestId(`wf-schedule-kind-${id}`);
+const checked = () =>
+  (['manual', 'interval', 'expires-in', 'expires-at'] as const).filter(
+    (id) => kind(id).getAttribute('data-checked') === 'true',
+  );
+
+describe('the header’s schedule', () => {
+  it('says a run by hand in a word, and a press lists the four kinds with that one checked and no fields', () => {
+    render(<Harness initial={MANUAL} />);
+
+    expect(word().textContent).toBe('Manual');
+    expect(screen.queryByTestId('wf-schedule-menu')).toBeNull();
+    fireEvent.click(word());
+
+    expect(kind('manual').textContent).toBe('Manual only');
+    expect(kind('interval').textContent).toBe('Fixed interval');
+    expect(kind('expires-in').textContent).toBe('Expires in N seconds (relative)');
+    expect(kind('expires-at').textContent).toBe('Expires at epoch ms (absolute)');
+    expect(checked()).toEqual(['manual']);
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('a fixed interval starts at five minutes, and the list stays open with its length under it', () => {
+    const onRefresh = vi.fn();
+    render(<Harness initial={MANUAL} onRefresh={onRefresh} />);
+    fireEvent.click(word());
+
+    fireEvent.click(kind('interval'));
+
+    expect(onRefresh).toHaveBeenLastCalledWith({ kind: 'interval', seconds: 300 });
+    expect(word().textContent).toBe('Every 5 min');
+    expect(checked()).toEqual(['interval']);
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Fixed interval' }).value).toBe('5 min');
+  });
+
+  it('an expiry reads the workflow’s first capture thirty seconds ahead, and says what the capture must hold', () => {
+    const onRefresh = vi.fn();
+    render(<Harness initial={{ kind: 'interval', seconds: 300 }} onRefresh={onRefresh} />);
+    fireEvent.click(word());
+
+    fireEvent.click(kind('expires-in'));
+
+    expect(onRefresh).toHaveBeenLastCalledWith({
+      kind: 'expires-in',
+      stepId: 'login',
+      captureName: 'expires',
+      leadSeconds: 30,
+    });
+    expect(word().textContent).toBe('Before expiry');
+    expect(screen.getByTestId('wf-settings-capture').textContent).toContain('login.expires');
+    expect(screen.getByTestId('wf-settings-lead')).toHaveProperty('value', '30');
+    expect(screen.getByTestId('wf-schedule-menu').textContent).toContain('The workflow runs `lead` seconds before');
+  });
+
+  it('the kind already in force, pressed again, keeps what was set under it', () => {
+    const onRefresh = vi.fn();
+    render(<Harness initial={{ kind: 'interval', seconds: 900 }} onRefresh={onRefresh} />);
+    fireEvent.click(word());
+
+    fireEvent.click(kind('interval'));
+
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(word().textContent).toBe('Every 15 min');
+  });
+
+  it('Manual only takes a scheduled workflow back to a run by hand', () => {
+    const onRefresh = vi.fn();
+    render(
+      <Harness
+        initial={{ kind: 'expires-at', stepId: 'login', captureName: 'expires', leadSeconds: 30 }}
+        onRefresh={onRefresh}
+      />,
+    );
+    expect(word().textContent).toBe('Before expiry');
+    fireEvent.click(word());
+    expect(checked()).toEqual(['expires-at']);
+
+    fireEvent.click(kind('manual'));
+
+    expect(onRefresh).toHaveBeenLastCalledWith({ kind: 'manual' });
+    expect(word().textContent).toBe('Manual');
+  });
+
+  it('a workflow that holds a session step runs by hand: the word stays, the list is off, an (i) says why', async () => {
+    render(<Harness initial={MANUAL} steps={WITH_SESSION} />);
+
+    expect(word().textContent).toBe('Manual');
+    expect(word()).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'About Runs' }));
+    expect(await screen.findByText('A workflow with session steps runs when you press Run.')).toBeTruthy();
+  });
+
+  it('a session workflow still on a schedule keeps the list open, so it can be set to a run by hand', () => {
+    render(<Harness initial={{ kind: 'interval', seconds: 300 }} steps={WITH_SESSION} />);
+
+    expect(word()).toHaveProperty('disabled', false);
+    expect(screen.queryByRole('button', { name: 'About Runs' })).toBeNull();
+  });
+
+  it('a read-only workflow says its schedule and lists nothing', () => {
+    render(<Harness initial={{ kind: 'interval', seconds: 300 }} readOnly />);
+
+    expect(word().textContent).toBe('Every 5 min');
+    expect(word()).toHaveProperty('disabled', true);
+  });
+});

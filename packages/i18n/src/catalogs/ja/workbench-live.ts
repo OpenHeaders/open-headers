@@ -124,8 +124,6 @@ export const workbenchLive = {
   'workbench.editors.live.refreshPolicy.interval': '固定間隔',
   'workbench.editors.live.refreshPolicy.expiresIn': 'N 秒後に期限切れ（相対）',
   'workbench.editors.live.refreshPolicy.expiresAt': 'epoch ms で期限切れ（絶対）',
-  'workbench.editors.live.refreshPolicy.scheduled': 'スケジュール実行',
-  'workbench.editors.live.refreshPolicy.schedule': 'スケジュール',
   'workbench.editors.live.refreshPolicy.every': '間隔',
   'workbench.editors.live.refreshPolicy.lead': '先行（秒）',
   'workbench.editors.live.refreshPolicy.selectCapture': 'キャプチャを選択',
@@ -304,7 +302,7 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': '環境',
   'workbench.editors.live.overview.environmentsDescription': '各環境での最後の実行です。アクティブな環境が先頭です。',
   'workbench.editors.live.overview.settingsTitle': '設定',
-  'workbench.editors.live.overview.settingsDescription': 'このワークフローを実行するタイミングです。',
+  'workbench.editors.live.overview.settingsDescription': 'このワークフローが有効かどうかです。',
   'workbench.editors.live.history.title': '実行',
   'workbench.editors.live.history.description':
     'このセッションの直近 20 件の実行を新しい順に表示します。実行を押すとグラフに表示されます。',
