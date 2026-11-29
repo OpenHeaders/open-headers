@@ -1,0 +1,231 @@
+// ── Request overview (a request collection's or folder's Overview) ──
+//
+// A head that stays (the description, the search, the kinds, Add
+// request) over ONE scroll box that fits the space it is given — the
+// list. Its rows are all one height (`ROW_PX` in RequestOverview.tsx),
+// so the list mounts the rows in view alone.
+
+.oh-overview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.oh-overview--empty {
+  justify-content: flex-start;
+  padding: 24px;
+}
+
+.oh-overview-head {
+  flex: none;
+  width: 100%;
+  max-width: 968px;
+  margin: 0 auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+.oh-overview-description {
+  margin: 20px 0 0;
+  max-width: 720px;
+  max-height: var(--oh-multiline-cap);
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-width: thin;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ant-color-text-secondary);
+  white-space: pre-wrap;
+}
+
+.oh-overview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0 8px;
+}
+
+.oh-overview-search.ant-input-affix-wrapper {
+  flex: 0 1 280px;
+  min-width: 120px;
+
+  .ant-input-prefix {
+    color: var(--ant-color-text-tertiary);
+  }
+}
+
+.oh-overview-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
+  white-space: nowrap;
+
+  .ant-btn-link {
+    padding: 0 0 0 8px;
+    font-size: 12px;
+  }
+}
+
+.oh-overview-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 8px;
+  border: 0;
+}
+
+.oh-overview-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ant-color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ant-color-fill-tertiary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 1px;
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--ant-color-primary);
+    background: var(--ant-color-primary-bg);
+    color: var(--ant-color-text);
+  }
+
+  // A kind's own word, in the sidebar's face and tint.
+  > span {
+    font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  > i {
+    font-style: normal;
+    font-size: 11px;
+    color: var(--ant-color-text-tertiary);
+  }
+}
+
+.oh-overview-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 24px 24px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.4) transparent;
+  outline: none;
+}
+
+.oh-overview-rows {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.oh-overview-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 5fr) minmax(0, 6fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  height: 32px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--ant-color-split);
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ant-color-fill-tertiary);
+  }
+
+  // The row the arrows stand on.
+  &[aria-selected='true'] {
+    background: var(--oh-row-selected-focused-bg);
+  }
+}
+
+.oh-overview-row--folder .oh-overview-name {
+  font-weight: 500;
+}
+
+.oh-overview-mark {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+
+  .anticon {
+    font-size: 14px;
+    color: var(--ant-color-text-tertiary);
+  }
+}
+
+.oh-overview-name,
+.oh-overview-address {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.oh-overview-address {
+  font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
+}
+
+.oh-overview-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
+  white-space: nowrap;
+
+  .anticon {
+    font-size: 11px;
+    color: var(--ant-color-text-quaternary);
+  }
+}
+
+.oh-overview-none {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--ant-color-text-tertiary);
+
+  > b {
+    display: block;
+    margin-bottom: 2px;
+    font-weight: 500;
+    color: var(--ant-color-text-secondary);
+  }
+}
+
+// A split pane: the name keeps the larger share.
+@container editor (max-width: 700px) {
+  .oh-overview-row {
+    grid-template-columns: 46px minmax(0, 6fr) minmax(0, 5fr) auto;
+    column-gap: 8px;
+  }
+}

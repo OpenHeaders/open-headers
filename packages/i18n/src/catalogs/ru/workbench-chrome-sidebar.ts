@@ -297,13 +297,6 @@ export const workbenchChromeSidebar = {
       many: 'Папка · {count} правил',
       other: 'Папка · {count} правил',
     }),
-  'workbench.overview.cell.folderRequests': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Папка · {count} запрос',
-      few: 'Папка · {count} запроса',
-      many: 'Папка · {count} запросов',
-      other: 'Папка · {count} запросов',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Папка · {count} шаблон',
@@ -335,6 +328,19 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.templateCollectionNotFound': 'Коллекция шаблонов не найдена',
   'workbench.overview.empty.noItems': 'Элементов пока нет',
   'workbench.overview.empty.noRequests': 'Запросов пока нет',
+  'workbench.overview.empty.noMatch': 'Здесь ничего не подходит',
+  'workbench.overview.empty.noMatchHint': 'Сбросьте поиск или фильтр, чтобы увидеть всё.',
+  'workbench.overview.search.placeholder': 'Поиск по имени или адресу',
+  'workbench.overview.filter.all': 'Все',
+  'workbench.overview.filter.kinds': 'Фильтр по типу',
+  'workbench.overview.filter.clear': 'Сбросить',
+  'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
+    `${shown} из ${plural(locale, Number(count), {
+      one: '{count} запроса',
+      few: '{count} запросов',
+      many: '{count} запросов',
+      other: '{count} запросов',
+    })}`,
   'workbench.overview.empty.templatesCollection':
     'В этой коллекции нет шаблонов. Сохраните правило как шаблон, чтобы заполнить коллекцию.',
   'workbench.overview.empty.templatesFolder':

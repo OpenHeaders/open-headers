@@ -286,12 +286,6 @@ export const workbenchChromeSidebar = {
       few: 'Folder · {count} reguli',
       other: 'Folder · {count} de reguli',
     }),
-  'workbench.overview.cell.folderRequests': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Folder · {count} cerere',
-      few: 'Folder · {count} cereri',
-      other: 'Folder · {count} de cereri',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Folder · {count} șablon',
@@ -322,6 +316,18 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.templateCollectionNotFound': 'Colecția de șabloane nu a fost găsită',
   'workbench.overview.empty.noItems': 'Niciun element încă',
   'workbench.overview.empty.noRequests': 'Nicio cerere încă',
+  'workbench.overview.empty.noMatch': 'Nimic nu se potrivește aici',
+  'workbench.overview.empty.noMatchHint': 'Șterge căutarea sau filtrul pentru a vedea tot.',
+  'workbench.overview.search.placeholder': 'Caută după nume sau adresă',
+  'workbench.overview.filter.all': 'Toate',
+  'workbench.overview.filter.kinds': 'Filtrează după tip',
+  'workbench.overview.filter.clear': 'Șterge',
+  'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
+    `${shown} din ${plural(locale, Number(count), {
+      one: '{count} cerere',
+      few: '{count} cereri',
+      other: '{count} de cereri',
+    })}`,
   'workbench.overview.empty.templatesCollection':
     'Niciun șablon în această colecție. Salvați o regulă ca șablon pentru a popula această colecție.',
   'workbench.overview.empty.templatesFolder':

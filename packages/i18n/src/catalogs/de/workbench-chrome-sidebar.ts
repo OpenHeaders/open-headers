@@ -268,11 +268,6 @@ export const workbenchChromeSidebar = {
       one: 'Ordner · {count} Regel',
       other: 'Ordner · {count} Regeln',
     }),
-  'workbench.overview.cell.folderRequests': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Ordner · {count} Anfrage',
-      other: 'Ordner · {count} Anfragen',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Ordner · {count} Vorlage',
@@ -303,6 +298,17 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.templateCollectionNotFound': 'Vorlagen-Sammlung nicht gefunden',
   'workbench.overview.empty.noItems': 'Noch keine Elemente',
   'workbench.overview.empty.noRequests': 'Noch keine Anfragen',
+  'workbench.overview.empty.noMatch': 'Hier passt nichts',
+  'workbench.overview.empty.noMatchHint': 'Suche oder Filter zurücksetzen, um alles zu sehen.',
+  'workbench.overview.search.placeholder': 'Nach Name oder Adresse suchen',
+  'workbench.overview.filter.all': 'Alle',
+  'workbench.overview.filter.kinds': 'Nach Art filtern',
+  'workbench.overview.filter.clear': 'Zurücksetzen',
+  'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
+    `${shown} von ${plural(locale, Number(count), {
+      one: '{count} Anfrage',
+      other: '{count} Anfragen',
+    })}`,
   'workbench.overview.empty.templatesCollection':
     'Keine Vorlagen in dieser Sammlung. Speichere eine Regel als Vorlage, um diese Sammlung zu füllen.',
   'workbench.overview.empty.templatesFolder':

@@ -272,12 +272,6 @@ export const workbenchChromeSidebar = {
       many: 'Dossier · {count} règles',
       other: 'Dossier · {count} règles',
     }),
-  'workbench.overview.cell.folderRequests': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Dossier · {count} requête',
-      many: 'Dossier · {count} requêtes',
-      other: 'Dossier · {count} requêtes',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Dossier · {count} modèle',
@@ -308,6 +302,18 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.templateCollectionNotFound': 'Collection de modèles introuvable',
   'workbench.overview.empty.noItems': 'Aucun élément pour le moment',
   'workbench.overview.empty.noRequests': 'Aucune requête pour le moment',
+  'workbench.overview.empty.noMatch': 'Aucune correspondance ici',
+  'workbench.overview.empty.noMatchHint': 'Effacez la recherche ou le filtre pour tout voir.',
+  'workbench.overview.search.placeholder': 'Rechercher par nom ou adresse',
+  'workbench.overview.filter.all': 'Toutes',
+  'workbench.overview.filter.kinds': 'Filtrer par type',
+  'workbench.overview.filter.clear': 'Effacer',
+  'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
+    `${shown} sur ${plural(locale, Number(count), {
+      one: '{count} requête',
+      many: '{count} requêtes',
+      other: '{count} requêtes',
+    })}`,
   'workbench.overview.empty.templatesCollection':
     'Aucun modèle dans cette collection. Enregistrez une règle comme modèle pour remplir cette collection.',
   'workbench.overview.empty.templatesFolder':

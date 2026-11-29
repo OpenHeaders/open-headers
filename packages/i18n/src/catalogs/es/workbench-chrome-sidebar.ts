@@ -276,12 +276,6 @@ export const workbenchChromeSidebar = {
       many: 'Carpeta · {count} reglas',
       other: 'Carpeta · {count} reglas',
     }),
-  'workbench.overview.cell.folderRequests': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Carpeta · {count} solicitud',
-      many: 'Carpeta · {count} solicitudes',
-      other: 'Carpeta · {count} solicitudes',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Carpeta · {count} plantilla',
@@ -312,6 +306,18 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.templateCollectionNotFound': 'Colección de plantillas no encontrada',
   'workbench.overview.empty.noItems': 'Aún no hay elementos',
   'workbench.overview.empty.noRequests': 'Aún no hay solicitudes',
+  'workbench.overview.empty.noMatch': 'Nada coincide aquí',
+  'workbench.overview.empty.noMatchHint': 'Borra la búsqueda o el filtro para verlo todo.',
+  'workbench.overview.search.placeholder': 'Buscar por nombre o dirección',
+  'workbench.overview.filter.all': 'Todas',
+  'workbench.overview.filter.kinds': 'Filtrar por tipo',
+  'workbench.overview.filter.clear': 'Borrar',
+  'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
+    `${shown} de ${plural(locale, Number(count), {
+      one: '{count} solicitud',
+      many: '{count} solicitudes',
+      other: '{count} solicitudes',
+    })}`,
   'workbench.overview.empty.templatesCollection':
     'No hay plantillas en esta colección. Guarda una regla como plantilla para llenar esta colección.',
   'workbench.overview.empty.templatesFolder':

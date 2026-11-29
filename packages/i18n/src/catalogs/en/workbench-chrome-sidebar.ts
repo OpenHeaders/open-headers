@@ -253,11 +253,6 @@ export const workbenchChromeSidebar = {
       one: 'Folder · {count} rule',
       other: 'Folder · {count} rules',
     }),
-  'workbench.overview.cell.folderRequests': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: 'Folder · {count} request',
-      other: 'Folder · {count} requests',
-    }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Folder · {count} template',
@@ -287,6 +282,17 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.templateCollectionNotFound': 'Template collection not found',
   'workbench.overview.empty.noItems': 'No items yet',
   'workbench.overview.empty.noRequests': 'No requests yet',
+  'workbench.overview.empty.noMatch': 'Nothing here matches',
+  'workbench.overview.empty.noMatchHint': 'Clear the search or the filter to see everything.',
+  'workbench.overview.search.placeholder': 'Search by name or address',
+  'workbench.overview.filter.all': 'All',
+  'workbench.overview.filter.kinds': 'Filter by kind',
+  'workbench.overview.filter.clear': 'Clear',
+  'workbench.overview.filter.shownOf': ({ shown, count }, locale) =>
+    `${shown} of ${plural(locale, Number(count), {
+      one: '{count} request',
+      other: '{count} requests',
+    })}`,
   'workbench.overview.empty.templatesCollection':
     'No templates in this collection. Save a rule as a template to populate this collection.',
   'workbench.overview.empty.templatesFolder':

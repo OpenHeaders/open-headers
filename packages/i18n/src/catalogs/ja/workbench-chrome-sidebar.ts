@@ -240,8 +240,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.stats.pausedTag': '一時停止中',
   'workbench.overview.cell.folderRules': ({ count }, locale) =>
     plural(locale, Number(count), { other: 'フォルダー · {count} 件のルール' }),
-  'workbench.overview.cell.folderRequests': ({ count }, locale) =>
-    plural(locale, Number(count), { other: 'フォルダー · {count} 件のリクエスト' }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), { other: 'フォルダー · {count} 件のテンプレート' }),
   'workbench.overview.status.draft': '下書き',
@@ -268,6 +266,13 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.templateCollectionNotFound': 'テンプレートコレクションが見つかりません',
   'workbench.overview.empty.noItems': 'アイテムはまだありません',
   'workbench.overview.empty.noRequests': 'リクエストはまだありません',
+  'workbench.overview.empty.noMatch': '一致するものはありません',
+  'workbench.overview.empty.noMatchHint': '検索またはフィルターをクリアすると、すべて表示されます。',
+  'workbench.overview.search.placeholder': '名前またはアドレスで検索',
+  'workbench.overview.filter.all': 'すべて',
+  'workbench.overview.filter.kinds': '種類で絞り込む',
+  'workbench.overview.filter.clear': 'クリア',
+  'workbench.overview.filter.shownOf': ({ shown, count }) => `${count} 件中 ${shown} 件のリクエスト`,
   'workbench.overview.empty.templatesCollection':
     'このコレクションにテンプレートはありません。ルールをテンプレートとして保存すると、このコレクションに並びます。',
   'workbench.overview.empty.templatesFolder':

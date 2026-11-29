@@ -237,8 +237,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.stats.pausedTag': '일시 중지됨',
   'workbench.overview.cell.folderRules': ({ count }, locale) =>
     plural(locale, Number(count), { other: '폴더 · 규칙 {count}개' }),
-  'workbench.overview.cell.folderRequests': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '폴더 · 요청 {count}개' }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), { other: '폴더 · 템플릿 {count}개' }),
   'workbench.overview.status.draft': '초안',
@@ -265,6 +263,13 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.templateCollectionNotFound': '템플릿 컬렉션을 찾을 수 없습니다',
   'workbench.overview.empty.noItems': '아직 항목이 없습니다',
   'workbench.overview.empty.noRequests': '아직 요청이 없습니다',
+  'workbench.overview.empty.noMatch': '일치하는 항목이 없습니다',
+  'workbench.overview.empty.noMatchHint': '검색어나 필터를 지우면 전체가 표시됩니다.',
+  'workbench.overview.search.placeholder': '이름 또는 주소로 검색',
+  'workbench.overview.filter.all': '전체',
+  'workbench.overview.filter.kinds': '종류별 필터',
+  'workbench.overview.filter.clear': '지우기',
+  'workbench.overview.filter.shownOf': ({ shown, count }) => `요청 ${count}개 중 ${shown}개`,
   'workbench.overview.empty.templatesCollection':
     '이 컬렉션에 템플릿이 없습니다. 규칙을 템플릿으로 저장하면 이 컬렉션이 채워집니다.',
   'workbench.overview.empty.templatesFolder':

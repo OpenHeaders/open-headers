@@ -70,8 +70,7 @@ import { App, Tabs, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RequestContainerSection } from '../../types';
-import RequestCollectionOverview from '../overviews/RequestCollectionOverview';
-import RequestFolderOverview from '../overviews/RequestFolderOverview';
+import RequestOverview from '../overviews/RequestOverview';
 import VariableTable from '../panels/VariableTable';
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
@@ -516,11 +515,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
   const body = (() => {
     switch (activeSection) {
       case 'overview':
-        return kind === 'collection' ? (
-          <RequestCollectionOverview collectionUid={entityUid} {...overview} />
-        ) : (
-          <RequestFolderOverview folderUid={entityUid} {...overview} />
-        );
+        return <RequestOverview kind={kind} uid={entityUid} {...overview} />;
       case 'authorization':
         return (
           <div

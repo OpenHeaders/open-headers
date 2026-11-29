@@ -149,7 +149,15 @@ let requestsState = {
 };
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
-  useRequests: () => ({ ...requestsState, requests: [], isReady: true }),
+  useRequests: () => ({
+    ...requestsState,
+    requests: [],
+    grpcRequests: [],
+    websocketRequests: [],
+    mqttRequests: [],
+    graphqlRequests: [],
+    isReady: true,
+  }),
 }));
 vi.mock('@openheaders/ui/shared/hooks/readers/useRules', () => ({
   useRules: () => ({ activeWorkspaceId: 'ws00001', localCollections: [], templateCollections: [] }),

@@ -227,8 +227,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.stats.pausedTag': '已暂停',
   'workbench.overview.cell.folderRules': ({ count }, locale) =>
     plural(locale, Number(count), { other: '文件夹 · {count} 条规则' }),
-  'workbench.overview.cell.folderRequests': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '文件夹 · {count} 个请求' }),
   'workbench.overview.cell.folderTemplates': ({ count }, locale) =>
     plural(locale, Number(count), { other: '文件夹 · {count} 个模板' }),
   'workbench.overview.status.draft': '草稿',
@@ -255,6 +253,13 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.templateCollectionNotFound': '未找到模板集合',
   'workbench.overview.empty.noItems': '还没有条目',
   'workbench.overview.empty.noRequests': '还没有请求',
+  'workbench.overview.empty.noMatch': '没有匹配项',
+  'workbench.overview.empty.noMatchHint': '清除搜索或筛选即可查看全部。',
+  'workbench.overview.search.placeholder': '按名称或地址搜索',
+  'workbench.overview.filter.all': '全部',
+  'workbench.overview.filter.kinds': '按类型筛选',
+  'workbench.overview.filter.clear': '清除',
+  'workbench.overview.filter.shownOf': ({ shown, count }) => `${count} 个请求中的 ${shown} 个`,
   'workbench.overview.empty.templatesCollection': '此集合中没有模板。将规则保存为模板即可填充此集合。',
   'workbench.overview.empty.templatesFolder': '还没有模板——在规则编辑器中将规则保存为模板即可填充此文件夹。',
 
