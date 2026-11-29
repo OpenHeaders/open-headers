@@ -1,5 +1,6 @@
 /**
- * Searchable-document model — the unit the search engine scans.
+ * The devtools panel's searchable document — what the shared search
+ * engine (`shared/search`) scans for the Search tool window.
  *
  * Search covers more than network rows (Storage sections, Console
  * messages), and the scan runs in a Worker. Projecting every source to
@@ -13,6 +14,11 @@
  * user activates a match from this document.
  */
 
+import type {
+  SearchDocCore,
+  SearchGroupOf,
+  SearchDocInput as SharedSearchDocInput,
+} from '@openheaders/ui/shared/search';
 import type { DomStorageArea } from '../storage/storage-inspector-host';
 
 export type SearchSourceKind = 'network' | 'storage' | 'console';
@@ -70,12 +76,7 @@ export function sectionHasLineColumn(section: string): boolean {
   return LINE_COLUMN_SECTIONS.has(section);
 }
 
-export interface SearchDocSection {
-  name: string;
-  text: string;
-}
-
-export interface SearchDoc {
+export interface SearchDoc extends SearchDocCore {
   /** Globally unique, source-namespaced (`net:`, `st:`, `console`). */
   docId: string;
   source: SearchSourceKind;
@@ -87,18 +88,30 @@ export interface SearchDoc {
   origin: string;
   /** Wall-clock ms the document's subject started/was captured at. */
   timestamp: number;
-  sections: ReadonlyArray<SearchDocSection>;
 }
 
 /**
- * One document the client keeps in sync with the worker's cache: the
- * projection (`build`) runs only when `version` differs from what the
- * worker already holds (compared with `Object.is` — an unchanged
- * lifecycle reference or an equal snapshot string means "same doc").
+ * One document the client keeps in sync with the worker's cache —
+ * versioned by an unchanged lifecycle reference or an equal snapshot
+ * string.
  */
-export interface SearchDocInput {
-  docId: string;
-  source: SearchSourceKind;
-  version: unknown;
-  build: () => SearchDoc;
+export type SearchDocInput = SharedSearchDocInput<SearchDoc>;
+
+/** A document's matches, under the document's own identity and label. */
+export type SearchGroup = SearchGroupOf<SearchDoc>;
+
+const SOURCE_RANK: Record<SearchSourceKind, number> = { network: 0, storage: 1, console: 2 };
+
+/**
+ * Scan order: network rows first (by capture time), then storage, then
+ * console — result groups stream in the order the panel lists its
+ * tools.
+ */
+export function compareSearchDocs(a: SearchDoc, b: SearchDoc): number {
+  return SOURCE_RANK[a.source] - SOURCE_RANK[b.source] || a.timestamp - b.timestamp;
+}
+
+/** What a progress report calls a document: `#42` for a network row, the filename otherwise. */
+export function searchDocLabel(doc: SearchDoc): string {
+  return doc.displayId != null ? `#${doc.displayId}` : doc.filename;
 }

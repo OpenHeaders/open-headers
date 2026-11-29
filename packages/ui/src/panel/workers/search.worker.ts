@@ -1,20 +1,22 @@
 /// <reference lib="webworker" />
 /**
- * Search Worker entry — a thin adapter that wires the browser's Worker
- * globals (`self.postMessage`, `self.addEventListener('message')`) to
- * the pure `SearchHandler` core. All search logic lives in
- * `search-worker-handler.ts` so it can be unit-tested off-thread.
+ * The panel's search Worker entry — a thin adapter that wires the
+ * browser's Worker globals (`self.postMessage`,
+ * `self.addEventListener('message')`) to the shared `SearchHandler`
+ * core, scanning the panel's documents in the panel's order. All search
+ * logic lives in `shared/search` so it can be unit-tested off-thread.
  */
 
-import { createSearchHandler } from '../data/search/search-worker-handler';
-import type { MainToWorker } from '../data/search/search-worker-protocol';
+import { createSearchHandler, type MainToWorker } from '@openheaders/ui/shared/search';
+import { compareSearchDocs, type SearchDoc, searchDocLabel } from '../data/search/search-doc';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 
-const handler = createSearchHandler({
-  post: (msg) => ctx.postMessage(msg),
-});
+const handler = createSearchHandler<SearchDoc>(
+  { post: (msg) => ctx.postMessage(msg) },
+  { compare: compareSearchDocs, label: searchDocLabel },
+);
 
-ctx.addEventListener('message', (e: MessageEvent<MainToWorker>) => {
+ctx.addEventListener('message', (e: MessageEvent<MainToWorker<SearchDoc>>) => {
   handler.handle(e.data);
 });

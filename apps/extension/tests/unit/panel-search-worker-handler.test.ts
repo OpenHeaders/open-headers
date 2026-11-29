@@ -1,8 +1,14 @@
 import type { SearchDoc } from '@openheaders/ui/panel/data/search/search-doc';
-import { createSearchHandler } from '@openheaders/ui/panel/data/search/search-worker-handler';
-import type { MainToWorker, WorkerToMain } from '@openheaders/ui/panel/data/search/search-worker-protocol';
 import { DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
+import {
+  createSearchHandler,
+  type MainToWorker as SharedMainToWorker,
+  type WorkerToMain as SharedWorkerToMain,
+} from '@openheaders/ui/shared/search';
 import { describe, expect, it } from 'vitest';
+
+type MainToWorker = SharedMainToWorker<SearchDoc>;
+type WorkerToMain = SharedWorkerToMain<SearchDoc>;
 
 function doc(id: string, responseBody: string, displayId = 1): SearchDoc {
   const url = `https://api.openheaders.io/${id}`;
@@ -36,7 +42,7 @@ function storageDoc(id: string, text: string): SearchDoc {
 
 function collect() {
   const posted: WorkerToMain[] = [];
-  const handler = createSearchHandler({ post: (msg) => posted.push(msg) });
+  const handler = createSearchHandler<SearchDoc>({ post: (msg) => posted.push(msg) });
   return { posted, handler };
 }
 

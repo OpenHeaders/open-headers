@@ -1,6 +1,7 @@
 import { buildResultView, trimLineForViewport } from '@openheaders/ui/panel/data/search/search-display';
-import type { SearchGroup, SearchMatch } from '@openheaders/ui/panel/data/search/search-engine';
+import type { SearchGroup } from '@openheaders/ui/panel/data/search/search-doc';
 import { DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
+import type { SearchMatch } from '@openheaders/ui/shared/search';
 import { describe, expect, it } from 'vitest';
 
 function match(

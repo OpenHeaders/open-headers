@@ -1,12 +1,15 @@
 /**
  * The request overview's list as data: the container's own level, every
  * request inside it at any depth with the folders it lives in, the
- * kinds they are of, and what a search and a set of kinds leave.
+ * kinds they are of, what a search and a set of kinds leave, and where
+ * the requests found by what they hold stand.
  */
 
 import type { TreeNode } from '@openheaders/core/types';
+import type { SearchFirstHit } from '@openheaders/ui/shared/search';
 import {
   buildOverviewModel,
+  contentMatches,
   matchingRequests,
 } from '@openheaders/ui/workbench/components/overviews/request-overview-model';
 import { describe, expect, it } from 'vitest';
@@ -149,5 +152,36 @@ describe('matchingRequests', () => {
   it('holds a search and a kind together', () => {
     expect(names('account', ['http:GET'])).toEqual(['List accounts']);
     expect(names('nothing-is-named-this')).toEqual([]);
+  });
+});
+
+describe('contentMatches', () => {
+  const hit = (docId: string): SearchFirstHit => ({
+    docId,
+    section: 'body',
+    text: '"owner": "account"',
+    at: 10,
+    length: 7,
+    cut: false,
+  });
+  // Arrived out of the tree's order, and one for a request the name already answers for.
+  const hits = new Map(['reqping1', 'reqrfnd1', 'reqlist1', 'grpwatch'].map((uid) => [uid, hit(uid)]));
+  const names = (query: string, kinds: string[] = []) =>
+    contentMatches(model.requests, query, new Set(kinds), hits).map((row) =>
+      row.kind === 'hit' ? `${row.request.name} · ${row.hit.section}` : row.kind,
+    );
+
+  it('places the requests found by what they hold in the tree’s order, each with where', () => {
+    expect(names('account')).toEqual(['Refund a charge · body', 'Watch ledger · body', 'Health check · body']);
+  });
+
+  it('leaves out a request its name or its address already answers for', () => {
+    expect(matchingRequests(model.requests, 'account', new Set()).map((request) => request.uid)).toContain('reqlist1');
+    expect(names('account')).not.toContain('List accounts · body');
+  });
+
+  it('holds the kinds asked for, and is empty while nothing was found', () => {
+    expect(names('account', ['grpc'])).toEqual(['Watch ledger · body']);
+    expect(contentMatches(model.requests, 'account', new Set(), new Map())).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 /**
- * Transport abstraction between the search client (main thread) and
- * the `SearchHandler` (worker thread in production, same thread in
+ * Transport abstraction between a search client (UI thread) and the
+ * `SearchHandler` (worker thread in production, same thread in
  * tests / no-Worker environments).
  *
  * The abstraction exists for two reasons:
@@ -14,17 +14,18 @@
  *      (hostile CSP, unusual extension context), `createDefaultTransport`
  *      falls back to inline execution. Search is slower but still works.
  *
- * In production (panel running under Chrome MV3), `createWorkerTransport`
- * is what runs — search executes entirely off the main thread, matching
- * Chrome DevTools' own architecture for Network-panel search.
+ * A surface brings its own worker: `spawn` is where it writes
+ * `new Worker(new URL('…worker.ts', import.meta.url), …)`, the form its
+ * bundler turns into a worker chunk.
  */
 
-import { createSearchHandler } from './search-worker-handler';
+import type { SearchDocCore } from './search-doc';
+import { createSearchHandler, type SearchHandlerOptions } from './search-worker-handler';
 import type { MainToWorker, WorkerToMain } from './search-worker-protocol';
 
-export interface SearchTransport {
-  send(msg: MainToWorker): void;
-  onMessage(listener: (msg: WorkerToMain) => void): () => void;
+export interface SearchTransport<D extends SearchDocCore = SearchDocCore> {
+  send(msg: MainToWorker<D>): void;
+  onMessage(listener: (msg: WorkerToMain<D>) => void): () => void;
   /**
    * Subscribe to transport-level fatal errors (worker crash,
    * structured-clone failure). When this fires, the transport is
@@ -35,25 +36,21 @@ export interface SearchTransport {
   terminate?(): void;
 }
 
-/** Real Worker transport — spawns a dedicated worker, relays messages.
- *
- * Uses a module worker. Minimum-version floors (Chrome 80+, Firefox 115+,
- * Safari 15+, Edge 80+) all support `type: 'module'`.
+/** Real Worker transport — relays messages to the worker `spawn` starts.
  *
  * Listens for `error` (uncaught exception in the worker) and
  * `messageerror` (structured-clone failure on either side) so callers
  * can be notified when the worker dies. Without this, a crash would
  * leave in-flight searches hanging forever. */
-export function createWorkerTransport(): SearchTransport {
-  const worker = new Worker(new URL('../../workers/search.worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'openheaders-search',
-  });
-  const listeners = new Set<(msg: WorkerToMain) => void>();
+export function createWorkerTransport<D extends SearchDocCore = SearchDocCore>(
+  spawn: () => Worker,
+): SearchTransport<D> {
+  const worker = spawn();
+  const listeners = new Set<(msg: WorkerToMain<D>) => void>();
   const errorListeners = new Set<(err: Error) => void>();
   let dead = false;
 
-  worker.addEventListener('message', (e: MessageEvent<WorkerToMain>) => {
+  worker.addEventListener('message', (e: MessageEvent<WorkerToMain<D>>) => {
     for (const fn of listeners) fn(e.data);
   });
 
@@ -102,18 +99,23 @@ export function createWorkerTransport(): SearchTransport {
  * dispatched via `queueMicrotask` so ordering matches a real Worker
  * (post is always async relative to the caller's sync code).
  */
-export function createInlineTransport(): SearchTransport {
-  const listeners = new Set<(msg: WorkerToMain) => void>();
+export function createInlineTransport<D extends SearchDocCore = SearchDocCore>(
+  options?: SearchHandlerOptions<D>,
+): SearchTransport<D> {
+  const listeners = new Set<(msg: WorkerToMain<D>) => void>();
   // `onError` is a no-op for inline: handler errors throw synchronously
   // in the same realm and surface via the normal JS error path; there
   // is no "worker crashed" state for an in-process function call.
-  const handler = createSearchHandler({
-    post: (msg) => {
-      queueMicrotask(() => {
-        for (const fn of listeners) fn(msg);
-      });
+  const handler = createSearchHandler<D>(
+    {
+      post: (msg) => {
+        queueMicrotask(() => {
+          for (const fn of listeners) fn(msg);
+        });
+      },
     },
-  });
+    options,
+  );
   return {
     send: (msg) => {
       queueMicrotask(() => handler.handle(msg));
@@ -134,13 +136,17 @@ export function createInlineTransport(): SearchTransport {
 
 /**
  * Pick the best available transport. Prefers a real Worker; falls back
- * to inline execution if Worker isn't defined or construction throws.
+ * to inline execution — under the same `options` the surface's worker
+ * entry gives its handler — if Worker isn't defined or `spawn` throws.
  */
-export function createDefaultTransport(): SearchTransport {
-  if (typeof Worker === 'undefined') return createInlineTransport();
+export function createDefaultTransport<D extends SearchDocCore = SearchDocCore>(
+  spawn: () => Worker,
+  options?: SearchHandlerOptions<D>,
+): SearchTransport<D> {
+  if (typeof Worker === 'undefined') return createInlineTransport(options);
   try {
-    return createWorkerTransport();
+    return createWorkerTransport(spawn);
   } catch {
-    return createInlineTransport();
+    return createInlineTransport(options);
   }
 }

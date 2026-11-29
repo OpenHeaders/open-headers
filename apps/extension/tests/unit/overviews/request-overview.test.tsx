@@ -9,13 +9,16 @@
  *     which folder it lives in; a kind narrows the same way; Clear
  *     brings the level back;
  *   - the arrows walk the rows from the search field and Enter opens
- *     the one they stand on.
+ *     the one they stand on;
+ *   - the search reads what a request holds too: those rows stand after
+ *     the name hits and say where they matched, an authorization by its
+ *     type alone; "nothing matches" is said once the content was read.
  */
 
 import type { CollectionTree, GrpcRequest, Request } from '@openheaders/core/types';
 import { RequestsContext, type RequestsContextValue } from '@openheaders/ui/context';
 import RequestOverview from '@openheaders/ui/workbench/components/overviews/RequestOverview';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 window.matchMedia = ((query: string) => ({
@@ -176,14 +179,14 @@ function makeRequestsValue(overrides: Partial<RequestsContextValue> = {}): Reque
   };
 }
 
-function renderOverview(kind: 'collection' | 'folder', uid: string) {
+function renderOverview(kind: 'collection' | 'folder', uid: string, overrides: Partial<RequestsContextValue> = {}) {
   const opened = {
     onSelectRequest: vi.fn(),
     onSelectGrpcRequest: vi.fn(),
     onOpenFolderOverview: vi.fn(),
   };
   render(
-    <RequestsContext.Provider value={makeRequestsValue()}>
+    <RequestsContext.Provider value={makeRequestsValue(overrides)}>
       <RequestOverview
         kind={kind}
         uid={uid}
@@ -265,12 +268,122 @@ describe('RequestOverview — a collection', () => {
     expect(count()).toBe('4 requests · 1 folder');
   });
 
-  it('says so when nothing matches', () => {
+  it('says so when nothing matches — once what the requests hold was read too', async () => {
     renderOverview('collection', 'col00001');
     fireEvent.change(search(), { target: { value: 'no-request-is-named-this' } });
     expect(within(screen.getByTestId('oh-overview-list')).queryAllByRole('option')).toHaveLength(0);
-    expect(screen.getByText('Nothing here matches')).toBeTruthy();
+    expect(screen.queryByText('Nothing here matches')).toBeNull();
+    await waitFor(() => expect(screen.getByText('Nothing here matches')).toBeTruthy());
     expect(count()).toContain('0 of 4 requests');
+  });
+
+  it('one letter is answered by names alone: "nothing matches" is said at once', () => {
+    renderOverview('collection', 'col00001');
+    fireEvent.change(search(), { target: { value: 'q' } });
+    expect(screen.getByText('Nothing here matches')).toBeTruthy();
+  });
+
+  it('reads what a request holds: those rows stand after the name hits and say where they matched', async () => {
+    renderOverview('collection', 'col00001', {
+      requests: [
+        {
+          ...httpRequest('req00001', 'Ping', 'GET', 'https://api.openheaders.io/healthz'),
+          headers: [{ uid: 'hdr00001', key: 'X-Shelf-Scope', value: '{{shelfScope}}' }],
+        },
+        {
+          ...httpRequest('req00002', 'Create shelf', 'POST', 'https://api.openheaders.io/v1/shelves'),
+          body: { type: 'json', content: '{\n  "shelf": "poetry"\n}' },
+        },
+      ],
+      grpcRequests: [
+        { ...grpcRequest('grp00001', 'GetBook', 'GetBook'), message: '{ "shelf_id": "{{shelfId}}" }' },
+        grpcRequest('grp00002', 'GetShelf', 'GetShelf'),
+      ],
+    });
+    fireEvent.change(search(), { target: { value: 'shelf' } });
+    // On the keystroke: the names and the addresses.
+    expect(rowNames()).toEqual(['GetShelf', 'Create shelf']);
+
+    await waitFor(() => expect(rowNames()).toEqual(['GetShelf', 'Create shelf', 'Ping', 'GetBook']));
+    expect(count()).toContain('4 of 4 requests');
+    const [, named, ping, book] = within(screen.getByTestId('oh-overview-list')).getAllByRole('option');
+    // A request its name answers for keeps its address, whatever it holds.
+    expect(named.querySelector('.oh-overview-address')?.textContent).toBe('https://api.openheaders.io/v1/shelves');
+    expect(named.querySelector('.oh-overview-hit')).toBeNull();
+
+    expect(ping.querySelector('.oh-overview-address')).toBeNull();
+    expect(ping.querySelector('.oh-overview-hit-field')?.textContent).toBe('Headers');
+    expect(ping.querySelector('.oh-overview-hit-text')?.textContent).toBe('X-Shelf-Scope: {{shelfScope}}');
+    expect(ping.querySelector('.oh-overview-hit-text .rules-sidebar-search-hit')?.textContent).toBe('Shelf');
+    expect(book.querySelector('.oh-overview-hit-field')?.textContent).toBe('Message');
+    expect(book.querySelector('.oh-overview-hit-before')?.textContent).toBe('{ "');
+    expect(book.querySelector('.oh-overview-hit-cut.is-cut')).toBeNull();
+  });
+
+  it('shows a dozen characters before the match and marks a line that began earlier', async () => {
+    renderOverview('collection', 'col00001', {
+      requests: [
+        {
+          ...httpRequest('req00001', 'Ping', 'GET', 'https://api.openheaders.io/healthz'),
+          postResponseScript: "oh.variables.set('lastLedgerEntry', oh.response.json().id);",
+        },
+        {
+          ...httpRequest('req00002', 'Create shelf', 'POST', 'https://api.openheaders.io/v1/shelves'),
+          headers: [{ uid: 'hdr00002', key: 'Ledger-Scope', value: 'all' }],
+        },
+      ],
+    });
+    fireEvent.change(search(), { target: { value: 'ledger' } });
+    await waitFor(() => expect(rowNames()).toEqual(['Create shelf', 'Ping']));
+    const [shelf, ping] = within(screen.getByTestId('oh-overview-list')).getAllByRole('option');
+    // The match opens its line: nothing before it, nothing to mark.
+    expect(shelf.querySelector('.oh-overview-hit-before')).toBeNull();
+    expect(shelf.querySelector('.oh-overview-hit-cut')).toBeNull();
+    expect(ping.querySelector('.oh-overview-hit-before')?.textContent).toBe("es.set('last");
+    expect(ping.querySelector('.oh-overview-hit-cut.is-cut')).not.toBeNull();
+    expect(ping.querySelector('.oh-overview-hit-text')?.textContent).toBe(
+      "es.set('lastLedgerEntry', oh.response.json().id);",
+    );
+  });
+
+  it('a hit in an authorization names its type and never prints what it holds; a press opens the request', async () => {
+    const opened = renderOverview('collection', 'col00001', {
+      requests: [
+        {
+          ...httpRequest('req00001', 'Ping', 'GET', 'https://api.openheaders.io/healthz'),
+          auth: { type: 'bearer', token: 'live-token-0451' },
+        },
+        httpRequest('req00002', 'Create shelf', 'POST', 'https://api.openheaders.io/v1/shelves'),
+      ],
+    });
+    fireEvent.change(search(), { target: { value: 'token-0451' } });
+    await waitFor(() => expect(rowNames()).toEqual(['Ping']));
+    const [ping] = within(screen.getByTestId('oh-overview-list')).getAllByRole('option');
+    expect(ping.querySelector('.oh-overview-hit')?.textContent).toBe('AuthorizationBearer Token');
+    expect(ping.textContent).not.toContain('0451');
+
+    fireEvent.click(ping);
+    expect(opened.onSelectRequest).toHaveBeenCalledWith('req00001', 'Ping', 'GET');
+  });
+
+  it('a kind narrows the content hits with the name hits', async () => {
+    renderOverview('collection', 'col00001', {
+      requests: [
+        {
+          ...httpRequest('req00001', 'Ping', 'GET', 'https://api.openheaders.io/healthz'),
+          postResponseScript: "oh.test('the book is back', () => {});",
+        },
+        httpRequest('req00002', 'Create shelf', 'POST', 'https://api.openheaders.io/v1/shelves'),
+      ],
+    });
+    fireEvent.change(search(), { target: { value: 'book' } });
+    await waitFor(() => expect(rowNames()).toEqual(['GetBook', 'Ping']));
+    fireEvent.click(screen.getByTestId('oh-overview-kind-http:GET'));
+    await waitFor(() => expect(rowNames()).toEqual(['Ping']));
+    expect(
+      within(screen.getByTestId('oh-overview-list')).getByRole('option').querySelector('.oh-overview-hit-field')
+        ?.textContent,
+    ).toBe('Scripts');
   });
 
   it('the arrows walk the rows from the search field, Enter opens the one they stand on, Esc empties the search', () => {

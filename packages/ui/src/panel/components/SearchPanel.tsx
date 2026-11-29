@@ -3,8 +3,12 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildResultView, type DisplayRow, trimLineForViewport } from '../data/search/search-display';
-import type { SearchSourceKind, SearchTarget } from '../data/search/search-doc';
-import { type SearchGroup, sectionHasLineColumn } from '../data/search/search-engine';
+import {
+  type SearchGroup,
+  type SearchSourceKind,
+  type SearchTarget,
+  sectionHasLineColumn,
+} from '../data/search/search-doc';
 import type { SearchSession } from '../data/search/use-search-session';
 import type { TextMatchConfig } from '../data/text-match';
 import { FilterInput } from './FilterInput';

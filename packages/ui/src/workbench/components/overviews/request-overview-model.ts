@@ -7,9 +7,14 @@
  * tree or of a request's address. A request's name and address are
  * lower-cased here, so a keystroke in the search costs one `includes`
  * a request and no allocation.
+ *
+ * What a request HOLDS is not in the model: the search reads it off the
+ * UI thread (`use-content-search`) and the list places what comes back
+ * ({@link contentMatches}).
  */
 
 import type { HttpMethod, TreeNode } from '@openheaders/core/types';
+import type { SearchFirstHit } from '@openheaders/ui/shared/search';
 
 export type OverviewRequestType = 'request' | 'grpc-request' | 'websocket-request' | 'mqtt-request' | 'graphql-request';
 
@@ -43,7 +48,11 @@ export interface OverviewFolder {
   requestCount: number;
 }
 
-export type OverviewRow = { kind: 'folder'; folder: OverviewFolder } | { kind: 'request'; request: OverviewRequest };
+export type OverviewRow =
+  | { kind: 'folder'; folder: OverviewFolder }
+  | { kind: 'request'; request: OverviewRequest }
+  /** A request the search found by what it holds, with where. */
+  | { kind: 'hit'; request: OverviewRequest; hit: SearchFirstHit };
 
 export interface OverviewMarkCount extends OverviewMark {
   count: number;
@@ -190,6 +199,31 @@ export function matchingRequests(
     if (markKeys.size > 0 && !markKeys.has(request.mark.key)) continue;
     if (needle !== '' && !request.haystack.includes(needle)) continue;
     out.push(request);
+  }
+  return out;
+}
+
+/**
+ * The requests a search found by what they hold alone, in the tree's
+ * order — the rows that stand after {@link matchingRequests}'. A
+ * request its name or its address already answers for is not among
+ * them: it keeps its address.
+ */
+export function contentMatches(
+  requests: readonly OverviewRequest[],
+  query: string,
+  markKeys: ReadonlySet<string>,
+  hits: ReadonlyMap<string, SearchFirstHit>,
+): OverviewRow[] {
+  const out: OverviewRow[] = [];
+  if (hits.size === 0) return out;
+  const needle = query.trim().toLowerCase();
+  for (const request of requests) {
+    const hit = hits.get(request.uid);
+    if (hit === undefined) continue;
+    if (markKeys.size > 0 && !markKeys.has(request.mark.key)) continue;
+    if (request.haystack.includes(needle)) continue;
+    out.push({ kind: 'hit', request, hit });
   }
   return out;
 }

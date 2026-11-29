@@ -8,6 +8,13 @@
  * and its address. A search or a kind filter reaches every request
  * inside at any depth, and a row says which folder it lives in.
  *
+ * The search answers twice. A name or an address answers on the
+ * keystroke, from the model. What a request HOLDS is read off the UI
+ * thread (`use-content-search`) and its hits stand after the name
+ * hits, each saying where it matched in its second column — the
+ * editor tab, then the line, with the match in view at any width. A
+ * row already shown never moves for a hit that arrives.
+ *
  * The head (the description, the search, the kinds, Add request) stays;
  * only the list scrolls, and it mounts the rows in view alone — the
  * parts every Overview list shares (`overview-parts`), so a collection
@@ -23,6 +30,7 @@ import { FolderOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import type { HttpMethod } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
+import type { SearchDocInput, SearchFirstHit } from '@openheaders/ui/shared/search';
 import { findFolderByUid } from '@openheaders/ui/shared/variables';
 import { Button, Dropdown } from 'antd';
 import type React from 'react';
@@ -40,11 +48,21 @@ import {
 } from './overview-parts';
 import {
   buildOverviewModel,
+  contentMatches,
   type OverviewMark,
+  type OverviewRequestType,
   type OverviewRow,
   markVerb,
   matchingRequests,
 } from './request-overview-model';
+import {
+  REQUEST_SEARCH_SOURCE,
+  type RequestSearchDoc,
+  requestDocInputs,
+  requestSearchSection,
+} from './request-search-docs';
+import { searchAuthLabelKey, searchTabLabelKey } from './request-search-labels';
+import { useContentSearch } from './use-content-search';
 
 type CreateContext = { collectionId: string; folderPath?: string };
 
@@ -87,6 +105,58 @@ const Mark: React.FC<{ mark: OverviewMark }> = ({ mark }) => (
     {mark.label}
   </span>
 );
+
+interface HitProps {
+  hit: SearchFirstHit;
+  type: OverviewRequestType;
+  query: string;
+}
+
+/** How much of its line a hit shows before the match: enough to place it, little enough to leave the match the room. */
+const HIT_LEAD_CHARS = 12;
+
+/**
+ * Where a request's content says the query: the editor tab, then the
+ * line — a few characters before the match, the match, what follows.
+ * What follows gives way first (the stylesheet's), and a split pane
+ * drops the lead altogether, so the match is in view at any width; an
+ * ellipsis stands wherever the line began before what is shown. An
+ * authorization is named by its type; its value is never printed in a
+ * list.
+ */
+const Hit: React.FC<HitProps> = ({ hit, type, query }) => {
+  const t = useT();
+  const { tab, authType } = requestSearchSection(hit.section);
+  const tabKey = searchTabLabelKey(type, tab);
+  const field = tabKey === null ? null : <span className="oh-overview-hit-field">{t(tabKey)}</span>;
+  if (authType !== null) {
+    const authKey = searchAuthLabelKey(authType);
+    return (
+      <span className="oh-overview-hit">
+        {field}
+        <span className="oh-overview-hit-name">{authKey === null ? '' : t(authKey)}</span>
+      </span>
+    );
+  }
+  const before = hit.cut ? hit.text.slice(0, hit.at) : hit.text.slice(0, hit.at).trimStart();
+  const elided = hit.cut || before.length > HIT_LEAD_CHARS;
+  const end = hit.at + hit.length;
+  return (
+    <span className="oh-overview-hit">
+      {field}
+      <span className="oh-overview-hit-text">
+        {before === '' ? null : (
+          <>
+            <span className={elided ? 'oh-overview-hit-cut is-cut' : 'oh-overview-hit-cut'} aria-hidden />
+            <span className="oh-overview-hit-before">{elided ? before.slice(-HIT_LEAD_CHARS) : before}</span>
+          </>
+        )}
+        <span className="rules-sidebar-search-hit">{hit.text.slice(hit.at, end)}</span>
+        <span className="oh-overview-hit-after">{highlightLabel(hit.text.slice(end), query)}</span>
+      </span>
+    </span>
+  );
+};
 
 interface RowProps {
   index: number;
@@ -133,7 +203,11 @@ const Row = memo(function Row({ index, row, query, located, onCursor, folderMeta
     >
       <Mark mark={request.mark} />
       <span className="oh-overview-name">{highlightLabel(request.name, query)}</span>
-      <span className="oh-overview-address">{highlightLabel(request.address, query)}</span>
+      {row.kind === 'hit' ? (
+        <Hit hit={row.hit} type={request.type} query={query} />
+      ) : (
+        <span className="oh-overview-address">{highlightLabel(request.address, query)}</span>
+      )}
       {located && request.folders.length > 0 ? (
         <span className="oh-overview-meta">
           <FolderOutlined />
@@ -203,11 +277,33 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
   const [kinds, setKinds] = useState<ReadonlySet<string>>(NO_KINDS);
   const narrowed = query.trim() !== '' || kinds.size > 0;
 
+  // What each request holds, as documents — built when a content search first asks, once per change of the data.
+  const contentDocs = useMemo(() => {
+    let built: readonly SearchDocInput<RequestSearchDoc>[] | null = null;
+    return (): readonly SearchDocInput<RequestSearchDoc>[] => {
+      built ??= requestDocInputs(model === null ? [] : model.requests, {
+        requests,
+        grpcRequests,
+        websocketRequests,
+        mqttRequests,
+        graphqlRequests,
+      });
+      return built;
+    };
+  }, [model, requests, grpcRequests, websocketRequests, mqttRequests, graphqlRequests]);
+  const content = useContentSearch(query, REQUEST_SEARCH_SOURCE, contentDocs);
+
+  // Name and address hits first, content hits after them — each in the tree's order, so a hit that arrives adds
+  // its row under the rows already shown.
   const rows = useMemo((): readonly OverviewRow[] => {
     if (model === null) return [];
     if (!narrowed) return model.level;
-    return matchingRequests(model.requests, query, kinds).map((request): OverviewRow => ({ kind: 'request', request }));
-  }, [model, narrowed, query, kinds]);
+    const named = matchingRequests(model.requests, query, kinds).map(
+      (request): OverviewRow => ({ kind: 'request', request }),
+    );
+    const held = contentMatches(model.requests, query, kinds, content.hits);
+    return held.length === 0 ? named : [...named, ...held];
+  }, [model, narrowed, query, kinds, content.hits]);
 
   const open = useCallback(
     (index: number): void => {
@@ -338,7 +434,13 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
             />
           ) : null}
           <OverviewCount
-            shownOf={narrowed ? t('workbench.overview.filter.shownOf', { shown: rows.length, count: total }) : null}
+            shownOf={
+              narrowed
+                ? `${t('workbench.overview.filter.shownOf', { shown: rows.length, count: total })}${
+                    content.slow ? ` ${t('workbench.overview.filter.readingSuffix')}` : ''
+                  }`
+                : null
+            }
             onClear={clear}
           >
             {t('workbench.overview.stats.requests', { count: total })}
@@ -377,7 +479,7 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
           </fieldset>
         ) : null}
       </div>
-      <OverviewList rows={overviewRows} count={rows.length} located={narrowed}>
+      <OverviewList rows={overviewRows} count={rows.length} located={narrowed} reading={content.reading}>
         {(index) => {
           const row = rows[index];
           return (

@@ -244,6 +244,73 @@
   color: var(--ant-color-text-tertiary);
 }
 
+// A second column that says where a request's content matched: the
+// editor tab in the text's own face, then the line in an address's.
+.oh-overview-hit {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.oh-overview-hit-field {
+  flex: none;
+  color: var(--ant-color-text-secondary);
+}
+
+// An authorization is named, never shown.
+.oh-overview-hit-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ant-color-text-tertiary);
+}
+
+// The line is parts in a row, so the match is in view at any width:
+// the match keeps its size, the text after it gives way first and
+// whole (cut at its end), the few characters before it only then (cut
+// at their START). The ellipsis before them shows where the line began
+// earlier than what is drawn.
+.oh-overview-hit-text {
+  display: flex;
+  flex: 1 1 0;
+  align-items: baseline;
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+  font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  color: var(--ant-color-text-tertiary);
+
+  > span {
+    flex: none;
+  }
+
+  > .oh-overview-hit-cut::before {
+    content: '…';
+  }
+
+  > .oh-overview-hit-cut:not(.is-cut) {
+    display: none;
+  }
+
+  > .oh-overview-hit-before {
+    display: flex;
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  > .oh-overview-hit-after {
+    flex: 0 10000 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 // A second column of prose — a template's description — reads in the
 // text's own face, not an address's.
 .oh-overview-note {
@@ -329,6 +396,15 @@
 
   .oh-overview-rows--located .oh-overview-row {
     grid-template-columns: 46px minmax(0, 6fr) minmax(0, 5fr) minmax(0, 4fr);
+  }
+
+  // The column holds a dozen characters: a content hit's line begins at its match.
+  .oh-overview-hit-text > .oh-overview-hit-before {
+    display: none;
+  }
+
+  .oh-overview-hit-text > .oh-overview-hit-cut:not(.is-cut) {
+    display: inline;
   }
 
   .oh-overview--templates {

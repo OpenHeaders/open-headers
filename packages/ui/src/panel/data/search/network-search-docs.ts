@@ -12,9 +12,10 @@
  * (30–60 s on Firefox for large captures).
  */
 
+import type { SearchDocSection } from '@openheaders/ui/shared/search';
 import type { InspectorRow } from '../inspector-facet';
 import { currentHarEntry, currentResponseBody } from '../inspector-row-projection';
-import { SECTION, type SearchDoc, type SearchDocInput, type SearchDocSection } from './search-doc';
+import { SECTION, type SearchDoc, type SearchDocInput } from './search-doc';
 
 export function networkDocId(requestId: string): string {
   return `net:${requestId}`;

@@ -151,12 +151,14 @@ interface OverviewListProps {
   count: number;
   /** A search's or a filter's list: its rows say which folders they live in. */
   located: boolean;
+  /** More rows may still come (a search still reading): no row yet is not "nothing matches". */
+  reading?: boolean;
   /** The row at an index — called for the rows in view alone. */
   children: (index: number) => React.ReactNode;
 }
 
-/** The ONE scroll box: a listbox that mounts the rows in view, or says that nothing matches. */
-export const OverviewList: React.FC<OverviewListProps> = ({ rows, count, located, children }) => {
+/** The ONE scroll box: a listbox that mounts the rows in view, or says that nothing matches — once that is known. */
+export const OverviewList: React.FC<OverviewListProps> = ({ rows, count, located, reading = false, children }) => {
   const t = useT();
   const { listRef, rowWindow, cursor, handleListClick } = rows;
   const mounted: React.ReactNode[] = [];
@@ -176,10 +178,12 @@ export const OverviewList: React.FC<OverviewListProps> = ({ rows, count, located
       onClick={handleListClick}
     >
       {count === 0 ? (
-        <div className="oh-overview-none">
-          <b>{t('workbench.overview.empty.noMatch')}</b>
-          {t('workbench.overview.empty.noMatchHint')}
-        </div>
+        reading ? null : (
+          <div className="oh-overview-none">
+            <b>{t('workbench.overview.empty.noMatch')}</b>
+            {t('workbench.overview.empty.noMatchHint')}
+          </div>
+        )
       ) : (
         <div
           className={located ? 'oh-overview-rows oh-overview-rows--located' : 'oh-overview-rows'}

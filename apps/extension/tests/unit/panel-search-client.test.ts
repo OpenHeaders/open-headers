@@ -2,15 +2,23 @@ import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import type { InspectorHarBody, InspectorHarEntry } from '@openheaders/core/types';
 import type { InspectorRow } from '@openheaders/ui/panel/data/inspector-facet';
 import { networkDocInputs } from '@openheaders/ui/panel/data/search/network-search-docs';
-import { SearchClient, type SearchSubmission } from '@openheaders/ui/panel/data/search/search-client';
-import type { SearchDocInput } from '@openheaders/ui/panel/data/search/search-doc';
-import type { SearchGroup, SearchProgress } from '@openheaders/ui/panel/data/search/search-engine';
-import { createInlineTransport, type SearchTransport } from '@openheaders/ui/panel/data/search/search-transport';
-import type { MainToWorker, WorkerToMain } from '@openheaders/ui/panel/data/search/search-worker-protocol';
+import type { SearchSubmission } from '@openheaders/ui/panel/data/search/search-client';
+import type { SearchDoc, SearchDocInput, SearchGroup } from '@openheaders/ui/panel/data/search/search-doc';
 import { DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
+import {
+  createInlineTransport,
+  SearchClient,
+  type SearchProgress,
+  type SearchTransport,
+  type MainToWorker as SharedMainToWorker,
+  type WorkerToMain as SharedWorkerToMain,
+} from '@openheaders/ui/shared/search';
 import { describe, expect, it } from 'vitest';
 
-function fakeRecordingTransport(): SearchTransport & { sent: MainToWorker[]; fireError(): void } {
+type MainToWorker = SharedMainToWorker<SearchDoc>;
+type WorkerToMain = SharedWorkerToMain<SearchDoc>;
+
+function fakeRecordingTransport(): SearchTransport<SearchDoc> & { sent: MainToWorker[]; fireError(): void } {
   const messageListeners = new Set<(msg: WorkerToMain) => void>();
   const errorListeners = new Set<(err: Error) => void>();
   const sent: MainToWorker[] = [];
@@ -94,7 +102,7 @@ interface Collected {
   done: SearchProgress | null;
 }
 
-function collector(): { cbs: Parameters<SearchClient['submit']>[1]; out: Collected } {
+function collector(): { cbs: Parameters<SearchClient<SearchDoc>['submit']>[1]; out: Collected } {
   const out: Collected = { groups: [], progressLast: null, done: null };
   return {
     out,
@@ -112,7 +120,7 @@ function collector(): { cbs: Parameters<SearchClient['submit']>[1]; out: Collect
 
 describe('SearchClient (over inline transport)', () => {
   it('runs a search end-to-end and delivers grouped results + done', async () => {
-    const client = new SearchClient(createInlineTransport());
+    const client = new SearchClient(createInlineTransport<SearchDoc>());
     const rows = [row('a', 'hello world', 1), row('b', 'nothing here', 2), row('c', 'hello again', 3)];
     const { cbs, out } = collector();
     client.submit(submission(rows, 'hello'), cbs);
@@ -124,7 +132,7 @@ describe('SearchClient (over inline transport)', () => {
   });
 
   it('a new submit preempts the previous one — only the new session delivers', async () => {
-    const client = new SearchClient(createInlineTransport());
+    const client = new SearchClient(createInlineTransport<SearchDoc>());
     const bigBody = `${'x'.repeat(20_000)}needle${'y'.repeat(20_000)}`.repeat(100);
     const many = Array.from({ length: 20 }, (_, i) => row(`big-${i}`, bigBody, i + 1));
 
@@ -147,7 +155,7 @@ describe('SearchClient (over inline transport)', () => {
   });
 
   it('abort() stops further callbacks for that session', async () => {
-    const client = new SearchClient(createInlineTransport());
+    const client = new SearchClient(createInlineTransport<SearchDoc>());
     const bigBody = `${'x'.repeat(20_000)}needle${'y'.repeat(20_000)}`.repeat(100);
     const many = Array.from({ length: 20 }, (_, i) => row(`e-${i}`, bigBody, i + 1));
 
@@ -161,7 +169,7 @@ describe('SearchClient (over inline transport)', () => {
   });
 
   it('uses monotonic session ids', () => {
-    const client = new SearchClient(createInlineTransport());
+    const client = new SearchClient(createInlineTransport<SearchDoc>());
     const rows = [row('a', 'x', 1)];
     const h1 = client.submit(submission(rows, 'xx'), collector().cbs);
     const h2 = client.submit(submission(rows, 'xx'), collector().cbs);
@@ -171,7 +179,7 @@ describe('SearchClient (over inline transport)', () => {
   });
 
   it('terminate() stops everything', async () => {
-    const client = new SearchClient(createInlineTransport());
+    const client = new SearchClient(createInlineTransport<SearchDoc>());
     const bigBody = `${'x'.repeat(20_000)}needle${'y'.repeat(20_000)}`.repeat(100);
     const many = Array.from({ length: 20 }, (_, i) => row(`e-${i}`, bigBody, i + 1));
     const c = collector();

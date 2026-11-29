@@ -19,8 +19,9 @@
  * testable without React.
  */
 
+import { compileMatcher, type SearchMatch } from '@openheaders/ui/shared/search';
 import type { TextMatchConfig } from '../text-match';
-import { compileMatcher, type SearchGroup, type SearchMatch } from './search-engine';
+import type { SearchGroup } from './search-doc';
 
 /**
  * A rendered row in the search results. When several adjacent matches

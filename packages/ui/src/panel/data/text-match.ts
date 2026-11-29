@@ -10,19 +10,14 @@
  * `name:` / `is:` / `larger-than:` are per-surface); only the text
  * comparison itself is shared. In regex mode the whole input is one
  * pattern — property tokens are not parsed.
+ *
+ * The toggles' own shape lives with the search engine
+ * (`shared/search`), which compiles a query under the same three.
  */
 
-export interface TextMatchConfig {
-  matchCase: boolean;
-  wholeWord: boolean;
-  regexMode: boolean;
-}
+import type { TextMatchConfig } from '@openheaders/ui/shared/search';
 
-export const DEFAULT_TEXT_MATCH_CONFIG: TextMatchConfig = {
-  matchCase: false,
-  wholeWord: false,
-  regexMode: false,
-};
+export { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '@openheaders/ui/shared/search';
 
 function escapeForRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

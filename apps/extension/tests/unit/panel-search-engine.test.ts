@@ -2,15 +2,9 @@ import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import type { InspectorHarBody, InspectorHarEntry } from '@openheaders/core/types';
 import type { InspectorRow } from '@openheaders/ui/panel/data/inspector-facet';
 import { buildSearchableText, projectNetworkDoc } from '@openheaders/ui/panel/data/search/network-search-docs';
-import type { SearchDoc } from '@openheaders/ui/panel/data/search/search-doc';
-import {
-  lineMatches,
-  runSearch,
-  type SearchGroup,
-  type SearchProgress,
-  scanDoc,
-} from '@openheaders/ui/panel/data/search/search-engine';
+import { type SearchDoc, type SearchGroup, searchDocLabel } from '@openheaders/ui/panel/data/search/search-doc';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '@openheaders/ui/panel/data/text-match';
+import { lineMatches, runSearch, type SearchProgress, scanDoc } from '@openheaders/ui/shared/search';
 import { describe, expect, it } from 'vitest';
 
 function makeRow(opts: {
@@ -284,13 +278,20 @@ describe('runSearch — perf / correctness invariants', () => {
     );
     const progress: Array<{ done: number; current: string | null | undefined }> = [];
     const ctrl = new AbortController();
-    await runSearch(docs, 'missing', DEFAULT_TEXT_MATCH_CONFIG, ctrl.signal, {
-      onGroup: () => {},
-      onProgress: (p) => {
-        progress.push({ done: p.done, current: p.current });
+    await runSearch(
+      docs,
+      'missing',
+      DEFAULT_TEXT_MATCH_CONFIG,
+      ctrl.signal,
+      {
+        onGroup: () => {},
+        onProgress: (p) => {
+          progress.push({ done: p.done, current: p.current });
+        },
+        onDone: () => {},
       },
-      onDone: () => {},
-    });
+      { label: searchDocLabel },
+    );
     expect(progress.length).toBeGreaterThan(0);
     for (let i = 1; i < progress.length; i++) {
       expect(progress[i].done).toBeGreaterThanOrEqual(progress[i - 1].done);

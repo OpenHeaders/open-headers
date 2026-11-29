@@ -25,14 +25,14 @@
  * a superseded run never leak into the new state.
  */
 
+import type { SearchProgress } from '@openheaders/ui/shared/search';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { InspectorRow } from '../inspector-facet';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../text-match';
 import { networkDocInputs } from './network-search-docs';
 import { getDefaultSearchClient, type SearchHandle } from './search-client';
-import type { SearchDocInput, SearchSourceKind } from './search-doc';
+import type { SearchDocInput, SearchGroup, SearchSourceKind } from './search-doc';
 import { ALL_SEARCH_SOURCES } from './search-doc';
-import type { SearchGroup, SearchProgress } from './search-engine';
 
 export type SearchStatus = 'idle' | 'running' | 'done';
 

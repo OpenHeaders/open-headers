@@ -17,71 +17,43 @@
  * multi-line files this collapses to the natural line. On minified
  * bundles the match stays visible with surrounding context.
  *
+ * ## Two scans
+ *
+ * {@link runSearch} finds every match of every doc — a results panel
+ * that lists the matches themselves. {@link runFirstHitSearch} stops at
+ * a doc's first match — a list of the docs, where a doc either matches
+ * or does not and one line shows why; it never counts past that match,
+ * so a query most docs answer costs what a rare one does.
+ *
  * ## Execution model (why it doesn't freeze the UI)
  *
- * In production this module runs inside a dedicated Web Worker
- * (`workers/search.worker.ts`) over the worker's synced doc cache —
- * the docs are flat strings, projected main-thread-side (see
- * `network-search-docs.ts`). That alone guarantees the panel's main
- * thread is never blocked by search work.
+ * In production this module runs inside a dedicated Web Worker over
+ * the worker's synced doc cache — the docs are flat strings, projected
+ * on the UI thread. That alone guarantees the UI thread is never
+ * blocked by search work.
  *
- * Even inside the worker we time-slice: the scan loop checks elapsed
- * time after each match and yields (`scheduler.yield()` if available,
- * `MessageChannel` fallback) when `BUDGET_MS` is exceeded.
+ * Even inside the worker we time-slice: the scan checks elapsed time
+ * and yields (`scheduler.yield()` if available, `MessageChannel`
+ * fallback) when `BUDGET_MS` is exceeded, so a newer search can
+ * preempt a running one.
  *
  * Progress reports `current` + `currentSection` +
  * `sectionScanned/sectionTotal` so the UI can render
  * `Searching #42 (Response) 45%` ticking up, not a frozen label.
  *
  * This module is isomorphic: it imports nothing worker-specific and
- * runs identically in the main thread (used by the inline-transport
+ * runs identically on the UI thread (used by the inline-transport
  * fallback in non-browser test environments — see `search-transport`).
  */
 
-import type { TextMatchConfig } from '../text-match';
-import type { SearchDoc, SearchSourceKind, SearchTarget } from './search-doc';
-
-export { SECTION, type SectionName, sectionHasLineColumn } from './search-doc';
-
-export interface SearchMatch {
-  lineNumber: number;
-  /**
-   * 1-based column within `lineNumber` where the match begins.
-   */
-  column: number;
-  lineText: string;
-  section: string;
-  /**
-   * 0-based index of this match within its section.
-   */
-  sectionIndex: number;
-}
-
-export interface SearchGroup {
-  /** Stable identity of the matched document. */
-  docId: string;
-  source: SearchSourceKind;
-  /** What to open when a match in this group is activated. */
-  target: SearchTarget;
-  /** Network row number; `null` for non-network documents. */
-  displayId: number | null;
-  filename: string;
-  origin: string;
-  /** Wall-clock ms at which the document's subject started. */
-  timestamp: number;
-  matches: SearchMatch[];
-  /** True hit count for the document. Greater than `matches.length`
-   *  when the per-doc or global streaming cap clipped the rows — the
-   *  scan keeps counting past the caps so totals stay honest. */
-  totalMatches: number;
-}
+import type { SearchDocCore, SearchFirstHit, SearchGroupOf, SearchMatch } from './search-doc';
+import type { TextMatchConfig } from './text-match-config';
 
 export interface SearchProgress {
   done: number;
   total: number;
   elapsedMs: number;
-  /** Label of the doc the scanner is currently inside (`#42` for a
-   *  network row, the filename otherwise), or null between docs. */
+  /** Label of the doc the scanner is currently inside, or null between docs. */
   current?: string | null;
   /** Section of the current doc being scanned (e.g. "Response"). */
   currentSection?: string | null;
@@ -117,6 +89,10 @@ const MAX_TOTAL_MATCHES = 10_000;
 const LINE_TEXT_CAP = 400;
 /** Context window before the match inside `lineText`. */
 const LINE_CTX_BEFORE = Math.floor(LINE_TEXT_CAP / 4);
+/** A first hit's text is one line of a list: this much of the line at most … */
+const FIRST_HIT_TEXT_CAP = 160;
+/** … the match at most this far in. */
+const FIRST_HIT_CTX_BEFORE = 24;
 
 const REGEX_ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
@@ -152,7 +128,7 @@ export function lineMatches(line: string, query: string, config: TextMatchConfig
 }
 
 /** Yield to the event loop. Uses `scheduler.yield` when available. */
-function yieldToEventLoop(): Promise<void> {
+export function yieldToEventLoop(): Promise<void> {
   const s = (globalThis as unknown as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
   if (s?.yield) return s.yield();
   return new Promise((resolve) => {
@@ -238,21 +214,27 @@ async function scanSectionAsync(
   return { matches: out, totalCount };
 }
 
-interface DocScan {
+interface DocScan<D extends SearchDocCore> {
   /** Streamable group — `null` when no rows materialised (no hits, or
    *  the global cap left this doc count-only). */
-  group: SearchGroup | null;
+  group: SearchGroupOf<D> | null;
   /** True hit count for the doc, caps notwithstanding. */
   totalCount: number;
 }
 
-async function scanDocAsync(
-  doc: SearchDoc,
+/** A doc's matches under everything the doc carries but its text. */
+function groupOf<D extends SearchDocCore>(doc: D, matches: SearchMatch[], totalMatches: number): SearchGroupOf<D> {
+  const { sections: _sections, ...subject } = doc;
+  return { ...subject, matches, totalMatches };
+}
+
+async function scanDocAsync<D extends SearchDocCore>(
+  doc: D,
   matcher: RegExp,
   cap: number,
   signal: AbortSignal,
   onSection: (section: string, scanned: number, total: number) => void,
-): Promise<DocScan> {
+): Promise<DocScan<D>> {
   const allMatches: SearchMatch[] = [];
   let totalCount = 0;
 
@@ -269,27 +251,18 @@ async function scanDocAsync(
   }
 
   if (allMatches.length === 0) return { group: null, totalCount };
-  return {
-    group: {
-      docId: doc.docId,
-      source: doc.source,
-      target: doc.target,
-      displayId: doc.displayId,
-      filename: doc.filename,
-      origin: doc.origin,
-      timestamp: doc.timestamp,
-      matches: allMatches,
-      totalMatches: totalCount,
-    },
-    totalCount,
-  };
+  return { group: groupOf(doc, allMatches, totalCount), totalCount };
 }
 
 /**
  * Sync single-doc scan — kept as a public export for tests. The live
- * panel path goes through `runSearch` which uses the async scanner.
+ * path goes through `runSearch` which uses the async scanner.
  */
-export function scanDoc(doc: SearchDoc, query: string, config: TextMatchConfig): SearchGroup | null {
+export function scanDoc<D extends SearchDocCore>(
+  doc: D,
+  query: string,
+  config: TextMatchConfig,
+): SearchGroupOf<D> | null {
   const matcher = compileMatcher(query, config);
   if (!matcher) return null;
   const allMatches: SearchMatch[] = [];
@@ -332,27 +305,22 @@ export function scanDoc(doc: SearchDoc, query: string, config: TextMatchConfig):
   }
 
   if (allMatches.length === 0) return null;
-  return {
-    docId: doc.docId,
-    source: doc.source,
-    target: doc.target,
-    displayId: doc.displayId,
-    filename: doc.filename,
-    origin: doc.origin,
-    timestamp: doc.timestamp,
-    matches: allMatches,
-    totalMatches: totalCount,
-  };
+  return groupOf(doc, allMatches, totalCount);
 }
 
-export interface SearchCallbacks {
-  onGroup: (group: SearchGroup) => void;
+export interface SearchCallbacks<D extends SearchDocCore> {
+  onGroup: (group: SearchGroupOf<D>) => void;
   onProgress: (progress: SearchProgress) => void;
   onDone: (progress: SearchProgress) => void;
 }
 
-function docLabel(doc: SearchDoc): string {
-  return doc.displayId != null ? `#${doc.displayId}` : doc.filename;
+export interface RunSearchOptions<D extends SearchDocCore> {
+  /** Progress-report throttle interval. Overridable so tests can
+   *  observe every report on machines that scan faster than the
+   *  production interval. */
+  progressIntervalMs?: number;
+  /** What a progress report calls the doc being scanned; its id when not given. */
+  label?: (doc: D) => string;
 }
 
 /**
@@ -363,20 +331,13 @@ function docLabel(doc: SearchDoc): string {
  * no terminal callback fires. The run stops early — `truncated` set on
  * the final progress — once `MAX_TOTAL_MATCHES` have streamed.
  */
-export interface RunSearchOptions {
-  /** Progress-report throttle interval. Overridable so tests can
-   *  observe every report on machines that scan faster than the
-   *  production interval. */
-  progressIntervalMs?: number;
-}
-
-export async function runSearch(
-  docs: readonly SearchDoc[],
+export async function runSearch<D extends SearchDocCore>(
+  docs: readonly D[],
   query: string,
   config: TextMatchConfig,
   signal: AbortSignal,
-  callbacks: SearchCallbacks,
-  options?: RunSearchOptions,
+  callbacks: SearchCallbacks<D>,
+  options?: RunSearchOptions<D>,
 ): Promise<void> {
   const start = performance.now();
   const total = docs.length;
@@ -416,7 +377,7 @@ export async function runSearch(
   for (const doc of docs) {
     if (signal.aborted) return;
 
-    current = docLabel(doc);
+    current = options?.label ? options.label(doc) : doc.docId;
     currentSection = null;
     sectionScanned = null;
     sectionTotal = null;
@@ -460,4 +421,86 @@ export async function runSearch(
     streamedMatchCount: streamedMatches,
     ...(totalMatchCount > streamedMatches ? { truncated: true } : {}),
   });
+}
+
+/** Where `doc` first says the query, section by section; null when it never does. */
+function firstHitOf(doc: SearchDocCore, matcher: RegExp): SearchFirstHit | null {
+  for (const { name, text } of doc.sections) {
+    if (!text) continue;
+    matcher.lastIndex = 0;
+    const m = matcher.exec(text);
+    if (m === null) continue;
+    const pos = m.index;
+    const lineStart = pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1;
+    const newline = text.indexOf('\n', pos);
+    const lineEnd = newline === -1 ? text.length : newline;
+    const from = Math.max(lineStart, pos - FIRST_HIT_CTX_BEFORE);
+    return {
+      docId: doc.docId,
+      section: name,
+      text: text.slice(from, Math.min(lineEnd, from + FIRST_HIT_TEXT_CAP)),
+      at: pos - from,
+      length: m[0].length,
+      cut: from > lineStart,
+    };
+  }
+  return null;
+}
+
+export interface FirstHitCallbacks {
+  /** The hits one slice of the scan found, in scan order. */
+  onHits: (hits: SearchFirstHit[]) => void;
+  onDone: (progress: SearchProgress) => void;
+}
+
+/**
+ * Find the docs that say the query, each with the first place it does.
+ * Hits stream via `onHits` a time slice at a time, in the order of
+ * `docs`; `onDone` fires once, with `matchedFileCount`. The scan yields
+ * between docs, so an abort — or a newer search — takes effect within
+ * a slice even when nothing matches. An aborted run fires no terminal
+ * callback.
+ */
+export async function runFirstHitSearch(
+  docs: readonly SearchDocCore[],
+  query: string,
+  config: TextMatchConfig,
+  signal: AbortSignal,
+  callbacks: FirstHitCallbacks,
+): Promise<void> {
+  const start = performance.now();
+  const total = docs.length;
+  const matcher = compileMatcher(query, config);
+
+  if (!matcher) {
+    callbacks.onDone({ done: 0, total, elapsedMs: 0 });
+    return;
+  }
+
+  let done = 0;
+  let matchedFileCount = 0;
+  let slice: SearchFirstHit[] = [];
+  let sliceStart = performance.now();
+
+  for (const doc of docs) {
+    const hit = firstHitOf(doc, matcher);
+    if (hit !== null) {
+      slice.push(hit);
+      matchedFileCount++;
+    }
+    done++;
+
+    if (performance.now() - sliceStart > BUDGET_MS) {
+      if (slice.length > 0) {
+        callbacks.onHits(slice);
+        slice = [];
+      }
+      await yieldToEventLoop();
+      if (signal.aborted) return;
+      sliceStart = performance.now();
+    }
+  }
+
+  if (slice.length > 0) callbacks.onHits(slice);
+  callbacks.onDone({ done, total, elapsedMs: performance.now() - start, matchedFileCount });
 }
