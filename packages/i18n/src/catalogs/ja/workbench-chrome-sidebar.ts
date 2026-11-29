@@ -245,7 +245,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'このフォルダーのすべてのルールを一時停止',
   'workbench.overview.action.resumeFolderTooltip': 'このフォルダーのすべてのルールを再開',
   'workbench.overview.action.variables': '変数',
-  'workbench.overview.action.variablesTooltip': 'このコレクションをスコープとする変数を編集',
   'workbench.overview.action.variablesTooltipTemplate': 'このテンプレートコレクションをスコープとする変数を編集',
   'workbench.overview.caption.description': '説明',
   'workbench.overview.caption.contents': '内容',

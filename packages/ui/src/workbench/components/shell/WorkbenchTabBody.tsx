@@ -36,6 +36,7 @@ import WsResponseExampleView from '../ws-response-example/WsResponseExampleView'
 import MqttResponseExampleView from '../mqtt-response-example/MqttResponseExampleView';
 import ResponseExampleView from '../response-example/ResponseExampleView';
 import RuleEditor from '../rule/RuleEditor';
+import RuleContainerEditor, { type RuleContainerOverviewActions } from '../rule-container/RuleContainerEditor';
 // Lazy: pulls the panel-package network detail — browser workbenches
 // that never register `proxyCapture` don't fetch the chunk (mirrors
 // `WorkbenchToolWindow`'s ProxyCapturePanel).
@@ -44,7 +45,6 @@ const LiveNetworkRequestInspectTab = lazy(() => import('../panels/LiveNetworkReq
 const SessionReplayRequestInspectTab = lazy(() => import('../panels/SessionReplayRequestInspectTab'));
 const LiveStorageDocInspectTab = lazy(() => import('../panels/LiveStorageDocInspectTab'));
 import SpecEditorTab from '../specs/SpecEditorTab';
-import RuleOverview from '../overviews/RuleOverview';
 import TemplateCollectionOverview from '../overviews/TemplateCollectionOverview';
 import TemplateEditor from '../template/TemplateEditor';
 import TemplateFolderOverview from '../overviews/TemplateFolderOverview';
@@ -79,14 +79,13 @@ interface WorkbenchTabBodyProps {
   openFolderOverview: UseTabOpenersApi['openFolderOverview'];
   openRequestFolderOverview: UseTabOpenersApi['openRequestFolderOverview'];
   openTemplateFolderOverview: UseTabOpenersApi['openTemplateFolderOverview'];
-  openCollectionVariables: UseTabOpenersApi['openCollectionVariables'];
   openCreateRequestTab: UseTabOpenersApi['openCreateRequestTab'];
   openCreateGrpcRequestTab: UseTabOpenersApi['openCreateGrpcRequestTab'];
   openCreateWebSocketRequestTab: UseTabOpenersApi['openCreateWebSocketRequestTab'];
   openCreateMqttRequestTab: UseTabOpenersApi['openCreateMqttRequestTab'];
   openCreateGraphqlRequestTab: UseTabOpenersApi['openCreateGraphqlRequestTab'];
-  /** The request container editor's section changed — recorded on
-   *  the tab so a reopen lands where the user left. */
+  /** A container editor's section changed — recorded on the tab so a
+   *  reopen lands where the user left. */
   setContainerSection: (tabId: string, section: RequestContainerSection) => void;
   /** A container's Scripts section was viewed — clears its post-import
    *  "review pending" reminder. */
@@ -132,7 +131,7 @@ interface WorkbenchTabBodyProps {
   requestCollectionTrees: CollectionTree[];
   templateCollectionTrees: CollectionTree[];
   liveWorkflows: LiveWorkflow[];
-  /** Rules naming a variable that resolves to nothing — a rule Overview's rows say so, as the sidebar's do. */
+  /** Rules naming a variable that resolves to nothing — a rule container's Overview says so, as the sidebar does. */
   unresolvableRuleUids: ReadonlySet<string>;
 }
 
@@ -149,7 +148,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   openFolderOverview,
   openRequestFolderOverview,
   openTemplateFolderOverview,
-  openCollectionVariables,
   openCreateRequestTab,
   openCreateGrpcRequestTab,
   openCreateWebSocketRequestTab,
@@ -215,6 +213,12 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     graphql: (uid, name) => openBeside(tab.id, () => openGraphqlRequestEditTab(uid, name)),
     mqtt: (uid, name) => openBeside(tab.id, () => openMqttRequestEditTab(uid, name)),
   };
+  // A rule container's Overview — what its rows and its Add Rule open.
+  const ruleOverview: RuleContainerOverviewActions = {
+    onSelectRule: openEditTab,
+    onCreateRule: openCreateTab,
+    onOpenFolderOverview: openFolderOverview,
+  };
   if (tab.mode === 'edit' && tab.ruleUid) {
     return (
       <RuleEditor
@@ -232,9 +236,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   }
   if (tab.mode === 'collection-overview' && tab.entityId) {
     // Dispatch by family — uids never collide, so a single uid
-    // disambiguates which overview component to mount. Falls
-    // through to the rule-collection overview (matches pre-
-    // session-50 behavior + handles the still-loading case).
+    // disambiguates which editor to mount. Falls through to the rule
+    // collection's (it handles the still-loading case).
     if (requestCollections.some((c) => c.uid === tab.entityId)) {
       return (
         <RequestContainerEditor
@@ -275,14 +278,15 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       );
     }
     return (
-      <RuleOverview
+      <RuleContainerEditor
         kind="collection"
-        uid={tab.entityId}
+        entityUid={tab.entityId}
+        section={tab.containerSection}
+        onSectionChange={(section) => setContainerSection(tab.id, section)}
         unresolvableRuleUids={unresolvableRuleUids}
-        onSelectRule={openEditTab}
-        onCreateRule={openCreateTab}
-        onOpenFolderOverview={openFolderOverview}
-        onOpenCollectionVariables={openCollectionVariables}
+        overview={ruleOverview}
+        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
     );
   }
@@ -337,13 +341,11 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       );
     }
     return (
-      <RuleOverview
+      <RuleContainerEditor
         kind="folder"
-        uid={tab.entityId}
+        entityUid={tab.entityId}
         unresolvableRuleUids={unresolvableRuleUids}
-        onSelectRule={openEditTab}
-        onCreateRule={openCreateTab}
-        onOpenFolderOverview={openFolderOverview}
+        overview={ruleOverview}
       />
     );
   }
@@ -480,20 +482,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       />
     );
   }
-  if (tab.mode === 'collection-vars' && tab.collectionUid) {
-    return (
-      <CollectionVariablesEditor
-        kind="rule"
-        collectionUid={tab.collectionUid}
-        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
-        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-      />
-    );
-  }
   if (tab.mode === 'template-collection-vars' && tab.collectionUid) {
     return (
       <CollectionVariablesEditor
-        kind="template"
         collectionUid={tab.collectionUid}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}

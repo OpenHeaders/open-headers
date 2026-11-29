@@ -26,7 +26,6 @@
  * default ↔ transparent level), the same rule the script slots follow.
  */
 
-import { FolderOpenOutlined, FolderOutlined } from '@ant-design/icons';
 import { authPoolOf, LEGACY_AUTH_ENTRY_UID } from '@openheaders/core/auth-inheritance';
 import { definedSettingCount } from '@openheaders/core/schemas';
 import { type ScriptSlotCarrier, scriptSlotPath } from '@openheaders/core/scripts';
@@ -43,13 +42,7 @@ import type {
   Variable,
 } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import {
-  EntityScopeProvider,
-  PresenceBadge,
-  useLocalInstanceId,
-  VARIABLE_PATHS,
-} from '@openheaders/ui/shared/awareness';
-import { EntityConflictBanner, EntityConflictDialog } from '@openheaders/ui/shared/conflicts';
+import { EntityScopeProvider } from '@openheaders/ui/shared/awareness';
 import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import type { SyncSimpleResult } from '@openheaders/ui/shared/sync/apply-payload';
@@ -66,12 +59,14 @@ import {
   applyRequestFolderSetScripts,
   applyRequestFolderSetSettings,
 } from '@openheaders/ui/shared/sync/request-folder-write-client';
-import { App, Tabs, Typography, theme } from 'antd';
+import { App, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RequestContainerSection } from '../../types';
+import { type ContainerSectionItem, ContainerSections } from '../container/ContainerSections';
+import { ContainerTitle } from '../container/ContainerTitle';
+import { useContainerSection } from '../container/use-container-section';
 import RequestOverview from '../overviews/RequestOverview';
-import VariableTable from '../panels/VariableTable';
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
 import {
@@ -82,6 +77,7 @@ import {
 } from '../script-editor/script-slots';
 import EditorHeader from '../shell/EditorHeader';
 import { SuggestionContextProvider } from '../template-input';
+import CollectionVariablesSection from '../variables/CollectionVariablesSection';
 import { useCollectionVariableConflictsUi } from '../variables/use-collection-variable-conflicts-ui';
 import { findFolderAncestry, findFolderCollectionUid, nearestAuthPool, settingsChainOf } from './ancestry';
 import AuthPoolSection, { type AuthPoolDraft } from './AuthPoolSection';
@@ -237,18 +233,12 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
     return ancestry === null ? NO_SETTINGS_CHAIN : settingsChainOf(ancestry);
   }, [kind, collectionTrees, collections, folders, entityUid]);
 
-  const [activeSection, setActiveSection] = useState<RequestContainerSection>(section ?? 'overview');
-  useEffect(() => {
-    // A folder has no Variables section — a stale ask for it lands on
-    // the overview.
-    if (section !== undefined) setActiveSection(section === 'variables' && kind === 'folder' ? 'overview' : section);
-  }, [section, kind]);
-  const switchSection = useCallback(
-    (next: RequestContainerSection) => {
-      setActiveSection(next);
-      onSectionChange?.(next);
-    },
-    [onSectionChange],
+  // A folder has no Variables section — a stale ask for it lands on
+  // the overview.
+  const [activeSection, switchSection] = useContainerSection<RequestContainerSection>(
+    section === 'variables' && kind === 'folder' ? 'overview' : section,
+    'overview',
+    onSectionChange,
   );
   useEffect(() => {
     if (activeSection === 'scripts') onScriptsViewed?.(entityUid);
@@ -418,13 +408,11 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
     registerSaveRef,
   });
 
-  const localInstanceId = useLocalInstanceId();
-
   const scriptsMark = SCRIPT_KINDS.filter((slot) => draft.scripts[slot].trim()).length;
   const settingsMark = definedSettingCount(draft.settings);
   const variablesMark = draft.variables.filter((v) => v.name.trim()).length;
-  const sectionItems = useMemo(
-    () => [
+  const sectionItems = useMemo((): ContainerSectionItem<RequestContainerSection>[] => {
+    const items: ContainerSectionItem<RequestContainerSection>[] = [
       { key: 'overview', label: <span>{t('workbench.editors.requestContainer.tab.overview')}</span> },
       {
         key: 'authorization',
@@ -455,34 +443,32 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
           </span>
         ),
       },
-      ...(kind === 'collection'
-        ? [
-            {
-              key: 'variables',
-              label: (
-                <span>
-                  {t('workbench.overview.action.variables')}
-                  {variablesMark > 0 && <TabCount n={variablesMark} />}
-                  {toneDot(false, variablesUnsaved, false)}
-                </span>
-              ),
-            },
-          ]
-        : []),
-    ],
-    [
-      t,
-      kind,
-      draft.pool.auths.length,
-      authUnsaved,
-      scriptsMark,
-      scriptsUnsaved,
-      settingsMark,
-      settingsUnsaved,
-      variablesMark,
-      variablesUnsaved,
-    ],
-  );
+    ];
+    if (kind === 'collection') {
+      items.push({
+        key: 'variables',
+        label: (
+          <span>
+            {t('workbench.overview.action.variables')}
+            {variablesMark > 0 && <TabCount n={variablesMark} />}
+            {toneDot(false, variablesUnsaved, false)}
+          </span>
+        ),
+      });
+    }
+    return items;
+  }, [
+    t,
+    kind,
+    draft.pool.auths.length,
+    authUnsaved,
+    scriptsMark,
+    scriptsUnsaved,
+    settingsMark,
+    settingsUnsaved,
+    variablesMark,
+    variablesUnsaved,
+  ]);
 
   if (!entity) {
     return (
@@ -496,21 +482,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
     );
   }
 
-  const Glyph = kind === 'collection' ? FolderOpenOutlined : FolderOutlined;
-  const headerTitle = (
-    <>
-      <Glyph style={{ fontSize: 13, color: token.colorTextTertiary }} />
-      <Typography.Text strong style={{ fontSize: 13 }}>
-        {entity.name}
-      </Typography.Text>
-      <PresenceBadge
-        entityType={entityType}
-        entityId={entityUid}
-        excludeInstanceId={localInstanceId}
-        style={{ marginLeft: 6 }}
-      />
-    </>
-  );
+  const headerTitle = <ContainerTitle kind={kind} name={entity.name} entityType={entityType} entityId={entityUid} />;
 
   const body = (() => {
     switch (activeSection) {
@@ -587,27 +559,12 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
         );
       case 'variables':
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            <EntityConflictBanner count={conflictsUi.conflictCount} {...conflictsUi.banner} />
-            <div style={{ flex: 1, overflow: 'auto', overscrollBehavior: 'none', padding: 24 }}>
-              <div style={{ maxWidth: 920, margin: '0 auto' }}>
-                <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-                  {t('workbench.variables.collection.descriptionRequest')}
-                </Text>
-                <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 11, fontWeight: 600 }}>
-                  {t('workbench.variables.variablesCount', { count: variablesMark })}
-                </Text>
-                <VariableTable
-                  variables={draft.variables}
-                  onChange={setVariables}
-                  allowSecrets={false}
-                  rowPath={VARIABLE_PATHS.row}
-                  conflictBridge={conflictsUi.conflictBridge}
-                />
-              </div>
-            </div>
-            <EntityConflictDialog language="json" {...conflictsUi.dialog} />
-          </div>
+          <CollectionVariablesSection
+            description={t('workbench.variables.collection.descriptionRequest')}
+            variables={draft.variables}
+            onChange={setVariables}
+            conflictsUi={conflictsUi}
+          />
         );
     }
   })();
@@ -616,18 +573,9 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
     <EntityScopeProvider shell={shell.scopeProps}>
       <div style={{ display: 'flex', flexDirection: 'column', background: token.colorBgContainer, height: '100%' }}>
         <EditorHeader title={headerTitle} shell={shell.headerProps} />
-        <div style={{ padding: '8px 16px 0' }}>
-          <Tabs
-            size="small"
-            activeKey={activeSection}
-            onChange={(k) => switchSection(k as RequestContainerSection)}
-            items={sectionItems}
-            className="rules-request-tabs"
-            tabBarStyle={{ marginBottom: 0 }}
-            data-testid="oh-container-sections"
-          />
-        </div>
-        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>{body}</div>
+        <ContainerSections items={sectionItems} active={activeSection} onChange={switchSection}>
+          {body}
+        </ContainerSections>
       </div>
     </EntityScopeProvider>
   );

@@ -174,11 +174,9 @@ export function tabDisplayLabel(tab: WorkbenchTab, lookups: TabDisplayLookups, t
         findFolderNameInTrees(lookups.templateCollectionTrees, tab.entityId);
       return name ?? tab.label;
     }
-    case 'collection-vars':
     case 'template-collection-vars': {
       if (!tab.collectionUid) return tab.label;
-      const trees = tab.mode === 'collection-vars' ? lookups.localCollectionTrees : lookups.templateCollectionTrees;
-      const col = trees.find((c) => c.uid === tab.collectionUid);
+      const col = lookups.templateCollectionTrees.find((c) => c.uid === tab.collectionUid);
       return col ? t('workbench.shell.tabLabel.collectionVariables', { name: col.name }) : tab.label;
     }
     // Singleton tabs resolve live through the breadcrumb root nouns so

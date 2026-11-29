@@ -102,7 +102,6 @@ export const ErrorReportSurfaceSchema = v.picklist([
   'vault',
   'script-packages',
   'live-vars',
-  'collection-vars',
   'template-collection-vars',
   'request-edit',
   'request-create',

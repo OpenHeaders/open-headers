@@ -1,6 +1,8 @@
 /**
  * RuleOverview — the Overview of a rule collection and of a rule
- * folder. Pins:
+ * folder, the list under the container editor's header (Pause and the
+ * collection's Variables are that editor's — `rule-container-editor`).
+ * Pins:
  *   - the list is the container's own level: a folder with the rules
  *     inside it, a rule with the sidebar's mark, its match and — when it
  *     does not run — the sidebar's word for why;
@@ -9,9 +11,9 @@
  *   - a search reads names and matches at any depth and a row says which
  *     folder it lives in; a status and a type narrow together; Clear
  *     brings the level back;
- *   - Pause is set on the container shown, and a paused one offers
- *     Resume;
- *   - a collection offers its Variables, a folder does not.
+ *   - a paused container's rules all read paused;
+ *   - the bar's one action is Add Rule, on a container that holds
+ *     nothing too.
  */
 
 import type { BlockRule, CollectionTree, HeaderRule, Rule } from '@openheaders/core/types';
@@ -199,8 +201,6 @@ function renderOverview(kind: 'collection' | 'folder', uid: string, overrides: P
     onSelectRule: vi.fn(),
     onCreateRule: vi.fn(),
     onOpenFolderOverview: vi.fn(),
-    onOpenCollectionVariables: vi.fn(),
-    togglePause: value.togglePause,
   };
   render(
     <RuleContext.Provider value={value}>
@@ -211,7 +211,6 @@ function renderOverview(kind: 'collection' | 'folder', uid: string, overrides: P
         onSelectRule={opened.onSelectRule}
         onCreateRule={opened.onCreateRule}
         onOpenFolderOverview={opened.onOpenFolderOverview}
-        onOpenCollectionVariables={opened.onOpenCollectionVariables}
       />
     </RuleContext.Provider>,
   );
@@ -310,57 +309,37 @@ describe('RuleOverview — a collection', () => {
     expect(rowNames()).toEqual(['Chaos', 'Bearer token', 'Tenant header', 'Strip the cookie']);
   });
 
-  it('pauses the collection it shows, and a paused one offers Resume with every rule paused', () => {
-    const opened = renderOverview('collection', 'col00001');
-    const pause = screen.getByTestId('oh-overview-pause');
-    expect(pause.textContent).toBe('Pause');
-    fireEvent.click(pause);
-    expect(opened.togglePause).toHaveBeenCalledWith({
-      type: 'collection',
-      uid: 'col00001',
-      path: 'rules/staging-col00001',
-    });
-    cleanup();
-
+  it('a paused collection’s rules all read paused', () => {
     renderOverview('collection', 'col00001', {
       pausedUids: new Set(['col00001', 'fldchaos', 'rulfonts', 'rullagg1', 'rultoken', 'rultenan', 'rulcooki']),
     });
-    expect(screen.getByTestId('oh-overview-pause').textContent).toBe('Resume');
     expect(chip('state-paused').textContent).toBe('paused5');
     expect(screen.queryByTestId('oh-overview-state-active')).toBeNull();
   });
 
-  it('offers the collection’s Variables', () => {
-    const opened = renderOverview('collection', 'col00001');
-    fireEvent.click(screen.getByRole('button', { name: /Variables/ }));
-    expect(opened.onOpenCollectionVariables).toHaveBeenCalledWith('col00001', 'Staging overrides');
+  it('the bar’s one action is Add Rule — Pause and Variables are the editor’s', () => {
+    renderOverview('collection', 'col00001');
+    expect(screen.getByRole('button', { name: /Add Rule/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Variables/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pause|Resume/ })).toBeNull();
   });
 
-  it('a collection that holds nothing keeps its head: Add Rule, Pause, Variables, and no search', () => {
+  it('a collection that holds nothing keeps its head: Add Rule, and no search', () => {
     renderOverview('collection', 'col00002');
     expect(screen.getByText('No items yet')).toBeTruthy();
     expect(count()).toBe('0 rules');
     expect(screen.getByRole('button', { name: /Add Rule/ })).toBeTruthy();
-    expect(screen.getByTestId('oh-overview-pause')).toBeTruthy();
     expect(screen.queryByTestId('oh-overview-search')).toBeNull();
     expect(screen.queryByTestId('oh-overview-list')).toBeNull();
   });
 });
 
 describe('RuleOverview — a folder', () => {
-  it('lists the folder’s own rules in their effective state, and pauses the folder', () => {
-    const opened = renderOverview('folder', 'fldchaos');
+  it('lists the folder’s own rules in their effective state', () => {
+    renderOverview('folder', 'fldchaos');
     expect(rowNames()).toEqual(['Block the font CDN', 'Lag on search']);
     expect(count()).toBe('2 rules');
     expect(options().map((row) => row.getAttribute('data-state'))).toEqual(['paused', 'paused']);
-    expect(screen.getByTestId('oh-overview-pause').textContent).toBe('Resume');
-    fireEvent.click(screen.getByTestId('oh-overview-pause'));
-    expect(opened.togglePause).toHaveBeenCalledWith({
-      type: 'folder',
-      uid: 'fldchaos',
-      path: 'rules/staging-col00001/chaos',
-    });
-    expect(screen.queryByRole('button', { name: /Variables/ })).toBeNull();
   });
 
   it('a folder that is gone says so', () => {

@@ -54,7 +54,6 @@ export type TabMode =
   | 'vault'
   | 'script-packages'
   | 'live-vars'
-  | 'collection-vars'
   | 'template-collection-vars'
   | 'request-edit'
   | 'request-create'
@@ -77,10 +76,12 @@ export type TabMode =
   | 'session-replay-request-inspect';
 
 /**
- * Sub-tabs of the request container editor (a request collection's or
- * request folder's `collection-overview` / `folder-overview` tab):
- * one tab per container, the concerns as sections — never a tab mode
- * per concern.
+ * Sub-tabs of a container editor (a collection's or a folder's
+ * `collection-overview` / `folder-overview` tab): one tab per
+ * container, the concerns as sections — never a tab mode per concern.
+ * A request container offers all of them (a folder none of Variables);
+ * a rule collection offers Overview and Variables, a rule folder the
+ * Overview alone.
  */
 export type RequestContainerSection = 'overview' | 'authorization' | 'scripts' | 'settings' | 'variables';
 
@@ -169,18 +170,15 @@ export interface WorkbenchTab {
   /** For settings tabs: optional deep-link target category to scroll to on mount. */
   settingsInitialCategory?: string;
   /**
-   * For env-edit tabs: the environment uid being edited. For
-   * collection-vars tabs: the collection uid being edited (separate
-   * from `entityId` to keep the collection-overview / collection-vars
-   * surfaces independent).
+   * For env-edit tabs: the environment uid being edited.
    */
   environmentUid?: string;
   /** For spec-edit tabs: the Spec uid being edited. */
   specUid?: string;
-  /** For collection-vars tabs: the collection uid whose variables are being edited. */
+  /** For template-collection-vars tabs: the template collection whose variables are being edited. */
   collectionUid?: string;
-  /** For a request collection's / folder's overview tab: the section
-   *  the container editor shows. An opener that targets a section
+  /** For a request or rule container's overview tab: the section the
+   *  container editor shows. An opener that targets a section
    *  (the env selector's Collection footer, an intent link) writes it;
    *  absent = the editor's own choice (Overview on first mount). */
   containerSection?: RequestContainerSection;

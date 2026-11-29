@@ -291,7 +291,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'Pune în pauză toate regulile din acest folder',
   'workbench.overview.action.resumeFolderTooltip': 'Reia toate regulile din acest folder',
   'workbench.overview.action.variables': 'Variabile',
-  'workbench.overview.action.variablesTooltip': 'Editați variabilele cu sfera acestei colecții',
   'workbench.overview.action.variablesTooltipTemplate': 'Editați variabilele cu sfera acestei colecții de șabloane',
   'workbench.overview.caption.description': 'Descriere',
   'workbench.overview.caption.contents': 'Cuprins',

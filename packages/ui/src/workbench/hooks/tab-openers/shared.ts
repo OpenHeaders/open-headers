@@ -98,6 +98,7 @@ export interface UseTabOpenersApi {
   /** Open the workspace's trusted-certificates editor (singleton tab). */
   openScriptPackages: () => void;
   openLiveVariables: () => void;
+  /** Open a rule collection's tab on its Variables section. */
   openCollectionVariables: (uid: string, name: string) => void;
   /** Open a request collection's tab on its Variables section. */
   openRequestCollectionVariables: (uid: string, name: string) => void;

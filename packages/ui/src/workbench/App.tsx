@@ -1398,7 +1398,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openFolderOverview={openFolderOverview}
           openRequestFolderOverview={openRequestFolderOverview}
           openTemplateFolderOverview={openTemplateFolderOverview}
-          openCollectionVariables={openCollectionVariables}
           openCreateRequestTab={openCreateRequestTab}
           openCreateGrpcRequestTab={openCreateGrpcRequestTab}
           openCreateWebSocketRequestTab={openCreateWebSocketRequestTab}
@@ -1461,7 +1460,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openRequestFolderOverview,
       openTemplateFolderOverview,
       workspacesApi,
-      openCollectionVariables,
       requestSaveFlow.handleSaveDraft,
       ruleSaveFlow.handleSaveDraft,
       openLiveWorkflowEdit,

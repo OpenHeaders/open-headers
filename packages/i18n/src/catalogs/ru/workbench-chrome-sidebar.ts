@@ -302,7 +302,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'Приостановить все правила в этой папке',
   'workbench.overview.action.resumeFolderTooltip': 'Возобновить все правила в этой папке',
   'workbench.overview.action.variables': 'Переменные',
-  'workbench.overview.action.variablesTooltip': 'Изменить переменные в области этой коллекции',
   'workbench.overview.action.variablesTooltipTemplate': 'Изменить переменные в области этой коллекции шаблонов',
   'workbench.overview.caption.description': 'Описание',
   'workbench.overview.caption.contents': 'Содержимое',

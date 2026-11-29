@@ -1,7 +1,7 @@
 // ── The Overview of a collection or a folder — requests' and rules' ──
 //
-// A head that stays (the description, the search, the chips, the
-// actions) over ONE scroll box that fits the space it is given — the
+// A head that stays (the description, the search, the chips, the add
+// action) over ONE scroll box that fits the space it is given — the
 // list. Its rows are all one height (`OVERVIEW_ROW_PX` in
 // overview-parts.tsx), so the list mounts the rows in view alone.
 
@@ -252,8 +252,9 @@
   flex: none;
 }
 
-// A paused container's Resume wears the pause's own colour.
-.oh-overview-action.is-paused.ant-btn {
+// A paused rule container's Resume, in its editor's header, wears the
+// pause's own colour.
+.oh-container-pause.is-paused.ant-btn {
   border-color: var(--ant-color-warning);
   color: var(--ant-color-warning);
 }
@@ -276,8 +277,7 @@
   }
 }
 
-// A split pane: the name keeps the larger share, and an action beside
-// Add says itself by its icon (its tooltip keeps the words).
+// A split pane: the name keeps the larger share.
 @container editor (max-width: 700px) {
   .oh-overview-row {
     grid-template-columns: 46px minmax(0, 6fr) minmax(0, 5fr) auto;
@@ -290,14 +290,5 @@
 
   .oh-overview-rows--located .oh-overview-row {
     grid-template-columns: 46px minmax(0, 6fr) minmax(0, 5fr) minmax(0, 4fr);
-  }
-
-  .oh-overview-action.ant-btn {
-    width: 24px;
-    padding-inline: 0;
-
-    > span:not(.ant-btn-icon) {
-      display: none;
-    }
   }
 }

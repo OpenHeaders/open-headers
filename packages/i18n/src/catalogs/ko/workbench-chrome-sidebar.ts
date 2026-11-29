@@ -242,7 +242,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': '이 폴더의 모든 규칙 일시 중지',
   'workbench.overview.action.resumeFolderTooltip': '이 폴더의 모든 규칙 재개',
   'workbench.overview.action.variables': '변수',
-  'workbench.overview.action.variablesTooltip': '이 컬렉션 범위의 변수 편집',
   'workbench.overview.action.variablesTooltipTemplate': '이 템플릿 컬렉션 범위의 변수 편집',
   'workbench.overview.caption.description': '설명',
   'workbench.overview.caption.contents': '내용',

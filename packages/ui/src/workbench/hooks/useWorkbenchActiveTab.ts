@@ -1,5 +1,4 @@
 import {
-  COLLECTION_ENTITY_TYPE,
   ENVIRONMENT_ENTITY_TYPE,
   GRPC_RESPONSE_EXAMPLE_ENTITY_TYPE,
   LIVE_VARIABLE_ENTITY_TYPE,
@@ -185,10 +184,6 @@ export function useWorkbenchActiveTab({
         return { entityType: WORKSPACE_VARIABLES_ENTITY_TYPE, entityId: WORKSPACE_VARIABLES_ID };
       case 'vault':
         return { entityType: VAULT_ENTITY_TYPE, entityId: VAULT_ID };
-      case 'collection-vars':
-        return activeTab.collectionUid
-          ? { entityType: COLLECTION_ENTITY_TYPE, entityId: activeTab.collectionUid }
-          : null;
       case 'template-collection-vars':
         return activeTab.collectionUid
           ? { entityType: TEMPLATE_COLLECTION_ENTITY_TYPE, entityId: activeTab.collectionUid }
@@ -306,9 +301,7 @@ export function useWorkbenchActiveTab({
     if (!activeTab) return null;
     const { mode } = activeTab;
     if (mode === 'collection-overview' || mode === 'folder-overview') return activeTab.entityId ?? null;
-    if (mode === 'collection-vars' || mode === 'template-collection-vars') {
-      return activeTab.collectionUid ?? null;
-    }
+    if (mode === 'template-collection-vars') return activeTab.collectionUid ?? null;
     // Editor tabs: resolve the entity, then derive the owning
     // collection by walking the right family's path prefix. The shared
     // helper checks each family independently so a rule's path never

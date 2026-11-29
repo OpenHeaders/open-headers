@@ -281,7 +281,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': 'Pausar todas las reglas de esta carpeta',
   'workbench.overview.action.resumeFolderTooltip': 'Reanudar todas las reglas de esta carpeta',
   'workbench.overview.action.variables': 'Variables',
-  'workbench.overview.action.variablesTooltip': 'Editar las variables limitadas a esta colección',
   'workbench.overview.action.variablesTooltipTemplate': 'Editar las variables limitadas a esta colección de plantillas',
   'workbench.overview.caption.description': 'Descripción',
   'workbench.overview.caption.contents': 'Contenido',

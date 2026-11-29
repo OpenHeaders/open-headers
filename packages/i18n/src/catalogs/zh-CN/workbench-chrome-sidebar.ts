@@ -232,7 +232,6 @@ export const workbenchChromeSidebar = {
   'workbench.overview.action.pauseFolderTooltip': '暂停此文件夹中的所有规则',
   'workbench.overview.action.resumeFolderTooltip': '恢复此文件夹中的所有规则',
   'workbench.overview.action.variables': '变量',
-  'workbench.overview.action.variablesTooltip': '编辑作用域为此集合的变量',
   'workbench.overview.action.variablesTooltipTemplate': '编辑作用域为此模板集合的变量',
   'workbench.overview.caption.description': '描述',
   'workbench.overview.caption.contents': '内容',

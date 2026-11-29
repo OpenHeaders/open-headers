@@ -1,7 +1,7 @@
 /**
- * Rule-family tab openers — draft naming, create/edit tabs, rule
- * collection/folder overviews, collection variables, and the
- * duplicate-tab scratch.
+ * Rule-family tab openers — draft naming, create/edit tabs, the rule
+ * collection/folder container tabs (and the collection's Variables
+ * section), and the duplicate-tab scratch.
  */
 
 import type { TelemetryRuleCreatedOrigin } from '@openheaders/core/telemetry';
@@ -37,7 +37,7 @@ export type RuleOpeners = Pick<
 
 export function useRuleOpeners(
   { rules, localCollections, workspaceId, surfaceId }: UseRuleOpenersOptions,
-  { allTabs, addTab, switchTab, setPendingRenameTabId }: TabOpenerContext,
+  { allTabs, addTab, switchTab, updateTab, setPendingRenameTabId }: TabOpenerContext,
 ): RuleOpeners {
   const { message } = App.useApp();
   const t = useT();
@@ -213,23 +213,28 @@ export function useRuleOpeners(
     [allTabs, addTab, switchTab, setPendingRenameTabId],
   );
 
+  // Variables is a section of the collection's ONE tab: the opener lands
+  // on that tab and asks for the section — an open tab is switched to
+  // and re-pointed, never duplicated.
   const openCollectionVariables = useCallback(
     (uid: string, name: string) => {
-      const id = `coll-vars-${uid}`;
+      const id = `col-${uid}`;
       if (allTabs.some((t) => t.id === id)) {
+        updateTab(id, { containerSection: 'variables' });
         switchTab(id);
         return;
       }
       addTab({
         id,
-        label: t('workbench.shell.tabLabel.collectionVariables', { name }),
+        label: name,
         ruleType: '',
         dirty: false,
-        mode: 'collection-vars',
-        collectionUid: uid,
+        mode: 'collection-overview',
+        entityId: uid,
+        containerSection: 'variables',
       });
     },
-    [allTabs, addTab, switchTab, t],
+    [allTabs, addTab, switchTab, updateTab],
   );
 
   const openDuplicateRuleScratch = useCallback(

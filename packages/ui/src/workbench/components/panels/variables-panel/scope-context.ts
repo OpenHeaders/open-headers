@@ -123,10 +123,7 @@ export function resolveScopeContext(input: ScopeContextInput): ScopeContext {
         }
       }
     }
-  } else if (
-    (activeTab.mode === 'collection-vars' || activeTab.mode === 'template-collection-vars') &&
-    activeTab.collectionUid
-  ) {
+  } else if (activeTab.mode === 'template-collection-vars' && activeTab.collectionUid) {
     collId = activeTab.collectionUid;
   } else if (entity) {
     collId = findCollectionByPath(entity.entity.path, families)?.uid ?? null;

@@ -48,7 +48,7 @@ describe('noteTabFeatureUsed', () => {
   it('collapses same-feature modes and repeats to one RPC per document', () => {
     noteTabFeatureUsed('request-edit');
     noteTabFeatureUsed('request-create');
-    noteTabFeatureUsed('collection-vars');
+    noteTabFeatureUsed('template-collection-vars');
     noteTabFeatureUsed('env-edit');
     expect(events).toEqual([
       { name: 'feature_used', feature: 'request-editor' },

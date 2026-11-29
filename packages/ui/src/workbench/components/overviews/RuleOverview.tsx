@@ -1,6 +1,8 @@
 /**
  * RuleOverview — what a rule collection or a rule folder holds, as a
- * list: the tab a container of Browser Interceptor rules opens on.
+ * list: the Overview of the rule container editor
+ * ({@link RuleContainerEditor}), the section a container of Browser
+ * Interceptor rules opens on.
  *
  * At rest the list is the container's own level, in the tree's order: a
  * folder with how many rules it holds, a rule with the sidebar's mark,
@@ -10,28 +12,20 @@
  *
  * A rule's state is the EFFECTIVE one (`rule-overview-model`): a pause
  * on the container, or on a folder between it and the rule, is the
- * rule's. Pause / Resume stays on the head and is live.
+ * rule's. The pause itself is set from the editor's header.
  *
  * The list's parts are the request Overview's (`overview-parts`): a head
  * that stays over one scroll box that mounts the rows in view alone.
  */
 
-import {
-  FolderOutlined,
-  PauseCircleOutlined,
-  PlayCircleOutlined,
-  PlusOutlined,
-  RightOutlined,
-} from '@ant-design/icons';
+import { FolderOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import type { Rule } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import type { PauseTarget } from '@openheaders/ui/context/PauseMarkersContext';
 import { CONDITION_SHORT_LABEL_KEYS } from '@openheaders/ui/shared/condition-short-labels';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
-import { VariablesIcon } from '@openheaders/ui/shared/icons';
 import { findFolderByUid } from '@openheaders/ui/shared/variables';
-import { Button, Dropdown, Empty, Tooltip } from 'antd';
+import { Button, Dropdown, Empty } from 'antd';
 import type React from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ALL_RULE_TYPES, buildRuleTypeMenuItems } from '../../rule-type-menu';
@@ -67,8 +61,6 @@ export interface RuleOverviewProps {
   onSelectRule: (uid: string) => void;
   onCreateRule: (type: string, context: CreateContext) => void;
   onOpenFolderOverview: (uid: string, name: string) => void;
-  /** Opens the collection's variables — a collection's alone. */
-  onOpenCollectionVariables?: (uid: string, name: string) => void;
 }
 
 const TYPE_ORDER: readonly string[] = ALL_RULE_TYPES.map((each) => each.key);
@@ -192,32 +184,22 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
   onSelectRule,
   onCreateRule,
   onOpenFolderOverview,
-  onOpenCollectionVariables,
 }) => {
   const t = useT();
-  const { rules, localCollectionTrees, pausedUids, togglePause } = useRules();
+  const { rules, localCollectionTrees, pausedUids } = useRules();
 
-  // The container: its children, where a new rule lands, what a pause is set on, and — a collection's alone — its
-  // description.
+  // The container: its children, where a new rule lands, and — a collection's alone — its description.
   const container = useMemo(() => {
     if (kind === 'collection') {
       const collection = localCollectionTrees.find((each) => each.uid === uid);
       if (collection === undefined) return null;
       const create: CreateContext = { collectionId: collection.uid };
-      const pause: PauseTarget = { type: 'collection', uid: collection.uid, path: collection.path };
-      return {
-        name: collection.name,
-        nodes: collection.tree,
-        create,
-        pause,
-        description: collection.description ?? null,
-      };
+      return { nodes: collection.tree, create, description: collection.description ?? null };
     }
     const found = findFolderByUid(uid, { ruleTrees: localCollectionTrees, requestTrees: [], templateTrees: [] });
     if (found === null) return null;
     const create: CreateContext = { collectionId: found.collectionUid, folderPath: found.folder.path };
-    const pause: PauseTarget = { type: 'folder', uid: found.folder.uid, path: found.folder.path };
-    return { name: found.folder.name, nodes: found.folder.children, create, pause, description: null };
+    return { nodes: found.folder.children, create, description: null };
   }, [kind, uid, localCollectionTrees]);
 
   // A rule by its uid — the tree carries a rule's name, type and switch, never its conditions.
@@ -325,7 +307,6 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
     );
   }
 
-  const paused = pausedUids.has(uid);
   const total = model.rules.length;
   const addButton = (
     <Dropdown menu={{ items: addMenuItems }} trigger={['click']}>
@@ -334,14 +315,6 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
       </Button>
     </Dropdown>
   );
-  const pauseTooltip =
-    kind === 'collection'
-      ? paused
-        ? t('workbench.overview.action.resumeCollectionTooltip')
-        : t('workbench.overview.action.pauseCollectionTooltip')
-      : paused
-        ? t('workbench.overview.action.resumeFolderTooltip')
-        : t('workbench.overview.action.pauseFolderTooltip');
 
   return (
     <div className="oh-overview" onKeyDown={overviewRows.handleKeys}>
@@ -372,29 +345,6 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
               </>
             ) : null}
           </OverviewCount>
-          <Tooltip title={pauseTooltip}>
-            <Button
-              size="small"
-              className={paused ? 'oh-overview-action is-paused' : 'oh-overview-action'}
-              data-testid="oh-overview-pause"
-              icon={paused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
-              onClick={() => togglePause(container.pause)}
-            >
-              {paused ? t('workbench.overview.action.resume') : t('workbench.overview.action.pause')}
-            </Button>
-          </Tooltip>
-          {kind === 'collection' && onOpenCollectionVariables ? (
-            <Tooltip title={t('workbench.overview.action.variablesTooltip')}>
-              <Button
-                size="small"
-                className="oh-overview-action"
-                icon={<VariablesIcon />}
-                onClick={() => onOpenCollectionVariables(uid, container.name)}
-              >
-                {t('workbench.overview.action.variables')}
-              </Button>
-            </Tooltip>
-          ) : null}
           {addButton}
         </div>
         {total > 0 ? (

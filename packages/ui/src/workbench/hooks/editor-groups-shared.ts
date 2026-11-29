@@ -29,7 +29,50 @@ export interface EditorGroupsState {
   nextId: number;
 }
 
-export function stateFromTabSession(session: PersistedTabSession<WorkbenchTab>): EditorGroupsState {
+/** The id of the tab a rule collection's variables had to themselves, before they became a section of its own tab. */
+const RETIRED_RULE_VARIABLES_TAB_PREFIX = 'coll-vars-';
+
+/**
+ * A saved session, with the tab a rule collection's variables once had
+ * (`coll-vars-<uid>`) read as what it is today: the collection's tab,
+ * at its Variables section. Where the collection's tab is open too, the
+ * two are one — that tab, at Variables.
+ */
+function withoutRetiredTabs(session: PersistedTabSession<WorkbenchTab>): PersistedTabSession<WorkbenchTab> {
+  // Each retired tab's collection, by the tab's id.
+  const collectionOf = new Map<string, string>();
+  for (const tab of session.tabs) {
+    if (tab.id.startsWith(RETIRED_RULE_VARIABLES_TAB_PREFIX)) {
+      collectionOf.set(tab.id, tab.collectionUid ?? tab.id.slice(RETIRED_RULE_VARIABLES_TAB_PREFIX.length));
+    }
+  }
+  if (collectionOf.size === 0) return session;
+  const tabIdOf = (collectionUid: string): string => `col-${collectionUid}`;
+  const open = new Set(session.tabs.map((tab) => tab.id));
+  const reached = new Set([...collectionOf.values()].map(tabIdOf));
+  const tabs: WorkbenchTab[] = [];
+  for (const tab of session.tabs) {
+    const collectionUid = collectionOf.get(tab.id);
+    if (collectionUid === undefined) {
+      tabs.push(reached.has(tab.id) ? { ...tab, containerSection: 'variables' } : tab);
+    } else if (!open.has(tabIdOf(collectionUid))) {
+      tabs.push({
+        id: tabIdOf(collectionUid),
+        label: tab.label,
+        ruleType: '',
+        dirty: false,
+        mode: 'collection-overview',
+        entityId: collectionUid,
+        containerSection: 'variables',
+      });
+    }
+  }
+  const activeCollection = session.activeTabId === null ? undefined : collectionOf.get(session.activeTabId);
+  return { tabs, activeTabId: activeCollection === undefined ? session.activeTabId : tabIdOf(activeCollection) };
+}
+
+export function stateFromTabSession(saved: PersistedTabSession<WorkbenchTab>): EditorGroupsState {
+  const session = withoutRetiredTabs(saved);
   const clean = session.tabs.map((t) => ({ ...t, dirty: false }));
   const rootLeaf = makeLeaf(ROOT_LEAF_ID);
   const filled = clean.reduce<EditorNode>((acc, tab) => insertTabIntoLeaf(acc, ROOT_LEAF_ID, tab), rootLeaf);
