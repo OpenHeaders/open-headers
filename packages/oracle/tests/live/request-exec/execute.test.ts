@@ -1276,6 +1276,19 @@ describe('executeOverTransport — DPoP carry', () => {
   });
 });
 
+function baseResponse(url: string, body: string, extra?: Partial<TransportResponse>): TransportResponse {
+  return {
+    status: 200,
+    statusText: 'OK',
+    url,
+    headers: [{ key: 'content-type', value: 'text/event-stream' }],
+    body,
+    bodyTruncated: false,
+    bodyBytes: new TextEncoder().encode(body).byteLength,
+    ...extra,
+  };
+}
+
 describe('executeOverTransport — streaming capture mode (F1)', () => {
   const encoder = new TextEncoder();
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -1290,19 +1303,6 @@ describe('executeOverTransport — streaming capture mode (F1)', () => {
     return {
       frames,
       ofKind: (kind) => frames.filter((f) => f.kind === kind),
-    };
-  }
-
-  function baseResponse(url: string, body: string, extra?: Partial<TransportResponse>): TransportResponse {
-    return {
-      status: 200,
-      statusText: 'OK',
-      url,
-      headers: [{ key: 'content-type', value: 'text/event-stream' }],
-      body,
-      bodyTruncated: false,
-      bodyBytes: encoder.encode(body).byteLength,
-      ...extra,
     };
   }
 
