@@ -122,7 +122,13 @@ async function readOffer(
   try {
     const pointer = await fetchPackagePointer(deps.fetch, channel, packageArch(install));
     if (pointer === null) return { state: 'none' };
-    return { state: 'read', version: pointer.version, stop: pointer.stop, forThisArch: pointer.url !== null };
+    return {
+      state: 'read',
+      version: pointer.version,
+      stop: pointer.stop,
+      forThisArch: pointer.url !== null,
+      ramp: pointer.ramp,
+    };
   } catch (error) {
     deps.log.warn(
       `the ${channel} package pointer could not be read: ${error instanceof Error ? error.message : error}`,
@@ -158,6 +164,7 @@ export async function readPackageSwitchFacts(
     installKind: install.installKind,
     windowsBuild: windowsBuildOf(install.osRelease),
     hasInstaller: installer !== null && (deps.fileExists ?? fs.existsSync)(installer),
+    treeIsPcArch: packageArch(install) === install.arch,
     dataDir: install.dataDir,
     classicDir,
     classicDirIsPlain: isPlainDirectory(classicDir),

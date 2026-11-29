@@ -56,6 +56,7 @@ function makeFacts(overrides: Partial<PackageSwitchFacts> = {}): PackageSwitchFa
     installKind: 'nsis',
     windowsBuild: 26200,
     hasInstaller: true,
+    treeIsPcArch: true,
     dataDir: CLASSIC_DIR,
     classicDir: CLASSIC_DIR,
     classicDirIsPlain: true,
@@ -63,7 +64,7 @@ function makeFacts(overrides: Partial<PackageSwitchFacts> = {}): PackageSwitchFa
     packageDirIsAbsent: true,
     packageInstalled: false,
     appVersion: APP_VERSION,
-    offer: { state: 'read', version: OFFERED_VERSION, stop: false, forThisArch: true },
+    offer: { state: 'read', version: OFFERED_VERSION, stop: false, forThisArch: true, ramp: 0 },
     ...overrides,
   };
 }
@@ -189,12 +190,12 @@ describe('desktop packageSwitch rpc', () => {
       ['no-package-offered', { offer: { state: 'none' } }, null],
       [
         'held-back',
-        { offer: { state: 'read', version: OFFERED_VERSION, stop: true, forThisArch: true } },
+        { offer: { state: 'read', version: OFFERED_VERSION, stop: true, forThisArch: true, ramp: 0 } },
         OFFERED_VERSION,
       ],
       [
         'package-older',
-        { offer: { state: 'read', version: '2026.11.3-beta.10', stop: false, forThisArch: true } },
+        { offer: { state: 'read', version: '2026.11.3-beta.10', stop: false, forThisArch: true, ramp: 0 } },
         '2026.11.3-beta.10',
       ],
     ])('says %s, with what its sentence names', async (blocker, facts, offeredVersion) => {
@@ -224,6 +225,7 @@ describe('desktop packageSwitch rpc', () => {
         uninstaller: path.join(path.dirname(EXECUTABLE), 'Uninstall OpenHeaders.exe'),
         note: path.join(CLASSIC_DIR, 'move-to-package.json'),
         channel: 'beta',
+        asked: 'hand',
       });
       expect(broadcast.mock.calls).toEqual([[WORKING]]);
     });
@@ -430,6 +432,154 @@ describe('desktop packageSwitch rpc', () => {
       expect(await plane.dispatch(GET_STATE)).toEqual(WORKING);
       expect(await plane.dispatch(START)).toEqual(WORKING);
       expect(readFacts).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('a switch with an update', () => {
+    function makeHooks(admits = true) {
+      return { admit: vi.fn(() => admits), onStopped: vi.fn<(code: number | null) => void>() };
+    }
+
+    it('reads this PC as the page does, for whoever judges an update', async () => {
+      const { plane, readFacts } = makePlane();
+      expect(await plane.read()).toEqual({ channel: 'beta', facts: makeFacts() });
+      expect(readFacts.mock.calls[0]?.[1]).toEqual({ channel: 'beta', askWindows: false });
+      expect(plane.working()).toBe(false);
+    });
+
+    it('reads with Windows asked, asks the hooks last, and starts the installer quietly', async () => {
+      const { plane, readFacts, start, broadcast, hideWindows, holdStagedUpdate } = makePlane();
+      const hooks = makeHooks();
+
+      expect(await plane.beginWithUpdate(hooks)).toBe(true);
+      expect(readFacts.mock.calls[0]?.[1]).toEqual({ channel: 'beta', askWindows: true });
+      expect(hooks.admit).toHaveBeenCalledExactlyOnceWith({ channel: 'beta', facts: makeFacts() });
+      expect(hooks.admit.mock.invocationCallOrder[0]).toBeLessThan(start.mock.invocationCallOrder[0] ?? 0);
+      expect(start.mock.calls[0]?.[0]).toMatchObject({ asked: 'update', channel: 'beta' });
+      expect(hideWindows).toHaveBeenCalledOnce();
+      expect(holdStagedUpdate).toHaveBeenCalledOnce();
+      expect(broadcast.mock.calls).toEqual([[WORKING]]);
+      expect(plane.working()).toBe(true);
+      expect(await plane.dispatch(START)).toEqual(WORKING);
+    });
+
+    it('begins nothing where the hooks say no, and is ready for a switch by hand', async () => {
+      const { plane, start, broadcast, hideWindows } = makePlane();
+      expect(await plane.beginWithUpdate(makeHooks(false))).toBe(false);
+      expect(start).not.toHaveBeenCalled();
+      expect(hideWindows).not.toHaveBeenCalled();
+      expect(broadcast).not.toHaveBeenCalled();
+      expect(plane.working()).toBe(false);
+      expect(await plane.dispatch(START)).toEqual(WORKING);
+    });
+
+    it('never asks the hooks where the rule lets no switch begin', async () => {
+      const { plane, start, setFacts } = makePlane();
+      const hooks = makeHooks();
+      setFacts({ packageInstalled: true });
+      expect(await plane.beginWithUpdate(hooks)).toBe(false);
+      expect(hooks.admit).not.toHaveBeenCalled();
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it('begins nothing while a switch is at work', async () => {
+      const { plane, readFacts, start } = makePlane();
+      await plane.dispatch(START);
+      const hooks = makeHooks();
+      expect(await plane.beginWithUpdate(hooks)).toBe(false);
+      expect(hooks.admit).not.toHaveBeenCalled();
+      expect(readFacts).toHaveBeenCalledOnce();
+      expect(start).toHaveBeenCalledOnce();
+    });
+
+    it.each<InstallKind | null>(['msix', 'msi', 'dev', null])('begins nothing in a %s install', async (installKind) => {
+      const { plane, readFacts } = makePlane({ install: makeInstall({ installKind }) });
+      expect(await plane.beginWithUpdate(makeHooks())).toBe(false);
+      expect(readFacts).not.toHaveBeenCalled();
+    });
+
+    it('gives the update back when this PC is not read in time', async () => {
+      const readFacts = vi.fn<typeof readPackageSwitchFacts>(() => new Promise(() => {}));
+      const start = vi.fn<typeof startPackageSwitch>();
+      const log = { info: vi.fn(), warn: vi.fn() };
+      const { plane } = makePlane({ log, seams: { readFacts, start, updateClickWaitMs: 5 } });
+      const hooks = makeHooks();
+
+      expect(await plane.beginWithUpdate(hooks)).toBe(false);
+      expect(hooks.admit).not.toHaveBeenCalled();
+      expect(start).not.toHaveBeenCalled();
+      expect(log.warn).toHaveBeenCalledExactlyOnceWith('this PC was not read in time for a switch with the update');
+      expect(plane.working()).toBe(false);
+    });
+
+    it('is ready again when this PC could not be read', async () => {
+      const { plane, readFacts } = makePlane();
+      readFacts.mockRejectedValueOnce(new Error('EIO'));
+      await expect(plane.beginWithUpdate(makeHooks())).rejects.toThrow('EIO');
+      expect(plane.working()).toBe(false);
+    });
+
+    it.each<[string, number | null]>([
+      ['the download did not finish', 21],
+      ['the person cancelled', 40],
+      ['the installer ended without a word', null],
+    ])('hands the update back when %s: no line, the update free, the windows shown first', async (_case, code) => {
+      const { plane, readFacts, broadcast, showWindows, releaseStagedUpdate, installer } = makePlane();
+      const hooks = makeHooks();
+      await plane.beginWithUpdate(hooks);
+      installer.end({ outcome: 'stopped', code });
+      await settled();
+
+      // The click's own reading is told: this PC is not read again before the update goes on.
+      expect(readFacts).toHaveBeenCalledOnce();
+      expect(broadcast.mock.calls).toEqual([[WORKING], [idle()]]);
+      expect(hooks.onStopped).toHaveBeenCalledExactlyOnceWith(code);
+      const stoppedAt = hooks.onStopped.mock.invocationCallOrder[0] ?? 0;
+      expect(releaseStagedUpdate.mock.invocationCallOrder[0]).toBeLessThan(stoppedAt);
+      expect(showWindows.mock.invocationCallOrder[0]).toBeLessThan(stoppedAt);
+      expect(plane.working()).toBe(false);
+      expect(await plane.dispatch(GET_STATE)).toEqual(idle());
+    });
+
+    it('hands the update back when the windows could not be told', async () => {
+      const { plane, broadcast, showWindows, installer } = makePlane();
+      const hooks = makeHooks();
+      await plane.beginWithUpdate(hooks);
+      broadcast.mockImplementationOnce(() => {
+        throw new Error('a window went away');
+      });
+      installer.end({ outcome: 'stopped', code: 21 });
+      await settled();
+
+      expect(showWindows).toHaveBeenCalledOnce();
+      expect(hooks.onStopped).toHaveBeenCalledExactlyOnceWith(21);
+    });
+
+    it('tells a start Windows refused as a stop: the hooks said yes, and the switch counts', async () => {
+      const { plane, start, broadcast, hideWindows, holdStagedUpdate } = makePlane();
+      const hooks = makeHooks();
+      start.mockResolvedValueOnce({ started: false, reason: 'EPERM' });
+
+      expect(await plane.beginWithUpdate(hooks)).toBe(true);
+      expect(hooks.onStopped).toHaveBeenCalledExactlyOnceWith(null);
+      expect(hideWindows).not.toHaveBeenCalled();
+      expect(holdStagedUpdate).not.toHaveBeenCalled();
+      expect(broadcast).not.toHaveBeenCalled();
+      expect(plane.working()).toBe(false);
+      expect(await plane.dispatch(GET_STATE)).toEqual(idle());
+    });
+
+    it('tells the hooks nothing once the installer has the go', async () => {
+      const { plane, showWindows, releaseStagedUpdate, installer } = makePlane();
+      const hooks = makeHooks();
+      await plane.beginWithUpdate(hooks);
+      installer.end({ outcome: 'handed-over' });
+      await settled();
+
+      expect(hooks.onStopped).not.toHaveBeenCalled();
+      expect(showWindows).not.toHaveBeenCalled();
+      expect(releaseStagedUpdate).not.toHaveBeenCalled();
+      expect(plane.working()).toBe(true);
     });
   });
 });

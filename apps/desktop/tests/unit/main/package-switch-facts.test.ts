@@ -32,7 +32,7 @@ function makePointer(overrides: Record<string, unknown> = {}): Record<string, un
       arm64: { url: ARM64_URL, size: 252_351_043, sha256: 'b'.repeat(64) },
     },
     stop: false,
-    ramp: 100,
+    ramp: { x64: 0, arm64: 0 },
     ...overrides,
   };
 }
@@ -145,6 +145,7 @@ describe('what a classic install reads before a switch', () => {
       installKind: 'nsis',
       windowsBuild: 26200,
       hasInstaller: true,
+      treeIsPcArch: true,
       dataDir: path.join(profile, 'Roaming', 'OpenHeaders'),
       classicDir: path.join(profile, 'Roaming', 'OpenHeaders'),
       classicDirIsPlain: true,
@@ -152,7 +153,7 @@ describe('what a classic install reads before a switch', () => {
       packageDirIsAbsent: true,
       packageInstalled: false,
       appVersion: APP_VERSION,
-      offer: { state: 'read', version: APP_VERSION, stop: false, forThisArch: true },
+      offer: { state: 'read', version: APP_VERSION, stop: false, forThisArch: true, ramp: 0 },
     });
     expect(packageSwitchEligibility(facts)).toEqual({ eligible: true, version: APP_VERSION });
     expect(urls).toEqual(['https://updates.openheaders.com/desktop/beta/windows-package.json']);
@@ -274,13 +275,13 @@ describe('what a classic install reads before a switch', () => {
     it('says a release that is held back', async () => {
       const { facts } = await read({ pointer: makePointer({ stop: true }) });
 
-      expect(facts.offer).toEqual({ state: 'read', version: APP_VERSION, stop: true, forThisArch: true });
+      expect(facts.offer).toEqual({ state: 'read', version: APP_VERSION, stop: true, forThisArch: true, ramp: 0 });
     });
 
     it('says a pointer that names no package of this arch', async () => {
       const { facts } = await read({ pointer: makePointer({ packages: { arm64: { url: ARM64_URL } } }) });
 
-      expect(facts.offer).toEqual({ state: 'read', version: APP_VERSION, stop: false, forThisArch: false });
+      expect(facts.offer).toEqual({ state: 'read', version: APP_VERSION, stop: false, forThisArch: false, ramp: 0 });
     });
 
     it("asks for the PC's own arch where an x64 tree runs on an ARM PC", async () => {
@@ -289,9 +290,45 @@ describe('what a classic install reads before a switch', () => {
       const armOnly = await read({ install, pointer: makePointer({ packages: { arm64: { url: ARM64_URL } } }) });
       const x64Only = await read({ install, pointer: makePointer({ packages: { x64: { url: X64_URL } } }) });
 
-      expect(armOnly.facts.offer).toMatchObject({ forThisArch: true });
-      expect(x64Only.facts.offer).toMatchObject({ forThisArch: false });
+      expect(armOnly.facts.offer).toMatchObject({ forThisArch: true, ramp: 0 });
+      expect(x64Only.facts.offer).toMatchObject({ forThisArch: false, ramp: 0 });
       expect(armOnly.facts.hasInstaller).toBe(true);
+    });
+
+    it("reads the ramp's share for the PC's own arch", async () => {
+      const pointer = makePointer({ ramp: { x64: 25, arm64: 1 } });
+
+      expect((await read({ pointer })).facts.offer).toMatchObject({ ramp: 25 });
+      expect((await read({ pointer, install: { arch: 'arm64' } })).facts.offer).toMatchObject({ ramp: 1 });
+      expect(
+        (await read({ pointer, install: { arch: 'x64', underArm64Translation: true } })).facts.offer,
+      ).toMatchObject({ ramp: 1 });
+    });
+
+    it.each<[string, unknown]>([
+      ['written closed', { x64: 0, arm64: 0 }],
+      ['the single number an older release wrote', 100],
+      ['absent', undefined],
+      ['without this arch', { arm64: 50 }],
+      ['above a whole share', { x64: 101 }],
+      ['below none', { x64: -1 }],
+      ['not a whole number', { x64: 12.5 }],
+      ['not a number', { x64: '50' }],
+    ])('reads a ramp that is %s as no share at all', async (_name, ramp) => {
+      const { facts, warned } = await read({ pointer: makePointer({ ramp }) });
+
+      expect(facts.offer).toEqual({ state: 'read', version: APP_VERSION, stop: false, forThisArch: true, ramp: 0 });
+      expect(warned).toEqual([]);
+    });
+  });
+
+  describe("the tree's arch", () => {
+    it.each(['x64', 'arm64'])("is the PC's own for a %s tree that runs as itself", async (arch) => {
+      expect((await read({ install: { arch } })).facts.treeIsPcArch).toBe(true);
+    });
+
+    it("is not the PC's where an x64 tree runs on an ARM PC", async () => {
+      expect((await read({ install: { arch: 'x64', underArm64Translation: true } })).facts.treeIsPcArch).toBe(false);
     });
   });
 });

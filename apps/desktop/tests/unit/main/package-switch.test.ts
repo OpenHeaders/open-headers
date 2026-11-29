@@ -16,10 +16,12 @@ import {
   GO_WORD,
   type MoveInstaller,
   moveInstallerArguments,
+  type PackageSwitchAsker,
   type PackageSwitchEnd,
   type PackageSwitchPlan,
   type PackageSwitchSeams,
   packageSwitchPlan,
+  QUIET_MOVE_SWITCH,
   READY_WORD,
   STOPPED_WORD,
   SWITCH_COPY_DIR_NAME,
@@ -55,6 +57,7 @@ function makePlan(overrides: Partial<PackageSwitchPlan> = {}): PackageSwitchPlan
       pid: 4242,
       classicDir: path.join(workDir, 'data'),
       channel: 'beta',
+      asked: 'hand',
     }),
     ...overrides,
   };
@@ -120,6 +123,7 @@ describe('what the installer is started with', () => {
       uninstaller: path.join(workDir, 'tree', CLASSIC_UNINSTALLER_FILE_NAME),
       note: path.join(workDir, 'data', MOVE_REQUEST_FILE_NAME),
       channel: 'beta',
+      asked: 'hand',
     });
   });
 
@@ -140,10 +144,18 @@ describe('what the installer is started with', () => {
     ]);
   });
 
-  it('uses only switches the installer reads', () => {
-    const switches = moveInstallerArguments(makePlan()).filter((word) => word.startsWith('--'));
+  it('asks the installer to be quiet only for a switch made with an update', () => {
+    const byHand = moveInstallerArguments(makePlan());
+    const withUpdate = moveInstallerArguments(makePlan({ asked: 'update' }));
 
-    expect(switches).toHaveLength(5);
+    expect(byHand).not.toContain(QUIET_MOVE_SWITCH);
+    expect(withUpdate).toEqual([...byHand, QUIET_MOVE_SWITCH]);
+  });
+
+  it('uses only switches the installer reads', () => {
+    const switches = moveInstallerArguments(makePlan({ asked: 'update' })).filter((word) => word.startsWith('--'));
+
+    expect(switches).toHaveLength(6);
     for (const name of switches) expect(INSTALLER_ARGS).toContain(`"${name}" =>`);
   });
 
@@ -179,6 +191,21 @@ describe("the app's part of a switch", () => {
     expect(said).toEqual([GO_WORD]);
     expect(existsSync(plan.note)).toBe(true);
   });
+
+  it.each<PackageSwitchAsker>(['hand', 'update'])(
+    'writes into its note that the switch was asked by %s',
+    async (asked) => {
+      const { plan } = await run(scriptedInstaller([READY_WORD]).installer, {
+        plan: makePlan({ asked }),
+        seams: { writeNote: undefined },
+      });
+
+      expect(JSON.parse(readFileSync(plan.note, 'utf8'))).toEqual({
+        requestedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/),
+        asked,
+      });
+    },
+  );
 
   it('hears a word that ends in a carriage return', async () => {
     const { ended } = await run(scriptedInstaller([`${READY_WORD}\r`]).installer);

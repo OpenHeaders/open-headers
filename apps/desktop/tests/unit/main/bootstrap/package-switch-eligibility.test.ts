@@ -19,7 +19,7 @@ import {
 const APP_VERSION = '2026.11.3-beta.11';
 
 function makeOffer(overrides: Partial<Extract<PackageOffer, { state: 'read' }>> = {}): PackageOffer {
-  return { state: 'read', version: APP_VERSION, stop: false, forThisArch: true, ...overrides };
+  return { state: 'read', version: APP_VERSION, stop: false, forThisArch: true, ramp: 0, ...overrides };
 }
 
 function makeFacts(overrides: Partial<PackageSwitchFacts> = {}): PackageSwitchFacts {
@@ -27,6 +27,7 @@ function makeFacts(overrides: Partial<PackageSwitchFacts> = {}): PackageSwitchFa
     installKind: 'nsis',
     windowsBuild: 26200,
     hasInstaller: true,
+    treeIsPcArch: true,
     dataDir: 'C:\\Users\\John Doe\\AppData\\Roaming\\OpenHeaders',
     classicDir: 'C:\\Users\\John Doe\\AppData\\Roaming\\OpenHeaders',
     classicDirIsPlain: true,

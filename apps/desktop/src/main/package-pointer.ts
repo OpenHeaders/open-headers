@@ -15,10 +15,22 @@ export interface PackagePointer {
   stop: boolean;
   /** The asked arch's link; null when the pointer names no package for it. */
   url: string | null;
+  /**
+   * The share of the asked arch's classic installs, 0 to 100, that switch
+   * to the package by themselves with an update. 0 where the pointer names
+   * none for the arch: an older pointer, or one written closed.
+   */
+  ramp: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readRampShare(ramp: unknown, arch: string): number {
+  if (!isRecord(ramp)) return 0;
+  const share = ramp[arch];
+  return typeof share === 'number' && Number.isInteger(share) && share >= 0 && share <= 100 ? share : 0;
 }
 
 /**
@@ -31,9 +43,9 @@ export function readPackagePointer(raw: unknown, arch: string): PackagePointer |
   const { version, stop, packages } = raw;
   if (!isVersionString(version) || typeof stop !== 'boolean' || !isRecord(packages)) return null;
   const entry = packages[arch];
-  if (entry === undefined) return { version, stop, url: null };
+  if (entry === undefined) return { version, stop, url: null, ramp: 0 };
   if (!isRecord(entry) || typeof entry.url !== 'string' || !entry.url.startsWith('https://')) return null;
-  return { version, stop, url: entry.url };
+  return { version, stop, url: entry.url, ramp: readRampShare(raw.ramp, arch) };
 }
 
 /**

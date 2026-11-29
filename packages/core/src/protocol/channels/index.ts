@@ -106,7 +106,12 @@ export type {
   MigrationReadInsomniaDataResult,
   MigrationScanResult,
 } from './migration';
-export type { PackageSwitchBlocker, PackageSwitchState, PackageSwitchVerdict } from './package-switch';
+export type {
+  PackageSwitchBlocker,
+  PackageSwitchState,
+  PackageSwitchUpdateOffer,
+  PackageSwitchVerdict,
+} from './package-switch';
 export type { ProductTelemetryLogEntryWire, ProductTelemetrySnapshot } from './product-telemetry';
 export type {
   CookieJarEntryWire,

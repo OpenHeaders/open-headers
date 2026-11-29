@@ -47,7 +47,7 @@ import { existsSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ActivityMonitorSnapshot } from '@openheaders/core/activity-monitor';
-import type { BridgeRpcResponse, ErrorReportWireEntry } from '@openheaders/core/bridge';
+import type { AppUpdateState, BridgeRpcResponse, ErrorReportWireEntry } from '@openheaders/core/bridge';
 import type { ImportReport } from '@openheaders/core/import';
 import { setHostLogger } from '@openheaders/core/logger';
 import { CHROMIUM_EXTENSION_IDS, GECKO_EXTENSION_IDS } from '@openheaders/core/protocol';
@@ -129,6 +129,7 @@ import {
 } from './nm-host-install';
 import { safeOsHostname } from './os-hostname';
 import { createPackageSwitchRpc } from './package-switch-rpc';
+import { createPackageSwitchUpdate, readSwitchWithUpdateSetting } from './package-switch-update';
 import { loadPackageUpdateAddon } from './package-update-addon';
 import { buildEnvelopeFacts, installProductTelemetry, type ProductTelemetryHostDeps } from './product-telemetry';
 import { installProductTelemetryMcpBeacons } from './product-telemetry-mcp-beacons';
@@ -332,10 +333,16 @@ export async function installRpcHost(): Promise<void> {
   // Until a channel is chosen an install follows the one its build was released on.
   const buildChannel = channelOfVersion(app.getVersion());
   let updatePreferences = readUpdatePreferences((await hostStorage.get(OH.settingsUser)) ?? undefined, buildChannel);
+  let switchWithUpdate = readSwitchWithUpdateSetting((await hostStorage.get(OH.settingsUser)) ?? undefined);
   hostStorage.subscribe(OH.settingsUser, (next) => {
     serveWebApp = readServeWebApp(next);
     updatePreferences = readUpdatePreferences(next, buildChannel);
     updateService.preferencesChanged();
+    const switches = readSwitchWithUpdateSetting(next);
+    if (switches !== switchWithUpdate) {
+      switchWithUpdate = switches;
+      packageSwitchUpdate.settingChanged();
+    }
   });
 
   // Anonymous usage counting (the telemetry plan §7): the desktop host's
@@ -434,22 +441,85 @@ export async function installRpcHost(): Promise<void> {
       broadcastToAllRenderers('appUpdateState', state);
       // Native chrome (application menu, tray) mirrors the same state.
       updateMenusOnState(state);
+      // A classic Windows install judges whether an update newly found switches it to the package.
+      packageSwitchUpdate.updateStateChanged(state);
     },
     now: Date.now,
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (handle) => clearTimeout(handle),
     log: updateLog,
   });
+  // A classic Windows install switching to the Windows package: this
+  // process judges whether it may and starts the installer it carries —
+  // on the person's word from its row, or in the place of an update the
+  // person restarts into. Built before the update service starts, whose
+  // state the second way in reads.
+  const packageSwitchRpc = createPackageSwitchRpc({
+    install: {
+      installKind: installKind(),
+      osRelease: os.release(),
+      resourcesPath: process.resourcesPath,
+      arch: process.arch,
+      underArm64Translation: app.runningUnderARM64Translation === true,
+      dataDir: app.getPath('userData'),
+      isPackaged: app.isPackaged,
+      appDataDir: app.getPath('appData'),
+      localAppDataDir: process.env.LOCALAPPDATA,
+      homeDir: os.homedir(),
+      appVersion: app.getVersion(),
+    },
+    tempDir: app.getPath('temp'),
+    executablePath: process.execPath,
+    pid: process.pid,
+    getChannel: () => updatePreferences.channel,
+    fetch,
+    broadcast: (state) => broadcastToAllRenderers('packageSwitchState', state),
+    hideWindows: hideOpenWindows,
+    holdStagedUpdate: () => updateService.holdInstallOnQuit(),
+    log: {
+      info: (msg) => engineLogger.info(SCOPE, msg),
+      warn: (msg) => engineLogger.warn(SCOPE, msg),
+    },
+  });
+  const packageSwitchUpdate = createPackageSwitchUpdate({
+    installKind: installKind(),
+    dataDir: app.getPath('userData'),
+    plane: packageSwitchRpc,
+    isEnabled: () => switchWithUpdate,
+    broadcast: (offer) => broadcastToAllRenderers('packageSwitchUpdateOffer', offer),
+    log: {
+      info: (msg) => engineLogger.info(SCOPE, msg),
+      warn: (msg) => engineLogger.warn(SCOPE, msg),
+    },
+  });
   updateService.start();
+
+  // The two actions that restart into an update. Where that update
+  // switches a classic Windows install to the package the switch is made
+  // in its place, and the same action is asked again if the switch stops;
+  // everywhere else the action goes to the update service as it is.
+  const restartIntoUpdate = async (
+    type: 'oh.updates.updateAndRestart' | 'oh.updates.install',
+  ): Promise<AppUpdateState> => {
+    const update = async (): Promise<AppUpdateState> =>
+      (await updateService.dispatchRpc(type)) ?? updateService.state();
+    const { phase, availableVersion } = updateService.state();
+    const restarts =
+      phase === 'downloaded' ||
+      (type === 'oh.updates.updateAndRestart' && (phase === 'available' || phase === 'downloading'));
+    if (restarts && (await packageSwitchUpdate.takeRestart(availableVersion, () => void update()))) {
+      return updateService.state();
+    }
+    return update();
+  };
 
   // Hand the native menu items their three consent actions. `dispatchRpc`
   // answers every `oh.updates.*` type with the post-action state; the
   // fallback covers the type-level `undefined` branch it can't take here.
   installUpdateMenuActions({
     checkNow: async () => (await updateService.dispatchRpc('oh.updates.checkNow')) ?? updateService.state(),
-    updateAndRestart: async () =>
-      (await updateService.dispatchRpc('oh.updates.updateAndRestart')) ?? updateService.state(),
-    install: async () => (await updateService.dispatchRpc('oh.updates.install')) ?? updateService.state(),
+    updateAndRestart: () => restartIntoUpdate('oh.updates.updateAndRestart'),
+    install: () => restartIntoUpdate('oh.updates.install'),
   });
 
   // Traffic-session seal key (the agent-traffic plan §9.5): a random
@@ -632,33 +702,6 @@ export async function installRpcHost(): Promise<void> {
         type: 'oh.daemon.proxy.trust.remove',
         dropCa: true,
       })) as BridgeRpcResponse<'oh.daemon.proxy.trust.remove'>,
-    log: {
-      info: (msg) => engineLogger.info(SCOPE, msg),
-      warn: (msg) => engineLogger.warn(SCOPE, msg),
-    },
-  });
-  const packageSwitchRpc = createPackageSwitchRpc({
-    install: {
-      installKind: installKind(),
-      osRelease: os.release(),
-      resourcesPath: process.resourcesPath,
-      arch: process.arch,
-      underArm64Translation: app.runningUnderARM64Translation === true,
-      dataDir: app.getPath('userData'),
-      isPackaged: app.isPackaged,
-      appDataDir: app.getPath('appData'),
-      localAppDataDir: process.env.LOCALAPPDATA,
-      homeDir: os.homedir(),
-      appVersion: app.getVersion(),
-    },
-    tempDir: app.getPath('temp'),
-    executablePath: process.execPath,
-    pid: process.pid,
-    getChannel: () => updatePreferences.channel,
-    fetch,
-    broadcast: (state) => broadcastToAllRenderers('packageSwitchState', state),
-    hideWindows: hideOpenWindows,
-    holdStagedUpdate: () => updateService.holdInstallOnQuit(),
     log: {
       info: (msg) => engineLogger.info(SCOPE, msg),
       warn: (msg) => engineLogger.warn(SCOPE, msg),
@@ -897,10 +940,13 @@ export async function installRpcHost(): Promise<void> {
     // is undone through the spine, the folder goes from a new start.
     const removal = localDataRemovalRpc.dispatch(type, message);
     if (removal !== undefined) return removal;
-    // A classic Windows install switching to the Windows package: this
-    // process judges whether it may and starts the installer it carries.
+    // A classic Windows install switching to the Windows package: its
+    // row's two channels, and which offered update switches it.
     const packageSwitch = packageSwitchRpc.dispatch(type);
     if (packageSwitch !== undefined) return packageSwitch;
+    const switchingUpdate = packageSwitchUpdate.dispatch(type);
+    if (switchingUpdate !== undefined) return switchingUpdate;
+    if (type === 'oh.updates.updateAndRestart' || type === 'oh.updates.install') return restartIntoUpdate(type);
     const updateState = await updateService.dispatchRpc(type);
     return updateState !== undefined ? updateState : spine.dispatchRpc(raw);
   };

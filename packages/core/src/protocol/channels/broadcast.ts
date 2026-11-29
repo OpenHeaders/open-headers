@@ -61,7 +61,7 @@ import type {
 import type { WorkspaceSnapshot } from './common';
 import type { EnvironmentsSnapshot } from './environments';
 import type { LiveWorkflowRunEventWire, LiveWorkflowStepSignalWire } from './live';
-import type { PackageSwitchState } from './package-switch';
+import type { PackageSwitchState, PackageSwitchUpdateOffer } from './package-switch';
 import type { GrpcStreamEventWire, MqttStreamEventWire, RequestStreamEventWire, WsStreamEventWire } from './requests';
 import type { SecretsStorageState } from './secrets';
 import type { AppUpdateState } from './updates';
@@ -183,6 +183,12 @@ export interface BridgeBroadcastContract {
    * full state so listeners never re-query. Only that install emits it.
    */
   packageSwitchState: PackageSwitchState;
+  /**
+   * Fires when the update that switches a classic Windows install to the
+   * Windows package changes: one newly found, or none any more. Only that
+   * install emits it.
+   */
+  packageSwitchUpdateOffer: PackageSwitchUpdateOffer;
   /**
    * Fires on every observed at-rest-cipher status transition — the
    * secrets-storage banner's feed. Payload is the full state so

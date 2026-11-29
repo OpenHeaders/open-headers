@@ -59,6 +59,7 @@ export type {
   MqttUnsubscribeWire,
   PackageSwitchBlocker,
   PackageSwitchState,
+  PackageSwitchUpdateOffer,
   PackageSwitchVerdict,
   PresentedCertificateWire,
   ProductTelemetryLogEntryWire,

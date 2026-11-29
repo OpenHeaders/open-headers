@@ -15,6 +15,12 @@
  * code>`: the move is over and nothing of this install was changed. The
  * pipe closing without either: the installer ended before it could say.
  *
+ * A switch is asked for by hand, on its row, or by an update, in whose
+ * place it is made. One made with an update is quiet: the installer asks
+ * the person nothing when it stops while the app listens, because the
+ * app carries on with the update. The note says who asked, for the
+ * package that takes the data in.
+ *
  * The app never waits for the installer's exit, which comes long after
  * its last word. The switches and the words are between one version of
  * the app and the installer it carries, and are not permanent; the note's
@@ -46,6 +52,9 @@ const NO_WORD = 'no';
  */
 export const SWITCH_COPY_DIR_NAME = 'OpenHeaders-Switch';
 
+/** Who asked for a switch: the person, on its row, or an update it is made in the place of. */
+export type PackageSwitchAsker = 'hand' | 'update';
+
 export interface PackageSwitchPlanFacts {
   /** The installer program this tree carries. */
   readonly installer: string;
@@ -59,6 +68,7 @@ export interface PackageSwitchPlanFacts {
   readonly classicDir: string;
   /** The channel whose pointer said this install may switch: the installer reads the same one. */
   readonly channel: UpdateChannel;
+  readonly asked: PackageSwitchAsker;
 }
 
 /** Everything the installer is started with. */
@@ -70,6 +80,7 @@ export interface PackageSwitchPlan {
   readonly uninstaller: string;
   readonly note: string;
   readonly channel: UpdateChannel;
+  readonly asked: PackageSwitchAsker;
 }
 
 export function packageSwitchPlan(facts: PackageSwitchPlanFacts): PackageSwitchPlan {
@@ -81,10 +92,14 @@ export function packageSwitchPlan(facts: PackageSwitchPlanFacts): PackageSwitchP
     uninstaller: path.join(path.dirname(facts.executablePath), CLASSIC_UNINSTALLER_FILE_NAME),
     note: path.join(facts.classicDir, MOVE_REQUEST_FILE_NAME),
     channel: facts.channel,
+    asked: facts.asked,
   };
 }
 
-/** The installer's switches for a move: the four that name this install, and the channel. */
+/** The switch that leaves a stop to the app: no dialog of the installer's while the app listens. */
+export const QUIET_MOVE_SWITCH = '--move-quiet';
+
+/** The installer's switches for a move: the channel, the four that name this install, and the quiet one with an update. */
 export function moveInstallerArguments(plan: PackageSwitchPlan): string[] {
   return [
     '--channel',
@@ -97,6 +112,7 @@ export function moveInstallerArguments(plan: PackageSwitchPlan): string[] {
     plan.uninstaller,
     '--move-note',
     plan.note,
+    ...(plan.asked === 'update' ? [QUIET_MOVE_SWITCH] : []),
   ];
 }
 
@@ -117,7 +133,7 @@ export interface PackageSwitchSeams {
   /** Starts a program that outlives this one, on a pipe; rejects when Windows refuses. */
   readonly start?: (file: string, args: readonly string[]) => Promise<MoveInstaller>;
   /** Defaults to writing the note. */
-  readonly writeNote?: (note: string) => void;
+  readonly writeNote?: (note: string, asked: PackageSwitchAsker) => void;
 }
 
 export type PackageSwitchEnd =
@@ -198,8 +214,9 @@ export function startMoveInstaller(file: string, args: readonly string[]): Promi
   });
 }
 
-function writeMoveNote(note: string): void {
-  fs.writeFileSync(note, `${JSON.stringify({ requestedAt: new Date().toISOString() }, null, 2)}\n`);
+/** The note's presence is the app's word; `asked` is for the package that takes the data in, and an older one passes it by. */
+function writeMoveNote(note: string, asked: PackageSwitchAsker): void {
+  fs.writeFileSync(note, `${JSON.stringify({ requestedAt: new Date().toISOString(), asked }, null, 2)}\n`);
 }
 
 /**
@@ -209,7 +226,7 @@ function writeMoveNote(note: string): void {
  */
 async function giveGo(plan: PackageSwitchPlan, installer: MoveInstaller, seams: PackageSwitchSeams): Promise<boolean> {
   try {
-    (seams.writeNote ?? writeMoveNote)(plan.note);
+    (seams.writeNote ?? writeMoveNote)(plan.note, plan.asked);
   } catch (error) {
     seams.log.warn(`the request note could not be written (${errorCode(error)}): the switch is called off`);
     await installer.say(NO_WORD).catch(() => undefined);

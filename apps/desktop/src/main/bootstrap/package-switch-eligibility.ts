@@ -36,6 +36,8 @@ export type PackageOffer =
       readonly stop: boolean;
       /** Whether the pointer names a package of this PC's arch. */
       readonly forThisArch: boolean;
+      /** The share of this arch's installs, 0 to 100, that switch by themselves with an update. */
+      readonly ramp: number;
     };
 
 export interface PackageSwitchFacts {
@@ -44,6 +46,8 @@ export interface PackageSwitchFacts {
   readonly windowsBuild: number | null;
   /** Whether the app's tree carries the installer program that makes the move. */
   readonly hasInstaller: boolean;
+  /** Whether this tree is built for the PC's own arch — an x64 tree on an ARM PC is not. */
+  readonly treeIsPcArch: boolean;
   /** The folder this run keeps its data in. */
   readonly dataDir: string;
   /** The classic install's data folder, under Roaming AppData. */

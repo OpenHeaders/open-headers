@@ -86,6 +86,7 @@ import { installPackageAliasHandlers } from './main/bootstrap/package-alias-brid
 import { missingPackageAliases } from './main/bootstrap/package-aliases';
 import { handOverToPackage } from './main/bootstrap/package-hand-over';
 import { CHECK_PACKAGE_START_SWITCH, runPackageStartCheck } from './main/bootstrap/package-start-check';
+import { markDataCameBack } from './main/bootstrap/package-switch-record';
 import { installProcessDiagnostics } from './main/bootstrap/process-diagnostics';
 import {
   drainPendingProtocolUrls,
@@ -328,6 +329,8 @@ function bootstrapDesktopApp(): void {
   }
   if (dataFolderReturn?.outcome === 'returned') {
     logger.info(`data folder taken back from ${dataFolderReturn.from}`);
+    // The person left the package once: no update switches this install by itself again.
+    if (!markDataCameBack(ownDataDir)) logger.warn('the data folder could not be marked as come back from a package');
   }
   // A classic app that starts is not being moved: a request a switch left
   // behind goes. One young enough to be a switch under way stays.
