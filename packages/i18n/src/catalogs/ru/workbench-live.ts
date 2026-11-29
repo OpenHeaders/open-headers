@@ -299,6 +299,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.listen': 'Прослушивание',
   'workbench.editors.live.run.action.send': 'Отправка',
   'workbench.editors.live.run.row.heldByRateLimit': 'Ожидает лимита частоты',
+  'workbench.editors.live.run.row.heldByServer': 'Ожидает {duration} по запросу сервера',
   'workbench.editors.live.run.row.connecting': 'Подключение…',
   'workbench.editors.live.run.row.waitingFor': 'Ожидает {address}',
   'workbench.editors.live.run.row.waitingForMessage': 'Ожидает сообщения',

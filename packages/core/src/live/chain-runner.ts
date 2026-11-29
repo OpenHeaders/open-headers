@@ -45,7 +45,7 @@
  * fetch → apply extractors → advance.
  */
 
-import { DEFAULT_RETRY_DELAY_MS, MAX_POLL_TOTAL_MS } from '../schemas/live';
+import { DEFAULT_RETRY_DELAY_MS, MAX_POLL_DELAY_MS, MAX_POLL_TOTAL_MS, MAX_RETRY_DELAY_MS } from '../schemas/live';
 import type { ExecutedRequestSnapshot } from '../types';
 import type {
   CallWorkflowStep,
@@ -63,6 +63,7 @@ import { comparePriority, priorityValue } from './priority-evaluator';
 import type { AttemptRetryCause, SessionClose, StepFailurePhase, StepProduct, WorkflowRunEvent } from './run-events';
 import { stepsThisRunCannotRun } from './run-requirements';
 import { untilStopped } from './run-stop';
+import { obeyedServerWait, serverWaitRefusal } from './server-wait';
 import type { SessionHost } from './session-port';
 import { createSessionStepRunner, type SessionStepRunner } from './session-step-runner';
 import { isCallStep, isKnownStep } from './step-actions';
@@ -593,6 +594,18 @@ async function walkChain(
       if (held) onEvent?.({ type: 'step-hold', at: now(), stepId, held: false });
       held = false;
     };
+    // A wait a server asked for, said on the run as a held call is.
+    const serverWait: ServerWaitWatch = {
+      now,
+      onWait: (ms) => {
+        if (stop?.aborted === true) return;
+        onEvent?.(
+          ms === null
+            ? { type: 'step-hold', at: now(), stepId, held: false }
+            : { type: 'step-hold', at: now(), stepId, held: true, cause: { kind: 'server', waitMs: ms } },
+        );
+      },
+    };
     let attempt: StepAttemptOutcome;
     let verdict: CriteriaVerdict = { ok: true };
     for (;;) {
@@ -608,13 +621,27 @@ async function walkChain(
           ? (ended, cause, retryInMs) =>
               onEvent({ type: 'attempt-end', at: now(), stepId, attempt: ended, maxAttempts, cause, retryInMs })
           : undefined,
+        serverWait,
       );
       if ('stopped' in tried) return stoppedAt(stepId);
       attempt = tried;
       if (!attempt.ok) break;
       verdict = judgeCriteria(criteria, attempt.response);
       if (verdict.ok || poll === undefined || sends >= poll.maxAttempts) break;
-      if (now() - pollStartedAt + poll.delayMs > MAX_POLL_TOTAL_MS) break;
+      // A poll's next send obeys a server's wait as a retry does.
+      const wait = obeyedServerWait(attempt.response, poll.delayMs, MAX_POLL_DELAY_MS, now);
+      if (wait.kind === 'too-long') {
+        const answered = attempt.response.snapshot;
+        attempt = {
+          ok: false,
+          reason: serverWaitRefusal(wait.ms),
+          attempts: sends,
+          ...(answered !== undefined ? { snapshot: answered } : {}),
+        };
+        break;
+      }
+      const waitMs = wait.kind === 'server' ? wait.ms : poll.delayMs;
+      if (now() - pollStartedAt + waitMs > MAX_POLL_TOTAL_MS) break;
       onEvent?.({
         type: 'attempt-end',
         at: now(),
@@ -622,9 +649,11 @@ async function walkChain(
         attempt: sends,
         maxAttempts,
         cause: { kind: 'criteria', message: verdict.reason },
-        retryInMs: poll.delayMs,
+        retryInMs: waitMs,
       });
-      if ((await untilStopped(stop, sleep(poll.delayMs))).stopped) return stoppedAt(stepId);
+      if (wait.kind === 'server') serverWait.onWait(wait.ms);
+      if ((await untilStopped(stop, sleep(waitMs))).stopped) return stoppedAt(stepId);
+      if (wait.kind === 'server') serverWait.onWait(null);
     }
     const attempts = poll === undefined ? attempt.attempts : sends;
     if (!attempt.ok) {
@@ -771,6 +800,13 @@ export function retryDelayMs(policy: StepRetryPolicy, attempt: number): number {
   return base * 2 ** (attempt - 2);
 }
 
+/** What a retry needs to obey a server's wait: the clock, and the run's word that a call waits on one. */
+interface ServerWaitWatch {
+  now: () => number;
+  /** The call waits `ms` as the server asked; `null` when that wait ends. */
+  onWait(ms: number | null): void;
+}
+
 /**
  * Run one step's fetch under its retry policy. Fetch-phase throws are
  * always retried while attempts remain; a response whose status matches
@@ -778,6 +814,10 @@ export function retryDelayMs(policy: StepRetryPolicy, attempt: number): number {
  * response is accepted as-is so status gates and extractors still see
  * the 4xx/5xx (a status match is "worth another try", not an error).
  * Extract failures never reach here — they abort in the caller.
+ *
+ * A response that is retried and asks for a wait is obeyed: the next
+ * attempt leaves no sooner than the server asked. An ask longer than a
+ * retry may wait ends the retries, and the step fails by that ask.
  */
 async function executeStepWithRetry(
   step: CallWorkflowStep,
@@ -787,6 +827,7 @@ async function executeStepWithRetry(
   send: StepSend,
   sleep: (ms: number) => Promise<void>,
   onRetry: ((attempt: number, cause: AttemptRetryCause, retryInMs: number) => void) | undefined,
+  serverWait: ServerWaitWatch,
 ): Promise<StepAttemptOutcome | { stopped: true }> {
   const policy = step.retry;
   const maxAttempts = policy?.maxAttempts ?? 1;
@@ -794,10 +835,17 @@ async function executeStepWithRetry(
   const stopCame = (): boolean => stop?.aborted === true;
   let lastError = '';
   let lastSnapshot: ExecutedRequestSnapshot | undefined;
+  // The wait a server asked for before the next attempt, where the retry obeys it.
+  let asked: number | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (attempt > 1 && policy) {
-      const delay = retryDelayMs(policy, attempt);
-      if (delay > 0 && (await untilStopped(stop, sleep(delay))).stopped) return { stopped: true };
+      const delay = asked ?? retryDelayMs(policy, attempt);
+      if (delay > 0) {
+        if (asked !== undefined) serverWait.onWait(asked);
+        if ((await untilStopped(stop, sleep(delay))).stopped) return { stopped: true };
+        if (asked !== undefined) serverWait.onWait(null);
+      }
+      asked = undefined;
     }
     // A call the stop found before it left is never sent.
     if (stopCame()) return { stopped: true };
@@ -817,7 +865,18 @@ async function executeStepWithRetry(
       continue;
     }
     if (policy?.retryOn && attempt < maxAttempts && matchStatus(response.status, policy.retryOn)) {
-      onRetry?.(attempt, { kind: 'status', status: response.status }, retryDelayMs(policy, attempt + 1));
+      const own = retryDelayMs(policy, attempt + 1);
+      const wait = obeyedServerWait(response, own, MAX_RETRY_DELAY_MS, serverWait.now);
+      if (wait.kind === 'too-long') {
+        return {
+          ok: false,
+          reason: serverWaitRefusal(wait.ms),
+          attempts: attempt,
+          ...(response.snapshot !== undefined ? { snapshot: response.snapshot } : {}),
+        };
+      }
+      asked = wait.kind === 'server' ? wait.ms : undefined;
+      onRetry?.(attempt, { kind: 'status', status: response.status }, asked ?? own);
       continue;
     }
     return { ok: true, response, attempts: attempt };

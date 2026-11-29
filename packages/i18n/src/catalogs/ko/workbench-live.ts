@@ -265,6 +265,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.listen': '수신 대기',
   'workbench.editors.live.run.action.send': '보내기',
   'workbench.editors.live.run.row.heldByRateLimit': '속도 제한 대기 중',
+  'workbench.editors.live.run.row.heldByServer': '서버 요청에 따라 {duration} 대기 중',
   'workbench.editors.live.run.row.connecting': '연결 중…',
   'workbench.editors.live.run.row.waitingFor': '{address} 대기 중',
   'workbench.editors.live.run.row.waitingForMessage': '메시지 대기 중',

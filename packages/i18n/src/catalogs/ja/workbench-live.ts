@@ -261,6 +261,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.listen': '待ち受け',
   'workbench.editors.live.run.action.send': '送信',
   'workbench.editors.live.run.row.heldByRateLimit': 'レート制限を待機中',
+  'workbench.editors.live.run.row.heldByServer': 'サーバーの要求により {duration} 待機中',
   'workbench.editors.live.run.row.connecting': '接続中…',
   'workbench.editors.live.run.row.waitingFor': '{address} を待機中',
   'workbench.editors.live.run.row.waitingForMessage': 'メッセージを待機中',

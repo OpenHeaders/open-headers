@@ -135,6 +135,20 @@ describe('a row while its step runs', () => {
     ]);
   });
 
+  it('a call that waits as a server asked says for how long, on the attempt it is on', () => {
+    const asked: WorkflowRunStepRow = {
+      ...running,
+      attempt: 2,
+      maxAttempts: 3,
+      held: true,
+      heldBy: { kind: 'server', waitMs: 20_000 },
+    };
+    expect(describeRunRow(asked, t, { action: 'call' })).toEqual({
+      tone: 'running',
+      facts: ['Waiting 20.0 s, as the server asked', 'Attempt 2 of 3'],
+    });
+  });
+
   it('a listen is connecting, a send is sending', () => {
     expect(describeRunRow(running, t, { action: 'listen' }).facts).toEqual(['Connecting…']);
     expect(describeRunRow(running, t, { action: 'send' }).facts).toEqual(['Sending…']);

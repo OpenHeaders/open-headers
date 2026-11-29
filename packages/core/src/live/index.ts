@@ -127,6 +127,7 @@ export type {
   SessionClose,
   StepAwaiting,
   StepFailurePhase,
+  StepHoldCause,
   StepProduct,
   StepSettlement,
   WindowEntry,
@@ -140,6 +141,8 @@ export type { WorkflowRunRecord, WorkflowRunStepRow, WorkflowRunTotals, Workflow
 export { applyRunFact, runTotals, runVerdict } from './run-record';
 export type { RunRefusal } from './run-requirements';
 export { stepsThisRunCannotRun } from './run-requirements';
+export type { ServerAnswer } from './server-wait';
+export { serverWaitMs } from './server-wait';
 export type {
   RunSession,
   SessionHost,

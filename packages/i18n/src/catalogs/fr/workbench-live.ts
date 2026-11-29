@@ -280,6 +280,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.listen': 'Écoute',
   'workbench.editors.live.run.action.send': 'Envoi',
   'workbench.editors.live.run.row.heldByRateLimit': 'En attente de la limite de débit',
+  'workbench.editors.live.run.row.heldByServer': 'En attente {duration}, à la demande du serveur',
   'workbench.editors.live.run.row.connecting': 'Connexion…',
   'workbench.editors.live.run.row.waitingFor': 'En attente de {address}',
   'workbench.editors.live.run.row.waitingForMessage': "En attente d'un message",

@@ -299,6 +299,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.listen': 'Ascultare',
   'workbench.editors.live.run.action.send': 'Trimitere',
   'workbench.editors.live.run.row.heldByRateLimit': 'Așteaptă limita de frecvență',
+  'workbench.editors.live.run.row.heldByServer': 'Așteaptă {duration}, cum a cerut serverul',
   'workbench.editors.live.run.row.connecting': 'Se conectează…',
   'workbench.editors.live.run.row.waitingFor': 'Se așteaptă {address}',
   'workbench.editors.live.run.row.waitingForMessage': 'Se așteaptă un mesaj',

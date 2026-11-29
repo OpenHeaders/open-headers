@@ -282,6 +282,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.listen': 'Lauschen',
   'workbench.editors.live.run.action.send': 'Senden',
   'workbench.editors.live.run.row.heldByRateLimit': 'Wartet auf das Ratenlimit',
+  'workbench.editors.live.run.row.heldByServer': 'Wartet {duration}, wie vom Server verlangt',
   'workbench.editors.live.run.row.connecting': 'Verbindung wird hergestellt…',
   'workbench.editors.live.run.row.waitingFor': 'Wartet auf {address}',
   'workbench.editors.live.run.row.waitingForMessage': 'Wartet auf eine Nachricht',

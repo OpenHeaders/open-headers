@@ -80,6 +80,21 @@ describe('the record of a run, fact by fact', () => {
     expect(left?.steps[0]).toEqual(running);
   });
 
+  it('a call held on a server’s wait keeps why, and loses it as the wait ends or another hold comes', () => {
+    const running = { id: 'login', uid: 'stplogin', state: 'running', attempt: 1, maxAttempts: 3 };
+    const started = replay([BEGIN, { type: 'step-start', at: 110, stepId: 'login', maxAttempts: 3 }]);
+    const cause = { kind: 'server', waitMs: 20_000 } as const;
+
+    const asked = applyRunFact(started, RUN, { type: 'step-hold', at: 111, stepId: 'login', held: true, cause });
+    expect(asked?.steps[0]).toEqual({ ...running, held: true, heldBy: cause });
+
+    const behind = applyRunFact(asked, RUN, { type: 'step-hold', at: 20_111, stepId: 'login', held: true });
+    expect(behind?.steps[0]).toEqual({ ...running, held: true });
+
+    const left = applyRunFact(asked, RUN, { type: 'step-hold', at: 20_111, stepId: 'login', held: false });
+    expect(left?.steps[0]).toEqual(running);
+  });
+
   it('a started expect keeps what it waits for; the end keeps how each session closed', () => {
     const awaiting = { address: 'devices/dev-1/status', since: 105, timeoutMs: 10_000 };
     const started = replay([BEGIN, { type: 'step-start', at: 110, stepId: 'profile', maxAttempts: 1, awaiting }]);

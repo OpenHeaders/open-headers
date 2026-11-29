@@ -53,7 +53,11 @@ export function describeRunRow(row: WorkflowRunStepRow, t: Translate, context: R
         ? [t('workbench.editors.live.run.row.attempt', { attempt: row.attempt, max: row.maxAttempts })]
         : [];
     if (row.held === true) {
-      return { tone: 'running', facts: [t('workbench.editors.live.run.row.heldByRateLimit'), ...attempt] };
+      const held =
+        row.heldBy?.kind === 'server'
+          ? t('workbench.editors.live.run.row.heldByServer', { duration: formatDurationRolled(row.heldBy.waitMs) })
+          : t('workbench.editors.live.run.row.heldByRateLimit');
+      return { tone: 'running', facts: [held, ...attempt] };
     }
     if (row.awaiting !== undefined) {
       const { address, since, timeoutMs } = row.awaiting;

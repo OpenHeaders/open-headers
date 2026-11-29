@@ -7,8 +7,9 @@
  * settles exactly once — a skipped step and a step that never ran settle
  * without starting. A `listen` settles when its session is ready; how
  * that session closed rides `end`. A `step-hold` is there only for a
- * call its host's rate limit made wait: once as it waits, once as it
- * leaves.
+ * call made to wait before it is sent — behind another call to its
+ * origin, or for as long as a server asked: once as it waits, once as
+ * the wait ends.
  *
  * A run a person stopped ends as any other does: the step in flight
  * settles as stopped, the steps it never reached as not run, and `end`
@@ -47,6 +48,12 @@ export type AttemptRetryCause =
   | { kind: 'status'; status: number }
   /** A poll: the response came and a success criterion did not hold. */
   | { kind: 'criteria'; message: string };
+
+/**
+ * Why a call waits before it is sent, where it is not behind another
+ * call to its origin. `server`: the server asked for the wait.
+ */
+export type StepHoldCause = { kind: 'server'; waitMs: number };
 
 /** Which part of a step broke: of a call, or the session action itself. */
 export type StepFailurePhase = 'fetch' | 'extract' | 'graph' | 'criteria' | 'listen' | 'send' | 'expect';
@@ -147,8 +154,8 @@ export type WorkflowRunEvent =
       /** The wait before the next attempt starts. */
       retryInMs: number;
     }
-  /** `held`: the call waits on the host's rate limit; `false` when it leaves after a wait. */
-  | { type: 'step-hold'; at: number; stepId: string; held: boolean }
+  /** `held`: the call waits before it is sent; `false` when the wait ends. `cause`: absent for a call behind another. */
+  | { type: 'step-hold'; at: number; stepId: string; held: boolean; cause?: StepHoldCause }
   | StepSettleEvent
   | {
       type: 'end';

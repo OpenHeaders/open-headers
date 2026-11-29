@@ -253,6 +253,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.listen': '监听',
   'workbench.editors.live.run.action.send': '发送',
   'workbench.editors.live.run.row.heldByRateLimit': '正在等待速率限制',
+  'workbench.editors.live.run.row.heldByServer': '按服务器要求等待 {duration}',
   'workbench.editors.live.run.row.connecting': '连接中…',
   'workbench.editors.live.run.row.waitingFor': '正在等待 {address}',
   'workbench.editors.live.run.row.waitingForMessage': '正在等待消息',

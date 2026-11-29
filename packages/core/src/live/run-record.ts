@@ -5,11 +5,26 @@
  * completed before a failure as skipped.
  */
 
-import type { RunTrigger, SessionClose, StepAwaiting, StepSettlement, WorkflowRunFact } from './run-events';
+import type {
+  RunTrigger,
+  SessionClose,
+  StepAwaiting,
+  StepHoldCause,
+  StepSettlement,
+  WorkflowRunFact,
+} from './run-events';
 
 export type WorkflowRunStepRow = { id: string; uid: string } & (
   | { state: 'waiting' }
-  | { state: 'running'; attempt: number; maxAttempts: number; held?: true; awaiting?: StepAwaiting }
+  | {
+      state: 'running';
+      attempt: number;
+      maxAttempts: number;
+      held?: true;
+      /** Why it is held, where it is not behind another call. */
+      heldBy?: StepHoldCause;
+      awaiting?: StepAwaiting;
+    }
   | { state: 'settled'; settlement: StepSettlement; hasProduct: boolean }
 );
 
@@ -68,8 +83,9 @@ export function applyRunFact(
     case 'step-hold':
       return withRow(record, fact.stepId, (row) => {
         if (row.state !== 'running') return row;
-        const { held: _held, ...running } = row;
-        return fact.held ? { ...running, held: true } : running;
+        const { held: _held, heldBy: _heldBy, ...running } = row;
+        if (!fact.held) return running;
+        return { ...running, held: true, ...(fact.cause !== undefined ? { heldBy: fact.cause } : {}) };
       });
     case 'step-settle':
       return withRow(record, fact.stepId, ({ id, uid }) => ({
