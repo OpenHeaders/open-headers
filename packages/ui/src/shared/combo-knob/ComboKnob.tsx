@@ -41,6 +41,8 @@ export interface ComboKnobProps<T> {
   /** Effective default, shown while no explicit value is set. */
   placeholder?: string;
   disabled?: boolean;
+  /** The field holds a value its form refuses. */
+  status?: 'error';
   ariaLabel?: string;
   size?: 'small' | 'middle' | 'large';
   style?: React.CSSProperties;
@@ -55,6 +57,7 @@ function ComboKnob<T>({
   format,
   placeholder,
   disabled,
+  status,
   ariaLabel,
   size = 'small',
   style,
@@ -108,6 +111,7 @@ function ComboKnob<T>({
       popupMatchSelectWidth={false}
       styles={{ popup: { root: { maxWidth: 320 } } }}
       disabled={disabled}
+      status={status}
       placeholder={placeholder}
       aria-label={ariaLabel}
       data-testid={testId}

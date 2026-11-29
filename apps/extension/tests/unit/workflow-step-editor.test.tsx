@@ -73,6 +73,13 @@ function numberInput(testId: string): HTMLInputElement | null {
   return el.querySelector('input');
 }
 
+/** A section's own Clear, at its head: a field of the section has a clear of its own. */
+function sectionClear(cardTestId: string): HTMLElement {
+  const head = screen.getByTestId(cardTestId).querySelector<HTMLElement>('.oh-wf-card-head');
+  if (head === null) throw new Error(`no head in ${cardTestId}`);
+  return within(head).getByRole('button', { name: /^Clear$/ });
+}
+
 /** A press on a section's caret: it opens where it was shut, and shuts where it was open. */
 function pressCaret(cardTestId: string): void {
   const caret = screen.getByTestId(cardTestId).querySelector('.oh-wf-caret');
@@ -292,47 +299,86 @@ describe('WorkflowStepEditor — a call’s sections', () => {
       pressCaret(cardTestId);
       expect(screen.getByTestId(cardTestId).getAttribute('data-shut')).toBeNull();
     }
-    expect(numberInput('wf-step-1-retry-attempts')?.placeholder).toBe('No retry');
-    expect(numberInput('wf-step-1-retry-delay')).toHaveProperty('disabled', true);
-    expect(numberInput('wf-step-1-poll-attempts')?.placeholder).toBe('No poll');
-    expect(numberInput('wf-step-1-poll-delay')).toHaveProperty('disabled', true);
-    expect(numberInput('wf-step-1-timeout')?.placeholder).toBe('No timeout');
     expect(screen.queryByRole('button', { name: /^Clear$/ })).toBeNull();
+  });
+
+  it('a field with nothing typed says what is in force, and a field that waits on its section is off', () => {
+    renderStep(mkStep());
+    for (const cardTestId of ['wf-step-1-poll', 'wf-step-1-retry', 'wf-step-1-timeout-section']) pressCaret(cardTestId);
+    const says = (testId: string) => screen.getByTestId(testId).textContent;
+    expect(says('wf-step-1-poll-attempts')).toBe('1 (default)');
+    expect(says('wf-step-1-poll-delay')).toBe('1 s (default)');
+    expect(says('wf-step-1-retry-attempts')).toBe('1 (default)');
+    expect(says('wf-step-1-retry-delay')).toBe('1 s (default)');
+    expect(says('wf-step-1-retry-backoff')).toBe('Fixed (default)');
+    expect(says('wf-step-1-retry-on')).toBe('Network errors only (default)');
+    expect(says('wf-step-1-timeout')).toBe("The request's own (default)");
+    for (const testId of ['wf-step-1-poll-attempts', 'wf-step-1-retry-attempts', 'wf-step-1-timeout']) {
+      expect(numberInput(testId)).toHaveProperty('disabled', false);
+    }
+    for (const testId of ['wf-step-1-poll-delay', 'wf-step-1-retry-delay']) {
+      expect(numberInput(testId)).toHaveProperty('disabled', true);
+    }
+    for (const testId of ['wf-step-1-retry-backoff', 'wf-step-1-retry-on']) {
+      expect(screen.getByTestId(testId).className).toContain('ant-select-disabled');
+    }
+  });
+
+  it('an attempts field counts sends: a typed 1 is its default and removes the section, a 0 is refused', () => {
+    const { onChange } = renderStep(mkStep({ poll: { maxAttempts: 5, delayMs: 1_000 }, retry: { maxAttempts: 3 } }));
+    // A wait that is the default's says so, and is live while the poll is set.
+    expect(screen.getByTestId('wf-step-1-poll-delay').textContent).toBe('1 s (default)');
+    expect(numberInput('wf-step-1-poll-delay')).toHaveProperty('disabled', false);
+    for (const [testId, section] of [
+      ['wf-step-1-poll-attempts', 'poll'],
+      ['wf-step-1-retry-attempts', 'retry'],
+    ] as const) {
+      const attempts = numberInput(testId) as HTMLInputElement;
+      onChange.mockClear();
+      fireEvent.change(attempts, { target: { value: '0' } });
+      fireEvent.blur(attempts);
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.change(attempts, { target: { value: '1' } });
+      fireEvent.blur(attempts);
+      const last = onChange.mock.calls.at(-1)?.[0] as DraftCallStep;
+      expect(last[section]).toBeUndefined();
+    }
   });
 
   it('the Retry policy card holds the policy: its attempts, its backoff, and a Clear that removes it', () => {
     const { onChange } = renderStep(mkStep({ retry: { maxAttempts: 4, backoff: 'exponential' } }));
-    const card = screen.getByTestId('wf-step-1-retry');
     expect(numberInput('wf-step-1-retry-attempts')?.value).toBe('4');
     expect(numberInput('wf-step-1-retry-delay')).toHaveProperty('disabled', false);
     expect(screen.getByTestId('wf-step-1-retry-backoff').textContent).toContain('Exponential');
-    fireEvent.click(within(card).getByRole('button', { name: /^Clear$/ }));
+    fireEvent.click(sectionClear('wf-step-1-retry'));
     const last = onChange.mock.calls.at(-1)?.[0] as DraftCallStep;
     expect(last.retry).toBeUndefined();
   });
 
   it('setting attempts creates a policy; clearing the field removes it', () => {
     const { onChange } = renderStep(mkStep({ retry: { maxAttempts: 3 } }));
-    const attempts = numberInput('wf-step-1-retry-attempts');
-    expect(attempts).not.toBeNull();
-    fireEvent.change(attempts as HTMLInputElement, { target: { value: '5' } });
+    const attempts = numberInput('wf-step-1-retry-attempts') as HTMLInputElement;
+    fireEvent.change(attempts, { target: { value: '5' } });
+    fireEvent.blur(attempts);
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ retry: { maxAttempts: 5 } }));
-    fireEvent.change(attempts as HTMLInputElement, { target: { value: '' } });
+    fireEvent.change(attempts, { target: { value: '' } });
+    fireEvent.blur(attempts);
     const last = onChange.mock.calls.at(-1)?.[0] as DraftCallStep;
     expect(last.retry).toBeUndefined();
   });
 
-  it('the Timeout card holds the ceiling; editing the field emits timeoutMs', () => {
+  it('the Timeout card holds the ceiling as a duration; a typed one emits timeoutMs', () => {
     const { onChange } = renderStep(mkStep({ timeoutMs: 10_000 }));
-    const input = numberInput('wf-step-1-timeout');
-    expect(input?.value).toBe('10000');
-    fireEvent.change(input as HTMLInputElement, { target: { value: '2500' } });
+    const input = numberInput('wf-step-1-timeout') as HTMLInputElement;
+    expect(input.value).toBe('10 s');
+    fireEvent.change(input, { target: { value: '2500 ms' } });
+    fireEvent.blur(input);
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 2500 }));
   });
 
   it('Timeout Clear button removes the ceiling', () => {
     const { onChange } = renderStep(mkStep({ timeoutMs: 5_000 }));
-    fireEvent.click(within(screen.getByTestId('wf-step-1-timeout-section')).getByRole('button', { name: /^Clear$/ }));
+    fireEvent.click(sectionClear('wf-step-1-timeout-section'));
     const last = onChange.mock.calls.at(-1)?.[0] as DraftCallStep;
     expect(last.timeoutMs).toBeUndefined();
   });
@@ -462,19 +508,23 @@ describe('WorkflowStepEditor — a call’s sections', () => {
     const { onChange } = renderStep(mkStep());
     expect(within(screen.getByTestId('wf-step-1-poll')).getByRole('button', { name: 'About Poll' })).toBeTruthy();
     pressCaret('wf-step-1-poll');
-    fireEvent.change(numberInput('wf-step-1-poll-attempts') as HTMLInputElement, { target: { value: '10' } });
+    const attempts = numberInput('wf-step-1-poll-attempts') as HTMLInputElement;
+    fireEvent.change(attempts, { target: { value: '10' } });
+    fireEvent.blur(attempts);
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ poll: { maxAttempts: 10, delayMs: 1_000 } }));
     cleanup();
     // A poll that is set is open, and shut it says its two numbers.
     const polled = renderStep(mkStep({ poll: { maxAttempts: 10, delayMs: 200 } }));
     pressCaret('wf-step-1-poll');
-    expect(shutLine('wf-step-1-poll')).toBe('Attempts 10 · Wait (ms) 200');
+    expect(shutLine('wf-step-1-poll')).toBe('Attempts 10 · Wait 200 ms');
     pressCaret('wf-step-1-poll');
     expect(numberInput('wf-step-1-poll-attempts')?.value).toBe('10');
-    expect(numberInput('wf-step-1-poll-delay')?.value).toBe('200');
-    fireEvent.change(numberInput('wf-step-1-poll-delay') as HTMLInputElement, { target: { value: '500' } });
+    expect(numberInput('wf-step-1-poll-delay')?.value).toBe('200 ms');
+    const wait = numberInput('wf-step-1-poll-delay') as HTMLInputElement;
+    fireEvent.change(wait, { target: { value: '500 ms' } });
+    fireEvent.blur(wait);
     expect(polled.onChange).toHaveBeenCalledWith(expect.objectContaining({ poll: { maxAttempts: 10, delayMs: 500 } }));
-    fireEvent.click(within(screen.getByTestId('wf-step-1-poll')).getByRole('button', { name: /^Clear$/ }));
+    fireEvent.click(sectionClear('wf-step-1-poll'));
     const last = polled.onChange.mock.calls.at(-1)?.[0] as DraftCallStep;
     expect(last.poll).toBeUndefined();
   });

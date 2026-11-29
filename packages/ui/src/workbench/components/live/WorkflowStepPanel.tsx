@@ -3,7 +3,7 @@
  * selected (the workflows redesign, Step panel): the step's head, and
  * under it one scrolling page of sections. The sections are on the tabs
  * of the head (the workflow runs plan, Decisions log, S35 and S39) —
- * Setup, Flow and a call's Attempts hold the step's own fields, Setup's
+ * Setup, Flow and a call's Settings hold the step's own fields, Setup's
  * first line its name and its kind, Last run what the last run made
  * of the step and what it produced in the run this page last saw. Only
  * the open tab's sections are in the page, and the view holds which tab

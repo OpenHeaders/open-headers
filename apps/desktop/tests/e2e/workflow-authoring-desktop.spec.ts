@@ -393,13 +393,16 @@ test('A2 — a name published over MQTT and read back over HTTP is authored thro
   await nameStep(2, 'device');
   await pickOption(stepField(2, 'requestUid').locator('.ant-select'), 'Devices > GET Get dev-1');
   await addEqualsRow('wf-step-2-criterion', 0, '$.name', '{{step.rename.name}}');
-  // A poll is a call's Attempts; unset, its section is shut, and its caret is the add.
-  await workbench.getByTestId('wf-step-tab-attempts').filter({ visible: true }).first().click();
+  // A poll is one of a call's Settings; unset, its section is shut, and its caret is the add.
+  await workbench.getByTestId('wf-step-tab-settings').filter({ visible: true }).first().click();
   const poll = workbench.getByTestId('wf-step-2-poll').filter({ visible: true });
   await expect(poll).toHaveAttribute('data-shut', 'true');
   await poll.locator('.oh-wf-caret').click();
+  // A field takes what is typed at Enter: a count, then a duration with its unit.
   await field('wf-step-2-poll-attempts').fill('10');
-  await field('wf-step-2-poll-delay').fill('200');
+  await field('wf-step-2-poll-attempts').press('Enter');
+  await field('wf-step-2-poll-delay').fill('200 ms');
+  await field('wf-step-2-poll-delay').press('Enter');
 
   await save();
 

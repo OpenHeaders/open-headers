@@ -1,9 +1,9 @@
 /**
  * The pages of a step's panel (the workflow runs plan, Decisions log,
- * S35 and S39): Setup — what the step does, and what it keeps and reads;
- * Flow — when it runs; Attempts — how often a call is sent again, and how
- * long one may take; Last run — what happened. A call has the four; a
- * listen, a send and a wait have no Attempts.
+ * S35, S39 and S41): Setup — what the step does, and what it keeps and
+ * reads; Flow — when it runs; Settings — how often a call is sent again,
+ * and how long one may take; Last run — what happened. A call has the
+ * four; a listen, a send and a wait have no Settings.
  *
  * Also where an error of a step is shown: on a field of a section, and
  * so on that section's tab; in the list under the panel's head; or, for
@@ -19,9 +19,9 @@ import {
 } from '@openheaders/core/live';
 import type { MessageKey } from '@openheaders/i18n';
 
-export type StepTab = 'setup' | 'flow' | 'attempts' | 'last-run';
+export type StepTab = 'setup' | 'flow' | 'settings' | 'last-run';
 
-const CALL_TABS: readonly StepTab[] = ['setup', 'flow', 'attempts', 'last-run'];
+const CALL_TABS: readonly StepTab[] = ['setup', 'flow', 'settings', 'last-run'];
 const SESSION_TABS: readonly StepTab[] = ['setup', 'flow', 'last-run'];
 
 /** The tabs of a step's panel, in order. */
@@ -37,7 +37,7 @@ export function shownStepTab(step: DraftStep, held: StepTab): StepTab {
 export const STEP_TAB_WORD: Record<StepTab, MessageKey> = {
   setup: 'workbench.editors.live.panel.tabSetup',
   flow: 'workbench.editors.live.panel.tabFlow',
-  attempts: 'workbench.editors.live.panel.tabAttempts',
+  settings: 'workbench.editors.live.panel.tabSettings',
   'last-run': 'workbench.editors.live.panel.tabLastRun',
 };
 
@@ -49,8 +49,8 @@ const TAB_OF_ISSUE: ReadonlyMap<StructuralIssue, StepTab> = new Map<StructuralIs
   ['step-request-missing', 'setup'],
   ['criterion-invalid-regex', 'setup'],
   // Poll.
-  ['poll-without-criteria', 'attempts'],
-  ['poll-exceeds-limit', 'attempts'],
+  ['poll-without-criteria', 'settings'],
+  ['poll-exceeds-limit', 'settings'],
   // Connection, Send message, Expect message.
   ['listen-request-missing', 'setup'],
   ['session-step-unknown-listen', 'setup'],

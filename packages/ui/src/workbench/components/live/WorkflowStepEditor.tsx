@@ -291,7 +291,7 @@ const WorkflowStepEditor: React.FC<Props> = ({
           />
         </>
       )}
-      {shows('attempts') && isCallStep(step) && (
+      {shows('settings') && isCallStep(step) && (
         <CallPolicyCards step={step} index={index} onChange={onChange} errors={errors} />
       )}
       {shows('flow') && (

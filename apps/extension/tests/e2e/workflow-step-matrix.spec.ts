@@ -154,7 +154,7 @@ async function openStep(page: Page, stepId: string): Promise<Locator> {
 }
 
 /** Open a tab of the open step's panel: the cards of its other tabs are not in the page. */
-async function openTab(page: Page, tab: 'setup' | 'flow' | 'attempts' | 'last-run'): Promise<void> {
+async function openTab(page: Page, tab: 'setup' | 'flow' | 'settings' | 'last-run'): Promise<void> {
   const button = page.getByTestId(`wf-step-tab-${tab}`).filter({ visible: true }).first();
   await button.click();
   await expect(button).toHaveAttribute('aria-selected', 'true');
@@ -200,10 +200,22 @@ function scriptsCheckbox(page: Page, index: number): Locator {
   return page.getByTestId(`wf-step-${index}-run-scripts`);
 }
 
-/** Resolve an InputNumber's editable `<input>` from its testid — AntD
+/** Resolve a field's editable `<input>` from its testid — AntD
  *  may stamp the data attribute on the inner input or on a wrapper. */
 function numberInput(page: Page, testId: string): Locator {
   return page.getByTestId(testId).locator('xpath=descendant-or-self::input').first();
+}
+
+/** Type into a count or a duration field: it takes what is typed at Enter. */
+async function typeInto(page: Page, testId: string, text: string): Promise<void> {
+  const input = numberInput(page, testId);
+  await input.fill(text);
+  await input.press('Enter');
+}
+
+/** A section's own Clear, at its head: a field of the section has a clear of its own. */
+function sectionClear(section: Locator): Locator {
+  return section.locator('.oh-wf-card-head').getByRole('button', { name: 'Clear' });
 }
 
 /** Open an AntD Select (by locator) and pick the option with `label`. */
@@ -283,7 +295,7 @@ test('seeded combinations render in the cards, and survive a step being closed a
 
   // Every dimension per step: each card says its own, on its tab — a step
   // opens on Setup, and the next one on the tab the last was on.
-  // s1's Request, and on its Attempts its Retry policy and Timeout, carry the persisted policy and ceiling.
+  // s1's Request, and on its Settings its Retry policy and Timeout, carry the persisted policy and ceiling.
   await openStep(page, 's1');
   await expect(page.getByTestId('wf-step-tab-setup').filter({ visible: true })).toHaveAttribute(
     'aria-selected',
@@ -291,15 +303,15 @@ test('seeded combinations render in the cards, and survive a step being closed a
   );
   await expect(scriptsCheckbox(page, 0)).toBeChecked();
   await expect(page.getByTestId('wf-step-0-retry')).toHaveCount(0);
-  await openTab(page, 'attempts');
+  await openTab(page, 'settings');
   // A poll that is not set is one line; a policy and a ceiling that are set are open.
   await expectShut(page, 'wf-step-0-poll', 'Off');
   await expect(page.getByTestId('wf-step-0-retry')).toBeVisible();
   await expect(numberInput(page, 'wf-step-0-retry-attempts')).toHaveValue('3');
-  await expect(numberInput(page, 'wf-step-0-retry-delay')).toHaveValue('500');
+  await expect(numberInput(page, 'wf-step-0-retry-delay')).toHaveValue('500 ms');
   await expect(page.getByTestId('wf-step-0-retry-backoff')).toContainText('Exponential');
   await expect(page.getByTestId('wf-step-0-retry-on')).toContainText('Network + 5xx');
-  await expect(numberInput(page, 'wf-step-0-timeout')).toHaveValue('5000');
+  await expect(numberInput(page, 'wf-step-0-timeout')).toHaveValue('5 s');
   // A card of another tab is not in the page.
   await expect(depsCard(page, 0)).toHaveCount(0);
 
@@ -326,18 +338,18 @@ test('seeded combinations render in the cards, and survive a step being closed a
   await expect(gateCard(page, 1).getByTestId('gate-summary')).toHaveText('Runs when every condition holds: s1 201.');
   await expect(page.getByTestId('wf-step-1-priority-step')).toContainText('s1');
   await expect(page.getByTestId('wf-step-1-priority-capture')).toContainText('token');
-  await openTab(page, 'attempts');
+  await openTab(page, 'settings');
   await expect(page.getByTestId('wf-step-0-retry')).toHaveCount(0);
   await expect(numberInput(page, 'wf-step-1-retry-attempts')).toHaveValue('2');
-  await expect(page.getByTestId('wf-step-1-retry-backoff')).toContainText('Fixed');
+  await expect(page.getByTestId('wf-step-1-retry-backoff')).toHaveText('Fixed (default)');
   await expectShut(page, 'wf-step-1-timeout-section', 'Off');
   await openTab(page, 'setup');
   await expect(scriptsCheckbox(page, 1)).not.toBeChecked();
 
   // s3 names an empty list: a root by its own word, so Reset is offered.
   await openStep(page, 's3');
-  await openTab(page, 'attempts');
-  await expect(numberInput(page, 'wf-step-2-timeout')).toHaveValue('100');
+  await openTab(page, 'settings');
+  await expect(numberInput(page, 'wf-step-2-timeout')).toHaveValue('100 ms');
   await expectShut(page, 'wf-step-2-retry', 'Off');
   await openTab(page, 'flow');
   await expect(depsCard(page, 2)).toContainText('Nothing. This step starts with the workflow.');
@@ -355,7 +367,7 @@ test('seeded combinations render in the cards, and survive a step being closed a
 
   // s4's retry: the data-authored ['ne', 500] renders as the
   // read-only Custom entry — never silently rewritten.
-  await openTab(page, 'attempts');
+  await openTab(page, 'settings');
   await expect(numberInput(page, 'wf-step-3-retry-attempts')).toHaveValue('5');
   await expect(page.getByTestId('wf-step-3-retry-on')).toContainText('Custom (edited as data)');
 
@@ -403,7 +415,7 @@ test('editing every knob through the UI persists the exact step fields on Save',
 
   // ── Step b (index 1): retry + timeout on one step ────────────────
   await openStep(page, 'b');
-  await openTab(page, 'attempts');
+  await openTab(page, 'settings');
 
   // No policy yet — the section is shut until its caret opens it; the
   // dependent controls are disabled until the attempts field bootstraps
@@ -412,20 +424,20 @@ test('editing every knob through the UI persists the exact step fields on Save',
   const retryCard = await openSection(page, 'wf-step-1-retry');
   await expect(numberInput(page, 'wf-step-1-retry-delay')).toBeDisabled();
   await expect(page.getByTestId('wf-step-1-retry-backoff')).toHaveClass(/ant-select-disabled/);
-  await expect(retryCard.getByRole('button', { name: 'Clear' })).toHaveCount(0);
+  await expect(sectionClear(retryCard)).toHaveCount(0);
 
-  await numberInput(page, 'wf-step-1-retry-attempts').fill('4');
-  await expect(retryCard.getByRole('button', { name: 'Clear' })).toBeVisible();
-  await numberInput(page, 'wf-step-1-retry-delay').fill('2000');
+  await typeInto(page, 'wf-step-1-retry-attempts', '4');
+  await expect(sectionClear(retryCard)).toBeVisible();
+  await typeInto(page, 'wf-step-1-retry-delay', '2000 ms');
   await pickOption(page, page.getByTestId('wf-step-1-retry-backoff'), 'Exponential');
   await pickOption(page, page.getByTestId('wf-step-1-retry-on'), 'Network + 429');
   await expect(page.getByTestId('wf-step-1-retry-backoff')).toContainText('Exponential');
   await expect(page.getByTestId('wf-step-1-retry-on')).toContainText('Network + 429');
 
   const timeoutCard = await openSection(page, 'wf-step-1-timeout-section');
-  await expect(timeoutCard.getByRole('button', { name: 'Clear' })).toHaveCount(0);
-  await numberInput(page, 'wf-step-1-timeout').fill('1500');
-  await expect(timeoutCard.getByRole('button', { name: 'Clear' })).toBeVisible();
+  await expect(sectionClear(timeoutCard)).toHaveCount(0);
+  await typeInto(page, 'wf-step-1-timeout', '1500 ms');
+  await expect(sectionClear(timeoutCard)).toBeVisible();
 
   await openTab(page, 'setup');
   await scriptsCheckbox(page, 1).check();
@@ -550,16 +562,18 @@ test('clearing every knob removes the fields and persists the deletions', async 
   // Clearing the attempts field destroys the whole policy (bootstrap/
   // destroy semantics) and re-disables the dependent controls. The
   // section stays open under the hand that emptied it.
-  await openTab(page, 'attempts');
-  await openSection(page, 'wf-step-1-retry');
+  await openTab(page, 'settings');
+  const retryCard = await openSection(page, 'wf-step-1-retry');
+  // An emptied field is taken as it is left.
   await numberInput(page, 'wf-step-1-retry-attempts').fill('');
-  await expect(page.getByTestId('wf-step-1-retry').getByRole('button', { name: 'Clear' })).toHaveCount(0);
+  await numberInput(page, 'wf-step-1-retry-attempts').blur();
+  await expect(sectionClear(retryCard)).toHaveCount(0);
   await expect(numberInput(page, 'wf-step-1-retry-delay')).toBeDisabled();
   await expect(numberInput(page, 'wf-step-1-retry-delay')).toHaveValue('');
 
   // Timeout + Priority go through their Clear buttons.
   const timeoutCard = await openSection(page, 'wf-step-1-timeout-section');
-  await timeoutCard.getByRole('button', { name: 'Clear' }).click();
+  await sectionClear(timeoutCard).click();
   await expect(numberInput(page, 'wf-step-1-timeout')).toHaveValue('');
 
   // The rest is on the step's Flow tab.

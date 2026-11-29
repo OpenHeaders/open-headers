@@ -208,7 +208,7 @@ async function feed(fact: WorkflowRunFact, runId = 'run-1', workflowUid = 'wfpin
 }
 
 /** Open a tab of the open step's panel. */
-function openStepTab(tab: 'setup' | 'flow' | 'attempts' | 'last-run'): void {
+function openStepTab(tab: 'setup' | 'flow' | 'settings' | 'last-run'): void {
   fireEvent.click(screen.getByTestId(`wf-step-tab-${tab}`));
 }
 

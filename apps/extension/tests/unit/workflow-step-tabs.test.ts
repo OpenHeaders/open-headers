@@ -34,13 +34,13 @@ function errorOf(issue: StructuralIssue, more: Partial<StructuralError> = {}): S
 
 describe('step tabs', () => {
   it('are four on a call and three on a session step, in the order the head draws them', () => {
-    expect(stepTabsOf(CALL)).toEqual(['setup', 'flow', 'attempts', 'last-run']);
+    expect(stepTabsOf(CALL)).toEqual(['setup', 'flow', 'settings', 'last-run']);
     expect(stepTabsOf(LISTEN)).toEqual(['setup', 'flow', 'last-run']);
   });
 
   it('a held tab the step does not have shows Setup', () => {
-    expect(shownStepTab(CALL, 'attempts')).toBe('attempts');
-    expect(shownStepTab(LISTEN, 'attempts')).toBe('setup');
+    expect(shownStepTab(CALL, 'settings')).toBe('settings');
+    expect(shownStepTab(LISTEN, 'settings')).toBe('setup');
     expect(shownStepTab(LISTEN, 'flow')).toBe('flow');
   });
 
@@ -48,8 +48,8 @@ describe('step tabs', () => {
     ['duplicate-step-id', 'setup'],
     ['step-request-missing', 'setup'],
     ['criterion-invalid-regex', 'setup'],
-    ['poll-without-criteria', 'attempts'],
-    ['poll-exceeds-limit', 'attempts'],
+    ['poll-without-criteria', 'settings'],
+    ['poll-exceeds-limit', 'settings'],
     ['listen-request-missing', 'setup'],
     ['session-step-unknown-listen', 'setup'],
     ['session-step-unreachable-listen', 'setup'],
@@ -118,7 +118,7 @@ describe('step tabs', () => {
       errorOf('poll-without-criteria'),
       errorOf('duplicate-capture-name'),
     ];
-    expect(Array.from(tabsWithErrors(errors, CALL)).sort()).toEqual(['attempts', 'flow']);
+    expect(Array.from(tabsWithErrors(errors, CALL)).sort()).toEqual(['flow', 'settings']);
     expect(tabsWithErrors([errorOf('duplicate-capture-name')], CALL).size).toBe(0);
     expect(tabsWithErrors([], CALL).size).toBe(0);
   });

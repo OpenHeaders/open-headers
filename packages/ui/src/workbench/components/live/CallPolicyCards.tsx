@@ -1,13 +1,16 @@
 /**
  * A call's sections beside its Request (the workflows redesign, Step
  * panel; the workflow runs plan, Decisions log, S20 and S39): in its
- * Setup what its response is held to — Success criteria; on its Attempts
+ * Setup what its response is held to — Success criteria; on its Settings
  * the Poll that sends it again until they hold, then how one attempt is
  * sent — Retry policy and Timeout.
  *
- * Each of the last three is unset until its first field holds a number:
- * it starts shut, the field's placeholder says so, the section's other
- * fields are off, and Clear at its head removes it whole.
+ * A field with nothing typed says what is in force, as a request's
+ * Settings say theirs (the workflow runs plan, Decisions log, S41 and
+ * S44). An attempts field counts sends, the first included: one is the
+ * call sent once, so it is the field's default and its section is unset.
+ * An unset section starts shut, its other fields are off and still say
+ * their defaults, and Clear at its head removes it whole.
  */
 
 import type { DraftCallStep, StructuralError } from '@openheaders/core/live';
@@ -18,22 +21,43 @@ import {
   MAX_RETRY_ATTEMPTS,
   MAX_RETRY_DELAY_MS,
   MAX_STEP_TIMEOUT_MS,
-  MIN_POLL_ATTEMPTS,
   MIN_POLL_DELAY_MS,
-  MIN_RETRY_ATTEMPTS,
   MIN_STEP_TIMEOUT_MS,
 } from '@openheaders/core/schemas';
-import type { Criterion, StatusMatch, StepPoll, StepRetryPolicy } from '@openheaders/core/types';
+import type { Criterion, RetryBackoff, StatusMatch, StepPoll, StepRetryPolicy } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Button, ConfigProvider, InputNumber, Select } from 'antd';
+import {
+  ComboKnob,
+  countInterpreter,
+  durationMsInterpreter,
+  formatDurationMs,
+  numericPresets,
+} from '@openheaders/ui/shared/combo-knob';
+import { Button, ConfigProvider, Select, theme } from 'antd';
 import type React from 'react';
 import CriteriaEditor from './CriteriaEditor';
 import { offSummary } from './section-summary';
 import WorkflowCard, { CardField } from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
 
-/** The wait a poll starts with when its attempts are first set — the editor's seed; the step stores its own. */
-const SEED_POLL_DELAY_MS = 1_000;
+/** A call that is not sent again: the count an attempts field holds with nothing typed. */
+const ONE_SEND = 1;
+/** The wait a poll has until another is typed — the editor's; the step stores its own. */
+const DEFAULT_POLL_DELAY_MS = 1_000;
+
+const interpretPollSends = countInterpreter({ min: ONE_SEND, max: MAX_POLL_ATTEMPTS });
+const POLL_SEND_PRESETS = numericPresets([2, 3, 5, 10, 20], String);
+const interpretPollWait = durationMsInterpreter({ min: MIN_POLL_DELAY_MS, max: MAX_POLL_DELAY_MS });
+const POLL_WAIT_PRESETS = numericPresets([500, 1_000, 2_000, 5_000, 10_000, 30_000], formatDurationMs);
+const interpretRetrySends = countInterpreter({ min: ONE_SEND, max: MAX_RETRY_ATTEMPTS });
+const RETRY_SEND_PRESETS = numericPresets([2, 3, 5], String);
+const interpretRetryDelay = durationMsInterpreter({ min: 0, max: MAX_RETRY_DELAY_MS });
+const RETRY_DELAY_PRESETS = numericPresets([0, 500, 1_000, 2_000, 5_000, 10_000], formatDurationMs);
+const interpretTimeout = durationMsInterpreter({ min: MIN_STEP_TIMEOUT_MS, max: MAX_STEP_TIMEOUT_MS });
+const TIMEOUT_PRESETS = numericPresets([1_000, 5_000, 10_000, 30_000, 60_000, 300_000], formatDurationMs);
+
+/** A section's fields, each saying its default where nothing is typed. */
+const FIELDS_CLASS = 'oh-wf-field-grid oh-stated-default';
 
 // ── Retry-on encoding — the UI's picklist over the StatusMatch union ──
 
@@ -49,7 +73,7 @@ function encodeRetryOn(retryOn: StatusMatch | undefined): RetryOnChoice {
   return 'custom';
 }
 
-function decodeRetryOn(choice: RetryOnChoice): StatusMatch | undefined {
+function decodeRetryOn(choice: RetryOnChoice | undefined): StatusMatch | undefined {
   switch (choice) {
     case '5xx':
     case '4xx':
@@ -98,15 +122,17 @@ export const CallSuccessCriteria: React.FC<Props> = ({ step, index, onChange, er
   );
 };
 
-/** A call's Attempts: its Poll, its Retry policy and its Timeout. */
+/** A call's Settings: its Poll, its Retry policy and its Timeout. */
 const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => {
   const t = useT();
+  const { token } = theme.useToken();
   // A read-only form switches every control off through the provider;
   // the controls below that set their own `disabled` must agree with it.
   const readOnly = ConfigProvider.useConfig().componentDisabled === true;
   const { retry, poll, timeoutMs } = step;
   const retryOnChoice = encodeRetryOn(retry?.retryOn);
   const pollError = errors.find((e) => e.issue === 'poll-without-criteria' || e.issue === 'poll-exceeds-limit');
+  const pollStatus = pollError !== undefined ? 'error' : undefined;
 
   const setPoll = (next: StepPoll | undefined) => {
     const nextStep = { ...step };
@@ -144,15 +170,21 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
     </Button>
   );
 
+  /** What is in force where nothing is typed. */
+  const said = (value: string) => t('workbench.editors.live.sections.saidDefault', { value });
+
   const attemptsLabel = t('workbench.editors.live.sections.attempts');
   const pollWaitLabel = t('workbench.editors.live.sections.pollWait');
   const retryDelayLabel = t('workbench.editors.live.sections.retryDelay');
   const backoffLabel = t('workbench.editors.live.sections.backoff');
   const retryOnLabel = t('workbench.editors.live.sections.retryOn');
   const perAttemptLabel = t('workbench.editors.live.sections.timeoutPerAttempt');
+  const backoffFixed = t('workbench.editors.live.sections.backoffFixed');
+  const retryOnNetwork = t('workbench.editors.live.sections.retryOnNetwork');
 
   return (
-    <>
+    // A default reads as what is in force, not as a field left empty: the text's own ink.
+    <ConfigProvider theme={{ components: { Select: { colorTextPlaceholder: token.colorText } } }}>
       <WorkflowCard
         testId={`wf-step-${index}-poll`}
         title={t('workbench.editors.live.sections.poll')}
@@ -164,43 +196,45 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
           summary:
             poll === undefined
               ? offSummary(t)
-              : `${attemptsLabel} ${poll.maxAttempts} · ${pollWaitLabel} ${poll.delayMs}`,
+              : `${attemptsLabel} ${poll.maxAttempts} · ${pollWaitLabel} ${formatDurationMs(poll.delayMs)}`,
         }}
         extra={poll !== undefined ? clearButton(() => setPoll(undefined)) : undefined}
       >
-        <div className="oh-wf-field-grid">
+        <div className={FIELDS_CLASS}>
           <CardField label={attemptsLabel}>
-            <InputNumber
-              min={MIN_POLL_ATTEMPTS}
-              max={MAX_POLL_ATTEMPTS}
-              status={pollError ? 'error' : undefined}
-              placeholder={t('workbench.editors.live.sections.noPollPlaceholder')}
-              data-testid={`wf-step-${index}-poll-attempts`}
-              aria-label={attemptsLabel}
-              value={poll?.maxAttempts ?? null}
-              onChange={(v) => {
-                if (v == null) {
+            <ComboKnob
+              value={poll?.maxAttempts}
+              onChange={(sends) => {
+                if (sends === undefined || sends <= ONE_SEND) {
                   setPoll(undefined);
                   return;
                 }
-                setPoll({ maxAttempts: v, delayMs: poll?.delayMs ?? SEED_POLL_DELAY_MS });
+                setPoll({ maxAttempts: sends, delayMs: poll?.delayMs ?? DEFAULT_POLL_DELAY_MS });
               }}
+              presets={POLL_SEND_PRESETS}
+              interpret={interpretPollSends}
+              format={String}
+              placeholder={said(String(ONE_SEND))}
+              status={pollStatus}
+              ariaLabel={attemptsLabel}
+              testId={`wf-step-${index}-poll-attempts`}
             />
           </CardField>
           <CardField label={pollWaitLabel}>
-            <InputNumber
-              min={MIN_POLL_DELAY_MS}
-              max={MAX_POLL_DELAY_MS}
-              step={100}
-              disabled={readOnly || !poll}
-              status={pollError ? 'error' : undefined}
-              data-testid={`wf-step-${index}-poll-delay`}
-              aria-label={pollWaitLabel}
-              value={poll?.delayMs ?? null}
-              onChange={(v) => {
-                if (!poll || v == null) return;
-                setPoll({ ...poll, delayMs: v });
+            <ComboKnob
+              value={poll !== undefined && poll.delayMs !== DEFAULT_POLL_DELAY_MS ? poll.delayMs : undefined}
+              onChange={(delayMs) => {
+                if (!poll) return;
+                setPoll({ ...poll, delayMs: delayMs ?? DEFAULT_POLL_DELAY_MS });
               }}
+              presets={POLL_WAIT_PRESETS}
+              interpret={interpretPollWait}
+              format={formatDurationMs}
+              placeholder={said(formatDurationMs(DEFAULT_POLL_DELAY_MS))}
+              disabled={readOnly || !poll}
+              status={pollStatus}
+              ariaLabel={pollWaitLabel}
+              testId={`wf-step-${index}-poll-delay`}
             />
           </CardField>
         </div>
@@ -218,76 +252,81 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
         }}
         extra={retry !== undefined ? clearButton(() => setRetry(undefined)) : undefined}
       >
-        <div className="oh-wf-field-grid">
+        <div className={FIELDS_CLASS}>
           <CardField label={attemptsLabel}>
-            <InputNumber
-              min={MIN_RETRY_ATTEMPTS}
-              max={MAX_RETRY_ATTEMPTS}
-              placeholder={t('workbench.editors.live.sections.noRetryPlaceholder')}
-              data-testid={`wf-step-${index}-retry-attempts`}
-              aria-label={attemptsLabel}
-              value={retry?.maxAttempts ?? null}
-              onChange={(v) => {
-                if (v == null) {
+            <ComboKnob
+              value={retry?.maxAttempts}
+              onChange={(sends) => {
+                if (sends === undefined || sends <= ONE_SEND) {
                   setRetry(undefined);
                   return;
                 }
-                setRetry({ ...(retry ?? {}), maxAttempts: v });
+                setRetry({ ...(retry ?? {}), maxAttempts: sends });
               }}
+              presets={RETRY_SEND_PRESETS}
+              interpret={interpretRetrySends}
+              format={String}
+              placeholder={said(String(ONE_SEND))}
+              ariaLabel={attemptsLabel}
+              testId={`wf-step-${index}-retry-attempts`}
             />
           </CardField>
           <CardField label={retryDelayLabel}>
-            <InputNumber
-              min={0}
-              max={MAX_RETRY_DELAY_MS}
-              step={100}
-              disabled={readOnly || !retry}
-              placeholder={String(DEFAULT_RETRY_DELAY_MS)}
-              data-testid={`wf-step-${index}-retry-delay`}
-              aria-label={retryDelayLabel}
-              value={retry?.delayMs ?? null}
-              onChange={(v) => {
+            <ComboKnob
+              value={retry?.delayMs}
+              onChange={(delayMs) => {
                 if (!retry) return;
                 const next = { ...retry };
-                if (v == null) {
+                if (delayMs === undefined) {
                   delete next.delayMs;
                 } else {
-                  next.delayMs = v;
+                  next.delayMs = delayMs;
                 }
                 setRetry(next);
               }}
+              presets={RETRY_DELAY_PRESETS}
+              interpret={interpretRetryDelay}
+              format={formatDurationMs}
+              placeholder={said(formatDurationMs(DEFAULT_RETRY_DELAY_MS))}
+              disabled={readOnly || !retry}
+              ariaLabel={retryDelayLabel}
+              testId={`wf-step-${index}-retry-delay`}
             />
           </CardField>
           <CardField label={backoffLabel}>
-            <Select
+            <Select<RetryBackoff>
+              allowClear
               disabled={readOnly || !retry}
               data-testid={`wf-step-${index}-retry-backoff`}
               aria-label={backoffLabel}
-              value={retry?.backoff ?? 'fixed'}
+              placeholder={said(backoffFixed)}
+              value={retry?.backoff === 'exponential' ? retry.backoff : undefined}
               options={[
-                { value: 'fixed', label: t('workbench.editors.live.sections.backoffFixed') },
+                { value: 'fixed', label: backoffFixed },
                 { value: 'exponential', label: t('workbench.editors.live.sections.backoffExponential') },
               ]}
-              onChange={(backoff) => {
+              onChange={(backoff: RetryBackoff | undefined) => {
                 if (!retry) return;
                 const next = { ...retry };
-                if (backoff === 'fixed') {
-                  delete next.backoff;
-                } else {
+                if (backoff === 'exponential') {
                   next.backoff = backoff;
+                } else {
+                  delete next.backoff;
                 }
                 setRetry(next);
               }}
             />
           </CardField>
           <CardField label={retryOnLabel}>
-            <Select
+            <Select<RetryOnChoice>
+              allowClear
               disabled={readOnly || !retry}
               data-testid={`wf-step-${index}-retry-on`}
               aria-label={retryOnLabel}
-              value={retryOnChoice}
+              placeholder={said(retryOnNetwork)}
+              value={retryOnChoice === 'network' ? undefined : retryOnChoice}
               options={[
-                { value: 'network', label: t('workbench.editors.live.sections.retryOnNetwork') },
+                { value: 'network', label: retryOnNetwork },
                 { value: '5xx', label: t('workbench.editors.live.sections.retryOn5xx') },
                 { value: '429', label: t('workbench.editors.live.sections.retryOn429') },
                 { value: '4xx', label: t('workbench.editors.live.sections.retryOn4xx') },
@@ -295,7 +334,7 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
                   ? [{ value: 'custom', label: t('workbench.editors.live.sections.retryOnCustom') }]
                   : []),
               ]}
-              onChange={(choice: RetryOnChoice) => {
+              onChange={(choice: RetryOnChoice | undefined) => {
                 if (!retry) return;
                 const next = { ...retry };
                 const decoded = decodeRetryOn(choice);
@@ -318,26 +357,26 @@ const CallPolicyCards: React.FC<Props> = ({ step, index, onChange, errors }) => 
         fold={{
           id: 'timeout',
           unset: timeoutMs === undefined,
-          summary: timeoutMs === undefined ? offSummary(t) : `${perAttemptLabel} ${timeoutMs}`,
+          summary: timeoutMs === undefined ? offSummary(t) : `${perAttemptLabel} ${formatDurationMs(timeoutMs)}`,
         }}
         extra={timeoutMs !== undefined ? clearButton(() => setTimeoutMs(undefined)) : undefined}
       >
-        <div className="oh-wf-field-grid">
+        <div className={FIELDS_CLASS}>
           <CardField label={perAttemptLabel}>
-            <InputNumber
-              min={MIN_STEP_TIMEOUT_MS}
-              max={MAX_STEP_TIMEOUT_MS}
-              step={500}
-              placeholder={t('workbench.editors.live.sections.noTimeoutPlaceholder')}
-              data-testid={`wf-step-${index}-timeout`}
-              aria-label={perAttemptLabel}
-              value={timeoutMs ?? null}
-              onChange={(v) => setTimeoutMs(v ?? undefined)}
+            <ComboKnob
+              value={timeoutMs}
+              onChange={setTimeoutMs}
+              presets={TIMEOUT_PRESETS}
+              interpret={interpretTimeout}
+              format={formatDurationMs}
+              placeholder={t('workbench.editors.live.sections.timeoutRequestOwn')}
+              ariaLabel={perAttemptLabel}
+              testId={`wf-step-${index}-timeout`}
             />
           </CardField>
         </div>
       </WorkflowCard>
-    </>
+    </ConfigProvider>
   );
 };
 

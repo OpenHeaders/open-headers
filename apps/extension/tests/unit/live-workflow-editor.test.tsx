@@ -210,9 +210,9 @@ function closeStep(): void {
   fireEvent.click(screen.getByTestId('wf-panel-close'));
 }
 
-type StepTabId = 'setup' | 'flow' | 'attempts' | 'last-run';
-/** A call's tabs; a session step has them all but Attempts. */
-const STEP_TAB_IDS: StepTabId[] = ['setup', 'flow', 'attempts', 'last-run'];
+type StepTabId = 'setup' | 'flow' | 'settings' | 'last-run';
+/** A call's tabs; a session step has them all but Settings. */
+const STEP_TAB_IDS: StepTabId[] = ['setup', 'flow', 'settings', 'last-run'];
 
 /** Open a tab of the open step's panel. */
 function openStepTab(tab: StepTabId): void {
@@ -562,7 +562,7 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
     openStep('only');
 
     const tabs = within(screen.getByTestId('wf-step-tabs')).getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Setup', 'Flow', 'Attempts', 'Last run']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Setup', 'Flow', 'Settings', 'Last run']);
     expect(openTab()).toBe('setup');
 
     const head = screen.getByTestId('wf-panel').querySelector('.oh-wf-step-head');
@@ -581,7 +581,7 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
       'Delete',
       'Close step and show the workflow',
     ]);
-    expect(head?.textContent).toBe('SetupFlowAttemptsLast run');
+    expect(head?.textContent).toBe('SetupFlowSettingsLast run');
   });
 
   it('the first card of Setup holds the step’s name and its kind', () => {
@@ -629,7 +629,7 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
     ]);
     openStepTab('flow');
     expect(cardsShown()).toEqual(FLOW(0));
-    openStepTab('attempts');
+    openStepTab('settings');
     expect(cardsShown()).toEqual(['wf-step-0-poll', 'wf-step-0-retry', 'wf-step-0-timeout-section']);
     openStepTab('last-run');
     expect(cardsShown()).toEqual(['wf-step-last-run']);
@@ -656,7 +656,7 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
         'wf-step-3-description',
       ],
     ],
-  ])('the session step %s has three tabs — no Attempts — and its own sections on Setup', (stepId, index, setup) => {
+  ])('the session step %s has three tabs — no Settings — and its own sections on Setup', (stepId, index, setup) => {
     renderKinds();
     openStep(stepId);
 
@@ -669,17 +669,17 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
     expect(cardsShown()).toEqual(['wf-step-last-run']);
   });
 
-  it('Attempts held from a call shows Setup on a session step, and is Attempts again on the next call', () => {
+  it('Settings held from a call shows Setup on a session step, and is Settings again on the next call', () => {
     renderKinds();
     openStep('reboot');
-    openStepTab('attempts');
+    openStepTab('settings');
 
     openStep('status');
     expect(openTab()).toBe('setup');
     expect(cardsShown().slice(0, 2)).toEqual(['wf-step-3-name-kind', 'wf-step-3-expect']);
 
     openStep('reboot');
-    expect(openTab()).toBe('attempts');
+    expect(openTab()).toBe('settings');
   });
 
   it('a step’s description is the last card of its Setup: a field of several lines, the step’s own', () => {
@@ -743,18 +743,18 @@ describe('LiveWorkflowEditor — a step’s tabs', () => {
   it('a copy of a step opens on the tab that was open', () => {
     renderEditor();
     openStep('only');
-    openStepTab('attempts');
+    openStepTab('settings');
 
     fireEvent.click(screen.getByTestId('wf-step-duplicate'));
 
-    expect(openTab()).toBe('attempts');
+    expect(openTab()).toBe('settings');
     expect(cardsShown()).toEqual(['wf-step-1-poll', 'wf-step-1-retry', 'wf-step-1-timeout-section']);
   });
 
   it('a step the picker adds opens on Setup, whatever tab was open, and Setup is the tab held from there', () => {
     renderEditor();
     openStep('only');
-    openStepTab('attempts');
+    openStepTab('settings');
 
     // From the graph's "+ Step".
     addCallStep();
@@ -875,7 +875,7 @@ describe('LiveWorkflowEditor — a section’s caret', () => {
     expect(isShut('wf-step-0-request')).toBe(false);
     expect(isShut('wf-step-0-captures')).toBe(false);
 
-    openStepTab('attempts');
+    openStepTab('settings');
     for (const section of ['wf-step-0-poll', 'wf-step-0-retry', 'wf-step-0-timeout-section']) {
       expect(isShut(section)).toBe(true);
       expect(shutLine(section)).toBe('Off');
@@ -889,17 +889,22 @@ describe('LiveWorkflowEditor — a section’s caret', () => {
     workflowState = { ...workflowFixture, steps: [{ ...workflowFixture.steps[0], timeoutMs: 5000 }] };
     renderEditor();
     openStep('only');
-    openStepTab('attempts');
-    const timeout = () => screen.getByTestId('wf-step-0-timeout-section');
+    openStepTab('settings');
+    // The section's own Clear, at its head: its field has a clear of its own.
+    const head = () => {
+      const found = screen.getByTestId('wf-step-0-timeout-section').querySelector<HTMLElement>('.oh-wf-card-head');
+      if (found === null) throw new Error('no head');
+      return found;
+    };
     expect(isShut('wf-step-0-timeout-section')).toBe(false);
 
-    fireEvent.click(within(timeout()).getByRole('button', { name: 'Clear' }));
+    fireEvent.click(within(head()).getByRole('button', { name: 'Clear' }));
 
     expect(isShut('wf-step-0-timeout-section')).toBe(false);
-    expect(within(timeout()).queryByRole('button', { name: 'Clear' })).toBeNull();
+    expect(within(head()).queryByRole('button', { name: 'Clear' })).toBeNull();
 
     openStepTab('flow');
-    openStepTab('attempts');
+    openStepTab('settings');
     expect(isShut('wf-step-0-timeout-section')).toBe(true);
     expect(shutLine('wf-step-0-timeout-section')).toBe('Off');
   });
@@ -957,7 +962,7 @@ describe('LiveWorkflowEditor — a section’s caret', () => {
     expect(shutLine('wf-step-0-request')).toBe('GET Fixture request');
 
     // Opening a section that is unset is kept too: it is open on the other step.
-    openStepTab('attempts');
+    openStepTab('settings');
     pressCaret('wf-step-0-poll');
     await waitFor(() => expect(kept.get(slot.key)).toEqual({ request: false, poll: true }));
     openStep('step2');
@@ -974,7 +979,7 @@ describe('LiveWorkflowEditor — a section’s caret', () => {
     expect(shutLine('wf-steps')).toBe('1 step');
     openStep('only');
     expect(isShut('wf-step-0-captures')).toBe(true);
-    openStepTab('attempts');
+    openStepTab('settings');
     expect(isShut('wf-step-0-timeout-section')).toBe(false);
     expect(isShut('wf-step-0-poll')).toBe(true);
   });
