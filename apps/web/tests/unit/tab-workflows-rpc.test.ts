@@ -1,7 +1,7 @@
 /**
  * The web tab's own workflow runs — the tab's seam into the shared
  * workflow route (the workflow runs plan, Decisions log, S13 and S15):
- * the tab owns exactly the four workflow channels; a `call` step sends
+ * the tab owns exactly the five workflow channels; a `call` step sends
  * over the delegating request transport the tab's Send rides, with the
  * tab's jar; a `listen` step's stream opens over the tab's socket wire
  * toward the serving daemon, the run's workspace as the gate's subject;
@@ -17,8 +17,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   transports: [] as unknown[],
-  runs: [] as { args: unknown; host: unknown }[],
-  routed: [] as { type: string; message: unknown; run: (args: unknown) => Promise<unknown> }[],
+  runs: [] as { args: unknown; host: unknown; stop: unknown }[],
+  routed: [] as { type: string; message: unknown; run: (args: unknown, stop: AbortSignal) => Promise<unknown> }[],
 }));
 
 vi.mock('@openheaders/oracle/live/request-exec/delegating-transport', () => ({
@@ -28,14 +28,18 @@ vi.mock('@openheaders/oracle/live/request-exec/delegating-transport', () => ({
   },
 }));
 vi.mock('@openheaders/oracle/live/workflow-route/run', () => ({
-  runWorkflowRefresh: async (args: unknown, host: unknown) => {
-    h.runs.push({ args, host });
+  runStoppableWorkflowRefresh: async (args: unknown, host: unknown, stop: unknown) => {
+    h.runs.push({ args, host, stop });
     return { ok: true, skippedStepIds: [] };
   },
 }));
 vi.mock('@openheaders/oracle/live/workflow-route/route', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openheaders/oracle/live/workflow-route/route')>()),
-  handleLiveWorkflowRpc: async (type: string, message: unknown, run: (args: unknown) => Promise<unknown>) => {
+  handleLiveWorkflowRpc: async (
+    type: string,
+    message: unknown,
+    run: (args: unknown, stop: AbortSignal) => Promise<unknown>,
+  ) => {
     h.routed.push({ type, message, run });
     return { success: true };
   },
@@ -83,9 +87,10 @@ describe('tab-workflows-rpc', () => {
     });
   });
 
-  it('owns exactly the four workflow channels', () => {
+  it('owns exactly the five workflow channels', () => {
     for (const type of [
       'refreshLiveWorkflowNow',
+      'stopLiveWorkflowRun',
       'getLiveCacheForWorkflow',
       'resetLiveWorkflowCircuit',
       'getLiveWorkflowRunProduct',
@@ -109,16 +114,26 @@ describe('tab-workflows-rpc', () => {
     expect(sent[0]).toMatchObject({ type: DELEGATE_MQTT_OPEN_CHANNEL, workspaceId: 'ws-tab', request: MQTT_REQUEST });
   });
 
-  it('routes every channel to the shared route with a runner bound to the tab seam', async () => {
+  it('routes every channel to the shared route with a runner bound to the tab seam, which takes the stop', async () => {
     const press = { type: 'refreshLiveWorkflowNow', workflowUid: 'wf-1', environmentId: null, runId: 'run-1' };
     await dispatchTabWorkflowsRpc('refreshLiveWorkflowNow', press);
+    await dispatchTabWorkflowsRpc('stopLiveWorkflowRun', { type: 'stopLiveWorkflowRun', runId: 'run-1' });
     await dispatchTabWorkflowsRpc('getLiveWorkflowRunProduct', { type: 'getLiveWorkflowRunProduct' });
-    expect(h.routed.map((r) => r.type)).toEqual(['refreshLiveWorkflowNow', 'getLiveWorkflowRunProduct']);
+    expect(h.routed.map((r) => r.type)).toEqual([
+      'refreshLiveWorkflowNow',
+      'stopLiveWorkflowRun',
+      'getLiveWorkflowRunProduct',
+    ]);
     expect(h.routed[0].message).toBe(press);
 
     const args = { workspaceId: 'ws-tab', workflow: WORKFLOW, environmentId: null, bypass: false, runId: 'run-1' };
-    await expect(h.routed[0].run(args)).resolves.toEqual({ ok: true, skippedStepIds: [] });
-    expect(h.runs).toEqual([{ args, host: webWorkflowRouteHost }]);
+    const stopping = new AbortController();
+    await expect(h.routed[0].run(args, stopping.signal)).resolves.toEqual({ ok: true, skippedStepIds: [] });
+    expect(h.runs).toHaveLength(1);
+    expect(h.runs[0].args).toBe(args);
+    expect(h.runs[0].host).toBe(webWorkflowRouteHost);
+    // The run can be stopped: the route's signal is the one the runner goes on.
+    expect(h.runs[0].stop).toBe(stopping.signal);
   });
 
   it('fans a cache change and a run step event out on the in-tab broadcast', () => {

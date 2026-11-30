@@ -2,13 +2,13 @@
  * The web tab's own workflow runs — the `tab-requests-rpc.ts` and
  * `tab-sessions-rpc.ts` sibling for the calls the workflow editor, its
  * status strip, Workflow Status and the Run view make (the workflow runs
- * plan, Decisions log, S13): a run on a person's press, the cache read,
- * the circuit reset, and what one step of a run produced. The tab is the
- * CONTEXT: the runner, the session a `listen` step opens, the window an
- * `expect` reads and the scripts all run here against the tab's synced
- * mirrors, and the outcome commits to the tab's own live cache — only
- * the sockets move. The route is the host-neutral one the node hosts run
- * (`@openheaders/oracle/live/workflow-route`); this module is the tab's
+ * plan, Decisions log, S13): a run on a person's press and its stop, the
+ * cache read, the circuit reset, and what one step of a run produced. The
+ * tab is the CONTEXT: the runner, the session a `listen` step opens, the
+ * window an `expect` reads and the scripts all run here against the tab's
+ * synced mirrors, and the outcome commits to the tab's own live cache —
+ * only the sockets move. The route is the host-neutral one the node hosts
+ * run (`@openheaders/oracle/live/workflow-route`); this module is the tab's
  * seam into it: a `call` step sends over the delegating request
  * transport the tab's Send rides, a `listen` step's byte stream opens
  * over the delegating socket the tab's Connect rides — the serving
@@ -28,7 +28,7 @@ import {
   type LiveWorkflowRpcType,
   type LiveWorkflowRunner,
 } from '@openheaders/oracle/live/workflow-route/route';
-import { runWorkflowRefresh } from '@openheaders/oracle/live/workflow-route/run';
+import { runStoppableWorkflowRefresh } from '@openheaders/oracle/live/workflow-route/run';
 import { setWorkflowRunEventSink } from '@openheaders/oracle/live/workflow-run-feed';
 import { webRequestRouteHost } from './tab-requests-rpc';
 import { webSessionRouteHost } from './tab-sessions-rpc';
@@ -44,7 +44,7 @@ export const webWorkflowRouteHost: WorkflowRouteHost = {
   mqttTransportFor: (workspaceId) => webSessionRouteHost.mqttTransportFor(undefined, workspaceId).transport,
 };
 
-const runInTab: LiveWorkflowRunner = (args) => runWorkflowRefresh(args, webWorkflowRouteHost);
+const runInTab: LiveWorkflowRunner = (args, stop) => runStoppableWorkflowRefresh(args, webWorkflowRouteHost, stop);
 
 /**
  * Dispatch one tab-answered workflow channel. Only call for channels

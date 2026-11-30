@@ -137,6 +137,26 @@ describe('createDelegatingRequestTransport', () => {
     expect(response?.streamEndedEarly).toEqual({ reason: 'aborted' });
   });
 
+  it("forwards a buffered send's abort the same way — the call of a workflow run a person stopped", async () => {
+    const pendingAnswer: { settle?: (result: DelegatedRequestResult) => void } = {};
+    const wire = fakeWire(
+      () =>
+        new Promise<DelegatedRequestResult>((resolve) => {
+          pendingAnswer.settle = resolve;
+        }),
+    );
+    const transport = createDelegatingRequestTransport({ wire, workspaceId: 'ws-1', mintSendId: () => 'wire-9' });
+    const controller = new AbortController();
+    const pending = transport.send(REQUEST, controller.signal).catch((err: unknown) => err);
+    expect(wire.aborted).toEqual([]);
+    controller.abort();
+    expect(wire.aborted).toEqual(['wire-9']);
+    // Cut before its head, the place answers a failure: the send throws as it is cut.
+    pendingAnswer.settle?.({ success: false, error: 'This operation was aborted', executedOn: EXECUTED_ON });
+    expect(await pending).toBeInstanceOf(TransportError);
+    expect(wire.frames.size).toBe(0);
+  });
+
   it("surfaces the place's classified failure as a TransportError with its hint and stamp", async () => {
     const wire = fakeWire(async () => ({
       success: false,

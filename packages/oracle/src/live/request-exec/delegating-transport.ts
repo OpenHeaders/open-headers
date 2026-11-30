@@ -187,7 +187,7 @@ export function createDelegatingRequestTransport(options: DelegatingTransportOpt
   }
 
   return {
-    send: (request) => exchange(request, NO_OBSERVER, undefined),
+    send: (request, signal) => exchange(request, NO_OBSERVER, signal),
     sendStreaming: (request, observer, signal) => exchange(request, observer, signal),
   };
 }
