@@ -6,19 +6,29 @@
  * so an optional field the builder skips is dropped on every create
  * while the update path keeps it. Pins the path parameter rows riding
  * the seed whole, and the field absent when the seed carries none.
+ *
+ * `createWebSocketRequest` builds its entity the same way, for Generate
+ * Collection's WebSocket requests: the same two pins on its seed.
  */
 
-import type { PathParam, Request } from '@openheaders/core/types';
+import type { PathParam, Request, WebSocketRequest } from '@openheaders/core/types';
 import { RequestsProvider, useRequestsContext } from '@openheaders/ui/context';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockApplyRequestCreate } = vi.hoisted(() => ({ mockApplyRequestCreate: vi.fn() }));
+const { mockApplyRequestCreate, mockApplyWebSocketRequestCreate } = vi.hoisted(() => ({
+  mockApplyRequestCreate: vi.fn(),
+  mockApplyWebSocketRequestCreate: vi.fn(),
+}));
 
 vi.mock('@openheaders/ui/shared/sync/request-write-client', async (importActual) => ({
   ...(await importActual<typeof import('@openheaders/ui/shared/sync/request-write-client')>()),
   applyRequestCreate: mockApplyRequestCreate,
+}));
+vi.mock('@openheaders/ui/shared/sync/websocket-request-write-client', async (importActual) => ({
+  ...(await importActual<typeof import('@openheaders/ui/shared/sync/websocket-request-write-client')>()),
+  applyWebSocketRequestCreate: mockApplyWebSocketRequestCreate,
 }));
 
 // The provider's read path mounts the container mirrors for the tree's
@@ -56,6 +66,8 @@ function seededEntity(): Request {
 beforeEach(() => {
   mockApplyRequestCreate.mockReset();
   mockApplyRequestCreate.mockResolvedValue({ ok: true });
+  mockApplyWebSocketRequestCreate.mockReset();
+  mockApplyWebSocketRequestCreate.mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);
 
@@ -91,5 +103,56 @@ describe('RequestsContext.createRequest — path parameters', () => {
     });
 
     expect('pathParams' in seededEntity()).toBe(false);
+  });
+});
+
+describe('RequestsContext.createWebSocketRequest — the seed rides whole', () => {
+  const SEED: Partial<WebSocketRequest> = {
+    url: 'wss://openheaders.io/notes/events',
+    flavor: 'socketio',
+    namespace: '/notes',
+    message: '["notes:release"]',
+    eventName: 'join',
+    ackEnabled: true,
+    ackTimeoutMs: 5000,
+    events: [{ uid: 'ev000001', name: 'note', listen: true }],
+    savedMessages: [{ uid: 'sm000001', name: 'Join a room', message: '["notes:release"]', eventName: 'join' }],
+    autoReconnect: true,
+    idleTimeoutMs: 30_000,
+    sslVerification: false,
+  };
+
+  function seededWebSocketEntity(): WebSocketRequest {
+    const [entity] = mockApplyWebSocketRequestCreate.mock.calls[0] as [WebSocketRequest, { workspaceId: string }];
+    return entity;
+  }
+
+  it('carries the saved messages, the events, the event name and the session settings', async () => {
+    const { result } = renderHook(() => useRequestsContext(), { wrapper: Wrapper });
+
+    let created: WebSocketRequest | null = null;
+    await act(async () => {
+      created = await result.current.createWebSocketRequest({
+        name: 'Join a room',
+        parentPath: 'requests/notes-col00001',
+        seed: SEED,
+      });
+    });
+
+    expect(mockApplyWebSocketRequestCreate).toHaveBeenCalledTimes(1);
+    expect(seededWebSocketEntity()).toMatchObject(SEED);
+    expect(created).toEqual(seededWebSocketEntity());
+  });
+
+  it('leaves every optional field absent when the seed carries none', async () => {
+    const { result } = renderHook(() => useRequestsContext(), { wrapper: Wrapper });
+
+    await act(async () => {
+      await result.current.createWebSocketRequest({ name: 'Blank', parentPath: 'requests/notes-col00001' });
+    });
+
+    expect(Object.keys(seededWebSocketEntity()).sort()).toEqual(
+      ['flavor', 'headers', 'message', 'name', 'params', 'path', 'schemaVersion', 'subprotocols', 'uid', 'url'].sort(),
+    );
   });
 });

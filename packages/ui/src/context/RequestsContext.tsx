@@ -822,9 +822,49 @@ export const RequestsProvider: React.FC<RequestsProviderProps> = ({
         params: input.seed?.params ?? [],
         message: input.seed?.message ?? '',
         ...(input.seed?.description !== undefined ? { description: input.seed.description } : {}),
+        ...(input.seed?.namespace !== undefined ? { namespace: input.seed.namespace } : {}),
+        ...(input.seed?.handshakePath !== undefined ? { handshakePath: input.seed.handshakePath } : {}),
+        ...(input.seed?.socketioProtocol !== undefined ? { socketioProtocol: input.seed.socketioProtocol } : {}),
+        ...(input.seed?.ackTimeoutMs !== undefined ? { ackTimeoutMs: input.seed.ackTimeoutMs } : {}),
+        ...(input.seed?.auth !== undefined ? { auth: input.seed.auth } : {}),
+        ...(input.seed?.events !== undefined ? { events: input.seed.events } : {}),
+        ...(input.seed?.savedMessages !== undefined ? { savedMessages: input.seed.savedMessages } : {}),
+        ...(input.seed?.eventName !== undefined ? { eventName: input.seed.eventName } : {}),
+        ...(input.seed?.ackEnabled !== undefined ? { ackEnabled: input.seed.ackEnabled } : {}),
         ...(input.seed?.messageFormat !== undefined ? { messageFormat: input.seed.messageFormat } : {}),
+        ...(input.seed?.binaryEncoding !== undefined ? { binaryEncoding: input.seed.binaryEncoding } : {}),
         ...(input.seed?.specLink !== undefined ? { specLink: input.seed.specLink } : {}),
+        ...(input.seed?.scripts !== undefined ? { scripts: input.seed.scripts } : {}),
+        ...(input.seed?.unixSocketPath !== undefined ? { unixSocketPath: input.seed.unixSocketPath } : {}),
+        ...(input.seed?.resolveToAddress !== undefined ? { resolveToAddress: input.seed.resolveToAddress } : {}),
+        ...(input.seed?.proxyMode !== undefined ? { proxyMode: input.seed.proxyMode } : {}),
+        ...(input.seed?.proxyUrl !== undefined ? { proxyUrl: input.seed.proxyUrl } : {}),
+        ...(input.seed?.proxyCredentialRef !== undefined
+          ? { proxyCredentialRef: input.seed.proxyCredentialRef }
+          : {}),
         ...(input.seed?.timeoutMs !== undefined ? { timeoutMs: input.seed.timeoutMs } : {}),
+        ...(input.seed?.maxMessageBytes !== undefined ? { maxMessageBytes: input.seed.maxMessageBytes } : {}),
+        ...(input.seed?.followRedirects !== undefined ? { followRedirects: input.seed.followRedirects } : {}),
+        ...(input.seed?.maxRedirects !== undefined ? { maxRedirects: input.seed.maxRedirects } : {}),
+        ...(input.seed?.autoReconnect !== undefined ? { autoReconnect: input.seed.autoReconnect } : {}),
+        ...(input.seed?.reconnectPeriodMs !== undefined ? { reconnectPeriodMs: input.seed.reconnectPeriodMs } : {}),
+        ...(input.seed?.reconnectMaxAttempts !== undefined
+          ? { reconnectMaxAttempts: input.seed.reconnectMaxAttempts }
+          : {}),
+        ...(input.seed?.reconnectBackoff !== undefined ? { reconnectBackoff: input.seed.reconnectBackoff } : {}),
+        ...(input.seed?.idleTimeoutMs !== undefined ? { idleTimeoutMs: input.seed.idleTimeoutMs } : {}),
+        ...(input.seed?.heartbeatMessage !== undefined ? { heartbeatMessage: input.seed.heartbeatMessage } : {}),
+        ...(input.seed?.heartbeatIntervalMs !== undefined
+          ? { heartbeatIntervalMs: input.seed.heartbeatIntervalMs }
+          : {}),
+        ...(input.seed?.sslVerification !== undefined ? { sslVerification: input.seed.sslVerification } : {}),
+        ...(input.seed?.clientCertificateRef !== undefined
+          ? { clientCertificateRef: input.seed.clientCertificateRef }
+          : {}),
+        ...(input.seed?.tlsMinVersion !== undefined ? { tlsMinVersion: input.seed.tlsMinVersion } : {}),
+        ...(input.seed?.tlsMaxVersion !== undefined ? { tlsMaxVersion: input.seed.tlsMaxVersion } : {}),
+        ...(input.seed?.tlsCipherSuites !== undefined ? { tlsCipherSuites: input.seed.tlsCipherSuites } : {}),
+        ...(input.seed?.sniServerName !== undefined ? { sniServerName: input.seed.sniServerName } : {}),
       };
       const result = await applyWebSocketRequestCreate(created, { workspaceId: wsId, surfaceId });
       return result.ok ? created : null;
