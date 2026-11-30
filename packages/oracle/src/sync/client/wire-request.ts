@@ -37,6 +37,7 @@ import { logger } from '@openheaders/core/utils';
 import {
   getDefaultWireBackendId,
   registerInboundFrameHandler,
+  sendSerializedToBackend,
   sendToBackend,
   subscribeOnWebSocketClose,
 } from './backend-connection-manager';
@@ -109,6 +110,13 @@ export interface WsRequestOptions {
    * default wire (the connected loopback backend when there is one).
    */
   backendId?: string;
+  /**
+   * The message as its caller already serialised it — a caller that
+   * measured the frame against the backend's limit before it leaves.
+   * Sent as is, in place of `message`, whose `type` still pairs the
+   * response.
+   */
+  serialized?: string;
 }
 
 const DEFAULT_TIMEOUT_MS = 5_000;
@@ -152,7 +160,10 @@ export function wsRequest<T>(
     };
     queue.push(slot);
 
-    const sent = sendToBackend(backendId, message);
+    const sent =
+      options.serialized !== undefined
+        ? sendSerializedToBackend(backendId, options.serialized)
+        : sendToBackend(backendId, message);
     if (!sent) {
       // Roll back: the queue slot would otherwise wait for a response
       // that no peer received the request for, until the timeout fires.

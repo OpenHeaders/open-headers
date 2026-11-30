@@ -29,6 +29,7 @@ export {
   WS_SERVER_URL,
 } from './constants';
 export type {
+  DelegatedMockAnswers,
   DelegatedMockChannel,
   DelegatedMockFrame,
   DelegatedMockFrameParse,
@@ -45,12 +46,14 @@ export {
   DELEGATE_MOCK_STATE_CHANNEL,
   DELEGATE_MOCK_STOP_CHANNEL,
   DELEGATE_MOCK_UPDATE_CHANNEL,
+  DELEGATED_MOCK_ANSWER_UNREADABLE_MESSAGE,
   DELEGATED_MOCK_CALLS_CHANGED_FRAME,
   DELEGATED_MOCK_READ_CHANNELS,
   DELEGATED_MOCK_WORKSPACE_REQUIRED_MESSAGE,
   DELEGATED_MOCK_WRITE_CHANNELS,
   DELEGATED_MOCKS_CHANGED_FRAME,
   isDelegatedMockChannel,
+  parseDelegatedMockAnswer,
   parseDelegatedMockFrame,
 } from './delegated-mocks';
 export {

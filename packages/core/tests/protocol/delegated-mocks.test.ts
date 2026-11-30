@@ -14,6 +14,7 @@ import {
   DELEGATED_MOCK_READ_CHANNELS,
   DELEGATED_MOCK_WRITE_CHANNELS,
   isDelegatedMockChannel,
+  parseDelegatedMockAnswer,
   parseDelegatedMockFrame,
   SyncWelcomeMessageSchema,
 } from '../../src/protocol';
@@ -122,6 +123,81 @@ describe('parseDelegatedMockFrame', () => {
 
   it('refuses a type that is not of the family', () => {
     expect(parseDelegatedMockFrame({ type: 'startMock', ...target }).ok).toBe(false);
+  });
+});
+
+describe('parseDelegatedMockAnswer', () => {
+  const row = { seq: 3, at: 1_764_500_000_000, method: 'GET', path: '/notes/7', status: 200 };
+  const running = {
+    workspaceId: WORKSPACE,
+    mockUid: 'mock0001',
+    name: 'Notes',
+    port: 8141,
+    addresses: ['127.0.0.1', '::1'],
+    startedAt: 1_764_500_000_000,
+  };
+  const refusal = {
+    reason: 'port-in-use',
+    port: 8141,
+    heldBy: { workspaceId: WORKSPACE, mockUid: 'mock0002', name: 'Tasks' },
+    code: 'EADDRINUSE',
+  };
+  const detail = {
+    row: { ...row, routeUid: 'route001', answerUid: null },
+    query: [{ key: 'tag', value: 'home' }],
+    callHeaders: [{ key: 'Accept', value: 'application/json' }],
+    replyHeaders: [],
+    bodies: { call: 'e30=', callEncoding: 'base64', reply: '{"id":"7"}' },
+  };
+
+  it.each([
+    [DELEGATE_MOCK_START_CHANNEL, { success: true, port: 8141, addresses: ['127.0.0.1'] }],
+    [DELEGATE_MOCK_START_CHANNEL, { success: false, reason: 'bind-refused', refusal }],
+    [DELEGATE_MOCK_START_CHANNEL, { success: false, reason: 'bind-refused', refusal: { ...refusal, heldBy: null } }],
+    [DELEGATE_MOCK_UPDATE_CHANNEL, { success: true }],
+    [DELEGATE_MOCK_REFRESH_CHANNEL, { success: false, reason: 'not-running' }],
+    [DELEGATE_MOCK_COMPARE_CHANNEL, { success: true, mock: 'same', values: 'different' }],
+    [DELEGATE_MOCK_COMPARE_CHANNEL, { success: false, reason: 'not-running' }],
+    [DELEGATE_MOCK_CLEAR_CHANNEL, { success: true }],
+    [DELEGATE_MOCK_STOP_CHANNEL, { success: false, reason: 'not-running' }],
+    [DELEGATE_MOCK_LIST_CHANNEL, { mocks: [running] }],
+    [DELEGATE_MOCK_CALLS_CHANNEL, { startedAt: null, calls: [] }],
+    [
+      DELEGATE_MOCK_CALLS_CHANNEL,
+      { startedAt: 1_764_500_000_000, calls: [{ ...row, routeUid: null, answerUid: null }] },
+    ],
+    [DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail: null }],
+    [DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail }],
+    [DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail: { ...detail, bodies: null } }],
+    [DELEGATE_MOCK_STATE_CHANNEL, { lists: null }],
+    [
+      DELEGATE_MOCK_STATE_CHANNEL,
+      { lists: [{ routeUid: 'list0001', rows: [{ id: '1', tags: ['home', 2, null], done: false }, 'loose'] }] },
+    ],
+  ] as const)('takes the answer to %s as the place gave it: %j', (channel, answer) => {
+    expect(parseDelegatedMockAnswer(channel, answer)).toEqual(answer);
+  });
+
+  it('drops a field the answer does not have', () => {
+    expect(parseDelegatedMockAnswer(DELEGATE_MOCK_STOP_CHANNEL, { success: true, stoppedBy: 'user-2' })).toEqual({
+      success: true,
+    });
+  });
+
+  it.each([
+    ['nothing', DELEGATE_MOCK_LIST_CHANNEL, undefined],
+    ['text', DELEGATE_MOCK_STOP_CHANNEL, 'done'],
+    ['a refusal the frame does not have', DELEGATE_MOCK_START_CHANNEL, { success: false, reason: 'not-running' }],
+    ['a start with no port', DELEGATE_MOCK_START_CHANNEL, { success: true, addresses: [] }],
+    ['a comparison of one fact', DELEGATE_MOCK_COMPARE_CHANNEL, { success: true, mock: 'same' }],
+    ['a sameness it does not know', DELEGATE_MOCK_COMPARE_CHANNEL, { success: true, mock: 'same', values: 'newer' }],
+    ['a list that is no list', DELEGATE_MOCK_LIST_CHANNEL, { mocks: { 0: running } }],
+    ['a running mock with no port', DELEGATE_MOCK_LIST_CHANNEL, { mocks: [{ ...running, port: undefined }] }],
+    ['a call with no number', DELEGATE_MOCK_CALLS_CHANNEL, { startedAt: 1, calls: [{ ...row, seq: '3' }] }],
+    ['a header that is no pair', DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail: { ...detail, callHeaders: ['Accept'] } }],
+    ['another answer of the family', DELEGATE_MOCK_STATE_CHANNEL, { mocks: [] }],
+  ] as const)('holds nothing of %s', (_name, channel, answer) => {
+    expect(parseDelegatedMockAnswer(channel, answer)).toBeNull();
   });
 });
 

@@ -16,6 +16,7 @@
  * Unknown ids are left for whoever else listens.
  */
 
+import { backendRunsMocks } from '@openheaders/core/backends';
 import type { RequestStreamEventWire } from '@openheaders/core/bridge';
 import { DELEGATED_SOCKET_EVENT_FRAME, type DelegatedSocketEvent } from '@openheaders/core/protocol';
 import type { DelegatedSocketWire } from '../../live/delegated-socket/wire';
@@ -24,9 +25,10 @@ import type {
   DelegatedGrpcInvokeResult,
   DelegatedGrpcWire,
 } from '../../live/grpc-exec/delegated-wire';
+import type { DelegatedMockWire } from '../../live/mock-route/delegating-door';
 import type { DelegatedRequestFrame, DelegatedRequestResult } from '../../live/request-exec/delegated-wire';
 import type { DelegatedWire } from '../../live/request-exec/delegating-transport';
-import { registerInboundFrameHandler } from './backend-connection-manager';
+import { backendMaxFrameBytes, isBackendConnected, registerInboundFrameHandler } from './backend-connection-manager';
 import { wsRequest } from './wire-request';
 
 interface FrameClaim<E> {
@@ -122,6 +124,22 @@ export function delegatedWireFor(backendId: string): DelegatedWire {
         claimsBySendId.delete(sendId);
       };
     },
+  };
+}
+
+/**
+ * The mock wire toward one place, by its backend id — what the door
+ * over it reads before a frame leaves (the wire up, the place's word
+ * that it runs mocks, its frame limit) and the frame's own request. A
+ * mock's frame claims nothing: the place tells its peers what changed
+ * with frames of its own.
+ */
+export function delegatedMockWireFor(backendId: string): DelegatedMockWire {
+  return {
+    connected: () => isBackendConnected(backendId),
+    runsMocks: () => backendRunsMocks(backendId),
+    maxFrameBytes: () => backendMaxFrameBytes(backendId),
+    call: (type, serialized) => wsRequest<unknown>({ type }, { backendId, timeoutMs: RIDER_TIMEOUT_MS, serialized }),
   };
 }
 

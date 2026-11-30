@@ -8,6 +8,11 @@
  * hand-over and runs it. A door holds no workspace: everything it knows
  * of one arrived in a hand-over. A host that runs no mocks hands no
  * door, and every call that would start or change one answers so.
+ *
+ * A door answers at once or after a wait: this host's own door runs the
+ * mock in this process, a door over a wire (`./delegating-door.ts`)
+ * hands it to a place. A door that could not ask its place throws a
+ * {@link MockPlaceFailure}, which the route answers as a fact.
  */
 
 import type {
@@ -16,6 +21,7 @@ import type {
   MockCallRowWire,
   MockCallViewWire,
   MockListStateWire,
+  MockReadRefusalWire,
   MockSameness,
   RunningMockWire,
 } from '@openheaders/core/bridge';
@@ -51,4 +57,25 @@ export interface MockRouteDoor {
   callDetail(workspaceId: string, mockUid: string, seq: number, view: MockCallViewWire): MockCallDetailWire | null;
   /** `null` when the mock does not run. */
   state(workspaceId: string, mockUid: string): MockListStateWire[] | null;
+}
+
+/**
+ * A door as the route asks it: every answer awaited. This host's own
+ * door answers at once; a door over a wire answers after a wait.
+ */
+export type AwaitedMockRouteDoor = {
+  [Call in keyof MockRouteDoor]: (
+    ...args: Parameters<MockRouteDoor[Call]>
+  ) => ReturnType<MockRouteDoor[Call]> | Promise<Awaited<ReturnType<MockRouteDoor[Call]>>>;
+};
+
+/** The door of the place a call names by its backend id — the way out a host hands the route. */
+export type MockWayOut = (backendId: string) => AwaitedMockRouteDoor;
+
+/** Thrown by a door that could not ask its place, with the reason as the route answers it. */
+export class MockPlaceFailure extends Error {
+  constructor(readonly failure: MockReadRefusalWire) {
+    super(failure.reason);
+    this.name = 'MockPlaceFailure';
+  }
 }

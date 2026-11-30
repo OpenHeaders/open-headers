@@ -17,9 +17,18 @@
 
 import * as v from 'valibot';
 import { MockSchema } from '../schemas/mock';
+import type { JsonValue } from '../types/common';
 import type { Mock } from '../types/mock';
 import { MAX_PORT } from '../utils/port';
-import type { MockCallViewWire } from './channels/mock';
+import type {
+  MockBindRefusalWire,
+  MockCallDetailWire,
+  MockCallRowWire,
+  MockCallViewWire,
+  MockListStateWire,
+  MockSameness,
+  RunningMockWire,
+} from './channels/mock';
 
 /** Start a mock from the handed mock and values, or start it again. */
 export const DELEGATE_MOCK_START_CHANNEL = 'delegateMockStart';
@@ -151,4 +160,122 @@ export function parseDelegatedMockFrame(message: Record<string, unknown>): Deleg
   const issue = parsed.issues[0];
   const path = v.getDotPath(issue);
   return { ok: false, error: `Malformed delegated mock frame${path !== null ? ` at ${path}` : ''}: ${issue.message}` };
+}
+
+interface NotRunningAnswer {
+  success: false;
+  reason: 'not-running';
+}
+
+type DelegatedMockRiderAnswer = { success: true } | NotRunningAnswer;
+
+/** What the place answers each frame with: its door's facts. */
+export interface DelegatedMockAnswers {
+  [DELEGATE_MOCK_START_CHANNEL]:
+    | { success: true; port: number; addresses: string[] }
+    | { success: false; reason: 'bind-refused'; refusal: MockBindRefusalWire };
+  [DELEGATE_MOCK_UPDATE_CHANNEL]: DelegatedMockRiderAnswer;
+  [DELEGATE_MOCK_REFRESH_CHANNEL]: DelegatedMockRiderAnswer;
+  [DELEGATE_MOCK_COMPARE_CHANNEL]: { success: true; mock: MockSameness; values: MockSameness } | NotRunningAnswer;
+  [DELEGATE_MOCK_CLEAR_CHANNEL]: DelegatedMockRiderAnswer;
+  [DELEGATE_MOCK_STOP_CHANNEL]: DelegatedMockRiderAnswer;
+  [DELEGATE_MOCK_LIST_CHANNEL]: { mocks: RunningMockWire[] };
+  [DELEGATE_MOCK_CALLS_CHANNEL]: { startedAt: number | null; calls: MockCallRowWire[] };
+  [DELEGATE_MOCK_CALL_DETAIL_CHANNEL]: { detail: MockCallDetailWire | null };
+  [DELEGATE_MOCK_STATE_CHANNEL]: { lists: MockListStateWire[] | null };
+}
+
+/** Said in the place's stead when its answer to a frame does not hold to the frame's shape. */
+export const DELEGATED_MOCK_ANSWER_UNREADABLE_MESSAGE = 'The place answered in a shape this app does not read.';
+
+const NotRunningSchema = v.object({ success: v.literal(false), reason: v.literal('not-running') });
+const RiderAnswerSchema = v.variant('success', [v.object({ success: v.literal(true) }), NotRunningSchema]);
+const SamenessSchema = v.picklist(['same', 'different']);
+const PairSchema = v.object({ key: v.string(), value: v.string() });
+
+const JsonValueSchema: v.GenericSchema<JsonValue> = v.lazy(() =>
+  v.union([
+    v.string(),
+    v.number(),
+    v.boolean(),
+    v.null(),
+    v.array(JsonValueSchema),
+    v.record(v.string(), JsonValueSchema),
+  ]),
+);
+
+const CallRowSchema = v.object({
+  seq: v.number(),
+  at: v.number(),
+  method: v.string(),
+  path: v.string(),
+  status: v.number(),
+  routeUid: v.nullable(v.string()),
+  answerUid: v.nullable(v.string()),
+});
+
+const ANSWER_SCHEMAS: { [C in DelegatedMockChannel]: v.GenericSchema<unknown, DelegatedMockAnswers[C]> } = {
+  [DELEGATE_MOCK_START_CHANNEL]: v.variant('success', [
+    v.object({ success: v.literal(true), port: v.number(), addresses: v.array(v.string()) }),
+    v.object({
+      success: v.literal(false),
+      reason: v.literal('bind-refused'),
+      refusal: v.object({
+        reason: v.picklist(['port-in-use', 'port-not-allowed', 'bind-failed']),
+        port: v.number(),
+        heldBy: v.nullable(v.object({ workspaceId: v.string(), mockUid: v.string(), name: v.string() })),
+        code: v.nullable(v.string()),
+      }),
+    }),
+  ]),
+  [DELEGATE_MOCK_UPDATE_CHANNEL]: RiderAnswerSchema,
+  [DELEGATE_MOCK_REFRESH_CHANNEL]: RiderAnswerSchema,
+  [DELEGATE_MOCK_COMPARE_CHANNEL]: v.variant('success', [
+    v.object({ success: v.literal(true), mock: SamenessSchema, values: SamenessSchema }),
+    NotRunningSchema,
+  ]),
+  [DELEGATE_MOCK_CLEAR_CHANNEL]: RiderAnswerSchema,
+  [DELEGATE_MOCK_STOP_CHANNEL]: RiderAnswerSchema,
+  [DELEGATE_MOCK_LIST_CHANNEL]: v.object({
+    mocks: v.array(
+      v.object({
+        workspaceId: v.string(),
+        mockUid: v.string(),
+        name: v.string(),
+        port: v.number(),
+        addresses: v.array(v.string()),
+        startedAt: v.number(),
+      }),
+    ),
+  }),
+  [DELEGATE_MOCK_CALLS_CHANNEL]: v.object({ startedAt: v.nullable(v.number()), calls: v.array(CallRowSchema) }),
+  [DELEGATE_MOCK_CALL_DETAIL_CHANNEL]: v.object({
+    detail: v.nullable(
+      v.object({
+        row: CallRowSchema,
+        query: v.array(PairSchema),
+        callHeaders: v.array(PairSchema),
+        replyHeaders: v.array(PairSchema),
+        bodies: v.nullable(
+          v.object({ call: v.string(), callEncoding: v.optional(v.literal('base64')), reply: v.string() }),
+        ),
+      }),
+    ),
+  }),
+  [DELEGATE_MOCK_STATE_CHANNEL]: v.object({
+    lists: v.nullable(v.array(v.object({ routeUid: v.string(), rows: v.array(JsonValueSchema) }))),
+  }),
+};
+
+/**
+ * Hold a place's answer to one frame — a peer's input — to the frame's
+ * shape; `null` when it does not hold. A field the shape does not have
+ * is dropped.
+ */
+export function parseDelegatedMockAnswer<C extends DelegatedMockChannel>(
+  channel: C,
+  answer: unknown,
+): DelegatedMockAnswers[C] | null {
+  const parsed = v.safeParse(ANSWER_SCHEMAS[channel], answer);
+  return parsed.success ? parsed.output : null;
 }
