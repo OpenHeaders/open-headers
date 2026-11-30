@@ -81,6 +81,8 @@ export interface WorkflowRefreshArgs {
   runId?: string;
   /** What started the run — its first step event says so. */
   trigger?: RunTrigger;
+  /** The caller's own cancel — it aborts when an agent's caller goes away. Read by a registered run alone. */
+  cancel?: AbortSignal;
 }
 
 export type WorkflowRefreshResult =
@@ -141,19 +143,25 @@ export async function runStoppableWorkflowRefresh(
  * The same run for a caller nobody presses for — a schedule's fire, an
  * agent's call (the workflow runs plan, Decisions log, S57): registered
  * under its id while it goes, so a person stops it from the page that
- * sees it.
+ * sees it. The caller's own cancel is the same stop: the run ends at once
+ * and writes nothing.
  */
 export async function runRegisteredWorkflowRefresh(
   args: WorkflowRefreshArgs,
   host: WorkflowRouteHost,
 ): Promise<WorkflowRefreshResult | WorkflowRefreshStopped> {
+  const { cancel } = args;
   const runId = args.runId ?? generateUid();
   const stopping = new AbortController();
-  const unregister = registerStoppableRun(runId, () => stopping.abort());
+  const stop = (): void => stopping.abort();
+  const unregister = registerStoppableRun(runId, stop);
+  if (cancel?.aborted === true) stop();
+  cancel?.addEventListener('abort', stop, { once: true });
   try {
     return await runStoppableWorkflowRefresh({ ...args, runId }, host, stopping.signal);
   } finally {
     unregister();
+    cancel?.removeEventListener('abort', stop);
   }
 }
 

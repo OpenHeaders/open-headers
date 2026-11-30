@@ -56,6 +56,12 @@ export interface McpToolCallContext {
    * layer decides raw vs redacted — this only reports what happened.
    */
   readonly markRawRead?: () => void;
+  /**
+   * Aborts when the caller goes away while the call is in flight — its
+   * connection closed. A tool that runs something for the caller stops
+   * it then; every other tool ignores it.
+   */
+  readonly signal?: AbortSignal;
 }
 
 export interface McpToolDefinition {

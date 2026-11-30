@@ -19,6 +19,11 @@
  *       and that it runs again, and the header's words are gone.
  *   W4  The fire was armed again: the next one goes, and once it passes
  *       the row says nothing of the stop.
+ *   W5  The caller's own interrupt: `oh run`, interrupted, exits 130;
+ *       the run is cut on the host and nothing is written.
+ *   W6  An agent's client cancels its call through the stdio bridge: the
+ *       run is cut the same way, and the cancelled call is answered
+ *       nothing.
  *
  * W3 and W4 each wait for the scheduler's own fire, which comes no
  * sooner than 30 s after the row's last write or the last fire: the two
@@ -34,12 +39,14 @@
  * package's tsx), and the app relaunches on them.
  */
 
-import { spawn, spawnSync } from 'node:child_process';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import type { Page } from '@playwright/test';
 import { type ElectronApplication, expect, type Locator, test } from '@playwright/test';
 import { WorkbenchPage } from '../../../extension/tests/e2e/pages/workbench-page';
@@ -154,16 +161,16 @@ interface CliRun {
   stderr: string;
 }
 
-/** One `oh` invocation — env-resolved connection (the CI path). */
-function oh(args: string[]): Promise<CliRun> {
+/** One `oh` invocation — env-resolved connection (the CI path) — and its process, for a leg that signals it. */
+function startOh(args: string[]): { child: ChildProcess; ended: Promise<CliRun> } {
   const env: Record<string, string> = {
     ...(process.env as Record<string, string>),
     OH_DAEMON_URL: DAEMON_URL,
     OH_TOKEN: token,
     XDG_CONFIG_HOME: configHome,
   };
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [CLI_BIN, ...args], { env });
+  const child = spawn(process.execPath, [CLI_BIN, ...args], { env });
+  const ended = new Promise<CliRun>((resolve, reject) => {
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf-8');
@@ -175,8 +182,56 @@ function oh(args: string[]): Promise<CliRun> {
       stderr += chunk;
     });
     child.on('error', reject);
+    // A process a signal killed has no code: -1, never mistaken for an exit of its own.
     child.on('close', (code) => resolve({ code: code ?? -1, stdout, stderr }));
   });
+  return { child, ended };
+}
+
+function oh(args: string[]): Promise<CliRun> {
+  return startOh(args).ended;
+}
+
+// The binary a client's config points at: the electron executable on the built app dir.
+const electronBinary = createRequire(__filename)('electron') as string;
+
+interface BridgeSession {
+  send(message: Record<string, unknown>): void;
+  /** Every JSON line the bridge has written to stdout. */
+  answers: Record<string, unknown>[];
+  end(): void;
+  exited: Promise<number | null>;
+}
+
+/** The app's stdio bridge, as an agent's client spawns it. */
+function spawnBridge(): BridgeSession {
+  const proc = spawn(electronBinary, [APP_ROOT, '--mcp-stdio', '--port', String(DAEMON_PORT), '--token', token]);
+  const answers: Record<string, unknown>[] = [];
+  createInterface({ input: proc.stdout }).on('line', (line) => {
+    try {
+      answers.push(JSON.parse(line) as Record<string, unknown>);
+    } catch {
+      // stray runtime noise on stdout is not protocol traffic
+    }
+  });
+  return {
+    send: (message) => {
+      proc.stdin.write(`${JSON.stringify(message)}\n`);
+    },
+    answers,
+    end: () => proc.stdin.end(),
+    exited: new Promise((resolve) => proc.once('exit', (code) => resolve(code))),
+  };
+}
+
+/** When the workflow's cache row was last written by a run that passed. */
+async function rowExtractedAt(): Promise<number | undefined> {
+  const answer = await invoke<{ runs: Array<{ extractedAt?: number }> }>({
+    type: 'getLiveCacheForWorkflow',
+    workflowUid: WORKFLOW_UID,
+    workspaceId,
+  });
+  return answer.runs[0]?.extractedAt;
 }
 
 // ── Workbench DOM helpers (the shared UI's selectors; visible-scoped —
@@ -380,4 +435,54 @@ test('W4 — the fire was armed again: the next one goes, and once it passes the
   await expect(statusRow()).not.toContainText('runs again shortly');
   await expect(statusRow().getByTestId('wf-status-run')).toHaveText('Run now');
   await expect(visible('wf-header-status')).toHaveText('Passed');
+});
+
+test('W5 — the caller’s own interrupt: oh exits 130, the run is cut on the host and nothing is written', async () => {
+  const written = await rowExtractedAt();
+  expect(written).toBeDefined();
+  rig.hold();
+  const run = startOh(['run', 'workflow', 'Token']);
+  await expect(rowRunLine()).toHaveText('Running, 1 of 2 done · Agent');
+
+  run.child.kill('SIGINT');
+  const ended = await run.ended;
+  expect(ended.code, ended.stderr).toBe(130);
+  expect(ended.stderr).toContain('oh: interrupted');
+  expect(ended.stdout).toBe('');
+
+  // No person pressed Stop: the caller going away is the same stop.
+  await expect(rowRunLine()).toHaveText('Stopped at token');
+  await expect(rowRunLine()).toHaveAttribute('data-run-state', 'stopped');
+  await expect(statusRow().getByTestId('wf-status-run')).toHaveText('Run now');
+  await expect(visible('wf-header-status')).toHaveText('Stopped at token');
+  expect(await rowExtractedAt()).toBe(written);
+
+  // The workflow's History holds the cut run as any stopped one, by its trigger.
+  await visible('wf-panel-tab-history').click();
+  const newest = workbench.locator('[data-testid^="wf-history-row-"]').filter({ visible: true }).first();
+  await expect(newest).toHaveAttribute('data-run-verdict', 'stopped');
+  await expect(newest).toContainText('Stopped');
+  await expect(newest).toContainText('Agent');
+});
+
+test('W6 — an agent’s client cancels its call through the stdio bridge: the run is cut, the call answered nothing', async () => {
+  const written = await rowExtractedAt();
+  const bridge = spawnBridge();
+  bridge.send({
+    jsonrpc: '2.0',
+    id: 7,
+    method: 'tools/call',
+    params: { name: 'workflows_run', arguments: { uid: WORKFLOW_UID } },
+  });
+  await expect(rowRunLine()).toHaveText('Running, 1 of 2 done · Agent', { timeout: 10_000 });
+
+  bridge.send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 7, reason: 'cancelled' } });
+  await expect(rowRunLine()).toHaveText('Stopped at token');
+  await expect(visible('wf-header-status')).toHaveText('Stopped at token');
+  expect(await rowExtractedAt()).toBe(written);
+
+  rig.release();
+  bridge.end();
+  expect(await bridge.exited).toBe(0);
+  expect(bridge.answers).toEqual([]);
 });

@@ -5,7 +5,9 @@
  * opaque by contract: it never imports the engine, never becomes an app
  * instance, and holds no state beyond in-flight requests — each stdin
  * line is one POST to `/mcp` with the bearer token, each response body
- * is one stdout line. Admission (enabled/origin/token) is entirely the
+ * is one stdout line. One line is not forwarded: the client's cancel of
+ * a call drops that call's POST, the only cancel the endpoint can hear
+ * (one server a request). Admission (enabled/origin/token) is entirely the
  * daemon's; the bridge only adds the network failure case a local pipe
  * introduces: the app not running.
  *
@@ -25,6 +27,15 @@ const NOT_RUNNING_MESSAGE = 'Open Headers is not running — start it from the t
 interface JsonRpcEnvelope {
   id?: number | string | null;
   [key: string]: unknown;
+}
+
+/** The request a cancel notice names; `undefined` for any other line. */
+function cancelledRequestId(envelope: JsonRpcEnvelope): number | string | undefined {
+  if (envelope.method !== 'notifications/cancelled') return undefined;
+  const { params } = envelope;
+  if (typeof params !== 'object' || params === null || !('requestId' in params)) return undefined;
+  const { requestId } = params;
+  return typeof requestId === 'number' || typeof requestId === 'string' ? requestId : undefined;
 }
 
 /** Reads `--name value` and `--name=value` forms; first hit wins. */
@@ -54,6 +65,9 @@ export function runMcpStdioBridge(): void {
     process.stdout.write(`${JSON.stringify(message)}\n`, onFlushed);
   }
 
+  /** The calls in flight, by request id — a cancel notice drops the one it names. */
+  const calls = new Map<number | string, AbortController>();
+
   async function forward(line: string): Promise<void> {
     const raw = line.trim();
     if (!raw) return;
@@ -67,6 +81,17 @@ export function runMcpStdioBridge(): void {
     }
     const id = envelope.id ?? null;
 
+    // The client's cancel of a call. Forwarded, it would reach a server
+    // of its own and nothing; the call's POST is dropped instead, which
+    // the app reads as the caller going away.
+    const cancelled = cancelledRequestId(envelope);
+    if (cancelled !== undefined) {
+      calls.get(cancelled)?.abort();
+      return;
+    }
+
+    const dropping = new AbortController();
+    if (id !== null) calls.set(id, dropping);
     let body: string;
     try {
       const response = await fetch(endpoint, {
@@ -77,9 +102,12 @@ export function runMcpStdioBridge(): void {
           ...(token !== undefined ? { authorization: `Bearer ${token}` } : {}),
         },
         body: raw,
+        signal: dropping.signal,
       });
       body = await response.text();
     } catch {
+      // A call the client cancelled is owed no answer.
+      if (dropping.signal.aborted) return;
       // The one failure the bridge owns. Requests get it as a JSON-RPC
       // error; notifications have no reply channel, so stderr + exit.
       if (id !== null) {
@@ -89,6 +117,8 @@ export function runMcpStdioBridge(): void {
         app.exit(1);
       }
       return;
+    } finally {
+      if (id !== null && calls.get(id) === dropping) calls.delete(id);
     }
 
     // Notifications are answered 202 with an empty body — nothing to relay.

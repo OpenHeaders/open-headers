@@ -88,6 +88,8 @@ export interface McpWorkflowRunArgs {
   /** `null` = "No environment". */
   environmentId: string | null;
   trigger: 'agent';
+  /** Aborts when the caller goes away: the run is stopped as a person stops one. */
+  cancel?: AbortSignal;
 }
 
 /** Outcome contract of the injected runner. Mirrors the desktop chain
@@ -377,7 +379,8 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         'until that time (at most an hour) the workflow is not run again under that environment — the ' +
         'call answers ok: false, refused: true and the time left. Nothing lifts it: wait, then run again. ' +
         'A person can stop the run from the app while it goes: the call then answers ok: false, ' +
-        'stopped: true and stoppedStepId, and nothing was written.',
+        'stopped: true and stoppedStepId, and nothing was written. A call whose caller goes away while ' +
+        'the run goes — its connection closes — is stopped the same way: nothing is written.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -389,7 +392,7 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, ctx) => {
         const workspaceId = requireWorkspace(args);
         const workflow = findWorkflow(workspaceId, requireStringArg(args, 'uid'));
         const environmentId = resolveEnvironmentArg(workspaceId, args);
@@ -405,7 +408,13 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
             serverWaitUntil: held.until,
           };
         }
-        const outcome = await deps.runWorkflow({ workspaceId, workflow, environmentId, trigger: 'agent' });
+        const outcome = await deps.runWorkflow({
+          workspaceId,
+          workflow,
+          environmentId,
+          trigger: 'agent',
+          ...(ctx.signal !== undefined ? { cancel: ctx.signal } : {}),
+        });
         if ('stopped' in outcome) {
           return {
             workspaceId,

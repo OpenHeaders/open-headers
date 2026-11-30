@@ -41,7 +41,7 @@ import { runRequestSuite, type SuiteRunEvent } from '../../src/daemon/live/suite
 import { setHostScriptCapabilities } from '../../src/daemon/script-capability';
 import { type McpToolDefinition, McpToolInputError } from '../../src/mcp/registry';
 import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
-import type { McpWorkflowRunOutcome } from '../../src/mcp/tools/execute-tools';
+import type { McpWorkflowRunArgs, McpWorkflowRunOutcome } from '../../src/mcp/tools/execute-tools';
 import { createReadToolDefinitions } from '../../src/mcp/tools/read-tools';
 import { resolveSuitePlan } from '../../src/mcp/tools/run-plan';
 import { createRunToolDefinitions } from '../../src/mcp/tools/run-tools';
@@ -79,6 +79,8 @@ afterAll(async () => {
 // ── Harness — REAL suite runner, injected workflow runner ───────────
 
 let workflowOutcome: McpWorkflowRunOutcome = { ok: true, skippedStepIds: [] };
+/** What the injected workflow runner was asked, in order. */
+const workflowAsks: McpWorkflowRunArgs[] = [];
 
 const tools = new Map<string, McpToolDefinition>(
   [
@@ -86,7 +88,10 @@ const tools = new Map<string, McpToolDefinition>(
     ...createWriteToolDefinitions(),
     ...createRunToolDefinitions({
       runSuite: runRequestSuite,
-      runWorkflow: async () => workflowOutcome,
+      runWorkflow: async (args) => {
+        workflowAsks.push(args);
+        return workflowOutcome;
+      },
     }),
   ].map((t) => [t.name, t]),
 );
@@ -532,6 +537,20 @@ describe('runs_execute workflow', () => {
       ['s1', 'skipped'],
       ['s2', 'skipped'],
     ]);
+  });
+
+  it('hands the runner the caller’s own signal, and none where the call carries none', async () => {
+    await saveWorkflow();
+    const tool = tools.get('runs_execute');
+    if (!tool) throw new Error('missing runs_execute');
+    const caller = new AbortController();
+    const args = { workspaceId: wsId, kind: 'workflow', ref: 'Token chain' };
+
+    await tool.handler(args, { ...CTX, signal: caller.signal });
+    await tool.handler(args, CTX);
+
+    expect(workflowAsks.at(-2)?.cancel).toBe(caller.signal);
+    expect('cancel' in (workflowAsks.at(-1) ?? {})).toBe(false);
   });
 
   it('errors on an unknown workflow ref', async () => {

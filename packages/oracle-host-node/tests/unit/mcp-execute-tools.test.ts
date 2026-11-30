@@ -638,6 +638,26 @@ describe('workflows_run', () => {
     });
   });
 
+  it('hands the runner the caller’s own signal, and none where the call carries none', async () => {
+    const { workflowUid } = await saveWorkflow();
+    const asked: McpWorkflowRunArgs[] = [];
+    const run = createExecuteToolDefinitions({
+      transport: createNodeRequestTransport(),
+      runWorkflow: async (args) => {
+        asked.push(args);
+        return { ok: false, stopped: true, stoppedStepId: 's1' };
+      },
+    }).find((t) => t.name === 'workflows_run');
+    if (!run) throw new Error('missing workflows_run');
+    const caller = new AbortController();
+
+    await run.handler({ workspaceId: wsId, uid: workflowUid }, { ...CTX, signal: caller.signal });
+    await run.handler({ workspaceId: wsId, uid: workflowUid }, CTX);
+
+    expect(asked[0].cancel).toBe(caller.signal);
+    expect('cancel' in asked[1]).toBe(false);
+  });
+
   it('errors on an unknown workflow uid', async () => {
     await expect(call('workflows_run', { uid: 'missing' })).rejects.toThrow(/see workflows_list/);
   });

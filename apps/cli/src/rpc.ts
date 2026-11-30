@@ -14,7 +14,7 @@
 
 import { MCP_HTTP_PATH } from '@openheaders/core/protocol';
 import type { Connection } from './connection';
-import { AuthError, UnreachableError } from './exit-codes';
+import { AuthError, InterruptedError, UnreachableError } from './exit-codes';
 
 interface JsonRpcError {
   code: number;
@@ -50,7 +50,7 @@ function isPermissionDenial(text: string): boolean {
   return text.startsWith('permission denied:') || text.includes('tools are disabled on this host');
 }
 
-async function postRpc(conn: Connection, method: string, params: unknown): Promise<unknown> {
+async function postRpc(conn: Connection, method: string, params: unknown, interrupt?: AbortSignal): Promise<unknown> {
   const endpoint = `${conn.daemonUrl}${MCP_HTTP_PATH}`;
   let response: Response;
   try {
@@ -62,8 +62,10 @@ async function postRpc(conn: Connection, method: string, params: unknown): Promi
         ...(conn.token !== undefined ? { authorization: `Bearer ${conn.token}` } : {}),
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      ...(interrupt !== undefined ? { signal: interrupt } : {}),
     });
   } catch {
+    if (interrupt?.aborted === true) throw new InterruptedError();
     throw new UnreachableError(
       `no Open Headers daemon reachable at ${conn.daemonUrl} — start the app (or the daemon service), or point --daemon at it`,
     );
@@ -80,6 +82,7 @@ async function postRpc(conn: Connection, method: string, params: unknown): Promi
   try {
     body = (await response.json()) as JsonRpcResponse;
   } catch {
+    if (interrupt?.aborted === true) throw new InterruptedError();
     throw new Error(`invalid response from ${conn.daemonUrl} (HTTP ${response.status})`);
   }
   if (body.error) {
@@ -88,9 +91,18 @@ async function postRpc(conn: Connection, method: string, params: unknown): Promi
   return body.result;
 }
 
-/** Call one tool; returns the result payload's JSON text verbatim (the `--json` contract). */
-export async function callTool(conn: Connection, name: string, args: Record<string, unknown>): Promise<string> {
-  const result = (await postRpc(conn, 'tools/call', { name, arguments: args })) as ToolCallResult;
+/**
+ * Call one tool; returns the result payload's JSON text verbatim (the
+ * `--json` contract). `interrupt` drops the call when it aborts: the
+ * call then throws {@link InterruptedError}.
+ */
+export async function callTool(
+  conn: Connection,
+  name: string,
+  args: Record<string, unknown>,
+  interrupt?: AbortSignal,
+): Promise<string> {
+  const result = (await postRpc(conn, 'tools/call', { name, arguments: args }, interrupt)) as ToolCallResult;
   const text = result.content?.find((block) => block.type === 'text')?.text ?? '';
   if (result.isError === true) {
     if (isPermissionDenial(text)) throw new AuthError(text);

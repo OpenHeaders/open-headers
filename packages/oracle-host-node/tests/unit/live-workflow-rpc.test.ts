@@ -346,6 +346,47 @@ describe('the node host’s live-workflow doors', () => {
     expect(await stopRun(frames[0].runId)).toEqual({ success: false });
   });
 
+  it('an agent’s run whose caller goes away is stopped as a person stops one: the call on the wire is cut, nothing is written', async () => {
+    const workflow = await seedWorkflow(port, [], '/hang');
+    const caller = new AbortController();
+
+    const called = runRegisteredWorkflowRefresh({
+      workspaceId: wsId,
+      workflow,
+      environmentId: null,
+      trigger: 'agent',
+      cancel: caller.signal,
+    });
+    await until(() => hang.arrived === 1);
+    caller.abort();
+
+    expect(await called).toEqual({ ok: false, stopped: true, stoppedStepId: 'profile' });
+    expect(frames[0].fact).toMatchObject({ type: 'begin', trigger: 'agent' });
+    expect(frames.at(-1)?.fact).toMatchObject({ type: 'end', ok: false, stopped: true });
+    expect(await readRow()).toBeUndefined();
+    await until(() => hang.cut === 1);
+    expect(await stopRun(frames[0].runId)).toEqual({ success: false });
+  });
+
+  it('a caller gone before the run’s first step starts none', async () => {
+    const workflow = await seedWorkflow(port, [], '/hang');
+    const caller = new AbortController();
+    caller.abort();
+
+    const called = await runRegisteredWorkflowRefresh({
+      workspaceId: wsId,
+      workflow,
+      environmentId: null,
+      trigger: 'agent',
+      cancel: caller.signal,
+    });
+
+    expect(called).toEqual({ ok: false, stopped: true, stoppedStepId: null });
+    expect(outline()).not.toContain('start login');
+    expect(hang.arrived).toBe(0);
+    expect(await readRow()).toBeUndefined();
+  });
+
   it('a workflow with a step this build does not know is refused: no step starts, its rows say which cannot run', async () => {
     const listen = { uid: 'stplistn', id: 'listen', action: 'watch', session: 'reqmqtt01', captures: [] };
     await seedWorkflow(port, [listen]);

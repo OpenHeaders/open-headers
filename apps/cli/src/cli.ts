@@ -92,6 +92,7 @@ Options:
   --ascii                   tui only: ASCII borders and markers instead of unicode
 
 Exit codes: 0 ok · 1 operation failed · 2 usage · 3 daemon unreachable or MCP disabled · 4 auth/tier denied
+            130 interrupted (Ctrl-C while a command waits on the daemon; a going workflow run is stopped there)
 `;
 }
 

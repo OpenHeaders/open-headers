@@ -10,7 +10,13 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OperationFailedError, UsageError } from '../../src/exit-codes';
+import {
+  EXIT_INTERRUPTED,
+  exitCodeFor,
+  InterruptedError,
+  OperationFailedError,
+  UsageError,
+} from '../../src/exit-codes';
 import { RUN_COMMANDS, runRunCommand } from '../../src/run-commands';
 
 const REPORT = {
@@ -212,5 +218,37 @@ describe('runRunCommand', () => {
       new OperationFailedError('stopped — A person stopped the run in the app at step list. Nothing was written.'),
     );
     expect(logged[0]).toContain('skip  list');
+  });
+
+  it('an interrupt while the run goes drops the call and ends as interrupted, exit 130: no report', async () => {
+    const listening = process.listenerCount('SIGINT');
+    let dropped = false;
+    // A daemon that answers nothing: the call ends only when it is dropped.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => {
+              dropped = true;
+              reject(new DOMException('This operation was aborted', 'AbortError'));
+            });
+          }),
+      ),
+    );
+
+    const running = runRunCommand(['run', 'workflow', 'orders', ...CONN]);
+    const ended = running.catch((err: unknown) => err);
+    await vi.waitFor(() => expect(process.listenerCount('SIGINT')).toBe(listening + 1));
+    process.emit('SIGINT');
+
+    const err = await ended;
+    expect(err).toBeInstanceOf(InterruptedError);
+    expect(exitCodeFor(err)).toBe(EXIT_INTERRUPTED);
+    expect(dropped).toBe(true);
+    expect(logged).toEqual([]);
+    expect(stderr).toEqual([]);
+    // A second interrupt is the platform's own: the listener is off.
+    expect(process.listenerCount('SIGINT')).toBe(listening);
   });
 });

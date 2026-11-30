@@ -15,6 +15,7 @@ import { cliConfigPath, readCliConfig, type UpdateChannel, writeCliConfig } from
 import { type Connection, daemonWsUrl, resolveConnection, TOKEN_ENV } from './connection';
 import { AuthError, OperationFailedError, UnreachableError, UsageError } from './exit-codes';
 import { formatRequestAuthorize } from './format';
+import { interruptible } from './interrupt';
 import { openBrowser } from './open-browser';
 import { commandTokenCount, type ReadCommandSpec } from './read-commands';
 import { resolveRequestTarget } from './resolvers';
@@ -93,7 +94,8 @@ export async function runReadCommand(spec: ReadCommandSpec, argv: readonly strin
  * `workspaceId` wins where the tool takes one positionally, e.g.
  * `workspace switch`), optional daemon-side resolution, one
  * `tools/call`. An in-band unsuccessful outcome (`checkFailure`)
- * throws exit-1, carrying the `--json` payload for scripting.
+ * throws exit-1, carrying the `--json` payload for scripting. An
+ * interrupt drops the call and exits 130.
  */
 export async function runToolCommand(spec: CommandSpec, argv: readonly string[]): Promise<string[]> {
   const { values, positionals } = parseCommandArgs(argv.slice(2), spec.extraOptions ?? {});
@@ -105,7 +107,7 @@ export async function runToolCommand(spec: CommandSpec, argv: readonly string[])
   if (spec.resolveArgs) {
     toolArgs = await spec.resolveArgs(toolArgs, conn);
   }
-  const payloadText = await callTool(conn, spec.tool, toolArgs);
+  const payloadText = await interruptible((interrupt) => callTool(conn, spec.tool, toolArgs, interrupt));
   const payload: unknown = JSON.parse(payloadText);
   const failure = spec.checkFailure?.(payload);
   if (failure !== undefined) {

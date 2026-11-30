@@ -24,7 +24,7 @@ import { setHostLogger } from '@openheaders/core/logger';
 import { MCP_HTTP_PATH } from '@openheaders/core/protocol';
 import { setHostStorage } from '@openheaders/core/storage';
 import { logger as consoleLogger } from '@openheaders/core/utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPairingHttpHandler } from '../../src/host-runtime/pairing-http';
 import { createMcpHttpHandler, type McpHttpHandler } from '../../src/mcp/http-handler';
 import type { McpPolicy } from '../../src/mcp/policy';
@@ -284,6 +284,73 @@ describe('MCP HTTP handler', () => {
 // an `initialize` body additionally announces the client's free-form
 // `clientInfo.name`. Requests refused by admission (switch off, bad
 // origin, bad token) never notify — the seam reports real use only.
+
+// ── A caller that goes away (the workflow runs plan, Decisions log, S57) ──
+// The closed connection is the caller's own cancel: the call in flight
+// reads it on its signal.
+
+describe('MCP HTTP handler — a caller that goes away', () => {
+  let harness: Harness;
+  let secret: string;
+  /** The held call's signal, once its handler runs. */
+  let held: AbortSignal | undefined;
+
+  const HOLD_TOOL: McpToolDefinition = {
+    name: 'hold_call',
+    title: 'Hold',
+    description: 'answers only once its caller is gone',
+    inputSchema: { type: 'object', properties: {} },
+    tier: 'read',
+    resolveWorkspaceId: () => undefined,
+    handler: (_args, ctx) =>
+      new Promise((resolve) => {
+        held = ctx.signal;
+        ctx.signal?.addEventListener('abort', () => resolve({ gone: true }), { once: true });
+      }),
+  };
+
+  beforeEach(async () => {
+    setHostLogger(consoleLogger);
+    setHostStorage(createHostStorageFake());
+    clearIdentitySnapshot();
+    await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-07-09T00:00:00.000Z' });
+    secret = (await mintDaemonAuthToken({ label: 'leaving client' })).secret;
+    held = undefined;
+    const enabled = { value: true };
+    const handler = createMcpHttpHandler({
+      registry: createMcpToolRegistry([HOLD_TOOL]),
+      isEnabled: () => enabled.value,
+      getPolicy: () => ({ enabledTiers: new Set(['read']) }),
+      serverVersion: '2026.7.0',
+    });
+    const started = await startHarness(handler);
+    harness = { ...started, enabled };
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve, reject) => {
+      harness.server.close((err) => (err ? reject(err) : resolve()));
+    });
+  });
+
+  it('hands a call a signal that stays quiet while its caller waits, and aborts when the connection closes', async () => {
+    const caller = new AbortController();
+    const call = fetch(`${harness.baseUrl}${MCP_HTTP_PATH}`, {
+      method: 'POST',
+      headers: rpcHeaders(secret),
+      body: rpcBody('tools/call', { name: 'hold_call', arguments: {} }),
+      signal: caller.signal,
+    });
+    const dropped = expect(call).rejects.toThrow();
+
+    await vi.waitFor(() => expect(held).toBeDefined());
+    expect(held?.aborted).toBe(false);
+
+    caller.abort();
+    await dropped;
+    await vi.waitFor(() => expect(held?.aborted).toBe(true));
+  });
+});
 
 describe('MCP HTTP handler — usage observer', () => {
   let harness: Harness;

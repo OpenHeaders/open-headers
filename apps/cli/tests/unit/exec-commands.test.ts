@@ -5,9 +5,17 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { runToolCommand } from '../../src/commands';
 import type { Connection } from '../../src/connection';
 import { EXEC_COMMANDS, findExecCommand } from '../../src/exec-commands';
-import { EXIT_OPERATION_FAILED, exitCodeFor, OperationFailedError, UsageError } from '../../src/exit-codes';
+import {
+  EXIT_INTERRUPTED,
+  EXIT_OPERATION_FAILED,
+  exitCodeFor,
+  InterruptedError,
+  OperationFailedError,
+  UsageError,
+} from '../../src/exit-codes';
 import { resolveRequestTarget, resolveWorkflowTarget } from '../../src/resolvers';
 
 const CONN: Connection = { daemonUrl: 'http://127.0.0.1:8137', token: 'oh_secret' };
@@ -160,6 +168,42 @@ describe('request/workflow name resolvers', () => {
     await expect(resolveWorkflowTarget({ uid: 'ghost' }, CONN)).rejects.toThrow(
       "no workflow named 'ghost' — see oh workflow list",
     );
+  });
+});
+
+describe('an interrupt while a table command’s call goes', () => {
+  it('drops the call of oh workflow run and ends as interrupted, exit 130', async () => {
+    const listening = process.listenerCount('SIGINT');
+    // The name is resolved; the run itself answers nothing until it is dropped.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((_url: string, init: RequestInit) => {
+        const { params } = JSON.parse(init.body as string) as { params: { name: string } };
+        if (params.name === 'workflows_list') {
+          return Promise.resolve(listResult({ workflows: [{ uid: 'wf-1', name: 'auth' }] }));
+        }
+        return new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        });
+      }),
+    );
+
+    const ended = runToolCommand(spec('workflow', 'run'), [
+      'workflow',
+      'run',
+      'auth',
+      '--daemon',
+      CONN.daemonUrl,
+      '--token',
+      'oh_secret',
+    ]).catch((err: unknown) => err);
+    await vi.waitFor(() => expect(process.listenerCount('SIGINT')).toBe(listening + 1));
+    process.emit('SIGINT');
+
+    const err = await ended;
+    expect(err).toBeInstanceOf(InterruptedError);
+    expect(exitCodeFor(err)).toBe(EXIT_INTERRUPTED);
+    expect(process.listenerCount('SIGINT')).toBe(listening);
   });
 });
 

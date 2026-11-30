@@ -6,6 +6,7 @@
  * `--output <file>` writes it to a file with the one-line summary on
  * stderr so CI logs stay readable, and a failed run exits 1 after the
  * report is emitted — the report itself is never lost to the failure.
+ * An interrupt drops the call and exits 130: no report came back.
  */
 
 import { writeFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import { parseArgs } from 'node:util';
 import { cliConfigPath, readCliConfig } from './config-store';
 import { type Connection, resolveConnection } from './connection';
 import { OperationFailedError, UsageError } from './exit-codes';
+import { interruptible } from './interrupt';
 import { resolveEnvironmentTarget } from './resolvers';
 import { callTool } from './rpc';
 import { formatRunHuman, formatRunJUnit, formatRunSummary, type RunReport } from './run-reporters';
@@ -130,7 +132,7 @@ export async function runRunCommand(argv: readonly string[]): Promise<void> {
   // The sanctioned name → uid pre-read, same as `request send --env`.
   toolArgs = await resolveEnvironmentTarget(toolArgs, conn);
 
-  const payloadText = await callTool(conn, 'runs_execute', toolArgs);
+  const payloadText = await interruptible((interrupt) => callTool(conn, 'runs_execute', toolArgs, interrupt));
   const report = JSON.parse(payloadText) as RunReport;
   const text = reporterText(run.reporter, report, payloadText);
 

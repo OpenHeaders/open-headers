@@ -2,7 +2,8 @@
  * Exit-code contract (the CI interface, the CLI plan §5): 0 success,
  * 1 operation failed, 2 usage error, 3 daemon unreachable or MCP
  * disabled, 4 auth or tier denial. Each non-zero class has a dedicated
- * error type; `exitCodeFor` is the single classification point.
+ * error type; `exitCodeFor` is the single classification point. Outside
+ * the five: 130, a person's interrupt of a call in flight.
  */
 
 export const EXIT_OK = 0;
@@ -10,6 +11,8 @@ export const EXIT_OPERATION_FAILED = 1;
 export const EXIT_USAGE = 2;
 export const EXIT_UNREACHABLE = 3;
 export const EXIT_AUTH = 4;
+/** 128 + SIGINT, the shell convention for an interrupt. */
+export const EXIT_INTERRUPTED = 130;
 
 /** Caller mistake: unknown command, missing argument, bad flag. */
 export class UsageError extends Error {
@@ -49,7 +52,19 @@ export class OperationFailedError extends Error {
   }
 }
 
+/**
+ * The person interrupted the command while its call was in flight. The
+ * call is dropped, which the host reads as the caller's own cancel.
+ */
+export class InterruptedError extends Error {
+  constructor() {
+    super('interrupted');
+    this.name = 'InterruptedError';
+  }
+}
+
 export function exitCodeFor(err: unknown): number {
+  if (err instanceof InterruptedError) return EXIT_INTERRUPTED;
   if (err instanceof UsageError) return EXIT_USAGE;
   if (err instanceof UnreachableError) return EXIT_UNREACHABLE;
   if (err instanceof AuthError) return EXIT_AUTH;

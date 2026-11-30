@@ -115,6 +115,7 @@ export function createMcpServer(options: CreateMcpServerOptions): Server {
     let rawRead = false;
     const callContext: McpToolCallContext = {
       ...context,
+      signal: extra.signal,
       markRawRead: () => {
         rawRead = true;
       },

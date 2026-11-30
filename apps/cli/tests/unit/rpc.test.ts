@@ -8,7 +8,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Connection } from '../../src/connection';
-import { AuthError, UnreachableError } from '../../src/exit-codes';
+import { AuthError, InterruptedError, UnreachableError } from '../../src/exit-codes';
 import { callTool, initialize, listTools } from '../../src/rpc';
 
 const CONN: Connection = { daemonUrl: 'http://127.0.0.1:8137', token: 'oh_secret' };
@@ -69,6 +69,24 @@ describe('callTool', () => {
   it('classifies a connect failure as UnreachableError', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
     await expect(callTool(CONN, 'rules_list', {})).rejects.toBeInstanceOf(UnreachableError);
+  });
+
+  it('hands the call its interrupt, and a call dropped by it ends as interrupted — never as unreachable', async () => {
+    const fetchMock = vi.fn().mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const interrupting = new AbortController();
+
+    const call = callTool(CONN, 'runs_execute', {}, interrupting.signal);
+    interrupting.abort();
+
+    await expect(call).rejects.toBeInstanceOf(InterruptedError);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.signal).toBe(interrupting.signal);
   });
 
   it('classifies the disabled-surface 404 as UnreachableError', async () => {
