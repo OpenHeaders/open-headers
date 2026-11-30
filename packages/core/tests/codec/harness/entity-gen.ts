@@ -23,6 +23,7 @@ import {
   parseGrpcRequest,
   parseLiveVariable,
   parseLiveWorkflow,
+  parseMock,
   parseMqttRequest,
   parseRequest,
   parseRule,
@@ -39,6 +40,7 @@ import {
   serializeGrpcRequest,
   serializeLiveVariable,
   serializeLiveWorkflow,
+  serializeMock,
   serializeMqttRequest,
   serializeRequest,
   serializeRule,
@@ -54,6 +56,7 @@ import { freshDocument, type ParsedDocument, type WriteableDocument } from '../.
 import { GraphqlRequestSchema } from '../../../src/schemas/graphql-request';
 import { GrpcRequestSchema } from '../../../src/schemas/grpc-request';
 import { LiveVariableSchema, LiveWorkflowSchema } from '../../../src/schemas/live';
+import { MockSchema } from '../../../src/schemas/mock';
 import { MqttRequestSchema } from '../../../src/schemas/mqtt-request';
 import { RequestSchema } from '../../../src/schemas/request';
 import { RuleSchema } from '../../../src/schemas/rule';
@@ -66,6 +69,7 @@ import type { Collection, Folder } from '../../../src/types/collection';
 import type { GraphqlRequest } from '../../../src/types/graphql-request';
 import type { GrpcRequest } from '../../../src/types/grpc-request';
 import type { LiveVariable, LiveWorkflow } from '../../../src/types/live';
+import type { Mock } from '../../../src/types/mock';
 import type { MqttRequest } from '../../../src/types/mqtt-request';
 import type { Request } from '../../../src/types/request';
 import type { Rule } from '../../../src/types/rule';
@@ -339,6 +343,46 @@ function workflowStep(rng: Rng, id: string, dependsOn?: readonly string[]): Gene
       'runScripts',
       maybe(rng, 0.2, () => true),
     ),
+  };
+}
+
+function mockWhenRow(rng: Rng): GeneratedEntity {
+  const of = rng.pick(['method', 'path.id', 'query.archived', 'headers.x-plan', 'body.items[0].id'] as const);
+  switch (rng.int(3)) {
+    case 0:
+      return { kind: 'exists', uid: uid(rng), of };
+    case 1:
+      return { kind: 'equals', uid: uid(rng), of, value: word(rng) };
+    default:
+      return { kind: 'matches', uid: uid(rng), of, pattern: '^\\d+$' };
+  }
+}
+
+function mockAnswer(rng: Rng): GeneratedEntity {
+  return {
+    uid: uid(rng),
+    name: `Answer ${word(rng)}`,
+    when: Array.from({ length: rng.int(3) }, () => mockWhenRow(rng)),
+    status: rng.pick([200, 201, 404, 503] as const),
+    headers: Array.from({ length: rng.int(2) }, () => keyValueRow(rng)),
+    body: rng.pick(['', '[]', '{\n  "id": "{{call.path.id}}",\n  "title": "Buy milk"\n}\n'] as const),
+    ...opt(
+      'delayMs',
+      maybe(rng, 0.3, () => rng.int(5_000)),
+    ),
+  };
+}
+
+function mockRoute(rng: Rng): GeneratedEntity {
+  if (rng.next() < 0.3) {
+    return { uid: uid(rng), kind: 'list', path: `/${word(rng)}`, seedRows: '[{"id":"1","title":"Buy milk"}]' };
+  }
+  return {
+    uid: uid(rng),
+    kind: 'answers',
+    method: rng.pick(['GET', 'POST', 'PUT', 'DELETE'] as const),
+    path: `/${word(rng)}/:id`,
+    answers: Array.from({ length: 1 + rng.int(2) }, () => mockAnswer(rng)),
   };
 }
 
@@ -1233,5 +1277,27 @@ export const ENTITY_CASES: readonly EntityCase[] = [
     mutate: (draft) => {
       draft.name = `${draft.name as string}x`;
     },
+  },
+  {
+    name: 'mock',
+    schema: MockSchema,
+    generate: (rng) => ({
+      schemaVersion: 5,
+      uid: uid(rng),
+      path: 'mocks/gen-mock0000',
+      name: `Mock ${word(rng)}`,
+      key: word(rng),
+      port: 8141 + rng.int(100),
+      allowedOrigins: rng.next() < 0.5 ? [] : ['https://app.openheaders.io', 'http://localhost:5173'],
+      ...opt(
+        'callerKey',
+        maybe(rng, 0.3, () => '{{vault.mockKey}}'),
+      ),
+      routes: Array.from({ length: rng.int(4) }, () => mockRoute(rng)),
+    }),
+    fresh: freshDocument,
+    serialize: (write) => serializeMock(write as WriteableDocument<Mock>),
+    parse: (yaml) => parseMock(yaml, { path: 'mocks/gen-mock0000' }),
+    mutate: editName,
   },
 ];

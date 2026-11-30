@@ -358,3 +358,18 @@ export const LIVE_VARIABLE_FIELD_ORDER = [
   'requireFreshOnRuleBuild',
   'manualOverride',
 ] as const;
+
+/**
+ * Mock manifest (`mock.yaml`): identity, the address and who may call,
+ * then the routes — carried inline with their answers (see `mock.ts`).
+ */
+export const MOCK_FIELD_ORDER = [
+  'schemaVersion',
+  'uid',
+  'name',
+  'key',
+  'port',
+  'allowedOrigins',
+  'callerKey',
+  'routes',
+] as const;
