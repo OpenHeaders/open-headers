@@ -19,7 +19,9 @@ import {
 import {
   buildAddMockBatch,
   buildDeleteMockBatch,
+  buildSaveMockBatch,
   buildUpdateMockBatch,
+  planMockRouteWrites,
 } from '../../../../src/sync-builders/mutations/mock-mutations';
 import { projectMock, seedMock } from '../../../../src/sync-builders/projections/mock-projection';
 import type { Mock } from '../../../../src/types';
@@ -320,6 +322,109 @@ describe('a mock through the store', () => {
       setMockField(ctx(4_000), { mockUid: 'mock0001', path: 'name', value: 'Back' }).batch,
     );
     expect(read(store)).toBeNull();
+  });
+});
+
+describe('a save through the store', () => {
+  const seed = seedMock(notes, ctx());
+  const heldKeys = () =>
+    storeWith(seed)
+      .liveOrderedSetItems(MOCK_ENTITY_TYPE, 'mock0001', MOCK_ROUTES_PATH)
+      .map((item) => ({ itemId: item.itemId, orderKey: item.key }));
+  const saveTo = (next: Mock['routes'], fields = {}) => {
+    const writes = planMockRouteWrites(notes.routes, heldKeys(), next);
+    const { batch, sideEffects } = buildSaveMockBatch('mock0001', fields, writes, ctx(3_000));
+    expect(sideEffects).toEqual([]);
+    return { writes, batch, saved: read(storeWith(seed, batch)) };
+  };
+
+  it('writes nothing for the routes as they were saved', () => {
+    const { writes, batch } = saveTo(notes.routes);
+    expect(writes).toEqual({ set: [], move: [], remove: [] });
+    expect(batch.mutations).toEqual([]);
+  });
+
+  it('writes a changed route whole at the key it holds, and no other route', () => {
+    const edited = patchAnswer(byId, 'answer01', { status: 404 });
+    const { writes, saved } = saveTo([list, edited, archived]);
+    expect(writes.set).toEqual([{ route: edited, orderKey: heldKeys()[1].orderKey }]);
+    expect(writes.move).toEqual([]);
+    expect(saved?.routes).toEqual([list, edited, archived]);
+  });
+
+  it('moves a route that only changed place, and leaves the others their keys', () => {
+    const { writes, saved } = saveTo([archived, list, byId]);
+    expect(writes.set).toEqual([]);
+    expect(writes.move.map((move) => move.uid)).toEqual(['routearc']);
+    expect(writes.remove).toEqual([]);
+    expect(saved?.routes).toEqual([archived, list, byId]);
+  });
+
+  it('adds a route where it stands, removes one, and sets a field, in one batch', () => {
+    const tags = makeRoute({ uid: 'routetag', path: '/notes/:id/tags' });
+    const { writes, batch, saved } = saveTo([list, tags, archived], { key: 'notes-v2', port: 8150 });
+    expect(writes.remove).toEqual(['route0id']);
+    expect(writes.set.map((set) => set.route.uid)).toEqual(['routetag']);
+    expect(batch.mutations.map((m) => m.body.kind)).toEqual(['setField', 'setField', 'removeFromSet', 'addToSet']);
+    expect(saved).toEqual({ ...notes, key: 'notes-v2', port: 8150, routes: [list, tags, archived] });
+  });
+
+  it('writes a route that moved and changed once, at its new place', () => {
+    const edited = patchAnswer(byId, 'answer01', { status: 404 });
+    const { writes, saved } = saveTo([edited, list, archived]);
+    expect(writes.set.map((set) => set.route.uid)).toEqual(['route0id']);
+    expect(writes.move).toEqual([]);
+    expect(saved?.routes).toEqual([edited, list, archived]);
+  });
+
+  it('gives a moved route a key of its own where the held keys repeat', () => {
+    const repeated = notes.routes.map((route) => ({ itemId: route.uid, orderKey: 'a0' }));
+    expect(planMockRouteWrites(notes.routes, repeated, notes.routes)).toEqual({ set: [], move: [], remove: [] });
+
+    const writes = planMockRouteWrites(notes.routes, repeated, [archived, list, byId]);
+    const keys = ['a0', ...writes.move.map((move) => move.orderKey)];
+    expect(writes.move).toHaveLength(2);
+    expect(keys).toEqual([...keys].sort());
+    expect(new Set(keys).size).toBe(3);
+  });
+
+  it('leaves a route another surface changed since the edits began as it now stands', () => {
+    const theirs = patchAnswer(byId, 'answer01', { status: 404 });
+    const store = storeWith(
+      seed,
+      setMockRoute(ctx(2_500), { mockUid: 'mock0001', route: theirs, orderKey: heldKeys()[1].orderKey }).batch,
+    );
+    const mine = { ...archived, path: '/notes/archive' };
+    const writes = planMockRouteWrites(notes.routes, heldKeys(), [list, byId, mine]);
+    expect(writes.set.map((set) => set.route.uid)).toEqual(['routearc']);
+    for (const envelope of buildSaveMockBatch('mock0001', {}, writes, ctx(3_000)).batch.mutations) {
+      store.apply(envelope);
+    }
+    expect(read(store)?.routes).toEqual([list, theirs, mine]);
+  });
+
+  it('leaves the places as another surface set them, and stands a new route after the one before it', () => {
+    const [first, second, third] = heldKeys();
+    // Another surface moved the list last: its key is now past the others'.
+    const held = [second, third, { itemId: first.itemId, orderKey: keyBetween(third.orderKey, null) }];
+    const tags = makeRoute({ uid: 'routetag', path: '/notes/:id/tags' });
+    const writes = planMockRouteWrites(notes.routes, held, [list, byId, tags, archived]);
+    expect(writes.move).toEqual([]);
+    expect(writes.remove).toEqual([]);
+    expect(writes.set.map((set) => set.route.uid)).toEqual(['routetag']);
+    const key = writes.set[0].orderKey;
+    expect(key > second.orderKey && key < third.orderKey).toBe(true);
+  });
+
+  it('keeps removed a route another surface removed and the edits did not touch', () => {
+    const held = heldKeys().filter((entry) => entry.itemId !== 'route0id');
+    expect(planMockRouteWrites(notes.routes, held, notes.routes)).toEqual({ set: [], move: [], remove: [] });
+    expect(planMockRouteWrites(notes.routes, held, [list, archived])).toEqual({ set: [], move: [], remove: [] });
+
+    const edited = patchAnswer(byId, 'answer01', { status: 404 });
+    const writes = planMockRouteWrites(notes.routes, held, [list, edited, archived]);
+    expect(writes.set.map((set) => set.route.uid)).toEqual(['route0id']);
+    expect(writes.set[0].orderKey > held[0].orderKey && writes.set[0].orderKey < held[1].orderKey).toBe(true);
   });
 });
 

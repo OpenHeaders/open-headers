@@ -127,14 +127,14 @@ describe('useMockNodes', () => {
     expect(nodes[1].badge).toBeUndefined();
   });
 
-  it('opening a mock toggles its routes and opens its tab; a route’s row opens the same tab', () => {
+  it('opening a mock toggles its routes and opens its tab; a route’s row opens the tab on that route', () => {
     const { nodes, calls } = nodesOf([makeMock()], { expanded: ['mock-mock0001'] });
     nodes[0].onOpen?.();
     expect(calls.toggleExpand).toHaveBeenCalledWith('mock-mock0001');
     expect(calls.onSelectMock).toHaveBeenCalledWith('mock0001', 'Notes');
     calls.onSelectMock.mockClear();
     nodes[2].onOpen?.();
-    expect(calls.onSelectMock).toHaveBeenCalledWith('mock0001', 'Notes');
+    expect(calls.onSelectMock).toHaveBeenCalledWith('mock0001', 'Notes', false, 'route001');
   });
 
   it('renames, duplicates, and deletes through the confirm', async () => {

@@ -23,8 +23,10 @@ import {
   buildDeleteMockBatch,
   buildMoveMockRouteBatch,
   buildRemoveMockRouteBatch,
+  buildSaveMockBatch,
   buildSetMockRouteBatch,
   buildUpdateMockBatch,
+  planMockRouteWrites,
 } from '@openheaders/core/sync-builders/mutations/mock-mutations';
 import type { Mock, MockRoute } from '@openheaders/core/types';
 import { generateUid, toFolderName } from '@openheaders/core/utils';
@@ -124,6 +126,35 @@ export async function applyMockUpdate(
   if (ack.ok) return { ok: true, mock: { ...entry.mock, ...updates } };
   if (ack.reason === 'not-found') return { ok: false, reason: 'not-found' };
   return { ok: false, reason: 'other', message: ack.message };
+}
+
+/** What a mock's editor edits: its key, its port, and its routes in the order they stand. */
+export type MockEdited = Pick<Mock, 'key' | 'port'> & { routes: readonly MockRoute[] };
+
+/**
+ * The editor's save, in one batch. `base` is what the editor showed
+ * when its edits began, `next` what it holds now: only what changed
+ * between the two is written — a field, a route whole at the key it
+ * holds, a new, moved or removed route — so what another surface wrote
+ * to the rest of the mock meanwhile stands. A save with no change
+ * writes nothing.
+ */
+export async function applyMockSave(
+  mockUid: string,
+  base: MockEdited,
+  next: MockEdited,
+  opts: MockWriteOptions,
+): Promise<MockSimpleResult> {
+  const mirror = resolveMirror(opts, getMockSyncMirrorForWorkspace);
+  await mirror.hydrated;
+  if (!mirror.getMockMirror(mockUid)) return { ok: false, reason: 'not-found' };
+  const fields: MockUpdates = {
+    ...(next.key !== base.key ? { key: next.key } : {}),
+    ...(next.port !== base.port ? { port: next.port } : {}),
+  };
+  const writes = planMockRouteWrites(base.routes, mirror.liveRouteOrderKeys(mockUid), next.routes);
+  const ctx = resolveRendererContext(opts).next(opts.batchId ? { batchId: opts.batchId } : undefined);
+  return applySyncPayload(buildSaveMockBatch(mockUid, fields, writes, ctx));
 }
 
 export async function applyMockDelete(mockUid: string, opts: MockWriteOptions): Promise<MockSimpleResult> {

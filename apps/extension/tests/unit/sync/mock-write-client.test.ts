@@ -50,6 +50,7 @@ import {
   applyMockDuplicate,
   applyMockMoveRoute,
   applyMockRemoveRoute,
+  applyMockSave,
   applyMockSetRoute,
   applyMockUpdate,
 } from '@openheaders/ui/shared/sync/mock-write-client';
@@ -227,6 +228,62 @@ describe('applyMockUpdate', () => {
 
   it('reports not-found for an unknown uid without firing the bridge', async () => {
     expect(await applyMockUpdate('missing1', { name: 'X' }, optsFor([]))).toEqual({ ok: false, reason: 'not-found' });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyMockSave', () => {
+  const mock = makeMock();
+  const [list, read] = mock.routes;
+  const base = { key: mock.key, port: mock.port, routes: mock.routes };
+
+  it('fires nothing where nothing was edited', async () => {
+    expect(await applyMockSave(mock.uid, base, base, optsFor([mock]))).toEqual({ ok: true });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+
+  it('sends the changed fields and every route write in one batch', async () => {
+    const edited = makeRoute({ path: '/notes/:noteId' });
+    const added = makeRoute({ uid: 'route002', method: 'POST', path: '/notes' });
+    const result = await applyMockSave(
+      mock.uid,
+      base,
+      { key: 'notes-v2', port: mock.port, routes: [added, edited] },
+      optsFor([mock]),
+    );
+    expect(result).toEqual({ ok: true });
+    expect(mockCall).toHaveBeenCalledTimes(1);
+
+    const bodies = lastBatch().mutations.map((m) => m.body);
+    expect(bodies.map((body) => body.kind)).toEqual(['setField', 'removeFromSet', 'addToSet', 'addToSet']);
+    expect(bodies[0]).toMatchObject({ path: 'key', value: 'notes-v2' });
+    expect(bodies[1]).toMatchObject({ path: MOCK_ROUTES_PATH, itemId: list.uid });
+    expect(bodies[2]).toMatchObject({ itemId: 'route002', item: added });
+    expect(bodies[3]).toMatchObject({ itemId: read.uid, item: edited, orderKey: 'n' });
+    const addedKey = (bodies[2] as { orderKey?: string }).orderKey ?? '';
+    expect(addedKey < 'n').toBe(true);
+  });
+
+  it('moves a route that only changed place', async () => {
+    await applyMockSave(mock.uid, base, { ...base, routes: [read, list] }, optsFor([mock]));
+    const bodies = lastBatch().mutations.map((m) => m.body);
+    expect(bodies.map((body) => body.kind)).toEqual(['moveBefore']);
+  });
+
+  it('writes nothing over what another surface saved since the edits began', async () => {
+    const theirs = makeMock({ port: 8150, routes: [list, makeRoute({ method: 'PUT' })] });
+    const mine = { ...base, routes: [makeListRoute({ path: '/notes-v2' }), read] };
+    await applyMockSave(mock.uid, base, mine, optsFor([theirs]));
+    const bodies = lastBatch().mutations.map((m) => m.body);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ kind: 'addToSet', itemId: list.uid, orderKey: 'm' });
+  });
+
+  it('reports not-found for an unknown uid without firing the bridge', async () => {
+    expect(await applyMockSave('missing1', base, { ...base, routes: [] }, optsFor([]))).toEqual({
+      ok: false,
+      reason: 'not-found',
+    });
     expect(mockCall).not.toHaveBeenCalled();
   });
 });

@@ -141,7 +141,7 @@ interface SidebarProps {
   /** Open a spec's editor tab (Specs section row / create reveal). */
   onSelectSpec?: (uid: string, name: string, autoRename?: boolean) => void;
   /** Open a mock's tab (Mocks section row / create reveal). */
-  onSelectMock?: (uid: string, name: string, autoRename?: boolean) => void;
+  onSelectMock?: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
   onOpenWorkspaceVariables?: () => void;
   onOpenVault?: () => void;
   onOpenLiveVariables?: () => void;

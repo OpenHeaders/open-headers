@@ -16,7 +16,7 @@ interface UseMockNodesParams {
   renameMock: (uid: string, name: string) => Promise<unknown> | unknown;
   duplicateMock: (uid: string) => Promise<unknown> | unknown;
   deleteMock: (uid: string) => Promise<unknown> | unknown;
-  onSelectMock?: (uid: string, name: string, autoRename?: boolean) => void;
+  onSelectMock?: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
 }
 
 const WARNING = 'var(--ant-color-warning, #faad14)';
@@ -37,7 +37,8 @@ export function mockRouteNodeId(mockUid: string, routeUid: string): string {
  * "duplicate key" where another mock answers to its key. A route's row
  * is the request tree's method tag and the path, in stored order; a
  * list route is tagged LIST, a route of a kind this build does not
- * know is quiet and reads "needs update".
+ * know is quiet and reads "needs update". A route's row opens the
+ * mock's tab on that route.
  */
 export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
   const t = useT();
@@ -103,7 +104,7 @@ export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
           canRename: false,
           canDelete: false,
           canAddChild: false,
-          onOpen: () => p.onSelectMock?.(mock.uid, mock.name),
+          onOpen: () => p.onSelectMock?.(mock.uid, mock.name, false, route.uid),
         });
       }
     }

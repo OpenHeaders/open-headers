@@ -47,6 +47,15 @@ function compile(pattern: string): RegExp | null {
   }
 }
 
+/**
+ * The answers no call can get: every answer stored after a fixed answer
+ * with no "when" rows, which always holds.
+ */
+export function neverGivenAnswerUids(answers: readonly MockAnswer[]): Set<string> {
+  const always = answers.findIndex((answer) => isFixedAnswer(answer) && answer.when.length === 0);
+  return new Set(always === -1 ? [] : answers.slice(always + 1).map((answer) => answer.uid));
+}
+
 /** The answer a call gets from a route's answers, or `null` when none holds. */
 export function selectAnswer(answers: readonly MockAnswer[], call: MockCall): FixedMockAnswer | null {
   for (const answer of answers) {

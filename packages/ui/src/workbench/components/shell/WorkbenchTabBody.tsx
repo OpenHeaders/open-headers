@@ -88,6 +88,9 @@ interface WorkbenchTabBodyProps {
   /** A container editor's section changed — recorded on the tab so a
    *  reopen lands where the user left. */
   setContainerSection: (tabId: string, section: RequestContainerSection) => void;
+  /** A mock's tab showed another route — recorded on the tab, as a
+   *  container's section is. */
+  setMockRoute: (tabId: string, routeUid: string) => void;
   /** A container's Scripts section was viewed — clears its post-import
    *  "review pending" reminder. */
   onRequestScriptsViewed: (uid: string) => void;
@@ -154,6 +157,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   openCreateMqttRequestTab,
   openCreateGraphqlRequestTab,
   setContainerSection,
+  setMockRoute,
   onRequestScriptsViewed,
   openRequestEditTab,
   openTemplateEditTab,
@@ -450,7 +454,16 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     );
   }
   if (tab.mode === 'mock-edit' && tab.mockUid) {
-    return <MockEditorTab mockUid={tab.mockUid} workspaceId={editingScopeWorkspaceId} />;
+    return (
+      <MockEditorTab
+        mockUid={tab.mockUid}
+        workspaceId={editingScopeWorkspaceId}
+        routeUid={tab.mockRouteUid}
+        onSelectRoute={(routeUid) => setMockRoute(tab.id, routeUid)}
+        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+      />
+    );
   }
   if (tab.mode === 'workspace-vars') {
     return (

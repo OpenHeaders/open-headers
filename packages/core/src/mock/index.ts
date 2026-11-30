@@ -1,4 +1,4 @@
-export { selectAnswer, whenHolds } from './answers';
+export { neverGivenAnswerUids, selectAnswer, whenHolds } from './answers';
 export {
   type CallAbsentReason,
   type CallMember,

@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { selectAnswer, whenHolds } from '../../src/mock';
+import { neverGivenAnswerUids, selectAnswer, whenHolds } from '../../src/mock';
 import type { MockAnswer, MockWhenRow } from '../../src/types';
 import { makeAnswer, makeCall } from './fixtures';
 
@@ -84,5 +84,25 @@ describe('selectAnswer', () => {
     const scripted: MockAnswer = { uid: 'answerjs', kind: 'script' };
     expect(selectAnswer([scripted, otherwise], call)?.uid).toBe('answer03');
     expect(selectAnswer([scripted], call)).toBeNull();
+  });
+});
+
+describe('neverGivenAnswerUids', () => {
+  const whenArchived = makeAnswer({ uid: 'answer01', name: 'Archived', when: [archived] });
+  const otherwise = makeAnswer({ uid: 'answer03', name: 'Otherwise' });
+  const late = makeAnswer({ uid: 'answer04', name: 'On a plan', when: [hasPlan] });
+  const scripted: MockAnswer = { uid: 'answerjs', kind: 'script' };
+
+  it('names every answer stored after one with no when', () => {
+    expect([...neverGivenAnswerUids([whenArchived, otherwise, late, scripted])]).toEqual(['answer04', 'answerjs']);
+  });
+
+  it('names none where the answer with no when is last, or where every answer has a when', () => {
+    expect(neverGivenAnswerUids([whenArchived, otherwise]).size).toBe(0);
+    expect(neverGivenAnswerUids([whenArchived, late]).size).toBe(0);
+  });
+
+  it('does not count an answer of an unknown kind as one that always holds', () => {
+    expect(neverGivenAnswerUids([scripted, whenArchived]).size).toBe(0);
   });
 });

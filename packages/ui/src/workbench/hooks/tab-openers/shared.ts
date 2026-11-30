@@ -94,8 +94,8 @@ export interface UseTabOpenersApi {
   openEnvironmentEdit: (uid: string, name: string, autoRename?: boolean) => void;
   /** Open a spec document's editor tab (Specs sidebar section). */
   openSpecEdit: (uid: string, name: string, autoRename?: boolean) => void;
-  /** Open a mock's tab (Mocks sidebar section). */
-  openMockEdit: (uid: string, name: string, autoRename?: boolean) => void;
+  /** Open a mock's tab (Mocks sidebar section) — on the route named, where one is. */
+  openMockEdit: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
   openWorkspaceVariables: () => void;
   openVault: () => void;
   /** Open the workspace's trusted-certificates editor (singleton tab). */

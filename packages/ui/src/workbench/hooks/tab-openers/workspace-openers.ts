@@ -28,6 +28,7 @@ export function useWorkspaceOpeners({
   allTabs,
   addTab,
   switchTab,
+  updateTab,
   setPendingRenameTabId,
 }: TabOpenerContext): WorkspaceOpeners {
   const t = useT();
@@ -148,9 +149,10 @@ export function useWorkspaceOpeners({
   );
 
   const openMockEdit = useCallback(
-    (uid: string, name: string, autoRename = false) => {
+    (uid: string, name: string, autoRename = false, routeUid?: string) => {
       const id = `mock-${uid}`;
       if (allTabs.some((t) => t.id === id)) {
+        if (routeUid !== undefined) updateTab(id, { mockRouteUid: routeUid });
         switchTab(id);
         if (autoRename) setPendingRenameTabId(id);
         return;
@@ -162,10 +164,11 @@ export function useWorkspaceOpeners({
         dirty: false,
         mode: 'mock-edit',
         mockUid: uid,
+        ...(routeUid !== undefined ? { mockRouteUid: routeUid } : {}),
       });
       if (autoRename) setPendingRenameTabId(id);
     },
-    [allTabs, addTab, switchTab, setPendingRenameTabId],
+    [allTabs, addTab, switchTab, updateTab, setPendingRenameTabId],
   );
 
   const openWorkspaceVariables = useCallback(() => {

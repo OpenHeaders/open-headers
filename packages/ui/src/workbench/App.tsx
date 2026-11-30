@@ -725,6 +725,11 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     [updateTab],
   );
 
+  const setMockRoute = useCallback(
+    (tabId: string, routeUid: string) => updateTab(tabId, { mockRouteUid: routeUid }),
+    [updateTab],
+  );
+
   // Create-then-edit flow for the env selector. New envs are created
   // via the bridge RPC (which fires `environmentsChanged` → envApi
   // updates), then we open the editor in rename mode so the user can
@@ -1420,6 +1425,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openCreateMqttRequestTab={openCreateMqttRequestTab}
           openCreateGraphqlRequestTab={openCreateGraphqlRequestTab}
           setContainerSection={setContainerSection}
+          setMockRoute={setMockRoute}
           onRequestScriptsViewed={markRequestScriptsReviewed}
           openRequestEditTab={openRequestEditTab}
           openTemplateEditTab={openTemplateEditTab}
@@ -1509,6 +1515,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openCreateMqttRequestTab,
       openCreateGraphqlRequestTab,
       setContainerSection,
+      setMockRoute,
       markRequestScriptsReviewed,
       openRequestEditTab,
       openTemplateEditTab,

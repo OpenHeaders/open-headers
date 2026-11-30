@@ -12,7 +12,7 @@ import type React from 'react';
 import { methodTag, routeTag } from '../sidebar/icons';
 
 /** Vocabulary, like GET — not localized. */
-const LIST_ROUTE_TAG = 'LIST';
+export const LIST_ROUTE_TAG = 'LIST';
 
 export function mockRouteLabel(route: MockRoute): string {
   return isKnownRoute(route) ? route.path : route.kind;

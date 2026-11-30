@@ -177,6 +177,10 @@ export interface WorkbenchTab {
   specUid?: string;
   /** For mock-edit tabs: the Mock uid being edited. */
   mockUid?: string;
+  /** For mock-edit tabs: the route the Routes tab shows. A route's
+   *  sidebar row and a press in the tab's own list write it; absent =
+   *  the mock's first route. */
+  mockRouteUid?: string;
   /** On a saved session's retired variables tab (`coll-vars-<uid>`,
    *  `tpl-coll-vars-<uid>`): the collection it was of — read where the
    *  session is, to open that collection's tab at Variables. */
