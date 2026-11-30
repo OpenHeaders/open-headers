@@ -29,6 +29,7 @@ import './sync-status-aggregate';
 import {
   getBackends,
   refreshBackendsFromHostStorage,
+  resetBackendMockPlaces,
   resetBackendReach,
   watchBackendsInHostStorage,
 } from '@openheaders/core/backends';
@@ -410,6 +411,10 @@ async function initializeExtension(): Promise<void> {
   // prior SW lifetime so a stale tier never outlives its socket. Each
   // WELCOME repopulates its own entry; no socket correctly leaves none.
   void resetBackendReach().catch(() => {
+    /* best-effort */
+  });
+  // The backends that run mocks are live connection state too.
+  void resetBackendMockPlaces().catch(() => {
     /* best-effort */
   });
 

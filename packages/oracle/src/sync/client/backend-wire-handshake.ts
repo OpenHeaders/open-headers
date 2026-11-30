@@ -5,6 +5,7 @@ import {
   recordBackendOrgConflict,
   resolvePendingBackendIdentityChange,
   setBackendReach,
+  setBackendRunsMocks,
 } from '@openheaders/core/backends';
 import { claimJoinedOrg, getOrgBackendBindings } from '@openheaders/core/identity';
 import { type HandshakeRejectReason, type HandshakeRole, isBackendEvictingReason } from '@openheaders/core/protocol';
@@ -209,6 +210,13 @@ export function createSyncHandshakeForWire(
     // A backend that states no limit keeps the one the wire opened with.
     onMaxFrameBytes: (bytes) => {
       if (bytes !== null) setBackendMaxFrameBytes(wire.backendId, bytes);
+    },
+    // Kept by THIS wire's record, as the reach is: a backend that does
+    // not say it runs mocks holds no entry.
+    onRunsMocks: (runs) => {
+      void setBackendRunsMocks(wire.backendId, runs).catch((err: unknown) =>
+        logger.warn(SCOPE, 'backendMockPlaces write failed', err),
+      );
     },
     // First-join only — a reconnect must NOT re-adopt, otherwise the
     // re-sent WELCOME would overwrite a local active-workspace switch

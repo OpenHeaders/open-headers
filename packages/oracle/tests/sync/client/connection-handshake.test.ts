@@ -152,6 +152,38 @@ describe('createConnectionHandshake', () => {
     expect(onReach).toHaveBeenCalledWith(null);
   });
 
+  it('fires onRunsMocks with true when the WELCOME says the backend runs mocks', async () => {
+    const onRunsMocks = vi.fn();
+    const { deps } = makeDeps({ onRunsMocks });
+    const handshake = createConnectionHandshake(deps);
+    await handshake.start();
+    await handshake.handle({ ...welcomeAccept, runsMocks: true });
+    expect(onRunsMocks).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('fires onRunsMocks with false when the WELCOME does not say so', async () => {
+    const onRunsMocks = vi.fn();
+    const { deps } = makeDeps({ onRunsMocks });
+    const handshake = createConnectionHandshake(deps);
+    await handshake.start();
+    await handshake.handle(welcomeAccept);
+    expect(onRunsMocks).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('a rejected WELCOME says nothing about mocks', async () => {
+    const onRunsMocks = vi.fn();
+    const { deps } = makeDeps({ onRunsMocks });
+    const handshake = createConnectionHandshake(deps);
+    await handshake.start();
+    await handshake.handle({
+      type: SYNC_WELCOME_TYPE,
+      accepted: false,
+      reason: HANDSHAKE_REJECT_REASONS.AUTH_REQUIRED,
+      protocolVersion: PROTOCOL_VERSION,
+    });
+    expect(onRunsMocks).not.toHaveBeenCalled();
+  });
+
   it('times out when WELCOME never arrives', async () => {
     let fired: (() => void) | null = null;
     const setTimer = vi.fn((fn: () => void) => {
