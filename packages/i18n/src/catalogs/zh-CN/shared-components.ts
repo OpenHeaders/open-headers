@@ -243,6 +243,7 @@ export const sharedComponents = {
   'shared.defaults.newRequestsCollection': '新建请求集合',
   'shared.defaults.newEnvironment': '新建环境',
   'shared.defaults.newSpec': '新建规范',
+  'shared.defaults.newMock': '新建 Mock',
 
   // ── Rule-type registry (multi-surface: workbench create menus +
   //    overviews + command palette + tool-window info, popup

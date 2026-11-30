@@ -3,6 +3,7 @@ import {
   GRPC_RESPONSE_EXAMPLE_ENTITY_TYPE,
   LIVE_VARIABLE_ENTITY_TYPE,
   LIVE_WORKFLOW_ENTITY_TYPE,
+  MOCK_ENTITY_TYPE,
   MQTT_RESPONSE_EXAMPLE_ENTITY_TYPE,
   REQUEST_ENTITY_TYPE,
   RESPONSE_EXAMPLE_ENTITY_TYPE,
@@ -25,6 +26,7 @@ import type {
   GrpcResponseExample,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   MqttRequest,
   MqttResponseExample,
   Request,
@@ -69,6 +71,7 @@ interface UseWorkbenchActiveTabOptions {
   mqttResponseExamples: readonly MqttResponseExample[];
   graphqlRequests: readonly GraphqlRequest[];
   specs: readonly Spec[];
+  mocks: readonly Mock[];
   workspaces: ExtensionWorkspace[];
   editingScopeWorkspaceId: string | null;
   /** Tab patcher from `useEditorGroups` — backs the env-switcher's
@@ -118,6 +121,7 @@ export function useWorkbenchActiveTab({
   mqttResponseExamples,
   graphqlRequests,
   specs,
+  mocks,
   workspaces,
   editingScopeWorkspaceId,
   updateTab,
@@ -177,6 +181,8 @@ export function useWorkbenchActiveTab({
           : null;
       case 'spec-edit':
         return activeTab.specUid ? { entityType: SPEC_ENTITY_TYPE, entityId: activeTab.specUid } : null;
+      case 'mock-edit':
+        return activeTab.mockUid ? { entityType: MOCK_ENTITY_TYPE, entityId: activeTab.mockUid } : null;
       case 'workspace-vars':
         // Singleton entity — fixed id; the publisher composes presence
         // from the editor's `useEditorDirty` + `EntityScopeProvider`.
@@ -223,6 +229,7 @@ export function useWorkbenchActiveTab({
       wsResponseExamples,
       mqttResponseExamples,
       specs,
+      mocks,
     }),
     [
       rules,
@@ -243,6 +250,7 @@ export function useWorkbenchActiveTab({
       wsResponseExamples,
       mqttResponseExamples,
       specs,
+      mocks,
     ],
   );
   const getTabDisplayLabel = useCallback(

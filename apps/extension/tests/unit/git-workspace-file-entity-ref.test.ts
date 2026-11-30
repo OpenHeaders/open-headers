@@ -39,6 +39,7 @@ function openers(): GitEntityOpeners {
     openGraphqlRequestEditTab: vi.fn(),
     openTemplateEditTab: vi.fn(),
     openSpecEdit: vi.fn(),
+    openMockEdit: vi.fn(),
     openLiveWorkflowEdit: vi.fn(),
     openLiveVariables: vi.fn(),
     openEnvironmentEdit: vi.fn(),
@@ -81,8 +82,8 @@ describe('workspaceFileEntityRef', () => {
     expect(refOf('templates', { kind: 'folder', uid: 'fol00001', name: 'Auth' }).tree).toBe('templates');
   });
 
-  it('a spec, a workflow, a live variable and an environment go by uid; the workspace’s variables and the vault are their one page; the workspace and its trusted certificates have no editor', () => {
-    for (const kind of ['spec', 'workflow', 'live-variable', 'environment'] as const) {
+  it('a spec, a mock, a workflow, a live variable and an environment go by uid; the workspace’s variables and the vault are their one page; the workspace and its trusted certificates have no editor', () => {
+    for (const kind of ['spec', 'mock', 'workflow', 'live-variable', 'environment'] as const) {
       expect(workspaceFileEntityRef('files', { kind, uid: 'ent00001', name: 'Staging' })).toEqual({
         kind,
         tree: null,
@@ -124,6 +125,8 @@ describe('jumpToEntity', () => {
       expect(jumpToEntity({ ...collection, tree: null })).toBe('no-editor');
       expect(jumpToEntity(refOf('vault', { kind: 'vault' }))).toBe('opened');
       expect(registered.openVault).toHaveBeenCalledTimes(1);
+      expect(jumpToEntity(refOf('mocks', { kind: 'mock', uid: 'mck00001', name: 'Notes' }))).toBe('opened');
+      expect(registered.openMockEdit).toHaveBeenCalledWith('mck00001', 'Notes');
     } finally {
       withdraw();
     }

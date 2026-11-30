@@ -78,6 +78,7 @@ const WORKSPACE: ListedWorkspace = {
   templateCollections: [],
   requestCollections: [{ uid: 'col00001', name: 'Orders', path: ORDERS_DIR, tree: REQUESTS }],
   specs: [],
+  mocks: [],
   workflows: [],
   liveVariables: [],
   environments: [{ uid: 'env00001', name: 'Staging' }],

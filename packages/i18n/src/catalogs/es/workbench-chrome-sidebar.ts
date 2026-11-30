@@ -31,6 +31,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.section.liveVariables': 'VARIABLES LIVE',
   'workbench.sidebar.section.packageLibrary': 'BIBLIOTECA DE PAQUETES',
   'workbench.sidebar.section.specs': 'ESPECIFICACIONES',
+  'workbench.sidebar.section.mocks': 'MOCKS',
 
   // ── Sidebar: per-view header title ──────────────────────────────────
   'workbench.sidebar.view.httpRules': 'Browser Interceptor',
@@ -43,6 +44,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.header.addRequest': 'Añadir solicitud',
   'workbench.sidebar.header.createNewEnvironment': 'Crear un entorno nuevo',
   'workbench.sidebar.header.createNewSpec': 'Crear una especificación nueva',
+  'workbench.sidebar.header.createNewMock': 'Crear un mock nuevo',
   'workbench.sidebar.header.newWorkflow': 'Nuevo workflow',
   'workbench.sidebar.header.newTemplateCollection': 'Nueva colección de plantillas',
   'workbench.sidebar.header.exportSelected': 'Exportar {count} seleccionados…',
@@ -113,6 +115,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'inactiva',
   'workbench.sidebar.badge.incomplete': 'incompleta',
   'workbench.sidebar.badge.needsUpdate': 'requiere actualización',
+  'workbench.sidebar.badge.duplicateKey': 'clave duplicada',
   'workbench.sidebar.badge.scratch': 'provisional',
   'workbench.sidebar.badge.scripts': 'scripts',
   'workbench.sidebar.badge.specDrift': 'modificada',
@@ -190,6 +193,10 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'No se pudo crear la especificación',
   'workbench.sidebar.toast.renameSpecFailed': 'No se pudo renombrar la especificación',
   'workbench.sidebar.toast.deleteSpecFailed': 'No se pudo eliminar la especificación',
+  'workbench.sidebar.toast.createMockFailed': 'No se pudo crear el mock',
+  'workbench.sidebar.toast.renameMockFailed': 'No se pudo renombrar el mock',
+  'workbench.sidebar.toast.duplicateMockFailed': 'No se pudo duplicar el mock',
+  'workbench.sidebar.toast.deleteMockFailed': 'No se pudo eliminar el mock',
 
   // ── Sidebar: folder drag-and-drop ───────────────────────────────────
 

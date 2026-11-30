@@ -24,6 +24,7 @@ import { useGrpcResponseExamplesByRequest } from '@openheaders/ui/shared/hooks/r
 import { useResponseExamplesByRequest } from '@openheaders/ui/shared/hooks/readers/useResponseExamples';
 import { useWsResponseExamplesByRequest } from '@openheaders/ui/shared/hooks/readers/useWsResponseExamples';
 import { useMqttResponseExamplesByRequest } from '@openheaders/ui/shared/hooks/readers/useMqttResponseExamples';
+import { useMocks } from '@openheaders/ui/shared/hooks/readers/useMocks';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { useDriftedSpecUids } from '../specs/use-spec-drift';
@@ -48,6 +49,12 @@ import {
   applyMqttResponseExampleDuplicate,
   applyMqttResponseExampleRename,
 } from '@openheaders/ui/shared/sync/mqtt-response-example-write-client';
+import {
+  applyMockCreate,
+  applyMockDelete,
+  applyMockDuplicate,
+  applyMockUpdate,
+} from '@openheaders/ui/shared/sync/mock-write-client';
 import { applySpecCreate, applySpecDelete, applySpecUpdate } from '@openheaders/ui/shared/sync/spec-write-client';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { isRuleResolvable } from '@openheaders/core/utils';
@@ -64,6 +71,7 @@ import CreateWorkflowFromRequestsModal, {
 } from '../live/CreateWorkflowFromRequestsModal';
 import { buildCreateMenuItems, buildRequestImportMenuItems } from './build-sidebar-menus';
 import EnvironmentsSection from './EnvironmentsSection';
+import MocksSection from './MocksSection';
 import { SectionOpenerRow } from './SectionHeader';
 import RequestsSection from './RequestsSection';
 import RulesSection from './RulesSection';
@@ -80,6 +88,7 @@ import { useDraftOverlay } from './useDraftOverlay';
 import { useTreeDndConfigs } from './useTreeDndConfigs';
 import { useTreeKeyboardMoves } from './useTreeKeyboardMoves';
 import { useEnvironmentNodes } from './useEnvironmentNodes';
+import { useMockNodes } from './useMockNodes';
 import { useRequestTreeNodes } from './useRequestTreeNodes';
 import { useRulesTreeNodes } from './useRulesTreeNodes';
 import { useGuideHover } from './useGuideHover';
@@ -131,6 +140,8 @@ interface SidebarProps {
   onSelectEnvironment?: (uid: string, name: string, autoRename?: boolean) => void;
   /** Open a spec's editor tab (Specs section row / create reveal). */
   onSelectSpec?: (uid: string, name: string, autoRename?: boolean) => void;
+  /** Open a mock's tab (Mocks section row / create reveal). */
+  onSelectMock?: (uid: string, name: string, autoRename?: boolean) => void;
   onOpenWorkspaceVariables?: () => void;
   onOpenVault?: () => void;
   onOpenLiveVariables?: () => void;
@@ -229,6 +240,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenTemplateFolderOverview,
   onSelectEnvironment,
   onSelectSpec,
+  onSelectMock,
   onOpenWorkspaceVariables,
   onOpenVault,
   onOpenLiveVariables,
@@ -681,6 +693,41 @@ const Sidebar: React.FC<SidebarProps> = ({
     [activeWorkspaceId, message, t],
   );
 
+  // ── Mocks (an address a request can dial, answered by its routes) ──
+  const mocks = useMocks(activeWorkspaceId);
+  const createMockEntity = useCallback(
+    async (name: string) => {
+      if (!activeWorkspaceId) return null;
+      const result = await applyMockCreate({ name }, { workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
+      return result.ok ? result.mock : null;
+    },
+    [activeWorkspaceId],
+  );
+  const renameMock = useCallback(
+    async (uid: string, name: string) => {
+      if (!activeWorkspaceId) return;
+      const result = await applyMockUpdate(uid, { name }, { workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
+      if (!result.ok) void message.error(t('workbench.sidebar.toast.renameMockFailed'));
+    },
+    [activeWorkspaceId, message, t],
+  );
+  const duplicateMock = useCallback(
+    async (uid: string) => {
+      if (!activeWorkspaceId) return;
+      const result = await applyMockDuplicate(uid, { workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
+      if (!result.ok) void message.error(t('workbench.sidebar.toast.duplicateMockFailed'));
+    },
+    [activeWorkspaceId, message, t],
+  );
+  const deleteMockEntity = useCallback(
+    async (uid: string) => {
+      if (!activeWorkspaceId) return;
+      const result = await applyMockDelete(uid, { workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
+      if (!result.ok) void message.error(t('workbench.sidebar.toast.deleteMockFailed'));
+    },
+    [activeWorkspaceId, message, t],
+  );
+
   // ── Tree dnd configs (one per tree) ────────────────────────────────
   const { rulesDndConfig, requestDndConfig, templateDndConfig } = useTreeDndConfigs({ activeWorkspaceId });
   const treeDndConfigs = useMemo(
@@ -853,6 +900,18 @@ const Sidebar: React.FC<SidebarProps> = ({
     onSelectSpec,
   });
 
+  const mockNodes = useMockNodes({
+    mocks,
+    filterText,
+    isExpandedKey,
+    toggleExpand,
+    confirmDelete,
+    renameMock,
+    duplicateMock,
+    deleteMock: deleteMockEntity,
+    onSelectMock,
+  });
+
   const workflowNodes = useWorkflowNodes({
     liveWorkflows,
     liveVariables,
@@ -886,23 +945,27 @@ const Sidebar: React.FC<SidebarProps> = ({
     createNewTemplateCollection,
     createNewEnvironment,
     createNewSpec,
+    createNewMock,
   } = useSidebarCreateActions({
     localCollections,
     requestCollections,
     templateCollections,
     environments,
     specs,
+    mocks,
     createLocalCollection,
     createRequestCollectionRpc,
     createTemplateCollection,
     createEnvironment,
     createSpec: createSpecEntity,
+    createMock: createMockEntity,
     setSectionsExpanded,
     setExpandedKeys,
     onOpenCollectionOverview,
     onOpenTemplateCollectionOverview,
     onSelectEnvironment,
     onSelectSpec,
+    onSelectMock,
     message,
   });
 
@@ -918,6 +981,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     } else if (view === 'api-requests') {
       if (sectionsExpanded['api-requests']) items.push(...requestNodes);
       if (sectionsExpanded.specs) items.push(...specNodes);
+      if (sectionsExpanded.mocks) items.push(...mockNodes);
       if (sectionsExpanded.environments) items.push(...environmentNodes);
     } else if (view === 'workflows') {
       if (sectionsExpanded.workflows) items.push(...workflowNodes);
@@ -935,6 +999,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     workflowNodes,
     requestNodes,
     specNodes,
+    mockNodes,
   ]);
 
   // ── Selection / interaction subsystem ─────────────────────────
@@ -1137,6 +1202,13 @@ const Sidebar: React.FC<SidebarProps> = ({
               toggleSection={toggleSection}
               createNewSpec={createNewSpec}
               specNodes={specNodes}
+              renderNodes={renderNodes}
+            />
+            <MocksSection
+              sectionsExpanded={sectionsExpanded}
+              toggleSection={toggleSection}
+              createNewMock={createNewMock}
+              mockNodes={mockNodes}
               renderNodes={renderNodes}
             />
             {(!filterText ||

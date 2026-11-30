@@ -47,6 +47,7 @@ import { workbenchDocsVariables } from './workbench-docs-variables';
 import { workbenchEditors } from './workbench-editors';
 import { workbenchEditorsGraphql } from './workbench-editors-graphql';
 import { workbenchEditorsGrpc } from './workbench-editors-grpc';
+import { workbenchEditorsMock } from './workbench-editors-mock';
 import { workbenchEditorsMqtt } from './workbench-editors-mqtt';
 import { workbenchEditorsRequest } from './workbench-editors-request';
 import { workbenchEditorsRule } from './workbench-editors-rule';
@@ -108,6 +109,7 @@ export const es: Catalog = {
   ...workbenchDocsVariables,
   ...workbenchEditors,
   ...workbenchEditorsGraphql,
+  ...workbenchEditorsMock,
   ...workbenchEditorsGrpc,
   ...workbenchEditorsMqtt,
   ...workbenchEditorsRequest,

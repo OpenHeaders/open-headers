@@ -50,6 +50,7 @@ export type TabMode =
   | 'server-admin'
   | 'env-edit'
   | 'spec-edit'
+  | 'mock-edit'
   | 'workspace-vars'
   | 'vault'
   | 'script-packages'
@@ -174,6 +175,8 @@ export interface WorkbenchTab {
   environmentUid?: string;
   /** For spec-edit tabs: the Spec uid being edited. */
   specUid?: string;
+  /** For mock-edit tabs: the Mock uid being edited. */
+  mockUid?: string;
   /** On a saved session's retired variables tab (`coll-vars-<uid>`,
    *  `tpl-coll-vars-<uid>`): the collection it was of — read where the
    *  session is, to open that collection's tab at Variables. */

@@ -34,6 +34,7 @@ import type {
   Environment,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   Request,
   Rule,
   Spec,
@@ -54,6 +55,7 @@ interface UseTabSyncEffectsOptions {
   liveVariables: LiveVariable[];
   liveWorkflows: LiveWorkflow[];
   specs: readonly Spec[];
+  mocks: readonly Mock[];
   allTabs: WorkbenchTab[];
   updateTab: (tabId: string, updates: Partial<WorkbenchTab>) => void;
   closeTab: (tabId: string, force?: boolean) => void;
@@ -70,6 +72,7 @@ export function useTabSyncEffects({
   liveVariables,
   liveWorkflows,
   specs,
+  mocks,
   allTabs,
   updateTab,
   closeTab,
@@ -130,6 +133,7 @@ export function useTabSyncEffects({
     for (const lv of liveVariables) currentIds.add(lv.uid);
     for (const wf of liveWorkflows) currentIds.add(wf.uid);
     for (const spec of specs) currentIds.add(spec.uid);
+    for (const mock of mocks) currentIds.add(mock.uid);
 
     if (prevEntityIds.current.size > 0) {
       for (const tab of allTabs) {
@@ -143,6 +147,7 @@ export function useTabSyncEffects({
           tab.collectionUid ??
           tab.environmentUid ??
           tab.specUid ??
+          tab.mockUid ??
           tab.requestUid ??
           tab.liveVariableUid ??
           tab.liveWorkflowUid;
@@ -168,6 +173,7 @@ export function useTabSyncEffects({
     liveVariables,
     liveWorkflows,
     specs,
+    mocks,
     allTabs,
     closeTab,
   ]);

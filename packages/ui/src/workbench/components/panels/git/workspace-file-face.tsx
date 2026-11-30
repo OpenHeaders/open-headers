@@ -37,7 +37,16 @@ import { SCRIPT_SLOT_BY_KIND } from '../../script-editor/script-slots';
 import { buildRuleIcon } from '../../shared/rule-icon';
 import { scopeBadge } from '../../shared/scope-colors';
 import { renderTwoToneIcon } from '../../shared/TwoToneIconPicker';
-import { folderTag, graphqlTag, grpcTag, iconEl, methodTag, mqttTag, websocketTag } from '../../sidebar/icons';
+import {
+  folderTag,
+  graphqlTag,
+  grpcTag,
+  iconEl,
+  methodTag,
+  mockDot,
+  mqttTag,
+  websocketTag,
+} from '../../sidebar/icons';
 import { baseName } from './commit/commit-tree-nav';
 import { FileTypeIcon } from './commit/FileTypeIcon';
 
@@ -46,6 +55,7 @@ const SECTION_TITLES: Readonly<Record<WorkspaceFileSectionId, MessageKey>> = {
   templates: 'workbench.sidebar.section.templates',
   requests: 'workbench.sidebar.section.requests',
   specs: 'workbench.sidebar.section.specs',
+  mocks: 'workbench.sidebar.section.mocks',
   workflows: 'workbench.sidebar.section.workflows',
   vault: 'workbench.sidebar.section.vault',
   'workspace-variables': 'workbench.sidebar.section.workspaceVariables',
@@ -176,6 +186,8 @@ export function useWorkspaceFileFace(): WorkspaceFileFace {
           return websocketTag('raw');
         case 'mqtt':
           return mqttTag();
+        case 'mock':
+          return mockDot();
         case 'workflow':
           return workflowDot;
         case 'live-variable':
@@ -211,6 +223,8 @@ export function useWorkspaceFileFace(): WorkspaceFileFace {
             return leafIcon(entity.node);
           case 'spec':
             return iconEl(FileTextOutlined, QUIET);
+          case 'mock':
+            return mockDot();
           case 'workflow':
             return workflowDot;
           case 'former':

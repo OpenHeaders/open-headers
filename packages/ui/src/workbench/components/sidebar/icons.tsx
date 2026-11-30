@@ -188,6 +188,46 @@ export function graphqlTag(muted = false): React.ReactNode {
   );
 }
 
+/** A mock's mark wherever a mock is listed — its sidebar row, its tab,
+ *  its row in the Git window: the dot of something that runs. */
+export function mockDot(): React.ReactNode {
+  return createElement('span', {
+    key: 'mock',
+    style: {
+      display: 'inline-block',
+      width: 8,
+      height: 8,
+      borderRadius: '50%',
+      background: 'var(--ant-color-text-tertiary, #999)',
+      marginRight: 2,
+      flexShrink: 0,
+    },
+  });
+}
+
+/** Compact tag used as the leaf "icon" of a mock's route that has no
+ *  method of its own — same footprint as {@link methodTag} so every
+ *  route aligns under its mock; an empty label keeps the footprint. */
+export function routeTag(label: string): React.ReactNode {
+  return createElement(
+    'span',
+    {
+      key: 'route',
+      style: {
+        display: 'inline-block',
+        minWidth: TAG_WIDTH,
+        fontSize: 9,
+        fontWeight: 700,
+        color: 'var(--ant-color-text-tertiary, #999)',
+        fontFamily: "'SF Mono', monospace",
+        textAlign: 'right',
+        flexShrink: 0,
+      },
+    },
+    label,
+  );
+}
+
 /** Compact fidelity tag used as the leaf "icon" for archived traffic
  *  sessions — same footprint as {@link methodTag} so session leaves
  *  align with sibling trees. Vocabulary, like GET/POST — not localized. */

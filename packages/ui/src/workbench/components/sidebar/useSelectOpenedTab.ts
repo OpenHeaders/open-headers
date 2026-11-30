@@ -28,6 +28,7 @@ const SECTION_VIEW_OWNERSHIP: Record<string, SidebarView | 'multi'> = {
   templates: 'http-rules',
   'api-requests': 'api-requests',
   specs: 'api-requests',
+  mocks: 'api-requests',
   workflows: 'workflows',
   environments: 'multi',
 };
@@ -120,6 +121,16 @@ export function useSelectOpenedTab({
       nodeId = activeTabId;
       if (shouldAutoExpandSection('specs', view)) {
         setSectionsExpanded((prev) => ({ ...prev, specs: true }));
+      }
+      setFocusedId(nodeId);
+      setTimeout(() => {
+        containerRef.current?.querySelector(`[data-item-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
+      }, 50);
+      return true;
+    } else if (activeTabId.startsWith('mock-')) {
+      nodeId = activeTabId;
+      if (shouldAutoExpandSection('mocks', view)) {
+        setSectionsExpanded((prev) => ({ ...prev, mocks: true }));
       }
       setFocusedId(nodeId);
       setTimeout(() => {

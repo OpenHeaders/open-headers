@@ -1481,6 +1481,7 @@ export type WorkspaceTreeEntityKindWire =
   | 'graphql'
   | 'template'
   | 'spec'
+  | 'mock'
   | 'workflow'
   | 'live-variable'
   | 'collection'

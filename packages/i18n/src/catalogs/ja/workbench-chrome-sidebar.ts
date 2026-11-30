@@ -31,6 +31,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.section.liveVariables': 'ライブ変数',
   'workbench.sidebar.section.packageLibrary': 'パッケージライブラリ',
   'workbench.sidebar.section.specs': '仕様',
+  'workbench.sidebar.section.mocks': 'モック',
 
   // ── Sidebar: per-view header title ──────────────────────────────────
   'workbench.sidebar.view.httpRules': 'ブラウザーインターセプター',
@@ -43,6 +44,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.header.addRequest': 'リクエストを追加',
   'workbench.sidebar.header.createNewEnvironment': '新しい環境を作成',
   'workbench.sidebar.header.createNewSpec': '新しい仕様を作成',
+  'workbench.sidebar.header.createNewMock': '新しいモックを作成',
   'workbench.sidebar.header.newWorkflow': '新しいワークフロー',
   'workbench.sidebar.header.newTemplateCollection': '新しいテンプレートコレクション',
   'workbench.sidebar.header.exportSelected': '選択した {count} 件をエクスポート…',
@@ -109,6 +111,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'オフ',
   'workbench.sidebar.badge.incomplete': '未完了',
   'workbench.sidebar.badge.needsUpdate': '要更新',
+  'workbench.sidebar.badge.duplicateKey': 'キーが重複',
   'workbench.sidebar.badge.scratch': 'スクラッチ',
   'workbench.sidebar.badge.scripts': 'スクリプト',
   'workbench.sidebar.badge.specDrift': '変更あり',
@@ -181,6 +184,10 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '仕様の作成に失敗しました',
   'workbench.sidebar.toast.renameSpecFailed': '仕様の名前変更に失敗しました',
   'workbench.sidebar.toast.deleteSpecFailed': '仕様の削除に失敗しました',
+  'workbench.sidebar.toast.createMockFailed': 'モックの作成に失敗しました',
+  'workbench.sidebar.toast.renameMockFailed': 'モックの名前変更に失敗しました',
+  'workbench.sidebar.toast.duplicateMockFailed': 'モックの複製に失敗しました',
+  'workbench.sidebar.toast.deleteMockFailed': 'モックの削除に失敗しました',
 
   // ── Sidebar: folder drag-and-drop ───────────────────────────────────
 

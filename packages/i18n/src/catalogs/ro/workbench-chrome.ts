@@ -262,6 +262,7 @@ export const workbenchChrome = {
   'workbench.shell.breadcrumbs.serverAdmin': 'Administrare',
   'workbench.shell.breadcrumbs.environments': 'Medii',
   'workbench.shell.breadcrumbs.specs': 'Specificații',
+  'workbench.shell.breadcrumbs.mocks': 'Mockuri',
   'workbench.shell.breadcrumbs.workspaceVariables': 'Variabile de spațiu de lucru',
   'workbench.shell.breadcrumbs.vault': 'Vault',
   'workbench.shell.breadcrumbs.packageLibrary': 'Biblioteca de pachete',

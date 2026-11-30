@@ -31,6 +31,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.section.liveVariables': '라이브 변수',
   'workbench.sidebar.section.packageLibrary': '패키지 라이브러리',
   'workbench.sidebar.section.specs': '사양',
+  'workbench.sidebar.section.mocks': 'Mock',
 
   // ── Sidebar: per-view header title ──────────────────────────────────
   'workbench.sidebar.view.httpRules': '브라우저 인터셉터',
@@ -43,6 +44,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.header.addRequest': '요청 추가',
   'workbench.sidebar.header.createNewEnvironment': '새 환경 만들기',
   'workbench.sidebar.header.createNewSpec': '새 사양 만들기',
+  'workbench.sidebar.header.createNewMock': '새 Mock 만들기',
   'workbench.sidebar.header.newWorkflow': '새 워크플로',
   'workbench.sidebar.header.newTemplateCollection': '새 템플릿 컬렉션',
   'workbench.sidebar.header.exportSelected': '선택한 {count}개 내보내기…',
@@ -108,6 +110,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': '꺼짐',
   'workbench.sidebar.badge.incomplete': '미완성',
   'workbench.sidebar.badge.needsUpdate': '업데이트 필요',
+  'workbench.sidebar.badge.duplicateKey': '키 중복',
   'workbench.sidebar.badge.scratch': '스크래치',
   'workbench.sidebar.badge.scripts': '스크립트',
   'workbench.sidebar.badge.specDrift': '변경됨',
@@ -180,6 +183,10 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '사양을 만들지 못했습니다',
   'workbench.sidebar.toast.renameSpecFailed': '사양 이름을 바꾸지 못했습니다',
   'workbench.sidebar.toast.deleteSpecFailed': '사양을 삭제하지 못했습니다',
+  'workbench.sidebar.toast.createMockFailed': 'Mock을 만들지 못했습니다',
+  'workbench.sidebar.toast.renameMockFailed': 'Mock 이름을 바꾸지 못했습니다',
+  'workbench.sidebar.toast.duplicateMockFailed': 'Mock을 복제하지 못했습니다',
+  'workbench.sidebar.toast.deleteMockFailed': 'Mock을 삭제하지 못했습니다',
 
   // ── Sidebar: folder drag-and-drop ───────────────────────────────────
 

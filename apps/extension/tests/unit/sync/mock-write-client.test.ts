@@ -1,0 +1,316 @@
+/**
+ * Renderer-side write client for Mock mutations.
+ *
+ * Each helper builds a `MutationBatch` via the shared `mock-mutations`
+ * factories and fires `oh.sync.apply` on the bridge. We verify:
+ *   - create mints a uid and a `mocks/<folder>` path, a key no mock of
+ *     the workspace answers to and the first port none holds, with no
+ *     route; a mock compiles into nothing
+ *   - duplicate carries the routes, origins and caller key under a name,
+ *     a key and a port of its own
+ *   - update emits one setField per defined key
+ *   - delete emits a single `delete` envelope; unknown uid → not-found
+ *   - a replaced route keeps the order key it holds, a new one lands
+ *     after the last, a moved one between its new neighbours
+ */
+
+import type { MutationBatch, MutatorContext } from '@openheaders/core/sync';
+import {
+  advanceHlc,
+  deriveSideEffectsForEnvelope,
+  initialHlc,
+  MOCK_ALLOWED_ORIGINS_PATH,
+  MOCK_ENTITY_TYPE,
+  MOCK_ROUTES_PATH,
+} from '@openheaders/core/sync';
+import type { AnswersMockRoute, ListMockRoute, Mock } from '@openheaders/core/types';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { mockCall } = vi.hoisted(() => ({ mockCall: vi.fn() }));
+
+vi.mock('@openheaders/core/bridge', async (importActual) => ({
+  ...(await importActual<typeof import('@openheaders/core/bridge')>()),
+  hostBridge: {
+    call: mockCall,
+    subscribe: vi.fn(() => () => undefined),
+    broadcast: vi.fn(),
+    presence: vi.fn(),
+  },
+}));
+
+vi.mock('@utils/logger', () => ({
+  logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+
+import type { RendererContextHandle } from '@openheaders/ui/context';
+import type { MockSyncMirror } from '@openheaders/ui/context/mirrors/mock-sync-mirror';
+import {
+  applyMockCreate,
+  applyMockDelete,
+  applyMockDuplicate,
+  applyMockMoveRoute,
+  applyMockRemoveRoute,
+  applyMockSetRoute,
+  applyMockUpdate,
+} from '@openheaders/ui/shared/sync/mock-write-client';
+
+function makeRoute(overrides: Partial<AnswersMockRoute> = {}): AnswersMockRoute {
+  return {
+    uid: 'route001',
+    kind: 'answers',
+    method: 'GET',
+    path: '/notes/:id',
+    answers: [{ uid: 'answer01', name: 'Otherwise', when: [], status: 200, headers: [], body: '{}' }],
+    ...overrides,
+  };
+}
+
+function makeListRoute(overrides: Partial<ListMockRoute> = {}): ListMockRoute {
+  return { uid: 'list0001', kind: 'list', path: '/notes', seedRows: '[{"id":"1","title":"Buy milk"}]', ...overrides };
+}
+
+function makeMock(overrides: Partial<Mock> = {}): Mock {
+  return {
+    schemaVersion: 5,
+    uid: 'mock0001',
+    path: 'mocks/notes-mock0001',
+    name: 'Notes',
+    key: 'notes',
+    port: 8141,
+    allowedOrigins: [],
+    routes: [makeListRoute(), makeRoute()],
+    ...overrides,
+  };
+}
+
+/** Minimal MockSyncMirror stub — the given mocks, each route at a monotonic single-char order key. */
+function mockMirror(mocks: readonly Mock[]): MockSyncMirror {
+  const orderKeysOf = (mock: Mock) =>
+    mock.routes.map((route, i) => ({ itemId: route.uid, orderKey: String.fromCharCode(0x6d + i) }));
+  const find = (uid: string) => mocks.find((mock) => mock.uid === uid);
+  return {
+    hydrated: Promise.resolve(),
+    getMockMirror: (uid) => {
+      const mock = find(uid);
+      return mock ? { mock, setOrderKeys: { [MOCK_ROUTES_PATH]: orderKeysOf(mock) } } : null;
+    },
+    listMocks: () => [...mocks],
+    liveRouteOrderKeys: (uid) => {
+      const mock = find(uid);
+      return mock ? orderKeysOf(mock) : [];
+    },
+    subscribeMockMirror: () => () => undefined,
+    subscribeAny: () => () => undefined,
+    dispose: () => undefined,
+  };
+}
+
+function makeContextHandle(workspaceId = 'ws-1', surfaceId = 'workbench'): RendererContextHandle {
+  let hlc = initialHlc(`${surfaceId}-test`, 0);
+  return {
+    nodeId: `${surfaceId}-test`,
+    surfaceId,
+    workspaceId,
+    peekHlc: () => hlc,
+    next: (opts = {}) => {
+      hlc = advanceHlc(hlc, hlc.physicalMs + 1, opts.observed);
+      const ctx: MutatorContext = {
+        workspaceId,
+        hlc,
+        surfaceId: opts.surfaceId ?? surfaceId,
+        deviceId: `${surfaceId}-test`,
+        ...(opts.batchId ? { batchId: opts.batchId } : {}),
+      };
+      return ctx;
+    },
+  };
+}
+
+function optsFor(mocks: readonly Mock[]) {
+  return { workspaceId: 'ws-1', surfaceId: 'workbench', context: makeContextHandle(), mirror: mockMirror(mocks) };
+}
+
+function lastBatch(): MutationBatch {
+  return (mockCall.mock.calls[mockCall.mock.calls.length - 1][1] as { batch: MutationBatch }).batch;
+}
+
+beforeEach(() => {
+  mockCall.mockReset();
+  mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('applyMockCreate', () => {
+  it('mints a uid and a path, the first key and port, and no route', async () => {
+    const result = await applyMockCreate({ name: 'Notes API' }, optsFor([]));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.mock.uid).toMatch(/^[0-9a-z]{8,}$/);
+    expect(result.mock).toMatchObject({
+      schemaVersion: 5,
+      path: `mocks/notes-api-${result.mock.uid}`,
+      name: 'Notes API',
+      key: 'notes-api',
+      port: 8141,
+      allowedOrigins: [],
+      routes: [],
+    });
+
+    const batch = lastBatch();
+    expect(batch.mutations.flatMap(deriveSideEffectsForEnvelope)).toHaveLength(0);
+    expect(batch.mutations.map((m) => m.body.kind)).toEqual(['create', 'setField']);
+    expect(batch.mutations[0].body).toMatchObject({ kind: 'create', type: MOCK_ENTITY_TYPE, id: result.mock.uid });
+    expect(batch.mutations[1].body).toMatchObject({ path: MOCK_ALLOWED_ORIGINS_PATH, value: [] });
+  });
+
+  it('gives a key no mock answers to and the first port none holds', async () => {
+    const held = [makeMock(), makeMock({ uid: 'mock0002', name: 'Tasks', key: 'NOTES-2', port: 8143 })];
+    const result = await applyMockCreate({ name: 'Notes' }, optsFor(held));
+    expect(result.ok && result.mock.key).toBe('notes-3');
+    expect(result.ok && result.mock.port).toBe(8142);
+  });
+});
+
+describe('applyMockDuplicate', () => {
+  it('carries the routes, origins and caller key under a name, a key and a port of its own', async () => {
+    const source = makeMock({ allowedOrigins: ['https://openheaders.io'], callerKey: '{{vault.mockKey}}' });
+    const result = await applyMockDuplicate(source.uid, optsFor([source]));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.mock.uid).not.toBe(source.uid);
+    expect(result.mock).toMatchObject({
+      name: 'Notes (2)',
+      key: 'notes-2',
+      port: 8142,
+      allowedOrigins: ['https://openheaders.io'],
+      callerKey: '{{vault.mockKey}}',
+      routes: source.routes,
+    });
+
+    const batch = lastBatch();
+    const adds = batch.mutations.filter((m) => m.body.kind === 'addToSet');
+    expect(adds.map((m) => (m.body as { itemId: string }).itemId)).toEqual(['list0001', 'route001']);
+    const orderKeys = adds.map((m) => (m.body as { orderKey?: string }).orderKey ?? '');
+    expect(orderKeys[0] < orderKeys[1]).toBe(true);
+  });
+
+  it('leaves an absent caller key absent', async () => {
+    const source = makeMock();
+    const result = await applyMockDuplicate(source.uid, optsFor([source]));
+    expect(result.ok && 'callerKey' in result.mock).toBe(false);
+  });
+
+  it('reports not-found for an unknown uid without firing the bridge', async () => {
+    expect(await applyMockDuplicate('missing1', optsFor([]))).toEqual({ ok: false, reason: 'not-found' });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyMockUpdate', () => {
+  it('emits one setField per defined key', async () => {
+    const mock = makeMock();
+    const result = await applyMockUpdate(mock.uid, { name: 'Renamed', key: undefined }, optsFor([mock]));
+    expect(result.ok && result.mock.name).toBe('Renamed');
+    const batch = lastBatch();
+    expect(batch.mutations).toHaveLength(1);
+    expect(batch.mutations[0].body).toMatchObject({
+      kind: 'setField',
+      type: MOCK_ENTITY_TYPE,
+      id: mock.uid,
+      path: 'name',
+      value: 'Renamed',
+    });
+  });
+
+  it('reports not-found for an unknown uid without firing the bridge', async () => {
+    expect(await applyMockUpdate('missing1', { name: 'X' }, optsFor([]))).toEqual({ ok: false, reason: 'not-found' });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyMockDelete', () => {
+  it('emits a single delete envelope with no side effects', async () => {
+    const mock = makeMock();
+    expect((await applyMockDelete(mock.uid, optsFor([mock]))).ok).toBe(true);
+    const batch = lastBatch();
+    expect(batch.mutations.flatMap(deriveSideEffectsForEnvelope)).toHaveLength(0);
+    expect(batch.mutations.map((m) => m.body)).toEqual([{ kind: 'delete', type: MOCK_ENTITY_TYPE, id: mock.uid }]);
+  });
+
+  it('reports not-found for an unknown uid', async () => {
+    expect(await applyMockDelete('missing1', optsFor([]))).toEqual({ ok: false, reason: 'not-found' });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyMockSetRoute', () => {
+  it('replaces a route whole at the order key it holds', async () => {
+    const mock = makeMock();
+    const route = makeRoute({ path: '/notes/:noteId' });
+    expect((await applyMockSetRoute(mock.uid, route, optsFor([mock]))).ok).toBe(true);
+    expect(lastBatch().mutations[0].body).toEqual({
+      kind: 'addToSet',
+      type: MOCK_ENTITY_TYPE,
+      id: mock.uid,
+      path: MOCK_ROUTES_PATH,
+      itemId: 'route001',
+      item: route,
+      orderKey: 'n',
+    });
+  });
+
+  it('adds a new route after the last', async () => {
+    const mock = makeMock();
+    await applyMockSetRoute(mock.uid, makeRoute({ uid: 'route002', method: 'POST' }), optsFor([mock]));
+    const body = lastBatch().mutations[0].body as { itemId: string; orderKey?: string };
+    expect(body.itemId).toBe('route002');
+    expect(body.orderKey && body.orderKey > 'n').toBe(true);
+  });
+});
+
+describe('applyMockMoveRoute', () => {
+  const mock = makeMock({ routes: [makeListRoute(), makeRoute(), makeRoute({ uid: 'route002', method: 'POST' })] });
+
+  it('moves a route between its new neighbours', async () => {
+    expect((await applyMockMoveRoute(mock.uid, 'route002', 'route001', optsFor([mock]))).ok).toBe(true);
+    const body = lastBatch().mutations[0].body as { kind: string; itemId: string; orderKey: string };
+    expect(body).toMatchObject({
+      kind: 'moveBefore',
+      type: MOCK_ENTITY_TYPE,
+      path: MOCK_ROUTES_PATH,
+      itemId: 'route002',
+    });
+    expect(body.orderKey > 'm' && body.orderKey < 'n').toBe(true);
+  });
+
+  it('moves a route last when no route is named', async () => {
+    await applyMockMoveRoute(mock.uid, 'list0001', undefined, optsFor([mock]));
+    const body = lastBatch().mutations[0].body as { orderKey: string };
+    expect(body.orderKey > 'o').toBe(true);
+  });
+
+  it('reports not-found for a route the mock does not hold', async () => {
+    expect(await applyMockMoveRoute(mock.uid, 'missing1', undefined, optsFor([mock]))).toEqual({
+      ok: false,
+      reason: 'not-found',
+    });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyMockRemoveRoute', () => {
+  it('emits removeFromSet keyed by the route uid', async () => {
+    const mock = makeMock();
+    expect((await applyMockRemoveRoute(mock.uid, 'route001', optsFor([mock]))).ok).toBe(true);
+    expect(lastBatch().mutations[0].body).toEqual({
+      kind: 'removeFromSet',
+      type: MOCK_ENTITY_TYPE,
+      id: mock.uid,
+      path: MOCK_ROUTES_PATH,
+      itemId: 'route001',
+    });
+  });
+});

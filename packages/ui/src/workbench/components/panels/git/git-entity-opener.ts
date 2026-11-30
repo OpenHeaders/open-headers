@@ -20,6 +20,7 @@ export interface GitEntityOpeners {
   openGraphqlRequestEditTab: (uid: string, name: string) => void;
   openTemplateEditTab: (uid: string) => void;
   openSpecEdit: (uid: string, name: string) => void;
+  openMockEdit: (uid: string, name: string) => void;
   openLiveWorkflowEdit: (uid: string, name: string) => void;
   openLiveVariables: () => void;
   openEnvironmentEdit: (uid: string, name: string) => void;
@@ -74,6 +75,9 @@ export function openGitEntity(openers: GitEntityOpeners, entity: WorkspaceTreeEn
       return true;
     case 'spec':
       openers.openSpecEdit(entity.uid, entity.name);
+      return true;
+    case 'mock':
+      openers.openMockEdit(entity.uid, entity.name);
       return true;
     case 'workflow':
       openers.openLiveWorkflowEdit(entity.uid, entity.name);

@@ -242,6 +242,7 @@ export const sharedComponents = {
   'shared.defaults.newRequestsCollection': '新しいリクエストコレクション',
   'shared.defaults.newEnvironment': '新しい環境',
   'shared.defaults.newSpec': '新しい仕様',
+  'shared.defaults.newMock': '新しいモック',
 
   // ── Rule-type registry ─────────────────────────────────────────────
   'shared.ruleTypes.header.label': 'ヘッダーを変更',

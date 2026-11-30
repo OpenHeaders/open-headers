@@ -32,6 +32,7 @@ import type {
   GrpcResponseExample,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   MqttRequest,
   MqttResponseExample,
   Request,
@@ -66,6 +67,7 @@ export interface TabDisplayLookups {
   wsResponseExamples: readonly WsResponseExample[];
   mqttResponseExamples: readonly MqttResponseExample[];
   specs: readonly Spec[];
+  mocks: readonly Mock[];
 }
 
 function findFolderNameInTrees(trees: readonly CollectionTree[], uid: string): string | null {
@@ -102,6 +104,11 @@ export function tabDisplayLabel(tab: WorkbenchTab, lookups: TabDisplayLookups, t
       if (!tab.specUid) return tab.label;
       const spec = lookups.specs.find((s) => s.uid === tab.specUid);
       return spec ? spec.name : tab.label;
+    }
+    case 'mock-edit': {
+      if (!tab.mockUid) return tab.label;
+      const mock = lookups.mocks.find((m) => m.uid === tab.mockUid);
+      return mock ? mock.name : tab.label;
     }
     case 'request-edit': {
       if (!tab.requestUid) return tab.label;

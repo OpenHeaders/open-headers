@@ -46,6 +46,7 @@ import { workbenchDocsVariables } from './workbench-docs-variables';
 import { workbenchEditors } from './workbench-editors';
 import { workbenchEditorsGraphql } from './workbench-editors-graphql';
 import { workbenchEditorsGrpc } from './workbench-editors-grpc';
+import { workbenchEditorsMock } from './workbench-editors-mock';
 import { workbenchEditorsMqtt } from './workbench-editors-mqtt';
 import { workbenchEditorsRequest } from './workbench-editors-request';
 import { workbenchEditorsRule } from './workbench-editors-rule';
@@ -107,6 +108,7 @@ type EnCatalog = typeof shared &
   typeof workbenchDocsVariables &
   typeof workbenchEditors &
   typeof workbenchEditorsGraphql &
+  typeof workbenchEditorsMock &
   typeof workbenchEditorsGrpc &
   typeof workbenchEditorsMqtt &
   typeof workbenchEditorsRequest &
@@ -165,6 +167,7 @@ export const en: EnCatalog = {
   ...workbenchDocsVariables,
   ...workbenchEditors,
   ...workbenchEditorsGraphql,
+  ...workbenchEditorsMock,
   ...workbenchEditorsGrpc,
   ...workbenchEditorsMqtt,
   ...workbenchEditorsRequest,

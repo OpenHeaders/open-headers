@@ -240,6 +240,7 @@ export const sharedComponents = {
   'shared.defaults.newRequestsCollection': 'Nueva colección de solicitudes',
   'shared.defaults.newEnvironment': 'Nuevo entorno',
   'shared.defaults.newSpec': 'Nueva especificación',
+  'shared.defaults.newMock': 'Nuevo mock',
 
   // ── Rule-type registry ─────────────────────────────────────────────
   'shared.ruleTypes.header.label': 'Modificar encabezados',

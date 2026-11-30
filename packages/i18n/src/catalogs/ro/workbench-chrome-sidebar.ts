@@ -39,6 +39,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.section.liveVariables': 'VARIABILE LIVE',
   'workbench.sidebar.section.packageLibrary': 'BIBLIOTECA DE PACHETE',
   'workbench.sidebar.section.specs': 'SPECIFICAȚII',
+  'workbench.sidebar.section.mocks': 'MOCKURI',
 
   // ── Sidebar: per-view header title ──────────────────────────────────
   'workbench.sidebar.view.httpRules': 'Interceptor de browser',
@@ -51,6 +52,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.header.addRequest': 'Adăugare cerere',
   'workbench.sidebar.header.createNewEnvironment': 'Creare mediu nou',
   'workbench.sidebar.header.createNewSpec': 'Creare specificație nouă',
+  'workbench.sidebar.header.createNewMock': 'Creare mock nou',
   'workbench.sidebar.header.newWorkflow': 'Flux de lucru nou',
   'workbench.sidebar.header.newTemplateCollection': 'Colecție de șabloane nouă',
   'workbench.sidebar.header.exportSelected': 'Export selecție ({count})…',
@@ -121,6 +123,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'dezactivat',
   'workbench.sidebar.badge.incomplete': 'incomplet',
   'workbench.sidebar.badge.needsUpdate': 'necesită actualizare',
+  'workbench.sidebar.badge.duplicateKey': 'cheie duplicată',
   'workbench.sidebar.badge.scratch': 'schiță',
   'workbench.sidebar.badge.scripts': 'scripturi',
   'workbench.sidebar.badge.specDrift': 'modificat',
@@ -201,6 +204,10 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Crearea specificației a eșuat',
   'workbench.sidebar.toast.renameSpecFailed': 'Redenumirea specificației a eșuat',
   'workbench.sidebar.toast.deleteSpecFailed': 'Ștergerea specificației a eșuat',
+  'workbench.sidebar.toast.createMockFailed': 'Crearea mockului a eșuat',
+  'workbench.sidebar.toast.renameMockFailed': 'Redenumirea mockului a eșuat',
+  'workbench.sidebar.toast.duplicateMockFailed': 'Duplicarea mockului a eșuat',
+  'workbench.sidebar.toast.deleteMockFailed': 'Ștergerea mockului a eșuat',
 
   // ── Sidebar: folder drag-and-drop ───────────────────────────────────
 

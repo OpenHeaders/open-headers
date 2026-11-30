@@ -3,7 +3,7 @@
  * workbench lists what they belong to: by surface (the Browser
  * Interceptor, API Requests, Workflows, Variables — and Files for
  * everything that is the user's own), by the section a surface's panel
- * shows it under (RULES, TEMPLATES, REQUESTS, SPECS, …), then down the
+ * shows it under (RULES, TEMPLATES, REQUESTS, SPECS, MOCKS, …), then down the
  * collections and folders to the entity, in the panel's own order.
  *
  * A file is matched to its entity by its path: every entity of the tree
@@ -73,6 +73,7 @@ export type WorkspaceFileSectionId =
   | 'templates'
   | 'requests'
   | 'specs'
+  | 'mocks'
   | 'workflows'
   | 'live-variables'
   | 'environments'
@@ -100,6 +101,7 @@ const SECTIONS: ReadonlyArray<readonly [WorkspaceFileSectionId, WorkspaceFileSur
   ['templates', 'http-rules'],
   ['requests', 'api-requests'],
   ['specs', 'api-requests'],
+  ['mocks', 'api-requests'],
   ['workflows', 'workflows'],
   ['vault', 'variables'],
   ['workspace-variables', 'variables'],
@@ -127,7 +129,7 @@ export type WorkspaceLeafNode = Exclude<CoreTreeNode, FolderNode>;
 export type WorkspaceFileEntity =
   | { kind: 'collection' | 'folder'; uid: string; name: string }
   | { kind: 'node'; node: WorkspaceLeafNode }
-  | { kind: 'spec' | 'workflow' | 'live-variable' | 'environment'; uid: string; name: string }
+  | { kind: 'spec' | 'mock' | 'workflow' | 'live-variable' | 'environment'; uid: string; name: string }
   | { kind: WorkspaceFilePage }
   /** One the workspace no longer holds, as a commit names it. */
   | { kind: 'former'; was: FormerEntity };
@@ -145,6 +147,7 @@ export interface FormerEntity {
     | 'websocket'
     | 'mqtt'
     | 'spec'
+    | 'mock'
     | 'workflow'
     | 'live-variable'
     | 'environment';
@@ -172,6 +175,7 @@ const TREE_SECTIONS: Readonly<Record<string, WorkspaceFileSectionId>> = {
   templates: 'templates',
   requests: 'requests',
   specs: 'specs',
+  mocks: 'mocks',
   'live-workflows': 'workflows',
   'live-variables': 'live-variables',
   [ENVIRONMENTS_DIR]: 'environments',
@@ -233,6 +237,7 @@ export interface ListedWorkspace {
   templateCollections: readonly CollectionOfNodes[];
   requestCollections: readonly CollectionOfNodes[];
   specs: readonly Listed[];
+  mocks: readonly Listed[];
   workflows: readonly Listed[];
   liveVariables: readonly Listed[];
   environments: ReadonlyArray<{ uid: string; name: string }>;
@@ -353,7 +358,9 @@ function entitiesOf(workspace: ListedWorkspace): { dirs: Set<string>; uids: Set<
     hold(collection);
     walk(collection.tree);
   }
-  for (const item of [...workspace.specs, ...workspace.workflows, ...workspace.liveVariables]) hold(item);
+  for (const item of [...workspace.specs, ...workspace.mocks, ...workspace.workflows, ...workspace.liveVariables]) {
+    hold(item);
+  }
   for (const environment of workspace.environments) uids.add(environment.uid);
   return { dirs, uids };
 }
@@ -486,7 +493,7 @@ export function workspaceFileTree(
 
   const flat = (
     section: WorkspaceFileSectionId,
-    kind: 'spec' | 'workflow' | 'live-variable',
+    kind: 'spec' | 'mock' | 'workflow' | 'live-variable',
     listed: readonly Listed[],
   ): WorkspaceFileNode[] => {
     const out: WorkspaceFileNode[] = [];
@@ -543,6 +550,7 @@ export function workspaceFileTree(
     templates: () => collections('templates', workspace.templateCollections),
     requests: () => collections('requests', workspace.requestCollections),
     specs: () => flat('specs', 'spec', workspace.specs),
+    mocks: () => flat('mocks', 'mock', workspace.mocks),
     workflows: () => flat('workflows', 'workflow', workspace.workflows),
     vault: page('vault'),
     'workspace-variables': page('workspace-variables'),

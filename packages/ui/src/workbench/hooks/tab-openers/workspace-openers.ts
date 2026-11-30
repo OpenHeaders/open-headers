@@ -18,6 +18,7 @@ export type WorkspaceOpeners = Pick<
   | 'openServerAdmin'
   | 'openEnvironmentEdit'
   | 'openSpecEdit'
+  | 'openMockEdit'
   | 'openWorkspaceVariables'
   | 'openVault'
   | 'openScriptPackages'
@@ -146,6 +147,27 @@ export function useWorkspaceOpeners({
     [allTabs, addTab, switchTab, setPendingRenameTabId],
   );
 
+  const openMockEdit = useCallback(
+    (uid: string, name: string, autoRename = false) => {
+      const id = `mock-${uid}`;
+      if (allTabs.some((t) => t.id === id)) {
+        switchTab(id);
+        if (autoRename) setPendingRenameTabId(id);
+        return;
+      }
+      addTab({
+        id,
+        label: name,
+        ruleType: '',
+        dirty: false,
+        mode: 'mock-edit',
+        mockUid: uid,
+      });
+      if (autoRename) setPendingRenameTabId(id);
+    },
+    [allTabs, addTab, switchTab, setPendingRenameTabId],
+  );
+
   const openWorkspaceVariables = useCallback(() => {
     const id = 'workspace-vars';
     if (allTabs.some((t) => t.id === id)) {
@@ -198,6 +220,7 @@ export function useWorkspaceOpeners({
     openServerAdmin,
     openEnvironmentEdit,
     openSpecEdit,
+    openMockEdit,
     openWorkspaceVariables,
     openVault,
     openScriptPackages,

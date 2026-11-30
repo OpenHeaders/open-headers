@@ -259,6 +259,7 @@ export const sharedComponents = {
   'shared.defaults.newRequestsCollection': 'Новая коллекция запросов',
   'shared.defaults.newEnvironment': 'Новое окружение',
   'shared.defaults.newSpec': 'Новая спецификация',
+  'shared.defaults.newMock': 'Новый мок',
 
   // ── Rule-type registry (multi-surface: workbench create menus +
   //    overviews + command palette + tool-window info, popup

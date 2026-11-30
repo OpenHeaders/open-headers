@@ -242,6 +242,7 @@ export const sharedComponents = {
   'shared.defaults.newRequestsCollection': '새 요청 컬렉션',
   'shared.defaults.newEnvironment': '새 환경',
   'shared.defaults.newSpec': '새 사양',
+  'shared.defaults.newMock': '새 Mock',
 
   // ── Rule-type registry ─────────────────────────────────────────────
   'shared.ruleTypes.header.label': '헤더 수정',

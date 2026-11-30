@@ -47,6 +47,7 @@ import { workbenchDocsVariables } from './workbench-docs-variables';
 import { workbenchEditors } from './workbench-editors';
 import { workbenchEditorsGraphql } from './workbench-editors-graphql';
 import { workbenchEditorsGrpc } from './workbench-editors-grpc';
+import { workbenchEditorsMock } from './workbench-editors-mock';
 import { workbenchEditorsMqtt } from './workbench-editors-mqtt';
 import { workbenchEditorsRequest } from './workbench-editors-request';
 import { workbenchEditorsRule } from './workbench-editors-rule';
@@ -106,6 +107,7 @@ type FrCatalog = typeof desktop &
   typeof workbenchDocsVariables &
   typeof workbenchEditors &
   typeof workbenchEditorsGraphql &
+  typeof workbenchEditorsMock &
   typeof workbenchEditorsGrpc &
   typeof workbenchEditorsMqtt &
   typeof workbenchEditorsRequest &
@@ -165,6 +167,7 @@ export const fr: FrCatalog = {
   ...workbenchDocsVariables,
   ...workbenchEditors,
   ...workbenchEditorsGraphql,
+  ...workbenchEditorsMock,
   ...workbenchEditorsGrpc,
   ...workbenchEditorsMqtt,
   ...workbenchEditorsRequest,

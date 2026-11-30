@@ -124,6 +124,7 @@ const emptyLookups: TabDisplayLookups = {
   wsResponseExamples: [],
   mqttResponseExamples: [],
   specs: [],
+  mocks: [],
 };
 
 describe('grpc-example-draft projections', () => {

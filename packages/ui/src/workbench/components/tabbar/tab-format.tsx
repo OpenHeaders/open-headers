@@ -29,7 +29,7 @@ import type React from 'react';
 import type { WorkbenchTab } from '../../types';
 import { ExampleChip } from '../shared/ExampleChip';
 import { buildRuleIcon } from '../shared/rule-icon';
-import { METHOD_COLORS } from '../sidebar/icons';
+import { METHOD_COLORS, mockDot } from '../sidebar/icons';
 import { scopeBadge } from '../shared/scope-colors';
 import { renderTwoToneIcon } from '../shared/TwoToneIconPicker';
 
@@ -111,6 +111,7 @@ export function tabIcon(
   if (tab.mode === 'server-admin') return <TeamOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
   if (tab.mode === 'env-edit') return scopeBadge('environment');
   if (tab.mode === 'spec-edit') return <FileTextOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
+  if (tab.mode === 'mock-edit') return mockDot();
   if (tab.mode === 'workspace-vars') return scopeBadge('workspace');
   if (tab.mode === 'vault') return scopeBadge('vault');
   if (tab.mode === 'script-packages') return <CodeSandboxOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;

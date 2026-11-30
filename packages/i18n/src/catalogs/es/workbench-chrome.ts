@@ -239,6 +239,7 @@ export const workbenchChrome = {
   'workbench.shell.breadcrumbs.serverAdmin': 'Administración',
   'workbench.shell.breadcrumbs.environments': 'Entornos',
   'workbench.shell.breadcrumbs.specs': 'Especificaciones',
+  'workbench.shell.breadcrumbs.mocks': 'Mocks',
   'workbench.shell.breadcrumbs.workspaceVariables': 'Variables del espacio de trabajo',
   'workbench.shell.breadcrumbs.vault': 'Vault',
   'workbench.shell.breadcrumbs.packageLibrary': 'Biblioteca de paquetes',

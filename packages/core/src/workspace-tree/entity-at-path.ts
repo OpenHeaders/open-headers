@@ -20,6 +20,7 @@ import {
   GRPC_REQUEST_MANIFEST_FILE,
   LIVE_VARIABLE_MANIFEST_FILE,
   LIVE_WORKFLOW_MANIFEST_FILE,
+  MOCK_MANIFEST_FILE,
   MQTT_REQUEST_MANIFEST_FILE,
   REQUEST_MANIFEST_FILE,
   RULE_MANIFEST_FILE,
@@ -41,6 +42,7 @@ export type WorkspaceTreeEntityKind =
   | 'graphql'
   | 'template'
   | 'spec'
+  | 'mock'
   | 'workflow'
   | 'live-variable'
   | 'collection'
@@ -87,6 +89,7 @@ const MANIFEST_KINDS: ReadonlyMap<string, WorkspaceTreeEntityKind> = new Map([
   [GRAPHQL_REQUEST_MANIFEST_FILE, 'graphql'],
   [TEMPLATE_MANIFEST_FILE, 'template'],
   [SPEC_MANIFEST_FILE, 'spec'],
+  [MOCK_MANIFEST_FILE, 'mock'],
   [LIVE_WORKFLOW_MANIFEST_FILE, 'workflow'],
   [LIVE_VARIABLE_MANIFEST_FILE, 'live-variable'],
 ]);

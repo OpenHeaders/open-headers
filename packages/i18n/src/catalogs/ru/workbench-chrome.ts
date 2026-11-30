@@ -252,6 +252,7 @@ export const workbenchChrome = {
   'workbench.shell.breadcrumbs.serverAdmin': 'Администрирование',
   'workbench.shell.breadcrumbs.environments': 'Окружения',
   'workbench.shell.breadcrumbs.specs': 'Спецификации',
+  'workbench.shell.breadcrumbs.mocks': 'Моки',
   'workbench.shell.breadcrumbs.workspaceVariables': 'Переменные рабочего пространства',
   'workbench.shell.breadcrumbs.vault': 'Vault',
   'workbench.shell.breadcrumbs.packageLibrary': 'Библиотека пакетов',

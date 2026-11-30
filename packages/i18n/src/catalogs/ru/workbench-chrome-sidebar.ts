@@ -37,6 +37,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.section.liveVariables': 'ПЕРЕМЕННЫЕ LIVE',
   'workbench.sidebar.section.packageLibrary': 'БИБЛИОТЕКА ПАКЕТОВ',
   'workbench.sidebar.section.specs': 'СПЕЦИФИКАЦИИ',
+  'workbench.sidebar.section.mocks': 'МОКИ',
 
   // ── Sidebar: per-view header title ──────────────────────────────────
   'workbench.sidebar.view.httpRules': 'Браузерный перехватчик',
@@ -49,6 +50,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.header.addRequest': 'Добавить запрос',
   'workbench.sidebar.header.createNewEnvironment': 'Создать новое окружение',
   'workbench.sidebar.header.createNewSpec': 'Создать новую спецификацию',
+  'workbench.sidebar.header.createNewMock': 'Создать новый мок',
   'workbench.sidebar.header.newWorkflow': 'Новый рабочий процесс',
   'workbench.sidebar.header.newTemplateCollection': 'Новая коллекция шаблонов',
   'workbench.sidebar.header.exportSelected': 'Экспортировать выбранное ({count})…',
@@ -125,6 +127,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'выключено',
   'workbench.sidebar.badge.incomplete': 'не завершено',
   'workbench.sidebar.badge.needsUpdate': 'нужно обновление',
+  'workbench.sidebar.badge.duplicateKey': 'дубликат ключа',
   'workbench.sidebar.badge.scratch': 'набросок',
   'workbench.sidebar.badge.scripts': 'скрипты',
   'workbench.sidebar.badge.specDrift': 'изменено',
@@ -207,6 +210,10 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Не удалось создать спецификацию',
   'workbench.sidebar.toast.renameSpecFailed': 'Не удалось переименовать спецификацию',
   'workbench.sidebar.toast.deleteSpecFailed': 'Не удалось удалить спецификацию',
+  'workbench.sidebar.toast.createMockFailed': 'Не удалось создать мок',
+  'workbench.sidebar.toast.renameMockFailed': 'Не удалось переименовать мок',
+  'workbench.sidebar.toast.duplicateMockFailed': 'Не удалось дублировать мок',
+  'workbench.sidebar.toast.deleteMockFailed': 'Не удалось удалить мок',
 
   // ── Sidebar: folder drag-and-drop ───────────────────────────────────
 

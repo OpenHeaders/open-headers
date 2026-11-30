@@ -17,6 +17,7 @@ import {
   LAYOUT_STATE_ENTITY_TYPE,
   LIVE_VARIABLE_ENTITY_TYPE,
   LIVE_WORKFLOW_ENTITY_TYPE,
+  MOCK_ENTITY_TYPE,
   OAUTH_BUNDLE_ENTITY_TYPE,
   PAUSE_MARKERS_ENTITY_TYPE,
   REQUEST_COLLECTION_ENTITY_TYPE,
@@ -48,6 +49,7 @@ function makeRoutes(): ActivityViewRoutes & {
     openEditTab: record('openEditTab'),
     openEnvironmentEdit: record('openEnvironmentEdit'),
     openSpecEdit: record('openSpecEdit'),
+    openMockEdit: record('openMockEdit'),
     openRequestEditTab: record('openRequestEditTab'),
     openTemplateEditTab: record('openTemplateEditTab'),
     openLiveVariableEdit: record('openLiveVariableEdit'),
@@ -81,6 +83,12 @@ describe('viewActivityEntity', () => {
     const routes = makeRoutes();
     expect(viewActivityEntity(SPEC_ENTITY_TYPE, 'spec-1', routes)).toBe(true);
     expect(routes.__calls.openSpecEdit).toEqual(['spec-1', 'Spec']);
+  });
+
+  it('routes mock entries to openMockEdit(uid, label)', () => {
+    const routes = makeRoutes();
+    expect(viewActivityEntity(MOCK_ENTITY_TYPE, 'mock-1', routes)).toBe(true);
+    expect(routes.__calls.openMockEdit).toEqual(['mock-1', 'Mock']);
   });
 
   it('routes request entries to openRequestEditTab(uid, label)', () => {

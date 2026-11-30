@@ -58,6 +58,7 @@ import { getLayoutStateSyncMirrorForWorkspace } from './layout-state-sync-mirror
 import { getLiveFallbackPrioritySyncMirrorForWorkspace } from './live-fallback-priority-sync-mirror';
 import { getLiveVariableSyncMirrorForWorkspace } from './live-variable-sync-mirror';
 import { getLiveWorkflowSyncMirrorForWorkspace } from './live-workflow-sync-mirror';
+import { getMockSyncMirrorForWorkspace } from './mock-sync-mirror';
 import { getPauseMarkersSyncMirrorForWorkspace } from './pause-markers-sync-mirror';
 import { getRequestCollectionSyncMirrorForWorkspace } from './request-collection-sync-mirror';
 import { getRequestFolderSyncMirrorForWorkspace } from './request-folder-sync-mirror';
@@ -86,6 +87,7 @@ function instantiateMirrorsForWorkspace(workspaceId: string): void {
   getLiveFallbackPrioritySyncMirrorForWorkspace(workspaceId);
   getLiveVariableSyncMirrorForWorkspace(workspaceId);
   getLiveWorkflowSyncMirrorForWorkspace(workspaceId);
+  getMockSyncMirrorForWorkspace(workspaceId);
   getPauseMarkersSyncMirrorForWorkspace(workspaceId);
   getRequestCollectionSyncMirrorForWorkspace(workspaceId);
   getRequestFolderSyncMirrorForWorkspace(workspaceId);

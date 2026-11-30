@@ -23,6 +23,7 @@ import EnvironmentEditor from '../variables/EnvironmentEditor';
 import LiveVariablesEditor from '../variables/LiveVariablesEditor';
 import LiveVariableEditor from '../live/LiveVariableEditor';
 import LiveWorkflowEditor from '../live/LiveWorkflowEditor';
+import MockEditorTab from '../mock/MockEditorTab';
 import type { StepRequestOpeners } from '../live/step-facts';
 import GraphqlRequestEditorTab from '../graphql-request-editor/GraphqlRequestEditorTab';
 import GrpcRequestEditorTab from '../grpc-request-editor/GrpcRequestEditorTab';
@@ -447,6 +448,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
     );
+  }
+  if (tab.mode === 'mock-edit' && tab.mockUid) {
+    return <MockEditorTab mockUid={tab.mockUid} workspaceId={editingScopeWorkspaceId} />;
   }
   if (tab.mode === 'workspace-vars') {
     return (

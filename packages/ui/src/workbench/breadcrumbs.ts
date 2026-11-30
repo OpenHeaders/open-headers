@@ -75,6 +75,7 @@ export function computeBreadcrumbs(
   }
   if (tab.mode === 'env-edit') return [t('workbench.shell.breadcrumbs.environments'), displayLabel];
   if (tab.mode === 'spec-edit') return [t('workbench.shell.breadcrumbs.specs'), displayLabel];
+  if (tab.mode === 'mock-edit') return [t('workbench.shell.breadcrumbs.mocks'), displayLabel];
   if (tab.mode === 'workspace-vars') return [t('workbench.shell.breadcrumbs.workspaceVariables')];
   if (tab.mode === 'vault') return [t('workbench.shell.breadcrumbs.vault')];
   if (tab.mode === 'script-packages') return [t('workbench.shell.breadcrumbs.packageLibrary')];

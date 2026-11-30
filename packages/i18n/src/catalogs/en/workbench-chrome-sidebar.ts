@@ -20,6 +20,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.section.liveVariables': 'LIVE VARIABLES',
   'workbench.sidebar.section.packageLibrary': 'PACKAGE LIBRARY',
   'workbench.sidebar.section.specs': 'SPECS',
+  'workbench.sidebar.section.mocks': 'MOCKS',
 
   // ── Sidebar: per-view header title ──────────────────────────────────
   'workbench.sidebar.view.httpRules': 'Browser Interceptor',
@@ -32,6 +33,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.header.addRequest': 'Add request',
   'workbench.sidebar.header.createNewEnvironment': 'Create new environment',
   'workbench.sidebar.header.createNewSpec': 'Create new specification',
+  'workbench.sidebar.header.createNewMock': 'Create new mock',
   'workbench.sidebar.header.newWorkflow': 'New workflow',
   'workbench.sidebar.header.newTemplateCollection': 'New template collection',
   'workbench.sidebar.header.exportSelected': 'Export {count} selected…',
@@ -98,6 +100,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'off',
   'workbench.sidebar.badge.incomplete': 'incomplete',
   'workbench.sidebar.badge.needsUpdate': 'needs update',
+  'workbench.sidebar.badge.duplicateKey': 'duplicate key',
   'workbench.sidebar.badge.scratch': 'scratch',
   'workbench.sidebar.badge.scripts': 'scripts',
   'workbench.sidebar.badge.specDrift': 'changed',
@@ -176,6 +179,10 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Failed to create specification',
   'workbench.sidebar.toast.renameSpecFailed': 'Failed to rename specification',
   'workbench.sidebar.toast.deleteSpecFailed': 'Failed to delete specification',
+  'workbench.sidebar.toast.createMockFailed': 'Failed to create mock',
+  'workbench.sidebar.toast.renameMockFailed': 'Failed to rename mock',
+  'workbench.sidebar.toast.duplicateMockFailed': 'Failed to duplicate mock',
+  'workbench.sidebar.toast.deleteMockFailed': 'Failed to delete mock',
 
   // ── Sidebar: folder drag-and-drop ───────────────────────────────────
 

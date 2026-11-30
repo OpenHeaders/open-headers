@@ -30,10 +30,12 @@ import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useAllGrpcResponseExamples } from '@openheaders/ui/shared/hooks/readers/useGrpcResponseExamples';
 import { useAllWsResponseExamples } from '@openheaders/ui/shared/hooks/readers/useWsResponseExamples';
 import { useAllMqttResponseExamples } from '@openheaders/ui/shared/hooks/readers/useMqttResponseExamples';
+import { useMocks } from '@openheaders/ui/shared/hooks/readers/useMocks';
 import { useAllResponseExamples } from '@openheaders/ui/shared/hooks/readers/useResponseExamples';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { useWorkspaces } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
+import { applyMockUpdate } from '@openheaders/ui/shared/sync/mock-write-client';
 import { applySpecUpdate } from '@openheaders/ui/shared/sync/spec-write-client';
 import {
   COLLECTION_ENTITY_TYPE,
@@ -393,6 +395,9 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // All specs in the editing-scope workspace — feeds the spec-edit tab
   // display-label lookup and the deleted-spec tab cleanup.
   const specs = useSpecs(editingScopeWorkspaceId);
+  // All mocks in the editing-scope workspace — the same two feeds for
+  // the mock-edit tab.
+  const mocks = useMocks(editingScopeWorkspaceId);
   // ── Editor groups (recursive split tree) ──────────────────────
   const groups = useEditorGroups({ perTab });
   // ── Sidebar tree-expansion state (lifted into the per-tab snapshot) ─
@@ -628,6 +633,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     openServerAdmin,
     openEnvironmentEdit,
     openSpecEdit,
+    openMockEdit,
     openWorkspaceVariables,
     openVault,
     openScriptPackages,
@@ -1091,6 +1097,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     liveVariables: liveVarsApi.variables,
     liveWorkflows: liveWorkflowsApi.workflows,
     specs,
+    mocks,
     allTabs,
     updateTab,
     closeTab: rawCloseTab,
@@ -1148,6 +1155,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     mqttResponseExamples,
     graphqlRequests: requestsApi.graphqlRequests,
     specs,
+    mocks,
     workspaces: workspacesApi.workspaces,
     editingScopeWorkspaceId,
     updateTab,
@@ -1184,6 +1192,13 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       } else if (tab.mode === 'spec-edit' && tab.specUid && editingScopeWorkspaceId) {
         void applySpecUpdate(
           tab.specUid,
+          { name: newName },
+          { workspaceId: editingScopeWorkspaceId, surfaceId: 'workbench' },
+        );
+        updateTab(tab.id, { label: newName });
+      } else if (tab.mode === 'mock-edit' && tab.mockUid && editingScopeWorkspaceId) {
+        void applyMockUpdate(
+          tab.mockUid,
           { name: newName },
           { workspaceId: editingScopeWorkspaceId, surfaceId: 'workbench' },
         );
@@ -1626,6 +1641,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
         openEditTab,
         openEnvironmentEdit,
         openSpecEdit,
+        openMockEdit,
         openRequestEditTab,
         openTemplateEditTab,
         openLiveVariableEdit,
@@ -1644,6 +1660,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openEditTab,
       openEnvironmentEdit,
       openSpecEdit,
+      openMockEdit,
       openRequestEditTab,
       openTemplateEditTab,
       openLiveVariableEdit,
@@ -1698,6 +1715,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openTemplateFolderOverview={openTemplateFolderOverview}
           openEnvironmentEdit={openEnvironmentEdit}
           openSpecEdit={openSpecEdit}
+          openMockEdit={openMockEdit}
           openCreateEnvironment={() => {
           void handleCreateEnvironment();
           }}
@@ -1765,6 +1783,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       activeTab,
       openEnvironmentEdit,
       openSpecEdit,
+      openMockEdit,
       handleCreateEnvironment,
       openVault,
       openWorkspaceVariables,
@@ -2016,6 +2035,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
                 activeTab.mode === 'folder-overview' ||
                 activeTab.mode === 'env-edit' ||
                 activeTab.mode === 'spec-edit' ||
+                activeTab.mode === 'mock-edit' ||
                 activeTab.mode === 'request-edit' ||
                 activeTab.mode === 'grpc-edit' ||
                 activeTab.mode === 'websocket-edit' ||

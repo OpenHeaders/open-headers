@@ -233,6 +233,7 @@ export const workbenchChrome = {
   'workbench.shell.breadcrumbs.serverAdmin': '管理',
   'workbench.shell.breadcrumbs.environments': '环境',
   'workbench.shell.breadcrumbs.specs': '规范',
+  'workbench.shell.breadcrumbs.mocks': 'Mock',
   'workbench.shell.breadcrumbs.workspaceVariables': '工作区变量',
   'workbench.shell.breadcrumbs.vault': 'Vault',
   'workbench.shell.breadcrumbs.packageLibrary': '包库',

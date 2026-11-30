@@ -117,6 +117,7 @@ const emptyLookups: TabDisplayLookups = {
   wsResponseExamples: [],
   mqttResponseExamples: [],
   specs: [],
+  mocks: [],
 };
 
 describe('example-draft projections', () => {

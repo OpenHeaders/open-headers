@@ -32,6 +32,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.section.liveVariables': 'LIVE-VARIABLEN',
   'workbench.sidebar.section.packageLibrary': 'PAKETBIBLIOTHEK',
   'workbench.sidebar.section.specs': 'SPEZIFIKATIONEN',
+  'workbench.sidebar.section.mocks': 'MOCKS',
 
   // ── Sidebar: per-view header title ──────────────────────────────────
   'workbench.sidebar.view.httpRules': 'Browser Interceptor',
@@ -44,6 +45,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.header.addRequest': 'Anfrage hinzufügen',
   'workbench.sidebar.header.createNewEnvironment': 'Neue Umgebung erstellen',
   'workbench.sidebar.header.createNewSpec': 'Neue Spezifikation erstellen',
+  'workbench.sidebar.header.createNewMock': 'Neuen Mock erstellen',
   'workbench.sidebar.header.newWorkflow': 'Neuer Workflow',
   'workbench.sidebar.header.newTemplateCollection': 'Neue Vorlagen-Sammlung',
   'workbench.sidebar.header.exportSelected': '{count} ausgewählte exportieren…',
@@ -110,6 +112,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'aus',
   'workbench.sidebar.badge.incomplete': 'unvollständig',
   'workbench.sidebar.badge.needsUpdate': 'Update nötig',
+  'workbench.sidebar.badge.duplicateKey': 'doppelter Schlüssel',
   'workbench.sidebar.badge.scratch': 'Skizze',
   'workbench.sidebar.badge.scripts': 'Scripts',
   'workbench.sidebar.badge.specDrift': 'geändert',
@@ -185,6 +188,10 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Spezifikation konnte nicht erstellt werden',
   'workbench.sidebar.toast.renameSpecFailed': 'Spezifikation konnte nicht umbenannt werden',
   'workbench.sidebar.toast.deleteSpecFailed': 'Spezifikation konnte nicht gelöscht werden',
+  'workbench.sidebar.toast.createMockFailed': 'Mock konnte nicht erstellt werden',
+  'workbench.sidebar.toast.renameMockFailed': 'Mock konnte nicht umbenannt werden',
+  'workbench.sidebar.toast.duplicateMockFailed': 'Mock konnte nicht dupliziert werden',
+  'workbench.sidebar.toast.deleteMockFailed': 'Mock konnte nicht gelöscht werden',
 
   // ── Sidebar: folder drag-and-drop ───────────────────────────────────
 

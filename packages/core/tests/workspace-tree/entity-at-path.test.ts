@@ -34,6 +34,10 @@ describe('classifyTreePath', () => {
     expect(classifyTreePath('environments/staging-e0000001.yaml')).toMatchObject({
       candidate: { kind: 'environment', tree: null },
     });
+    expect(classifyTreePath('mocks/notes-m0000001/mock.yaml')).toEqual({
+      kind: 'manifest',
+      candidate: { kind: 'mock', tree: null, manifestPath: 'mocks/notes-m0000001/mock.yaml' },
+    });
     expect(classifyTreePath('workspace-vars.yaml')).toMatchObject({ candidate: { kind: 'workspace-variables' } });
     expect(classifyTreePath('workspace-vars.secret.yaml')).toMatchObject({ candidate: { kind: 'vault' } });
   });
@@ -102,6 +106,12 @@ describe('entityRefOfManifest', () => {
     expect(
       entityRefOfManifest({ kind: 'rule', tree: 'rules', manifestPath: 'rules/x/rule.yaml' }, 'uid: r2\nname: Block\n'),
     ).toEqual({ kind: 'rule', tree: 'rules', uid: 'r2', name: 'Block' });
+    expect(
+      entityRefOfManifest(
+        { kind: 'mock', tree: null, manifestPath: 'mocks/notes-m0000001/mock.yaml' },
+        'schemaVersion: 5\nuid: m0000001\nname: Notes\nkey: notes\nport: 8141\n',
+      ),
+    ).toEqual({ kind: 'mock', tree: null, uid: 'm0000001', name: 'Notes' });
   });
 
   it('a manifest without a uid or with broken YAML answers null; the one-page kinds need no YAML', () => {

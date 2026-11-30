@@ -239,6 +239,7 @@ export const workbenchChrome = {
   'workbench.shell.breadcrumbs.serverAdmin': '관리',
   'workbench.shell.breadcrumbs.environments': '환경',
   'workbench.shell.breadcrumbs.specs': '사양',
+  'workbench.shell.breadcrumbs.mocks': 'Mock',
   'workbench.shell.breadcrumbs.workspaceVariables': '워크스페이스 변수',
   'workbench.shell.breadcrumbs.vault': 'Vault',
   'workbench.shell.breadcrumbs.packageLibrary': '패키지 라이브러리',

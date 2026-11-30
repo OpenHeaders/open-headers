@@ -44,6 +44,7 @@ const lookups: TabDisplayLookups = {
   wsResponseExamples: [],
   mqttResponseExamples: [],
   specs: [],
+  mocks: [],
 };
 
 const seed = { ruleType: '', dirty: false, label: 'Probe' };

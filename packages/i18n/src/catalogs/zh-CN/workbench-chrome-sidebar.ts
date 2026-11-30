@@ -29,6 +29,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.section.liveVariables': 'LIVE 变量',
   'workbench.sidebar.section.packageLibrary': '包库',
   'workbench.sidebar.section.specs': '规范',
+  'workbench.sidebar.section.mocks': 'Mock',
 
   // ── Sidebar: per-view header title ──────────────────────────────────
   'workbench.sidebar.view.httpRules': '浏览器拦截器',
@@ -41,6 +42,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.header.addRequest': '添加请求',
   'workbench.sidebar.header.createNewEnvironment': '新建环境',
   'workbench.sidebar.header.createNewSpec': '新建规范',
+  'workbench.sidebar.header.createNewMock': '新建 Mock',
   'workbench.sidebar.header.newWorkflow': '新建工作流',
   'workbench.sidebar.header.newTemplateCollection': '新建模板集合',
   'workbench.sidebar.header.exportSelected': '导出所选的 {count} 项…',
@@ -106,6 +108,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': '关',
   'workbench.sidebar.badge.incomplete': '不完整',
   'workbench.sidebar.badge.needsUpdate': '需要更新',
+  'workbench.sidebar.badge.duplicateKey': '键重复',
   'workbench.sidebar.badge.scratch': '暂存',
   'workbench.sidebar.badge.scripts': '脚本',
   'workbench.sidebar.badge.specDrift': '已更改',
@@ -174,6 +177,10 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '创建规范失败',
   'workbench.sidebar.toast.renameSpecFailed': '重命名规范失败',
   'workbench.sidebar.toast.deleteSpecFailed': '删除规范失败',
+  'workbench.sidebar.toast.createMockFailed': '创建 Mock 失败',
+  'workbench.sidebar.toast.renameMockFailed': '重命名 Mock 失败',
+  'workbench.sidebar.toast.duplicateMockFailed': '创建 Mock 副本失败',
+  'workbench.sidebar.toast.deleteMockFailed': '删除 Mock 失败',
 
   // ── Sidebar: folder drag-and-drop ───────────────────────────────────
 
