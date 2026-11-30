@@ -163,6 +163,42 @@ describe('handleLiveAlarm', () => {
     expect(ops).toContain('refresh-failed');
   });
 
+  it('registers a fire under its run id: a person’s stop ends it, nothing is written, and the alarm is armed again', async () => {
+    // The harness resets the modules before each case: the door and the error are read from this case's graph.
+    const { stopWorkflowRun } = await import('@openheaders/oracle/live/workflow-run-stops');
+    const { ManualRunStopped } = await import('@openheaders/oracle/live/manual-refresh');
+    let fired: { runId?: string } = {};
+    H.scheduler.__setLiveRefreshAdapter({
+      refreshWorkflow: (args) =>
+        new Promise<void>((_resolve, reject) => {
+          fired = args;
+          args.stop?.addEventListener('abort', () => reject(new ManualRunStopped()));
+        }),
+    });
+    storeState.workflows = [makeWorkflow()];
+    storeState.variables = [makeVariable()];
+    const name = H.scheduler.buildAlarmName('ws-live', 'wflow001', null);
+    const dispatched = H.scheduler.handleLiveAlarm({ name, scheduledTime: NOW } as chrome.alarms.Alarm);
+    await vi.waitFor(() => expect(fired.runId).toEqual(expect.any(String)));
+    const runId = fired.runId ?? '';
+    alarmsCreateMock.mockClear();
+
+    expect(stopWorkflowRun(runId)).toBe(true);
+    await dispatched;
+
+    expect(recordRefreshErrorMock).not.toHaveBeenCalled();
+    expect(alarmsCreateMock).toHaveBeenCalledWith(name, expect.anything());
+    const entries = recordLogMock.mock.calls.map(
+      (call) => call[0] as { op: string; level: string; context: { errorClass?: string } },
+    );
+    expect(entries.find((entry) => entry.op === 'refresh-failed')).toMatchObject({
+      level: 'info',
+      context: { errorClass: 'FireStopped' },
+    });
+    expect(entries.map((entry) => entry.op)).not.toContain('refresh-succeeded');
+    expect(stopWorkflowRun(runId)).toBe(false);
+  });
+
   it('cancels the alarm when the workflow no longer exists', async () => {
     const refreshSpy = vi.fn();
     H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });

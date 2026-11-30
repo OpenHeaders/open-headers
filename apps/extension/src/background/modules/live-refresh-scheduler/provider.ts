@@ -11,6 +11,7 @@ import {
   electOfflineFallbackRunner,
   isWithinDeferHatchWindow,
 } from '@openheaders/core/live';
+import { generateUid } from '@openheaders/core/utils';
 import { onRequestStoreChange } from '@openheaders/oracle/entity/request-store';
 import {
   deriveExecutionPolicyForWorkflow,
@@ -29,8 +30,10 @@ import {
   onLiveVariableStoreChange,
 } from '@openheaders/oracle/live/live-variable-store';
 import { getLiveWorkflowInWorkspace, onLiveWorkflowStoreChange } from '@openheaders/oracle/live/live-workflow-store';
+import { ManualRunStopped } from '@openheaders/oracle/live/manual-refresh';
 import { canScheduleWorkflow } from '@openheaders/oracle/live/scheduling-gate';
 import { computeWorkflowDependencies } from '@openheaders/oracle/live/workflow-dependency-graph';
+import { registerStoppableRun } from '@openheaders/oracle/live/workflow-run-stops';
 import { recordLog } from '../observability-log';
 import { trackProductTelemetryEvent } from '../product-telemetry';
 import type { RefreshProvider } from '../refresh-scheduler';
@@ -45,6 +48,7 @@ import {
   describeRefreshFailure,
   ExclusiveDeferredError,
   FallbackNotElectedError,
+  FireStoppedError,
   isNetworkOnline,
   LiveSchedulerNotReadyError,
   OfflineError,
@@ -236,12 +240,28 @@ export const provider: RefreshProvider<LiveAlarmPayload, LiveEntry, WorkflowRunC
         `circuit-blocked: workflow ${payload.u} (state=${cacheCircuit?.state}, nextAttemptAt=${cacheCircuit?.nextAttemptAt})`,
       );
     }
-    await refreshAdapter.refreshWorkflow({
-      workspaceId: entry.workspaceId,
-      workflow: entry.workflow,
-      environmentId: entry.environmentId,
-      trigger: 'schedule',
-    });
+    // The fire registers its stop under its id while it goes, so a
+    // person stops it from the page that sees it.
+    const runId = generateUid();
+    const stopping = new AbortController();
+    const unregister = registerStoppableRun(runId, () => stopping.abort());
+    try {
+      await refreshAdapter.refreshWorkflow({
+        workspaceId: entry.workspaceId,
+        workflow: entry.workflow,
+        environmentId: entry.environmentId,
+        trigger: 'schedule',
+        runId,
+        stop: stopping.signal,
+      });
+    } catch (err) {
+      if (err instanceof ManualRunStopped) {
+        throw new FireStoppedError(`fire-stopped: workflow ${payload.u} — a person stopped the run`);
+      }
+      throw err;
+    } finally {
+      unregister();
+    }
   },
   async recordFailure(payload, err, job) {
     // Deliberate no-op skips — sentinels thrown when `provider.refresh`
@@ -261,8 +281,11 @@ export const provider: RefreshProvider<LiveAlarmPayload, LiveEntry, WorkflowRunC
     // banner clears once the elected host's value syncs in or the
     // backend returns), and `BackendEvictedError` (audit X-1, backend
     // rejected this peer; banner clears once a fresh value syncs in
-    // after re-pairing).
+    // after re-pairing). A fire a person stopped (`FireStoppedError`)
+    // ran and wrote nothing: the row stays due, so the re-arm lands at
+    // the alarm floor.
     if (
+      err instanceof FireStoppedError ||
       err instanceof CircuitBlockedError ||
       err instanceof OfflineError ||
       err instanceof DeferredError ||

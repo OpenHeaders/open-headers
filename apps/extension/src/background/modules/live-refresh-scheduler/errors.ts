@@ -134,6 +134,22 @@ export class BackendEvictedError extends Error {
 }
 
 /**
+ * Sentinel thrown when a person stopped a fire's run from the page that
+ * saw it (the workflow runs plan, Decisions log, S57). Not a failure —
+ * the run wrote nothing: `recordFailure` returns the row untouched, the
+ * circuit and the counts as they were, and the core's post-fire re-arm
+ * tries again at the alarm floor. `onFailed` logs it at info. A class
+ * (not a string match) so the narrowing in those branches stays
+ * exhaustive.
+ */
+export class FireStoppedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FireStopped';
+  }
+}
+
+/**
  * Thrown when an attempt is refused because the platform reports
  * `navigator.onLine === false`. Not a circuit failure — the provider
  * is (probably) fine; the client has no way to reach it. Treating
@@ -235,6 +251,13 @@ export function describeRefreshFailure(err: Error, workflowUid: string): Refresh
       level: 'info',
       errorClass: 'CircuitBlocked',
       message: `Circuit open for workflow ${workflowUid} — refresh declined`,
+    };
+  }
+  if (err instanceof FireStoppedError) {
+    return {
+      level: 'info',
+      errorClass: 'FireStopped',
+      message: `A person stopped the run of workflow ${workflowUid} — nothing was written`,
     };
   }
   if (err instanceof LiveSchedulerNotReadyError) {

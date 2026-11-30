@@ -24,12 +24,12 @@ export interface LiveRefreshAdapter {
    * `putWorkflowRunCache` either way; success closes the circuit.
    *
    * `runId` is the caller's id for a run it started — the run's step
-   * events are tagged with it. Absent on a scheduled run.
+   * events are tagged with it, and its stop is registered under it.
    *
    * `trigger` is what started the run — its first step event says so.
    *
-   * `stop` aborts when a person stops a run they started. A run it ends
-   * writes nothing and throws `ManualRunStopped`.
+   * `stop` aborts when a person stops the run — their own, or a fire's.
+   * A run it ends writes nothing and throws `ManualRunStopped`.
    */
   refreshWorkflow(args: {
     workspaceId: string;
