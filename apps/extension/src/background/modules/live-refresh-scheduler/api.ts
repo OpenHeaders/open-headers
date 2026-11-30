@@ -220,12 +220,16 @@ export async function kickActiveContextRefresh(
  * message to the user instead of the `scheduler-not-ready` fallback.
  *
  * `runId` is the caller's id for this run — its step events carry it.
+ *
+ * `stop` aborts when the person stops the run: it then ends with
+ * `ManualRunStopped`, having written nothing.
  */
 export async function refreshLiveWorkflowByUser(
   workspaceId: string,
   workflowUid: string,
   environmentId: string | null,
   runId?: string,
+  stop?: AbortSignal,
 ): Promise<void> {
   return refreshWorkflowByUser(
     { workspaceId, workflowUid, environmentId, ...(runId !== undefined ? { runId } : {}) },
@@ -235,7 +239,7 @@ export async function refreshLiveWorkflowByUser(
         if (!refreshAdapter) {
           throw new LiveSchedulerNotReadyError(`scheduler-not-ready: no refresh adapter for workflow ${workflowUid}`);
         }
-        await refreshAdapter.refreshWorkflow(args);
+        await refreshAdapter.refreshWorkflow(stop !== undefined ? { ...args, stop } : args);
       },
     },
   );

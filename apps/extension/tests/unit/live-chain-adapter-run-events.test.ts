@@ -56,6 +56,7 @@ vi.mock('@/background/modules/observability-log', () => ({
 }));
 
 const REFUSED = 'Connection refused by 127.0.0.1.';
+const STOPPED = 'Request stopped before a response arrived.';
 const TOKEN_BODY = '{"access_token":"tok-abc","expires_in":3600}';
 
 function makeRequest(uid: string): Request {
@@ -221,6 +222,49 @@ describe('the step events of a run in the worker', () => {
 
     expect(frames[0].fact).toMatchObject({ type: 'begin', trigger: 'schedule' });
     expect(frames.slice(1).filter((frame) => 'trigger' in frame.fact)).toEqual([]);
+  });
+
+  it('a run the person stopped — the call on the wire is cut, the run says stopped, nothing is written', async () => {
+    // The cache store's stub is one for the suite: what the cases before this one wrote is cleared first.
+    const cache = await import('@openheaders/oracle/live/live-cache-store');
+    vi.mocked(cache.putWorkflowRunCache).mockClear();
+    vi.mocked(cache.recordRefreshError).mockClear();
+    vi.mocked(cache.recordManualBypassFailureForRun).mockClear();
+    const stopping = new AbortController();
+    executeForLiveChainMock.mockImplementation((request: Request, options: { signal?: AbortSignal }) => {
+      if (request.uid !== 'reqprofl') return Promise.resolve(answer(TOKEN_BODY));
+      // The call is on the wire when the stop comes; the executor answers the cut as it names it.
+      return new Promise((resolve) => {
+        options.signal?.addEventListener('abort', () => resolve(answer('', STOPPED)));
+        stopping.abort();
+      });
+    });
+
+    await expect(
+      adapterModule.liveChainAdapter.refreshWorkflow({
+        workspaceId: 'ws-run-pins',
+        workflow: makeWorkflow([loginStep, profileStep]),
+        environmentId: null,
+        runId: 'run-stopped',
+        trigger: 'manual',
+        stop: stopping.signal,
+      }),
+    ).rejects.toMatchObject({ name: 'ManualRunStopped' });
+
+    expect(executeForLiveChainMock.mock.calls[1][1].signal).toBe(stopping.signal);
+    expect(frames.map((frame) => frame.fact.type)).toEqual([
+      'begin',
+      'step-start',
+      'step-settle',
+      'step-start',
+      'step-settle',
+      'end',
+    ]);
+    expect(frames[4].fact).toMatchObject({ stepId: 'profile', settlement: { state: 'stopped' } });
+    expect(frames[5].fact).toMatchObject({ type: 'end', ok: false, stopped: true });
+    expect(cache.putWorkflowRunCache).not.toHaveBeenCalled();
+    expect(cache.recordRefreshError).not.toHaveBeenCalled();
+    expect(cache.recordManualBypassFailureForRun).not.toHaveBeenCalled();
   });
 
   it('a refused run — each step this build does not know cannot run, nothing is sent', async () => {

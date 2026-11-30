@@ -272,6 +272,17 @@ export interface LiveRpc {
   };
 
   /**
+   * End one call of a run that lives in the calling page, by its `callId`
+   * — the person stopped the run. A call that waits on the rate limit is
+   * never sent; one on the wire is cut. `success: false` when no call by
+   * that id is going.
+   */
+  stopLiveWorkflowStep: {
+    req: { callId: string };
+    res: { success: boolean };
+  };
+
+  /**
    * The one commit of a run that lived in the calling page: the cache
    * write, the live variables it publishes, the circuit and the health,
    * as a run of this host's own commits. Answers as

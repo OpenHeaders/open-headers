@@ -14,6 +14,9 @@
  *     directly — a broadcast never reaches the page that sent it.
  *   - `getLiveWorkflowRunProduct` answers from this page for a run it
  *     ran, from the worker for any other.
+ *   - `stopLiveWorkflowRun` stops a run this page holds — the call in
+ *     flight is ended in the worker by its id — and goes to the worker
+ *     for any other.
  *
  * The scopes a run resolves from are the workbench shell's
  * (`workflow-run-scope.ts`), read as the run begins — no editor is
@@ -32,6 +35,7 @@ import type {
 } from '@openheaders/core/bridge';
 import {
   type ChainRunOutcome,
+  type ChainRunStopped,
   type FetchAdapter,
   isListenStep,
   isSessionStep,
@@ -52,6 +56,7 @@ import {
   openWorkflowRunFeed,
   setWorkflowRunEventSink,
 } from '@openheaders/oracle/live/workflow-run-feed';
+import { registerStoppableRun, stopWorkflowRun } from '@openheaders/oracle/live/workflow-run-stops';
 import type { WorkflowRunScope } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
 import type { ExecutionPlaceReason } from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
 
@@ -70,7 +75,8 @@ interface PagePress {
   workflowUid: string;
   /** `null` = "No environment". */
   environmentId: string | null;
-  runId?: string;
+  /** The caller's id, or one minted for the press: the run's facts carry it, and its stop names it. */
+  runId: string;
 }
 
 /**
@@ -173,6 +179,11 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
           send?.onLeave();
           void base.call('ackLiveWorkflowStepLeave', { callId });
         });
+        // The person stopped the run: the worker ends this call — unsent where it waits, cut where it is on the wire.
+        const endCall = (): void => {
+          void base.call('stopLiveWorkflowStep', { callId });
+        };
+        send?.signal?.addEventListener('abort', endCall, { once: true });
         try {
           const answer = await base.call('callLiveWorkflowStep', {
             callId,
@@ -184,15 +195,31 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
           if (answer.snapshot !== undefined) throw new StepExecutionError(answer.error, answer.snapshot);
           throw new Error(answer.error);
         } finally {
+          send?.signal?.removeEventListener('abort', endCall);
           unsubscribe();
         }
       },
     };
   }
 
+  /** A press's run, registered under its id for as long as it goes, so the person can stop it. */
+  async function runStoppable(
+    scope: WorkflowRunScope,
+    press: PagePress,
+  ): Promise<BridgeRpcResponse<'refreshLiveWorkflowNow'>> {
+    const stopping = new AbortController();
+    const unregister = registerStoppableRun(press.runId, () => stopping.abort());
+    try {
+      return await runInPage(scope, press, stopping.signal);
+    } finally {
+      unregister();
+    }
+  }
+
   async function runInPage(
     scope: WorkflowRunScope,
     press: PagePress,
+    stop: AbortSignal,
   ): Promise<BridgeRpcResponse<'refreshLiveWorkflowNow'>> {
     const { workspaceId } = scope;
     const { workflowUid, environmentId, runId } = press;
@@ -235,7 +262,7 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
       },
     };
 
-    let outcome: ChainRunOutcome;
+    let outcome: ChainRunOutcome | ChainRunStopped;
     try {
       outcome = await runChain({
         workflow: checked.workflow,
@@ -244,10 +271,13 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
         onEvent,
         resolveTemplate,
         sessions,
+        stop,
       });
     } finally {
       for (const session of mine) openSessions.delete(session);
     }
+    // A run the person stopped neither passed nor failed: nothing of it is committed.
+    if ('stopped' in outcome) return { success: false, stopped: true };
     return commit(outcomeWire(outcome));
   }
 
@@ -268,12 +298,16 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
         const payload = args[0] as BridgeRpcRequest<'refreshLiveWorkflowNow'>;
         const scope = scopeOfPagePress(payload);
         if (scope !== null) {
-          return runInPage(scope, {
+          return runStoppable(scope, {
             workflowUid: payload.workflowUid,
             environmentId: payload.environmentId ?? null,
-            ...(payload.runId !== undefined ? { runId: payload.runId } : {}),
+            runId: payload.runId ?? generateUid(),
           }) as Promise<BridgeRpcResponse<K>>;
         }
+      }
+      if (type === 'stopLiveWorkflowRun') {
+        const payload = args[0] as BridgeRpcRequest<'stopLiveWorkflowRun'>;
+        if (stopWorkflowRun(payload.runId)) return Promise.resolve({ success: true }) as Promise<BridgeRpcResponse<K>>;
       }
       if (type === 'getLiveWorkflowRunProduct') {
         const payload = args[0] as BridgeRpcRequest<'getLiveWorkflowRunProduct'>;

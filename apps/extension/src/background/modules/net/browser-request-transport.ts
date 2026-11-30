@@ -44,7 +44,7 @@ import { withHostAccess } from '@/shared/fetch/with-host-access';
 
 /** Singleton — the chain executor reuses one instance per host. */
 export const browserRequestTransport: RequestTransport = {
-  async send(request: TransportRequest): Promise<TransportResponse> {
+  async send(request: TransportRequest, signal?: AbortSignal): Promise<TransportResponse> {
     // Offline gate — produce a clean message before the opaque
     // `Failed to fetch` the browser would otherwise return.
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -78,8 +78,10 @@ export const browserRequestTransport: RequestTransport = {
 
     // Per-attempt timeout — one deadline spans the whole round-trip
     // (connect + response + body read); the abort also cancels a body
-    // stream stalled mid-read, which a fetch-only signal would miss.
-    const deadline = startDeadline(request.timeoutMs);
+    // stream stalled mid-read, which a fetch-only signal would miss. A
+    // signal from outside — a workflow run a person stopped — merges
+    // onto the same abort.
+    const deadline = startDeadline(request.timeoutMs, signal);
     if (deadline) init.signal = deadline.signal;
 
     try {
@@ -151,19 +153,34 @@ function issuedNonceOf(response: Response): string | undefined {
   return value ? value : undefined;
 }
 
-/** Arm an abort deadline for the round-trip; `null` when no timeout is set. */
-function startDeadline(timeoutMs: number | undefined) {
-  if (timeoutMs === undefined) return null;
+/**
+ * Arm an abort deadline for the round-trip; `null` when neither trigger
+ * exists. `expired()` names only the timeout, which is how the caller
+ * tells it from a stop.
+ */
+function startDeadline(timeoutMs: number | undefined, outsideSignal?: AbortSignal) {
+  if (timeoutMs === undefined && outsideSignal === undefined) return null;
   const controller = new AbortController();
   let expired = false;
-  const timer = setTimeout(() => {
-    expired = true;
-    controller.abort();
-  }, timeoutMs);
+  const timer =
+    timeoutMs === undefined
+      ? null
+      : setTimeout(() => {
+          expired = true;
+          controller.abort();
+        }, timeoutMs);
+  const onOutsideAbort = () => controller.abort();
+  if (outsideSignal !== undefined) {
+    if (outsideSignal.aborted) controller.abort();
+    else outsideSignal.addEventListener('abort', onOutsideAbort);
+  }
   return {
     signal: controller.signal,
     expired: () => expired,
-    clear: () => clearTimeout(timer),
+    clear: () => {
+      if (timer !== null) clearTimeout(timer);
+      outsideSignal?.removeEventListener('abort', onOutsideAbort);
+    },
   };
 }
 

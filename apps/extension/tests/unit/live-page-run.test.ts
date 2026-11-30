@@ -91,6 +91,7 @@ vi.mock('@/background/modules/observability-log', () => ({
 
 const WS = 'ws-devices';
 const REFUSED = 'Connection refused by 127.0.0.1.';
+const STOPPED = 'Request stopped before a response arrived.';
 const REBOOT_BODY = '{"commandId":"cmd-7"}';
 
 function makeRequest(uid: string): Request {
@@ -280,6 +281,51 @@ describe('a call step of a run that lives in the page', () => {
 
   it('answers false to a leave nobody waits on', () => {
     expect(pageRun.ackPageRunStepLeave('call-gone')).toBe(false);
+  });
+
+  it('is never sent when the page ends it while the rate limit holds it, and the call ahead goes on', async () => {
+    executeForLiveChainMock.mockResolvedValue(answer(REBOOT_BODY));
+
+    const first = pageRun.callPageRunStep(callOf('call-1'));
+    await settleTick();
+    const second = pageRun.callPageRunStep(callOf('call-2'));
+    await settleTick();
+    expect(state.signals.at(-1)).toEqual({ callId: 'call-2', signal: 'held' });
+
+    expect(pageRun.stopPageRunStep('call-2')).toBe(true);
+    expect(await second).toEqual({ success: false, error: 'Stopped before it was sent.' });
+    expect(pageRun.stopPageRunStep('call-2')).toBe(false);
+
+    pageRun.ackPageRunStepLeave('call-1');
+    expect((await first).success).toBe(true);
+    expect(executeForLiveChainMock).toHaveBeenCalledTimes(1);
+    expect(state.signals.filter((signal) => signal.callId === 'call-2')).toEqual([
+      { callId: 'call-2', signal: 'held' },
+    ]);
+  });
+
+  it('is cut on the wire when the page ends it there, by the signal the executor was handed', async () => {
+    executeForLiveChainMock.mockImplementation(
+      (_request: Request, options: { signal: AbortSignal }) =>
+        new Promise((resolve) => {
+          options.signal.addEventListener('abort', () => resolve(answer('', STOPPED)));
+        }),
+    );
+
+    const calling = pageRun.callPageRunStep(callOf('call-1'));
+    await settleTick();
+    pageRun.ackPageRunStepLeave('call-1');
+    await settleTick();
+    expect(executeForLiveChainMock).toHaveBeenCalledTimes(1);
+
+    expect(pageRun.stopPageRunStep('call-1')).toBe(true);
+
+    expect(await calling).toMatchObject({ success: false, error: STOPPED, snapshot: { status: 0, error: STOPPED } });
+    expect(pageRun.stopPageRunStep('call-1')).toBe(false);
+  });
+
+  it('answers false to a stop for a call that is not going', () => {
+    expect(pageRun.stopPageRunStep('call-gone')).toBe(false);
   });
 });
 

@@ -27,6 +27,9 @@ export interface LiveRefreshAdapter {
    * events are tagged with it. Absent on a scheduled run.
    *
    * `trigger` is what started the run — its first step event says so.
+   *
+   * `stop` aborts when a person stops a run they started. A run it ends
+   * writes nothing and throws `ManualRunStopped`.
    */
   refreshWorkflow(args: {
     workspaceId: string;
@@ -35,6 +38,7 @@ export interface LiveRefreshAdapter {
     bypass?: boolean;
     runId?: string;
     trigger?: RunTrigger;
+    stop?: AbortSignal;
   }): Promise<void>;
 }
 

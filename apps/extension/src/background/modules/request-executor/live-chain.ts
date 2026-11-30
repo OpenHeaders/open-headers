@@ -73,6 +73,8 @@ export interface LiveChainExecuteOptions {
    * fail the step. Default / Firefox: scriptless, today's behavior.
    */
   runScripts?: boolean;
+  /** Aborts the send from outside — a step of a run a person stopped. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -122,6 +124,7 @@ export async function executeForLiveChain(
     environmentId: options.environmentId,
     stepCaptures: options.stepCaptures,
     timeoutMs: options.timeoutMs,
+    ...(options.signal !== undefined ? { signal: options.signal } : {}),
     transport: browserRequestTransport,
     scriptRunner: buildChainScriptRunner(options),
     refreshOAuth: (auth) =>

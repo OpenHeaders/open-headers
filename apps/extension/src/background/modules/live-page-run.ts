@@ -11,6 +11,9 @@
  * about to leave, and waits for the page to note the leave before it
  * goes to the wire: what the page opens at the leave — an `expect`'s
  * window — is then open before anything can answer the call.
+ *
+ * The page ends a call by its id when the person stops the run: one that
+ * waits on the rate limit is never sent, one on the wire is cut.
  */
 
 import type { BridgeRpcRequest, BridgeRpcResponse } from '@openheaders/core/bridge';
@@ -51,6 +54,17 @@ export function ackPageRunStepLeave(callId: string): boolean {
   return true;
 }
 
+/** The calls that are going, each with the hook that ends it, by call id. */
+const goingCalls = new Map<string, () => void>();
+
+/** End a call of a run the person stopped. `false` when no call by that id is going. */
+export function stopPageRunStep(callId: string): boolean {
+  const end = goingCalls.get(callId);
+  if (end === undefined) return false;
+  end();
+  return true;
+}
+
 export async function callPageRunStep(
   req: BridgeRpcRequest<'callLiveWorkflowStep'>,
 ): Promise<BridgeRpcResponse<'callLiveWorkflowStep'>> {
@@ -64,6 +78,8 @@ export async function callPageRunStep(
   );
   let leaving: Promise<void> = Promise.resolve();
   const adapter = buildFetchAdapter(workspaceId, workflowUid, environmentId, () => leaving);
+  const stopping = new AbortController();
+  goingCalls.set(callId, () => stopping.abort());
   try {
     const response = await adapter.executeStep(
       step.output,
@@ -74,6 +90,7 @@ export async function callPageRunStep(
         onLeave: () => {
           leaving = leaveNoted(callId);
         },
+        signal: stopping.signal,
       },
     );
     return { success: true, response };
@@ -83,6 +100,8 @@ export async function callPageRunStep(
       error: err instanceof Error ? err.message : String(err),
       ...(err instanceof StepExecutionError ? { snapshot: err.snapshot } : {}),
     };
+  } finally {
+    goingCalls.delete(callId);
   }
 }
 

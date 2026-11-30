@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import { generateDpopKey, type OAuth2DpopProofMaterial } from '@openheaders/core/oauth';
 import { __resetDpopNoncesForTests } from '@openheaders/oracle/live/request-exec/dpop-nonces';
-import type { TransportRequest } from '@openheaders/oracle/live/request-exec/transport';
+import { TransportError, type TransportRequest } from '@openheaders/oracle/live/request-exec/transport';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { browserRequestTransport } from '@/background/modules/net/browser-request-transport';
 
@@ -117,6 +117,48 @@ describe('browserRequestTransport — per-attempt timeout', () => {
   it('a response inside the deadline resolves normally', async () => {
     fetchMock.mockResolvedValue(new Response('ok'));
     const res = await browserRequestTransport.send(makeRequest({ timeoutMs: 5_000 }));
+    expect(res.status).toBe(200);
+    expect(res.body).toBe('ok');
+  });
+});
+
+describe('browserRequestTransport — a stop from outside', () => {
+  it('cuts a hung fetch, and does not call it a timeout', async () => {
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        }),
+    );
+    const stopping = new AbortController();
+
+    const sending = browserRequestTransport.send(makeRequest({ timeoutMs: 5_000 }), stopping.signal);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    stopping.abort();
+
+    await expect(sending).rejects.toBeInstanceOf(TransportError);
+    await expect(sending).rejects.not.toThrow('timed out');
+  });
+
+  it('cuts a send that has no timeout of its own', async () => {
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        }),
+    );
+    const stopping = new AbortController();
+
+    const sending = browserRequestTransport.send(makeRequest(), stopping.signal);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    stopping.abort();
+
+    await expect(sending).rejects.toBeInstanceOf(TransportError);
+  });
+
+  it('a send nobody stops answers as it does with no signal', async () => {
+    fetchMock.mockResolvedValue(new Response('ok'));
+    const res = await browserRequestTransport.send(makeRequest(), new AbortController().signal);
     expect(res.status).toBe(200);
     expect(res.body).toBe('ok');
   });

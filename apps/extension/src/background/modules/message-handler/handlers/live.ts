@@ -8,6 +8,7 @@ import type {
   RefreshPolicy,
   WorkflowStep,
 } from '@openheaders/core/types';
+import { generateUid } from '@openheaders/core/utils';
 import {
   clearWorkflowRunCache,
   getWorkflowRunCache,
@@ -28,9 +29,11 @@ import {
   getLiveWorkflows,
   updateLiveWorkflow,
 } from '@openheaders/oracle/live/live-workflow-store';
+import { ManualRunStopped } from '@openheaders/oracle/live/manual-refresh';
 import { getWorkflowRunProduct } from '@openheaders/oracle/live/workflow-run-feed';
+import { registerStoppableRun, stopWorkflowRun } from '@openheaders/oracle/live/workflow-run-stops';
 import type { SendResponse } from '@/types/browser';
-import { ackPageRunStepLeave, callPageRunStep, settlePageRun } from '../../live-page-run';
+import { ackPageRunStepLeave, callPageRunStep, settlePageRun, stopPageRunStep } from '../../live-page-run';
 import {
   beginLiveWorkflowRunByUser,
   refreshLiveWorkflowByUser,
@@ -55,6 +58,11 @@ async function answerWithRunRow(
     await run();
     respond({ success: true, run: await getWorkflowRunCache(workflowUid, environmentId, workspaceId) });
   } catch (err) {
+    // A stopped run wrote nothing and failed at nothing: there is no row and no error to answer with.
+    if (err instanceof ManualRunStopped) {
+      respond({ success: false, stopped: true });
+      return;
+    }
     const row = await getWorkflowRunCache(workflowUid, environmentId, workspaceId);
     const thrownMessage = err instanceof Error ? err.message : String(err);
     respond({ success: false, error: row?.lastErrorMessage ?? thrownMessage });
@@ -252,9 +260,18 @@ export const liveHandlers: HandlerMap = {
     // workspaceId; system surfaces fall back to runtime-Active.
     const wsId = req.workspaceId ?? getActiveWorkspaceId();
     const envId = req.environmentId ?? null;
+    // The run's id is the caller's, or minted here: its facts carry it, and its stop names it.
+    const runId = req.runId ?? generateUid();
+    const stopping = new AbortController();
+    const unregister = registerStoppableRun(runId, () => stopping.abort());
     void answerWithRunRow(respond, wsId, req.workflowUid, envId, () =>
-      refreshLiveWorkflowByUser(wsId, req.workflowUid, envId, req.runId),
-    );
+      refreshLiveWorkflowByUser(wsId, req.workflowUid, envId, runId, stopping.signal),
+    ).finally(unregister);
+    return true;
+  },
+
+  stopLiveWorkflowRun: ({ message, respond }) => {
+    respond({ success: stopWorkflowRun((message as BridgeRpcRequest<'stopLiveWorkflowRun'>).runId) });
     return true;
   },
 
@@ -273,6 +290,11 @@ export const liveHandlers: HandlerMap = {
 
   ackLiveWorkflowStepLeave: ({ message, respond }) => {
     respond({ success: ackPageRunStepLeave((message as BridgeRpcRequest<'ackLiveWorkflowStepLeave'>).callId) });
+    return true;
+  },
+
+  stopLiveWorkflowStep: ({ message, respond }) => {
+    respond({ success: stopPageRunStep((message as BridgeRpcRequest<'stopLiveWorkflowStep'>).callId) });
     return true;
   },
 

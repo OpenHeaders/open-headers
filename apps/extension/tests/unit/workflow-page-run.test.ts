@@ -201,6 +201,7 @@ function fakeWorker(script: WorkerScript = {}) {
   const acks = new Map<string, () => void>();
   const calls: BridgeRpcRequest<'callLiveWorkflowStep'>[] = [];
   const commits: BridgeRpcRequest<'commitLiveWorkflowRun'>[] = [];
+  const endedCalls: string[] = [];
   const signal = (frame: LiveWorkflowStepSignalWire): void => {
     log.push(`signal ${frame.signal}`);
     for (const handler of signalHandlers) handler(frame);
@@ -250,6 +251,18 @@ function fakeWorker(script: WorkerScript = {}) {
     getLiveWorkflowRunProduct: async (): Promise<BridgeRpcResponse<'getLiveWorkflowRunProduct'>> => ({
       product: null,
     }),
+    // The worker holds no run of the page's: its own door answers that it stopped nothing.
+    stopLiveWorkflowRun: async (): Promise<BridgeRpcResponse<'stopLiveWorkflowRun'>> => {
+      log.push('worker asked to stop');
+      return { success: false };
+    },
+    stopLiveWorkflowStep: async (
+      payload: BridgeRpcRequest<'stopLiveWorkflowStep'>,
+    ): Promise<BridgeRpcResponse<'stopLiveWorkflowStep'>> => {
+      log.push('end call');
+      endedCalls.push(payload.callId);
+      return { success: true };
+    },
   };
 
   const bridge: HostBridge = {
@@ -266,7 +279,7 @@ function fakeWorker(script: WorkerScript = {}) {
     }) as HostBridge['subscribe'],
     presence: (() => () => {}) as HostBridge['presence'],
   };
-  return { bridge, calls, commits };
+  return { bridge, calls, commits, endedCalls };
 }
 
 /** A workbench page of the extension with nothing beside it: no desktop app, no server. */
@@ -470,6 +483,61 @@ describe('a run that holds a session, in the page', () => {
     expect(log).toContain('session ended');
     release();
     await pressing;
+  });
+});
+
+describe('a run the person stops, in the page', () => {
+  it('ends the call in flight in the worker by its id, ends the session, answers stopped and commits nothing', async () => {
+    let release: () => void = () => {};
+    const worker = fakeWorker({ holdInFlight: new Promise<void>((resolve) => (release = resolve)) });
+    const page = pageOver(worker, fakeSessions().host, makeScope());
+    const pressing = page.press('wfdevice');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(await page.bridge.call('stopLiveWorkflowRun', { runId: 'run-1' })).toEqual({ success: true });
+
+    expect(await pressing).toEqual({ success: false, stopped: true });
+    expect(worker.endedCalls).toEqual([worker.calls[0].callId]);
+    expect(worker.commits).toEqual([]);
+    expect(log).toContain('session ended');
+    expect(log).not.toContain('worker asked to stop');
+    const facts = page.frames.map((frame) => frame.fact);
+    expect(facts.find((fact) => fact.type === 'step-settle' && fact.stepId === 'reboot')).toMatchObject({
+      settlement: { state: 'stopped' },
+    });
+    expect(facts.find((fact) => fact.type === 'step-settle' && fact.stepId === 'status')).toMatchObject({
+      settlement: { state: 'not-run' },
+    });
+    expect(facts.at(-1)).toMatchObject({ type: 'end', ok: false, stopped: true });
+
+    // The run ended: its id stops nothing here any more, so the worker is asked.
+    expect(await page.bridge.call('stopLiveWorkflowRun', { runId: 'run-1' })).toEqual({ success: false });
+    expect(log.at(-1)).toBe('worker asked to stop');
+    release();
+  });
+
+  it('leaves the stop of a run it does not hold to the worker', async () => {
+    const page = pageOver(fakeWorker(), fakeSessions().host, makeScope());
+
+    expect(await page.bridge.call('stopLiveWorkflowRun', { runId: 'run-of-the-worker' })).toEqual({ success: false });
+    expect(log).toEqual(['worker asked to stop']);
+  });
+
+  it('a press that names no run is stopped by the id its first fact carries', async () => {
+    let release: () => void = () => {};
+    const worker = fakeWorker({ holdInFlight: new Promise<void>((resolve) => (release = resolve)) });
+    const page = pageOver(worker, fakeSessions().host, makeScope());
+    const pressing = page.bridge.call('refreshLiveWorkflowNow', {
+      workflowUid: 'wfdevice',
+      environmentId: null,
+      workspaceId: WS,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(await page.bridge.call('stopLiveWorkflowRun', { runId: page.frames[0].runId })).toEqual({ success: true });
+
+    expect(await pressing).toEqual({ success: false, stopped: true });
+    release();
   });
 });
 

@@ -44,13 +44,13 @@
 import type { LiveWorkflowRunOutcomeWire } from '@openheaders/core/bridge';
 import {
   type ChainRunFailure,
-  type ChainRunOutcome,
   type ChainRunSuccess,
   classifyRefreshHealth,
   deriveExpiresAt,
   type FetchAdapter,
   isKnownStep,
   isRunnableWorkflow,
+  type RunChainArgs,
   type RunRefusal,
   refusedRunEvents,
   runChain,
@@ -68,6 +68,7 @@ import {
   recordRefreshError,
 } from '@openheaders/oracle/live/live-cache-store';
 import { publishLiveVariablesProducedByRun } from '@openheaders/oracle/live/live-variable-store';
+import { ManualRunStopped } from '@openheaders/oracle/live/manual-refresh';
 import { createChainTemplateResolver } from '@openheaders/oracle/live/request-exec/chain-template-resolver';
 import { openWorkflowRunFeed } from '@openheaders/oracle/live/workflow-run-feed';
 import { logger } from '@utils/logger';
@@ -119,6 +120,9 @@ export function buildFetchAdapter(
       // avoids paying a resolution round-trip just to pick a slot.
       // Origins that can't be parsed fall through to direct execution
       // via `withRefreshRateLimit`'s safeOrigin.
+      // A run a person can stop: its signal takes a waiting call out of
+      // the rate limit's queue, and cuts one on the wire.
+      const stop = send?.signal !== undefined ? { signal: send.signal } : {};
       const execute = () =>
         executeForLiveChain(request, {
           workspaceId,
@@ -128,11 +132,12 @@ export function buildFetchAdapter(
           stepCaptures,
           timeoutMs: step.timeoutMs,
           runScripts: step.runScripts === true,
+          ...stop,
         });
       const snapshot = await withRefreshRateLimit(
         request.url,
         beforeWire === undefined ? execute : () => beforeWire().then(execute),
-        { uncounted: true, onHeld: send?.onHeld, onLeave: send?.onLeave },
+        { uncounted: true, onHeld: send?.onHeld, onLeave: send?.onLeave, ...stop },
       );
 
       if (snapshot.error != null) {
@@ -175,7 +180,7 @@ export function buildFetchAdapter(
  *      so Phase G's aggregation + Status pill have structured input.
  */
 export const liveChainAdapter: LiveRefreshAdapter = {
-  async refreshWorkflow({ workspaceId, workflow, environmentId, bypass = false, runId, trigger }) {
+  async refreshWorkflow({ workspaceId, workflow, environmentId, bypass = false, runId, trigger, stop }) {
     // The run's step events — a fact per event on the broadcast, each
     // step's product held for the page that asks (the workflow runs
     // plan, The Run view). Scheduled and manual runs alike.
@@ -195,13 +200,20 @@ export const liveChainAdapter: LiveRefreshAdapter = {
     // dispatch's workspaceId rather than the runtime-Active mirror. A
     // per-tab MWPT workspace's chain therefore fires correctly even
     // when a different workspace is runtime-Active in DNR.
-    const outcome: ChainRunOutcome = await runChain({
+    const chain: RunChainArgs = {
       workflow,
       adapter: buildFetchAdapter(workspaceId, workflow.uid, environmentId),
       context: { workflowUid: workflow.uid, workspaceId, environmentId },
       onEvent,
       resolveTemplate: createChainTemplateResolver(),
-    });
+    };
+    const outcome = stop === undefined ? await runChain(chain) : await runChain({ ...chain, stop });
+    // A run the person stopped commits nothing: no capture, no error, the circuit and the health as they were.
+    if ('stopped' in outcome) {
+      const where = outcome.stoppedStepId === null ? 'between two steps' : `at step ${outcome.stoppedStepId}`;
+      logger.info('LiveChainAdapter', `Workflow ${workflow.uid} was stopped ${where}`);
+      throw new ManualRunStopped();
+    }
 
     if (outcome.ok) return commitSuccess(workspaceId, workflow, environmentId, passedRunOf(outcome));
     await commitFailure(workspaceId, workflow, environmentId, outcome, bypass);
