@@ -486,6 +486,81 @@ describe('Stop, Clear, Update and Start again', () => {
     expect(runner.list()).toEqual([]);
   });
 
+  it('Refresh swaps the values alone, whole: the routes, the store and the log stay', async () => {
+    const runner = runnerOf();
+    const answer = makeAnswer({ body: '{{greeting}} {{name}}' });
+    const mock = makeMock({ routes: [makeListRoute(), makeRoute({ answers: [answer] })] });
+    runner.start(hand(mock, { greeting: 'hello', name: 'John Doe' }));
+    await call(runner, 'POST /notes', {}, '{"title":"kept"}');
+
+    expect(runner.refresh(WORKSPACE, MOCK, { greeting: 'good day' })).toBe(true);
+
+    expect((await call(runner, 'GET /tasks/1')).body).toBe('good day {{name}}');
+    expect(runner.state(WORKSPACE, MOCK)?.[0].rows).toHaveLength(2);
+    expect(runner.calls(WORKSPACE, MOCK)).toHaveLength(2);
+    expect(runner.refresh('workspace-2', MOCK, {})).toBe(false);
+  });
+
+  it('Compare says of the mock and of the values only whether each is the same', () => {
+    const runner = runnerOf();
+    const mock = makeMock();
+    runner.start(hand(mock, { host: 'openheaders.io', 'vault.key': 's3cret' }));
+
+    expect(runner.compare(hand(makeMock(), { 'vault.key': 's3cret', host: 'openheaders.io' }))).toEqual({
+      mock: 'same',
+      values: 'same',
+    });
+    expect(runner.compare(hand(mock, { host: 'openheaders.io', 'vault.key': 'other' }))).toEqual({
+      mock: 'same',
+      values: 'different',
+    });
+    expect(runner.compare(hand(mock, { host: 'openheaders.io' }))?.values).toBe('different');
+    expect(runner.compare(hand(mock, { host: 'openheaders.io', 'vault.key': 's3cret', extra: '' }))).toEqual({
+      mock: 'same',
+      values: 'different',
+    });
+    expect(
+      runner.compare(hand(makeMock({ name: 'Notes v2' }), { host: 'openheaders.io', 'vault.key': 's3cret' })),
+    ).toEqual({ mock: 'different', values: 'same' });
+    expect(runner.compare({ ...hand(), workspaceId: 'workspace-2' })).toBeNull();
+  });
+
+  it('reads the calls after a number, from the log its start opened', async () => {
+    let at = 1_700_000_000_000;
+    const runner = createMockRunner({ policy: localPolicy, now: () => at, dynamic });
+    expect(runner.logStartedAt(WORKSPACE, MOCK)).toBeNull();
+    runner.start(hand());
+    for (const id of ['1', '2', '3']) await call(runner, `GET /tasks/${id}`);
+
+    expect(runner.calls(WORKSPACE, MOCK, 1).map((row) => row.seq)).toEqual([2, 3]);
+    expect(runner.logStartedAt(WORKSPACE, MOCK)).toBe(1_700_000_000_000);
+
+    runner.stop(WORKSPACE, MOCK);
+    expect(runner.logStartedAt(WORKSPACE, MOCK)).toBe(1_700_000_000_000);
+    at = 1_700_000_060_000;
+    runner.start(hand());
+    expect(runner.logStartedAt(WORKSPACE, MOCK)).toBe(1_700_000_060_000);
+    expect(runner.calls(WORKSPACE, MOCK, 1)).toEqual([]);
+  });
+
+  it('tells of each call as its row is written, before a held answer is given', async () => {
+    vi.useFakeTimers();
+    const told: string[] = [];
+    const runner = createMockRunner({
+      policy: localPolicy,
+      dynamic,
+      onCall: (workspaceId, mockUid, row) => told.push(`${workspaceId} ${mockUid} #${row.seq} ${row.status}`),
+    });
+    runner.start(hand(makeMock({ routes: [makeRoute({ answers: [makeAnswer({ delayMs: 250 })] })] })));
+
+    const held = runner.handle(WORKSPACE, MOCK, incoming('GET /tasks/1'));
+    expect(told).toEqual([`${WORKSPACE} ${MOCK} #1 200`]);
+    await vi.advanceTimersByTimeAsync(250);
+    expect((await held)?.status).toBe(200);
+    await runner.handle(WORKSPACE, MOCK, incoming('GET /nowhere'));
+    expect(told).toEqual([`${WORKSPACE} ${MOCK} #1 200`, `${WORKSPACE} ${MOCK} #2 404`]);
+  });
+
   it('stops every mock at once', async () => {
     const runner = runnerOf();
     runner.start(hand());

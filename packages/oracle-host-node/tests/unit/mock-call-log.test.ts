@@ -43,9 +43,28 @@ describe('the ring', () => {
   it('is emptied when its mock starts again, and numbers from one', () => {
     const logs = createMockCallLogs(10, 1000);
     logs.record('a', fact(), exchange());
-    logs.open('a');
+    logs.open('a', 1_700_000_000_500);
     expect(logs.rows('a')).toEqual([]);
     expect(logs.record('a', fact(), exchange()).seq).toBe(1);
+  });
+
+  it('gives the rows after a number, and all of them from none', () => {
+    const logs = createMockCallLogs(3, 1000);
+    for (const path of ['/1', '/2', '/3', '/4']) logs.record('a', fact(path), exchange());
+    expect(logs.rows('a', 2).map((row) => row.seq)).toEqual([3, 4]);
+    expect(logs.rows('a', 0).map((row) => row.seq)).toEqual([2, 3, 4]);
+    expect(logs.rows('a', 4)).toEqual([]);
+    expect(logs.rows('a', 9)).toEqual([]);
+  });
+
+  it('says when it was opened: at its mock’s start, and at each start again', () => {
+    const logs = createMockCallLogs(10, 1000);
+    expect(logs.openedAt('a')).toBeNull();
+    logs.open('a', 1_700_000_000_100);
+    logs.record('a', fact(), exchange());
+    expect(logs.openedAt('a')).toBe(1_700_000_000_100);
+    logs.open('a', 1_700_000_000_900);
+    expect(logs.openedAt('a')).toBe(1_700_000_000_900);
   });
 });
 
@@ -124,7 +143,7 @@ describe('the body budget', () => {
     logs.record('a', fact(), body(60));
     logs.record('b', fact(), body(40));
     expect(logs.detail('a', 2, 'raw')?.bodies).not.toBeNull();
-    logs.open('a');
+    logs.open('a', 1_700_000_000_500);
     logs.record('b', fact(), body(60));
     expect(logs.detail('b', 2, 'raw')?.bodies).not.toBeNull();
   });

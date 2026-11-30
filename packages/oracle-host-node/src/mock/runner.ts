@@ -14,12 +14,15 @@
  * once a call, here.
  *
  * Start seeds the store and empties the log. Update swaps the mock and
- * its values and keeps both. Clear puts the store back to the seed
- * rows. Stop ends the mock and its store; its log stays until it starts
+ * its values and keeps both; Refresh swaps the values alone. Compare
+ * holds a mock and its values against what runs and says, of each, only
+ * whether it is the same. Clear puts the store back to the seed rows.
+ * Stop ends the mock and its store; its log stays until it starts
  * again. Nothing outlives the process.
  */
 
 import { validateHeaderName, validateHeaderValue } from 'node:http';
+import { isDeepStrictEqual } from 'node:util';
 import {
   isFixedAnswer,
   isKnownRoute,
@@ -40,12 +43,20 @@ import { MOCK_CALL_BODY_CAP_BYTES, MOCK_LOG_BODY_BUDGET, MOCK_LOG_ROWS, MOCK_STO
 import { createMockListStore, type ListWrite, type MockListState, type MockListStore } from './list-store';
 import { type MockPlacePolicy, refusalOf } from './who-may-call';
 
+/** The values a mock's references resolve to, by a reference's own text: `host`, `env.host`, `vault.key`. */
+export type HandedValues = Readonly<Record<string, string>>;
+
 /** What Start and Update hand the place. */
 export interface HandedMock {
   workspaceId: string;
   mock: Mock;
-  /** The values the mock's references resolve to, by a reference's own text: `host`, `env.host`, `vault.key`. */
-  values: Readonly<Record<string, string>>;
+  values: HandedValues;
+}
+
+/** What runs held against what was handed: of each, only whether it is the same. */
+export interface MockComparison {
+  mock: 'same' | 'different';
+  values: 'same' | 'different';
 }
 
 /** One call as a door read it off its socket. */
@@ -75,6 +86,8 @@ export interface MockRunnerOptions {
   policy: MockPlacePolicy;
   now?: () => number;
   dynamic?: DynamicRuntime;
+  /** Told of each call as its row is written, before the answer is held back. */
+  onCall?: (workspaceId: string, mockUid: string, row: MockCallRow) => void;
 }
 
 export interface MockRunner {
@@ -82,6 +95,10 @@ export interface MockRunner {
   start(handed: HandedMock): void;
   /** Swap a running mock's routes and values; the store and the log are kept. False when it is not running. */
   update(handed: HandedMock): boolean;
+  /** Swap a running mock's values alone, whole. False when it is not running. */
+  refresh(workspaceId: string, mockUid: string, values: HandedValues): boolean;
+  /** Hold a mock and its values against what runs; `null` when it is not running. */
+  compare(handed: HandedMock): MockComparison | null;
   /** Put a running mock's store back to its seed rows. False when it is not running. */
   clear(workspaceId: string, mockUid: string): boolean;
   /** Stop a mock. Its log is kept until it starts again. False when it was not running. */
@@ -90,7 +107,10 @@ export interface MockRunner {
   /** Answer one call. `null` when the mock is not running, or stopped while the answer was held back. */
   handle(workspaceId: string, mockUid: string, call: IncomingCall): Promise<MockReply | null>;
   list(): RunningMock[];
-  calls(workspaceId: string, mockUid: string): MockCallRow[];
+  /** The calls a mock's log keeps after call number `afterSeq` — all of them from 0. */
+  calls(workspaceId: string, mockUid: string, afterSeq?: number): MockCallRow[];
+  /** When the log a mock's calls are read from was opened; `null` for a mock that has never started. */
+  logStartedAt(workspaceId: string, mockUid: string): number | null;
   callDetail(workspaceId: string, mockUid: string, seq: number, view: MockCallView): MockCallDetail | null;
   /** A running mock's store, a list a list route; `null` when it is not running. */
   state(workspaceId: string, mockUid: string): MockListState[] | null;
@@ -141,6 +161,15 @@ function splitTarget(target: string): { path: string; query: MockCallPair[] } {
   if (mark === -1) return { path: target, query: [] };
   const query = [...new URLSearchParams(target.slice(mark + 1))].map(([key, value]) => ({ key, value }));
   return { path: target.slice(0, mark), query };
+}
+
+function valuesOf(values: HandedValues): MockValues {
+  return new Map(Object.entries(values));
+}
+
+function sameValues(held: MockValues, handed: HandedValues): boolean {
+  const entries = Object.entries(handed);
+  return entries.length === held.size && entries.every(([name, value]) => held.get(name) === value);
 }
 
 function listRoutesOf(mock: Mock): ListMockRoute[] {
@@ -243,7 +272,7 @@ function written(write: ListWrite, status: number, id: string): MockReply {
 const NOT_AN_OBJECT = { error: 'Body is not a JSON object' };
 
 export function createMockRunner(options: MockRunnerOptions): MockRunner {
-  const { policy, dynamic } = options;
+  const { policy, dynamic, onCall } = options;
   const now = options.now ?? Date.now;
   const runs = new Map<string, Running>();
   const logs = createMockCallLogs(MOCK_LOG_ROWS, MOCK_LOG_BODY_BUDGET);
@@ -315,23 +344,38 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
       runs.get(key)?.stopped.abort();
       const store = createMockListStore(MOCK_STORE_CAP_BYTES);
       store.seed(listRoutesOf(mock));
+      const startedAt = now();
       runs.set(key, {
         workspaceId,
         mock,
-        values: new Map(Object.entries(handed.values)),
+        values: valuesOf(handed.values),
         store,
-        startedAt: now(),
+        startedAt,
         stopped: new AbortController(),
       });
-      logs.open(key);
+      logs.open(key, startedAt);
     },
     update(handed) {
       const running = runs.get(keyOf(handed.workspaceId, handed.mock.uid));
       if (running === undefined) return false;
       running.mock = handed.mock;
-      running.values = new Map(Object.entries(handed.values));
+      running.values = valuesOf(handed.values);
       running.store.adopt(listRoutesOf(handed.mock));
       return true;
+    },
+    refresh(workspaceId, mockUid, values) {
+      const running = runs.get(keyOf(workspaceId, mockUid));
+      if (running === undefined) return false;
+      running.values = valuesOf(values);
+      return true;
+    },
+    compare(handed) {
+      const running = runs.get(keyOf(handed.workspaceId, handed.mock.uid));
+      if (running === undefined) return null;
+      return {
+        mock: isDeepStrictEqual(running.mock, handed.mock) ? 'same' : 'different',
+        values: sameValues(running.values, handed.values) ? 'same' : 'different',
+      };
     },
     clear(workspaceId, mockUid) {
       const running = runs.get(keyOf(workspaceId, mockUid));
@@ -368,7 +412,7 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
       };
       const { reply, routeUid, answerUid, delayMs } = answer(running, call, body === null);
 
-      logs.record(
+      const row = logs.record(
         key,
         { at: now(), method: call.method, path, status: reply.status, routeUid, answerUid },
         {
@@ -382,6 +426,7 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
           },
         },
       );
+      onCall?.(workspaceId, mockUid, row);
 
       if (delayMs > 0) {
         await heldBack(delayMs, running.stopped.signal);
@@ -396,8 +441,11 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
         startedAt,
       }));
     },
-    calls(workspaceId, mockUid) {
-      return logs.rows(keyOf(workspaceId, mockUid));
+    calls(workspaceId, mockUid, afterSeq) {
+      return logs.rows(keyOf(workspaceId, mockUid), afterSeq);
+    },
+    logStartedAt(workspaceId, mockUid) {
+      return logs.openedAt(keyOf(workspaceId, mockUid));
     },
     callDetail(workspaceId, mockUid, seq, view) {
       return logs.detail(keyOf(workspaceId, mockUid), seq, view);

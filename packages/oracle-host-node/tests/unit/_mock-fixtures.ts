@@ -1,3 +1,4 @@
+import { type IncomingHttpHeaders, request } from 'node:http';
 import type { AnswersMockRoute, FixedMockAnswer, ListMockRoute, Mock } from '@openheaders/core/types';
 import type { HandedMock, IncomingCall, MockPlacePolicy } from '../../src/mock';
 
@@ -63,6 +64,43 @@ export function incoming(line: string, headers: Record<string, string> = {}, bod
     headers: Object.entries({ Host: 'localhost:8141', ...headers }).map(([key, value]) => ({ key, value })),
     body: body === null ? null : Buffer.from(body),
   };
+}
+
+export interface Sent {
+  status: number;
+  headers: IncomingHttpHeaders;
+  body: string;
+}
+
+/** One call over a real socket to a mock's port: `GET /notes?tag=home`. */
+export function send(
+  port: number,
+  line: string,
+  options: { address?: string; host?: string; headers?: Record<string, string>; body?: string | Buffer } = {},
+): Promise<Sent> {
+  const [method, path] = line.split(' ');
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: options.address ?? '127.0.0.1',
+        port,
+        method,
+        path,
+        agent: false,
+        headers: { Host: options.host ?? `localhost:${port}`, ...options.headers },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => {
+          resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks).toString() });
+        });
+        res.on('error', reject);
+      },
+    );
+    req.on('error', reject);
+    req.end(options.body);
+  });
 }
 
 /** A place that answers to `localhost` and allows pages it serves itself. */

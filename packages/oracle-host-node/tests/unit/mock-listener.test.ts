@@ -5,7 +5,6 @@
  * port here is one the system picked.
  */
 
-import { type IncomingHttpHeaders, request } from 'node:http';
 import { connect, createServer, type Server } from 'node:net';
 import { setHostLogger } from '@openheaders/core/logger';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +18,7 @@ import {
   type MockListener,
   type MockRunner,
 } from '../../src/mock';
-import { hand, makeAnswer, makeListRoute, makeMock, makeRoute, WORKSPACE } from './_mock-fixtures';
+import { hand, makeAnswer, makeListRoute, makeMock, makeRoute, send, WORKSPACE } from './_mock-fixtures';
 
 setHostLogger({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
 
@@ -44,42 +43,6 @@ async function started(listener: MockListener, handed = hand(), port = 0): Promi
   const result = await listener.start(handed, port);
   if (!result.ok) throw new Error(`refused: ${result.refusal.reason}`);
   return result.port;
-}
-
-interface Sent {
-  status: number;
-  headers: IncomingHttpHeaders;
-  body: string;
-}
-
-function send(
-  port: number,
-  line: string,
-  options: { address?: string; host?: string; headers?: Record<string, string>; body?: string | Buffer } = {},
-): Promise<Sent> {
-  const [method, path] = line.split(' ');
-  return new Promise((resolve, reject) => {
-    const req = request(
-      {
-        host: options.address ?? '127.0.0.1',
-        port,
-        method,
-        path,
-        agent: false,
-        headers: { Host: options.host ?? `localhost:${port}`, ...options.headers },
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (chunk: Buffer) => chunks.push(chunk));
-        res.on('end', () => {
-          resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks).toString() });
-        });
-        res.on('error', reject);
-      },
-    );
-    req.on('error', reject);
-    req.end(options.body);
-  });
 }
 
 /** Another program holding a port on one loopback; `null` where this machine has no such address. */
@@ -257,8 +220,9 @@ describe('Start again', () => {
     const { listener, runner } = rig();
     const port = await started(listener);
     await send(port, 'POST /notes', { body: '{"title":"gone"}' });
-    expect(await listener.start(hand(makeMock({ name: 'Notes v2' })), port)).toEqual({ ok: true, port });
-    expect(await listener.start(hand(makeMock({ name: 'Notes v2' })), 0)).toEqual({ ok: true, port });
+    const { addresses } = listener.list()[0];
+    expect(await listener.start(hand(makeMock({ name: 'Notes v2' })), port)).toEqual({ ok: true, port, addresses });
+    expect(await listener.start(hand(makeMock({ name: 'Notes v2' })), 0)).toEqual({ ok: true, port, addresses });
     expect(JSON.parse((await send(port, 'GET /notes')).body)).toHaveLength(1);
     expect(runner.calls(WORKSPACE, MOCK)).toHaveLength(1);
     expect(listener.list()).toMatchObject([{ name: 'Notes v2', port }]);
@@ -271,10 +235,37 @@ describe('Start again', () => {
     if (free === null) throw new Error('no IPv4 loopback');
     await new Promise((resolve) => held[0].close(resolve));
     held = [];
-    expect(await listener.start(hand(), free)).toEqual({ ok: true, port: free });
+    const moved = await listener.start(hand(), free);
+    expect(moved).toEqual({ ok: true, port: free, addresses: listener.list()[0].addresses });
     expect((await send(free, 'GET /notes')).status).toBe(200);
     await expect(send(first, 'GET /notes')).rejects.toMatchObject({ code: 'ECONNREFUSED' });
     expect(listener.list()).toHaveLength(1);
+  });
+});
+
+describe('Update', () => {
+  it('gives the row the mock’s title, the callers the new routes, and keeps the port, the store and the log', async () => {
+    const { listener, runner } = rig();
+    const port = await started(listener);
+    await send(port, 'POST /notes', { body: '{"title":"kept"}' });
+    const next = makeMock({
+      name: 'Notes v2',
+      port: 8199,
+      routes: [makeListRoute(), makeRoute({ path: '/jobs/:id' })],
+    });
+
+    expect(listener.update(hand(next))).toBe(true);
+
+    expect(listener.list()).toMatchObject([{ name: 'Notes v2', port }]);
+    expect((await send(port, 'GET /jobs/7')).body).toBe('{"id":"7"}');
+    expect(JSON.parse((await send(port, 'GET /notes')).body)).toHaveLength(2);
+    expect(runner.calls(WORKSPACE, MOCK)).toHaveLength(3);
+  });
+
+  it('starts nothing', () => {
+    const { listener } = rig();
+    expect(listener.update(hand())).toBe(false);
+    expect(listener.list()).toEqual([]);
   });
 });
 

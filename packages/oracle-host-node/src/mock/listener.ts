@@ -49,7 +49,8 @@ export interface MockBindRefusal {
   code: string | null;
 }
 
-export type MockStartResult = { ok: true; port: number } | { ok: false; refusal: MockBindRefusal };
+/** A started mock's port and the loopback addresses that answer, or why it could not bind. */
+export type MockStartResult = { ok: true; port: number; addresses: string[] } | { ok: false; refusal: MockBindRefusal };
 
 /** A mock that answers on this computer — the running list's row. */
 export interface ListeningMock {
@@ -76,6 +77,12 @@ export interface MockListener {
    * it moves once the new one is bound.
    */
   start(handed: HandedMock, port?: number): Promise<MockStartResult>;
+  /**
+   * Hand a running mock the mock and its values again: its row takes the
+   * mock's title, its port stays until the next Start. False when it is
+   * not running.
+   */
+  update(handed: HandedMock): boolean;
   /** Stop a mock and close its port. False when it was not running. */
   stop(workspaceId: string, mockUid: string): Promise<boolean>;
   stopAll(): Promise<void>;
@@ -254,7 +261,7 @@ export function createMockListener(options: MockListenerOptions): MockListener {
     if (current !== undefined && (current.asked === port || current.port === port)) {
       current.name = mock.name;
       runner.start(handed);
-      return { ok: true, port: current.port };
+      return { ok: true, port: current.port, addresses: [...current.addresses] };
     }
     if (port !== 0) {
       for (const held of doors.values()) {
@@ -281,7 +288,7 @@ export function createMockListener(options: MockListenerOptions): MockListener {
     runner.start(handed);
     doors.set(key, door);
     if (current !== undefined) await closeDoor(current);
-    return { ok: true, port: door.port };
+    return { ok: true, port: door.port, addresses: [...door.addresses] };
   }
 
   async function stop(key: string, door: Door): Promise<void> {
@@ -293,6 +300,12 @@ export function createMockListener(options: MockListenerOptions): MockListener {
   return {
     start(handed, port = handed.mock.port) {
       return inTurn(() => start(handed, port));
+    },
+    update(handed) {
+      const door = doors.get(keyOf(handed.workspaceId, handed.mock.uid));
+      if (door === undefined || !runner.update(handed)) return false;
+      door.name = handed.mock.name;
+      return true;
     },
     stop(workspaceId, mockUid) {
       return inTurn(async () => {

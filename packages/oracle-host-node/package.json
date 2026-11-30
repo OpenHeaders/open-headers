@@ -67,6 +67,10 @@
       "import": "./src/migration/index.ts",
       "default": "./dist/migration/index.js"
     },
+    "./mock": {
+      "import": "./src/mock/index.ts",
+      "default": "./dist/mock/index.js"
+    },
     "./process-reader": {
       "import": "./src/process-reader/index.ts",
       "default": "./dist/process-reader/index.js"

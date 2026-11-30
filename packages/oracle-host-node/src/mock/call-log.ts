@@ -57,10 +57,13 @@ export interface MockCallDetail {
 export type MockCallView = 'masked' | 'raw';
 
 export interface MockCallLogs {
-  /** A mock starts: its log is emptied. */
-  open(key: string): void;
+  /** A mock starts at `at`: its log is emptied. */
+  open(key: string, at: number): void;
+  /** When the log was opened; `null` for a mock that has never started. */
+  openedAt(key: string): number | null;
   record(key: string, fact: Omit<MockCallRow, 'seq'>, exchange: MockCallExchange): MockCallRow;
-  rows(key: string): MockCallRow[];
+  /** The rows the log keeps after call number `afterSeq` — all of them from 0. */
+  rows(key: string, afterSeq?: number): MockCallRow[];
   detail(key: string, seq: number, view: MockCallView): MockCallDetail | null;
 }
 
@@ -74,6 +77,7 @@ interface Kept {
 }
 
 interface Log {
+  openedAt: number;
   kept: Kept[];
   nextSeq: number;
 }
@@ -99,14 +103,17 @@ export function createMockCallLogs(maxRows: number, bodyBudget: number): MockCal
   }
 
   return {
-    open(key) {
+    open(key, at) {
       for (const entry of logs.get(key)?.kept ?? []) giveUpBodies(entry);
-      logs.set(key, { kept: [], nextSeq: 1 });
+      logs.set(key, { openedAt: at, kept: [], nextSeq: 1 });
+    },
+    openedAt(key) {
+      return logs.get(key)?.openedAt ?? null;
     },
     record(key, fact, exchange) {
       let log = logs.get(key);
       if (log === undefined) {
-        log = { kept: [], nextSeq: 1 };
+        log = { openedAt: fact.at, kept: [], nextSeq: 1 };
         logs.set(key, log);
       }
       const entry: Kept = {
@@ -130,8 +137,12 @@ export function createMockCallLogs(maxRows: number, bodyBudget: number): MockCal
       }
       return entry.row;
     },
-    rows(key) {
-      return logs.get(key)?.kept.map((entry) => entry.row) ?? [];
+    rows(key, afterSeq = 0) {
+      const rows: MockCallRow[] = [];
+      for (const entry of logs.get(key)?.kept ?? []) {
+        if (entry.row.seq > afterSeq) rows.push(entry.row);
+      }
+      return rows;
     },
     detail(key, seq, view) {
       const entry = logs.get(key)?.kept.find((kept) => kept.row.seq === seq);

@@ -97,6 +97,7 @@ import {
   sendActiveGrpcStreamMessage,
 } from '@openheaders/oracle/live/grpc-exec/stream-plane';
 import { onLiveCacheStoreChange } from '@openheaders/oracle/live/live-cache-store';
+import { handleMockRpc, isMockRpc } from '@openheaders/oracle/live/mock-route/route';
 import { onDeviceFlowChange } from '@openheaders/oracle/live/request-exec/oauth-device';
 import { buildRefreshOAuthHook } from '@openheaders/oracle/live/request-exec/oauth-refresh';
 import { handleResolveRequestWireRpc } from '@openheaders/oracle/live/request-exec/resolve-wire-rpc';
@@ -138,6 +139,7 @@ import type { OracleWsServer, OracleWsServerOptions } from '../host-runtime/ws-s
 import { peekCookieJar } from '../live/cookie-jar';
 import { createNodeRequestTransport } from '../live/node-request-transport';
 import { registerHostUserAgent } from '../live/user-agent';
+import { createMockDoor, type MockPlacePolicy } from '../mock';
 import { queryAuditEntries, SqliteAuditLog } from '../sync/sqlite-audit-log';
 import { SqlitePublishedSnapshotStore } from '../sync/sqlite-published-snapshots';
 import { createSqliteSyncPersistence } from '../sync/sqlite-sync-persistence';
@@ -429,6 +431,16 @@ export interface DaemonSpineConfig {
      * rely on the path check alone. Absent = required.
      */
     requireHostSignature?: boolean;
+  };
+  /**
+   * Mocks run on this host (the mocks plan — one runner, two ways in) —
+   * composed only where the host hands its rule for who may call one.
+   * The desktop app hands its own; a host that omits the block runs no
+   * mocks, and a Start there answers so.
+   */
+  mocks?: {
+    /** Which Host names this place, and which origins may call a mock that does not name them. */
+    policy: MockPlacePolicy;
   };
   /**
    * Opens a URL in the user's browser — the authorization-code OAuth
@@ -878,6 +890,18 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     broadcastLocal('liveCacheChanged', { workflowUid });
   });
   setWorkflowRunEventSink((event) => broadcastLocal('liveWorkflowRunEvent', event));
+
+  // 4a''. Mocks — this host's door, where it hands its rule for who may
+  //       call. What runs and the calls it takes reach the host's local
+  //       surfaces as two small frames; the rows are read through the
+  //       dispatch below. Every mock stops in dispose.
+  const mockDoor = config.mocks
+    ? createMockDoor({
+        policy: config.mocks.policy,
+        onChanged: () => broadcastLocal('runningMocksChanged', {}),
+        onCalls: (tick) => broadcastLocal('mockCallsChanged', tick),
+      })
+    : null;
 
   // The session TTL policy, resolved once and threaded into every
   // session-kind mint below (the client sign-in plan §6.5).
@@ -1490,6 +1514,11 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     if (isLiveWorkflowRpc(type)) {
       return await handleLiveWorkflowRpc(type, message);
     }
+    // Mocks — started from this engine's own copy and run behind this
+    // host's door; with no door the route answers that nothing runs here.
+    if (isMockRpc(type)) {
+      return await handleMockRpc(type, message, mockDoor);
+    }
     // Riders for an open WebSocket or MQTT session — the host-neutral
     // active-session registries resolve and write, start the clean
     // close, or dial the armed reconnect now; a settled or unknown id
@@ -1786,6 +1815,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     stopLiveRunner();
     unsubscribeLiveCache();
     setWorkflowRunEventSink(null);
+    await mockDoor?.dispose();
     unsubscribeTrafficStatus();
     captureFeedbackPush.dispose();
     trafficTap.dispose();

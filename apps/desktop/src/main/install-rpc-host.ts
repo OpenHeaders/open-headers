@@ -82,6 +82,7 @@ import {
   readPostmanBackupFile,
   scanToolData,
 } from '@openheaders/oracle-host-node/migration';
+import { desktopMockPolicy } from '@openheaders/oracle-host-node/mock';
 import {
   loadOrCreateSealKeyFile,
   loadOrCreateWrappedSealKey,
@@ -596,6 +597,9 @@ export async function installRpcHost(): Promise<void> {
     revealApp: () => revealAppSurface('workbench'),
     staticWeb: webRootPresent ? { rootDir: webRoot, enabled: () => serveWebApp } : undefined,
     workflowSessionAuthoring: WORKFLOW_SESSION_AUTHORING,
+    // Mocks run here, a port each on this computer: the rule for who may
+    // call one is this app's to hand.
+    mocks: { policy: desktopMockPolicy },
     // Composed only when the host binary is shipped — the identity
     // chain has no anchor without it. Signature enforcement follows the
     // build posture: packaged macOS and Windows builds are signed on

@@ -18,6 +18,7 @@ export {
   MOCK_STORE_CAP_BYTES,
 } from './caps';
 export { desktopMockPolicy } from './desktop-policy';
+export { createMockDoor, type MockDoor, type MockDoorOptions } from './door';
 export type { MockListState } from './list-store';
 export {
   bindRefusalReason,
@@ -33,7 +34,9 @@ export {
 export {
   createMockRunner,
   type HandedMock,
+  type HandedValues,
   type IncomingCall,
+  type MockComparison,
   type MockReply,
   type MockRunner,
   type MockRunnerOptions,
