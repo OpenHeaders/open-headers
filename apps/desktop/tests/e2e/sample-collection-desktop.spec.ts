@@ -1,0 +1,121 @@
+/**
+ * The sample request collection on the desktop host — one press on an
+ * empty workspace of the built app:
+ *
+ *   D1  every piece lands: the notice names the spec, the workflow and
+ *       the live variable, the ten requests stand in the drawn order,
+ *       Sign in opens.
+ *
+ * The press is eighteen writes, each made the moment the one before it
+ * is answered and each reading what the window knows of the ones
+ * before: a request takes its place after its parent's last child, the
+ * workflow's save looks the workflow up. So the leg holds only while a
+ * write's answer reaches the window after the broadcast of that write —
+ * an answer that came first gave two siblings one place and left the
+ * workflow unsaved ("with gaps — 17 created, 1 failed").
+ *
+ * Nothing is seeded and nothing is sent. Requires
+ * `pnpm turbo build --filter=@openheaders/desktop`.
+ */
+
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
+import { TreeRows } from '../../../extension/tests/e2e/pages/tree-rows';
+import { WorkbenchPage } from '../../../extension/tests/e2e/pages/workbench-page';
+import { launchDesktopApp } from './fixtures/launch-app';
+
+const APP_ROOT = path.resolve(__dirname, '../..');
+// Port etiquette: fresh port off every prior suite (ledger through 22737).
+const DAEMON_PORT = 22837;
+
+const WORKFLOW_NAME = 'Keep the token fresh';
+const REQUEST_ROWS = ['request-', 'graphql-request-', 'grpc-request-', 'websocket-request-', 'mqtt-request-']
+  .map((prefix) => `[data-item-id^="${prefix}"]`)
+  .join(', ');
+
+let electronApp: ElectronApplication;
+let page: Page;
+let workbench: WorkbenchPage;
+
+async function rowIds(prefix: string, count: number): Promise<string[]> {
+  const found = page.locator(`[data-item-id^="${prefix}"]`);
+  await expect(found).toHaveCount(count);
+  return found.evaluateAll((els) => els.map((el) => el.getAttribute('data-item-id') ?? ''));
+}
+
+/** Expand the collection, then its two folders: a request has no row until its container is open. */
+async function expandSample(): Promise<void> {
+  const rows = new TreeRows(page);
+  for (const id of await rowIds('req-col-', 1)) await rows.expandIfCollapsed(id);
+  for (const id of await rowIds('req-folder-', 2)) await rows.expandIfCollapsed(id);
+}
+
+test.describe.configure({ mode: 'serial' });
+test.setTimeout(30_000);
+
+test.beforeAll(async () => {
+  test.setTimeout(90_000);
+  const userData = await mkdtemp(path.join(tmpdir(), 'oh-sample-collection-desktop-e2e-'));
+  await mkdir(path.join(userData, 'data'), { recursive: true });
+  await writeFile(
+    path.join(userData, 'data', 'settings.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      values: { 'oh.settings.user': { 'backend.bindPort': DAEMON_PORT } },
+      secrets: {},
+    }),
+  );
+
+  electronApp = await launchDesktopApp(APP_ROOT, userData);
+  page = await electronApp.firstWindow();
+  await expect
+    .poll(
+      async () => {
+        try {
+          const res = await page.evaluate(async () => {
+            const bridge = (window as unknown as { oh: { invoke(m: Record<string, unknown>): Promise<unknown> } }).oh;
+            return (await bridge.invoke({ type: 'getActiveWorkspaceId' })) as { activeWorkspaceId: string | null };
+          });
+          return typeof res.activeWorkspaceId === 'string';
+        } catch {
+          return false;
+        }
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+
+  workbench = new WorkbenchPage(page);
+  const notifications = page.locator('[role="tab"][data-tool-window="notifications"]').first();
+  if ((await notifications.getAttribute('aria-selected')) === 'true') await notifications.click();
+  await workbench.showRequestsSection();
+});
+
+test.afterAll(async () => {
+  await electronApp?.close().catch(() => undefined);
+});
+
+test('D1 — the press lands every piece, the ten requests in the drawn order, and opens Sign in', async () => {
+  await page.getByTestId('sidebar-add-sample-collection').click();
+  await expect(page.locator('.ant-message-notice-title').last()).toContainText(
+    `Added "Notes sample" with its Protobuf spec, the workflow "${WORKFLOW_NAME}" and the live variable accessToken`,
+  );
+  await expect(workbench.urlInput()).toContainText('/auth/token');
+
+  // A folder row's click opens the folder's own tab over Sign in.
+  await expandSample();
+  await expect(page.locator(REQUEST_ROWS)).toHaveText([
+    /Sign in/,
+    /List notes/,
+    /Read a note/,
+    /Create a note/,
+    /The signed-in user and their notes/,
+    /A note is created/,
+    /GetNote/,
+    /Note events/,
+    /Join a room/,
+    /Note events by topic/,
+  ]);
+});

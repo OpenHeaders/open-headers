@@ -34,8 +34,8 @@
  *
  * Inbound wires:
  *
- *   - `ipcMain.handle('oh:rpc', payload)` → the spine's `dispatchRpc`
- *     for the sync+awareness channels (renderer ↔ main).
+ *   - the `oh:rpc` door (`bootstrap/rpc-queue.ts`) → the spine's
+ *     `dispatchRpc` for the sync+awareness channels (renderer ↔ main).
  *   - The spine's bind supervisor on the user-controlled
  *     `backend.bindPort` (default `:8137`), bound to either `127.0.0.1`
  *     or `0.0.0.0` per the `backend.bindAddress` setting → connected
@@ -170,7 +170,7 @@ const ENGINE_DISPOSE_DEADLINE_MS = 10_000;
 
 export type OhRpcDispatcher = (raw: unknown) => Promise<unknown>;
 
-// Exposed via getter so `main.ts` can keep `ipcMain.handle('oh:rpc')`
+// Exposed via getter so `main.ts` can keep the `oh:rpc` door
 // registered before the engine boots. Pre-engine renderer calls queue
 // on the engine-ready promise; once `installRpcHost` populates this,
 // they drain through the same dispatcher real RPCs use.
