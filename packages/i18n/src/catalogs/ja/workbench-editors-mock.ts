@@ -3,6 +3,7 @@
  * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
@@ -64,8 +65,8 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.keyDuplicate': 'キーが重複: {reference} はモック「{name}」に届きます。',
   'workbench.editors.mock.settings.keyShared':
     'モック「{name}」も同じキーを持っています。{reference} はこのモックに届きます。',
-  'workbench.editors.mock.settings.keyInUse':
-    '{count} 件のリクエストが {reference} を指しており、新しいキーには追従しません。',
+  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
+    `${plural(locale, Number(count), { other: '{count} 件のリクエストが' })} ${reference} を指しており、新しいキーには追従しません。`,
   'workbench.editors.mock.settings.portHint': 'デスクトップアプリはこのポートでこのモックに応答します。',
   'workbench.editors.mock.deletedElsewhere': 'このモックは削除されました。',
   'workbench.editors.mock.saveFailed': 'モックを保存できませんでした。',

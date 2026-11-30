@@ -67,6 +67,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
     `${plural(locale, Number(count), {
       one: '{count} requête nomme',
+      many: '{count} requêtes nomment',
       other: '{count} requêtes nomment',
     })} ${reference} et ne suivront pas la nouvelle clé.`,
   'workbench.editors.mock.settings.portHint': "L'application de bureau répond pour ce mock sur ce port.",

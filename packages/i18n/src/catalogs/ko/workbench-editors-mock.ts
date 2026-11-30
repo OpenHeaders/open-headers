@@ -3,6 +3,7 @@
  * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
@@ -64,7 +65,8 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.keyDuplicate': '키 중복: {reference}은(는) Mock "{name}"에 도달합니다.',
   'workbench.editors.mock.settings.keyShared':
     'Mock "{name}"도 이 키를 가지고 있습니다. {reference}은(는) 이 Mock에 도달합니다.',
-  'workbench.editors.mock.settings.keyInUse': '요청 {count}개가 {reference}을(를) 가리키며, 새 키를 따라가지 않습니다.',
+  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
+    `${plural(locale, Number(count), { other: '요청 {count}개가' })} ${reference}을(를) 가리키며, 새 키를 따라가지 않습니다.`,
   'workbench.editors.mock.settings.portHint': '데스크톱 앱이 이 포트에서 이 Mock으로 응답합니다.',
   'workbench.editors.mock.deletedElsewhere': '이 Mock은 삭제되었습니다.',
   'workbench.editors.mock.saveFailed': 'Mock을 저장하지 못했습니다.',
