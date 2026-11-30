@@ -18,6 +18,7 @@ import { OH_API_REF_GRAMMAR } from '@openheaders/ui/workbench/components/script-
 import MonacoSuggestOverlay from '@openheaders/ui/workbench/components/template-input/monaco/MonacoSuggestOverlay';
 import type { MonacoRefGrammar } from '@openheaders/ui/workbench/components/template-input/monaco/ref-grammar';
 import { useMonacoVariableSuggest } from '@openheaders/ui/workbench/components/template-input/monaco/use-monaco-variable-suggest';
+import { SuggestionContextProvider } from '@openheaders/ui/workbench/components/template-input/SuggestionContextProvider';
 // Side-effect import — the hook reads workbench settings via
 // useSyncExternalStore.
 import '@openheaders/ui/workbench/settings/schema';
@@ -344,5 +345,88 @@ describe('useMonacoVariableSuggest under the script grammar', () => {
       fake.key('Enter');
     });
     expect(popoverOpen.mock.calls[0][0]).toMatchObject({ reference: 'vault.okay' });
+  });
+});
+
+describe("useMonacoVariableSuggest in a mock's answer", () => {
+  function mountInAnswer() {
+    const fake = fakeEditor('{"id": ');
+    render(
+      <SuggestionContextProvider value={{ mockAnswer: true }}>
+        <Harness editor={fake.editor} />
+      </SuggestionContextProvider>,
+    );
+    return fake;
+  }
+
+  // A row names itself as "<what it is>: <the reference it writes>".
+  const rows = () => options().map((row) => row.querySelector('[role="group"]')?.getAttribute('aria-label'));
+
+  it('leads with the call, and a pick of it lists the seven values of a call', () => {
+    const fake = mountInAnswer();
+    act(() => fake.type('{{'));
+    expect(options()[0].textContent).toContain('call.');
+    expect(options()[1].textContent).toContain('dynamic.');
+    act(() => {
+      fake.key('Tab');
+    });
+    expect(fake.line()).toBe('{"id": {{call.}}');
+    expect(rows()).toEqual([
+      'Value of the call: call.method',
+      'Value of the call: call.path',
+      'Value of the call: call.path.',
+      'Value of the call: call.query.',
+      'Value of the call: call.headers.',
+      'Value of the call: call.body',
+      'Value of the call: call.body.',
+    ]);
+    expect(options()[2].textContent).toContain('Path value');
+  });
+
+  it('a value that takes a name leaves the caret after its dot, and the name typed is a row that closes it', () => {
+    const fake = mountInAnswer();
+    act(() => fake.type('{{call.h'));
+    expect(rows()).toEqual(['Value of the call: call.headers.']);
+    act(() => {
+      fake.key('Enter');
+    });
+    expect(fake.line()).toBe('{"id": {{call.headers.}}');
+    expect(fake.setPosition).toHaveBeenLastCalledWith({ lineNumber: 1, column: 23 });
+    expect(rows()).toEqual(['Value of the call: call.headers.']);
+
+    act(() => fake.type('X-Plan'));
+    expect(rows()).toEqual(['Value of the call: call.headers.X-Plan']);
+    expect(options()[0].textContent).toContain('Header');
+    act(() => {
+      fake.key('Enter');
+    });
+    expect(fake.line()).toBe('{"id": {{call.headers.X-Plan}}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('a value with no name is a whole pick', () => {
+    const fake = mountInAnswer();
+    act(() => fake.type('{{call.m'));
+    act(() => {
+      fake.key('Enter');
+    });
+    expect(fake.line()).toBe('{"id": {{call.method}}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('a name that is no value of a call matches nothing and offers no create', () => {
+    const fake = mountInAnswer();
+    act(() => fake.type('{{call.url'));
+    expect(screen.getByText('No matches')).not.toBeNull();
+    expect(screen.queryByText(/Create/)).toBeNull();
+  });
+
+  it('outside an answer nothing of the call is offered', () => {
+    const fake = mount();
+    act(() => fake.type('{{'));
+    expect(rows().some((row) => row?.includes('call.'))).toBe(false);
+    act(() => fake.type('call.headers.X-Plan'));
+    expect(screen.getByText('No matches')).not.toBeNull();
+    expect(screen.queryByText(/Create/)).toBeNull();
   });
 });

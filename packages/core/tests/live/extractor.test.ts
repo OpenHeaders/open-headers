@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyExtractor, type StepResponse } from '../../src/live/extractor';
+import { applyExtractor, isJsonPath, type StepResponse } from '../../src/live/extractor';
 import type { Extractor } from '../../src/types/live';
 
 function makeResponse(overrides: Partial<StepResponse> = {}): StepResponse {
@@ -111,6 +111,16 @@ describe('applyExtractor — json-path', () => {
   it('reports no-match for index access on a non-array', () => {
     const ex: Extractor = { kind: 'json-path', path: '$.count[0]' };
     expect(applyExtractor(ex, makeResponse())).toMatchObject({ ok: false, kind: 'no-match' });
+  });
+});
+
+describe('isJsonPath', () => {
+  it('holds for a path an extraction reads', () => {
+    for (const path of ['$', '$.a', '$.a.b[0].c', '$[2].id']) expect(isJsonPath(path)).toBe(true);
+  });
+
+  it('fails for a path an extraction reports as invalid', () => {
+    for (const path of ['foo.bar', '$.arr[abc]', '$.arr[0', '$..a', '$.a[*]']) expect(isJsonPath(path)).toBe(false);
   });
 });
 

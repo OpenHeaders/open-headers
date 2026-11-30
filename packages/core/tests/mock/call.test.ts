@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { parseCallMember, readCallMember } from '../../src/mock';
+import { CALL_MEMBER_FORMS, callMemberTakesName, parseCallMember, readCallMember } from '../../src/mock';
 import { makeCall } from './fixtures';
 
 const call = makeCall({
@@ -51,6 +51,34 @@ describe('parseCallMember', () => {
       'cookies.sid',
     ]) {
       expect(parseCallMember(text)).toBeNull();
+    }
+  });
+
+  it('reads no member from a body path that does not read', () => {
+    for (const text of ['body.tags[*].id', 'body.tags[0', 'body..id', 'body[x].id']) {
+      expect(parseCallMember(text)).toBeNull();
+    }
+  });
+});
+
+describe('the forms a member is written in', () => {
+  it('lists the seven in the order a picker shows them', () => {
+    expect(CALL_MEMBER_FORMS.map((form) => (form.takesName ? `${form.text}.` : form.text))).toEqual([
+      'method',
+      'path',
+      'path.',
+      'query.',
+      'headers.',
+      'body',
+      'body.',
+    ]);
+  });
+
+  it('reads back every form as its own kind once its name is written', () => {
+    for (const form of CALL_MEMBER_FORMS) {
+      const text = form.takesName ? `${form.text}.id` : form.text;
+      expect(parseCallMember(text)?.kind).toBe(form.kind);
+      expect(callMemberTakesName(form.kind)).toBe(form.takesName);
     }
   });
 });

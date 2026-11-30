@@ -25,6 +25,7 @@ import { useRef, useState } from 'react';
 import { headersFromRequest, rowsToHeaders } from '../request-editor/draft';
 import KeyValueTable, { type KeyValueRow } from '../request-editor/KeyValueTable';
 import FormatAwareBodyEditor from '../rule-fields/FormatAwareBodyEditor';
+import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import MockWhenRows from './MockWhenRows';
 import { headerLeftOut, newWhenRow } from './mock-draft';
 
@@ -39,6 +40,9 @@ interface MockAnswerCardProps {
 }
 
 const NO_HEADERS: FixedMockAnswer['headers'] = [];
+
+// What an answer's fields are told: a value of the call is read here.
+const ANSWER_FIELDS: AutoSuggestionContextValue = { mockAnswer: true };
 
 function statusTone(status: number): string {
   if (status >= 500) return 'var(--oh-wf-failure)';
@@ -106,7 +110,7 @@ const MockAnswerCard: React.FC<MockAnswerCardProps> = ({ answer, open, neverGive
       data-dragging={isDragging ? 'true' : undefined}
       style={{ transform: CSS.Translate.toString(transform), transition }}
     >
-      {children}
+      <SuggestionContextProvider value={ANSWER_FIELDS}>{children}</SuggestionContextProvider>
     </div>
   );
 

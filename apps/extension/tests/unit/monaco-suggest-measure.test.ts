@@ -88,6 +88,31 @@ describe('buildInsertEdit', () => {
     expect(edit.scaffold).toBe(true);
   });
 
+  it('lands the caret after the dot of a value of the call that takes a name, and after the braces of one that is whole', () => {
+    const named: VariableSuggestion = {
+      reference: 'call.headers.',
+      scope: 'call',
+      name: 'headers.',
+      preview: { kind: 'call-member', member: 'header', takesName: true },
+      priority: 100,
+    };
+    const edit = buildInsertEdit('{ "id": {{call.}}', 1, 9, 16, named);
+    expect(edit.text).toBe('{{call.headers.}}');
+    expect(edit.caretColumn).toBe(24);
+    expect(edit.scaffold).toBe(true);
+
+    const whole: VariableSuggestion = {
+      ...named,
+      reference: 'call.headers.X-Plan',
+      name: 'headers.X-Plan',
+      preview: { kind: 'call-member', member: 'header', takesName: false },
+    };
+    const closed = buildInsertEdit('{ "id": {{call.headers.X-Plan}}', 1, 9, 30, whole);
+    expect(closed.text).toBe('{{call.headers.X-Plan}}');
+    expect(closed.caretColumn).toBe(32);
+    expect(closed.scaffold).toBe(false);
+  });
+
   it('replaces a complete reference the caret sits inside', () => {
     const edit = buildInsertEdit('{{old}} x', 1, 1, 4, valueRow('env.NEW'));
     expect(edit.range).toEqual({ startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 8 });

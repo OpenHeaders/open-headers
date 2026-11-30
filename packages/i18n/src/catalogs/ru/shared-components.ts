@@ -55,6 +55,7 @@ export const sharedComponents = {
   'shared.templateInput.scaffold.collection': 'Добавить переменную коллекции',
   'shared.templateInput.scaffold.workspace': 'Добавить переменную рабочего пространства',
   'shared.templateInput.scaffold.dynamic': 'Встроенные генераторы — uuid, timestamp, …',
+  'shared.templateInput.scaffold.call': 'Значения вызова — method, path, headers, …',
   'shared.templateInput.reservedFile': 'Ссылки на файлы появятся позже',
 
   // ── Variable hover / create popover ────────────────────────────────
@@ -106,6 +107,8 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.noActiveEnv': 'Активное окружение не выбрано.',
   'shared.templateInput.unresolved.live': 'Переменной Live с таким именем нет (или значение ещё не закешировано).',
   'shared.templateInput.unresolved.notDefined': 'Не определена ни в одной области.',
+  'shared.templateInput.call.filledByCall': 'Заполняется каждым вызовом, на который отвечает мок.',
+  'shared.templateInput.call.noMember': 'Не называет ни одного значения вызова, поэтому остаётся как написано.',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': 'Выберите область в поле «Добавить в»',
@@ -230,6 +233,7 @@ export const sharedComponents = {
   'shared.scopeColors.step': 'Захват шага рабочего процесса',
   'shared.scopeColors.file': 'Ссылка на файл',
   'shared.scopeColors.dynamic': 'Динамический генератор',
+  'shared.scopeColors.call': 'Значение вызова',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Изменить как JWT',

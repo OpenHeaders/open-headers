@@ -17,19 +17,10 @@ import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Input, Select, Tooltip, theme } from 'antd';
 import type React from 'react';
+import { CALL_MEMBER_LABEL } from '../shared/call-member-labels';
 import { TemplateInput } from '../template-input';
 import { patternCompiles, whenRowWithKind } from './mock-draft';
 import { joinWhenOf, splitWhenOf, WHEN_SOURCES, type WhenSource, whenSourceTakesName } from './when-source';
-
-const SOURCE_LABEL: Record<WhenSource, MessageKey> = {
-  method: 'workbench.editors.mock.when.source.method',
-  path: 'workbench.editors.mock.when.source.path',
-  'path-value': 'workbench.editors.mock.when.source.pathValue',
-  query: 'workbench.editors.mock.when.source.query',
-  header: 'workbench.editors.mock.when.source.header',
-  body: 'workbench.editors.mock.when.source.body',
-  'body-value': 'workbench.editors.mock.when.source.bodyValue',
-};
 
 // Names as a caller writes them — raw by design.
 const NAME_EXAMPLE: Partial<Record<WhenSource, string>> = {
@@ -104,7 +95,7 @@ const MockWhenRows: React.FC<MockWhenRowsProps> = ({ value, onChange, testId }) 
               style={{ minWidth: 0 }}
               data-testid={`${testId}-${index}-source`}
               value={read?.source}
-              options={WHEN_SOURCES.map((source) => ({ value: source, label: t(SOURCE_LABEL[source]) }))}
+              options={WHEN_SOURCES.map((source) => ({ value: source, label: t(CALL_MEMBER_LABEL[source]) }))}
               onChange={(source: WhenSource) => replace({ ...row, of: joinWhenOf({ source, name: '' }) })}
             />
             {read !== null && !takesName ? (

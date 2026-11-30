@@ -44,7 +44,7 @@ export function useMonacoRefHover(
 ): void {
   const autoContext = useAutoSuggestionContext();
   const context = contextOverride ?? autoContext;
-  const collectionId = context.collectionId;
+  const { collectionId, mockAnswer } = context;
   const popoverHost = useVariablePopover();
   const hostRef = useRef(popoverHost);
   hostRef.current = popoverHost;
@@ -89,7 +89,7 @@ export function useMonacoRefHover(
         const key = `${position.lineNumber}:${ref.startColumn}`;
         if (key === hoveredRef.current) return;
         hoveredRef.current = key;
-        hostRef.current.open({ anchorEl: span, reference: ref.inner, collectionId });
+        hostRef.current.open({ anchorEl: span, reference: ref.inner, collectionId, mockAnswer });
       }),
       editor.onMouseLeave((e) => leave(e.event.browserEvent.relatedTarget)),
       editor.onDidChangeModelContent(() => {
@@ -104,5 +104,5 @@ export function useMonacoRefHover(
       resumeNativeHover();
       hoveredRef.current = null;
     };
-  }, [editor, enabled, collectionId, grammar]);
+  }, [editor, enabled, collectionId, mockAnswer, grammar]);
 }

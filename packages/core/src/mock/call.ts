@@ -14,14 +14,14 @@
  *                     the workflow's JSON path extractor without its
  *                     `$.` — `body.items[0].id`, `body[0].id`
  *
- * A name that is none of these is not a member: a reference to it stays
- * as written, like any name nothing answers. A member THIS call does
- * not carry — no such header, a body that is not JSON — reads as
- * absent: it puts empty text in an answer, holds no "when" row, and
- * says why, so the log can.
+ * A name that is none of these — a body path that does not read
+ * included — is not a member: a reference to it stays as written, like
+ * any name nothing answers. A member THIS call does not carry — no such
+ * header, a body that is not JSON — reads as absent: it puts empty text
+ * in an answer, holds no "when" row, and says why, so the log can.
  */
 
-import { applyExtractor } from '../live/extractor';
+import { applyExtractor, isJsonPath } from '../live/extractor';
 
 export interface MockCallPair {
   key: string;
@@ -51,10 +51,38 @@ export type CallMember =
   | { kind: 'header'; name: string }
   | { kind: 'body-value'; jsonPath: string };
 
+export type CallMemberKind = CallMember['kind'];
+
+/** How a member is written, in the order a picker lists them: its first word, and whether a name follows it. */
+export interface CallMemberForm {
+  kind: CallMemberKind;
+  text: string;
+  takesName: boolean;
+}
+
+export const CALL_MEMBER_FORMS: readonly CallMemberForm[] = [
+  { kind: 'method', text: 'method', takesName: false },
+  { kind: 'path', text: 'path', takesName: false },
+  { kind: 'path-value', text: 'path', takesName: true },
+  { kind: 'query', text: 'query', takesName: true },
+  { kind: 'header', text: 'headers', takesName: true },
+  { kind: 'body', text: 'body', takesName: false },
+  { kind: 'body-value', text: 'body', takesName: true },
+];
+
+/** Whether a member is written with a name after its first word. */
+export function callMemberTakesName(kind: CallMemberKind): boolean {
+  return CALL_MEMBER_FORMS.some((form) => form.kind === kind && form.takesName);
+}
+
+function bodyValue(jsonPath: string): CallMember | null {
+  return isJsonPath(jsonPath) ? { kind: 'body-value', jsonPath } : null;
+}
+
 /** Read a member's name — the text after `call.` — or `null` when it names none. */
 export function parseCallMember(text: string): CallMember | null {
   if (text === 'method' || text === 'path' || text === 'body') return { kind: text };
-  if (text.startsWith('body[')) return { kind: 'body-value', jsonPath: `$${text.slice('body'.length)}` };
+  if (text.startsWith('body[')) return bodyValue(`$${text.slice('body'.length)}`);
   const dot = text.indexOf('.');
   if (dot === -1) return null;
   const rest = text.slice(dot + 1);
@@ -67,7 +95,7 @@ export function parseCallMember(text: string): CallMember | null {
     case 'headers':
       return { kind: 'header', name: rest };
     case 'body':
-      return { kind: 'body-value', jsonPath: `$.${rest}` };
+      return bodyValue(`$.${rest}`);
     default:
       return null;
   }

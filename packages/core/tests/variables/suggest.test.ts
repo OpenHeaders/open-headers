@@ -5,8 +5,10 @@ import {
   type EnvironmentEntry,
   filterSuggestions,
   type LiveSuggestionEntry,
+  leavesCaretInside,
   type SuggestionContext,
   type SuggestionRegistries,
+  typedCallMemberSuggestion,
   type VariableEntry,
   type VariableSuggestion,
   type VaultSecretEntry,
@@ -597,5 +599,127 @@ describe('buildSuggestions — disabled rows', () => {
     );
     const filtered = refs(filterSuggestions(all, ''));
     expect(filtered.indexOf('workspace.BBB')).toBeLessThan(filtered.indexOf('workspace.AAA'));
+  });
+});
+
+// ── The call a mock answers ────────────────────────────────────────
+
+describe('the call, in a mock’s answer', () => {
+  const inAnswer: SuggestionContext = { mockAnswer: true };
+  const callRefs = (list: ReadonlyArray<VariableSuggestion>) => refs(list.filter((s) => s.scope === 'call'));
+
+  it('offers nothing of the call outside an answer', () => {
+    expect(buildSuggestions(makeRegistries(), {}).some((s) => s.scope === 'call')).toBe(false);
+    expect(filterSuggestions(buildSuggestions(makeRegistries(), {}), 'call.')).toEqual([]);
+  });
+
+  it('cannot be forced on by `allowed`, and is hidden by it', () => {
+    expect(buildSuggestions(makeRegistries(), { allowed: { call: true } }).some((s) => s.scope === 'call')).toBe(false);
+    const hidden = buildSuggestions(makeRegistries(), { mockAnswer: true, allowed: { call: false } });
+    expect(hidden.some((s) => s.scope === 'call')).toBe(false);
+  });
+
+  it('builds one pinned `call.` row and a row a member, in the picker’s order', () => {
+    const out = buildSuggestions(makeRegistries(), inAnswer);
+    expect(callRefs(out)).toEqual([
+      'call.',
+      'call.method',
+      'call.path',
+      'call.path.',
+      'call.query.',
+      'call.headers.',
+      'call.body',
+      'call.body.',
+    ]);
+    expect(out.find((s) => s.reference === 'call.')).toMatchObject({ pinned: true, preview: { kind: 'namespace' } });
+    expect(out.find((s) => s.reference === 'call.headers.')?.preview).toEqual({
+      kind: 'call-member',
+      member: 'header',
+      takesName: true,
+    });
+    expect(out.find((s) => s.reference === 'call.body')?.preview).toEqual({
+      kind: 'call-member',
+      member: 'body',
+      takesName: false,
+    });
+  });
+
+  it('leads the first list with `call.`, above `dynamic.`, and hides the members', () => {
+    const all = buildSuggestions(makeRegistries({ workspaceVariables: [v('foo', 'bar')] }), inAnswer);
+    const first = refs(filterSuggestions(all, ''));
+    expect(first.slice(0, 3)).toEqual(['call.', 'dynamic.', 'workspace.foo']);
+    expect(first.filter((r) => r.startsWith('call.'))).toEqual(['call.']);
+  });
+
+  it('lists the seven once the query commits to the call, the scaffold gone', () => {
+    const all = buildSuggestions(makeRegistries(), inAnswer);
+    expect(refs(filterSuggestions(all, 'call.'))).toEqual([
+      'call.method',
+      'call.path',
+      'call.path.',
+      'call.query.',
+      'call.headers.',
+      'call.body',
+      'call.body.',
+    ]);
+  });
+
+  it('keeps a member that takes a name up to its dot, and drops it once the name is written', () => {
+    const all = buildSuggestions(makeRegistries(), inAnswer);
+    expect(refs(filterSuggestions(all, 'call.pa'))).toEqual(['call.path', 'call.path.']);
+    expect(refs(filterSuggestions(all, 'call.path.'))).toEqual(['call.path.']);
+    expect(refs(filterSuggestions(all, 'call.path.id'))).toEqual([]);
+    expect(refs(filterSuggestions(all, 'call.url'))).toEqual([]);
+  });
+
+  it('finds a member by its own name', () => {
+    const all = buildSuggestions(makeRegistries(), inAnswer);
+    expect(refs(filterSuggestions(all, 'head'))).toEqual(['call.headers.']);
+  });
+
+  it('tells which picks leave the caret inside', () => {
+    const all = buildSuggestions(makeRegistries({ workspaceVariables: [v('foo', 'bar')] }), inAnswer);
+    const inside = refs(all.filter(leavesCaretInside));
+    expect(inside).toEqual([
+      'vault.',
+      'env.',
+      'workspace.',
+      'dynamic.',
+      'call.',
+      'call.path.',
+      'call.query.',
+      'call.headers.',
+      'call.body.',
+    ]);
+  });
+
+  describe('the row that completes a reference as typed', () => {
+    it('is the reference itself, for a member written with its name', () => {
+      expect(typedCallMemberSuggestion('call.headers.X-Plan')).toEqual({
+        reference: 'call.headers.X-Plan',
+        scope: 'call',
+        name: 'headers.X-Plan',
+        preview: { kind: 'call-member', member: 'header', takesName: false },
+        priority: 100,
+      });
+      expect(typedCallMemberSuggestion('call.body[0].id')?.preview).toMatchObject({ member: 'body-value' });
+      expect(typedCallMemberSuggestion(' call.path.id')?.reference).toBe('call.path.id');
+    });
+
+    it('is absent for a member the list already holds, a name still to write, and no member', () => {
+      for (const query of [
+        '',
+        'call.',
+        'call.method',
+        'call.body',
+        'call.headers.',
+        'call.url',
+        'call.body.tags[',
+        'env.call.path.id',
+        'headers.X-Plan',
+      ]) {
+        expect(typedCallMemberSuggestion(query)).toBeNull();
+      }
+    });
   });
 });

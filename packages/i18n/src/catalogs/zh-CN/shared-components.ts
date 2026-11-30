@@ -48,6 +48,7 @@ export const sharedComponents = {
   'shared.templateInput.scaffold.collection': '添加集合变量',
   'shared.templateInput.scaffold.workspace': '添加工作区变量',
   'shared.templateInput.scaffold.dynamic': '内置生成器——uuid、timestamp、…',
+  'shared.templateInput.scaffold.call': '调用的值——method、path、headers、…',
   'shared.templateInput.reservedFile': '文件引用即将推出',
 
   // ── Variable hover / create popover ────────────────────────────────
@@ -95,6 +96,8 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.noActiveEnv': '未选择活动环境。',
   'shared.templateInput.unresolved.live': '没有该名称的 Live 变量（或尚无缓存值）。',
   'shared.templateInput.unresolved.notDefined': '未在任何作用域中定义。',
+  'shared.templateInput.call.filledByCall': 'Mock 响应的每次调用都会填入该值。',
+  'shared.templateInput.call.noMember': '未指明调用的任何值，因此按原样保留。',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': '请从“添加到”中选择作用域',
@@ -214,6 +217,7 @@ export const sharedComponents = {
   'shared.scopeColors.step': '工作流步骤捕获',
   'shared.scopeColors.file': '文件引用',
   'shared.scopeColors.dynamic': '动态生成器',
+  'shared.scopeColors.call': '调用的值',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': '以 JWT 编辑',

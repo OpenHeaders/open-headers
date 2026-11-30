@@ -10,7 +10,12 @@
  * follows them) and the insert; this hook never touches a DOM.
  */
 
-import { filterSuggestions, type SuggestionContext, type VariableSuggestion } from '@openheaders/core/variables';
+import {
+  filterSuggestions,
+  type SuggestionContext,
+  typedCallMemberSuggestion,
+  type VariableSuggestion,
+} from '@openheaders/core/variables';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useWorkspaces } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
 import { useVariableSuggestions } from '@openheaders/ui/shared/hooks/variables/useVariableSuggestions';
@@ -74,9 +79,13 @@ export function useSuggestionList({ context, isOpen, query, measureDouble }: Sug
   }, [activeWorkspaceId, allSuggestions]);
 
   // Compute filtered+ordered options. Empty query → recents pinned.
+  // In a mock's answer, a value of the call written with its name is
+  // one more row — the reference as typed, so the pick closes it.
   const suggestions = useMemo<VariableSuggestion[]>(() => {
     if (!isOpen) return [];
-    const ranked = filterSuggestions(allSuggestions, query);
+    const typed = context.mockAnswer ? typedCallMemberSuggestion(query) : null;
+    const matched = filterSuggestions(allSuggestions, query);
+    const ranked = typed === null ? matched : [typed, ...matched];
     if (query === '' && recents && recents.entries.length > 0) {
       const recencyIndex = new Map<string, number>();
       for (let i = 0; i < recents.entries.length; i++) {
@@ -96,7 +105,7 @@ export function useSuggestionList({ context, isOpen, query, measureDouble }: Sug
       return [...pinned, ...recent, ...rest].slice(0, MAX_POPOVER_ROWS);
     }
     return ranked.slice(0, MAX_POPOVER_ROWS);
-  }, [isOpen, allSuggestions, query, recents]);
+  }, [isOpen, allSuggestions, query, recents, context.mockAnswer]);
 
   // Clamp activeIndex when the suggestion list shrinks.
   useEffect(() => {

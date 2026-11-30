@@ -55,6 +55,7 @@ export const sharedComponents = {
   'shared.templateInput.scaffold.collection': 'Adăugare variabilă de colecție',
   'shared.templateInput.scaffold.workspace': 'Adăugare variabilă de spațiu de lucru',
   'shared.templateInput.scaffold.dynamic': 'Generatoare încorporate — uuid, timestamp, …',
+  'shared.templateInput.scaffold.call': 'Valorile apelului — method, path, headers, …',
   'shared.templateInput.reservedFile': 'Referințele la fișiere vor fi disponibile în curând',
 
   // ── Variable hover / create popover ────────────────────────────────
@@ -108,6 +109,8 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.live':
     'Nu există nicio variabilă Live cu acest nume (sau nu are încă o valoare în cache).',
   'shared.templateInput.unresolved.notDefined': 'Nu este definită în nicio sferă.',
+  'shared.templateInput.call.filledByCall': 'Se completează la fiecare apel la care răspunde mockul.',
+  'shared.templateInput.call.noMember': 'Nu numește nicio valoare a apelului, așa că rămâne cum este scrisă.',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': 'Alegeți o sferă din „Adăugare la”',
@@ -229,6 +232,7 @@ export const sharedComponents = {
   'shared.scopeColors.step': 'Captură de pas din fluxul de lucru',
   'shared.scopeColors.file': 'Referință la fișier',
   'shared.scopeColors.dynamic': 'Generator dinamic',
+  'shared.scopeColors.call': 'Valoare a apelului',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Editare ca JWT',

@@ -44,6 +44,7 @@ export const sharedComponents = {
   'shared.templateInput.scaffold.collection': 'Sammlungsvariable hinzufügen',
   'shared.templateInput.scaffold.workspace': 'Arbeitsbereich-Variable hinzufügen',
   'shared.templateInput.scaffold.dynamic': 'Integrierte Generatoren — uuid, timestamp, …',
+  'shared.templateInput.scaffold.call': 'Werte des Aufrufs — method, path, headers, …',
   'shared.templateInput.reservedFile': 'Dateireferenzen kommen bald',
 
   // ── Variable hover / create popover ────────────────────────────────
@@ -96,6 +97,8 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.live':
     'Keine Live-Variable mit diesem Namen (oder noch kein zwischengespeicherter Wert).',
   'shared.templateInput.unresolved.notDefined': 'In keinem Geltungsbereich definiert.',
+  'shared.templateInput.call.filledByCall': 'Wird von jedem Aufruf gefüllt, den der Mock beantwortet.',
+  'shared.templateInput.call.noMember': 'Benennt keinen Wert des Aufrufs und bleibt daher wie geschrieben.',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': 'Wähle einen Geltungsbereich unter „Hinzufügen zu“',
@@ -221,6 +224,7 @@ export const sharedComponents = {
   'shared.scopeColors.step': 'Workflow-Schritt-Capture',
   'shared.scopeColors.file': 'Dateireferenz',
   'shared.scopeColors.dynamic': 'Dynamischer Generator',
+  'shared.scopeColors.call': 'Wert des Aufrufs',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Als JWT bearbeiten',

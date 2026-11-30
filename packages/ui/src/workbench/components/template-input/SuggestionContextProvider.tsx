@@ -25,6 +25,9 @@ export interface AutoSuggestionContextValue {
   /** Active workflow step — present only when an editor is mounted
    *  INSIDE a workflow step editor. */
   workflowStep?: SuggestionContext['workflowStep'];
+  /** Set by a mock's answer for the fields inside it — `{{call.…}}`
+   *  is offered and read as valid there, and nowhere else. */
+  mockAnswer?: boolean;
   /** Global per-scope gate. Individual inputs can override. */
   allowed?: SuggestionContext['allowed'];
   /** Mask every preview regardless of scope default. */
@@ -50,10 +53,11 @@ export const SuggestionContextProvider: React.FC<SuggestionContextProviderProps>
     () => ({
       collectionId: value.collectionId,
       workflowStep: value.workflowStep,
+      mockAnswer: value.mockAnswer,
       allowed: value.allowed,
       maskAll: value.maskAll,
     }),
-    [value.collectionId, value.workflowStep, value.allowed, value.maskAll],
+    [value.collectionId, value.workflowStep, value.mockAnswer, value.allowed, value.maskAll],
   );
   return <SuggestionContextCtx.Provider value={memo}>{children}</SuggestionContextCtx.Provider>;
 };
@@ -73,6 +77,9 @@ export function useAutoSuggestionContext(overrides?: Partial<SuggestionContext>)
     if (overrides?.workflowStep !== undefined) merged.workflowStep = overrides.workflowStep;
     else if (base.workflowStep !== undefined) merged.workflowStep = base.workflowStep;
 
+    if (overrides?.mockAnswer !== undefined) merged.mockAnswer = overrides.mockAnswer;
+    else if (base.mockAnswer !== undefined) merged.mockAnswer = base.mockAnswer;
+
     if (overrides?.allowed !== undefined || base.allowed !== undefined) {
       merged.allowed = { ...base.allowed, ...overrides?.allowed };
     }
@@ -81,5 +88,12 @@ export function useAutoSuggestionContext(overrides?: Partial<SuggestionContext>)
     else if (base.maskAll !== undefined) merged.maskAll = base.maskAll;
 
     return merged;
-  }, [base, overrides?.collectionId, overrides?.workflowStep, overrides?.allowed, overrides?.maskAll]);
+  }, [
+    base,
+    overrides?.collectionId,
+    overrides?.workflowStep,
+    overrides?.mockAnswer,
+    overrides?.allowed,
+    overrides?.maskAll,
+  ]);
 }

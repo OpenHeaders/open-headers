@@ -113,7 +113,7 @@ const TemplateInput = forwardRef<HTMLDivElement, TemplateInputProps>(
 
     // The shared `{{ref}}` reading — the Monaco buffers paint from the
     // same classifier, so a field and a body never disagree on a ref.
-    const classify = useRefClassifier(effectiveContext.collectionId);
+    const classify = useRefClassifier(effectiveContext.collectionId, effectiveContext.mockAnswer);
 
     // The URL bar's `:name` reading off its Path Parameters rows: a
     // row with a value whose templates resolve is resolved; no row, a

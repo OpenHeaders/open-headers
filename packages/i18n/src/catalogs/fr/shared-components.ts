@@ -36,6 +36,7 @@ export const sharedComponents = {
   'shared.templateInput.scaffold.collection': 'Ajouter une variable de collection',
   'shared.templateInput.scaffold.workspace': "Ajouter une variable d'espace de travail",
   'shared.templateInput.scaffold.dynamic': 'Générateurs intégrés — uuid, timestamp, …',
+  'shared.templateInput.scaffold.call': "Valeurs de l'appel — method, path, headers, …",
   'shared.templateInput.reservedFile': 'Références de fichiers bientôt disponibles',
 
   // ── Variable hover / create popover ────────────────────────────────
@@ -88,6 +89,8 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.noActiveEnv': "Aucun environnement actif n'est sélectionné.",
   'shared.templateInput.unresolved.live': 'Aucune variable Live de ce nom (ou aucune valeur en cache pour le moment).',
   'shared.templateInput.unresolved.notDefined': "N'est définie dans aucune portée.",
+  'shared.templateInput.call.filledByCall': 'Chaque appel auquel le mock répond la renseigne.',
+  'shared.templateInput.call.noMember': "Ne nomme aucune valeur de l'appel : elle reste telle quelle.",
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': 'Choisissez une portée dans « Ajouter à »',
@@ -211,6 +214,7 @@ export const sharedComponents = {
   'shared.scopeColors.step': "Capture d'étape de workflow",
   'shared.scopeColors.file': 'Référence de fichier',
   'shared.scopeColors.dynamic': 'Générateur dynamique',
+  'shared.scopeColors.call': "Valeur de l'appel",
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Modifier comme JWT',

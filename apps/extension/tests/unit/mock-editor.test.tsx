@@ -93,6 +93,7 @@ let graphqlRequests: HeldRequest[] = [];
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
   useRequests: () => ({
+    collections: [],
     requests: httpRequests,
     grpcRequests: [],
     websocketRequests: [],
@@ -102,17 +103,38 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
 }));
 
 // ── The heavy leaves: a buffer and a table, each as one plain control ──
+// Each buffer says what its place tells it: whether it stands in an answer.
 
-vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
-  default: ({ value, onChange }: { value?: string; onChange?: (next: string) => void }) => (
-    <textarea data-testid="code-editor" value={value} onChange={(e) => onChange?.(e.target.value)} />
-  ),
-}));
-vi.mock('@openheaders/ui/workbench/components/rule-fields/FormatAwareBodyEditor', () => ({
-  default: ({ value, onChange }: { value?: string; onChange?: (next: string) => void }) => (
-    <textarea data-testid="body-editor" value={value} onChange={(e) => onChange?.(e.target.value)} />
-  ),
-}));
+vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', async () => {
+  const { useAutoSuggestionContext } = await import(
+    '@openheaders/ui/workbench/components/template-input/SuggestionContextProvider'
+  );
+  return {
+    default: ({ value, onChange }: { value?: string; onChange?: (next: string) => void }) => (
+      <textarea
+        data-testid="code-editor"
+        data-in-answer={String(useAutoSuggestionContext().mockAnswer === true)}
+        value={value}
+        onChange={(e) => onChange?.(e.target.value)}
+      />
+    ),
+  };
+});
+vi.mock('@openheaders/ui/workbench/components/rule-fields/FormatAwareBodyEditor', async () => {
+  const { useAutoSuggestionContext } = await import(
+    '@openheaders/ui/workbench/components/template-input/SuggestionContextProvider'
+  );
+  return {
+    default: ({ value, onChange }: { value?: string; onChange?: (next: string) => void }) => (
+      <textarea
+        data-testid="body-editor"
+        data-in-answer={String(useAutoSuggestionContext().mockAnswer === true)}
+        value={value}
+        onChange={(e) => onChange?.(e.target.value)}
+      />
+    ),
+  };
+});
 vi.mock('@openheaders/ui/workbench/components/request-editor/KeyValueTable', async (importActual) => ({
   ...(await importActual<typeof import('@openheaders/ui/workbench/components/request-editor/KeyValueTable')>()),
   default: ({
@@ -335,6 +357,67 @@ describe('the Routes tab — one route', () => {
     expect(route).toMatchObject({
       answers: [{ uid: 'answer01', when: [{ kind: 'exists', of: 'headers.X-Client' }] }, { uid: 'answer02' }],
     });
+  });
+
+  it("tells an answer's fields they stand in an answer, and a list's seed rows that they do not", () => {
+    const { rerender } = renderTab('route001');
+    expect(screen.getByTestId('body-editor').getAttribute('data-in-answer')).toBe('true');
+    rerender('list0001');
+    expect(screen.getByTestId('code-editor').getAttribute('data-in-answer')).toBe('false');
+  });
+
+  it('colours a value of the call as valid in an "equals" row, and a name of none as not', () => {
+    mocksState = [
+      makeMock({
+        routes: [
+          {
+            ...READ,
+            answers: [
+              {
+                uid: 'answer01',
+                name: 'Echo',
+                when: [
+                  { kind: 'equals', uid: 'when0001', of: 'headers.X-Plan', value: '{{call.query.plan}}' },
+                  { kind: 'equals', uid: 'when0002', of: 'method', value: '{{call.url}}' },
+                ],
+                status: 200,
+                headers: [],
+                body: '{}',
+              },
+            ],
+          },
+        ],
+      }),
+    ];
+    renderTab('route001');
+    const valid = screen.getByTestId('mock-when-0-value').querySelector('[data-ref="call.query.plan"]');
+    const none = screen.getByTestId('mock-when-1-value').querySelector('[data-ref="call.url"]');
+    expect(valid?.className).toContain('oh-template-ref-resolved');
+    expect(none?.className).toContain('oh-template-ref-unresolved');
+  });
+
+  it('marks a "when" row whose body path does not read', () => {
+    mocksState = [
+      makeMock({
+        routes: [
+          {
+            ...READ,
+            answers: [
+              {
+                uid: 'answer01',
+                name: 'Tagged',
+                when: [{ kind: 'exists', uid: 'when0001', of: 'body.tags[*].id' }],
+                status: 200,
+                headers: [],
+                body: '{}',
+              },
+            ],
+          },
+        ],
+      }),
+    ];
+    renderTab('route001');
+    expect((screen.getByTestId('mock-when-0-name') as HTMLInputElement).className).toContain('ant-input-status-error');
   });
 
   it('a list route says so when its seed rows are no list', () => {

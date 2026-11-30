@@ -159,6 +159,11 @@ function parseJsonPath(path: string): PathStep[] | { error: string } {
   return steps;
 }
 
+/** Whether a `json-path` path reads — the check an extraction makes, with no body at hand. */
+export function isJsonPath(path: string): boolean {
+  return !('error' in parseJsonPath(path));
+}
+
 function extractJsonPath(path: string, body: string): ExtractorResult {
   let parsed: unknown;
   try {

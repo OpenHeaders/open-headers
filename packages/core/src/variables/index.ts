@@ -70,4 +70,4 @@ export type {
   VariableSuggestion,
   VaultSecretEntry,
 } from './suggest';
-export { buildSuggestions, filterSuggestions } from './suggest';
+export { buildSuggestions, filterSuggestions, leavesCaretInside, typedCallMemberSuggestion } from './suggest';

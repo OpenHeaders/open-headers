@@ -8,7 +8,7 @@
  * machine only through the returned state + handlers.
  */
 
-import type { SuggestionContext, VariableSuggestion } from '@openheaders/core/variables';
+import { leavesCaretInside, type SuggestionContext, type VariableSuggestion } from '@openheaders/core/variables';
 import type React from 'react';
 import { type ClipboardEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { getCaretOffset, setCaretOffset } from './caret';
@@ -263,7 +263,7 @@ export function useTemplateSuggestions({
       // right after the dot, and reopens the popover scoped to that
       // namespace so the user keeps typing the variable name. A real
       // reference lands the caret after `}}` and records a recent.
-      const isScaffold = suggestion.preview.kind === 'namespace';
+      const isScaffold = leavesCaretInside(suggestion);
       const newCaret = isScaffold
         ? measureStart + PREFIX.length + suggestion.reference.length
         : measureStart + insert.length;
@@ -462,9 +462,14 @@ export function useTemplateSuggestions({
       }
       const ref = span.getAttribute('data-ref') ?? '';
       if (!ref) return;
-      popoverHost.open({ anchorEl: span, reference: ref, collectionId: effectiveContext.collectionId });
+      popoverHost.open({
+        anchorEl: span,
+        reference: ref,
+        collectionId: effectiveContext.collectionId,
+        mockAnswer: effectiveContext.mockAnswer,
+      });
     },
-    [popoverHost, effectiveContext.collectionId, pathParams],
+    [popoverHost, effectiveContext.collectionId, effectiveContext.mockAnswer, pathParams],
   );
 
   const handleEditableMouseOut = useCallback(

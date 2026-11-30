@@ -43,6 +43,7 @@ export const sharedComponents = {
   'shared.templateInput.scaffold.collection': 'コレクション変数を追加',
   'shared.templateInput.scaffold.workspace': 'ワークスペース変数を追加',
   'shared.templateInput.scaffold.dynamic': '組み込み生成器：uuid、timestamp、…',
+  'shared.templateInput.scaffold.call': '呼び出しの値：method、path、headers、…',
   'shared.templateInput.reservedFile': 'ファイル参照は近日対応予定です',
 
   // ── Variable hover / create popover ────────────────────────────────
@@ -95,6 +96,8 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.live':
     'その名前のライブ変数はありません（またはキャッシュされた値がまだありません）。',
   'shared.templateInput.unresolved.notDefined': 'どのスコープにも定義されていません。',
+  'shared.templateInput.call.filledByCall': 'モックが応答する呼び出しごとに値が入ります。',
+  'shared.templateInput.call.noMember': '呼び出しのどの値も指していないため、入力のまま残ります。',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': '「追加先」からスコープを選択してください',
@@ -216,6 +219,7 @@ export const sharedComponents = {
   'shared.scopeColors.step': 'ワークフローのステップキャプチャ',
   'shared.scopeColors.file': 'ファイル参照',
   'shared.scopeColors.dynamic': '動的生成器',
+  'shared.scopeColors.call': '呼び出しの値',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'JWT として編集',

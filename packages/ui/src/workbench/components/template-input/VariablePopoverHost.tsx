@@ -16,7 +16,9 @@
  */
 
 import { createHoverPopoverHost, type HoverPopoverBodyProps } from '@openheaders/ui/shared/popover';
+import CallReferencePopover from './CallReferencePopover';
 import PathParamHoverPopover from './PathParamHoverPopover';
+import { classifyCallReference } from './use-ref-classifier';
 import VariableHoverPopover from './VariableHoverPopover';
 
 /** A `{{reference}}` token's session — the default kind. */
@@ -25,6 +27,9 @@ interface ReferencePopoverState {
   anchorEl: HTMLElement;
   reference: string;
   collectionId?: string;
+  /** The token stands in a mock's answer — where a reference to a
+   *  value of the call is read. */
+  mockAnswer?: boolean;
   /** Focus the value input on open — set by deliberate opens (the create
    *  flow), omitted for hover opens. */
   autoFocus?: boolean;
@@ -79,6 +84,20 @@ function VariablePopoverBody({
       />
     );
   }
+  // A value of the call is no variable: its own readout, never the
+  // variable popover's value, edit and create.
+  if (classifyCallReference(state.reference) !== null) {
+    return (
+      <CallReferencePopover
+        anchorEl={state.anchorEl}
+        reference={state.reference}
+        mockAnswer={state.mockAnswer === true}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        visible={visible}
+      />
+    );
+  }
   return (
     <VariableHoverPopover
       anchorEl={state.anchorEl}
@@ -95,7 +114,9 @@ function VariablePopoverBody({
 
 const host = createHoverPopoverHost<VariablePopoverState>({
   identity: (s) =>
-    s.kind === 'path-param' ? `path-param:${s.name}` : `${s.reference}|${s.collectionId ?? ''}`,
+    s.kind === 'path-param'
+      ? `path-param:${s.name}`
+      : `${s.reference}|${s.collectionId ?? ''}|${s.mockAnswer ? 'answer' : ''}`,
   insideSelectors: POPOVER_INSIDE_SELECTORS,
   Body: VariablePopoverBody,
 });

@@ -21,19 +21,21 @@
  * the variable-autocomplete plan for the full design.
  */
 
+import { CALL_MEMBER_FORMS, type CallMemberKind, callMemberTakesName, parseCallMember } from '../mock/call';
 import { formatSecretLocator } from '../secret-providers/locator';
 import type { SecretLocator, SecretProviderId } from '../types';
 import { DYNAMIC_GENERATORS } from './dynamic';
-import type { ScopeNamespace } from './namespaces';
+import { CALL_NAMESPACE, parseReference, type ScopeNamespace } from './namespaces';
 
 // ── Types: the scope universe the engine knows about ──────────────
 
 /**
  * Every namespace the suggester can offer. `file` is treated as
  * reserved here (shown disabled with a "coming soon" subtitle) until
- * the file-blob registry ships.
+ * the file-blob registry ships. `call` is no scope of the user's: it is
+ * offered only where the site says it stands in a mock's answer.
  */
-export type SuggestionScope = ScopeNamespace;
+export type SuggestionScope = ScopeNamespace | typeof CALL_NAMESPACE;
 
 // ── Types: the context a mount site supplies ──────────────────────
 
@@ -62,6 +64,10 @@ export interface SuggestionContext {
       captures: ReadonlyArray<{ name: string }>;
     }>;
   };
+  /** Set where the field stands in a mock's answer: `call.*` is
+   *  offered there, and a reference to a value of the call reads as
+   *  valid. Omitted → `call` scope is hidden. */
+  mockAnswer?: boolean;
   /** Per-scope override. `false` hides the scope entirely; `true`
    *  forces it on if allowed by implicit gating. Omitted → each scope
    *  is offered when its implicit gate passes. */
@@ -173,6 +179,10 @@ export interface SuggestionRegistries {
  *   - `dynamic` — a built-in generator; the value is freshly produced
  *     per resolution, so the preview carries the generator's
  *     description instead of a value.
+ *   - `call-member` — a value of the call a mock answers; it exists
+ *     only while a call is answered, so the preview names which value
+ *     it is. With `takesName` the name is still to write: picking
+ *     leaves the caret inside, after the dot, as a namespace row does.
  *
  * `definitionallyStale` rides the `value` / `stale` variants as an
  * orthogonal flag (a value can be expiry-stale, definitionally stale,
@@ -189,6 +199,7 @@ export type SuggestionPreview =
   | { kind: 'namespace'; subtitle: string }
   | { kind: 'step-runtime' }
   | { kind: 'dynamic'; subtitle: string }
+  | { kind: 'call-member'; member: CallMemberKind; takesName: boolean }
   /** Vault TOTP entry — UI shows "TOTP" badge + algorithm/digits/period
    *  hint. No `value` because the code is computed at request time. */
   | { kind: 'totp'; algorithm: string; digits: number; period: number; issuer?: string }
@@ -216,8 +227,9 @@ export interface VariableSuggestion {
    *  depending on behavior). */
   disabled?: boolean;
   /** Sticky on the INITIAL (empty-query) list only — the `dynamic.`
-   *  scaffold leads the list so the namespace is always discoverable;
-   *  once the user types it competes by match rank like any scaffold. */
+   *  scaffold (and `call.` in a mock's answer) leads the list so the
+   *  namespace is always discoverable; once the user types it competes
+   *  by match rank like any scaffold. */
   pinned?: boolean;
   /** Optional backing-workflow uid for live suggestions — lets the UI
    *  jump to the workflow editor from the row. */
@@ -237,7 +249,8 @@ const SCOPE_PRIORITY: Record<SuggestionScope, number> = {
   live: 4,
   step: 5,
   file: 6,
-  dynamic: 7,
+  call: 7,
+  dynamic: 8,
 };
 
 /** Priority baseline each entry gets before adjustments (stale, disabled). */
@@ -257,10 +270,12 @@ const DISABLED_PENALTY = 200;
 function scopeAllowed(scope: SuggestionScope, context: SuggestionContext): boolean {
   if (context.allowed?.[scope] === false) return false;
   // Implicit gates — can't offer collection.* without knowing which collection,
-  // and step.* is meaningless outside an active workflow step editor. `allowed`
-  // can't force these on; the data just isn't there.
+  // step.* is meaningless outside an active workflow step editor, and call.*
+  // outside a mock's answer. `allowed` can't force these on; the data just
+  // isn't there.
   if (scope === 'collection' && !context.collectionId) return false;
   if (scope === 'step' && !context.workflowStep) return false;
+  if (scope === CALL_NAMESPACE && !context.mockAnswer) return false;
   return true;
 }
 
@@ -544,7 +559,66 @@ export function buildSuggestions(registries: SuggestionRegistries, context: Sugg
     }
   }
 
+  // 9. call — only in a mock's answer. One pinned `call.` scaffold and
+  // a row a member, in the order a picker lists them; like the
+  // generators, the member rows stay hidden until the query commits to
+  // the scope. A member that takes a name is written to its dot.
+  if (scopeAllowed(CALL_NAMESPACE, context)) {
+    out.push({
+      reference: `${CALL_NAMESPACE}.`,
+      scope: CALL_NAMESPACE,
+      name: '',
+      preview: { kind: 'namespace', subtitle: 'Values of the call — method, path, headers, …' },
+      priority: BASE_PRIORITY,
+      pinned: true,
+    });
+    let order = 0;
+    for (const form of CALL_MEMBER_FORMS) {
+      const name = form.takesName ? `${form.text}.` : form.text;
+      out.push({
+        reference: `${CALL_NAMESPACE}.${name}`,
+        scope: CALL_NAMESPACE,
+        name,
+        preview: { kind: 'call-member', member: form.kind, takesName: form.takesName },
+        priority: BASE_PRIORITY - order,
+      });
+      order++;
+    }
+  }
+
   return out;
+}
+
+/**
+ * Whether a pick is a name still to finish — a namespace scaffold, a
+ * member of the call that takes a name. The host lands the caret
+ * inside the braces, after the dot, and its list reopens narrowed.
+ */
+export function leavesCaretInside(suggestion: VariableSuggestion): boolean {
+  const { preview } = suggestion;
+  return preview.kind === 'namespace' || (preview.kind === 'call-member' && preview.takesName);
+}
+
+/**
+ * The row that completes a call reference as it is typed
+ * (`call.headers.X-Plan`), or null where the query is no member of the
+ * call written with a name. A name is free text, so no registry lists
+ * it: without this row the list would read "no matches" over a
+ * reference that is valid. Offered by the host where the field stands
+ * in a mock's answer.
+ */
+export function typedCallMemberSuggestion(query: string): VariableSuggestion | null {
+  const parsed = parseReference(query);
+  if (!parsed.ok || parsed.ref.namespace !== CALL_NAMESPACE) return null;
+  const member = parseCallMember(parsed.ref.name);
+  if (member === null || !callMemberTakesName(member.kind)) return null;
+  return {
+    reference: parsed.ref.raw,
+    scope: CALL_NAMESPACE,
+    name: parsed.ref.name,
+    preview: { kind: 'call-member', member: member.kind, takesName: false },
+    priority: BASE_PRIORITY,
+  };
 }
 
 // ── filterSuggestions ──────────────────────────────────────────────
@@ -604,12 +678,15 @@ export function filterSuggestions(all: ReadonlyArray<VariableSuggestion>, query:
   for (const s of all) {
     // Namespace scaffolds drop out once the query commits to a scope
     // (contains a `.`): by then the user is naming a variable inside
-    // that scope, not browsing scopes.
+    // that scope, not browsing scopes. A member of the call that takes
+    // a name is no scaffold: it stays up to its own dot, and stops
+    // matching once the name is being written.
     if (s.preview.kind === 'namespace' && trimmed.includes('.')) continue;
-    // Generator rows stay hidden while the query is empty — the pinned
-    // `dynamic.` scaffold is the browse entry point; committing to it
-    // (or typing a match) reveals the catalog.
-    if (s.preview.kind === 'dynamic' && trimmed === '') continue;
+    // Generator rows and the call's members stay hidden while the
+    // query is empty — the pinned `dynamic.` and `call.` scaffolds are
+    // the browse entry points; committing to one (or typing a match)
+    // reveals its catalog.
+    if ((s.preview.kind === 'dynamic' || s.preview.kind === 'call-member') && trimmed === '') continue;
     // Never surface reserved rows just because their prefix matches —
     // they only appear when the query is empty or matches something
     // before the dot. We still accept matches on the `file.` prefix so

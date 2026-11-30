@@ -9,7 +9,7 @@
  * whole reference instead of leaving stray braces behind it.
  */
 
-import type { VariableSuggestion } from '@openheaders/core/variables';
+import { leavesCaretInside, type VariableSuggestion } from '@openheaders/core/variables';
 import type * as monaco from 'monaco-editor';
 import { findExistingCloseEnd, PREFIX, SPLIT } from '../measure';
 
@@ -53,7 +53,7 @@ export function buildInsertEdit(
 ): InsertEdit {
   const endOffset = findExistingCloseEnd(lineText, caretColumn - 1);
   const text = `${PREFIX}${suggestion.reference}${SPLIT}`;
-  const scaffold = suggestion.preview.kind === 'namespace';
+  const scaffold = leavesCaretInside(suggestion);
   const caretOffset = scaffold ? PREFIX.length + suggestion.reference.length : text.length;
   return {
     range: { startLineNumber: lineNumber, startColumn, endLineNumber: lineNumber, endColumn: endOffset + 1 },

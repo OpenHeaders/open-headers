@@ -17,6 +17,7 @@ import type { MessageKey } from '@openheaders/i18n';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { Typography } from 'antd';
 import type React from 'react';
+import { CALL_MEMBER_LABEL } from '../shared/call-member-labels';
 import { namespaceToScopeKey, SCOPE_COLORS, scopeBadge } from '../shared/scope-colors';
 
 const { Text } = Typography;
@@ -32,6 +33,7 @@ const SCAFFOLD_SUBTITLE_KEY: Partial<Record<VariableSuggestion['scope'], Message
   collection: 'shared.templateInput.scaffold.collection',
   workspace: 'shared.templateInput.scaffold.workspace',
   dynamic: 'shared.templateInput.scaffold.dynamic',
+  call: 'shared.templateInput.scaffold.call',
 };
 
 /** Resolve a namespace/reserved row's subtitle via the catalog, falling
@@ -65,6 +67,12 @@ function renderPreview(suggestion: VariableSuggestion, reveal: boolean, t: Trans
       return (
         <Text type="secondary" italic style={{ fontSize: 11 }}>
           {preview.subtitle}
+        </Text>
+      );
+    case 'call-member':
+      return (
+        <Text type="secondary" italic style={{ fontSize: 11 }}>
+          {t(CALL_MEMBER_LABEL[preview.member])}
         </Text>
       );
     case 'step-runtime':

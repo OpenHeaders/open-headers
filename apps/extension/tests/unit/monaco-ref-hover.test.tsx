@@ -144,6 +144,23 @@ describe('useMonacoRefHover', () => {
     expect(host.open).toHaveBeenCalledWith({ anchorEl: el, reference: 'env.A', collectionId: 'col-1' });
   });
 
+  it("tells the popover the buffer stands in a mock's answer", () => {
+    const fake = fakeEditor('{ "id": "{{call.path.id}}" }');
+    const InAnswer = () => {
+      useMonacoRefHover(fake.editor, { enabled: true, context: { mockAnswer: true } });
+      return null;
+    };
+    render(<InAnswer />);
+    const el = span();
+    act(() => fake.moveOver(el, 12));
+    expect(host.open).toHaveBeenCalledWith({
+      anchorEl: el,
+      reference: 'call.path.id',
+      collectionId: undefined,
+      mockAnswer: true,
+    });
+  });
+
   it('a move onto another reference opens that one', () => {
     const fake = fakeEditor(LINE);
     render(<Harness editor={fake.editor} />);

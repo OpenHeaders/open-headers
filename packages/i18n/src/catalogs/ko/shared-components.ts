@@ -46,6 +46,7 @@ export const sharedComponents = {
   'shared.templateInput.scaffold.collection': '컬렉션 변수 추가',
   'shared.templateInput.scaffold.workspace': '워크스페이스 변수 추가',
   'shared.templateInput.scaffold.dynamic': '내장 생성기: uuid, timestamp, …',
+  'shared.templateInput.scaffold.call': '호출의 값: method, path, headers, …',
   'shared.templateInput.reservedFile': '파일 참조는 곧 지원됩니다',
 
   // ── Variable hover / create popover ────────────────────────────────
@@ -95,6 +96,8 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.noActiveEnv': '활성 환경이 선택되어 있지 않습니다.',
   'shared.templateInput.unresolved.live': '그런 이름의 라이브 변수가 없습니다 (또는 아직 캐시된 값이 없습니다).',
   'shared.templateInput.unresolved.notDefined': '어떤 범위에도 정의되어 있지 않습니다.',
+  'shared.templateInput.call.filledByCall': 'Mock이 응답하는 호출마다 값이 채워집니다.',
+  'shared.templateInput.call.noMember': '호출의 어떤 값도 가리키지 않아서 입력한 그대로 남습니다.',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': '“추가 위치”에서 범위를 선택하세요',
@@ -216,6 +219,7 @@ export const sharedComponents = {
   'shared.scopeColors.step': '워크플로 단계 캡처',
   'shared.scopeColors.file': '파일 참조',
   'shared.scopeColors.dynamic': '동적 생성기',
+  'shared.scopeColors.call': '호출의 값',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'JWT 형식으로 편집',

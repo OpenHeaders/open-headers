@@ -13,7 +13,7 @@
  * classify, nothing offered.
  */
 
-import type { SuggestionContext, VariableSuggestion } from '@openheaders/core/variables';
+import { leavesCaretInside, type SuggestionContext, type VariableSuggestion } from '@openheaders/core/variables';
 import type { InsertEdit } from '../template-input/monaco/monaco-suggest-measure';
 import type { MonacoRefGrammar, OpenRun, RefSpan } from '../template-input/monaco/ref-grammar';
 
@@ -90,7 +90,7 @@ function insert(
     api === 'vault' && suggestion.reference.startsWith(VAULT_PREFIX)
       ? suggestion.reference.slice(VAULT_PREFIX.length)
       : suggestion.reference;
-  const scaffold = suggestion.preview.kind === 'namespace';
+  const scaffold = leavesCaretInside(suggestion);
   return {
     range: {
       startLineNumber: lineNumber,

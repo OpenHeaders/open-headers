@@ -3,15 +3,18 @@
  * which value of the call is read, and the name it is read by. The row
  * stores one text, as the file writes it (`headers.X-Client`,
  * `body.apiKey`); the editor splits it here and joins it back, so
- * nobody has to know the spelling.
+ * nobody has to know the spelling. The spelling itself is the call's
+ * own (`CALL_MEMBER_FORMS`).
  *
  * The split is the editor's, more lenient than the call's own reader:
  * a name still being written (`headers.`) is a header with no name yet.
  */
 
-export const WHEN_SOURCES = ['method', 'path', 'path-value', 'query', 'header', 'body', 'body-value'] as const;
+import { CALL_MEMBER_FORMS, type CallMemberKind, callMemberTakesName } from '@openheaders/core/mock';
 
-export type WhenSource = (typeof WHEN_SOURCES)[number];
+export type WhenSource = CallMemberKind;
+
+export const WHEN_SOURCES: readonly WhenSource[] = CALL_MEMBER_FORMS.map((form) => form.kind);
 
 export interface WhenOf {
   source: WhenSource;
@@ -19,32 +22,26 @@ export interface WhenOf {
   name: string;
 }
 
-const PREFIX: Partial<Record<WhenSource, string>> = {
-  'path-value': 'path.',
-  query: 'query.',
-  header: 'headers.',
-  'body-value': 'body.',
-};
-
 /** Whether a source is read by a name. */
-export function whenSourceTakesName(source: WhenSource): boolean {
-  return PREFIX[source] !== undefined;
-}
+export const whenSourceTakesName = callMemberTakesName;
 
 /** Read a row's `of`, or `null` where it names no value of the call. */
 export function splitWhenOf(of: string): WhenOf | null {
-  if (of === 'method' || of === 'path' || of === 'body') return { source: of, name: '' };
+  for (const form of CALL_MEMBER_FORMS) {
+    if (!form.takesName && of === form.text) return { source: form.kind, name: '' };
+  }
   // A body that is a list at its root is read as `body[0].id`.
   if (of.startsWith('body[')) return { source: 'body-value', name: of.slice('body'.length) };
-  for (const source of WHEN_SOURCES) {
-    const prefix = PREFIX[source];
-    if (prefix !== undefined && of.startsWith(prefix)) return { source, name: of.slice(prefix.length) };
+  for (const form of CALL_MEMBER_FORMS) {
+    if (form.takesName && of.startsWith(`${form.text}.`)) {
+      return { source: form.kind, name: of.slice(form.text.length + 1) };
+    }
   }
   return null;
 }
 
 export function joinWhenOf({ source, name }: WhenOf): string {
-  const prefix = PREFIX[source];
-  if (prefix === undefined) return source;
-  return source === 'body-value' && name.startsWith('[') ? `body${name}` : `${prefix}${name}`;
+  const text = CALL_MEMBER_FORMS.find((form) => form.kind === source)?.text ?? source;
+  if (!callMemberTakesName(source)) return text;
+  return source === 'body-value' && name.startsWith('[') ? `${text}${name}` : `${text}.${name}`;
 }
