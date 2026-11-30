@@ -10,14 +10,18 @@
  * line that stands under it (no key, "duplicate key", requests that
  * name the saved key, else the reference), and the port — and the tab's
  * own duties: dirty, one save of the draft against what it was held to,
- * and a draft that follows what another surface saves to the routes it
- * left alone.
+ * a draft that follows what another surface saves to the routes it
+ * left alone, and the banner over a field or a route changed here and
+ * saved elsewhere, with its two whole answers and the merge dialog.
  */
 
 import type { Mock, MockRoute } from '@openheaders/core/types';
+import type { MergeConflictModalProps } from '@openheaders/ui/shared/merge-editor';
 import type { KeyValueRow } from '@openheaders/ui/workbench/components/request-editor/KeyValueTable';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
+import type React from 'react';
+import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // EditorHeader reads `keyboard.save` via useShortcutLabel; the registry
@@ -162,6 +166,30 @@ vi.mock('@openheaders/ui/workbench/components/request-editor/KeyValueTable', asy
     </div>
   ),
 }));
+
+// The Monaco editor stays out of jsdom: the stub shows the three texts it was handed and answers
+// with the saved text, or with one that is no mock's file.
+vi.mock('@openheaders/ui/shared/merge-editor', () => {
+  const MergeConflictModal = ({ session }: MergeConflictModalProps): React.ReactElement => {
+    const [file] = session.files;
+    const [error, setError] = useState('');
+    const answer = async (text: string) => {
+      const [outcome] = await session.onApply(session.files, new Map([[file.id, text]]));
+      setError(outcome.ok ? '' : (outcome.error ?? 'refused'));
+    };
+    return (
+      <div data-testid="merge-modal">
+        <pre data-testid="merge-saved">{file.theirs}</pre>
+        <pre data-testid="merge-mine">{file.mine}</pre>
+        <pre data-testid="merge-base">{file.base}</pre>
+        <span data-testid="merge-error">{error}</span>
+        <button type="button" data-testid="merge-answer-saved" onClick={() => void answer(file.theirs)} />
+        <button type="button" data-testid="merge-answer-unread" onClick={() => void answer('routes: 7')} />
+      </div>
+    );
+  };
+  return { MergeConflictModal };
+});
 
 const { default: MockEditorTab } = await import('@openheaders/ui/workbench/components/mock/MockEditorTab');
 const { AwarenessIdentityProvider } = await import('@openheaders/ui/shared/awareness');
@@ -554,6 +582,7 @@ describe('the tab against what another surface saves', () => {
     rerender('route001');
     expect((screen.getByTestId('mock-route-path') as HTMLInputElement).value).toBe('/notes/:noteId');
     expect(screen.getByTestId('mock-route-list0001').textContent).toBe('LIST/all-notes');
+    expect(screen.queryByText('Keep all mine')).toBeNull();
 
     fireEvent.click(saveButton());
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
@@ -561,5 +590,84 @@ describe('the tab against what another surface saves', () => {
     expect(base.routes).toEqual([theirs, READ, LATER]);
     expect(next.routes[0]).toEqual(theirs);
     expect(next.routes[1]).toMatchObject({ uid: 'route001', path: '/notes/:noteId' });
+  });
+});
+
+describe('the tab where another surface saved what the draft changed', () => {
+  const THEIRS: MockRoute = { ...READ, path: '/theirs/:id' };
+
+  /** The route's path changed here, then the same route saved elsewhere as `routes` has it. */
+  function crossRoute(routes: MockRoute[]) {
+    const view = renderTab('route001');
+    fireEvent.change(screen.getByTestId('mock-route-path'), { target: { value: '/notes/:noteId' } });
+    mocksState = [makeMock({ routes })];
+    view.rerender('route001');
+    return view;
+  }
+
+  it('tells of the one route, and "Keep all mine" keeps the draft’s for the later save', async () => {
+    crossRoute([LIST, THEIRS, LATER]);
+    expect(screen.getByText(/changed externally/).textContent).toContain('1');
+    expect((screen.getByTestId('mock-route-path') as HTMLInputElement).value).toBe('/notes/:noteId');
+
+    fireEvent.click(screen.getByText('Keep all mine'));
+    expect(screen.queryByText(/changed externally/)).toBeNull();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    const { base, next } = lastSave();
+    expect(base.routes[1]).toEqual(THEIRS);
+    expect(next.routes[1]).toMatchObject({ uid: 'route001', path: '/notes/:noteId' });
+  });
+
+  it('tells of it again when the route is saved elsewhere once more', () => {
+    const { rerender } = crossRoute([LIST, THEIRS, LATER]);
+    fireEvent.click(screen.getByText('Keep all mine'));
+    mocksState = [makeMock({ routes: [LIST, { ...READ, path: '/again/:id' }, LATER] })];
+    rerender('route001');
+    expect(screen.getByText(/changed externally/)).toBeTruthy();
+  });
+
+  it('"Use all saved" takes the saved route, and the tab has nothing left to save', async () => {
+    crossRoute([LIST, THEIRS, LATER]);
+    fireEvent.click(screen.getByText('Use all saved'));
+    expect((screen.getByTestId('mock-route-path') as HTMLInputElement).value).toBe('/theirs/:id');
+    expect(screen.queryByText(/changed externally/)).toBeNull();
+    await waitFor(() => expect(saveButton().disabled).toBe(true));
+  });
+
+  it('tells of a route removed elsewhere; "Use all saved" lets it go', () => {
+    crossRoute([LIST, LATER]);
+    expect(screen.getByText(/changed externally/)).toBeTruthy();
+    expect(screen.getByTestId('mock-route-route001')).toBeTruthy();
+    fireEvent.click(screen.getByText('Use all saved'));
+    expect(screen.queryByTestId('mock-route-route001')).toBeNull();
+  });
+
+  it('tells of a key changed on both sides, over the Settings tab too', () => {
+    const { rerender } = renderTab();
+    fireEvent.click(screen.getByTestId('mock-tab-settings'));
+    fireEvent.change(screen.getByTestId('mock-settings-key'), { target: { value: 'mine' } });
+    mocksState = [makeMock({ key: 'theirs' })];
+    rerender();
+    expect(screen.getByText(/changed externally/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Use all saved'));
+    expect((screen.getByTestId('mock-settings-key') as HTMLInputElement).value).toBe('theirs');
+  });
+
+  it('the dialog shows the mock’s file three ways, refuses a result that is no mock, and takes one that is', async () => {
+    crossRoute([LIST, THEIRS, LATER]);
+    fireEvent.click(screen.getByText('Review changes'));
+    expect(screen.getByTestId('merge-saved').textContent).toContain('path: /theirs/:id');
+    expect(screen.getByTestId('merge-mine').textContent).toContain('path: /notes/:noteId');
+    expect(screen.getByTestId('merge-base').textContent).toContain('path: /notes/:id');
+
+    fireEvent.click(screen.getByTestId('merge-answer-unread'));
+    await waitFor(() => expect(screen.getByTestId('merge-error').textContent).not.toBe(''));
+    expect(screen.getByText(/changed externally/)).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('merge-answer-saved'));
+    await waitFor(() => expect(screen.queryByTestId('merge-modal')).toBeNull());
+    expect((screen.getByTestId('mock-route-path') as HTMLInputElement).value).toBe('/theirs/:id');
+    expect(screen.queryByText(/changed externally/)).toBeNull();
   });
 });

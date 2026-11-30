@@ -1,5 +1,6 @@
 /**
- * mock-draft — what a mock's editor holds between saves, the rows a
+ * mock-draft — what a mock's editor holds between saves, what it tells
+ * of where another surface saved over one of its changes, the rows a
  * press adds, and what the editor says about a row as it stands.
  *
  * The draft is the mock's own stored shape: a route, an answer and a
@@ -105,6 +106,127 @@ export function rebaseDraft(base: MockDraft, draft: MockDraft, saved: MockDraft)
     key: draft.key === base.key ? saved.key : draft.key,
     port: draft.port === base.port ? saved.port : draft.port,
     routes,
+  };
+}
+
+/**
+ * What the draft changed and another surface saved since: the key, the
+ * port and each route, as each stood when the draft's change began. The
+ * draft keeps its own — its save is the later write — and these are
+ * what the editor tells of until the person picks, or saves.
+ */
+export interface DraftConflicts {
+  key?: string;
+  port?: number;
+  /** By uid. A route here that the saved mock lacks was removed elsewhere. */
+  routes: Readonly<Record<string, MockRoute>>;
+}
+
+export const NO_CONFLICTS: DraftConflicts = { routes: {} };
+
+export function conflictCount(conflicts: DraftConflicts): number {
+  return (
+    (conflicts.key === undefined ? 0 : 1) +
+    (conflicts.port === undefined ? 0 : 1) +
+    Object.keys(conflicts.routes).length
+  );
+}
+
+/**
+ * The conflicts that still stand: one ends where the draft and the
+ * saved mock have come to agree, and a route's where the draft no
+ * longer holds the route.
+ */
+export function standingConflicts(held: DraftConflicts, draft: MockDraft, saved: MockDraft): DraftConflicts {
+  const savedByUid = new Map(saved.routes.map((route) => [route.uid, route]));
+  const routes: Record<string, MockRoute> = {};
+  for (const mine of draft.routes) {
+    const was = held.routes[mine.uid];
+    if (was === undefined) continue;
+    const now = savedByUid.get(mine.uid);
+    if (now === undefined || !sameRoute(mine, now)) routes[mine.uid] = was;
+  }
+  return {
+    ...(held.key !== undefined && draft.key !== saved.key ? { key: held.key } : {}),
+    ...(held.port !== undefined && draft.port !== saved.port ? { port: held.port } : {}),
+    routes,
+  };
+}
+
+/**
+ * The conflicts once another surface has saved: those that still stand,
+ * and each field and route the draft had changed from `base` that
+ * `saved` now holds otherwise, or lacks. One already held keeps what it
+ * first began on. A route the draft removed is no conflict: its removal
+ * is the later write. Read before the draft is rebased, against the
+ * same `base`.
+ */
+export function conflictsAfter(
+  held: DraftConflicts,
+  base: MockDraft,
+  draft: MockDraft,
+  saved: MockDraft,
+): DraftConflicts {
+  const standing = standingConflicts(held, draft, saved);
+  const draftByUid = new Map(draft.routes.map((route) => [route.uid, route]));
+  const savedByUid = new Map(saved.routes.map((route) => [route.uid, route]));
+  const routes: Record<string, MockRoute> = { ...standing.routes };
+  for (const was of base.routes) {
+    if (routes[was.uid] !== undefined) continue;
+    const mine = draftByUid.get(was.uid);
+    if (mine === undefined || sameRoute(mine, was)) continue;
+    const now = savedByUid.get(was.uid);
+    if (now !== undefined && (sameRoute(now, was) || sameRoute(now, mine))) continue;
+    routes[was.uid] = was;
+  }
+  const crossed = <T>(was: T, mine: T, now: T) => mine !== was && now !== was && mine !== now;
+  return {
+    ...(standing.key !== undefined
+      ? { key: standing.key }
+      : crossed(base.key, draft.key, saved.key)
+        ? { key: base.key }
+        : {}),
+    ...(standing.port !== undefined
+      ? { port: standing.port }
+      : crossed(base.port, draft.port, saved.port)
+        ? { port: base.port }
+        : {}),
+    routes,
+  };
+}
+
+/** The draft with each conflict taken as saved: the field, the route in its place — gone where it was removed. */
+export function draftWithSaved(conflicts: DraftConflicts, draft: MockDraft, saved: MockDraft): MockDraft {
+  const savedByUid = new Map(saved.routes.map((route) => [route.uid, route]));
+  return {
+    key: conflicts.key === undefined ? draft.key : saved.key,
+    port: conflicts.port === undefined ? draft.port : saved.port,
+    routes: draft.routes.flatMap((route) => {
+      if (conflicts.routes[route.uid] === undefined) return [route];
+      const now = savedByUid.get(route.uid);
+      return now === undefined ? [] : [now];
+    }),
+  };
+}
+
+/**
+ * What the draft's changes were made over: the saved mock with each
+ * conflict put back as it stood when the draft's change began — a route
+ * removed elsewhere after the route before it in the draft.
+ */
+export function draftAncestor(conflicts: DraftConflicts, draft: MockDraft, saved: MockDraft): MockDraft {
+  const savedUids = new Set(saved.routes.map((route) => route.uid));
+  return {
+    key: conflicts.key ?? saved.key,
+    port: conflicts.port ?? saved.port,
+    routes: standAfter(
+      saved.routes.map((route) => conflicts.routes[route.uid] ?? route),
+      draft.routes.flatMap((route) => {
+        const was = conflicts.routes[route.uid];
+        return was === undefined || savedUids.has(route.uid) ? [] : [was];
+      }),
+      draft.routes,
+    ),
   };
 }
 

@@ -10,9 +10,11 @@
  * edits began: what another surface saves meanwhile reaches every field
  * and route the draft left alone (`rebaseDraft`), and a save writes
  * only what the draft changed — so two surfaces on two routes keep
- * both, and two on one route keep the later save. A save is held back
- * over a key or a port that does not read: the write would be refused
- * whole.
+ * both, and two on one route keep the later save. That last case — a
+ * field or a route the draft changed, saved elsewhere since — is told
+ * by the editors' banner, with its two whole answers and the merge
+ * dialog. A save is held back over a key or a port that does not read:
+ * the write would be refused whole.
  */
 
 import { mockReference } from '@openheaders/core/mock';
@@ -20,6 +22,7 @@ import { canonicalJson, MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Mock, MockRoute } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider, PresenceBadge, useLocalInstanceId } from '@openheaders/ui/shared/awareness';
+import { EntityConflictBanner, EntityConflictDialog } from '@openheaders/ui/shared/conflicts';
 import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { useMocks } from '@openheaders/ui/shared/hooks/readers/useMocks';
 import { applyMockSave } from '@openheaders/ui/shared/sync/mock-write-client';
@@ -32,15 +35,27 @@ import { mockDot } from '../sidebar/icons';
 import MockRoutesTab from './MockRoutesTab';
 import MockSettingsTab from './MockSettingsTab';
 import {
+  conflictsAfter,
+  type DraftConflicts,
   draftFingerprint,
   draftFromMock,
   firstInvalidMockSetting,
   type MockDraft,
   type MockSettings,
+  NO_CONFLICTS,
   rebaseDraft,
 } from './mock-draft';
+import { useMockConflictResolution } from './use-mock-conflict-resolution';
 
 type MockTabKey = 'routes' | 'settings';
+
+/** The draft, and what it is to tell of: the two change together when another surface saves. */
+interface MockEditing {
+  draft: MockDraft;
+  conflicts: DraftConflicts;
+}
+
+const editingOf = (draft: MockDraft): MockEditing => ({ draft, conflicts: NO_CONFLICTS });
 
 interface MockEditorTabProps {
   mockUid: string;
@@ -78,7 +93,8 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     setNamedUid(routeUid);
     setTabKey('routes');
   }
-  const [draft, setDraft] = useState<MockDraft | null>(() => (mock ? draftFromMock(mock) : null));
+  const [editing, setEditing] = useState<MockEditing | null>(() => (mock ? editingOf(draftFromMock(mock)) : null));
+  const draft = editing?.draft ?? null;
   // What the draft is held against: the mock as saved when the draft last met it.
   const baseRef = useRef<MockDraft | null>(null);
   const formFingerprint = useMemo(() => (draft ? draftFingerprint(draft) : ''), [draft]);
@@ -89,22 +105,43 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     enabled: mock !== null,
     formFingerprint,
     signature: signatureOf,
-    populate: (saved) => setDraft(draftFromMock(saved)),
+    populate: (saved) => setEditing(editingOf(draftFromMock(saved))),
     onPrimed: (saved) => {
       baseRef.current = draftFromMock(saved);
     },
   });
 
   // Another surface saved while this draft holds edits: the draft takes
-  // what it left alone, and is held against the mock as it now stands.
+  // what it left alone, keeps what it changed — telling of each change
+  // the save crossed — and is held against the mock as it now stands.
   useEffect(() => {
     if (mock === null) return;
     const saved = draftFromMock(mock);
     const base = baseRef.current;
     baseRef.current = saved;
     if (base === null || draftFingerprint(base) === draftFingerprint(saved)) return;
-    setDraft((current) => (current === null ? current : rebaseDraft(base, current, saved)));
+    setEditing((current) =>
+      current === null
+        ? current
+        : {
+            draft: rebaseDraft(base, current.draft, saved),
+            conflicts: conflictsAfter(current.conflicts, base, current.draft, saved),
+          },
+    );
   }, [mock]);
+
+  const settle = useCallback((settled: MockDraft) => setEditing(editingOf(settled)), []);
+  const {
+    count: conflictCount,
+    isConflictDialogOpen,
+    setConflictDialogOpen,
+    handleKeepAllMine,
+    handleUseAllSaved,
+    handleResolveText,
+    savedText,
+    baseText,
+    mineText,
+  } = useMockConflictResolution({ mock, draft, conflicts: editing?.conflicts ?? NO_CONFLICTS, onResolve: settle });
 
   const handleSave = useCallback(async () => {
     if (mock === null || draft === null || workspaceId === null) return;
@@ -156,9 +193,10 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   }
   if (draft === null) return null;
 
-  const setRoutes = (routes: MockRoute[]) => setDraft((current) => (current === null ? current : { ...current, routes }));
-  const setSettings = (patch: Partial<MockSettings>) =>
-    setDraft((current) => (current === null ? current : { ...current, ...patch }));
+  const editDraft = (patch: Partial<MockDraft>) =>
+    setEditing((current) => (current === null ? current : { ...current, draft: { ...current.draft, ...patch } }));
+  const setRoutes = (routes: MockRoute[]) => editDraft({ routes });
+  const setSettings = (patch: Partial<MockSettings>) => editDraft(patch);
   const settingsUnsaved = draft.key !== mock.key || draft.port !== mock.port;
 
   return (
@@ -186,6 +224,14 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             </>
           }
           shell={shell.headerProps}
+        />
+        {/* No field of the tab carries a chip of its own, so one conflict shows the banner too. */}
+        <EntityConflictBanner
+          count={conflictCount}
+          forceVisible
+          onReview={() => setConflictDialogOpen(true)}
+          onKeepAllMine={handleKeepAllMine}
+          onUseAllSaved={handleUseAllSaved}
         />
         <Tabs
           className="oh-mock-tabs"
@@ -226,6 +272,14 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
         ) : (
           <MockSettingsTab mockUid={mock.uid} mocks={mocks} value={draft} saved={mock} onChange={setSettings} />
         )}
+        <EntityConflictDialog
+          open={isConflictDialogOpen}
+          savedText={savedText}
+          mineText={mineText}
+          baseText={baseText}
+          onResolveText={handleResolveText}
+          onClose={() => setConflictDialogOpen(false)}
+        />
       </div>
     </EntityScopeProvider>
   );
