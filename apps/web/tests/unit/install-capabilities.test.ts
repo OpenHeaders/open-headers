@@ -1,8 +1,9 @@
 /**
  * The web host's workflow capabilities (the workflow runs plan,
  * Decisions log, S15): a signed-in tab runs a workflow itself, session
- * steps included, and declares so; the anonymous public view has no
- * wire a step could go out through and declares that it runs none.
+ * steps included, and stops a run a person started (S45), and declares
+ * both; the anonymous public view has no wire a step could go out
+ * through and declares that it runs none.
  * A signed-in tab authors session steps only in a build that opts in
  * (Decisions log, S16).
  */
@@ -33,17 +34,19 @@ describe('install-capabilities — workflows', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it('a signed-in tab runs workflows and their session steps', async () => {
+  it('a signed-in tab runs workflows and their session steps, and stops a run a person started', async () => {
     const { hasCapability } = await installed();
     expect(hasCapability('workflowRunUnavailable')).toBe(false);
     expect(hasCapability('workflowSessionSteps')).toBe(true);
+    expect(hasCapability('workflowRunStop')).toBe(true);
   });
 
-  it('the public view runs no workflow', async () => {
+  it('the public view runs no workflow, so it stops none', async () => {
     h.publicView = true;
     const { hasCapability } = await installed();
     expect(hasCapability('workflowRunUnavailable')).toBe(true);
     expect(hasCapability('workflowSessionSteps')).toBe(false);
+    expect(hasCapability('workflowRunStop')).toBe(false);
   });
 
   it('a build that did not opt in authors no session step', async () => {
