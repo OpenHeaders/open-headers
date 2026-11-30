@@ -62,6 +62,7 @@ import type {
 import type { WorkspaceSnapshot } from './common';
 import type { EnvironmentsSnapshot } from './environments';
 import type { LiveWorkflowRunEventWire, LiveWorkflowStepSignalWire } from './live';
+import type { MockCallsChangedWire } from './mock';
 import type { PackageSwitchState } from './package-switch';
 import type { GrpcStreamEventWire, MqttStreamEventWire, RequestStreamEventWire, WsStreamEventWire } from './requests';
 import type { SecretsStorageState } from './secrets';
@@ -431,6 +432,20 @@ export interface BridgeBroadcastContract {
    * `callId`; every other consumer passes it over.
    */
   liveWorkflowStepSignal: LiveWorkflowStepSignalWire;
+
+  /**
+   * What runs at this engine's place changed: a mock started, stopped,
+   * or took the saved mock, new values or its seed rows again. It
+   * carries nothing — a surface reads the list again.
+   */
+  runningMocksChanged: Record<string, never>;
+
+  /**
+   * A mock took calls, told a few times a second at most. It carries the
+   * latest call's number and no row: a surface reads the calls after the
+   * number it holds.
+   */
+  mockCallsChanged: MockCallsChangedWire;
 
   /**
    * Workspace-tree git plane (the git-sync plan §9): the bound workspace's

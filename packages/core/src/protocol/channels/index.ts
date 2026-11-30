@@ -42,6 +42,7 @@ import type { FileRpc } from './files';
 import type { LiveRpc } from './live';
 import type { LocalDataRpc } from './local-data';
 import type { MigrationRpc } from './migration';
+import type { MockRpc } from './mock';
 import type { NavigationRpc } from './navigation';
 import type { OAuthRpc } from './oauth';
 import type { ObservabilityRpc } from './observability';
@@ -106,6 +107,22 @@ export type {
   MigrationReadInsomniaDataResult,
   MigrationScanResult,
 } from './migration';
+export type {
+  MockBindRefusalReasonWire,
+  MockBindRefusalWire,
+  MockCallBodiesWire,
+  MockCallDetailWire,
+  MockCallRowWire,
+  MockCallsChangedWire,
+  MockCallViewWire,
+  MockCompareAnswer,
+  MockListStateWire,
+  MockRiderAnswer,
+  MockRouteRefusal,
+  MockSameness,
+  MockStartAnswer,
+  RunningMockWire,
+} from './mock';
 export type {
   PackageSwitchBlocker,
   PackageSwitchState,
@@ -223,6 +240,7 @@ export interface BridgeRpcContract
     FileRpc,
     OAuthRpc,
     LiveRpc,
+    MockRpc,
     ObservabilityRpc,
     ActivityRpc,
     SyncEngineRpc,
