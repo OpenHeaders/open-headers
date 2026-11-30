@@ -109,6 +109,8 @@ export {
 export {
   AnswersMockRouteSchema,
   FixedMockAnswerSchema,
+  isValidMockKey,
+  isValidMockPort,
   KnownMockWhenRowSchema,
   ListMockRouteSchema,
   MAX_MOCK_DELAY_MS,

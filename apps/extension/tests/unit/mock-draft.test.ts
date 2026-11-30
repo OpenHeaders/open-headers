@@ -6,9 +6,11 @@
  * no list, a pattern that does not compile).
  */
 
-import type { KnownMockWhenRow, MockRoute } from '@openheaders/core/types';
+import type { KnownMockWhenRow, Mock, MockRoute } from '@openheaders/core/types';
 import {
+  firstInvalidMockSetting,
   headerLeftOut,
+  keyStanding,
   type MockDraft,
   patternCompiles,
   rebaseDraft,
@@ -89,6 +91,42 @@ describe('what the editor says of a row', () => {
   it('knows a pattern that does not compile', () => {
     expect(patternCompiles('^\\d+$')).toBe(true);
     expect(patternCompiles('(')).toBe(false);
+  });
+});
+
+describe('what the Settings tab says of a key and a port', () => {
+  const mockOf = (uid: string, name: string, key: string): Mock => ({
+    schemaVersion: 5,
+    uid,
+    path: `mocks/${key}-${uid}`,
+    name,
+    key,
+    port: 8141,
+    allowedOrigins: [],
+    routes: [],
+  });
+  const notes = mockOf('bbbb0002', 'Notes', 'notes');
+  const earlier = mockOf('aaaa0001', 'Old notes', 'archive');
+  const later = mockOf('cccc0003', 'Tasks', 'tasks');
+  const mocks = [notes, earlier, later];
+
+  it('names the first of the two the schema would refuse', () => {
+    expect(firstInvalidMockSetting({ key: 'notes', port: 8141 })).toBeNull();
+    expect(firstInvalidMockSetting({ key: 'my notes', port: 80 })).toBe('key');
+    expect(firstInvalidMockSetting({ key: 'notes', port: 80 })).toBe('port');
+  });
+
+  it('a key no other mock holds stands alone — the mock’s own saved key included', () => {
+    expect(keyStanding(mocks, notes.uid, 'notes')).toEqual({ is: 'alone' });
+    expect(keyStanding(mocks, notes.uid, 'users')).toEqual({ is: 'alone' });
+  });
+
+  it('a key a mock with a lower id holds is a duplicate, compared without case', () => {
+    expect(keyStanding(mocks, notes.uid, 'Archive')).toEqual({ is: 'duplicate', other: earlier });
+  });
+
+  it('a key a mock with a higher id holds is shared: this mock answers to it', () => {
+    expect(keyStanding(mocks, notes.uid, 'tasks')).toEqual({ is: 'shared', other: later });
   });
 });
 

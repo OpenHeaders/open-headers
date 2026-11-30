@@ -3,6 +3,7 @@
  * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
@@ -60,6 +61,19 @@ export const workbenchEditorsMock = {
     'O listă răspunde la GET și POST la calea ei, și la GET, PUT, PATCH și DELETE la calea ei urmată de un id.',
   'workbench.editors.mock.list.seedRows': 'Rânduri inițiale',
   'workbench.editors.mock.list.seedUnread': 'Aceasta nu este o listă JSON, deci lista pornește goală.',
+  'workbench.editors.mock.settings.title': 'Setări',
+  'workbench.editors.mock.settings.keyHint': 'O cerere numește acest mock {reference}.',
+  'workbench.editors.mock.settings.keyInvalid':
+    'Litere, cifre, cratime și liniuțe de subliniere, începând cu o literă sau o cifră.',
+  'workbench.editors.mock.settings.keyDuplicate': 'Cheie duplicată: {reference} ajunge la mockul „{name}”.',
+  'workbench.editors.mock.settings.keyShared': 'Mockul „{name}” are și el această cheie; {reference} ajunge la acesta.',
+  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
+    `${plural(locale, Number(count), {
+      one: '{count} cerere numește',
+      few: '{count} cereri numesc',
+      other: '{count} de cereri numesc',
+    })} ${reference} și nu vor urma noua cheie.`,
+  'workbench.editors.mock.settings.portHint': 'Aplicația desktop răspunde pentru acest mock pe acest port.',
   'workbench.editors.mock.deletedElsewhere': 'Acest mock a fost șters.',
   'workbench.editors.mock.saveFailed': 'Mockul nu a putut fi salvat.',
 } as const satisfies Catalog;

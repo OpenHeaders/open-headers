@@ -3,6 +3,7 @@
  * path, `{{mock.<key>}}`) rides raw inside keyed values.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
@@ -57,6 +58,15 @@ export const workbenchEditorsMock = {
     'A list answers GET and POST at its path, and GET, PUT, PATCH and DELETE at its path followed by an id.',
   'workbench.editors.mock.list.seedRows': 'Seed rows',
   'workbench.editors.mock.list.seedUnread': 'This is not a JSON list, so the list starts empty.',
+  'workbench.editors.mock.settings.title': 'Settings',
+  'workbench.editors.mock.settings.keyHint': 'A request names this mock as {reference}.',
+  'workbench.editors.mock.settings.keyInvalid':
+    'Letters, digits, hyphens and underscores, starting with a letter or a digit.',
+  'workbench.editors.mock.settings.keyDuplicate': 'Duplicate key: {reference} reaches the mock "{name}".',
+  'workbench.editors.mock.settings.keyShared': 'The mock "{name}" has this key too; {reference} reaches this one.',
+  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
+    `${plural(locale, Number(count), { one: '{count} request names', other: '{count} requests name' })} ${reference} and will not follow the new key.`,
+  'workbench.editors.mock.settings.portHint': 'The desktop app answers this mock on this port.',
   'workbench.editors.mock.deletedElsewhere': 'This mock was deleted.',
   'workbench.editors.mock.saveFailed': 'The mock could not be saved.',
 } as const satisfies Catalog;

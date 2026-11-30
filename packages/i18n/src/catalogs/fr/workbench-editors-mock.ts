@@ -3,6 +3,7 @@
  * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
@@ -57,6 +58,18 @@ export const workbenchEditorsMock = {
     "Une liste répond à GET et POST à son chemin, et à GET, PUT, PATCH et DELETE à son chemin suivi d'un id.",
   'workbench.editors.mock.list.seedRows': 'Lignes de départ',
   'workbench.editors.mock.list.seedUnread': "Ce n'est pas une liste JSON : la liste commence vide.",
+  'workbench.editors.mock.settings.title': 'Paramètres',
+  'workbench.editors.mock.settings.keyHint': 'Une requête nomme ce mock {reference}.',
+  'workbench.editors.mock.settings.keyInvalid':
+    'Lettres, chiffres, tirets et tirets bas, en commençant par une lettre ou un chiffre.',
+  'workbench.editors.mock.settings.keyDuplicate': 'Clé en double : {reference} atteint le mock « {name} ».',
+  'workbench.editors.mock.settings.keyShared': 'Le mock « {name} » a aussi cette clé ; {reference} atteint celui-ci.',
+  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
+    `${plural(locale, Number(count), {
+      one: '{count} requête nomme',
+      other: '{count} requêtes nomment',
+    })} ${reference} et ne suivront pas la nouvelle clé.`,
+  'workbench.editors.mock.settings.portHint': "L'application de bureau répond pour ce mock sur ce port.",
   'workbench.editors.mock.deletedElsewhere': 'Ce mock a été supprimé.',
   'workbench.editors.mock.saveFailed': "Le mock n'a pas pu être enregistré.",
 } as const satisfies Catalog;

@@ -11,6 +11,7 @@
 
 import type { Mock } from '../types/mock';
 import { slugify } from '../utils/workspace';
+import { TEMPLATE_REGEX } from '../variables/resolver/template';
 
 type KeyedMock = Pick<Mock, 'uid' | 'key'>;
 
@@ -41,6 +42,30 @@ export function duplicateKeyMockUids(mocks: readonly KeyedMock[]): Set<string> {
     if (winners.get(fold(mock.key))?.uid !== mock.uid) losers.add(mock.uid);
   }
   return losers;
+}
+
+const REFERENCE_PREFIX = 'mock.';
+
+/** The reference a request names a mock by. */
+export function mockReference(key: string): string {
+  return `{{${REFERENCE_PREFIX}${key}}}`;
+}
+
+/**
+ * Whether any of the texts names the mock a key belongs to —
+ * `{{mock.<key>}}`, the key compared without case. Nothing rewrites a
+ * reference when a key changes, so a surface that changes one asks
+ * this first.
+ */
+export function namesMockKey(texts: Iterable<string>, key: string): boolean {
+  const named = `${REFERENCE_PREFIX}${fold(key)}`;
+  for (const text of texts) {
+    for (const match of text.matchAll(TEMPLATE_REGEX)) {
+      const inner = (match[1] ?? '').trim();
+      if (inner.startsWith(REFERENCE_PREFIX) && fold(inner) === named) return true;
+    }
+  }
+  return false;
 }
 
 const FALLBACK_KEY = 'mock';

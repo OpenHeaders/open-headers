@@ -57,6 +57,16 @@ export const workbenchEditorsMock = {
     'リストは自身のパスで GET と POST に、パスに id を続けた先で GET、PUT、PATCH、DELETE に応答します。',
   'workbench.editors.mock.list.seedRows': '初期行',
   'workbench.editors.mock.list.seedUnread': 'JSON のリストではないため、リストは空で始まります。',
+  'workbench.editors.mock.settings.title': '設定',
+  'workbench.editors.mock.settings.keyHint': 'リクエストはこのモックを {reference} と書いて指します。',
+  'workbench.editors.mock.settings.keyInvalid':
+    '英字、数字、ハイフン、アンダースコアのみで、先頭は英字か数字にします。',
+  'workbench.editors.mock.settings.keyDuplicate': 'キーが重複: {reference} はモック「{name}」に届きます。',
+  'workbench.editors.mock.settings.keyShared':
+    'モック「{name}」も同じキーを持っています。{reference} はこのモックに届きます。',
+  'workbench.editors.mock.settings.keyInUse':
+    '{count} 件のリクエストが {reference} を指しており、新しいキーには追従しません。',
+  'workbench.editors.mock.settings.portHint': 'デスクトップアプリはこのポートでこのモックに応答します。',
   'workbench.editors.mock.deletedElsewhere': 'このモックは削除されました。',
   'workbench.editors.mock.saveFailed': 'モックを保存できませんでした。',
 } as const satisfies Catalog;

@@ -59,10 +59,20 @@ export const MockKeySchema = v.pipe(
   ),
 );
 
+/** Whether a text reads as a key — shared with the editor, so its row and its save agree with the schema. */
+export function isValidMockKey(value: string): boolean {
+  return v.is(MockKeySchema, value);
+}
+
 // ── The address and who may call ──────────────────────────────────
 
 /** The port a mock listens on at the desktop app. */
 export const MockPortSchema = v.pipe(v.number(), v.integer(), v.minValue(MIN_UNPRIVILEGED_PORT), v.maxValue(MAX_PORT));
+
+/** Whether a number is a port a mock may hold. */
+export function isValidMockPort(value: number): boolean {
+  return v.is(MockPortSchema, value);
+}
 
 /**
  * One origin a browser page may call the mock from, written as the

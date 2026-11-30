@@ -3,6 +3,7 @@
  * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
@@ -59,6 +60,16 @@ export const workbenchEditorsMock = {
     'Eine Liste beantwortet GET und POST an ihrem Pfad sowie GET, PUT, PATCH und DELETE an ihrem Pfad gefolgt von einer ID.',
   'workbench.editors.mock.list.seedRows': 'Startzeilen',
   'workbench.editors.mock.list.seedUnread': 'Das ist keine JSON-Liste, daher beginnt die Liste leer.',
+  'workbench.editors.mock.settings.title': 'Einstellungen',
+  'workbench.editors.mock.settings.keyHint': 'Eine Anfrage benennt diesen Mock als {reference}.',
+  'workbench.editors.mock.settings.keyInvalid':
+    'Buchstaben, Ziffern, Bindestriche und Unterstriche, beginnend mit einem Buchstaben oder einer Ziffer.',
+  'workbench.editors.mock.settings.keyDuplicate': 'Doppelter Schlüssel: {reference} erreicht den Mock „{name}“.',
+  'workbench.editors.mock.settings.keyShared':
+    'Der Mock „{name}“ hat diesen Schlüssel ebenfalls; {reference} erreicht diesen hier.',
+  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
+    `${plural(locale, Number(count), { one: '{count} Anfrage benennt', other: '{count} Anfragen benennen' })} ${reference} und folgen dem neuen Schlüssel nicht.`,
+  'workbench.editors.mock.settings.portHint': 'Die Desktop-App beantwortet diesen Mock auf diesem Port.',
   'workbench.editors.mock.deletedElsewhere': 'Dieser Mock wurde gelöscht.',
   'workbench.editors.mock.saveFailed': 'Der Mock konnte nicht gespeichert werden.',
 } as const satisfies Catalog;

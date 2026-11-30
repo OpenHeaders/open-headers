@@ -56,6 +56,13 @@ export const workbenchEditorsMock = {
     '列表在自己的路径上响应 GET 和 POST，在路径后跟 id 的位置响应 GET、PUT、PATCH 和 DELETE。',
   'workbench.editors.mock.list.seedRows': '初始行',
   'workbench.editors.mock.list.seedUnread': '这不是 JSON 列表，因此列表从空开始。',
+  'workbench.editors.mock.settings.title': '设置',
+  'workbench.editors.mock.settings.keyHint': '请求以 {reference} 指向此 Mock。',
+  'workbench.editors.mock.settings.keyInvalid': '只能使用字母、数字、连字符和下划线，并以字母或数字开头。',
+  'workbench.editors.mock.settings.keyDuplicate': '键重复：{reference} 会到达 Mock“{name}”。',
+  'workbench.editors.mock.settings.keyShared': 'Mock“{name}”也使用此键；{reference} 会到达当前这个 Mock。',
+  'workbench.editors.mock.settings.keyInUse': '有 {count} 个请求指向 {reference}，它们不会跟随新的键。',
+  'workbench.editors.mock.settings.portHint': '桌面应用在此端口上为此 Mock 作出响应。',
   'workbench.editors.mock.deletedElsewhere': '此 Mock 已被删除。',
   'workbench.editors.mock.saveFailed': '无法保存 Mock。',
 } as const satisfies Catalog;

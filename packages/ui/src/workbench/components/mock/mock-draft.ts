@@ -7,6 +7,8 @@
  * came and are written back whole.
  */
 
+import { mockForKey } from '@openheaders/core/mock';
+import { isValidMockKey, isValidMockPort } from '@openheaders/core/schemas';
 import { canonicalJson } from '@openheaders/core/sync';
 import type {
   AnswersMockRoute,
@@ -104,6 +106,35 @@ export function rebaseDraft(base: MockDraft, draft: MockDraft, saved: MockDraft)
     port: draft.port === base.port ? saved.port : draft.port,
     routes,
   };
+}
+
+/** What the Settings tab edits. */
+export type MockSettings = Pick<MockDraft, 'key' | 'port'>;
+
+/**
+ * The first of the key and the port the schema would refuse, or `null`
+ * where both read. A save is held back over one: it would be refused
+ * whole at the write.
+ */
+export function firstInvalidMockSetting(settings: MockSettings): keyof MockSettings | null {
+  if (!isValidMockKey(settings.key)) return 'key';
+  return isValidMockPort(settings.port) ? null : 'port';
+}
+
+/**
+ * How a key stands among the workspace's other mocks: held by none; a
+ * `duplicate`, where another mock answers to it; or `shared`, where
+ * this mock answers to it and another reads as the duplicate.
+ */
+export type KeyStanding = { is: 'alone' } | { is: 'duplicate' | 'shared'; other: Pick<Mock, 'uid' | 'name'> };
+
+export function keyStanding(mocks: readonly Mock[], mockUid: string, key: string): KeyStanding {
+  const other = mockForKey(
+    mocks.filter((held) => held.uid !== mockUid),
+    key,
+  );
+  if (other === null) return { is: 'alone' };
+  return { is: other.uid < mockUid ? 'duplicate' : 'shared', other };
 }
 
 export function newAnswer(): FixedMockAnswer {
