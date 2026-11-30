@@ -1,0 +1,11 @@
+# On Windows the C runtime is linked into the helper. Windows carries
+# no Visual C++ runtime library of its own, and a program that imports
+# one does not start on a PC nobody added it to.
+#
+# Cargo reads this file from the folder it is run in:
+# `scripts/build-h3-helper.mjs` runs it here.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

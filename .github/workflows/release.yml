@@ -535,6 +535,19 @@ jobs:
         shell: bash
         run: node scripts/build/update-config.js "dist/win${{ matrix.arch == 'arm64' && '-arm64' || '' }}-unpacked" "$RUNNER_TEMP/package-installers.log"
 
+      # A program that imports a library the PC lacks does not start
+      # there, and no machine of this lane can show it: every runner has
+      # the Visual C++ runtime added, a PC as Windows comes has not. So
+      # the tree's program files are read instead — each library one of
+      # them imports must be Windows' own or lie beside it. The tree as
+      # it ships, after the builder's last file went in; signed or not,
+      # a release ships the same programs.
+      - &check_imports_step
+        name: Check what the Windows programs import
+        if: matrix.os == 'windows-2022'
+        shell: bash
+        run: node scripts/check-windows-imports.mjs "apps/desktop/dist/win${{ matrix.arch == 'arm64' && '-arm64' || '' }}-unpacked"
+
       # Betas ship AppImage + deb for both arches — rpm is the one
       # Linux target betas skip (dnf users ride stable).
       # Stable legs build their arch's three targets.
@@ -763,7 +776,8 @@ jobs:
       # for the file must name the release it was built for. The file a
       # person downloads is a copy of this one: it joins the package, and
       # one artifact carries both to the install test and to the release
-      # job.
+      # job. That copy is the first program a PC without the app runs,
+      # so its imports are read once more where it leaves the leg.
       - &verify_installer_step
         name: Verify the Windows installer
         id: verify_installer
@@ -790,6 +804,8 @@ jobs:
           if ($shown.OriginalFilename -cne $installer.Name) { Write-Error "The installer names itself $($shown.OriginalFilename)"; exit 1 }
 
           Copy-Item -LiteralPath $installer.FullName -Destination $packageDir
+          node scripts/check-windows-imports.mjs (Join-Path $packageDir $installer.Name)
+          if ($LASTEXITCODE -ne 0) { exit 1 }
         shell: pwsh
 
       # Only a package that passed its check leaves the leg, with its
@@ -881,6 +897,7 @@ jobs:
 
       - *verify_signatures_step
       - *verify_update_cache_step
+      - *check_imports_step
       - *upload_desktop_step
       - *upload_desktop_retry_step
       - *package_plan_step

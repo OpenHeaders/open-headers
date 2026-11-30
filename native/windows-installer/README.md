@@ -159,6 +159,13 @@ cargo test                                   # the tests, on any machine
 node ../../scripts/build-windows-installer.mjs   # build + stage dist/<target>/ for both arches
 ```
 
+The C runtime is linked into the program (`.cargo/config.toml`, read
+because the build script runs cargo in this folder): Windows carries no
+Visual C++ runtime library of its own, and a program that imports one
+does not start on a PC nobody added it to. `scripts/check-windows-imports.mjs`
+reads the built file's import table and fails on a library Windows
+lacks; the workflow and every release leg run it.
+
 A Windows pack of the desktop app copies the staged program of its arch
 into the tree, under `resources\installer` (the desktop's afterPack
 hook): the app carries the installer it starts for a move. A release

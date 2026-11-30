@@ -15,6 +15,13 @@ cargo build --release                    # plain host build
 node ../../scripts/build-h3-helper.mjs   # build + stage dist/<target>/ (what the packaging pipeline reads)
 ```
 
+On Windows the C runtime is linked into the helper
+(`.cargo/config.toml`, read when cargo runs in this folder, as the
+build script runs it): Windows carries no Visual C++ runtime library of
+its own, and a program that imports one does not start on a PC nobody
+added it to. `scripts/check-windows-imports.mjs` reads the built file's
+import table and fails on a library Windows lacks.
+
 The h3 / h3-quinn crates are pre-1.0 — if cargo reports a version
 resolution conflict, align the two pins in `Cargo.toml` to the current
 compatible pair; the protocol and code do not depend on a specific

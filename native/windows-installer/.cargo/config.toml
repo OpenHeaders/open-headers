@@ -1,0 +1,12 @@
+# The C runtime is linked into the program. Windows carries no Visual
+# C++ runtime library of its own, and a program that imports one does
+# not start on a PC nobody added it to — and this is the program that
+# installs the app on such a PC.
+#
+# Cargo reads this file from the folder it is run in:
+# `scripts/build-windows-installer.mjs` runs it here.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

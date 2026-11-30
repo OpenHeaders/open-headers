@@ -11,6 +11,7 @@ on:
     paths:
       - 'native/windows-installer/**'
       - 'scripts/build-windows-installer.mjs'
+      - 'scripts/check-windows-imports.mjs'
       - 'apps/desktop/build/windows/AppxManifest.xml'
       - 'apps/desktop/build/icon.ico'
       - 'apps/desktop/build/icon.png'
@@ -20,6 +21,7 @@ on:
     paths:
       - 'native/windows-installer/**'
       - 'scripts/build-windows-installer.mjs'
+      - 'scripts/check-windows-imports.mjs'
       - 'apps/desktop/build/windows/AppxManifest.xml'
       - 'apps/desktop/build/icon.ico'
       - 'apps/desktop/build/icon.png'
@@ -88,6 +90,14 @@ jobs:
 
       - name: Build the installer for this runner's arch
         run: node scripts/build-windows-installer.mjs "win-${{ matrix.arch }}"
+        shell: bash
+
+      # The step below starts the program, but on a runner, which has
+      # the Visual C++ runtime added: a program that imports it starts
+      # here and not on a PC as Windows comes. Its import table says
+      # which it is.
+      - name: Check what the installer imports
+        run: node scripts/check-windows-imports.mjs "native/windows-installer/dist/win-${{ matrix.arch }}/OpenHeaders-Installer-${{ matrix.arch }}.exe"
         shell: bash
 
       # The program started on this Windows, with no window: a switch it

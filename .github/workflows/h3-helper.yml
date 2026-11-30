@@ -5,6 +5,10 @@ name: H3 Helper
 # suite against the actual binary (`real-helper.test.ts` un-skips when
 # `OPENHEADERS_H3_HELPER` is set) — the framed protocol's two
 # implementations stay proven against each other between releases.
+#
+# The Windows helper is built too, each arch on a runner of its own as
+# a release leg builds it, and its import table read: it must import
+# nothing a PC lacks as Windows comes.
 
 on:
   push:
@@ -14,6 +18,7 @@ on:
       - 'packages/oracle-host-node/src/live/h3-helper/**'
       - 'packages/oracle-host-node/tests/unit/h3-helper/**'
       - 'scripts/build-h3-helper.mjs'
+      - 'scripts/check-windows-imports.mjs'
       - '.github/workflows/h3-helper.yml'
   pull_request:
     branches: [main]
@@ -22,6 +27,7 @@ on:
       - 'packages/oracle-host-node/src/live/h3-helper/**'
       - 'packages/oracle-host-node/tests/unit/h3-helper/**'
       - 'scripts/build-h3-helper.mjs'
+      - 'scripts/check-windows-imports.mjs'
       - '.github/workflows/h3-helper.yml'
   workflow_dispatch:
 
@@ -69,3 +75,44 @@ jobs:
         run: pnpm --filter @openheaders/oracle-host-node exec vitest run tests/unit/h3-helper
         env:
           OPENHEADERS_H3_HELPER: ${{ github.workspace }}/native/h3-helper/dist/linux-x64/oh-h3-helper
+
+  windows:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            arch: x64
+          - os: windows-11-arm
+            arch: arm64
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.x
+
+      - name: Cache cargo (HTTP/3 helper)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native/h3-helper/target
+          key: ${{ runner.os }}-${{ matrix.arch }}-h3-helper-${{ hashFiles('native/h3-helper/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.arch }}-h3-helper-
+
+      - name: Build the helper for this runner's arch
+        run: node scripts/build-h3-helper.mjs "win-${{ matrix.arch }}"
+        shell: bash
+
+      - name: Check what the helper imports
+        run: node scripts/check-windows-imports.mjs "native/h3-helper/dist/win-${{ matrix.arch }}/oh-h3-helper.exe"
+        shell: bash
