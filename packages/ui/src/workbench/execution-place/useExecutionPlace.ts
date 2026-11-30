@@ -11,6 +11,7 @@
 
 import { getCapability } from '@openheaders/core/capabilities';
 import { desktopAppRecord, useBackends } from '@openheaders/ui/shared/backend';
+import { useBackendMockPlaces } from '@openheaders/ui/shared/hooks/useBackendMockPlaces';
 import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { useDesktopCompanion } from '@openheaders/ui/shared/status';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
@@ -36,6 +37,8 @@ function readMarkers(): ExecutionPlaceMarkers {
     delegatedRequestDispatch: getCapability('delegatedRequestDispatch')?.() ?? false,
     delegatedSessionDispatch: getCapability('delegatedSessionDispatch')?.() ?? false,
     delegatedGrpcDispatch: getCapability('delegatedGrpcDispatch')?.() ?? false,
+    mockRunner: getCapability('mockRunner')?.() ?? false,
+    delegatedMockDispatch: getCapability('delegatedMockDispatch')?.() ?? false,
   };
 }
 
@@ -57,7 +60,12 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
     delegatedRequestDispatch,
     delegatedSessionDispatch,
     delegatedGrpcDispatch,
+    mockRunner,
+    delegatedMockDispatch,
   } = readMarkers();
+  // The places' own word that they run mocks — read only where this
+  // surface's Start could hand one a mock.
+  const mockPlaces = useBackendMockPlaces(delegatedMockDispatch === true);
   return useMemo(
     () => ({
       markers: {
@@ -68,12 +76,15 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
         delegatedRequestDispatch,
         delegatedSessionDispatch,
         delegatedGrpcDispatch,
+        mockRunner,
+        delegatedMockDispatch,
       },
       desktopApp,
       desktopAppLaunchable: launchable,
       desktopAppBackendId,
       server,
       serverAllowed,
+      mockPlaces,
     }),
     [
       requestRuntime,
@@ -83,11 +94,14 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
       delegatedRequestDispatch,
       delegatedSessionDispatch,
       delegatedGrpcDispatch,
+      mockRunner,
+      delegatedMockDispatch,
       desktopApp,
       launchable,
       desktopAppBackendId,
       server,
       serverAllowed,
+      mockPlaces,
     ],
   );
 }

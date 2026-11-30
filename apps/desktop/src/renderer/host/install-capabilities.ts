@@ -36,6 +36,11 @@ registerCapability('delegatedSessionDispatch', () => true);
 // while the call's executor stays here (the delegated gRPC leg).
 registerCapability('delegatedGrpcDispatch', () => true);
 
+// A mock runs here: the main process composes the door that listens on
+// this machine, and a Start hands it the mock from the engine's own
+// copy. No place is honoured for a mock from this app.
+registerCapability('mockRunner', () => true);
+
 // Pre/post request scripts run on this host — Safe mode's hidden
 // sandboxed renderer by default, or the Developer-mode utilityProcess
 // worker where a workspace opted in. This registration is the

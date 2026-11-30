@@ -37,6 +37,16 @@
  *     here, the place opens the socket), else `needs-companion` with
  *     the CTA ladder.
  *
+ * A mock is the one kind no runtime decides: it runs here only where
+ * the surface's engine has a door (`mockRunner` — the desktop app) and
+ * is handed to a place only where the surface's Start honours one
+ * (`delegatedMockDispatch` — the extension) AND that place said it runs
+ * mocks (`mockPlaces`, the welcome's word kept by backend). A connected
+ * place that did not say so is never a leg: with no leg the mock
+ * resolves as a gRPC invoke does, `needs-companion` with the ladder
+ * rung — none when the app is connected, since no rung makes it run
+ * mocks. A surface with neither marker (the web tab) is `unsupported`.
+ *
  * The legs (Phase C): on a surface whose send honours an explicit
  * place, a send can be DELEGATED — resolved here, the socket opened by
  * the connected desktop app (a browser surface) or by the workspace's
@@ -58,7 +68,14 @@ import type { RequestRuntimeKind } from '@openheaders/core/capabilities';
 import type { Host } from '@openheaders/ui/shared/host-vocabulary';
 import type { DesktopCompanionState } from '@openheaders/ui/shared/status';
 
-export type ExecutionRequestKind = 'http' | 'graphql-query' | 'graphql-subscription' | 'grpc' | 'websocket' | 'mqtt';
+export type ExecutionRequestKind =
+  | 'http'
+  | 'graphql-query'
+  | 'graphql-subscription'
+  | 'grpc'
+  | 'websocket'
+  | 'mqtt'
+  | 'mock';
 
 export type ExecutionPlaceRole = 'here' | 'desktop-app' | 'workspace-server';
 
@@ -91,6 +108,10 @@ export interface ExecutionPlaceMarkers {
   delegatedSessionDispatch: boolean;
   /** The surface's gRPC Invoke honours an explicit place — the call's legs exist. */
   delegatedGrpcDispatch: boolean;
+  /** The surface's own engine runs mocks; absent = it runs none. */
+  mockRunner?: boolean;
+  /** The surface's mock Start honours an explicit place; absent = it honours none. */
+  delegatedMockDispatch?: boolean;
 }
 
 /** The workspace's own providing server, when it has one — the
@@ -121,6 +142,12 @@ export interface ExecutionPlaceInput {
    * never reads this.
    */
   serverAllowed?: boolean;
+  /**
+   * A mock only — the places whose backend said, on its open wire, that
+   * it runs mocks. Absent = none said so. A place is a leg for a mock
+   * only when it is named here.
+   */
+  mockPlaces?: readonly Exclude<ExecutionPlaceRole, 'here'>[];
   /** The resolved role from the settings layers or the per-send pick; absent = Auto. */
   preference?: ExecutionPlacePreference;
   /** Knobs a page-realm session would leave unapplied (the draft's, before Connect). */
@@ -207,10 +234,17 @@ export function isSessionKind(kind: ExecutionRequestKind): boolean {
 
 /** Whether the surface honours an explicit place for this kind — the
  *  family's marker: the HTTP send's, the session Connect's, the gRPC
- *  Invoke's. */
+ *  Invoke's, the mock Start's. */
 function placeHonoured(kind: ExecutionRequestKind, markers: ExecutionPlaceMarkers): boolean {
+  if (kind === 'mock') return markers.delegatedMockDispatch === true;
   if (kind === 'grpc') return markers.delegatedGrpcDispatch;
   return isSessionKind(kind) ? markers.delegatedSessionDispatch : markers.delegatedRequestDispatch;
+}
+
+/** Whether a place runs this kind at all: every place opens a send's
+ *  socket; a mock runs only on a place that said so. */
+function placeRuns(input: ExecutionPlaceInput, role: Exclude<ExecutionPlaceRole, 'here'>): boolean {
+  return input.kind !== 'mock' || input.mockPlaces?.includes(role) === true;
 }
 
 export function resolveExecutionPlace(input: ExecutionPlaceInput): ExecutionPlaceResolution {
@@ -265,8 +299,10 @@ function resolvePreferred(input: ExecutionPlaceInput): ExecutionPlaceResolution 
 function delegatedLegs(input: ExecutionPlaceInput): readonly ExecutionPlaceRole[] {
   if (!placeHonoured(input.kind, input.markers)) return NO_ALTERNATIVES;
   const legs: ExecutionPlaceRole[] = [];
-  if (input.markers.requestRuntime !== 'node' && input.desktopApp === 'connected') legs.push('desktop-app');
-  if (serverReachable(input)) legs.push('workspace-server');
+  if (input.markers.requestRuntime !== 'node' && input.desktopApp === 'connected' && placeRuns(input, 'desktop-app')) {
+    legs.push('desktop-app');
+  }
+  if (serverReachable(input) && placeRuns(input, 'workspace-server')) legs.push('workspace-server');
   return legs.length > 0 ? legs : NO_ALTERNATIVES;
 }
 
@@ -276,8 +312,28 @@ function serverReachable(input: ExecutionPlaceInput): boolean {
   return input.workspaceServer?.connected === true && input.serverAllowed !== false;
 }
 
+/** A mock's auto place: this surface where its engine has a door, else
+ *  the FIRST place that said it runs mocks, else the companion state.
+ *  The rung is the ladder's only while the app is not connected — a
+ *  connected app that runs no mocks is fronted to no effect. A serving
+ *  surface is read by its markers like any other: it holds neither. */
+function resolveAutoMock(input: ExecutionPlaceInput): ExecutionPlaceResolution {
+  const { markers } = input;
+  const legs = delegatedLegs(input);
+  if (markers.mockRunner === true) return here({ kind: 'runs-here' }, legs);
+  if (markers.delegatedMockDispatch !== true) return needsDesktopApp('unsupported', { kind: 'no-runtime' }, null);
+  const [first, ...rest] = legs;
+  if (first !== undefined) return delegatedTo(first, rest, input);
+  return needsDesktopApp(
+    'needs-companion',
+    { kind: 'companion-required' },
+    input.desktopApp === 'connected' ? null : companionCta(input),
+  );
+}
+
 function resolveAuto(input: ExecutionPlaceInput): ExecutionPlaceResolution {
   const { kind, markers } = input;
+  if (kind === 'mock') return resolveAutoMock(input);
   const serving = markers.remoteRequestDispatch;
   if (serving !== null) {
     // Phase W: a serving surface whose send or Connect honours a place
@@ -436,13 +492,16 @@ export type ExecutionPlaceRosterReason =
   | 'desktop-not-installed'
   | 'desktop-connecting'
   | 'desktop-unavailable'
+  /** The desktop app is connected and did not say it runs mocks — a version older than mocks. */
+  | 'desktop-no-mocks'
   /** The workspace has no providing server (a personal workspace). */
   | 'no-server'
   /** The workspace's server exists but its wire is down. */
   | 'server-not-connected'
   /** This device's own switch keeps every send off any server (Settings › API Requests). */
   | 'server-off'
-  /** The surface's send does not honour a place for this kind. */
+  /** The surface's send does not honour a place for this kind — or, for
+   *  a mock, the connected server did not say it runs mocks. */
   | 'not-forwarded'
   /** A served tab's discovery rows: the place exists on another surface, never for this tab. */
   | 'in-extension'
@@ -475,6 +534,7 @@ function desktopReason(state: DesktopCompanionState): ExecutionPlaceRosterReason
 /** Whether this surface's own engine can open the kind's socket. */
 function runsHere(input: ExecutionPlaceInput): boolean {
   const { kind, markers } = input;
+  if (kind === 'mock') return markers.mockRunner === true;
   if (markers.requestRuntime === 'node') return true;
   switch (kind) {
     case 'http':
@@ -500,7 +560,29 @@ function serverRow(input: ExecutionPlaceInput, honoured: boolean): ExecutionPlac
   if (!honoured) return { role: 'workspace-server', available: false, reason: 'not-forwarded', cta: null };
   if (!server.connected)
     return { role: 'workspace-server', available: false, reason: 'server-not-connected', cta: null };
+  // The wire comes before the place's word: only an open wire carries
+  // it, so a server that is down reads as down.
+  if (!placeRuns(input, 'workspace-server'))
+    return { role: 'workspace-server', available: false, reason: 'not-forwarded', cta: null };
   return { role: 'workspace-server', available: true, reason: null, cta: null };
+}
+
+/** The desktop app's row on a browser surface: every kind reaches the
+ *  app over its family's delegated leg — the app connected, the family
+ *  honoured, and for a mock the app's own word that it runs them. */
+function desktopRow(input: ExecutionPlaceInput, honoured: boolean): ExecutionPlaceRosterRow {
+  if (!honoured) return { role: 'desktop-app', available: false, reason: 'not-forwarded', cta: null };
+  if (input.desktopApp !== 'connected') {
+    return {
+      role: 'desktop-app',
+      available: false,
+      reason: desktopReason(input.desktopApp),
+      cta: companionCta(input),
+    };
+  }
+  if (!placeRuns(input, 'desktop-app'))
+    return { role: 'desktop-app', available: false, reason: 'desktop-no-mocks', cta: null };
+  return { role: 'desktop-app', available: true, reason: null, cta: null };
 }
 
 export function resolveExecutionPlaceRoster(input: ExecutionPlaceInput): readonly ExecutionPlaceRosterRow[] {
@@ -517,22 +599,9 @@ export function resolveExecutionPlaceRoster(input: ExecutionPlaceInput): readonl
       { role: 'workspace-server', available, reason: available ? null : 'not-forwarded', cta: null },
     ];
   }
-  if (markers.requestRuntime === 'node') {
-    return [{ role: 'here', available: true, reason: null, cta: null }, serverRow(input, honoured)];
-  }
   const here: ExecutionPlaceRosterRow = runsHere(input)
     ? { role: 'here', available: true, reason: null, cta: null }
     : { role: 'here', available: false, reason: 'kind-not-here', cta: null };
-  // Every kind reaches the desktop app over its family's delegated leg
-  // — the app connected, the family honoured.
-  const desktop: ExecutionPlaceRosterRow =
-    honoured && input.desktopApp === 'connected'
-      ? { role: 'desktop-app', available: true, reason: null, cta: null }
-      : {
-          role: 'desktop-app',
-          available: false,
-          reason: honoured ? desktopReason(input.desktopApp) : 'not-forwarded',
-          cta: honoured ? companionCta(input) : null,
-        };
-  return [here, desktop, serverRow(input, honoured)];
+  if (markers.requestRuntime === 'node') return [here, serverRow(input, honoured)];
+  return [here, desktopRow(input, honoured), serverRow(input, honoured)];
 }

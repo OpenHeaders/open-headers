@@ -599,6 +599,7 @@ export const sharedComponents = {
   'shared.executionPlace.roster.reason.desktopNotInstalled': 'Neinstalată',
   'shared.executionPlace.roster.reason.desktopConnecting': 'Se conectează…',
   'shared.executionPlace.roster.reason.desktopUnavailable': 'Neconectată',
+  'shared.executionPlace.roster.reason.desktopNoMocks': 'Actualizați pentru a rula mockuri',
   'shared.executionPlace.roster.reason.noServer': 'Disponibil într-un spațiu de lucru pe server',
   'shared.executionPlace.roster.reason.serverNotConnected': 'Neconectat',
   'shared.executionPlace.roster.reason.notForwarded': 'Indisponibil încă aici',

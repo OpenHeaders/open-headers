@@ -88,6 +88,11 @@ registerCapability('companionReveal', companionReveal);
 // (the SW's delegated leg) — the curated entry carries it too.
 registerCapability('delegatedRequestDispatch', () => true);
 
+// A mock's Start honours an explicit place too: the SW reads the mock
+// and resolves its values, and the named backend runs it — the reader
+// offers a place only where that backend said it runs mocks.
+registerCapability('delegatedMockDispatch', () => true);
+
 // Debug mode (opt-in CDP path) is registered by `install-cdp-capability`
 // imported above — gated on the runtime exposing the debugging protocol.
 

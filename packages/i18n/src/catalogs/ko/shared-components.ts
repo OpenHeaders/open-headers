@@ -541,6 +541,7 @@ export const sharedComponents = {
   'shared.executionPlace.roster.reason.desktopNotInstalled': '설치되지 않음',
   'shared.executionPlace.roster.reason.desktopConnecting': '연결 중…',
   'shared.executionPlace.roster.reason.desktopUnavailable': '연결되지 않음',
+  'shared.executionPlace.roster.reason.desktopNoMocks': 'Mock을 실행하려면 업데이트 필요',
   'shared.executionPlace.roster.reason.noServer': '서버 워크스페이스에서 사용할 수 있습니다',
   'shared.executionPlace.roster.reason.serverNotConnected': '연결되지 않음',
   'shared.executionPlace.roster.reason.notForwarded': '여기에서는 아직 사용할 수 없음',

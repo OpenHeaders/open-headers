@@ -12,6 +12,7 @@
  */
 
 import type { ExecutionPlaceTarget } from '@openheaders/core/bridge';
+import type { BackendMockPlaces } from '@openheaders/ui/shared/hooks/useBackendMockPlaces';
 import type { DesktopCompanionState } from '@openheaders/ui/shared/status';
 import {
   type ExecutionPlaceInput,
@@ -38,6 +39,9 @@ export interface ExecutionPlaceFacts {
   server: WorkspaceServer | null;
   /** This device's own consent for a server place (Settings › API Requests). */
   serverAllowed: boolean;
+  /** The backends that said, on their open wire, that they run mocks,
+   *  by record id (`OH.backendMockPlaces`); absent = none said so. */
+  mockPlaces?: BackendMockPlaces;
 }
 
 /** What one send brings to the reader beside the device's facts. */
@@ -67,6 +71,7 @@ export function resolveExecutionPlaceFromFacts(
 ): ResolvedExecutionPlace {
   const { markers, server } = facts;
   const { mqttTransport, preference, inapplicableKnobs, delegationKnobs, secretManagerReferences } = request;
+  const mockPlaces = request.kind === 'mock' ? mockPlacesOf(facts) : NO_MOCK_PLACES;
   const input: ExecutionPlaceInput = {
     kind: request.kind,
     markers,
@@ -75,6 +80,7 @@ export function resolveExecutionPlaceFromFacts(
     desktopAppLaunchable: facts.desktopAppLaunchable,
     ...(server !== null ? { workspaceServer: { name: server.name, connected: server.connected } } : {}),
     ...(facts.serverAllowed ? {} : { serverAllowed: false }),
+    ...(mockPlaces.length > 0 ? { mockPlaces } : {}),
     ...(preference !== undefined ? { preference } : {}),
     ...(inapplicableKnobs !== undefined ? { inapplicableKnobs } : {}),
     ...(delegationKnobs !== undefined ? { delegationKnobs } : {}),
@@ -90,6 +96,20 @@ export function resolveExecutionPlaceFromFacts(
     target: targetOf(resolution, facts.desktopAppBackendId, serverBackendId),
     roster: resolveExecutionPlaceRoster(input),
   };
+}
+
+const NO_MOCK_PLACES: NonNullable<ExecutionPlaceInput['mockPlaces']> = [];
+
+/** The places of this surface whose own record said it runs mocks —
+ *  the desktop app's record, the workspace server's. */
+function mockPlacesOf(facts: ExecutionPlaceFacts): NonNullable<ExecutionPlaceInput['mockPlaces']> {
+  const declared = facts.mockPlaces;
+  if (declared === undefined) return NO_MOCK_PLACES;
+  const { desktopAppBackendId, server } = facts;
+  return [
+    ...(desktopAppBackendId !== null && declared[desktopAppBackendId] === true ? (['desktop-app'] as const) : []),
+    ...(server !== null && declared[server.backendId] === true ? (['workspace-server'] as const) : []),
+  ];
 }
 
 /** The explicit backend a READY delegated send names — its socket

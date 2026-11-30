@@ -66,6 +66,8 @@ export function executionPlaceRosterReason(reason: ExecutionPlaceRosterReason, t
       return t('shared.executionPlace.roster.reason.desktopConnecting');
     case 'desktop-unavailable':
       return t('shared.executionPlace.roster.reason.desktopUnavailable');
+    case 'desktop-no-mocks':
+      return t('shared.executionPlace.roster.reason.desktopNoMocks');
     case 'no-server':
       return t('shared.executionPlace.roster.reason.noServer');
     case 'server-not-connected':

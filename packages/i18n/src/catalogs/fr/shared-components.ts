@@ -556,6 +556,7 @@ export const sharedComponents = {
   'shared.executionPlace.roster.reason.desktopNotInstalled': 'Non installée',
   'shared.executionPlace.roster.reason.desktopConnecting': 'Connexion…',
   'shared.executionPlace.roster.reason.desktopUnavailable': 'Non connectée',
+  'shared.executionPlace.roster.reason.desktopNoMocks': 'À mettre à jour pour exécuter des mocks',
   'shared.executionPlace.roster.reason.noServer': 'Disponible dans un espace de travail serveur',
   'shared.executionPlace.roster.reason.serverNotConnected': 'Non connecté',
   'shared.executionPlace.roster.reason.notForwarded': 'Pas encore disponible ici',

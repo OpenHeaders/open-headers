@@ -903,6 +903,32 @@ export interface Capabilities {
   delegatedSessionDispatch?: () => boolean;
 
   /**
+   * Declares that this surface's OWN engine runs mocks: a Start here
+   * hands the mock to the engine's door, which listens on this machine
+   * (the context family — the engine reads its own copy). The shared
+   * reader resolves a mock to this surface only where this is
+   * registered; a node runtime alone says nothing about mocks.
+   * Registered by the desktop renderer, whose main process composes the
+   * door. A surface without it never runs a mock itself — the extension
+   * hands one to a place ({@link Capabilities.delegatedMockDispatch}),
+   * the web tab offers none.
+   */
+  mockRunner?: () => boolean;
+
+  /**
+   * Declares that this surface's mock Start HONOURS an explicit
+   * execution place: the surface's engine reads the mock and resolves
+   * its values, and the named backend runs it (the delegated mock
+   * frames). The shared reader offers a place only where this is
+   * registered AND that place's welcome said it runs mocks
+   * (`OH.backendMockPlaces`) — a connected place that did not say so is
+   * a disabled row, never a leg. Registered by the extension workbench,
+   * whose worker answers the mock channels with the wire's door as its
+   * way out.
+   */
+  delegatedMockDispatch?: () => boolean;
+
+  /**
    * Declares that FORWARDED sends run scripts on the answering
    * back-end, and names the mode they run under — always `'safe'`: a
    * peer-forwarded send never rides anything else, so this is a fact,
