@@ -125,12 +125,10 @@ describe('a session step’s row, in the plan’s words', () => {
 describe('a row while its step runs', () => {
   const running: WorkflowRunStepRow = { ...STEP, state: 'running', attempt: 1, maxAttempts: 1 };
 
-  it('a call its host’s rate limit holds says it is waiting on the limit, on the attempt it is on', () => {
-    expect(describeRunRow({ ...running, held: true }, t, { action: 'call' }).facts).toEqual([
-      'Waiting on the rate limit',
-    ]);
+  it('a call behind another to its origin says it waits its turn, on the attempt it is on', () => {
+    expect(describeRunRow({ ...running, held: true }, t, { action: 'call' }).facts).toEqual(['Waiting its turn']);
     expect(describeRunRow({ ...running, attempt: 2, maxAttempts: 4, held: true }, t).facts).toEqual([
-      'Waiting on the rate limit',
+      'Waiting its turn',
       'Attempt 2 of 4',
     ]);
   });

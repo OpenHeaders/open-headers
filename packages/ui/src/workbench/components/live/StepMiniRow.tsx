@@ -50,7 +50,7 @@ const StepMiniRow: React.FC<Props> = ({ step, onGo, testId, extra }) => {
         <span style={{ flex: 1 }} />
         {step.mark.kind !== 'idle' && (
           <span className="oh-wf-mini-outcome" style={{ color: STEP_MARK_INK[step.mark.kind] }}>
-            {stepStateWord(step.mark.kind, t)}
+            {stepStateWord(step.mark, t)}
           </span>
         )}
       </button>

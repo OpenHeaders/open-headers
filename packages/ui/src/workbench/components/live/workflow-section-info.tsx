@@ -22,9 +22,10 @@ import {
 } from '@openheaders/ui/shared/info-popover';
 import { STEP_TAB_WORD, type StepTab } from './step-tabs';
 
-/** One key per section of a step's panel or of the workflow's. */
+/** One key per section of a step's panel or of the workflow's, and one for a state's word with an `(i)` of its own. */
 export type WorkflowSection =
   | 'stepLastRun'
+  | 'heldByTurn'
   | 'request'
   | 'successCriteria'
   | 'poll'
@@ -109,6 +110,7 @@ const LINES: ExampleCardLine<TokenId>[] = [
 /** The slice of the example each section lights. */
 const LIT: Record<WorkflowSection, readonly TokenId[]> = {
   stepLastRun: ['result'],
+  heldByTurn: ['call', 'name', 'request'],
   request: ['request'],
   successCriteria: ['criteria'],
   poll: ['poll'],
@@ -138,6 +140,7 @@ const LIT: Record<WorkflowSection, readonly TokenId[]> = {
 
 const TITLE_KEY: Record<WorkflowSection, MessageKey> = {
   stepLastRun: 'workbench.editors.live.panel.lastRun',
+  heldByTurn: 'workbench.editors.live.run.row.heldByTurn',
   request: 'workbench.editors.live.request.title',
   successCriteria: 'workbench.editors.live.sections.successCriteria',
   poll: 'workbench.editors.live.sections.poll',
@@ -167,6 +170,7 @@ const TITLE_KEY: Record<WorkflowSection, MessageKey> = {
 
 const SUMMARY_KEY: Record<WorkflowSection, MessageKey> = {
   stepLastRun: 'workbench.editors.live.panel.lastRunInfo',
+  heldByTurn: 'workbench.editors.live.run.row.heldByTurnInfo',
   request: 'workbench.editors.live.request.description',
   successCriteria: 'workbench.editors.live.criteria.successDescription',
   poll: 'workbench.editors.live.sections.pollInfo',
@@ -202,6 +206,7 @@ const DESCRIPTION_KEY: Partial<Record<WorkflowSection, MessageKey>> = {
 /** The tab of a step's panel a section is on — the workflow's own sections are on its Overview or its History. */
 const STEP_TAB_OF: Partial<Record<WorkflowSection, StepTab>> = {
   stepLastRun: 'last-run',
+  heldByTurn: 'last-run',
   request: 'setup',
   successCriteria: 'setup',
   poll: 'settings',

@@ -298,7 +298,9 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.goneMessages': 'Mesajele acestui pas nu mai sunt păstrate.',
   'workbench.editors.live.run.action.listen': 'Ascultare',
   'workbench.editors.live.run.action.send': 'Trimitere',
-  'workbench.editors.live.run.row.heldByRateLimit': 'Așteaptă limita de frecvență',
+  'workbench.editors.live.run.row.heldByTurn': 'Își așteaptă rândul',
+  'workbench.editors.live.run.row.heldByTurnInfo':
+    'Apelurile către același server pleacă pe rând, iar altul este încă în curs.',
   'workbench.editors.live.run.row.heldByServer': 'Așteaptă {duration}, cum a cerut serverul',
   'workbench.editors.live.run.row.heldByPace': 'Așteaptă {duration} între apeluri',
   'workbench.editors.live.run.row.connecting': 'Se conectează…',

@@ -49,16 +49,30 @@ describe('a step’s mark from a kept run’s row', () => {
     });
   });
 
-  it('a call held on the rate limit and an attempt after the first each wear a mark of their own', () => {
-    expect(markOfRunRow({ ...running, held: true }, t)).toMatchObject({
+  it('a call held behind another and an attempt after the first each wear a mark of their own', () => {
+    expect(markOfRunRow({ ...running, held: true }, t)).toEqual({
       kind: 'held',
-      text: 'Waiting on the rate limit',
+      text: 'Waiting its turn',
+      label: 'Waiting its turn',
     });
     expect(markOfRunRow({ ...running, attempt: 2, maxAttempts: 4 }, t)).toMatchObject({
       kind: 'retrying',
       text: 'Sending… · Attempt 2 of 4',
     });
     expect(markOfRunRow({ ...running, attempt: 1, maxAttempts: 4 }, t).kind).toBe('running');
+  });
+
+  it('a held call’s mark says what it waits on, where that is a wait of a length', () => {
+    expect(markOfRunRow({ ...running, held: true, heldBy: { kind: 'server', waitMs: 20_000 } }, t)).toEqual({
+      kind: 'held',
+      text: 'Waiting 20.0 s, as the server asked',
+      label: 'Waiting 20.0 s, as the server asked',
+      heldBy: 'server',
+    });
+    expect(markOfRunRow({ ...running, held: true, heldBy: { kind: 'pace', waitMs: 2_000 } }, t)).toMatchObject({
+      kind: 'held',
+      heldBy: 'pace',
+    });
   });
 
   it('a listen is open while its run goes, and passed once its session closed', () => {

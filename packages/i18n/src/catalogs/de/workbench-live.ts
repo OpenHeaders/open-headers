@@ -281,7 +281,9 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.goneMessages': 'Die Nachrichten dieses Schritts werden nicht mehr aufbewahrt.',
   'workbench.editors.live.run.action.listen': 'Lauschen',
   'workbench.editors.live.run.action.send': 'Senden',
-  'workbench.editors.live.run.row.heldByRateLimit': 'Wartet auf das Ratenlimit',
+  'workbench.editors.live.run.row.heldByTurn': 'Wartet, bis er an der Reihe ist',
+  'workbench.editors.live.run.row.heldByTurnInfo':
+    'Aufrufe an denselben Server gehen einzeln hinaus, und ein anderer läuft noch.',
   'workbench.editors.live.run.row.heldByServer': 'Wartet {duration}, wie vom Server verlangt',
   'workbench.editors.live.run.row.heldByPace': 'Wartet {duration} zwischen Aufrufen',
   'workbench.editors.live.run.row.connecting': 'Verbindung wird hergestellt…',

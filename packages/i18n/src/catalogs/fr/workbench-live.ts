@@ -279,7 +279,9 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.goneMessages': 'Les messages de cette étape ne sont plus conservés.',
   'workbench.editors.live.run.action.listen': 'Écoute',
   'workbench.editors.live.run.action.send': 'Envoi',
-  'workbench.editors.live.run.row.heldByRateLimit': 'En attente de la limite de débit',
+  'workbench.editors.live.run.row.heldByTurn': 'En attente de son tour',
+  'workbench.editors.live.run.row.heldByTurnInfo':
+    'Les appels vers un même serveur partent un par un, et un autre est encore en cours.',
   'workbench.editors.live.run.row.heldByServer': 'En attente {duration}, à la demande du serveur',
   'workbench.editors.live.run.row.heldByPace': 'En attente {duration} entre deux appels',
   'workbench.editors.live.run.row.connecting': 'Connexion…',

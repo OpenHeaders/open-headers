@@ -268,7 +268,9 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.goneMessages': 'The messages of this step are no longer kept.',
   'workbench.editors.live.run.action.listen': 'Listen',
   'workbench.editors.live.run.action.send': 'Send',
-  'workbench.editors.live.run.row.heldByRateLimit': 'Waiting on the rate limit',
+  'workbench.editors.live.run.row.heldByTurn': 'Waiting its turn',
+  'workbench.editors.live.run.row.heldByTurnInfo':
+    'Calls to one server leave one at a time, and another is still going.',
   'workbench.editors.live.run.row.heldByServer': 'Waiting {duration}, as the server asked',
   'workbench.editors.live.run.row.heldByPace': 'Waiting {duration} between calls',
   'workbench.editors.live.run.row.connecting': 'Connecting…',

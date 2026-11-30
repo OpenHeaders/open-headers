@@ -298,7 +298,9 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.goneMessages': 'Сообщения этого шага больше не хранятся.',
   'workbench.editors.live.run.action.listen': 'Прослушивание',
   'workbench.editors.live.run.action.send': 'Отправка',
-  'workbench.editors.live.run.row.heldByRateLimit': 'Ожидает лимита частоты',
+  'workbench.editors.live.run.row.heldByTurn': 'Ожидает своей очереди',
+  'workbench.editors.live.run.row.heldByTurnInfo':
+    'Вызовы к одному серверу уходят по одному, и другой ещё выполняется.',
   'workbench.editors.live.run.row.heldByServer': 'Ожидает {duration} по запросу сервера',
   'workbench.editors.live.run.row.heldByPace': 'Ожидает {duration} между вызовами',
   'workbench.editors.live.run.row.connecting': 'Подключение…',

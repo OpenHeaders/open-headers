@@ -7,13 +7,13 @@
  *
  * The design draws eight states. The engine has five more, each with a
  * mark of its own: a step that never ran because an earlier one failed,
- * a step this host cannot run, a call held on the rate limit, an attempt
+ * a step this host cannot run, a call held before it leaves, an attempt
  * after the first, and a step that was going when a person stopped the
  * run.
  */
 
 import type { LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
-import type { WorkflowRunStepRow } from '@openheaders/core/live';
+import type { StepHoldCause, WorkflowRunStepRow } from '@openheaders/core/live';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { classifyStepRun, describeStepRun } from './live-display';
 import { describeRunRow, type RunRowContext } from './run-display';
@@ -41,6 +41,8 @@ export interface StepMark {
   label: string;
   /** The sentence behind the line — a failure's reason, a skip's, how a session opened. */
   detail?: string;
+  /** What a held call waits on — absent where it waits its turn behind another call. */
+  heldBy?: StepHoldCause['kind'];
 }
 
 function kindOfRunRow(row: WorkflowRunStepRow, context: RunRowContext): StepMarkKind {
@@ -77,6 +79,7 @@ export function markOfRunRow(row: WorkflowRunStepRow, t: Translate, context: Run
     text,
     label: text,
     ...(display.sub !== undefined ? { detail: display.sub.text } : {}),
+    ...(row.state === 'running' && row.heldBy !== undefined ? { heldBy: row.heldBy.kind } : {}),
   };
 }
 

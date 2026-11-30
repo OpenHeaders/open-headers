@@ -260,7 +260,9 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.goneMessages': 'このステップのメッセージはもう保持されていません。',
   'workbench.editors.live.run.action.listen': '待ち受け',
   'workbench.editors.live.run.action.send': '送信',
-  'workbench.editors.live.run.row.heldByRateLimit': 'レート制限を待機中',
+  'workbench.editors.live.run.row.heldByTurn': '順番を待機中',
+  'workbench.editors.live.run.row.heldByTurnInfo':
+    '同じサーバーへの呼び出しは 1 つずつ送信され、別の呼び出しがまだ実行中です。',
   'workbench.editors.live.run.row.heldByServer': 'サーバーの要求により {duration} 待機中',
   'workbench.editors.live.run.row.heldByPace': '呼び出しの間に {duration} 待機中',
   'workbench.editors.live.run.row.connecting': '接続中…',

@@ -104,6 +104,47 @@ describe('a call’s Last run', () => {
     ]);
   });
 
+  it('behind another call is headed by its turn, with an (i) that says why', () => {
+    const held = lastRunOf(CALL, {
+      id: 'reboot',
+      uid: 'stpcall0',
+      state: 'running',
+      attempt: 1,
+      maxAttempts: 1,
+      held: true,
+    });
+    expect(held).toEqual({
+      kind: 'held',
+      word: 'Waiting its turn',
+      wordInfo: 'heldByTurn',
+      sentence: 'Waiting its turn',
+      figures: [{ key: 'status', label: 'Status', value: 'Waiting its turn' }],
+    });
+  });
+
+  it('on a wait of a length is headed Waiting, its sentence the wait, and has no (i)', () => {
+    const running: WorkflowRunStepRow = {
+      id: 'reboot',
+      uid: 'stpcall0',
+      state: 'running',
+      attempt: 1,
+      maxAttempts: 1,
+      held: true,
+    };
+    expect(lastRunOf(CALL, { ...running, heldBy: { kind: 'server', waitMs: 20_000 } })).toEqual({
+      kind: 'held',
+      word: 'Waiting',
+      sentence: 'Waiting 20.0 s, as the server asked',
+      figures: [{ key: 'status', label: 'Status', value: 'Waiting' }],
+    });
+    expect(lastRunOf(CALL, { ...running, heldBy: { kind: 'pace', waitMs: 2_000 } })).toEqual({
+      kind: 'held',
+      word: 'Waiting',
+      sentence: 'Waiting 2.0 s between calls',
+      figures: [{ key: 'status', label: 'Status', value: 'Waiting' }],
+    });
+  });
+
   it('that passed says what came back: the status, how long it took, its size', () => {
     const passed = lastRunOf(
       CALL,

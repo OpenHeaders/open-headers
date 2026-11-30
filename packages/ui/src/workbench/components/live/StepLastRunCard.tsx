@@ -7,6 +7,7 @@
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import type React from 'react';
 import { STEP_MARK_INK } from './StepGlyph';
 import type { LastRunTiming, StepLastRun } from './step-last-run';
@@ -40,7 +41,16 @@ const StepLastRunCard: React.FC<{ lastRun: StepLastRun }> = ({ lastRun }) => {
       info={workflowSectionInfo(t, 'stepLastRun')}
       fold={{ id: 'stepLastRun', summary: state }}
       line={lastRun.sentence}
-      extra={state}
+      extra={
+        lastRun.wordInfo !== undefined ? (
+          <span className="oh-wf-card-state-why">
+            {state}
+            <InfoTrigger content={workflowSectionInfo(t, lastRun.wordInfo)} />
+          </span>
+        ) : (
+          state
+        )
+      }
     >
       <div className="oh-wf-figures">
         {lastRun.figures.map((figure) => (

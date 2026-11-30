@@ -19,6 +19,7 @@ import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { formatBytes } from '../request-editor/response/response-format';
 import { formatDurationRolled } from '../request-editor/response/response-meta';
 import type { StepMark, StepMarkKind } from './step-mark';
+import type { WorkflowSection } from './workflow-section-info';
 
 /** A state in a word, as the card's head and its Status figure say it. */
 const STATE_WORD: Record<StepMarkKind, MessageKey> = {
@@ -26,7 +27,7 @@ const STATE_WORD: Record<StepMarkKind, MessageKey> = {
   waiting: 'workbench.editors.live.run.row.waiting',
   running: 'workbench.editors.live.run.verdict.running',
   retrying: 'workbench.editors.live.lastRun.stateRetrying',
-  held: 'workbench.editors.live.run.row.heldByRateLimit',
+  held: 'workbench.editors.live.run.row.heldByTurn',
   open: 'workbench.editors.live.lastRun.stateOpen',
   passed: 'workbench.editors.live.run.verdict.passed',
   failed: 'workbench.editors.live.run.row.failed',
@@ -37,8 +38,10 @@ const STATE_WORD: Record<StepMarkKind, MessageKey> = {
   'cannot-run': 'workbench.editors.live.run.row.cannotRun',
 };
 
-export function stepStateWord(kind: StepMarkKind, t: Translate): string {
-  return t(STATE_WORD[kind]);
+/** A held call's word says only a wait behind another call; a wait of a length is said by the mark's own line. */
+export function stepStateWord(mark: StepMark, t: Translate): string {
+  if (mark.kind === 'held' && mark.heldBy !== undefined) return t('workbench.editors.live.run.row.waiting');
+  return t(STATE_WORD[mark.kind]);
 }
 
 export interface LastRunFigure {
@@ -59,6 +62,8 @@ export interface LastRunTiming {
 export interface StepLastRun {
   kind: StepMarkKind;
   word: string;
+  /** The `(i)` beside the word, where the state wants a why: a call that waits its turn. */
+  wordInfo?: WorkflowSection;
   sentence: string;
   figures: LastRunFigure[];
   timing?: LastRunTiming;
@@ -212,11 +217,15 @@ function timingOf({ step, mark, row, now }: StepLastRunInput, t: Translate): Las
 }
 
 export function describeStepLastRun(input: StepLastRunInput, t: Translate): StepLastRun {
-  const word = stepStateWord(input.mark.kind, t);
+  const { mark } = input;
+  const word = stepStateWord(mark, t);
+  const wordInfo: WorkflowSection | undefined =
+    mark.kind === 'held' && mark.heldBy === undefined ? 'heldByTurn' : undefined;
   const timing = timingOf(input, t);
   return {
-    kind: input.mark.kind,
+    kind: mark.kind,
     word,
+    ...(wordInfo !== undefined ? { wordInfo } : {}),
     sentence: sentenceOf(input, t),
     figures: figuresOf(input, word, t),
     ...(timing !== undefined ? { timing } : {}),

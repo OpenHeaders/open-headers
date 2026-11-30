@@ -273,18 +273,41 @@ describe('a run with session steps in the workflow view', () => {
     expect(screen.getByTestId('wf-graph-result-probe').textContent).toBe('Ready in 41 ms · open');
   });
 
-  it('a call the rate limit holds says so until it leaves', async () => {
+  it('a call behind another says it waits its turn until it leaves', async () => {
     render(<SavedWorkflowView workflow={workflow} />);
     await feed(BEGIN);
     await feed(start('reboot'));
     await feed({ type: 'step-hold', at: 102, stepId: 'reboot', held: true });
-    expect(rowText('reboot')).toContain('Waiting on the rate limit');
+    expect(rowText('reboot')).toContain('Waiting its turn');
     expect(markOf('reboot')).toBe('held');
 
     await feed({ type: 'step-hold', at: 19_102, stepId: 'reboot', held: false });
     expect(rowText('reboot')).toContain('Sending…');
-    expect(rowText('reboot')).not.toContain('rate limit');
+    expect(rowText('reboot')).not.toContain('its turn');
     expect(markOf('reboot')).toBe('running');
+  });
+
+  it('a call that waits its turn says why behind an (i) beside its word, for as long as it waits', async () => {
+    render(<SavedWorkflowView workflow={workflow} />);
+    await feed(BEGIN);
+    await feed(start('reboot'));
+    fireEvent.click(screen.getByTestId('wf-run-row-reboot'));
+    fireEvent.click(screen.getByTestId('wf-step-tab-last-run'));
+    const card = within(screen.getByTestId('wf-step-last-run'));
+    expect(card.queryByRole('button', { name: 'About Waiting its turn' })).toBeNull();
+
+    await feed({ type: 'step-hold', at: 102, stepId: 'reboot', held: true });
+    expect(screen.getByTestId('wf-step-last-run-state').textContent).toBe('Waiting its turn');
+    fireEvent.click(card.getByRole('button', { name: 'About Waiting its turn' }));
+    expect(
+      await screen.findByText('Calls to one server leave one at a time, and another is still going.'),
+    ).toBeTruthy();
+    expect(
+      Array.from(document.querySelectorAll('.oh-info-eg-card .oh-info-eg-hl')).map((token) => token.textContent),
+    ).toEqual(['CALL', 'reboot', 'POST Reboot dev-1']);
+
+    await feed({ type: 'step-hold', at: 19_102, stepId: 'reboot', held: false });
+    expect(card.queryByRole('button', { name: 'About Waiting its turn' })).toBeNull();
   });
 
   it('an expect says what it waits for and how far into its deadline it is', async () => {

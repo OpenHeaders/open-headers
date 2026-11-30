@@ -264,7 +264,9 @@ export const workbenchLive = {
   'workbench.editors.live.run.pane.goneMessages': '이 단계의 메시지는 더 이상 보관되어 있지 않습니다.',
   'workbench.editors.live.run.action.listen': '수신 대기',
   'workbench.editors.live.run.action.send': '보내기',
-  'workbench.editors.live.run.row.heldByRateLimit': '속도 제한 대기 중',
+  'workbench.editors.live.run.row.heldByTurn': '차례 대기 중',
+  'workbench.editors.live.run.row.heldByTurnInfo':
+    '같은 서버로 가는 호출은 한 번에 하나씩 나가며, 다른 호출이 아직 진행 중입니다.',
   'workbench.editors.live.run.row.heldByServer': '서버 요청에 따라 {duration} 대기 중',
   'workbench.editors.live.run.row.heldByPace': '호출 사이에 {duration} 대기 중',
   'workbench.editors.live.run.row.connecting': '연결 중…',
