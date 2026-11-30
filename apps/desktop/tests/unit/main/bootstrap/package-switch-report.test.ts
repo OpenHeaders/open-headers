@@ -1,20 +1,25 @@
 /**
  * How a switch to the Windows package ended, as one usage event: what a
  * report is sent as, and that an end learned before anyone listens waits
- * for whoever does. The exit codes the event may carry are held to the
- * installer's own source.
+ * for whoever does, and that a stop the app restarts out of is kept in
+ * the data folder for the next start. The exit codes the event may carry
+ * are held to the installer's own source.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { TELEMETRY_INSTALLER_EXIT_CODES, TelemetryEventSchema } from '@openheaders/core/telemetry';
 import * as v from 'valibot';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INSTALLER_CANCELLED_EXIT, INSTALLER_PC_REFUSES_EXITS } from '@/main/bootstrap/package-switch-record';
 import {
   createPackageSwitchReports,
+  KEPT_STOP_FILE_NAME,
+  keepStop,
   type PackageSwitchReport,
   packageSwitchEvent,
+  takeKeptStop,
 } from '@/main/bootstrap/package-switch-report';
 
 const REPO_DIR = path.resolve(import.meta.dirname, '../../../../../..');
@@ -101,5 +106,69 @@ describe('an end learned before anyone listens', () => {
     expect(teller).not.toHaveBeenCalled();
     reports.report(STOPPED);
     expect(teller.mock.calls).toEqual([[STOPPED]]);
+  });
+});
+
+describe('a stop the app restarts out of', () => {
+  let dataDir = '';
+
+  beforeEach(() => {
+    dataDir = mkdtempSync(path.join(tmpdir(), 'oh-switch-stop-'));
+  });
+
+  afterEach(() => {
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  function stopFile(): string {
+    return path.join(dataDir, KEPT_STOP_FILE_NAME);
+  }
+
+  it.each<[string, number | null]>([
+    ['with the installer’s exit code', 21],
+    ['the person cancelled', INSTALLER_CANCELLED_EXIT],
+    ['the installer never named', null],
+  ])('is kept in the data folder and told by the next start: one %s', (_name, code) => {
+    expect(keepStop(dataDir, code)).toBe(true);
+    expect(existsSync(stopFile())).toBe(true);
+
+    expect(takeKeptStop(dataDir)).toEqual({ code });
+  });
+
+  it('is told once: taking it removes it', () => {
+    keepStop(dataDir, 21);
+
+    expect(takeKeptStop(dataDir)).toEqual({ code: 21 });
+    expect(existsSync(stopFile())).toBe(false);
+    expect(takeKeptStop(dataDir)).toBeNull();
+  });
+
+  it('is the last one where two were kept', () => {
+    keepStop(dataDir, 21);
+    keepStop(dataDir, INSTALLER_CANCELLED_EXIT);
+
+    expect(takeKeptStop(dataDir)).toEqual({ code: INSTALLER_CANCELLED_EXIT });
+  });
+
+  it('is none where no stop was kept', () => {
+    expect(takeKeptStop(dataDir)).toBeNull();
+  });
+
+  it('is not kept where the folder refuses it', () => {
+    expect(keepStop(path.join(dataDir, 'gone'), 21)).toBe(false);
+    expect(takeKeptStop(path.join(dataDir, 'gone'))).toBeNull();
+  });
+
+  it.each<[string, string]>([
+    ['is not JSON', '{ code'],
+    ['is not an object', '21'],
+    ['names no code', '{}'],
+    ['has a code that is no whole number', '{"code":2.5}'],
+    ['has a code that is no number', '{"code":"21"}'],
+  ])('is none, and is removed, when the file %s', (_name, text) => {
+    writeFileSync(stopFile(), text);
+
+    expect(takeKeptStop(dataDir)).toBeNull();
+    expect(existsSync(stopFile())).toBe(false);
   });
 });

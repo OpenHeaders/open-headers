@@ -8,10 +8,14 @@
  * before a data folder is chosen, long before the usage client is up:
  * they wait here until someone tells them on.
  *
- * Nothing is kept on disk. A report that waits is told in the same start,
- * or not at all.
+ * One end is kept on disk: a stop made with an update. The app restarts
+ * into that update at once, before a send could finish, so the stop is
+ * written into the data folder and the next start tells it. Every other
+ * report that waits is told in the same start, or not at all.
  */
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {
   type TelemetryEvent,
   type TelemetryInstallKind,
@@ -39,6 +43,47 @@ export function packageSwitchEvent(report: PackageSwitchReport): TelemetryEvent 
     ...(exitCode !== null ? { exitCode } : {}),
     installKind: report.installKind,
   };
+}
+
+export const KEPT_STOP_FILE_NAME = 'package-switch-stop.json';
+
+/** A stop written down for the next start to tell: the installer's exit code, null where it named none. */
+export interface KeptStop {
+  readonly code: number | null;
+}
+
+/** Writes a stop into the data folder for the next start to tell; false where the folder refuses it. */
+export function keepStop(dataDir: string, code: number | null): boolean {
+  try {
+    fs.writeFileSync(path.join(dataDir, KEPT_STOP_FILE_NAME), `${JSON.stringify({ code })}\n`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The stop the last run wrote down, taken out of the folder so that it is
+ * told once. Null where there is none, where it cannot be removed, and
+ * where what lies there is no stop.
+ */
+export function takeKeptStop(dataDir: string): KeptStop | null {
+  const file = path.join(dataDir, KEPT_STOP_FILE_NAME);
+  let text: string;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+    fs.rmSync(file);
+  } catch {
+    return null;
+  }
+  try {
+    const kept: unknown = JSON.parse(text);
+    if (typeof kept !== 'object' || kept === null || !('code' in kept)) return null;
+    const { code } = kept;
+    return code === null || (typeof code === 'number' && Number.isInteger(code)) ? { code } : null;
+  } catch {
+    return null;
+  }
 }
 
 type Teller = (report: PackageSwitchReport) => void;

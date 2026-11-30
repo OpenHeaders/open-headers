@@ -87,7 +87,7 @@ import { missingPackageAliases } from './main/bootstrap/package-aliases';
 import { handOverToPackage } from './main/bootstrap/package-hand-over';
 import { CHECK_PACKAGE_START_SWITCH, runPackageStartCheck } from './main/bootstrap/package-start-check';
 import { markDataCameBack } from './main/bootstrap/package-switch-record';
-import { reportPackageSwitch } from './main/bootstrap/package-switch-report';
+import { reportPackageSwitch, takeKeptStop } from './main/bootstrap/package-switch-report';
 import { installProcessDiagnostics } from './main/bootstrap/process-diagnostics';
 import {
   drainPendingProtocolUrls,
@@ -344,6 +344,13 @@ function bootstrapDesktopApp(): void {
       logger.info('a request to move to the Windows package was left in the data folder: removed');
       if (asked !== null) reportPackageSwitch({ asked, outcome: 'unheard', installKind: 'nsis' });
     });
+  }
+  // A stop made with an update, written down by the run that restarted into that update.
+  if (install.kind === 'nsis') {
+    const keptStop = takeKeptStop(app.getPath('userData'));
+    if (keptStop !== null) {
+      reportPackageSwitch({ asked: 'update', outcome: 'stopped', exitCode: keptStop.code, installKind: 'nsis' });
+    }
   }
 
   // Then process diagnostics — any throw in later bootstrap calls
