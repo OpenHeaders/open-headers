@@ -123,6 +123,7 @@ function projectWorkflowRow(workflow: LiveWorkflow, liveVariableNames: readonly 
     published: workflow.published === true,
     stepCount: workflow.steps.length,
     refresh: workflow.refresh,
+    ...(workflow.waitBetweenCallsMs ? { waitBetweenCallsMs: workflow.waitBetweenCallsMs } : {}),
     liveVariables: liveVariableNames,
   };
 }

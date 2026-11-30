@@ -3,7 +3,8 @@
  * The last two cards of a workflow's own panel (the workflows redesign,
  * Workflow panel): Environments — how the last run left each
  * environment, the active one first — and Settings — whether the
- * workflow is enabled. When it runs is its header's
+ * workflow is enabled and how long it waits between calls. When it runs
+ * is its header's
  * (`workflow-schedule-dropdown.test.tsx`).
  */
 
@@ -159,18 +160,36 @@ describe('the Environments card', () => {
   });
 });
 
-const SettingsHarness: React.FC<{ holdsSession?: boolean }> = ({ holdsSession = false }) => {
+const SettingsHarness: React.FC<{ holdsSession?: boolean; waitMs?: number }> = ({
+  holdsSession = false,
+  waitMs = 0,
+}) => {
   const [enabled, setEnabled] = useState(true);
-  return <WorkflowSettingsCard enabled={enabled} onEnabledChange={setEnabled} holdsSession={holdsSession} />;
+  const [wait, setWait] = useState(waitMs);
+  return (
+    <WorkflowSettingsCard
+      enabled={enabled}
+      onEnabledChange={setEnabled}
+      waitBetweenCallsMs={wait}
+      onWaitBetweenCallsChange={setWait}
+      holdsSession={holdsSession}
+    />
+  );
+};
+
+const waitField = () => screen.getByTestId('wf-wait-between-calls');
+const waitInput = () => {
+  const field = waitField();
+  return (field.tagName === 'INPUT' ? field : field.querySelector('input')) as HTMLInputElement;
 };
 
 describe('the Settings card', () => {
-  it('holds both switches and nothing of when the workflow runs', () => {
+  it('holds both switches, the wait between calls, and nothing of when the workflow runs', () => {
     render(<SettingsHarness />);
 
     const card = screen.getByTestId('wf-panel-policy');
     expect(within(card).getByRole('heading', { name: 'Settings' })).toBeTruthy();
-    expect(within(card).queryByRole('combobox')).toBeNull();
+    expect(within(card).getAllByRole('combobox')).toEqual([waitInput()]);
     expect(within(card).getByRole('switch', { name: 'Workflow enabled' }).getAttribute('aria-checked')).toBe('true');
     expect(within(card).getByRole('switch', { name: 'Run independent steps in parallel' })).toHaveProperty(
       'disabled',
@@ -187,6 +206,24 @@ describe('the Settings card', () => {
     fireEvent.click(within(card).getByRole('switch', { name: 'Workflow enabled' }));
 
     expect(card.textContent).toContain('Disabled');
+  });
+
+  it('the wait between calls says none until one is typed, and none again once cleared', () => {
+    render(<SettingsHarness />);
+    expect(waitField().textContent).toBe('None (default)');
+
+    fireEvent.change(waitInput(), { target: { value: '2 s' } });
+    fireEvent.blur(waitInput());
+    expect(waitInput().value).toBe('2 s');
+
+    fireEvent.change(waitInput(), { target: { value: '' } });
+    fireEvent.blur(waitInput());
+    expect(waitField().textContent).toBe('None (default)');
+  });
+
+  it('a workflow that waits between calls shows its wait', () => {
+    render(<SettingsHarness waitMs={500} />);
+    expect(waitInput().value).toBe('500 ms');
   });
 
   it('a workflow that holds a session step says what it gives at the card’s foot', () => {

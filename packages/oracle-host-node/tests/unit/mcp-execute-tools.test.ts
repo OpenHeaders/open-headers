@@ -763,6 +763,27 @@ describe('workflows_save', () => {
     expect(list.workflows[0].name).toBe('Renamed chain');
   });
 
+  it('takes a wait between calls on a create and on a patch, lists it, and refuses one past a minute', async () => {
+    const requestUid = await saveRequest({ name: 'Src', url: `http://127.0.0.1:${port}/echo` });
+    const created = (await call('workflows_save', {
+      workflow: { name: 'Paced', waitBetweenCallsMs: 2_000, steps: [{ id: 's1', requestUid, captures: [] }] },
+    })) as { workflow: Record<string, unknown> };
+    expect(created.workflow.waitBetweenCallsMs).toBe(2_000);
+
+    const patched = (await call('workflows_save', {
+      uid: created.workflow.uid,
+      workflow: { waitBetweenCallsMs: 500 },
+    })) as { workflow: Record<string, unknown> };
+    expect(patched.workflow.waitBetweenCallsMs).toBe(500);
+
+    const list = (await call('workflows_list', {})) as { workflows: Array<Record<string, unknown>> };
+    expect(list.workflows[0].waitBetweenCallsMs).toBe(500);
+
+    await expect(
+      call('workflows_save', { uid: created.workflow.uid, workflow: { waitBetweenCallsMs: 60_001 } }),
+    ).rejects.toThrow(McpToolInputError);
+  });
+
   it('applies a step patch that keeps bound captures intact', async () => {
     const { workflowUid } = await saveWorkflow();
     const otherRequestUid = await saveRequest({ name: 'Other source', url: `http://127.0.0.1:${port}/echo` });

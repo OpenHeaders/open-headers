@@ -157,6 +157,7 @@ export const sharedConflicts = {
   'shared.conflicts.label.workflow.field.name': 'nume',
   'shared.conflicts.label.workflow.field.description': 'descriere',
   'shared.conflicts.label.workflow.field.enabled': 'activat',
+  'shared.conflicts.label.workflow.field.waitBetweenCalls': 'așteptare între apeluri',
   'shared.conflicts.label.workflow.field.refreshKind': 'fel de reîmprospătare',
   'shared.conflicts.label.workflow.field.refreshSeconds': 'interval de reîmprospătare',
   'shared.conflicts.label.workflow.field.refreshStepId': 'pas de reîmprospătare',

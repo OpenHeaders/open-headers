@@ -300,6 +300,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.send': 'Отправка',
   'workbench.editors.live.run.row.heldByRateLimit': 'Ожидает лимита частоты',
   'workbench.editors.live.run.row.heldByServer': 'Ожидает {duration} по запросу сервера',
+  'workbench.editors.live.run.row.heldByPace': 'Ожидает {duration} между вызовами',
   'workbench.editors.live.run.row.connecting': 'Подключение…',
   'workbench.editors.live.run.row.waitingFor': 'Ожидает {address}',
   'workbench.editors.live.run.row.waitingForMessage': 'Ожидает сообщения',
@@ -350,7 +351,10 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': 'Окружения',
   'workbench.editors.live.overview.environmentsDescription': 'Последний запуск в каждом окружении, активное — первым.',
   'workbench.editors.live.overview.settingsTitle': 'Настройки',
-  'workbench.editors.live.overview.settingsDescription': 'Включён ли этот рабочий процесс.',
+  'workbench.editors.live.overview.settingsDescription':
+    'Включён ли этот рабочий процесс и сколько он ждёт между вызовами.',
+  'workbench.editors.live.overview.waitBetweenCalls': 'Ожидание между вызовами',
+  'workbench.editors.live.overview.waitBetweenCallsNone': 'Нет',
   'workbench.editors.live.history.title': 'Запуски',
   'workbench.editors.live.history.description':
     'Последние 20 запусков этого сеанса, сначала новые. Нажмите запуск, чтобы показать его на графе.',

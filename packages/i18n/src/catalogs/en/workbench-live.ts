@@ -270,6 +270,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.send': 'Send',
   'workbench.editors.live.run.row.heldByRateLimit': 'Waiting on the rate limit',
   'workbench.editors.live.run.row.heldByServer': 'Waiting {duration}, as the server asked',
+  'workbench.editors.live.run.row.heldByPace': 'Waiting {duration} between calls',
   'workbench.editors.live.run.row.connecting': 'Connecting…',
   'workbench.editors.live.run.row.waitingFor': 'Waiting for {address}',
   'workbench.editors.live.run.row.waitingForMessage': 'Waiting for a message',
@@ -317,7 +318,10 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': 'Environments',
   'workbench.editors.live.overview.environmentsDescription': 'The last run in each environment, the active one first.',
   'workbench.editors.live.overview.settingsTitle': 'Settings',
-  'workbench.editors.live.overview.settingsDescription': 'Whether this workflow is enabled.',
+  'workbench.editors.live.overview.settingsDescription':
+    'Whether this workflow is enabled, and how long it waits between calls.',
+  'workbench.editors.live.overview.waitBetweenCalls': 'Wait between calls',
+  'workbench.editors.live.overview.waitBetweenCallsNone': 'None',
   'workbench.editors.live.history.title': 'Runs',
   'workbench.editors.live.history.description':
     'The last 20 runs of this session, newest first. Press a run to show it on the graph.',

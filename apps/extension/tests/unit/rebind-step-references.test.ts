@@ -11,6 +11,7 @@ function makeDraft(overrides: Partial<DraftWorkflow> = {}): DraftWorkflow {
     name: 'auth chain',
     description: '',
     enabled: true,
+    waitBetweenCallsMs: 0,
     refresh: { kind: 'manual' },
     steps: [],
     ...overrides,

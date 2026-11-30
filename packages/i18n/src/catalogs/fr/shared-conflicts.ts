@@ -132,6 +132,7 @@ export const sharedConflicts = {
   'shared.conflicts.label.workflow.field.name': 'nom',
   'shared.conflicts.label.workflow.field.description': 'description',
   'shared.conflicts.label.workflow.field.enabled': 'activé',
+  'shared.conflicts.label.workflow.field.waitBetweenCalls': 'attente entre les appels',
   'shared.conflicts.label.workflow.field.refreshKind': 'type de rafraîchissement',
   'shared.conflicts.label.workflow.field.refreshSeconds': 'intervalle de rafraîchissement',
   'shared.conflicts.label.workflow.field.refreshStepId': 'étape de rafraîchissement',

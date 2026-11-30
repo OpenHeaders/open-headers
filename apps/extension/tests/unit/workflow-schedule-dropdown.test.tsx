@@ -64,7 +64,7 @@ const Harness: React.FC<{
   const [refresh, setRefresh] = useState(initial);
   return (
     <ScheduleDropdown
-      draft={{ name: 'Token chain', description: '', steps, refresh, enabled: true }}
+      draft={{ name: 'Token chain', description: '', steps, refresh, enabled: true, waitBetweenCallsMs: 0 }}
       readOnly={readOnly}
       onChange={(next) => {
         setRefresh(next);

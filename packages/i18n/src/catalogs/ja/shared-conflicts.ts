@@ -140,6 +140,7 @@ export const sharedConflicts = {
   'shared.conflicts.label.workflow.field.name': '名前',
   'shared.conflicts.label.workflow.field.description': '説明',
   'shared.conflicts.label.workflow.field.enabled': '有効',
+  'shared.conflicts.label.workflow.field.waitBetweenCalls': '呼び出し間の待機',
   'shared.conflicts.label.workflow.field.refreshKind': '更新の種類',
   'shared.conflicts.label.workflow.field.refreshSeconds': '更新間隔',
   'shared.conflicts.label.workflow.field.refreshStepId': '更新ステップ',

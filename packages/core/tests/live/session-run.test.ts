@@ -676,6 +676,37 @@ describe('a send', () => {
   });
 });
 
+describe('a workflow that waits between calls', () => {
+  it('waits before a call alone: a listen and a send between two calls go at once', async () => {
+    const CONFIRM = { ...CALL, uid: 'stpcall1', id: 'confirm', captures: [] };
+    const { start, lines } = rig();
+    const waits: number[] = [];
+    const outcome = await start({
+      workflow: { ...scenario([CALL, LISTEN, SEND, CONFIRM]), waitBetweenCallsMs: 2_000 },
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(waits).toEqual([2_000]);
+    expect(lines()).toEqual([
+      'begin',
+      'step-start reboot',
+      'settle reboot passed',
+      'step-start probe',
+      'settle probe ready',
+      'step-start rename',
+      'settle rename sent',
+      'step-start confirm',
+      'step-hold confirm',
+      'step-hold confirm',
+      'settle confirm passed',
+      'end',
+    ]);
+  });
+});
+
 describe('a run’s sessions', () => {
   const SECOND = { ...LISTEN, uid: 'stplist2', id: 'events', sessionRequestUid: 'mqttreq2' };
 

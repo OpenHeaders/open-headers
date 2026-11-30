@@ -283,6 +283,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.send': 'Senden',
   'workbench.editors.live.run.row.heldByRateLimit': 'Wartet auf das Ratenlimit',
   'workbench.editors.live.run.row.heldByServer': 'Wartet {duration}, wie vom Server verlangt',
+  'workbench.editors.live.run.row.heldByPace': 'Wartet {duration} zwischen Aufrufen',
   'workbench.editors.live.run.row.connecting': 'Verbindung wird hergestellt…',
   'workbench.editors.live.run.row.waitingFor': 'Wartet auf {address}',
   'workbench.editors.live.run.row.waitingForMessage': 'Wartet auf eine Nachricht',
@@ -334,7 +335,10 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsDescription':
     'Die letzte Ausführung in jeder Umgebung, die aktive zuerst.',
   'workbench.editors.live.overview.settingsTitle': 'Einstellungen',
-  'workbench.editors.live.overview.settingsDescription': 'Ob dieser Workflow aktiv ist.',
+  'workbench.editors.live.overview.settingsDescription':
+    'Ob dieser Workflow aktiv ist und wie lange er zwischen Aufrufen wartet.',
+  'workbench.editors.live.overview.waitBetweenCalls': 'Wartezeit zwischen Aufrufen',
+  'workbench.editors.live.overview.waitBetweenCallsNone': 'Keine',
   'workbench.editors.live.history.title': 'Läufe',
   'workbench.editors.live.history.description':
     'Die letzten 20 Läufe dieser Sitzung, der neueste zuerst. Drücke einen Lauf, um ihn im Graphen zu zeigen.',

@@ -145,6 +145,7 @@ function emptyDraft(seedSteps?: readonly WorkflowSeedStep[]): Draft {
     steps,
     refresh: { kind: 'manual' },
     enabled: true,
+    waitBetweenCallsMs: 0,
   };
 }
 
@@ -398,6 +399,10 @@ const EditMode: React.FC<EditProps> = ({
             steps: stripDraftSteps(draft.steps),
             refresh: draft.refresh,
             enabled: draft.enabled,
+            // Named only where it changed: a workflow that never set a wait gains no field.
+            ...(draft.waitBetweenCallsMs !== (workflow.waitBetweenCallsMs ?? 0)
+              ? { waitBetweenCallsMs: draft.waitBetweenCallsMs }
+              : {}),
           },
     );
     if (result.success) {
@@ -664,6 +669,7 @@ const CreateMode: React.FC<CreateProps> = ({
       steps: stripDraftSteps(draft.steps),
       refresh: draft.refresh,
       enabled: draft.enabled,
+      ...(draft.waitBetweenCallsMs > 0 ? { waitBetweenCallsMs: draft.waitBetweenCallsMs } : {}),
     });
     if (!wf) {
       message.error(t('workbench.editors.live.workflow.createFailed'));

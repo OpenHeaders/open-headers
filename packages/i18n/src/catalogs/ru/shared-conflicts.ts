@@ -154,6 +154,7 @@ export const sharedConflicts = {
   'shared.conflicts.label.workflow.field.name': 'имя',
   'shared.conflicts.label.workflow.field.description': 'описание',
   'shared.conflicts.label.workflow.field.enabled': 'включено',
+  'shared.conflicts.label.workflow.field.waitBetweenCalls': 'ожидание между вызовами',
   'shared.conflicts.label.workflow.field.refreshKind': 'вид обновления',
   'shared.conflicts.label.workflow.field.refreshSeconds': 'интервал обновления',
   'shared.conflicts.label.workflow.field.refreshStepId': 'шаг обновления',

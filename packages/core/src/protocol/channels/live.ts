@@ -104,6 +104,7 @@ export interface LiveRpc {
       steps?: WorkflowStep[];
       refresh?: RefreshPolicy;
       enabled?: boolean;
+      waitBetweenCallsMs?: number;
     };
     res: { success: boolean; workflow?: LiveWorkflow; error?: string };
   };

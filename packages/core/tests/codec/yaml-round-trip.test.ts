@@ -437,6 +437,31 @@ describe('yaml codec — round-trip parity', () => {
     expect(serializeLiveWorkflow(write)).toBe(raw);
   });
 
+  it('a live workflow’s wait between calls is written after its flags, before its refresh', () => {
+    const raw = `schemaVersion: 5
+uid: wfpaced1
+name: Paced
+enabled: true
+waitBetweenCallsMs: 2000
+refresh:
+  kind: interval
+  seconds: 300
+steps:
+  - uid: stponly0
+    id: only
+    requestUid: reqonly1
+    captures:
+      - uid: capvalu0
+        name: value
+        extractor:
+          kind: whole-body
+`;
+    const parsed = parseLiveWorkflow(raw, { path: 'live-workflows/paced-wfpaced1' });
+    expect(parsed.value.waitBetweenCallsMs).toBe(2_000);
+    const write = mergePatch(parsed, () => {});
+    expect(serializeLiveWorkflow(write)).toBe(raw);
+  });
+
   it('live-variable-primary.yaml (bound to single-step workflow)', () => {
     const raw = loadFixture('live-variable-primary.yaml');
     const parsed = parseLiveVariable(raw, { path: 'live-variables/debug-auth-livvar01' });

@@ -524,6 +524,9 @@ export const RefreshPolicySchema = v.variant('kind', [
 
 // ── LiveWorkflow ──────────────────────────────────────────────────
 
+/** The longest a workflow may wait between two of its calls. */
+export const MAX_WAIT_BETWEEN_CALLS_MS = 60_000;
+
 export const LiveWorkflowSchema = v.object({
   schemaVersion: SchemaVersionSchema,
   uid: UidSchema,
@@ -553,6 +556,12 @@ export const LiveWorkflowSchema = v.object({
    * sequential execution (today's behavior).
    */
   parallelExecution: v.optional(v.boolean()),
+  /**
+   * A pace the user sets: each call leaves no sooner than this long
+   * after the call before it ended. Absent or 0 = no wait. Never before
+   * a `listen`, a `send` or an `expect`, whose deadline already counts.
+   */
+  waitBetweenCallsMs: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_WAIT_BETWEEN_CALLS_MS))),
 });
 
 // ── LiveVariable ──────────────────────────────────────────────────

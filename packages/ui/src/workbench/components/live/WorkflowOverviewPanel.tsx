@@ -244,6 +244,8 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                 <WorkflowSettingsCard
                   enabled={draft.enabled}
                   onEnabledChange={(enabled) => setDraft({ ...draft, enabled })}
+                  waitBetweenCallsMs={draft.waitBetweenCallsMs}
+                  onWaitBetweenCallsChange={(waitBetweenCallsMs) => setDraft({ ...draft, waitBetweenCallsMs })}
                   holdsSession={model.holdsSession}
                 />
                 <DescriptionCard

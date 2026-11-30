@@ -114,6 +114,11 @@ describe('draftFromWorkflow + stripDraftSteps', () => {
     expect(callStepsOf(draft)[0].captures[0].exposed).toBe(false);
   });
 
+  it('holds the wait between calls, and 0 for a workflow that sets none', () => {
+    expect(draftFromWorkflow(wf({ waitBetweenCallsMs: 2_000 }), []).waitBetweenCallsMs).toBe(2_000);
+    expect(draftFromWorkflow(wf(), []).waitBetweenCallsMs).toBe(0);
+  });
+
   it('strips draft-only fields so the result round-trips to WorkflowStep[]', () => {
     const draft = draftFromWorkflow(wf(), [
       lv({ name: 'token', workflowUid: 'wfxxxxxx', stepId: 'step1', captureName: 'token' }),
@@ -137,6 +142,7 @@ function buildDraft(overrides: Partial<DraftCapture>): DraftWorkflow {
     description: '',
     refresh: { kind: 'manual' },
     enabled: true,
+    waitBetweenCallsMs: 0,
     steps: [
       {
         uid: 'stpstep1',

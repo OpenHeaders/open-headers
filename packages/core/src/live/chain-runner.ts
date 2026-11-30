@@ -338,6 +338,9 @@ async function walkChain(
   let askedUntil: number | undefined;
   const serverTime = (): { serverWaitUntil?: number } =>
     askedUntil === undefined ? {} : { serverWaitUntil: askedUntil };
+  // The workflow's own wait between calls, and when the call before ended — read only where one is set.
+  const pace = workflow.waitBetweenCallsMs ?? 0;
+  let callEndedAt: number | undefined;
 
   const beganAt = onEvent ? now() : 0;
   onEvent?.({ type: 'begin', at: beganAt, steps: workflow.steps.map(({ id, uid }) => ({ id, uid })) });
@@ -570,6 +573,15 @@ async function walkChain(
     const poll = step.poll;
     const maxAttempts = poll?.maxAttempts ?? step.retry?.maxAttempts ?? 1;
     onEvent?.({ type: 'step-start', at: now(), stepId, maxAttempts });
+    // The workflow's pace: this call leaves no sooner than its wait after the call before ended.
+    if (callEndedAt !== undefined) {
+      const waitMs = callEndedAt + pace - now();
+      if (waitMs > 0) {
+        onEvent?.({ type: 'step-hold', at: now(), stepId, held: true, cause: { kind: 'pace', waitMs } });
+        if ((await untilStopped(stop, sleep(waitMs))).stopped) return stoppedAt(stepId);
+        onEvent?.({ type: 'step-hold', at: now(), stepId, held: false });
+      }
+    }
     let criteria: Criterion[];
     try {
       criteria = await resolveCriteria(step.successCriteria ?? [], resolveText);
@@ -714,6 +726,7 @@ async function walkChain(
       return { ...failure(step.id, 'criteria', failedReason), attemptsMade: attempts };
     }
     stepAttempts.set(step.id, attempts);
+    if (pace > 0) callEndedAt = now();
 
     // Record byte count — the adapter's wire-exact `bodyBytes` when it
     // knows it (a base64 body re-measured through TextEncoder would

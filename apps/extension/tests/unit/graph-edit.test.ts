@@ -45,7 +45,7 @@ function mkStep(id: string, overrides: Partial<DraftCallStep> = {}): DraftCallSt
 }
 
 function mkDraft(steps: DraftCallStep[]): DraftWorkflow {
-  return { name: 'test', description: '', steps, refresh: { kind: 'manual' }, enabled: true };
+  return { name: 'test', description: '', steps, refresh: { kind: 'manual' }, enabled: true, waitBetweenCallsMs: 0 };
 }
 
 describe('addGraphDependency', () => {
@@ -156,6 +156,7 @@ describe('a session step', () => {
     steps: [listen, mkStep('reboot'), expectStep],
     refresh: { kind: 'manual' },
     enabled: true,
+    waitBetweenCallsMs: 0,
   };
 
   it('takes an edge as a call does, its own keys kept', () => {
@@ -304,6 +305,7 @@ describe('duplicateDraftStep', () => {
       steps: [listen, reboot, send, wait],
       refresh: { kind: 'manual' },
       enabled: true,
+      waitBetweenCallsMs: 0,
     };
     const copyOf = (from: DraftWorkflow, stepUid: string) => duplicateDraftStep(from, stepUid)?.draft.steps.at(-1);
 
@@ -367,6 +369,7 @@ describe('duplicateDraftStep', () => {
       steps: [listen, wait],
       refresh: { kind: 'manual' },
       enabled: true,
+      waitBetweenCallsMs: 0,
     };
     const copied = duplicateDraftStep(draft, wait.uid);
     expect(copied?.draft.steps[2]).toEqual({
@@ -453,6 +456,7 @@ describe('addPickedStep', () => {
     steps,
     refresh: { kind: 'manual' },
     enabled: true,
+    waitBetweenCallsMs: 0,
   });
 
   it('a kind taken is the workflow’s last step with nothing picked, waiting on the step before it', () => {

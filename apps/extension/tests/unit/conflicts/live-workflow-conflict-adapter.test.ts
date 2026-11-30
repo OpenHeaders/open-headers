@@ -33,6 +33,7 @@ describe('liveWorkflowConflictAdapter', () => {
       name: 'Login flow',
       description: 'desc',
       enabled: 'true',
+      waitBetweenCallsMs: '',
       'refresh.kind': 'interval',
       'refresh.seconds': '300',
       [`steps.${STEP_UID}.id`]: 'step1',
@@ -45,6 +46,14 @@ describe('liveWorkflowConflictAdapter', () => {
       [`steps.${STEP_UID}.timeoutMs`]: '',
       [`steps.${STEP_UID}.runScripts`]: '',
     });
+  });
+
+  it('extracts the wait between calls as its milliseconds, and nothing for none or zero', () => {
+    const waiting = makeWf({ waitBetweenCallsMs: 2_000 });
+    expect(liveWorkflowConflictAdapter.extractBaseline(waiting).waitBetweenCallsMs).toBe('2000');
+    expect(liveWorkflowConflictAdapter.readPath(waiting, 'waitBetweenCallsMs')).toBe('2000');
+    expect(liveWorkflowConflictAdapter.readPath(makeWf({ waitBetweenCallsMs: 0 }), 'waitBetweenCallsMs')).toBe('');
+    expect(liveWorkflowConflictAdapter.readPath(makeWf(), 'waitBetweenCallsMs')).toBe('');
   });
 
   it('extracts the runScripts leaf as its boolean string when set', () => {
@@ -166,6 +175,18 @@ describe('liveWorkflowResolveAdapter', () => {
     expect(wf.name).toBe('Renamed');
     liveWorkflowResolveAdapter.applyResolutionToEntity(wf, 'enabled', { base: '', theirs: 'false' });
     expect(wf.enabled).toBe(false);
+  });
+
+  it('writes the wait between calls numerically, none as zero, and labels it', () => {
+    const wf = makeWf();
+    const write = (theirs: string) =>
+      liveWorkflowResolveAdapter.applyResolutionToEntity(wf, 'waitBetweenCallsMs', { base: '', theirs });
+
+    expect(write('2000')).toBe(true);
+    expect(wf.waitBetweenCallsMs).toBe(2_000);
+    expect(write('')).toBe(true);
+    expect(wf.waitBetweenCallsMs).toBe(0);
+    expect(liveWorkflowResolveAdapter.prettyPath(t, wf, 'waitBetweenCallsMs')).toBe('Workflow (wait between calls)');
   });
 
   it('updates interval refresh seconds when kind matches', () => {

@@ -37,6 +37,7 @@ import type {
 const PATH_NAME = LIVE_WORKFLOW_FIELD.name;
 const PATH_DESCRIPTION = LIVE_WORKFLOW_FIELD.description;
 const PATH_ENABLED = LIVE_WORKFLOW_FIELD.enabled;
+const PATH_WAIT_BETWEEN_CALLS = LIVE_WORKFLOW_FIELD.waitBetweenCallsMs;
 const PATH_REFRESH_KIND = 'refresh.kind';
 const PATH_REFRESH_SECONDS = 'refresh.seconds';
 const PATH_REFRESH_STEP_ID = 'refresh.stepId';
@@ -61,6 +62,11 @@ const stepCapturesSetPath = (stepUid: string): string => `steps.${stepUid}.captu
 function opaqueStringify(value: unknown): string {
   if (value === undefined || value === null) return '';
   return canonicalJson(value);
+}
+
+/** The wait between calls as a leaf: empty where the workflow sets none. */
+export function waitBetweenCallsLeaf(ms: number | undefined): string {
+  return ms === undefined || ms === 0 ? '' : String(ms);
 }
 
 function findStep(wf: LiveWorkflow, stepUid: string): WorkflowStep | undefined {
@@ -139,6 +145,8 @@ function readPath(wf: LiveWorkflow, path: string): string | null {
       return wf.description ?? '';
     case PATH_ENABLED:
       return wf.enabled ? 'true' : 'false';
+    case PATH_WAIT_BETWEEN_CALLS:
+      return waitBetweenCallsLeaf(wf.waitBetweenCallsMs);
   }
   const refreshLeaf = readRefreshLeaf(wf.refresh, path);
   if (refreshLeaf !== null) return refreshLeaf;
@@ -164,6 +172,7 @@ function extractBaseline(wf: LiveWorkflow): PathMap {
     [PATH_NAME]: wf.name,
     [PATH_DESCRIPTION]: wf.description ?? '',
     [PATH_ENABLED]: wf.enabled ? 'true' : 'false',
+    [PATH_WAIT_BETWEEN_CALLS]: waitBetweenCallsLeaf(wf.waitBetweenCallsMs),
     [PATH_REFRESH_KIND]: wf.refresh.kind,
   };
   switch (wf.refresh.kind) {
@@ -287,6 +296,7 @@ const LEAF_LABEL: Record<string, MessageKey> = {
   [PATH_NAME]: 'shared.conflicts.label.workflow.field.name',
   [PATH_DESCRIPTION]: 'shared.conflicts.label.workflow.field.description',
   [PATH_ENABLED]: 'shared.conflicts.label.workflow.field.enabled',
+  [PATH_WAIT_BETWEEN_CALLS]: 'shared.conflicts.label.workflow.field.waitBetweenCalls',
   [PATH_REFRESH_KIND]: 'shared.conflicts.label.workflow.field.refreshKind',
   [PATH_REFRESH_SECONDS]: 'shared.conflicts.label.workflow.field.refreshSeconds',
   [PATH_REFRESH_STEP_ID]: 'shared.conflicts.label.workflow.field.refreshStepId',
@@ -386,6 +396,9 @@ export const liveWorkflowResolveAdapter: ConflictResolveAdapter<LiveWorkflow> = 
         return true;
       case PATH_ENABLED:
         entity.enabled = value === 'true';
+        return true;
+      case PATH_WAIT_BETWEEN_CALLS:
+        entity.waitBetweenCallsMs = Number(value);
         return true;
       case PATH_REFRESH_SECONDS:
         if (entity.refresh.kind === 'interval') {

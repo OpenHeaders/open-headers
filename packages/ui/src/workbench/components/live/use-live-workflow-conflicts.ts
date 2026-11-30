@@ -7,7 +7,7 @@ import { isUnknownStep } from '@openheaders/core/live';
 import { canonicalJson } from '@openheaders/core/sync';
 import type { LiveWorkflow, WorkflowStep } from '@openheaders/core/types';
 import { type EntityConflictsApi, useEntityConflicts } from '@openheaders/ui/shared/conflicts/use-entity-conflicts';
-import { liveWorkflowConflictAdapter } from './live-workflow-conflict-adapter';
+import { liveWorkflowConflictAdapter, waitBetweenCallsLeaf } from './live-workflow-conflict-adapter';
 
 export interface UseLiveWorkflowConflictsArgs {
   liveEntity: LiveWorkflow | null | undefined;
@@ -31,6 +31,7 @@ export interface LiveWorkflowFormProjectionInput {
   name: string;
   description: string;
   enabled: boolean;
+  waitBetweenCallsMs: number;
   refresh: LiveWorkflow['refresh'];
   /**
    * Steps the user is currently editing. Required so the conflict
@@ -59,6 +60,7 @@ export function projectLiveWorkflowToForm(d: LiveWorkflowFormProjectionInput): R
     name: d.name ?? '',
     description: d.description ?? '',
     enabled: d.enabled ? 'true' : 'false',
+    waitBetweenCallsMs: waitBetweenCallsLeaf(d.waitBetweenCallsMs),
     'refresh.kind': d.refresh.kind,
   };
   switch (d.refresh.kind) {

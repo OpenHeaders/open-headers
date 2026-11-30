@@ -286,6 +286,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.send': 'Envío',
   'workbench.editors.live.run.row.heldByRateLimit': 'Esperando el límite de frecuencia',
   'workbench.editors.live.run.row.heldByServer': 'Esperando {duration}, como pidió el servidor',
+  'workbench.editors.live.run.row.heldByPace': 'Esperando {duration} entre llamadas',
   'workbench.editors.live.run.row.connecting': 'Conectando…',
   'workbench.editors.live.run.row.waitingFor': 'Esperando {address}',
   'workbench.editors.live.run.row.waitingForMessage': 'Esperando un mensaje',
@@ -336,7 +337,10 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': 'Entornos',
   'workbench.editors.live.overview.environmentsDescription': 'La última ejecución en cada entorno, el activo primero.',
   'workbench.editors.live.overview.settingsTitle': 'Configuración',
-  'workbench.editors.live.overview.settingsDescription': 'Si este workflow está activado.',
+  'workbench.editors.live.overview.settingsDescription':
+    'Si este workflow está activado y cuánto espera entre llamadas.',
+  'workbench.editors.live.overview.waitBetweenCalls': 'Espera entre llamadas',
+  'workbench.editors.live.overview.waitBetweenCallsNone': 'Ninguna',
   'workbench.editors.live.history.title': 'Ejecuciones',
   'workbench.editors.live.history.description':
     'Las últimas 20 ejecuciones de esta sesión, la más reciente primero. Pulsa una ejecución para mostrarla en el grafo.',

@@ -29,6 +29,7 @@ export const LIVE_WORKFLOW_FIELD = {
   name: 'name',
   description: 'description',
   enabled: 'enabled',
+  waitBetweenCallsMs: 'waitBetweenCallsMs',
   refresh: 'refresh',
   steps: 'steps',
   /** Indexed step field paths for the workflow steps editor. Steps

@@ -144,6 +144,7 @@ export const sharedConflicts = {
   'shared.conflicts.label.workflow.field.name': '이름',
   'shared.conflicts.label.workflow.field.description': '설명',
   'shared.conflicts.label.workflow.field.enabled': '활성',
+  'shared.conflicts.label.workflow.field.waitBetweenCalls': '호출 간 대기',
   'shared.conflicts.label.workflow.field.refreshKind': '새로 고침 종류',
   'shared.conflicts.label.workflow.field.refreshSeconds': '새로 고침 간격',
   'shared.conflicts.label.workflow.field.refreshStepId': '새로 고침 단계',

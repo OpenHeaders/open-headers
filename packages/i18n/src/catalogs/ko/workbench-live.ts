@@ -266,6 +266,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.send': '보내기',
   'workbench.editors.live.run.row.heldByRateLimit': '속도 제한 대기 중',
   'workbench.editors.live.run.row.heldByServer': '서버 요청에 따라 {duration} 대기 중',
+  'workbench.editors.live.run.row.heldByPace': '호출 사이에 {duration} 대기 중',
   'workbench.editors.live.run.row.connecting': '연결 중…',
   'workbench.editors.live.run.row.waitingFor': '{address} 대기 중',
   'workbench.editors.live.run.row.waitingForMessage': '메시지 대기 중',
@@ -311,7 +312,10 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': '환경',
   'workbench.editors.live.overview.environmentsDescription': '각 환경의 마지막 실행이며, 활성 환경이 맨 위에 있습니다.',
   'workbench.editors.live.overview.settingsTitle': '설정',
-  'workbench.editors.live.overview.settingsDescription': '이 워크플로가 활성인지 여부입니다.',
+  'workbench.editors.live.overview.settingsDescription':
+    '이 워크플로가 활성인지 여부와 호출 사이에 대기하는 시간입니다.',
+  'workbench.editors.live.overview.waitBetweenCalls': '호출 간 대기',
+  'workbench.editors.live.overview.waitBetweenCallsNone': '없음',
   'workbench.editors.live.history.title': '실행',
   'workbench.editors.live.history.description':
     '이 세션의 최근 실행 20개를 최신순으로 표시합니다. 실행을 누르면 그래프에 표시됩니다.',

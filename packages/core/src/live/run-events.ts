@@ -8,8 +8,8 @@
  * without starting. A `listen` settles when its session is ready; how
  * that session closed rides `end`. A `step-hold` is there only for a
  * call made to wait before it is sent — behind another call to its
- * origin, or for as long as a server asked: once as it waits, once as
- * the wait ends.
+ * origin, for as long as a server asked, or for the workflow's own wait
+ * between calls: once as it waits, once as the wait ends.
  *
  * A run a person stopped ends as any other does: the step in flight
  * settles as stopped, the steps it never reached as not run, and `end`
@@ -51,9 +51,10 @@ export type AttemptRetryCause =
 
 /**
  * Why a call waits before it is sent, where it is not behind another
- * call to its origin. `server`: the server asked for the wait.
+ * call to its origin. `server`: the server asked for the wait. `pace`:
+ * the workflow's own wait between calls.
  */
-export type StepHoldCause = { kind: 'server'; waitMs: number };
+export type StepHoldCause = { kind: 'server'; waitMs: number } | { kind: 'pace'; waitMs: number };
 
 /** Which part of a step broke: of a call, or the session action itself. */
 export type StepFailurePhase = 'fetch' | 'extract' | 'graph' | 'criteria' | 'listen' | 'send' | 'expect';

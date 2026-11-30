@@ -43,6 +43,7 @@ const draft: DraftWorkflow = {
   steps: [listen, call, expectStep],
   refresh: { kind: 'manual' },
   enabled: true,
+  waitBetweenCallsMs: 0,
 };
 
 describe('layout', () => {

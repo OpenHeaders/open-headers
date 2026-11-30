@@ -262,6 +262,7 @@ export const workbenchLive = {
   'workbench.editors.live.run.action.send': '送信',
   'workbench.editors.live.run.row.heldByRateLimit': 'レート制限を待機中',
   'workbench.editors.live.run.row.heldByServer': 'サーバーの要求により {duration} 待機中',
+  'workbench.editors.live.run.row.heldByPace': '呼び出しの間に {duration} 待機中',
   'workbench.editors.live.run.row.connecting': '接続中…',
   'workbench.editors.live.run.row.waitingFor': '{address} を待機中',
   'workbench.editors.live.run.row.waitingForMessage': 'メッセージを待機中',
@@ -307,7 +308,10 @@ export const workbenchLive = {
   'workbench.editors.live.overview.environmentsTitle': '環境',
   'workbench.editors.live.overview.environmentsDescription': '各環境での最後の実行です。アクティブな環境が先頭です。',
   'workbench.editors.live.overview.settingsTitle': '設定',
-  'workbench.editors.live.overview.settingsDescription': 'このワークフローが有効かどうかです。',
+  'workbench.editors.live.overview.settingsDescription':
+    'このワークフローが有効かどうかと、呼び出しの間に待機する時間です。',
+  'workbench.editors.live.overview.waitBetweenCalls': '呼び出し間の待機',
+  'workbench.editors.live.overview.waitBetweenCallsNone': 'なし',
   'workbench.editors.live.history.title': '実行',
   'workbench.editors.live.history.description':
     'このセッションの直近 20 件の実行を新しい順に表示します。実行を押すとグラフに表示されます。',

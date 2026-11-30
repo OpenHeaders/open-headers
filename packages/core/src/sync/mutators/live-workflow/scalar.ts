@@ -31,7 +31,8 @@ export type LiveWorkflowScalarPath =
   | 'refresh'
   | 'enabled'
   | 'published'
-  | 'parallelExecution';
+  | 'parallelExecution'
+  | 'waitBetweenCallsMs';
 
 export interface SetLiveWorkflowFieldArgs {
   workflowUid: string;

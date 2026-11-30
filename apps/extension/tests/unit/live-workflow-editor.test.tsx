@@ -2358,10 +2358,26 @@ describe('LiveWorkflowEditor — the header is the toolbar', () => {
     expect(screen.getByTestId('wf-panel-tab-history').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('the workflow’s Settings hold nothing of when it runs', () => {
+  const waitInput = () => {
+    const field = screen.getByTestId('wf-wait-between-calls');
+    return (field.tagName === 'INPUT' ? field : field.querySelector('input')) as HTMLInputElement;
+  };
+
+  it('the workflow’s Settings hold nothing of when it runs: their one field is the wait between calls', () => {
     renderEditor();
 
-    expect(within(screen.getByTestId('wf-panel-policy')).queryByRole('combobox')).toBeNull();
+    expect(within(screen.getByTestId('wf-panel-policy')).getAllByRole('combobox')).toEqual([waitInput()]);
+  });
+
+  it('a wait between calls typed in Settings is saved with the workflow', async () => {
+    renderEditor();
+
+    fireEvent.change(waitInput(), { target: { value: '2 s' } });
+    fireEvent.blur(waitInput());
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }));
+
+    await waitFor(() => expect(updateWorkflowMock).toHaveBeenCalledTimes(1));
+    expect(updateWorkflowMock.mock.calls[0][1]).toMatchObject({ waitBetweenCallsMs: 2_000 });
   });
 
   it('says nothing of a run before one was seen', () => {
@@ -2556,6 +2572,8 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     expect(patch.steps[2]).toEqual({ ...sessionFixture.steps[2], address: 'devices/+/status' });
     expect(patch.steps[0]).toEqual(sessionFixture.steps[0]);
     expect(patch.refresh).toEqual({ kind: 'manual' });
+    // A wait the edit left alone is not named: a workflow that never set one gains no field.
+    expect(patch).not.toHaveProperty('waitBetweenCallsMs');
   });
 
   it('a step’s id is typed in place: its field stays, and keeps the focus, as each letter lands', () => {

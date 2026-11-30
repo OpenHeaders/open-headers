@@ -45,6 +45,7 @@ export interface LiveWorkflowsContextValue {
     steps?: WorkflowStep[];
     refresh?: RefreshPolicy;
     enabled?: boolean;
+    waitBetweenCallsMs?: number;
   }) => Promise<LiveWorkflow | null>;
   updateWorkflow: (
     uid: string,
@@ -174,6 +175,7 @@ export const LiveWorkflowsProvider: React.FC<LiveWorkflowsProviderProps> = ({
           steps: input.steps ?? [],
           refresh: input.refresh ?? { kind: 'manual' },
           ...(input.description ? { description: input.description } : {}),
+          ...(input.waitBetweenCallsMs ? { waitBetweenCallsMs: input.waitBetweenCallsMs } : {}),
         };
         const result = await applyLiveWorkflowCreate(
           { workflow: seed, parentPath: 'live-workflows' },

@@ -140,6 +140,7 @@ export const sharedConflicts = {
   'shared.conflicts.label.workflow.field.name': '名称',
   'shared.conflicts.label.workflow.field.description': '描述',
   'shared.conflicts.label.workflow.field.enabled': '已启用',
+  'shared.conflicts.label.workflow.field.waitBetweenCalls': '调用间等待',
   'shared.conflicts.label.workflow.field.refreshKind': '刷新种类',
   'shared.conflicts.label.workflow.field.refreshSeconds': '刷新间隔',
   'shared.conflicts.label.workflow.field.refreshStepId': '刷新步骤',

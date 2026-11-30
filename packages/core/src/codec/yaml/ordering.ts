@@ -336,6 +336,7 @@ export const LIVE_WORKFLOW_FIELD_ORDER = [
   'enabled',
   'published',
   'parallelExecution',
+  'waitBetweenCallsMs',
   'refresh',
   'steps',
 ] as const;

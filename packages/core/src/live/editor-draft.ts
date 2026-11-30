@@ -84,6 +84,8 @@ export interface DraftWorkflow {
   steps: DraftStep[];
   refresh: LiveWorkflow['refresh'];
   enabled: boolean;
+  /** The wait between calls; 0 = none. */
+  waitBetweenCallsMs: number;
 }
 
 // ── Factories + conversions ───────────────────────────────────────
@@ -153,6 +155,7 @@ export function draftFromWorkflow(wf: LiveWorkflow, liveVariables: readonly Live
     ),
     refresh: wf.refresh,
     enabled: wf.enabled,
+    waitBetweenCallsMs: wf.waitBetweenCallsMs ?? 0,
   };
 }
 

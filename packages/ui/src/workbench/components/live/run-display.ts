@@ -56,7 +56,9 @@ export function describeRunRow(row: WorkflowRunStepRow, t: Translate, context: R
       const held =
         row.heldBy?.kind === 'server'
           ? t('workbench.editors.live.run.row.heldByServer', { duration: formatDurationRolled(row.heldBy.waitMs) })
-          : t('workbench.editors.live.run.row.heldByRateLimit');
+          : row.heldBy?.kind === 'pace'
+            ? t('workbench.editors.live.run.row.heldByPace', { duration: formatDurationRolled(row.heldBy.waitMs) })
+            : t('workbench.editors.live.run.row.heldByRateLimit');
       return { tone: 'running', facts: [held, ...attempt] };
     }
     if (row.awaiting !== undefined) {

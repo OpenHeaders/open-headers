@@ -149,6 +149,14 @@ describe('a row while its step runs', () => {
     });
   });
 
+  it('a call on its workflow’s wait between calls says for how long', () => {
+    const paced: WorkflowRunStepRow = { ...running, held: true, heldBy: { kind: 'pace', waitMs: 2_000 } };
+    expect(describeRunRow(paced, t, { action: 'call' })).toEqual({
+      tone: 'running',
+      facts: ['Waiting 2.0 s between calls'],
+    });
+  });
+
   it('a listen is connecting, a send is sending', () => {
     expect(describeRunRow(running, t, { action: 'listen' }).facts).toEqual(['Connecting…']);
     expect(describeRunRow(running, t, { action: 'send' }).facts).toEqual(['Sending…']);

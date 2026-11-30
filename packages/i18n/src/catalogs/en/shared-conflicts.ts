@@ -141,6 +141,7 @@ export const sharedConflicts = {
   'shared.conflicts.label.workflow.field.name': 'name',
   'shared.conflicts.label.workflow.field.description': 'description',
   'shared.conflicts.label.workflow.field.enabled': 'enabled',
+  'shared.conflicts.label.workflow.field.waitBetweenCalls': 'wait between calls',
   'shared.conflicts.label.workflow.field.refreshKind': 'refresh kind',
   'shared.conflicts.label.workflow.field.refreshSeconds': 'refresh interval',
   'shared.conflicts.label.workflow.field.refreshStepId': 'refresh step',

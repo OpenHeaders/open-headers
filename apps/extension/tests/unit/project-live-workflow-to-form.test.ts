@@ -13,12 +13,14 @@ describe('projectLiveWorkflowToForm', () => {
       name: 'Login',
       description: 'desc',
       enabled: true,
+      waitBetweenCallsMs: 2_000,
       refresh: refreshManual,
     });
     expect(out).toEqual({
       name: 'Login',
       description: 'desc',
       enabled: 'true',
+      waitBetweenCallsMs: '2000',
       'refresh.kind': 'manual',
     });
   });
@@ -28,6 +30,7 @@ describe('projectLiveWorkflowToForm', () => {
       name: 'Login',
       description: 'desc',
       enabled: true,
+      waitBetweenCallsMs: 0,
       refresh: refreshManual,
       steps: [
         {
@@ -38,6 +41,7 @@ describe('projectLiveWorkflowToForm', () => {
         },
       ],
     });
+    expect(out.waitBetweenCallsMs).toBe('');
     expect(out[`steps.${STEP_UID}.id`]).toBe('login');
     expect(out[`steps.${STEP_UID}.requestUid`]).toBe('req-aaaa');
     expect(out[`steps.${STEP_UID}.dependsOn`]).toBe('[]');
@@ -72,7 +76,7 @@ describe('projectLiveWorkflowToForm', () => {
       timeoutMs: 1500,
       priorityFrom: { captureName: 'token', stepId: 'a' },
     };
-    const base = { name: 'X', description: '', enabled: true, refresh: refreshManual };
+    const base = { name: 'X', description: '', enabled: true, waitBetweenCallsMs: 0, refresh: refreshManual };
     const a = projectLiveWorkflowToForm({ ...base, steps: [step] });
     const b = projectLiveWorkflowToForm({ ...base, steps: [sortedStep] });
     expect(a[`steps.${STEP_UID}.retry`]).toBe(b[`steps.${STEP_UID}.retry`]);
@@ -91,6 +95,7 @@ describe('projectLiveWorkflowToForm', () => {
       name: 'X',
       description: '',
       enabled: false,
+      waitBetweenCallsMs: 0,
       refresh: refreshManual,
       steps: [
         {

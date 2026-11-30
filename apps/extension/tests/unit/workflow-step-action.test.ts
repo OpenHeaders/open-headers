@@ -29,7 +29,15 @@ function call(uid: string, id: string, overrides: Partial<DraftCallStep> = {}): 
 }
 
 function draftOf(steps: DraftWorkflow['steps'], overrides: Partial<DraftWorkflow> = {}): DraftWorkflow {
-  return { name: 'Reboot', description: '', steps, refresh: { kind: 'manual' }, enabled: true, ...overrides };
+  return {
+    name: 'Reboot',
+    description: '',
+    steps,
+    refresh: { kind: 'manual' },
+    enabled: true,
+    waitBetweenCallsMs: 0,
+    ...overrides,
+  };
 }
 
 describe('withStepAction', () => {

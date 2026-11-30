@@ -79,6 +79,7 @@ export function useLiveWorkflowConflictResolution({
             name: draft.name,
             description: draft.description,
             enabled: draft.enabled,
+            waitBetweenCallsMs: draft.waitBetweenCallsMs,
             refresh: draft.refresh,
             steps: stripDraftSteps(draft.steps),
           })
@@ -101,6 +102,7 @@ export function useLiveWorkflowConflictResolution({
         name: draft.name,
         description: draft.description,
         enabled: draft.enabled,
+        waitBetweenCallsMs: draft.waitBetweenCallsMs,
         refresh: draft.refresh,
         steps: stripDraftSteps(draft.steps),
       };
@@ -130,6 +132,7 @@ export function useLiveWorkflowConflictResolution({
           name: transient.name,
           description: transient.description ?? '',
           enabled: transient.enabled,
+          waitBetweenCallsMs: transient.waitBetweenCallsMs ?? 0,
           refresh: transient.refresh,
           steps: nextSteps,
         };
@@ -153,6 +156,7 @@ export function useLiveWorkflowConflictResolution({
         name: draft.name,
         description: draft.description,
         enabled: draft.enabled,
+        waitBetweenCallsMs: draft.waitBetweenCallsMs,
         refresh: draft.refresh,
       };
       for (const [path, choice] of resolutions) {
@@ -175,6 +179,7 @@ export function useLiveWorkflowConflictResolution({
               name: projected.name,
               description: projected.description ?? '',
               enabled: projected.enabled,
+              waitBetweenCallsMs: projected.waitBetweenCallsMs ?? 0,
               refresh: projected.refresh,
             }
           : d,
@@ -209,6 +214,7 @@ export function useLiveWorkflowConflictResolution({
         name: string;
         description: string;
         enabled: boolean;
+        waitBetweenCallsMs: number;
         refresh: LiveWorkflow['refresh'];
         steps: WorkflowStep[];
       }>;
@@ -229,6 +235,8 @@ export function useLiveWorkflowConflictResolution({
               name: typeof raw.name === 'string' ? raw.name : d.name,
               description: typeof raw.description === 'string' ? raw.description : d.description,
               enabled: typeof raw.enabled === 'boolean' ? raw.enabled : d.enabled,
+              waitBetweenCallsMs:
+                typeof raw.waitBetweenCallsMs === 'number' ? raw.waitBetweenCallsMs : d.waitBetweenCallsMs,
               refresh: raw.refresh !== undefined ? raw.refresh : d.refresh,
               steps: nextSteps !== undefined ? nextSteps : d.steps,
             }
@@ -249,6 +257,7 @@ export function useLiveWorkflowConflictResolution({
       name: workflow.name,
       description: workflow.description ?? '',
       enabled: workflow.enabled,
+      waitBetweenCallsMs: workflow.waitBetweenCallsMs ?? 0,
       refresh: workflow.refresh,
       steps: workflow.steps,
     });
@@ -264,6 +273,7 @@ export function useLiveWorkflowConflictResolution({
       name: baseline.name,
       description: baseline.description ?? '',
       enabled: baseline.enabled,
+      waitBetweenCallsMs: baseline.waitBetweenCallsMs ?? 0,
       refresh: baseline.refresh,
       steps: baseline.steps,
     });
@@ -275,6 +285,7 @@ export function useLiveWorkflowConflictResolution({
       name: draft.name,
       description: draft.description,
       enabled: draft.enabled,
+      waitBetweenCallsMs: draft.waitBetweenCallsMs,
       refresh: draft.refresh,
       steps: stripDraftSteps(draft.steps),
     });

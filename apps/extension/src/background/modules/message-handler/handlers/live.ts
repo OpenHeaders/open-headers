@@ -81,6 +81,7 @@ export const liveHandlers: HandlerMap = {
           steps: message.steps as WorkflowStep[] | undefined,
           refresh: message.refresh as RefreshPolicy | undefined,
           enabled: message.enabled as boolean | undefined,
+          waitBetweenCallsMs: message.waitBetweenCallsMs as number | undefined,
         });
         respond({ success: true, workflow });
       } catch (err) {

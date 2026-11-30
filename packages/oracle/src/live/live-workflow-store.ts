@@ -117,6 +117,7 @@ export interface CreateLiveWorkflowInput {
   steps?: WorkflowStep[];
   refresh?: RefreshPolicy;
   enabled?: boolean;
+  waitBetweenCallsMs?: number;
 }
 
 /**
@@ -145,6 +146,7 @@ export async function createLiveWorkflow(input: CreateLiveWorkflowInput): Promis
     steps: input.steps ?? [],
     refresh: input.refresh ?? DEFAULT_REFRESH,
     enabled: input.enabled ?? true,
+    ...(input.waitBetweenCallsMs ? { waitBetweenCallsMs: input.waitBetweenCallsMs } : {}),
   };
   await applyLiveWorkflowMutationOrThrow((ctx) => buildAddLiveWorkflowBatch(created, ctx), 'createLiveWorkflow');
   return created;

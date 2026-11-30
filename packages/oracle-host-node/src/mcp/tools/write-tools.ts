@@ -623,6 +623,7 @@ function projectWorkflowResult(workflow: LiveWorkflow): Record<string, unknown> 
     enabled: workflow.enabled,
     published: workflow.published === true,
     refresh: workflow.refresh,
+    ...(workflow.waitBetweenCallsMs ? { waitBetweenCallsMs: workflow.waitBetweenCallsMs } : {}),
   };
 }
 
@@ -1152,8 +1153,9 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
             description:
               'Workflow definition: name, steps[] ({ id, requestUid, captures[{ name, extractor }], ' +
               'dependsOn?, runIf? }), refresh ({ kind: manual } default, { kind: interval, seconds ≥ 30 }, ' +
-              'or expires-in / expires-at reading a capture), enabled, published. On update, a partial ' +
-              'patch of these fields.' +
+              'or expires-in / expires-at reading a capture), waitBetweenCallsMs (0 to 60000, default none: ' +
+              'each call leaves no sooner than that long after the call before it ended), enabled, ' +
+              'published. On update, a partial patch of these fields.' +
               (sessionAuthoring ? WORKFLOW_SESSION_STEPS_SHAPE : ''),
           },
           exposes: {
