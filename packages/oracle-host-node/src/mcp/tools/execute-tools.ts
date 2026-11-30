@@ -8,13 +8,16 @@
  *
  *   - `requests_send` runs one saved request through `runStepRequest`
  *     (full scope-chain resolution, TOTP cooldown gate, OAuth refresh
- *     via the host transport's seam) over the host transport, wrapped
- *     in the per-origin refresh rate limiter so agent sends share the
- *     same token bucket as scheduled refreshes.
+ *     via the host transport's seam) over the host transport, one call
+ *     in flight per origin. No window per minute: a first attempt is
+ *     never capped. Once a 429 or a 503 asks for a wait, the same
+ *     request is refused before the wire until that time — the tool has
+ *     no way to lift it (the workflow runs plan, Decisions log, S48).
  *   - `workflows_run` fires the host's chain runner — the same gated
  *     run a cadence tick performs, including the atomic cache commit
  *     and publish-on-run for exposed live variables — then reads the
- *     committed cache row back for the per-step outcomes.
+ *     committed cache row back for the per-step outcomes. A workflow
+ *     whose row holds a server's wait still ahead is not run.
  *   - `requests_authorize` acquires an OAuth 2.0 token for a saved
  *     request's oauth2 config without a browser on THIS host — the
  *     grants that need none run now (client credentials, password,
@@ -31,6 +34,7 @@
  * that already implements it for the scheduler.
  */
 
+import { keptServerWaitUntil, serverWaitLeft, serverWaitRefusal, serverWaitUntil } from '@openheaders/core/live';
 import type { OAuth2DeviceState, OAuth2TokenBundle } from '@openheaders/core/oauth';
 import type { LiveWorkflow, OAuth2Auth, Request } from '@openheaders/core/types';
 import { getTokenBundle } from '@openheaders/oracle/entity/oauth-token-store';
@@ -139,7 +143,31 @@ function findWorkflow(workspaceId: string, uid: string): LiveWorkflow {
   return match.workflow;
 }
 
+/**
+ * The server's wait a workflow's cache row still holds, and what an
+ * agent's run is refused with while it runs; `null` where none is ahead.
+ * A person's Run never reads it.
+ */
+export async function workflowServerWait(
+  workflowUid: string,
+  environmentId: string | null,
+  workspaceId: string,
+): Promise<{ until: number; message: string } | null> {
+  const row = await getWorkflowRunCache(workflowUid, environmentId, workspaceId);
+  const until = row?.serverWaitUntil;
+  const now = Date.now();
+  if (until === undefined || until <= now) return null;
+  return { until, message: serverWaitLeft('workflow', until - now) };
+}
+
 export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolDefinition[] {
+  /**
+   * The time a server asked each request to stay away until, by
+   * workspace, request and environment. This host's, in memory: a
+   * restart forgets it, and the server says it again.
+   */
+  const requestWaits = new Map<string, number>();
+
   const workspaceScoped: Pick<McpToolDefinition, 'tier' | 'resolveWorkspaceId'> = {
     tier: 'execute',
     // Arg-or-active — the same resolution the handler's `requireWorkspace`
@@ -157,7 +185,10 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         'and the request goes out over the network. Returns status, headers, body, and timing; bodies over ' +
         '100,000 characters are truncated with bodyTruncated: true. A variable no scope defines is sent as ' +
         'written (the literal {{name}}) and listed in sentAsWritten with the fix; a secret manager that ' +
-        'cannot answer refuses the send before the wire (the error names the fix).',
+        'cannot answer refuses the send before the wire (the error names the fix). A 429 or 503 whose ' +
+        'Retry-After asks for a wait is answered with serverWait and serverWaitUntil; until that time (at ' +
+        'most an hour) the same request under the same environment is not sent again — the call answers ' +
+        'sent: false, refused: true and the time left. Nothing lifts it: wait, then send again.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -173,24 +204,51 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         const workspaceId = requireWorkspace(args);
         const request = findRequest(workspaceId, requireStringArg(args, 'uid'));
         const environmentId = resolveEnvironmentArg(workspaceId, args);
-        const snapshot = await withRefreshRateLimit(request.url, () =>
-          runStepRequest(request, {
-            workspaceId,
-            environmentId,
-            transport: deps.transport,
-            refreshOAuth: buildRefreshOAuthHook(workspaceId, deps.transport),
-          }),
-        );
         const requestRow = { uid: request.uid, name: request.name, method: request.method, url: request.url };
+        const waitKey = `${workspaceId}:${request.uid}:${environmentId ?? ''}`;
+        const heldUntil = requestWaits.get(waitKey);
+        const askedAt = Date.now();
+        if (heldUntil !== undefined && heldUntil > askedAt) {
+          return {
+            workspaceId,
+            request: requestRow,
+            environmentId,
+            sent: false,
+            refused: true,
+            error: serverWaitLeft('request', heldUntil - askedAt),
+            serverWaitUntil: heldUntil,
+          };
+        }
+        const snapshot = await withRefreshRateLimit(
+          request.url,
+          () =>
+            runStepRequest(request, {
+              workspaceId,
+              environmentId,
+              transport: deps.transport,
+              refreshOAuth: buildRefreshOAuthHook(workspaceId, deps.transport),
+            }),
+          // The minute window never counts it; one call in flight per origin holds.
+          { uncounted: true },
+        );
         if (snapshot.error != null) {
           return { workspaceId, request: requestRow, environmentId, sent: false, error: snapshot.error };
         }
+        // The server's latest word: an answer that asks for a wait keeps it, any other clears it.
+        const answeredAt = Date.now();
+        const asked = serverWaitUntil(snapshot, () => answeredAt);
+        const waitUntil = keptServerWaitUntil(asked ?? undefined, answeredAt);
+        if (waitUntil === undefined) requestWaits.delete(waitKey);
+        else requestWaits.set(waitKey, waitUntil);
         const overCap = snapshot.body.length > MCP_BODY_CAP_CHARS;
         return {
           workspaceId,
           request: requestRow,
           environmentId,
           sent: true,
+          ...(asked !== null && waitUntil !== undefined
+            ? { serverWait: serverWaitRefusal(asked - answeredAt), serverWaitUntil: waitUntil }
+            : {}),
           ...(snapshot.sentAsWritten !== undefined ? { sentAsWritten: snapshot.sentAsWritten } : {}),
           response: {
             status: snapshot.status,
@@ -306,7 +364,10 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         'run in dependency order, captures extract from each response, and on success ALL captures commit ' +
         'atomically to the live cache, bringing exposed {{live.*}} variables live (publish-on-run). ' +
         'Returns per-step captures and the live variables they feed; on failure, the failing step and ' +
-        'phase. Drafts can be run explicitly, but only published workflows resolve {{live.*}} references.',
+        'phase. Drafts can be run explicitly, but only published workflows resolve {{live.*}} references. ' +
+        'A failure on a 429 or 503 whose Retry-After asks for a wait is answered with serverWaitUntil; ' +
+        'until that time (at most an hour) the workflow is not run again under that environment — the ' +
+        'call answers ok: false, refused: true and the time left. Nothing lifts it: wait, then run again.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -322,8 +383,21 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         const workspaceId = requireWorkspace(args);
         const workflow = findWorkflow(workspaceId, requireStringArg(args, 'uid'));
         const environmentId = resolveEnvironmentArg(workspaceId, args);
+        const held = await workflowServerWait(workflow.uid, environmentId, workspaceId);
+        if (held !== null) {
+          return {
+            workspaceId,
+            workflowUid: workflow.uid,
+            environmentId,
+            ok: false,
+            refused: true,
+            message: held.message,
+            serverWaitUntil: held.until,
+          };
+        }
         const outcome = await deps.runWorkflow({ workspaceId, workflow, environmentId, trigger: 'agent' });
         if (!outcome.ok) {
+          const asked = await workflowServerWait(workflow.uid, environmentId, workspaceId);
           return {
             workspaceId,
             workflowUid: workflow.uid,
@@ -332,6 +406,7 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
             failedStepId: outcome.failedStepId,
             failedPhase: outcome.failedPhase,
             message: outcome.message,
+            ...(asked !== null ? { serverWaitUntil: asked.until } : {}),
           };
         }
         // The runner committed the captures atomically before returning

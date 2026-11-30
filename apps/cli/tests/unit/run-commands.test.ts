@@ -180,4 +180,20 @@ describe('runRunCommand', () => {
     );
     expect(logged[0]).toContain('ERR   GET Health');
   });
+
+  it('exits 1 on a workflow a server’s wait holds, with the time left, its steps all skipped', async () => {
+    stubDaemon({
+      ...REPORT,
+      target: { kind: 'workflow', uid: 'w1', name: 'orders' },
+      ok: false,
+      refused: true,
+      message: 'The server asked this workflow to wait. 12 min left.',
+      items: [{ kind: 'step', uid: 's1', name: 'list', status: 'skipped' }],
+      totals: { items: 1, passed: 0, failed: 0, skipped: 1 },
+    });
+    await expect(runRunCommand(['run', 'workflow', 'orders', ...CONN])).rejects.toThrow(
+      new OperationFailedError('not run — The server asked this workflow to wait. 12 min left.'),
+    );
+    expect(logged[0]).toContain('skip  list');
+  });
 });

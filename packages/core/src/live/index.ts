@@ -142,7 +142,13 @@ export { applyRunFact, runTotals, runVerdict } from './run-record';
 export type { RunRefusal } from './run-requirements';
 export { stepsThisRunCannotRun } from './run-requirements';
 export type { ServerAnswer } from './server-wait';
-export { keptServerWaitUntil, serverWaitMs } from './server-wait';
+export {
+  keptServerWaitUntil,
+  serverWaitLeft,
+  serverWaitMs,
+  serverWaitRefusal,
+  serverWaitUntil,
+} from './server-wait';
 export type {
   RunSession,
   SessionHost,

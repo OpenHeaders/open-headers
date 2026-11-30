@@ -12,6 +12,7 @@ import {
   formatServerWait,
   keptServerWaitUntil,
   obeyedServerWait,
+  serverWaitLeft,
   serverWaitMs,
   serverWaitUntil,
 } from '../../src/live/server-wait';
@@ -79,6 +80,11 @@ describe('what a server asks a caller to wait', () => {
       '1 h',
       '24 h',
     ]);
+  });
+
+  it('refuses a caller nobody is watching by what it is and how long is left', () => {
+    expect(serverWaitLeft('request', 14_200)).toBe('The server asked this request to wait. 15 s left.');
+    expect(serverWaitLeft('workflow', 720_000)).toBe('The server asked this workflow to wait. 12 min left.');
   });
 
   it('is a time to stay away until: a count from now, a date as it is, and none where nothing is asked', () => {

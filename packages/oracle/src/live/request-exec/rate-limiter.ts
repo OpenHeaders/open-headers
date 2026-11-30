@@ -28,9 +28,9 @@
  *   - A caller may be told when its call waits for a slot and when it
  *     starts, and may ask for a start the minute window passes over —
  *     a workflow's step, paced by the person who runs it or by its
- *     schedule and backoff. One in flight per origin holds for every
- *     call. The minute window is for calls nothing else paces: a token
- *     endpoint's, an agent's.
+ *     schedule and backoff, and an agent's single send, which obeys a
+ *     server's own ask instead. One in flight per origin holds for
+ *     every call. The minute window is for a token endpoint's calls.
  *   - A caller may give a call up while it waits: it leaves the queue
  *     and never starts.
  *

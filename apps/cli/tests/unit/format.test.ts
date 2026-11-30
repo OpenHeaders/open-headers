@@ -261,6 +261,29 @@ describe('formatRequestSend', () => {
         '  (body truncated — use --json for the capped body) · workspace ws-1',
     ]);
   });
+
+  it('says what the server asked on a line of its own', () => {
+    const lines = formatRequestSend({
+      workspaceId: 'ws-1',
+      request: { uid: 'q-1', name: 'orders', method: 'GET', url: 'https://api.openheaders.io/orders' },
+      environmentId: null,
+      sent: true,
+      serverWait: 'The server asked to wait 20 s before another call.',
+      serverWaitUntil: 1_796_032_820_000,
+      response: {
+        status: 429,
+        statusText: 'Too Many Requests',
+        url: 'https://api.openheaders.io/orders',
+        bodyBytes: 12,
+        durationMs: 8,
+        bodyTruncated: false,
+      },
+    });
+    expect(lines).toEqual([
+      'GET https://api.openheaders.io/orders → 429 Too Many Requests · 12 B · 8 ms · workspace ws-1',
+      'The server asked to wait 20 s before another call.',
+    ]);
+  });
 });
 
 describe('formatWorkflowRun', () => {

@@ -25,7 +25,12 @@ import {
   resolveWorkspaceIdArg,
   WORKSPACE_ID_PROPERTY,
 } from './common';
-import { ENVIRONMENT_ID_PROPERTY, type McpWorkflowRunArgs, type McpWorkflowRunOutcome } from './execute-tools';
+import {
+  ENVIRONMENT_ID_PROPERTY,
+  type McpWorkflowRunArgs,
+  type McpWorkflowRunOutcome,
+  workflowServerWait,
+} from './execute-tools';
 import { resolveSuitePlan } from './run-plan';
 
 export type RunTargetKind = 'collection' | 'folder' | 'workflow';
@@ -149,6 +154,16 @@ function progressBridge(
   };
 }
 
+/** A step's report row before its verdict. */
+function stepRow(step: LiveWorkflow['steps'][number]): Pick<McpRunItem, 'kind' | 'uid' | 'name' | 'action'> {
+  return {
+    kind: 'step',
+    uid: step.uid,
+    name: step.id,
+    ...(isSessionStep(step) ? { action: step.action } : {}),
+  };
+}
+
 /** Reshape one workflow run as report items — atomic semantics made
  *  visible: on failure only the failing step ran to a verdict; every
  *  other step's work was discarded with the cache commit, so it
@@ -159,12 +174,7 @@ function progressBridge(
  *  `skipped`. */
 function workflowItems(workflow: LiveWorkflow, outcome: McpWorkflowRunOutcome): McpRunItem[] {
   return workflow.steps.map((step) => {
-    const row = {
-      kind: 'step' as const,
-      uid: step.uid,
-      name: step.id,
-      ...(isSessionStep(step) ? { action: step.action } : {}),
-    };
+    const row = stepRow(step);
     if (outcome.ok) {
       const status = outcome.skippedStepIds.includes(step.id) ? ('skipped' as const) : ('passed' as const);
       return { ...row, status };
@@ -197,7 +207,10 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
         'workflow target runs exactly like workflows_run (atomic captures, publish-on-run), reported as ' +
         "per-step items. A workflow holding a step this host's version does not know runs nothing: each such " +
         'step reports status error with its reason, and totals.errors counts them; so does a step this host ' +
-        'refuses for a reason of its own. A listen, send or expect step carries its action. A collection/folder call ' +
+        'refuses for a reason of its own. A listen, send or expect step carries its action. A workflow a ' +
+        'server asked to wait (a 429 or 503 with Retry-After on its last run) is not run until that time, ' +
+        'at most an hour: the report answers ok: false, refused: true, the time left in message, and ' +
+        'every step skipped. A collection/folder call ' +
         'carrying a _meta.progressToken streams live per-item ' +
         'progress notifications during the run; the final report is unchanged either way.',
       inputSchema: {
@@ -236,6 +249,25 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
 
         if (kind === 'workflow') {
           const workflow = resolveWorkflowRef(workspaceId, ref);
+          // A server's wait still ahead on the workflow's row: nothing runs, and every step reports skipped.
+          const held = await workflowServerWait(workflow.uid, environmentId, workspaceId);
+          if (held !== null) {
+            const items = workflow.steps.map((step): McpRunItem => ({ ...stepRow(step), status: 'skipped' }));
+            return {
+              workspaceId,
+              target: { kind, uid: workflow.uid, name: workflow.name },
+              environmentId,
+              bail,
+              ok: false,
+              refused: true,
+              message: held.message,
+              serverWaitUntil: held.until,
+              startedAt,
+              durationMs: Date.now() - startedAt,
+              items,
+              totals: totalsFor(items),
+            };
+          }
           const outcome = await deps.runWorkflow({ workspaceId, workflow, environmentId, trigger: 'agent' });
           const items = workflowItems(workflow, outcome);
           const cache = outcome.ok ? await getWorkflowRunCache(workflow.uid, environmentId, workspaceId) : null;

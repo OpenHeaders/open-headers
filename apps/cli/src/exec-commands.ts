@@ -22,11 +22,15 @@ function withEnvArg(base: Record<string, unknown>, values: CommandOptionValues):
 
 interface SendOutcome {
   sent: boolean;
+  /** Not sent because a server's wait still runs — `error` says how long is left. */
+  refused?: boolean;
   error?: string;
 }
 
 interface RunOutcome {
   ok: boolean;
+  /** Not run because a server's wait still runs — `message` says how long is left. */
+  refused?: boolean;
   failedStepId?: string;
   failedPhase?: string;
   message?: string;
@@ -51,7 +55,9 @@ export const EXEC_COMMANDS: readonly CommandSpec[] = [
       resolveRequestTarget(await resolveEnvironmentTarget(args, conn), conn),
     checkFailure: (payload) => {
       const outcome = payload as SendOutcome;
-      return outcome.sent === false ? `send failed — ${outcome.error ?? 'no error detail'}` : undefined;
+      if (outcome.sent !== false) return undefined;
+      if (outcome.refused === true) return `not sent — ${outcome.error}`;
+      return `send failed — ${outcome.error ?? 'no error detail'}`;
     },
     format: formatRequestSend,
   },
@@ -73,9 +79,9 @@ export const EXEC_COMMANDS: readonly CommandSpec[] = [
       resolveWorkflowTarget(await resolveEnvironmentTarget(args, conn), conn),
     checkFailure: (payload) => {
       const outcome = payload as RunOutcome;
-      return outcome.ok === false
-        ? `run failed at step ${outcome.failedStepId} (${outcome.failedPhase}): ${outcome.message}`
-        : undefined;
+      if (outcome.ok !== false) return undefined;
+      if (outcome.refused === true) return `not run — ${outcome.message}`;
+      return `run failed at step ${outcome.failedStepId} (${outcome.failedPhase}): ${outcome.message}`;
     },
     format: formatWorkflowRun,
   },

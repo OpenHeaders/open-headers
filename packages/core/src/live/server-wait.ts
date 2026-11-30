@@ -86,3 +86,8 @@ export function formatServerWait(ms: number): string {
 export function serverWaitRefusal(ms: number): string {
   return `The server asked to wait ${formatServerWait(ms)} before another call.`;
 }
+
+/** What a caller nobody is watching is refused with, before the wire, while a server's wait runs. */
+export function serverWaitLeft(subject: 'request' | 'workflow', ms: number): string {
+  return `The server asked this ${subject} to wait. ${formatServerWait(ms)} left.`;
+}

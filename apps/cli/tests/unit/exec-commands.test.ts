@@ -73,6 +73,16 @@ describe('request send args', () => {
     );
     expect(send.checkFailure?.({ sent: true })).toBeUndefined();
   });
+
+  it('says a send refused on a server’s wait was not sent, with the time left', () => {
+    expect(
+      send.checkFailure?.({
+        sent: false,
+        refused: true,
+        error: 'The server asked this request to wait. 15 s left.',
+      }),
+    ).toBe('not sent — The server asked this request to wait. 15 s left.');
+  });
 });
 
 describe('workflow run args', () => {
@@ -87,6 +97,16 @@ describe('workflow run args', () => {
       'run failed at step s-2 (extract): no match',
     );
     expect(run.checkFailure?.({ ok: true })).toBeUndefined();
+  });
+
+  it('says a run refused on a server’s wait was not run, with the time left', () => {
+    expect(
+      run.checkFailure?.({
+        ok: false,
+        refused: true,
+        message: 'The server asked this workflow to wait. 12 min left.',
+      }),
+    ).toBe('not run — The server asked this workflow to wait. 12 min left.');
   });
 });
 

@@ -26,6 +26,7 @@ import { buildAddBatch as buildAddRequestBatch } from '@openheaders/core/sync-bu
 import { seedRequestCollection } from '@openheaders/core/sync-builders/projections/request-collection-projection';
 import type { Folder, LiveWorkflow, Request } from '@openheaders/core/types';
 import { logger as consoleLogger, generateUid, toFolderName } from '@openheaders/core/utils';
+import { recordRefreshError } from '@openheaders/oracle/live/live-cache-store';
 import {
   __configureRateLimiterForTests,
   __resetRateLimiterForTests,
@@ -516,6 +517,35 @@ describe('runs_execute workflow', () => {
 
   it('errors on an unknown workflow ref', async () => {
     await expect(runTarget({ kind: 'workflow', ref: 'ghost' })).rejects.toThrow(/see workflows_list/);
+  });
+
+  it('runs nothing while the workflow’s row holds a server’s wait still ahead: the time left, every step skipped', async () => {
+    const uid = await saveWorkflow();
+    await recordRefreshError(
+      {
+        workflowUid: uid,
+        environmentId: null,
+        message: 'The server asked to wait 12 min before another call.',
+        failedStepId: 's1',
+        extractorOk: true,
+        serverWaitUntil: Date.now() + 720_000,
+      },
+      wsId,
+    );
+    workflowOutcome = { ok: true, skippedStepIds: [] };
+
+    const report = await call('runs_execute', { kind: 'workflow', ref: 'Token chain' });
+
+    expect(report).toMatchObject({
+      ok: false,
+      refused: true,
+      message: 'The server asked this workflow to wait. 12 min left.',
+      items: [
+        { name: 's1', status: 'skipped' },
+        { name: 's2', status: 'skipped' },
+      ],
+      totals: { items: 2, passed: 0, failed: 0, skipped: 2 },
+    });
   });
 });
 

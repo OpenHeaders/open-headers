@@ -240,15 +240,22 @@ interface RequestSendPayload {
     durationMs: number;
     bodyTruncated: boolean;
   };
+  /** What a 429 or a 503 asked for in its `Retry-After`, as a sentence. */
+  serverWait?: string;
 }
 
-/** Success line only — a failed send never reaches here (checkFailure → exit 1). */
+/**
+ * The line of a send that went out — a failed send never reaches here
+ * (checkFailure → exit 1). A server's ask to wait is a second line: the
+ * same send is refused until then.
+ */
 export function formatRequestSend(payload: unknown): string[] {
-  const { workspaceId, request, response } = payload as RequestSendPayload;
+  const { workspaceId, request, response, serverWait } = payload as RequestSendPayload;
   const truncated = response.bodyTruncated ? '  (body truncated — use --json for the capped body)' : '';
   return [
     `${request.method} ${response.url} → ${response.status} ${response.statusText} · ` +
       `${humanBytes(response.bodyBytes)} · ${Math.round(response.durationMs)} ms${truncated} · workspace ${workspaceId}`,
+    ...(serverWait !== undefined ? [serverWait] : []),
   ];
 }
 

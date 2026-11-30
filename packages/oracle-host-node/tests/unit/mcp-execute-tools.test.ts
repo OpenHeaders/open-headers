@@ -25,7 +25,7 @@ import {
   __resetRateLimiterForTests,
 } from '@openheaders/oracle/live/request-exec/rate-limiter';
 import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNodeRequestTransport } from '../../src/live/node-request-transport';
 import { type McpToolDefinition, McpToolInputError } from '../../src/mcp/registry';
 import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
@@ -55,6 +55,9 @@ let port = 0;
 let captured: CapturedRequest | null = null;
 /** Device-grant polls the token route has seen; the second one grants. */
 let devicePolls = 0;
+/** The `Retry-After` `/busy` turns a call away with; `null` answers it. */
+let busyAsk: string | null = null;
+let busyCalls = 0;
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -68,6 +71,14 @@ beforeAll(async () => {
         res.writeHead(200, { 'content-type': 'text/plain' });
         res.end('a'.repeat(150_000));
         return;
+      }
+      if (req.url === '/busy') {
+        busyCalls += 1;
+        if (busyAsk !== null) {
+          res.writeHead(429, { 'content-type': 'application/json', 'retry-after': busyAsk });
+          res.end(JSON.stringify({ ok: false }));
+          return;
+        }
       }
       if (req.url === '/device') {
         devicePolls = 0;
@@ -159,9 +170,12 @@ beforeEach(() => {
   __resetRateLimiterForTests();
   __configureRateLimiterForTests({ maxConcurrent: 8, maxPerMinute: 1_000 });
   captured = null;
+  busyAsk = null;
+  busyCalls = 0;
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   __resetRateLimiterForTests();
   __resetDeviceFlowsForTests();
   disposeSyncService();
@@ -343,6 +357,94 @@ describe('requests_send', () => {
   });
 });
 
+describe('requests_send, and the wait a server asks for', () => {
+  const HOUR_MS = 3_600_000;
+
+  it('goes out however many were sent in the minute', async () => {
+    __configureRateLimiterForTests({ maxConcurrent: 1, maxPerMinute: 1 });
+    const uid = await saveRequest({ name: 'Orders', url: `http://127.0.0.1:${port}/busy` });
+
+    await call('requests_send', { uid });
+    const second = await call('requests_send', { uid });
+
+    expect(second.sent).toBe(true);
+    expect(busyCalls).toBe(2);
+  });
+
+  it('names the wait a 429 asks for, and refuses the same send before the wire until that time', async () => {
+    const uid = await saveRequest({ name: 'Orders', url: `http://127.0.0.1:${port}/busy` });
+    busyAsk = '20';
+
+    const turnedAway = await call('requests_send', { uid });
+
+    expect(turnedAway.sent).toBe(true);
+    expect((turnedAway.response as { status: number }).status).toBe(429);
+    expect(turnedAway.serverWait).toBe('The server asked to wait 20 s before another call.');
+    const until = turnedAway.serverWaitUntil as number;
+    expect(until).toBeGreaterThan(Date.now());
+
+    busyAsk = null;
+    const refused = await call('requests_send', { uid });
+
+    expect(refused).toMatchObject({
+      sent: false,
+      refused: true,
+      error: 'The server asked this request to wait. 20 s left.',
+      serverWaitUntil: until,
+    });
+    expect(busyCalls).toBe(1);
+
+    // After the time it goes; an answer that asks for nothing clears the wait.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(until);
+    const sent = await call('requests_send', { uid });
+    clock.mockRestore();
+
+    expect(sent.sent).toBe(true);
+    expect((sent.response as { status: number }).status).toBe(200);
+    expect(sent.serverWait).toBeUndefined();
+    expect(busyCalls).toBe(2);
+    expect((await call('requests_send', { uid })).sent).toBe(true);
+  });
+
+  it('holds only that request under that environment', async () => {
+    const created = (await call('environments_create', { name: 'Staging', variables: [] })) as {
+      environment: { uid: string };
+    };
+    const uid = await saveRequest({ name: 'Orders', url: `http://127.0.0.1:${port}/busy` });
+    const other = await saveRequest({ name: 'Customers', url: `http://127.0.0.1:${port}/busy` });
+    busyAsk = '20';
+    await call('requests_send', { uid });
+
+    expect((await call('requests_send', { uid, environmentId: created.environment.uid })).sent).toBe(true);
+    expect((await call('requests_send', { uid: other })).sent).toBe(true);
+    expect(busyCalls).toBe(3);
+  });
+
+  it('keeps a wait for an hour at most, whatever the server asks', async () => {
+    const uid = await saveRequest({ name: 'Orders', url: `http://127.0.0.1:${port}/busy` });
+    busyAsk = '86400';
+
+    const turnedAway = await call('requests_send', { uid });
+
+    expect(turnedAway.serverWait).toBe('The server asked to wait 24 h before another call.');
+    const until = turnedAway.serverWaitUntil as number;
+    expect(until).toBeLessThanOrEqual(Date.now() + HOUR_MS);
+    expect(await call('requests_send', { uid })).toMatchObject({ sent: false, refused: true, serverWaitUntil: until });
+  });
+
+  it('keeps no wait for a 429 whose ask is in no form HTTP writes', async () => {
+    const uid = await saveRequest({ name: 'Orders', url: `http://127.0.0.1:${port}/busy` });
+    busyAsk = 'soon';
+
+    const first = await call('requests_send', { uid });
+
+    expect((first.response as { status: number }).status).toBe(429);
+    expect(first.serverWaitUntil).toBeUndefined();
+    expect((await call('requests_send', { uid })).sent).toBe(true);
+    expect(busyCalls).toBe(2);
+  });
+});
+
 // ── requests_authorize / requests_authorize_status ───────────────────
 
 describe('requests_authorize', () => {
@@ -519,6 +621,55 @@ describe('workflows_run', () => {
 
   it('errors on an unknown workflow uid', async () => {
     await expect(call('workflows_run', { uid: 'missing' })).rejects.toThrow(/see workflows_list/);
+  });
+
+  it('names the wait a failed run’s server asked for, and is not run again until that time', async () => {
+    const { workflowUid } = await saveWorkflow();
+    const ASKED = 'The server asked to wait 15 min before another call.';
+    // The runner's contract: a failure is committed to the cache row, the server's time with it.
+    const runner = vi.fn(async (args: McpWorkflowRunArgs): Promise<McpWorkflowRunOutcome> => {
+      await recordRefreshError(
+        {
+          workflowUid: args.workflow.uid,
+          environmentId: args.environmentId,
+          message: ASKED,
+          failedStepId: 's1',
+          extractorOk: true,
+          serverWaitUntil: Date.now() + 900_000,
+        },
+        args.workspaceId,
+      );
+      return { ok: false, failedStepId: 's1', failedPhase: 'fetch', message: ASKED };
+    });
+    const run = createExecuteToolDefinitions({ transport: createNodeRequestTransport(), runWorkflow: runner }).find(
+      (t) => t.name === 'workflows_run',
+    );
+    if (!run) throw new Error('missing workflows_run');
+    const runOnce = (): Promise<Record<string, unknown>> =>
+      run.handler({ workspaceId: wsId, uid: workflowUid }, CTX) as Promise<Record<string, unknown>>;
+
+    const failed = await runOnce();
+
+    expect(failed).toMatchObject({ ok: false, failedStepId: 's1', message: ASKED });
+    const until = failed.serverWaitUntil as number;
+    expect(until).toBeGreaterThan(Date.now());
+
+    const refused = await runOnce();
+
+    expect(refused).toMatchObject({
+      ok: false,
+      refused: true,
+      message: 'The server asked this workflow to wait. 15 min left.',
+      serverWaitUntil: until,
+    });
+    expect(refused.failedStepId).toBeUndefined();
+    expect(runner).toHaveBeenCalledTimes(1);
+
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(until);
+    await runOnce();
+    clock.mockRestore();
+
+    expect(runner).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -28,6 +28,9 @@ export interface RunReport {
   target: { kind: string; uid: string; name: string; path?: string };
   environmentId: string | null;
   ok: boolean;
+  /** A workflow not run because a server's wait still runs — `message` says how long is left. */
+  refused?: boolean;
+  message?: string;
   startedAt: number;
   durationMs: number;
   scripts?: { available: boolean; mode?: string };
