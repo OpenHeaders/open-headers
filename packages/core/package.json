@@ -232,6 +232,10 @@
       "import": "./src/mqtt/index.ts",
       "default": "./dist/mqtt/index.js"
     },
+    "./mock": {
+      "import": "./src/mock/index.ts",
+      "default": "./dist/mock/index.js"
+    },
     "./graphql": {
       "import": "./src/graphql/index.ts",
       "default": "./dist/graphql/index.js"

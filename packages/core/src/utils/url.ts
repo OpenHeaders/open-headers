@@ -273,8 +273,9 @@ function pathSegmentSpans(input: string): Array<[number, number]> {
   return spans;
 }
 
-/** Read one segment as a parameter, or `null` when it is a literal. */
-function pathParamOfSegment(segment: string): PathParamName | null {
+/** Read one segment as a parameter, or `null` when it is a literal. A
+ *  mock's route path reads its segments through this too. */
+export function pathParamOfSegment(segment: string): PathParamName | null {
   if (segment[0] !== ':') return null;
   const match = PATH_PARAM_NAME.exec(segment.slice(1));
   if (match === null) return null;

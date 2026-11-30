@@ -178,6 +178,21 @@ export type {
 export type { LiveValueRecord, RefreshHealth, WorkflowRunCache, WorkflowStepOutcome } from './live-cache';
 // ── Offline-fallback priority list (WS-C C14) ──────────────────────
 export type { LiveFallbackPriorityMember, LiveFallbackPrioritySnapshot } from './live-fallback-priority';
+// ── Mocks ──────────────────────────────────────────────────────────
+export type {
+  AnswersMockRoute,
+  FixedMockAnswer,
+  KnownMockRoute,
+  KnownMockWhenRow,
+  ListMockRoute,
+  Mock,
+  MockAnswer,
+  MockRoute,
+  MockWhenRow,
+  UnknownMockAnswer,
+  UnknownMockRoute,
+  UnknownMockWhenRow,
+} from './mock';
 export type {
   ExecutedMqttConnack,
   ExecutedMqttEnd,
