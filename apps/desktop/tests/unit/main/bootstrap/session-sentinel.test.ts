@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -64,6 +65,29 @@ describe('session-sentinel', () => {
 
   it('a clean previous session reports nothing', () => {
     sentinel.installSessionSentinel();
+    expect(recordErrorReport).not.toHaveBeenCalled();
+  });
+
+  it('Windows ending the session removes the lock, with no teardown run', () => {
+    const win = new EventEmitter();
+    sentinel.installSessionSentinel();
+    sentinel.releaseSentinelOnSessionEnd(win);
+    expect(existsSync(join(userDataDir, 'state', LOCK))).toBe(true);
+
+    win.emit('session-end', { reasons: ['shutdown'] });
+
+    expect(existsSync(join(userDataDir, 'state', LOCK))).toBe(false);
+  });
+
+  it('the start after a session Windows ended reads as clean and reports nothing', () => {
+    const win = new EventEmitter();
+    sentinel.installSessionSentinel();
+    sentinel.releaseSentinelOnSessionEnd(win);
+    win.emit('session-end', { reasons: ['shutdown'] });
+
+    sentinel.installSessionSentinel();
+
+    expect(sentinel.wasPreviousSessionDirty()).toBe(false);
     expect(recordErrorReport).not.toHaveBeenCalled();
   });
 });

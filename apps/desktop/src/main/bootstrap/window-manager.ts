@@ -19,6 +19,7 @@ import { createLogger } from './logger';
 import { markRendererReadyAndDrain, resetRendererReady } from './protocol';
 import { sendToRendererWindow } from './renderer-broadcast';
 import { attachWindowSecurity } from './security';
+import { releaseSentinelOnSessionEnd } from './session-sentinel';
 import { frameBackgroundColor, titleBarOverlayOptions } from './window-chrome';
 import { attachWindowStateTracking, loadWindowState } from './window-state';
 import { attachWindowSupervisor } from './window-supervisor';
@@ -90,6 +91,7 @@ export function createMainWindow(): BrowserWindow {
   attachWindowSecurity(win);
   attachWindowStateTracking(win);
   attachWindowSupervisor(win);
+  releaseSentinelOnSessionEnd(win);
 
   // Renderer is ready to receive `oh:protocol:url` once its load
   // completes (preload's `ipcRenderer.on` is wired before this fires).

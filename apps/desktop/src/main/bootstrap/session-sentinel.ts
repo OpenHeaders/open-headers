@@ -8,6 +8,12 @@
  * log and reported at the next launch. Firefox
  * and Chrome keep the same marker ("didn't shut down properly").
  *
+ * Windows ends a session — a shutdown, a restart, a sign-out — with no
+ * quit event at all: the lifecycle teardown never runs and the process
+ * is ended as soon as its windows have heard `session-end`. That is an
+ * orderly end, not a crash, so the lock is also removed there, inside
+ * the handler: nothing after it is promised to run.
+ *
  * Same marker-file idiom as `launch-flags` / `hardware-acceleration`:
  * the file lives in `<userData>/state`. Install it INSIDE `whenReady`
  * after the quitting guard — a second instance that lost the
@@ -58,11 +64,26 @@ export function installSessionSentinel(): void {
     logger.warn('failed to write the session sentinel', err);
     return;
   }
-  registerTeardown('session-sentinel', TEARDOWN_DEADLINE_MS, () => {
-    try {
-      unlinkSync(path);
-    } catch (err) {
-      logger.warn('failed to remove the session sentinel', err);
-    }
+  registerTeardown('session-sentinel', TEARDOWN_DEADLINE_MS, removeLock);
+}
+
+function removeLock(): void {
+  try {
+    unlinkSync(lockPath());
+  } catch (err) {
+    logger.warn('failed to remove the session sentinel', err);
+  }
+}
+
+/** What the sentinel needs of a window: its word that Windows is ending the session. */
+export interface SessionEndSource {
+  on(event: 'session-end', listener: () => void): unknown;
+}
+
+/** Windows tells every window once, and only when the session really ends. */
+export function releaseSentinelOnSessionEnd(win: SessionEndSource): void {
+  win.on('session-end', () => {
+    logger.info('Windows is ending the session; the session sentinel is released');
+    removeLock();
   });
 }

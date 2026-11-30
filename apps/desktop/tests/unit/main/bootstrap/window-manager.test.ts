@@ -82,6 +82,7 @@ vi.mock('@/main/bootstrap/logger', () => ({
 vi.mock('@/main/bootstrap/protocol', () => ({ markRendererReadyAndDrain() {}, resetRendererReady() {} }));
 vi.mock('@/main/bootstrap/renderer-broadcast', () => ({ sendToRendererWindow: vi.fn() }));
 vi.mock('@/main/bootstrap/security', () => ({ attachWindowSecurity() {} }));
+vi.mock('@/main/bootstrap/session-sentinel', () => ({ releaseSentinelOnSessionEnd: vi.fn() }));
 vi.mock('@/main/bootstrap/window-chrome', () => ({
   frameBackgroundColor: () => '#000000',
   titleBarOverlayOptions: () => ({}),
@@ -106,10 +107,12 @@ async function loadWindowManager() {
   const { surfaceViewers } = await import('@/main/lifeline/surface-viewers');
   const { sendToRendererWindow } = await import('@/main/bootstrap/renderer-broadcast');
   const { forceForegroundWindow } = await import('@/main/bootstrap/windows-foreground');
+  const { releaseSentinelOnSessionEnd } = await import('@/main/bootstrap/session-sentinel');
   // The stand-ins outlive a module reset, and so do their calls.
   vi.mocked(sendToRendererWindow).mockClear();
   vi.mocked(forceForegroundWindow).mockClear();
-  return { manager, surfaceViewers, sendToRendererWindow, forceForegroundWindow };
+  vi.mocked(releaseSentinelOnSessionEnd).mockClear();
+  return { manager, surfaceViewers, sendToRendererWindow, forceForegroundWindow, releaseSentinelOnSessionEnd };
 }
 
 /** A second window, on screen as it is once its page has painted. */
@@ -198,6 +201,22 @@ describe('window manager — the window as a viewer', () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
     expect(released).toBe(true);
+  });
+});
+
+describe('window manager — the session Windows ends', () => {
+  beforeEach(() => {
+    fake.state.launchHidden = false;
+    fake.state.quitting = false;
+  });
+
+  it('hands the primary window to the session sentinel, the one window that lives as long as the app', async () => {
+    const { manager, releaseSentinelOnSessionEnd } = await loadWindowManager();
+
+    const primary = manager.createMainWindow();
+    manager.createChildWindow();
+
+    expect(releaseSentinelOnSessionEnd).toHaveBeenCalledExactlyOnceWith(primary);
   });
 });
 
