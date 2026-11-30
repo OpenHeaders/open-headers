@@ -530,6 +530,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.openingsTooltip':
     '电路在当前周期内转入 OPEN 的次数。经过充分时间的恢复后减半，最近一次恢复后减一。',
   'workbench.editors.live.status.nextAttempt': '下次尝试 {countdown}',
+  'workbench.editors.live.status.serverWait': '服务器要求等待 · 下次尝试 {countdown}',
   'workbench.editors.live.status.nextAttemptTooltip': '下一次自动探测运行的真实时刻。点击“立即运行”可跳过等待。',
   'workbench.editors.live.status.runNow': '立即运行',
   'workbench.editors.live.status.resetCircuit': '重置电路',

@@ -324,7 +324,43 @@ export function describeRunSchedule(
       break;
     }
   }
+  const waitsUntil = serverWaitFireAt(run, policy, nowMs);
+  if (waitsUntil !== null) {
+    chunks.push({
+      text: t('workbench.editors.live.status.serverWait', { countdown: formatCountdown(waitsUntil, nowMs) }),
+      tone: 'warning',
+    });
+  }
   return chunks;
+}
+
+/** When the refresh policy alone runs a healthy row again; `null` where it names no time. */
+function policyRunsAgainAt(run: LiveWorkflowRunSnapshot, policy: RefreshPolicy): number | null {
+  if (policy.kind === 'manual' || run.expiresAt == null) return null;
+  return policy.kind === 'interval' ? run.expiresAt : run.expiresAt - policy.leadSeconds * 1000;
+}
+
+/**
+ * The time a scheduled workflow's next attempt waits for because its
+ * server asked: the later of the server's time and a paused circuit's
+ * own. `null` where no server's wait holds the schedule — none was
+ * asked, it has passed, the workflow runs by hand only, or a healthy
+ * row's own next run is later anyway.
+ */
+export function serverWaitFireAt(
+  run: LiveWorkflowRunSnapshot | null,
+  policy: RefreshPolicy,
+  nowMs: number = Date.now(),
+): number | null {
+  if (run === null || policy.kind === 'manual') return null;
+  const asked = run.serverWaitUntil;
+  if (asked === undefined || asked <= nowMs) return null;
+  const circuitState = run.circuit?.state ?? 'closed';
+  if (run.consecutiveFailures === 0 && circuitState === 'closed') {
+    const own = policyRunsAgainAt(run, policy);
+    if (own !== null && own >= asked) return null;
+  }
+  return Math.max(asked, circuitState === 'open' ? (run.circuit.nextAttemptAt ?? 0) : 0);
 }
 
 export function statusColor(level: LiveStatusLevel): string {

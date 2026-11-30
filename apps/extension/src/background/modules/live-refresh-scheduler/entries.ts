@@ -38,6 +38,8 @@ export function toCacheSummary(run: WorkflowRunCache | null | undefined): CacheS
     // overrides the healthy tick to "fire ASAP" so the wrong-recipe
     // value is not served until natural expiry.
     definitionallyStale: run.definitionallyStale,
+    // A server's wait moves the next fire later, never sooner.
+    serverWaitUntil: run.serverWaitUntil,
   };
 }
 

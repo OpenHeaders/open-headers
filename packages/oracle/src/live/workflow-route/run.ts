@@ -265,6 +265,7 @@ async function commitSuccess(
       extractedAt: outcome.completedAt,
       expiresAt: deriveExpiresAt(workflow, stepCaptures, outcome.completedAt),
       skippedStepIds: outcome.skippedStepIds,
+      serverWaitUntil: outcome.serverWaitUntil,
     },
     workspaceId,
   );
@@ -294,6 +295,7 @@ async function commitFailure(
     message: outcome.failedReason,
     failedStepId: outcome.failedStepId,
     extractorOk: outcome.failedPhase !== 'extract',
+    serverWaitUntil: outcome.serverWaitUntil,
   };
   if (bypass) {
     // Not a natural producer tick — the circuit and the synced health

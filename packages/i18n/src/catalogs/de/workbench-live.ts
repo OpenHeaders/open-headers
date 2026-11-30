@@ -585,6 +585,7 @@ export const workbenchLive = {
     'Wie oft der Schaltkreis im aktuellen Zyklus auf OPEN gewechselt ist. Halbiert sich nach einer gut ' +
     'abgelagerten Erholung, sinkt um eins nach einer frischen Erholung.',
   'workbench.editors.live.status.nextAttempt': 'nächster Versuch {countdown}',
+  'workbench.editors.live.status.serverWait': 'Der Server verlangt eine Wartezeit · nächster Versuch {countdown}',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Uhrzeit, zu der die nächste automatische Sondierung läuft. Klicke auf Jetzt ausführen, um sie zu umgehen.',
   'workbench.editors.live.status.runNow': 'Jetzt ausführen',

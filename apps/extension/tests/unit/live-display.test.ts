@@ -17,6 +17,7 @@ import {
   formatCountdown,
   formatRelativeMs,
   pickActiveRun,
+  serverWaitFireAt,
   summarizeRunsByEnv,
 } from '@openheaders/ui/workbench/components/live/live-display';
 import type { LiveWorkflowRunSnapshot } from '@utils/bridge';
@@ -211,6 +212,50 @@ describe('describeRunSchedule', () => {
     const chunks = describeRunSchedule(run, policy, t, NOW);
     const labels = chunks.map((c) => c.text);
     expect(labels.some((l) => l.startsWith('last'))).toBe(false);
+  });
+});
+
+describe('a schedule its server pushed back', () => {
+  const NOW = 1_700_000_000_000;
+  const ASKED = NOW + 720_000;
+  const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+  const failing = (overrides: Partial<LiveWorkflowRunSnapshot> = {}): LiveWorkflowRunSnapshot =>
+    makeRun({
+      extractedAt: NOW - 600_000,
+      expiresAt: NOW - 300_000,
+      consecutiveFailures: 1,
+      circuit: { ...initialCircuitSnapshot(), consecutiveFailures: 1, lastErrorAt: NOW },
+      serverWaitUntil: ASKED,
+      ...overrides,
+    });
+
+  it('says so, with the time to its next attempt, in the warning tone', () => {
+    const chunks = describeRunSchedule(failing(), every5m, t, NOW);
+    expect(chunks.at(-1)).toEqual({ text: 'The server asked to wait · next attempt in 12m', tone: 'warning' });
+  });
+
+  it('counts to a paused circuit’s own time where that is the later one', () => {
+    const paused = failing({
+      circuit: { ...initialCircuitSnapshot(), state: 'open', consecutiveFailures: 3, nextAttemptAt: NOW + 1_800_000 },
+    });
+    expect(serverWaitFireAt(paused, every5m, NOW)).toBe(NOW + 1_800_000);
+    expect(serverWaitFireAt(failing(), every5m, NOW)).toBe(ASKED);
+  });
+
+  it('says nothing once the time has passed, with no ask, or for a workflow run by hand only', () => {
+    expect(serverWaitFireAt(failing(), every5m, ASKED)).toBeNull();
+    expect(serverWaitFireAt(failing({ serverWaitUntil: undefined }), every5m, NOW)).toBeNull();
+    expect(serverWaitFireAt(failing(), { kind: 'manual' }, NOW)).toBeNull();
+    expect(serverWaitFireAt(null, every5m, NOW)).toBeNull();
+    const labels = describeRunSchedule(failing(), { kind: 'manual' }, t, NOW).map((c) => c.text);
+    expect(labels).toEqual(['last 10m ago', 'runs manually']);
+  });
+
+  it('says nothing on a healthy row whose own next run is later anyway', () => {
+    const healthy = makeRun({ extractedAt: NOW - 60_000, expiresAt: NOW + 3_540_000, serverWaitUntil: ASKED });
+    expect(serverWaitFireAt(healthy, { kind: 'interval', seconds: 3600 }, NOW)).toBeNull();
+    // Its own run comes first: the server's time is what the schedule waits for.
+    expect(serverWaitFireAt({ ...healthy, expiresAt: NOW + 240_000 }, every5m, NOW)).toBe(ASKED);
   });
 });
 

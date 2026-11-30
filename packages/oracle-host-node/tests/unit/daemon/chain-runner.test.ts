@@ -263,3 +263,24 @@ describe('runWorkflowRefresh — failure commit', () => {
     expect(h.recordRefreshError.mock.calls[0][0].refreshHealth).toBe('auth-failing');
   });
 });
+
+describe('runWorkflowRefresh — a server asked the run to wait', () => {
+  it('hands the time asked to the write of a failed run and of a passed one', async () => {
+    h.runChain.mockResolvedValueOnce({
+      ok: false,
+      failedPhase: 'fetch',
+      failedReason: 'The server asked to wait 15 min before another call.',
+      failedStepId: 's1',
+      partialStepStatuses: new Map([['s1', 429]]),
+      serverWaitUntil: 901_000,
+    });
+    h.runChain.mockResolvedValueOnce(successOutcome({ serverWaitUntil: 21_000 }));
+    const workflow = makeWorkflow({ refresh: { kind: 'interval', seconds: 60 } });
+
+    await runWorkflowRefresh({ workspaceId: 'ws-1', workflow, environmentId: null });
+    await runWorkflowRefresh({ workspaceId: 'ws-1', workflow, environmentId: null });
+
+    expect(h.recordRefreshError.mock.calls[0][0].serverWaitUntil).toBe(901_000);
+    expect(h.putWorkflowRunCache.mock.calls[0][0].serverWaitUntil).toBe(21_000);
+  });
+});

@@ -24,6 +24,7 @@ import {
   describeRunSchedule,
   formatCountdown,
   type PerEnvRunSummary,
+  serverWaitFireAt,
   statusColor,
   summarizeRunsByEnv,
 } from './live-display';
@@ -51,9 +52,11 @@ const EnvironmentRow: React.FC<RowProps> = ({ entry, name, refresh, verdictOnly 
   const t = useT();
   const { run } = entry;
   const circuit = describeCircuit(run, t);
-  // A paused circuit counts down to its next attempt; nothing else ticks.
+  // The schedule's own line counts down a server's wait, to the later of it and the circuit's.
+  const waitsOnServer = serverWaitFireAt(run, refresh) !== null;
+  // A paused circuit and a server's wait count down to the next attempt; nothing else ticks.
   const [, setNow] = useState(Date.now());
-  const counting = circuit.nextAttemptAt !== null && circuit.nextAttemptAt > Date.now();
+  const counting = waitsOnServer || (circuit.nextAttemptAt !== null && circuit.nextAttemptAt > Date.now());
   useEffect(() => {
     if (!counting) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -81,7 +84,8 @@ const EnvironmentRow: React.FC<RowProps> = ({ entry, name, refresh, verdictOnly 
     }
     // A healthy circuit says nothing: the row's dot already does.
     if (circuit.level === 'red' || circuit.level === 'yellow') {
-      const countdown = circuit.nextAttemptAt !== null ? formatCountdown(circuit.nextAttemptAt) : '';
+      const countdown =
+        circuit.nextAttemptAt !== null && !waitsOnServer ? formatCountdown(circuit.nextAttemptAt) : '';
       facts.push({
         key: 'circuit',
         node: (

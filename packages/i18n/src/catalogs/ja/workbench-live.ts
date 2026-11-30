@@ -549,6 +549,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.openingsTooltip':
     '現在のサイクルでサーキットが OPEN に遷移した回数です。十分に時間の経った回復で半減し、最近の回復で 1 減ります。',
   'workbench.editors.live.status.nextAttempt': '次回試行 {countdown}',
+  'workbench.editors.live.status.serverWait': 'サーバーが待機を要求 · 次回試行 {countdown}',
   'workbench.editors.live.status.nextAttemptTooltip':
     '次の自動プローブが実行される実時刻です。バイパスするには「今すぐ実行」をクリックしてください。',
   'workbench.editors.live.status.runNow': '今すぐ実行',

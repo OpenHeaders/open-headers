@@ -595,6 +595,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.openingsTooltip':
     'Сколько раз выключатель переходил в разомкнутое состояние в текущем цикле. Уменьшается вдвое после давнего восстановления и на единицу — после недавнего.',
   'workbench.editors.live.status.nextAttempt': 'следующая попытка {countdown}',
+  'workbench.editors.live.status.serverWait': 'Сервер попросил подождать · следующая попытка {countdown}',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Реальное время следующей автоматической проверки. Нажмите «Запустить сейчас», чтобы не ждать.',
   'workbench.editors.live.status.runNow': 'Запустить сейчас',

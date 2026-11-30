@@ -212,7 +212,10 @@ export const liveChainAdapter: LiveRefreshAdapter = {
 type PassedRun = Extract<LiveWorkflowRunOutcomeWire, { kind: 'passed' }>;
 
 /** What a run that failed commits. */
-type FailedRun = Pick<ChainRunFailure, 'failedStepId' | 'failedPhase' | 'failedReason' | 'partialStepStatuses'>;
+type FailedRun = Pick<
+  ChainRunFailure,
+  'failedStepId' | 'failedPhase' | 'failedReason' | 'partialStepStatuses' | 'serverWaitUntil'
+>;
 
 /**
  * Project core Maps → the plain-object shape the cache blob stores.
@@ -232,6 +235,7 @@ function passedRunOf(outcome: ChainRunSuccess): PassedRun {
     stepAttempts: Object.fromEntries(outcome.stepAttempts),
     skippedStepIds: outcome.skippedStepIds,
     completedAt: outcome.completedAt,
+    ...(outcome.serverWaitUntil !== undefined ? { serverWaitUntil: outcome.serverWaitUntil } : {}),
   };
 }
 
@@ -255,7 +259,7 @@ export async function commitPageRun(args: {
     return refuseRun(workspaceId, workflow, environmentId, bypass, { stepId: outcome.stepId, reason: outcome.reason });
   }
   if (outcome.kind === 'passed') return commitSuccess(workspaceId, workflow, environmentId, outcome);
-  const { failedStepId, failedPhase, failedReason, failedStepStatus } = outcome;
+  const { failedStepId, failedPhase, failedReason, failedStepStatus, serverWaitUntil } = outcome;
   await commitFailure(
     workspaceId,
     workflow,
@@ -265,6 +269,7 @@ export async function commitPageRun(args: {
       failedPhase,
       failedReason,
       partialStepStatuses: new Map(failedStepStatus !== undefined ? [[failedStepId, failedStepStatus]] : []),
+      serverWaitUntil,
     },
     bypass,
   );
@@ -336,6 +341,7 @@ async function commitSuccess(
       extractedAt: run.completedAt,
       expiresAt: deriveExpiresAt(workflow, run.stepCaptures, run.completedAt),
       skippedStepIds: run.skippedStepIds,
+      serverWaitUntil: run.serverWaitUntil,
     },
     workspaceId,
   );
@@ -443,6 +449,7 @@ async function commitFailure(
     message,
     failedStepId: outcome.failedStepId,
     extractorOk,
+    serverWaitUntil: outcome.serverWaitUntil,
   };
   if (bypass) {
     // A manual "Retry now" doesn't advance the circuit and isn't a natural

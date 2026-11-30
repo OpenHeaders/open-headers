@@ -35,7 +35,14 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { classifyRun, describeCircuit, describeRunSchedule, formatCountdown, statusColor } from './live-display';
+import {
+  classifyRun,
+  describeCircuit,
+  describeRunSchedule,
+  formatCountdown,
+  serverWaitFireAt,
+  statusColor,
+} from './live-display';
 import { canRunWorkflowHere } from './run-availability';
 import { useRunByHand } from './use-run-by-hand';
 import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
@@ -135,11 +142,15 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
   }, [workflows, byWorkflowUid, envName, activeEnvironmentId]);
 
   // 1-second ticker — only lives while at least one row has a future
-  // nextAttemptAt countdown to render. No allocation on healthy-only
-  // dashboards.
+  // nextAttemptAt or server's wait to count down. No allocation on
+  // healthy-only dashboards.
   const needsTick = useMemo(() => {
     const now = Date.now();
-    return rows.some((r) => r.run.circuit?.state === 'open' && (r.run.circuit.nextAttemptAt ?? 0) > now);
+    return rows.some(
+      (r) =>
+        (r.run.circuit?.state === 'open' && (r.run.circuit.nextAttemptAt ?? 0) > now) ||
+        serverWaitFireAt(r.run, r.refreshPolicy, now) !== null,
+    );
   }, [rows]);
   const [, setNow] = useState(Date.now());
   useEffect(() => {
@@ -337,6 +348,8 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
   const level = classifyRun(row.run);
   const descriptor = describeCircuit(row.run, t);
   const c = row.run.circuit;
+  // The schedule's own line already counts down to the later of the two.
+  const waitsOnServer = serverWaitFireAt(row.run, row.refreshPolicy) !== null;
 
   const statePillColor = (): 'success' | 'warning' | 'error' | 'default' => {
     if (!c) return 'default';
@@ -433,7 +446,7 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
             {chunk.text}
           </Text>
         ))}
-        {c?.state === 'open' && c.nextAttemptAt !== null && (
+        {c?.state === 'open' && c.nextAttemptAt !== null && !waitsOnServer && (
           <Tooltip title={t('workbench.editors.live.status.nextAttemptTooltip')}>
             <Text type="danger" style={{ fontSize: 11 }}>
               {t('workbench.editors.live.status.nextAttempt', { countdown: formatCountdown(c.nextAttemptAt) })}

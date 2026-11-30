@@ -24,6 +24,7 @@ import {
   markRunDefinitionallyStale,
   onLiveCacheStoreChange,
   putWorkflowRunCache,
+  recordManualBypassFailureForRun,
   recordRefreshError,
   runKey,
   setLiveValuePropagator,
@@ -464,6 +465,88 @@ describe('refreshHealth — C7 health sync', () => {
     const after = await getWorkflowRunCache(WF, null, WS);
     expect(after?.refreshHealth).toBe('ok');
     expect(after?.exclusiveDegradedSince).toBeUndefined();
+  });
+});
+
+describe('serverWaitUntil — the time a server asked this host to stay away until', () => {
+  const HOUR = 3_600_000;
+  const failure = { workflowUid: WF, environmentId: null, message: 'The server asked to wait 15 min.' };
+  const passedAt = (extractedAt: number) => ({
+    workflowUid: WF,
+    environmentId: null,
+    stepCaptures: { s1: { token: 'local' } },
+    stepResponseBytes: {},
+    extractedAt,
+    expiresAt: null,
+  });
+
+  it('a failed refresh writes the time asked, and never across to a peer', async () => {
+    await putWorkflowRunCache(passedAt(1000), WS);
+    const propagator = vi.fn();
+    setLiveValuePropagator(propagator);
+    const asked = Date.now() + 900_000;
+
+    await recordRefreshError({ ...failure, serverWaitUntil: asked, refreshHealth: 'source-failing' }, WS);
+
+    expect((await getWorkflowRunCache(WF, null, WS))?.serverWaitUntil).toBe(asked);
+    expect(propagator).toHaveBeenCalledTimes(1);
+    expect(propagator.mock.calls[0][0].value).not.toHaveProperty('serverWaitUntil');
+  });
+
+  it('keeps an ask of a day for an hour from the write', async () => {
+    const before = Date.now();
+    await recordRefreshError({ ...failure, serverWaitUntil: before + 24 * HOUR }, WS);
+    const after = Date.now();
+
+    const kept = (await getWorkflowRunCache(WF, null, WS))?.serverWaitUntil ?? 0;
+    expect(kept).toBeGreaterThanOrEqual(before + HOUR);
+    expect(kept).toBeLessThanOrEqual(after + HOUR);
+  });
+
+  it('a later failure that met no ask keeps it; one that met a new ask replaces it', async () => {
+    const asked = Date.now() + 900_000;
+    await recordRefreshError({ ...failure, serverWaitUntil: asked }, WS);
+
+    await recordRefreshError({ workflowUid: WF, environmentId: null, message: 'boom' }, WS);
+    expect((await getWorkflowRunCache(WF, null, WS))?.serverWaitUntil).toBe(asked);
+
+    await recordRefreshError({ ...failure, serverWaitUntil: asked - 600_000 }, WS);
+    expect((await getWorkflowRunCache(WF, null, WS))?.serverWaitUntil).toBe(asked - 600_000);
+  });
+
+  it('a run by hand that fails writes it and leaves the circuit as it was', async () => {
+    await putWorkflowRunCache(passedAt(1000), WS);
+    const circuit = (await getWorkflowRunCache(WF, null, WS))?.circuit;
+    const asked = Date.now() + 900_000;
+
+    await recordManualBypassFailureForRun({ ...failure, serverWaitUntil: asked }, WS);
+
+    const row = await getWorkflowRunCache(WF, null, WS);
+    expect(row?.serverWaitUntil).toBe(asked);
+    expect(row?.circuit).toEqual(circuit);
+  });
+
+  it('a run that passes clears it, unless the run itself met an ask still ahead', async () => {
+    await recordRefreshError({ ...failure, serverWaitUntil: Date.now() + 900_000 }, WS);
+
+    await putWorkflowRunCache(passedAt(12_000), WS);
+    expect((await getWorkflowRunCache(WF, null, WS))?.serverWaitUntil).toBeUndefined();
+
+    await putWorkflowRunCache({ ...passedAt(20_000), serverWaitUntil: 80_000 }, WS);
+    expect((await getWorkflowRunCache(WF, null, WS))?.serverWaitUntil).toBe(80_000);
+
+    // The wait a retry obeyed is behind the run by its end.
+    await putWorkflowRunCache({ ...passedAt(30_000), serverWaitUntil: 29_000 }, WS);
+    expect((await getWorkflowRunCache(WF, null, WS))?.serverWaitUntil).toBeUndefined();
+  });
+
+  it('a value synced from a peer leaves it', async () => {
+    const asked = Date.now() + 900_000;
+    await recordRefreshError({ ...failure, serverWaitUntil: asked }, WS);
+
+    await applySyncedLiveValues(WS, { [runKey(WF, null)]: value() });
+
+    expect((await getWorkflowRunCache(WF, null, WS))?.serverWaitUntil).toBe(asked);
   });
 });
 

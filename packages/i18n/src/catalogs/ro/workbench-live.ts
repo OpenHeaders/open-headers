@@ -592,6 +592,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.openingsTooltip':
     'De câte ori a trecut circuitul în starea DESCHIS în ciclul curent. Se înjumătățește la o recuperare bine așezată în timp și scade cu unu la o recuperare recentă.',
   'workbench.editors.live.status.nextAttempt': 'următoarea încercare {countdown}',
+  'workbench.editors.live.status.serverWait': 'Serverul a cerut o așteptare · următoarea încercare {countdown}',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Ora reală la care va rula următoarea verificare automată. Apăsați „Rulare acum” pentru a o ocoli.',
   'workbench.editors.live.status.runNow': 'Rulare acum',

@@ -123,6 +123,7 @@ function toCacheSummary(run: WorkflowRunCache | null): CacheSummary | null {
     lastErrorAt: run.lastErrorAt,
     circuit: run.circuit ?? initialCircuitSnapshot(),
     definitionallyStale: run.definitionallyStale,
+    serverWaitUntil: run.serverWaitUntil,
   };
 }
 

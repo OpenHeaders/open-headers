@@ -556,6 +556,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.openingsTooltip':
     'Number of times the circuit has transitioned OPEN in the current cycle. Halves on a well-aged recovery, decrements by one on a recent recovery.',
   'workbench.editors.live.status.nextAttempt': 'next attempt {countdown}',
+  'workbench.editors.live.status.serverWait': 'The server asked to wait · next attempt {countdown}',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Wall-clock time at which the next automatic probe will run. Click Run now to bypass.',
   'workbench.editors.live.status.runNow': 'Run now',

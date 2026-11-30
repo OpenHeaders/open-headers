@@ -1,4 +1,9 @@
-import { initialCircuitSnapshot, onCircuitFailure, onCircuitSuccess } from '@openheaders/core/live';
+import {
+  initialCircuitSnapshot,
+  keptServerWaitUntil,
+  onCircuitFailure,
+  onCircuitSuccess,
+} from '@openheaders/core/live';
 import type { RefreshHealth, WorkflowRunCache, WorkflowStepOutcome } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
 import {
@@ -32,6 +37,8 @@ export interface SuccessfulRunInput {
    * neither `stepCaptures` nor this list (deleted / renamed) drop off.
    */
   skippedStepIds?: readonly string[];
+  /** The time a response of the run asked this host to stay away until. Absent clears the row's. */
+  serverWaitUntil?: number;
 }
 
 /**
@@ -83,6 +90,8 @@ export async function putWorkflowRunCache(input: SuccessfulRunInput, workspaceId
       consecutiveFailures: 0,
       lastExtractorOk: true,
       circuit: nextCircuit,
+      // A run can pass on an answer that asks for a wait; one that met none clears the row's.
+      serverWaitUntil: keptServerWaitUntil(input.serverWaitUntil, input.extractedAt),
       // A successful run is, by definition, healthy — stamp it so the
       // synced subset (and any peer's degraded banner) reflects recovery.
       refreshHealth: 'ok',
@@ -144,6 +153,8 @@ export interface RefreshErrorInput {
    * the previous health is then preserved and nothing propagates.
    */
   refreshHealth?: Exclude<RefreshHealth, 'ok'>;
+  /** The time a response of the run asked this host to stay away until. Absent keeps the row's. */
+  serverWaitUntil?: number;
 }
 
 /**
@@ -183,6 +194,8 @@ export async function recordRefreshError(input: RefreshErrorInput, workspaceId?:
       lastErrorStepId: input.failedStepId,
       lastExtractorOk: input.extractorOk ?? false,
       circuit: nextCircuit,
+      // The server's latest word; a failure that met none keeps an earlier one.
+      serverWaitUntil: keptServerWaitUntil(input.serverWaitUntil, now) ?? previous?.serverWaitUntil,
       // A failed refresh did NOT re-extract the value, so a definitional-
       // staleness flag (and its recipe-change timestamp) must survive — only
       // a successful `putWorkflowRunCache` or a provably-post-edit synced

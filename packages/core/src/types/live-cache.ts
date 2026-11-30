@@ -94,6 +94,16 @@ export interface WorkflowRunCache {
    */
   circuit: CircuitSnapshot;
   /**
+   * Wall-clock ms a server asked this host to stay away until — the
+   * latest `Retry-After` of the last run's 429 or 503 responses, kept no
+   * later than an hour past the write. A scheduled refresh fires no
+   * sooner; a run by hand is never held by it. A later run that meets
+   * no such answer keeps it when it fails and clears it when it passes.
+   * Host-local runner bookkeeping — never enters {@link LiveValueRecord},
+   * never syncs.
+   */
+  serverWaitUntil?: number;
+  /**
    * `true` when an input to this value's production recipe changed —
    * the embedded request's executable surface, the workflow definition,
    * or a variable it resolves — but the value has NOT been re-extracted
@@ -172,7 +182,7 @@ export interface WorkflowRunCache {
  * tiny `refreshHealth` enum (WS-C C7). The derived value + that one
  * health byte cross the wire; every other `WorkflowRunCache` field
  * (`circuit`, `consecutiveFailures`, `lastError*`, `lastExtractorOk`,
- * `stepResponseBytes`, `stepOutcomes`, `definitionallyStale`,
+ * `serverWaitUntil`, `stepResponseBytes`, `stepOutcomes`, `definitionallyStale`,
  * `definitionallyStaleSince`,
  * `lastSyncedValueAt`, `exclusiveDegradedSince`) is per-host *runner*
  * bookkeeping that each host derives for itself and never syncs.

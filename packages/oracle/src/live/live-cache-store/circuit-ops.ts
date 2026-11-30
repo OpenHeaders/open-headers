@@ -3,7 +3,11 @@
  * exclusive-degraded marking, manual-bypass failure, and hard reset.
  */
 
-import { resetCircuit as resetCircuitSnapshot, transitionOpenToHalfOpen } from '@openheaders/core/live';
+import {
+  keptServerWaitUntil,
+  resetCircuit as resetCircuitSnapshot,
+  transitionOpenToHalfOpen,
+} from '@openheaders/core/live';
 import type { WorkflowRunCache } from '@openheaders/core/types';
 import { type LiveCacheBlob, readBlob, resolveWorkspaceId, runKey, truncate, withCacheLock, writeBlob } from './blob';
 import { notifyChange } from './listeners';
@@ -119,14 +123,17 @@ export async function recordManualBypassFailureForRun(
     const current = await readBlob(wsId);
     const previous: WorkflowRunCache | undefined = current.runs[key];
     if (!previous) return;
+    const now = Date.now();
     latest = {
       ...previous,
-      lastErrorAt: Date.now(),
+      lastErrorAt: now,
       lastErrorMessage: truncate(input.message, 200),
       lastErrorStepId: input.failedStepId,
       lastExtractorOk: input.extractorOk ?? false,
       // Circuit snapshot intentionally unchanged — bypass failures
-      // don't advance the state machine.
+      // don't advance the state machine. What the server asked is its
+      // own word, not this host's backoff: the next scheduled fire obeys it.
+      serverWaitUntil: keptServerWaitUntil(input.serverWaitUntil, now) ?? previous.serverWaitUntil,
     };
     const next: LiveCacheBlob = {
       schemaVersion: current.schemaVersion,

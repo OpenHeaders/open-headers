@@ -63,7 +63,7 @@ import { comparePriority, priorityValue } from './priority-evaluator';
 import type { AttemptRetryCause, SessionClose, StepFailurePhase, StepProduct, WorkflowRunEvent } from './run-events';
 import { stepsThisRunCannotRun } from './run-requirements';
 import { untilStopped } from './run-stop';
-import { obeyedServerWait, serverWaitRefusal } from './server-wait';
+import { obeyedServerWait, type ServerAnswer, serverWaitRefusal, serverWaitUntil } from './server-wait';
 import type { SessionHost } from './session-port';
 import { createSessionStepRunner, type SessionStepRunner } from './session-step-runner';
 import { isCallStep, isKnownStep } from './step-actions';
@@ -158,6 +158,8 @@ export interface ChainRunSuccess {
   stepAttempts: Map<string, number>;
   /** Wall-clock ms when the chain finished resolving the last step. */
   completedAt: number;
+  /** The latest time a response of the run asked its caller to stay away until. Absent where none asked. */
+  serverWaitUntil?: number;
 }
 
 export interface ChainRunFailure {
@@ -192,6 +194,8 @@ export interface ChainRunFailure {
   partialStepStatuses: Map<string, number>;
   /** Phase I — steps skipped before the failure. Observability only. */
   skippedStepIds: string[];
+  /** The latest time a response of the run asked its caller to stay away until. Absent where none asked. */
+  serverWaitUntil?: number;
 }
 
 export type ChainRunOutcome = ChainRunSuccess | ChainRunFailure;
@@ -330,6 +334,10 @@ async function walkChain(
   const stepAttempts = new Map<string, number>();
   const state = new Map<string, StepState>();
   const skippedStepIds: string[] = [];
+  // The latest time a response of this run asked its caller to stay away until.
+  let askedUntil: number | undefined;
+  const serverTime = (): { serverWaitUntil?: number } =>
+    askedUntil === undefined ? {} : { serverWaitUntil: askedUntil };
 
   const beganAt = onEvent ? now() : 0;
   onEvent?.({ type: 'begin', at: beganAt, steps: workflow.steps.map(({ id, uid }) => ({ id, uid })) });
@@ -415,6 +423,7 @@ async function walkChain(
     partialStepResponseBytes: stepResponseBytes,
     partialStepStatuses: stepStatuses,
     skippedStepIds,
+    ...serverTime(),
   });
 
   // Index steps by id for O(1) lookup; cache declared position for
@@ -597,6 +606,10 @@ async function walkChain(
     // A wait a server asked for, said on the run as a held call is.
     const serverWait: ServerWaitWatch = {
       now,
+      note: (answer) => {
+        const until = serverWaitUntil(answer, now);
+        if (until !== null && (askedUntil === undefined || until > askedUntil)) askedUntil = until;
+      },
       onWait: (ms) => {
         if (stop?.aborted === true) return;
         onEvent?.(
@@ -770,6 +783,7 @@ async function walkChain(
     skippedStepIds,
     stepAttempts,
     completedAt: now(),
+    ...serverTime(),
   };
 }
 
@@ -800,9 +814,11 @@ export function retryDelayMs(policy: StepRetryPolicy, attempt: number): number {
   return base * 2 ** (attempt - 2);
 }
 
-/** What a retry needs to obey a server's wait: the clock, and the run's word that a call waits on one. */
+/** What a retry needs to obey a server's wait: the clock, the run's note of what a response asks, and its word that a call waits on one. */
 interface ServerWaitWatch {
   now: () => number;
+  /** A response arrived: the run keeps the latest time any of them asks for. */
+  note(answer: ServerAnswer): void;
   /** The call waits `ms` as the server asked; `null` when that wait ends. */
   onWait(ms: number | null): void;
 }
@@ -864,6 +880,7 @@ async function executeStepWithRetry(
       }
       continue;
     }
+    serverWait.note(response);
     if (policy?.retryOn && attempt < maxAttempts && matchStatus(response.status, policy.retryOn)) {
       const own = retryDelayMs(policy, attempt + 1);
       const wait = obeyedServerWait(response, own, MAX_RETRY_DELAY_MS, serverWait.now);

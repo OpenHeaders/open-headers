@@ -195,6 +195,54 @@ describe('computeNextFireAt — definitionally stale', () => {
   });
 });
 
+describe('computeNextFireAt — a server asked to wait', () => {
+  const ASKED = NOW + 900_000;
+
+  it('moves a failing row’s next attempt to the server’s time', () => {
+    const wf = makeWorkflow({ kind: 'interval', seconds: 300 });
+    const cache = makeCache({ consecutiveFailures: 1, lastErrorAt: NOW, serverWaitUntil: ASKED });
+    expect(computeNextFireAt(wf, cache, NOW)).toBe(ASKED);
+  });
+
+  it('holds a healthy row’s next run where the server’s time is the later one', () => {
+    const wf = makeWorkflow({ kind: 'interval', seconds: 300 });
+    expect(computeNextFireAt(wf, makeCache({ serverWaitUntil: ASKED }), NOW)).toBe(ASKED);
+  });
+
+  it('moves a fire later only: a schedule or a paused circuit past the server’s time keeps its own', () => {
+    const hourly = makeWorkflow({ kind: 'interval', seconds: 3600 });
+    const healthy = makeCache({ serverWaitUntil: ASKED });
+    expect(computeNextFireAt(hourly, healthy, NOW)).toBe(healthy.extractedAt! + 3_600_000);
+
+    const paused = makeCache({
+      consecutiveFailures: 3,
+      lastErrorAt: NOW,
+      serverWaitUntil: ASKED,
+      circuit: {
+        state: 'open',
+        consecutiveFailures: 3,
+        consecutiveOpenings: 4,
+        nextAttemptAt: NOW + 1_800_000,
+        halfOpenAttempts: 0,
+        lastSuccessAt: null,
+        lastErrorAt: NOW,
+      },
+    });
+    expect(computeNextFireAt(hourly, paused, NOW)).toBe(NOW + 1_800_000);
+  });
+
+  it('is nothing once it has passed', () => {
+    const wf = makeWorkflow({ kind: 'interval', seconds: 300 });
+    const cache = makeCache({ serverWaitUntil: NOW - 1 });
+    expect(computeNextFireAt(wf, cache, NOW)).toBe(cache.extractedAt! + 300_000);
+  });
+
+  it('makes no fire for a workflow run by hand only', () => {
+    const wf = makeWorkflow({ kind: 'manual' });
+    expect(computeNextFireAt(wf, makeCache({ serverWaitUntil: ASKED }), NOW)).toBeNull();
+  });
+});
+
 describe('cadence ownership — computeDeferredFireAt / isWithinDeferHatchWindow', () => {
   it('arms the safety fire at expiresAt − default peer lead when expiry is far', () => {
     const expiresAt = NOW + 3_600_000; // 1h out

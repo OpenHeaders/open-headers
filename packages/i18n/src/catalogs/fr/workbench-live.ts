@@ -588,6 +588,7 @@ export const workbenchLive = {
     'Nombre de passages du circuit à OPEN dans le cycle courant. Divisé par deux après une récupération bien ' +
     'installée, décrémenté de un après une récupération récente.',
   'workbench.editors.live.status.nextAttempt': 'prochaine tentative {countdown}',
+  'workbench.editors.live.status.serverWait': 'Le serveur a demandé un délai · prochaine tentative {countdown}',
   'workbench.editors.live.status.nextAttemptTooltip':
     "Heure à laquelle la prochaine sonde automatique s'exécutera. Cliquez sur Exécuter maintenant pour la " +
     'court-circuiter.',

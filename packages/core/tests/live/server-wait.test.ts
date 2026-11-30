@@ -1,14 +1,20 @@
 /**
  * A server's own word on when to call again (the workflow runs plan,
- * Decisions log, S48): how `Retry-After` is read, and how a step's
- * retry and a poll's next send obey it.
+ * Decisions log, S48): how `Retry-After` is read, how a step's retry
+ * and a poll's next send obey it, and what a run tells of it.
  */
 
 import { describe, expect, it, vi } from 'vitest';
 import { type FetchAdapter, runChain } from '../../src/live/chain-runner';
 import type { StepResponse } from '../../src/live/extractor';
 import type { WorkflowRunEvent } from '../../src/live/run-events';
-import { formatServerWait, obeyedServerWait, serverWaitMs } from '../../src/live/server-wait';
+import {
+  formatServerWait,
+  keptServerWaitUntil,
+  obeyedServerWait,
+  serverWaitMs,
+  serverWaitUntil,
+} from '../../src/live/server-wait';
 import type { CallWorkflowStep, RunnableWorkflow } from '../../src/types/live';
 
 const NOW = Date.parse('Mon, 30 Nov 2026 10:00:00 GMT');
@@ -73,6 +79,30 @@ describe('what a server asks a caller to wait', () => {
       '1 h',
       '24 h',
     ]);
+  });
+
+  it('is a time to stay away until: a count from now, a date as it is, and none where nothing is asked', () => {
+    expect(serverWaitUntil(answer(429, '20'), now)).toBe(NOW + 20_000);
+    expect(serverWaitUntil(answer(503, 'Mon, 30 Nov 2026 10:15:00 GMT'), now)).toBe(NOW + 900_000);
+    expect(serverWaitUntil(answer(429), now)).toBeNull();
+    expect(serverWaitUntil(answer(200, '20'), now)).toBeNull();
+  });
+
+  it('reads the clock for that time only on a count of seconds', () => {
+    const clock = vi.fn(now);
+    serverWaitUntil(answer(429, 'Mon, 30 Nov 2026 10:15:00 GMT'), clock);
+    serverWaitUntil(answer(200), clock);
+    expect(clock).not.toHaveBeenCalled();
+    serverWaitUntil(answer(429, '20'), clock);
+    expect(clock).toHaveBeenCalledTimes(1);
+  });
+
+  it('is kept by a schedule for an hour at most, and not at all once it has passed', () => {
+    expect(keptServerWaitUntil(NOW + 900_000, NOW)).toBe(NOW + 900_000);
+    expect(keptServerWaitUntil(NOW + 86_400_000, NOW)).toBe(NOW + 3_600_000);
+    expect(keptServerWaitUntil(NOW, NOW)).toBeUndefined();
+    expect(keptServerWaitUntil(NOW - 1, NOW)).toBeUndefined();
+    expect(keptServerWaitUntil(undefined, NOW)).toBeUndefined();
   });
 });
 
@@ -277,5 +307,43 @@ describe('a poll’s next send, where the server asks for a wait', () => {
       failedReason: 'The server asked to wait 1 h before another call.',
       attemptsMade: 1,
     });
+  });
+});
+
+describe('what a run tells of the wait its server asked for', () => {
+  it('a run that fails by the ask carries the time asked', async () => {
+    const { adapter } = adapterOf(answer(429, '900'));
+    const { outcome } = await run(LIST, adapter);
+
+    expect(outcome).toMatchObject({ ok: false, serverWaitUntil: 901_000 });
+  });
+
+  it('a run that passes carries it too, and of several asks the latest time', async () => {
+    const { adapter } = adapterOf(answer(429, '20'), answer(429, '20'), answer(429, '900'));
+    const { outcome } = await run(LIST, adapter);
+
+    // Asked at 1 s, at 21 s and, on the answer the run accepted, at 41 s.
+    expect(outcome).toMatchObject({ ok: true, serverWaitUntil: 941_000 });
+  });
+
+  it('a response that is not retried is read as well, a date as the time it names', async () => {
+    const { adapter } = adapterOf(answer(503, 'Mon, 30 Nov 2026 10:15:00 GMT'));
+    const { outcome } = await run({ ...LIST, retry: undefined }, adapter);
+
+    expect(outcome).toMatchObject({ ok: true, serverWaitUntil: NOW + 900_000 });
+  });
+
+  it('a run no server turned away carries none, and reads the clock no more than before', async () => {
+    const clock = vi.fn(() => 1_000);
+    const outcome = await runChain({
+      workflow: workflowOf(LIST),
+      adapter: adapterOf(answer(200)).adapter,
+      context: CONTEXT,
+      now: clock,
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect('serverWaitUntil' in outcome).toBe(false);
+    expect(clock).toHaveBeenCalledTimes(1);
   });
 });

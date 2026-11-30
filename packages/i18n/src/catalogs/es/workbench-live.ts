@@ -588,6 +588,7 @@ export const workbenchLive = {
     'Número de veces que el circuito ha pasado a OPEN en el ciclo actual. Se reduce a la mitad tras una ' +
     'recuperación bien asentada, y baja en uno tras una recuperación reciente.',
   'workbench.editors.live.status.nextAttempt': 'próximo intento {countdown}',
+  'workbench.editors.live.status.serverWait': 'El servidor pidió esperar · próximo intento {countdown}',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Hora de reloj a la que se ejecutará el próximo sondeo automático. Haz clic en Ejecutar ahora para ' +
     'saltártelo.',

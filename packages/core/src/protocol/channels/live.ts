@@ -57,6 +57,8 @@ export type LiveWorkflowRunOutcomeWire =
       stepAttempts: Record<string, number>;
       skippedStepIds: string[];
       completedAt: number;
+      /** The time a response of the run asked its caller to stay away until. */
+      serverWaitUntil?: number;
     }
   | {
       kind: 'failed';
@@ -65,6 +67,8 @@ export type LiveWorkflowRunOutcomeWire =
       failedReason: string;
       /** The failing step's response status, when one arrived. */
       failedStepStatus?: number;
+      /** The time a response of the run asked its caller to stay away until. */
+      serverWaitUntil?: number;
     }
   /** Refused before its first step, for a step the page's host cannot run. */
   | { kind: 'refused'; stepId: string; reason: string };

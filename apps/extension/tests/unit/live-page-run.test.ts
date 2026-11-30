@@ -372,6 +372,26 @@ describe('the one commit of a run that lived in the page', () => {
     expect(recordRefreshErrorMock).not.toHaveBeenCalled();
   });
 
+  it('hands on the time a server asked the run to stay away until — passed, failed, or by a press', async () => {
+    const serverWaitUntil = 1_753_000_900_000;
+    const failed: LiveWorkflowRunOutcomeWire = {
+      kind: 'failed',
+      failedStepId: 'reboot',
+      failedPhase: 'fetch',
+      failedReason: 'The server asked to wait 15 min before another call.',
+      failedStepStatus: 429,
+      serverWaitUntil,
+    };
+
+    await pageRun.settlePageRun(commitOf({ ...passed, serverWaitUntil }));
+    await expect(pageRun.settlePageRun(commitOf(failed))).rejects.toBeInstanceOf(adapterModule.ChainRefreshError);
+    await expect(pageRun.settlePageRun(commitOf(failed, true))).rejects.toBeInstanceOf(adapterModule.ChainRefreshError);
+
+    expect(putWorkflowRunCacheMock.mock.calls[0][0]).toMatchObject({ serverWaitUntil });
+    expect(recordRefreshErrorMock.mock.calls[0][0]).toMatchObject({ serverWaitUntil });
+    expect(recordManualBypassFailureForRunMock.mock.calls[0][0]).toMatchObject({ serverWaitUntil });
+  });
+
   it('records a run the page refused with no health, and names the phase', async () => {
     const reason = 'Step "probe" names a session request that is not an MQTT request in this workspace.';
 
@@ -427,5 +447,22 @@ describe('a run in the worker', () => {
     expect(resolveTemplateMock.mock.calls[0][0]).toBe('{{step.reboot.commandId}}');
     expect(executeForLiveChainMock).toHaveBeenCalledTimes(2);
     expect(putWorkflowRunCacheMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the time a 429 asked it to stay away until, read off the clock at the answer', async () => {
+    executeForLiveChainMock.mockResolvedValue({
+      ...answer(REBOOT_BODY),
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: [{ key: 'retry-after', value: '900' }],
+    });
+
+    await adapterModule.liveChainAdapter.refreshWorkflow({
+      workspaceId: WS,
+      workflow: { ...workflow, steps: [{ ...rebootStep, captures: [] }] },
+      environmentId: null,
+    });
+
+    expect(putWorkflowRunCacheMock.mock.calls[0][0]).toMatchObject({ serverWaitUntil: 1_753_000_900_000 });
   });
 });

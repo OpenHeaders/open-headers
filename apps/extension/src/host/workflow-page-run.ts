@@ -122,6 +122,7 @@ function outcomeWire(outcome: ChainRunOutcome): LiveWorkflowRunOutcomeWire {
       stepAttempts: Object.fromEntries(outcome.stepAttempts),
       skippedStepIds: outcome.skippedStepIds,
       completedAt: outcome.completedAt,
+      ...(outcome.serverWaitUntil !== undefined ? { serverWaitUntil: outcome.serverWaitUntil } : {}),
     };
   }
   const { failedStepId, failedPhase, failedReason } = outcome;
@@ -132,6 +133,7 @@ function outcomeWire(outcome: ChainRunOutcome): LiveWorkflowRunOutcomeWire {
     failedPhase,
     failedReason,
     ...(failedStepStatus !== undefined ? { failedStepStatus } : {}),
+    ...(outcome.serverWaitUntil !== undefined ? { serverWaitUntil: outcome.serverWaitUntil } : {}),
   };
 }
 

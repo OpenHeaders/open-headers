@@ -53,6 +53,12 @@ export interface CacheSummary {
    * backoff curve rather than hot-looping.
    */
   definitionallyStale?: boolean;
+  /**
+   * Wall-clock ms a server asked this host to stay away until. A fire
+   * the math would answer sooner is answered at this time instead; it
+   * never makes a fire where there is none.
+   */
+  serverWaitUntil?: number;
 }
 
 // ── Constants ─────────────────────────────────────────────────────
@@ -190,8 +196,18 @@ export function isWithinDeferHatchWindow(
  * The value is never earlier than `nowMs + MIN_ALARM_DELAY_MS`;
  * `chrome.alarms.create` would clamp to that anyway, but the math is
  * clearer when the caller doesn't have to re-apply the floor.
+ *
+ * A server's wait ({@link CacheSummary.serverWaitUntil}) only ever moves
+ * a fire later.
  */
 export function computeNextFireAt(workflow: LiveWorkflow, cache: CacheSummary | null, nowMs: number): number | null {
+  const own = ownNextFireAt(workflow, cache, nowMs);
+  const asked = cache?.serverWaitUntil;
+  return own === null || asked === undefined ? own : Math.max(own, asked);
+}
+
+/** The fire the circuit and the refresh policy answer, before a server's wait. */
+function ownNextFireAt(workflow: LiveWorkflow, cache: CacheSummary | null, nowMs: number): number | null {
   // 1. Circuit-aware failure scheduling. Three tiers, in precedence:
   //
   //    a) OPEN — the circuit has a persisted `nextAttemptAt` (set by
