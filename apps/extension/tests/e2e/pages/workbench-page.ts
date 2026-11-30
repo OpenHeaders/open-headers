@@ -131,6 +131,13 @@ export class WorkbenchPage {
    * activating the view auto-expands its section.
    */
   async showRequestsView(): Promise<void> {
+    await this.showRequestsSection();
+    await this.page.locator('[data-item-id^="req-col-"]').first().waitFor({ state: 'visible', timeout: 10000 });
+  }
+
+  /** The API Requests tool window with its REQUESTS section expanded,
+   *  whatever the section holds — an empty workspace has no row to wait for. */
+  async showRequestsSection(): Promise<void> {
     // State-driven, never toggle-and-hope. The dock strip's tool-window
     // tabs carry `data-tool-window="<id>"` + `aria-selected` (open/closed)
     // and the REQUESTS section header carries `aria-expanded` — read the
@@ -150,7 +157,6 @@ export class WorkbenchPage {
     if ((await sectionHeader.getAttribute('aria-expanded')) !== 'true') {
       await sectionHeader.click();
     }
-    await this.page.locator('[data-item-id^="req-col-"]').first().waitFor({ state: 'visible', timeout: 10000 });
   }
 
   /** Activate the Workflows tool window and expand its WORKFLOWS
