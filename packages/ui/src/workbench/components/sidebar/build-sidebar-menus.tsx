@@ -8,7 +8,7 @@
  *   - buildRequestImportMenuItems → API Requests "Add request" menu
  */
 
-import { FolderOpenOutlined, ImportOutlined, PlusOutlined } from '@ant-design/icons';
+import { FolderAddOutlined, FolderOpenOutlined, ImportOutlined, PlusOutlined } from '@ant-design/icons';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { type RequestKind, buildRequestKindMenuItems } from '../../request-kind-menu';
 import { buildRuleTypeMenuItems } from '../../rule-type-menu';
@@ -37,13 +37,21 @@ interface BuildRequestImportMenuItemsOptions {
   /** Destination-less create per protocol. When wired, "New Request"
    *  expands into the four kinds instead of minting HTTP outright. */
   onCreateRequestOfKind?: (kind: RequestKind) => void;
+  /** Adds the sample request collection. */
+  onAddSampleCollection?: () => Promise<void>;
   /** Opens the import hub — curl/URL/HAR/Postman/workspace are
    *  auto-detected there, so the menu carries a single entry. */
   onImport?: (context?: { collectionId?: string }) => void;
 }
 
 export function buildRequestImportMenuItems(
-  { createNewRequestCollection, onCreateRequest, onCreateRequestOfKind, onImport }: BuildRequestImportMenuItemsOptions,
+  {
+    createNewRequestCollection,
+    onCreateRequest,
+    onCreateRequestOfKind,
+    onAddSampleCollection,
+    onImport,
+  }: BuildRequestImportMenuItemsOptions,
   t: Translate,
 ) {
   return [
@@ -68,6 +76,16 @@ export function buildRequestImportMenuItems(
                 label: t('workbench.sidebar.menu.newRequest'),
                 onClick: () => onCreateRequest?.(),
               },
+        ]
+      : []),
+    ...(onAddSampleCollection
+      ? [
+          {
+            key: 'sample-collection',
+            icon: <FolderAddOutlined />,
+            label: t('shared.sampleCollection.menu'),
+            onClick: () => void onAddSampleCollection(),
+          },
         ]
       : []),
     ...(onImport

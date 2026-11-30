@@ -394,6 +394,34 @@ export const sharedComponents = {
   'shared.ruleTemplates.authStaging.description':
     'Beantwortet die Passwortabfrage des Browsers auf einem Tab im Debug-Modus — erstelle STAGING_USER in der Umgebung und STAGING_PW im vault.',
 
+  // ── The sample request collection — API Requests' starting content.
+  //    Identifiers (baseUrl, accessToken) stay as written in every locale.
+  'shared.sampleCollection.name': 'Notizen-Beispiel',
+  'shared.sampleCollection.folder.http': 'Notizen über HTTP',
+  'shared.sampleCollection.folder.graphql': 'Notizen über GraphQL',
+  'shared.sampleCollection.signIn.name': 'Anmelden',
+  'shared.sampleCollection.signIn.description':
+    'Tauscht den API-Schlüssel aus dem vault gegen ein Token. Der Workflow „{workflow}“ sendet diese Anfrage und füllt die Live-Variable accessToken, die die anderen Anfragen senden. Setze zuerst baseUrl in der Sammlung auf deinen eigenen Server.',
+  'shared.sampleCollection.listNotes.name': 'Notizen auflisten',
+  'shared.sampleCollection.readNote.name': 'Eine Notiz lesen',
+  'shared.sampleCollection.createNote.name': 'Eine Notiz erstellen',
+  'shared.sampleCollection.viewerNotes.name': 'Der angemeldete Benutzer und seine Notizen',
+  'shared.sampleCollection.noteCreated.name': 'Eine Notiz wird erstellt',
+  'shared.sampleCollection.noteEvents.name': 'Notiz-Ereignisse',
+  'shared.sampleCollection.subscribe.name': 'Einem Tag folgen',
+  'shared.sampleCollection.joinRoom.name': 'Einem Raum beitreten',
+  'shared.sampleCollection.noteTopics.name': 'Notiz-Ereignisse nach Topic',
+  'shared.sampleCollection.noteUpdated.name': 'Eine Notiz wird geändert',
+  'shared.sampleCollection.workflow.name': 'Token aktuell halten',
+  'shared.sampleCollection.add': 'Beispielsammlung hinzufügen',
+  'shared.sampleCollection.menu': 'Beispielsammlung',
+  'shared.sampleCollection.added':
+    '„{name}“ mit ihrer Protobuf-Spezifikation hinzugefügt — setze baseUrl auf deinen eigenen Server, bevor du sendest.',
+  'shared.sampleCollection.addedWithWorkflow':
+    '„{name}“ mit ihrer Protobuf-Spezifikation, dem Workflow „{workflow}“ und der Live-Variable accessToken hinzugefügt — setze baseUrl auf deinen eigenen Server, bevor du sendest.',
+  'shared.sampleCollection.partial': '„{name}“ mit Lücken hinzugefügt — {created} erstellt, {failed} fehlgeschlagen.',
+  'shared.sampleCollection.failed': 'Die Beispielsammlung konnte nicht hinzugefügt werden.',
+
   // ── Dock-layout chrome (shared shell: workbench + devtools panel).
   //    Slot labels feed the Move-to submenu, drop-zone overlays, and
   //    the restore rows on both surfaces. ────────────────────────────

@@ -1,0 +1,320 @@
+/**
+ * The sample request collection — starting content for API Requests,
+ * added on one press.
+ *
+ * A plan of the kind the spec generation plans return, with no spec to
+ * read: a collection with one variable, two folders, a request of every
+ * kind, the workflow that signs in and the live variable it fills. The
+ * call site writes it through the ordinary create paths, so everything
+ * it makes is ordinary data.
+ *
+ * Every body and message is on one sample subject — notes, the subject
+ * of the spec starters and the rule templates. No request names a host:
+ * each reads the collection variable `baseUrl`, a host and a port, and
+ * writes its own scheme, because one address cannot be an HTTP URL, a
+ * WebSocket URL and a gRPC target at once. A value that is a secret is a
+ * reference, under the names the rule templates use.
+ *
+ * Names a user reads come through `t`; bodies, messages and identifiers
+ * are data and stay as written.
+ */
+
+import type {
+  CallWorkflowStep,
+  GraphqlRequestSeed,
+  GrpcMethodRef,
+  GrpcRequestSeed,
+  MqttRequestSeed,
+  RefreshPolicy,
+  RequestSeed,
+  Variable,
+  WebSocketRequestSeed,
+} from '@openheaders/core/types';
+import { generateUid } from '@openheaders/core/utils';
+import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import type { SpecCreateKind } from './components/specs/spec-scaffold';
+
+/** The one value a user changes: the host and port every request dials. */
+export const SAMPLE_BASE_URL_VARIABLE = 'baseUrl';
+/** The live variable the workflow fills — the name the rule template
+ *  "Bearer token kept fresh by a workflow" reads. */
+export const SAMPLE_LIVE_VARIABLE = 'accessToken';
+
+export type SampleRequest =
+  | { kind: 'http'; key: string; seed: RequestSeed }
+  | { kind: 'graphql'; key: string; seed: GraphqlRequestSeed }
+  /** `specLink` is bound at the landing, to the spec the press creates. */
+  | { kind: 'grpc'; key: string; seed: Omit<GrpcRequestSeed, 'specLink'> & { method: GrpcMethodRef } }
+  | { kind: 'websocket'; key: string; seed: WebSocketRequestSeed }
+  | { kind: 'mqtt'; key: string; seed: MqttRequestSeed };
+
+export interface SampleFolder {
+  kind: 'folder';
+  key: string;
+  name: string;
+  requests: SampleRequest[];
+}
+
+export type SampleNode = SampleFolder | SampleRequest;
+
+export interface SampleCollectionPlan {
+  name: string;
+  variables: Variable[];
+  /** The starter the gRPC request reads its method from. */
+  specKind: SpecCreateKind;
+  /** The collection's children, in the order they land. */
+  nodes: SampleNode[];
+  workflow: {
+    name: string;
+    /** `key` of the request the step sends. */
+    requestKey: string;
+    step: Omit<CallWorkflowStep, 'requestUid'>;
+    refresh: RefreshPolicy;
+  };
+  liveVariable: { name: string; stepId: string; captureName: string };
+}
+
+const HOST = `{{collection.${SAMPLE_BASE_URL_VARIABLE}}}`;
+const HTTP_BASE = `http://${HOST}`;
+const WS_BASE = `ws://${HOST}`;
+const BEARER = { type: 'bearer' as const, token: `{{live.${SAMPLE_LIVE_VARIABLE}}}` };
+
+const SIGN_IN_KEY = 'sign-in';
+const SIGN_IN_STEP_ID = 'signIn';
+const EXPIRES_IN_CAPTURE = 'expiresIn';
+
+const json = (value: unknown): string => JSON.stringify(value, null, 2);
+
+const NOTE_INPUT = { title: 'Release checklist', body: 'Tag the build, then publish.', tags: ['release'] };
+const NOTE_UPDATED_EVENT = {
+  change: 'updated',
+  note: { id: 'note_1', title: 'Release checklist', tags: ['release'] },
+  sequence: 2,
+};
+const SUBSCRIBE_MESSAGE = json({ tags: ['release'], format: 'full' });
+const NOTE_TOPIC = 'notes/note_1/events';
+
+const VIEWER_NOTES_QUERY = `query ViewerNotes($first: Int = 10) {
+  viewer {
+    id
+    name
+    notes(first: $first) {
+      id
+      title
+      tags
+      createdAt
+    }
+  }
+}
+`;
+
+const NOTE_CREATED_SUBSCRIPTION = `subscription NoteCreated {
+  noteCreated {
+    id
+    title
+    tags
+    author {
+      name
+    }
+  }
+}
+`;
+
+/** The sample collection as a plan — nothing is written here. */
+export function buildSampleCollectionPlan(t: Translate): SampleCollectionPlan {
+  return {
+    name: t('shared.sampleCollection.name'),
+    variables: [{ uid: generateUid(), name: SAMPLE_BASE_URL_VARIABLE, value: 'localhost:3000', type: 'default' }],
+    specKind: 'grpc',
+    nodes: [
+      {
+        kind: 'http',
+        key: SIGN_IN_KEY,
+        seed: {
+          name: t('shared.sampleCollection.signIn.name'),
+          description: t('shared.sampleCollection.signIn.description', {
+            workflow: t('shared.sampleCollection.workflow.name'),
+          }),
+          method: 'POST',
+          url: `${HTTP_BASE}/auth/token`,
+          headers: [],
+          params: [],
+          auth: { type: 'none' },
+          body: { type: 'json', content: json({ apiKey: '{{vault.API_KEY}}' }) },
+        },
+      },
+      {
+        kind: 'folder',
+        key: 'http',
+        name: t('shared.sampleCollection.folder.http'),
+        requests: [
+          {
+            kind: 'http',
+            key: 'list-notes',
+            seed: {
+              name: t('shared.sampleCollection.listNotes.name'),
+              method: 'GET',
+              url: `${HTTP_BASE}/notes`,
+              headers: [],
+              params: [
+                { uid: generateUid(), key: 'tag', value: 'release', hasEquals: true },
+                { uid: generateUid(), key: 'limit', value: '20', hasEquals: true },
+              ],
+              auth: BEARER,
+              body: { type: 'none' },
+            },
+          },
+          {
+            kind: 'http',
+            key: 'read-note',
+            seed: {
+              name: t('shared.sampleCollection.readNote.name'),
+              method: 'GET',
+              url: `${HTTP_BASE}/notes/:noteId`,
+              headers: [],
+              params: [],
+              pathParams: [{ uid: generateUid(), key: 'noteId', value: 'note_1' }],
+              auth: BEARER,
+              body: { type: 'none' },
+            },
+          },
+          {
+            kind: 'http',
+            key: 'create-note',
+            seed: {
+              name: t('shared.sampleCollection.createNote.name'),
+              method: 'POST',
+              url: `${HTTP_BASE}/notes`,
+              headers: [{ uid: generateUid(), key: 'Idempotency-Key', value: '{{dynamic.uuid}}' }],
+              params: [],
+              auth: BEARER,
+              body: { type: 'json', content: json(NOTE_INPUT) },
+            },
+          },
+        ],
+      },
+      {
+        kind: 'folder',
+        key: 'graphql',
+        name: t('shared.sampleCollection.folder.graphql'),
+        requests: [
+          {
+            kind: 'graphql',
+            key: 'viewer-notes',
+            seed: {
+              name: t('shared.sampleCollection.viewerNotes.name'),
+              url: `${HTTP_BASE}/graphql`,
+              query: VIEWER_NOTES_QUERY,
+              variables: json({ first: 5 }),
+              headers: [],
+              auth: BEARER,
+            },
+          },
+          {
+            kind: 'graphql',
+            key: 'note-created',
+            seed: {
+              name: t('shared.sampleCollection.noteCreated.name'),
+              url: `${HTTP_BASE}/graphql`,
+              query: NOTE_CREATED_SUBSCRIPTION,
+              headers: [],
+              auth: BEARER,
+            },
+          },
+        ],
+      },
+      {
+        kind: 'grpc',
+        key: 'get-note',
+        seed: {
+          // Named after its rpc, as a request generated from a spec is.
+          name: 'GetNote',
+          url: HOST,
+          tls: false,
+          method: { service: 'sample.notes.v1.NotesService', rpc: 'GetNote' },
+          message: json({ id: 'note_1' }),
+          metadata: [],
+          auth: BEARER,
+        },
+      },
+      {
+        kind: 'websocket',
+        key: 'note-events',
+        seed: {
+          name: t('shared.sampleCollection.noteEvents.name'),
+          url: `${WS_BASE}/notes/events`,
+          flavor: 'raw',
+          subprotocols: [],
+          headers: [],
+          params: [],
+          message: SUBSCRIBE_MESSAGE,
+          messageFormat: 'json',
+          savedMessages: [
+            {
+              uid: generateUid(),
+              name: t('shared.sampleCollection.subscribe.name'),
+              message: SUBSCRIBE_MESSAGE,
+              messageFormat: 'json',
+            },
+          ],
+        },
+      },
+      {
+        kind: 'websocket',
+        key: 'join-room',
+        seed: {
+          name: t('shared.sampleCollection.joinRoom.name'),
+          url: WS_BASE,
+          flavor: 'socketio',
+          subprotocols: [],
+          headers: [],
+          params: [],
+          eventName: 'join',
+          message: json(['notes:release']),
+        },
+      },
+      {
+        kind: 'mqtt',
+        key: 'note-topics',
+        seed: {
+          name: t('shared.sampleCollection.noteTopics.name'),
+          // Over WebSocket, so it shares the one host and runs in a browser.
+          url: `${WS_BASE}/mqtt`,
+          topic: NOTE_TOPIC,
+          payload: json(NOTE_UPDATED_EVENT),
+          payloadFormat: 'json',
+          topics: [{ uid: generateUid(), topicFilter: 'notes/+/events' }],
+          savedMessages: [
+            {
+              uid: generateUid(),
+              name: t('shared.sampleCollection.noteUpdated.name'),
+              topic: NOTE_TOPIC,
+              payload: json(NOTE_UPDATED_EVENT),
+              format: 'json',
+            },
+          ],
+          userProperties: [],
+        },
+      },
+    ],
+    workflow: {
+      name: t('shared.sampleCollection.workflow.name'),
+      requestKey: SIGN_IN_KEY,
+      step: {
+        uid: generateUid(),
+        id: SIGN_IN_STEP_ID,
+        captures: [
+          { uid: generateUid(), name: SAMPLE_LIVE_VARIABLE, extractor: { kind: 'json-path', path: '$.accessToken' } },
+          { uid: generateUid(), name: EXPIRES_IN_CAPTURE, extractor: { kind: 'json-path', path: '$.expiresIn' } },
+        ],
+      },
+      refresh: { kind: 'manual' },
+    },
+    liveVariable: { name: SAMPLE_LIVE_VARIABLE, stepId: SIGN_IN_STEP_ID, captureName: SAMPLE_LIVE_VARIABLE },
+  };
+}
+
+/** Every request of a plan, in landing order — folders flattened. */
+export function sampleRequests(plan: SampleCollectionPlan): SampleRequest[] {
+  return plan.nodes.flatMap((node) => (node.kind === 'folder' ? node.requests : [node]));
+}

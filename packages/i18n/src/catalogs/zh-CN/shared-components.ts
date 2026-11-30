@@ -363,6 +363,33 @@ export const sharedComponents = {
   'shared.ruleTemplates.authStaging.description':
     '在处于调试模式的标签页上应答浏览器的密码提示——在环境中创建 STAGING_USER，在 vault 中创建 STAGING_PW。',
 
+  // ── The sample request collection — API Requests' starting content.
+  //    Identifiers (baseUrl, accessToken) stay as written in every locale.
+  'shared.sampleCollection.name': '笔记示例',
+  'shared.sampleCollection.folder.http': '通过 HTTP 的笔记',
+  'shared.sampleCollection.folder.graphql': '通过 GraphQL 的笔记',
+  'shared.sampleCollection.signIn.name': '登录',
+  'shared.sampleCollection.signIn.description':
+    '用 vault 中的 API 密钥换取 token。工作流“{workflow}”发送此请求并填入 Live 变量 accessToken，其他请求会发送它。请先把集合中的 baseUrl 设为你自己的服务器。',
+  'shared.sampleCollection.listNotes.name': '列出笔记',
+  'shared.sampleCollection.readNote.name': '读取一条笔记',
+  'shared.sampleCollection.createNote.name': '创建一条笔记',
+  'shared.sampleCollection.viewerNotes.name': '已登录用户及其笔记',
+  'shared.sampleCollection.noteCreated.name': '有笔记被创建',
+  'shared.sampleCollection.noteEvents.name': '笔记事件',
+  'shared.sampleCollection.subscribe.name': '关注一个标签',
+  'shared.sampleCollection.joinRoom.name': '加入房间',
+  'shared.sampleCollection.noteTopics.name': '按主题的笔记事件',
+  'shared.sampleCollection.noteUpdated.name': '有笔记被更新',
+  'shared.sampleCollection.workflow.name': '保持 token 最新',
+  'shared.sampleCollection.add': '添加示例集合',
+  'shared.sampleCollection.menu': '示例集合',
+  'shared.sampleCollection.added': '已添加“{name}”及其 Protobuf 规范——发送前请把 baseUrl 设为你自己的服务器。',
+  'shared.sampleCollection.addedWithWorkflow':
+    '已添加“{name}”及其 Protobuf 规范、工作流“{workflow}”和 Live 变量 accessToken——发送前请把 baseUrl 设为你自己的服务器。',
+  'shared.sampleCollection.partial': '已添加“{name}”，但有缺口——{created} 个已创建，{failed} 个失败。',
+  'shared.sampleCollection.failed': '无法添加示例集合。',
+
   // ── Dock-layout chrome (shared shell: workbench + devtools panel).
   //    Slot labels feed the Move-to submenu, drop-zone overlays, and
   //    the restore rows on both surfaces. ────────────────────────────

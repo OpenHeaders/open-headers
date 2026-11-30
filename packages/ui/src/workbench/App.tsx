@@ -104,6 +104,7 @@ import { ImportTextProvider } from './hooks/ImportTextContext';
 import { OpenServerAdminProvider } from './hooks/OpenServerAdminContext';
 import { OpenSettingsProvider } from './hooks/OpenSettingsContext';
 import { OpenVaultProvider } from './hooks/OpenVaultContext';
+import { useAddSampleCollection } from './hooks/useAddSampleCollection';
 import { useCommandPaletteData } from './hooks/useCommandPaletteData';
 import { useEditingScopeWorkspaceId } from './hooks/useEditingScopeWorkspaceId';
 import { useOpenBeside } from './hooks/use-open-beside';
@@ -1575,6 +1576,12 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     ],
   );
 
+  const handleAddSampleCollection = useAddSampleCollection({
+    workspaceId: editingScopeWorkspaceId,
+    surfaceId: 'workbench',
+    openRequestEditTab,
+  });
+
   const renderEmpty = useCallback(
     () =>
       zeroWorkspaces ? (
@@ -1589,6 +1596,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
         }
         onBrowseTemplates={handleBrowseTemplates}
         onCreateRequest={handleCreateRequestOfKind}
+        onAddSampleCollection={() => void handleAddSampleCollection()}
         onCreateWorkflow={() => openCreateLiveWorkflow()}
         onCreateVariable={handleCreateVariable}
         onImport={() => importExportRef.current?.openImportSource()}
@@ -1601,6 +1609,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openCreateTab,
       handleBrowseTemplates,
       handleCreateRequestOfKind,
+      handleAddSampleCollection,
       openCreateLiveWorkflow,
       handleCreateVariable,
       showMigrationOffer,
@@ -1704,6 +1713,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openRequestEditTab={openRequestEditTab}
           openCreateRequestTab={openCreateRequestTab}
           onCreateRequestOfKind={handleCreateRequestOfKind}
+          onAddSampleCollection={handleAddSampleCollection}
           openGrpcRequestEditTab={openGrpcRequestEditTab}
           openCreateGrpcRequestTab={openCreateGrpcRequestTab}
           openWebSocketRequestEditTab={openWebSocketRequestEditTab}

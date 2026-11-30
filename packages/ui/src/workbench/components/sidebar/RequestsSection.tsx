@@ -24,6 +24,7 @@ interface RequestsSectionProps {
   requestNodes: TreeNode[];
   requestDndConfig: TreeDndConfig;
   createNewRequestCollection: () => Promise<void>;
+  onAddSampleCollection?: () => Promise<void>;
   renderTreeDndNodes: SidebarNodeRenderers['renderTreeDndNodes'];
 }
 
@@ -34,6 +35,7 @@ const RequestsSection: React.FC<RequestsSectionProps> = ({
   requestNodes,
   requestDndConfig,
   createNewRequestCollection,
+  onAddSampleCollection,
   renderTreeDndNodes,
 }) => {
   const { token } = theme.useToken();
@@ -56,7 +58,16 @@ const RequestsSection: React.FC<RequestsSectionProps> = ({
       />
       {sectionsExpanded['api-requests'] && (
         <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderTreeDndNodes(requestNodes, requestDndConfig, () => void createNewRequestCollection())}
+          {renderTreeDndNodes(
+            requestNodes,
+            requestDndConfig,
+            () => void createNewRequestCollection(),
+            onAddSampleCollection && {
+              label: t('shared.sampleCollection.add'),
+              onClick: () => void onAddSampleCollection(),
+              testId: 'sidebar-add-sample-collection',
+            },
+          )}
         </div>
       )}
     </>

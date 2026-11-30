@@ -387,6 +387,34 @@ export const sharedComponents = {
   'shared.ruleTemplates.authStaging.description':
     "Answers the browser's password prompt on a tab in Debug mode — create STAGING_USER in the environment and STAGING_PW in the vault.",
 
+  // ── The sample request collection — API Requests' starting content.
+  //    Identifiers (baseUrl, accessToken) stay as written in every locale.
+  'shared.sampleCollection.name': 'Notes sample',
+  'shared.sampleCollection.folder.http': 'Notes over HTTP',
+  'shared.sampleCollection.folder.graphql': 'Notes over GraphQL',
+  'shared.sampleCollection.signIn.name': 'Sign in',
+  'shared.sampleCollection.signIn.description':
+    'Trades the API key in the vault for a token. The workflow "{workflow}" sends this request and fills the live variable accessToken, which the other requests send. Set baseUrl on the collection to your own server first.',
+  'shared.sampleCollection.listNotes.name': 'List notes',
+  'shared.sampleCollection.readNote.name': 'Read a note',
+  'shared.sampleCollection.createNote.name': 'Create a note',
+  'shared.sampleCollection.viewerNotes.name': 'The signed-in user and their notes',
+  'shared.sampleCollection.noteCreated.name': 'A note is created',
+  'shared.sampleCollection.noteEvents.name': 'Note events',
+  'shared.sampleCollection.subscribe.name': 'Follow a tag',
+  'shared.sampleCollection.joinRoom.name': 'Join a room',
+  'shared.sampleCollection.noteTopics.name': 'Note events by topic',
+  'shared.sampleCollection.noteUpdated.name': 'A note is updated',
+  'shared.sampleCollection.workflow.name': 'Keep the token fresh',
+  'shared.sampleCollection.add': 'Add the sample collection',
+  'shared.sampleCollection.menu': 'Sample Collection',
+  'shared.sampleCollection.added':
+    'Added "{name}" with its Protobuf spec — set baseUrl to your own server before you send.',
+  'shared.sampleCollection.addedWithWorkflow':
+    'Added "{name}" with its Protobuf spec, the workflow "{workflow}" and the live variable accessToken — set baseUrl to your own server before you send.',
+  'shared.sampleCollection.partial': 'Added "{name}" with gaps — {created} created, {failed} failed.',
+  'shared.sampleCollection.failed': 'Could not add the sample collection.',
+
   // ── Dock-layout chrome (shared shell: workbench + devtools panel).
   //    Slot labels feed the Move-to submenu, drop-zone overlays, and
   //    the restore rows on both surfaces. ────────────────────────────

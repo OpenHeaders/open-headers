@@ -48,11 +48,23 @@ interface UseSidebarNodeRenderersParams {
   clearSelection: () => void;
 }
 
+/** A second link under an empty section's Create — the section's own starting content. */
+export interface EmptySectionAction {
+  label: string;
+  onClick: () => void;
+  testId: string;
+}
+
 export interface SidebarNodeRenderers {
   renderTreeNodeRow: (node: TreeNode) => React.ReactElement;
-  renderEmptyState: (emptyCreate?: () => void) => React.ReactNode;
+  renderEmptyState: (emptyCreate?: () => void, emptyExtra?: EmptySectionAction) => React.ReactNode;
   renderNodes: (nodes: TreeNode[], emptyCreate?: () => void) => React.ReactNode;
-  renderTreeDndNodes: (nodes: TreeNode[], config: TreeDndConfig, emptyCreate?: () => void) => React.ReactNode;
+  renderTreeDndNodes: (
+    nodes: TreeNode[],
+    config: TreeDndConfig,
+    emptyCreate?: () => void,
+    emptyExtra?: EmptySectionAction,
+  ) => React.ReactNode;
 }
 
 export function useSidebarNodeRenderers({
@@ -93,7 +105,7 @@ export function useSidebarNodeRenderers({
     />
   );
 
-  const renderEmptyState = (emptyCreate?: () => void) =>
+  const renderEmptyState = (emptyCreate?: () => void, emptyExtra?: EmptySectionAction) =>
     filterActive ? null : (
       <div className="rules-sidebar-empty-state">
         <span style={{ color: token.colorTextSecondary, fontSize: 12, fontWeight: 600 }}>
@@ -109,6 +121,17 @@ export function useSidebarNodeRenderers({
             <PlusOutlined style={{ fontSize: 10 }} /> {t('workbench.sidebar.emptySectionCreate')}
           </button>
         )}
+        {emptyExtra && (
+          <button
+            type="button"
+            className="rules-sidebar-create-btn"
+            style={{ color: token.colorText }}
+            onClick={emptyExtra.onClick}
+            data-testid={emptyExtra.testId}
+          >
+            <PlusOutlined style={{ fontSize: 10 }} /> {emptyExtra.label}
+          </button>
+        )}
       </div>
     );
 
@@ -120,8 +143,13 @@ export function useSidebarNodeRenderers({
   /** Variant of `renderNodes` that wraps the tree's rows in dnd-kit so
    *  drag gestures emit one move mutation. The per-tree config supplies
    *  the id prefixes, the live order reads and the mutator binding. */
-  const renderTreeDndNodes = (nodes: TreeNode[], config: TreeDndConfig, emptyCreate?: () => void) => {
-    if (nodes.length === 0) return renderEmptyState(emptyCreate);
+  const renderTreeDndNodes = (
+    nodes: TreeNode[],
+    config: TreeDndConfig,
+    emptyCreate?: () => void,
+    emptyExtra?: EmptySectionAction,
+  ) => {
+    if (nodes.length === 0) return renderEmptyState(emptyCreate, emptyExtra);
     return (
       <TreeDnd
         nodes={nodes}

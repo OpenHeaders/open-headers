@@ -102,6 +102,8 @@ interface WorkbenchToolWindowProps {
   /** Destination-less request create — the API Requests header `+`
    *  offers every protocol and resolves the collection itself. */
   onCreateRequestOfKind: (kind: RequestKind) => void;
+  /** Adds the sample request collection — the API Requests section's own press. */
+  onAddSampleCollection: () => Promise<void>;
   openGrpcRequestEditTab: UseTabOpenersApi['openGrpcRequestEditTab'];
   openCreateGrpcRequestTab: UseTabOpenersApi['openCreateGrpcRequestTab'];
   openWebSocketRequestEditTab: UseTabOpenersApi['openWebSocketRequestEditTab'];
@@ -177,6 +179,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   openRequestEditTab,
   openCreateRequestTab,
   onCreateRequestOfKind,
+  onAddSampleCollection,
   openGrpcRequestEditTab,
   openCreateGrpcRequestTab,
   openWebSocketRequestEditTab,
@@ -295,6 +298,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
           onSelectRequest={openRequestEditTab}
           onCreateRequest={openCreateRequestTab}
           onCreateRequestOfKind={onCreateRequestOfKind}
+          onAddSampleCollection={onAddSampleCollection}
           onSelectGrpcRequest={openGrpcRequestEditTab}
           onCreateGrpcRequest={openCreateGrpcRequestTab}
           onSelectWebSocketRequest={openWebSocketRequestEditTab}

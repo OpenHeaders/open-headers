@@ -8,7 +8,14 @@
  * those surfaces.
  */
 
-import { ImportOutlined, RightOutlined, SisternodeOutlined, SwapOutlined, ToolOutlined } from '@ant-design/icons';
+import {
+  FolderAddOutlined,
+  ImportOutlined,
+  RightOutlined,
+  SisternodeOutlined,
+  SwapOutlined,
+  ToolOutlined,
+} from '@ant-design/icons';
 import { hostAssets } from '@openheaders/core/assets';
 import { ApiRequestsIcon, RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
 import { usePopoverViewportFit } from '@openheaders/ui/shared/popover';
@@ -36,6 +43,8 @@ interface EmptyStateProps {
   /** Create an API request of the picked protocol — the row expands
    *  into the four kinds, same as the rules and variables rows. */
   onCreateRequest: (kind: RequestKind) => void;
+  /** Adds the sample request collection — the footer row of the request menu. */
+  onAddSampleCollection: () => void;
   onCreateWorkflow: () => void;
   onCreateVariable: (scope: VariableCreateScope) => void;
   /** Opens the import hub — formats are auto-detected there. */
@@ -126,11 +135,15 @@ const ActionRow = forwardRef<HTMLButtonElement, ActionRowProps>(
 );
 ActionRow.displayName = 'ActionRow';
 
-/** Sticky footer row for the Create-rule menu — styled like a dropdown
- *  item but rendered outside the scroller so it never scrolls away. */
-const BrowseTemplatesRow: React.FC<{ onClick: () => void }> = ({ onClick }) => {
+/** Sticky footer row of a create menu — styled like a dropdown item but
+ *  rendered outside the scroller so it never scrolls away. */
+const MenuFooterRow: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void; testId?: string }> = ({
+  icon,
+  label,
+  onClick,
+  testId,
+}) => {
   const { token } = theme.useToken();
-  const t = useT();
   const [hover, setHover] = useState(false);
   return (
     <button
@@ -138,6 +151,7 @@ const BrowseTemplatesRow: React.FC<{ onClick: () => void }> = ({ onClick }) => {
       onClick={onClick}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
+      data-testid={testId}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -153,8 +167,8 @@ const BrowseTemplatesRow: React.FC<{ onClick: () => void }> = ({ onClick }) => {
         fontSize: token.fontSize,
       }}
     >
-      {templatesBadge()}
-      <span>{t('workbench.shell.empty.browseTemplates')}</span>
+      {icon}
+      <span>{label}</span>
     </button>
   );
 };
@@ -194,6 +208,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   onCreateRuleFromTemplate,
   onBrowseTemplates,
   onCreateRequest,
+  onAddSampleCollection,
   onCreateWorkflow,
   onCreateVariable,
   onImport,
@@ -210,6 +225,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   // Controlled so the sticky "Browse all templates…" footer — which is
   // not an antd menu item — can close the dropdown when clicked.
   const [ruleMenuOpen, setRuleMenuOpen] = useState(false);
+  const [requestMenuOpen, setRequestMenuOpen] = useState(false);
   return (
     <div className="oh-empty-state">
       <img src={hostAssets.resolveUrl('images/logo-pixel.svg')} alt="" aria-hidden="true" className="oh-empty-logo" />
@@ -229,7 +245,9 @@ const EmptyState: React.FC<EmptyStateProps> = ({
               menu={menu}
               maxHeight={ruleMenuFit.maxHeight}
               footer={
-                <BrowseTemplatesRow
+                <MenuFooterRow
+                  icon={templatesBadge()}
+                  label={t('workbench.shell.empty.browseTemplates')}
                   onClick={() => {
                     setRuleMenuOpen(false);
                     onBrowseTemplates();
@@ -257,10 +275,30 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         </Dropdown>
         <Dropdown
           menu={{ items: buildRequestKindMenuItems(onCreateRequest, t) }}
-          popupRender={(menu) => <CappedMenuPopup menu={menu} maxHeight={requestMenuFit.maxHeight} />}
+          popupRender={(menu) => (
+            <CappedMenuPopup
+              menu={menu}
+              maxHeight={requestMenuFit.maxHeight}
+              footer={
+                <MenuFooterRow
+                  icon={<FolderAddOutlined />}
+                  label={t('shared.sampleCollection.add')}
+                  testId="empty-add-sample-collection"
+                  onClick={() => {
+                    setRequestMenuOpen(false);
+                    onAddSampleCollection();
+                  }}
+                />
+              }
+            />
+          )}
           trigger={['click']}
           autoAdjustOverflow={false}
-          onOpenChange={requestMenuFit.onOpenChange}
+          open={requestMenuOpen}
+          onOpenChange={(open) => {
+            setRequestMenuOpen(open);
+            requestMenuFit.onOpenChange(open);
+          }}
         >
           <ActionRow
             ref={requestMenuFit.triggerRef}

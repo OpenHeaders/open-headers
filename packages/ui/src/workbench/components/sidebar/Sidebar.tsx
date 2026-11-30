@@ -153,6 +153,8 @@ interface SidebarProps {
    *  four protocols and resolves the destination collection itself,
    *  unlike the container-scoped `onCreate*` handlers above. */
   onCreateRequestOfKind?: (kind: RequestKind) => void;
+  /** Adds the sample request collection (the section's `+` menu and its empty state). */
+  onAddSampleCollection?: () => Promise<void>;
   /** Open a gRPC request's edit tab (sibling entity in the request tree). */
   onSelectGrpcRequest?: (uid: string, name: string, autoRename?: boolean) => void;
   /** Context-create a gRPC request from a container's "+" menu. */
@@ -239,6 +241,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSelectRequest,
   onCreateRequest,
   onCreateRequestOfKind,
+  onAddSampleCollection,
   onSelectGrpcRequest,
   onCreateGrpcRequest,
   onSelectWebSocketRequest,
@@ -1038,6 +1041,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       createNewRequestCollection,
       onCreateRequest,
       onCreateRequestOfKind,
+      onAddSampleCollection,
       onImport,
     },
     t,
@@ -1125,6 +1129,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               requestNodes={requestNodes}
               requestDndConfig={requestDndConfig}
               createNewRequestCollection={createNewRequestCollection}
+              onAddSampleCollection={onAddSampleCollection}
               renderTreeDndNodes={renderTreeDndNodes}
             />
             <SpecsSection

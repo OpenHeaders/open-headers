@@ -372,6 +372,34 @@ export const sharedComponents = {
   'shared.ruleTemplates.authStaging.description':
     '디버그 모드의 탭에서 브라우저의 비밀번호 요청에 응답합니다. 환경에 STAGING_USER 변수를, vault 저장소에 STAGING_PW 시크릿을 만드세요.',
 
+  // ── The sample request collection — API Requests' starting content.
+  //    Identifiers (baseUrl, accessToken) stay as written in every locale.
+  'shared.sampleCollection.name': '노트 샘플',
+  'shared.sampleCollection.folder.http': 'HTTP 노트',
+  'shared.sampleCollection.folder.graphql': 'GraphQL 노트',
+  'shared.sampleCollection.signIn.name': '로그인',
+  'shared.sampleCollection.signIn.description':
+    'vault 시크릿의 API 키를 토큰으로 바꿉니다. 워크플로 "{workflow}"가 이 요청을 보내 라이브 변수 accessToken 값을 채우고, 다른 요청들이 그 값을 보냅니다. 먼저 컬렉션의 baseUrl 값을 내 서버로 설정하세요.',
+  'shared.sampleCollection.listNotes.name': '노트 목록 보기',
+  'shared.sampleCollection.readNote.name': '노트 읽기',
+  'shared.sampleCollection.createNote.name': '노트 만들기',
+  'shared.sampleCollection.viewerNotes.name': '로그인한 사용자와 그 노트',
+  'shared.sampleCollection.noteCreated.name': '노트가 만들어짐',
+  'shared.sampleCollection.noteEvents.name': '노트 이벤트',
+  'shared.sampleCollection.subscribe.name': '태그 팔로우',
+  'shared.sampleCollection.joinRoom.name': '방 참가',
+  'shared.sampleCollection.noteTopics.name': '토픽별 노트 이벤트',
+  'shared.sampleCollection.noteUpdated.name': '노트가 수정됨',
+  'shared.sampleCollection.workflow.name': '토큰을 최신으로 유지',
+  'shared.sampleCollection.add': '샘플 컬렉션 추가',
+  'shared.sampleCollection.menu': '샘플 컬렉션',
+  'shared.sampleCollection.added':
+    '"{name}" 컬렉션과 Protobuf 사양을 추가했습니다. 보내기 전에 baseUrl 값을 내 서버로 설정하세요.',
+  'shared.sampleCollection.addedWithWorkflow':
+    '"{name}" 컬렉션과 Protobuf 사양, 워크플로 "{workflow}", 라이브 변수 accessToken 항목을 추가했습니다. 보내기 전에 baseUrl 값을 내 서버로 설정하세요.',
+  'shared.sampleCollection.partial': '"{name}" 컬렉션이 일부만 추가되었습니다. {created}개 생성, {failed}개 실패.',
+  'shared.sampleCollection.failed': '샘플 컬렉션을 추가하지 못했습니다.',
+
   // ── Dock-layout chrome ─────────────────────────────────────────────
   'shared.dock.slot.leftTop': '왼쪽 위',
   'shared.dock.slot.leftBottom': '왼쪽 아래',

@@ -401,6 +401,34 @@ export const sharedComponents = {
   'shared.ruleTemplates.authStaging.description':
     'Отвечает на запрос пароля в браузере на вкладке в режиме отладки — создайте STAGING_USER в окружении и STAGING_PW в vault.',
 
+  // ── The sample request collection — API Requests' starting content.
+  //    Identifiers (baseUrl, accessToken) stay as written in every locale.
+  'shared.sampleCollection.name': 'Пример с заметками',
+  'shared.sampleCollection.folder.http': 'Заметки по HTTP',
+  'shared.sampleCollection.folder.graphql': 'Заметки по GraphQL',
+  'shared.sampleCollection.signIn.name': 'Вход',
+  'shared.sampleCollection.signIn.description':
+    'Обменивает API-ключ из vault на токен. Рабочий процесс «{workflow}» отправляет этот запрос и заполняет переменную Live accessToken, которую отправляют остальные запросы. Сначала укажите в baseUrl коллекции свой сервер.',
+  'shared.sampleCollection.listNotes.name': 'Список заметок',
+  'shared.sampleCollection.readNote.name': 'Прочитать заметку',
+  'shared.sampleCollection.createNote.name': 'Создать заметку',
+  'shared.sampleCollection.viewerNotes.name': 'Вошедший пользователь и его заметки',
+  'shared.sampleCollection.noteCreated.name': 'Заметка создана',
+  'shared.sampleCollection.noteEvents.name': 'События заметок',
+  'shared.sampleCollection.subscribe.name': 'Следить за тегом',
+  'shared.sampleCollection.joinRoom.name': 'Войти в комнату',
+  'shared.sampleCollection.noteTopics.name': 'События заметок по темам',
+  'shared.sampleCollection.noteUpdated.name': 'Заметка изменена',
+  'shared.sampleCollection.workflow.name': 'Поддерживать токен актуальным',
+  'shared.sampleCollection.add': 'Добавить пример коллекции',
+  'shared.sampleCollection.menu': 'Пример коллекции',
+  'shared.sampleCollection.added':
+    'Добавлено «{name}» со спецификацией Protobuf — укажите в baseUrl свой сервер перед отправкой.',
+  'shared.sampleCollection.addedWithWorkflow':
+    'Добавлено «{name}» со спецификацией Protobuf, рабочим процессом «{workflow}» и переменной Live accessToken — укажите в baseUrl свой сервер перед отправкой.',
+  'shared.sampleCollection.partial': '«{name}» добавлено с пропусками — создано: {created}, с ошибкой: {failed}.',
+  'shared.sampleCollection.failed': 'Не удалось добавить пример коллекции.',
+
   // ── Dock-layout chrome (shared shell: workbench + devtools panel).
   //    Slot labels feed the Move-to submenu, drop-zone overlays, and
   //    the restore rows on both surfaces. ────────────────────────────

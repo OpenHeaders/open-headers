@@ -375,6 +375,34 @@ export const sharedComponents = {
   'shared.ruleTemplates.authStaging.description':
     'デバッグモードのタブで、ブラウザーのパスワード入力に応答します。環境に STAGING_USER を、vault に STAGING_PW を作成してください。',
 
+  // ── The sample request collection — API Requests' starting content.
+  //    Identifiers (baseUrl, accessToken) stay as written in every locale.
+  'shared.sampleCollection.name': 'ノートのサンプル',
+  'shared.sampleCollection.folder.http': 'HTTP でノート',
+  'shared.sampleCollection.folder.graphql': 'GraphQL でノート',
+  'shared.sampleCollection.signIn.name': 'サインイン',
+  'shared.sampleCollection.signIn.description':
+    'vault の API キーをトークンと交換します。ワークフロー「{workflow}」がこのリクエストを送信してライブ変数 accessToken に値を入れ、ほかのリクエストがそれを送信します。まずコレクションの baseUrl を自分のサーバーに設定してください。',
+  'shared.sampleCollection.listNotes.name': 'ノートを一覧する',
+  'shared.sampleCollection.readNote.name': 'ノートを読む',
+  'shared.sampleCollection.createNote.name': 'ノートを作成する',
+  'shared.sampleCollection.viewerNotes.name': 'サインイン中のユーザーとそのノート',
+  'shared.sampleCollection.noteCreated.name': 'ノートが作成された',
+  'shared.sampleCollection.noteEvents.name': 'ノートのイベント',
+  'shared.sampleCollection.subscribe.name': 'タグをフォローする',
+  'shared.sampleCollection.joinRoom.name': 'ルームに参加する',
+  'shared.sampleCollection.noteTopics.name': 'トピック別のノートのイベント',
+  'shared.sampleCollection.noteUpdated.name': 'ノートが更新された',
+  'shared.sampleCollection.workflow.name': 'トークンを最新に保つ',
+  'shared.sampleCollection.add': 'サンプルコレクションを追加',
+  'shared.sampleCollection.menu': 'サンプルコレクション',
+  'shared.sampleCollection.added':
+    '「{name}」とその Protobuf 仕様を追加しました。送信する前に baseUrl を自分のサーバーに設定してください。',
+  'shared.sampleCollection.addedWithWorkflow':
+    '「{name}」とその Protobuf 仕様、ワークフロー「{workflow}」、ライブ変数 accessToken を追加しました。送信する前に baseUrl を自分のサーバーに設定してください。',
+  'shared.sampleCollection.partial': '「{name}」を一部だけ追加しました：{created} 件作成、{failed} 件失敗。',
+  'shared.sampleCollection.failed': 'サンプルコレクションを追加できませんでした。',
+
   // ── Dock-layout chrome ─────────────────────────────────────────────
   'shared.dock.slot.leftTop': '左上',
   'shared.dock.slot.leftBottom': '左下',

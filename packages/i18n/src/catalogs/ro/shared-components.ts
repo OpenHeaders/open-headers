@@ -402,6 +402,34 @@ export const sharedComponents = {
   'shared.ruleTemplates.authStaging.description':
     'Răspunde la solicitarea de parolă a browserului pe o filă în modul Depanare — creați STAGING_USER în mediu și STAGING_PW în vault.',
 
+  // ── The sample request collection — API Requests' starting content.
+  //    Identifiers (baseUrl, accessToken) stay as written in every locale.
+  'shared.sampleCollection.name': 'Exemplu cu notițe',
+  'shared.sampleCollection.folder.http': 'Notițe prin HTTP',
+  'shared.sampleCollection.folder.graphql': 'Notițe prin GraphQL',
+  'shared.sampleCollection.signIn.name': 'Autentificare',
+  'shared.sampleCollection.signIn.description':
+    'Schimbă cheia API din vault pe un token. Fluxul de lucru „{workflow}” trimite această cerere și completează variabila Live accessToken, pe care o trimit celelalte cereri. Setați mai întâi baseUrl din colecție la propriul server.',
+  'shared.sampleCollection.listNotes.name': 'Listare notițe',
+  'shared.sampleCollection.readNote.name': 'Citire notiță',
+  'shared.sampleCollection.createNote.name': 'Creare notiță',
+  'shared.sampleCollection.viewerNotes.name': 'Utilizatorul autentificat și notițele lui',
+  'shared.sampleCollection.noteCreated.name': 'O notiță este creată',
+  'shared.sampleCollection.noteEvents.name': 'Evenimente pentru notițe',
+  'shared.sampleCollection.subscribe.name': 'Urmărirea unei etichete',
+  'shared.sampleCollection.joinRoom.name': 'Intrare într-o cameră',
+  'shared.sampleCollection.noteTopics.name': 'Evenimente pentru notițe, pe subiecte',
+  'shared.sampleCollection.noteUpdated.name': 'O notiță este modificată',
+  'shared.sampleCollection.workflow.name': 'Ține tokenul la zi',
+  'shared.sampleCollection.add': 'Adăugați colecția exemplu',
+  'shared.sampleCollection.menu': 'Colecție exemplu',
+  'shared.sampleCollection.added':
+    '„{name}” a fost adăugată cu specificația ei Protobuf — setați baseUrl la propriul server înainte de a trimite.',
+  'shared.sampleCollection.addedWithWorkflow':
+    '„{name}” a fost adăugată cu specificația ei Protobuf, fluxul de lucru „{workflow}” și variabila Live accessToken — setați baseUrl la propriul server înainte de a trimite.',
+  'shared.sampleCollection.partial': '„{name}” a fost adăugată cu lacune — create: {created}, eșuate: {failed}.',
+  'shared.sampleCollection.failed': 'Colecția exemplu nu a putut fi adăugată.',
+
   // ── Dock-layout chrome (shared shell: workbench + devtools panel).
   //    Slot labels feed the Move-to submenu, drop-zone overlays, and
   //    the restore rows on both surfaces. ────────────────────────────
