@@ -11,6 +11,7 @@ export {
 export { addAnswer, moveAnswer, patchAnswer, patchRoute, removeAnswer } from './edit';
 export { duplicateKeyMockUids, mockForKey, suggestMockKey } from './key';
 export { FIRST_MOCK_PORT, nextMockPort } from './port';
+export { type MockValues, resolveForCall } from './resolve';
 export { callPathSegments, parseRoutePath, type RouteSegment } from './route-path';
 export { LIST_COLLECTION_METHODS, LIST_ROW_METHODS, matchRoute, type RouteMatch } from './routes';
 export { isFixedAnswer, isKnownRoute, isKnownWhenRow } from './unknown';
