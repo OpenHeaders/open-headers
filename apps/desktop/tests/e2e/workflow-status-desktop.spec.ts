@@ -1,0 +1,383 @@
+/**
+ * A Workflow Status row and the runs nobody pressed, on the desktop host
+ * — driven through the REAL spine: the built app's Workflow Status panel
+ * and workflow header, its own scheduler, and the built `oh` CLI against
+ * the same app.
+ *
+ * The workflow is Token — `login`, then `token` — on a 30 s interval,
+ * the shortest a schedule takes, over a rig this spec hosts: a login
+ * that always answers and a token the spec can hold, so a run hangs at
+ * its second step for as long as a leg needs.
+ *
+ *   W1  A run by hand passes, and the workflow has its row in Workflow
+ *       Status, at rest. A row is a cache row: none exists before a run
+ *       passed or failed.
+ *   W2  An agent's run goes: the header leads to the row, which comes to
+ *       the front lit and says the run with its word; the row's Stop
+ *       cuts it, and `oh` says stopped and exits 1.
+ *   W3  A scheduled fire goes: the row says so; stopped, it says where
+ *       and that it runs again, and the header's words are gone.
+ *   W4  The fire was armed again: the next one goes, and once it passes
+ *       the row says nothing of the stop.
+ *
+ * W3 and W4 each wait for the scheduler's own fire, which comes no
+ * sooner than 30 s after the row's last write or the last fire: the two
+ * quiet stretches are the alarm floor, not a slow step.
+ *
+ * Requires `pnpm turbo build --filter=@openheaders/desktop
+ * --filter=@openheaders/cli` first. It dials no playground.
+ *
+ * Seeding: the app boots once to mint its default workspace, quits, its
+ * storage gains the collection, the requests, the workflow and its live
+ * variable (built and schema-validated by
+ * `fixtures/workflow-status-desktop-seed.ts` under the extension
+ * package's tsx), and the app relaunches on them.
+ */
+
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { Page } from '@playwright/test';
+import { type ElectronApplication, expect, type Locator, test } from '@playwright/test';
+import { WorkbenchPage } from '../../../extension/tests/e2e/pages/workbench-page';
+import { launchDesktopApp } from './fixtures/launch-app';
+
+const APP_ROOT = path.resolve(__dirname, '../..');
+const REPO_ROOT = path.resolve(__dirname, '../../../..');
+const CLI_BIN = path.resolve(APP_ROOT, '../cli/dist/cli.js');
+// Port etiquette: fresh port off every prior suite (ledger through 22737).
+const DAEMON_PORT = 22837;
+const DAEMON_URL = `http://127.0.0.1:${DAEMON_PORT}`;
+const WORKFLOW_UID = 'e2ewswf1';
+// A scheduled fire comes no sooner than 30 s after the row's last write: the wait for one, with room.
+const FIRE_WAIT_MS = 45_000;
+
+let electronApp: ElectronApplication;
+let workbench: Page;
+let userData: string;
+let workspaceId: string;
+let token: string;
+let configHome: string;
+let rig: TokenRig;
+
+// ── The rig: a login that always answers, a token the spec can hold ──
+
+interface TokenRig {
+  origin: string;
+  /** From now on a call for the token is not answered. */
+  hold(): void;
+  /** Answer every held call, and every call from now on. */
+  release(): void;
+  close(): Promise<void>;
+}
+
+async function startTokenRig(): Promise<TokenRig> {
+  let holding = false;
+  let issued = 0;
+  const held = new Set<http.ServerResponse>();
+  const sendJson = (res: http.ServerResponse, body: Record<string, string>): void => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  const sendToken = (res: http.ServerResponse): void => {
+    issued += 1;
+    sendJson(res, { token: `t-${issued}` });
+  };
+  const server = http.createServer((req, res) => {
+    if (req.url === '/login') {
+      sendJson(res, { session: 's-1' });
+      return;
+    }
+    if (req.url === '/token') {
+      if (!holding) {
+        sendToken(res);
+        return;
+      }
+      // Held until released; a caller that goes away — a stopped run — is forgotten.
+      held.add(res);
+      res.on('close', () => held.delete(res));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    origin: `http://127.0.0.1:${port}`,
+    hold: () => {
+      holding = true;
+    },
+    release: () => {
+      holding = false;
+      for (const res of held) sendToken(res);
+      held.clear();
+    },
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+async function invoke<T>(message: Record<string, unknown>): Promise<T> {
+  return (await workbench.evaluate(async (msg) => {
+    const bridge = (window as unknown as { oh: { invoke(m: Record<string, unknown>): Promise<unknown> } }).oh;
+    return await bridge.invoke(msg);
+  }, message)) as T;
+}
+
+async function launchApp(): Promise<void> {
+  electronApp = await launchDesktopApp(APP_ROOT, userData);
+  workbench = await electronApp.firstWindow();
+  await expect
+    .poll(
+      async () => {
+        try {
+          const res = await invoke<{ activeWorkspaceId: string | null }>({ type: 'getActiveWorkspaceId' });
+          return typeof res.activeWorkspaceId === 'string';
+        } catch {
+          return false;
+        }
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
+}
+
+interface CliRun {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+/** One `oh` invocation — env-resolved connection (the CI path). */
+function oh(args: string[]): Promise<CliRun> {
+  const env: Record<string, string> = {
+    ...(process.env as Record<string, string>),
+    OH_DAEMON_URL: DAEMON_URL,
+    OH_TOKEN: token,
+    XDG_CONFIG_HOME: configHome,
+  };
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [CLI_BIN, ...args], { env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf-8');
+    child.stderr.setEncoding('utf-8');
+    child.stdout.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code: code ?? -1, stdout, stderr }));
+  });
+}
+
+// ── Workbench DOM helpers (the shared UI's selectors; visible-scoped —
+//    background tabs stay mounted) ───────────────────────────────────
+
+async function showWorkflowsView(): Promise<void> {
+  const viewTab = workbench.locator('[data-tool-window="workflows"]').first();
+  if ((await viewTab.getAttribute('aria-selected')) !== 'true') {
+    await viewTab.click();
+  }
+  const sectionHeader = workbench
+    .getByRole('button', { name: /WORKFLOWS/ })
+    .filter({ visible: true })
+    .first();
+  await sectionHeader.waitFor({ state: 'visible', timeout: 10_000 });
+  if ((await sectionHeader.getAttribute('aria-expanded')) !== 'true') {
+    await sectionHeader.click();
+  }
+}
+
+function visible(testId: string): Locator {
+  return workbench.getByTestId(testId).filter({ visible: true }).first();
+}
+
+/** The Workflow Status window's tab on its dock strip. */
+function statusTab(): Locator {
+  return workbench.locator('[data-tool-window="workflow-status"][role="tab"]').first();
+}
+
+/** The workflow's row in Workflow Status — it has run in one environment, so it has one. */
+function statusRow(): Locator {
+  return workbench.locator(`[data-testid="wf-status-row"][data-workflow-uid="${WORKFLOW_UID}"]`);
+}
+
+function rowRunLine(): Locator {
+  return statusRow().getByTestId('wf-status-run-line');
+}
+
+/** The row's light: an animation on the row itself, for the two seconds it stands. */
+function rowLights(): Promise<number> {
+  return statusRow().evaluate((row) => row.getAnimations().length);
+}
+
+test.describe.configure({ mode: 'serial' });
+test.setTimeout(20_000);
+
+test.beforeAll(async () => {
+  test.setTimeout(180_000);
+  rig = await startTokenRig();
+  userData = await mkdtemp(path.join(tmpdir(), 'oh-workflow-status-desktop-e2e-'));
+  configHome = await mkdtemp(path.join(tmpdir(), 'oh-workflow-status-desktop-e2e-config-'));
+  await mkdir(path.join(userData, 'data'), { recursive: true });
+  await writeFile(
+    path.join(userData, 'data', 'settings.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      values: {
+        'oh.settings.user': {
+          'mcp.enabled': true,
+          'mcp.allowWrite': true,
+          'mcp.allowExecute': true,
+          'backend.bindPort': DAEMON_PORT,
+        },
+      },
+      secrets: {},
+    }),
+  );
+
+  // Phase 1: boot once to mint the default workspace and learn its id.
+  await launchApp();
+  const res = await invoke<{ activeWorkspaceId: string | null }>({ type: 'getActiveWorkspaceId' });
+  expect(res.activeWorkspaceId).toBeTruthy();
+  workspaceId = res.activeWorkspaceId as string;
+  await electronApp.close();
+
+  const seeded = spawnSync(
+    'pnpm',
+    [
+      '--filter',
+      '@openheaders/extension',
+      'exec',
+      'tsx',
+      path.join(__dirname, 'fixtures/workflow-status-desktop-seed.ts'),
+    ],
+    {
+      cwd: REPO_ROOT,
+      env: { ...process.env, OH_E2E_RIG_ORIGIN: rig.origin, OH_E2E_WORKSPACE_ID: workspaceId },
+      encoding: 'utf-8',
+    },
+  );
+  expect(seeded.status, seeded.stderr).toBe(0);
+  const storagePath = path.join(userData, 'data', 'settings.json');
+  const envelope = JSON.parse(await readFile(storagePath, 'utf-8')) as { values: Record<string, unknown> };
+  Object.assign(envelope.values, JSON.parse(seeded.stdout) as Record<string, unknown>);
+  await writeFile(storagePath, JSON.stringify(envelope));
+
+  // Phase 2: relaunch on the seeded slots, the right sidebar closed — Workflow Status with it —
+  // open the workflows view, and mint the CLI's token.
+  await launchApp();
+  await new WorkbenchPage(workbench).collapseRightSidebar();
+  await showWorkflowsView();
+  await workbench.locator(`[data-item-id="workflow-${WORKFLOW_UID}"]`).waitFor({ state: 'visible', timeout: 15_000 });
+  const minted = await invoke<{ ok: boolean; secret?: string }>({
+    type: 'oh.daemon.tokens.mint',
+    label: 'workflow-status-e2e',
+  });
+  expect(minted.ok).toBe(true);
+  token = minted.secret ?? '';
+});
+
+test.afterAll(async () => {
+  await electronApp?.close();
+  await rig?.close();
+});
+
+test('W1 — a run by hand passes, and the workflow has its row in Workflow Status, at rest', async () => {
+  await workbench.locator(`[data-item-id="workflow-${WORKFLOW_UID}"]`).click();
+  await visible('wf-run-empty').waitFor({ state: 'visible' });
+  await visible('wf-run').click();
+  await expect(visible('wf-view')).toHaveAttribute('data-run-verdict', 'passed', { timeout: 10_000 });
+  await expect(visible('wf-header-status')).toHaveText('Passed');
+  await expect(visible('wf-header-stop-link')).toHaveCount(0);
+
+  await statusTab().click();
+  await expect(statusTab()).toHaveAttribute('aria-selected', 'true');
+  await expect(statusRow()).toHaveCount(1);
+  await expect(statusRow()).toContainText('Token');
+  await expect(statusRow()).toContainText('HEALTHY');
+  await expect(statusRow().getByTestId('wf-status-run')).toHaveText('Run now');
+  await expect(rowRunLine()).toHaveCount(0);
+
+  // Closed again: the header's words have a window to bring to the front.
+  await statusTab().click();
+  await expect(statusRow()).toBeHidden();
+});
+
+test('W2 — an agent’s run goes: the header leads to the row, lit; the row’s Stop cuts it, and oh says stopped and exits 1', async () => {
+  rig.hold();
+  const run = oh(['run', 'workflow', 'Token']);
+
+  // The header's own button stops a run by hand alone: for this one it says where its Stop is.
+  await expect(visible('wf-header-status')).toHaveText('Running, 1 of 2 done');
+  await expect(visible('wf-run')).toBeVisible();
+  await expect(statusRow()).toBeHidden();
+  await visible('wf-header-stop-link').click();
+
+  await expect(statusTab()).toHaveAttribute('aria-selected', 'true');
+  await expect(statusRow()).toBeVisible();
+  await expect.poll(rowLights, { timeout: 1_500 }).toBeGreaterThan(0);
+  await expect(rowRunLine()).toHaveText('Running, 1 of 2 done · Agent');
+  await expect(rowRunLine()).toHaveAttribute('data-run-state', 'going');
+  // The light is two seconds long.
+  await expect.poll(rowLights, { timeout: 4_000 }).toBe(0);
+
+  await statusRow().getByTestId('wf-status-stop').click();
+  const ended = await run;
+  expect(ended.code, ended.stdout).toBe(1);
+  expect(ended.stderr).toContain(
+    'oh: stopped — A person stopped the run in the app at step token. Nothing was written.',
+  );
+
+  await expect(rowRunLine()).toHaveText('Stopped at token');
+  await expect(rowRunLine()).toHaveAttribute('data-run-state', 'stopped');
+  await expect(statusRow().getByTestId('wf-status-run')).toHaveText('Run now');
+  // An agent's run is no schedule's fire: nothing is tried again.
+  await expect(statusRow()).not.toContainText('runs again shortly');
+  await expect(visible('wf-header-status')).toHaveText('Stopped at token');
+  await expect(visible('wf-header-stop-link')).toHaveCount(0);
+});
+
+test('W3 — a scheduled fire goes: the row says so; stopped, it says where and that it runs again', async () => {
+  test.setTimeout(FIRE_WAIT_MS + 20_000);
+  // The quiet stretch: the schedule's own fire, 30 s after the row's last write.
+  await expect(rowRunLine()).toHaveText('Running, 1 of 2 done · Schedule', { timeout: FIRE_WAIT_MS });
+  await expect(rowRunLine()).toHaveAttribute('data-run-state', 'going');
+  await expect(statusRow().getByTestId('wf-status-stop')).toHaveText('Stop');
+  await expect(visible('wf-header-status')).toHaveText('Running, 1 of 2 done');
+
+  // The window is in front already: the words light the row again.
+  await visible('wf-header-stop-link').click();
+  await expect.poll(rowLights, { timeout: 1_500 }).toBeGreaterThan(0);
+
+  await statusRow().getByTestId('wf-status-stop').click();
+  await expect(rowRunLine()).toHaveText('Stopped at token');
+  await expect(rowRunLine()).toHaveAttribute('data-run-state', 'stopped');
+  // A stopped fire wrote nothing: the row is still due.
+  await expect(statusRow()).toContainText('runs again shortly');
+  await expect(statusRow()).toContainText('HEALTHY');
+  await expect(statusRow().getByTestId('wf-status-run')).toHaveText('Run now');
+  await expect(visible('wf-header-status')).toHaveText('Stopped at token');
+  await expect(visible('wf-header-stop-link')).toHaveCount(0);
+});
+
+test('W4 — the fire was armed again: the next one goes, and once it passes the row says nothing of the stop', async () => {
+  test.setTimeout(FIRE_WAIT_MS + 20_000);
+  // The quiet stretch: the fire tried again at the alarm floor, 30 s after the cut.
+  await expect(rowRunLine()).toHaveText('Running, 1 of 2 done · Schedule', { timeout: FIRE_WAIT_MS });
+
+  rig.release();
+  await expect(rowRunLine()).toHaveCount(0);
+  await expect(statusRow()).not.toContainText('runs again shortly');
+  await expect(statusRow().getByTestId('wf-status-run')).toHaveText('Run now');
+  await expect(visible('wf-header-status')).toHaveText('Passed');
+});
