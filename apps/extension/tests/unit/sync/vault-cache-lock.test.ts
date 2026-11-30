@@ -11,6 +11,7 @@
  * blob and never locks, and the blob is rewritten from the oracle.
  */
 
+import { VaultSchema } from '@openheaders/core/schemas';
 import { setHostStorage, wsKeys } from '@openheaders/core/storage';
 import { setVaultSecret } from '@openheaders/core/sync';
 import type { Vault } from '@openheaders/core/types';
@@ -101,13 +102,15 @@ async function rowCount(log: InMemoryMutationLog): Promise<number> {
 
 describe('VaultCache — undecryptable-baseline lock', () => {
   let store: ReturnType<typeof installFakeChromeStorage>;
+  let storage: ExtensionStorage;
   let oracle: EntityOracle;
   let log: InMemoryMutationLog;
   let broadcast: InMemoryBroadcast;
 
   beforeEach(() => {
     store = installFakeChromeStorage();
-    setHostStorage(new ExtensionStorage(makeStubCipher()));
+    storage = new ExtensionStorage(makeStubCipher());
+    setHostStorage(storage);
     broadcast = new InMemoryBroadcast();
     log = new InMemoryMutationLog();
     oracle = new EntityOracle({
@@ -203,6 +206,38 @@ describe('VaultCache — undecryptable-baseline lock', () => {
 
     expect(cache.isVaultLocked()).toBe(false);
     expect(cache.getVault().secrets.map((s) => s.name)).toEqual(['RECOVERED']);
+    cache.dispose();
+  });
+
+  // The workbench page reads the stored record through the vault's schema;
+  // a record that fails it reads as an empty vault there.
+  it('stores the first secret of a never-seeded vault as a record the schema accepts', async () => {
+    const cache = createVaultCache('ws-1', oracle, broadcast, ctxFactory);
+    await cache.hydrateFromStorage();
+
+    await oracle.apply(setVaultSecret(ctxFactory(), { secret: apiKey }).batch);
+    await flush();
+
+    expect(cache.getVault()).toEqual(makeVault([apiKey]));
+    expect(await storage.getValidatedGuarded(wsKeys('ws-1').vault, VaultSchema)).toEqual({
+      status: 'ok',
+      value: makeVault([apiKey]),
+    });
+    cache.dispose();
+  });
+
+  it('rewrites a stored record that lacks its schema version when the log holds the vault', async () => {
+    await oracle.apply(setVaultSecret(ctxFactory(), { secret: apiKey }).batch);
+    store.data.set(wsKeys('ws-1').vault.key, `SEALED(${JSON.stringify({ secrets: [apiKey] })})`);
+
+    const cache = createVaultCache('ws-1', oracle, broadcast, ctxFactory);
+    await cache.hydrateFromStorage();
+    await flush();
+
+    expect(await storage.getValidatedGuarded(wsKeys('ws-1').vault, VaultSchema)).toEqual({
+      status: 'ok',
+      value: makeVault([apiKey]),
+    });
     cache.dispose();
   });
 });

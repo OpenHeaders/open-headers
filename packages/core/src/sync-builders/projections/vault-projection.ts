@@ -65,12 +65,18 @@ export function seedVault(vault: Vault, ctx: MutatorContext): MutationBatch {
  * Convert a `MaterializedEntity` (the oracle's snapshot of the
  * singleton) back into a `Vault`. Returns `null` when the
  * materialized data fails basic shape checks.
+ *
+ * The singleton exists before any `create`: a first secret saved into a
+ * vault that was never seeded materializes with no scalar shell. The
+ * schema version the empty vault has a priori is supplied here, so the
+ * record every reader gets is one `VaultSchema` accepts.
  */
 export function projectVault(materialized: MaterializedEntity): Vault | null {
   if (materialized.type !== VAULT_ENTITY_TYPE) return null;
   const data = materialized.data;
   if (!isPlainObject(data)) return null;
-  return data as Vault;
+  const schemaVersion = typeof data.schemaVersion === 'number' ? data.schemaVersion : 5;
+  return { ...data, schemaVersion } as Vault;
 }
 
 // ── internals ─────────────────────────────────────────────────────
