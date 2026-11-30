@@ -405,10 +405,13 @@ byte, sent or suppressed.
     records when a browser extension completes the sync handshake
     against it (the desktop and the extension are in use together);
     it carries nothing about the extension. `package_switch` (2026-11)
-    fires from the desktop app on Windows each time a switch of a
-    classic install to the Windows package ends, and says how. `asked`
-    is who asked for it: `hand` (the person, on its row in Settings) or
-    `update` (an update the switch was made in the place of). `outcome`
+    fires from the desktop app on Windows once for each switch of a
+    classic install to the Windows package that ends, and says how.
+    Where a switch made in the place of an update stops, the app
+    restarts into that update at once and tells the stop at its next
+    start. `asked` is who asked for it: `hand` (the person, on its row
+    in Settings) or `update` (an update the switch was made in the
+    place of). `outcome`
     is `switched` (the package took the install's data in), `stopped`
     (the installer stopped and the install is as it was), `unheard`
     (the switch was handed to the installer and no end of it was heard
