@@ -5,6 +5,7 @@
  */
 
 import {
+  type RunTrigger,
   runTotals,
   runVerdict,
   type SessionClose,
@@ -13,6 +14,7 @@ import {
   type WorkflowRunStepRow,
   type WorkflowRunVerdict,
 } from '@openheaders/core/live';
+import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { formatDurationRolled } from '../request-editor/response/response-meta';
 
@@ -273,6 +275,44 @@ export function describeRunStatus(record: WorkflowRunRecord, t: Translate): RunS
     };
   }
   return { text: describeRunVerdict(verdict, t), tone: verdict === 'cannot-run' ? 'warning' : 'secondary' };
+}
+
+/** What started a run, in a word — History's Trigger column, and a Workflow Status row's going run. */
+export const RUN_TRIGGER_WORD: Record<RunTrigger, MessageKey> = {
+  manual: 'workbench.editors.live.history.triggerManual',
+  schedule: 'workbench.editors.live.history.triggerSchedule',
+  agent: 'workbench.editors.live.history.triggerAgent',
+};
+
+export interface RowRunLine {
+  text: string;
+  /** `going` — the run goes now; `stopped` — a person stopped it, and nothing was written since. */
+  state: 'going' | 'stopped';
+}
+
+/**
+ * What a Workflow Status row says of the page's newest run in its
+ * environment (the workflow runs plan, Decisions log, S57 and S58). A
+ * going run reads as the workflow's header reads it, with what started
+ * it where nobody pressed. A run a person stopped reads so until the
+ * row is written again: a stopped run writes nothing, so the row's own
+ * lines would say nothing of it. `rowWrittenAt` is the row's last
+ * write, a success or an error.
+ */
+export function describeRowRun(
+  record: WorkflowRunRecord | null,
+  rowWrittenAt: number,
+  t: Translate,
+): RowRunLine | null {
+  if (record === null) return null;
+  const { text } = describeRunStatus(record, t);
+  if (record.ended === null) {
+    const { trigger } = record;
+    const startedBy = trigger === 'schedule' || trigger === 'agent' ? ` · ${t(RUN_TRIGGER_WORD[trigger])}` : '';
+    return { text: `${text}${startedBy}`, state: 'going' };
+  }
+  if (record.ended.stopped !== true) return null;
+  return record.startedAt + record.ended.durationMs >= rowWrittenAt ? { text, state: 'stopped' } : null;
 }
 
 /** When a run began, on the clock: the time for a run of today, the day and the time for an earlier one. */

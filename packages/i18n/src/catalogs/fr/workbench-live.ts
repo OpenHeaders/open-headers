@@ -44,6 +44,7 @@ export const workbenchLive = {
   'workbench.editors.live.schedule.last': 'dernière actualisation {when}',
   'workbench.editors.live.schedule.manualOnly': "s'exécute manuellement",
   'workbench.editors.live.schedule.runsAgain': "s'exécute à nouveau {when}",
+  'workbench.editors.live.schedule.runsAgainSoon': "s'exécute à nouveau sous peu",
   'workbench.editors.live.schedule.expires': 'expire {when}',
   'workbench.editors.live.policy.interval': 'toutes les {seconds}s',
   'workbench.editors.live.policy.expiresIn': 'expires-in depuis {source} (avance {lead}s)',

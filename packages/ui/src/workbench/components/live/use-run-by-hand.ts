@@ -3,6 +3,8 @@
  * it (the workflow runs plan, Decisions log, S45): the run a person
  * started that is going in one environment — whichever surface started
  * it — and this surface's own press, known here before its first fact.
+ * A Workflow Status row reaches further: the run going in its
+ * environment whatever started it (S57).
  *
  * Only a host that stops a run declares it; elsewhere there is never a
  * run to stop, and a press is only waited for.
@@ -14,10 +16,24 @@ import { generateUid } from '@openheaders/core/utils';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { getKeptWorkflowRuns, type KeptWorkflowRun, subscribeWorkflowRuns } from '../../data/workflow-run-store';
 
-/** The id of the run a person started that is going in an environment — `null` when none is. */
-export function goingRunByHand(runs: readonly KeptWorkflowRun[], environmentId: string | null): string | null {
+/**
+ * Which going runs a surface's Stop reaches (the workflow runs plan,
+ * Decisions log, S57): the workflow's header stops a run a person
+ * started; a Workflow Status row stops a run of any trigger.
+ */
+export type StoppableRuns = 'by-hand' | 'any';
+
+/** The id of the newest run going in an environment that the surface's Stop reaches — `null` when none is. */
+export function goingRunId(
+  runs: readonly KeptWorkflowRun[],
+  environmentId: string | null,
+  reach: StoppableRuns,
+): string | null {
   const going = runs.find(
-    ({ record }) => record.ended === null && record.trigger === 'manual' && record.environmentId === environmentId,
+    ({ record }) =>
+      record.ended === null &&
+      record.environmentId === environmentId &&
+      (reach === 'any' || record.trigger === 'manual'),
   );
   return going?.record.runId ?? null;
 }
@@ -41,9 +57,10 @@ export function useRunByHand(
   workspaceId: string | null | undefined,
   workflowUid: string,
   environmentId: string | null,
+  reach: StoppableRuns = 'by-hand',
 ): RunByHand {
   const goingId = useSyncExternalStore(subscribeWorkflowRuns, () =>
-    workspaceId == null ? null : goingRunByHand(getKeptWorkflowRuns(workspaceId, workflowUid), environmentId),
+    workspaceId == null ? null : goingRunId(getKeptWorkflowRuns(workspaceId, workflowUid), environmentId, reach),
   );
   const [pressedId, setPressedId] = useState<string | null>(null);
   const [stopAskedFor, setStopAskedFor] = useState<string | null>(null);

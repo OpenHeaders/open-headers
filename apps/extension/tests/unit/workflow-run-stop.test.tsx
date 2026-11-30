@@ -32,7 +32,7 @@ vi.mock('@openheaders/core/bridge', async (importOriginal) => {
   };
 });
 
-import { useRunByHand } from '@openheaders/ui/workbench/components/live/use-run-by-hand';
+import { type StoppableRuns, useRunByHand } from '@openheaders/ui/workbench/components/live/use-run-by-hand';
 import WorkflowStopButton from '@openheaders/ui/workbench/components/live/WorkflowStopButton';
 import {
   __resetWorkflowRunStoreForTests,
@@ -51,9 +51,9 @@ const start = vi.fn(
     }),
 );
 
-/** A Run and its Stop, as the workflow's header and its Workflow Status row hold them. */
-const Surface: React.FC = () => {
-  const byHand = useRunByHand(WS, WORKFLOW, null);
+/** A Run and its Stop, as the workflow's header holds them — and, with a reach, as its Workflow Status row does. */
+const Surface: React.FC<{ reach?: StoppableRuns }> = ({ reach }) => {
+  const byHand = useRunByHand(WS, WORKFLOW, null, reach);
   if (byHand.stoppableRunId !== null) {
     return <WorkflowStopButton testId="stop" disabled={byHand.stopping} onStop={byHand.stop} runWord="Run" />;
   }
@@ -183,5 +183,32 @@ describe('where the host stops a run', () => {
     const face = stop.querySelector('.oh-wf-held-label--stop > .oh-wf-stop-face');
     expect(face?.firstElementChild?.className).toBe('oh-wf-stop-square');
     expect(face?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('a Workflow Status row, where the host stops a run', () => {
+  beforeEach(() => registerCapability('workflowRunStop', () => true));
+
+  it('shows Stop for a scheduled fire, stops it by the id its facts carry, and its end brings Run back', async () => {
+    render(<Surface reach="any" />);
+
+    await feed(begin('schedule'), 'run-schedule');
+    await act(async () => fireEvent.click(screen.getByTestId('stop')));
+    expect(h.call).toHaveBeenCalledWith('stopLiveWorkflowRun', { runId: 'run-schedule' });
+
+    await feed(END, 'run-schedule');
+    expect(screen.queryByTestId('stop')).toBeNull();
+    expect(screen.getByTestId('run')).toBeTruthy();
+  });
+
+  it('shows Stop for an agent’s run, and none for a run in another environment', async () => {
+    render(<Surface reach="any" />);
+
+    await feed(begin('manual'), 'run-stage', 'envstage');
+    expect(screen.queryByTestId('stop')).toBeNull();
+
+    await feed(begin('agent'), 'run-agent');
+    await act(async () => fireEvent.click(screen.getByTestId('stop')));
+    expect(h.call).toHaveBeenCalledWith('stopLiveWorkflowRun', { runId: 'run-agent' });
   });
 });

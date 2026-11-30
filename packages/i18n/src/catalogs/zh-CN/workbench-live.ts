@@ -44,6 +44,7 @@ export const workbenchLive = {
   'workbench.editors.live.schedule.last': '上次刷新 {when}',
   'workbench.editors.live.schedule.manualOnly': '手动运行',
   'workbench.editors.live.schedule.runsAgain': '再次运行 {when}',
+  'workbench.editors.live.schedule.runsAgainSoon': '即将再次运行',
   'workbench.editors.live.schedule.expires': '过期 {when}',
   'workbench.editors.live.policy.interval': '每 {seconds}s',
   'workbench.editors.live.policy.expiresIn': 'expires-in 来自 {source}（提前 {lead}s）',

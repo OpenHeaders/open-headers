@@ -292,10 +292,8 @@ export function describeRunSchedule(
       // `expiresAt` here is the scheduler's next-tick target, not an
       // actual token expiry. Word it accordingly.
       if (run.expiresAt != null) {
-        chunks.push({
-          text: t('workbench.editors.live.schedule.runsAgain', { when: formatRelativeMs(run.expiresAt, nowMs) }),
-          tone: 'secondary',
-        });
+        const again = runsAgainChunk(run.expiresAt, t, nowMs);
+        if (again !== null) chunks.push(again);
       }
       break;
     case 'expires-in':
@@ -312,13 +310,11 @@ export function describeRunSchedule(
       const leadMs = policy.leadSeconds * 1000;
       if (leadMs > 0) {
         const refreshAt = run.expiresAt - leadMs;
-        // Only worth showing when the refresh is still in the future
-        // AND distinct enough from the expiry to matter (> 30s gap).
-        if (refreshAt > nowMs && run.expiresAt - refreshAt > 30_000) {
-          chunks.push({
-            text: t('workbench.editors.live.schedule.runsAgain', { when: formatRelativeMs(refreshAt, nowMs) }),
-            tone: 'secondary',
-          });
+        // Only worth showing when distinct enough from the expiry to
+        // matter (> 30s gap).
+        if (run.expiresAt - refreshAt > 30_000) {
+          const again = runsAgainChunk(refreshAt, t, nowMs);
+          if (again !== null) chunks.push(again);
         }
       }
       break;
@@ -332,6 +328,32 @@ export function describeRunSchedule(
     });
   }
   return chunks;
+}
+
+/** When the schedule runs a row again — said only for a time still ahead. */
+function runsAgainChunk(at: number, t: Translate, nowMs: number): ScheduleChunk | null {
+  if (at <= nowMs) return null;
+  return {
+    text: t('workbench.editors.live.schedule.runsAgain', { when: formatRelativeMs(at, nowMs) }),
+    tone: 'secondary',
+  };
+}
+
+/**
+ * A healthy scheduled row past its own time: its host runs it as soon as
+ * its alarm floor allows. The host tells no page that time — a due row is
+ * armed again at the floor on every store change — so a surface says it
+ * without a number.
+ */
+export function isScheduleDue(
+  run: LiveWorkflowRunSnapshot,
+  policy: RefreshPolicy,
+  nowMs: number = Date.now(),
+): boolean {
+  if (run.consecutiveFailures > 0 || (run.circuit?.state ?? 'closed') !== 'closed') return false;
+  if (serverWaitFireAt(run, policy, nowMs) !== null) return false;
+  const at = policyRunsAgainAt(run, policy);
+  return at !== null && at <= nowMs;
 }
 
 /** When the refresh policy alone runs a healthy row again; `null` where it names no time. */

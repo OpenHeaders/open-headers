@@ -16,6 +16,7 @@ import {
   describeSchedule,
   formatCountdown,
   formatRelativeMs,
+  isScheduleDue,
   pickActiveRun,
   serverWaitFireAt,
   summarizeRunsByEnv,
@@ -204,6 +205,26 @@ describe('describeRunSchedule', () => {
     const expiresChunk = chunks.find((c) => c.text.startsWith('expires'));
     expect(expiresChunk).toBeDefined();
     expect(expiresChunk?.tone).toBe('warning');
+  });
+
+  it('says no time for a run whose time has passed — the row is being run, or about to be', () => {
+    const overdue = makeRun({ extractedAt: NOW - 320_000, expiresAt: NOW - 20_000 });
+    const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+    expect(describeRunSchedule(overdue, every5m, t, NOW).map((c) => c.text)).toEqual(['last 5m ago']);
+    expect(isScheduleDue(overdue, every5m, NOW)).toBe(true);
+  });
+
+  it('a row is due only when healthy, scheduled, past its own time and held by no server’s wait', () => {
+    const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+    const overdue = makeRun({ extractedAt: NOW - 320_000, expiresAt: NOW - 20_000 });
+    expect(isScheduleDue(makeRun({ extractedAt: NOW - 60_000, expiresAt: NOW + 240_000 }), every5m, NOW)).toBe(false);
+    expect(isScheduleDue(overdue, { kind: 'manual' }, NOW)).toBe(false);
+    expect(isScheduleDue({ ...overdue, consecutiveFailures: 1 }, every5m, NOW)).toBe(false);
+    expect(isScheduleDue({ ...overdue, serverWaitUntil: NOW + 60_000 }, every5m, NOW)).toBe(false);
+    // An expiry's own time is its lead before the expiry.
+    const expiring = makeRun({ extractedAt: NOW - 3_000_000, expiresAt: NOW + 30_000 });
+    const lead60: RefreshPolicy = { kind: 'expires-in', stepId: 'step1', captureName: 'expires_in', leadSeconds: 60 };
+    expect(isScheduleDue(expiring, lead60, NOW)).toBe(true);
   });
 
   it('omits the "last ..." chunk when the cache has never been populated', () => {

@@ -42,6 +42,7 @@ export const workbenchLive = {
   'workbench.editors.live.schedule.last': 'last {when}',
   'workbench.editors.live.schedule.manualOnly': 'runs manually',
   'workbench.editors.live.schedule.runsAgain': 'runs again {when}',
+  'workbench.editors.live.schedule.runsAgainSoon': 'runs again shortly',
   'workbench.editors.live.schedule.expires': 'expires {when}',
   'workbench.editors.live.policy.interval': 'every {seconds}s',
   'workbench.editors.live.policy.expiresIn': 'expires-in from {source} (lead {lead}s)',

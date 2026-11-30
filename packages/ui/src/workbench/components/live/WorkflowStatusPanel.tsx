@@ -8,8 +8,9 @@
  * paused circuits. Per-row actions:
  *   • Run now — forces a probe, bypassing both the canSchedule
  *     binding gate AND the circuit's `canAttempt` gate when open. It
- *     reads Stop while a run by hand of the row goes, where the host
- *     stops a run.
+ *     reads Stop while a run of the row goes — a press, a schedule's
+ *     fire, an agent's run — where the host stops a run; the row says
+ *     that run on its second line, and that it was stopped after.
  *   • Reset circuit — clears failure counters + nextAttemptAt
  *     without running a probe.
  *
@@ -32,18 +33,22 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { RollbackIcon } from '@openheaders/ui/shared/icons';
 import { App, Badge, Button, Empty, Space, Tag, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
+import { getKeptWorkflowRuns, subscribeWorkflowRuns } from '../../data/workflow-run-store';
 import {
   classifyRun,
   describeCircuit,
   describeRunSchedule,
   formatCountdown,
+  isScheduleDue,
+  type ScheduleChunk,
   serverWaitFireAt,
   statusColor,
 } from './live-display';
 import { canRunWorkflowHere } from './run-availability';
+import { describeRowRun } from './run-display';
 import { useRunByHand } from './use-run-by-hand';
 import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
 
@@ -342,8 +347,34 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  // The row's run by hand: started here, in the workflow's tab or by a live variable's Refresh.
-  const byHand = useRunByHand(workspaceId, row.workflowUid, row.environmentId);
+  // The row's Stop reaches a run of any trigger: a press here or elsewhere, a schedule's fire, an agent's run.
+  const rowRun = useRunByHand(workspaceId, row.workflowUid, row.environmentId, 'any');
+  // The page's newest run in the row's environment — going, or the one a person stopped.
+  const latestRun = useSyncExternalStore(subscribeWorkflowRuns, () =>
+    workspaceId === undefined
+      ? null
+      : (getKeptWorkflowRuns(workspaceId, row.workflowUid).find(
+          ({ record }) => record.environmentId === row.environmentId,
+        ) ?? null),
+  );
+  const runLine = describeRowRun(
+    latestRun?.record ?? null,
+    Math.max(row.run.extractedAt, row.run.lastErrorAt ?? 0),
+    t,
+  );
+  // A fire a person stopped wrote nothing: the row is still due, and its host tries again at its alarm floor.
+  const triesAgain =
+    runLine?.state === 'stopped' &&
+    latestRun?.record.trigger === 'schedule' &&
+    isScheduleDue(row.run, row.refreshPolicy);
+  const scheduleChunks = describeRunSchedule(row.run, row.refreshPolicy, t);
+  // The run's line stands after "last …", where the row has one.
+  const leadChunks = row.run.extractedAt > 0 ? 1 : 0;
+  const scheduleChunk = (chunk: ScheduleChunk): React.ReactNode => (
+    <Text key={chunk.text} type={chunk.tone} style={{ fontSize: 11 }}>
+      {chunk.text}
+    </Text>
+  );
   const runNow = t('workbench.editors.live.status.runNow');
   const level = classifyRun(row.run);
   const descriptor = describeCircuit(row.run, t);
@@ -441,11 +472,22 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
             </Text>
           </Tooltip>
         )}
-        {describeRunSchedule(row.run, row.refreshPolicy, t).map((chunk) => (
-          <Text key={chunk.text} type={chunk.tone} style={{ fontSize: 11 }}>
-            {chunk.text}
+        {scheduleChunks.slice(0, leadChunks).map(scheduleChunk)}
+        {runLine !== null && (
+          <Text
+            data-testid="wf-status-run-line"
+            data-run-state={runLine.state}
+            style={{ fontSize: 11, color: runLine.state === 'going' ? token.colorPrimary : token.colorText }}
+          >
+            {runLine.text}
           </Text>
-        ))}
+        )}
+        {triesAgain && (
+          <Text type="secondary" style={{ fontSize: 11 }}>
+            {t('workbench.editors.live.schedule.runsAgainSoon')}
+          </Text>
+        )}
+        {scheduleChunks.slice(leadChunks).map(scheduleChunk)}
         {c?.state === 'open' && c.nextAttemptAt !== null && !waitsOnServer && (
           <Tooltip title={t('workbench.editors.live.status.nextAttemptTooltip')}>
             <Text type="danger" style={{ fontSize: 11 }}>
@@ -465,11 +507,11 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
 
       {/* Row 3 — actions */}
       <div style={{ display: 'flex', gap: 6 }}>
-        {byHand.stoppableRunId !== null ? (
+        {rowRun.stoppableRunId !== null ? (
           <WorkflowStopButton
             testId="wf-status-stop"
-            disabled={byHand.stopping}
-            onStop={byHand.stop}
+            disabled={rowRun.stopping}
+            onStop={rowRun.stop}
             runWord={runNow}
           />
         ) : (
@@ -479,9 +521,9 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
             icon={<CaretRightOutlined />}
             data-testid="wf-status-run"
             disabled={!row.canRun}
-            onClick={() => void byHand.press(onRefresh)}
+            onClick={() => void rowRun.press(onRefresh)}
           >
-            {byHand.stopsHere ? (
+            {rowRun.stopsHere ? (
               <span {...heldLabel('run', t('workbench.editors.live.workflow.stop'))}>{runNow}</span>
             ) : (
               runNow

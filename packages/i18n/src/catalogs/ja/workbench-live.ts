@@ -45,6 +45,7 @@ export const workbenchLive = {
   'workbench.editors.live.schedule.last': '前回 {when}',
   'workbench.editors.live.schedule.manualOnly': '手動で実行',
   'workbench.editors.live.schedule.runsAgain': '次回の実行 {when}',
+  'workbench.editors.live.schedule.runsAgainSoon': 'まもなく再実行',
   'workbench.editors.live.schedule.expires': '有効期限 {when}',
   'workbench.editors.live.policy.interval': '{seconds} 秒ごと',
   'workbench.editors.live.policy.expiresIn': '{source} からの expires-in（先行 {lead} 秒）',

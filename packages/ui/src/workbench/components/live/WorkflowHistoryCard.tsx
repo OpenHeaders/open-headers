@@ -10,23 +10,16 @@
  * not listed, and a reload empties the list.
  */
 
-import { type RunTrigger, runVerdict } from '@openheaders/core/live';
-import type { MessageKey } from '@openheaders/i18n';
+import { runVerdict } from '@openheaders/core/live';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 import type { KeptWorkflowRun } from '../../data/workflow-run-store';
 import { formatDurationRolled } from '../request-editor/response/response-meta';
-import { describeRunSteps, describeRunVerdict, formatRunWhen } from './run-display';
+import { describeRunSteps, describeRunVerdict, formatRunWhen, RUN_TRIGGER_WORD } from './run-display';
 import { STEP_MARK_INK } from './StepGlyph';
 import { useEnvironmentName } from './use-environment-name';
 import WorkflowCard from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
-
-const TRIGGER_WORD: Record<RunTrigger, MessageKey> = {
-  manual: 'workbench.editors.live.history.triggerManual',
-  schedule: 'workbench.editors.live.history.triggerSchedule',
-  agent: 'workbench.editors.live.history.triggerAgent',
-};
 
 /** A cell with nothing to say. */
 const NONE = '—';
@@ -105,7 +98,7 @@ const WorkflowHistoryCard: React.FC<Props> = ({ runs, shownRunId, onPick }) => {
                 : formatDurationRolled(record.ended.durationMs)}
             </span>
             <span className="oh-wf-history-cell">
-              {record.trigger === undefined ? NONE : t(TRIGGER_WORD[record.trigger])}
+              {record.trigger === undefined ? NONE : t(RUN_TRIGGER_WORD[record.trigger])}
             </span>
           </button>
         );

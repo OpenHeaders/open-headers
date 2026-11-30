@@ -1,5 +1,6 @@
-import type { WorkflowRunRecord, WorkflowRunStepRow } from '@openheaders/core/live';
+import type { RunTrigger, WorkflowRunRecord, WorkflowRunStepRow } from '@openheaders/core/live';
 import {
+  describeRowRun,
   describeRunRow,
   describeRunSentence,
   describeRunStatus,
@@ -399,6 +400,43 @@ describe('a run a person stopped', () => {
     expect(describeRunSentence(stoppedAt, t)).toBe('The run was stopped at status.');
     expect(describeRunSentence(stoppedBetween, t)).toBe('The run was stopped.');
     expect(describeRunSteps(stoppedAt, t)).toBe('Passed 1 · Stopped 1 · Not run 1');
+  });
+
+  it('a Workflow Status row says so until the row is written again', () => {
+    // The run ended at 12,500: a row last written before that says it, one written after does not.
+    expect(describeRowRun(stoppedAt, 12_000, t)).toEqual({ text: 'Stopped at status', state: 'stopped' });
+    expect(describeRowRun(stoppedBetween, 0, t)).toEqual({ text: 'Stopped', state: 'stopped' });
+    expect(describeRowRun(stoppedAt, 12_501, t)).toBeNull();
+  });
+});
+
+describe('a Workflow Status row’s line for the page’s newest run', () => {
+  const going = (trigger?: RunTrigger): WorkflowRunRecord => ({
+    runId: 'run-1',
+    environmentId: null,
+    startedAt: 100,
+    ...(trigger !== undefined ? { trigger } : {}),
+    steps: [
+      { ...passed(1, 1, []), id: 'login', uid: 'stplogin' },
+      { id: 'token', uid: 'stptoken', state: 'running', attempt: 1, maxAttempts: 1 },
+    ],
+    ended: null,
+  });
+
+  it('says a going run as the header does, with what started it where nobody pressed', () => {
+    expect(describeRowRun(going('schedule'), 0, t)).toEqual({
+      text: 'Running, 1 of 2 done · Schedule',
+      state: 'going',
+    });
+    expect(describeRowRun(going('agent'), 0, t)).toEqual({ text: 'Running, 1 of 2 done · Agent', state: 'going' });
+    expect(describeRowRun(going('manual'), 0, t)).toEqual({ text: 'Running, 1 of 2 done', state: 'going' });
+    expect(describeRowRun(going(), 0, t)).toEqual({ text: 'Running, 1 of 2 done', state: 'going' });
+  });
+
+  it('says nothing with no run, or of a run that passed or failed — the row’s own lines hold those', () => {
+    expect(describeRowRun(null, 0, t)).toBeNull();
+    expect(describeRowRun({ ...going('schedule'), ended: { ok: true, durationMs: 40 } }, 0, t)).toBeNull();
+    expect(describeRowRun({ ...going('schedule'), ended: { ok: false, durationMs: 40 } }, 0, t)).toBeNull();
   });
 });
 

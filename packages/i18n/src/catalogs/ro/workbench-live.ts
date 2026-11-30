@@ -67,6 +67,7 @@ export const workbenchLive = {
   'workbench.editors.live.schedule.last': 'ultima {when}',
   'workbench.editors.live.schedule.manualOnly': 'rulează manual',
   'workbench.editors.live.schedule.runsAgain': 'rulează din nou {when}',
+  'workbench.editors.live.schedule.runsAgainSoon': 'rulează din nou în scurt timp',
   'workbench.editors.live.schedule.expires': 'expiră {when}',
   'workbench.editors.live.policy.interval': 'la fiecare {seconds}s',
   'workbench.editors.live.policy.expiresIn': 'expires-in din captura {source} (avans {lead} s)',

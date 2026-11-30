@@ -50,6 +50,7 @@ export const workbenchLive = {
   'workbench.editors.live.schedule.last': '마지막 {when}',
   'workbench.editors.live.schedule.manualOnly': '수동으로 실행',
   'workbench.editors.live.schedule.runsAgain': '다음 실행 {when}',
+  'workbench.editors.live.schedule.runsAgainSoon': '곧 다시 실행',
   'workbench.editors.live.schedule.expires': '만료 {when}',
   'workbench.editors.live.policy.interval': '{seconds}초마다',
   'workbench.editors.live.policy.expiresIn': '{source} 캡처의 expires-in (선행 {lead}초)',
