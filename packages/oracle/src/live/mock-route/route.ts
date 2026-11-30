@@ -47,7 +47,10 @@ type MockReadType = (typeof MOCK_READ_TYPES)[number];
 
 export type MockRpcType = MockWriteType | MockReadType;
 
-const MOCK_TYPES: ReadonlySet<string> = new Set([...MOCK_WRITE_TYPES, ...MOCK_READ_TYPES]);
+/** The ten calls the route answers. */
+export const MOCK_RPC_TYPES: readonly MockRpcType[] = [...MOCK_WRITE_TYPES, ...MOCK_READ_TYPES];
+
+const MOCK_TYPES: ReadonlySet<string> = new Set(MOCK_RPC_TYPES);
 const MOCK_READS: ReadonlySet<string> = new Set(MOCK_READ_TYPES);
 
 export function isMockRpc(type: unknown): type is MockRpcType {

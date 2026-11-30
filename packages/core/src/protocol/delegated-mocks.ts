@@ -24,6 +24,7 @@ import type {
   MockBindRefusalWire,
   MockCallDetailWire,
   MockCallRowWire,
+  MockCallsChangedWire,
   MockCallViewWire,
   MockListStateWire,
   MockSameness,
@@ -277,5 +278,18 @@ export function parseDelegatedMockAnswer<C extends DelegatedMockChannel>(
   answer: unknown,
 ): DelegatedMockAnswers[C] | null {
   const parsed = v.safeParse(ANSWER_SCHEMAS[channel], answer);
+  return parsed.success ? parsed.output : null;
+}
+
+const CallsChangedSchema = v.object({
+  workspaceId: IdSchema,
+  mockUid: IdSchema,
+  startedAt: v.number(),
+  latestSeq: CountSchema,
+});
+
+/** Hold the payload of a place's calls frame — a peer's input — to its shape; `null` when it does not hold. */
+export function parseDelegatedMockCallsChanged(payload: unknown): MockCallsChangedWire | null {
+  const parsed = v.safeParse(CallsChangedSchema, payload);
   return parsed.success ? parsed.output : null;
 }

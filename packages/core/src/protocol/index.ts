@@ -54,6 +54,7 @@ export {
   DELEGATED_MOCKS_CHANGED_FRAME,
   isDelegatedMockChannel,
   parseDelegatedMockAnswer,
+  parseDelegatedMockCallsChanged,
   parseDelegatedMockFrame,
 } from './delegated-mocks';
 export {

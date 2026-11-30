@@ -81,6 +81,7 @@ import { installStatusReporters } from './bootstrap/status-reporters';
 import { installStorageListeners } from './bootstrap/storage-listeners';
 import { installStoreBroadcasts } from './bootstrap/store-broadcasts';
 import { installWsFrameRouting } from './bootstrap/ws-frame-routing';
+import { installDelegatedMockRelay } from './delegated-mock-relay';
 import { installDelegatedSocketRelay } from './delegated-socket-relay';
 import { setRulesPaused } from './dnr-manager';
 import { setupInjectListener } from './inject-manager';
@@ -141,6 +142,8 @@ installServiceWorkerErrorListeners(self);
 // Delegated sessions and gRPC calls: the place's delegatedSocketEvent frames come back
 // down the backend wire — relay them to the page realm that opened them.
 installDelegatedSocketRelay();
+// A place that runs a mock for this device tells what changed there — relay it to the open pages.
+installDelegatedMockRelay();
 // Dev seams for the playground's probes/runners — inert unless the
 // driver sets the parity-hook flag (see the module docs).
 installParityRuleImport();

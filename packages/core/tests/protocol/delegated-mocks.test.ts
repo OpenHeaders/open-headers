@@ -15,6 +15,7 @@ import {
   DELEGATED_MOCK_WRITE_CHANNELS,
   isDelegatedMockChannel,
   parseDelegatedMockAnswer,
+  parseDelegatedMockCallsChanged,
   parseDelegatedMockFrame,
   SyncWelcomeMessageSchema,
 } from '../../src/protocol';
@@ -198,6 +199,25 @@ describe('parseDelegatedMockAnswer', () => {
     ['another answer of the family', DELEGATE_MOCK_STATE_CHANNEL, { mocks: [] }],
   ] as const)('holds nothing of %s', (_name, channel, answer) => {
     expect(parseDelegatedMockAnswer(channel, answer)).toBeNull();
+  });
+});
+
+describe('parseDelegatedMockCallsChanged', () => {
+  const tick = { ...target, startedAt: 1_764_500_000_000, latestSeq: 12 };
+
+  it('takes the place’s tick as written, and drops what it does not have', () => {
+    expect(parseDelegatedMockCallsChanged(tick)).toEqual(tick);
+    expect(parseDelegatedMockCallsChanged({ ...tick, path: '/notes/7' })).toEqual(tick);
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['no workspace', { ...tick, workspaceId: '' }],
+    ['no mock', { mockUid: undefined, workspaceId: WORKSPACE, startedAt: 1, latestSeq: 1 }],
+    ['a number that is no count', { ...tick, latestSeq: -1 }],
+    ['a number that is text', { ...tick, latestSeq: '12' }],
+  ])('holds nothing of a tick with %s', (_name, payload) => {
+    expect(parseDelegatedMockCallsChanged(payload)).toBeNull();
   });
 });
 

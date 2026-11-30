@@ -18,6 +18,7 @@ import { importReportHandlers } from './handlers/import-reports';
 import { liveHandlers } from './handlers/live';
 import { migrationHandlers } from './handlers/migration';
 import { miscHandlers } from './handlers/misc';
+import { mockHandlers } from './handlers/mocks';
 import { navigationHandlers } from './handlers/navigation';
 import { oauthHandlers } from './handlers/oauth';
 import { observabilityHandlers } from './handlers/observability';
@@ -56,6 +57,7 @@ export const registry: HandlerMap = {
   ...oauthHandlers,
   ...serverSignInHandlers,
   ...liveHandlers,
+  ...mockHandlers,
   ...storageInspectorHandlers,
   ...cookieJarHandlers,
   ...miscHandlers,
