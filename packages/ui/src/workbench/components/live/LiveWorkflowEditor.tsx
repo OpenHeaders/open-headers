@@ -30,7 +30,9 @@
  * The header is the screen's toolbar in both modes (the workflows
  * redesign, Screen layout): after the name one phrase for the run the
  * view shows, then the schedule in a word — a press lists the kinds
- * of schedule and sets one in place — and Run.
+ * of schedule and sets one in place — and Run. A going run that Run's
+ * own Stop does not reach has, after its phrase, the words that lead
+ * to its Workflow Status row.
  *
  * A workflow that holds a step of an action the model does not know
  * (the workflow runs plan, Laws) opens read-only in edit mode: one
@@ -99,6 +101,7 @@ import { describeRunStatus } from './run-display';
 import ScheduleDropdown from './ScheduleDropdown';
 import { firstStepWithNothingPicked } from './step-action';
 import type { StepRequestOpeners } from './step-facts';
+import StopInStatusLink, { stopsOnStatusRow } from './StopInStatusLink';
 import { useArrangedDraft } from './use-arranged-draft';
 import { keepNodePlaces, useKeptNodePlaces } from './use-kept-node-places';
 import { useRunByHand } from './use-run-by-hand';
@@ -537,6 +540,9 @@ const EditMode: React.FC<EditProps> = ({
         >
           {runStatus.text}
         </Text>
+      )}
+      {runStatus !== null && shownRun !== null && stopsOnStatusRow(shownRun.record, byHand, runs) && (
+        <StopInStatusLink workflowUid={workflow.uid} environmentId={shownRun.record.environmentId} />
       )}
     </>
   );

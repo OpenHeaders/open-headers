@@ -14,6 +14,9 @@
  *   • Reset circuit — clears failure counters + nextAttemptAt
  *     without running a probe.
  *
+ * A workflow's header leads here for a run its own button cannot stop:
+ * the row it names is brought into view and lit for two seconds.
+ *
  * Intended UX: "the dashboard power users open to see why a workflow
  * isn't refreshing." Matches v4 `CircuitBreakerStatus` semantics
  * (state pill, countdown, manual bypass) but scaled to the extension's
@@ -33,10 +36,11 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { RollbackIcon } from '@openheaders/ui/shared/icons';
 import { App, Badge, Button, Empty, Space, Tag, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { getKeptWorkflowRuns, subscribeWorkflowRuns } from '../../data/workflow-run-store';
+import { subscribeWorkflowStatusReveal, takeWorkflowStatusReveal } from '../../data/workflow-status-reveal';
 import {
   classifyRun,
   describeCircuit,
@@ -80,6 +84,14 @@ interface Row {
   /** Whether a press runs this workflow on this surface — the editor header's answer. */
   canRun: boolean;
 }
+
+/** A row's key: one workflow in one environment. */
+function rowKeyOf(workflowUid: string, environmentId: string | null): string {
+  return `${workflowUid}:${environmentId ?? '__none__'}`;
+}
+
+/** How long a row a workflow's header led to stays lit: held, then faded. */
+const ROW_LIT_MS = 2200;
 
 const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, onCreateWorkflow }) => {
   const { token } = theme.useToken();
@@ -145,6 +157,24 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
       return a.environmentName.localeCompare(b.environmentName);
     });
   }, [workflows, byWorkflowUid, envName, activeEnvironmentId]);
+
+  // A workflow header's "Stop in Workflow Status": the row it names,
+  // taken once — the row brings itself into view and lights.
+  const [revealedRow, setRevealedRow] = useState<string | null>(null);
+  useEffect(() => {
+    const take = (): void => {
+      const intent = takeWorkflowStatusReveal();
+      if (intent !== null) setRevealedRow(rowKeyOf(intent.workflowUid, intent.environmentId));
+    };
+    take();
+    return subscribeWorkflowStatusReveal(take);
+  }, []);
+  const endReveal = useCallback(() => setRevealedRow(null), []);
+  // A row the panel does not hold is not waited for.
+  useEffect(() => {
+    if (revealedRow === null || !isReady) return;
+    if (!rows.some((row) => rowKeyOf(row.workflowUid, row.environmentId) === revealedRow)) setRevealedRow(null);
+  }, [revealedRow, isReady, rows]);
 
   // 1-second ticker — only lives while at least one row has a future
   // nextAttemptAt or server's wait to count down. No allocation on
@@ -247,10 +277,12 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {rows.map((row) => (
           <WorkflowStatusRow
-            key={`${row.workflowUid}:${row.environmentId ?? '__none__'}`}
+            key={rowKeyOf(row.workflowUid, row.environmentId)}
             row={row}
             workspaceId={editingWorkspaceId}
             isActiveEnv={row.environmentId === activeEnvironmentId}
+            revealed={rowKeyOf(row.workflowUid, row.environmentId) === revealedRow}
+            onRevealed={endReveal}
             onRefresh={(runId) => handleRefresh(row.workflowUid, row.environmentId, runId)}
             onResetCircuit={() => void handleResetCircuit(row.workflowUid, row.environmentId)}
             onOpenWorkflow={onOpenWorkflow ? () => onOpenWorkflow(row.workflowUid) : undefined}
@@ -331,6 +363,9 @@ interface RowProps {
   /** The workspace the panel shows — where the row's run by hand is looked for. */
   workspaceId: string | undefined;
   isActiveEnv: boolean;
+  /** A workflow's header led here: the row brings itself into view and lights, once. */
+  revealed: boolean;
+  onRevealed: () => void;
   /** Run the row's workflow under the id the row minted for the run. */
   onRefresh: (runId: string) => Promise<void>;
   onResetCircuit: () => void;
@@ -341,12 +376,29 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
   row,
   workspaceId,
   isActiveEnv,
+  revealed,
+  onRevealed,
   onRefresh,
   onResetCircuit,
   onOpenWorkflow,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const restBackground = isActiveEnv ? token.colorFillAlter : 'transparent';
+  useEffect(() => {
+    const element = rowRef.current;
+    if (!revealed || element === null) return;
+    element.scrollIntoView({ block: 'nearest' });
+    if (typeof element.animate === 'function') {
+      const lit = { backgroundColor: token.colorPrimaryBg, boxShadow: `inset 2px 0 0 ${token.colorPrimary}` };
+      element.animate(
+        [lit, { ...lit, offset: 0.55 }, { backgroundColor: restBackground, boxShadow: 'inset 2px 0 0 transparent' }],
+        { duration: ROW_LIT_MS, easing: 'ease-out' },
+      );
+    }
+    onRevealed();
+  }, [revealed, onRevealed, token.colorPrimaryBg, token.colorPrimary, restBackground]);
   // The row's Stop reaches a run of any trigger: a press here or elsewhere, a schedule's fire, an agent's run.
   const rowRun = useRunByHand(workspaceId, row.workflowUid, row.environmentId, 'any');
   // The page's newest run in the row's environment — going, or the one a person stopped.
@@ -419,13 +471,17 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
 
   return (
     <div
+      ref={rowRef}
+      data-testid="wf-status-row"
+      data-workflow-uid={row.workflowUid}
+      data-environment-id={row.environmentId ?? ''}
       style={{
         display: 'flex',
         flexDirection: 'column',
         gap: 4,
         padding: '8px 10px',
         borderBottom: `1px solid ${token.colorBorderSecondary}`,
-        background: isActiveEnv ? token.colorFillAlter : 'transparent',
+        background: restBackground,
       }}
       {...interactiveProps}
     >

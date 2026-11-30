@@ -374,6 +374,7 @@ export const workbenchLive = {
   'workbench.editors.live.history.backToLatest': 'Вернуться к последнему',
   'workbench.editors.live.workflow.run': 'Запустить',
   'workbench.editors.live.workflow.stop': 'Остановить',
+  'workbench.editors.live.workflow.stopInStatus': 'Остановить в «Состояние рабочих процессов»',
   'workbench.editors.live.workflow.runUnavailable': 'Рабочие процессы не запускаются в публичной копии.',
   'workbench.editors.live.workflow.saveToRun': 'Сохраните рабочий процесс, чтобы запустить его.',
   'workbench.editors.live.workflow.statusRunning': 'Выполняется, готово {done} из {total}',

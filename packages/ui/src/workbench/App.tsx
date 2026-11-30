@@ -145,6 +145,7 @@ import { subscribeSettingsReveal } from './data/settings-reveal';
 import { subscribeSpecsSectionReveal } from './data/specs-section-reveal';
 import { subscribeTrafficStorageReveal } from './data/traffic-storage-reveal';
 import { installWorkflowRunStore } from './data/workflow-run-store';
+import { subscribeWorkflowStatusReveal } from './data/workflow-status-reveal';
 import { useWorkspaceIntentRouter } from './hooks/useWorkspaceIntentRouter';
 import { useWorkspaceShortcuts } from './hooks/useWorkspaceShortcuts';
 import { useWorkspaceTabTitle } from './hooks/useWorkspaceTabTitle';
@@ -489,6 +490,17 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // Branch or Tag, Branches…) — tab state is already applied on the
   // git-panel registry; the shell only activates the window.
   useEffect(() => subscribeGitPanelReveal(() => tl.activateWindow('git')), [tl]);
+
+  // A workflow header's "Stop in Workflow Status": front the window —
+  // a hidden one is restored first; the mounted panel takes the parked row.
+  useEffect(
+    () =>
+      subscribeWorkflowStatusReveal(() => {
+        if (tl.state.hidden.includes('workflow-status')) tl.restoreWindow('workflow-status');
+        tl.activateWindow('workflow-status');
+      }),
+    [tl],
+  );
 
   // Each workflow's last run, kept from its step events for as long as
   // this page lives — started here so a run is seen whether or not its

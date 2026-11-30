@@ -319,6 +319,7 @@ export const workbenchLive = {
   'workbench.editors.live.history.backToLatest': '返回最新',
   'workbench.editors.live.workflow.run': '运行',
   'workbench.editors.live.workflow.stop': '停止',
+  'workbench.editors.live.workflow.stopInStatus': '在工作流状态中停止',
   'workbench.editors.live.workflow.runUnavailable': '工作流不能在公开副本中运行。',
   'workbench.editors.live.workflow.saveToRun': '保存工作流后才能运行。',
   'workbench.editors.live.workflow.statusRunning': '运行中，已完成 {done}/{total}',
