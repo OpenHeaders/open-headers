@@ -162,7 +162,7 @@ const HEADER_TREE: SystemTemplateNode[] = [
     }),
     t({
       key: 'no-cache',
-      icon: 'HddTwoTone',
+      icon: 'ExperimentTwoTone',
       nameKey: 'shared.ruleTemplates.noCache.name',
       descriptionKey: 'shared.ruleTemplates.noCache.description',
       conditions: [{ uid: 'sct00006', type: 'request-domains', values: [SITE] }],
@@ -288,7 +288,7 @@ const RESPONSE_TREE: SystemTemplateNode[] = [
     }),
     t({
       key: 'mock-empty',
-      icon: 'ContainerTwoTone',
+      icon: 'FileTwoTone',
       nameKey: 'shared.ruleTemplates.mockEmpty.name',
       descriptionKey: 'shared.ruleTemplates.mockEmpty.description',
       conditions: [{ uid: 'sct00012', type: 'url-filter', values: [NOTES_URL] }],
