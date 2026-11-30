@@ -342,6 +342,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unsetInScope': 'スコープ外',
   'workbench.variables.panel.errors.reason.unknownNamespace': '不明な名前空間',
   'workbench.variables.panel.errors.reason.stepOutOfContext': 'ステップ参照がスコープ外',
+  'workbench.variables.panel.errors.reason.callOutOfContext': '呼び出し参照がスコープ外',
   'workbench.variables.panel.errors.reason.empty': '空',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': '無効な値',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': '認可が必要',

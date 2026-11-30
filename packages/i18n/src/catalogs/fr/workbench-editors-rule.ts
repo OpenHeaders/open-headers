@@ -216,6 +216,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.resolution.reason.unsetInScope': 'hors de portée',
   'workbench.editors.rule.resolution.reason.unknownNamespace': 'espace de noms inconnu',
   'workbench.editors.rule.resolution.reason.stepOutOfContext': "réf. d'étape hors de portée",
+  'workbench.editors.rule.resolution.reason.callOutOfContext': "réf. d'appel hors de portée",
   'workbench.editors.rule.resolution.reason.empty': 'vide',
   'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'valeur invalide',
   'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'autorisation requise',

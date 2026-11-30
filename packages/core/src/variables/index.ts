@@ -8,6 +8,7 @@ export type {
   VariableReference,
 } from './namespaces';
 export {
+  CALL_NAMESPACE,
   describeNamespace,
   isVariableNamespace,
   parseReference,

@@ -221,6 +221,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.resolution.reason.unsetInScope': 'nicht im Geltungsbereich',
   'workbench.editors.rule.resolution.reason.unknownNamespace': 'unbekannter Namensraum',
   'workbench.editors.rule.resolution.reason.stepOutOfContext': 'Schritt-Referenz außerhalb des Geltungsbereichs',
+  'workbench.editors.rule.resolution.reason.callOutOfContext': 'Aufruf-Referenz außerhalb des Geltungsbereichs',
   'workbench.editors.rule.resolution.reason.empty': 'leer',
   'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'ungültiger Wert',
   'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'Autorisierung erforderlich',

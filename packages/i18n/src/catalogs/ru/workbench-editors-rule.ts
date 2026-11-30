@@ -212,6 +212,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.resolution.reason.unsetInScope': 'не в области',
   'workbench.editors.rule.resolution.reason.unknownNamespace': 'неизвестное пространство имён',
   'workbench.editors.rule.resolution.reason.stepOutOfContext': 'ссылка на шаг вне области',
+  'workbench.editors.rule.resolution.reason.callOutOfContext': 'ссылка на вызов вне области',
   'workbench.editors.rule.resolution.reason.empty': 'пустая',
   'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'недопустимое значение',
   'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'требуется авторизация',

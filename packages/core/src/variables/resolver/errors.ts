@@ -26,6 +26,7 @@ export type ResolutionErrorReason =
   | 'unknown-namespace' // `{{foo.X}}` — foo is not a registered namespace
   | 'unset-in-scope' // `{{env.X}}` but X not in active env (and no default fallback)
   | 'step-out-of-context' // `{{step.X.Y}}` outside an active Live Workflow step
+  | 'call-out-of-context' // `{{call.X}}` anywhere but a mock's answer
   | 'unresolved' // `{{X}}` — nowhere in the 4-scope chain
   // `{{vault.X}}` names a secret-manager entry whose provider resolution
   // failed with a typed reason (see SecretManagerFailures). Four
@@ -46,7 +47,7 @@ export type ResolutionErrorReason =
 /**
  * Return shape of the diagnostic scoped-resolver. `failureReason` is
  * set when resolution failed for a reason richer than "not in scope" —
- * `step-out-of-context`, and the typed `secret-*` failures from the
+ * `step-out-of-context`, `call-out-of-context`, and the typed `secret-*` failures from the
  * secret-manager registry. `resolveTemplate` passes any failureReason
  * straight through to the emitted {@link ResolutionError}.
  */
@@ -141,7 +142,7 @@ export function buildHint(
     case 'empty':
       return 'Reference is empty. Use {{name}} or {{namespace.name}}.';
     case 'unknown-namespace':
-      return 'Unknown namespace. Valid namespaces: env, vault, collection, workspace, file, live, step, dynamic.';
+      return 'Unknown namespace. Valid namespaces: env, vault, collection, workspace, file, live, step, dynamic, call.';
     case 'unset-in-scope':
       if (namespace === 'env') {
         return activeEnvironmentId
@@ -161,6 +162,8 @@ export function buildHint(
       return 'Not set in this scope.';
     case 'step-out-of-context':
       return 'Step references ({{step.<stepId>.<captureName>}}) are only valid inside a Live Workflow step.';
+    case 'call-out-of-context':
+      return "Call references ({{call.<value>}}) are only valid inside a mock's answer.";
     case 'secret-authorization-required':
       return 'The secret manager holding this entry needs authorization. Unlock or approve access in the manager, then retry.';
     case 'secret-not-found':

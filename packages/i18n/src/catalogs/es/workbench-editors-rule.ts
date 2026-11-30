@@ -224,6 +224,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.resolution.reason.unsetInScope': 'fuera de ámbito',
   'workbench.editors.rule.resolution.reason.unknownNamespace': 'espacio de nombres desconocido',
   'workbench.editors.rule.resolution.reason.stepOutOfContext': 'ref. de paso fuera de ámbito',
+  'workbench.editors.rule.resolution.reason.callOutOfContext': 'ref. de llamada fuera de ámbito',
   'workbench.editors.rule.resolution.reason.empty': 'vacía',
   'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'valor no válido',
   'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'autorización requerida',

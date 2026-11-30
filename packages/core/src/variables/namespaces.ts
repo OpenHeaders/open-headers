@@ -16,7 +16,16 @@
 
 // ── Namespace registry ─────────────────────────────────────────────
 
-export type VariableNamespace = 'env' | 'vault' | 'collection' | 'workspace' | 'dynamic' | 'file' | 'live' | 'step';
+export type VariableNamespace =
+  | 'env'
+  | 'vault'
+  | 'collection'
+  | 'workspace'
+  | 'dynamic'
+  | 'file'
+  | 'live'
+  | 'step'
+  | 'call';
 
 /**
  * Namespaces that resolve against the user's variable scopes (the ones
@@ -45,7 +54,17 @@ export type VariableNamespace = 'env' | 'vault' | 'collection' | 'workspace' | '
 export const SCOPE_NAMESPACES = ['env', 'vault', 'collection', 'workspace', 'file', 'live', 'step', 'dynamic'] as const;
 export type ScopeNamespace = (typeof SCOPE_NAMESPACES)[number];
 
-const ALL_NAMESPACES: readonly string[] = SCOPE_NAMESPACES;
+/**
+ * `call` is the call a mock answers — `{{call.method}}`,
+ * `{{call.path.id}}`, `{{call.body.title}}` (its members:
+ * `../mock/call.ts`). It resolves against no scope of the user's: only
+ * the place running a mock holds a call, and only while it answers one.
+ * Everywhere else — a request, a rule, a workflow step — the resolver
+ * surfaces a `call-out-of-context` structured error.
+ */
+export const CALL_NAMESPACE = 'call';
+
+const ALL_NAMESPACES: readonly string[] = [...SCOPE_NAMESPACES, CALL_NAMESPACE];
 
 export function isVariableNamespace(s: string): s is VariableNamespace {
   return ALL_NAMESPACES.includes(s);
@@ -84,6 +103,7 @@ export type ParseResult =
  *   "live.authToken"         → { namespace: "live", name: "authToken" }
  *   "step.login.sessionId"   → { namespace: "step", name: "login.sessionId" }
  *   "dynamic.uuid"           → { namespace: "dynamic", name: "uuid" }
+ *   "call.body.title"        → { namespace: "call", name: "body.title" }
  *
  * Rejected:
  *   ""           → empty
@@ -136,6 +156,8 @@ export function describeNamespace(ns: VariableNamespace): string {
       return 'auto-refreshing Live Variables (extracted from request responses)';
     case 'step':
       return 'Live Workflow step captures — {{step.<stepId>.<captureName>}}';
+    case 'call':
+      return 'the call a mock is answering — {{call.method}}, {{call.path.<name>}}, {{call.body.<json path>}}';
   }
 }
 

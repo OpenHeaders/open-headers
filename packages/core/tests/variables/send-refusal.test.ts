@@ -24,6 +24,7 @@ describe('refusesSend', () => {
     expect(refusesSend(error('foo.X', 'unknown-namespace'))).toBe(false);
     expect(refusesSend(error('', 'empty'))).toBe(false);
     expect(refusesSend(error('step.s1.token', 'step-out-of-context'))).toBe(false);
+    expect(refusesSend(error('call.path.id', 'call-out-of-context'))).toBe(false);
     expect(refusesSend(error('env.HOST', 'invalid-resolved-value'))).toBe(false);
   });
 });

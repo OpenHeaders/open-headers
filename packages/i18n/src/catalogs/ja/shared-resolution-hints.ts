@@ -12,7 +12,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': '参照が空です。{{name}} または {{namespace.name}} を使ってください。',
   'shared.resolutionHint.unknownNamespace':
-    '不明な名前空間です。有効な名前空間：env、vault、collection、workspace、file、live、step、dynamic。',
+    '不明な名前空間です。有効な名前空間：env、vault、collection、workspace、file、live、step、dynamic、call。',
   'shared.resolutionHint.unset.envActive':
     'この変数を環境 → アクティブな環境で設定してください（またはフォールバックとしてデフォルト環境で）。',
   'shared.resolutionHint.unset.envNoActive':
@@ -30,6 +30,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.generic': 'このスコープには設定されていません。',
   'shared.resolutionHint.stepOutOfContext':
     'ステップ参照（{{step.<stepId>.<captureName>}}）はライブワークフローのステップ内でのみ有効です。',
+  'shared.resolutionHint.callOutOfContext': '呼び出し参照（{{call.<value>}}）はモックの応答内でのみ有効です。',
   'shared.resolutionHint.unresolved':
     'vault、環境、コレクション、ワークスペースのいずれにも見つかりません。いずれかのスコープで定義してください。',
   'shared.resolutionHint.secretAuthorizationRequired':

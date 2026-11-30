@@ -370,6 +370,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unsetInScope': 'în afara sferei',
   'workbench.variables.panel.errors.reason.unknownNamespace': 'spațiu de nume necunoscut',
   'workbench.variables.panel.errors.reason.stepOutOfContext': 'referință la pas în afara sferei',
+  'workbench.variables.panel.errors.reason.callOutOfContext': 'referință la apel în afara sferei',
   'workbench.variables.panel.errors.reason.empty': 'goală',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': 'valoare nevalidă',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': 'necesită autorizare',

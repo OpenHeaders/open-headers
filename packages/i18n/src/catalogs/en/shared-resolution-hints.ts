@@ -21,7 +21,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'Reference is empty. Use {{name}} or {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
-    'Unknown namespace. Valid namespaces: env, vault, collection, workspace, file, live, step, dynamic.',
+    'Unknown namespace. Valid namespaces: env, vault, collection, workspace, file, live, step, dynamic, call.',
   'shared.resolutionHint.unset.envActive':
     'Set this variable in Environments → active environment (or in the default environment as a fallback).',
   'shared.resolutionHint.unset.envNoActive':
@@ -39,6 +39,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.generic': 'Not set in this scope.',
   'shared.resolutionHint.stepOutOfContext':
     'Step references ({{step.<stepId>.<captureName>}}) are only valid inside a Live Workflow step.',
+  'shared.resolutionHint.callOutOfContext': "Call references ({{call.<value>}}) are only valid inside a mock's answer.",
   'shared.resolutionHint.unresolved':
     'Not found in vault, environment, collection, or workspace. Define it in one of those scopes.',
   'shared.resolutionHint.secretAuthorizationRequired':

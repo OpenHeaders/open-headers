@@ -342,6 +342,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unsetInScope': 'not in scope',
   'workbench.variables.panel.errors.reason.unknownNamespace': 'unknown namespace',
   'workbench.variables.panel.errors.reason.stepOutOfContext': 'step ref out of scope',
+  'workbench.variables.panel.errors.reason.callOutOfContext': 'call ref out of scope',
   'workbench.variables.panel.errors.reason.empty': 'empty',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': 'invalid value',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': 'authorization required',

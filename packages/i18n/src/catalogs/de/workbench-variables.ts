@@ -361,6 +361,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unsetInScope': 'nicht im Geltungsbereich',
   'workbench.variables.panel.errors.reason.unknownNamespace': 'unbekannter Namensraum',
   'workbench.variables.panel.errors.reason.stepOutOfContext': 'Schritt-Referenz außerhalb des Geltungsbereichs',
+  'workbench.variables.panel.errors.reason.callOutOfContext': 'Aufruf-Referenz außerhalb des Geltungsbereichs',
   'workbench.variables.panel.errors.reason.empty': 'leer',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': 'ungültiger Wert',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': 'Autorisierung erforderlich',

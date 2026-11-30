@@ -17,7 +17,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'Referința este goală. Folosiți {{name}} sau {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
-    'Spațiu de nume necunoscut. Spații de nume valide: env, vault, collection, workspace, file, live, step, dynamic.',
+    'Spațiu de nume necunoscut. Spații de nume valide: env, vault, collection, workspace, file, live, step, dynamic, call.',
   'shared.resolutionHint.unset.envActive':
     'Setați această variabilă în „Medii” → mediul activ (sau în mediul implicit, ca rezervă).',
   'shared.resolutionHint.unset.envNoActive':
@@ -35,6 +35,8 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.generic': 'Nu este setată în această sferă.',
   'shared.resolutionHint.stepOutOfContext':
     'Referințele la pași ({{step.<stepId>.<captureName>}}) sunt valide doar în interiorul unui pas de flux de lucru Live.',
+  'shared.resolutionHint.callOutOfContext':
+    'Referințele la apel ({{call.<value>}}) sunt valide doar în interiorul răspunsului unui mock.',
   'shared.resolutionHint.unresolved':
     'Nu a fost găsită nici în vault, nici în mediu, colecție sau spațiul de lucru. Definiți-o în una dintre aceste sfere.',
   'shared.resolutionHint.secretAuthorizationRequired':

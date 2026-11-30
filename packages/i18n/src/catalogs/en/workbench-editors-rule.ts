@@ -180,6 +180,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.resolution.reason.unsetInScope': 'not in scope',
   'workbench.editors.rule.resolution.reason.unknownNamespace': 'unknown namespace',
   'workbench.editors.rule.resolution.reason.stepOutOfContext': 'step ref out of scope',
+  'workbench.editors.rule.resolution.reason.callOutOfContext': 'call ref out of scope',
   'workbench.editors.rule.resolution.reason.empty': 'empty',
   'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'invalid value',
   'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'authorization required',

@@ -342,6 +342,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unsetInScope': '범위 밖',
   'workbench.variables.panel.errors.reason.unknownNamespace': '알 수 없는 이름 공간',
   'workbench.variables.panel.errors.reason.stepOutOfContext': '단계 참조 범위 밖',
+  'workbench.variables.panel.errors.reason.callOutOfContext': '호출 참조 범위 밖',
   'workbench.variables.panel.errors.reason.empty': '비어 있음',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': '잘못된 값',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': '인가 필요',

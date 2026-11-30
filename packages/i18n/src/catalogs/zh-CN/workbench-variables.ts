@@ -327,6 +327,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unsetInScope': '不在作用域内',
   'workbench.variables.panel.errors.reason.unknownNamespace': '未知命名空间',
   'workbench.variables.panel.errors.reason.stepOutOfContext': '步骤引用超出作用域',
+  'workbench.variables.panel.errors.reason.callOutOfContext': '调用引用超出作用域',
   'workbench.variables.panel.errors.reason.empty': '空',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': '无效值',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': '需要授权',

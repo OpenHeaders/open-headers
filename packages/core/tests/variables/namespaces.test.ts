@@ -59,6 +59,17 @@ describe('parseReference', () => {
     });
   });
 
+  it("parses the call namespace keeping the member's own dots", () => {
+    expect(parseReference('call.method')).toEqual({
+      ok: true,
+      ref: { namespace: 'call', name: 'method', raw: 'call.method' },
+    });
+    expect(parseReference('call.body.tags[0].id')).toEqual({
+      ok: true,
+      ref: { namespace: 'call', name: 'body.tags[0].id', raw: 'call.body.tags[0].id' },
+    });
+  });
+
   it('trims whitespace around the inner expression', () => {
     expect(parseReference('  env.X  ')).toEqual({
       ok: true,
@@ -90,7 +101,7 @@ describe('parseReference', () => {
 
 describe('isVariableNamespace', () => {
   it('accepts registered namespaces', () => {
-    for (const ns of ['env', 'vault', 'collection', 'workspace', 'dynamic', 'file', 'live', 'step']) {
+    for (const ns of ['env', 'vault', 'collection', 'workspace', 'dynamic', 'file', 'live', 'step', 'call']) {
       expect(isVariableNamespace(ns)).toBe(true);
     }
   });

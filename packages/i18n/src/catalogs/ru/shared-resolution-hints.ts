@@ -19,7 +19,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'Ссылка пуста. Используйте {{name}} или {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
     'Неизвестное пространство имён. Допустимые пространства имён: env, vault, collection, workspace, file, live, ' +
-    'step, dynamic.',
+    'step, dynamic, call.',
   'shared.resolutionHint.unset.envActive':
     'Задайте эту переменную в разделе «Окружения» → активное окружение (или в окружении по умолчанию как запасной ' +
     'вариант).',
@@ -41,6 +41,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.generic': 'Не задана в этой области.',
   'shared.resolutionHint.stepOutOfContext':
     'Ссылки на шаги ({{step.<stepId>.<captureName>}}) допустимы только внутри шага рабочего процесса Live.',
+  'shared.resolutionHint.callOutOfContext': 'Ссылки на вызов ({{call.<value>}}) допустимы только внутри ответа мока.',
   'shared.resolutionHint.unresolved':
     'Не найдена ни в vault, ни в окружении, ни в коллекции, ни в рабочем пространстве. Определите её в одной из ' +
     'этих областей.',

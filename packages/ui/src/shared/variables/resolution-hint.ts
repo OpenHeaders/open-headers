@@ -60,6 +60,8 @@ export function resolutionHint(t: Translate, error: ResolutionError): string {
       return t(unsetInScopeKey(error));
     case 'step-out-of-context':
       return t('shared.resolutionHint.stepOutOfContext');
+    case 'call-out-of-context':
+      return t('shared.resolutionHint.callOutOfContext');
     case 'unresolved':
       return t('shared.resolutionHint.unresolved');
     case 'secret-authorization-required':

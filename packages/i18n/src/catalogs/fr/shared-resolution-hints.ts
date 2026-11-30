@@ -12,7 +12,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'La référence est vide. Utilisez {{name}} ou {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
     'Espace de noms inconnu. Espaces de noms valides : env, vault, collection, workspace, file, live, step, ' +
-    'dynamic.',
+    'dynamic, call.',
   'shared.resolutionHint.unset.envActive':
     "Définissez cette variable dans Environnements → environnement actif (ou dans l'environnement par défaut " +
     'comme repli).',
@@ -36,6 +36,8 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.stepOutOfContext':
     "Les références d'étape ({{step.<stepId>.<captureName>}}) ne sont valides qu'à l'intérieur d'une étape de " +
     'Live Workflow.',
+  'shared.resolutionHint.callOutOfContext':
+    "Les références d'appel ({{call.<value>}}) ne sont valides qu'à l'intérieur de la réponse d'un mock.",
   'shared.resolutionHint.unresolved':
     "Introuvable dans le vault, l'environnement, la collection ou l'espace de travail. Définissez-la dans " +
     'une de ces portées.',

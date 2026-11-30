@@ -16,7 +16,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'Die Referenz ist leer. Verwende {{name}} oder {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
-    'Unbekannter Namespace. Gültige Namespaces: env, vault, collection, workspace, file, live, step, dynamic.',
+    'Unbekannter Namespace. Gültige Namespaces: env, vault, collection, workspace, file, live, step, dynamic, call.',
   'shared.resolutionHint.unset.envActive':
     'Setze diese Variable in Umgebungen → aktive Umgebung (oder in der Standardumgebung als Fallback).',
   'shared.resolutionHint.unset.envNoActive':
@@ -37,6 +37,8 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.generic': 'In diesem Geltungsbereich nicht gesetzt.',
   'shared.resolutionHint.stepOutOfContext':
     'Schritt-Referenzen ({{step.<stepId>.<captureName>}}) sind nur innerhalb eines Live-Workflow-Schritts gültig.',
+  'shared.resolutionHint.callOutOfContext':
+    'Aufruf-Referenzen ({{call.<value>}}) sind nur innerhalb der Antwort eines Mocks gültig.',
   'shared.resolutionHint.unresolved':
     'Weder in vault noch Umgebung, Sammlung oder Arbeitsbereich gefunden. Definiere sie in einem dieser ' +
     'Geltungsbereiche.',

@@ -198,6 +198,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.resolution.reason.unsetInScope': '범위에 없음',
   'workbench.editors.rule.resolution.reason.unknownNamespace': '알 수 없는 이름 공간',
   'workbench.editors.rule.resolution.reason.stepOutOfContext': '단계 참조가 범위 밖',
+  'workbench.editors.rule.resolution.reason.callOutOfContext': '호출 참조가 범위 밖',
   'workbench.editors.rule.resolution.reason.empty': '비어 있음',
   'workbench.editors.rule.resolution.reason.invalidResolvedValue': '잘못된 값',
   'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': '인가 필요',

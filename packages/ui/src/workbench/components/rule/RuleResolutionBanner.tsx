@@ -47,6 +47,7 @@ const REASON_LABEL_KEY: Record<ResolutionError['reason'], MessageKey> = {
   'unset-in-scope': 'workbench.editors.rule.resolution.reason.unsetInScope',
   'unknown-namespace': 'workbench.editors.rule.resolution.reason.unknownNamespace',
   'step-out-of-context': 'workbench.editors.rule.resolution.reason.stepOutOfContext',
+  'call-out-of-context': 'workbench.editors.rule.resolution.reason.callOutOfContext',
   empty: 'workbench.editors.rule.resolution.reason.empty',
   'invalid-resolved-value': 'workbench.editors.rule.resolution.reason.invalidResolvedValue',
   'secret-authorization-required': 'workbench.editors.rule.resolution.reason.secretAuthorizationRequired',

@@ -198,6 +198,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.resolution.reason.unsetInScope': 'スコープ外',
   'workbench.editors.rule.resolution.reason.unknownNamespace': '不明な名前空間',
   'workbench.editors.rule.resolution.reason.stepOutOfContext': 'ステップ参照がスコープ外',
+  'workbench.editors.rule.resolution.reason.callOutOfContext': '呼び出し参照がスコープ外',
   'workbench.editors.rule.resolution.reason.empty': '空',
   'workbench.editors.rule.resolution.reason.invalidResolvedValue': '無効な値',
   'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': '認可が必要',

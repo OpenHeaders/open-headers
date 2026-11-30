@@ -211,6 +211,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.resolution.reason.unsetInScope': 'nu este în sferă',
   'workbench.editors.rule.resolution.reason.unknownNamespace': 'spațiu de nume necunoscut',
   'workbench.editors.rule.resolution.reason.stepOutOfContext': 'referință la pas în afara sferei',
+  'workbench.editors.rule.resolution.reason.callOutOfContext': 'referință la apel în afara sferei',
   'workbench.editors.rule.resolution.reason.empty': 'goală',
   'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'valoare nevalidă',
   'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'necesită autorizare',

@@ -182,6 +182,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.resolution.reason.unsetInScope': '不在作用域内',
   'workbench.editors.rule.resolution.reason.unknownNamespace': '未知命名空间',
   'workbench.editors.rule.resolution.reason.stepOutOfContext': '步骤引用超出作用域',
+  'workbench.editors.rule.resolution.reason.callOutOfContext': '调用引用超出作用域',
   'workbench.editors.rule.resolution.reason.empty': '为空',
   'workbench.editors.rule.resolution.reason.invalidResolvedValue': '值无效',
   'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': '需要授权',

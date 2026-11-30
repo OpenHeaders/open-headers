@@ -11,7 +11,7 @@ import type {
   WorkspaceVariables,
 } from '../../types';
 import { resolveDynamicValue } from '../dynamic';
-import { parseStepRefName, type VariableNamespace } from '../namespaces';
+import { CALL_NAMESPACE, parseStepRefName, type VariableNamespace } from '../namespaces';
 import type { ResolutionEnvSnapshot, ResolutionError, ScopedResolution } from './errors';
 import {
   type DeferredVaultMode,
@@ -369,6 +369,9 @@ export class VariableResolver {
     namespace: VariableNamespace,
     context?: ResolutionContext,
   ): ScopedResolution {
+    // A call exists only at the place running a mock, while it answers
+    // one — this resolver is never handed one.
+    if (namespace === CALL_NAMESPACE) return { resolved: null, failureReason: 'call-out-of-context' };
     const scope = NAMESPACE_TO_SCOPE[namespace];
     if (!scope) return { resolved: null };
 

@@ -698,6 +698,27 @@ describe('VariableResolver — structured resolution errors', () => {
     });
   });
 
+  it('emits call-out-of-context for {{call.X}} and leaves the reference as written', () => {
+    const { result, errors } = resolver.resolveTemplate('{"id":"{{call.path.id}}","by":"{{call.headers.x-user}}"}');
+    expect(result).toBe('{"id":"{{call.path.id}}","by":"{{call.headers.x-user}}"}');
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatchObject({
+      reference: 'call.path.id',
+      reason: 'call-out-of-context',
+      namespace: 'call',
+      variableName: 'path.id',
+    });
+    expect(errors[0].hint).toMatch(/only valid inside a mock's answer/);
+  });
+
+  it('reads {{call.X}} as out of context whatever the name, and inside a workflow step too', () => {
+    resolver.setStepCaptures(new Map());
+    for (const reference of ['call.method', 'call.body', 'call.nothing', 'call.query.']) {
+      expect(resolver.resolveTemplate(`{{${reference}}}`).errors[0]).toMatchObject({ reason: 'call-out-of-context' });
+    }
+    expect(resolver.resolveScoped('method', 'call')).toBeNull();
+  });
+
   it('emits an empty error for whitespace-only {{   }}', () => {
     const { errors } = resolver.resolveTemplate('Hello {{   }}');
     expect(errors[0]).toMatchObject({ reason: 'empty', namespace: null });

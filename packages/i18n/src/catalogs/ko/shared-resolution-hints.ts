@@ -14,7 +14,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': '참조가 비어 있습니다. {{name}} 또는 {{namespace.name}} 형식을 사용하세요.',
   'shared.resolutionHint.unknownNamespace':
-    '알 수 없는 네임스페이스입니다. 유효한 네임스페이스: env, vault, collection, workspace, file, live, step, dynamic.',
+    '알 수 없는 네임스페이스입니다. 유효한 네임스페이스: env, vault, collection, workspace, file, live, step, dynamic, call.',
   'shared.resolutionHint.unset.envActive':
     '이 변수를 환경 → 활성 환경에서 설정하세요 (또는 대체값으로 기본 환경에서 설정하세요).',
   'shared.resolutionHint.unset.envNoActive':
@@ -32,6 +32,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.generic': '이 범위에 설정되어 있지 않습니다.',
   'shared.resolutionHint.stepOutOfContext':
     '단계 참조({{step.<stepId>.<captureName>}})는 라이브 워크플로 단계 안에서만 유효합니다.',
+  'shared.resolutionHint.callOutOfContext': '호출 참조({{call.<value>}})는 Mock의 응답 안에서만 유효합니다.',
   'shared.resolutionHint.unresolved':
     'vault, 환경, 컬렉션, 워크스페이스 중 어디에서도 찾을 수 없습니다. 이 범위 중 하나에 정의하세요.',
   'shared.resolutionHint.secretAuthorizationRequired':

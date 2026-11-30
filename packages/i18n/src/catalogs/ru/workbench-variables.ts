@@ -365,6 +365,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unsetInScope': 'вне области',
   'workbench.variables.panel.errors.reason.unknownNamespace': 'неизвестное пространство имён',
   'workbench.variables.panel.errors.reason.stepOutOfContext': 'ссылка на шаг вне области',
+  'workbench.variables.panel.errors.reason.callOutOfContext': 'ссылка на вызов вне области',
   'workbench.variables.panel.errors.reason.empty': 'пусто',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': 'недопустимое значение',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': 'нужна авторизация',

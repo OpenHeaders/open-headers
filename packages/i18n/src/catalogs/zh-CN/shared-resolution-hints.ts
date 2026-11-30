@@ -17,7 +17,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': '引用为空。请使用 {{name}} 或 {{namespace.name}}。',
   'shared.resolutionHint.unknownNamespace':
-    '未知的命名空间。有效的命名空间：env、vault、collection、workspace、file、live、step、dynamic。',
+    '未知的命名空间。有效的命名空间：env、vault、collection、workspace、file、live、step、dynamic、call。',
   'shared.resolutionHint.unset.envActive': '在“环境”→ 活动环境中设置此变量（或在默认环境中设置，作为后备）。',
   'shared.resolutionHint.unset.envNoActive': '未选择活动环境。请在“环境”中选择一个，或设置默认环境。',
   'shared.resolutionHint.unset.vault': '在 Vault 中设置此机密。',
@@ -30,6 +30,7 @@ export const sharedResolutionHints = {
     '没有同名的内置生成器。请从建议列表中选择一个（{{dynamic.uuid}}、{{dynamic.timestamp}} 等）。',
   'shared.resolutionHint.unset.generic': '在此作用域中未设置。',
   'shared.resolutionHint.stepOutOfContext': '步骤引用（{{step.<stepId>.<captureName>}}）只在 Live 工作流步骤内有效。',
+  'shared.resolutionHint.callOutOfContext': '调用引用（{{call.<value>}}）只在 Mock 的响应内有效。',
   'shared.resolutionHint.unresolved': '在 vault、环境、集合或工作区中都找不到。请在其中一个作用域中定义它。',
   'shared.resolutionHint.secretAuthorizationRequired':
     '存放此条目的机密管理器需要授权。请在管理器中解锁或批准访问后重试。',
