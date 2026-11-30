@@ -33,6 +33,7 @@
  *     liveFallbackPriority.
  *   - File blob BYTES never enter — the `files` entity is
  *     metadata-only by shape, and no blob route exists on the plane.
+ *   - Mocks are left out until the publish review can list them.
  *
  * Everything else IS the integration reference and rides verbatim.
  */
@@ -212,6 +213,9 @@ export function buildPublicWorkspaceSnapshot(snapshot: WorkspaceSnapshot): Publi
       pauseMarkers: [],
       layoutState: [],
       liveFallbackPriority: [],
+      // A mock stays out until the publish review can list it: what the
+      // publisher eyeballs is what ships.
+      mocks: [],
     },
     secretValuesStripped,
   };

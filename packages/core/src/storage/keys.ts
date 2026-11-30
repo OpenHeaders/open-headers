@@ -44,6 +44,7 @@ import type {
   LiveVariable,
   LiveWorkflow,
   LogEntry,
+  Mock,
   MqttRequest,
   MqttResponseExample,
   Org,
@@ -755,6 +756,11 @@ export interface WorkspaceKeys {
    */
   specs: StorageKey<Spec[]>;
   /**
+   * Mocks — an address a request can dial, answered by the user's own
+   * routes. The stored mock; a running one is the place's copy.
+   */
+  mocks: StorageKey<Mock[]>;
+  /**
    * Live workflow-run cache. Blob keyed by `(workflowUid, environmentId)`
    * holds the most recent extraction per workflow per active env.
    * Opaque at storage layer — shape in `live-cache-store.ts`.
@@ -902,6 +908,7 @@ export function wsKeys(workspaceId: string): WorkspaceKeys {
     wsResponseExamples: storageKey<WsResponseExample[]>(`${p}.wsResponseExamples`),
     mqttResponseExamples: storageKey<MqttResponseExample[]>(`${p}.mqttResponseExamples`),
     specs: storageKey<Spec[]>(`${p}.specs`),
+    mocks: storageKey<Mock[]>(`${p}.mocks`),
     liveCache: storageKey<unknown>(`${p}.liveCache`),
     liveFallbackPriority: storageKey<LiveFallbackPrioritySnapshot>(`${p}.liveFallbackPriority`),
     variableRecents: storageKey<unknown>(`${p}.variableRecents`),

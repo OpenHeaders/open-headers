@@ -112,6 +112,7 @@ function perWorkspaceDataKeys(workspaceId: string): StorageKey<unknown>[] {
     k.wsResponseExamples,
     k.mqttResponseExamples,
     k.specs,
+    k.mocks,
   ];
 }
 

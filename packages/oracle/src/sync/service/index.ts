@@ -76,6 +76,7 @@ export {
   snapshotLiveValuePostStates,
   snapshotLiveVariablePostStates,
   snapshotLiveWorkflowPostStates,
+  snapshotMockPostStates,
   snapshotMqttRequestPostStates,
   snapshotMqttResponseExamplePostStates,
   snapshotOAuthBundlePostStates,

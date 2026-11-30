@@ -42,6 +42,7 @@ function makeSnapshot(overrides: Partial<WorkspaceSnapshot> = {}): WorkspaceSnap
     mqttResponseExamples: [],
     scriptPackages: [],
     specs: [],
+    mocks: [],
     templates: [],
     templateCollections: [],
     templateFolders: [],
@@ -104,6 +105,7 @@ describe('WorkspaceSnapshotSchema', () => {
       'mqttResponseExamples',
       'scriptPackages',
       'specs',
+      'mocks',
     ] as const) {
       delete (snap as Partial<WorkspaceSnapshot>)[key];
     }
@@ -113,6 +115,7 @@ describe('WorkspaceSnapshotSchema', () => {
     expect(parsed.websocketRequests).toEqual([]);
     expect(parsed.mqttRequests).toEqual([]);
     expect(parsed.graphqlRequests).toEqual([]);
+    expect(parsed.mocks).toEqual([]);
   });
 
   it('validates an embedded takenAtHlc state vector', () => {

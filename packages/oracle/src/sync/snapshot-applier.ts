@@ -47,6 +47,7 @@ import {
   type SyncLiveValuePostState,
   type SyncLiveVariablePostState,
   type SyncLiveWorkflowPostState,
+  type SyncMockPostState,
   type SyncMqttRequestPostState,
   type SyncMqttResponseExamplePostState,
   type SyncOAuthBundlePostState,
@@ -109,6 +110,7 @@ import { seedLiveFallbackPriority } from '@openheaders/core/sync-builders/projec
 import { seedLiveValues } from '@openheaders/core/sync-builders/projections/live-value-projection';
 import { seedLiveVariable } from '@openheaders/core/sync-builders/projections/live-variable-projection';
 import { seedLiveWorkflow } from '@openheaders/core/sync-builders/projections/live-workflow-projection';
+import { seedMock } from '@openheaders/core/sync-builders/projections/mock-projection';
 import { seedMqttRequest } from '@openheaders/core/sync-builders/projections/mqtt-request-projection';
 import { seedMqttResponseExample } from '@openheaders/core/sync-builders/projections/mqtt-response-example-projection';
 import { seedOAuthBundle } from '@openheaders/core/sync-builders/projections/oauth-bundle-projection';
@@ -216,6 +218,7 @@ export async function applyWorkspaceSnapshot(
     seedGraphqlRequest(p.graphqlRequest, ctx),
   );
   await seedEach<SyncSpecPostState>('specs', snapshot.specs, (p, ctx) => seedSpec(p.spec, ctx));
+  await seedEach<SyncMockPostState>('mocks', snapshot.mocks, (p, ctx) => seedMock(p.mock, ctx));
   await seedEach<SyncScriptPackagePostState>('scriptPackages', snapshot.scriptPackages, (p, ctx) =>
     seedScriptPackage(p.scriptPackage, ctx),
   );

@@ -24,6 +24,7 @@ import type {
   LiveValueRecord,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   MqttRequest,
   MqttResponseExample,
   Request,
@@ -502,6 +503,21 @@ export interface SyncSpecPostState {
 }
 
 /**
+ * Post-commit projection for a mock envelope. Carries the materialized
+ * {@link Mock} plus the live member view of the one set-modeled path
+ * (`routes`, identity = route uid). A route is written whole and must
+ * carry the order key it holds, so a renderer-side mirror reads that
+ * key here to replace a route at its place (§23.5) without a round-trip.
+ */
+export interface SyncMockPostState {
+  mock: Mock;
+  /** Live route uids per set path — the set-member identity view. */
+  setItemIds: Record<string, string[]>;
+  /** Live `(itemId, orderKey)` pairs at the `routes` set (§23.5). */
+  setOrderKeys: Record<string, Array<{ itemId: string; orderKey: string }>>;
+}
+
+/**
  * Post-commit projection for a live-value envelope. Singleton entity per
  * workspace — one materialized record at the fixed id `live-value`. The
  * single set-modeled path `values` is projected back into a Record keyed
@@ -845,6 +861,12 @@ export interface SyncBroadcastEvent {
    * `undefined`.
    */
   specPostState?: SyncSpecPostState;
+  /**
+   * Populated for mock envelopes whose batch left a materialized mock
+   * in place. Tombstoned mocks and rolled-back batches leave it
+   * `undefined`.
+   */
+  mockPostState?: SyncMockPostState;
   /**
    * Populated for live-value envelopes whose batch left a materialized
    * record in place. Tombstoned (singleton deletion is a workspace-level

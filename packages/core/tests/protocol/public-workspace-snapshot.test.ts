@@ -37,6 +37,7 @@ function makeSnapshot(overrides: Partial<WorkspaceSnapshot> = {}): WorkspaceSnap
     mqttResponseExamples: [],
     scriptPackages: [],
     specs: [],
+    mocks: [],
     templates: [],
     templateCollections: [],
     templateFolders: [],
@@ -91,6 +92,7 @@ describe('buildPublicWorkspaceSnapshot', () => {
       pauseMarkers: [{ marker: true }] as unknown as WorkspaceSnapshot['pauseMarkers'],
       layoutState: [{ layout: {} }] as unknown as WorkspaceSnapshot['layoutState'],
       liveFallbackPriority: [{ member: 'a' }] as unknown as WorkspaceSnapshot['liveFallbackPriority'],
+      mocks: [{ mock: { uid: 'mock0001' } }] as unknown as WorkspaceSnapshot['mocks'],
       workspaceVariables: [
         {
           workspaceVariables: { schemaVersion: 5, variables: [makeVariable(), secretVar] },
@@ -147,6 +149,12 @@ describe('buildPublicWorkspaceSnapshot', () => {
     expect(snapshot.pauseMarkers).toEqual([]);
     expect(snapshot.layoutState).toEqual([]);
     expect(snapshot.liveFallbackPriority).toEqual([]);
+  });
+
+  it('leaves mocks out — the publish review does not list them', () => {
+    const result = buildPublicWorkspaceSnapshot(richSnapshot());
+    expect(result.snapshot.mocks).toEqual([]);
+    expect(summarizePublicWorkspaceSnapshot(result).entityCounts).not.toHaveProperty('mocks');
   });
 
   it('strips secret-typed variable values in every scope, keeping names', () => {

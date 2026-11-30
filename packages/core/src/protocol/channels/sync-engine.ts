@@ -19,6 +19,7 @@ import type {
   SyncLiveFallbackPriorityPostState,
   SyncLiveVariablePostState,
   SyncLiveWorkflowPostState,
+  SyncMockPostState,
   SyncMqttRequestPostState,
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
@@ -310,6 +311,16 @@ export interface SyncEngineRpc {
   'oh.sync.snapshotSpecs': {
     req: { workspaceId?: string };
     res: { entries: SyncSpecPostState[] } | SyncRpcNotReadyResponse;
+  };
+  /**
+   * Snapshot the active workspace's full mock oracle state. Each entry
+   * carries `{ mock, setItemIds, setOrderKeys }` — the `routes` set is
+   * set-modeled (identity = route uid), matching the broadcast
+   * `mockPostState` payload.
+   */
+  'oh.sync.snapshotMocks': {
+    req: { workspaceId?: string };
+    res: { entries: SyncMockPostState[] } | SyncRpcNotReadyResponse;
   };
   /**
    * Snapshot the active workspace's singleton oauth-bundle oracle

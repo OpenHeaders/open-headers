@@ -16,6 +16,7 @@ import type {
   SyncLiveValuePostState,
   SyncLiveVariablePostState,
   SyncLiveWorkflowPostState,
+  SyncMockPostState,
   SyncMqttRequestPostState,
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
@@ -51,6 +52,7 @@ import {
   LIVE_VALUE_REGISTRATION,
   LIVE_VARIABLE_REGISTRATION,
   LIVE_WORKFLOW_REGISTRATION,
+  MOCK_REGISTRATION,
   MQTT_REQUEST_REGISTRATION,
   MQTT_RESPONSE_EXAMPLE_REGISTRATION,
   OAUTH_BUNDLE_REGISTRATION,
@@ -223,6 +225,11 @@ export function snapshotMqttResponseExamplePostStates(workspaceId?: string): Syn
 export function snapshotSpecPostStates(workspaceId?: string): SyncSpecPostState[] {
   const o = oracleForWorkspace(workspaceId);
   return o ? flatSnapshot(o, SPEC_REGISTRATION) : [];
+}
+
+export function snapshotMockPostStates(workspaceId?: string): SyncMockPostState[] {
+  const o = oracleForWorkspace(workspaceId);
+  return o ? flatSnapshot(o, MOCK_REGISTRATION) : [];
 }
 
 export function snapshotLiveWorkflowPostStates(workspaceId?: string): SyncLiveWorkflowPostState[] {

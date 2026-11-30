@@ -84,6 +84,7 @@ function emptySnapshot(workspaceId: string): WorkspaceSnapshot {
     mqttResponseExamples: [],
     scriptPackages: [],
     specs: [],
+    mocks: [],
     templates: [],
     templateCollections: [],
     templateFolders: [],

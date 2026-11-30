@@ -177,6 +177,7 @@ export type {
   SyncLiveValuePostState,
   SyncLiveVariablePostState,
   SyncLiveWorkflowPostState,
+  SyncMockPostState,
   SyncMqttRequestPostState,
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,

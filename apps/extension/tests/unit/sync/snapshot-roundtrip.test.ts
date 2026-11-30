@@ -9,6 +9,7 @@
  * 5. Re-capture and verify the rule shape matches.
  */
 
+import { MockSchema } from '@openheaders/core/schemas';
 import {
   COLLECTION_ENTITY_TYPE,
   createFolder,
@@ -22,6 +23,7 @@ import {
   WORKSPACE_ROOTS_REF,
 } from '@openheaders/core/sync';
 import { seedCollection } from '@openheaders/core/sync-builders/projections/collection-projection';
+import { seedMock } from '@openheaders/core/sync-builders/projections/mock-projection';
 import { seedRequestCollection } from '@openheaders/core/sync-builders/projections/request-collection-projection';
 import { seedRequest } from '@openheaders/core/sync-builders/projections/request-projection';
 import { seedResponseExample } from '@openheaders/core/sync-builders/projections/response-example-projection';
@@ -34,6 +36,7 @@ import {
   applySyncRequest,
   dispose as disposeSyncService,
 } from '@openheaders/oracle/sync/service';
+import * as v from 'valibot';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearTestIdentitySnapshot, installTestIdentitySnapshot } from '../../helpers/identity-snapshot';
 
@@ -220,6 +223,43 @@ describe('snapshot build → apply round-trip', () => {
     const paths = new Map(reSnap.responseExamples.map((e) => [e.responseExample.uid, e.responseExample.path]));
     expect(paths.get('ex000002')).toBe(`${request.path}/examples/ping-ex000002`);
     expect(paths.get('ex000001')).toBe(`${request.path}/examples/ping-ex000001`);
+  });
+
+  it('carries a mock whole: its routes in their order, a route of an unknown kind as it came', async () => {
+    const mock = v.parse(MockSchema, {
+      schemaVersion: 5,
+      uid: 'mock0001',
+      path: 'mocks/notes-mock0001',
+      name: 'Notes',
+      key: 'notes',
+      port: 8141,
+      allowedOrigins: ['https://app.openheaders.io'],
+      routes: [
+        { uid: 'routegql', kind: 'graphql', operation: 'ListNotes' },
+        { uid: 'list0001', kind: 'list', path: '/notes', seedRows: '[]' },
+        {
+          uid: 'route001',
+          kind: 'answers',
+          method: 'GET',
+          path: '/notes/:id',
+          answers: [{ uid: 'answer01', name: 'Otherwise', when: [], status: 200, headers: [], body: '{}' }],
+        },
+      ],
+    });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seedMock(mock, ctx('source')) });
+
+    const snap = await buildSnapshotForWorkspace(wsId);
+    if (snap === null) throw new Error('expected snapshot for authorized workspace');
+    expect(snap.mocks.map((entry) => entry.mock)).toEqual([mock]);
+
+    disposeSyncService();
+    __initSyncServiceForTests(wsId);
+    const result = await applyWorkspaceSnapshot(snap, { makeContext: () => ctx() });
+    expect(result.byType).toEqual({ mocks: 1 });
+
+    const reSnap = await buildSnapshotForWorkspace(wsId);
+    if (reSnap === null) throw new Error('expected snapshot for authorized workspace');
+    expect(reSnap.mocks.map((entry) => entry.mock)).toEqual([mock]);
   });
 
   it('bootstrapped rules drive the DNR recompile: the applier commits seeds the oracle derives intents from', async () => {

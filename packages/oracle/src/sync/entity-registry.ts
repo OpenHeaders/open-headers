@@ -36,6 +36,7 @@ import {
   GrpcResponseExampleSchema,
   LiveVariableSchema,
   LiveWorkflowSchema,
+  MockSchema,
   MqttRequestSchema,
   MqttResponseExampleSchema,
   RequestSchema,
@@ -75,6 +76,8 @@ import {
   LIVE_VALUE_VALUES_PATH,
   LIVE_VARIABLE_ENTITY_TYPE,
   LIVE_WORKFLOW_ENTITY_TYPE,
+  MOCK_ENTITY_TYPE,
+  MOCK_ROUTES_PATH,
   MQTT_REQUEST_ENTITY_TYPE,
   MQTT_REQUEST_SAVED_MESSAGES_PATH,
   MQTT_REQUEST_TOPICS_PATH,
@@ -138,6 +141,7 @@ import { createLiveFallbackPriorityCache } from './caches/live-fallback-priority
 import { createLiveValueCache } from './caches/live-value-cache';
 import { createLiveVariableCache } from './caches/live-variable-cache';
 import { createLiveWorkflowCache } from './caches/live-workflow-cache';
+import { createMockCache } from './caches/mock-cache';
 import { createMqttRequestCache } from './caches/mqtt-request-cache';
 import { createMqttResponseExampleCache } from './caches/mqtt-response-example-cache';
 import { createOAuthBundleCache } from './caches/oauth-bundle-cache';
@@ -181,6 +185,7 @@ import {
 import { projectLiveValuePostState, projectLiveValueSingleton } from './post-state/live-value-post-state';
 import { projectLiveVariableByUid, projectLiveVariablePostState } from './post-state/live-variable-post-state';
 import { projectLiveWorkflowByUid, projectLiveWorkflowPostState } from './post-state/live-workflow-post-state';
+import { projectMockByUid, projectMockPostState } from './post-state/mock-post-state';
 import { projectMqttRequestByUid, projectMqttRequestPostState } from './post-state/mqtt-request-post-state';
 import {
   projectMqttResponseExampleByUid,
@@ -633,6 +638,16 @@ export const SPEC_REGISTRATION = flatEntity({
   localWriteSchema: SpecSchema,
 });
 
+export const MOCK_REGISTRATION = flatEntity({
+  entityType: MOCK_ENTITY_TYPE,
+  createCache: createMockCache,
+  postStateKey: 'mockPostState',
+  projectPostState: projectMockPostState,
+  projectByUid: projectMockByUid,
+  setPaths: [MOCK_ROUTES_PATH],
+  localWriteSchema: MockSchema,
+});
+
 export const GRPC_RESPONSE_EXAMPLE_REGISTRATION = flatEntity({
   entityType: GRPC_RESPONSE_EXAMPLE_ENTITY_TYPE,
   createCache: createGrpcResponseExampleCache,
@@ -785,6 +800,7 @@ export const WORKSPACE_REGISTRY: EntityRegistration[] = [
   LIVE_WORKFLOW_REGISTRATION,
   SCRIPT_PACKAGE_REGISTRATION,
   SPEC_REGISTRATION,
+  MOCK_REGISTRATION,
   LIVE_VALUE_REGISTRATION,
   LIVE_FALLBACK_PRIORITY_REGISTRATION,
   OAUTH_BUNDLE_REGISTRATION,

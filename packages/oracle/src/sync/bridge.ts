@@ -55,6 +55,7 @@ export type EntityPostState = Partial<
     | 'wsResponseExamplePostState'
     | 'mqttResponseExamplePostState'
     | 'specPostState'
+    | 'mockPostState'
     | 'liveValuePostState'
     | 'liveFallbackPriorityPostState'
     | 'oauthBundlePostState'

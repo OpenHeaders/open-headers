@@ -47,6 +47,7 @@ const SNAPSHOT_KEY_BY_ENTITY_TYPE: Record<string, string> = {
   'live-workflow': 'liveWorkflows',
   'script-package': 'scriptPackages',
   spec: 'specs',
+  mock: 'mocks',
   'live-value': 'liveValues',
   'live-fallback-priority': 'liveFallbackPriority',
   'oauth-bundle': 'oauthBundles',

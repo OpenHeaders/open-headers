@@ -57,6 +57,7 @@ import type {
   SyncLiveValuePostState,
   SyncLiveVariablePostState,
   SyncLiveWorkflowPostState,
+  SyncMockPostState,
   SyncMqttRequestPostState,
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
@@ -115,6 +116,7 @@ export interface WorkspaceSnapshot {
   mqttResponseExamples: SyncMqttResponseExamplePostState[];
   scriptPackages: SyncScriptPackagePostState[];
   specs: SyncSpecPostState[];
+  mocks: SyncMockPostState[];
   templates: SyncTemplatePostState[];
   templateCollections: SyncTemplateCollectionPostState[];
   templateFolders: SyncTemplateFolderPostState[];
@@ -165,6 +167,7 @@ export const WorkspaceSnapshotSchema = v.object({
   mqttResponseExamples: v.optional(v.array(v.unknown()), []),
   scriptPackages: v.optional(v.array(v.unknown()), []),
   specs: v.optional(v.array(v.unknown()), []),
+  mocks: v.optional(v.array(v.unknown()), []),
   trustedRoots: v.optional(v.array(v.unknown()), []),
   workspaceRoots: v.optional(v.array(v.unknown()), []),
   templates: v.array(v.unknown()),

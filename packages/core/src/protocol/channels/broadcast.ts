@@ -37,6 +37,7 @@ import type {
   SyncLiveValuePostState,
   SyncLiveVariablePostState,
   SyncLiveWorkflowPostState,
+  SyncMockPostState,
   SyncMqttRequestPostState,
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
@@ -631,6 +632,11 @@ export interface BridgeBroadcastContract {
      * member view of the `files` set alongside the entity.
      */
     specPostState?: SyncSpecPostState;
+    /**
+     * Post-commit projection for mock envelopes. Carries the live
+     * member view of the `routes` set alongside the entity.
+     */
+    mockPostState?: SyncMockPostState;
     /**
      * Post-commit projection for live-value envelopes (WS-C C6).
      * Singleton entity. Sensitive — stripped from snapshots crossing a
