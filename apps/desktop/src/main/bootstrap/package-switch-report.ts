@@ -110,7 +110,7 @@ export function createPackageSwitchReports(): PackageSwitchReports {
   };
 }
 
-/** This process's own: the start tells into it before the engine is up, the engine hears it once the client is. */
+/** This process's own: the start tells into it before the engine is up, the engine hears it once its stores are. */
 const reports = createPackageSwitchReports();
 
 export const reportPackageSwitch = reports.report;

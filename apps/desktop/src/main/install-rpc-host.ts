@@ -364,13 +364,6 @@ export async function installRpcHost(): Promise<void> {
     sessionStore: telemetrySessionStore,
   };
   const productTelemetry = await installProductTelemetry(telemetryDeps);
-  // How a switch to the Windows package ended: the ends this start learned
-  // before the client was up, then each stop as it is heard. Sent at the
-  // tell and not waited for.
-  hearPackageSwitchReports((report) => {
-    productTelemetry.track(packageSwitchEvent(report));
-    void productTelemetry.flush();
-  });
   // Crash and error reports (the error reports plan §4): the second
   // channel on the SAME session store, booted AFTER the usage one so
   // exactly one session id is minted. Ring 0's buffered observations
@@ -660,6 +653,14 @@ export async function installRpcHost(): Promise<void> {
   // observer, mapped to a typed event here; the standalone daemon never
   // installs one.
   installProductTelemetryPairingBeacon((event) => productTelemetry.track(event));
+  // How a switch to the Windows package ended: the ends this start learned
+  // before anyone listened, then each stop as it is heard. Sent at the
+  // tell and not waited for — so heard only here, with the spine up: a
+  // batch says what this install holds, and the spine's stores know it.
+  hearPackageSwitchReports((report) => {
+    productTelemetry.track(packageSwitchEvent(report));
+    void productTelemetry.flush();
+  });
 
   // Safe-mode script runtime: pre/post request scripts run in a hidden
   // sandboxed renderer; the capability makes the spine's executeRequest
