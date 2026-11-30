@@ -88,6 +88,8 @@ export interface ConnectionDeps {
   reach: BackendReach;
   /** The server's inbound frame limit — stated to each peer on its WELCOME. */
   maxFrameBytes: number;
+  /** Whether this host runs mocks a peer hands it — stated to each peer on its WELCOME. */
+  runsMocks: boolean;
   classifyLoopback: (remoteAddress: string | undefined) => boolean;
   /** Optional Phase-3 admission seam — see {@link WsAdmissionHooks}. */
   admission?: WsAdmissionHooks;
@@ -110,6 +112,7 @@ export function handleConnection(socket: WebSocket, request: IncomingMessage, de
     handshakeIdentity,
     reach,
     maxFrameBytes,
+    runsMocks,
     classifyLoopback,
     admission,
     peerRpc,
@@ -229,6 +232,7 @@ export function handleConnection(socket: WebSocket, request: IncomingMessage, de
             requireAuth,
             reach,
             maxFrameBytes,
+            runsMocks,
           });
         } catch (err) {
           // The HELLO gate awaits a token-store read; a storage fault

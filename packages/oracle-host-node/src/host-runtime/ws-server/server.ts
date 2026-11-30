@@ -183,6 +183,7 @@ export async function startOracleWsServer(options: OracleWsServerOptions): Promi
       handshakeIdentity,
       reach,
       maxFrameBytes: MAX_INBOUND_FRAME_BYTES,
+      runsMocks: options.runsMocks === true,
       classifyLoopback,
       admission: options.admission,
       peerRpc: options.peerRpc,

@@ -6,6 +6,8 @@
  *   - a frame over it closes the peer, and the disconnect event says the
  *     server closed it for frame size
  *   - an ordinary disconnect carries no cause
+ *   - the WELCOME of a host that runs mocks says so, and of one that
+ *     runs none says nothing
  *
  * Runs under Electron's Node ABI via this package's test script, like
  * the other real-server suites.
@@ -174,5 +176,21 @@ describe('OracleWsServer — the inbound frame limit', () => {
     client.close();
     const event = await disconnected;
     expect(event.cause).toBeUndefined();
+  });
+});
+
+describe('OracleWsServer — a host that runs mocks', () => {
+  it('says so on the WELCOME', async () => {
+    const port = await freePort();
+    server = await startOracleWsServer({ host: '127.0.0.1', port, handshakeIdentity: IDENTITY, runsMocks: true });
+    const { welcome } = await connectWelcomed(port);
+    expect(welcome.runsMocks).toBe(true);
+  });
+
+  it('a host that runs none says nothing', async () => {
+    const port = await freePort();
+    server = await startOracleWsServer({ host: '127.0.0.1', port, handshakeIdentity: IDENTITY });
+    const { welcome } = await connectWelcomed(port);
+    expect('runsMocks' in welcome).toBe(false);
   });
 });

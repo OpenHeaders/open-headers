@@ -156,6 +156,12 @@ export interface EvaluateHelloOptions {
    * and the joiner assumes the default.
    */
   readonly maxFrameBytes?: number;
+  /**
+   * This host runs mocks a peer hands it. Stamped onto the WELCOME only
+   * when true, so a joiner offers this host as a place for a mock;
+   * omitted or false → the WELCOME says nothing.
+   */
+  readonly runsMocks?: boolean;
 }
 
 /**
@@ -283,6 +289,7 @@ export async function evaluateHello(
     ...(options.reach ? { reach: options.reach } : {}),
     ...(user ? { user } : {}),
     ...(options.maxFrameBytes !== undefined ? { maxFrameBytes: options.maxFrameBytes } : {}),
+    ...(options.runsMocks === true ? { runsMocks: true } : {}),
   };
   return { kind: 'accept', hello, welcome, tokenId, claims };
 }

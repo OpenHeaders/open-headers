@@ -177,6 +177,7 @@ import { type DaemonBindState, type DaemonBindSupervisor, startDaemonBindSupervi
 import { createCliProvisionService } from './cli-provision';
 import { composePeerPush } from './compose-peer-push';
 import { composePeerRpc } from './compose-peer-rpc';
+import { createDelegatedMocksRpc, createMockPeerTeller } from './delegated-mocks-rpc';
 import { createDelegatedRequestsRpc } from './delegated-requests-rpc';
 import { createDelegatedSocketsRpc } from './delegated-sockets-rpc';
 import { handleDeviceTrustRpc, isDeviceTrustRpc } from './device-trust-rpc';
@@ -893,13 +894,21 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
 
   // 4a''. Mocks — this host's door, where it hands its rule for who may
   //       call. What runs and the calls it takes reach the host's local
-  //       surfaces as two small frames; the rows are read through the
-  //       dispatch below. Every mock stops in dispose.
+  //       surfaces, and the peers that hand it mocks, as two small
+  //       frames; the rows are read through the dispatch below and the
+  //       delegated plane. Every mock stops in dispose.
+  const mockPeers = createMockPeerTeller();
   const mockDoor = config.mocks
     ? createMockDoor({
         policy: config.mocks.policy,
-        onChanged: () => broadcastLocal('runningMocksChanged', {}),
-        onCalls: (tick) => broadcastLocal('mockCallsChanged', tick),
+        onChanged: () => {
+          broadcastLocal('runningMocksChanged', {});
+          mockPeers.changed();
+        },
+        onCalls: (tick) => {
+          broadcastLocal('mockCallsChanged', tick);
+          mockPeers.calls(tick);
+        },
       })
     : null;
 
@@ -1755,6 +1764,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
         createPeerRequestsRpc({ cliStatus: () => cliProvision.status(), peerExecute }),
         createDelegatedRequestsRpc({ peerExecute }),
         createDelegatedSocketsRpc({ peerExecute }),
+        ...(mockDoor !== null ? [createDelegatedMocksRpc({ door: mockDoor, peerExecute })] : []),
         createSecretManagerPeerRpc({ peerExecute }),
         createPeerWorkspaceLeaveRpc({ getWsServer: () => wsServer }),
         createPeerWorkspaceMembersRpc({ getWsServer: () => wsServer }),
@@ -1764,6 +1774,8 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       // A bound workspace's SYNCED names the branch this host has
       // checked out (§3.5); the runtime's pointer answers without git.
       scopeGitHead: (workspaceId) => workspaceTreeRuntime?.headStamp(workspaceId) ?? null,
+      // A host with a door says so on its WELCOME; one without says nothing.
+      runsMocks: mockDoor !== null,
       httpRequestHandler: admission.wrapHttpHandler(
         (req, res) =>
           healthzHandler(req, res) ||

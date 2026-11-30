@@ -95,6 +95,12 @@ interface SupervisorOptions {
    */
   scopeGitHead?: OracleWsServerOptions['scopeGitHead'];
   /**
+   * This host runs mocks a peer hands it — stated on every WELCOME.
+   * Passes straight through to `startOracleWsServer` on every bind the
+   * supervisor opens.
+   */
+  runsMocks?: OracleWsServerOptions['runsMocks'];
+  /**
    * Receives every up-to-date server handle (or null while a rebind is
    * in flight). Wires onto `setMutationForwarderWsServer` and the
    * boot-wiring's local `wsServer` reference.
@@ -184,6 +190,7 @@ export async function startDaemonBindSupervisor(options: SupervisorOptions): Pro
         peerRpc: options.peerRpc,
         peerPush: options.peerPush,
         scopeGitHead: options.scopeGitHead,
+        runsMocks: options.runsMocks,
       });
       if (disposed) {
         await next.close().catch(() => undefined);

@@ -73,6 +73,9 @@ export function isDelegatedMockChannel(type: unknown): type is DelegatedMockChan
   return typeof type === 'string' && DELEGATED_MOCK_CHANNELS.has(type);
 }
 
+/** Refusal for a frame that names no workspace — the gate needs one. */
+export const DELEGATED_MOCK_WORKSPACE_REQUIRED_MESSAGE = 'A delegated mock call must name its workspace.';
+
 /** What runs at the place changed. Carries nothing: a peer reads the list again. */
 export const DELEGATED_MOCKS_CHANGED_FRAME = 'delegatedMocksChanged';
 /** A mock at the place took calls — the payload is a `MockCallsChangedWire`. */
