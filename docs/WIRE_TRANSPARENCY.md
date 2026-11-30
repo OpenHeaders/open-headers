@@ -643,9 +643,11 @@ every string field carries its pin.
     stability read segments the way a usage read does.
   - `sessionId` — the SAME random per-launch id the usage channel
     mints, held in memory only. **No install identifier** on this
-    channel, by design: a report cannot be joined to an install, only
-    to the launch it happened in. Crash-free sessions and distinct
-    sessions per fingerprint read without any durable identity.
+    channel, by design: on its own a report cannot be joined to an
+    install, only to the launch it happened in. When usage counting is
+    on as well, both carry that same session id; we match on it only to
+    count how many sessions ended in a crash. Crash-free sessions and
+    distinct sessions per fingerprint read without any durable identity.
   - `reports` — one to ten per envelope. Each carries:
     - `kind` — one of `render-error`, `uncaught-exception`,
       `unhandled-rejection`, `renderer-gone`, `child-process-gone`,
@@ -716,12 +718,21 @@ every string field carries its pin.
 - **Response**: `202` when the envelope validates against the same
   compiled schema, `4xx` otherwise. Failures are silent; the batch
   rides the next flush.
-- **Storage**: a third member of the dataset family
+- **Storage**: the worker stores the accepted envelope as it arrived,
+  as one object in the same archive bucket under a prefix of its own,
+  adding the same two values — the time it was received and the coarse
+  edge country code described above. The bucket's lifecycle rule
+  deletes the object thirteen months after it was written. Once a day,
+  the loader we run ourselves reads the closed day's objects into the
+  warehouse, one row per report in a table of its own: the vocabulary
+  values, the session id and that country code — no install id exists
+  to store. Those rows follow the same thirteen-month schedule; what is
+  kept after it is counts. During the changeover each report is also
+  still written to a third member of the dataset family
   (`openheaders_telemetry_errors_v1`), its own column layout, **indexed
   by fingerprint** — a storm of one fingerprint samples itself while
-  rare fingerprints stay whole. It carries the vocabulary values, the
-  session id and the coarse edge country code described above; no
-  install id exists to store.
+  rare fingerprints stay whole — whose rows expire after about ninety
+  days.
 - **Cadence**: a report flushes the moment it is recorded (a crash is
   not a thing to batch for a minute); the usage interval is the retry
   cadence and the quit flush the last chance.
