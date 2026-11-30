@@ -95,6 +95,7 @@ function emptyState(overrides: Partial<WorkspaceTreeState> = {}): WorkspaceTreeS
     vault: null,
     trustedRoots: null,
     specs: [],
+    mocks: [],
     liveWorkflows: [],
     liveVariables: [],
     ...overrides,

@@ -326,6 +326,7 @@ function readUids(state: TreeReadResult['state']): Set<string> {
     state.templateFolders,
     state.environments,
     state.specs,
+    state.mocks,
     state.liveWorkflows,
     state.liveVariables,
   ];

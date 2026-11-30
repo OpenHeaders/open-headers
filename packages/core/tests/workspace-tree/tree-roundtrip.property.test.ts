@@ -26,6 +26,7 @@ import type { Collection, Folder } from '../../src/types/collection';
 import type { GraphqlRequest } from '../../src/types/graphql-request';
 import type { GrpcRequest } from '../../src/types/grpc-request';
 import type { LiveVariable, LiveWorkflow } from '../../src/types/live';
+import type { Mock } from '../../src/types/mock';
 import type { MqttRequest } from '../../src/types/mqtt-request';
 import type { Request } from '../../src/types/request';
 import type { Rule } from '../../src/types/rule';
@@ -143,6 +144,7 @@ function generateState(rng: Rng): { state: WorkspaceTreeState; unknowns: TreeUnk
   const spec = generateAs<Spec>('spec', rng, placed(rng, 'specs'));
   const liveWorkflow = generateAs<LiveWorkflow>('live-workflow', rng, placed(rng, 'live-workflows'));
   const liveVariable = generateAs<LiveVariable>('live-variable', rng, placed(rng, 'live-variables'));
+  const mock = generateAs<Mock>('mock', rng, placed(rng, 'mocks'));
 
   const unknowns: TreeUnknownFields = {
     [flaggedRule.uid]: [{ path: '/futureFlag', value: { rollout: rng.int(100) } }],
@@ -169,6 +171,7 @@ function generateState(rng: Rng): { state: WorkspaceTreeState; unknowns: TreeUnk
       vault,
       trustedRoots: null,
       specs: [spec],
+      mocks: [mock],
       liveWorkflows: [liveWorkflow],
       liveVariables: [liveVariable],
     },

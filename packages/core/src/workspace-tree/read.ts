@@ -29,6 +29,7 @@ import {
   parseGrpcRequest,
   parseLiveVariable,
   parseLiveWorkflow,
+  parseMock,
   parseMqttRequest,
   parseRequest,
   parseRule,
@@ -51,6 +52,7 @@ import {
   GRPC_REQUEST_MANIFEST_FILE,
   LIVE_VARIABLE_MANIFEST_FILE,
   LIVE_WORKFLOW_MANIFEST_FILE,
+  MOCK_MANIFEST_FILE,
   MQTT_REQUEST_MANIFEST_FILE,
   REQUEST_MANIFEST_FILE,
   RULE_MANIFEST_FILE,
@@ -179,6 +181,7 @@ export function readWorkspaceTree(files: readonly TreeFile[], unread: readonly T
     vault: null,
     trustedRoots: null,
     specs: [],
+    mocks: [],
     liveWorkflows: [],
     liveVariables: [],
   };
@@ -443,6 +446,11 @@ export function readWorkspaceTree(files: readonly TreeFile[], unread: readonly T
           parseSpec(content, { path: dir, siblings: siblingsFor(dir, SPEC_MANIFEST_FILE) }),
         );
         if (value) state.specs.push(value);
+        break;
+      }
+      case MOCK_MANIFEST_FILE: {
+        const value = ingest(path, () => parseMock(content, { path: dir }));
+        if (value) state.mocks.push(value);
         break;
       }
       case LIVE_WORKFLOW_MANIFEST_FILE: {

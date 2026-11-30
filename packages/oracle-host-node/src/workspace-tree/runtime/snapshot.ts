@@ -54,6 +54,7 @@ export async function buildSnapshot(workspaceId: string, service: WorkspaceServi
     vault: k.vault,
     trustedRoots: k.trustedRoots,
     specs: k.specs,
+    mocks: k.mocks,
     liveWorkflows: k.liveWorkflows,
     liveVariables: k.liveVariables,
   });
@@ -77,6 +78,7 @@ export async function buildSnapshot(workspaceId: string, service: WorkspaceServi
     vault: src.vault ?? null,
     trustedRoots: src.trustedRoots ?? null,
     specs: src.specs ?? [],
+    mocks: src.mocks ?? [],
     liveWorkflows: src.liveWorkflows ?? [],
     liveVariables: src.liveVariables ?? [],
   };

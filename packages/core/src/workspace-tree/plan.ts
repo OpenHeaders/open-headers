@@ -26,6 +26,7 @@ import {
   serializeGrpcRequest,
   serializeLiveVariable,
   serializeLiveWorkflow,
+  serializeMock,
   serializeMqttRequest,
   serializeRequest,
   serializeRule,
@@ -50,6 +51,7 @@ import {
   GRPC_REQUEST_MANIFEST_FILE,
   LIVE_VARIABLE_MANIFEST_FILE,
   LIVE_WORKFLOW_MANIFEST_FILE,
+  MOCK_MANIFEST_FILE,
   MQTT_REQUEST_MANIFEST_FILE,
   REQUEST_MANIFEST_FILE,
   RULE_MANIFEST_FILE,
@@ -231,6 +233,10 @@ export function planWorkspaceDocuments(state: WorkspaceTreeState, unknowns: Tree
   for (const spec of state.specs) {
     const out = serializeSpec(toWrite(spec, unknowns[spec.uid]));
     document(at(spec.path, SPEC_MANIFEST_FILE, out.specYaml), besideIn(spec.path, out.files));
+  }
+
+  for (const mock of state.mocks) {
+    document(at(mock.path, MOCK_MANIFEST_FILE, serializeMock(toWrite(mock, unknowns[mock.uid]))));
   }
 
   for (const liveWorkflow of state.liveWorkflows) {

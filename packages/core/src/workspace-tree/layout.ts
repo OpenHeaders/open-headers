@@ -4,7 +4,7 @@
  * (the sync-engine design §23.8, the git-sync plan §4).
  *
  * Placement of tree-resident entities (collections, folders, requests,
- * rules, templates, specs, live workflows/variables) comes from the
+ * rules, templates, specs, mocks, live workflows/variables) comes from the
  * entity's own mutator-maintained `path` field; this module only names
  * the files inside each entity directory plus the root-level singleton
  * files. Environments have no `path` — their file name derives from
@@ -71,6 +71,7 @@ export const MQTT_REQUEST_MANIFEST_FILE = 'mqtt.yaml';
 export const GRAPHQL_REQUEST_MANIFEST_FILE = 'graphql.yaml';
 export const TEMPLATE_MANIFEST_FILE = 'template.yaml';
 export const SPEC_MANIFEST_FILE = 'spec.yaml';
+export const MOCK_MANIFEST_FILE = 'mock.yaml';
 export const LIVE_WORKFLOW_MANIFEST_FILE = 'workflow.yaml';
 export const LIVE_VARIABLE_MANIFEST_FILE = 'variable.yaml';
 
@@ -86,6 +87,7 @@ export const ENTITY_MANIFEST_FILES: ReadonlySet<string> = new Set([
   GRAPHQL_REQUEST_MANIFEST_FILE,
   TEMPLATE_MANIFEST_FILE,
   SPEC_MANIFEST_FILE,
+  MOCK_MANIFEST_FILE,
   LIVE_WORKFLOW_MANIFEST_FILE,
   LIVE_VARIABLE_MANIFEST_FILE,
 ]);

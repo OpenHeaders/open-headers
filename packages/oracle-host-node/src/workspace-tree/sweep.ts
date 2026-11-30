@@ -295,6 +295,7 @@ async function concludeReading(
   dropKeys(read.state.graphqlRequests);
   dropKeys(read.state.templates);
   dropKeys(read.state.specs);
+  dropKeys(read.state.mocks);
   dropKeys(read.state.liveWorkflows);
   dropKeys(read.state.liveVariables);
   dropKeys(read.state.environments);

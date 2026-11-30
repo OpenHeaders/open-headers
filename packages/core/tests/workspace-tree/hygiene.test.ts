@@ -52,6 +52,7 @@ describe('planWorkspaceTree', () => {
       vault: null,
       trustedRoots: null,
       specs: [],
+      mocks: [],
       liveWorkflows: [],
       liveVariables: [],
     }).map((file) => file.path);

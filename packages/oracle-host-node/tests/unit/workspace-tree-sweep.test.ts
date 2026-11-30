@@ -17,7 +17,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { MutatorContext } from '@openheaders/core/sync';
 import type { EmissionBatch } from '@openheaders/core/sync-builders/mutations/workspace-import-emission';
-import type { Collection, Folder, Rule, Spec, Workspace } from '@openheaders/core/types';
+import type { Collection, Folder, Mock, Rule, Spec, Workspace } from '@openheaders/core/types';
 import { applyTreeOrder, TREE_FILE_MAX_BYTES, type WorkspaceTreeState } from '@openheaders/core/workspace-tree';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readTreeIssueRows } from '../../src/workspace-tree/issue-rows';
@@ -88,6 +88,7 @@ function emptyState(): WorkspaceTreeState {
     vault: null,
     trustedRoots: null,
     specs: [],
+    mocks: [],
     liveWorkflows: [],
     liveVariables: [],
   };
@@ -905,6 +906,88 @@ describe('sweepWorkspaceTree', () => {
       itemId: 'rul0000b',
     });
     if (bodies[0].kind === 'moveBefore') expect(bodies[0].orderKey < 'm').toBe(true);
+  });
+});
+
+describe('sweepWorkspaceTree — a mock', () => {
+  const MOCK_FILE = 'mocks/notes-mock0001/mock.yaml';
+  const mock: Mock = {
+    schemaVersion: 5,
+    uid: 'mock0001',
+    path: 'mocks/notes-mock0001',
+    name: 'Notes',
+    key: 'notes',
+    port: 8141,
+    allowedOrigins: [],
+    routes: [{ uid: 'list0001', kind: 'list', path: '/notes', seedRows: '[]' }],
+  };
+  const handYaml = (route: string[]): string =>
+    [
+      'schemaVersion: 5',
+      'uid: mock0001',
+      'name: Notes',
+      'key: notes',
+      'port: 8141',
+      'allowedOrigins: []',
+      'routes:',
+      ...route,
+      '',
+    ].join('\n');
+  const mockFile = (): string => path.join(tmpDir, ...MOCK_FILE.split('/'));
+
+  it('a mock the engine holds is written as one file, and a hand edit of it is taken in', async () => {
+    state.mocks = [mock];
+    await makeMaterializer().flush();
+    const yaml = await fs.readFile(mockFile(), 'utf-8');
+    expect(yaml).toBe(handYaml(['  - uid: list0001', '    kind: list', '    path: /notes', '    seedRows: "[]"']));
+    await fs.writeFile(mockFile(), yaml.replace('port: 8141', 'port: 8150'), 'utf-8');
+
+    const applied: EmissionBatch[] = [];
+    const result = await runSweep(applied);
+    expect(result.ok).toBe(true);
+    expect(applied.map((entry) => entry.label)).toEqual(['mock:mock0001 (update)']);
+    expect(applied[0].batch.mutations.map((m) => m.body)).toEqual([
+      { kind: 'setField', type: 'mock', id: 'mock0001', path: 'port', value: 8150 },
+    ]);
+  });
+
+  it('a mock file added by hand is created; removed by hand once the tree wrote it, it is deleted', async () => {
+    await makeMaterializer().flush();
+    await writeByHand(
+      MOCK_FILE,
+      handYaml(['  - uid: list0001', '    kind: list', '    path: /notes', "    seedRows: '[]'"]),
+    );
+
+    const created: EmissionBatch[] = [];
+    expect((await runSweep(created)).ok).toBe(true);
+    expect(created.map((entry) => entry.label)).toEqual(['mock:mock0001 (create)']);
+
+    state.mocks = [mock];
+    await makeMaterializer().flush();
+    await fs.rm(path.join(tmpDir, 'mocks'), { recursive: true });
+    const removed: EmissionBatch[] = [];
+    expect((await runSweep(removed)).ok).toBe(true);
+    expect(removed.map((entry) => entry.batch.mutations.map((m) => m.body))).toEqual([
+      [{ kind: 'delete', type: 'mock', id: 'mock0001' }],
+    ]);
+  });
+
+  it('a hand-written mock whose route has no id is a row at its file, and the file is left as written', async () => {
+    const materializer = makeMaterializer();
+    await materializer.flush();
+    const text = handYaml(['  - kind: list', '    path: /notes', "    seedRows: '[]'"]);
+    await writeByHand(MOCK_FILE, text);
+
+    const applied: EmissionBatch[] = [];
+    const result = await runSweep(applied);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(applied).toHaveLength(0);
+    expect(result.issues.map((issue) => issue.path)).toEqual([MOCK_FILE]);
+    expect(result.issues[0].message).toMatch(/^routes\.0\.uid — /);
+
+    await materializer.flush();
+    await expect(fs.readFile(mockFile(), 'utf-8')).resolves.toBe(text);
   });
 });
 

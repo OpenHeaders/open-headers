@@ -57,6 +57,7 @@ import {
   GRPC_REQUEST_MANIFEST_FILE,
   LIVE_VARIABLE_MANIFEST_FILE,
   LIVE_WORKFLOW_MANIFEST_FILE,
+  MOCK_MANIFEST_FILE,
   MQTT_REQUEST_MANIFEST_FILE,
   REQUEST_MANIFEST_FILE,
   RULE_MANIFEST_FILE,
@@ -611,6 +612,7 @@ export function applyCommitChange(args: CommitChangeArgs): CommitChange {
     answers?.templates,
   );
   const specs = leafFamily(SPEC_MANIFEST_FILE, current.specs, from.specs, to.specs, answers?.specs);
+  const mocks = leafFamily(MOCK_MANIFEST_FILE, current.mocks, from.mocks, to.mocks, answers?.mocks);
   const liveWorkflows = leafFamily(
     LIVE_WORKFLOW_MANIFEST_FILE,
     current.liveWorkflows,
@@ -662,6 +664,7 @@ export function applyCommitChange(args: CommitChangeArgs): CommitChange {
   layOver(graphqlRequests, pass);
   layOver(templates, pass);
   layOver(specs, pass);
+  layOver(mocks, pass);
   layOver(liveWorkflows, pass);
   layOver(liveVariables, pass);
 
@@ -700,6 +703,7 @@ export function applyCommitChange(args: CommitChangeArgs): CommitChange {
   withdraw(graphqlRequests, pass, occupied);
   withdraw(templates, pass, occupied);
   withdraw(specs, pass, occupied);
+  withdraw(mocks, pass, occupied);
   withdraw(liveWorkflows, pass, occupied);
   withdraw(liveVariables, pass, occupied);
   withdraw(folders, pass, occupied);
@@ -756,6 +760,7 @@ export function applyCommitChange(args: CommitChangeArgs): CommitChange {
       pass,
     ),
     specs: [...specs.next.values()],
+    mocks: [...mocks.next.values()],
     liveWorkflows: [...liveWorkflows.next.values()],
     liveVariables: [...liveVariables.next.values()],
   };

@@ -13,6 +13,7 @@ import type { Collection, Folder } from '../types/collection';
 import type { GraphqlRequest } from '../types/graphql-request';
 import type { GrpcRequest } from '../types/grpc-request';
 import type { LiveVariable, LiveWorkflow } from '../types/live';
+import type { Mock } from '../types/mock';
 import type { MqttRequest } from '../types/mqtt-request';
 import type { Request } from '../types/request';
 import type { Rule } from '../types/rule';
@@ -79,6 +80,7 @@ export interface WorkspaceTreeState {
   vault: Vault | null;
   trustedRoots: TrustedRoots | null;
   specs: Spec[];
+  mocks: Mock[];
   liveWorkflows: LiveWorkflow[];
   liveVariables: LiveVariable[];
 }

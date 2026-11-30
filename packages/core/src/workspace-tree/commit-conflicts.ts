@@ -117,6 +117,7 @@ function directoryEntities(state: TreeState): ReadonlyArray<{ uid: string; path:
     ...state.graphqlRequests,
     ...state.templates,
     ...state.specs,
+    ...state.mocks,
     ...state.liveWorkflows,
     ...state.liveVariables,
   ];

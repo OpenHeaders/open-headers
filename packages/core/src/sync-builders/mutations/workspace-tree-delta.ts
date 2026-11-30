@@ -63,6 +63,7 @@ import {
   grpcRequestChild,
   LIVE_VARIABLE_ENTITY_TYPE,
   LIVE_WORKFLOW_ENTITY_TYPE,
+  MOCK_ENTITY_TYPE,
   MQTT_REQUEST_ENTITY_TYPE,
   type MutationBody,
   mqttRequestChild,
@@ -125,6 +126,7 @@ import {
 } from './grpc-request-mutations';
 import { buildDeleteLiveVariableBatch } from './live-variable-mutations';
 import { buildDeleteLiveWorkflowBatch } from './live-workflow-mutations';
+import { buildDeleteMockBatch } from './mock-mutations';
 import {
   buildMqttAddBatch,
   buildMqttDeleteBatch,
@@ -197,6 +199,7 @@ const MANIFEST_OF: ReadonlyMap<string, string> = new Map([
   [GRAPHQL_REQUEST_ENTITY_TYPE, 'graphql.yaml'],
   [TEMPLATE_ENTITY_TYPE, 'template.yaml'],
   [SPEC_ENTITY_TYPE, 'spec.yaml'],
+  [MOCK_ENTITY_TYPE, 'mock.yaml'],
   [LIVE_WORKFLOW_ENTITY_TYPE, 'workflow.yaml'],
   [LIVE_VARIABLE_ENTITY_TYPE, 'variable.yaml'],
 ]);
@@ -323,7 +326,7 @@ export function synthesizeWorkspaceTreeDelta(args: WorkspaceTreeDeltaArgs): Emis
           liveWorkflows: planEntries(next.liveWorkflows, prev.liveWorkflows),
           liveVariables: planEntries(next.liveVariables, prev.liveVariables),
           specs: planEntries(next.specs, prev.specs),
-          mocks: [],
+          mocks: planEntries(next.mocks, prev.mocks),
           workspaceVars: wsVars,
           vault,
           trustedRoots,
@@ -344,7 +347,7 @@ export function synthesizeWorkspaceTreeDelta(args: WorkspaceTreeDeltaArgs): Emis
         liveWorkflows: prev.liveWorkflows,
         liveVariables: prev.liveVariables,
         specs: prev.specs,
-        mocks: [],
+        mocks: prev.mocks,
         ruleCollections: prev.collections,
         requestCollections: prev.requestCollections,
         templateCollections: prev.templateCollections,
@@ -426,6 +429,7 @@ function readUids(next: TreeReadResult['state']): Set<string> {
   collect(next.graphqlRequests);
   collect(next.templates);
   collect(next.specs);
+  collect(next.mocks);
   collect(next.liveWorkflows);
   collect(next.liveVariables);
   collect(next.environments);
@@ -786,7 +790,7 @@ interface LeafMoveFamily<C extends string, F extends string> extends MoveFamily 
 
 /**
  * A directory rename changes every resident entity's `path` while the
- * uids inside the manifests stay put. Top-level families (specs,
+ * uids inside the manifests stay put. Top-level families (specs, mocks,
  * workflows, variables, collections) have no parent slot: a single
  * `setField('path')` converges them. A tree LEAF is linked by its
  * parent's `items` slot and its path is a projection of that slot, so
@@ -918,6 +922,7 @@ function emitPathMoves(
 
   const topLevelFamilies: MoveFamily[] = [
     { entityType: SPEC_ENTITY_TYPE, nextItems: next.specs, prevItems: prev.specs },
+    { entityType: MOCK_ENTITY_TYPE, nextItems: next.mocks, prevItems: prev.mocks },
     { entityType: LIVE_WORKFLOW_ENTITY_TYPE, nextItems: next.liveWorkflows, prevItems: prev.liveWorkflows },
     { entityType: LIVE_VARIABLE_ENTITY_TYPE, nextItems: next.liveVariables, prevItems: prev.liveVariables },
     { entityType: COLLECTION_ENTITY_TYPE, nextItems: next.collections, prevItems: prev.collections },
@@ -1172,6 +1177,9 @@ function emitDeletions(
   }
   for (const spec of vanished(prev.specs, SPEC_ENTITY_TYPE)) {
     push(`spec:${spec.uid} (delete)`, buildDeleteSpecBatch(spec.uid, deps.nextCtx()));
+  }
+  for (const mock of vanished(prev.mocks, MOCK_ENTITY_TYPE)) {
+    push(`mock:${mock.uid} (delete)`, buildDeleteMockBatch(mock.uid, deps.nextCtx()));
   }
   for (const liveWorkflow of vanished(prev.liveWorkflows, LIVE_WORKFLOW_ENTITY_TYPE)) {
     push(`live-workflow:${liveWorkflow.uid} (delete)`, buildDeleteLiveWorkflowBatch(liveWorkflow.uid, deps.nextCtx()));
