@@ -15,7 +15,7 @@ import '@/host/install-mqtt-session-host';
 import '@/host/install-grpc-invoke-host';
 // AFTER install-grpc-invoke-host: decorates ITS bridge with the workflow
 // run host (a workflow that holds a session runs in this page) and
-// registers `workflowPageRun` and `workflowSessionSteps`.
+// registers `workflowPageRun`, `workflowSessionSteps` and `workflowRunStop`.
 import '@/host/install-workflow-run-host';
 import '@/host/install-host-logger';
 import '@/host/install-build-info';

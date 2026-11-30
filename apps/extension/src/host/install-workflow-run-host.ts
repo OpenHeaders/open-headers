@@ -8,8 +8,9 @@
  *
  * Import AFTER `install-grpc-invoke-host` — this module re-installs the
  * bridge with the decorated instance. It registers `workflowPageRun` (the
- * shell publishes the scopes) and `workflowSessionSteps` (every Refresh
- * and the Run view follow), and ends a run's sessions as the page goes.
+ * shell publishes the scopes), `workflowSessionSteps` (every Refresh and
+ * the Run view follow) and `workflowRunStop` (a Run reads Stop while a
+ * run by hand goes), and ends a run's sessions as the page goes.
  *
  * A `listen` that runs its request's scripts runs them on this page's
  * sandbox under the run's tier; where the page has no sandbox (Firefox)
@@ -84,3 +85,7 @@ window.addEventListener('pagehide', endOpenSessions);
 
 registerCapability('workflowPageRun', () => true);
 registerCapability('workflowSessionSteps', () => true);
+
+// A run a person started is stopped from this page: the worker stops one
+// it runs, this page one it holds.
+registerCapability('workflowRunStop', () => true);
