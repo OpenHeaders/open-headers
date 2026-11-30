@@ -11,10 +11,16 @@
  * `environmentId` is the environment as a send names it — a string
  * names one, `null` means none, absent means the workspace's own
  * pointer.
+ *
+ * `executionPlace` names the place that runs the mock by an explicit
+ * backend id, as a send names its place; absent, the answering engine's
+ * own door. A named place that did not take the call is said as a fact
+ * too — never as a mock that does not run.
  */
 
 import type { MockCallPair } from '../../mock/call';
 import type { JsonValue } from '../../types';
+import type { ExecutionPlaceTarget } from './requests';
 
 /** Why a door could not bind a port. */
 export type MockBindRefusalReasonWire =
@@ -50,13 +56,29 @@ export interface RunningMockWire {
  */
 export type MockRouteRefusal = 'no-mock' | 'no-place';
 
+/** Why a place a call names did not take it. */
+export type MockPlaceFailureWire =
+  /** The frame is larger than the place takes — both sizes, in bytes. Nothing left this engine. */
+  | { reason: 'too-large'; bytes: number; maxBytes: number }
+  /** The wire to the place is down, or the place did not answer in time. */
+  | { reason: 'place-unreachable' }
+  /** The place refused the call — in its own words. */
+  | { reason: 'place-refused'; error: string };
+
+/** Why a read could not ask the place it names — beside the read's empty answer. */
+export type MockReadRefusalWire = MockPlaceFailureWire | { reason: 'no-place' };
+
 export type MockStartAnswer =
   | { success: true; port: number; addresses: string[] }
   | { success: false; reason: MockRouteRefusal }
-  | { success: false; reason: 'bind-refused'; refusal: MockBindRefusalWire };
+  | { success: false; reason: 'bind-refused'; refusal: MockBindRefusalWire }
+  | ({ success: false } & MockPlaceFailureWire);
 
 /** What a call about a running mock answers: done, or why not. */
-export type MockRiderAnswer = { success: true } | { success: false; reason: MockRouteRefusal | 'not-running' };
+export type MockRiderAnswer =
+  | { success: true }
+  | { success: false; reason: MockRouteRefusal | 'not-running' }
+  | ({ success: false } & MockPlaceFailureWire);
 
 export type MockSameness = 'same' | 'different';
 
@@ -67,7 +89,8 @@ export type MockSameness = 'same' | 'different';
  */
 export type MockCompareAnswer =
   | { success: true; mock: MockSameness; values: MockSameness }
-  | { success: false; reason: MockRouteRefusal | 'not-running' };
+  | { success: false; reason: MockRouteRefusal | 'not-running' }
+  | ({ success: false } & MockPlaceFailureWire);
 
 /** One call a mock took — the bounded fact a surface lists. */
 export interface MockCallRowWire {
@@ -118,9 +141,19 @@ export interface MockCallsChangedWire {
   latestSeq: number;
 }
 
-interface MockTarget {
+interface MockPlace {
+  /** The place that runs the mock; absent, the answering engine's own door. */
+  executionPlace?: ExecutionPlaceTarget;
+}
+
+interface MockTarget extends MockPlace {
   workspaceId: string;
   mockUid: string;
+}
+
+/** Set when the read could not ask the place it names; the answer beside it is empty. */
+interface MockReadAnswer {
+  refused?: MockReadRefusalWire;
 }
 
 interface MockHandOverTarget extends MockTarget {
@@ -163,10 +196,10 @@ export interface MockRpc {
     res: MockRiderAnswer;
   };
 
-  /** The mocks of one workspace that run at this engine's place. */
+  /** The mocks of one workspace that run at the place. */
   listRunningMocks: {
-    req: { workspaceId: string };
-    res: { mocks: RunningMockWire[] };
+    req: MockPlace & { workspaceId: string };
+    res: MockReadAnswer & { mocks: RunningMockWire[] };
   };
   /**
    * The calls a mock took after call number `afterSeq` — every call it
@@ -175,16 +208,16 @@ export interface MockRpc {
    */
   getMockCalls: {
     req: MockTarget & { afterSeq?: number };
-    res: { startedAt: number | null; calls: MockCallRowWire[] };
+    res: MockReadAnswer & { startedAt: number | null; calls: MockCallRowWire[] };
   };
   /** One call opened, by its number; `null` when the log no longer keeps it. */
   getMockCallDetail: {
     req: MockTarget & { seq: number; view: MockCallViewWire };
-    res: { detail: MockCallDetailWire | null };
+    res: MockReadAnswer & { detail: MockCallDetailWire | null };
   };
   /** A running mock's store; `null` when it does not run. */
   getMockState: {
     req: MockTarget;
-    res: { lists: MockListStateWire[] | null };
+    res: MockReadAnswer & { lists: MockListStateWire[] | null };
   };
 }

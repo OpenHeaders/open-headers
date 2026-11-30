@@ -10,6 +10,7 @@ export {
   recordBackendIdentityChange,
   resolvePendingBackendIdentityChange,
 } from './identity-changes';
+export { backendRunsMocks, resetBackendMockPlaces, setBackendRunsMocks } from './mock-places';
 export {
   clearBackendOrgConflict,
   pruneBackendOrgConflictsForBackend,

@@ -1,0 +1,151 @@
+/**
+ * The DELEGATED mock family (the mocks plan — handed over at Start, one
+ * runner, two ways in). A surface whose engine runs no mocks reads the
+ * mock from its own copy of the workspace, resolves the values its
+ * references name, and hands both to a place that runs it. The place
+ * holds no workspace: everything it knows of one arrived in a frame,
+ * and a frame's `workspaceId` is the gate's subject and the running
+ * mock's key, never something the place reads.
+ *
+ * One type a call, so a read never waits behind a Start that waits on
+ * a bind (a wire matches a reply to its request by type, in order).
+ * The place answers each frame with the facts the context channels
+ * answer (`./channels/mock.ts`), and tells its peers what changed with
+ * the two frames below. Additive to the wire — the protocol integer
+ * stays where it is.
+ */
+
+import * as v from 'valibot';
+import { MockSchema } from '../schemas/mock';
+import type { Mock } from '../types/mock';
+import { MAX_PORT } from '../utils/port';
+import type { MockCallViewWire } from './channels/mock';
+
+/** Start a mock from the handed mock and values, or start it again. */
+export const DELEGATE_MOCK_START_CHANNEL = 'delegateMockStart';
+/** Hand a running mock the mock and its values, whole. */
+export const DELEGATE_MOCK_UPDATE_CHANNEL = 'delegateMockUpdate';
+/** Hand a running mock the values alone. */
+export const DELEGATE_MOCK_REFRESH_CHANNEL = 'delegateMockRefresh';
+/** Hold the running mock against the handed mock and values. */
+export const DELEGATE_MOCK_COMPARE_CHANNEL = 'delegateMockCompare';
+/** Put a running mock's store back to its seed rows. */
+export const DELEGATE_MOCK_CLEAR_CHANNEL = 'delegateMockClear';
+/** Stop a mock. */
+export const DELEGATE_MOCK_STOP_CHANNEL = 'delegateMockStop';
+/** The mocks of one workspace that run at the place. */
+export const DELEGATE_MOCK_LIST_CHANNEL = 'delegateMockList';
+/** The calls a mock took after a number. */
+export const DELEGATE_MOCK_CALLS_CHANNEL = 'delegateMockCalls';
+/** One call opened. */
+export const DELEGATE_MOCK_CALL_DETAIL_CHANNEL = 'delegateMockCallDetail';
+/** A running mock's store. */
+export const DELEGATE_MOCK_STATE_CHANNEL = 'delegateMockState';
+
+/** The frames that start, change or stop a mock. */
+export const DELEGATED_MOCK_WRITE_CHANNELS = [
+  DELEGATE_MOCK_START_CHANNEL,
+  DELEGATE_MOCK_UPDATE_CHANNEL,
+  DELEGATE_MOCK_REFRESH_CHANNEL,
+  DELEGATE_MOCK_COMPARE_CHANNEL,
+  DELEGATE_MOCK_CLEAR_CHANNEL,
+  DELEGATE_MOCK_STOP_CHANNEL,
+] as const;
+
+/** The frames that read what a place runs. */
+export const DELEGATED_MOCK_READ_CHANNELS = [
+  DELEGATE_MOCK_LIST_CHANNEL,
+  DELEGATE_MOCK_CALLS_CHANNEL,
+  DELEGATE_MOCK_CALL_DETAIL_CHANNEL,
+  DELEGATE_MOCK_STATE_CHANNEL,
+] as const;
+
+export type DelegatedMockChannel =
+  | (typeof DELEGATED_MOCK_WRITE_CHANNELS)[number]
+  | (typeof DELEGATED_MOCK_READ_CHANNELS)[number];
+
+const DELEGATED_MOCK_CHANNELS: ReadonlySet<string> = new Set([
+  ...DELEGATED_MOCK_WRITE_CHANNELS,
+  ...DELEGATED_MOCK_READ_CHANNELS,
+]);
+
+export function isDelegatedMockChannel(type: unknown): type is DelegatedMockChannel {
+  return typeof type === 'string' && DELEGATED_MOCK_CHANNELS.has(type);
+}
+
+/** What runs at the place changed. Carries nothing: a peer reads the list again. */
+export const DELEGATED_MOCKS_CHANGED_FRAME = 'delegatedMocksChanged';
+/** A mock at the place took calls — the payload is a `MockCallsChangedWire`. */
+export const DELEGATED_MOCK_CALLS_CHANGED_FRAME = 'delegatedMockCallsChanged';
+
+/** The values a mock's references resolve to, by each reference's own text. */
+export type DelegatedMockValues = Record<string, string>;
+
+interface HandedMock {
+  workspaceId: string;
+  /** The mock as stored: every text holds its references unresolved. */
+  mock: Mock;
+  values: DelegatedMockValues;
+}
+
+interface RunningMockTarget {
+  workspaceId: string;
+  mockUid: string;
+}
+
+export type DelegatedMockFrame =
+  /** `port` starts it on another port this once; `0` lets the system pick. */
+  | ({ type: typeof DELEGATE_MOCK_START_CHANNEL; port?: number } & HandedMock)
+  | ({ type: typeof DELEGATE_MOCK_UPDATE_CHANNEL } & HandedMock)
+  | ({ type: typeof DELEGATE_MOCK_REFRESH_CHANNEL; values: DelegatedMockValues } & RunningMockTarget)
+  | ({ type: typeof DELEGATE_MOCK_COMPARE_CHANNEL } & HandedMock)
+  | ({ type: typeof DELEGATE_MOCK_CLEAR_CHANNEL } & RunningMockTarget)
+  | ({ type: typeof DELEGATE_MOCK_STOP_CHANNEL } & RunningMockTarget)
+  | { type: typeof DELEGATE_MOCK_LIST_CHANNEL; workspaceId: string }
+  | ({ type: typeof DELEGATE_MOCK_CALLS_CHANNEL; afterSeq?: number } & RunningMockTarget)
+  | ({ type: typeof DELEGATE_MOCK_CALL_DETAIL_CHANNEL; seq: number; view: MockCallViewWire } & RunningMockTarget)
+  | ({ type: typeof DELEGATE_MOCK_STATE_CHANNEL } & RunningMockTarget);
+
+const IdSchema = v.pipe(v.string(), v.minLength(1));
+const ValuesSchema = v.record(v.string(), v.string());
+const CountSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
+
+const handed = { workspaceId: IdSchema, mock: MockSchema, values: ValuesSchema };
+const running = { workspaceId: IdSchema, mockUid: IdSchema };
+
+const DelegatedMockFrameSchema = v.variant('type', [
+  v.object({
+    type: v.literal(DELEGATE_MOCK_START_CHANNEL),
+    ...handed,
+    port: v.optional(v.pipe(CountSchema, v.maxValue(MAX_PORT))),
+  }),
+  v.object({ type: v.literal(DELEGATE_MOCK_UPDATE_CHANNEL), ...handed }),
+  v.object({ type: v.literal(DELEGATE_MOCK_REFRESH_CHANNEL), ...running, values: ValuesSchema }),
+  v.object({ type: v.literal(DELEGATE_MOCK_COMPARE_CHANNEL), ...handed }),
+  v.object({ type: v.literal(DELEGATE_MOCK_CLEAR_CHANNEL), ...running }),
+  v.object({ type: v.literal(DELEGATE_MOCK_STOP_CHANNEL), ...running }),
+  v.object({ type: v.literal(DELEGATE_MOCK_LIST_CHANNEL), workspaceId: IdSchema }),
+  v.object({ type: v.literal(DELEGATE_MOCK_CALLS_CHANNEL), ...running, afterSeq: v.optional(CountSchema) }),
+  v.object({
+    type: v.literal(DELEGATE_MOCK_CALL_DETAIL_CHANNEL),
+    ...running,
+    seq: CountSchema,
+    view: v.picklist(['masked', 'raw']),
+  }),
+  v.object({ type: v.literal(DELEGATE_MOCK_STATE_CHANNEL), ...running }),
+]);
+
+export type DelegatedMockFrameParse = { ok: true; frame: DelegatedMockFrame } | { ok: false; error: string };
+
+/**
+ * Hold an inbound frame — a peer's input — to its shape, the handed
+ * mock to the mock's own schema. The first issue's path names what was
+ * wrong.
+ */
+export function parseDelegatedMockFrame(message: Record<string, unknown>): DelegatedMockFrameParse {
+  const parsed = v.safeParse(DelegatedMockFrameSchema, message);
+  if (parsed.success) return { ok: true, frame: parsed.output };
+  const issue = parsed.issues[0];
+  const path = v.getDotPath(issue);
+  return { ok: false, error: `Malformed delegated mock frame${path !== null ? ` at ${path}` : ''}: ${issue.message}` };
+}

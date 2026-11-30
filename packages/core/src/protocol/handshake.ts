@@ -295,6 +295,14 @@ export interface SyncWelcomeAccept {
    * protocol integer stays.
    */
   maxFrameBytes?: number;
+  /**
+   * This backend runs mocks a joiner hands it (the delegated mock
+   * family). Stated only by a host that does; a joiner offers a place
+   * for a mock only where its WELCOME says so. Absent from a host that
+   * runs none and from a responder that predates the field. Additive —
+   * the protocol integer stays.
+   */
+  runsMocks?: boolean;
 }
 
 /** The person a WELCOME names — display fields only, never an id or a credential. */
@@ -331,6 +339,7 @@ const SyncWelcomeAcceptSchema = v.object({
   reach: v.optional(BackendReachSchema),
   user: v.optional(SyncWelcomeUserSchema),
   maxFrameBytes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+  runsMocks: v.optional(v.boolean()),
 }) satisfies v.GenericSchema<SyncWelcomeAccept>;
 
 const SyncWelcomeRejectSchema = v.object({

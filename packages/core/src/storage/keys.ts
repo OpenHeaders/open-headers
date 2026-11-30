@@ -546,6 +546,15 @@ export const OH = {
    */
   backendReach: storageKey<BackendReachMap>('oh.backendReach'),
   /**
+   * The connected backends that run mocks, by `OH.backends` record id —
+   * each said so on its handshake WELCOME. Live connection state, as
+   * {@link OH.backendReach} is: a wire's entry clears on its disconnect
+   * and the whole slot resets at SW init. A surface offers a place for
+   * a mock only where its entry stands; the writers live in
+   * `@openheaders/core/backends` (`mock-places.ts`).
+   */
+  backendMockPlaces: storageKey<Record<string, true>>('oh.backendMockPlaces'),
+  /**
    * Durable Org-conflict rows ({@link BackendOrgConflict}) — WELCOMEs
    * refused because the claimed Org is bound to another backend. One row
    * per `(backendId, orgId)`; written on refusal, cleared on that
