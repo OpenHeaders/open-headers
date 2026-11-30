@@ -29,17 +29,15 @@ import {
 } from '@openheaders/core/mock';
 import type { AnswersMockRoute, KnownMockRoute, ListMockRoute, MockRoute } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Button, Input, Select } from 'antd';
+import { Button, Input } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import CodeEditor from '../shared/CodeEditor';
+import HttpMethodSelect from '../shared/HttpMethodSelect';
 import { routeTag } from '../sidebar/icons';
 import MockAnswerCard from './MockAnswerCard';
 import { newAnswer, seedRowsAreList } from './mock-draft';
 import { LIST_ROUTE_TAG } from './route-face';
-
-// The verbs a route is most often written for. A route stored with another keeps it.
-const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
 // A path as a caller writes it — raw by design.
 const PATH_EXAMPLE = '/notes/:id';
@@ -76,7 +74,6 @@ const AnswersRoute: React.FC<{ route: AnswersMockRoute; onChange: (route: Answer
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const neverGiven = neverGivenAnswerUids(route.answers);
-  const methods = METHODS.includes(route.method) ? METHODS : [...METHODS, route.method];
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (over === null || active.id === over.id) return;
@@ -88,14 +85,11 @@ const AnswersRoute: React.FC<{ route: AnswersMockRoute; onChange: (route: Answer
   return (
     <>
       <div className="oh-mock-route-bar">
-        <Select
-          size="small"
-          style={{ width: 104, flexShrink: 0 }}
+        <HttpMethodSelect
           data-testid="mock-route-method"
           aria-label={t('workbench.editors.mock.route.method')}
           value={route.method}
-          options={methods.map((method) => ({ value: method, label: method }))}
-          onChange={(method: string) => onChange(patchRoute(route, { method }))}
+          onChange={(method) => onChange(patchRoute(route, { method }))}
         />
         <PathField path={route.path} onChange={(path) => onChange(patchRoute(route, { path }))} />
       </div>

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
  * A mock's tab as an editor: the Routes tab's two panes — the routes
- * listed, added, removed and shown; a route's method and path, and what
- * the editor says of a path that does not read; its answers, one open
+ * listed, added, removed and shown; a route's method — picked, typed,
+ * or stored as another — and its path, and what the editor says of a
+ * path that does not read; its answers, one open
  * at a time, with "never given" on one stored after an answer that
  * always holds; a "when" row as a pick and a name; a list route's seed
  * rows; a route of a kind this build does not know, kept and said to
@@ -198,6 +199,7 @@ const testIdentity = resolveWorkbenchIdentity();
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   mocksState = [makeMock()];
   httpRequests = [];
   graphqlRequests = [];
@@ -318,6 +320,53 @@ describe('the Routes tab — the routes', () => {
 });
 
 describe('the Routes tab — one route', () => {
+  function methodPicker(): HTMLElement {
+    return within(screen.getByTestId('mock-route-method')).getByRole('combobox');
+  }
+
+  function openMethods(): void {
+    fireEvent.mouseDown(methodPicker());
+    fireEvent.click(methodPicker());
+  }
+
+  function pickMethod(method: string): void {
+    fireEvent.click(screen.getByText(method, { selector: '.ant-select-item-option-content *' }));
+  }
+
+  it('picks a method from the request’s own picker, and saves it in the route', async () => {
+    renderTab('route001');
+    openMethods();
+    pickMethod('POST');
+    expect(screen.getByTestId('mock-route-route001').textContent).toBe('POST/notes/:id');
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(lastSave().next.routes[1]).toMatchObject({ uid: 'route001', method: 'POST', path: '/notes/:id' });
+  });
+
+  it('takes a method that is typed, and saves it in the route', async () => {
+    renderTab('route001');
+    openMethods();
+    fireEvent.change(methodPicker(), { target: { value: 'archive' } });
+    pickMethod('ARCHIVE');
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(lastSave().next.routes[1]).toMatchObject({ uid: 'route001', method: 'ARCHIVE' });
+  });
+
+  it('shows a route stored with another method, and its remove mark takes the route back to GET', async () => {
+    mocksState = [makeMock({ routes: [LIST, { ...READ, method: 'REPORT' }, LATER] })];
+    const { calls } = renderTab('route001');
+    expect(within(screen.getByTestId('mock-route-method')).getByText('REPORT')).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+
+    openMethods();
+    fireEvent.click(screen.getByLabelText('Remove custom method REPORT'));
+    await waitFor(() => expect(calls.onDirtyChange).toHaveBeenLastCalledWith(true));
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(lastSave().next.routes[1]).toMatchObject({ uid: 'route001', method: 'GET' });
+  });
+
   it('says so when a path does not read', () => {
     renderTab('route001');
     expect(screen.queryByTestId('mock-route-path-unread')).toBeNull();
