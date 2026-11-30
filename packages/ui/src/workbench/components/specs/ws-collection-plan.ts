@@ -34,13 +34,13 @@ import type { MqttRequest, Spec, WebSocketRequest } from '@openheaders/core/type
 import { generateUid } from '@openheaders/core/utils';
 
 export interface WsRequestPlan {
-  /** Request name — the operation's own id (`sendLightMeasurement`). */
+  /** Request name — the operation's own id (`sendSubscribe`). */
   name: string;
   seed: Partial<WebSocketRequest>;
 }
 
 export interface MqttRequestPlan {
-  /** Request name — the operation's own id (`receiveLightMeasurement`). */
+  /** Request name — the operation's own id (`onNoteEvent`). */
   name: string;
   seed: Partial<MqttRequest>;
 }

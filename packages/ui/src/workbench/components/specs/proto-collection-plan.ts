@@ -23,7 +23,7 @@ import {
 } from '../grpc-request-editor/method-selector';
 
 export interface ProtoRequestPlan {
-  /** Request name — the rpc's own name (`GetBook`). */
+  /** Request name — the rpc's own name (`GetNote`). */
   name: string;
   seed: Partial<GrpcRequest>;
 }
