@@ -4,14 +4,19 @@
  * chrome.storage.local. Mirrors collection-cache.test.ts.
  */
 
+import { parseWorkspaceVariables, serializeWorkspaceVariables } from '@openheaders/core/codec/yaml';
+import { WorkspaceVariablesSchema } from '@openheaders/core/schemas';
+import { hostStorage, wsKeys } from '@openheaders/core/storage';
 import { setWorkspaceVar } from '@openheaders/core/sync';
 import type { Variable, WorkspaceVariables } from '@openheaders/core/types';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { InMemoryBroadcast } from '@openheaders/oracle/sync/broadcast';
-import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
-import { type LockAcquirer, EntityOracle } from '@openheaders/oracle/sync/oracle';
-import { InMemoryPendingIntents } from '@openheaders/oracle/sync/pending-intents';
 import { createWorkspaceVariablesCache } from '@openheaders/oracle/sync/caches/workspace-variables-cache';
+import { buildSchemaRegistry, WORKSPACE_VARIABLES_REGISTRATION } from '@openheaders/oracle/sync/entity-registry';
+import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
+import { EntityOracle, type LockAcquirer } from '@openheaders/oracle/sync/oracle';
+import { InMemoryPendingIntents } from '@openheaders/oracle/sync/pending-intents';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { installBackingStorage, seedStorage } from '../../helpers/chrome-storage-backing';
 
 const lock: LockAcquirer = async (_ws, _t, _id, fn) => fn();
 
@@ -71,7 +76,9 @@ describe('WorkspaceVariablesCache', () => {
     await cache.seedFromPersistedWorkspaceVariables(
       makeWorkspaceVars([{ uid: '0956e8ce', name: 'A', value: '1', type: 'default' }]),
     );
-    const intent = setWorkspaceVar(ctxFactory(), { variable: { uid: 'vrwsvarb2', name: 'B', value: '2', type: 'default' } });
+    const intent = setWorkspaceVar(ctxFactory(), {
+      variable: { uid: 'vrwsvarb2', name: 'B', value: '2', type: 'default' },
+    });
     await oracle.apply(intent.batch);
     const snap = cache.getWorkspaceVariables();
     expect(snap.variables.map((v) => v.name).sort()).toEqual(['A', 'B']);
@@ -106,8 +113,69 @@ describe('WorkspaceVariablesCache', () => {
       makeWorkspaceVars([{ uid: '527219e0', name: 'A', value: '1', type: 'default' }]),
     );
     cache.dispose();
-    const intent = setWorkspaceVar(ctxFactory(), { variable: { uid: 'vrwsvarb2', name: 'B', value: '2', type: 'default' } });
+    const intent = setWorkspaceVar(ctxFactory(), {
+      variable: { uid: 'vrwsvarb2', name: 'B', value: '2', type: 'default' },
+    });
     await oracle.apply(intent.batch);
     expect(cache.getWorkspaceVariables().variables.map((v) => v.name)).toEqual(['A']);
+  });
+});
+
+// The singleton exists before any create, so the first variable the
+// editor saves lands with no scalar shell. The export's importer and the
+// workspace-vars file's reader both take the record through its schema.
+describe('WorkspaceVariablesCache — a record that was never seeded', () => {
+  const apiUrl: Variable = { uid: 'c129d2e8', name: 'API_URL', value: 'https://openheaders.io', type: 'default' };
+  const key = wsKeys('ws-1').workspaceVars;
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  let schemaOracle: EntityOracle;
+
+  beforeEach(() => {
+    installBackingStorage();
+    // Production-faithful: the singleton's schema keeps it observable
+    // without a create.
+    schemaOracle = new EntityOracle({
+      workspaceId: 'ws-1',
+      lock,
+      log: new InMemoryMutationLog(),
+      intents: new InMemoryPendingIntents(),
+      broadcast,
+      schemas: buildSchemaRegistry([WORKSPACE_VARIABLES_REGISTRATION]),
+    });
+  });
+
+  it('stores the first variable as a record the schema accepts', async () => {
+    const cache = createWorkspaceVariablesCache('ws-1', schemaOracle, broadcast, ctxFactory);
+    await cache.hydrateFromStorage();
+
+    await schemaOracle.apply(setWorkspaceVar(ctxFactory(), { variable: apiUrl }).batch);
+    await flush();
+
+    expect(cache.getWorkspaceVariables()).toEqual(makeWorkspaceVars([apiUrl]));
+    expect(await hostStorage.getValidated(key, WorkspaceVariablesSchema)).toEqual(makeWorkspaceVars([apiUrl]));
+    cache.dispose();
+  });
+
+  it('is written to a workspace-vars file its own reader takes back', async () => {
+    const cache = createWorkspaceVariablesCache('ws-1', schemaOracle, broadcast, ctxFactory);
+    await cache.hydrateFromStorage();
+
+    await schemaOracle.apply(setWorkspaceVar(ctxFactory(), { variable: apiUrl }).batch);
+
+    const file = serializeWorkspaceVariables({ value: cache.getWorkspaceVariables() });
+    expect(parseWorkspaceVariables(file).value).toEqual(makeWorkspaceVars([apiUrl]));
+    cache.dispose();
+  });
+
+  it('rewrites a stored record that lacks its schema version when the log holds the variables', async () => {
+    await schemaOracle.apply(setWorkspaceVar(ctxFactory(), { variable: apiUrl }).batch);
+    seedStorage(key.key, { variables: [apiUrl] });
+
+    const cache = createWorkspaceVariablesCache('ws-1', schemaOracle, broadcast, ctxFactory);
+    await cache.hydrateFromStorage();
+    await flush();
+
+    expect(await hostStorage.getValidated(key, WorkspaceVariablesSchema)).toEqual(makeWorkspaceVars([apiUrl]));
+    cache.dispose();
   });
 });

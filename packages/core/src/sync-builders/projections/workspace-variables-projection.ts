@@ -67,12 +67,18 @@ export function seedWorkspaceVariables(workspaceVars: WorkspaceVariables, ctx: M
  * Convert a `MaterializedEntity` (the oracle's snapshot of the
  * singleton) back into a `WorkspaceVariables`. Returns `null` when
  * the materialized data fails basic shape checks.
+ *
+ * The singleton exists before any `create`: a first variable saved into
+ * a record that was never seeded materializes with no scalar shell. The
+ * schema version the empty record has a priori is supplied here, so the
+ * record every reader gets is one `WorkspaceVariablesSchema` accepts.
  */
 export function projectWorkspaceVariables(materialized: MaterializedEntity): WorkspaceVariables | null {
   if (materialized.type !== WORKSPACE_VARIABLES_ENTITY_TYPE) return null;
   const data = materialized.data;
   if (!isPlainObject(data)) return null;
-  return data as WorkspaceVariables;
+  const schemaVersion = typeof data.schemaVersion === 'number' ? data.schemaVersion : 5;
+  return { ...data, schemaVersion } as WorkspaceVariables;
 }
 
 // ── internals ─────────────────────────────────────────────────────
