@@ -18,6 +18,7 @@ import type {
   Folder,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   Request,
   Rule,
   TreeOrderRecord,
@@ -266,6 +267,52 @@ describe('gatherWorkspaceExport — selection scope transitive deps', () => {
     const res = await gatherer.gatherWorkspaceExport('ws-test', { kind: 'workspace' }, OPTS);
 
     expect(res!.input.entities.workspaceVars.variables.map((v) => v.name)).toEqual(['a', 'b']);
+  });
+});
+
+describe('gatherWorkspaceExport — mocks', () => {
+  const mock: Mock = {
+    schemaVersion: 5,
+    uid: 'mock0001',
+    path: 'mocks/notes-mock0001',
+    name: 'Notes',
+    key: 'notes',
+    port: 8141,
+    allowedOrigins: [],
+    routes: [{ uid: 'list0001', kind: 'list', path: '/notes', seedRows: '[]' }],
+  };
+
+  it('a whole workspace ships every mock it holds', async () => {
+    seedWorkspace({ rules: [makeHeaderRule()] });
+    blobs.set('oh.ws.ws-test.mocks', [mock]);
+    const res = await gatherer.gatherWorkspaceExport('ws-test', { kind: 'workspace' }, OPTS);
+    expect(res!.input.entities.mocks).toEqual([mock]);
+  });
+
+  it('a workspace that holds none ships an empty list', async () => {
+    seedWorkspace({ rules: [makeHeaderRule()] });
+    const res = await gatherer.gatherWorkspaceExport('ws-test', { kind: 'workspace' }, OPTS);
+    expect(res!.input.entities.mocks).toEqual([]);
+  });
+
+  it('a selection ships no mock, even one a picked request names', async () => {
+    const request = {
+      schemaVersion: 5,
+      uid: 'req00001',
+      path: 'requests/c1/list-notes-req00001',
+      name: 'List notes',
+      method: 'GET',
+      url: '{{mock.notes}}/notes',
+    } as Request;
+    seedWorkspace({ requests: [request] });
+    blobs.set('oh.ws.ws-test.mocks', [mock]);
+    const res = await gatherer.gatherWorkspaceExport(
+      'ws-test',
+      { kind: 'selection', selection: { requests: [request.uid] } },
+      OPTS,
+    );
+    expect(res!.input.entities.requests.map((r) => r.uid)).toEqual(['req00001']);
+    expect(res!.input.entities.mocks).toEqual([]);
   });
 });
 

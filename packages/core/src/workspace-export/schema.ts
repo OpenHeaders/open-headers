@@ -19,6 +19,7 @@ import {
   FolderSchema,
   LiveVariableSchema,
   LiveWorkflowSchema,
+  MockSchema,
   RequestSchema,
   RuleSchema,
   SpecSchema,
@@ -123,6 +124,9 @@ export const ExportEntitiesSchema = v.object({
   // Spec files export verbatim inside the entity — `content` is already
   // inline on every `files[]` row, so no sibling-file indirection here.
   specs: v.array(SpecSchema),
+  // A mock rides whole, its routes and answers inline; optional so
+  // envelopes written before it existed still parse.
+  mocks: v.optional(v.array(MockSchema)),
   vault: v.optional(VaultSchema),
   // Workspace trust list — public material, carried verbatim; optional
   // so envelopes written before it existed still parse.

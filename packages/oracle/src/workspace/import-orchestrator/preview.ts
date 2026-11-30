@@ -77,6 +77,7 @@ function emptyTargetState(): TargetWorkspaceState {
     liveWorkflows: [],
     liveVariables: [],
     specs: [],
+    mocks: [],
   };
 }
 
@@ -97,6 +98,7 @@ async function hashDiffSnapshot(diff: ReturnType<typeof diffWorkspaceExport>): P
     liveWorkflows: diff.liveWorkflows.map((e) => [e.entity.uid, e.state, e.matchedTarget?.uid ?? null]),
     liveVariables: diff.liveVariables.map((e) => [e.entity.uid, e.state, e.matchedTarget?.uid ?? null]),
     specs: diff.specs.map((e) => [e.entity.uid, e.state, e.matchedTarget?.uid ?? null]),
+    mocks: diff.mocks.map((e) => [e.entity.uid, e.state, e.matchedTarget?.uid ?? null]),
     workspaceVars: [diff.workspaceVars.state, diff.workspaceVars.targetHasContent],
     vault: [diff.vault.state, diff.vault.targetHasContent],
     trustedRoots: [diff.trustedRoots.state, diff.trustedRoots.targetHasContent],

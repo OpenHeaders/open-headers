@@ -37,6 +37,7 @@ import type {
   Folder,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   Request,
   Rule,
   Spec,
@@ -436,6 +437,7 @@ export async function gatherWorkspaceExport(
     liveWorkflows: k.liveWorkflows,
     liveVariables: k.liveVariables,
     specs: k.specs,
+    mocks: k.mocks,
     defaultEnvironmentId: k.defaultEnvironmentId,
     vault: k.vault,
     trustedRoots: k.trustedRoots,
@@ -448,6 +450,7 @@ export async function gatherWorkspaceExport(
   const allLiveWorkflows: LiveWorkflow[] = src.liveWorkflows ?? [];
   const allLiveVariables: LiveVariable[] = src.liveVariables ?? [];
   const allSpecs: Spec[] = src.specs ?? [];
+  const allMocks: Mock[] = src.mocks ?? [];
 
   // Three parallel trees flatten into single arrays in the envelope.
   // Path prefix (`rules/...` / `requests/...` / `templates/...`)
@@ -472,6 +475,7 @@ export async function gatherWorkspaceExport(
   let liveWorkflows: LiveWorkflow[];
   let liveVariables: LiveVariable[];
   let specs: Spec[];
+  let mocks: Mock[];
   let envelopeScope: BuildWorkspaceExportInput['scope'];
   let workspaceVarsOut: WorkspaceVariables | undefined;
 
@@ -485,6 +489,7 @@ export async function gatherWorkspaceExport(
     liveWorkflows = allLiveWorkflows;
     liveVariables = allLiveVariables;
     specs = allSpecs;
+    mocks = allMocks;
     envelopeScope = 'workspace';
     workspaceVarsOut = src.workspaceVars;
   } else {
@@ -523,6 +528,9 @@ export async function gatherWorkspaceExport(
     // Specs are not selectable yet (`ExportSelection` carries no spec
     // uids); selection-scope envelopes ship none.
     specs = [];
+    // Nor are mocks: nothing picks one, and a request's `{{mock.<key>}}`
+    // does not pull its mock in.
+    mocks = [];
     envelopeScope = 'selection';
 
     // Filter workspaceVars to only the names referenced by the
@@ -569,6 +577,7 @@ export async function gatherWorkspaceExport(
       liveWorkflows,
       liveVariables,
       specs,
+      mocks,
       ...(src.vault ? { vault: src.vault } : {}),
       ...(src.trustedRoots ? { trustedRoots: src.trustedRoots } : {}),
     },

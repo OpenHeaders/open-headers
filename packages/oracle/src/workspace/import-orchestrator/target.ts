@@ -10,6 +10,7 @@ import type {
   Folder,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   Request,
   Rule,
   Spec,
@@ -103,6 +104,7 @@ export interface ReadTargetResult {
     liveWorkflows?: LiveWorkflow[];
     liveVariables?: LiveVariable[];
     specs?: Spec[];
+    mocks?: Mock[];
   };
   targetState: TargetWorkspaceState;
 }
@@ -129,6 +131,7 @@ export async function readTargetWorkspaceState(workspaceId: string): Promise<Rea
     liveWorkflows: k.liveWorkflows,
     liveVariables: k.liveVariables,
     specs: k.specs,
+    mocks: k.mocks,
   });
   const targetState: TargetWorkspaceState = {
     collections: [
@@ -148,6 +151,7 @@ export async function readTargetWorkspaceState(workspaceId: string): Promise<Rea
     liveWorkflows: target.liveWorkflows ?? [],
     liveVariables: target.liveVariables ?? [],
     specs: target.specs ?? [],
+    mocks: target.mocks ?? [],
     ...(target.workspaceVars ? { workspaceVars: target.workspaceVars } : {}),
     ...(target.vault ? { vault: target.vault } : {}),
     ...(target.trustedRoots ? { trustedRoots: target.trustedRoots } : {}),

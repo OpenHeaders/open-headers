@@ -28,8 +28,9 @@ import {
   type ImportEmissionPrev,
   synthesizeImportEmission,
 } from '../../src/sync-builders/mutations/workspace-import-emission';
-import type { Collection, Environment, HeaderRule, Rule, Spec } from '../../src/types';
+import type { Collection, Environment, HeaderRule, Mock, Rule, Spec } from '../../src/types';
 import type { ImportPlan, LocalFolder, PlanEntry } from '../../src/workspace-export';
+import { makeAnswer, makeListRoute, makeMock, makeRoute } from '../mock/fixtures';
 
 let hlcMs = 1_000;
 const nextCtx = (): MutatorContext => ({
@@ -63,6 +64,7 @@ function emptyPlan(overrides: Partial<ImportPlan> = {}): ImportPlan {
     liveWorkflows: [],
     liveVariables: [],
     specs: [],
+    mocks: [],
     workspaceVars: { action: 'skip', variables: [] },
     vault: { action: 'skip', secrets: [] },
     trustedRoots: { action: 'skip', roots: [] },
@@ -93,6 +95,7 @@ function emptyPrev(overrides: Partial<ImportEmissionPrev> = {}): ImportEmissionP
     liveWorkflows: [],
     liveVariables: [],
     specs: [],
+    mocks: [],
     ruleCollections: [],
     requestCollections: [],
     templateCollections: [],
@@ -664,6 +667,115 @@ describe('synthesizeImportEmission — specs', () => {
     const batches = synthesizeImportEmission(
       slicesFor(emptyPlan({ specs: [{ action: 'update', targetUid: 'spc00001', entity: spec }] })),
       emptyPrev({ specs: [spec] }),
+      { nextCtx, liveSetEntries: liveReaderFor(client) },
+    );
+    expect(batches).toHaveLength(0);
+  });
+});
+
+describe('synthesizeImportEmission — mocks', () => {
+  const mock = makeMock({
+    callerKey: '{{vault.mockKey}}',
+    allowedOrigins: ['https://app.openheaders.io', 'https://docs.openheaders.io'],
+    routes: [makeListRoute(), makeRoute(), makeRoute({ uid: 'route003', method: 'DELETE' })],
+  });
+
+  const seeded = (): InMemoryDocumentStore => {
+    const client = new InMemoryDocumentStore();
+    applyTo(
+      client,
+      synthesizeImportEmission(slicesFor(emptyPlan({ mocks: [{ action: 'create', entity: mock }] })), emptyPrev(), {
+        nextCtx,
+        liveSetEntries: liveReaderFor(client),
+      }),
+    );
+    return client;
+  };
+
+  const routeKeys = (store: InMemoryDocumentStore): Map<string, string> =>
+    new Map(store.liveOrderedSetItems('mock', 'mock0001', 'routes').map((entry) => [entry.itemId, entry.key]));
+
+  it('mock create emits one seed batch that materializes the mock whole, its routes in stored order', () => {
+    const client = new InMemoryDocumentStore();
+    const batches = synthesizeImportEmission(
+      slicesFor(emptyPlan({ mocks: [{ action: 'create', entity: mock }] })),
+      emptyPrev(),
+      { nextCtx, liveSetEntries: liveReaderFor(client) },
+    );
+    expect(batches).toHaveLength(1);
+    expect(batches[0].label).toBe('mock:mock0001 (create)');
+    expect(batches[0].batch.mutations[0].body.kind).toBe('create');
+
+    const peer = new InMemoryDocumentStore();
+    applyTo(peer, batches);
+    expect(peer.materializeOne('mock', 'mock0001')?.data).toEqual(mock);
+  });
+
+  it('mock update writes the changed fields, one route replaced at its place, one added, one removed', () => {
+    const client = seeded();
+    const before = routeKeys(client);
+
+    const { callerKey: _dropped, ...rest } = mock;
+    const updated: Mock = {
+      ...rest,
+      name: 'Notes v2',
+      port: 8150,
+      allowedOrigins: ['https://openheaders.io'],
+      routes: [
+        makeListRoute(),
+        makeRoute({ answers: [makeAnswer({ status: 404, body: '{"error":"no such note"}' })] }),
+        makeRoute({ uid: 'route004', method: 'PUT' }),
+      ],
+    };
+    const batches = synthesizeImportEmission(
+      slicesFor(emptyPlan({ mocks: [{ action: 'update', targetUid: 'mock0001', entity: updated }] })),
+      emptyPrev({ mocks: [mock] }),
+      { nextCtx, liveSetEntries: liveReaderFor(client) },
+    );
+    expect(batches).toHaveLength(1);
+    const bodies = batches[0].batch.mutations.map((env) => env.body);
+    const kindsByTarget = bodies.map((body) =>
+      'itemId' in body ? `${body.kind}:${body.itemId}` : 'path' in body ? `${body.kind}:${body.path}` : body.kind,
+    );
+    expect([...kindsByTarget].sort()).toEqual(
+      [
+        'setField:name',
+        'setField:port',
+        'setField:allowedOrigins',
+        'unsetField:callerKey',
+        'removeFromSet:route003',
+        'addToSet:route001',
+        'addToSet:route004',
+      ].sort(),
+    );
+
+    applyTo(client, batches);
+    expect(client.materializeOne('mock', 'mock0001')?.data).toEqual(updated);
+    const after = routeKeys(client);
+    expect(after.get('list0001')).toBe(before.get('list0001'));
+    expect(after.get('route001')).toBe(before.get('route001'));
+  });
+
+  it('a peer holding the mock converges on the same update', () => {
+    const client = seeded();
+    const peer = seeded();
+    const updated: Mock = { ...mock, routes: [makeRoute({ uid: 'route003', method: 'DELETE' }), makeListRoute()] };
+    const batches = synthesizeImportEmission(
+      slicesFor(emptyPlan({ mocks: [{ action: 'update', targetUid: 'mock0001', entity: updated }] })),
+      emptyPrev({ mocks: [mock] }),
+      { nextCtx, liveSetEntries: liveReaderFor(client) },
+    );
+    applyTo(client, batches);
+    applyTo(peer, batches);
+    expect(client.materializeOne('mock', 'mock0001')?.data).toEqual(updated);
+    expect(peer.materializeOne('mock', 'mock0001')?.data).toEqual(updated);
+  });
+
+  it('an unchanged mock update collision emits nothing', () => {
+    const client = seeded();
+    const batches = synthesizeImportEmission(
+      slicesFor(emptyPlan({ mocks: [{ action: 'update', targetUid: 'mock0001', entity: mock }] })),
+      emptyPrev({ mocks: [mock] }),
       { nextCtx, liveSetEntries: liveReaderFor(client) },
     );
     expect(batches).toHaveLength(0);

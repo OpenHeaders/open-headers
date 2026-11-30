@@ -175,6 +175,7 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
         const nextLiveWorkflows = applyPlanArray(target.liveWorkflows ?? [], plan.liveWorkflows);
         const nextLiveVariables = applyPlanArray(target.liveVariables ?? [], plan.liveVariables);
         const nextSpecs = applyPlanArray(target.specs ?? [], plan.specs);
+        const nextMocks = applyPlanArray(target.mocks ?? [], plan.mocks);
 
         const nextRuleCollections = applyPlanArray(target.collections ?? [], collectionsRulesPlan);
         const nextRequestCollections = applyPlanArray(target.requestCollections ?? [], collectionsRequestsPlan);
@@ -225,6 +226,7 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
           [k.liveWorkflows, nextLiveWorkflows],
           [k.liveVariables, nextLiveVariables],
           [k.specs, nextSpecs],
+          [k.mocks, nextMocks],
           ...(nextVault ? [[k.vault, nextVault] as const] : []),
           ...(nextTrustedRoots ? [[k.trustedRoots, nextTrustedRoots] as const] : []),
         ];
@@ -259,7 +261,8 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
         plan.liveVariables.filter((e) => e.action !== 'skip').length +
         plan.collections.filter((e) => e.action !== 'skip').length +
         plan.folders.filter((e) => e.action !== 'skip').length +
-        plan.specs.filter((e) => e.action !== 'skip').length;
+        plan.specs.filter((e) => e.action !== 'skip').length +
+        plan.mocks.filter((e) => e.action !== 'skip').length;
       report.summary = { ...report.summary, imported: importedCount };
 
       // Collect imported entities carrying scripts — requests plus the
@@ -394,5 +397,6 @@ function capturePerEntityStrategies(plan: ImportPlan): PerEntityStrategies {
   rec('liveWorkflows', plan.liveWorkflows);
   rec('liveVariables', plan.liveVariables);
   rec('specs', plan.specs);
+  rec('mocks', plan.mocks);
   return out;
 }

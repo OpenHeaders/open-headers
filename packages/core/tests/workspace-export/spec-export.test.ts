@@ -74,6 +74,7 @@ function emptyTarget(): TargetWorkspaceState {
     liveWorkflows: [],
     liveVariables: [],
     specs: [],
+    mocks: [],
   };
 }
 

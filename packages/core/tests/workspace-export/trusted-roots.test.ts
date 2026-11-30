@@ -50,6 +50,7 @@ const emptyTarget = () => ({
   liveWorkflows: [],
   liveVariables: [],
   specs: [],
+  mocks: [],
 });
 
 describe('trusted roots ride the workspace export', () => {

@@ -48,6 +48,8 @@ import {
   keyBetween,
   LIVE_VARIABLE_ENTITY_TYPE,
   LIVE_WORKFLOW_ENTITY_TYPE,
+  MOCK_ENTITY_TYPE,
+  MOCK_ROUTES_PATH,
   type MutationBatch,
   type MutationBody,
   type MutatorContext,
@@ -96,6 +98,7 @@ import type {
   Environment,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   Request,
   Rule,
   Spec,
@@ -111,6 +114,7 @@ import { lastPathSegment, parentPathOf } from '@openheaders/core/utils';
 import type { ImportPlan, LocalFolder, PlanEntry } from '@openheaders/core/workspace-export';
 import { seedCollection } from '../projections/collection-projection';
 import { seedEnvironment } from '../projections/env-projection';
+import { seedMock } from '../projections/mock-projection';
 import { seedRequestCollection } from '../projections/request-collection-projection';
 import { seedSpec } from '../projections/spec-projection';
 import { seedTemplateCollection } from '../projections/template-collection-projection';
@@ -176,6 +180,7 @@ export interface ImportEmissionPrev {
   liveWorkflows: LiveWorkflow[];
   liveVariables: LiveVariable[];
   specs: Spec[];
+  mocks: Mock[];
   ruleCollections: Collection[];
   requestCollections: Collection[];
   templateCollections: Collection[];
@@ -345,6 +350,9 @@ export function synthesizeImportEmission(
 
   // ── Specs (scalars + uid-keyed files set) ──
   emitSpecs(out, plan.specs, prev.specs, deps);
+
+  // ── Mocks (scalars + uid-keyed routes set) ──
+  emitMocks(out, plan.mocks, prev.mocks, deps);
 
   // ── Live workflows / variables (flat scalars) ──
   emitLeaves(out, plan.liveWorkflows, prev.liveWorkflows, 'live-workflow', {
@@ -865,6 +873,57 @@ function emitSpecs(
       );
     }
     if (bodies.length > 0) out.push(bodiesBatch(`spec:${uid} (update)`, bodies, deps.nextCtx()));
+  }
+}
+
+// ── Mocks ──────────────────────────────────────────────────────────
+
+const MOCK_SKIP = new Set(['uid', 'path', 'routes']);
+
+/**
+ * A route is a set member written whole, so the set diff replaces a
+ * changed one at the key it holds and leaves an unchanged one alone.
+ * `allowedOrigins` is one value: its `setField` carries the whole list.
+ */
+function emitMocks(
+  out: EmissionBatch[],
+  entries: PlanEntry<Mock>[],
+  prevItems: readonly Mock[],
+  deps: ImportEmissionDeps,
+): void {
+  const prevByUid = byUid(prevItems);
+  for (const entry of entries) {
+    if (entry.action === 'skip') continue;
+    const uid = entry.entity.uid;
+    const prevEntity = entry.action === 'update' ? prevByUid.get(uid) : undefined;
+    if (entry.action === 'create' || !prevEntity) {
+      out.push(seedBatch(`mock:${uid} (create)`, seedMock(entry.entity, deps.nextCtx())));
+      continue;
+    }
+    const { updates, removedKeys } = diffKeys(
+      prevEntity as unknown as Record<string, unknown>,
+      entry.entity as unknown as Record<string, unknown>,
+      MOCK_SKIP,
+    );
+    const bodies: MutationBody[] = [];
+    for (const [key, value] of Object.entries(updates)) {
+      bodies.push({ kind: 'setField', type: MOCK_ENTITY_TYPE, id: uid, path: key, value });
+    }
+    for (const key of removedKeys) {
+      bodies.push({ kind: 'unsetField', type: MOCK_ENTITY_TYPE, id: uid, path: key });
+    }
+    if (changed(prevEntity.routes, entry.entity.routes)) {
+      bodies.push(
+        ...synthesizeSetDiff({
+          type: MOCK_ENTITY_TYPE,
+          id: uid,
+          path: MOCK_ROUTES_PATH,
+          live: deps.liveSetEntries(MOCK_ENTITY_TYPE, uid, MOCK_ROUTES_PATH),
+          newItems: entry.entity.routes,
+        }),
+      );
+    }
+    if (bodies.length > 0) out.push(bodiesBatch(`mock:${uid} (update)`, bodies, deps.nextCtx()));
   }
 }
 

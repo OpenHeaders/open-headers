@@ -31,6 +31,7 @@ import {
   FOLDER_FIELD_ORDER,
   LIVE_VARIABLE_FIELD_ORDER,
   LIVE_WORKFLOW_FIELD_ORDER,
+  MOCK_FIELD_ORDER,
   REQUEST_FIELD_ORDER,
   RULE_FIELD_ORDER,
   SPEC_FIELD_ORDER,
@@ -109,6 +110,9 @@ function toCanonicalShape(exp: WorkspaceExport): Record<string, unknown> {
     liveWorkflows: exp.entities.liveWorkflows.map((w) => entityOrdered(w, LIVE_WORKFLOW_FIELD_ORDER)),
     liveVariables: exp.entities.liveVariables.map((lv) => entityOrdered(lv, LIVE_VARIABLE_FIELD_ORDER)),
     specs: exp.entities.specs.map((s) => entityOrdered(s, SPEC_FIELD_ORDER)),
+    ...(exp.entities.mocks !== undefined
+      ? { mocks: exp.entities.mocks.map((m) => entityOrdered(m, MOCK_FIELD_ORDER)) }
+      : {}),
   };
   // Reproject `entities` via the canonical entities-bag ordering.
   const orderedEntities = ordered(entities, WORKSPACE_EXPORT_ENTITIES_FIELD_ORDER);

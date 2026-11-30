@@ -64,6 +64,7 @@ function emptyTarget(): Parameters<typeof diffWorkspaceExport>[1] {
     liveWorkflows: [],
     liveVariables: [],
     specs: [],
+    mocks: [],
   };
 }
 

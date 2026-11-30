@@ -94,6 +94,7 @@ export async function emitPlanAsLocalMutations(args: EmitPlanArgs): Promise<bool
         liveWorkflows: target.liveWorkflows ?? [],
         liveVariables: target.liveVariables ?? [],
         specs: target.specs ?? [],
+        mocks: target.mocks ?? [],
         ruleCollections: target.collections ?? [],
         requestCollections: target.requestCollections ?? [],
         templateCollections: target.templateCollections ?? [],

@@ -38,6 +38,7 @@ export type ImportEntityType =
   | 'liveWorkflow'
   | 'liveVariable'
   | 'spec'
+  | 'mock'
   | 'workspaceVars'
   | 'vault'
   | 'trustedRoots';
@@ -109,6 +110,7 @@ export function diffResultToImportBundle(diff: DiffResult, envelope?: WorkspaceE
   addBucket('liveWorkflow', diff.liveWorkflows, entries, targets);
   addBucket('liveVariable', diff.liveVariables, entries, targets);
   addBucket('spec', diff.specs, entries, targets);
+  addBucket('mock', diff.mocks, entries, targets);
 
   if (envelope) {
     addSingleton(
@@ -157,6 +159,7 @@ const BUCKET_BY_TYPE: Record<
   liveWorkflow: 'liveWorkflows',
   liveVariable: 'liveVariables',
   spec: 'specs',
+  mock: 'mocks',
 };
 
 function collisionStateOf(diff: DiffResult, entityType: ImportEntityType, uid: string): CollisionState | undefined {

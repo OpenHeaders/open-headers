@@ -38,6 +38,7 @@ import type {
   Environment,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   Request,
   Rule,
   Spec,
@@ -100,6 +101,7 @@ export interface ImportPlan {
   liveWorkflows: PlanEntry<LiveWorkflow>[];
   liveVariables: PlanEntry<LiveVariable>[];
   specs: PlanEntry<Spec>[];
+  mocks: PlanEntry<Mock>[];
   workspaceVars: PlanWorkspaceVariables;
   vault: PlanVault;
   trustedRoots: PlanTrustedRoots;
@@ -127,6 +129,7 @@ export interface StrategyMap {
   liveWorkflows?: Record<string, CollisionStrategy>;
   liveVariables?: Record<string, CollisionStrategy>;
   specs?: Record<string, CollisionStrategy>;
+  mocks?: Record<string, CollisionStrategy>;
   workspaceVars?: PlanSingletonAction;
   vault?: PlanSingletonAction;
   trustedRoots?: PlanSingletonAction;
@@ -435,6 +438,10 @@ export function buildImportPlan(
     diff: diff.specs,
     overrides: strategies.specs,
   });
+  const mocks = resolveArrayBase<Mock>({
+    diff: diff.mocks,
+    overrides: strategies.mocks,
+  });
 
   // ── Tree-aware new-uid: rules / requests / templates ───────────
   // Folders + collections that belong to a given tree must regen with
@@ -524,6 +531,10 @@ export function buildImportPlan(
   // ── new-uid for environments / specs / live-* (no tree, just regen). ───
   applyFlatNewUid(environments.entries, uidRemap);
   applyFlatNewUid(specs.entries, uidRemap);
+  // A mock's key and port ride as they are: a request names the mock by
+  // its key, and two mocks holding one key or one port are answered for
+  // by the duplicate rule and by Start.
+  applyFlatNewUid(mocks.entries, uidRemap);
   applyFlatNewUid(liveWorkflows.entries, uidRemap);
   // Live variables rebind their workflowUid through uidRemap.
   applyFlatNewUid(liveVariables.entries, uidRemap, (lv) => {
@@ -581,6 +592,7 @@ export function buildImportPlan(
     liveWorkflows: liveWorkflows.entries,
     liveVariables: liveVariables.entries,
     specs: specs.entries,
+    mocks: mocks.entries,
     workspaceVars,
     vault,
     trustedRoots,

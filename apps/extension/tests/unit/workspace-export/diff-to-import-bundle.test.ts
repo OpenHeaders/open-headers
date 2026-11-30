@@ -28,6 +28,7 @@ const emptyDiff: DiffResult = {
   liveWorkflows: [],
   liveVariables: [],
   specs: [],
+  mocks: [],
   workspaceVars: {
     state: 'no-collision',
     defaultStrategy: 'skip',
@@ -147,6 +148,58 @@ describe('diffResultToImportBundle', () => {
     });
     expect(out.strategies).toEqual({ specs: { 'spc-a': 'update' } });
     expect((out.envelope.entities.specs as unknown as Array<{ name: string }>)[0]?.name).toBe('Resolved');
+  });
+
+  it('lists a mock as a row of its own: a collision updates, a new one lands, an emptied row is skipped', () => {
+    const held = { uid: 'mock-a', name: 'Notes', path: 'mocks/notes-mock-a' };
+    const local = { uid: 'mock-a', name: 'Notes (local)', path: 'mocks/notes-mock-a' };
+    const fresh = { uid: 'mock-b', name: 'Tasks', path: 'mocks/tasks-mock-b' };
+    const left = { uid: 'mock-c', name: 'Drafts', path: 'mocks/drafts-mock-c' };
+    const diff: DiffResult = {
+      ...emptyDiff,
+      mocks: [entry(held, local), entry(fresh), entry(left)] as DiffEntry<unknown>[] as DiffResult['mocks'],
+    };
+    const { bundle, workspace } = diffResultToImportBundle(diff);
+    expect(bundle.entities.map((e) => [e.entityType, e.uid, e.path])).toEqual([
+      ['mock', 'mock-a', 'mocks/notes-mock-a'],
+      ['mock', 'mock-b', 'mocks/tasks-mock-b'],
+      ['mock', 'mock-c', 'mocks/drafts-mock-c'],
+    ]);
+    expect(workspace.findByPathOrUid(bundle.entities[0])).toBe(local);
+    expect(workspace.findByPathOrUid(bundle.entities[1])).toBeUndefined();
+
+    const row = (id: string): MergeFile => ({
+      id,
+      label: id,
+      language: 'yaml',
+      group: 'mock',
+      kind: 'modify',
+      theirs: '',
+      mine: '',
+      initialResult: '',
+    });
+    const out = applyMergeResultsToEnvelope({
+      envelope: {
+        kind: 'workspace-export',
+        entities: { mocks: [held, fresh, left] },
+      } as unknown as WorkspaceExport,
+      files: [row('mock-a'), row('mock-b'), row('mock-c')],
+      results: new Map([
+        ['mock-a', 'resolved'],
+        ['mock-b', 'as-written'],
+        ['mock-c', ''],
+      ]),
+      diff,
+      deserialize: vi.fn((text: string, f: MergeFile) =>
+        text === 'resolved' ? { ...held, name: 'Resolved' } : f.id === 'mock-b' ? fresh : null,
+      ),
+    });
+    expect(out.strategies).toEqual({ mocks: { 'mock-a': 'update', 'mock-b': 'new-uid', 'mock-c': 'skip' } });
+    expect((out.envelope.entities.mocks as unknown as Array<{ name: string }>).map((m) => m.name)).toEqual([
+      'Resolved',
+      'Tasks',
+      'Drafts',
+    ]);
   });
 
   it('falls back to entity.name then entity.uid when path is absent', () => {

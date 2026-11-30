@@ -19,6 +19,7 @@ import {
   FOLDER_FIELD_ORDER,
   LIVE_VARIABLE_FIELD_ORDER,
   LIVE_WORKFLOW_FIELD_ORDER,
+  MOCK_FIELD_ORDER,
   REQUEST_FIELD_ORDER,
   RULE_FIELD_ORDER,
   SPEC_FIELD_ORDER,
@@ -38,6 +39,7 @@ export type SerializableEntityKind =
   | 'collection'
   | 'folder'
   | 'spec'
+  | 'mock'
   | 'workspaceVars'
   | 'vault'
   | 'trustedRoots';
@@ -52,6 +54,7 @@ const ORDER_BY_KIND: Record<SerializableEntityKind, readonly string[]> = {
   collection: COLLECTION_FIELD_ORDER,
   folder: FOLDER_FIELD_ORDER,
   spec: SPEC_FIELD_ORDER,
+  mock: MOCK_FIELD_ORDER,
   workspaceVars: WORKSPACE_VARIABLES_FIELD_ORDER,
   vault: VAULT_FIELD_ORDER,
   trustedRoots: TRUSTED_ROOTS_FIELD_ORDER,

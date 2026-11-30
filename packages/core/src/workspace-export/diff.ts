@@ -31,6 +31,7 @@ import type {
   Folder,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   Request,
   Rule,
   Spec,
@@ -102,6 +103,7 @@ export interface DiffResult {
   liveWorkflows: DiffEntry<LiveWorkflow>[];
   liveVariables: DiffEntry<LiveVariable>[];
   specs: DiffEntry<Spec>[];
+  mocks: DiffEntry<Mock>[];
   workspaceVars: DiffSingleton<WorkspaceVariables>;
   vault: DiffSingleton<Vault>;
   trustedRoots: DiffSingleton<TrustedRoots>;
@@ -117,6 +119,7 @@ export interface TargetWorkspaceState {
   liveWorkflows: LiveWorkflow[];
   liveVariables: LiveVariable[];
   specs: Spec[];
+  mocks: Mock[];
   workspaceVars?: WorkspaceVariables;
   vault?: Vault;
   trustedRoots?: TrustedRoots;
@@ -133,6 +136,7 @@ const ENVIRONMENT_STRATEGIES: readonly CollisionStrategy[] = ['new-uid', 'update
 const LIVE_WORKFLOW_STRATEGIES: readonly CollisionStrategy[] = ['new-uid', 'update', 'skip'];
 const LIVE_VARIABLE_STRATEGIES: readonly CollisionStrategy[] = ['new-uid', 'update', 'skip'];
 const SPEC_STRATEGIES: readonly CollisionStrategy[] = ['new-uid', 'update', 'skip'];
+const MOCK_STRATEGIES: readonly CollisionStrategy[] = ['new-uid', 'update', 'skip'];
 const SINGLETON_STRATEGIES: readonly CollisionStrategy[] = ['merge-by-name', 'replace', 'skip'];
 
 // ── Match helpers ───────────────────────────────────────────────────
@@ -337,6 +341,17 @@ export function diffWorkspaceExport(incoming: WorkspaceExport, target: TargetWor
       exportedAt,
     }),
   );
+  const mocks = (incoming.entities.mocks ?? []).map<DiffEntry<Mock>>((m) =>
+    buildEntry(m, {
+      // Mocks are workspace-wide, as specs are. Its key and its port are
+      // not match keys: two mocks with one key are a pair the duplicate
+      // rule names a winner for, never one mock.
+      match: matchByUidThenName(m, target.mocks),
+      defaultStrategy: 'new-uid',
+      allowedStrategies: MOCK_STRATEGIES,
+      exportedAt,
+    }),
+  );
 
   return {
     collections,
@@ -348,6 +363,7 @@ export function diffWorkspaceExport(incoming: WorkspaceExport, target: TargetWor
     liveWorkflows,
     liveVariables,
     specs,
+    mocks,
     workspaceVars: diffWorkspaceVarsSingleton(target.workspaceVars),
     vault: diffVaultSingleton(target.vault),
     trustedRoots: diffTrustedRootsSingleton(target.trustedRoots),
@@ -382,5 +398,6 @@ export function applyBackupRestoreToggle(diff: DiffResult): DiffResult {
     liveWorkflows: flip(diff.liveWorkflows),
     liveVariables: flip(diff.liveVariables),
     specs: flip(diff.specs),
+    mocks: flip(diff.mocks),
   };
 }

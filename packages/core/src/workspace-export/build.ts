@@ -40,6 +40,7 @@ import type {
   Folder,
   LiveVariable,
   LiveWorkflow,
+  Mock,
   Request,
   Rule,
   Spec,
@@ -101,6 +102,8 @@ export interface BuildWorkspaceExportInput {
     liveVariables: LiveVariable[];
     /** Spec documents. Source text ships verbatim inside `files[]`. */
     specs: Spec[];
+    /** Mocks, each whole. Absent writes no `mocks` key. */
+    mocks?: Mock[];
     /**
      * Vault. Carried verbatim when `vaultMode === 'plaintext'`, dropped
      * when `'omitted'`, replaced by the encrypted `secretsBlock` when
@@ -236,6 +239,7 @@ export function buildWorkspaceExport(
   // Path canonicalizes like every entity; file contents ride untouched
   // (spec source is verbatim — never normalized).
   const specs = input.entities.specs.map(withCanonicalPath);
+  const mocks = input.entities.mocks?.map(withCanonicalPath);
 
   // Vault inclusion: `plaintext` carries `entities.vault`; `encrypted`
   // and `omitted` drop it.
@@ -285,6 +289,7 @@ export function buildWorkspaceExport(
       liveWorkflows: input.entities.liveWorkflows,
       liveVariables: input.entities.liveVariables,
       specs,
+      ...(mocks ? { mocks } : {}),
       ...(vault ? { vault } : {}),
       ...(input.entities.trustedRoots ? { trustedRoots: input.entities.trustedRoots } : {}),
     },

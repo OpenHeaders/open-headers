@@ -12,6 +12,7 @@
  *   • Different-workspace concurrent imports run in parallel
  */
 
+import type { Mock } from '@openheaders/core/types';
 import type { WorkspaceExport } from '@openheaders/core/workspace-export';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -753,6 +754,141 @@ describe('importWorkspace — local-mutation emission (resident sync service)', 
       sourceHash: 'sha256:emit-new-home',
     });
     expect(calls.at(-1)?.[0]).not.toHaveProperty('orgId');
+  });
+});
+
+describe('importWorkspace — mocks', () => {
+  const mock: Mock = {
+    schemaVersion: 5,
+    uid: 'mock0001',
+    path: 'mocks/notes-mock0001',
+    name: 'Notes',
+    key: 'notes',
+    port: 8141,
+    allowedOrigins: ['https://openheaders.io'],
+    routes: [
+      { uid: 'list0001', kind: 'list', path: '/notes', seedRows: '[{"id":"1","title":"Buy milk"}]' },
+      {
+        uid: 'route001',
+        kind: 'answers',
+        method: 'GET',
+        path: '/notes/:id',
+        answers: [{ uid: 'answer01', name: 'Otherwise', when: [], status: 200, headers: [], body: '{}' }],
+      },
+    ],
+  };
+  const withMocks = (mocks: Mock[]): WorkspaceExport =>
+    makeExport({ entities: { ...makeExport().entities, rules: [], mocks } } as Partial<WorkspaceExport>);
+
+  async function initService(): Promise<void> {
+    const service = await import('@openheaders/oracle/sync/service');
+    service.__initSyncServiceForTests('ws-active');
+    const svc = service.getOrCreateWorkspaceService('ws-active');
+    await svc.hydrated;
+    service.releaseWorkspaceService('ws-active');
+  }
+
+  it('the preview names a mock, and one held under the same uid as a collision', async () => {
+    const fresh = await orchestrator.previewWorkspaceImport({
+      incoming: withMocks([mock]),
+      target: { mode: 'current' },
+    });
+    expect(fresh.diff.mocks.map((e) => [e.entity.uid, e.state])).toEqual([['mock0001', 'no-collision']]);
+
+    blobs.set('oh.ws.ws-active.mocks', [{ ...mock, name: 'Notes (local)' }]);
+    const held = await orchestrator.previewWorkspaceImport({
+      incoming: withMocks([mock]),
+      target: { mode: 'current' },
+    });
+    expect(held.diff.mocks[0]?.state).toBe('collision-uid');
+    expect(held.snapshotHash).not.toBe(fresh.snapshotHash);
+  });
+
+  it('with no sync service, a mock is written beside the ones held, under a fresh uid', async () => {
+    const held: Mock = { ...mock, uid: 'mock0009', name: 'Tasks', path: 'mocks/tasks-mock0009', key: 'tasks' };
+    blobs.set('oh.ws.ws-active.mocks', [held]);
+    const result = await orchestrator.importWorkspace({
+      incoming: withMocks([mock]),
+      strategies: {},
+      target: { mode: 'current' },
+      sourceHash: 'sha256:mock',
+    });
+
+    const stored = blobs.get('oh.ws.ws-active.mocks') as Mock[];
+    expect(stored).toHaveLength(2);
+    expect(stored[0]).toEqual(held);
+    const landed = stored[1];
+    expect(landed.uid).not.toBe('mock0001');
+    expect(landed).toEqual({ ...mock, uid: landed.uid, path: `mocks/notes-${landed.uid}` });
+    expect(result.report.summary.imported).toBe(1);
+    expect(result.report.perEntityStrategies).toEqual({ [`mocks:${landed.uid}`]: 'new-uid' });
+  });
+
+  it('a file with no mocks key leaves the mocks held as they are', async () => {
+    blobs.set('oh.ws.ws-active.mocks', [mock]);
+    await orchestrator.importWorkspace({
+      incoming: makeExport(),
+      strategies: {},
+      target: { mode: 'current' },
+      sourceHash: 'sha256:no-mocks',
+    });
+    expect(blobs.get('oh.ws.ws-active.mocks')).toEqual([mock]);
+  });
+
+  it('through the sync service a mock lands whole as a local write and its cache stores it', async () => {
+    await initService();
+    await orchestrator.importWorkspace({
+      incoming: withMocks([mock]),
+      strategies: {},
+      target: { mode: 'current' },
+      sourceHash: 'sha256:mock-emit',
+    });
+
+    const { hostStorage } = await import('@openheaders/oracle/storage');
+    expect((hostStorage.setMany as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+    const service = await import('@openheaders/oracle/sync/service');
+    const held = service
+      .getOracleForCurrentWorkspace()!
+      .materializeAll()
+      .filter((m) => m.type === 'mock');
+    expect(held).toHaveLength(1);
+    const landed = held[0].data as Mock;
+    expect(landed).toEqual({ ...mock, uid: landed.uid, path: `mocks/notes-${landed.uid}` });
+    expect(blobs.get('oh.ws.ws-active.mocks')).toEqual([landed]);
+  });
+
+  it('an update of a held mock replaces the changed route and adds the new one, none twice', async () => {
+    blobs.set('oh.ws.ws-active.mocks', [mock]);
+    await initService();
+    const incoming: Mock = {
+      ...mock,
+      name: 'Notes v2',
+      routes: [
+        mock.routes[0],
+        {
+          uid: 'route001',
+          kind: 'answers',
+          method: 'GET',
+          path: '/notes/:id',
+          answers: [{ uid: 'answer01', name: 'Otherwise', when: [], status: 404, headers: [], body: '' }],
+        },
+        { uid: 'route002', kind: 'answers', method: 'DELETE', path: '/notes/:id', answers: [] },
+      ],
+    };
+    await orchestrator.importWorkspace({
+      incoming: withMocks([incoming]),
+      strategies: { mocks: { mock0001: 'update' } },
+      target: { mode: 'current' },
+      sourceHash: 'sha256:mock-update',
+    });
+
+    const service = await import('@openheaders/oracle/sync/service');
+    const held = service
+      .getOracleForCurrentWorkspace()!
+      .materializeAll()
+      .filter((m) => m.type === 'mock');
+    expect(held.map((m) => m.data)).toEqual([incoming]);
+    expect(blobs.get('oh.ws.ws-active.mocks')).toEqual([incoming]);
   });
 });
 

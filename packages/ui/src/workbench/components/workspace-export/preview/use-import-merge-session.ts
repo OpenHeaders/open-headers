@@ -13,6 +13,7 @@ import {
   parseFolder,
   parseLiveVariable,
   parseLiveWorkflow,
+  parseMock,
   parseRequest,
   parseRule,
   parseSpecInline,
@@ -98,6 +99,7 @@ export function useImportMergeSession({
           ent.liveWorkflows,
           ent.liveVariables,
           ent.specs,
+          ent.mocks ?? [],
         ];
         for (const list of lists) {
           const found = list.find((e) => e.uid === uid);
@@ -126,6 +128,8 @@ export function useImportMergeSession({
           // Inline shape — the envelope carries file contents in-row,
           // so the merge round-trip never touches sibling files.
           return parseSpecInline(text, { path: findPath(file.id) }).value;
+        case 'mock':
+          return parseMock(text, { path: findPath(file.id) }).value;
         case 'workspaceVars':
           return parseWorkspaceVariables(text).value;
         case 'vault':

@@ -40,6 +40,7 @@ import {
   FolderSchema,
   LiveVariableSchema,
   LiveWorkflowSchema,
+  MockSchema,
   RequestSchema,
   RuleSchema,
   SpecSchema,
@@ -276,6 +277,11 @@ export function parseWorkspaceExport(input: string, opts: ParseOptions = {}): Pa
     drops,
   );
   const specs = validateEntityArray(rawEntitiesRec.specs, SpecSchema, 'entities.specs', drops);
+  // An envelope written before mocks existed has no key, and keeps none.
+  const mocks =
+    rawEntitiesRec.mocks === undefined
+      ? undefined
+      : validateEntityArray(rawEntitiesRec.mocks, MockSchema, 'entities.mocks', drops);
 
   const workspaceVarsParsed = v.safeParse(WorkspaceVariablesSchema, rawEntitiesRec.workspaceVars);
   let workspaceVars: v.InferOutput<typeof WorkspaceVariablesSchema>;
@@ -332,6 +338,7 @@ export function parseWorkspaceExport(input: string, opts: ParseOptions = {}): Pa
       liveWorkflows,
       liveVariables,
       specs,
+      ...(mocks !== undefined ? { mocks } : {}),
       ...(vault !== undefined ? { vault } : {}),
       ...(trustedRoots !== undefined ? { trustedRoots } : {}),
     },
