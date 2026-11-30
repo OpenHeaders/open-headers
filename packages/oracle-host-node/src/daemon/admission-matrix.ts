@@ -389,7 +389,7 @@ function isOwnServedOrigin(origin: string, hostHeader: string | undefined): bool
   return normalizeHostPort(parsed.host) === normalizeHostPort(hostHeader);
 }
 
-function isExtensionOrigin(origin: string): boolean {
+export function isExtensionOrigin(origin: string): boolean {
   let parsed: URL;
   try {
     parsed = new URL(origin);

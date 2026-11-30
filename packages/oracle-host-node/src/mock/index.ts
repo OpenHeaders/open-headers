@@ -17,7 +17,19 @@ export {
   MOCK_MAX_CONNECTIONS,
   MOCK_STORE_CAP_BYTES,
 } from './caps';
+export { desktopMockPolicy } from './desktop-policy';
 export type { MockListState } from './list-store';
+export {
+  bindRefusalReason,
+  createMockListener,
+  isMissingLoopback,
+  type ListeningMock,
+  type MockBindRefusal,
+  type MockBindRefusalReason,
+  type MockListener,
+  type MockListenerOptions,
+  type MockStartResult,
+} from './listener';
 export {
   createMockRunner,
   type HandedMock,
