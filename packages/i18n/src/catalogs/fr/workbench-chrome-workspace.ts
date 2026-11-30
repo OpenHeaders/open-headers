@@ -105,6 +105,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.publicShare.cat.environments': '{count} environnements',
   'workbench.workspace.publicShare.cat.examples': '{count} exemples de réponse',
   'workbench.workspace.publicShare.cat.specs': '{count} spécifications API',
+  'workbench.workspace.publicShare.cat.mocks': '{count} mocks',
   'workbench.workspace.publicShare.cat.scripts': '{count} paquets de scripts',
   'workbench.workspace.publicShare.cat.templates': '{count} modèles',
   'workbench.workspace.publicShare.cat.live': '{count} workflows live',

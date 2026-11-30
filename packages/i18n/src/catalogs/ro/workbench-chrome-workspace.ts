@@ -117,6 +117,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.publicShare.cat.environments': 'medii: {count}',
   'workbench.workspace.publicShare.cat.examples': 'exemple de răspuns: {count}',
   'workbench.workspace.publicShare.cat.specs': 'specificații API: {count}',
+  'workbench.workspace.publicShare.cat.mocks': 'mockuri: {count}',
   'workbench.workspace.publicShare.cat.scripts': 'pachete de scripturi: {count}',
   'workbench.workspace.publicShare.cat.templates': 'șabloane: {count}',
   'workbench.workspace.publicShare.cat.live': 'fluxuri de lucru live: {count}',

@@ -105,6 +105,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.publicShare.cat.environments': '환경 {count}개',
   'workbench.workspace.publicShare.cat.examples': '응답 예시 {count}개',
   'workbench.workspace.publicShare.cat.specs': 'API 사양 {count}개',
+  'workbench.workspace.publicShare.cat.mocks': 'Mock {count}개',
   'workbench.workspace.publicShare.cat.scripts': '스크립트 패키지 {count}개',
   'workbench.workspace.publicShare.cat.templates': '템플릿 {count}개',
   'workbench.workspace.publicShare.cat.live': '라이브 워크플로 {count}개',

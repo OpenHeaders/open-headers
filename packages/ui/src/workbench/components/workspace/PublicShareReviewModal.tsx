@@ -40,6 +40,7 @@ const CATEGORY_ROWS: readonly CategoryRow[] = [
     countKeys: ['responseExamples', 'grpcResponseExamples', 'wsResponseExamples', 'mqttResponseExamples'],
   },
   { labelKey: 'workbench.workspace.publicShare.cat.specs', countKeys: ['specs'] },
+  { labelKey: 'workbench.workspace.publicShare.cat.mocks', countKeys: ['mocks'] },
   { labelKey: 'workbench.workspace.publicShare.cat.scripts', countKeys: ['scriptPackages'] },
   { labelKey: 'workbench.workspace.publicShare.cat.templates', countKeys: ['templates'] },
   { labelKey: 'workbench.workspace.publicShare.cat.live', countKeys: ['liveWorkflows', 'liveVariables'] },

@@ -99,6 +99,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.publicShare.cat.environments': '{count} 个环境',
   'workbench.workspace.publicShare.cat.examples': '{count} 个响应示例',
   'workbench.workspace.publicShare.cat.specs': '{count} 个 API 规范',
+  'workbench.workspace.publicShare.cat.mocks': '{count} 个 Mock',
   'workbench.workspace.publicShare.cat.scripts': '{count} 个脚本包',
   'workbench.workspace.publicShare.cat.templates': '{count} 个模板',
   'workbench.workspace.publicShare.cat.live': '{count} 个实时工作流',

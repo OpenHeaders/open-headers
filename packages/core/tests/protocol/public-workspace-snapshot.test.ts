@@ -151,10 +151,11 @@ describe('buildPublicWorkspaceSnapshot', () => {
     expect(snapshot.liveFallbackPriority).toEqual([]);
   });
 
-  it('leaves mocks out — the publish review does not list them', () => {
-    const result = buildPublicWorkspaceSnapshot(richSnapshot());
-    expect(result.snapshot.mocks).toEqual([]);
-    expect(summarizePublicWorkspaceSnapshot(result).entityCounts).not.toHaveProperty('mocks');
+  it('carries mocks as stored and counts them for the publish review', () => {
+    const input = richSnapshot();
+    const result = buildPublicWorkspaceSnapshot(input);
+    expect(result.snapshot.mocks).toEqual(input.mocks);
+    expect(summarizePublicWorkspaceSnapshot(result).entityCounts.mocks).toBe(1);
   });
 
   it('strips secret-typed variable values in every scope, keeping names', () => {
@@ -187,6 +188,7 @@ describe('buildPublicWorkspaceSnapshot', () => {
     expect(summary.entityCounts).toEqual({
       collections: 1,
       environments: 1,
+      mocks: 1,
       requestCollections: 1,
       requests: 2,
     });

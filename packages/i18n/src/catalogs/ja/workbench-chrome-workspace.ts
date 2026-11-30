@@ -107,6 +107,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.publicShare.cat.environments': '{count} 個の環境',
   'workbench.workspace.publicShare.cat.examples': '{count} 件のレスポンス例',
   'workbench.workspace.publicShare.cat.specs': '{count} 件の API 仕様',
+  'workbench.workspace.publicShare.cat.mocks': '{count} 件のモック',
   'workbench.workspace.publicShare.cat.scripts': '{count} 個のスクリプトパッケージ',
   'workbench.workspace.publicShare.cat.templates': '{count} 件のテンプレート',
   'workbench.workspace.publicShare.cat.live': '{count} 件のライブワークフロー',

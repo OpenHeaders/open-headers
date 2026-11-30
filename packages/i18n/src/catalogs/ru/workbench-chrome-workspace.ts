@@ -110,6 +110,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.publicShare.cat.environments': 'окружений: {count}',
   'workbench.workspace.publicShare.cat.examples': 'примеров ответов: {count}',
   'workbench.workspace.publicShare.cat.specs': 'API-спецификаций: {count}',
+  'workbench.workspace.publicShare.cat.mocks': 'моков: {count}',
   'workbench.workspace.publicShare.cat.scripts': 'пакетов скриптов: {count}',
   'workbench.workspace.publicShare.cat.templates': 'шаблонов: {count}',
   'workbench.workspace.publicShare.cat.live': 'рабочих процессов Live: {count}',
