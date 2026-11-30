@@ -20,6 +20,7 @@
 
 import type { WorkflowRouteHost } from '@openheaders/oracle/live/workflow-route/host';
 import {
+  runRegisteredWorkflowRefresh as runRegisteredWorkflowRefreshOver,
   runStoppableWorkflowRefresh as runStoppableWorkflowRefreshOver,
   runWorkflowRefresh as runWorkflowRefreshOver,
   type WorkflowRefreshArgs,
@@ -53,4 +54,11 @@ export function runStoppableWorkflowRefresh(
   stop: AbortSignal,
 ): Promise<WorkflowRefreshResult | WorkflowRefreshStopped> {
   return runStoppableWorkflowRefreshOver(args, nodeWorkflowRouteHost, stop);
+}
+
+/** The same run for a schedule's fire and an agent's call: a person stops it by its id from the page that sees it. */
+export function runRegisteredWorkflowRefresh(
+  args: WorkflowRefreshArgs,
+): Promise<WorkflowRefreshResult | WorkflowRefreshStopped> {
+  return runRegisteredWorkflowRefreshOver(args, nodeWorkflowRouteHost);
 }

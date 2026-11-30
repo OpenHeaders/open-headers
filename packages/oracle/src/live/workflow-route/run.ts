@@ -48,7 +48,7 @@ import {
   UNKNOWN_STEP_PHASE,
 } from '@openheaders/core/live';
 import type { LiveWorkflow, MqttRequest } from '@openheaders/core/types';
-import { logger } from '@openheaders/core/utils';
+import { generateUid, logger } from '@openheaders/core/utils';
 import { snapshotMqttRequestPostStates } from '../../sync/service';
 import { deriveExecutionPolicyForWorkflow } from '../execution-policy-resolver';
 import {
@@ -65,6 +65,7 @@ import { buildRefreshOAuthHook } from '../request-exec/oauth-refresh';
 import { checkWorkflowRun } from '../run-check';
 import { getHostScriptCapability, resolveScriptRunner, resolveSessionScriptHost } from '../script-host/capability';
 import { openWorkflowRunFeed } from '../workflow-run-feed';
+import { registerStoppableRun } from '../workflow-run-stops';
 import type { WorkflowRouteHost } from './host';
 
 const SCOPE = 'HostLiveRunner';
@@ -95,6 +96,8 @@ export type WorkflowRefreshResult =
 export interface WorkflowRefreshStopped {
   ok: false;
   stopped: true;
+  /** The step that was going; `null` where the stop came between two steps. */
+  stoppedStepId: string | null;
 }
 
 /**
@@ -129,9 +132,29 @@ export async function runStoppableWorkflowRefresh(
   if ('stopped' in outcome) {
     const where = outcome.stoppedStepId === null ? 'between two steps' : `at step ${outcome.stoppedStepId}`;
     logger.info(SCOPE, `Workflow ${args.workflow.uid} was stopped ${where}`);
-    return { ok: false, stopped: true };
+    return { ok: false, stopped: true, stoppedStepId: outcome.stoppedStepId };
   }
   return commitOutcome(args, outcome);
+}
+
+/**
+ * The same run for a caller nobody presses for — a schedule's fire, an
+ * agent's call (the workflow runs plan, Decisions log, S57): registered
+ * under its id while it goes, so a person stops it from the page that
+ * sees it.
+ */
+export async function runRegisteredWorkflowRefresh(
+  args: WorkflowRefreshArgs,
+  host: WorkflowRouteHost,
+): Promise<WorkflowRefreshResult | WorkflowRefreshStopped> {
+  const runId = args.runId ?? generateUid();
+  const stopping = new AbortController();
+  const unregister = registerStoppableRun(runId, () => stopping.abort());
+  try {
+    return await runStoppableWorkflowRefresh({ ...args, runId }, host, stopping.signal);
+  } finally {
+    unregister();
+  }
 }
 
 /** The check before the run and everything the run goes over — or the refusal, already recorded. */

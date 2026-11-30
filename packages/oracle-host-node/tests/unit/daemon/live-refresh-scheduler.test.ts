@@ -46,7 +46,7 @@ const h = vi.hoisted(() => ({
   startDefinitionalFreshness: vi.fn(),
   stopDefinitionalFreshness: vi.fn(),
   // runner
-  runWorkflowRefresh: vi.fn(),
+  runRegisteredWorkflowRefresh: vi.fn(),
   // status
   recomputeLiveStatus: vi.fn(),
 }));
@@ -100,7 +100,7 @@ vi.mock('@openheaders/oracle/live/definitional-freshness', () => ({
   stopDefinitionalFreshness: h.stopDefinitionalFreshness,
 }));
 vi.mock('../../../src/daemon/live/chain-runner', () => ({
-  runWorkflowRefresh: h.runWorkflowRefresh,
+  runRegisteredWorkflowRefresh: h.runRegisteredWorkflowRefresh,
 }));
 vi.mock('../../../src/daemon/live/live-status', () => ({
   recomputeLiveStatus: h.recomputeLiveStatus,
@@ -158,7 +158,7 @@ beforeEach(() => {
   ]) {
     on.mockReturnValue(() => {});
   }
-  h.runWorkflowRefresh.mockResolvedValue({ ok: true, skippedStepIds: [] });
+  h.runRegisteredWorkflowRefresh.mockResolvedValue({ ok: true, skippedStepIds: [] });
   h.recomputeLiveStatus.mockResolvedValue(undefined);
 });
 
@@ -182,16 +182,26 @@ describe('startLiveRunner', () => {
   it('arms a timer that fires the runner for the active workspace entry on cadence', async () => {
     startLiveRunner({ reportStatus });
     await vi.advanceTimersByTimeAsync(0); // settle the initial reconcile
-    expect(h.runWorkflowRefresh).not.toHaveBeenCalled();
+    expect(h.runRegisteredWorkflowRefresh).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(1000); // reach the cadence target
-    expect(h.runWorkflowRefresh).toHaveBeenCalledTimes(1);
-    expect(h.runWorkflowRefresh).toHaveBeenCalledWith({
+    expect(h.runRegisteredWorkflowRefresh).toHaveBeenCalledTimes(1);
+    expect(h.runRegisteredWorkflowRefresh).toHaveBeenCalledWith({
       workspaceId: 'ws-1',
       workflow: WF,
       environmentId: null,
       trigger: 'schedule',
     });
+  });
+
+  it('re-arms off the row as it was after a fire a person stopped, and fires again', async () => {
+    h.runRegisteredWorkflowRefresh.mockResolvedValueOnce({ ok: false, stopped: true, stoppedStepId: 'login' });
+    startLiveRunner({ reportStatus });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(h.runRegisteredWorkflowRefresh).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1000); // the post-fire re-arm's target
+    expect(h.runRegisteredWorkflowRefresh).toHaveBeenCalledTimes(2);
   });
 
   it('recomputes the live status pill on each reconcile pass', async () => {
@@ -210,7 +220,7 @@ describe('startLiveRunner', () => {
     h.canScheduleWorkflow.mockReturnValue(false);
     startLiveRunner({ reportStatus });
     await vi.advanceTimersByTimeAsync(5000);
-    expect(h.runWorkflowRefresh).not.toHaveBeenCalled();
+    expect(h.runRegisteredWorkflowRefresh).not.toHaveBeenCalled();
   });
 });
 
@@ -225,7 +235,7 @@ describe('stopLiveRunner', () => {
     expect(unsub).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(h.runWorkflowRefresh).not.toHaveBeenCalled();
+    expect(h.runRegisteredWorkflowRefresh).not.toHaveBeenCalled();
   });
 });
 

@@ -1,9 +1,8 @@
 /**
  * The runs a person can stop (the workflow runs plan, Decisions log,
- * S45) — host-neutral: a run started by hand registers its stop hook
- * under its id while it goes, and the `stopLiveWorkflowRun` door fires
- * it. A scheduled fire and an agent's run register nothing, so their ids
- * stop nothing.
+ * S45 and S57) — host-neutral: a run registers its stop hook under its
+ * id while it goes, whatever started it — a press, a schedule's fire, an
+ * agent's call — and the `stopLiveWorkflowRun` door fires it.
  */
 
 const stoppable = new Map<string, () => void>();
@@ -19,7 +18,7 @@ export function registerStoppableRun(runId: string, onStop: () => void): () => v
   };
 }
 
-/** Stop a going run. `false` when no run by that id can be stopped here — it ended, or it was not started by hand. */
+/** Stop a going run. `false` when no run by that id goes in this realm. */
 export function stopWorkflowRun(runId: string): boolean {
   const onStop = stoppable.get(runId);
   if (onStop === undefined) return false;

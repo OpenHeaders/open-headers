@@ -41,7 +41,7 @@ import {
   type McpToolTier,
 } from '../mcp';
 import type { TrafficSessionQuery, TrafficTap } from '../traffic';
-import { runWorkflowRefresh } from './live/chain-runner';
+import { runRegisteredWorkflowRefresh } from './live/chain-runner';
 import { runRequestSuite } from './live/suite-runner';
 
 export interface McpServerInstall {
@@ -108,11 +108,11 @@ export async function installMcpServer(options: InstallMcpServerOptions): Promis
       ...createSecretToolDefinitions(),
       ...createExecuteToolDefinitions({
         transport: createNodeRequestTransport(),
-        runWorkflow: runWorkflowRefresh,
+        runWorkflow: runRegisteredWorkflowRefresh,
       }),
       ...createRunToolDefinitions({
         runSuite: runRequestSuite,
-        runWorkflow: runWorkflowRefresh,
+        runWorkflow: runRegisteredWorkflowRefresh,
       }),
     ]),
     isEnabled: () => current.enabled,

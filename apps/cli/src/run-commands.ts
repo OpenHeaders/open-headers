@@ -146,6 +146,7 @@ export async function runRunCommand(argv: readonly string[]): Promise<void> {
     // The report is already on stdout/file — the error carries only the
     // verdict line for stderr + the exit-1 classification.
     if (report.refused === true) throw new OperationFailedError(`not run — ${report.message}`);
+    if (report.stopped === true) throw new OperationFailedError(`stopped — ${report.message}`);
     const errors = report.totals.errors ?? 0;
     throw new OperationFailedError(
       errors > 0

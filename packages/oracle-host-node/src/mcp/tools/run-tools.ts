@@ -30,6 +30,7 @@ import {
   type McpWorkflowRunArgs,
   type McpWorkflowRunOutcome,
   workflowServerWait,
+  workflowStoppedMessage,
 } from './execute-tools';
 import { resolveSuitePlan } from './run-plan';
 
@@ -172,7 +173,10 @@ function stepRow(step: LiveWorkflow['steps'][number]): Pick<McpRunItem, 'kind' |
  *  is an `error` row with its reason, the step this host's own check
  *  refused is an `error` row with the check's sentence, every other step
  *  `skipped`. */
-function workflowItems(workflow: LiveWorkflow, outcome: McpWorkflowRunOutcome): McpRunItem[] {
+function workflowItems(
+  workflow: LiveWorkflow,
+  outcome: Exclude<McpWorkflowRunOutcome, { stopped: true }>,
+): McpRunItem[] {
   return workflow.steps.map((step) => {
     const row = stepRow(step);
     if (outcome.ok) {
@@ -210,7 +214,8 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
         'refuses for a reason of its own. A listen, send or expect step carries its action. A workflow a ' +
         'server asked to wait (a 429 or 503 with Retry-After on its last run) is not run until that time, ' +
         'at most an hour: the report answers ok: false, refused: true, the time left in message, and ' +
-        'every step skipped. A collection/folder call ' +
+        'every step skipped. A workflow run a person stops from the app answers ok: false, stopped: true, ' +
+        'stoppedStepId and a message, every step skipped: nothing was written. A collection/folder call ' +
         'carrying a _meta.progressToken streams live per-item ' +
         'progress notifications during the run; the final report is unchanged either way.',
       inputSchema: {
@@ -269,6 +274,24 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
             };
           }
           const outcome = await deps.runWorkflow({ workspaceId, workflow, environmentId, trigger: 'agent' });
+          // A run a person stopped from the app: told at the head, its rows as after a failure — nothing was committed.
+          if ('stopped' in outcome) {
+            const items = workflow.steps.map((step): McpRunItem => ({ ...stepRow(step), status: 'skipped' }));
+            return {
+              workspaceId,
+              target: { kind, uid: workflow.uid, name: workflow.name },
+              environmentId,
+              bail,
+              ok: false,
+              stopped: true,
+              stoppedStepId: outcome.stoppedStepId,
+              message: workflowStoppedMessage(outcome.stoppedStepId),
+              startedAt,
+              durationMs: Date.now() - startedAt,
+              items,
+              totals: totalsFor(items),
+            };
+          }
           const items = workflowItems(workflow, outcome);
           const cache = outcome.ok ? await getWorkflowRunCache(workflow.uid, environmentId, workspaceId) : null;
           return {

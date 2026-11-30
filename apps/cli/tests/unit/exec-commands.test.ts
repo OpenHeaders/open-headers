@@ -108,6 +108,17 @@ describe('workflow run args', () => {
       }),
     ).toBe('not run — The server asked this workflow to wait. 12 min left.');
   });
+
+  it('says a run a person stopped from the app was stopped, and where', () => {
+    expect(
+      run.checkFailure?.({
+        ok: false,
+        stopped: true,
+        stoppedStepId: 'login',
+        message: 'A person stopped the run in the app at step login. Nothing was written.',
+      }),
+    ).toBe('stopped — A person stopped the run in the app at step login. Nothing was written.');
+  });
 });
 
 describe('workspace diff args', () => {

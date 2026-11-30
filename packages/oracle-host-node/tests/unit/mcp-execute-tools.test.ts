@@ -619,6 +619,25 @@ describe('workflows_run', () => {
     expect(result.message).toBe('boom');
   });
 
+  it('answers a run a person stopped from the app at its head: stopped, the step, a sentence — no failure', async () => {
+    const { workflowUid } = await saveWorkflow();
+    const stopped = createExecuteToolDefinitions({
+      transport: createNodeRequestTransport(),
+      runWorkflow: async () => ({ ok: false, stopped: true, stoppedStepId: 's1' }),
+    }).find((t) => t.name === 'workflows_run');
+    if (!stopped) throw new Error('missing workflows_run');
+
+    expect(await stopped.handler({ workspaceId: wsId, uid: workflowUid }, CTX)).toEqual({
+      workspaceId: wsId,
+      workflowUid,
+      environmentId: null,
+      ok: false,
+      stopped: true,
+      stoppedStepId: 's1',
+      message: 'A person stopped the run in the app at step s1. Nothing was written.',
+    });
+  });
+
   it('errors on an unknown workflow uid', async () => {
     await expect(call('workflows_run', { uid: 'missing' })).rejects.toThrow(/see workflows_list/);
   });

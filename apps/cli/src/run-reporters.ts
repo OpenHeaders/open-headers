@@ -30,6 +30,8 @@ export interface RunReport {
   ok: boolean;
   /** A workflow not run because a server's wait still runs — `message` says how long is left. */
   refused?: boolean;
+  /** A workflow's run a person stopped from the app — `message` says where; nothing was written. */
+  stopped?: boolean;
   message?: string;
   startedAt: number;
   durationMs: number;

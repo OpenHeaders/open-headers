@@ -24,7 +24,7 @@ import { __resetWorkflowRunFeedForTests, setWorkflowRunEventSink } from '@openhe
 import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
 import * as v from 'valibot';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { runWorkflowRefresh } from '../../src/daemon/live/chain-runner';
+import { runRegisteredWorkflowRefresh, runWorkflowRefresh } from '../../src/daemon/live/chain-runner';
 import { handleLiveWorkflowRpc, isLiveWorkflowRpc } from '../../src/daemon/live-workflow-rpc';
 import type { McpToolDefinition } from '../../src/mcp/registry';
 import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
@@ -322,6 +322,28 @@ describe('the node host’s live-workflow doors', () => {
 
     expect(await stopRun(frames[0].runId)).toEqual({ success: true });
     expect(await pressed).toEqual({ success: false, stopped: true });
+  });
+
+  it('a run nobody pressed for is stopped by the id its facts carry: it answers the step, and nothing is written', async () => {
+    const workflow = await seedWorkflow(port, [], '/hang');
+
+    const fired = runRegisteredWorkflowRefresh({
+      workspaceId: wsId,
+      workflow,
+      environmentId: null,
+      trigger: 'schedule',
+    });
+    await until(() => hang.arrived === 1);
+
+    expect(frames[0].fact).toMatchObject({ type: 'begin', trigger: 'schedule' });
+    expect(await stopRun(frames[0].runId)).toEqual({ success: true });
+    expect(await fired).toEqual({ ok: false, stopped: true, stoppedStepId: 'profile' });
+
+    expect(frames.at(-1)?.fact).toMatchObject({ type: 'end', ok: false, stopped: true });
+    // No capture, no error, no failure counted: the schedule finds the row as it was.
+    expect(await readRow()).toBeUndefined();
+    await until(() => hang.cut === 1);
+    expect(await stopRun(frames[0].runId)).toEqual({ success: false });
   });
 
   it('a workflow with a step this build does not know is refused: no step starts, its rows say which cannot run', async () => {

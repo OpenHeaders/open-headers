@@ -31,6 +31,8 @@ interface RunOutcome {
   ok: boolean;
   /** Not run because a server's wait still runs — `message` says how long is left. */
   refused?: boolean;
+  /** A person stopped the run from the app — `message` says where; nothing was written. */
+  stopped?: boolean;
   failedStepId?: string;
   failedPhase?: string;
   message?: string;
@@ -81,6 +83,7 @@ export const EXEC_COMMANDS: readonly CommandSpec[] = [
       const outcome = payload as RunOutcome;
       if (outcome.ok !== false) return undefined;
       if (outcome.refused === true) return `not run — ${outcome.message}`;
+      if (outcome.stopped === true) return `stopped — ${outcome.message}`;
       return `run failed at step ${outcome.failedStepId} (${outcome.failedPhase}): ${outcome.message}`;
     },
     format: formatWorkflowRun,

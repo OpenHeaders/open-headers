@@ -71,7 +71,7 @@ import {
 } from '@openheaders/oracle/scheduling';
 import { getActiveWorkspaceId, onWorkspaceStoreChange } from '@openheaders/oracle/workspace/extension-workspace-store';
 import type { SpineStatusReporter } from '../status-seam';
-import { runWorkflowRefresh } from './chain-runner';
+import { runRegisteredWorkflowRefresh } from './chain-runner';
 import { recomputeLiveStatus } from './live-status';
 
 const LOG = 'HostLiveRunner';
@@ -220,8 +220,10 @@ const provider: RefreshProvider<LiveKeyPayload, LiveEntry, WorkflowRunCache | nu
     // The runner owns the cache write (success → captures; failure →
     // recorded error) and only throws on an unexpected fault. A
     // per-fire success log would be pure noise on an always-on host,
-    // so `onSucceeded` below is silent.
-    await runWorkflowRefresh({
+    // so `onSucceeded` below is silent. A fire a person stopped wrote
+    // nothing and counts no failure: the core's post-fire re-arm reads
+    // the row as it was and tries again at the alarm floor.
+    await runRegisteredWorkflowRefresh({
       workspaceId: entry.workspaceId,
       workflow: entry.workflow,
       environmentId: entry.environmentId,

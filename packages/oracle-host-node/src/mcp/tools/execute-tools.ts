@@ -92,10 +92,18 @@ export interface McpWorkflowRunArgs {
 
 /** Outcome contract of the injected runner. Mirrors the desktop chain
  *  runner's result: failure is a value (already committed to the live
- *  cache by the runner), not an exception. */
+ *  cache by the runner), not an exception. A run a person stopped from
+ *  the app is a third value: it wrote nothing. */
 export type McpWorkflowRunOutcome =
   | { ok: true; skippedStepIds: readonly string[] }
-  | { ok: false; failedStepId: string; failedPhase: string; message: string };
+  | { ok: false; failedStepId: string; failedPhase: string; message: string }
+  | { ok: false; stopped: true; stoppedStepId: string | null };
+
+/** What a stopped run's report says at its head (the workflow runs plan, Decisions log, S57). */
+export function workflowStoppedMessage(stoppedStepId: string | null): string {
+  const where = stoppedStepId === null ? 'between two steps' : `at step ${stoppedStepId}`;
+  return `A person stopped the run in the app ${where}. Nothing was written.`;
+}
 
 export interface McpExecuteToolDeps {
   /** Host network capability for `requests_send`. */
@@ -367,7 +375,9 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         'phase. Drafts can be run explicitly, but only published workflows resolve {{live.*}} references. ' +
         'A failure on a 429 or 503 whose Retry-After asks for a wait is answered with serverWaitUntil; ' +
         'until that time (at most an hour) the workflow is not run again under that environment — the ' +
-        'call answers ok: false, refused: true and the time left. Nothing lifts it: wait, then run again.',
+        'call answers ok: false, refused: true and the time left. Nothing lifts it: wait, then run again. ' +
+        'A person can stop the run from the app while it goes: the call then answers ok: false, ' +
+        'stopped: true and stoppedStepId, and nothing was written.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -396,6 +406,17 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
           };
         }
         const outcome = await deps.runWorkflow({ workspaceId, workflow, environmentId, trigger: 'agent' });
+        if ('stopped' in outcome) {
+          return {
+            workspaceId,
+            workflowUid: workflow.uid,
+            environmentId,
+            ok: false,
+            stopped: true,
+            stoppedStepId: outcome.stoppedStepId,
+            message: workflowStoppedMessage(outcome.stoppedStepId),
+          };
+        }
         if (!outcome.ok) {
           const asked = await workflowServerWait(workflow.uid, environmentId, workspaceId);
           return {

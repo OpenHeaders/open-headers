@@ -515,6 +515,25 @@ describe('runs_execute workflow', () => {
     expect(report.totals.failed).toBe(1);
   });
 
+  it('tells a run a person stopped from the app at the report’s head, its rows as after a failure', async () => {
+    await saveWorkflow();
+    workflowOutcome = { ok: false, stopped: true, stoppedStepId: null };
+
+    const report = await runTarget({ kind: 'workflow', ref: 'Token chain' });
+
+    expect(report).toMatchObject({
+      ok: false,
+      stopped: true,
+      stoppedStepId: null,
+      message: 'A person stopped the run in the app between two steps. Nothing was written.',
+      totals: { items: 2, passed: 0, failed: 0, skipped: 2 },
+    });
+    expect(report.items.map((item) => [item.name, item.status])).toEqual([
+      ['s1', 'skipped'],
+      ['s2', 'skipped'],
+    ]);
+  });
+
   it('errors on an unknown workflow ref', async () => {
     await expect(runTarget({ kind: 'workflow', ref: 'ghost' })).rejects.toThrow(/see workflows_list/);
   });
