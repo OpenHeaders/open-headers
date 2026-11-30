@@ -24,10 +24,15 @@
  *   W6  An agent's client cancels its call through the stdio bridge: the
  *       run is cut the same way, and the cancelled call is answered
  *       nothing.
+ *   W7  A person pauses the workflow's schedule — the one write a
+ *       control makes, through the page's sync door: an agent's run
+ *       still runs, the row promises no next run, and no fire comes.
+ *   W8  Resumed, the fire comes.
  *
  * W3 and W4 each wait for the scheduler's own fire, which comes no
  * sooner than 30 s after the row's last write or the last fire: the two
- * quiet stretches are the alarm floor, not a slow step.
+ * quiet stretches are the alarm floor, not a slow step. W7 sits through
+ * a whole floor to see that nothing fires, and W8 waits for one.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop
  * --filter=@openheaders/cli` first. It dials no playground.
@@ -232,6 +237,32 @@ async function rowExtractedAt(): Promise<number | undefined> {
     workspaceId,
   });
   return answer.runs[0]?.extractedAt;
+}
+
+/**
+ * Pause or resume the workflow's schedule as a control does: one write of
+ * its own, minted by the core mutators under tsx, through the page's sync
+ * door.
+ */
+async function setSchedule(act: 'pause' | 'resume'): Promise<void> {
+  const minted = spawnSync(
+    'pnpm',
+    [
+      '--filter',
+      '@openheaders/extension',
+      'exec',
+      'tsx',
+      path.join(__dirname, 'fixtures/workflow-status-desktop-pause.ts'),
+    ],
+    {
+      cwd: REPO_ROOT,
+      env: { ...process.env, OH_E2E_WORKSPACE_ID: workspaceId, OH_E2E_SCHEDULE: act },
+      encoding: 'utf-8',
+    },
+  );
+  expect(minted.status, minted.stderr).toBe(0);
+  const applied = await invoke<{ ok: boolean }>({ type: 'oh.sync.apply', batch: JSON.parse(minted.stdout) });
+  expect(applied.ok).toBe(true);
 }
 
 // ── Workbench DOM helpers (the shared UI's selectors; visible-scoped —
@@ -485,4 +516,37 @@ test('W6 — an agent’s client cancels its call through the stdio bridge: the 
   bridge.end();
   expect(await bridge.exited).toBe(0);
   expect(bridge.answers).toEqual([]);
+});
+
+test('W7 — a person pauses the schedule: an agent’s run still runs, the row promises no next run, and no fire comes', async () => {
+  test.setTimeout(FIRE_WAIT_MS + 40_000);
+  await setSchedule('pause');
+
+  // An explicit run is no start of the schedule's: it runs, and writes the row.
+  const before = (await rowExtractedAt()) ?? 0;
+  const ran = await oh(['run', 'workflow', 'Token']);
+  expect(ran.code, ran.stderr).toBe(0);
+  await expect.poll(rowExtractedAt).toBeGreaterThan(before);
+  const written = await rowExtractedAt();
+
+  // A row just written on a 30 s interval says when it runs again — unless its schedule is paused.
+  await expect(statusRow()).toContainText('last ');
+  await expect(statusRow()).not.toContainText('runs again');
+
+  // The quiet stretch: a whole alarm floor and more, in which the schedule's fire would have come.
+  await workbench.waitForTimeout(FIRE_WAIT_MS);
+  expect(await rowExtractedAt()).toBe(written);
+  await expect(statusRow()).not.toContainText('runs again');
+});
+
+test('W8 — resumed, the fire comes: the schedule writes the row again', async () => {
+  test.setTimeout(FIRE_WAIT_MS + 30_000);
+  const written = (await rowExtractedAt()) ?? 0;
+  await setSchedule('resume');
+
+  // The quiet stretch: the row was due all along, so its fire is armed at the alarm floor, 30 s after the resume.
+  await expect.poll(rowExtractedAt, { timeout: FIRE_WAIT_MS }).toBeGreaterThan(written);
+  const newest = workbench.locator('[data-testid^="wf-history-row-"]').filter({ visible: true }).first();
+  await expect(newest).toHaveAttribute('data-run-verdict', 'passed');
+  await expect(newest).toContainText('Schedule');
 });

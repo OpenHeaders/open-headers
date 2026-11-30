@@ -276,6 +276,8 @@ export function describeRunSchedule(
   policy: RefreshPolicy,
   t: Translate,
   nowMs: number = Date.now(),
+  /** A person paused the schedule: nothing runs again by itself, so no chunk says when. */
+  paused = false,
 ): ScheduleChunk[] {
   const chunks: ScheduleChunk[] = [];
   if (run.extractedAt > 0) {
@@ -291,7 +293,7 @@ export function describeRunSchedule(
     case 'interval':
       // `expiresAt` here is the scheduler's next-tick target, not an
       // actual token expiry. Word it accordingly.
-      if (run.expiresAt != null) {
+      if (run.expiresAt != null && !paused) {
         const again = runsAgainChunk(run.expiresAt, t, nowMs);
         if (again !== null) chunks.push(again);
       }
@@ -308,7 +310,7 @@ export function describeRunSchedule(
         tone: expiryTone,
       });
       const leadMs = policy.leadSeconds * 1000;
-      if (leadMs > 0) {
+      if (leadMs > 0 && !paused) {
         const refreshAt = run.expiresAt - leadMs;
         // Only worth showing when distinct enough from the expiry to
         // matter (> 30s gap).
@@ -320,7 +322,7 @@ export function describeRunSchedule(
       break;
     }
   }
-  const waitsUntil = serverWaitFireAt(run, policy, nowMs);
+  const waitsUntil = paused ? null : serverWaitFireAt(run, policy, nowMs);
   if (waitsUntil !== null) {
     chunks.push({
       text: t('workbench.editors.live.status.serverWait', { countdown: formatCountdown(waitsUntil, nowMs) }),

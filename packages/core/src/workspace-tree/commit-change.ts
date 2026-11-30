@@ -212,7 +212,8 @@ const ENTITY_SKIP: ReadonlySet<string> = new Set(['uid', 'path']);
 /** And a container's `order`: a missing key is read with the tree it stands in, not as a value. */
 const CONTAINER_SKIP: ReadonlySet<string> = new Set([...ENTITY_SKIP, 'order']);
 
-const UNFILED: ReadonlySet<string> = new Set(RUNTIME_ONLY_FIELDS);
+/** No file holds them: the runtime-only fields, and a workflow's schedule pause. */
+const UNFILED: ReadonlySet<string> = new Set([...RUNTIME_ONLY_FIELDS, 'schedulePausedAt']);
 const UNFILED_OF_CONTAINER: ReadonlySet<string> = new Set([...UNFILED, FOLDER_CHILDREN_PATH, FOLDER_ITEMS_PATH]);
 
 /**

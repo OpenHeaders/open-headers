@@ -79,6 +79,20 @@ describe('material request-edit refresh', () => {
     expect(clearWorkflowRunCacheMock).not.toHaveBeenCalled();
   });
 
+  it('flags a workflow whose schedule a person paused without running it', async () => {
+    const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
+    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    await startPrimed(makeWorkflow({ schedulePausedAt: 1 }));
+
+    storeState.requests.set('reqfetch1', makeRequest({ method: 'POST' }));
+    for (const fn of storeState.listeners.request) fn();
+    await flushAsync();
+
+    // The flag stays on its rows: resumed, the workflow is due at once.
+    expect(markWorkflowDefinitionallyStaleMock).toHaveBeenCalledWith('wflow001', 'ws-live');
+    expect(refreshSpy).not.toHaveBeenCalled();
+  });
+
   it('ignores a cosmetic edit (rename) — fingerprint unchanged', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
     H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });

@@ -199,6 +199,28 @@ describe('handleLiveAlarm', () => {
     expect(stopWorkflowRun(runId)).toBe(false);
   });
 
+  it('runs nothing for a schedule a person paused: the fire is dropped, its alarm cleared, no error written', async () => {
+    const refreshSpy = vi.fn();
+    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    storeState.workflows = [makeWorkflow({ schedulePausedAt: NOW })];
+    storeState.variables = [makeVariable()];
+    const name = H.scheduler.buildAlarmName('ws-live', 'wflow001', null);
+    await H.scheduler.handleLiveAlarm({ name, scheduledTime: NOW } as chrome.alarms.Alarm);
+    expect(refreshSpy).not.toHaveBeenCalled();
+    expect(recordRefreshErrorMock).not.toHaveBeenCalled();
+    expect(alarmsClearMock).toHaveBeenCalledWith(name);
+    expect(alarmsCreateMock).not.toHaveBeenCalled();
+  });
+
+  it('holds the rule build’s wait for a fresh value too: a paused workflow is not run for it', async () => {
+    const refreshSpy = vi.fn();
+    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    storeState.workflows = [makeWorkflow({ schedulePausedAt: NOW })];
+    storeState.variables = [makeVariable()];
+    await H.scheduler.refreshLiveWorkflowSynchronously('ws-live', 'wflow001', null);
+    expect(refreshSpy).not.toHaveBeenCalled();
+  });
+
   it('cancels the alarm when the workflow no longer exists', async () => {
     const refreshSpy = vi.fn();
     H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });

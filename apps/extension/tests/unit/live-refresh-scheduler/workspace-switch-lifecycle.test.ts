@@ -390,6 +390,16 @@ describe('kickActiveContextRefresh', () => {
     expect(refreshSpy).toHaveBeenCalledOnce();
   });
 
+  it('warms nothing for a schedule a person paused, overdue or never run', async () => {
+    const refreshSpy = vi.fn();
+    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    storeState.workflows = [makeWorkflow({ refresh: { kind: 'interval', seconds: 4 * 3600 }, schedulePausedAt: NOW })];
+    storeState.variables = [makeVariable()];
+    await H.scheduler.kickActiveContextRefresh('ws-live', null, NOW);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(refreshSpy).not.toHaveBeenCalled();
+  });
+
   it('skips workflows with no enabled bindings', async () => {
     const refreshSpy = vi.fn();
     H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });

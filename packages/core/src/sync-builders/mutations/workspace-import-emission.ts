@@ -34,6 +34,7 @@
  * leaves, singletons last.
  */
 
+import { withoutSchedulePause } from '@openheaders/core/live';
 import {
   type ChildPlacement,
   COLLECTION_ENTITY_TYPE,
@@ -356,8 +357,9 @@ export function synthesizeImportEmission(
 
   // ── Live workflows / variables (flat scalars) ──
   emitLeaves(out, plan.liveWorkflows, prev.liveWorkflows, 'live-workflow', {
+    skip: LIVE_WORKFLOW_SKIP,
     place: () => null,
-    create: (wf, ctx) => buildAddLiveWorkflowBatch(wf, ctx),
+    create: (wf, ctx) => buildAddLiveWorkflowBatch(withoutSchedulePause(wf), ctx),
     update: (uid, _entity, updates, ctx) =>
       buildUpdateLiveWorkflowBatch(uid, updates as Partial<Omit<LiveWorkflow, 'uid' | 'path'>>, ctx),
     entityType: LIVE_WORKFLOW_ENTITY_TYPE,
@@ -529,10 +531,19 @@ export function diffKeys(
  */
 export const LEAF_SKIP: ReadonlySet<string> = new Set(['uid', 'path', 'pathSegment']);
 
+/**
+ * And a workflow's schedule pause (the workflow runs plan, Decisions
+ * log, S62): no file and no export holds one, so an incoming workflow
+ * neither sets it nor lifts the one the target holds.
+ */
+const LIVE_WORKFLOW_SKIP: ReadonlySet<string> = new Set([...LEAF_SKIP, 'schedulePausedAt']);
+
 // ── Leaves (rules / requests / templates / live wf / live vars) ────
 
 interface LeafFamily<T extends { uid: string }, P extends ParentRefShape> {
   entityType: string;
+  /** The keys an update collision never rewrites; absent = {@link LEAF_SKIP}. */
+  skip?: ReadonlySet<string>;
   /** Containment for a created leaf; `null` for families without a parent. */
   place: (entity: T) => ChildPlacement<P> | null;
   create: (
@@ -569,7 +580,7 @@ function emitLeaves<T extends { uid: string }, P extends ParentRefShape>(
     const { updates, removedKeys } = diffKeys(
       prevEntity as Record<string, unknown>,
       entry.entity as Record<string, unknown>,
-      LEAF_SKIP,
+      family.skip ?? LEAF_SKIP,
     );
     if (Object.keys(updates).length > 0) {
       const payload = family.update(uid, entry.entity, updates, family.deps.nextCtx());

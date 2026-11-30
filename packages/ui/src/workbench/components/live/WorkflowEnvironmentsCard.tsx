@@ -46,17 +46,21 @@ interface RowProps {
   refresh: RefreshPolicy;
   /** The workflow gives a verdict and publishes no live variable. */
   verdictOnly: boolean;
+  /** A person paused the workflow's schedule: the row promises no next run. */
+  schedulePaused: boolean;
 }
 
-const EnvironmentRow: React.FC<RowProps> = ({ entry, name, refresh, verdictOnly }) => {
+const EnvironmentRow: React.FC<RowProps> = ({ entry, name, refresh, verdictOnly, schedulePaused }) => {
   const t = useT();
   const { run } = entry;
   const circuit = describeCircuit(run, t);
   // The schedule's own line counts down a server's wait, to the later of it and the circuit's.
   const waitsOnServer = serverWaitFireAt(run, refresh) !== null;
-  // A paused circuit and a server's wait count down to the next attempt; nothing else ticks.
+  // A paused circuit and a server's wait count down to the next attempt; nothing else ticks —
+  // and nothing ticks for a schedule a person paused: no attempt is coming.
   const [, setNow] = useState(Date.now());
-  const counting = waitsOnServer || (circuit.nextAttemptAt !== null && circuit.nextAttemptAt > Date.now());
+  const counting =
+    !schedulePaused && (waitsOnServer || (circuit.nextAttemptAt !== null && circuit.nextAttemptAt > Date.now()));
   useEffect(() => {
     if (!counting) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -76,7 +80,7 @@ const EnvironmentRow: React.FC<RowProps> = ({ entry, name, refresh, verdictOnly 
       ),
     });
   } else {
-    for (const chunk of describeRunSchedule(run, refresh, t)) {
+    for (const chunk of describeRunSchedule(run, refresh, t, Date.now(), schedulePaused)) {
       facts.push({
         key: chunk.text,
         node: <span style={chunk.tone === 'warning' ? { color: WARNING_INK } : undefined}>{chunk.text}</span>,
@@ -85,7 +89,9 @@ const EnvironmentRow: React.FC<RowProps> = ({ entry, name, refresh, verdictOnly 
     // A healthy circuit says nothing: the row's dot already does.
     if (circuit.level === 'red' || circuit.level === 'yellow') {
       const countdown =
-        circuit.nextAttemptAt !== null && !waitsOnServer ? formatCountdown(circuit.nextAttemptAt) : '';
+        circuit.nextAttemptAt !== null && !waitsOnServer && !schedulePaused
+          ? formatCountdown(circuit.nextAttemptAt)
+          : '';
       facts.push({
         key: 'circuit',
         node: (
@@ -154,9 +160,17 @@ interface Props {
   boundCount: number;
   /** The workflow gives a verdict and publishes no live variable: the card says nothing of bindings. */
   verdictOnly: boolean;
+  /** A person paused the workflow's schedule. */
+  schedulePaused?: boolean;
 }
 
-const WorkflowEnvironmentsCard: React.FC<Props> = ({ runs, refresh, boundCount, verdictOnly }) => {
+const WorkflowEnvironmentsCard: React.FC<Props> = ({
+  runs,
+  refresh,
+  boundCount,
+  verdictOnly,
+  schedulePaused = false,
+}) => {
   const t = useT();
   const { activeEnvironmentId } = useEnvironments();
   const nameOf = useEnvironmentName();
@@ -184,6 +198,7 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({ runs, refresh, boundCount, 
           name={nameOf(entry.environmentId)}
           refresh={refresh}
           verdictOnly={verdictOnly}
+          schedulePaused={schedulePaused}
         />
       ))}
     </WorkflowCard>

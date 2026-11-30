@@ -31,6 +31,7 @@ import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useAllLiveCaches } from '@openheaders/ui/shared/hooks/readers/useLiveCache';
 import { useLiveWorkflows } from '@openheaders/ui/shared/hooks/readers/useLiveWorkflows';
 import { hostBridge, type LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
+import { isWorkflowSchedulePaused } from '@openheaders/core/live';
 import type { RefreshPolicy } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { RollbackIcon } from '@openheaders/ui/shared/icons';
@@ -78,6 +79,8 @@ interface Row {
    * "expires in 3h" for expires-in/at).
    */
   refreshPolicy: RefreshPolicy;
+  /** A person paused the workflow's schedule: the row promises no next run. */
+  schedulePaused: boolean;
   environmentId: string | null;
   environmentName: string;
   run: LiveWorkflowRunSnapshot;
@@ -130,6 +133,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
           workflowUid: wf.uid,
           workflowName: wf.name,
           refreshPolicy: wf.refresh,
+          schedulePaused: isWorkflowSchedulePaused(wf),
           environmentId: run.environmentId,
           environmentName: envName(run.environmentId),
           run,
@@ -418,8 +422,9 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
   const triesAgain =
     runLine?.state === 'stopped' &&
     latestRun?.record.trigger === 'schedule' &&
+    !row.schedulePaused &&
     isScheduleDue(row.run, row.refreshPolicy);
-  const scheduleChunks = describeRunSchedule(row.run, row.refreshPolicy, t);
+  const scheduleChunks = describeRunSchedule(row.run, row.refreshPolicy, t, Date.now(), row.schedulePaused);
   // The run's line stands after "last …", where the row has one.
   const leadChunks = row.run.extractedAt > 0 ? 1 : 0;
   const scheduleChunk = (chunk: ScheduleChunk): React.ReactNode => (
@@ -544,7 +549,7 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
           </Text>
         )}
         {scheduleChunks.slice(leadChunks).map(scheduleChunk)}
-        {c?.state === 'open' && c.nextAttemptAt !== null && !waitsOnServer && (
+        {c?.state === 'open' && c.nextAttemptAt !== null && !waitsOnServer && !row.schedulePaused && (
           <Tooltip title={t('workbench.editors.live.status.nextAttemptTooltip')}>
             <Text type="danger" style={{ fontSize: 11 }}>
               {t('workbench.editors.live.status.nextAttempt', { countdown: formatCountdown(c.nextAttemptAt) })}

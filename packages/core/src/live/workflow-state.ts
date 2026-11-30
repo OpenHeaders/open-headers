@@ -125,6 +125,27 @@ export function isWorkflowDraft(wf: LiveWorkflow): boolean {
 }
 
 /**
+ * Did a person pause this workflow's schedule (the workflow runs plan,
+ * Decisions log, S57 and S62)? While it is paused no host starts a run
+ * nobody asked for; a press and an agent's run still run, and its last
+ * value keeps feeding rules. The field being there is the answer,
+ * whatever it holds.
+ */
+export function isWorkflowSchedulePaused(wf: LiveWorkflow): boolean {
+  return wf.schedulePausedAt !== undefined;
+}
+
+/**
+ * The workflow as it leaves its workspace — an export, an import's
+ * create: a pause belongs to the hosts that sync the workflow, so what
+ * is carried elsewhere is never paused.
+ */
+export function withoutSchedulePause(wf: LiveWorkflow): LiveWorkflow {
+  const { schedulePausedAt: _paused, ...rest } = wf;
+  return rest;
+}
+
+/**
  * Single source of truth for "will this workflow's refresh scheduler
  * actually fire?". Combines:
  *

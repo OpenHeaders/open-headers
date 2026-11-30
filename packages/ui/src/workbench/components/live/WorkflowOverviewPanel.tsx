@@ -16,7 +16,7 @@
  */
 
 import type { LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
-import { type DraftWorkflow, isKnownStep, runVerdict } from '@openheaders/core/live';
+import { type DraftWorkflow, isKnownStep, isWorkflowSchedulePaused, runVerdict } from '@openheaders/core/live';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
@@ -239,6 +239,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                     refresh={draft.refresh}
                     boundCount={boundCount}
                     verdictOnly={model.holdsSession}
+                    schedulePaused={workflow !== undefined && isWorkflowSchedulePaused(workflow)}
                   />
                 )}
                 <WorkflowSettingsCard

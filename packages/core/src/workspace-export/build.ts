@@ -31,6 +31,7 @@
  */
 
 import * as v from 'valibot';
+import { withoutSchedulePause } from '../live/workflow-state';
 import { VaultSecretSchema } from '../schemas/index';
 import type {
   AuthConfig,
@@ -286,7 +287,7 @@ export function buildWorkspaceExport(
       templates,
       requests,
       rules,
-      liveWorkflows: input.entities.liveWorkflows,
+      liveWorkflows: input.entities.liveWorkflows.map(withoutSchedulePause),
       liveVariables: input.entities.liveVariables,
       specs,
       ...(mocks ? { mocks } : {}),

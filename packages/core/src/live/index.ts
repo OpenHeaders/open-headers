@@ -201,6 +201,8 @@ export {
   isWorkflowComplete,
   isWorkflowDraft,
   isWorkflowEffective,
+  isWorkflowSchedulePaused,
+  withoutSchedulePause,
   workflowHoldsSession,
   workflowNeedsUpdate,
   workflowStepsResolvable,

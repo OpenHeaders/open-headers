@@ -76,6 +76,11 @@ describe('canScheduleWorkflow', () => {
     storeState.requestStoreHydrated = false;
     expect(H.scheduler.canScheduleWorkflow(makeWorkflow(), [makeVariable()])).toBe(true);
   });
+
+  it('false while a person paused the schedule, whatever the field holds', () => {
+    expect(H.scheduler.canScheduleWorkflow(makeWorkflow({ schedulePausedAt: NOW }), [makeVariable()])).toBe(false);
+    expect(H.scheduler.canScheduleWorkflow(makeWorkflow({ schedulePausedAt: 0 }), [makeVariable()])).toBe(false);
+  });
 });
 
 // ── Schedule + cancel ─────────────────────────────────────────────
@@ -128,6 +133,24 @@ describe('scheduleLiveWorkflowRefresh', () => {
     );
     expect(alarmsCreateMock).not.toHaveBeenCalled();
     expect(alarmsClearMock).toHaveBeenCalled();
+  });
+
+  it('arms nothing for a paused schedule and clears the alarm it had; resumed, it arms again', async () => {
+    const entry = {
+      workspaceId: 'ws-live',
+      boundVariables: [makeVariable()],
+      cache: null,
+      environmentId: null,
+    };
+    const interval = { kind: 'interval' as const, seconds: 300 };
+    const paused = makeWorkflow({ refresh: interval, schedulePausedAt: NOW });
+    expect(await H.scheduler.scheduleLiveWorkflowRefresh({ ...entry, workflow: paused }, NOW)).toBe(false);
+    expect(alarmsCreateMock).not.toHaveBeenCalled();
+    expect(alarmsClearMock).toHaveBeenCalledWith(H.scheduler.buildAlarmName('ws-live', 'wflow001', null));
+
+    const resumed = makeWorkflow({ refresh: interval });
+    expect(await H.scheduler.scheduleLiveWorkflowRefresh({ ...entry, workflow: resumed }, NOW)).toBe(true);
+    expect(alarmsCreateMock).toHaveBeenCalledOnce();
   });
 
   it('cancelLiveWorkflowRefresh clears the alarm by name', async () => {

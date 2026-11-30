@@ -207,6 +207,23 @@ describe('describeRunSchedule', () => {
     expect(expiresChunk?.tone).toBe('warning');
   });
 
+  it('a schedule a person paused promises no next run: the row keeps when it ran and when its value expires', () => {
+    const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+    const fresh = makeRun({ extractedAt: NOW - 60_000, expiresAt: NOW + 240_000 });
+    expect(describeRunSchedule(fresh, every5m, t, NOW, true).map((c) => c.text)).toEqual(['last 1m ago']);
+
+    const expiring: RefreshPolicy = { kind: 'expires-in', stepId: 'step1', captureName: 'expires_in', leadSeconds: 60 };
+    const token = makeRun({ extractedAt: NOW - 60_000, expiresAt: NOW + 600_000 });
+    const labels = describeRunSchedule(token, expiring, t, NOW, true).map((c) => c.text);
+    expect(labels.some((l) => l.startsWith('expires'))).toBe(true);
+    expect(labels.some((l) => l.startsWith('runs again'))).toBe(false);
+
+    // A server's wait counts down to an attempt that is not coming.
+    const asked = makeRun({ extractedAt: NOW - 320_000, expiresAt: NOW - 20_000, serverWaitUntil: NOW + 120_000 });
+    expect(describeRunSchedule(asked, every5m, t, NOW).length).toBe(2);
+    expect(describeRunSchedule(asked, every5m, t, NOW, true).map((c) => c.text)).toEqual(['last 5m ago']);
+  });
+
   it('says no time for a run whose time has passed — the row is being run, or about to be', () => {
     const overdue = makeRun({ extractedAt: NOW - 320_000, expiresAt: NOW - 20_000 });
     const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };

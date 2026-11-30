@@ -3,8 +3,10 @@ import {
   createLiveWorkflow,
   deleteLiveWorkflow,
   INVALIDATE_RESOLVER,
+  InMemoryDocumentStore,
   LIVE_WORKFLOW_ENTITY_TYPE,
   LIVE_WORKFLOW_MUTATOR_VERSION,
+  type MutationBatch,
   type MutatorContext,
   setLiveWorkflowField,
   unsetLiveWorkflowField,
@@ -121,6 +123,39 @@ describe('deleteLiveWorkflow', () => {
       id: 'wf-1',
     });
     expect(intent.sideEffects[0]).toMatchObject({ kind: INVALIDATE_RESOLVER, key: 'wf-1' });
+  });
+});
+
+describe('the schedule pause, one scalar leaf', () => {
+  const at = (physicalMs: number): MutatorContext => ctx({ hlc: { physicalMs, logical: 0, nodeId: 'node-x' } });
+  const applyAll = (store: InMemoryDocumentStore, intent: { batch: MutationBatch }): void => {
+    for (const envelope of intent.batch.mutations) store.apply(envelope);
+  };
+  const pausedAt = (store: InMemoryDocumentStore): unknown =>
+    (store.materializeOne(LIVE_WORKFLOW_ENTITY_TYPE, 'wf-1')?.data as { schedulePausedAt?: unknown } | undefined)
+      ?.schedulePausedAt;
+  const pause = { workflowUid: 'wf-1', path: 'schedulePausedAt' } as const;
+
+  it('pauses by one set, resumes by one removal, and pauses again by a later set', () => {
+    const store = new InMemoryDocumentStore();
+    applyAll(store, createLiveWorkflow(at(1_000), { workflowUid: 'wf-1', payload: { name: 'Token' } }));
+    applyAll(store, setLiveWorkflowField(at(2_000), { ...pause, value: 2_000 }));
+    expect(pausedAt(store)).toBe(2_000);
+    applyAll(store, unsetLiveWorkflowField(at(3_000), pause));
+    expect(pausedAt(store)).toBeUndefined();
+    applyAll(store, setLiveWorkflowField(at(4_000), { ...pause, value: 4_000 }));
+    expect(pausedAt(store)).toBe(4_000);
+  });
+
+  it('a removal reaches a pause a host seeded inside a whole create — a snapshot’s catch-up on any build', () => {
+    const store = new InMemoryDocumentStore();
+    applyAll(
+      store,
+      createLiveWorkflow(at(1_000), { workflowUid: 'wf-1', payload: { name: 'Token', schedulePausedAt: 900 } }),
+    );
+    expect(pausedAt(store)).toBe(900);
+    applyAll(store, unsetLiveWorkflowField(at(2_000), pause));
+    expect(pausedAt(store)).toBeUndefined();
   });
 });
 

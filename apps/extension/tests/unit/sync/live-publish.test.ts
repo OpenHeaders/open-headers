@@ -51,6 +51,7 @@ import {
   applyLiveWorkflowCreate,
   applyLiveWorkflowDelete,
   applyLiveWorkflowPublish,
+  applyLiveWorkflowSchedulePause,
   applyLiveWorkflowUpdate,
 } from '@openheaders/ui/shared/sync/live-workflow-write-client';
 import type { LiveVariableSyncMirror } from '@openheaders/ui/context';
@@ -186,6 +187,51 @@ describe('applyLiveWorkflowPublish', () => {
       context: makeContextHandle(),
     });
     expect(result).toEqual({ ok: false, reason: 'not-found' });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyLiveWorkflowSchedulePause', () => {
+  const opts = (workflow: LiveWorkflow | null) => ({
+    workspaceId: 'ws-1',
+    surfaceId: 'workbench',
+    mirror: makeWorkflowMirror(workflow),
+    context: makeContextHandle(),
+  });
+  const sentBatch = (): MutationBatch => (mockCall.mock.calls[0][1] as { batch: MutationBatch }).batch;
+
+  it('pauses by one setField of when, of its own: a published workflow is not unpublished', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_764_500_000_000);
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    const result = await applyLiveWorkflowSchedulePause('wflow001', true, opts({ ...baseWorkflow, published: true }));
+    expect(result).toEqual({ ok: true });
+    expect(mockCall.mock.calls[0][0]).toBe('oh.sync.apply');
+    expect(sentBatch().mutations.map((envelope) => envelope.body)).toEqual([
+      {
+        kind: 'setField',
+        type: LIVE_WORKFLOW_ENTITY_TYPE,
+        id: 'wflow001',
+        path: 'schedulePausedAt',
+        value: 1_764_500_000_000,
+      },
+    ]);
+  });
+
+  it('resumes by one unsetField of the same path', async () => {
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    const paused = { ...baseWorkflow, published: true, schedulePausedAt: 1_764_500_000_000 };
+    const result = await applyLiveWorkflowSchedulePause('wflow001', false, opts(paused));
+    expect(result).toEqual({ ok: true });
+    expect(sentBatch().mutations.map((envelope) => envelope.body)).toEqual([
+      { kind: 'unsetField', type: LIVE_WORKFLOW_ENTITY_TYPE, id: 'wflow001', path: 'schedulePausedAt' },
+    ]);
+  });
+
+  it('returns not-found when the mirror has no entry', async () => {
+    expect(await applyLiveWorkflowSchedulePause('missing', true, opts(null))).toEqual({
+      ok: false,
+      reason: 'not-found',
+    });
     expect(mockCall).not.toHaveBeenCalled();
   });
 });

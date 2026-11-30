@@ -119,6 +119,20 @@ describe('the Environments card', () => {
     expect(screen.getByTestId('wf-env-envstage').textContent).toBe('Staginglast 3m ago · runs manually');
   });
 
+  it('promises no next run while a person paused the schedule: when it last ran, and nothing more', () => {
+    const run = makeRun({ expiresAt: Date.now() + 2 * MINUTE });
+    const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+    const { rerender } = render(
+      <WorkflowEnvironmentsCard runs={[run]} refresh={every5m} boundCount={1} verdictOnly={false} />,
+    );
+    expect(screen.getByTestId('wf-env-envstage').textContent).toContain('runs again in');
+
+    rerender(
+      <WorkflowEnvironmentsCard runs={[run]} refresh={every5m} boundCount={1} verdictOnly={false} schedulePaused />,
+    );
+    expect(screen.getByTestId('wf-env-envstage').textContent).toBe('Staging (active)last 3m ago');
+  });
+
   it('says when a scheduled workflow runs again, a paused circuit, the last error with its step, and a stale value', () => {
     const now = Date.now();
     render(

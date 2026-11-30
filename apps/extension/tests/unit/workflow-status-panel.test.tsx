@@ -73,9 +73,11 @@ function makeRow(overrides: Partial<LiveWorkflowRunSnapshot> = {}): LiveWorkflow
 
 // Mutable so a case sets the rows the panel reads, and whether they are read yet.
 let cacheState: { byWorkflowUid: Record<string, LiveWorkflowRunSnapshot[]>; isReady: boolean };
+// Mutable so a case shows the workflow as another host left it.
+let shownWorkflow: LiveWorkflow = workflow;
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useLiveWorkflows', () => ({
-  useLiveWorkflows: () => ({ workflows: [workflow], isReady: true }),
+  useLiveWorkflows: () => ({ workflows: [shownWorkflow], isReady: true }),
 }));
 vi.mock('@openheaders/ui/shared/hooks/readers/useRules', () => ({
   useRules: () => ({ activeWorkspaceId: WS }),
@@ -170,6 +172,7 @@ async function feedStop(runId: string, at: number): Promise<void> {
 
 beforeEach(() => {
   seq = 0;
+  shownWorkflow = workflow;
   cacheState = { byWorkflowUid: { [workflow.uid]: [makeRow(), makeRow({ environmentId: STAGING })] }, isReady: true };
   h.call.mockReset();
   h.call.mockResolvedValue({ success: true });
@@ -264,6 +267,35 @@ describe('a Workflow Status row and the run its page sees', () => {
 
     expect(rowOf(QA).querySelector('[data-testid="wf-status-run-line"]')?.textContent).toBe('Stopped at token');
     expect(rowOf(QA).textContent).not.toContain('runs again shortly');
+  });
+});
+
+describe('a row whose schedule a person paused', () => {
+  it('says when it last ran and promises no next run, with Run now as it was', () => {
+    renderPanel();
+    expect(rowOf(QA).textContent).toContain('runs again in');
+    cleanup();
+
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() - 60_000 };
+    renderPanel();
+    const row = rowOf(QA);
+    expect(row.textContent).toContain('last 10m ago');
+    expect(row.textContent).not.toContain('runs again');
+    expect(row.querySelector('[data-testid="wf-status-run"]')?.textContent).toBe('Run now');
+  });
+
+  it('a fire stopped just before the pause says where it was cut, and nothing of running again', async () => {
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() };
+    cacheState = {
+      byWorkflowUid: { [workflow.uid]: [makeRow({ expiresAt: Date.now() - 1_000 })] },
+      isReady: true,
+    };
+    renderPanel();
+    const at = await feedGoingRun('schedule', 'run-fire');
+    await feedStop('run-fire', at);
+
+    expect(rowOf(QA).querySelector('[data-testid="wf-status-run-line"]')?.textContent).toBe('Stopped at token');
+    expect(rowOf(QA).textContent).not.toContain('runs again');
   });
 });
 
