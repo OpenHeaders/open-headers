@@ -287,6 +287,28 @@ describe('tabDisplayLabel — grpc-response-example tabs', () => {
   });
 });
 
+describe('computeBreadcrumbs — grpc-edit tabs', () => {
+  const t = getTranslator(DEFAULT_LOCALE);
+  const requestTab: WorkbenchTab = {
+    id: `grpc-${parentRequest.uid}`,
+    label: parentRequest.name,
+    ruleType: '',
+    dirty: false,
+    mode: 'grpc-edit',
+    grpcRequestUid: parentRequest.uid,
+  };
+
+  it('reads the request under API Requests, its collection and its folder', () => {
+    const crumbs = computeBreadcrumbs(requestTab, 'GetBook', [], [], requestCollectionTrees, [], [], t);
+    expect(crumbs).toEqual(['API Requests', 'API', 'Library', 'GetBook']);
+  });
+
+  it('degrades to the family root when the tree has no trail for it', () => {
+    const crumbs = computeBreadcrumbs(requestTab, 'GetBook', [], [], [], [], [], t);
+    expect(crumbs).toEqual(['API Requests', 'GetBook']);
+  });
+});
+
 describe('computeBreadcrumbs — grpc-response-example tabs', () => {
   const t = getTranslator(DEFAULT_LOCALE);
 

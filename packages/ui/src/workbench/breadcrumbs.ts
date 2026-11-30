@@ -101,6 +101,13 @@ export function computeBreadcrumbs(
     }
     return [t('workbench.shell.breadcrumbs.apiRequests'), displayLabel];
   }
+  if (tab.mode === 'grpc-edit' && tab.grpcRequestUid) {
+    const hit = computeRequestTrail(tab.grpcRequestUid, requestCollectionTrees);
+    if (hit) {
+      return [t('workbench.shell.breadcrumbs.apiRequests'), hit.collectionName, ...hit.folderTrail, displayLabel];
+    }
+    return [t('workbench.shell.breadcrumbs.apiRequests'), displayLabel];
+  }
   if (tab.mode === 'websocket-edit' && tab.websocketRequestUid) {
     const hit = computeRequestTrail(tab.websocketRequestUid, requestCollectionTrees);
     if (hit) {
