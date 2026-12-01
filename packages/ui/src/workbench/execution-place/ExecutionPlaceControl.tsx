@@ -50,7 +50,7 @@ import {
   executionPlacePickerTitle,
   executionPlaceRosterLabel,
   executionPlaceRosterReason,
-  type MockPlaceSubject,
+  type PlaceSubject,
 } from './execution-place-copy';
 import { postSettingsReveal } from '../data/settings-reveal';
 import { PlaceMark } from './PlaceMark';
@@ -69,7 +69,7 @@ export interface ExecutionPlaceControlProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** What the button's words are about; absent = a request. */
-  kind?: 'mock';
+  kind?: PlaceSubject['kind'];
 }
 
 /** Front the connected desktop app on its workbench — the S1 answer
@@ -203,7 +203,10 @@ const ExecutionPlaceControl: React.FC<ExecutionPlaceControlProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const subject = useMemo((): MockPlaceSubject | undefined => (kind ? { kind, roster } : undefined), [kind, roster]);
+  const subject = useMemo((): PlaceSubject | undefined => {
+    if (kind === undefined) return undefined;
+    return kind === 'mock' ? { kind, roster } : { kind };
+  }, [kind, roster]);
   const copy = executionPlaceCopy(resolution, t, subject);
   const muted = resolution.state === 'ready' && resolution.place === 'here' && resolution.alternatives.length === 0;
   // The warning tone whenever the send will not run as configured — a

@@ -577,6 +577,28 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'モックはブラウザーでは実行できません',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'モックはブラウザーでは実行できません。デスクトップアプリで実行してください。',
+  'shared.executionPlace.workflow.picker.title': 'ワークフローの実行場所',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    'このワークフローにはブラウザーで実行できないステップがあります',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'このワークフローにはブラウザーで実行できないステップがあります。デスクトップアプリまたはサーバーで実行してください。',
+  'shared.executionPlace.workflow.hint.setTo': 'このワークフローは {place} で実行するよう設定されています。',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'このワークフローは{place}で実行するように設定されていますが、ここからはまだ実行できません。',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'デスクトップアプリで実行します。このブラウザーがまず各ステップを組み立て、このコンピューター上のデスクトップアプリに渡し、そこで接続が開かれます。',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    '{place} で実行します。各ステップはまずここで変数やシークレットを含めて組み立てられ、その後 {place} に送られ、そこで接続が開かれます。',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        other:
+          '{place} で実行します。各ステップはまずここで変数やシークレット（シークレットマネージャーの値 {count} 件を含む）を含めて組み立てられ、その後 {place} に送られ、そこで接続が開かれます。',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'このワークフローの待ち受けステップは、ブラウザーでは開けない生の TCP ソケット（mqtt:// または mqtts://）を開きます。実行するにはデスクトップアプリまたはサーバーを接続してください。',
   'shared.desktopTeaser.cta': 'デスクトップアプリをダウンロード',
   'shared.desktopTeaser.openApp': 'デスクトップアプリで開く',
   'shared.desktopTeaser.launchApp': 'デスクトップアプリを開く',

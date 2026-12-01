@@ -572,6 +572,27 @@ export const sharedComponents = {
     '在桌面应用中运行。此浏览器把 Mock 及其引用的值交给本机上的桌面应用，由其应答调用。',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Mock 无法在浏览器中运行',
   'shared.executionPlace.mock.hint.cannotRunHere': 'Mock 无法在浏览器中运行。请在桌面应用中运行。',
+  'shared.executionPlace.workflow.picker.title': '工作流运行位置',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere': '此工作流中有步骤无法在浏览器中运行',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    '此工作流中有步骤无法在浏览器中运行。请在桌面应用或服务器上运行。',
+  'shared.executionPlace.workflow.hint.setTo': '此工作流已设置为在 {place} 上运行。',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    '此工作流被设置为在 {place} 上运行，从这里尚无法做到。',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    '在桌面应用中运行。此浏览器先填充完整每个步骤，再交给本机上的桌面应用，由其建立连接。',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    '在 {place} 上运行。每个步骤先在此处填充完整（包括变量和密钥），再发送到 {place}，由其建立连接。',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        other:
+          '在 {place} 上运行。每个步骤先在此处填充完整（包括变量和密钥，其中 {count} 个值来自密钥管理器），再发送到 {place}，由其建立连接。',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    '此工作流的监听步骤会打开浏览器无法打开的原始 TCP socket（mqtt:// 或 mqtts://）。请连接桌面应用或服务器来运行。',
   'shared.desktopTeaser.cta': '下载桌面应用',
   'shared.desktopTeaser.openApp': '在桌面应用中打开',
   'shared.desktopTeaser.launchApp': '打开桌面应用',

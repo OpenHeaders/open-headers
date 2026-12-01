@@ -16,7 +16,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Popover, Typography } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
-import { executionPlaceHintTitle, type MockPlaceSubject } from './execution-place-copy';
+import { executionPlaceHintTitle, type PlaceSubject } from './execution-place-copy';
 
 const { Text } = Typography;
 
@@ -30,7 +30,7 @@ export interface PlaceRequiredHintProps {
   /** Open the place picker. */
   onChoose: () => void;
   /** What the headline is about; absent = a request. */
-  subject?: MockPlaceSubject;
+  subject?: PlaceSubject;
   children: React.ReactNode;
 }
 

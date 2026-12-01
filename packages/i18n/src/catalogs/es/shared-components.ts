@@ -593,6 +593,30 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Un mock no puede ejecutarse en el navegador',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'Un mock no puede ejecutarse en el navegador. Ejecútalo en la aplicación de escritorio.',
+  'shared.executionPlace.workflow.picker.title': 'Ejecutar el workflow en',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    'Un paso de este workflow no puede ejecutarse en el navegador',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'Este workflow contiene un paso que no puede ejecutarse en el navegador. Ejecútalo en la aplicación de escritorio o en un servidor.',
+  'shared.executionPlace.workflow.hint.setTo': 'Este workflow está configurado para ejecutarse en {place}.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'Este workflow está configurado para ejecutarse en {place}, lo que aún no es posible desde aquí.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'Se ejecuta en la aplicación de escritorio. Este navegador completa primero cada paso y luego lo entrega a la aplicación de escritorio de este equipo, que abre la conexión.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    'Se ejecuta en {place}. Cada paso se completa primero aquí, variables y secretos incluidos, y luego se envía a {place}, que abre la conexión.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: 'Se ejecuta en {place}. Cada paso se completa primero aquí, variables y secretos incluidos, entre ellos {count} valor de un gestor de secretos, y luego se envía a {place}, que abre la conexión.',
+        other:
+          'Se ejecuta en {place}. Cada paso se completa primero aquí, variables y secretos incluidos, entre ellos {count} valores de gestores de secretos, y luego se envía a {place}, que abre la conexión.',
+        many: 'Se ejecuta en {place}. Cada paso se completa primero aquí, variables y secretos incluidos, entre ellos {count} valores de gestores de secretos, y luego se envía a {place}, que abre la conexión.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'Un paso de Escucha de este workflow abre un socket TCP en bruto (mqtt:// o mqtts://) que el navegador no puede abrir. Conecta la aplicación de escritorio o un servidor para ejecutarlo.',
   'shared.desktopTeaser.cta': 'Descargar la aplicación de escritorio',
   'shared.desktopTeaser.openApp': 'Abrir en la aplicación de escritorio',
   'shared.desktopTeaser.launchApp': 'Abrir la aplicación de escritorio',

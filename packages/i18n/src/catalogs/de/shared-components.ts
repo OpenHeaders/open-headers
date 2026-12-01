@@ -618,6 +618,29 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Ein Mock kann nicht im Browser laufen',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'Ein Mock kann nicht im Browser laufen. Führe ihn in der Desktop-App aus.',
+  'shared.executionPlace.workflow.picker.title': 'Workflow ausführen auf',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    'Ein Schritt dieses Workflows kann nicht im Browser laufen',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'Dieser Workflow enthält einen Schritt, der nicht im Browser laufen kann. Führe ihn in der Desktop-App oder auf einem Server aus.',
+  'shared.executionPlace.workflow.hint.setTo': 'Dieser Workflow ist auf {place} eingestellt.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'Dieser Workflow soll auf {place} laufen; von hier aus ist das noch nicht möglich.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'Läuft in der Desktop-App. Dieser Browser vervollständigt zuerst jeden Schritt und übergibt ihn dann an die Desktop-App auf diesem Computer, die die Verbindung öffnet.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    'Läuft auf {place}. Jeder Schritt wird zuerst hier vervollständigt, Variablen und Geheimnisse eingeschlossen, und dann an {place} gesendet, das die Verbindung öffnet.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: 'Läuft auf {place}. Jeder Schritt wird zuerst hier vervollständigt, Variablen und Geheimnisse eingeschlossen – darunter {count} Wert aus einem Geheimnis-Manager –, und dann an {place} gesendet, das die Verbindung öffnet.',
+        other:
+          'Läuft auf {place}. Jeder Schritt wird zuerst hier vervollständigt, Variablen und Geheimnisse eingeschlossen – darunter {count} Werte aus Geheimnis-Managern –, und dann an {place} gesendet, das die Verbindung öffnet.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'Ein Lauschen-Schritt dieses Workflows öffnet einen rohen TCP-Socket (mqtt:// oder mqtts://), was der Browser nicht kann. Verbinde die Desktop-App oder einen Server, um ihn auszuführen.',
   'shared.desktopTeaser.cta': 'Desktop-App herunterladen',
   'shared.desktopTeaser.openApp': 'In der Desktop-App öffnen',
   'shared.desktopTeaser.launchApp': 'Desktop-App öffnen',

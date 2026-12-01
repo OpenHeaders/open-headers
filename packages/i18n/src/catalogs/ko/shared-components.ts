@@ -573,6 +573,28 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Mock은 브라우저에서 실행할 수 없습니다',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'Mock은 브라우저에서 실행할 수 없습니다. 데스크톱 앱에서 실행하세요.',
+  'shared.executionPlace.workflow.picker.title': '워크플로 실행 위치',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    '이 워크플로의 단계 중 하나는 브라우저에서 실행할 수 없습니다',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    '이 워크플로에는 브라우저에서 실행할 수 없는 단계가 있습니다. 데스크톱 앱이나 서버에서 실행하세요.',
+  'shared.executionPlace.workflow.hint.setTo': '이 워크플로는 {place}에서 실행하도록 설정되어 있습니다.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    '이 워크플로는 {place}에서 실행하도록 설정되어 있지만, 여기에서는 아직 실행할 수 없습니다.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    '데스크톱 앱에서 실행됩니다. 이 브라우저가 먼저 각 단계를 완성한 뒤 이 컴퓨터의 데스크톱 앱에 전달하며, 그곳에서 연결이 열립니다.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    '{place}에서 실행됩니다. 각 단계는 먼저 여기에서 변수와 비밀을 포함해 완성된 뒤 {place}로 전송되며, 그곳에서 연결이 열립니다.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        other:
+          '{place}에서 실행됩니다. 각 단계는 먼저 여기에서 변수와 비밀(비밀 관리자의 값 {count}개 포함)을 포함해 완성된 뒤 {place}로 전송되며, 그곳에서 연결이 열립니다.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    '이 워크플로의 수신 대기 단계는 브라우저가 열 수 없는 원시 TCP 소켓(mqtt:// 또는 mqtts://)을 엽니다. 실행하려면 데스크톱 앱이나 서버를 연결하세요.',
   'shared.desktopTeaser.cta': '데스크톱 앱 다운로드',
   'shared.desktopTeaser.openApp': '데스크톱 앱에서 열기',
   'shared.desktopTeaser.launchApp': '데스크톱 앱 열기',

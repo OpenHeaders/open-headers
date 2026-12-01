@@ -13,7 +13,10 @@ import type { ExecutionPlaceResolution, ExecutionPlaceRosterRow } from '@openhea
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { subscribeSettingsReveal } from '@openheaders/ui/workbench/data/settings-reveal';
 import ExecutionPlaceControl from '@openheaders/ui/workbench/execution-place/ExecutionPlaceControl';
-import { executionPlaceCopy } from '@openheaders/ui/workbench/execution-place/execution-place-copy';
+import {
+  executionPlaceCopy,
+  executionPlaceHintTitle,
+} from '@openheaders/ui/workbench/execution-place/execution-place-copy';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -378,6 +381,122 @@ describe('executionPlaceCopy', () => {
       t as never,
     );
     expect(copy.reason).toBe('shared.executionPlace.reason.delegatedServerSecrets {"place":"Acme","count":2}');
+  });
+});
+
+describe('a workflow on the same button', () => {
+  const t = (key: string, args?: Record<string, unknown>): string => (args ? `${key} ${JSON.stringify(args)}` : key);
+  const WORKFLOW = { kind: 'workflow' } as const;
+
+  it('a server place says each step is filled in here, the secret-manager values counted and the cookie jar named', () => {
+    const none = executionPlaceCopy(
+      resolution({
+        place: 'workspace-server',
+        placeName: 'Acme',
+        reason: { kind: 'delegated', role: 'workspace-server', knobs: [], secretManagers: 0 },
+      }),
+      t as never,
+      WORKFLOW,
+    );
+    expect(none.chip).toBe('shared.executionPlace.tip.remoteServer {"place":"Acme"}');
+    expect(none.reason).toBe('shared.executionPlace.workflow.reason.delegatedServer {"place":"Acme"}');
+    expect(none.knobs).toBeNull();
+
+    const counted = executionPlaceCopy(
+      resolution({
+        place: 'workspace-server',
+        placeName: 'Acme',
+        reason: { kind: 'delegated', role: 'workspace-server', knobs: ['cookieJar'], secretManagers: 3 },
+      }),
+      t as never,
+      WORKFLOW,
+    );
+    expect(counted.reason).toBe(
+      'shared.executionPlace.workflow.reason.delegatedServerSecrets {"place":"Acme","count":3}',
+    );
+    expect(counted.knobs).toBe(
+      'shared.executionPlace.knobsNotApplied {"place":"Acme","knobs":"shared.executionPlace.knob.cookieJar"}',
+    );
+  });
+
+  it('the desktop app, a pick no place honours and a raw TCP Listen speak of the workflow', () => {
+    const reasonOf = (overrides: Partial<ExecutionPlaceResolution>): string =>
+      executionPlaceCopy(resolution(overrides), t as never, WORKFLOW).reason;
+    expect(
+      reasonOf({
+        place: 'desktop-app',
+        reason: { kind: 'delegated', role: 'desktop-app', knobs: [], secretManagers: 1 },
+      }),
+    ).toBe('shared.executionPlace.workflow.reason.delegatedDesktopApp');
+    expect(
+      reasonOf({
+        place: 'desktop-app',
+        state: 'unsupported',
+        reason: { kind: 'preference-unavailable', preferred: 'desktop-app' },
+      }),
+    ).toBe(
+      'shared.executionPlace.workflow.reason.preferenceUnavailable {"place":"shared.executionPlace.role.desktopApp"}',
+    );
+    expect(reasonOf({ place: 'desktop-app', state: 'needs-companion', reason: { kind: 'tcp-scheme' } })).toBe(
+      'shared.executionPlace.workflow.reason.tcpScheme',
+    );
+  });
+
+  it('a Listen a page opens beside calls reads as the extension alone, with no knob named', () => {
+    const copy = executionPlaceCopy(
+      resolution({ reason: { kind: 'runs-here-page-realm', knobs: ['sslVerify'] } }),
+      t as never,
+      WORKFLOW,
+    );
+    expect(copy.reason).toBe('shared.executionPlace.reason.runsHereBrowser');
+    expect(copy.knobs).toBeNull();
+  });
+
+  it('the hint over a Run that is off names the workflow', () => {
+    expect(
+      executionPlaceHintTitle(
+        resolution({
+          place: 'workspace-server',
+          placeName: 'Acme',
+          state: 'unsupported',
+          reason: { kind: 'preference-unavailable', preferred: 'workspace-server' },
+        }),
+        t as never,
+        WORKFLOW,
+      ),
+    ).toBe('shared.executionPlace.workflow.hint.setTo {"place":"Acme"}');
+    expect(
+      executionPlaceHintTitle(
+        resolution({ place: 'desktop-app', state: 'needs-companion', reason: { kind: 'tcp-scheme' } }),
+        t as never,
+        WORKFLOW,
+      ),
+    ).toBe('shared.executionPlace.workflow.hint.cannotRunHere');
+  });
+
+  it('the picker is titled Run workflow on, a row that cannot open a step says so, the foot counts in words', async () => {
+    render(
+      <ExecutionPlaceControl
+        kind="workflow"
+        resolution={resolution({
+          place: 'workspace-server',
+          placeName: 'Acme',
+          serverName: 'Acme',
+          reason: { kind: 'delegated', role: 'workspace-server', knobs: [], secretManagers: 1 },
+          alternatives: ['desktop-app'],
+        })}
+        roster={[{ role: 'here', available: false, reason: 'kind-not-here', cta: null }, DESKTOP_UP, SERVER_UP]}
+        preference="workspace-server"
+        onPick={() => {}}
+      />,
+    );
+    fireEvent.click(chip());
+    const popover = await screen.findByTestId('execution-place-popover');
+    expect(popover.textContent).toContain('Run workflow on');
+    expect(popover.textContent).toContain('A step of this workflow cannot run in the browser');
+    expect(popover.textContent).toContain(
+      'Runs on Acme. Each step is filled in here first, variables and secrets included — 1 value from a secret manager among them — then sent to Acme, which opens the connection.',
+    );
   });
 });
 

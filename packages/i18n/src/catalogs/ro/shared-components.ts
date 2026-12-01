@@ -631,6 +631,30 @@ export const sharedComponents = {
     'Rulează în aplicația desktop. Acest browser îi predă mockul și valorile pe care le numește, iar aplicația desktop de pe acest computer răspunde la apeluri.',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Un mock nu poate rula în browser',
   'shared.executionPlace.mock.hint.cannotRunHere': 'Un mock nu poate rula în browser. Rulați-l în aplicația desktop.',
+  'shared.executionPlace.workflow.picker.title': 'Rulează fluxul de lucru pe',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    'Un pas al acestui flux de lucru nu poate rula în browser',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'Acest flux de lucru conține un pas care nu poate rula în browser. Rulați-l în aplicația desktop sau pe un server.',
+  'shared.executionPlace.workflow.hint.setTo': 'Acest flux de lucru este setat să ruleze pe {place}.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'Locul de rulare setat pentru acest flux de lucru este {place}, indisponibil de aici deocamdată.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'Rulează în aplicația desktop. Acest browser completează mai întâi fiecare pas, apoi îl predă aplicației desktop de pe acest computer, care deschide conexiunea.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    'Rulează pe {place}. Fiecare pas este completat mai întâi aici, inclusiv variabilele și secretele, apoi trimis către {place}, care deschide conexiunea.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: 'Rulează pe {place}. Fiecare pas este completat mai întâi aici, inclusiv variabilele și secretele – printre ele {count} valoare dintr-un manager de secrete –, apoi trimis către {place}, care deschide conexiunea.',
+        few: 'Rulează pe {place}. Fiecare pas este completat mai întâi aici, inclusiv variabilele și secretele – printre ele {count} valori din managerii de secrete –, apoi trimis către {place}, care deschide conexiunea.',
+        other:
+          'Rulează pe {place}. Fiecare pas este completat mai întâi aici, inclusiv variabilele și secretele – printre ele {count} de valori din managerii de secrete –, apoi trimis către {place}, care deschide conexiunea.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'Un pas Ascultare al acestui flux de lucru deschide un socket TCP brut (mqtt:// sau mqtts://), pe care browserul nu îl poate deschide. Conectați aplicația desktop sau un server pentru a-l rula.',
   'shared.desktopTeaser.cta': 'Descărcare aplicație desktop',
   'shared.desktopTeaser.openApp': 'Deschidere în aplicația desktop',
   'shared.desktopTeaser.launchApp': 'Deschidere aplicație desktop',

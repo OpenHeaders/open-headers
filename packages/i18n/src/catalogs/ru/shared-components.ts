@@ -628,6 +628,31 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Мок нельзя запустить в браузере',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'Мок нельзя запустить в браузере. Запустите его в настольном приложении.',
+  'shared.executionPlace.workflow.picker.title': 'Выполнять рабочий процесс на',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    'Один из шагов этого рабочего процесса нельзя выполнить в браузере',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'В этом рабочем процессе есть шаг, который нельзя выполнить в браузере. Выполните его в настольном приложении или на сервере.',
+  'shared.executionPlace.workflow.hint.setTo': 'Этот рабочий процесс настроен на выполнение: {place}.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'Для этого рабочего процесса задано место выполнения: {place}. Отсюда оно пока недоступно.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'Выполняется в настольном приложении. Этот браузер сначала заполняет каждый шаг, затем передаёт его настольному приложению на этом компьютере, которое открывает соединение.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты, затем отправляется на {place}, где открывается соединение.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: 'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты — среди них {count} значение из менеджера секретов, — затем отправляется на {place}, где открывается соединение.',
+        few: 'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты — среди них {count} значения из менеджеров секретов, — затем отправляется на {place}, где открывается соединение.',
+        many: 'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты — среди них {count} значений из менеджеров секретов, — затем отправляется на {place}, где открывается соединение.',
+        other:
+          'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты — среди них {count} значения из менеджеров секретов, — затем отправляется на {place}, где открывается соединение.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'Шаг «Прослушивание» этого рабочего процесса открывает «сырой» сокет TCP (mqtt:// или mqtts://), что браузеру недоступно. Подключите настольное приложение или сервер, чтобы выполнить его.',
   'shared.desktopTeaser.cta': 'Скачать настольное приложение',
   'shared.desktopTeaser.openApp': 'Открыть в настольном приложении',
   'shared.desktopTeaser.launchApp': 'Открыть настольное приложение',

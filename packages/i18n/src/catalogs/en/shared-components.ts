@@ -625,6 +625,29 @@ export const sharedComponents = {
     'Runs on the desktop app. This browser hands it the mock and the values it names, and the desktop app on this computer answers the calls.',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'A mock cannot run in the browser',
   'shared.executionPlace.mock.hint.cannotRunHere': 'A mock cannot run in the browser. Run it on the desktop app.',
+  // A workflow's words on the same button: every step's connection opens at the one place.
+  'shared.executionPlace.workflow.picker.title': 'Run workflow on',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere': 'A step of this workflow cannot run in the browser',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'This workflow holds a step that cannot run in the browser. Run it on the desktop app or a server.',
+  'shared.executionPlace.workflow.hint.setTo': 'This workflow is set to run on {place}.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'This workflow is set to run on {place}, which cannot run it from here yet.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'Runs on the desktop app. This browser fills in each step first, then hands it to the desktop app on this computer, which opens the connection.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    'Runs on {place}. Each step is filled in here first, variables and secrets included, then sent to {place}, which opens the connection.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: 'Runs on {place}. Each step is filled in here first, variables and secrets included — {count} value from a secret manager among them — then sent to {place}, which opens the connection.',
+        other:
+          'Runs on {place}. Each step is filled in here first, variables and secrets included — {count} values from secret managers among them — then sent to {place}, which opens the connection.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'A Listen step of this workflow opens a raw TCP socket (mqtt:// or mqtts://) the browser cannot. Connect the desktop app or a server to run it.',
   'shared.desktopTeaser.cta': 'Download the desktop app',
   'shared.desktopTeaser.openApp': 'Open in the desktop app',
   'shared.desktopTeaser.launchApp': 'Open the desktop app',
