@@ -16,8 +16,16 @@
  *      (U1.6 / U1.7 — next slices).
  */
 
-export { type ActsFact, actsFactOf, KNOWN_ACTS, serverActsHeld, workspaceActsHeld } from './acts/fact';
+export {
+  type ActsFact,
+  actsFactOf,
+  KNOWN_ACTS,
+  serverActsHeld,
+  workspaceActsHeld,
+  workspaceIdsToJudge,
+} from './acts/fact';
 export { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from './acts/functional-roles';
+export { type KeptActs, keptActsAfter } from './acts/kept';
 export {
   type Act,
   isAct,
@@ -42,6 +50,7 @@ export {
   type WriteToJudge,
 } from './acts/of-write';
 export { isAssignedByMemberManage, isBeyondMemberManage } from './acts/table';
+export { actsChangeMessage, wholeActsMessage } from './acts/tell';
 export {
   type AuditEntryInput,
   type AuditSink,
@@ -197,6 +206,7 @@ export {
 } from './org-catalogue';
 export { isLastWorkspaceInOrg, resolveOrgActiveWorkspace } from './org-workspace';
 export { buildPeerSnapshot, indexPeerSnapshotInputs } from './peer-snapshot/build';
+export { type PeerSnapshotInputsChange, peerSnapshotInputsChange } from './peer-snapshot/changed';
 export type { PeerSnapshotInputName, PeerSnapshotInputs } from './peer-snapshot/inputs';
 export { listenToPeerSnapshotInputs, readPeerSnapshotInputs } from './peer-snapshot/sources';
 export {

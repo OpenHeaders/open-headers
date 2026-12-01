@@ -53,6 +53,7 @@ import {
   ensureSyntheticIdentity,
   ensureWorkspaceRoleAssignments,
   getIdentitySnapshot,
+  notifyWorkspaceVisibilityChanged,
   refreshIdentitySnapshotFromHostStorage,
   resetAuditSink,
   resolveDaemonUserGitAttribution,
@@ -169,6 +170,7 @@ import {
   subscribeActivityEntries,
 } from './activity-installer';
 import { installActivityPruneScheduler } from './activity-prune-scheduler';
+import { createActsTeller } from './acts-teller';
 import { createAdminChannelHandlers } from './admin-channels';
 import { createAdmissionControl } from './admission-control';
 import { type DaemonAuditForwardingConfig, installAuditForwarder } from './audit-forwarder';
@@ -798,6 +800,10 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   // from this live read (no cache; consulted per snapshot build, and
   // the store walk is in-memory).
   setWorkspaceVisibilityProvider(() => new Map(listWorkspaces().map((ws) => [ws.id, ws.visibility])));
+  // Each connected host is told what its person may do, and again when
+  // that moves (the Permissions plan, section 2). The operator's fact is
+  // judged over this host's own workspaces.
+  const actsTeller = createActsTeller({ listWorkspaceIds: () => listWorkspaces().map((ws) => ws.id) });
   const unsubscribeWorkspaceStore = onWorkspaceStoreChange(() => {
     void ensureWorkspaceRoleAssignments(listWorkspaces().map((ws) => ws.id))
       .then(() => refreshIdentitySnapshotFromHostStorage())
@@ -805,6 +811,8 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
         hostLogger.warn(SCOPE, 'ensureWorkspaceRoleAssignments reconcile failed', err);
       });
     invalidateAllWorkspaceOrgCache();
+    // The visibility provider answers from this store; say that it moved.
+    notifyWorkspaceVisibilityChanged();
   });
   await hydrateActiveWorkspaceStores();
   await bootSyncEngine();
@@ -1780,6 +1788,8 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       scopeGitHead: (workspaceId) => workspaceTreeRuntime?.headStamp(workspaceId) ?? null,
       // A host with a door says so on its WELCOME; one without says nothing.
       runsMocks: mockDoor !== null,
+      // Every host this spine boots tells acts; the teller is wired below.
+      tellsActs: true,
       httpRequestHandler: admission.wrapHttpHandler(
         (req, res) =>
           healthzHandler(req, res) ||
@@ -1802,6 +1812,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
         browserLiveRelay.setWsServer(next);
         proxyRoutingControl.setWsServer(next);
         captureFeedbackPush.setWsServer(next);
+        actsTeller.setWsServer(next);
         attachPeerUsageServer(next);
         if (next) syncStatusReporter.attachServer(next);
         else syncStatusReporter.detachServer();
@@ -1834,6 +1845,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     await mockDoor?.dispose();
     unsubscribeTrafficStatus();
     captureFeedbackPush.dispose();
+    actsTeller.dispose();
     trafficTap.dispose();
     trafficMirror.dispose();
     uninstallTrafficMirrorInterposer();

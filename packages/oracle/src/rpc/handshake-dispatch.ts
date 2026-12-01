@@ -164,6 +164,12 @@ export interface EvaluateHelloOptions {
    * omitted or false → the WELCOME says nothing.
    */
   readonly runsMocks?: boolean;
+  /**
+   * This host tells each peer what its person may do. Stamped onto the
+   * WELCOME only when true, so a joiner keeps what it is told; omitted
+   * or false → the WELCOME says nothing and the joiner keeps nothing.
+   */
+  readonly tellsActs?: boolean;
 }
 
 /**
@@ -292,6 +298,7 @@ export async function evaluateHello(
     ...(user ? { user } : {}),
     ...(options.maxFrameBytes !== undefined ? { maxFrameBytes: options.maxFrameBytes } : {}),
     ...(options.runsMocks === true ? { runsMocks: true } : {}),
+    ...(options.tellsActs === true ? { tellsActs: true } : {}),
   };
   return { kind: 'accept', hello, welcome, tokenId, claims };
 }

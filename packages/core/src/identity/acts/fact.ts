@@ -10,7 +10,7 @@
  * workspace points at its place.
  */
 
-import { hasAct, type IdentitySnapshot } from '../resolver';
+import { hasAct, type IdentitySnapshot, isOperator, readableWorkspaceIds } from '../resolver';
 import { type Act, SERVER_ACTS, type ServerAct, WORKSPACE_ACTS, type WorkspaceAct } from './names';
 
 export interface ActsFact {
@@ -36,6 +36,24 @@ export function serverActsHeld(snapshot: IdentitySnapshot | null): ServerAct[] {
 export function workspaceActsHeld(snapshot: IdentitySnapshot | null, workspaceId: string): WorkspaceAct[] {
   const onWorkspace = { workspaceId };
   return WORKSPACE_ACTS.filter((act) => hasAct(snapshot, act, onWorkspace).allow);
+}
+
+/**
+ * The workspaces a snapshot's fact is judged over. The operator's are
+ * the host's own, which no snapshot enumerates; anyone else's are the
+ * ones their snapshot reads. `only` narrows to the workspaces a change
+ * names, so a change judges nothing else.
+ */
+export function workspaceIdsToJudge(
+  snapshot: IdentitySnapshot | null,
+  hostWorkspaceIds: ReadonlySet<string>,
+  only?: ReadonlySet<string>,
+): string[] {
+  if (snapshot === null) return [];
+  if (isOperator(snapshot)) {
+    return only ? [...only].filter((workspaceId) => hostWorkspaceIds.has(workspaceId)) : [...hostWorkspaceIds];
+  }
+  return only ? [...only] : readableWorkspaceIds(snapshot);
 }
 
 /**

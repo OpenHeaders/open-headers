@@ -17,6 +17,7 @@ import {
   WORKSPACE_ACTS,
   WORKSPACE_CREATE_FUNCTIONAL_ROLE,
   workspaceActsHeld,
+  workspaceIdsToJudge,
 } from '../../../src/identity';
 import { SYNC_ACTS_TYPE, SyncActsMessageSchema, type SyncActsWholeMessage } from '../../../src/protocol';
 import type { WorkspaceRole } from '../../../src/types';
@@ -140,5 +141,36 @@ describe('the fact of a snapshot', () => {
       ...actsFactOf(snapshot, [WORKSPACE, W2]),
     };
     expect(v.parse(SyncActsMessageSchema, JSON.parse(JSON.stringify(message)))).toEqual(message);
+  });
+});
+
+describe("the workspaces a snapshot's fact is judged over", () => {
+  const OF_THE_HOST = new Set([WORKSPACE, W2, W3]);
+
+  it("are the host's own for its operator, whatever grants the operator holds", () => {
+    expect(workspaceIdsToJudge(snapshotOf({ operator: true }), OF_THE_HOST)).toEqual([WORKSPACE, W2, W3]);
+    expect(workspaceIdsToJudge(snapshotOf({ operator: true, grant: 'owner' }), OF_THE_HOST)).toEqual([
+      WORKSPACE,
+      W2,
+      W3,
+    ]);
+  });
+
+  it('are the ones their snapshot reads for anyone else', () => {
+    expect(workspaceIdsToJudge(memberWithGrants({ [W2]: 'viewer', [W4]: 'editor' }), OF_THE_HOST)).toEqual([W2, W4]);
+    expect(workspaceIdsToJudge(snapshotOf({ internal: true }), OF_THE_HOST)).toEqual([WORKSPACE]);
+    expect(workspaceIdsToJudge(snapshotOf(), OF_THE_HOST)).toEqual([]);
+  });
+
+  it('are none for nobody', () => {
+    expect(workspaceIdsToJudge(null, OF_THE_HOST)).toEqual([]);
+    expect(workspaceIdsToJudge(null, OF_THE_HOST, new Set([W2]))).toEqual([]);
+  });
+
+  it('narrow to the workspaces a change names — for the operator, those the host still holds', () => {
+    const named = new Set([W2, W5]);
+
+    expect(workspaceIdsToJudge(snapshotOf({ operator: true }), OF_THE_HOST, named)).toEqual([W2]);
+    expect(workspaceIdsToJudge(memberWithGrants({ [WORKSPACE]: 'owner' }), OF_THE_HOST, named)).toEqual([W2, W5]);
   });
 });

@@ -83,9 +83,19 @@ export function buildPeerSnapshot(inputs: PeerSnapshotInputs, userId: string): I
 
 /**
  * The builder for many people over the same inputs: both lists are
- * indexed once, here, and each ask after that is a lookup.
+ * indexed once, at the first row anyone needs, and each ask after that
+ * is a lookup. The operator's own snapshot needs no row, so asking for
+ * the operator alone indexes nothing.
  */
 export function indexPeerSnapshotInputs(inputs: PeerSnapshotInputs): (userId: string) => IdentitySnapshot | null {
-  const rows = indexedRows(inputs);
+  let indexed: PeerRows | null = null;
+  const index = (): PeerRows => {
+    indexed ??= indexedRows(inputs);
+    return indexed;
+  };
+  const rows: PeerRows = {
+    recordOf: (userId) => index().recordOf(userId),
+    grantsOf: (principalId) => index().grantsOf(principalId),
+  };
   return (userId) => assemble(inputs, rows, userId);
 }
