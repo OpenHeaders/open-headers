@@ -45,7 +45,6 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'packages/core/src/telemetry/install-state.ts': 3,
   'packages/oracle-host-node/src/daemon/admin-channels.ts': 8,
   'packages/oracle-host-node/src/daemon/peer-workspace-members.ts': 9,
-  'packages/oracle-host-node/src/daemon/peer-workspace-public.ts': 1,
   'packages/oracle/src/rpc/handshake-dispatch.ts': 2,
   'packages/oracle/src/rpc/sync-rpc.ts': 1,
   'packages/oracle/src/sync/mutation-stream-bridge.ts': 4,
