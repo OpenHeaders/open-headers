@@ -18,7 +18,7 @@
  * resolutions racing.
  */
 
-import { hasCapability, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
+import { hasAct, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import {
   EXTENSION_WORKSPACE_GLOBAL_SCOPE,
@@ -46,7 +46,7 @@ function workspaceListReadSubjectForFrame(frame: Record<string, unknown>): strin
  * Resolve which of the connected peers may read frames for
  * `workspaceId`. The `__global__` scope carries workspace-list metadata
  * (`workspace.list` — any admitted user); real scopes resolve each
- * distinct peer user's `workspace.read`. A `null` userId is the
+ * distinct peer user's `workspace:read`. A `null` userId is the
  * `requireAuth`-off test seam and passes, preserving ungated rigs.
  */
 export async function makeWorkspaceReadFilter(
@@ -63,7 +63,7 @@ export async function makeWorkspaceReadFilter(
   }
   for (const userId of userIds) {
     const snapshot = await resolveDaemonPeerIdentitySnapshot(userId);
-    decisions.set(userId, hasCapability(snapshot, 'workspace.read', { workspaceId }).allow);
+    decisions.set(userId, hasAct(snapshot, 'workspace:read', { workspaceId }).allow);
   }
   return (peer) => (peer.userId === null ? true : (decisions.get(peer.userId) ?? false));
 }

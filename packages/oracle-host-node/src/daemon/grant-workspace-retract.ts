@@ -4,7 +4,7 @@
  * S5c).
  *
  * Dropping a WRA row stops the server SERVING a workspace at once (the
- * live plane and catch-up both re-judge `workspace.read` per frame),
+ * live plane and catch-up both re-judge `workspace:read` per frame),
  * but nothing removes what the revoked user's open tabs already hold —
  * the replica stays visible until reload. This module closes that gap:
  * when a revoke lands (manual admin RPC, the IdP claims reconcile's
@@ -27,7 +27,7 @@
  * converges on its next reload-and-re-gate, exactly today's behavior.
  */
 
-import { hasCapability, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
+import { hasAct, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { SYNC_WORKSPACE_RETRACT_TYPE, type SyncWorkspaceRetractMessage } from '@openheaders/core/protocol';
 import type { OracleWsServer } from '../host-runtime/ws-server';
@@ -51,9 +51,7 @@ export async function retractWorkspaceRowsFromUserPeers(
     if (!server.listConnectedPeers().some((peer) => peer.userId === userId)) return 0;
 
     const snapshot = await resolveDaemonPeerIdentitySnapshot(userId);
-    const retracted = workspaceIds.filter(
-      (workspaceId) => !hasCapability(snapshot, 'workspace.read', { workspaceId }).allow,
-    );
+    const retracted = workspaceIds.filter((workspaceId) => !hasAct(snapshot, 'workspace:read', { workspaceId }).allow);
 
     let sent = 0;
     for (const workspaceId of retracted) {

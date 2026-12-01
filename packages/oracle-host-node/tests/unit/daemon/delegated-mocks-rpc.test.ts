@@ -17,6 +17,9 @@ const h = vi.hoisted(() => ({
   hasCapability: vi.fn((snapshot: { userId: string }, _capability: string, _ctx?: unknown) =>
     h.denied.has(snapshot.userId) ? { allow: false, reason: 'no-workspace-role-assignment' } : { allow: true },
   ),
+  hasAct: vi.fn((snapshot: { userId: string }, _act: string, _ctx?: unknown) =>
+    h.denied.has(snapshot.userId) ? { allow: false, reason: 'no-workspace-role-assignment' } : { allow: true },
+  ),
   audits: [] as Record<string, unknown>[],
 }));
 
@@ -24,6 +27,7 @@ vi.mock('@openheaders/core/identity', () => ({
   resolveDaemonPeerIdentitySnapshot: (userId: string) => h.resolveSnapshot(userId),
   hasCapability: (snapshot: { userId: string }, capability: string, ctx?: unknown) =>
     h.hasCapability(snapshot, capability, ctx),
+  hasAct: (snapshot: { userId: string }, act: string, ctx?: unknown) => h.hasAct(snapshot, act, ctx),
   emitAuditEntry: (entry: Record<string, unknown>) => {
     h.audits.push(entry);
   },
@@ -414,7 +418,7 @@ describe('createMockPeerTeller', () => {
       frame: { type: DELEGATED_MOCK_CALLS_CHANGED_FRAME, payload: TICK },
       to: ['peer-user-1'],
     });
-    expect(h.hasCapability).toHaveBeenCalledWith({ userId: 'user-2' }, 'workspace.read', { workspaceId: WORKSPACE });
+    expect(h.hasAct).toHaveBeenCalledWith({ userId: 'user-2' }, 'workspace:read', { workspaceId: WORKSPACE });
   });
 
   it('tells nothing while no server is bound', async () => {
