@@ -59,6 +59,7 @@ import {
   type IdentitySnapshot,
   isOperator,
   isServerAloneKind,
+  type WorkspaceAct,
 } from '@openheaders/core/identity';
 import { resolveWorkspaceVisibility } from '@openheaders/core/schemas';
 import {
@@ -140,14 +141,21 @@ export interface InboundMutationActor {
   readonly userId: string;
 }
 
+/** What a client's own person is asked before the host applies a batch its back end sent. */
+const RECEIVED_BY_ITS_OWN_PERSON: WorkspaceAct = 'workspace:read';
+
 /**
- * Per-batch inbound workspace.write gate (Phase U2.3 / Phase 5 slice 2)
- * — symmetric with the extension SW receiver's `isReceiveAllowed`. The
- * subject is the `actor` when the caller resolved one (a hub gating a
- * peer), otherwise the local user; either must hold `workspace.write`
- * on the envelope's workspaceId before this host applies a peer-sourced
- * envelope. LocalAdmin allows; a directory user resolves through their
- * WRA grants.
+ * Per-batch inbound gate (Phase U2.3 / Phase 5 slice 2), audited as
+ * `workspace.write` on the envelope's workspaceId. Who is judged decides
+ * what is asked:
+ *
+ *   - a hub gating a peer (the caller resolved an `actor`) asks whether
+ *     the peer may WRITE the workspace — LocalAdmin allows; a directory
+ *     user resolves through their WRA grants;
+ *   - a client taking its back end's batch (no actor) asks whether its
+ *     own person READS the workspace (the Permissions plan, section 2):
+ *     what the server sends down is theirs to receive whether or not
+ *     they may write it.
  *
  * Deny is silent + audited — a single disallowed batch never tears the
  * socket down (a future newer-protocol sender may ship a workspace the
@@ -156,10 +164,13 @@ export interface InboundMutationActor {
  */
 function isReceiveAllowed(workspaceId: string, actor?: InboundMutationActor): boolean {
   const snapshot = actor ? actor.snapshot : getIdentitySnapshot();
-  const decision = hasCapability(snapshot, 'workspace.write', { workspaceId });
+  const decision = actor
+    ? hasCapability(snapshot, 'workspace.write', { workspaceId })
+    : hasAct(snapshot, RECEIVED_BY_ITS_OWN_PERSON, { workspaceId });
   emitAuditEntry({
     actorUserId: actor?.userId ?? snapshot?.user.id ?? 'unknown',
     capability: 'workspace.write',
+    ...(actor ? {} : { act: RECEIVED_BY_ITS_OWN_PERSON }),
     workspaceId,
     decision,
   });
@@ -346,11 +357,9 @@ export async function applyInboundMutationEnvelope(
  * is what would otherwise materialize a peer's workspace as a bare
  * duplicate on a Coexist "keep both" mode-switch.
  *
- * **Receiver-side workspace.write gate (Phase U2.3).** After the org
- * filter, the surviving batch is gated on the local user's
- * `workspace.write` capability for its workspace — symmetric with the
- * extension SW receiver. Synthetic LocalAdmin always allows today; the
- * gate becomes load-bearing once per-WRA gating lands post-promotion.
+ * **Receiver-side gate (Phase U2.3).** After the org filter, the
+ * surviving batch is gated for its workspace as {@link isReceiveAllowed}
+ * says: a peer's write on a hub, the own person's read on a client.
  *
  * The highest inbound HLC folds into the scope's sequencer at the
  * oracle's commit point (`onBatchApplied`, Phase C C12), for the
