@@ -28,6 +28,17 @@ export {
   type WorkspaceAct,
 } from './acts/names';
 export {
+  type ActAsked,
+  actsOfBatch,
+  actsOfWrite,
+  type BatchJudgement,
+  kindsWithAWriteRow,
+  type PriorOfWrite,
+  type SetMemberNamed,
+  type WriteJudgement,
+  type WriteToJudge,
+} from './acts/of-write';
+export {
   type AuditEntryInput,
   type AuditSink,
   emitAuditEntry,
