@@ -793,8 +793,6 @@ export interface SyncBroadcastEvent {
    */
   graphqlRequestPostState?: SyncGraphqlRequestPostState;
   /**
-   * Populated for WebSocket response-example envelopes whose batch left  mqttRequestPostState?: SyncMqttRequestPostState;
-  /**
    * Populated for WebSocket response-example envelopes whose batch left
    * a materialized example in place. Tombstoned examples and
    * rolled-back batches leave it `undefined`.
