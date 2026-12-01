@@ -29,6 +29,7 @@ import {
   type MutationEnvelope,
   type MutatorContext,
   RULE_ENTITY_TYPE,
+  setPerson,
 } from '@openheaders/core/sync';
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
 import type { Rule } from '@openheaders/core/types';
@@ -55,6 +56,7 @@ import {
   getOracleForCurrentWorkspace,
   getOrCreateWorkspaceService,
   releaseWorkspaceService,
+  snapshotPeoplePostStates,
 } from '@openheaders/oracle/sync/service';
 import {
   bootstrap as bootstrapWorkspaces,
@@ -326,6 +328,39 @@ describe('applyInboundMutationBatch', () => {
     await applyInboundMutationEnvelope(pointerEnvelope);
     expect(hasRecentlyApplied(pointerEnvelope.mutationId)).toBe(false);
     expect(__seenMutationStreamCountForTests()).toBe(0);
+  });
+
+  describe('a record the server writes by itself (the people record)', () => {
+    const john = { id: '01900000-0000-7000-8000-0000000000e1', name: 'John Doe', kind: 'user' };
+    const aRow = (ms: number) => setPerson(ctx(ms), { person: john }).batch;
+
+    it("drops a peer's write of it at ingest — an editor's and the operator's alike", async () => {
+      await applyInboundMutationBatch(aRow(8_200), { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+      await applyInboundMutationBatch(aRow(8_300), {
+        snapshot: makePeerSnapshot(null, { localAdmin: true }),
+        userId: PEER_USER_ID,
+      });
+
+      expect(snapshotPeoplePostStates(wsId)).toEqual([]);
+      expect(__seenMutationStreamCountForTests()).toBe(0);
+    });
+
+    it('drops it alone from a batch that carries other writes, and applies those', async () => {
+      const r = makeRule(generateUid());
+      const rule = seedRule(r, ctx(8_400));
+      const mixed = { batchId: rule.batchId, mutations: [...rule.mutations, ...aRow(8_500).mutations] };
+
+      await applyInboundMutationBatch(mixed, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+
+      expect(getOracleForCurrentWorkspace()?.materializeOne(RULE_ENTITY_TYPE, r.uid)).toBeTruthy();
+      expect(snapshotPeoplePostStates(wsId)).toEqual([]);
+    });
+
+    it('takes it as sent on a client host, which is handed no actor', async () => {
+      await applyInboundMutationBatch(aRow(8_600));
+
+      expect(snapshotPeoplePostStates(wsId).map((entry) => entry.people.rows)).toEqual([[john]]);
+    });
   });
 
   it('applies as the PEER actor when one is threaded — an editor grant admits the batch', async () => {

@@ -73,7 +73,6 @@ import {
   type InboundMutationActor,
 } from '../sync/mutation-stream-bridge';
 import {
-  applySyncRequest,
   getAwarenessStoreForWorkspace,
   publishAwareness,
   snapshotAwarenessPresence,
@@ -113,6 +112,7 @@ import {
 } from '../sync/service';
 import { getOracleForWorkspace, nextSwMutatorContextForWorkspace } from '../sync/service/accessors';
 import { getSyncPersistenceProvider } from '../sync/sync-persistence-provider';
+import { applyPageWrite } from './page-write';
 import { judgeSyncGateRule, SYNC_GATE_RULES } from './sync-gate-rules';
 
 export type SyncRpcResult = { kind: 'sync'; response: unknown } | { kind: 'async'; promise: Promise<unknown> };
@@ -513,7 +513,7 @@ function routeSyncRpc(message: Record<string, unknown>): SyncRpcResult | null {
 
   if (type === 'oh.sync.apply') {
     const request = restampApplyOrgIds(message as unknown as SyncApplyRequest);
-    const promise = applySyncRequest(request).catch((err: Error): SyncApplyResponse => {
+    const promise = applyPageWrite(request).catch((err: Error): SyncApplyResponse => {
       logger.info('SyncRpc', `oh.sync.apply rejected: ${err.message}`);
       // Transport-level error surfaces through the same SyncApplyResponse
       // shape — callers don't need a parallel error branch.
@@ -668,7 +668,7 @@ function routeSyncRpc(message: Record<string, unknown>): SyncRpcResult | null {
  *   2. resolves the workspace's oracle + a fresh `MutatorContext`,
  *   3. asks {@link generateInverseMutation} for an apply-ready batch
  *      or a structured refusal,
- *   4. routes the batch through {@link applySyncRequest} so it gets
+ *   4. routes the batch through {@link applyPageWrite} so it gets
  *      HLC-stamped + broadcast + persisted like any local mutation.
  *
  * The local emit is not in the wire-side seen set, so the revert itself
@@ -697,7 +697,7 @@ async function dispatchRevertActivity(
   if (!generated.ok) return { ok: false, reason: generated.reason };
 
   try {
-    const response = await applySyncRequest({ type: 'oh.sync.apply', batch: generated.batch });
+    const response = await applyPageWrite({ type: 'oh.sync.apply', batch: generated.batch });
     if (!response.ok) {
       const detail = response.failure?.detail ?? response.failure?.status ?? 'apply-failed';
       logger.info('SyncRpc', `oh.sync.revertActivity apply rejected: ${detail}`);

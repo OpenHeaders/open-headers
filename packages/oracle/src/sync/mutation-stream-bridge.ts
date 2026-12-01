@@ -58,6 +58,7 @@ import {
   hasCapability,
   type IdentitySnapshot,
   isOperator,
+  isServerAloneKind,
 } from '@openheaders/core/identity';
 import { resolveWorkspaceVisibility } from '@openheaders/core/schemas';
 import {
@@ -373,11 +374,21 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
   // Host-local UI state (layout) never rides the wire — mirror of the
   // outbound gate's floor, so a peer that predates the rule (or a
   // hostile one) can't overwrite this host's layout.
-  const accepted = orgAccepted.filter((env) => !isHostLocalMutation(env));
-  if (accepted.length < orgAccepted.length) {
+  const wireAccepted = orgAccepted.filter((env) => !isHostLocalMutation(env));
+  if (wireAccepted.length < orgAccepted.length) {
     logger.info(
       'MutationStreamBridge',
-      `inbound batch ${input.batchId}: dropped ${orgAccepted.length - accepted.length} host-local envelope(s)`,
+      `inbound batch ${input.batchId}: dropped ${orgAccepted.length - wireAccepted.length} host-local envelope(s)`,
+    );
+  }
+  // A record the server writes by itself is no peer's to write, the
+  // operator's included. A client host is handed no actor and takes
+  // the record from its back end as sent.
+  const accepted = actor ? wireAccepted.filter((env) => !isServerAloneKind(env.body.type)) : wireAccepted;
+  if (accepted.length < wireAccepted.length) {
+    logger.info(
+      'MutationStreamBridge',
+      `inbound batch ${input.batchId}: dropped ${wireAccepted.length - accepted.length} envelope(s) of a record the server writes by itself`,
     );
   }
   if (accepted.length === 0) return;
