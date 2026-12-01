@@ -17,15 +17,17 @@
  *     WRA grants, `localAdmin` absent, the daemon's own Org as the sole
  *     org. Unknown or deactivated users resolve to `null`, which the
  *     resolver denies as `no-current-user` — fail-closed.
+ *
+ * The function is the pure builder over one read of its declared
+ * inputs (`peer-snapshot/`): it reads nothing the table of sources
+ * does not list.
  */
 
 import { hostStorage } from '../storage/host-storage';
 import { OH } from '../storage/keys';
-import type { WorkspaceRoleAssignment } from '../types';
-import { daemonUserPrincipalKind } from './daemon-users';
-import { getIdentitySnapshot } from './registry';
+import { buildPeerSnapshot } from './peer-snapshot/build';
+import { readPeerSnapshotInputs } from './peer-snapshot/sources';
 import type { IdentitySnapshot } from './resolver';
-import { resolveInternalWorkspaceIds } from './visibility-provider';
 
 /**
  * Build the capability snapshot for the user a peer acts as. `null` when
@@ -33,33 +35,7 @@ import { resolveInternalWorkspaceIds } from './visibility-provider';
  * every gated action then denies with `no-current-user`.
  */
 export async function resolveDaemonPeerIdentitySnapshot(userId: string): Promise<IdentitySnapshot | null> {
-  const identity = await hostStorage.get(OH.syntheticIdentity);
-  if (!identity) return null;
-  if (identity.user.id === userId) {
-    return getIdentitySnapshot();
-  }
-  const users = (await hostStorage.get(OH.daemonUsers)) ?? [];
-  const record = users.find((r) => r.user.id === userId);
-  if (!record || record.deactivatedAt !== null) return null;
-
-  const persisted = (await hostStorage.get(OH.workspaceRoleAssignments)) ?? [];
-  const wraByWorkspaceId = new Map<string, WorkspaceRoleAssignment>();
-  for (const wra of persisted) {
-    if (wra.principalId !== record.principal.id) continue;
-    wraByWorkspaceId.set(wra.workspaceId, wra);
-  }
-  return {
-    user: record.user,
-    principal: record.principal,
-    membership: record.membership,
-    wraByWorkspaceId,
-    orgs: new Map([[identity.org.id, identity.org]]),
-    // F5: the resolved kind + the live internal-visibility set — what
-    // lets the resolver's internal read arm judge "member AND human"
-    // without the seams threading workspace records themselves.
-    principalKind: daemonUserPrincipalKind(record),
-    internalReadWorkspaceIds: resolveInternalWorkspaceIds(),
-  };
+  return buildPeerSnapshot(await readPeerSnapshotInputs(), userId);
 }
 
 /**

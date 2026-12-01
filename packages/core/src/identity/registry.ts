@@ -17,6 +17,25 @@ import { type OrgLogoRejectReason, validateOrgLogoDataUri } from '../utils/org-l
 import type { IdentitySnapshot } from './resolver';
 
 let current: IdentitySnapshot | null = null;
+const listeners = new Set<() => void>();
+
+/** Replace the mirror and tell whoever listens — every write of `current` ends here. */
+function replaceCurrent(next: IdentitySnapshot | null): void {
+  current = next;
+  for (const fn of [...listeners]) fn();
+}
+
+/**
+ * Subscribe to the mirror being replaced — by an install, a refresh or
+ * a clear. Fires on every replacement, whether or not the snapshot
+ * reads differently. Returned function unregisters.
+ */
+export function subscribeIdentitySnapshot(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
 
 /**
  * Org-id → `OH.backends` record id for every joined Org the snapshot
@@ -94,7 +113,7 @@ export function installIdentitySnapshot(input: InstallIdentitySnapshotInput): Id
     orgs.set(org.id, org);
   }
   orgs.set(input.record.org.id, input.record.org);
-  current = {
+  const installed: IdentitySnapshot = {
     user: input.record.user,
     principal: input.record.principal,
     membership: input.record.membership,
@@ -102,7 +121,8 @@ export function installIdentitySnapshot(input: InstallIdentitySnapshotInput): Id
     wraByWorkspaceId,
     orgs,
   };
-  return current;
+  replaceCurrent(installed);
+  return installed;
 }
 
 /** Read the current in-memory snapshot. Returns `null` before first install. */
@@ -112,9 +132,9 @@ export function getIdentitySnapshot(): IdentitySnapshot | null {
 
 /** Drop the in-memory snapshot. Test-only. */
 export function clearIdentitySnapshot(): void {
-  current = null;
   orgBackendBindings = new Map();
   pinnedBackendIds = new Set();
+  replaceCurrent(null);
 }
 
 /**
@@ -141,8 +161,8 @@ export function refreshIdentitySnapshotFromHostStorage(): Promise<IdentitySnapsh
   return refreshLock(async () => {
     const record = await hostStorage.get(OH.syntheticIdentity);
     if (!record) {
-      current = null;
       orgBackendBindings = new Map();
+      replaceCurrent(null);
       return null;
     }
     const wras = (await hostStorage.get(OH.workspaceRoleAssignments)) ?? [];

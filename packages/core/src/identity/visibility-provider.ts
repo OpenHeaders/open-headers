@@ -14,6 +14,11 @@
  * No cache: the provider is consulted once per snapshot build, which is
  * already per-frame (the peer-read-filter freshness contract), and the
  * host's read is an in-memory store walk.
+ *
+ * The provider answers a read; it cannot say when its answer moved. The
+ * host that owns the records says so through
+ * {@link notifyWorkspaceVisibilityChanged}, for whoever must act on a
+ * change instead of asking again.
  */
 
 import { resolveWorkspaceVisibility } from '../schemas/workspace';
@@ -21,10 +26,25 @@ import { resolveWorkspaceVisibility } from '../schemas/workspace';
 export type WorkspaceVisibilityProvider = () => ReadonlyMap<string, string | undefined>;
 
 let provider: WorkspaceVisibilityProvider | null = null;
+const listeners = new Set<() => void>();
 
 /** Install (or clear) the host's workspace-visibility provider. */
 export function setWorkspaceVisibilityProvider(fn: WorkspaceVisibilityProvider | null): void {
   provider = fn;
+  notifyWorkspaceVisibilityChanged();
+}
+
+/** The host's word that its workspace records changed — the provider may answer differently now. */
+export function notifyWorkspaceVisibilityChanged(): void {
+  for (const fn of [...listeners]) fn();
+}
+
+/** Subscribe to the host's word that visibility may have changed. Returned function unregisters. */
+export function subscribeWorkspaceVisibility(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
 }
 
 /**

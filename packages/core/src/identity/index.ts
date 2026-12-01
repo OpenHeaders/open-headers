@@ -195,6 +195,9 @@ export {
   providingBackendKind,
 } from './org-catalogue';
 export { isLastWorkspaceInOrg, resolveOrgActiveWorkspace } from './org-workspace';
+export { buildPeerSnapshot, indexPeerSnapshotInputs } from './peer-snapshot/build';
+export type { PeerSnapshotInputName, PeerSnapshotInputs } from './peer-snapshot/inputs';
+export { listenToPeerSnapshotInputs, readPeerSnapshotInputs } from './peer-snapshot/sources';
 export {
   type ProbeConnectionResult,
   type ProbeFailure,
@@ -250,6 +253,7 @@ export {
   wsUrlToHttpOrigin,
 } from './server-sign-in-client';
 export {
+  notifyWorkspaceVisibilityChanged,
   resolveInternalWorkspaceIds,
   setWorkspaceVisibilityProvider,
   type WorkspaceVisibilityProvider,
