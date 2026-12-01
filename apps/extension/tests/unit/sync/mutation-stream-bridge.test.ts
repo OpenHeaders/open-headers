@@ -699,8 +699,10 @@ describe('applyInboundMutationBatch', () => {
           await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
           const gate = audits.find((a) => a.capability === 'daemon.workspace-visibility');
           expect(gate?.decision).toEqual({ allow: false, reason: 'insufficient-workspace-role' });
+          expect(gate?.act).toBe('workspace:visibility');
           expect(gate?.workspaceId).toBe(wsId);
           expect(gate?.actorUserId).toBe(PEER_USER_ID);
+          expect(audits.find((a) => a.capability === 'workspace.write')?.act).toBeUndefined();
           expect(hasRecentlyApplied(batch.mutations[0]!.mutationId)).toBe(false);
           expect(flipped).toEqual([]);
         } finally {

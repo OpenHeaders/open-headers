@@ -208,6 +208,7 @@ function gateDispatch(message: Record<string, unknown>, subject: GateSubject): v
   emitAuditEntry({
     actorUserId: subject.actorUserId,
     capability: rule.capability,
+    ...(rule.act ? { act: rule.act } : {}),
     ...(workspaceId ? { workspaceId } : {}),
     decision,
   });
@@ -365,6 +366,7 @@ async function dispatchSyncRpcAsPeer(message: Record<string, unknown>, peer: Syn
     emitAuditEntry({
       actorUserId: peer.userId,
       capability: 'workspace.read',
+      act: 'workspace:read',
       workspaceId: msg.workspaceId,
       decision,
     });

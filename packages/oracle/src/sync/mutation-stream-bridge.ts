@@ -258,6 +258,7 @@ function gateGlobalScopeBatch(batch: MutationBatch, actor: InboundMutationActor)
         emitAuditEntry({
           actorUserId: actor.userId,
           capability: 'daemon.workspace-visibility',
+          act: 'workspace:visibility',
           workspaceId: subject,
           decision: flip,
         });

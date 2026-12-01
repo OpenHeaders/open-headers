@@ -325,6 +325,7 @@ describe('RBAC at the gate — two users over real sockets', () => {
     expect(frame.stateVectorAfter).toEqual({});
     const gate = audits.find((a) => a.capability === 'workspace.read' && a.actorUserId === stranger.user.id);
     expect(gate?.decision).toEqual({ allow: false, reason: 'no-workspace-role-assignment' });
+    expect(gate?.act).toBe('workspace:read');
   });
 
   it('broadcastFrame + makeWorkspaceReadFilter deliver a workspace frame to the granted peer only', async () => {
@@ -540,6 +541,7 @@ describe('per-row __global__ filtering + same-user presence — two users over r
         if (JSON.parse(raw.toString()).type === `${SYNC_AWARENESS_PRESENCE_TYPE}:response`) resolve();
       });
     });
+    const rowsBeforePresence = audits.length;
     aliceDevice1.client.send(
       JSON.stringify({
         type: SYNC_AWARENESS_PRESENCE_TYPE,
@@ -548,6 +550,9 @@ describe('per-row __global__ filtering + same-user presence — two users over r
       }),
     );
     await ingested;
+    expect(audits.slice(rowsBeforePresence).map((a) => [a.actorUserId, a.capability, a.act])).toEqual([
+      [alice.user.id, 'workspace.read', 'workspace:read'],
+    ]);
 
     // Stamp-at-ingest: the hub's store row carries the credential's
     // user + device, regardless of what the frame claimed.
@@ -1620,6 +1625,7 @@ describe('workspace members plane — owners manage grants without daemon.admin'
     const grantDeny = audits.find((a) => a.capability === 'daemon.workspace-grant' && !a.decision.allow);
     expect(grantDeny?.actorUserId).toBe(bob.user.id);
     expect(grantDeny?.decision.reason).toBe('insufficient-workspace-role');
+    expect(grantDeny?.act).toBe('member:manage');
     expect(audits.find((a) => a.capability === 'daemon.workspace-revoke' && !a.decision.allow)).toBeDefined();
 
     // An IdP-managed row refuses mutation even from a real owner.

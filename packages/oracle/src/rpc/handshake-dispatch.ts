@@ -378,7 +378,7 @@ export async function handleStateVector(
     emitAuditEntry({
       actorUserId: peerConn.claims.userId,
       capability,
-      ...(isGlobalScope ? {} : { workspaceId: message.workspaceId }),
+      ...(isGlobalScope ? {} : { act: 'workspace:read' as const, workspaceId: message.workspaceId }),
       decision,
     });
     if (!decision.allow) {

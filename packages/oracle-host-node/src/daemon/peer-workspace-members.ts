@@ -173,6 +173,7 @@ export function createPeerWorkspaceMembersRpc(deps: PeerWorkspaceMembersDeps): W
       emitAuditEntry({
         actorUserId: peer.userId,
         capability: type === GRANT_WORKSPACE_MEMBER_CHANNEL ? 'daemon.workspace-grant' : 'daemon.workspace-revoke',
+        act: 'member:manage',
         workspaceId,
         decision: gate,
       });

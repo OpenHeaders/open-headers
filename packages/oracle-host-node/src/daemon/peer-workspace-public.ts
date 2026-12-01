@@ -86,6 +86,7 @@ export function createPeerWorkspacePublicRpc(deps: PeerWorkspacePublicDeps): WsP
           actorUserId: peer.userId,
           capability:
             type === PUBLISH_WORKSPACE_PUBLIC_SHARE_CHANNEL ? 'daemon.workspace-publish' : 'daemon.workspace-unpublish',
+          act: 'workspace:share',
           workspaceId,
           decision: gate,
         });

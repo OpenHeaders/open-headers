@@ -154,6 +154,7 @@ describe('peer public-share plane', () => {
     expect(stamps).toHaveLength(2);
     for (const stamp of stamps) {
       expect(stamp.decision.allow).toBe(false);
+      expect(stamp.act).toBe('workspace:share');
       expect(stamp.workspaceId).toBe(WS_PUB);
     }
   });

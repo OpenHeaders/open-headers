@@ -102,6 +102,7 @@ describe('sync-rpc permission gate', () => {
     expect(audits[0]?.decision.allow).toBe(false);
     expect(audits[0]?.decision.reason).toBe('no-current-user');
     expect(audits[0]?.capability).toBe('workspace.write');
+    expect(audits[0]?.act).toBeUndefined();
     expect(audits[0]?.workspaceId).toBe(WS);
   });
 
@@ -146,6 +147,7 @@ describe('sync-rpc permission gate', () => {
     expect(() => dispatchSyncRpc({ type: 'oh.sync.snapshotRules', workspaceId: WS })).toThrow(PermissionDeniedError);
     expect(audits).toHaveLength(1);
     expect(audits[0]?.capability).toBe('workspace.read');
+    expect(audits[0]?.act).toBe('workspace:read');
     expect(audits[0]?.decision.allow).toBe(false);
   });
 
@@ -163,6 +165,7 @@ describe('sync-rpc permission gate', () => {
     expect(threw).not.toBeInstanceOf(PermissionDeniedError);
     expect(audits).toHaveLength(1);
     expect(audits[0]?.capability).toBe('workspace.list');
+    expect(audits[0]?.act).toBeUndefined();
     expect(audits[0]?.decision.allow).toBe(true);
   });
 
