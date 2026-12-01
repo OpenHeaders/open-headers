@@ -67,6 +67,15 @@ export interface DelegatingGrpcTransport extends GrpcTransport {
   executedOn(): DelegatedGrpcExecutedOn | null;
 }
 
+/** The sentence of a failure that carries no place's stamp — a wire
+ *  that relays a dead connection or the place's refusal as an answer
+ *  instead of a throw (the extension's worker). Null = no such answer. */
+function relayedFailure(answer: unknown): string | null {
+  if (!answer || typeof answer !== 'object') return null;
+  const { success, error } = answer as { success?: unknown; error?: unknown };
+  return success === false && typeof error === 'string' ? error : null;
+}
+
 /** The place's classified end onto the seam's error. */
 function endError(error: DelegatedSocketEndError): GrpcTransportError {
   return new GrpcTransportError(error.message, error.canonicalStatus, error.hint, error.advice);
@@ -90,7 +99,9 @@ export function createDelegatingGrpcTransport(options: DelegatingGrpcTransportOp
           workspaceId: options.workspaceId,
           request: encodeDelegatedGrpcRequest(request),
         });
-        if (!isDelegatedGrpcInvokeResult(answer)) throw new GrpcTransportError('The place gave no answer to the call.');
+        if (!isDelegatedGrpcInvokeResult(answer)) {
+          throw new GrpcTransportError(relayedFailure(answer) ?? 'The place gave no answer to the call.');
+        }
         lastExecutedOn = answer.executedOn;
         if (!answer.success) {
           throw new GrpcTransportError(answer.error, answer.canonicalStatus, answer.hint, answer.advice);
