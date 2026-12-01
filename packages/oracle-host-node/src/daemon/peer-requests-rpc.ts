@@ -45,7 +45,7 @@ import { handleExecuteGraphqlRequestRpc } from './execute-graphql-request-rpc';
 import { type ExecuteGrpcRequestRpcResult, handleExecuteGrpcRequestRpc } from './execute-grpc-request-rpc';
 import { type ExecuteRequestRpcResult, handleExecuteRequestRpc } from './execute-request-rpc';
 import { daemonExecutedOn } from './executed-on';
-import { assertPeerAct, type PeerActGate } from './peer-act-gate';
+import { assertPeerAct, type PeerActGate, RUNS_A_REQUEST } from './peer-act-gate';
 import { defaultPeerExecuteOptIn, type PeerExecuteOptIn } from './peer-execute-opt-in';
 import { peerGrpcStreamFrameSink, peerStreamFrameSink } from './peer-stream-sinks';
 import { getHostScriptCapability } from './script-capability';
@@ -55,7 +55,6 @@ import { getHostScriptCapability } from './script-capability';
  *  guidance); re-exported here for this plane's callers and tests. */
 export { LOCAL_PEER_EXECUTE_DISABLED_MESSAGE, REMOTE_PEER_EXECUTE_DISABLED_MESSAGE };
 
-const RUNS_A_REQUEST: PeerActGate = { act: 'request:run', capability: 'workspace.write' };
 const CLEARS_COOKIES: PeerActGate = { act: 'cookie:clear', capability: 'workspace.write' };
 
 const GATE_BY_CHANNEL: Record<string, PeerActGate> = {

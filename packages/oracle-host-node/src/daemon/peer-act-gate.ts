@@ -23,6 +23,9 @@ export interface PeerActGate {
   readonly capability: Capability;
 }
 
+/** A send, a call or a socket this host opens on a peer's behalf — both request families ask it. */
+export const RUNS_A_REQUEST: PeerActGate = { act: 'request:run', capability: 'workspace.write' };
+
 /** Judge the peer's user on `workspaceId`, audited; a refusal throws. */
 export async function assertPeerAct(peer: WsPeerRpcContext, gate: PeerActGate, workspaceId: string): Promise<void> {
   const snapshot = await resolveDaemonPeerIdentitySnapshot(peer.userId);

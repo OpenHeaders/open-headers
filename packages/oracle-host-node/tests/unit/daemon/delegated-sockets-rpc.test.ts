@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   decision: { allow: true } as { allow: boolean; reason?: string },
   resolveSnapshot: vi.fn(async (_userId: string) => ({ kind: 'fake-snapshot' })),
   hasCapability: vi.fn((_snapshot: unknown, _capability: string, _ctx?: unknown) => h.decision),
+  hasAct: vi.fn((_snapshot: unknown, _act: string, _ctx?: unknown) => h.decision),
   audits: [] as Record<string, unknown>[],
 }));
 
@@ -24,6 +25,7 @@ vi.mock('@openheaders/core/identity', () => ({
   getIdentitySnapshot: () => h.identity,
   resolveDaemonPeerIdentitySnapshot: (userId: string) => h.resolveSnapshot(userId),
   hasCapability: (snapshot: unknown, capability: string, ctx?: unknown) => h.hasCapability(snapshot, capability, ctx),
+  hasAct: (snapshot: unknown, act: string, ctx?: unknown) => h.hasAct(snapshot, act, ctx),
   emitAuditEntry: (entry: Record<string, unknown>) => {
     h.audits.push(entry);
   },
