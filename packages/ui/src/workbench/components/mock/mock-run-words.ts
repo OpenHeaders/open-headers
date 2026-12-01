@@ -8,7 +8,7 @@
 import type { MockReadRefusalWire, RunningMockWire } from '@openheaders/core/bridge';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { formatBytes } from '../request-editor/response/response-format';
-import type { MockRunFailure } from './use-mock-run';
+import type { MockRunAct, MockRunFailure } from './use-mock-run';
 
 /** The first address that answers, as a caller writes it — an IPv6 literal in its brackets. */
 export function runningMockAddress(running: Pick<RunningMockWire, 'addresses' | 'port'>): string | null {
@@ -50,13 +50,22 @@ export function mockRunFailureSentence(failure: MockRunFailure, t: Translate): s
     case 'place-refused':
       return t('workbench.editors.mock.run.refused', { error: failure.error });
     case 'failed':
-      return t(
-        failure.act === 'start'
-          ? 'workbench.editors.mock.run.startFailed'
-          : failure.act === 'stop'
-            ? 'workbench.editors.mock.run.stopFailed'
-            : 'workbench.editors.mock.run.updateFailed',
-      );
+      return actFailedSentence(failure.act, t);
+  }
+}
+
+function actFailedSentence(act: MockRunAct, t: Translate): string {
+  switch (act) {
+    case 'start':
+      return t('workbench.editors.mock.run.startFailed');
+    case 'stop':
+      return t('workbench.editors.mock.run.stopFailed');
+    case 'update':
+      return t('workbench.editors.mock.run.updateFailed');
+    case 'refresh':
+      return t('workbench.editors.mock.run.refreshFailed');
+    case 'clear':
+      return t('workbench.editors.mock.run.clearFailed');
   }
 }
 

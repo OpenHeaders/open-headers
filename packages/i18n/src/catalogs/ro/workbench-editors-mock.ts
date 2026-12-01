@@ -93,6 +93,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.startFailed': 'Mockul nu a putut fi pornit.',
   'workbench.editors.mock.run.stopFailed': 'Mockul nu a putut fi oprit.',
   'workbench.editors.mock.run.updateFailed': 'Mockul care rulează nu a putut fi actualizat.',
+  'workbench.editors.mock.run.refreshFailed': 'Valorile nu au putut fi reîmprospătate.',
+  'workbench.editors.mock.run.clearFailed': 'Starea nu a putut fi resetată.',
+  'workbench.editors.mock.run.older': 'Rulează o versiune mai veche: mockul salvat s-a schimbat.',
+  'workbench.editors.mock.run.update': 'Actualizează',
+  'workbench.editors.mock.run.valuesChanged':
+    'Valorile s-au schimbat: mockul care rulează răspunde cu cele anterioare.',
+  'workbench.editors.mock.run.refresh': 'Reîmprospătează',
   'workbench.editors.mock.log.title': 'Jurnal',
   'workbench.editors.mock.log.colTime': 'Ora',
   'workbench.editors.mock.log.colAnswer': 'Răspuns',
@@ -113,4 +120,15 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.noBody': 'Niciun corp.',
   'workbench.editors.mock.log.callGone': 'Jurnalul nu mai păstrează acest apel.',
   'workbench.editors.mock.log.bodiesGone': 'Corpurile acestui apel nu mai sunt păstrate.',
+  'workbench.editors.mock.state.title': 'Stare',
+  'workbench.editors.mock.state.stopped': 'Un mock își păstrează starea doar cât timp rulează.',
+  'workbench.editors.mock.state.noLists': 'Acest mock nu are nicio rută de listă.',
+  'workbench.editors.mock.state.rows': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} rând',
+      few: '{count} rânduri',
+      other: '{count} de rânduri',
+    }),
+  'workbench.editors.mock.state.clear': 'Resetează',
+  'workbench.editors.mock.state.clearHint': '„Resetează” readuce fiecare listă la rândurile ei inițiale.',
 } as const satisfies Catalog;

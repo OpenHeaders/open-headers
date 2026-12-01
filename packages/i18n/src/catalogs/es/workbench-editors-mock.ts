@@ -94,6 +94,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.startFailed': 'No se pudo iniciar el mock.',
   'workbench.editors.mock.run.stopFailed': 'No se pudo detener el mock.',
   'workbench.editors.mock.run.updateFailed': 'No se pudo actualizar el mock en ejecución.',
+  'workbench.editors.mock.run.refreshFailed': 'No se pudieron refrescar los valores.',
+  'workbench.editors.mock.run.clearFailed': 'No se pudo restablecer el estado.',
+  'workbench.editors.mock.run.older': 'Se ejecuta una versión anterior: el mock guardado ha cambiado.',
+  'workbench.editors.mock.run.update': 'Actualizar',
+  'workbench.editors.mock.run.valuesChanged':
+    'Los valores han cambiado: el mock en ejecución responde con los anteriores.',
+  'workbench.editors.mock.run.refresh': 'Refrescar',
   'workbench.editors.mock.log.title': 'Registro',
   'workbench.editors.mock.log.colTime': 'Hora',
   'workbench.editors.mock.log.colAnswer': 'Respuesta',
@@ -114,4 +121,11 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.noBody': 'Sin cuerpo.',
   'workbench.editors.mock.log.callGone': 'El registro ya no guarda esta llamada.',
   'workbench.editors.mock.log.bodiesGone': 'Los cuerpos de esta llamada ya no se guardan.',
+  'workbench.editors.mock.state.title': 'Estado',
+  'workbench.editors.mock.state.stopped': 'Un mock solo conserva su estado mientras se ejecuta.',
+  'workbench.editors.mock.state.noLists': 'Este mock no tiene ninguna ruta de lista.',
+  'workbench.editors.mock.state.rows': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} fila', many: '{count} filas', other: '{count} filas' }),
+  'workbench.editors.mock.state.clear': 'Restablecer',
+  'workbench.editors.mock.state.clearHint': '«Restablecer» devuelve cada lista a sus filas iniciales.',
 } as const satisfies Catalog;

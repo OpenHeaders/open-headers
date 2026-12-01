@@ -92,6 +92,12 @@ describe('a refusal in words', () => {
     expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'update' }, t)).toBe(
       'The running mock could not be updated.',
     );
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'refresh' }, t)).toBe(
+      'The values could not be refreshed.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'clear' }, t)).toBe(
+      'The state could not be cleared.',
+    );
     expect(mockReadRefusalSentence({ reason: 'place-unreachable' }, t)).toBe(
       'The desktop app did not answer; a mock started there may still be running.',
     );

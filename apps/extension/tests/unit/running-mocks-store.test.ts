@@ -12,6 +12,7 @@ import {
   __resetRunningMocksStoreForTests,
   getRunningMock,
   getRunningMocks,
+  getRunningMocksReads,
   installRunningMocksStore,
   refreshRunningMocks,
   subscribeRunningMocks,
@@ -111,6 +112,20 @@ describe('the store of what runs', () => {
 
     stopStore();
     expect(listChanged).toBeNull();
+  });
+
+  it('counts the reads that answered, whatever they brought; an unwatched workspace counts none', async () => {
+    answers = [Promise.resolve({ mocks: [NOTES] })];
+    watchRunningMocks('ws-1', null);
+    await settled();
+    expect(getRunningMocksReads('ws-1')).toBe(1);
+
+    // The same list again is a read all the same: an Update changes nothing a list shows.
+    answers = [Promise.resolve({ mocks: [NOTES] })];
+    refreshRunningMocks('ws-1');
+    await settled();
+    expect(getRunningMocksReads('ws-1')).toBe(2);
+    expect(getRunningMocksReads('ws-2')).toBe(0);
   });
 
   it('a place that could not be asked leaves the list empty with the fact beside it', async () => {

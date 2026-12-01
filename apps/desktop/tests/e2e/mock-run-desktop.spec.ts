@@ -11,9 +11,16 @@
  *       call with the newest first, a call no route took marked apart;
  *       a call opens beside the list with both halves and their bodies,
  *       and "Open the route" lands on the Routes tab.
- *   D4  Stop: the address leaves the header, the marks go quiet, nothing
- *       listens on the port, and the Log keeps its rows under a line
- *       that says the mock is stopped.
+ *   D4  the State tab: a list route saved while the mock runs is handed
+ *       over with no press; its rows follow the calls that write it, as
+ *       JSON; Clear puts the list back to its seed rows.
+ *   D5  a save from outside the tab — the row renamed in the sidebar —
+ *       hands nothing over: the banner says the mock runs an older
+ *       version, and Update hands it over, its state kept.
+ *   D6  Stop: the address leaves the header, the marks go quiet, nothing
+ *       listens on the port, the State tab says a mock keeps state only
+ *       while it runs, and the Log keeps its rows under a line that says
+ *       the mock is stopped.
  *
  * Nothing is seeded: the mock is made by the sidebar's own `+`. Requires
  * `pnpm turbo build --filter=@openheaders/desktop`.
@@ -158,7 +165,73 @@ test('D3 — the Log tab counts the calls, lists them newest first, and opens on
   await expect(editor().getByTestId('mock-routes')).toBeVisible();
 });
 
-test('D4 — Stop: the address leaves, the marks go quiet, nothing listens, the Log keeps its rows', async () => {
+const menuItem = (name: string): Locator =>
+  page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item', { hasText: name }).first();
+
+function postNote(title: string): Promise<Response> {
+  return fetch(`${ADDRESS}/notes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title }),
+  });
+}
+
+test('D4 — the State tab: a list saved while the mock runs is handed over, its rows follow the calls, Clear puts it back', async () => {
+  // D3 left the Routes tab shown.
+  await editor().getByTestId('mock-routes-add').click();
+  await menuItem('Add a list route').click();
+  await editor().getByTestId('mock-route-path').fill('/notes');
+  await editor().locator('button').filter({ hasText: 'Save' }).click();
+  await expect(editor().locator('button').filter({ hasText: 'Saved' })).toBeVisible();
+
+  // The save handed the running mock the list: the State tab shows it with no press of Update.
+  await editor().getByTestId('mock-tab-state').click();
+  const state = editor().getByTestId('mock-state');
+  await expect(state.getByTestId('mock-state-rows')).toHaveText('0 rows');
+  await expect(editor().getByTestId('mock-older-version')).toHaveCount(0);
+  await expect(editor().getByTestId('mock-tab-state').getByTestId('oh-section-count')).toHaveCount(0);
+
+  const posted = await postNote('Buy milk');
+  expect(posted.status).toBe(201);
+  expect(await posted.json()).toEqual({ id: 1, title: 'Buy milk' });
+  await expect(state.getByTestId('mock-state-rows')).toHaveText('1 row');
+  await expect(state.getByTestId('mock-state-message-viewer')).toContainText('Buy milk');
+
+  expect((await postNote('Call John Doe')).status).toBe(201);
+  await expect(state.getByTestId('mock-state-rows')).toHaveText('2 rows');
+  await expect(state.getByTestId('mock-state-message-viewer')).toContainText('Call John Doe');
+
+  await state.getByTestId('mock-state-clear').click();
+  await expect(state.getByTestId('mock-state-rows')).toHaveText('0 rows');
+  await expect(editor().getByTestId('mock-run-refusal')).toHaveCount(0);
+  expect(await (await fetch(`${ADDRESS}/notes`)).json()).toEqual([]);
+});
+
+test('D5 — a save from outside the tab: the banner says an older version runs, and Update hands it over', async () => {
+  expect((await postNote('Buy milk')).status).toBe(201);
+  const state = editor().getByTestId('mock-state');
+  await expect(state.getByTestId('mock-state-rows')).toHaveText('1 row');
+
+  // The row renamed in the sidebar is a save of the mock that this tab did not make.
+  await row().hover();
+  await row().locator('.rules-sidebar-item-menu').click();
+  await menuItem('Rename').click();
+  const rename = page.locator('.rules-sidebar-rename-input');
+  await rename.fill('Notes');
+  await rename.press('Enter');
+
+  const banner = editor().getByTestId('mock-older-version');
+  await expect(banner).toContainText('Running an older version: the saved mock has changed.');
+  await expect(editor().getByTestId('mock-values-line')).toHaveCount(0);
+
+  await editor().getByTestId('mock-update').click();
+  await expect(banner).toHaveCount(0);
+  await expect(editor().getByTestId('mock-run-refusal')).toHaveCount(0);
+  // An Update keeps the store.
+  await expect(state.getByTestId('mock-state-rows')).toHaveText('1 row');
+});
+
+test('D6 — Stop: the address leaves, the marks go quiet, nothing listens, the state is gone, the Log keeps its rows', async () => {
   await editor().getByTestId('mock-stop').click();
 
   await expect(editor().getByTestId('mock-start')).toBeVisible();
@@ -168,9 +241,12 @@ test('D4 — Stop: the address leaves, the marks go quiet, nothing listens, the 
   await expect(tab().locator('[data-running="true"]')).toHaveCount(0);
   await expect(fetch(`${ADDRESS}/`)).rejects.toThrow();
 
+  await expect(editor().getByTestId('mock-state-empty')).toContainText('A mock keeps state only while it runs.');
+
   await editor().getByTestId('mock-tab-log').click();
   await expect(editor().getByTestId('mock-log-stopped')).toHaveText(
     'The mock is stopped. These are the calls of its last run.',
   );
-  await expect(editor().locator('[data-testid^="mock-log-row-"]')).toHaveCount(3);
+  // Three calls of D2 and D3, three of D4 (two POSTs, one GET), one of D5.
+  await expect(editor().locator('[data-testid^="mock-log-row-"]')).toHaveCount(7);
 });

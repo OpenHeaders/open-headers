@@ -20,13 +20,21 @@
  * another port this once", a save that hands the running mock what was
  * saved, and the lines for unsaved edits and a list that was not read —
  * and the Log tab's place in the tab: its count from the calls read when
- * the tab opens, and "Open the route" back onto the Routes tab.
+ * the tab opens, and "Open the route" back onto the Routes tab — and the
+ * State tab's: the lists read while it is shown, with no count, and Clear
+ * — and the running mock held against the saved one: the banner with
+ * Update over a mock that differs, the plain line with Refresh over
+ * values that differ, asked again when the saved mock changed, never
+ * while this tab's own save is on its way, and never of a mock that does
+ * not run.
  */
 
 import {
   getHostBridge,
   type HostBridge,
   type MockCallRowWire,
+  type MockCompareAnswer,
+  type MockListStateWire,
   type MockStartAnswer,
   type RunningMockWire,
   setHostBridge,
@@ -36,6 +44,7 @@ import type { Mock, MockRoute } from '@openheaders/core/types';
 import type { MergeConflictModalProps } from '@openheaders/ui/shared/merge-editor';
 import type { KeyValueRow } from '@openheaders/ui/workbench/components/request-editor/KeyValueTable';
 import { __resetMockCallsStoreForTests } from '@openheaders/ui/workbench/data/mock-calls-store';
+import { __resetMockStateStoreForTests } from '@openheaders/ui/workbench/data/mock-state-store';
 import { __resetRunningMocksStoreForTests } from '@openheaders/ui/workbench/data/running-mocks-store';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
@@ -784,12 +793,31 @@ describe('the header where this app runs mocks', () => {
     answerUid: 'answer01',
   };
 
+  const SAME: MockCompareAnswer = { success: true, mock: 'same', values: 'same' };
+  const OLDER: MockCompareAnswer = { success: true, mock: 'different', values: 'different' };
+  const OTHER_VALUES: MockCompareAnswer = { success: true, mock: 'same', values: 'different' };
+
   let listed: RunningMockWire[] = [];
   let listRefused = false;
   let startAnswer: MockStartAnswer = STARTED;
   let logged: MockCallRowWire[] = [];
+  /** What the place answers a compare; `{}` is a call that got no fact. */
+  let compareAnswer: MockCompareAnswer | Record<string, never> = {};
+  /** What a compare answers once the running mock was handed the saved one, or its values. */
+  let comparedAfterHandOver: MockCompareAnswer | null = null;
+  let lists: MockListStateWire[] | null = null;
   const call = vi.fn(async (type: string, _payload?: unknown): Promise<unknown> => {
     switch (type) {
+      case 'compareMock':
+        return compareAnswer;
+      case 'refreshMockValues':
+        if (comparedAfterHandOver !== null) compareAnswer = comparedAfterHandOver;
+        return { success: true };
+      case 'getMockState':
+        return { lists };
+      case 'clearMockState':
+        lists = [{ routeUid: 'list0001', rows: [{ id: '1', title: 'Buy milk' }] }];
+        return { success: true };
       case 'getMockCalls':
         return { startedAt: logged.length > 0 ? RUNNING.startedAt : null, calls: logged };
       case 'getMockCallDetail':
@@ -805,11 +833,13 @@ describe('the header where this app runs mocks', () => {
         listed = [];
         return { success: true };
       case 'updateMock':
+        if (comparedAfterHandOver !== null) compareAnswer = comparedAfterHandOver;
         return { success: true };
       default:
         return {};
     }
   });
+  const typesCalled = (): string[] => call.mock.calls.map(([called]) => called);
   const payloadsOf = (type: string): unknown[] =>
     call.mock.calls.filter(([called]) => called === type).map(([, payload]) => payload);
 
@@ -831,11 +861,15 @@ describe('the header where this app runs mocks', () => {
     unregisterCapability('mockRunner');
     __resetRunningMocksStoreForTests();
     __resetMockCallsStoreForTests();
+    __resetMockStateStoreForTests();
     if (bridgeBefore !== null) setHostBridge(bridgeBefore);
     listed = [];
     listRefused = false;
     startAnswer = STARTED;
     logged = [];
+    compareAnswer = {};
+    comparedAfterHandOver = null;
+    lists = null;
     call.mockClear();
   });
 
@@ -967,5 +1001,130 @@ describe('the header where this app runs mocks', () => {
     expect(screen.getByTestId('mock-routes')).toBeTruthy();
     expect(screen.queryByTestId('mock-log')).toBeNull();
     expect(screen.getByTestId('mock-route-route001').getAttribute('data-selected')).toBe('true');
+  });
+
+  it('the State tab reads the lists while it is shown, carries no count, and Clear puts them back', async () => {
+    listed = [RUNNING];
+    lists = [
+      {
+        routeUid: 'list0001',
+        rows: [
+          { id: '1', title: 'Buy milk' },
+          { id: '2', title: 'Call John Doe' },
+        ],
+      },
+    ];
+    renderTab();
+    await screen.findByTestId('mock-stop');
+    expect(payloadsOf('getMockState')).toEqual([]);
+
+    const label = screen.getByTestId('mock-tab-state');
+    fireEvent.click(label);
+    const section = await screen.findByTestId('mock-state-list-list0001');
+    expect(payloadsOf('getMockState')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
+    expect(within(label).queryByTestId('oh-section-count')).toBeNull();
+    expect(within(section).getByTestId('mock-state-rows').textContent).toBe('2 rows');
+    expect(JSON.parse(within(section).getByTestId('call-body').textContent ?? '')).toHaveLength(2);
+    expect(screen.queryByTestId('mock-routes')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('mock-state-clear'));
+    await waitFor(() => expect(screen.getByTestId('mock-state-rows').textContent).toBe('1 row'));
+    expect(payloadsOf('clearMockState')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
+  });
+
+  it('the State tab of a mock that does not run says it keeps state only while it runs', async () => {
+    renderTab();
+    fireEvent.click(screen.getByTestId('mock-tab-state'));
+    expect((await screen.findByTestId('mock-state-empty')).textContent).toContain(
+      'A mock keeps state only while it runs.',
+    );
+  });
+
+  it('a running mock that differs from the saved one is told by the banner, and Update hands it the saved mock', async () => {
+    listed = [RUNNING];
+    compareAnswer = OLDER;
+    comparedAfterHandOver = SAME;
+    renderTab();
+    const banner = await screen.findByTestId('mock-older-version');
+    expect(banner.textContent).toContain('Running an older version: the saved mock has changed.');
+    expect(screen.queryByTestId('mock-values-line')).toBeNull();
+    expect(payloadsOf('compareMock')[0]).toEqual({ workspaceId: 'ws-1', mockUid: 'mock0001' });
+
+    fireEvent.click(screen.getByTestId('mock-update'));
+    await waitFor(() => expect(screen.queryByTestId('mock-older-version')).toBeNull());
+    expect(payloadsOf('updateMock')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
+  });
+
+  it('values that differ are a plain line with Refresh, which hands the running mock the values of now', async () => {
+    listed = [RUNNING];
+    compareAnswer = OTHER_VALUES;
+    comparedAfterHandOver = SAME;
+    renderTab();
+    const line = await screen.findByTestId('mock-values-line');
+    expect(line.textContent).toContain('Values changed: the running mock answers with the earlier ones.');
+    expect(screen.queryByTestId('mock-older-version')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('mock-refresh-values'));
+    await waitFor(() => expect(screen.queryByTestId('mock-values-line')).toBeNull());
+    expect(payloadsOf('refreshMockValues')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
+  });
+
+  it('asks again when the saved mock changed — a save from another surface hands nothing over', async () => {
+    listed = [RUNNING];
+    compareAnswer = SAME;
+    const { rerender } = renderTab();
+    await waitFor(() => expect(payloadsOf('compareMock')).toHaveLength(1));
+    expect(screen.queryByTestId('mock-older-version')).toBeNull();
+    expect(screen.queryByTestId('mock-values-line')).toBeNull();
+
+    mocksState = [makeMock({ name: 'Notes of the team' })];
+    compareAnswer = OLDER;
+    rerender();
+    await screen.findByTestId('mock-older-version');
+    expect(payloadsOf('compareMock')).toHaveLength(2);
+    expect(payloadsOf('updateMock')).toEqual([]);
+  });
+
+  it('a compare that got no fact keeps what the tab holds', async () => {
+    listed = [RUNNING];
+    compareAnswer = OLDER;
+    const { rerender } = renderTab();
+    await screen.findByTestId('mock-older-version');
+
+    mocksState = [makeMock({ name: 'Notes of the team' })];
+    compareAnswer = {};
+    rerender();
+    await waitFor(() => expect(payloadsOf('compareMock')).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByTestId('mock-older-version')).toBeTruthy();
+  });
+
+  it('a mock that does not run is not held against the saved one', async () => {
+    renderTab();
+    await waitFor(() => expect(payloadsOf('listRunningMocks')).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(payloadsOf('compareMock')).toEqual([]);
+  });
+
+  it('this tab’s own save is handed over before the running mock is asked about again', async () => {
+    listed = [RUNNING];
+    compareAnswer = SAME;
+    renderTab('route001');
+    await waitFor(() => expect(payloadsOf('compareMock')).toHaveLength(1));
+
+    // The save reaches the mock the tab reads before the hand-over is sent.
+    saveMock.mockImplementationOnce(async () => {
+      mocksState = [makeMock({ routes: [LIST, { ...READ, path: '/notes/:noteId' }, LATER] })];
+      return { ok: true };
+    });
+    fireEvent.change(screen.getByTestId('mock-route-path'), { target: { value: '/notes/:noteId' } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(payloadsOf('compareMock').length).toBeGreaterThan(1));
+
+    const called = typesCalled();
+    const handedOver = called.indexOf('updateMock');
+    expect(handedOver).toBeGreaterThan(-1);
+    expect(called.slice(0, handedOver).filter((type) => type === 'compareMock')).toHaveLength(1);
+    expect(screen.queryByTestId('mock-older-version')).toBeNull();
   });
 });

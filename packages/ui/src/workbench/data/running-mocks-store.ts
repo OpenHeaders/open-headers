@@ -30,6 +30,8 @@ interface Watch {
   watchers: number;
   /** The latest read asked for: an earlier one that answers late is dropped. */
   asked: number;
+  /** How many reads answered — what a surface asks its own question on when the list was read again. */
+  reads: number;
   reading: RunningMocksReading;
 }
 
@@ -56,6 +58,7 @@ async function read(watch: Watch): Promise<void> {
   if (watch.asked !== asked || watched.get(keyOf(watch.workspaceId, watch.backendId)) !== watch) return;
   // A throw the engine did not turn into a fact answers with no list: the place was not asked.
   watch.reading = Array.isArray(answer?.mocks) ? { mocks: answer.mocks, refused: answer.refused ?? null } : NO_ANSWER;
+  watch.reads += 1;
   notify();
 }
 
@@ -74,7 +77,7 @@ export function installRunningMocksStore(): () => void {
 export function watchRunningMocks(workspaceId: string, backendId: string | null): () => void {
   const key = keyOf(workspaceId, backendId);
   const held = watched.get(key);
-  const watch = held ?? { workspaceId, backendId, watchers: 0, asked: 0, reading: NOTHING_RUNS };
+  const watch = held ?? { workspaceId, backendId, watchers: 0, asked: 0, reads: 0, reading: NOTHING_RUNS };
   watch.watchers += 1;
   if (held === undefined) {
     watched.set(key, watch);
@@ -108,6 +111,14 @@ export function getRunningMocks(workspaceId: string): RunningMocksReading {
     if (watch.workspaceId === workspaceId) return watch.reading;
   }
   return NOTHING_RUNS;
+}
+
+/** How many reads of a workspace's list answered since a surface began to watch it. */
+export function getRunningMocksReads(workspaceId: string): number {
+  for (const watch of watched.values()) {
+    if (watch.workspaceId === workspaceId) return watch.reads;
+  }
+  return 0;
 }
 
 /** One mock's row in its workspace's list — `null` when it does not run there. */

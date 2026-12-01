@@ -1,8 +1,8 @@
 /**
  * What runs in a workspace, as a surface reads it: the page's store of
- * running mocks (`running-mocks-store`) behind three hooks — the one
+ * running mocks (`running-mocks-store`) behind its hooks — the one
  * that watches a workspace at the place this surface starts a mock on,
- * and the two that read what the watch brought.
+ * and those that read what the watch brought.
  *
  * The watch asks only where a place can be asked: a surface with no
  * place for a mock (the extension with no desktop app, a served tab)
@@ -14,6 +14,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import {
   getRunningMock,
   getRunningMocks,
+  getRunningMocksReads,
   type RunningMocksReading,
   subscribeRunningMocks,
   watchRunningMocks,
@@ -37,6 +38,13 @@ export function useWatchRunningMocks(workspaceId: string | null): void {
 export function useRunningMocks(workspaceId: string | null): RunningMocksReading {
   return useSyncExternalStore(subscribeRunningMocks, () =>
     workspaceId === null ? NOTHING_RUNS : getRunningMocks(workspaceId),
+  );
+}
+
+/** How many times the list of what runs was read — a number that moves at each read, whatever it brought. */
+export function useRunningMocksReads(workspaceId: string | null): number {
+  return useSyncExternalStore(subscribeRunningMocks, () =>
+    workspaceId === null ? 0 : getRunningMocksReads(workspaceId),
   );
 }
 

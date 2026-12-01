@@ -3,7 +3,8 @@
  * The header names the mock and shows the reference a request names it
  * by — the saved key's, the one that names it now; the Routes tab holds
  * its routes and their answers, the Log tab the calls it took, the
- * Settings tab its key and its port.
+ * State tab the lists it keeps while it runs, the Settings tab its key
+ * and its port.
  *
  * The header starts and stops the mock where the request bar sends:
  * Start runs the SAVED mock at the place the button after Save names,
@@ -12,6 +13,12 @@
  * running mock what was saved, and unsaved edits are said not to run.
  * What kept a Start, a Stop or that hand-over from taking is one
  * sentence under the header.
+ *
+ * A running mock is held against the saved one (`useMockCompare`): one
+ * that differs — a save from another surface hands nothing over — is
+ * told by the editors' warning banner with Update; values that differ
+ * are a plain line with Refresh. Update carries the values too, so the
+ * line shows only where the mock itself is the one saved.
  *
  * The tab edits a draft and saves it whole in one batch
  * (`applyMockSave`). The draft is held against what was saved when its
@@ -25,6 +32,7 @@
  * the write would be refused whole.
  */
 
+import { ThunderboltOutlined } from '@ant-design/icons';
 import { mockReference } from '@openheaders/core/mock';
 import { canonicalJson, MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Mock, MockRoute } from '@openheaders/core/types';
@@ -32,6 +40,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider, PresenceBadge, useLocalInstanceId } from '@openheaders/ui/shared/awareness';
 import { EntityConflictBanner, EntityConflictDialog } from '@openheaders/ui/shared/conflicts';
 import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { useEnvironments } from '@openheaders/ui/shared/hooks/readers/useEnvironments';
 import { useMocks } from '@openheaders/ui/shared/hooks/readers/useMocks';
 import { applyMockSave } from '@openheaders/ui/shared/sync/mock-write-client';
 import { Alert, App, Button, Empty, Tabs, Typography, theme } from 'antd';
@@ -49,6 +58,7 @@ import MockLogTab from './MockLogTab';
 import MockRoutesTab from './MockRoutesTab';
 import { MockAddress, MockRunButton } from './MockRunControls';
 import MockSettingsTab from './MockSettingsTab';
+import MockStateTab from './MockStateTab';
 import { isPortHeld, mockReadRefusalSentence, mockRunFailureSentence } from './mock-run-words';
 import {
   conflictsAfter,
@@ -62,13 +72,15 @@ import {
   rebaseDraft,
 } from './mock-draft';
 import { type OpenedMockCall, useMockCalls, useWatchMockCalls } from './use-mock-calls';
+import { useMockCompare } from './use-mock-compare';
 import { useMockConflictResolution } from './use-mock-conflict-resolution';
 import { useMockRun } from './use-mock-run';
-import { useRunningMock, useRunningMocks, useWatchRunningMocks } from './use-running-mocks';
+import { useMockState, useWatchMockState } from './use-mock-state';
+import { useRunningMock, useRunningMocks, useRunningMocksReads, useWatchRunningMocks } from './use-running-mocks';
 
-type MockTabKey = 'routes' | 'log' | 'settings';
+type MockTabKey = 'routes' | 'log' | 'state' | 'settings';
 
-const TAB_KEYS: readonly MockTabKey[] = ['routes', 'log', 'settings'];
+const TAB_KEYS: readonly MockTabKey[] = ['routes', 'log', 'state', 'settings'];
 
 /** The draft, and what it is to tell of: the two change together when another surface saves. */
 interface MockEditing {
@@ -139,6 +151,21 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   useWatchMockCalls(workspaceId, mockUid, !placeBlocked, placeBackendId);
   const calls = useMockCalls(workspaceId, mockUid);
   const [openedCall, setOpenedCall] = useState<OpenedMockCall | null>(null);
+  // The lists the mock keeps, read while the State tab is shown.
+  useWatchMockState(workspaceId, mockUid, tabKey === 'state' && !placeBlocked, placeBackendId);
+  const state = useMockState(workspaceId, mockUid);
+  // The running mock held against the saved one — not while this tab's own save is on its way to it.
+  const [handingOver, setHandingOver] = useState(false);
+  const savedMock = useMemo(() => (mock === null ? '' : canonicalJson(mock)), [mock]);
+  const { activeEnvironmentId } = useEnvironments();
+  const listReads = useRunningMocksReads(workspaceId);
+  const compared = useMockCompare(workspaceId, mockUid, placeBackendId, {
+    startedAt: running?.startedAt ?? null,
+    listReads,
+    saved: savedMock,
+    environmentId: activeEnvironmentId ?? null,
+    handingOver,
+  });
 
   const { isDirty } = useReprime<Mock>({
     liveEntity: mock,
@@ -195,20 +222,25 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
       );
       return;
     }
-    const result = await applyMockSave(mock.uid, baseRef.current ?? draftFromMock(mock), draft, {
-      workspaceId,
-      surfaceId: 'workbench',
-    });
-    if (result.ok) {
-      // A save while the mock runs hands the running mock what was saved.
-      if (isRunning) void run.update();
-      return;
+    setHandingOver(isRunning);
+    try {
+      const result = await applyMockSave(mock.uid, baseRef.current ?? draftFromMock(mock), draft, {
+        workspaceId,
+        surfaceId: 'workbench',
+      });
+      if (result.ok) {
+        // A save while the mock runs hands the running mock what was saved.
+        if (isRunning) await run.update();
+        return;
+      }
+      message.error(
+        result.reason === 'not-found'
+          ? t('workbench.editors.mock.deletedElsewhere')
+          : t('workbench.editors.mock.saveFailed'),
+      );
+    } finally {
+      setHandingOver(false);
     }
-    message.error(
-      result.reason === 'not-found'
-        ? t('workbench.editors.mock.deletedElsewhere')
-        : t('workbench.editors.mock.saveFailed'),
-    );
   }, [mock, draft, workspaceId, message, t, isRunning, run.update]);
   const handleSaveSync = useCallback(() => void handleSave(), [handleSave]);
 
@@ -254,6 +286,8 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
       : isRunning && isDirty
         ? t('workbench.editors.mock.run.unsaved')
         : null;
+  const runsOlder = compared?.mock === 'different';
+  const valuesChanged = compared?.mock === 'same' && compared.values === 'different';
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
@@ -328,9 +362,32 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             }
           />
         )}
+        {runsOlder && (
+          <Alert
+            icon={<ThunderboltOutlined />}
+            type="warning"
+            showIcon
+            banner
+            data-testid="mock-older-version"
+            title={t('workbench.editors.mock.run.older')}
+            action={
+              <Button size="small" type="primary" data-testid="mock-update" onClick={() => void run.update()}>
+                {t('workbench.editors.mock.run.update')}
+              </Button>
+            }
+          />
+        )}
         {quietLine !== null && (
           <div className="oh-mock-run-line" data-testid="mock-run-line">
             {quietLine}
+          </div>
+        )}
+        {valuesChanged && (
+          <div className="oh-mock-run-line" data-testid="mock-values-line">
+            {t('workbench.editors.mock.run.valuesChanged')}
+            <Button type="link" size="small" data-testid="mock-refresh-values" onClick={() => void run.refresh()}>
+              {t('workbench.editors.mock.run.refresh')}
+            </Button>
           </div>
         )}
         {/* No field of the tab carries a chip of its own, so one conflict shows the banner too. */}
@@ -366,6 +423,10 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
               ),
             },
             {
+              key: 'state',
+              label: <span data-testid="mock-tab-state">{t('workbench.editors.mock.state.title')}</span>,
+            },
+            {
               key: 'settings',
               label: (
                 <span data-testid="mock-tab-settings">
@@ -398,6 +459,9 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
               setTabKey('routes');
             }}
           />
+        )}
+        {tabKey === 'state' && (
+          <MockStateTab mock={mock} running={isRunning} reading={state} onClear={() => void run.clear()} />
         )}
         {tabKey === 'settings' && (
           <MockSettingsTab mockUid={mock.uid} mocks={mocks} value={draft} saved={mock} onChange={setSettings} />

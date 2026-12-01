@@ -1,7 +1,8 @@
 /**
- * Starting and stopping a mock from its tab (the mocks plan, the
- * surface): the three calls a surface makes — Start, Stop, and the
- * Update a save sends while the mock runs — and what each left to say.
+ * Running a mock from its tab (the mocks plan, the surface): the calls
+ * a surface makes — Start, Stop, the Update a save or a press sends
+ * while the mock runs, the Refresh of its values, the Clear of its
+ * state — and what each left to say.
  *
  * A call names its workspace, its mock and, where this surface hands a
  * mock to a place, that place. The engine answers a fact; the fact is
@@ -16,9 +17,10 @@ import {
   type MockStartAnswer,
 } from '@openheaders/core/bridge';
 import { useCallback, useState } from 'react';
+import { refreshMockState } from '../../data/mock-state-store';
 import { refreshRunningMocks } from '../../data/running-mocks-store';
 
-export type MockRunAct = 'start' | 'stop' | 'update';
+export type MockRunAct = 'start' | 'stop' | 'update' | 'refresh' | 'clear';
 
 /** What a call left to say: the engine's own fact, or that the call got no fact at all. */
 export type MockRunFailure =
@@ -33,6 +35,10 @@ export interface MockRun {
   stop: () => Promise<void>;
   /** Hand the running mock the saved one — what a save does while it runs. */
   update: () => Promise<void>;
+  /** Hand the running mock the values its references resolve to now. */
+  refresh: () => Promise<void>;
+  /** Put the running mock's lists back to their seed rows. */
+  clear: () => Promise<void>;
   dismiss: () => void;
 }
 
@@ -103,7 +109,34 @@ export function useMockRun(workspaceId: string | null, mockUid: string, target: 
     refreshRunningMocks(workspaceId);
   }, [workspaceId, mockUid, backendId]);
 
+  const refresh = useCallback(async () => {
+    if (workspaceId === null) return;
+    const answer = await hostBridge
+      .call('refreshMockValues', {
+        workspaceId,
+        mockUid,
+        ...(backendId !== null ? { executionPlace: { backendId } } : {}),
+      })
+      .catch(() => null);
+    setFailure(failureOf(answer, 'refresh'));
+    refreshRunningMocks(workspaceId);
+  }, [workspaceId, mockUid, backendId]);
+
+  const clear = useCallback(async () => {
+    if (workspaceId === null) return;
+    const answer = await hostBridge
+      .call('clearMockState', {
+        workspaceId,
+        mockUid,
+        ...(backendId !== null ? { executionPlace: { backendId } } : {}),
+      })
+      .catch(() => null);
+    setFailure(failureOf(answer, 'clear'));
+    refreshRunningMocks(workspaceId);
+    refreshMockState(workspaceId, mockUid);
+  }, [workspaceId, mockUid, backendId]);
+
   const dismiss = useCallback(() => setFailure(null), []);
 
-  return { busy, failure, start, stop, update, dismiss };
+  return { busy, failure, start, stop, update, refresh, clear, dismiss };
 }

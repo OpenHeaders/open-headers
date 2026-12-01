@@ -146,6 +146,7 @@ import { subscribeSettingsReveal } from './data/settings-reveal';
 import { subscribeSpecsSectionReveal } from './data/specs-section-reveal';
 import { subscribeTrafficStorageReveal } from './data/traffic-storage-reveal';
 import { installMockCallsStore } from './data/mock-calls-store';
+import { installMockStateStore } from './data/mock-state-store';
 import { installRunningMocksStore } from './data/running-mocks-store';
 import { installWorkflowRunStore } from './data/workflow-run-store';
 import { subscribeWorkflowStatusReveal } from './data/workflow-status-reveal';
@@ -519,6 +520,10 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // The calls of the mocks whose tabs are open, read again when the
   // engine tells of a call or of a change to what runs.
   useEffect(() => installMockCallsStore(), []);
+
+  // The lists of a running mock whose State tab is shown, read again
+  // when the engine tells of a call to it or of a change to what runs.
+  useEffect(() => installMockStateStore(), []);
 
   // A Spec tab with no spec of its format to pick sends the user to
   // where one gets created: the API Requests window's SPECS section.

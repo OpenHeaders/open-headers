@@ -1939,6 +1939,14 @@ button.oh-wf-steps-grip {
   padding: 4px 16px;
   font-size: 12px;
   color: var(--ant-color-text-secondary);
+
+  // What a line offers, after its sentence: Refresh on the values line.
+  > .ant-btn-link {
+    height: auto;
+    margin-left: 8px;
+    padding: 0;
+    font-size: inherit;
+  }
 }
 
 .oh-mock-tabs.ant-tabs {
@@ -2281,6 +2289,50 @@ button.oh-wf-steps-grip {
   gap: 2px 10px;
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+// The State tab: the line that says what Clear does, with Clear at its
+// end, then one section a list — its route, how many rows, the rows.
+.oh-mock-state {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 16px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--oh-wf-text);
+}
+
+.oh-mock-state-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 2px;
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  > .ant-btn {
+    flex: none;
+  }
+}
+
+.oh-mock-state-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 0 4px;
+
+  > .oh-mock-route-path {
+    flex: 0 1 auto;
+  }
+
+  > .oh-wf-quiet {
+    flex: none;
+  }
 }
 
 // Between the two widths the list gives up its Answer column, and a

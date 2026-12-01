@@ -90,6 +90,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.startFailed': "Le mock n'a pas pu être démarré.",
   'workbench.editors.mock.run.stopFailed': "Le mock n'a pas pu être arrêté.",
   'workbench.editors.mock.run.updateFailed': "Le mock en cours d'exécution n'a pas pu être mis à jour.",
+  'workbench.editors.mock.run.refreshFailed': "Les valeurs n'ont pas pu être actualisées.",
+  'workbench.editors.mock.run.clearFailed': "L'état n'a pas pu être réinitialisé.",
+  'workbench.editors.mock.run.older': "Une version antérieure s'exécute : le mock enregistré a changé.",
+  'workbench.editors.mock.run.update': 'Mettre à jour',
+  'workbench.editors.mock.run.valuesChanged':
+    "Les valeurs ont changé : le mock en cours d'exécution répond avec les précédentes.",
+  'workbench.editors.mock.run.refresh': 'Actualiser',
   'workbench.editors.mock.log.title': 'Journal',
   'workbench.editors.mock.log.colTime': 'Heure',
   'workbench.editors.mock.log.colAnswer': 'Réponse',
@@ -110,4 +117,11 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.noBody': 'Aucun corps.',
   'workbench.editors.mock.log.callGone': 'Le journal ne conserve plus cet appel.',
   'workbench.editors.mock.log.bodiesGone': 'Les corps de cet appel ne sont plus conservés.',
+  'workbench.editors.mock.state.title': 'État',
+  'workbench.editors.mock.state.stopped': "Un mock ne conserve son état que pendant qu'il s'exécute.",
+  'workbench.editors.mock.state.noLists': "Ce mock n'a aucune route de liste.",
+  'workbench.editors.mock.state.rows': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} ligne', many: '{count} lignes', other: '{count} lignes' }),
+  'workbench.editors.mock.state.clear': 'Réinitialiser',
+  'workbench.editors.mock.state.clearHint': '« Réinitialiser » remet chaque liste à ses lignes de départ.',
 } as const satisfies Catalog;
