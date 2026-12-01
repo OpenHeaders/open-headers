@@ -18,9 +18,11 @@ import { useEnvironments } from '@openheaders/ui/shared/hooks/readers/useEnviron
 import { Tooltip } from 'antd';
 import type React from 'react';
 import { Fragment, useEffect, useState } from 'react';
+import { useWorkspaceServer } from '../../execution-place/useWorkspaceServer';
 import {
   classifyRun,
   describeCircuit,
+  describePlaceWait,
   describeRunSchedule,
   formatCountdown,
   type PerEnvRunSummary,
@@ -34,6 +36,7 @@ import { workflowSectionInfo } from './workflow-section-info';
 
 const WARNING_INK = 'var(--oh-wf-blocked)';
 const DANGER_INK = 'var(--oh-wf-failure)';
+const PLAIN_INK = 'var(--oh-wf-text)';
 
 interface Fact {
   key: string;
@@ -48,19 +51,32 @@ interface RowProps {
   verdictOnly: boolean;
   /** A person paused the workflow's schedule: the row promises no next run. */
   schedulePaused: boolean;
+  /** Whether the workspace has a server — what a row that waits for one says. */
+  workspaceHasServer: boolean;
 }
 
-const EnvironmentRow: React.FC<RowProps> = ({ entry, name, refresh, verdictOnly, schedulePaused }) => {
+const EnvironmentRow: React.FC<RowProps> = ({
+  entry,
+  name,
+  refresh,
+  verdictOnly,
+  schedulePaused,
+  workspaceHasServer,
+}) => {
   const t = useT();
   const { run } = entry;
   const circuit = describeCircuit(run, t);
   // The schedule's own line counts down a server's wait, to the later of it and the circuit's.
   const waitsOnServer = serverWaitFireAt(run, refresh) !== null;
-  // A paused circuit and a server's wait count down to the next attempt; nothing else ticks —
-  // and nothing ticks for a schedule a person paused: no attempt is coming.
+  // The row's scheduled fires wait for the workflow's place: the card says the row's own sentence.
+  const placeWaitLine = describePlaceWait(run, workspaceHasServer, t);
+  // A paused circuit and a server's wait count down to the next attempt, a wait for the place
+  // counts up; nothing else ticks — and no countdown ticks for a schedule a person paused: no
+  // attempt is coming.
   const [, setNow] = useState(Date.now());
   const counting =
-    !schedulePaused && (waitsOnServer || (circuit.nextAttemptAt !== null && circuit.nextAttemptAt > Date.now()));
+    placeWaitLine !== null ||
+    (!schedulePaused && (waitsOnServer || (circuit.nextAttemptAt !== null && circuit.nextAttemptAt > Date.now())));
   useEffect(() => {
     if (!counting) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -84,6 +100,16 @@ const EnvironmentRow: React.FC<RowProps> = ({ entry, name, refresh, verdictOnly,
       facts.push({
         key: chunk.text,
         node: <span style={chunk.tone === 'warning' ? { color: WARNING_INK } : undefined}>{chunk.text}</span>,
+      });
+    }
+    if (placeWaitLine !== null) {
+      facts.push({
+        key: 'place-wait',
+        node: (
+          <span data-testid="wf-env-wait" style={{ color: PLAIN_INK }}>
+            {placeWaitLine}
+          </span>
+        ),
       });
     }
     // A healthy circuit says nothing: the row's dot already does.
@@ -174,6 +200,7 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({
   const t = useT();
   const { activeEnvironmentId } = useEnvironments();
   const nameOf = useEnvironmentName();
+  const workspaceHasServer = useWorkspaceServer() !== null;
   const entries = summarizeRunsByEnv(runs, activeEnvironmentId ?? null);
 
   return (
@@ -199,6 +226,7 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({
           refresh={refresh}
           verdictOnly={verdictOnly}
           schedulePaused={schedulePaused}
+          workspaceHasServer={workspaceHasServer}
         />
       ))}
     </WorkflowCard>

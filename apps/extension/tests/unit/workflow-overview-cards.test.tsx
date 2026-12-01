@@ -31,6 +31,11 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useEnvironments', () => ({
   }),
 }));
 
+// The page's own fact of whether the workspace has a server: this one has none.
+vi.mock('@openheaders/ui/workbench/execution-place/useWorkspaceServer', () => ({
+  useWorkspaceServer: () => null,
+}));
+
 import WorkflowEnvironmentsCard from '@openheaders/ui/workbench/components/live/WorkflowEnvironmentsCard';
 import WorkflowSettingsCard from '@openheaders/ui/workbench/components/live/WorkflowSettingsCard';
 
@@ -117,6 +122,21 @@ describe('the Environments card', () => {
       'Production (active)never run for this env — press Run to populate',
     );
     expect(screen.getByTestId('wf-env-envstage').textContent).toBe('Staginglast 3m ago · runs manually');
+  });
+
+  it('says the row’s own sentence while the environment’s scheduled fires wait for the workflow’s place', () => {
+    const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+    const waiting = makeRun({
+      extractedAt: Date.now() - 20 * MINUTE,
+      expiresAt: Date.now() - 15 * MINUTE,
+      placeWait: { since: Date.now() - 12 * MINUTE, place: 'desktop-app', reason: 'preference-unavailable' },
+    });
+    render(<WorkflowEnvironmentsCard runs={[waiting]} refresh={every5m} boundCount={1} verdictOnly={false} />);
+
+    expect(screen.getByTestId('wf-env-envstage').textContent).toBe(
+      'Staging (active)last 20m ago · Waiting 12m for the desktop app · not connected',
+    );
+    expect(screen.getByTestId('wf-env-wait').textContent).toBe('Waiting 12m for the desktop app · not connected');
   });
 
   it('promises no next run while a person paused the schedule: when it last ran, and nothing more', () => {

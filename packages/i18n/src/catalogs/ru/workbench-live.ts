@@ -604,6 +604,13 @@ export const workbenchLive = {
     'Сколько раз выключатель переходил в разомкнутое состояние в текущем цикле. Уменьшается вдвое после давнего восстановления и на единицу — после недавнего.',
   'workbench.editors.live.status.nextAttempt': 'следующая попытка {countdown}',
   'workbench.editors.live.status.serverWait': 'Сервер попросил подождать · следующая попытка {countdown}',
+  'workbench.editors.live.status.pillWaiting': 'ОЖИДАЕТ',
+  'workbench.editors.live.status.summaryWaiting': '{count} в ожидании',
+  'workbench.editors.live.status.waitDesktopApp': 'Ожидает настольное приложение {duration} · не подключено',
+  'workbench.editors.live.status.waitServer': 'Ожидает сервер {duration} · не подключён',
+  'workbench.editors.live.status.waitNoServer': 'Ожидает сервер {duration} · в этом рабочем пространстве его нет',
+  'workbench.editors.live.status.waitServerOff': 'Ожидает сервер {duration} · выключено в настройках',
+  'workbench.editors.live.status.waitPlace': 'Ожидает {duration} место, где его можно выполнить',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Реальное время следующей автоматической проверки. Нажмите «Запустить сейчас», чтобы не ждать.',
   'workbench.editors.live.status.runNow': 'Запустить сейчас',

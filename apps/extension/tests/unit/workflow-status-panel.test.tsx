@@ -8,6 +8,7 @@
 
 import type { LiveWorkflowRunEventWire, LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import type { WorkspaceServer } from '@openheaders/core/execution-place';
 import {
   initialCircuitSnapshot,
   type RunTrigger,
@@ -17,7 +18,7 @@ import {
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => {
   const feed: { onFrame: ((frame: LiveWorkflowRunEventWire) => void) | null } = { onFrame: null };
@@ -95,6 +96,11 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useEnvironments', () => ({
 vi.mock('@openheaders/ui/shared/hooks/readers/useLiveCache', () => ({
   useAllLiveCaches: () => cacheState,
 }));
+// Mutable so a case gives the workspace a server; a personal workspace has none.
+let workspaceServer: WorkspaceServer | null = null;
+vi.mock('@openheaders/ui/workbench/execution-place/useWorkspaceServer', () => ({
+  useWorkspaceServer: () => workspaceServer,
+}));
 
 const { default: WorkflowStatusPanel } = await import('@openheaders/ui/workbench/components/live/WorkflowStatusPanel');
 const { default: StopInStatusLink, stopsOnStatusRow } = await import(
@@ -136,6 +142,19 @@ function rowOf(environmentId: string): HTMLElement {
   return row;
 }
 
+// A row's last-error sentence measures itself for its ellipsis via rc-resize-observer; jsdom ships no ResizeObserver.
+beforeAll(() => {
+  class ResizeObserverStub implements ResizeObserver {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  const scope = globalThis as unknown as { ResizeObserver?: typeof ResizeObserver };
+  if (typeof scope.ResizeObserver === 'undefined') {
+    scope.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+  }
+});
+
 let seq = 0;
 
 async function feed(fact: WorkflowRunFact, runId: string, environmentId: string | null = QA): Promise<void> {
@@ -173,6 +192,7 @@ async function feedStop(runId: string, at: number): Promise<void> {
 beforeEach(() => {
   seq = 0;
   shownWorkflow = workflow;
+  workspaceServer = null;
   cacheState = { byWorkflowUid: { [workflow.uid]: [makeRow(), makeRow({ environmentId: STAGING })] }, isReady: true };
   h.call.mockReset();
   h.call.mockResolvedValue({ success: true });
@@ -267,6 +287,81 @@ describe('a Workflow Status row and the run its page sees', () => {
 
     expect(rowOf(QA).querySelector('[data-testid="wf-status-run-line"]')?.textContent).toBe('Stopped at token');
     expect(rowOf(QA).textContent).not.toContain('runs again shortly');
+  });
+});
+
+describe('a row whose scheduled fires wait for the workflow’s place', () => {
+  const MINUTE = 60_000;
+  const waitingFor = (
+    place: 'desktop-app' | 'workspace-server',
+    reason: 'preference-unavailable' | 'server-off' = 'preference-unavailable',
+  ): LiveWorkflowRunSnapshot => makeRow({ placeWait: { since: Date.now() - 50 * MINUTE, place, reason } });
+  const showing = (row: LiveWorkflowRunSnapshot): void => {
+    cacheState = { byWorkflowUid: { [workflow.uid]: [row, makeRow({ environmentId: STAGING })] }, isReady: true };
+  };
+  const waitLine = (): string | null | undefined =>
+    rowOf(QA).querySelector('[data-testid="wf-status-wait-line"]')?.textContent;
+
+  it('reads WAITING in its pill, and says on its line how long, for which place and why', () => {
+    showing(waitingFor('desktop-app'));
+    renderPanel();
+
+    const row = rowOf(QA);
+    expect(row.querySelector('[data-testid="wf-status-waiting"]')?.textContent).toBe('WAITING');
+    expect(row.textContent).not.toContain('HEALTHY');
+    expect(waitLine()).toBe('Waiting 50m for the desktop app · not connected');
+    expect(row.textContent).toContain('last 10m ago');
+    expect(row.querySelector('[data-testid="wf-status-run"]')?.textContent).toBe('Run now');
+  });
+
+  it('is counted as waiting in the header, and as nothing else', () => {
+    showing(waitingFor('desktop-app'));
+    renderPanel();
+
+    expect(screen.getByTestId('wf-status-summary-waiting').textContent).toBe('1 waiting');
+    expect(screen.getByText('1 healthy')).toBeTruthy();
+  });
+
+  it('leaves a row that does not wait as it was: no chip, the circuit’s own pill', () => {
+    renderPanel();
+
+    expect(screen.queryByTestId('wf-status-summary-waiting')).toBeNull();
+    expect(rowOf(QA).querySelector('[data-testid="wf-status-waiting"]')).toBeNull();
+    expect(rowOf(QA).textContent).toContain('HEALTHY');
+    expect(screen.getByText('2 healthy')).toBeTruthy();
+  });
+
+  it('tells a server that is not connected from a workspace that has none, and the setting that keeps it off', () => {
+    showing(waitingFor('workspace-server'));
+    const { redraw } = renderPanel();
+    expect(waitLine()).toBe('Waiting 50m for a server · this workspace has none');
+
+    workspaceServer = { backendId: 'backend-server', name: 'Acme', connected: false };
+    redraw();
+    expect(waitLine()).toBe('Waiting 50m for the server · not connected');
+
+    showing(waitingFor('workspace-server', 'server-off'));
+    redraw();
+    expect(waitLine()).toBe('Waiting 50m for the server · turned off in Settings');
+  });
+
+  it('keeps what its circuit says beside the wait: a refused press’s failure and its sentence', () => {
+    const refused = 'This workflow is set to run on the desktop app, and it is not connected.';
+    showing({
+      ...waitingFor('desktop-app'),
+      consecutiveFailures: 1,
+      circuit: { ...initialCircuitSnapshot(), consecutiveFailures: 1, lastErrorAt: Date.now() - MINUTE },
+      lastErrorAt: Date.now() - MINUTE,
+      lastErrorMessage: refused,
+      lastErrorStepId: 'login',
+    });
+    renderPanel();
+
+    const row = rowOf(QA);
+    expect(row.querySelector('[data-testid="wf-status-waiting"]')?.textContent).toBe('WAITING');
+    expect(row.textContent).toContain('failures: 1');
+    expect(row.textContent).toContain(`${refused} (login)`);
+    expect(waitLine()).toBe('Waiting 50m for the desktop app · not connected');
   });
 });
 

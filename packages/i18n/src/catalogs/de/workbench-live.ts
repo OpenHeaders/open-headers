@@ -594,6 +594,14 @@ export const workbenchLive = {
     'abgelagerten Erholung, sinkt um eins nach einer frischen Erholung.',
   'workbench.editors.live.status.nextAttempt': 'nächster Versuch {countdown}',
   'workbench.editors.live.status.serverWait': 'Der Server verlangt eine Wartezeit · nächster Versuch {countdown}',
+  'workbench.editors.live.status.pillWaiting': 'WARTET',
+  'workbench.editors.live.status.summaryWaiting': '{count} wartend',
+  'workbench.editors.live.status.waitDesktopApp': 'Wartet {duration} auf die Desktop-App · nicht verbunden',
+  'workbench.editors.live.status.waitServer': 'Wartet {duration} auf den Server · nicht verbunden',
+  'workbench.editors.live.status.waitNoServer': 'Wartet {duration} auf einen Server · dieser Arbeitsbereich hat keinen',
+  'workbench.editors.live.status.waitServerOff':
+    'Wartet {duration} auf den Server · in den Einstellungen ausgeschaltet',
+  'workbench.editors.live.status.waitPlace': 'Wartet {duration} auf einen Ort, der ihn ausführen kann',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Uhrzeit, zu der die nächste automatische Sondierung läuft. Klicke auf Jetzt ausführen, um sie zu umgehen.',
   'workbench.editors.live.status.runNow': 'Jetzt ausführen',

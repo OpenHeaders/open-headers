@@ -28,11 +28,18 @@
  *       control makes, through the page's sync door: an agent's run
  *       still runs, the row promises no next run, and no fire comes.
  *   W8  Resumed, the fire comes.
+ *   W9  The workflow is set to run on a server and its workspace has
+ *       none: the next fire waits — the row's pill reads WAITING, the
+ *       header counts it, the line and the workflow's Environments card
+ *       say why — and nothing is written, no run added to History.
+ *   W10 The pick taken back, the waiting fire runs at its next check and
+ *       the row says nothing of the wait.
  *
  * W3 and W4 each wait for the scheduler's own fire, which comes no
  * sooner than 30 s after the row's last write or the last fire: the two
  * quiet stretches are the alarm floor, not a slow step. W7 sits through
- * a whole floor to see that nothing fires, and W8 waits for one.
+ * a whole floor to see that nothing fires, and W8, W9 and W10 each wait
+ * for one.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop
  * --filter=@openheaders/cli` first. It dials no playground.
@@ -263,6 +270,31 @@ async function setSchedule(act: 'pause' | 'resume'): Promise<void> {
   expect(minted.status, minted.stderr).toBe(0);
   const applied = await invoke<{ ok: boolean }>({ type: 'oh.sync.apply', batch: JSON.parse(minted.stdout) });
   expect(applied.ok).toBe(true);
+}
+
+/**
+ * Where the workflow runs on this device, as its "Run workflow on" button
+ * keeps a pick: the workspace's slot, through the page's own storage door.
+ * `null` takes the pick back.
+ */
+async function pickPlace(place: 'workspace-server' | null): Promise<void> {
+  await workbench.evaluate(
+    async ({ key, value }) => {
+      const storage = (
+        window as unknown as { oh: { storage: { set(write: { key: string; value: unknown }): Promise<unknown> } } }
+      ).oh.storage;
+      await storage.set({ key, value });
+    },
+    {
+      key: `oh.ws.${workspaceId}.executionPlaces`,
+      value: place === null ? {} : { [WORKFLOW_UID]: place },
+    },
+  );
+}
+
+/** How many runs the workflow's History lists. */
+function historyRuns(): Promise<number> {
+  return workbench.locator('[data-testid^="wf-history-row-"]').filter({ visible: true }).count();
 }
 
 // ── Workbench DOM helpers (the shared UI's selectors; visible-scoped —
@@ -549,4 +581,42 @@ test('W8 — resumed, the fire comes: the schedule writes the row again', async 
   const newest = workbench.locator('[data-testid^="wf-history-row-"]').filter({ visible: true }).first();
   await expect(newest).toHaveAttribute('data-run-verdict', 'passed');
   await expect(newest).toContainText('Schedule');
+});
+
+test('W9 — set to run on a server this workspace has not: the next fire waits, the row says WAITING and why, nothing is written', async () => {
+  test.setTimeout(FIRE_WAIT_MS + 20_000);
+  const written = await rowExtractedAt();
+  const runs = await historyRuns();
+  await pickPlace('workspace-server');
+
+  // The quiet stretch: the schedule's next fire, 30 s after the row's last write — it finds the place away.
+  const pill = statusRow().getByTestId('wf-status-waiting');
+  await expect(pill).toHaveText('WAITING', { timeout: FIRE_WAIT_MS });
+  await expect(statusRow()).not.toContainText('HEALTHY');
+  await expect(workbench.getByTestId('wf-status-summary-waiting')).toHaveText('1 waiting');
+  const sentence = /^Waiting \d+s for a server · this workspace has none$/;
+  await expect(statusRow().getByTestId('wf-status-wait-line')).toHaveText(sentence);
+
+  // A wait is no run: no failure and no sentence of a refusal on the row, the value as it was, History as it was.
+  await expect(statusRow()).not.toContainText('failures');
+  await expect(statusRow()).not.toContainText('set to run');
+  expect(await rowExtractedAt()).toBe(written);
+  expect(await historyRuns()).toBe(runs);
+
+  // The workflow's own panel says the row's sentence, on its Environments card.
+  await visible('wf-panel-tab-overview').click();
+  await expect(visible('wf-env-wait')).toHaveText(sentence);
+});
+
+test('W10 — the pick taken back: the waiting fire runs at its next check, and the row says nothing of the wait', async () => {
+  test.setTimeout(FIRE_WAIT_MS + 20_000);
+  const written = (await rowExtractedAt()) ?? 0;
+  await pickPlace(null);
+
+  // The quiet stretch: a waiting fire is checked again at the alarm floor, 30 s after the last.
+  await expect.poll(rowExtractedAt, { timeout: FIRE_WAIT_MS }).toBeGreaterThan(written);
+  await expect(statusRow().getByTestId('wf-status-waiting')).toHaveCount(0);
+  await expect(statusRow().getByTestId('wf-status-wait-line')).toHaveCount(0);
+  await expect(workbench.getByTestId('wf-status-summary-waiting')).toHaveCount(0);
+  await expect(statusRow()).toContainText('HEALTHY');
 });

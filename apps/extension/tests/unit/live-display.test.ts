@@ -12,6 +12,7 @@ import type { RefreshPolicy } from '@openheaders/core/types';
 import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
 import {
   classifyStepRun,
+  describePlaceWait,
   describeRunSchedule,
   describeSchedule,
   formatCountdown,
@@ -40,6 +41,46 @@ function makeRun(overrides: Partial<LiveWorkflowRunSnapshot> = {}): LiveWorkflow
     ...overrides,
   };
 }
+
+describe('describePlaceWait', () => {
+  const NOW = 1_700_050_000_000;
+  const MINUTE = 60_000;
+  /** John Doe closed the desktop app 13 hours and 50 minutes ago. */
+  const SINCE = NOW - (13 * 60 + 50) * MINUTE;
+
+  it('says nothing for a row that does not wait, and nothing with no row', () => {
+    expect(describePlaceWait(makeRun(), true, t, NOW)).toBeNull();
+    expect(describePlaceWait(null, true, t, NOW)).toBeNull();
+  });
+
+  it('says how long the row has waited for the desktop app', () => {
+    const run = makeRun({ placeWait: { since: SINCE, place: 'desktop-app', reason: 'preference-unavailable' } });
+    expect(describePlaceWait(run, false, t, NOW)).toBe('Waiting 13h 50m for the desktop app · not connected');
+    expect(describePlaceWait(run, false, t, SINCE + 2 * MINUTE)).toBe('Waiting 2m for the desktop app · not connected');
+  });
+
+  it('tells a server that is not connected from a workspace that has none by the page’s own fact', () => {
+    const run = makeRun({ placeWait: { since: SINCE, place: 'workspace-server', reason: 'preference-unavailable' } });
+    expect(describePlaceWait(run, true, t, NOW)).toBe('Waiting 13h 50m for the server · not connected');
+    expect(describePlaceWait(run, false, t, NOW)).toBe('Waiting 13h 50m for a server · this workspace has none');
+  });
+
+  it('says the setting that keeps requests off a server, whether the workspace has one or not', () => {
+    const run = makeRun({ placeWait: { since: SINCE, place: 'workspace-server', reason: 'server-off' } });
+    expect(describePlaceWait(run, true, t, NOW)).toBe('Waiting 13h 50m for the server · turned off in Settings');
+    expect(describePlaceWait(run, false, t, NOW)).toBe('Waiting 13h 50m for the server · turned off in Settings');
+  });
+
+  it('names no place where none of this device’s can run the workflow', () => {
+    const run = makeRun({ placeWait: { since: SINCE, place: 'here', reason: 'no-runtime' } });
+    expect(describePlaceWait(run, true, t, NOW)).toBe('Waiting 13h 50m for a place that can run it');
+  });
+
+  it('never counts backwards: a mark a moment ahead of the page’s clock reads as a second', () => {
+    const run = makeRun({ placeWait: { since: NOW + 500, place: 'desktop-app', reason: 'preference-unavailable' } });
+    expect(describePlaceWait(run, false, t, NOW)).toBe('Waiting 1s for the desktop app · not connected');
+  });
+});
 
 describe('pickActiveRun', () => {
   it('returns the row strictly matching the active env', () => {

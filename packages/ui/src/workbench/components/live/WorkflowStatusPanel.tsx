@@ -42,9 +42,11 @@ import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/doc
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { getKeptWorkflowRuns, subscribeWorkflowRuns } from '../../data/workflow-run-store';
 import { subscribeWorkflowStatusReveal, takeWorkflowStatusReveal } from '../../data/workflow-status-reveal';
+import { useWorkspaceServer } from '../../execution-place/useWorkspaceServer';
 import {
   classifyRun,
   describeCircuit,
+  describePlaceWait,
   describeRunSchedule,
   formatCountdown,
   isScheduleDue,
@@ -54,6 +56,7 @@ import {
 } from './live-display';
 import { canRunWorkflowHere } from './run-availability';
 import { describeRowRun } from './run-display';
+import StepGlyph from './StepGlyph';
 import { useRunByHand } from './use-run-by-hand';
 import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
 
@@ -111,6 +114,8 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
   const { environments, activeEnvironmentId } = useEnvironments();
   const workflowUids = useMemo(() => workflows.map((w) => w.uid), [workflows]);
   const { byWorkflowUid, isReady } = useAllLiveCaches(workflowUids);
+  // A waiting row's mark names one reason for a server that is down and a workspace that has none.
+  const workspaceHasServer = useWorkspaceServer() !== null;
 
   const envName = useCallback(
     (envId: string | null): string => {
@@ -181,14 +186,15 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
   }, [revealedRow, isReady, rows]);
 
   // 1-second ticker — only lives while at least one row has a future
-  // nextAttemptAt or server's wait to count down. No allocation on
-  // healthy-only dashboards.
+  // nextAttemptAt or server's wait to count down, or a wait for its
+  // place to count up. No allocation on healthy-only dashboards.
   const needsTick = useMemo(() => {
     const now = Date.now();
     return rows.some(
       (r) =>
         (r.run.circuit?.state === 'open' && (r.run.circuit.nextAttemptAt ?? 0) > now) ||
-        serverWaitFireAt(r.run, r.refreshPolicy, now) !== null,
+        serverWaitFireAt(r.run, r.refreshPolicy, now) !== null ||
+        r.run.placeWait !== undefined,
     );
   }, [rows]);
   const [, setNow] = useState(Date.now());
@@ -284,6 +290,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
             key={rowKeyOf(row.workflowUid, row.environmentId)}
             row={row}
             workspaceId={editingWorkspaceId}
+            workspaceHasServer={workspaceHasServer}
             isActiveEnv={row.environmentId === activeEnvironmentId}
             revealed={rowKeyOf(row.workflowUid, row.environmentId) === revealedRow}
             onRevealed={endReveal}
@@ -315,7 +322,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
 
 export default WorkflowStatusPanel;
 
-// ── Overall summary (N healthy / M failing / K paused) ─────────────
+// ── Overall summary (N healthy / M failing / K paused / J waiting) ──
 
 const OverallSummary: React.FC<{ rows: Row[] }> = ({ rows }) => {
   const t = useT();
@@ -324,14 +331,17 @@ const OverallSummary: React.FC<{ rows: Row[] }> = ({ rows }) => {
     let halfOpen = 0;
     let failing = 0;
     let healthy = 0;
+    let waiting = 0;
     for (const r of rows) {
       const c = r.run.circuit;
-      if (c?.state === 'open') open++;
+      // A row counts once, by its pill: one that waits for its place is counted as waiting alone.
+      if (r.run.placeWait !== undefined) waiting++;
+      else if (c?.state === 'open') open++;
       else if (c?.state === 'half-open') halfOpen++;
       else if (c && c.consecutiveFailures > 0) failing++;
       else healthy++;
     }
-    return { open, halfOpen, failing, healthy, total: rows.length };
+    return { open, halfOpen, failing, healthy, waiting, total: rows.length };
   }, [rows]);
   if (counts.total === 0) return null;
   return (
@@ -356,6 +366,11 @@ const OverallSummary: React.FC<{ rows: Row[] }> = ({ rows }) => {
           {t('workbench.editors.live.status.summaryPaused', { count: counts.open })}
         </Tag>
       )}
+      {counts.waiting > 0 && (
+        <Tag data-testid="wf-status-summary-waiting" style={{ fontSize: 10, marginInlineEnd: 0 }}>
+          {t('workbench.editors.live.status.summaryWaiting', { count: counts.waiting })}
+        </Tag>
+      )}
     </Space>
   );
 };
@@ -366,6 +381,8 @@ interface RowProps {
   row: Row;
   /** The workspace the panel shows — where the row's run by hand is looked for. */
   workspaceId: string | undefined;
+  /** Whether that workspace has a server — what a row that waits for one says. */
+  workspaceHasServer: boolean;
   isActiveEnv: boolean;
   /** A workflow's header led here: the row brings itself into view and lights, once. */
   revealed: boolean;
@@ -379,6 +396,7 @@ interface RowProps {
 const WorkflowStatusRow: React.FC<RowProps> = ({
   row,
   workspaceId,
+  workspaceHasServer,
   isActiveEnv,
   revealed,
   onRevealed,
@@ -438,6 +456,8 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
   const c = row.run.circuit;
   // The schedule's own line already counts down to the later of the two.
   const waitsOnServer = serverWaitFireAt(row.run, row.refreshPolicy) !== null;
+  // The row's scheduled fires wait for the workflow's place: the pill says so, the line says how long and why.
+  const placeWaitLine = describePlaceWait(row.run, workspaceHasServer, t);
 
   const statePillColor = (): 'success' | 'warning' | 'error' | 'default' => {
     if (!c) return 'default';
@@ -509,12 +529,19 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
           {isActiveEnv && ` ${t('workbench.editors.live.status.activeSuffix')}`}
         </Text>
         <div style={{ flex: 1 }} />
-        <Tooltip title={descriptor.hint}>
-          <Badge
-            status={statePillColor()}
-            text={<Text style={{ fontSize: 10, letterSpacing: 0.4 }}>{stateLabel()}</Text>}
-          />
-        </Tooltip>
+        {placeWaitLine !== null ? (
+          <span data-testid="wf-status-waiting" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <StepGlyph kind="waiting" label={t('workbench.editors.live.status.pillWaiting')} size={9} />
+            <Text style={{ fontSize: 10, letterSpacing: 0.4 }}>{t('workbench.editors.live.status.pillWaiting')}</Text>
+          </span>
+        ) : (
+          <Tooltip title={descriptor.hint}>
+            <Badge
+              status={statePillColor()}
+              text={<Text style={{ fontSize: 10, letterSpacing: 0.4 }}>{stateLabel()}</Text>}
+            />
+          </Tooltip>
+        )}
       </div>
 
       {/* Row 2 — meta: counts, schedule chunks, circuit countdown, last-error */}
@@ -546,6 +573,11 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
         {triesAgain && (
           <Text type="secondary" style={{ fontSize: 11 }}>
             {t('workbench.editors.live.schedule.runsAgainSoon')}
+          </Text>
+        )}
+        {placeWaitLine !== null && (
+          <Text data-testid="wf-status-wait-line" style={{ fontSize: 11, color: token.colorText }}>
+            {placeWaitLine}
           </Text>
         )}
         {scheduleChunks.slice(leadChunks).map(scheduleChunk)}

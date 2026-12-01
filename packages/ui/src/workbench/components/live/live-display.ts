@@ -28,25 +28,22 @@ export type LiveStatusLevel = 'green' | 'yellow' | 'red' | 'idle';
 export function formatRelativeMs(targetMs: number | null | undefined, nowMs: number = Date.now()): string {
   if (targetMs === null || targetMs === undefined) return 'never';
   const diff = targetMs - nowMs;
-  const abs = Math.abs(diff);
-  const sign = diff < 0 ? 'ago' : 'in';
-  let label = '';
-  if (abs < 60_000) {
-    const n = Math.max(1, Math.floor(abs / 1000));
-    label = `${n}s`;
-  } else if (abs < 3_600_000) {
-    const n = Math.max(1, Math.floor(abs / 60_000));
-    label = `${n}m`;
-  } else if (abs < 86_400_000) {
-    const hours = Math.floor(abs / 3_600_000);
-    const minutes = Math.floor((abs % 3_600_000) / 60_000);
-    label = minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
-  } else {
-    const days = Math.floor(abs / 86_400_000);
-    const hours = Math.floor((abs % 86_400_000) / 3_600_000);
-    label = hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  const label = formatSpan(Math.abs(diff));
+  return diff < 0 ? `${label} ago` : `in ${label}`;
+}
+
+/** A length of time, compact, by the rule above: "45s", "12m", "3h 42m", "2d 4h". */
+function formatSpan(ms: number): string {
+  if (ms < 60_000) return `${Math.max(1, Math.floor(ms / 1000))}s`;
+  if (ms < 3_600_000) return `${Math.max(1, Math.floor(ms / 60_000))}m`;
+  if (ms < 86_400_000) {
+    const hours = Math.floor(ms / 3_600_000);
+    const minutes = Math.floor((ms % 3_600_000) / 60_000);
+    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
   }
-  return sign === 'ago' ? `${label} ago` : `in ${label}`;
+  const days = Math.floor(ms / 86_400_000);
+  const hours = Math.floor((ms % 86_400_000) / 3_600_000);
+  return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
 }
 
 /**
@@ -385,6 +382,33 @@ export function serverWaitFireAt(
     if (own !== null && own >= asked) return null;
   }
   return Math.max(asked, circuitState === 'open' ? (run.circuit.nextAttemptAt ?? 0) : 0);
+}
+
+/**
+ * What a row says while its scheduled fires wait for the workflow's
+ * place: how long, for which place, and why. `null` for a row that does
+ * not wait. The row's mark names one reason for a server that is not
+ * connected and a workspace that has none; which of the two it is, is the
+ * page's own fact (`workspaceHasServer`).
+ */
+export function describePlaceWait(
+  run: LiveWorkflowRunSnapshot | null,
+  workspaceHasServer: boolean,
+  t: Translate,
+  nowMs: number = Date.now(),
+): string | null {
+  const wait = run?.placeWait;
+  if (wait === undefined) return null;
+  const duration = formatSpan(Math.max(0, nowMs - wait.since));
+  if (wait.place === 'desktop-app') return t('workbench.editors.live.status.waitDesktopApp', { duration });
+  if (wait.place === 'workspace-server') {
+    if (wait.reason === 'server-off') return t('workbench.editors.live.status.waitServerOff', { duration });
+    return t(
+      workspaceHasServer ? 'workbench.editors.live.status.waitServer' : 'workbench.editors.live.status.waitNoServer',
+      { duration },
+    );
+  }
+  return t('workbench.editors.live.status.waitPlace', { duration });
 }
 
 export function statusColor(level: LiveStatusLevel): string {

@@ -565,6 +565,14 @@ export const workbenchLive = {
     'Number of times the circuit has transitioned OPEN in the current cycle. Halves on a well-aged recovery, decrements by one on a recent recovery.',
   'workbench.editors.live.status.nextAttempt': 'next attempt {countdown}',
   'workbench.editors.live.status.serverWait': 'The server asked to wait · next attempt {countdown}',
+  // A scheduled run that waits for its workflow's place: the row's pill, the header's count, the line.
+  'workbench.editors.live.status.pillWaiting': 'WAITING',
+  'workbench.editors.live.status.summaryWaiting': '{count} waiting',
+  'workbench.editors.live.status.waitDesktopApp': 'Waiting {duration} for the desktop app · not connected',
+  'workbench.editors.live.status.waitServer': 'Waiting {duration} for the server · not connected',
+  'workbench.editors.live.status.waitNoServer': 'Waiting {duration} for a server · this workspace has none',
+  'workbench.editors.live.status.waitServerOff': 'Waiting {duration} for the server · turned off in Settings',
+  'workbench.editors.live.status.waitPlace': 'Waiting {duration} for a place that can run it',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Wall-clock time at which the next automatic probe will run. Click Run now to bypass.',
   'workbench.editors.live.status.runNow': 'Run now',

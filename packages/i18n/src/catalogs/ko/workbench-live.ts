@@ -560,6 +560,13 @@ export const workbenchLive = {
     '현재 주기에서 서킷이 개방 상태로 전환된 횟수입니다. 충분히 오래된 복구에서는 절반으로, 최근 복구에서는 하나씩 줄어듭니다.',
   'workbench.editors.live.status.nextAttempt': '다음 시도 {countdown}',
   'workbench.editors.live.status.serverWait': '서버가 대기를 요청함 · 다음 시도 {countdown}',
+  'workbench.editors.live.status.pillWaiting': '대기 중',
+  'workbench.editors.live.status.summaryWaiting': '대기 중 {count}개',
+  'workbench.editors.live.status.waitDesktopApp': '데스크톱 앱을 {duration} 대기 중 · 연결되지 않음',
+  'workbench.editors.live.status.waitServer': '서버를 {duration} 대기 중 · 연결되지 않음',
+  'workbench.editors.live.status.waitNoServer': '서버를 {duration} 대기 중 · 이 워크스페이스에는 서버가 없음',
+  'workbench.editors.live.status.waitServerOff': '서버를 {duration} 대기 중 · 설정에서 꺼짐',
+  'workbench.editors.live.status.waitPlace': '실행할 수 있는 위치를 {duration} 대기 중',
   'workbench.editors.live.status.nextAttemptTooltip':
     '다음 자동 프로브가 실행될 벽시계 시각입니다. 건너뛰려면 “지금 실행”을 누르세요.',
   'workbench.editors.live.status.runNow': '지금 실행',

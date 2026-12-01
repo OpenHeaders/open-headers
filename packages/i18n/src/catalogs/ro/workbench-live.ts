@@ -601,6 +601,14 @@ export const workbenchLive = {
     'De câte ori a trecut circuitul în starea DESCHIS în ciclul curent. Se înjumătățește la o recuperare bine așezată în timp și scade cu unu la o recuperare recentă.',
   'workbench.editors.live.status.nextAttempt': 'următoarea încercare {countdown}',
   'workbench.editors.live.status.serverWait': 'Serverul a cerut o așteptare · următoarea încercare {countdown}',
+  'workbench.editors.live.status.pillWaiting': 'ÎN AȘTEPTARE',
+  'workbench.editors.live.status.summaryWaiting': '{count} în așteptare',
+  'workbench.editors.live.status.waitDesktopApp': 'Așteaptă de {duration} aplicația desktop · neconectată',
+  'workbench.editors.live.status.waitServer': 'Așteaptă de {duration} serverul · neconectat',
+  'workbench.editors.live.status.waitNoServer':
+    'Așteaptă de {duration} un server · acest spațiu de lucru nu are niciunul',
+  'workbench.editors.live.status.waitServerOff': 'Așteaptă de {duration} serverul · dezactivat în Setări',
+  'workbench.editors.live.status.waitPlace': 'Așteaptă de {duration} un loc care îl poate rula',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Ora reală la care va rula următoarea verificare automată. Apăsați „Rulare acum” pentru a o ocoli.',
   'workbench.editors.live.status.runNow': 'Rulare acum',

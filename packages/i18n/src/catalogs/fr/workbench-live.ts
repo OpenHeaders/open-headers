@@ -597,6 +597,16 @@ export const workbenchLive = {
     'installée, décrémenté de un après une récupération récente.',
   'workbench.editors.live.status.nextAttempt': 'prochaine tentative {countdown}',
   'workbench.editors.live.status.serverWait': 'Le serveur a demandé un délai · prochaine tentative {countdown}',
+  'workbench.editors.live.status.pillWaiting': 'EN ATTENTE',
+  'workbench.editors.live.status.summaryWaiting': '{count} en attente',
+  'workbench.editors.live.status.waitDesktopApp':
+    'En attente de l’application de bureau depuis {duration} · non connectée',
+  'workbench.editors.live.status.waitServer': 'En attente du serveur depuis {duration} · non connecté',
+  'workbench.editors.live.status.waitNoServer':
+    'En attente d’un serveur depuis {duration} · cet espace de travail n’en a pas',
+  'workbench.editors.live.status.waitServerOff':
+    'En attente du serveur depuis {duration} · désactivé dans les paramètres',
+  'workbench.editors.live.status.waitPlace': 'En attente depuis {duration} d’un emplacement capable de l’exécuter',
   'workbench.editors.live.status.nextAttemptTooltip':
     "Heure à laquelle la prochaine sonde automatique s'exécutera. Cliquez sur Exécuter maintenant pour la " +
     'court-circuiter.',

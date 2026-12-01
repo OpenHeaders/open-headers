@@ -558,6 +558,14 @@ export const workbenchLive = {
     '現在のサイクルでサーキットが OPEN に遷移した回数です。十分に時間の経った回復で半減し、最近の回復で 1 減ります。',
   'workbench.editors.live.status.nextAttempt': '次回試行 {countdown}',
   'workbench.editors.live.status.serverWait': 'サーバーが待機を要求 · 次回試行 {countdown}',
+  'workbench.editors.live.status.pillWaiting': '待機中',
+  'workbench.editors.live.status.summaryWaiting': '{count} 件待機中',
+  'workbench.editors.live.status.waitDesktopApp': 'デスクトップアプリを {duration} 待機中 · 未接続',
+  'workbench.editors.live.status.waitServer': 'サーバーを {duration} 待機中 · 未接続',
+  'workbench.editors.live.status.waitNoServer':
+    'サーバーを {duration} 待機中 · このワークスペースにはサーバーがありません',
+  'workbench.editors.live.status.waitServerOff': 'サーバーを {duration} 待機中 · 設定でオフ',
+  'workbench.editors.live.status.waitPlace': '実行できる場所を {duration} 待機中',
   'workbench.editors.live.status.nextAttemptTooltip':
     '次の自動プローブが実行される実時刻です。バイパスするには「今すぐ実行」をクリックしてください。',
   'workbench.editors.live.status.runNow': '今すぐ実行',

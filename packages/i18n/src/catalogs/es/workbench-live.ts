@@ -597,6 +597,14 @@ export const workbenchLive = {
     'recuperación bien asentada, y baja en uno tras una recuperación reciente.',
   'workbench.editors.live.status.nextAttempt': 'próximo intento {countdown}',
   'workbench.editors.live.status.serverWait': 'El servidor pidió esperar · próximo intento {countdown}',
+  'workbench.editors.live.status.pillWaiting': 'EN ESPERA',
+  'workbench.editors.live.status.summaryWaiting': '{count} en espera',
+  'workbench.editors.live.status.waitDesktopApp': 'Esperando {duration} a la aplicación de escritorio · no conectada',
+  'workbench.editors.live.status.waitServer': 'Esperando {duration} al servidor · no conectado',
+  'workbench.editors.live.status.waitNoServer':
+    'Esperando {duration} a un servidor · este espacio de trabajo no tiene ninguno',
+  'workbench.editors.live.status.waitServerOff': 'Esperando {duration} al servidor · desactivado en Configuración',
+  'workbench.editors.live.status.waitPlace': 'Esperando {duration} a un lugar que pueda ejecutarlo',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Hora de reloj a la que se ejecutará el próximo sondeo automático. Haz clic en Ejecutar ahora para ' +
     'saltártelo.',
