@@ -60,6 +60,10 @@ const APP_ROOT = path.resolve(__dirname, '../..');
 const DAEMON_PORT = 19237;
 const ORIGIN = `http://127.0.0.1:${DAEMON_PORT}`;
 const MCP_URL = `${ORIGIN}/mcp`;
+// The serving desktop app runs on this same machine and goes by its own
+// name everywhere — "Sent from", the place button, the raw stamp: the
+// machine's name as its first boot read it (`main/os-hostname.ts`).
+const SERVER_NAME = hostname().replace(/\.local$/, '');
 
 const INITIALIZE_PARAMS = {
   protocolVersion: '2025-06-18',
@@ -439,22 +443,19 @@ test('flipping backend.allowLocalPeerExecute on lets the same Send return a real
 // plan, Phase W).
 
 test('the response meta strip attributes the run to the serving host', async () => {
-  // The serving desktop runs in this same test process's machine — its
-  // hostname label is computable here.
-  const expectedLabel = hostname().split('.')[0]?.trim().toLowerCase() ?? '';
   const tag = page.getByTestId('oh-response-executed-on').filter({ visible: true });
   await tag.waitFor({ state: 'visible', timeout: 5_000 });
-  await expect(tag).toContainText(`Sent from ${expectedLabel}`);
+  await expect(tag).toContainText(`Sent from ${SERVER_NAME}`);
 });
 
 test('the place control names the connected back-end before the first send', async () => {
   const placeChip = page.getByTestId('execution-place-chip').filter({ visible: true }).first();
-  await expect(placeChip).toHaveAttribute('aria-label', `Runs remotely: on 127.0.0.1:${DAEMON_PORT}`);
+  await expect(placeChip).toHaveAttribute('aria-label', `Runs remotely: on ${SERVER_NAME}`);
   await expect(placeChip).toHaveAttribute('data-place', 'workspace-server');
   await placeChip.click();
   const popover = page.getByTestId('execution-place-popover').filter({ visible: true });
   await expect(popover).toContainText(
-    `Runs on 127.0.0.1:${DAEMON_PORT}. The request is filled in here first, variables and secrets included`,
+    `Runs on ${SERVER_NAME}. The request is filled in here first, variables and secrets included`,
   );
   // Close the popover so it never occludes later legs.
   await page.keyboard.press('Escape');
@@ -566,7 +567,7 @@ test("a scripted Send runs in the tab's Safe sandbox, the socket opens on the se
   ]);
   // Egress attribution rides the raw channel too, not only the UI path.
   expect(snapshot?.executedOn?.kind).toBe('backend');
-  expect(snapshot?.executedOn?.name).toBe(hostname().split('.')[0]?.trim().toLowerCase());
+  expect(snapshot?.executedOn?.name).toBe(SERVER_NAME);
 
   // The scripts ran in the tab: the shared iframe transport mounted the
   // bundled sandbox document INLINE — sandboxed by the frame, reached
@@ -632,7 +633,7 @@ test('a scripted WebSocket session runs its hooks in the tab and opens its socke
   expect(snapshot?.scripts?.mode).toBe('safe');
   expect(snapshot?.scripts?.beforeConnect?.dials).toBe(1);
   expect(snapshot?.executedOn?.kind).toBe('backend');
-  expect(snapshot?.executedOn?.name).toBe(hostname().split('.')[0]?.trim().toLowerCase());
+  expect(snapshot?.executedOn?.name).toBe(SERVER_NAME);
 });
 
 test("the Settings tab states the tab's Safe-only script posture as a fact row", async () => {
