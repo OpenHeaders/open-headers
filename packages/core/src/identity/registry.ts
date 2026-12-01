@@ -215,7 +215,11 @@ export interface ClaimJoinedOrgOptions {
  * the record's previous identity. Pure; the registry's one reading of
  * "one record, one Org".
  */
-function previousIdentityRows(existing: readonly JoinedOrgRecord[], backendId: string, orgId: string): JoinedOrgRecord[] {
+function previousIdentityRows(
+  existing: readonly JoinedOrgRecord[],
+  backendId: string,
+  orgId: string,
+): JoinedOrgRecord[] {
   return existing.filter((row) => row?.org && row.backendId === backendId && row.org.id !== orgId);
 }
 
