@@ -16,6 +16,17 @@
  *      (U1.6 / U1.7 — next slices).
  */
 
+export { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from './acts/functional-roles';
+export {
+  type Act,
+  isAct,
+  isServerAct,
+  isWorkspaceAct,
+  SERVER_ACTS,
+  type ServerAct,
+  WORKSPACE_ACTS,
+  type WorkspaceAct,
+} from './acts/names';
 export {
   type AuditEntryInput,
   type AuditSink,
@@ -206,11 +217,10 @@ export {
   type CapabilityDecision,
   type CapabilityDenyReason,
   consumedOrgIds,
-  DAEMON_ADMIN_FUNCTIONAL_ROLE,
+  hasAct,
   hasCapability,
   type IdentitySnapshot,
   readableWorkspaceIds,
-  WORKSPACE_CREATE_FUNCTIONAL_ROLE,
 } from './resolver';
 export { createBridgedServerSignIn } from './server-sign-in-bridge';
 export {
