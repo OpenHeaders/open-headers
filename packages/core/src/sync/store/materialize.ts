@@ -51,6 +51,13 @@ export interface MaterializedEntity {
    * live leaf paths exist.
    */
   fieldOrigins: Record<string, FieldOrigin>;
+  /**
+   * The user id behind each live field whose winning write names one.
+   * Sparse: a path whose write names nobody is not in it, and the map
+   * itself is absent when no live field has an author — an entity no
+   * person-stamped write reached materializes as it always did.
+   */
+  fieldAuthors?: Record<string, string>;
 }
 
 export function materializeEntity(state: EntityState, schema?: EntitySchema): MaterializedEntity | null {
@@ -65,12 +72,17 @@ export function materializeEntity(state: EntityState, schema?: EntitySchema): Ma
 
   const fieldLeaves: Leaf[] = [];
   const fieldOrigins: Record<string, FieldOrigin> = {};
+  let fieldAuthors: Record<string, string> | undefined;
   for (const [path, entry] of state.fieldValues) {
     if (!isCurrentWrite(state, entry.hlc)) continue;
     const tombstoneHlc = state.fieldTombstones.get(path);
     if (tombstoneHlc && compareHlc(tombstoneHlc, entry.hlc) >= 0) continue;
     fieldLeaves.push({ path, value: entry.value });
     fieldOrigins[path] = entry.origin;
+    if (entry.author !== undefined) {
+      fieldAuthors ??= {};
+      fieldAuthors[path] = entry.author;
+    }
   }
 
   // Resolve schema-declared set paths. Function form gets the
@@ -98,7 +110,10 @@ export function materializeEntity(state: EntityState, schema?: EntitySchema): Ma
     leaves.push({ path: setPath, value: live.map((l) => l.item) });
   }
 
-  return { type: state.type, id: state.id, data: unflattenLeaves(sortedLeaves(leaves)), fieldOrigins };
+  const data = unflattenLeaves(sortedLeaves(leaves));
+  return fieldAuthors
+    ? { type: state.type, id: state.id, data, fieldOrigins, fieldAuthors }
+    : { type: state.type, id: state.id, data, fieldOrigins };
 }
 
 // Sort leaves by path so unflattenLeaves builds containers in a

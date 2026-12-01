@@ -93,8 +93,12 @@ export interface EntityState {
    * an inbound mutation overrides a path the local device just edited
    * (F2.h). Hydration seeds default to `'inbound'` so a restart doesn't
    * resurrect a stale-local signal.
+   *
+   * `author` is the user id the winning write's envelope names
+   * (`origin.userId`), absent when it names none. It rides the same
+   * entry as the value, so it is as order-independent as the value.
    */
-  fieldValues: Map<string, { value: unknown; hlc: HLC; origin: FieldOrigin }>;
+  fieldValues: Map<string, { value: unknown; hlc: HLC; origin: FieldOrigin; author?: string }>;
   /** Per-path field tombstones; max-HLC-wins. */
   fieldTombstones: Map<string, HLC>;
   /** Per-(setPath, itemId) add records; max-HLC-wins. */

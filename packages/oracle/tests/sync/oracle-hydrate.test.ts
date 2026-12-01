@@ -164,6 +164,19 @@ describe('EntityOracle.hydrate', () => {
     expect(enabledOf(h, 'r1')).toBe(false);
   });
 
+  it('restores who wrote a field: a replayed write that names a person leaves its author on the field', async () => {
+    const writer = makeHarness();
+    await writer.oracle.apply(createRule(500, 'r1'));
+    const byJohn = { ...ctx(1_000), userId: 'user-john-doe' };
+    await writer.oracle.apply(toggleEnabled(byJohn, { ruleUid: 'r1', enabled: true }).batch);
+    const h = makeHarness(writer.log);
+
+    await h.oracle.hydrate(writer.log.readSince(null));
+
+    expect(enabledOf(h, 'r1')).toBe(true);
+    expect(h.oracle.materializeOne(RULE_ENTITY_TYPE, 'r1')?.fieldAuthors?.enabled).toBe('user-john-doe');
+  });
+
   it('takes no lock: the owning gate serializes the replay against every writer', async () => {
     const log = await writeHistory();
     const h = makeHarness(log);

@@ -53,6 +53,7 @@ export function applyMutation(
 /** Write one mutation to the state. Returns whether a record it holds changed. */
 function writeMutation(state: EntityState, envelope: MutationEnvelope, applyOrigin: FieldOrigin): boolean {
   const { body, hlc } = envelope;
+  const author = envelope.origin.userId;
 
   switch (body.kind) {
     case 'create': {
@@ -63,14 +64,14 @@ function writeMutation(state: EntityState, envelope: MutationEnvelope, applyOrig
       }
       let any = body.restore === true && writeEntityRestoreIfNewer(state, hlc);
       for (const { path, value } of flattenToLeaves(body.payload)) {
-        if (writeFieldIfNewer(state, path, value, hlc, applyOrigin)) any = true;
+        if (writeFieldIfNewer(state, path, value, hlc, applyOrigin, author)) any = true;
       }
       return any;
     }
     case 'delete':
       return writeEntityTombstone(state, hlc);
     case 'setField':
-      return writeFieldIfNewer(state, body.path, body.value, hlc, applyOrigin);
+      return writeFieldIfNewer(state, body.path, body.value, hlc, applyOrigin, author);
     case 'unsetField':
       return writeFieldTombstoneIfNewer(state, body.path, hlc);
     case 'addToSet': {
