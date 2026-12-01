@@ -109,6 +109,7 @@ export async function bootWebHost(): Promise<void> {
         orgId: entry.orgId,
         actorUserId: entry.actorUserId,
         capability: entry.capability,
+        ...(entry.act ? { act: entry.act } : {}),
         ...(entry.workspaceId ? { workspaceId: entry.workspaceId } : {}),
         decision: entry.decision,
         occurredAt: entry.occurredAt,

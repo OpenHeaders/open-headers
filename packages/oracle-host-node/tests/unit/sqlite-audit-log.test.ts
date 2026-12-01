@@ -106,6 +106,64 @@ describe('SqliteAuditLog', () => {
     const next = await log.append(makeInput());
     expect(next.seq).toBe(2);
   });
+
+  it('keeps the act judged beside the capability, and none on a decision made by capability', async () => {
+    const byAct = await log.append(makeInput({ act: 'request:run' }));
+    const byCapability = await log.append(makeInput());
+    expect(byAct.act).toBe('request:run');
+    expect('act' in byCapability).toBe(false);
+    const [second, first] = await log.list(ORG_A);
+    expect(first).toEqual(byAct);
+    expect(second).toEqual(byCapability);
+    expect(queryAuditEntries(db, { order: 'asc' })).toEqual([byAct, byCapability]);
+  });
+});
+
+describe('a table from before the act column', () => {
+  let older: Database.Database;
+
+  beforeEach(() => {
+    older = openSqliteDatabase(':memory:');
+    older.exec(`CREATE TABLE audit_log (
+      org_id        TEXT NOT NULL,
+      seq           INTEGER NOT NULL,
+      entry_id      TEXT NOT NULL,
+      actor_user_id TEXT NOT NULL,
+      capability    TEXT NOT NULL,
+      workspace_id  TEXT,
+      allow_byte    INTEGER NOT NULL,
+      deny_reason   TEXT,
+      occurred_at   TEXT NOT NULL,
+      PRIMARY KEY (org_id, seq)
+    )`);
+    older.exec(`CREATE TABLE audit_counters (org_id TEXT PRIMARY KEY, next INTEGER NOT NULL)`);
+    older
+      .prepare(`INSERT INTO audit_log VALUES (?, 1, ?, 'user-alice', 'workspace.write', ?, 1, NULL, ?)`)
+      .run(ORG_A, `${ORG_A}:1`, WS, '2026-07-01T00:00:00.000Z');
+    older.prepare(`INSERT INTO audit_counters VALUES (?, 1)`).run(ORG_A);
+  });
+
+  afterEach(() => {
+    older.close();
+  });
+
+  it('is read by the report surface as it is — its rows carry no act', () => {
+    const rows = queryAuditEntries(older);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.capability).toBe('workspace.write');
+    expect(rows[0] !== undefined && 'act' in rows[0]).toBe(false);
+  });
+
+  it('gains the column in place at open, keeps its rows and counts on', async () => {
+    const reopened = new SqliteAuditLog(older);
+    ensureAuditLogSchema(older);
+    const next = await reopened.append(makeInput({ act: 'mock:calls', occurredAt: '2026-12-01T00:00:00.000Z' }));
+    expect(next.seq).toBe(2);
+    const [newer, kept] = await reopened.list(ORG_A);
+    expect(newer?.act).toBe('mock:calls');
+    expect(kept?.id).toBe(`${ORG_A}:1`);
+    expect(kept !== undefined && 'act' in kept).toBe(false);
+  });
 });
 
 describe('queryAuditEntries', () => {

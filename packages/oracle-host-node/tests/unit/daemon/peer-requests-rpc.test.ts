@@ -238,7 +238,13 @@ describe('createPeerRequestsRpc — executeRequest', () => {
       workspaceId: 'ws-tab',
     });
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: 'ws-tab', decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-tab',
+        decision: { allow: true },
+      },
     ]);
     expect(execute).toHaveBeenCalledWith(message, expect.any(Function));
   });
@@ -325,6 +331,7 @@ describe('createPeerRequestsRpc — executeRequest', () => {
       {
         actorUserId: 'user-1',
         capability: 'workspace.write',
+        act: 'request:run',
         workspaceId: 'ws-x',
         decision: { allow: false, reason: 'no-grant' },
       },
@@ -356,7 +363,13 @@ describe('createPeerRequestsRpc — executeGrpcRequest', () => {
       workspaceId: 'ws-tab',
     });
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: 'ws-tab', decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-tab',
+        decision: { allow: true },
+      },
     ]);
     expect(execute).toHaveBeenCalledWith(message, expect.any(Function));
   });

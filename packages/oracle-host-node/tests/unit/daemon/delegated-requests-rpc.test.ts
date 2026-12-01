@@ -213,7 +213,13 @@ describe('createDelegatedRequestsRpc — the gate', () => {
       workspaceId: 'ws-tab',
     });
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: 'ws-tab', decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-tab',
+        decision: { allow: true },
+      },
     ]);
     expect(transport.calls).toHaveLength(1);
   });
@@ -402,7 +408,13 @@ describe('createDelegatedRequestsRpc — a unary gRPC call', () => {
       'permission denied: workspace.write on ws-1 (no-workspace-role-assignment)',
     );
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: 'ws-1', decision: h.decision },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-1',
+        decision: h.decision,
+      },
     ]);
     expect(grpc.calls).toHaveLength(0);
   });

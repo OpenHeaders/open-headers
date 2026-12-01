@@ -9,6 +9,7 @@
 
 import type { AuditCapability } from '../types';
 import { logger } from '../utils/logger';
+import type { Act } from './acts/names';
 import { getIdentitySnapshot } from './registry';
 import type { CapabilityDecision } from './resolver';
 
@@ -26,6 +27,12 @@ const READ_ONLY_CAPABILITIES: ReadonlySet<AuditCapability> = new Set<AuditCapabi
 export interface AuditEntryInput {
   actorUserId: string;
   capability: AuditCapability;
+  /**
+   * The act the resolver was asked, where the decision was made by act
+   * (the Permissions plan, section 2). The row keeps the capability the
+   * act stands under; a decision made by capability carries none.
+   */
+  act?: Act;
   workspaceId?: string;
   decision: CapabilityDecision;
   /**
@@ -46,6 +53,7 @@ export interface AuditEntryInput {
 export interface ResolvedAuditEntry {
   actorUserId: string;
   capability: AuditCapability;
+  act?: Act;
   workspaceId?: string;
   decision: CapabilityDecision;
   orgId: string;
@@ -88,6 +96,7 @@ export function emitAuditEntry(entry: AuditEntryInput): void {
   const resolved: ResolvedAuditEntry = {
     actorUserId: entry.actorUserId,
     capability: entry.capability,
+    ...(entry.act ? { act: entry.act } : {}),
     ...(entry.workspaceId ? { workspaceId: entry.workspaceId } : {}),
     decision: entry.decision,
     orgId,

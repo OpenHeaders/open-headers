@@ -70,3 +70,32 @@ describe('audit default sink — log-level routing', () => {
     expect(infoSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('audit entry — the act judged', () => {
+  const ROW = {
+    actorUserId: 'user-1',
+    capability: 'workspace.write',
+    workspaceId: 'ws-1',
+    decision: { allow: true },
+    orgId: 'org-1',
+    occurredAt: '2026-06-01T00:00:00.000Z',
+  } as const;
+
+  afterEach(() => {
+    resetAuditSink();
+  });
+
+  it('a decision made by act reaches the sink with its act beside the capability', () => {
+    const sink = vi.fn();
+    setAuditSink(sink);
+    emitAuditEntry({ ...ROW, act: 'request:run' });
+    expect(sink).toHaveBeenCalledWith({ ...ROW, act: 'request:run' });
+  });
+
+  it('a decision made by capability reaches the sink with no act', () => {
+    const sink = vi.fn();
+    setAuditSink(sink);
+    emitAuditEntry(ROW);
+    expect(sink).toHaveBeenCalledWith(ROW);
+  });
+});

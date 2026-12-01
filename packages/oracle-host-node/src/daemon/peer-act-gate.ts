@@ -4,7 +4,7 @@
  * identity resolves fresh for the frame, so a revocation bites the next
  * one; the resolver is asked the act; the decision is audited under the
  * capability the act stands under, the name an audit row and a refusal
- * carry.
+ * carry, with the act judged as the row's own field.
  */
 
 import {
@@ -30,7 +30,7 @@ export const RUNS_A_REQUEST: PeerActGate = { act: 'request:run', capability: 'wo
 export async function assertPeerAct(peer: WsPeerRpcContext, gate: PeerActGate, workspaceId: string): Promise<void> {
   const snapshot = await resolveDaemonPeerIdentitySnapshot(peer.userId);
   const decision = hasAct(snapshot, gate.act, { workspaceId });
-  emitAuditEntry({ actorUserId: peer.userId, capability: gate.capability, workspaceId, decision });
+  emitAuditEntry({ actorUserId: peer.userId, capability: gate.capability, act: gate.act, workspaceId, decision });
   if (!decision.allow) {
     throw new Error(`permission denied: ${gate.capability} on ${workspaceId} (${decision.reason ?? 'denied'})`);
   }

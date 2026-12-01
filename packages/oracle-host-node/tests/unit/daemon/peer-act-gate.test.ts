@@ -1,8 +1,8 @@
 /**
  * A peer's frame judged by act: the peer's identity resolved for the
  * frame, the resolver asked the act on the frame's workspace, the
- * decision audited under the gate's capability, and a refusal thrown in
- * that capability's name.
+ * decision audited under the gate's capability with the act beside it,
+ * and a refusal thrown in that capability's name.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,10 +40,16 @@ describe('assertPeerAct', () => {
     expect(h.hasAct).toHaveBeenCalledWith({ kind: 'fake-snapshot' }, 'request:run', { workspaceId: 'ws-tab' });
   });
 
-  it('audits the decision under the capability, never the act', async () => {
+  it('audits the decision under the capability, the act judged beside it', async () => {
     await assertPeerAct(PEER, RUNS, 'ws-tab');
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: 'ws-tab', decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-tab',
+        decision: { allow: true },
+      },
     ]);
   });
 
@@ -56,6 +62,7 @@ describe('assertPeerAct', () => {
       {
         actorUserId: 'user-1',
         capability: 'workspace.write',
+        act: 'request:run',
         workspaceId: 'ws-x',
         decision: { allow: false, reason: 'insufficient-workspace-role' },
       },
