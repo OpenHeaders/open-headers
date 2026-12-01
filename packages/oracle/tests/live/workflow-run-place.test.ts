@@ -10,8 +10,7 @@
  */
 
 import { __clearBackendsForTests, refreshBackendsFromHostStorage } from '@openheaders/core/backends';
-import type { NmHostPresenceVerdict } from '@openheaders/core/capabilities';
-import type { ExecutionPlaceMarkers, ExecutionPlacePreference } from '@openheaders/core/execution-place';
+import type { ExecutionPlaceMarkers, PlaceSettings } from '@openheaders/core/execution-place';
 import {
   clearIdentitySnapshot,
   ensureSyntheticIdentity,
@@ -36,7 +35,11 @@ vi.mock('../../src/sync/service', () => ({
   snapshotMqttRequestPostStates: () => stubs.mqttRequests.map((mqttRequest) => ({ mqttRequest })),
 }));
 
-import { resolveWorkflowRunPlace, type WorkflowRunPlaceHost } from '../../src/live/workflow-run-place';
+import {
+  readStoredPlaceSettings,
+  resolveWorkflowRunPlace,
+  type WorkflowRunPlaceHost,
+} from '../../src/live/workflow-run-place';
 import {
   __resetSyncStatusAggregateForTests,
   reportBackendSyncStatus,
@@ -149,31 +152,20 @@ function pick(workflowUid: string, role: ExecutionPlaceRole, workspaceId: string
   return hostStorage.set(wsKeys(workspaceId).executionPlaces, { [workflowUid]: role });
 }
 
-interface RunnerOptions {
-  executionPlace?: ExecutionPlacePreference;
-  allowServerExecution?: boolean;
-  desktopPresence?: () => Promise<NmHostPresenceVerdict>;
+function worker(settings: Partial<PlaceSettings> = {}): WorkflowRunPlaceHost {
+  return runner('extension', WORKER, settings);
 }
 
-function worker(options: RunnerOptions = {}): WorkflowRunPlaceHost {
-  return runner('extension', WORKER, options);
-}
-
-function main(options: RunnerOptions = {}): WorkflowRunPlaceHost {
-  return runner('desktop', MAIN, options);
+function main(settings: Partial<PlaceSettings> = {}): WorkflowRunPlaceHost {
+  return runner('desktop', MAIN, settings);
 }
 
 function runner(
   host: WorkflowRunPlaceHost['host'],
   markers: ExecutionPlaceMarkers,
-  { executionPlace = 'auto', allowServerExecution = true, desktopPresence }: RunnerOptions,
+  { executionPlace = 'auto', allowServerExecution = true }: Partial<PlaceSettings>,
 ): WorkflowRunPlaceHost {
-  return {
-    host,
-    markers,
-    readSettings: async () => ({ executionPlace, allowServerExecution }),
-    ...(desktopPresence !== undefined ? { desktopPresence } : {}),
-  };
+  return { host, markers, readSettings: async () => ({ executionPlace, allowServerExecution }) };
 }
 
 beforeEach(async () => {
@@ -196,8 +188,13 @@ describe('no pick, and Settings at Automatic', () => {
 
     const place = await resolveWorkflowRunPlace(worker(), WORKSPACE, HTTP_ONLY);
 
-    expect(place).toMatchObject({ place: 'here', state: 'ready', reason: { kind: 'runs-here-browser' }, target: null });
-    expect(place.alternatives).toEqual(['desktop-app', 'workspace-server']);
+    expect(place).toEqual({
+      place: 'here',
+      placeName: null,
+      state: 'ready',
+      reason: { kind: 'runs-here-browser' },
+      target: null,
+    });
   });
 
   it('and here on the desktop app', async () => {
@@ -206,14 +203,19 @@ describe('no pick, and Settings at Automatic', () => {
 
     const place = await resolveWorkflowRunPlace(main(), WORKSPACE, HTTP_ONLY);
 
-    expect(place).toMatchObject({ place: 'here', state: 'ready', reason: { kind: 'runs-here' }, target: null });
-    expect(place.alternatives).toEqual(['workspace-server']);
+    expect(place).toEqual({
+      place: 'here',
+      placeName: null,
+      state: 'ready',
+      reason: { kind: 'runs-here' },
+      target: null,
+    });
   });
 
   it('with nothing joined at all', async () => {
     const place = await resolveWorkflowRunPlace(worker(), HOME_WORKSPACE, HTTP_ONLY);
 
-    expect(place).toMatchObject({ place: 'here', state: 'ready', target: null, alternatives: [] });
+    expect(place).toMatchObject({ place: 'here', state: 'ready', target: null });
   });
 });
 
@@ -303,10 +305,6 @@ describe('the two Settings rows', () => {
       reason: { kind: 'server-off' },
       target: null,
     });
-    expect(place.roster.find((row) => row.role === 'workspace-server')).toMatchObject({
-      available: false,
-      reason: 'server-off',
-    });
   });
 
   it('the server switch off leaves a workflow with no pick as it was', async () => {
@@ -315,7 +313,35 @@ describe('the two Settings rows', () => {
 
     const place = await resolveWorkflowRunPlace(worker({ allowServerExecution: false }), WORKSPACE, HTTP_ONLY);
 
-    expect(place).toMatchObject({ place: 'here', state: 'ready', target: null, alternatives: [] });
+    expect(place).toMatchObject({ place: 'here', state: 'ready', target: null });
+  });
+
+  it('a host with no settings store reads both rows off the stored record, the defaults where nothing is stored', async () => {
+    expect(await readStoredPlaceSettings()).toEqual({ executionPlace: 'auto', allowServerExecution: true });
+
+    await hostStorage.set(OH.settingsUser, {
+      'requests.executionPlace': 'workspace-server',
+      'requests.allowServerExecution': false,
+    });
+
+    expect(await readStoredPlaceSettings()).toEqual({
+      executionPlace: 'workspace-server',
+      allowServerExecution: false,
+    });
+  });
+
+  it('and a run on that host follows them', async () => {
+    await seedBackends([server()]);
+    up(SERVER);
+    await hostStorage.set(OH.settingsUser, { 'requests.executionPlace': 'workspace-server' });
+
+    const place = await resolveWorkflowRunPlace(
+      { host: 'desktop', markers: MAIN, readSettings: readStoredPlaceSettings },
+      WORKSPACE,
+      HTTP_ONLY,
+    );
+
+    expect(place).toMatchObject({ place: 'workspace-server', state: 'ready', target: { backendId: SERVER } });
   });
 });
 
@@ -332,10 +358,6 @@ describe('a picked place that is not ready is named, never replaced by here', ()
       state: 'unsupported',
       reason: { kind: 'preference-unavailable', preferred: 'workspace-server' },
       target: null,
-    });
-    expect(place.roster.find((row) => row.role === 'workspace-server')).toMatchObject({
-      available: false,
-      reason: 'server-not-connected',
     });
   });
 
@@ -356,93 +378,49 @@ describe('a picked place that is not ready is named, never replaced by here', ()
 
     const place = await resolveWorkflowRunPlace(worker(), HOME_WORKSPACE, HTTP_ONLY);
 
-    expect(place).toMatchObject({ place: 'workspace-server', state: 'unsupported', target: null });
-    expect(place.roster.find((row) => row.role === 'workspace-server')).toMatchObject({
-      available: false,
-      reason: 'no-server',
+    expect(place).toMatchObject({
+      place: 'workspace-server',
+      state: 'unsupported',
+      reason: { kind: 'preference-unavailable', preferred: 'workspace-server' },
+      target: null,
     });
   });
 });
 
-describe('the desktop app in each state, picked from the extension', () => {
-  const present = async (): Promise<NmHostPresenceVerdict> => ({ present: true, anchored: true });
-  const absent = async (): Promise<NmHostPresenceVerdict> => ({ present: false, anchored: false });
-
-  async function picked(options: RunnerOptions = {}) {
+describe('the desktop app, picked from the extension', () => {
+  async function picked() {
     await pick(HTTP_ONLY.uid, 'desktop-app');
-    const place = await resolveWorkflowRunPlace(worker(options), WORKSPACE, HTTP_ONLY);
-    return { place, row: place.roster.find((each) => each.role === 'desktop-app') };
+    return resolveWorkflowRunPlace(worker(), WORKSPACE, HTTP_ONLY);
   }
 
   it('connected: the run goes through it', async () => {
     await seedBackends([desktopApp()]);
     up(APP);
 
-    const { place, row } = await picked();
-
-    expect(place).toMatchObject({ place: 'desktop-app', state: 'ready', target: { backendId: APP } });
-    expect(row).toMatchObject({ available: true, reason: null });
+    expect(await picked()).toMatchObject({ place: 'desktop-app', state: 'ready', target: { backendId: APP } });
   });
 
-  it('its wire still opening: no slot yet', async () => {
-    await seedBackends([desktopApp()]);
+  it.each<[string, () => Promise<void>]>([
+    ['its wire still opening, no slot yet', () => seedBackends([desktopApp()])],
+    [
+      'not running, its slot red',
+      async () => {
+        await seedBackends([desktopApp()]);
+        down(APP);
+      },
+    ],
+    ['its record switched off', () => seedBackends([desktopApp({ enabled: false })])],
+    ['no record of it on this device', () => seedBackends([server()])],
+  ])('%s: named as not ready, nothing sent here instead', async (_state, seed) => {
+    await seed();
 
-    const { place, row } = await picked();
-
-    expect(place).toMatchObject({ place: 'desktop-app', state: 'unsupported', cta: null, target: null });
-    expect(row).toMatchObject({ available: false, reason: 'desktop-connecting' });
-  });
-
-  it('not running: the rung is Open only where the host can launch it', async () => {
-    await seedBackends([desktopApp()]);
-    down(APP);
-
-    const launching = await picked({ desktopPresence: present });
-    const plain = await picked();
-
-    expect(launching.place).toMatchObject({ state: 'unsupported', cta: 'launch-desktop-app', target: null });
-    expect(launching.row).toMatchObject({ available: false, reason: 'desktop-not-running' });
-    expect(plain.place).toMatchObject({ state: 'unsupported', cta: null, target: null });
-  });
-
-  it('its record switched off', async () => {
-    await seedBackends([desktopApp({ enabled: false })]);
-
-    const { place, row } = await picked();
-
-    expect(place).toMatchObject({ place: 'desktop-app', state: 'unsupported', cta: null, target: null });
-    expect(row).toMatchObject({ available: false, reason: 'desktop-unavailable' });
-  });
-
-  it('installed and never paired: no record, the probe says it is here', async () => {
-    await seedBackends([server()]);
-
-    const { place, row } = await picked({ desktopPresence: present });
-
-    expect(place).toMatchObject({ place: 'desktop-app', state: 'unsupported', cta: 'connect-desktop-app' });
-    expect(row).toMatchObject({ available: false, reason: 'desktop-not-paired' });
-  });
-
-  it('not installed: no record, and the probe says so or the host has none', async () => {
-    await seedBackends([server()]);
-
-    const probed = await picked({ desktopPresence: absent });
-    const plain = await picked();
-
-    for (const { place, row } of [probed, plain]) {
-      expect(place).toMatchObject({ place: 'desktop-app', state: 'unsupported', cta: 'download-desktop-app' });
-      expect(row).toMatchObject({ available: false, reason: 'desktop-not-installed' });
-    }
-  });
-
-  it('the probe is never asked while a record answers', async () => {
-    await seedBackends([desktopApp()]);
-    down(APP);
-    const desktopPresence = vi.fn(present);
-
-    await picked({ desktopPresence });
-
-    expect(desktopPresence).not.toHaveBeenCalled();
+    expect(await picked()).toEqual({
+      place: 'desktop-app',
+      placeName: null,
+      state: 'unsupported',
+      reason: { kind: 'preference-unavailable', preferred: 'desktop-app' },
+      target: null,
+    });
   });
 });
 
@@ -457,8 +435,7 @@ describe('a workflow with a Listen, on the desktop app', () => {
 
     const place = await resolveWorkflowRunPlace(main(), WORKSPACE, REBOOT_AND_CONFIRM);
 
-    expect(place).toMatchObject({ place: 'here', state: 'ready', target: null });
-    expect(place.alternatives).toEqual(['workspace-server']);
+    expect(place).toMatchObject({ place: 'here', state: 'ready', reason: { kind: 'runs-here' }, target: null });
   });
 
   it('opens both at the picked server', async () => {

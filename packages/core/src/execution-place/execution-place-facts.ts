@@ -112,6 +112,32 @@ export function resolveWorkflowPlaceFromFacts(
   return withTarget(facts, resolveWorkflowExecutionPlace(input), resolveWorkflowExecutionPlaceRoster(input));
 }
 
+/**
+ * What a run reads of a place: where its connections open, ready or
+ * not, why, and the target. The picker's rows and the ladder's rung are
+ * a page's.
+ */
+export type WorkflowRunPlace = Pick<ResolvedExecutionPlace, 'place' | 'placeName' | 'state' | 'reason' | 'target'>;
+
+/** The device's facts a run's place rests on — none of the ladder's. */
+export type RunPlaceFacts = Omit<ExecutionPlaceFacts, 'desktopAppLaunchable' | 'mockPlaces'>;
+
+/**
+ * A workflow's place for a run that no page stands behind. The desktop
+ * app is a place only while its wire is up, so whether it is installed
+ * or could be opened — the ladder's facts — never moves this answer.
+ */
+export function resolveWorkflowRunPlaceFromFacts(
+  facts: RunPlaceFacts,
+  request: WorkflowPlaceRequest,
+): WorkflowRunPlace {
+  const { place, placeName, state, reason, target } = resolveWorkflowPlaceFromFacts(
+    { ...facts, desktopAppLaunchable: false },
+    request,
+  );
+  return { place, placeName, state, reason, target };
+}
+
 /** What the reader takes of the device, whatever is sent. */
 function deviceInputOf(
   facts: ExecutionPlaceFacts,

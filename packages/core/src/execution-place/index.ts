@@ -10,10 +10,19 @@ export {
   type ExecutionPlaceFacts,
   type ExecutionPlaceRequest,
   type ResolvedExecutionPlace,
+  type RunPlaceFacts,
   resolveExecutionPlaceFromFacts,
   resolveWorkflowPlaceFromFacts,
+  resolveWorkflowRunPlaceFromFacts,
   type WorkflowPlaceRequest,
+  type WorkflowRunPlace,
 } from './execution-place-facts';
+export {
+  ALLOW_SERVER_EXECUTION_SETTING,
+  EXECUTION_PLACE_SETTING,
+  type PlaceSettings,
+  placeSettingsOf,
+} from './place-settings';
 export {
   type DesktopCompanionState,
   type ExecutionPlaceCta,
