@@ -3,10 +3,13 @@
  * 2). A name is a thing and a verb. A shipped name is never renamed,
  * reused or narrowed: acts are only added, and one that must be split
  * gets a new name beside the old.
+ *
+ * Each list is the plan's first list, frozen, then what was added after
+ * it, oldest first. An act added later declares its fallback
+ * (`fallbacks.ts`).
  */
 
-/** Held on a workspace, through a grant's tier. */
-export const WORKSPACE_ACTS = [
+const THE_FIRST_WORKSPACE_ACTS = [
   'workspace:read',
   'workspace:update',
   'workspace:delete',
@@ -60,8 +63,12 @@ export const WORKSPACE_ACTS = [
   'git:configure',
 ] as const;
 
-/** Held on the server, through the directory role and the functional roles — never through a tier. */
-export const SERVER_ACTS = [
+const WORKSPACE_ACTS_ADDED_LATER = [] as const;
+
+/** Held on a workspace, through a grant's tier. */
+export const WORKSPACE_ACTS = [...THE_FIRST_WORKSPACE_ACTS, ...WORKSPACE_ACTS_ADDED_LATER] as const;
+
+const THE_FIRST_SERVER_ACTS = [
   'user:read',
   'user:create',
   'user:update',
@@ -79,9 +86,17 @@ export const SERVER_ACTS = [
   'workspace:administer',
 ] as const;
 
+const SERVER_ACTS_ADDED_LATER = [] as const;
+
+/** Held on the server, through the directory role and the functional roles — never through a tier. */
+export const SERVER_ACTS = [...THE_FIRST_SERVER_ACTS, ...SERVER_ACTS_ADDED_LATER] as const;
+
 export type WorkspaceAct = (typeof WORKSPACE_ACTS)[number];
 export type ServerAct = (typeof SERVER_ACTS)[number];
 export type Act = WorkspaceAct | ServerAct;
+
+export type WorkspaceActAddedLater = (typeof WORKSPACE_ACTS_ADDED_LATER)[number];
+export type ServerActAddedLater = (typeof SERVER_ACTS_ADDED_LATER)[number];
 
 const WORKSPACE_ACT_NAMES: ReadonlySet<string> = new Set(WORKSPACE_ACTS);
 const SERVER_ACT_NAMES: ReadonlySet<string> = new Set(SERVER_ACTS);
