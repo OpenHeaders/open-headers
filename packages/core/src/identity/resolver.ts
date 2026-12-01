@@ -11,7 +11,7 @@
 
 import type { DaemonAdmin, Org, OrgMembership, Principal, User, WorkspaceRoleAssignment } from '../types';
 import { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from './acts/functional-roles';
-import { type Act, isServerAct, type ServerAct } from './acts/names';
+import { type Act, isServerAct, type ServerAct, type WorkspaceAct } from './acts/names';
 import {
   isHeldByGrantAlone,
   serverActsOfDirectoryRole,
@@ -19,6 +19,7 @@ import {
   WORKSPACE_ACTS_OF_A_READER,
   workspaceActsOfRole,
 } from './acts/table';
+import type { WorkspaceActEntries } from './acts/workspace-entries';
 
 /**
  * The capability axis. Slice 1 ships the three privileges the renderer→SW
@@ -77,6 +78,15 @@ export interface IdentitySnapshot {
   localAdmin?: DaemonAdmin;
   /** Workspace-id → WRA for this user's principal. */
   wraByWorkspaceId: ReadonlyMap<string, WorkspaceRoleAssignment>;
+  /**
+   * Workspace-id → the acts the back end that speaks for the workspace
+   * said the person holds there (the Permissions plan, section 2: one
+   * record a workspace). An entry is the whole standing on its
+   * workspace — no tier, no operator's branch, no grant. A workspace
+   * with no entry is one the host itself speaks for; the field is absent
+   * where no host handed the registry its workspaces.
+   */
+  saidActsByWorkspaceId?: WorkspaceActEntries;
   /**
    * The acting principal's resolved kind (`user` | `service`, plus any
    * future value verbatim). Stamped by the daemon peer-snapshot builder;
@@ -172,6 +182,9 @@ export function hasCapability(
       return { allow: false, reason: 'workspace-id-required' };
     }
     const standing = workspaceStanding(snapshot, workspaceId);
+    if (standing.said !== undefined) {
+      return heldAsSaid(standing.said, ACT_OF_WORKSPACE_CAPABILITY[capability]);
+    }
     if (standing.operator) {
       return { allow: true };
     }
@@ -219,6 +232,9 @@ export function hasAct(snapshot: IdentitySnapshot | null, act: Act, ctx: Capabil
     return { allow: false, reason: 'workspace-id-required' };
   }
   const standing = workspaceStanding(snapshot, workspaceId);
+  if (standing.said !== undefined) {
+    return heldAsSaid(standing.said, act);
+  }
   if (standing.operator && !isHeldByGrantAlone(act)) {
     return { allow: true };
   }
@@ -253,11 +269,29 @@ export function isOperator(snapshot: IdentitySnapshot): boolean {
 }
 
 /**
- * What a snapshot stands on for one workspace — the one place the
- * operator's flag, the person's own grant and internal visibility are
- * read, for a capability and for an act alike.
+ * The act a workspace's capability reads as where a back end speaks for
+ * the workspace: its word is acts, so a capability asked there is asked
+ * as one.
+ */
+const ACT_OF_WORKSPACE_CAPABILITY = {
+  'workspace.read': 'workspace:read',
+  'workspace.write': 'workspace:update',
+  'workspace.observe': 'workspace:update',
+} as const satisfies Partial<Record<Capability, WorkspaceAct>>;
+
+/** The decision where a back end's word is the whole standing: held as said, and nothing else consulted. */
+function heldAsSaid(said: ReadonlySet<WorkspaceAct>, act: WorkspaceAct): CapabilityDecision {
+  return said.has(act) ? { allow: true } : { allow: false, reason: 'insufficient-workspace-role' };
+}
+
+/**
+ * What a snapshot stands on for one workspace — the one place the back
+ * end's word, the operator's flag, the person's own grant and internal
+ * visibility are read, for a capability and for an act alike.
  */
 interface WorkspaceStanding {
+  /** What the back end that speaks for the workspace said; where present, the whole standing. */
+  readonly said: ReadonlySet<WorkspaceAct> | undefined;
   /** The host's own operator. */
   readonly operator: boolean;
   /** The person's own grant on the workspace; absent with none. */
@@ -269,6 +303,7 @@ interface WorkspaceStanding {
 function workspaceStanding(snapshot: IdentitySnapshot, workspaceId: string): WorkspaceStanding {
   const grant = snapshot.wraByWorkspaceId.get(workspaceId);
   return {
+    said: snapshot.saidActsByWorkspaceId?.get(workspaceId),
     operator: isOperator(snapshot),
     grant,
     readsInternally: grant === undefined && readsThroughInternalVisibility(snapshot, workspaceId),

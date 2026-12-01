@@ -275,6 +275,7 @@ export {
   listDeliveredWorkspaceIds,
   markWorkspaceListDelivered,
 } from './workspace-list-deliveries';
+export { setWorkspaceOrgsProvider, type WorkspaceOrgsProvider } from './workspace-orgs-provider';
 export {
   type DesiredIdpGrant,
   type GrantWorkspaceRoleInput,

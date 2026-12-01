@@ -14,7 +14,9 @@ import { type JoinedOrgRecord, OH } from '../storage/keys';
 import type { Org, SyntheticIdentityRecord, WorkspaceRoleAssignment } from '../types';
 import { createMutex } from '../utils/mutex';
 import { type OrgLogoRejectReason, validateOrgLogoDataUri } from '../utils/org-logo';
+import { type WorkspaceActEntries, workspaceEntriesOf } from './acts/workspace-entries';
 import type { IdentitySnapshot } from './resolver';
+import { readWorkspaceOrgs, setWorkspaceOrgsProvider } from './workspace-orgs-provider';
 
 let current: IdentitySnapshot | null = null;
 const listeners = new Set<() => void>();
@@ -91,6 +93,12 @@ export interface InstallIdentitySnapshotInput {
    * backend's workspaces sync down. Persisted under `OH.joinedOrgs`.
    */
   joinedOrgs?: ReadonlyArray<Org>;
+  /**
+   * What the back end that speaks for a workspace said the person holds
+   * there, a workspace an entry. Absent where no host handed the
+   * registry its workspaces.
+   */
+  saidActsByWorkspaceId?: WorkspaceActEntries;
 }
 
 /** Replace the in-memory snapshot. Called by the host after each ensure-*. */
@@ -120,6 +128,7 @@ export function installIdentitySnapshot(input: InstallIdentitySnapshotInput): Id
     localAdmin: input.record.localAdmin,
     wraByWorkspaceId,
     orgs,
+    ...(input.saidActsByWorkspaceId ? { saidActsByWorkspaceId: input.saidActsByWorkspaceId } : {}),
   };
   replaceCurrent(installed);
   return installed;
@@ -134,7 +143,20 @@ export function getIdentitySnapshot(): IdentitySnapshot | null {
 export function clearIdentitySnapshot(): void {
   orgBackendBindings = new Map();
   pinnedBackendIds = new Set();
+  setWorkspaceOrgsProvider(null);
   replaceCurrent(null);
+}
+
+/**
+ * Each workspace's entry of acts, folded from what the host's back ends
+ * said. Only a host that handed in its workspaces folds any: without
+ * the list nothing is read and the snapshot carries no entry.
+ */
+async function foldSaidActs(backendOfOrg: ReadonlyMap<string, string>): Promise<WorkspaceActEntries | undefined> {
+  const orgOfWorkspace = readWorkspaceOrgs();
+  if (orgOfWorkspace === null) return undefined;
+  const keptByBackend = (await hostStorage.get(OH.backendActs)) ?? {};
+  return workspaceEntriesOf({ orgOfWorkspace, backendOfOrg, keptByBackend });
 }
 
 /**
@@ -177,7 +199,13 @@ export function refreshIdentitySnapshotFromHostStorage(): Promise<IdentitySnapsh
     // is gone — or malformed pre-provenance rows — are not folded.
     const foldedRows = joinedRecords.filter((row) => row?.org && backendIds.has(row.backendId));
     orgBackendBindings = new Map(foldedRows.map((row) => [row.org.id, row.backendId]));
-    return installIdentitySnapshot({ record, wras, joinedOrgs: foldedRows.map((row) => row.org) });
+    const saidActsByWorkspaceId = await foldSaidActs(orgBackendBindings);
+    return installIdentitySnapshot({
+      record,
+      wras,
+      joinedOrgs: foldedRows.map((row) => row.org),
+      ...(saidActsByWorkspaceId ? { saidActsByWorkspaceId } : {}),
+    });
   });
 }
 

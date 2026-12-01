@@ -17,7 +17,10 @@ export interface KeptActs {
   readonly server: readonly string[];
   /** Each distinct list of a workspace's acts, once. */
   readonly lists: ReadonlyArray<readonly string[]>;
-  /** Workspace id → the place of its list in `lists`. A workspace absent here holds nothing. */
+  /**
+   * Workspace id → the place of its list in `lists`. A workspace absent
+   * here was not named: what that reads as is the reader's rule.
+   */
   readonly workspaces: Readonly<Record<string, number>>;
 }
 
