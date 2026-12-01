@@ -184,7 +184,7 @@ import {
   MIN_REQUEST_TIMEOUT_MS,
   MIN_RESPONSE_BYTES,
 } from '@openheaders/core/schemas';
-import type { ExecutionPlaceRole, HttpVersion, ProxyMode, TlsVersion } from '@openheaders/core/types';
+import type { HttpVersion, ProxyMode, TlsVersion } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
   byteSizeInterpreter,
@@ -203,6 +203,7 @@ import {
   TextKnobRow,
 } from '@openheaders/ui/shared/settings-rows';
 import ExecutionPlaceKnobRow from '../../execution-place/ExecutionPlaceKnobRow';
+import type { OwnExecutionPlace } from '../../execution-place/local-place';
 import DialRows from '../shared/dial/DialRows';
 import { type InheritedSettingsView, inheritedRowsFor } from '../shared/inherited-settings/inherited-settings';
 import TlsTrustGroup from '../shared/tls-trust/TlsTrustGroup';
@@ -284,17 +285,17 @@ export interface RequestSettingsDraft {
   /** Keep the Authorization header on cross-origin redirect hops.
    *  Defaults to false. Node runtimes only. */
   followAuthorizationHeader?: boolean;
-  /** Where the send's socket opens — a ROLE (the Execution Place
-   *  plan); undefined = Automatic. Request scope only: the place is
-   *  this device's, saved with the request, never a container's knob.
-   *  A role this device cannot honour is named at the send control,
-   *  never silent. */
-  executionPlace?: ExecutionPlaceRole;
 }
 
 interface SettingsTabProps {
   value: RequestSettingsDraft;
   onChange: (next: RequestSettingsDraft) => void;
+  /** The request's own place on this device — the Runs on row, the
+   *  second door to the pick the place button keeps. It is the
+   *  device's, kept at once and no knob of the request, so it rides
+   *  beside `value`, never in it. A request hands it; a container has
+   *  no place and shows no row. */
+  place?: OwnExecutionPlace;
   /** Editing-scope workspace — target of the per-workspace Script
    *  execution chooser. `null` = the host's active workspace. */
   workspaceId?: string | null;
@@ -507,6 +508,7 @@ const REDIRECT_PRESET_VALUES = [5, 10, 20, 50];
 const SettingsTab: React.FC<SettingsTabProps> = ({
   value,
   onChange,
+  place,
   workspaceId = null,
   unsaved = NO_UNSAVED_SETTINGS,
   scope = 'request',
@@ -609,12 +611,13 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
   const executionModified =
     value.timeoutMs !== undefined ||
     value.maxResponseBytes !== undefined ||
-    (!container && value.executionPlace !== undefined) ||
+    place?.own !== undefined ||
     (!container && scriptMode.mode === 'developer');
   // Per-group unsaved aggregation for the collapsed headers — same
-  // membership as the *Modified predicates above. The script-mode knob
-  // never contributes: it saves per-workspace on change, so it is
-  // never "unsaved" relative to the request.
+  // membership as the *Modified predicates above. The place and the
+  // script-mode knob never contribute: each is kept on change (the
+  // place on this device, the mode per workspace), so neither is ever
+  // "unsaved" relative to the request.
   const hasUnsaved = (...keys: SettingsKnobKey[]): boolean => keys.some((k) => unsaved.has(k));
   const connUnsaved = hasUnsaved(
     'httpVersion',
@@ -631,7 +634,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     'followAuthorizationHeader',
   );
   const cookiesUnsaved = runtime === 'browser' ? hasUnsaved('credentialsMode') : hasUnsaved('cookieJar');
-  const executionUnsaved = hasUnsaved('timeoutMs', 'maxResponseBytes', 'executionPlace');
+  const executionUnsaved = hasUnsaved('timeoutMs', 'maxResponseBytes');
 
   return (
     <ConfigProvider
@@ -657,13 +660,12 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               modified={executionModified}
               unsaved={executionUnsaved}
             >
-        {!container && (
+        {place !== undefined && (
           <ExecutionPlaceKnobRow
-            value={value.executionPlace}
-            onChange={(executionPlace) => onChange({ ...value, executionPlace })}
+            value={place.own}
+            onChange={place.pick}
             info={settingsRowInfo(t, 'executionPlace')}
             testId="oh-execution-place-select"
-            unsaved={unsaved.has('executionPlace')}
           />
         )}
         {!container && runtime === 'node' && scriptMode.available && (

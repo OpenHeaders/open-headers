@@ -213,7 +213,16 @@ describe('TlsTrustGroup — on every Settings tab', () => {
   it('the WebSocket tab keeps verification concrete when the block resets it', () => {
     const setDraft = vi.fn();
     const draft = { ...draftFromWebSocketRequest(websocketRequest), sslVerification: false };
-    render(scoped(<WebSocketSettingsTab draft={draft} setDraft={setDraft} socketioFlavor={false} />));
+    render(
+      scoped(
+        <WebSocketSettingsTab
+          draft={draft}
+          setDraft={setDraft}
+          place={{ own: undefined, pick: () => {} }}
+          socketioFlavor={false}
+        />,
+      ),
+    );
     expect(rowLabels()).toEqual(ROW_LABELS);
     fireEvent.click(screen.getByRole('switch', { name: 'SSL certificate verification' }));
     const updater = setDraft.mock.calls[0]?.[0] as (d: typeof draft) => typeof draft;
@@ -227,6 +236,7 @@ describe('TlsTrustGroup — on every Settings tab', () => {
         <GrpcSettingsTab
           draft={draftFromGrpcRequest(grpcRequest)}
           setDraft={() => {}}
+          place={{ own: undefined, pick: () => {} }}
           sendInvalidMessage={false}
           onSendInvalidMessageChange={() => {}}
         />,
@@ -237,7 +247,16 @@ describe('TlsTrustGroup — on every Settings tab', () => {
   });
 
   it('the MQTT tab renders the block with its ALPN row after the shared ones', () => {
-    render(scoped(<MqttSettingsTab draft={draftFromMqttRequest(mqttRequest)} setDraft={() => {}} v5 />));
+    render(
+      scoped(
+        <MqttSettingsTab
+          draft={draftFromMqttRequest(mqttRequest)}
+          setDraft={() => {}}
+          place={{ own: undefined, pick: () => {} }}
+          v5
+        />,
+      ),
+    );
     expect(rowLabels()).toEqual(ROW_LABELS);
     const alpn = screen.getByText('ALPN protocol');
     const sni = screen.getByText('SNI server name');

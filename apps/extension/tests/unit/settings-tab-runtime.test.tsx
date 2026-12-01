@@ -127,7 +127,7 @@ describe('SettingsTab on a browser runtime with the knobs of a delegated node pl
   });
 
   it('the execution place knob renders on every runtime, cleared as Automatic', () => {
-    renderTab();
+    render(<SettingsTab value={{}} onChange={() => {}} place={{ own: undefined, pick: () => {} }} />);
     const select = screen.getByTestId('oh-execution-place-select');
     expect(select).toBeTruthy();
     expect(select.textContent).toContain('Automatic');

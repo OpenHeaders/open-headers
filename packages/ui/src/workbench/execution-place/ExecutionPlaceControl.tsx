@@ -11,9 +11,10 @@
  * open · connect · download; the Sync page for a server; on the served
  * tab the extension and the desktop app rows are discovery alone,
  * under Install / Download) — under the
- * reason sentence and the knobs in play. A pick is a DRAFT edit of the
- * request's own place (saved with the request, on this device only,
- * by the editor's Save); *Reset to automatic* clears it back to the
+ * reason sentence and the knobs in play. A pick is handed to the
+ * surface that mounts the button, which keeps it on this device at
+ * once — it is no edit of the request, mock or workflow, and Save has
+ * nothing of it to write; *Reset to automatic* clears it back to the
  * Settings default. A door out of the picker that opens Settings in this
  * window (the Sync page, the server switch's row) closes it first — the
  * modal would open under an open popover, and two surfaces never stack
@@ -61,9 +62,9 @@ export interface ExecutionPlaceControlProps {
   resolution: ExecutionPlaceResolution;
   /** Every place this host knows for this send — the picker's rows. */
   roster: readonly ExecutionPlaceRosterRow[];
-  /** The request's own place (its draft, else its saved value); 'auto' = following Settings. */
+  /** The subject's own place on this device; 'auto' = following Settings. */
   preference: ExecutionPlacePreference;
-  /** A pick edits the draft; null resets it to Automatic. Absent = read-only (no picker). */
+  /** A pick, for the mounting surface to keep; null resets it to Automatic. Absent = read-only (no picker). */
   onPick?: (role: ExecutionPlaceRole | null) => void;
   /** Controlled popover state — a disabled primary's hint opens the picker. */
   open?: boolean;

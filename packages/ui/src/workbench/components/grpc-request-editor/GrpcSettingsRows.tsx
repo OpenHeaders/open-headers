@@ -27,7 +27,6 @@ import {
   MIN_RESPONSE_BYTES,
 } from '@openheaders/core/schemas';
 import type { KindSettings } from '@openheaders/core/settings-inheritance';
-import type { ExecutionPlaceRole } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
   byteSizeInterpreter,
@@ -48,6 +47,7 @@ import { ConfigProvider, theme } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import ExecutionPlaceKnobRow from '../../execution-place/ExecutionPlaceKnobRow';
+import type { OwnExecutionPlace } from '../../execution-place/local-place';
 import DialRows, { isDialModified } from '../shared/dial/DialRows';
 import { type InheritedSettingsView, inheritedRowsFor } from '../shared/inherited-settings/inherited-settings';
 import TlsTrustGroup from '../shared/tls-trust/TlsTrustGroup';
@@ -61,11 +61,9 @@ import { GRPC_GROUP_LABEL_KEY, GRPC_GROUP_ORDER, type GrpcSettingsGroupKey } fro
 
 /** The rows' value: the kind's inheritable knobs (every key optional,
  *  `undefined` = inherit or the runtime default) plus the request-only
- *  keys a container never carries — the authority and this device's
- *  place (undefined = Automatic). */
+ *  key a container never carries — the authority. */
 export interface GrpcSettingsValue extends KindSettings<'grpc'> {
   authority?: string | undefined;
-  executionPlace?: ExecutionPlaceRole | undefined;
 }
 
 const CONNECTION_KEYS = [
@@ -139,6 +137,10 @@ export interface GrpcSettingsRowsProps {
   value: GrpcSettingsValue;
   /** The whole next value — the host merges it into its own draft. */
   onChange: (next: GrpcSettingsValue) => void;
+  /** The request's own place on this device — the Runs on row; kept at
+   *  once, so it rides beside `value`, never in it. A request hands
+   *  it; a container has no place and shows no row. */
+  place?: OwnExecutionPlace;
   /** `request` (default): the request's own rows, the Messages group
    *  and the sheet. `container`: the inheritable rows alone. */
   scope?: 'request' | 'container';
@@ -154,6 +156,7 @@ export interface GrpcSettingsRowsProps {
 const GrpcSettingsRows: React.FC<GrpcSettingsRowsProps> = ({
   value,
   onChange,
+  place,
   scope = 'request',
   messages,
   unsaved,
@@ -178,7 +181,8 @@ const GrpcSettingsRows: React.FC<GrpcSettingsRowsProps> = ({
   // inherited one.
   const keepaliveIntervalEffective = value.keepaliveIntervalMs ?? inherited?.settings.keepaliveIntervalMs;
   const connectionModified =
-    (!container && (value.authority !== undefined || value.executionPlace !== undefined)) ||
+    place?.own !== undefined ||
+    (!container && value.authority !== undefined) ||
     (explicit
       ? CONNECTION_KEYS.some((key) => value[key] !== undefined)
       : isDialModified(value) ||
@@ -211,10 +215,10 @@ const GrpcSettingsRows: React.FC<GrpcSettingsRowsProps> = ({
           modified={connectionModified}
           unsaved={CONNECTION_KEYS.some(isUnsaved)}
         >
-          {!container && (
+          {place !== undefined && (
             <ExecutionPlaceKnobRow
-              value={value.executionPlace}
-              onChange={(executionPlace) => set({ executionPlace })}
+              value={place.own}
+              onChange={place.pick}
               info={grpcSettingsRowInfo(t, 'executionPlace')}
               testId="grpc-execution-place"
             />

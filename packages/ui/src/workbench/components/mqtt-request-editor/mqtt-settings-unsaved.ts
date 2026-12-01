@@ -12,8 +12,9 @@
  * value) or disappears (back to inherit).
  *
  * The knob set is the kind's inheritable keys (core's list, the same
- * keys the rows read) plus the two request-only rows a container never
- * carries: the client id and this device's execution place. Comparison
+ * keys the rows read) plus the request-only row a container never
+ * carries: the client id. This device's execution place is no knob of
+ * the request — it is kept at once and is never unsaved. Comparison
  * runs strictly per knob on the RAW projection values — the client id
  * is a string on both sides ('' = none), so its empty-vs-absent form
  * mapping never bites.
@@ -22,7 +23,7 @@
 import { MQTT_INHERITABLE_SETTING_KEYS } from '@openheaders/core/schemas';
 import type { MqttRequestUpdates } from './draft';
 
-export const MQTT_SETTINGS_KNOB_KEYS = [...MQTT_INHERITABLE_SETTING_KEYS, 'clientId', 'executionPlace'] as const;
+export const MQTT_SETTINGS_KNOB_KEYS = [...MQTT_INHERITABLE_SETTING_KEYS, 'clientId'] as const;
 
 export type MqttSettingsKnobKey = (typeof MQTT_SETTINGS_KNOB_KEYS)[number];
 

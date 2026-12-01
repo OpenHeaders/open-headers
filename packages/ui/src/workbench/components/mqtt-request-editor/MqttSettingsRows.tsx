@@ -20,7 +20,6 @@
 
 import { MAX_ALPN_PROTOCOL_LENGTH, MAX_REQUEST_TIMEOUT_MS, MIN_REQUEST_TIMEOUT_MS } from '@openheaders/core/schemas';
 import type { KindSettings } from '@openheaders/core/settings-inheritance';
-import type { ExecutionPlaceRole } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
   byteSizeInterpreter,
@@ -37,6 +36,7 @@ import { ConfigProvider, Typography, theme } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import ExecutionPlaceKnobRow from '../../execution-place/ExecutionPlaceKnobRow';
+import type { OwnExecutionPlace } from '../../execution-place/local-place';
 import DialRows, { isDialModified } from '../shared/dial/DialRows';
 import { type InheritedSettingsView, inheritedRowsFor } from '../shared/inherited-settings/inherited-settings';
 import SessionResilienceGroup from '../shared/resilience/SessionResilienceGroup';
@@ -49,11 +49,9 @@ const { Text } = Typography;
 
 /** The rows' value: the kind's inheritable knobs (every key optional,
  *  `undefined` = inherit or the runtime default) plus the request-only
- *  keys a container never carries — the client id and this device's
- *  place (undefined = Automatic). */
+ *  key a container never carries — the client id. */
 export interface MqttSettingsValue extends KindSettings<'mqtt'> {
   clientId?: string | undefined;
-  executionPlace?: ExecutionPlaceRole | undefined;
 }
 
 const CONNECTION_KEYS = ['cleanStart', 'keepAlive', 'resolveToAddress', 'proxyMode', 'proxyUrl', 'proxyCredentialRef', 'timeoutMs'] as const;
@@ -113,6 +111,10 @@ export interface MqttSettingsRowsProps {
   value: MqttSettingsValue;
   /** The whole next value — the host merges it into its own draft. */
   onChange: (next: MqttSettingsValue) => void;
+  /** The request's own place on this device — the Runs on row; kept at
+   *  once, so it rides beside `value`, never in it. A request hands
+   *  it; a container has no place and shows no row. */
+  place?: OwnExecutionPlace;
   /** The request's protocol version gates the 5.0 session rows; a
    *  container's rows stay live. */
   v5: boolean;
@@ -129,6 +131,7 @@ export interface MqttSettingsRowsProps {
 const MqttSettingsRows: React.FC<MqttSettingsRowsProps> = ({
   value,
   onChange,
+  place,
   v5,
   scope = 'request',
   unsaved,
@@ -157,7 +160,8 @@ const MqttSettingsRows: React.FC<MqttSettingsRowsProps> = ({
   const responseInfo = rows.toggle('requestResponseInformation', value.requestResponseInformation, false);
   const problemInfo = rows.toggle('requestProblemInformation', value.requestProblemInformation, true);
   const connectionModified =
-    (!container && (value.clientId !== undefined || value.executionPlace !== undefined)) ||
+    place?.own !== undefined ||
+    (!container && value.clientId !== undefined) ||
     (explicit
       ? CONNECTION_KEYS.some((key) => value[key] !== undefined)
       : value.cleanStart === false || value.keepAlive !== undefined || isDialModified(value) || value.timeoutMs !== undefined);
@@ -192,17 +196,14 @@ const MqttSettingsRows: React.FC<MqttSettingsRowsProps> = ({
           onToggle={() => toggleGroup('connection')}
           info={mqttSettingsGroupInfo(t, 'connection')}
           modified={connectionModified}
-          unsaved={
-            CONNECTION_KEYS.some(isUnsaved) || (!container && (isUnsaved('clientId') || isUnsaved('executionPlace')))
-          }
+          unsaved={CONNECTION_KEYS.some(isUnsaved) || (!container && isUnsaved('clientId'))}
         >
-          {!container && (
+          {place !== undefined && (
             <ExecutionPlaceKnobRow
-              value={value.executionPlace}
-              onChange={(executionPlace) => set({ executionPlace })}
+              value={place.own}
+              onChange={place.pick}
               info={mqttSettingsRowInfo(t, 'executionPlace')}
               testId="mqtt-execution-place"
-              unsaved={isUnsaved('executionPlace')}
             />
           )}
           {!container && (

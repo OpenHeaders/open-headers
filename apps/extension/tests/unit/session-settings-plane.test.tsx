@@ -139,6 +139,7 @@ describe('WebSocket Settings tab on the ancestor plane', () => {
         <WebSocketSettingsTab
           draft={draft}
           setDraft={vi.fn()}
+          place={{ own: undefined, pick: () => {} }}
           socketioFlavor
           inherited={collectionView(
             { timeoutMs: 30_000, sslVerification: false, autoReconnect: true, handshakePath: '/ws/' },
@@ -186,6 +187,7 @@ describe('WebSocket Settings tab on the ancestor plane', () => {
         <WebSocketSettingsTab
           draft={draft}
           setDraft={setDraft}
+          place={{ own: undefined, pick: () => {} }}
           socketioFlavor={false}
           inherited={collectionView({ sslVerification: false })}
         />,
@@ -202,6 +204,7 @@ describe('WebSocket Settings tab on the ancestor plane', () => {
         <WebSocketSettingsTab
           draft={own}
           setDraft={setDraft}
+          place={{ own: undefined, pick: () => {} }}
           socketioFlavor={false}
           inherited={collectionView({ sslVerification: false, timeoutMs: 30_000 })}
         />,
@@ -236,6 +239,7 @@ describe('MQTT Settings tab on the ancestor plane', () => {
         <MqttSettingsTab
           draft={draft}
           setDraft={setDraft}
+          place={{ own: undefined, pick: () => {} }}
           v5
           inherited={collectionView({ cleanStart: false, keepAlive: 30 })}
         />,
@@ -255,7 +259,15 @@ describe('MQTT Settings tab on the ancestor plane', () => {
     cleanup();
     const own = draftFromMqttRequest(mqttRequest({ cleanStart: true }));
     render(
-      scoped(<MqttSettingsTab draft={own} setDraft={setDraft} v5 inherited={collectionView({ cleanStart: false })} />),
+      scoped(
+        <MqttSettingsTab
+          draft={own}
+          setDraft={setDraft}
+          place={{ own: undefined, pick: () => {} }}
+          v5
+          inherited={collectionView({ cleanStart: false })}
+        />,
+      ),
     );
     expect(screen.getByTestId('oh-inherited-setting-note').textContent).toContain(
       'Overrides Collection ‘Payments’ (Disabled)',
@@ -275,6 +287,7 @@ describe('gRPC Settings tab on the ancestor plane', () => {
         <GrpcSettingsTab
           draft={draft}
           setDraft={setDraft}
+          place={{ own: undefined, pick: () => {} }}
           sendInvalidMessage={false}
           onSendInvalidMessageChange={() => {}}
           inherited={collectionView({ timeoutMs: 30_000, keepaliveIntervalMs: 10_000, sslVerification: false })}
@@ -300,6 +313,7 @@ describe('gRPC Settings tab on the ancestor plane', () => {
         <GrpcSettingsTab
           draft={own}
           setDraft={setDraft}
+          place={{ own: undefined, pick: () => {} }}
           sendInvalidMessage={false}
           onSendInvalidMessageChange={() => {}}
           inherited={collectionView({ timeoutMs: 30_000 })}
@@ -326,34 +340,51 @@ describe('the Runs on row on the three session Settings tabs', () => {
     fireEvent.click(screen.getByText(option));
   }
 
-  it("WebSocket: renders in Connection reading Automatic when unset; a pick names the host's places and writes the draft", () => {
+  it("WebSocket: renders in Connection reading Automatic when unset; a pick names the host's places and is handed to the place, never the draft", () => {
     const setDraft = vi.fn();
+    const pickPlace = vi.fn();
     const draft = draftFromWebSocketRequest(websocketRequest());
-    render(scoped(<WebSocketSettingsTab draft={draft} setDraft={setDraft} socketioFlavor={false} />));
+    render(
+      scoped(
+        <WebSocketSettingsTab
+          draft={draft}
+          setDraft={setDraft}
+          place={{ own: undefined, pick: pickPlace }}
+          socketioFlavor={false}
+        />,
+      ),
+    );
     const row = screen.getByTestId('websocket-execution-place');
     expect(row.textContent).toContain('Automatic');
     pick('Desktop app');
-    expect(nextDraft(setDraft, draft).executionPlace).toBe('desktop-app');
+    expect(pickPlace).toHaveBeenCalledWith('desktop-app');
+    expect(setDraft).not.toHaveBeenCalled();
   });
 
-  it('MQTT: renders reading Automatic when unset; a pick writes the draft place', () => {
+  it('MQTT: renders reading Automatic when unset; a pick is handed to the place, never the draft', () => {
     const setDraft = vi.fn();
+    const pickPlace = vi.fn();
     const draft = draftFromMqttRequest(mqttRequest());
-    render(scoped(<MqttSettingsTab draft={draft} setDraft={setDraft} v5 />));
+    render(
+      scoped(<MqttSettingsTab draft={draft} setDraft={setDraft} place={{ own: undefined, pick: pickPlace }} v5 />),
+    );
     expect(screen.getByTestId('mqtt-execution-place').textContent).toContain('Automatic');
     expect(screen.queryByRole('button', { name: 'Reset Runs on to default' })).toBeNull();
     pick('Server');
-    expect(nextDraft(setDraft, draft).executionPlace).toBe('workspace-server');
+    expect(pickPlace).toHaveBeenCalledWith('workspace-server');
+    expect(setDraft).not.toHaveBeenCalled();
   });
 
-  it('gRPC: renders the saved place and a pick writes the draft place; Automatic, the first option, writes unset', () => {
+  it("gRPC: renders this device's place and a pick is handed to it; Automatic, the first option, hands unset", () => {
     const setDraft = vi.fn();
-    const draft = draftFromGrpcRequest({ ...grpcRequest(), executionPlace: 'workspace-server' });
+    const pickPlace = vi.fn();
+    const draft = draftFromGrpcRequest(grpcRequest());
     render(
       scoped(
         <GrpcSettingsTab
           draft={draft}
           setDraft={setDraft}
+          place={{ own: 'workspace-server', pick: pickPlace }}
           sendInvalidMessage={false}
           onSendInvalidMessageChange={vi.fn()}
         />,
@@ -363,9 +394,10 @@ describe('the Runs on row on the three session Settings tabs', () => {
     // A role wears the reset arrow; Automatic (unset) does not — the always-set knob shape.
     expect(screen.getByRole('button', { name: 'Reset Runs on to default' })).toBeTruthy();
     pick('Browser extension');
-    expect(nextDraft(setDraft, draft).executionPlace).toBe('here');
+    expect(pickPlace).toHaveBeenLastCalledWith('here');
     pick('Automatic');
-    expect(nextDraft(setDraft, draft).executionPlace).toBeUndefined();
+    expect(pickPlace).toHaveBeenLastCalledWith(undefined);
+    expect(setDraft).not.toHaveBeenCalled();
   });
 
   it("a container's section renders no Runs on row on any kind — the place is the request's, on this device", () => {
@@ -390,24 +422,31 @@ describe('MQTT Settings tab on the saved-baseline plane', () => {
     return row;
   }
 
-  it('the request-only rows dot salmon with the knobs; an own value that is saved keeps its blue dot', () => {
-    const draft = {
-      ...draftFromMqttRequest(mqttRequest({ clientId: 'lamp-1', keepAlive: 30 })),
-      executionPlace: 'here' as const,
-    };
+  it("the request-only row dots salmon with the knobs, this device's place never; an own value that is saved keeps its blue dot", () => {
+    const draft = draftFromMqttRequest(mqttRequest({ clientId: 'lamp-1', keepAlive: 30 }));
     render(
-      scoped(<MqttSettingsTab draft={draft} setDraft={vi.fn()} v5 unsaved={new Set(['clientId', 'executionPlace'])} />),
+      scoped(
+        <MqttSettingsTab
+          draft={draft}
+          setDraft={vi.fn()}
+          place={{ own: 'here', pick: vi.fn() }}
+          v5
+          unsaved={new Set(['clientId'])}
+        />,
+      ),
     );
     expect(within(rowOf('mqtt-client-id')).getByTestId('oh-setting-unsaved-dot')).toBeTruthy();
-    expect(within(rowOf('mqtt-execution-place')).getByTestId('oh-setting-unsaved-dot')).toBeTruthy();
+    const place = rowOf('mqtt-execution-place');
+    expect(within(place).getByTestId('oh-setting-modified-dot')).toBeTruthy();
+    expect(within(place).queryByTestId('oh-setting-unsaved-dot')).toBeNull();
     const keepAlive = rowOf('mqtt-keep-alive');
     expect(within(keepAlive).getByTestId('oh-setting-modified-dot')).toBeTruthy();
     expect(within(keepAlive).queryByTestId('oh-setting-unsaved-dot')).toBeNull();
   });
 
   it('without the plane the same rows read as their blue own-value dots alone', () => {
-    const draft = { ...draftFromMqttRequest(mqttRequest({ clientId: 'lamp-1' })), executionPlace: 'here' as const };
-    render(scoped(<MqttSettingsTab draft={draft} setDraft={vi.fn()} v5 />));
+    const draft = draftFromMqttRequest(mqttRequest({ clientId: 'lamp-1' }));
+    render(scoped(<MqttSettingsTab draft={draft} setDraft={vi.fn()} place={{ own: 'here', pick: vi.fn() }} v5 />));
     expect(screen.queryAllByTestId('oh-setting-unsaved-dot')).toHaveLength(0);
     expect(within(rowOf('mqtt-client-id')).getByTestId('oh-setting-modified-dot')).toBeTruthy();
   });

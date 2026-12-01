@@ -92,12 +92,7 @@ import { capturedResponseFromSnapshot } from '../response-example/example-draft'
 import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine';
 import { scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slots';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
-import {
-  splitLocalPlace,
-  useRequestExecutionPlaces,
-  withLocalPlace,
-  type WithLocalPlace,
-} from '../../execution-place/local-place';
+import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
@@ -248,12 +243,14 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   // feeds the explorer, the editor services and the variables
   // validation; introspection rides the compile.
   const specs = useGraphqlSpecBinding(workspaceId, ancestry?.collection, draft);
-  // The request's own place is the draft's knob — one knob for both
-  // operation kinds; the query's reader and the subscription plane's
-  // read it over the global row. Where a query runs is the HTTP send's
-  // reader; the introspection rides the query's target.
+  // The request's own place is this device's pick, kept at once by the
+  // place button and the Runs on row — one pick for both operation
+  // kinds; the query's reader and the subscription plane's read it over
+  // the global row. Where a query runs is the HTTP send's reader; the
+  // introspection rides the query's target.
+  const place = useOwnExecutionPlace(workspaceId, entity.uid);
   const globalPlace = useSettingValue('requests.executionPlace');
-  const placePreference = resolveExecutionPlacePreference(draft.executionPlace, globalPlace);
+  const placePreference = resolveExecutionPlacePreference(place.own, globalPlace);
   const queryPlace = useExecutionPlace({
     kind: 'graphql-query',
     preference: placePreference,
@@ -334,30 +331,21 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     ancestry?.collection.uid,
   );
 
-  const places = useRequestExecutionPlaces(workspaceId);
-  const entityWithPlace = useMemo(
-    () => withLocalPlace(entity, places.placeOf(entity.uid)),
-    [entity, places],
-  );
   const reprime = useReprime({
-    liveEntity: entityWithPlace,
+    liveEntity: entity,
     scope: { entityType: GRAPHQL_REQUEST_ENTITY_TYPE, entityId: entity.uid },
     enabled: true,
     formFingerprint,
-    signature: (e: WithLocalPlace<GraphqlRequestEntity>) => stableStringify(canonicalGraphqlRequestProjection(e)),
-    populate: (e: WithLocalPlace<GraphqlRequestEntity>) => setDraft(draftFromGraphqlRequest(e)),
+    signature: (e: GraphqlRequestEntity) => stableStringify(canonicalGraphqlRequestProjection(e)),
+    populate: (e: GraphqlRequestEntity) => setDraft(draftFromGraphqlRequest(e)),
   });
   const isDirty = reprime.isDirty;
 
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
     if (!isDirty) return;
-    const { executionPlace, entityUpdates } = splitLocalPlace(buildGraphqlRequestUpdates(draft));
-    const result = await updateGraphqlRequest(entity.uid, entityUpdates);
-    if (result.ok) {
-      await places.setPlace(entity.uid, executionPlace);
-      return;
-    }
+    const result = await updateGraphqlRequest(entity.uid, buildGraphqlRequestUpdates(draft));
+    if (result.ok) return;
     if (result.reason === 'not-found') {
       toast.error(t('workbench.editors.graphql.toast.deletedOtherTab'));
     } else {
@@ -367,7 +355,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
           : t('workbench.editors.graphql.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateGraphqlRequest, places, toast, t]);
+  }, [entity, isDirty, draft, updateGraphqlRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -690,8 +678,8 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     <ExecutionPlaceControl
       resolution={executionPlace}
       roster={executionPlace.roster}
-      preference={draft.executionPlace ?? 'auto'}
-      onPick={(role) => setDraft((d) => ({ ...d, executionPlace: role ?? undefined }))}
+      preference={place.own ?? 'auto'}
+      onPick={(role) => place.pick(role ?? undefined)}
       open={placeOpen}
       onOpenChange={setPlaceOpen}
     />
@@ -895,6 +883,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                             : {})}
                           value={graphqlSettingsSlice(draft)}
                           onChange={(next) => setDraft((d) => withSettings(d, next))}
+                          place={place}
                         />
                       )}
                       {activeTab === 'spec' && (

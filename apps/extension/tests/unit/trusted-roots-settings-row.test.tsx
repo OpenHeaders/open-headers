@@ -131,6 +131,7 @@ function tabElement(kind: TabKind): React.ReactElement {
         <WebSocketSettingsTab
           draft={draftFromWebSocketRequest(websocketRequest)}
           setDraft={() => {}}
+          place={{ own: undefined, pick: () => {} }}
           socketioFlavor={false}
         />
       );
@@ -139,12 +140,20 @@ function tabElement(kind: TabKind): React.ReactElement {
         <GrpcSettingsTab
           draft={draftFromGrpcRequest(grpcRequest)}
           setDraft={() => {}}
+          place={{ own: undefined, pick: () => {} }}
           sendInvalidMessage={false}
           onSendInvalidMessageChange={() => {}}
         />
       );
     case 'mqtt':
-      return <MqttSettingsTab draft={draftFromMqttRequest(mqttRequest)} setDraft={() => {}} v5 />;
+      return (
+        <MqttSettingsTab
+          draft={draftFromMqttRequest(mqttRequest)}
+          setDraft={() => {}}
+          place={{ own: undefined, pick: () => {} }}
+          v5
+        />
+      );
   }
 }
 

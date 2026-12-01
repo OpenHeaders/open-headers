@@ -7,8 +7,9 @@
  * a served tab). Every request kind's Settings tab renders this one
  * row (HTTP / GraphQL in the Execution group, the session tabs in
  * Connection), each with its own kind's info popover; a container's
- * section never does — a place is this device's, saved with the
- * request, never a collection's or folder's knob.
+ * section never does — a place is this device's, never a collection's
+ * or folder's knob. A change is kept at once, as the button's pick is,
+ * so the row has no unsaved state.
  */
 
 import { executionPlaceRosterRoles } from '@openheaders/core/execution-place';
@@ -37,10 +38,9 @@ interface ExecutionPlaceKnobRowProps {
   /** The kind's own (i) content — its example card with the route lit. */
   info: InfoPopoverContent;
   testId: string;
-  unsaved?: boolean;
 }
 
-const ExecutionPlaceKnobRow: React.FC<ExecutionPlaceKnobRowProps> = ({ value, onChange, info, testId, unsaved }) => {
+const ExecutionPlaceKnobRow: React.FC<ExecutionPlaceKnobRowProps> = ({ value, onChange, info, testId }) => {
   const t = useT();
   return (
     <SelectKnobRow
@@ -59,7 +59,6 @@ const ExecutionPlaceKnobRow: React.FC<ExecutionPlaceKnobRowProps> = ({ value, on
         })),
       ]}
       testId={testId}
-      unsaved={unsaved}
     />
   );
 };

@@ -61,12 +61,7 @@ import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-group
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
-import {
-  splitLocalPlace,
-  useRequestExecutionPlaces,
-  withLocalPlace,
-  type WithLocalPlace,
-} from '../../execution-place/local-place';
+import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
@@ -195,18 +190,13 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   const draftUpdates = useMemo(() => buildWebSocketRequestUpdates(draft), [draft]);
   const formFingerprint = useMemo(() => stableStringify(draftUpdates), [draftUpdates]);
 
-  const places = useRequestExecutionPlaces(workspaceId);
-  const entityWithPlace = useMemo(
-    () => withLocalPlace(entity, places.placeOf(entity.uid)),
-    [entity, places],
-  );
   const reprime = useReprime({
-    liveEntity: entityWithPlace,
+    liveEntity: entity,
     scope: { entityType: WEBSOCKET_REQUEST_ENTITY_TYPE, entityId: entity.uid },
     enabled: true,
     formFingerprint,
-    signature: (e: WithLocalPlace<WebSocketRequestEntity>) => stableStringify(canonicalWebSocketRequestProjection(e)),
-    populate: (e: WithLocalPlace<WebSocketRequestEntity>) => rawSetDraft(draftFromWebSocketRequest(e)),
+    signature: (e: WebSocketRequestEntity) => stableStringify(canonicalWebSocketRequestProjection(e)),
+    populate: (e: WebSocketRequestEntity) => rawSetDraft(draftFromWebSocketRequest(e)),
   });
   const isDirty = reprime.isDirty;
 
@@ -252,10 +242,12 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   }, [entity.uid, setDraft]);
 
   // ── Session plane, compose aids, Socket.IO args ──────────────────
-  // The request's own place is the draft's knob (the HTTP editor's twin).
+  // The request's own place is this device's pick, kept at once by the
+  // place button and the Runs on row (the HTTP editor's twin).
+  const place = useOwnExecutionPlace(workspaceId, entity.uid);
   const globalPlace = useSettingValue('requests.executionPlace');
   const session = useWsSessionPlane({
-    preference: resolveExecutionPlacePreference(draft.executionPlace, globalPlace),
+    preference: resolveExecutionPlacePreference(place.own, globalPlace),
     entity,
     draft,
     inherited: inheritedSettings,
@@ -338,12 +330,8 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
     if (!isDirty) return;
-    const { executionPlace, entityUpdates } = splitLocalPlace(buildWebSocketRequestUpdates(draft));
-    const result = await updateWebSocketRequest(entity.uid, entityUpdates);
-    if (result.ok) {
-      await places.setPlace(entity.uid, executionPlace);
-      return;
-    }
+    const result = await updateWebSocketRequest(entity.uid, buildWebSocketRequestUpdates(draft));
+    if (result.ok) return;
     if (result.reason === 'not-found') {
       toast.error(t('workbench.editors.websocket.toast.deletedOtherTab'));
     } else {
@@ -353,7 +341,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
           : t('workbench.editors.websocket.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateWebSocketRequest, places, toast, t]);
+  }, [entity, isDirty, draft, updateWebSocketRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -471,8 +459,8 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     <ExecutionPlaceControl
       resolution={session.executionPlace}
       roster={session.executionPlace.roster}
-      preference={draft.executionPlace ?? 'auto'}
-      onPick={(role) => setDraft((d) => ({ ...d, executionPlace: role ?? undefined }))}
+      preference={place.own ?? 'auto'}
+      onPick={(role) => place.pick(role ?? undefined)}
       open={placeOpen}
       onOpenChange={setPlaceOpen}
     />
@@ -660,6 +648,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
                           <WebSocketSettingsTab
                             draft={draft}
                             setDraft={setDraft}
+                            place={place}
                             socketioFlavor={socketioFlavor}
                             inherited={inheritedSettings}
                           />

@@ -63,12 +63,7 @@ import { ancestorScriptLevels } from '../request-container/ancestry';
 import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine';
 import { scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slots';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
-import {
-  splitLocalPlace,
-  useRequestExecutionPlaces,
-  withLocalPlace,
-  type WithLocalPlace,
-} from '../../execution-place/local-place';
+import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
@@ -214,20 +209,15 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   // (per-knob settings dots, per-section tab tones). Advances on every
   // prime, so the salmon tones clear the moment a save echoes back;
   // null before the first prime reads all-clean.
-  const [savedEntity, setSavedEntity] = useState<WithLocalPlace<MqttRequestEntity> | null>(null);
+  const [savedEntity, setSavedEntity] = useState<MqttRequestEntity | null>(null);
 
-  const places = useRequestExecutionPlaces(workspaceId);
-  const entityWithPlace = useMemo(
-    () => withLocalPlace(entity, places.placeOf(entity.uid)),
-    [entity, places],
-  );
   const reprime = useReprime({
-    liveEntity: entityWithPlace,
+    liveEntity: entity,
     scope: { entityType: MQTT_REQUEST_ENTITY_TYPE, entityId: entity.uid },
     enabled: true,
     formFingerprint,
-    signature: (e: WithLocalPlace<MqttRequestEntity>) => stableStringify(canonicalMqttRequestProjection(e)),
-    populate: (e: WithLocalPlace<MqttRequestEntity>) => rawSetDraft(draftFromMqttRequest(e)),
+    signature: (e: MqttRequestEntity) => stableStringify(canonicalMqttRequestProjection(e)),
+    populate: (e: MqttRequestEntity) => rawSetDraft(draftFromMqttRequest(e)),
     onPrimed: setSavedEntity,
   });
   const isDirty = reprime.isDirty;
@@ -261,6 +251,9 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
         : undefined,
     [draftUpdates, savedUpdates],
   );
+  // The request's own place on this device — kept at once by the place
+  // button and the Settings tab's Runs on row, no part of the draft.
+  const place = useOwnExecutionPlace(workspaceId, entity.uid);
   const tabItems = useMemo(
     () =>
       buildMqttTabItems({
@@ -269,9 +262,9 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
         unsaved: unsavedSections,
         unresolved: mqttUnresolvedSections(unresolvedGroups),
         unsavedSettings,
-        ownSettings: anyOwnMqttSetting(draftUpdates),
+        ownSettings: anyOwnMqttSetting(draftUpdates) || place.own !== undefined,
       }),
-    [draft, t, unsavedSections, unresolvedGroups, unsavedSettings, draftUpdates],
+    [draft, t, unsavedSections, unresolvedGroups, unsavedSettings, draftUpdates, place.own],
   );
 
   const v5 = draft.protocolVersion === '5.0';
@@ -303,10 +296,10 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   }, [entity.uid, setDraft]);
 
   // ── Session plane + compose aids ─────────────────────────────────
-  // The request's own place is the draft's knob (the HTTP editor's twin).
+  // The request's own place is this device's pick (the HTTP editor's twin).
   const globalPlace = useSettingValue('requests.executionPlace');
   const session = useMqttSessionPlane({
-    preference: resolveExecutionPlacePreference(draft.executionPlace, globalPlace),
+    preference: resolveExecutionPlacePreference(place.own, globalPlace),
     entity,
     draft,
     inherited: inheritedSettings,
@@ -359,12 +352,8 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
     if (!isDirty) return;
-    const { executionPlace, entityUpdates } = splitLocalPlace(buildMqttRequestUpdates(draft));
-    const result = await updateMqttRequest(entity.uid, entityUpdates);
-    if (result.ok) {
-      await places.setPlace(entity.uid, executionPlace);
-      return;
-    }
+    const result = await updateMqttRequest(entity.uid, buildMqttRequestUpdates(draft));
+    if (result.ok) return;
     if (result.reason === 'not-found') {
       toast.error(t('workbench.editors.mqtt.toast.deletedOtherTab'));
     } else {
@@ -374,7 +363,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
           : t('workbench.editors.mqtt.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateMqttRequest, places, toast, t]);
+  }, [entity, isDirty, draft, updateMqttRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -493,8 +482,8 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
     <ExecutionPlaceControl
       resolution={session.executionPlace}
       roster={session.executionPlace.roster}
-      preference={draft.executionPlace ?? 'auto'}
-      onPick={(role) => setDraft((d) => ({ ...d, executionPlace: role ?? undefined }))}
+      preference={place.own ?? 'auto'}
+      onPick={(role) => place.pick(role ?? undefined)}
       open={placeOpen}
       onOpenChange={setPlaceOpen}
     />
@@ -658,6 +647,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
                           <MqttSettingsTab
                             draft={draft}
                             setDraft={setDraft}
+                            place={place}
                             v5={v5}
                             inherited={inheritedSettings}
                             unsaved={unsavedSettings}

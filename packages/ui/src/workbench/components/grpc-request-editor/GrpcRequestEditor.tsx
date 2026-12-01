@@ -57,7 +57,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribeGrpcPrefill } from './grpc-prefill-bus';
 import { useSetting, useSettingValue } from '../../settings/hooks';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
-import { splitLocalPlace, useRequestExecutionPlaces, withLocalPlace } from '../../execution-place/local-place';
+import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import EditorHeader from '../shell/EditorHeader';
 import { createImportedProtoSpecSeed } from '../specs/spec-scaffold';
@@ -195,13 +195,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     ancestry?.collection.uid,
   );
 
-  const places = useRequestExecutionPlaces(workspaceId);
-  const entityWithPlace = useMemo(
-    () => withLocalPlace(entity, places.placeOf(entity.uid)),
-    [entity, places],
-  );
   const reprime = useReprime({
-    liveEntity: entityWithPlace,
+    liveEntity: entity,
     scope: { entityType: GRPC_REQUEST_ENTITY_TYPE, entityId: entity.uid },
     enabled: true,
     formFingerprint,
@@ -276,7 +271,9 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   // an EMPTY message and the server answers. Default off — the
   // executor rejects before the wire with the exact parse error.
   const [sendInvalidMessage, setSendInvalidMessage] = useSetting('requests.grpcSendInvalidMessage');
-  // The request's own place is the draft's knob; the global row sits beneath it.
+  // The request's own place is this device's pick, kept at once by the
+  // place button and the Runs on row; the global row sits beneath it.
+  const place = useOwnExecutionPlace(workspaceId, entity.uid);
   const globalPlace = useSettingValue('requests.executionPlace');
   const invoke = useGrpcInvokePlane({
     entity,
@@ -287,7 +284,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     selectedOption,
     sendInvalidMessage,
     onOpenGrpcResponseExample,
-    preference: resolveExecutionPlacePreference(draft.executionPlace, globalPlace),
+    preference: resolveExecutionPlacePreference(place.own, globalPlace),
   });
 
   // ⌘/Ctrl+Enter invokes from anywhere in the editor — same gate as
@@ -328,12 +325,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
     if (!isDirty) return;
-    const { executionPlace, entityUpdates } = splitLocalPlace(buildGrpcRequestUpdates(draft));
-    const result = await updateGrpcRequest(entity.uid, entityUpdates);
-    if (result.ok) {
-      await places.setPlace(entity.uid, executionPlace);
-      return;
-    }
+    const result = await updateGrpcRequest(entity.uid, buildGrpcRequestUpdates(draft));
+    if (result.ok) return;
     if (result.reason === 'not-found') {
       toast.error(t('workbench.editors.grpc.toast.deletedOtherTab'));
     } else {
@@ -343,7 +336,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
           : t('workbench.editors.grpc.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateGrpcRequest, places, toast, t]);
+  }, [entity, isDirty, draft, updateGrpcRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -461,8 +454,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     <ExecutionPlaceControl
       resolution={invoke.executionPlace}
       roster={invoke.executionPlace.roster}
-      preference={draft.executionPlace ?? 'auto'}
-      onPick={(role) => setDraft((d) => ({ ...d, executionPlace: role ?? undefined }))}
+      preference={place.own ?? 'auto'}
+      onPick={(role) => place.pick(role ?? undefined)}
       open={placeOpen}
       onOpenChange={setPlaceOpen}
     />
@@ -641,6 +634,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                         <GrpcSettingsTab
                           draft={draft}
                           setDraft={setDraft}
+                          place={place}
                           sendInvalidMessage={sendInvalidMessage}
                           onSendInvalidMessageChange={setSendInvalidMessage}
                           inherited={inheritedSettings}

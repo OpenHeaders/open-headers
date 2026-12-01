@@ -5,7 +5,7 @@
  * (the button's accessible name), muted when nothing else is possible,
  * the warning tone when the desktop app is needed, and the popover:
  * the reason, the whole roster with disabled rows carrying their
- * reason and rung, a pick as a draft edit, Reset to automatic.
+ * reason and rung, a pick handed to its surface, Reset to automatic.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -145,7 +145,7 @@ describe('ExecutionPlaceControl', () => {
     expect(screen.queryByTestId('execution-place-reset')).toBeNull();
   });
 
-  it('a pick of an available row is a draft edit; a disabled row is not pickable', async () => {
+  it('a pick of an available row is handed to its surface; a disabled row is not pickable', async () => {
     const onPick = vi.fn();
     const onOpenChange = vi.fn();
     render(

@@ -29,7 +29,6 @@ import {
   MIN_RESPONSE_BYTES,
 } from '@openheaders/core/schemas';
 import type { KindSettings } from '@openheaders/core/settings-inheritance';
-import type { ExecutionPlaceRole } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
   byteSizeInterpreter,
@@ -53,6 +52,7 @@ import { ConfigProvider, theme } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import ExecutionPlaceKnobRow from '../../execution-place/ExecutionPlaceKnobRow';
+import type { OwnExecutionPlace } from '../../execution-place/local-place';
 import DialRows, { isDialModified } from '../shared/dial/DialRows';
 import { type InheritedSettingsView, inheritedRowsFor } from '../shared/inherited-settings/inherited-settings';
 import SessionResilienceGroup from '../shared/resilience/SessionResilienceGroup';
@@ -70,12 +70,11 @@ export type WsFlavor = 'raw' | 'socketio';
 
 /** The rows' value: the kind's inheritable knobs (every key optional,
  *  `undefined` = inherit or the runtime default) plus the request-only
- *  keys a container never carries — the subprotocol offer, the
- *  namespace and this device's place (undefined = Automatic). */
+ *  keys a container never carries — the subprotocol offer and the
+ *  namespace. */
 export interface WebSocketSettingsValue extends KindSettings<'websocket'> {
   subprotocols?: string[] | undefined;
   namespace?: string | undefined;
-  executionPlace?: ExecutionPlaceRole | undefined;
 }
 
 const WS_KNOB_KEYS = [
@@ -149,6 +148,10 @@ export interface WebSocketSettingsRowsProps {
   value: WebSocketSettingsValue;
   /** The whole next value — the host merges it into its own draft. */
   onChange: (next: WebSocketSettingsValue) => void;
+  /** The request's own place on this device — the Runs on row; kept at
+   *  once, so it rides beside `value`, never in it. A request hands
+   *  it; a container has no place and shows no row. */
+  place?: OwnExecutionPlace;
   flavor: WsFlavor;
   /** `request` (default): the request's own rows. `container`: every
    *  flavor's inheritable rows, the request-only rows and the sheet
@@ -164,6 +167,7 @@ export interface WebSocketSettingsRowsProps {
 const WebSocketSettingsRows: React.FC<WebSocketSettingsRowsProps> = ({
   value,
   onChange,
+  place,
   flavor,
   scope = 'request',
   unsaved,
@@ -202,7 +206,7 @@ const WebSocketSettingsRows: React.FC<WebSocketSettingsRowsProps> = ({
   const follow = rows.toggle('followRedirects', value.followRedirects, false);
   const connectionModified =
     (!socketio && !container && subprotocols.length > 0) ||
-    (!container && value.executionPlace !== undefined) ||
+    place?.own !== undefined ||
     (explicit
       ? WS_KNOB_KEYS.some((key) => value[key] !== undefined)
       : isDialModified(value) ||
@@ -250,10 +254,10 @@ const WebSocketSettingsRows: React.FC<WebSocketSettingsRowsProps> = ({
           modified={connectionModified}
           unsaved={WS_KNOB_KEYS.some(isUnsaved)}
         >
-          {!container && (
+          {place !== undefined && (
             <ExecutionPlaceKnobRow
-              value={value.executionPlace}
-              onChange={(executionPlace) => set({ executionPlace })}
+              value={place.own}
+              onChange={place.pick}
               info={rowInfo('executionPlace')}
               testId="websocket-execution-place"
             />

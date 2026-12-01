@@ -65,7 +65,12 @@ function renderWsTab(request: WebSocketRequest) {
   const draft = draftFromWebSocketRequest(request);
   render(
     <EditingScopeWorkspaceProvider workspaceId="ws-1">
-      <WebSocketSettingsTab draft={draft} setDraft={setDraft} socketioFlavor={request.flavor === 'socketio'} />
+      <WebSocketSettingsTab
+        draft={draft}
+        setDraft={setDraft}
+        place={{ own: undefined, pick: () => {} }}
+        socketioFlavor={request.flavor === 'socketio'}
+      />
     </EditingScopeWorkspaceProvider>,
   );
   return { draft, setDraft };

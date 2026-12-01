@@ -93,7 +93,16 @@ function scoped(node: React.ReactElement): React.ReactElement {
 function renderWsTab(request: WebSocketRequest, socketioFlavor = false) {
   const setDraft = vi.fn();
   const draft = draftFromWebSocketRequest(request);
-  render(scoped(<WebSocketSettingsTab draft={draft} setDraft={setDraft} socketioFlavor={socketioFlavor} />));
+  render(
+    scoped(
+      <WebSocketSettingsTab
+        draft={draft}
+        setDraft={setDraft}
+        place={{ own: undefined, pick: () => {} }}
+        socketioFlavor={socketioFlavor}
+      />,
+    ),
+  );
   return { draft, setDraft };
 }
 
@@ -105,6 +114,7 @@ function renderGrpcTab(request: GrpcRequest) {
       <GrpcSettingsTab
         draft={draft}
         setDraft={setDraft}
+        place={{ own: undefined, pick: () => {} }}
         sendInvalidMessage={false}
         onSendInvalidMessageChange={() => {}}
       />,

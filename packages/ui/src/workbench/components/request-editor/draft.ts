@@ -14,7 +14,6 @@
 import type {
   AuthConfig,
   CredentialsMode,
-  ExecutionPlaceRole,
   HttpMethod,
   HttpVersion,
   PathParam,
@@ -27,7 +26,6 @@ import type {
   TlsVersion,
 } from '@openheaders/core/types';
 import { parsePathParamNames, parseUrlQuery } from '@openheaders/core/utils';
-import type { WithLocalPlace } from '../../execution-place/local-place';
 import { type KeyValueRow, makeKvRow } from './KeyValueTable';
 
 export interface Draft {
@@ -53,7 +51,6 @@ export interface Draft {
   httpVersion?: HttpVersion;
   resolveToAddress?: string;
   clientCertificateRef?: string;
-  executionPlace?: ExecutionPlaceRole;
   proxyMode?: ProxyMode;
   proxyUrl?: string;
   proxyCredentialRef?: string;
@@ -91,7 +88,6 @@ export interface RequestUpdates {
   httpVersion: HttpVersion | undefined;
   resolveToAddress: string | undefined;
   clientCertificateRef: string | undefined;
-  executionPlace: ExecutionPlaceRole | undefined;
   proxyMode: ProxyMode | undefined;
   proxyUrl: string | undefined;
   proxyCredentialRef: string | undefined;
@@ -260,7 +256,7 @@ export function derivePathParamRows(
   });
 }
 
-export function draftFromRequest(req: WithLocalPlace<Request>): Draft {
+export function draftFromRequest(req: Request): Draft {
   // Split any legacy `?…` suffix off of `req.url` into structured
   // params so the editor's bidirectional URL↔Params sync has a clean
   // base URL to work with. Existing `req.params` entries keep their
@@ -297,7 +293,6 @@ export function draftFromRequest(req: WithLocalPlace<Request>): Draft {
     httpVersion: req.httpVersion,
     resolveToAddress: req.resolveToAddress,
     clientCertificateRef: req.clientCertificateRef,
-    executionPlace: req.executionPlace,
     proxyMode: req.proxyMode,
     proxyUrl: req.proxyUrl,
     proxyCredentialRef: req.proxyCredentialRef,
@@ -326,7 +321,7 @@ export function emptyDraft(): Draft {
   };
 }
 
-export function buildRequestUpdates(draft: Draft): WithLocalPlace<RequestUpdates> {
+export function buildRequestUpdates(draft: Draft): RequestUpdates {
   return {
     description: draft.description.trim() ? draft.description : undefined,
     method: draft.method,
@@ -347,7 +342,6 @@ export function buildRequestUpdates(draft: Draft): WithLocalPlace<RequestUpdates
     httpVersion: draft.httpVersion,
     resolveToAddress: draft.resolveToAddress,
     clientCertificateRef: draft.clientCertificateRef,
-    executionPlace: draft.executionPlace,
     proxyMode: draft.proxyMode,
     proxyUrl: draft.proxyUrl,
     proxyCredentialRef: draft.proxyCredentialRef,
@@ -365,6 +359,6 @@ export function buildRequestUpdates(draft: Draft): WithLocalPlace<RequestUpdates
 
 /** Project a live `Request` into the same shape `buildRequestUpdates`
  *  emits — fingerprint comparison stays apples-to-apples. */
-export function canonicalRequestProjection(req: WithLocalPlace<Request>): WithLocalPlace<RequestUpdates> {
+export function canonicalRequestProjection(req: Request): RequestUpdates {
   return buildRequestUpdates(draftFromRequest(req));
 }

@@ -18,7 +18,6 @@
 
 import type { GrpcScriptKind } from '@openheaders/core/scripts';
 import type {
-  ExecutionPlaceRole,
   GrpcAuth,
   GrpcMetadataPair,
   GrpcMethodRef,
@@ -27,7 +26,6 @@ import type {
   ProxyMode,
   TlsVersion,
 } from '@openheaders/core/types';
-import type { WithLocalPlace } from '../../execution-place/local-place';
 import { type KeyValueRow, makeKvRow } from '../request-editor/KeyValueTable';
 
 /** The request's own script slots — its kind's keys alone. */
@@ -73,7 +71,6 @@ export interface GrpcDraft {
   /** `undefined` = inherit or verify-on; an explicit value is the
    *  request's own either way. */
   sslVerification: boolean | undefined;
-  executionPlace: ExecutionPlaceRole | undefined;
   /** The rest of the TLS policy — `undefined` = the runtime default. */
   clientCertificateRef: string | undefined;
   tlsMinVersion: TlsVersion | undefined;
@@ -105,7 +102,6 @@ export interface GrpcRequestUpdates {
   keepaliveIntervalMs: number | undefined;
   keepaliveTimeoutMs: number | undefined;
   sslVerification: boolean | undefined;
-  executionPlace: ExecutionPlaceRole | undefined;
   clientCertificateRef: string | undefined;
   tlsMinVersion: TlsVersion | undefined;
   tlsMaxVersion: TlsVersion | undefined;
@@ -146,7 +142,7 @@ export function rowsToMetadata(rows: KeyValueRow[]): GrpcMetadataPair[] {
     }));
 }
 
-export function draftFromGrpcRequest(req: WithLocalPlace<GrpcRequest>): GrpcDraft {
+export function draftFromGrpcRequest(req: GrpcRequest): GrpcDraft {
   return {
     description: req.description ?? '',
     url: req.url,
@@ -168,7 +164,6 @@ export function draftFromGrpcRequest(req: WithLocalPlace<GrpcRequest>): GrpcDraf
     keepaliveIntervalMs: req.keepaliveIntervalMs,
     keepaliveTimeoutMs: req.keepaliveTimeoutMs,
     sslVerification: req.sslVerification,
-    executionPlace: req.executionPlace,
     clientCertificateRef: req.clientCertificateRef,
     tlsMinVersion: req.tlsMinVersion,
     tlsMaxVersion: req.tlsMaxVersion,
@@ -177,7 +172,7 @@ export function draftFromGrpcRequest(req: WithLocalPlace<GrpcRequest>): GrpcDraf
   };
 }
 
-export function buildGrpcRequestUpdates(draft: GrpcDraft): WithLocalPlace<GrpcRequestUpdates> {
+export function buildGrpcRequestUpdates(draft: GrpcDraft): GrpcRequestUpdates {
   return {
     description: draft.description,
     url: draft.url,
@@ -199,7 +194,6 @@ export function buildGrpcRequestUpdates(draft: GrpcDraft): WithLocalPlace<GrpcRe
     keepaliveIntervalMs: draft.keepaliveIntervalMs,
     keepaliveTimeoutMs: draft.keepaliveTimeoutMs,
     sslVerification: draft.sslVerification,
-    executionPlace: draft.executionPlace,
     clientCertificateRef: draft.clientCertificateRef,
     tlsMinVersion: draft.tlsMinVersion,
     tlsMaxVersion: draft.tlsMaxVersion,
@@ -211,6 +205,6 @@ export function buildGrpcRequestUpdates(draft: GrpcDraft): WithLocalPlace<GrpcRe
 /** Project a live `GrpcRequest` into the same shape
  *  `buildGrpcRequestUpdates` emits — fingerprint comparison stays
  *  apples-to-apples. */
-export function canonicalGrpcRequestProjection(req: WithLocalPlace<GrpcRequest>): WithLocalPlace<GrpcRequestUpdates> {
+export function canonicalGrpcRequestProjection(req: GrpcRequest): GrpcRequestUpdates {
   return buildGrpcRequestUpdates(draftFromGrpcRequest(req));
 }

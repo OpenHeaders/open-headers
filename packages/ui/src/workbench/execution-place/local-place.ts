@@ -1,14 +1,13 @@
 /**
- * The request's execution place as a HOST-LOCAL, per-request value
- * saved with the request (the Execution Place plan, the user's rule:
- * a place names this device's topology, so it never syncs). The
- * editors keep the knob on their draft — the Settings tab's Runs on
- * row and the place button's picker both edit it, so a pick is a
- * draft edit until Save — and this module is where the value leaves
- * the draft: composed onto the live entity for the reprime baseline
- * (`withLocalPlace`), split off the entity updates at save time
- * (`splitLocalPlace`), and read and written in the `executionPlaces`
- * slot of the editing scope's workspace (`useRequestExecutionPlaces`).
+ * An execution place as a HOST-LOCAL value, one per request, mock or
+ * workflow (the Execution Place plan, the user's rule: a place names
+ * this device's topology, so it never syncs). It lives in the
+ * `executionPlaces` slot of the editing scope's workspace
+ * (`useRequestExecutionPlaces`) and is no part of the entity or of an
+ * editor's draft: a pick — on the place button or on a request's Runs
+ * on row — is kept in the slot at once (`useOwnExecutionPlace` for a
+ * request's two doors), so it never makes an editor dirty and Save has
+ * nothing of it to write.
  */
 
 import { hostLogger as logger } from '@openheaders/core/logger';
@@ -18,31 +17,6 @@ import { type ExecutionPlacesRecord, readExecutionPlace, withExecutionPlace } fr
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const SCOPE = 'useRequestExecutionPlaces';
-
-export interface LocalExecutionPlace {
-  /** The role the send's socket opens on; undefined = Automatic. */
-  executionPlace?: ExecutionPlaceRole;
-}
-
-export type WithLocalPlace<T> = T & LocalExecutionPlace;
-
-/** The live entity with this device's saved place composed on — the
- *  reprime baseline the draft primes from and is compared against. */
-export function withLocalPlace<T extends object>(
-  entity: T,
-  executionPlace: ExecutionPlaceRole | undefined,
-): WithLocalPlace<T> {
-  return executionPlace === undefined ? { ...entity } : { ...entity, executionPlace };
-}
-
-/** The draft's updates split into the entity's (what the wire
- *  carries) and the place (what this device keeps). */
-export function splitLocalPlace<U extends LocalExecutionPlace>(
-  updates: U,
-): { executionPlace: ExecutionPlaceRole | undefined; entityUpdates: Omit<U, 'executionPlace'> } {
-  const { executionPlace, ...entityUpdates } = updates;
-  return { executionPlace, entityUpdates };
-}
 
 export interface RequestExecutionPlaces {
   /** The saved place of a request on this device; undefined = Automatic. */
