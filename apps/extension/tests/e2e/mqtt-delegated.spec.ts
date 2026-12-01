@@ -561,6 +561,57 @@ test('D4b — a workflow’s place button: a pick is kept on this device at once
   await openMqttRequest('e2emqtt1');
 });
 
+// ── D4c: the place button on a request ──────────────────────────────
+
+/** A saved request's pill in the editor's tab bar. */
+function requestTab(uid: string) {
+  return page.locator(`.rules-tab[data-tab-id="request-${uid}"]`);
+}
+
+test('D4c — a request’s place button: a pick is kept on this device at once, Save never lights, and the pick outlives its tab closed unsaved', async () => {
+  test.setTimeout(30_000);
+  const saved = () =>
+    page
+      .locator('button')
+      .filter({ hasText: /^Saved$/ })
+      .filter({ visible: true })
+      .first();
+  await workbench.openRequest('e2emqreb');
+
+  // Nothing picked: an HTTP send runs in the browser, the server beside it.
+  await expect(placeChip()).toHaveAttribute('aria-label', 'Runs locally: in this browser extension');
+  await expect(saved()).toBeDisabled();
+  await placeChip().click();
+  await placePicker().locator('[data-testid="execution-place-option"][data-role="workspace-server"]').check();
+
+  await expect(placeChip()).toHaveAttribute('aria-label', `Runs remotely: on ${BACKEND_LABEL}`);
+  await expect.poll(keptPlaces).toEqual({ e2emqwf2: 'workspace-server', e2emqreb: 'workspace-server' });
+  await placeChip().click();
+  await expect(placePicker()).toHaveCount(0);
+  // The pick is the device's, no edit of the request: Save has nothing to write, the tab wears no unsaved dot.
+  await expect(saved()).toBeDisabled();
+  await expect(requestTab('e2emqreb').locator('.rules-tab-unsaved')).toHaveCount(0);
+
+  // The tab closed with nothing saved, then opened again: the pick is there.
+  await requestTab('e2emqreb').hover();
+  await requestTab('e2emqreb').locator('.rules-tab-close').click();
+  await expect(requestTab('e2emqreb')).toHaveCount(0);
+  await workbench.openRequest('e2emqreb');
+  await expect(placeChip()).toHaveAttribute('aria-label', `Runs remotely: on ${BACKEND_LABEL}`);
+  await expect(saved()).toBeDisabled();
+
+  // The Settings tab's Runs on row is the same pick's second door: it reads it, and its reset clears it at once.
+  await workbench.openEditorTab(/^Settings/);
+  await expect(page.getByTestId('oh-execution-place-select').filter({ visible: true }).first()).toContainText('Server');
+  await page.getByRole('button', { name: 'Reset Runs on to default' }).filter({ visible: true }).click();
+  await expect(placeChip()).toHaveAttribute('aria-label', 'Runs locally: in this browser extension');
+  await expect.poll(keptPlaces).toEqual({ e2emqwf2: 'workspace-server' });
+  await expect(saved()).toBeDisabled();
+
+  // Back on the MQTT request: the next leg reads its chip.
+  await openMqttRequest('e2emqtt1');
+});
+
 // ── D5: no place left ───────────────────────────────────────────────
 
 test('D5 — daemon gone: the chip falls back to the companion state and Connect disables with the tcp copy', async () => {
