@@ -233,6 +233,16 @@ export function hasAct(snapshot: IdentitySnapshot | null, act: Act, ctx: Capabil
 }
 
 /**
+ * The role of the person's own grant on a workspace, as stored — what a
+ * surface shows them as their role. `null` with no grant, whatever else
+ * lets them read; never a way to decide what they may do: that is
+ * {@link hasAct}'s.
+ */
+export function ownWorkspaceRole(snapshot: IdentitySnapshot | null, workspaceId: string): string | null {
+  return snapshot?.wraByWorkspaceId.get(workspaceId)?.role ?? null;
+}
+
+/**
  * What a snapshot stands on for one workspace — the one place the
  * operator's flag, the person's own grant and internal visibility are
  * read, for a capability and for an act alike.

@@ -39,6 +39,7 @@ export {
   type WriteJudgement,
   type WriteToJudge,
 } from './acts/of-write';
+export { isAssignedByMemberManage, isBeyondMemberManage } from './acts/table';
 export {
   type AuditEntryInput,
   type AuditSink,
@@ -232,6 +233,7 @@ export {
   hasAct,
   hasCapability,
   type IdentitySnapshot,
+  ownWorkspaceRole,
   readableWorkspaceIds,
 } from './resolver';
 export { createBridgedServerSignIn } from './server-sign-in-bridge';

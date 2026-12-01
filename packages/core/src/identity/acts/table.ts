@@ -94,6 +94,24 @@ export function isHeldByGrantAlone(act: WorkspaceAct): boolean {
   return HELD_BY_GRANT_ALONE.has(act);
 }
 
+/**
+ * What `member:manage` reaches: its holder hands out and takes back the
+ * roles below the owner's. An owner's grant is beyond it — assigned by
+ * administering the server, never by another owner.
+ */
+const ASSIGNED_BY_MEMBER_MANAGE: ReadonlySet<string> = new Set<WorkspaceRole>(['editor', 'viewer']);
+const BEYOND_MEMBER_MANAGE: ReadonlySet<string> = new Set<WorkspaceRole>(['owner']);
+
+/** A role named by a caller is one `member:manage` hands out. */
+export function isAssignedByMemberManage(role: string): role is Exclude<WorkspaceRole, 'owner'> {
+  return ASSIGNED_BY_MEMBER_MANAGE.has(role);
+}
+
+/** A grant's role as stored is one `member:manage` neither changes nor revokes. */
+export function isBeyondMemberManage(role: string): boolean {
+  return BEYOND_MEMBER_MANAGE.has(role);
+}
+
 const CREATES_WORKSPACES: ReadonlySet<ServerAct> = new Set(['workspace:create']);
 const ADMINISTERS_THE_SERVER: ReadonlySet<ServerAct> = new Set(SERVER_ACTS.filter((act) => act !== 'workspace:create'));
 const NO_SERVER_ACT: ReadonlySet<ServerAct> = new Set();

@@ -7,13 +7,14 @@
  * Three channels, all resolving the caller's identity snapshot fresh
  * per frame (a revocation bites the very next call):
  *
- *   - `listWorkspaceMembers` — any granted user may list the
- *     workspace's members (`workspace.read` floor: you may see who else
- *     can see what you see). Owners additionally get the grantable
+ *   - `listWorkspaceMembers` — whoever reads the workspace may list its
+ *     members (`member:read`: you may see who else can see what you
+ *     see). Holders of `member:manage` additionally get the grantable
  *     candidates — ACTIVE directory principals with no row on this
  *     workspace, projected minimally (name, email, kind) so the picker
  *     works without exposing roles, grants, or last-seen.
- *   - `grantWorkspaceMember` — upsert, gated on the caller's owner row.
+ *   - `grantWorkspaceMember` — upsert, gated on `member:manage`, which
+ *     the caller's own owner row confers and nothing else does.
  *     Assigns `editor | viewer` ONLY: the plane never touches an owner
  *     row (no co-owner minting, no owner demotion — owner grants stay
  *     on the admin plane), refuses managed (`origin`-stamped) rows
@@ -34,10 +35,12 @@ import {
   daemonUserPrincipalKind,
   emitAuditEntry,
   grantWorkspaceRole,
-  hasCapability,
-  type IdentitySnapshot,
+  hasAct,
+  isAssignedByMemberManage,
+  isBeyondMemberManage,
   listDaemonUsers,
   listWorkspaceRolesForWorkspace,
+  ownWorkspaceRole,
   resolveDaemonPeerIdentitySnapshot,
   revokeWorkspaceRole,
 } from '@openheaders/core/identity';
@@ -85,23 +88,6 @@ const OWNER_MANAGED_REFUSAL = {
 
 function memberEmail(record: DaemonUserRecord): string | null {
   return record.userIdentity.kind === 'email' ? record.userIdentity.value : null;
-}
-
-/**
- * The owner gate for a mutation frame: the caller's OWN row on the
- * workspace must carry the owner role — `localAdmin` deliberately
- * confers nothing here (admin ≠ data-access; the operator holds real
- * owner rows via the boot reconcile, so no bypass is needed).
- */
-function ownerGateDecision(
-  snapshot: IdentitySnapshot | null,
-  workspaceId: string,
-): { allow: boolean; reason?: 'no-current-user' | 'no-workspace-role-assignment' | 'insufficient-workspace-role' } {
-  if (!snapshot) return { allow: false, reason: 'no-current-user' };
-  const wra = snapshot.wraByWorkspaceId.get(workspaceId);
-  if (!wra) return { allow: false, reason: 'no-workspace-role-assignment' };
-  if (wra.role !== 'owner') return { allow: false, reason: 'insufficient-workspace-role' };
-  return { allow: true };
 }
 
 async function projectMembers(
@@ -159,16 +145,16 @@ export function createPeerWorkspaceMembersRpc(deps: PeerWorkspaceMembersDeps): W
       const snapshot = await resolveDaemonPeerIdentitySnapshot(peer.userId);
 
       if (type === LIST_WORKSPACE_MEMBERS_CHANNEL) {
-        const read = hasCapability(snapshot, 'workspace.read', { workspaceId });
+        const read = hasAct(snapshot, 'member:read', { workspaceId });
         if (!read.allow) {
           return { ok: false, reason: 'not-granted', error: 'you hold no grant on this workspace' };
         }
         const rows = await listWorkspaceRolesForWorkspace(workspaceId);
         const { members, grantedPrincipalIds } = await projectMembers(rows);
-        const callerRole = snapshot?.wraByWorkspaceId.get(workspaceId)?.role ?? null;
-        if (callerRole !== 'owner') return { ok: true, callerRole, members };
-        // Owner-only: the add picker's candidates — active, not yet
-        // granted, minimally projected.
+        const callerRole = ownWorkspaceRole(snapshot, workspaceId);
+        if (!hasAct(snapshot, 'member:manage', { workspaceId }).allow) return { ok: true, callerRole, members };
+        // For who manages the members: the add picker's candidates —
+        // active, not yet granted, minimally projected.
         const candidates = (await listDaemonUsers())
           .filter((r) => r.deactivatedAt === null && !grantedPrincipalIds.has(r.principal.id))
           .map((r) => ({
@@ -180,7 +166,10 @@ export function createPeerWorkspaceMembersRpc(deps: PeerWorkspaceMembersDeps): W
         return { ok: true, callerRole, members, candidates };
       }
 
-      const gate = ownerGateDecision(snapshot, workspaceId);
+      // `member:manage` is held by a grant alone: operating the host
+      // confers nothing here (admin ≠ data-access; the operator holds a
+      // real owner row via the boot reconcile, so no bypass is needed).
+      const gate = hasAct(snapshot, 'member:manage', { workspaceId });
       emitAuditEntry({
         actorUserId: peer.userId,
         capability: type === GRANT_WORKSPACE_MEMBER_CHANNEL ? 'daemon.workspace-grant' : 'daemon.workspace-revoke',
@@ -201,7 +190,7 @@ export function createPeerWorkspaceMembersRpc(deps: PeerWorkspaceMembersDeps): W
 
       if (type === GRANT_WORKSPACE_MEMBER_CHANNEL) {
         const role = typeof message.role === 'string' ? message.role : '';
-        if (role !== 'editor' && role !== 'viewer') {
+        if (!isAssignedByMemberManage(role)) {
           return { ok: false, error: 'role must be editor or viewer' };
         }
         if (record.deactivatedAt !== null) return { ok: false, error: 'user is deactivated' };
@@ -209,7 +198,7 @@ export function createPeerWorkspaceMembersRpc(deps: PeerWorkspaceMembersDeps): W
         // posture — refuse up front instead of minting a row the next
         // reconcile silently drops.
         if (!getWorkspace(workspaceId)) return { ok: false, error: 'unknown workspace' };
-        if (row?.role === 'owner') return OWNER_MANAGED_REFUSAL;
+        if (row !== undefined && isBeyondMemberManage(row.role)) return OWNER_MANAGED_REFUSAL;
         if (row?.origin !== undefined) return managedRefusal(row.origin);
         const result = await grantWorkspaceRole({ principalId: record.principal.id, workspaceId, role });
         if (!result.ok) return { ok: false, error: result.reason };
@@ -222,7 +211,7 @@ export function createPeerWorkspaceMembersRpc(deps: PeerWorkspaceMembersDeps): W
       }
 
       if (!row) return { ok: false, reason: 'not-granted', error: 'this user holds no grant on this workspace' };
-      if (row.role === 'owner') return OWNER_MANAGED_REFUSAL;
+      if (isBeyondMemberManage(row.role)) return OWNER_MANAGED_REFUSAL;
       if (row.origin !== undefined) return managedRefusal(row.origin);
       const revoked = await revokeWorkspaceRole(record.principal.id, workspaceId);
       if (!revoked.ok) return { ok: false, error: revoked.reason };
