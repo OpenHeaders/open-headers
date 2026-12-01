@@ -10,6 +10,7 @@ import { type HostStorage, setHostStorage, wsKeys } from '@openheaders/core/stor
 import { readExecutionPlace, withExecutionPlace } from '@openheaders/core/utils';
 import {
   splitLocalPlace,
+  useOwnExecutionPlace,
   useRequestExecutionPlaces,
   withLocalPlace,
 } from '@openheaders/ui/workbench/execution-place/local-place';
@@ -122,6 +123,44 @@ describe('useRequestExecutionPlaces', () => {
     await act(async () => {
       await result.current.setPlace('req-a', 'here');
     });
+    expect(storage.map.size).toBe(0);
+  });
+});
+
+describe('useOwnExecutionPlace', () => {
+  it("keeps a pick in the slot at once under the request's uid, and clears it back to Automatic", async () => {
+    const key = wsKeys('ws-1').executionPlaces;
+    storage.map.set(key.key, { 'req-a': 'workspace-server' });
+    const { result } = renderHook(() => useOwnExecutionPlace('ws-1', 'req-b'));
+    expect(result.current.own).toBeUndefined();
+
+    act(() => result.current.pick('desktop-app'));
+    await waitFor(() => expect(result.current.own).toBe('desktop-app'));
+    expect(storage.map.get(key.key)).toEqual({ 'req-a': 'workspace-server', 'req-b': 'desktop-app' });
+
+    act(() => result.current.pick(undefined));
+    await waitFor(() => expect(result.current.own).toBeUndefined());
+    expect(storage.map.get(key.key)).toEqual({ 'req-a': 'workspace-server' });
+  });
+
+  it('follows a pick made on the same request in another tab', async () => {
+    const key = wsKeys('ws-1').executionPlaces;
+    storage.map.set(key.key, { 'req-a': 'workspace-server' });
+    const { result } = renderHook(() => useOwnExecutionPlace('ws-1', 'req-a'));
+    await waitFor(() => expect(result.current.own).toBe('workspace-server'));
+    await act(async () => {
+      await storage.set(key, { 'req-a': 'here' });
+    });
+    expect(result.current.own).toBe('here');
+  });
+
+  it('a request never saved keeps its pick with the editor and writes nothing', async () => {
+    const { result } = renderHook(() => useOwnExecutionPlace('ws-1', null));
+    expect(result.current.own).toBeUndefined();
+    act(() => result.current.pick('workspace-server'));
+    expect(result.current.own).toBe('workspace-server');
+    act(() => result.current.pick(undefined));
+    expect(result.current.own).toBeUndefined();
     expect(storage.map.size).toBe(0);
   });
 });

@@ -103,3 +103,32 @@ export function useRequestExecutionPlaces(workspaceId: string | null): RequestEx
 
   return useMemo(() => ({ placeOf, setPlace }), [placeOf, setPlace]);
 }
+
+export interface OwnExecutionPlace {
+  /** The request's own place on this device; undefined = Automatic. */
+  own: ExecutionPlaceRole | undefined;
+  /** Keep a pick; undefined clears it back to Automatic. */
+  pick: (role: ExecutionPlaceRole | undefined) => void;
+}
+
+/**
+ * One request's own place on this device, as its editor's two doors —
+ * the place button and the Settings tab's Runs on row — read and write
+ * it: kept in the slot at once under the request's uid, so it is no
+ * edit of the request and Save has nothing of it to write. A request
+ * never saved has no uid to key it: its pick stays with the editor,
+ * which hands it to the first Save.
+ */
+export function useOwnExecutionPlace(workspaceId: string | null, requestUid: string | null): OwnExecutionPlace {
+  const { placeOf, setPlace } = useRequestExecutionPlaces(workspaceId);
+  const [unkeyed, setUnkeyed] = useState<ExecutionPlaceRole | undefined>(undefined);
+  const own = requestUid === null ? unkeyed : placeOf(requestUid);
+  const pick = useCallback(
+    (role: ExecutionPlaceRole | undefined) => {
+      if (requestUid === null) setUnkeyed(role);
+      else void setPlace(requestUid, role);
+    },
+    [requestUid, setPlace],
+  );
+  return useMemo(() => ({ own, pick }), [own, pick]);
+}
