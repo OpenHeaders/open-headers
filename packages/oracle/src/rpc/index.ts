@@ -7,9 +7,9 @@ export {
   handleStateVector,
   type LocalHandshakeIdentity,
 } from './handshake-dispatch';
+export { PermissionDeniedError } from './sync-gate';
 export {
   dispatchSyncRpc,
-  PermissionDeniedError,
   restampApplyOrgIds,
   type SyncRpcPeerContext,
   type SyncRpcResult,

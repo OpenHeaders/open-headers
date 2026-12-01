@@ -113,7 +113,8 @@ import {
 import { getOracleForWorkspace, nextSwMutatorContextForWorkspace } from '../sync/service/accessors';
 import { getSyncPersistenceProvider } from '../sync/sync-persistence-provider';
 import { applyPageWrite } from './page-write';
-import { judgeSyncGateRule, SYNC_GATE_RULES } from './sync-gate-rules';
+import { gateSyncDispatch, type SyncGateSubject } from './sync-gate';
+import { SYNC_GATE_RULES } from './sync-gate-rules';
 
 export type SyncRpcResult = { kind: 'sync'; response: unknown } | { kind: 'async'; promise: Promise<unknown> };
 
@@ -140,82 +141,14 @@ export interface SyncRpcPeerContext {
 }
 
 /**
- * Surfaced when the host-neutral resolver denies a privileged RPC. The
- * outer message-handler / ipcMain caller catches this and surfaces a
- * uniform error to the renderer (rather than the dispatcher fabricating
- * a per-type permission-denied response shape).
+ * The host's own person, calling from one of the host's own surfaces —
+ * read from the registry snapshot. Peer dispatch resolves the sending
+ * user's own snapshot instead, so the decision subject is the peer, not
+ * this host's operator.
  */
-export class PermissionDeniedError extends Error {
-  readonly capability: string;
-  readonly reason: string;
-  readonly workspaceId?: string;
-
-  constructor(capability: string, reason: string, workspaceId?: string) {
-    const where = workspaceId ? ` on ${workspaceId}` : '';
-    super(`permission denied: ${capability}${where} (${reason})`);
-    this.name = 'PermissionDeniedError';
-    this.capability = capability;
-    this.reason = reason;
-    if (workspaceId !== undefined) this.workspaceId = workspaceId;
-  }
-}
-
-/**
- * The identity a gate decision is made AS. Local dispatch derives it
- * from the registry snapshot; peer dispatch resolves the sending user's
- * own snapshot and threads it here so the decision subject is the peer,
- * not this host's operator.
- */
-interface GateSubject {
-  readonly snapshot: IdentitySnapshot | null;
-  readonly actorUserId: string;
-}
-
-function localGateSubject(): GateSubject {
+function ownGateSubject(): SyncGateSubject {
   const snapshot = getIdentitySnapshot();
-  return { snapshot, actorUserId: snapshot?.user.id ?? 'unknown' };
-}
-
-/**
- * Renderer→SW capability gate (the unified-oracle model §5.8).
- *
- * Every renderer-originated message type with a rule in
- * {@link SYNC_GATE_RULES} is judged as the rule asks, an audit entry is
- * emitted on every decision (allow or deny), and a deny throws
- * {@link PermissionDeniedError} so the outer message-handler /
- * `ipcMain.handle` surfaces a uniform error frame.
- *
- * Peer-driven entry points (`SYNC_MUTATION_TYPE`, `SYNC_MUTATION_BATCH_TYPE`,
- * `SYNC_AWARENESS_PRESENCE_TYPE`) deliberately skip this gate — those ride
- * the SW→peer handshake gate + per-envelope mutation forwarder gate
- * (U2.3, sync-mutation-forwarder.ts + sync-mutation-receiver.ts).
- */
-function gateDispatch(message: Record<string, unknown>, subject: GateSubject): void {
-  const type = message.type;
-  if (typeof type !== 'string') return;
-  const rule = SYNC_GATE_RULES.get(type);
-  if (!rule) return;
-
-  const workspaceId = rule.resolveWorkspaceId(message);
-  if (workspaceId === undefined) {
-    // No workspace context resolvable; handler will degrade (empty
-    // list / no-op / throw on its own require). Skip the gate rather
-    // than synthesize a deny that doesn't reflect a real privilege
-    // decision.
-    return;
-  }
-
-  const decision = judgeSyncGateRule(rule, subject.snapshot, workspaceId);
-  emitAuditEntry({
-    actorUserId: subject.actorUserId,
-    capability: rule.capability,
-    ...(rule.act ? { act: rule.act } : {}),
-    ...(workspaceId ? { workspaceId } : {}),
-    decision,
-  });
-  if (!decision.allow) {
-    throw new PermissionDeniedError(rule.capability, decision.reason ?? 'denied', workspaceId ?? undefined);
-  }
+  return { snapshot, actorUserId: snapshot?.user.id ?? 'unknown', peer: false };
 }
 
 /**
@@ -355,8 +288,8 @@ function ownsSyncRpcChannel(type: string): boolean {
  * mutation channels thread the actor into the inbound bridge, whose
  * per-batch gate + audit run as that user; a denied awareness frame is
  * dropped silently (presence is best-effort), a denied renderer-shaped
- * channel throws the same {@link PermissionDeniedError} the local gate
- * uses so the host surfaces a uniform error frame.
+ * channel throws the same refusal of {@link gateSyncDispatch} the local
+ * gate does, so the host surfaces a uniform error frame.
  */
 async function dispatchSyncRpcAsPeer(message: Record<string, unknown>, peer: SyncRpcPeerContext): Promise<unknown> {
   const snapshot = await resolveDaemonPeerIdentitySnapshot(peer.userId);
@@ -408,7 +341,7 @@ async function dispatchSyncRpcAsPeer(message: Record<string, unknown>, peer: Syn
     return { ok: true };
   }
 
-  gateDispatch(message, { snapshot, actorUserId: peer.userId });
+  gateSyncDispatch(message, { snapshot, actorUserId: peer.userId, peer: true });
   const routed = routeSyncRpc(message);
   if (routed === null) {
     // Unreachable by construction — ownership was checked before this
@@ -481,7 +414,7 @@ export function dispatchSyncRpc(message: Record<string, unknown>, peer?: SyncRpc
     return { kind: 'sync', response: NOT_READY_RESPONSE };
   }
 
-  gateDispatch(message, localGateSubject());
+  gateSyncDispatch(message, ownGateSubject());
   return routeSyncRpc(message);
 }
 

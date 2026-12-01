@@ -9,6 +9,9 @@
  * channels name none and ask their capability: the workspace list,
  * which anyone admitted reads, and a batch sent whole, whose acts are
  * its writes' own.
+ *
+ * A rule is asked of a peer a hub serves and of the host's own person
+ * alike, unless it says how its own person is judged.
  */
 
 import {
@@ -20,6 +23,7 @@ import {
   type WorkspaceAct,
 } from '@openheaders/core/identity';
 import type { SyncApplyRequest } from '@openheaders/core/protocol';
+import type { MutationEnvelope } from '@openheaders/core/sync';
 import { peekActiveWorkspaceId } from '../sync';
 
 export interface SyncGateRule {
@@ -27,6 +31,13 @@ export interface SyncGateRule {
   readonly capability: Capability;
   /** The act the resolver is asked; absent where the capability itself is asked. */
   readonly act?: WorkspaceAct;
+  /**
+   * How the host's own person is judged, where that differs from a peer.
+   * `not-asked`: the channel writes state that is the host's own and
+   * never syncs, so its person is not asked. `by-its-writes`: a batch
+   * sent whole is judged by what each of its writes asks.
+   */
+  readonly ownPerson?: 'not-asked' | 'by-its-writes';
   /**
    * Resolve the workspaceId to gate against. Return `null` for
    * workspace-id-less capabilities (`workspace.list`, `daemon.admin`).
@@ -43,10 +54,13 @@ const WORKSPACE_ID_FROM_MESSAGE: SyncGateRule['resolveWorkspaceId'] = (msg) => {
   return peekActiveWorkspaceId() ?? undefined;
 };
 
-const APPLY_WORKSPACE_ID: SyncGateRule['resolveWorkspaceId'] = (msg) => {
-  const request = msg as unknown as SyncApplyRequest;
-  return request.batch?.mutations?.[0]?.workspaceId;
-};
+/** The writes an `oh.sync.apply` frame carries, as sent. */
+export function writesOfApply(message: Record<string, unknown>): readonly MutationEnvelope[] {
+  const request = message as unknown as SyncApplyRequest;
+  return request.batch?.mutations ?? [];
+}
+
+const APPLY_WORKSPACE_ID: SyncGateRule['resolveWorkspaceId'] = (msg) => writesOfApply(msg)[0]?.workspaceId;
 
 const NO_WORKSPACE: SyncGateRule['resolveWorkspaceId'] = () => null;
 
@@ -56,6 +70,11 @@ function aRead(act: WorkspaceAct): SyncGateRule {
 
 function aWrite(act: WorkspaceAct): SyncGateRule {
   return { capability: 'workspace.write', act, resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE };
+}
+
+/** A write to the host's own activity feed — its read marks and its mutes, which never sync. */
+function aWriteToTheHostsOwnFeed(act: WorkspaceAct): SyncGateRule {
+  return { ...aWrite(act), ownPerson: 'not-asked' };
 }
 
 /** The per-workspace snapshot reads, a channel a kind — each a read of what syncs. */
@@ -97,7 +116,10 @@ const SNAPSHOT_READ_CHANNELS = [
 
 export const SYNC_GATE_RULES: ReadonlyMap<string, SyncGateRule> = new Map<string, SyncGateRule>([
   // Canonical write entry point.
-  ['oh.sync.apply', { capability: 'workspace.write', resolveWorkspaceId: APPLY_WORKSPACE_ID }],
+  [
+    'oh.sync.apply',
+    { capability: 'workspace.write', ownPerson: 'by-its-writes', resolveWorkspaceId: APPLY_WORKSPACE_ID },
+  ],
 
   ...SNAPSHOT_READ_CHANNELS.map((type) => [type, aRead('workspace:read')] as const),
 
@@ -108,9 +130,9 @@ export const SYNC_GATE_RULES: ReadonlyMap<string, SyncGateRule> = new Map<string
 
   ['oh.sync.listActivity', aRead('activity:read')],
   ['oh.sync.listActivityMutes', aRead('activity:read')],
-  ['oh.sync.markActivityRead', aWrite('activity:mark')],
-  ['oh.sync.muteActivityEntity', aWrite('activity:mark')],
-  ['oh.sync.unmuteActivityEntity', aWrite('activity:mark')],
+  ['oh.sync.markActivityRead', aWriteToTheHostsOwnFeed('activity:mark')],
+  ['oh.sync.muteActivityEntity', aWriteToTheHostsOwnFeed('activity:mark')],
+  ['oh.sync.unmuteActivityEntity', aWriteToTheHostsOwnFeed('activity:mark')],
   ['oh.sync.revertActivity', aWrite('activity:revert')],
 
   // Awareness — presence carries no privileged content; whoever reads

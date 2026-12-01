@@ -16,6 +16,7 @@
  *      (U1.6 / U1.7 — next slices).
  */
 
+export { type BatchVerdict, judgeBatchByItsWrites } from './acts/batch-verdict';
 export {
   type ActsFact,
   actsFactOf,
