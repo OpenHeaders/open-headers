@@ -23,6 +23,7 @@ function makeSnapshot(overrides: Partial<WorkspaceSnapshot> = {}): WorkspaceSnap
     vault: [],
     trustedRoots: [],
     workspaceRoots: [],
+    people: [],
     folders: [],
     requests: [],
     requestCollections: [],

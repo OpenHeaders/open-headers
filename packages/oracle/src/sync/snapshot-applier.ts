@@ -52,6 +52,7 @@ import {
   type SyncMqttResponseExamplePostState,
   type SyncOAuthBundlePostState,
   type SyncPauseMarkersPostState,
+  type SyncPeoplePostState,
   type SyncRequestCollectionPostState,
   type SyncRequestFolderPostState,
   type SyncRequestPostState,
@@ -115,6 +116,7 @@ import { seedMqttRequest } from '@openheaders/core/sync-builders/projections/mqt
 import { seedMqttResponseExample } from '@openheaders/core/sync-builders/projections/mqtt-response-example-projection';
 import { seedOAuthBundle } from '@openheaders/core/sync-builders/projections/oauth-bundle-projection';
 import { seedPauseMarkers } from '@openheaders/core/sync-builders/projections/pause-markers-projection';
+import { seedPeople } from '@openheaders/core/sync-builders/projections/people-projection';
 import { seedRequestCollection } from '@openheaders/core/sync-builders/projections/request-collection-projection';
 import { seedRequestFolder } from '@openheaders/core/sync-builders/projections/request-folder-projection';
 import { seedRequest } from '@openheaders/core/sync-builders/projections/request-projection';
@@ -265,6 +267,7 @@ export async function applyWorkspaceSnapshot(
   await seedEach<SyncWorkspaceRootsPostState>('workspaceRoots', snapshot.workspaceRoots, (p, ctx) =>
     seedWorkspaceRoots(p.workspaceRoots, ctx),
   );
+  await seedEach<SyncPeoplePostState>('people', snapshot.people, (p, ctx) => seedPeople(p.people, ctx));
   await seedEach<SyncOAuthBundlePostState>('oauthBundles', snapshot.oauthBundles, (p, ctx) =>
     seedOAuthBundle(
       {

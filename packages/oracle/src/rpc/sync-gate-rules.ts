@@ -87,6 +87,7 @@ const SNAPSHOT_READ_CHANNELS = [
   'oh.sync.snapshotMocks',
   'oh.sync.snapshotOAuthBundle',
   'oh.sync.snapshotPauseMarkers',
+  'oh.sync.snapshotPeople',
   'oh.sync.snapshotTrustedRoots',
   'oh.sync.snapshotWorkspaceRoots',
   'oh.sync.snapshotLayoutState',

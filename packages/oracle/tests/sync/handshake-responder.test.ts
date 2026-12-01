@@ -59,6 +59,7 @@ function emptySnapshot(): WorkspaceSnapshot {
     vault: [VAULT_SNAPSHOT_ROW],
     trustedRoots: [],
     workspaceRoots: [],
+    people: [],
     folders: [],
     requests: [],
     requestCollections: [],

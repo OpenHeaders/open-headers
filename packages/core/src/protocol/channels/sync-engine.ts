@@ -24,6 +24,7 @@ import type {
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
+  SyncPeoplePostState,
   SyncRequestCollectionPostState,
   SyncRequestFolderPostState,
   SyncRequestPostState,
@@ -341,6 +342,16 @@ export interface SyncEngineRpc {
   'oh.sync.snapshotPauseMarkers': {
     req: { workspaceId?: string };
     res: { entries: SyncPauseMarkersPostState[] } | SyncRpcNotReadyResponse;
+  };
+  /**
+   * Snapshot the workspace's singleton people oracle state — a name
+   * and a kind for each person a write of the workspace names. Same
+   * semantics as `oh.sync.snapshotPauseMarkers` — singleton `entries`
+   * carries 0 or 1 element. Not sensitive.
+   */
+  'oh.sync.snapshotPeople': {
+    req: { workspaceId?: string };
+    res: { entries: SyncPeoplePostState[] } | SyncRpcNotReadyResponse;
   };
   /**
    * Snapshot the active workspace's singleton layout-state oracle

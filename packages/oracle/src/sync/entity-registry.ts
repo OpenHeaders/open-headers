@@ -89,6 +89,8 @@ import {
   OAUTH_TOKENS_PATH,
   PAUSE_MARKERS_ENTITY_TYPE,
   PAUSE_MARKERS_PATH,
+  PEOPLE_ENTITY_TYPE,
+  PEOPLE_ROWS_PATH,
   REQUEST_COLLECTION_AUTHS_PATH,
   REQUEST_COLLECTION_ENTITY_TYPE,
   REQUEST_COLLECTION_VARS_PATH,
@@ -146,6 +148,7 @@ import { createMqttRequestCache } from './caches/mqtt-request-cache';
 import { createMqttResponseExampleCache } from './caches/mqtt-response-example-cache';
 import { createOAuthBundleCache } from './caches/oauth-bundle-cache';
 import { createPauseMarkersCache } from './caches/pause-markers-cache';
+import { createPeopleCache } from './caches/people-cache';
 import { createRequestCache } from './caches/request-cache';
 import { createRequestCollectionCache } from './caches/request-collection-cache';
 import { createRequestFolderCache } from './caches/request-folder-cache';
@@ -193,6 +196,7 @@ import {
 } from './post-state/mqtt-response-example-post-state';
 import { projectOAuthBundlePostState, projectOAuthBundleSingleton } from './post-state/oauth-bundle-post-state';
 import { projectPauseMarkersPostState, projectPauseMarkersSingleton } from './post-state/pause-markers-post-state';
+import { projectPeoplePostState, projectPeopleSingleton } from './post-state/people-post-state';
 import {
   projectRequestCollectionByUid,
   projectRequestCollectionPostState,
@@ -733,6 +737,18 @@ export const PAUSE_MARKERS_REGISTRATION = singletonEntity({
   localWriteSchema: null,
 });
 
+// Who the workspace's work is by. Singleton — observable without a
+// create, so the server's first row lands with no seed before it.
+export const PEOPLE_REGISTRATION = singletonEntity({
+  entityType: PEOPLE_ENTITY_TYPE,
+  createCache: createPeopleCache,
+  postStateKey: 'peoplePostState',
+  projectPostState: projectPeoplePostState,
+  projectSingleton: projectPeopleSingleton,
+  setPaths: [PEOPLE_ROWS_PATH],
+  localWriteSchema: null,
+});
+
 export const LAYOUT_STATE_REGISTRATION = singletonEntity({
   entityType: LAYOUT_STATE_ENTITY_TYPE,
   createCache: createLayoutStateCache,
@@ -805,6 +821,7 @@ export const WORKSPACE_REGISTRY: EntityRegistration[] = [
   LIVE_FALLBACK_PRIORITY_REGISTRATION,
   OAUTH_BUNDLE_REGISTRATION,
   PAUSE_MARKERS_REGISTRATION,
+  PEOPLE_REGISTRATION,
   LAYOUT_STATE_REGISTRATION,
   FILES_REGISTRATION,
 ];

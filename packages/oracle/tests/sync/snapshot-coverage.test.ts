@@ -52,6 +52,7 @@ const SNAPSHOT_KEY_BY_ENTITY_TYPE: Record<string, string> = {
   'live-fallback-priority': 'liveFallbackPriority',
   'oauth-bundle': 'oauthBundles',
   'pause-markers': 'pauseMarkers',
+  people: 'people',
   'layout-state': 'layoutState',
   files: 'files',
 };

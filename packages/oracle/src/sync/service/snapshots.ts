@@ -21,6 +21,7 @@ import type {
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
+  SyncPeoplePostState,
   SyncRequestCollectionPostState,
   SyncRequestFolderPostState,
   SyncRequestPostState,
@@ -57,6 +58,7 @@ import {
   MQTT_RESPONSE_EXAMPLE_REGISTRATION,
   OAUTH_BUNDLE_REGISTRATION,
   PAUSE_MARKERS_REGISTRATION,
+  PEOPLE_REGISTRATION,
   REQUEST_COLLECTION_REGISTRATION,
   REQUEST_FOLDER_REGISTRATION,
   REQUEST_REGISTRATION,
@@ -255,6 +257,11 @@ export function snapshotOAuthBundlePostStates(workspaceId?: string): SyncOAuthBu
 export function snapshotPauseMarkersPostStates(workspaceId?: string): SyncPauseMarkersPostState[] {
   const o = oracleForWorkspace(workspaceId);
   return o ? singletonSnapshot(o, PAUSE_MARKERS_REGISTRATION) : [];
+}
+
+export function snapshotPeoplePostStates(workspaceId?: string): SyncPeoplePostState[] {
+  const o = oracleForWorkspace(workspaceId);
+  return o ? singletonSnapshot(o, PEOPLE_REGISTRATION) : [];
 }
 
 export function snapshotLayoutStatePostStates(workspaceId?: string): SyncLayoutStatePostState[] {

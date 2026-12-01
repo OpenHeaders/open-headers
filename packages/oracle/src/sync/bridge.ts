@@ -60,6 +60,7 @@ export type EntityPostState = Partial<
     | 'liveFallbackPriorityPostState'
     | 'oauthBundlePostState'
     | 'pauseMarkersPostState'
+    | 'peoplePostState'
     | 'trustedRootsPostState'
     | 'workspaceRootsPostState'
     | 'layoutStatePostState'

@@ -170,6 +170,7 @@ export type {
   HostLocalSnapshotKey,
   SameDeviceOnlySnapshotKey,
   SensitiveSnapshotKey,
+  ServerAloneSnapshotKey,
   SyncSnapshotMessage,
   WorkspaceSnapshot,
 } from './snapshot';
@@ -179,8 +180,10 @@ export {
   redactHostLocalSnapshotKeys,
   redactSameDeviceOnlySnapshotKeys,
   redactSensitiveSnapshotKeys,
+  redactServerAloneSnapshotKeys,
   SAME_DEVICE_ONLY_SNAPSHOT_KEYS,
   SENSITIVE_SNAPSHOT_KEYS,
+  SERVER_ALONE_SNAPSHOT_KEYS,
   SNAPSHOT_SCHEMA_VERSION,
   SYNC_SNAPSHOT_TYPE,
   SyncSnapshotMessageSchema,
