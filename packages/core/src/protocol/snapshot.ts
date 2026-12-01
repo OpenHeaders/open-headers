@@ -311,8 +311,9 @@ export type ServerAloneSnapshotKey = (typeof SERVER_ALONE_SNAPSHOT_KEYS)[number]
  * Return a copy of `snapshot` with every {@link SERVER_ALONE_SNAPSHOT_KEYS}
  * array replaced by an empty array. Pure; the input is not mutated.
  *
- * The wire path does not call it: a joining host is sent the record as
- * the server wrote it.
+ * Call sites: the public copy, and a workspace's duplicate. The wire
+ * path does not call it: a joining host is sent the record as the
+ * server wrote it.
  */
 export function redactServerAloneSnapshotKeys(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
   const out = { ...snapshot };

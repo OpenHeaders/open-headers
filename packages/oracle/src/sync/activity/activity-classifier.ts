@@ -30,6 +30,7 @@
  *     (F2.h).
  */
 
+import { isServerAloneKind } from '@openheaders/core/identity';
 import type {
   InverseEnvelopeContext,
   MaterializedEntity,
@@ -38,11 +39,11 @@ import type {
   MutatorOutcome,
 } from '@openheaders/core/sync';
 import {
+  type ActivityEntry,
+  type ActivityEntryKind,
   activityEntryId,
   detectSensitiveRotation,
   widensScope,
-  type ActivityEntry,
-  type ActivityEntryKind,
 } from '@openheaders/core/sync';
 
 export interface ClassifyActivityInput {
@@ -86,6 +87,9 @@ export function classifyEnvelopeForActivity(input: ClassifyActivityInput): Activ
   const { envelope, outcome, isInbound, observedAt, prior = null, next = null, inverse = null } = input;
   if (!isInbound) return [];
   if (outcome.status !== 'applied') return [];
+  // A record the server writes by itself is no person's change: no row,
+  // and so no Revert that would be a person's write of it.
+  if (isServerAloneKind(envelope.body.type)) return [];
 
   const structuralKind = structuralKindFor(envelope);
   if (structuralKind === null) return [];

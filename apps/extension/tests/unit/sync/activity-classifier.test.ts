@@ -13,6 +13,7 @@ import type {
   MutatorOutcome,
   MutatorStatus,
 } from '@openheaders/core/sync';
+import { PEOPLE_ENTITY_TYPE, PEOPLE_ID, PEOPLE_ROWS_PATH } from '@openheaders/core/sync';
 import { classifyEnvelopeForActivity } from '@openheaders/oracle/sync';
 import { describe, expect, it } from 'vitest';
 
@@ -48,6 +49,24 @@ describe('classifyEnvelopeForActivity', () => {
     expect(out[0].workspaceId).toBe(WS);
     expect(out[0].observedAt).toBe(42);
     expect(out[0].read).toBe(false);
+  });
+
+  it('gives no row to a write of a record the server writes by itself', () => {
+    const out = classifyEnvelopeForActivity({
+      envelope: envelope({
+        kind: 'addToSet',
+        type: PEOPLE_ENTITY_TYPE,
+        id: PEOPLE_ID,
+        path: PEOPLE_ROWS_PATH,
+        itemId: 'user-john',
+        item: { id: 'user-john', name: 'John Doe', kind: 'user' },
+      }),
+      outcome: applied,
+      isInbound: true,
+      observedAt: 0,
+      inverse: { mutatorVersion: 1, spec: { kind: 'addToSet', path: PEOPLE_ROWS_PATH, itemId: 'user-john' } },
+    });
+    expect(out).toEqual([]);
   });
 
   it('classifies delete as delete-entity', () => {
