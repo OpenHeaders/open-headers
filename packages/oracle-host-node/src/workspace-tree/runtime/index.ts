@@ -61,6 +61,7 @@ import {
 } from './branches';
 import {
   applyCadenceTimers,
+  contributorOf,
   drainIntents,
   enqueueAutoCommit,
   resolveContributors,
@@ -435,13 +436,14 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       const binding = open.get(event.envelope.workspaceId);
       if (!binding) return;
       ctx.scheduleMaterialize(binding);
-      const { body, origin } = event.envelope;
+      const { body } = event.envelope;
       if (binding.intents.length < MAX_PENDING_INTENTS) {
         binding.intents.push({ kind: body.kind, entityType: body.type, entityId: body.id });
       }
-      // §23.6: the ingest-stamped credential userId — absent on
-      // locally-minted batches (the operator's own work needs no entry).
-      if (origin.userId !== undefined) binding.contributors.add(origin.userId);
+      // §23.6: the ingest-stamped credential userId of a write that
+      // arrived from another host (the operator's own work needs no entry).
+      const contributor = contributorOf(event);
+      if (contributor !== undefined) binding.contributors.add(contributor);
       ctx.scheduleAutoCommit(binding);
     },
 

@@ -319,7 +319,7 @@ describe('requests_send', () => {
   // compile into the HTTP send, the operation pick applied, no new
   // tool shape.
   it('runs a GraphQL request through the compile: one POST of the envelope, listed with its kind', async () => {
-    const parentPath = await resolveRequestParentPath(wsId, undefined);
+    const parentPath = await resolveRequestParentPath(wsId, undefined, CTX);
     const uid = 'gqlmcp01';
     const graphql: GraphqlRequest = {
       schemaVersion: 5,
@@ -333,7 +333,7 @@ describe('requests_send', () => {
       headers: [{ uid: 'hdrgql01', key: 'X-Kind', value: 'graphql' }],
       auth: { type: 'none' },
     };
-    await applyMcpMutation(buildGraphqlAddBatch(graphql, mintMcpContext(wsId), placeRequest(wsId, graphql.path)));
+    await applyMcpMutation(buildGraphqlAddBatch(graphql, mintMcpContext(wsId, CTX), placeRequest(wsId, graphql.path)));
 
     const listed = (await call('requests_list', {})) as { requests: Array<Record<string, unknown>> };
     expect(listed.requests.find((r) => r.uid === uid)).toMatchObject({

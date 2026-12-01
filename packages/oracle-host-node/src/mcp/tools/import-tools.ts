@@ -143,7 +143,7 @@ export function createImportToolDefinitions(): McpToolDefinition[] {
       },
       tier: 'write',
       resolveWorkspaceId: resolveWorkspaceIdArg,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const format = requireStringArg(args, 'format');
         const content = requireStringArg(args, 'content');
@@ -158,6 +158,7 @@ export function createImportToolDefinitions(): McpToolDefinition[] {
         const parentPath = await resolveRequestParentPath(
           workspaceId,
           typeof args.collectionUid === 'string' ? args.collectionUid : undefined,
+          caller,
         );
         const created: Array<{ uid: string; name: string; method: string; url: string }> = [];
         for (const seed of parsed.requests) {
@@ -186,7 +187,7 @@ export function createImportToolDefinitions(): McpToolDefinition[] {
             'request',
           );
           await applyMcpMutation(
-            buildAddRequestBatch(request, mintMcpContext(workspaceId), placeRequest(workspaceId, request.path)),
+            buildAddRequestBatch(request, mintMcpContext(workspaceId, caller), placeRequest(workspaceId, request.path)),
           );
           created.push({ uid: request.uid, name: request.name, method: request.method, url: request.url });
         }

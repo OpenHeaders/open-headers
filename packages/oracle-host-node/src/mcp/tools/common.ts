@@ -11,7 +11,8 @@
  *
  * Write plumbing: MCP mutations mint an SW context against the target
  * workspace's HLC sequencer (`surfaceId: 'mcp'` so the activity feed
- * attributes agent-driven changes distinctly) and ride the canonical
+ * attributes agent-driven changes distinctly, and the caller's user id
+ * so the write names its author) and ride the canonical
  * `applySyncRequest` path — HLC-stamped, capability-gated, persisted,
  * broadcast to every open renderer and WS peer. Same discipline as
  * `dispatchRevertActivity`, the existing non-renderer batch minter.
@@ -32,7 +33,7 @@ import {
 } from '@openheaders/oracle/sync/service';
 import { listWorkspaces } from '@openheaders/oracle/workspace/extension-workspace-store';
 import * as v from 'valibot';
-import { MCP_SURFACE_ID, McpToolInputError } from '../registry';
+import { MCP_SURFACE_ID, type McpToolCallContext, McpToolInputError } from '../registry';
 
 export const WORKSPACE_ID_PROPERTY = {
   workspaceId: {
@@ -148,18 +149,20 @@ export function resolveEnvironmentArg(workspaceId: string, args: Record<string, 
 
 /**
  * Mint a fresh `MutatorContext` from the target workspace's HLC
- * sequencer. `requireWorkspace` has already proven the service is
- * materialized, so a null here is a lifecycle race — surfaced with the
- * same "not loaded" copy the resolution path uses.
+ * sequencer, its author the user the call's token acts as — the host's
+ * operator for a token bound to nobody. `requireWorkspace` has already
+ * proven the service is materialized, so a null here is a lifecycle
+ * race — surfaced with the same "not loaded" copy the resolution path
+ * uses.
  */
-export function mintMcpContext(workspaceId: string): MutatorContext {
+export function mintMcpContext(workspaceId: string, caller: McpToolCallContext): MutatorContext {
   const ctx = nextSwMutatorContextForWorkspace(workspaceId, { surfaceId: MCP_SURFACE_ID });
   if (!ctx) {
     throw new McpToolInputError(
       `workspace '${workspaceId}' is not loaded on this host — activate it with workspaces_switch`,
     );
   }
-  return ctx;
+  return { ...ctx, userId: caller.userId };
 }
 
 export interface McpMutationPayload {

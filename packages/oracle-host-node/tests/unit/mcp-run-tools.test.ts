@@ -153,7 +153,7 @@ async function seedFolderWithRequest(name: string, requestName: string, url: str
           null,
         ),
       },
-      mintMcpContext(wsId),
+      mintMcpContext(wsId, CTX),
     ),
   );
   const requestUid = generateUid();
@@ -169,7 +169,7 @@ async function seedFolderWithRequest(name: string, requestName: string, url: str
     auth: { type: 'inherit' },
     body: { type: 'none' },
   };
-  await applyMcpMutation(buildAddRequestBatch(request, mintMcpContext(wsId), null));
+  await applyMcpMutation(buildAddRequestBatch(request, mintMcpContext(wsId, CTX), null));
   return folder;
 }
 
@@ -334,7 +334,7 @@ describe('runs_execute collection', () => {
           pinnedEnvironmentIds: [],
           defaultEnvironmentId: null,
         },
-        mintMcpContext(wsId),
+        mintMcpContext(wsId, CTX),
       ),
     });
 
@@ -355,7 +355,7 @@ describe('runs_execute collection', () => {
           pinnedEnvironmentIds: [],
           defaultEnvironmentId: null,
         },
-        mintMcpContext(wsId),
+        mintMcpContext(wsId, CTX),
       ),
     });
 
@@ -617,7 +617,7 @@ async function receiveSessionWorkflow(extraSteps: LiveWorkflow['steps'] = []): P
     enabled: true,
     published: true,
   };
-  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId)));
+  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)));
 }
 
 describe('runs_execute workflow — session steps', () => {

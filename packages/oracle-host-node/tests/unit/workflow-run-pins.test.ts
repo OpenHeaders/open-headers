@@ -159,7 +159,7 @@ async function seedWorkflow(steps: WorkflowStep[], refresh: LiveWorkflow['refres
     enabled: true,
     published: true,
   };
-  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId)));
+  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)));
 }
 
 function loginStep(requestUid: string, tokenPath: string): WorkflowStep {

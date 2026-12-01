@@ -186,7 +186,7 @@ async function saveProbe(overrides: Partial<MqttRequest> = {}): Promise<void> {
     userProperties: [],
     ...overrides,
   };
-  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId), null));
+  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId, CTX), null));
 }
 
 const LISTEN: WorkflowStep = {
@@ -248,7 +248,7 @@ async function seedWorkflow(
     enabled: true,
     published: true,
   };
-  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId)));
+  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)));
   return workflow;
 }
 

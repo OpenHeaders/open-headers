@@ -129,7 +129,7 @@ async function receiveWorkflow(): Promise<LiveWorkflow> {
     enabled: true,
     published: true,
   });
-  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId)));
+  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)));
   return workflow;
 }
 
