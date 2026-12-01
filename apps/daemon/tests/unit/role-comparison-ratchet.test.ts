@@ -46,7 +46,6 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'packages/oracle-host-node/src/daemon/admin-channels.ts': 8,
   'packages/oracle/src/rpc/handshake-dispatch.ts': 2,
   'packages/oracle/src/rpc/sync-rpc.ts': 1,
-  'packages/oracle/src/sync/mutation-stream-bridge.ts': 4,
 };
 
 function sourceFiles(dir: string): string[] {

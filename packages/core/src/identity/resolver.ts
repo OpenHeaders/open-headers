@@ -120,7 +120,7 @@ export function hasCapability(
     // do — it does not put `localAdmin` on the snapshot, so an admin
     // gains no workspace access they lack a WRA for. "Administers the
     // box" and "can read every workspace" are separable (§4.4 / O5).
-    if (snapshot.localAdmin) {
+    if (isOperator(snapshot)) {
       return { allow: true };
     }
     return snapshot.membership.functionalRoles.includes(DAEMON_ADMIN_FUNCTIONAL_ROLE)
@@ -134,7 +134,7 @@ export function hasCapability(
     // administration and have no other path to them: vault plaintext
     // (the vault never syncs, so no grant reaches it), the host-global
     // runtime-active pointer, and subject-less global-scope writes.
-    return snapshot.localAdmin ? { allow: true } : { allow: false, reason: 'not-daemon-operator' };
+    return isOperator(snapshot) ? { allow: true } : { allow: false, reason: 'not-daemon-operator' };
   }
 
   if (capability === 'workspace.list') {
@@ -154,7 +154,7 @@ export function hasCapability(
     // external who sees only explicit grants and is excluded from
     // `internal` visibility — and any future role fall through to the
     // functional-role check and deny by default.
-    if (snapshot.localAdmin) {
+    if (isOperator(snapshot)) {
       return { allow: true };
     }
     const { primaryRole, functionalRoles } = snapshot.membership;
@@ -243,6 +243,16 @@ export function ownWorkspaceRole(snapshot: IdentitySnapshot | null, workspaceId:
 }
 
 /**
+ * Is this the host's own operator — a standing no grant confers and no
+ * list of grants enumerates. A fact about the snapshot, for a caller
+ * that serves the operator differently; never a way to decide what
+ * they may do: that is {@link hasCapability}'s and {@link hasAct}'s.
+ */
+export function isOperator(snapshot: IdentitySnapshot): boolean {
+  return Boolean(snapshot.localAdmin);
+}
+
+/**
  * What a snapshot stands on for one workspace — the one place the
  * operator's flag, the person's own grant and internal visibility are
  * read, for a capability and for an act alike.
@@ -259,7 +269,7 @@ interface WorkspaceStanding {
 function workspaceStanding(snapshot: IdentitySnapshot, workspaceId: string): WorkspaceStanding {
   const grant = snapshot.wraByWorkspaceId.get(workspaceId);
   return {
-    operator: Boolean(snapshot.localAdmin),
+    operator: isOperator(snapshot),
     grant,
     readsInternally: grant === undefined && readsThroughInternalVisibility(snapshot, workspaceId),
   };
@@ -282,7 +292,7 @@ function readsThroughInternalVisibility(snapshot: IdentitySnapshot, workspaceId:
 
 /** The operator holds every act of the server; a directory user holds what their roles confer. */
 function holdsServerAct(snapshot: IdentitySnapshot, act: ServerAct): boolean {
-  if (snapshot.localAdmin) return true;
+  if (isOperator(snapshot)) return true;
   const { primaryRole, functionalRoles } = snapshot.membership;
   return (
     serverActsOfDirectoryRole(primaryRole).has(act) ||

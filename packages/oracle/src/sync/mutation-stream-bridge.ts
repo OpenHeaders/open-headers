@@ -54,8 +54,10 @@ import {
   emitAuditEntry,
   getIdentitySnapshot,
   grantWorkspaceRole,
+  hasAct,
   hasCapability,
   type IdentitySnapshot,
+  isOperator,
 } from '@openheaders/core/identity';
 import { resolveWorkspaceVisibility } from '@openheaders/core/schemas';
 import {
@@ -252,12 +254,7 @@ function gateGlobalScopeBatch(batch: MutationBatch, actor: InboundMutationActor)
       const next = resolveWorkspaceVisibility(slotVisibility(env.body.item));
       const prev = resolveWorkspaceVisibility(getWorkspace(subject)?.visibility);
       if (next !== prev) {
-        const isOwner =
-          actor.snapshot !== null &&
-          (actor.snapshot.localAdmin !== undefined || actor.snapshot.wraByWorkspaceId.get(subject)?.role === 'owner');
-        const flip = isOwner
-          ? ({ allow: true } as const)
-          : ({ allow: false, reason: 'insufficient-workspace-role' } as const);
+        const flip = hasAct(actor.snapshot, 'workspace:visibility', { workspaceId: subject });
         emitAuditEntry({
           actorUserId: actor.userId,
           capability: 'daemon.workspace-visibility',
@@ -292,7 +289,7 @@ async function grantOwnerOnCreatedWorkspaces(
   actor: InboundMutationActor,
   createdWorkspaceIds: readonly string[],
 ): Promise<void> {
-  if (!actor.snapshot || actor.snapshot.localAdmin || createdWorkspaceIds.length === 0) return;
+  if (!actor.snapshot || isOperator(actor.snapshot) || createdWorkspaceIds.length === 0) return;
   for (const workspaceId of createdWorkspaceIds) {
     try {
       await grantWorkspaceRole({ principalId: actor.snapshot.principal.id, workspaceId, role: 'owner' });

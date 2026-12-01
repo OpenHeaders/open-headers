@@ -233,6 +233,7 @@ export {
   hasAct,
   hasCapability,
   type IdentitySnapshot,
+  isOperator,
   ownWorkspaceRole,
   readableWorkspaceIds,
 } from './resolver';
