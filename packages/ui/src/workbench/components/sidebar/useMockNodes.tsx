@@ -1,14 +1,18 @@
 import { duplicateKeyMockUids, isKnownRoute } from '@openheaders/core/mock';
 import { MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
+import type { RunningMockWire } from '@openheaders/core/bridge';
 import type { Mock } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useMemo } from 'react';
+import type React from 'react';
+import { createElement, useMemo } from 'react';
 import { mockRouteLabel, mockRouteTag } from '../mock/route-face';
 import { composeBadge, mockDot } from './icons';
 import type { TreeNode } from './types';
 
 interface UseMockNodesParams {
   mocks: readonly Mock[];
+  /** The workspace's mocks that run, as the page last read them. */
+  runningMocks: readonly RunningMockWire[];
   filterText: string;
   isExpandedKey: (id: string) => boolean;
   toggleExpand: (id: string) => void;
@@ -20,6 +24,23 @@ interface UseMockNodesParams {
 }
 
 const WARNING = 'var(--ant-color-warning, #faad14)';
+const QUIET = 'var(--ant-color-text-tertiary, #999)';
+
+/** The row's end: a running mock's port in the quiet tone, before what the row says of its key. */
+function rowEnd(port: number | undefined, duplicate: React.ReactNode): React.ReactNode {
+  if (port === undefined) return duplicate;
+  const portNode = createElement(
+    'span',
+    { key: 'port', 'data-testid': 'mock-row-port', style: { fontSize: 9, color: QUIET } },
+    `:${port}`,
+  );
+  return createElement(
+    'span',
+    { style: { marginLeft: 'auto', display: 'inline-flex', gap: 8, alignItems: 'center' } },
+    portNode,
+    duplicate,
+  );
+}
 
 /** The node id of a mock's row — its tab's id. */
 export function mockNodeId(mockUid: string): string {
@@ -33,7 +54,8 @@ export function mockRouteNodeId(mockUid: string, routeUid: string): string {
 
 /**
  * A row a mock, a child row a route. The mock's row carries the dot a
- * workflow's row has — the mark of something that runs — and reads
+ * workflow's row has — the mark of something that runs, in the running
+ * tone with its port at the row's end while it does — and reads
  * "duplicate key" where another mock answers to its key. A route's row
  * is the request tree's method tag and the path, in stored order; a
  * list route is tagged LIST, a route of a kind this build does not
@@ -56,16 +78,20 @@ export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
 
       const id = mockNodeId(mock.uid);
       const hasRoutes = mock.routes.length > 0;
+      const port = p.runningMocks.find((running) => running.mockUid === mock.uid)?.port;
       items.push({
         id,
         kind: 'leaf',
         label: mock.name,
         depth: 0,
         expandable: hasRoutes,
-        icon: mockDot(),
-        badge: duplicates.has(mock.uid)
-          ? composeBadge({ label: t('workbench.sidebar.badge.duplicateKey'), color: WARNING }, null, undefined, t)
-          : undefined,
+        icon: mockDot(port !== undefined),
+        badge: rowEnd(
+          port,
+          duplicates.has(mock.uid)
+            ? composeBadge({ label: t('workbench.sidebar.badge.duplicateKey'), color: WARNING }, null, undefined, t)
+            : undefined,
+        ),
         canRename: true,
         canDelete: true,
         canAddChild: false,
@@ -111,6 +137,7 @@ export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
     return items;
   }, [
     p.mocks,
+    p.runningMocks,
     lowerFilter,
     p.isExpandedKey,
     p.toggleExpand,

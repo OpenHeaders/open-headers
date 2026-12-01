@@ -15,7 +15,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Popover, Typography } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
-import { executionPlaceHintTitle } from './execution-place-copy';
+import { executionPlaceHintTitle, type MockPlaceSubject } from './execution-place-copy';
 import type { ExecutionPlaceResolution } from './resolve-execution-place';
 
 const { Text } = Typography;
@@ -29,6 +29,8 @@ export interface PlaceRequiredHintProps {
   reason: string;
   /** Open the place picker. */
   onChoose: () => void;
+  /** What the headline is about; absent = a request. */
+  subject?: MockPlaceSubject;
   children: React.ReactNode;
 }
 
@@ -37,6 +39,7 @@ export const PlaceRequiredHint: React.FC<PlaceRequiredHintProps> = ({
   resolution,
   reason,
   onChoose,
+  subject,
   children,
 }) => {
   const t = useT();
@@ -53,7 +56,7 @@ export const PlaceRequiredHint: React.FC<PlaceRequiredHintProps> = ({
           data-testid="execution-place-hint"
           style={{ maxWidth: 300, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}
         >
-          <Text style={{ fontSize: 12 }}>{executionPlaceHintTitle(resolution, t)}</Text>
+          <Text style={{ fontSize: 12 }}>{executionPlaceHintTitle(resolution, t, subject)}</Text>
           <Text type="secondary" style={{ fontSize: 12 }}>
             {reason}
           </Text>

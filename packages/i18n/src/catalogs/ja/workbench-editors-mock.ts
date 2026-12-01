@@ -70,4 +70,22 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.portHint': 'デスクトップアプリはこのポートでこのモックに応答します。',
   'workbench.editors.mock.deletedElsewhere': 'このモックは削除されました。',
   'workbench.editors.mock.saveFailed': 'モックを保存できませんでした。',
+  'workbench.editors.mock.run.start': '開始',
+  'workbench.editors.mock.run.unsaved': '未保存の編集は、保存すると実行に反映されます。',
+  'workbench.editors.mock.run.portInUseByMock': 'ポート {port} はモック「{name}」が使用しています。',
+  'workbench.editors.mock.run.portInUse': 'ポート {port} は別のプログラムが使用しています。',
+  'workbench.editors.mock.run.portNotAllowed': 'このコンピューターではポート {port} を使用できません。',
+  'workbench.editors.mock.run.bindFailed': 'モックはポート {port} で待ち受けできませんでした。',
+  'workbench.editors.mock.run.bindFailedCode': 'モックはポート {port} で待ち受けできませんでした（{code}）。',
+  'workbench.editors.mock.run.otherPort': '今回だけ別のポートで開始',
+  'workbench.editors.mock.run.noMock': 'このモックはまだここに保存されていません。',
+  'workbench.editors.mock.run.noPlace': 'モックを実行するにはデスクトップアプリを更新してください。',
+  'workbench.editors.mock.run.tooLarge':
+    'このモックは {size} です。デスクトップアプリが受け取れるのは {max} までです。',
+  'workbench.editors.mock.run.unreachable':
+    'デスクトップアプリから応答がありません。そこで開始したモックはまだ実行中の可能性があります。',
+  'workbench.editors.mock.run.refused': 'デスクトップアプリが拒否しました: {error}',
+  'workbench.editors.mock.run.startFailed': 'モックを開始できませんでした。',
+  'workbench.editors.mock.run.stopFailed': 'モックを停止できませんでした。',
+  'workbench.editors.mock.run.updateFailed': '実行中のモックを更新できませんでした。',
 } as const satisfies Catalog;

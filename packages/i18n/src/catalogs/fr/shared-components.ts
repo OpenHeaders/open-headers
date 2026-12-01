@@ -578,6 +578,17 @@ export const sharedComponents = {
     "L'exécution des requêtes sur un serveur est désactivée dans les paramètres de cet appareil.",
   'shared.executionPlace.reason.preferenceUnavailable':
     'Cette requête est configurée pour s’exécuter sur {place}, ce qui n’est pas encore possible d’ici.',
+  'shared.executionPlace.mock.picker.title': 'Exécuter le mock sur',
+  'shared.executionPlace.mock.tip.needsPlace': 'Impossible ici : nécessite l’application de bureau',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Connectez l’application de bureau pour démarrer ce mock — la modification et l’enregistrement fonctionnent ici.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Mettez à jour l’application de bureau pour démarrer ce mock — la modification et l’enregistrement fonctionnent ici.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'S’exécute dans l’application de bureau. Ce navigateur lui transmet le mock et les valeurs qu’il nomme, et l’application de bureau de cet ordinateur répond aux appels.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Un mock ne peut pas s’exécuter dans le navigateur',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'Un mock ne peut pas s’exécuter dans le navigateur. Exécutez-le dans l’application de bureau.',
   'shared.desktopTeaser.cta': "Télécharger l'application de bureau",
   'shared.desktopTeaser.openApp': "Ouvrir dans l'application de bureau",
   'shared.desktopTeaser.launchApp': "Ouvrir l'application de bureau",

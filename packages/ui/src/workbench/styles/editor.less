@@ -1892,6 +1892,37 @@ button.oh-wf-steps-grip {
 // panes. The rows of a "when" are the workflow criteria card's
 // (`.oh-wf-criteria-grid`), the grips its steps card's.
 
+// A running mock's address after its reference: the dot, then the whole
+// address — the port alone once the editor's pane is narrow.
+.oh-mock-address {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+
+  > .oh-mock-address-port {
+    display: none;
+  }
+}
+
+@container editor (max-width: 640px) {
+  .oh-mock-address > .oh-mock-address-whole {
+    display: none;
+  }
+
+  .oh-mock-address > .oh-mock-address-port {
+    display: inline;
+  }
+}
+
+// What the tab says of its run under the header: plain, never a warning.
+.oh-mock-run-line {
+  flex: none;
+  padding: 4px 16px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+}
+
 .oh-mock-tabs.ant-tabs {
   flex: none;
   padding: 0 16px;

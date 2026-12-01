@@ -88,6 +88,7 @@ import { useDraftOverlay } from './useDraftOverlay';
 import { useTreeDndConfigs } from './useTreeDndConfigs';
 import { useTreeKeyboardMoves } from './useTreeKeyboardMoves';
 import { useEnvironmentNodes } from './useEnvironmentNodes';
+import { useRunningMocks } from '../mock/use-running-mocks';
 import { useMockNodes } from './useMockNodes';
 import { useRequestTreeNodes } from './useRequestTreeNodes';
 import { useRulesTreeNodes } from './useRulesTreeNodes';
@@ -900,8 +901,10 @@ const Sidebar: React.FC<SidebarProps> = ({
     onSelectSpec,
   });
 
+  const { mocks: runningMocks } = useRunningMocks(activeWorkspaceId);
   const mockNodes = useMockNodes({
     mocks,
+    runningMocks,
     filterText,
     isExpandedKey,
     toggleExpand,

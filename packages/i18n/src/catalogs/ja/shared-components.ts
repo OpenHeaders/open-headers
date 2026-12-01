@@ -566,6 +566,17 @@ export const sharedComponents = {
   'shared.executionPlace.reason.serverOff': 'サーバーでのリクエスト実行は、このデバイスの設定でオフになっています。',
   'shared.executionPlace.reason.preferenceUnavailable':
     'このリクエストは{place}で実行するように設定されていますが、ここからはまだ実行できません。',
+  'shared.executionPlace.mock.picker.title': 'モックの実行場所',
+  'shared.executionPlace.mock.tip.needsPlace': 'ここでは実行できません：デスクトップアプリが必要です',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'このモックを開始するにはデスクトップアプリを接続してください。編集と保存はここでできます。',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'このモックを開始するにはデスクトップアプリを更新してください。編集と保存はここでできます。',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'デスクトップアプリで実行します。このブラウザーがモックとそれが参照する値をこのコンピューター上のデスクトップアプリに渡し、そこで呼び出しに応答します。',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'モックはブラウザーでは実行できません',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'モックはブラウザーでは実行できません。デスクトップアプリで実行してください。',
   'shared.desktopTeaser.cta': 'デスクトップアプリをダウンロード',
   'shared.desktopTeaser.openApp': 'デスクトップアプリで開く',
   'shared.desktopTeaser.launchApp': 'デスクトップアプリを開く',

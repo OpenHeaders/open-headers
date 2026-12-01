@@ -582,6 +582,17 @@ export const sharedComponents = {
     'La ejecución de solicitudes en un servidor está desactivada en la Configuración de este dispositivo.',
   'shared.executionPlace.reason.preferenceUnavailable':
     'Esta solicitud está configurada para ejecutarse en {place}, lo que aún no es posible desde aquí.',
+  'shared.executionPlace.mock.picker.title': 'Ejecutar el mock en',
+  'shared.executionPlace.mock.tip.needsPlace': 'No puede ejecutarse aquí: necesita la aplicación de escritorio',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Conecta la aplicación de escritorio para iniciar este mock — editar y guardar funciona aquí.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Actualiza la aplicación de escritorio para iniciar este mock — editar y guardar funciona aquí.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'Se ejecuta en la aplicación de escritorio. Este navegador le entrega el mock y los valores que nombra, y la aplicación de escritorio de este equipo responde a las llamadas.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Un mock no puede ejecutarse en el navegador',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'Un mock no puede ejecutarse en el navegador. Ejecútalo en la aplicación de escritorio.',
   'shared.desktopTeaser.cta': 'Descargar la aplicación de escritorio',
   'shared.desktopTeaser.openApp': 'Abrir en la aplicación de escritorio',
   'shared.desktopTeaser.launchApp': 'Abrir la aplicación de escritorio',

@@ -13,17 +13,31 @@
  * own duties: dirty, one save of the draft against what it was held to,
  * a draft that follows what another surface saves to the routes it
  * left alone, and the banner over a field or a route changed here and
- * saved elsewhere, with its two whole answers and the merge dialog.
+ * saved elsewhere, with its two whole answers and the merge dialog —
+ * and the header's run: Start off under a mock's own hint where no
+ * place runs one; Start and Stop naming the workspace and the mock, the
+ * address that answers, a held port said in words with "Start on
+ * another port this once", a save that hands the running mock what was
+ * saved, and the lines for unsaved edits and a list that was not read.
  */
 
+import {
+  getHostBridge,
+  type HostBridge,
+  type MockStartAnswer,
+  type RunningMockWire,
+  setHostBridge,
+} from '@openheaders/core/bridge';
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { Mock, MockRoute } from '@openheaders/core/types';
 import type { MergeConflictModalProps } from '@openheaders/ui/shared/merge-editor';
 import type { KeyValueRow } from '@openheaders/ui/workbench/components/request-editor/KeyValueTable';
+import { __resetRunningMocksStoreForTests } from '@openheaders/ui/workbench/data/running-mocks-store';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // EditorHeader reads `keyboard.save` via useShortcutLabel; the registry
 // is populated by importing the schema barrel for its side effects.
@@ -718,5 +732,166 @@ describe('the tab where another surface saved what the draft changed', () => {
     await waitFor(() => expect(screen.queryByTestId('merge-modal')).toBeNull());
     expect((screen.getByTestId('mock-route-path') as HTMLInputElement).value).toBe('/theirs/:id');
     expect(screen.queryByText(/changed externally/)).toBeNull();
+  });
+});
+
+describe('the header where nothing here runs a mock', () => {
+  it('Start is off under the hint, in a mock’s words', async () => {
+    renderTab();
+    const start = screen.getByTestId('mock-start') as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+    expect(screen.queryByTestId('mock-editor-address')).toBeNull();
+
+    fireEvent.mouseEnter(start.parentElement as HTMLElement);
+    const hint = await screen.findByTestId('execution-place-hint');
+    expect(hint.textContent).toContain('A mock cannot run in the browser. Run it on the desktop app.');
+    expect(hint.textContent).toContain('Not available here yet');
+  });
+});
+
+describe('the header where this app runs mocks', () => {
+  const RUNNING: RunningMockWire = {
+    workspaceId: 'ws-1',
+    mockUid: 'mock0001',
+    name: 'Notes',
+    port: 8141,
+    addresses: ['127.0.0.1', '::1'],
+    startedAt: 1_700_000_000_000,
+  };
+  const STARTED: MockStartAnswer = { success: true, port: 8141, addresses: ['127.0.0.1', '::1'] };
+
+  let listed: RunningMockWire[] = [];
+  let listRefused = false;
+  let startAnswer: MockStartAnswer = STARTED;
+  const call = vi.fn(async (type: string, _payload?: unknown): Promise<unknown> => {
+    switch (type) {
+      case 'listRunningMocks':
+        return listRefused ? { mocks: [], refused: { reason: 'place-unreachable' } } : { mocks: listed };
+      case 'startMock':
+        if (startAnswer.success) listed = [RUNNING];
+        return startAnswer;
+      case 'stopMock':
+        listed = [];
+        return { success: true };
+      case 'updateMock':
+        return { success: true };
+      default:
+        return {};
+    }
+  });
+  const payloadsOf = (type: string): unknown[] =>
+    call.mock.calls.filter(([called]) => called === type).map(([, payload]) => payload);
+
+  let bridgeBefore: HostBridge | null = null;
+
+  beforeEach(() => {
+    bridgeBefore = getHostBridge();
+    setHostBridge({
+      call,
+      subscribe: () => () => undefined,
+      broadcast: () => undefined,
+      presence: () => () => undefined,
+    } as unknown as HostBridge);
+    registerCapability('mockRunner', () => true);
+  });
+
+  afterEach(() => {
+    cleanup();
+    unregisterCapability('mockRunner');
+    __resetRunningMocksStoreForTests();
+    if (bridgeBefore !== null) setHostBridge(bridgeBefore);
+    listed = [];
+    listRefused = false;
+    startAnswer = STARTED;
+    call.mockClear();
+  });
+
+  it('Start runs the mock by its workspace and its id; the header shows the address; Stop is its other face', async () => {
+    renderTab();
+    await waitFor(() => expect(payloadsOf('listRunningMocks')).toEqual([{ workspaceId: 'ws-1' }]));
+    const title = (): Element | null => screen.getByTestId('mock-editor').querySelector('.rules-editor-header-title');
+    expect(title()?.querySelector('[data-running]')?.getAttribute('data-running')).toBe('false');
+
+    fireEvent.click(screen.getByTestId('mock-start'));
+    const stop = await screen.findByTestId('mock-stop');
+    expect(payloadsOf('startMock')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
+    expect(screen.getByTestId('mock-editor-address').textContent).toContain('http://127.0.0.1:8141');
+    expect(title()?.querySelector('[data-running]')?.getAttribute('data-running')).toBe('true');
+    expect(screen.queryByTestId('mock-run-line')).toBeNull();
+
+    fireEvent.click(stop);
+    await screen.findByTestId('mock-start');
+    expect(payloadsOf('stopMock')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
+    expect(screen.queryByTestId('mock-editor-address')).toBeNull();
+  });
+
+  it('a held port is said in words, naming our own mock, and "Start on another port this once" starts it', async () => {
+    startAnswer = {
+      success: false,
+      reason: 'bind-refused',
+      refusal: {
+        reason: 'port-in-use',
+        port: 8141,
+        heldBy: { workspaceId: 'ws-1', mockUid: 'mock0002', name: 'Billing' },
+        code: null,
+      },
+    };
+    renderTab();
+    fireEvent.click(screen.getByTestId('mock-start'));
+    const refusal = await screen.findByTestId('mock-run-refusal');
+    expect(refusal.textContent).toContain('Port 8141 is in use by the mock "Billing".');
+    expect(screen.queryByTestId('mock-stop')).toBeNull();
+
+    startAnswer = STARTED;
+    fireEvent.click(screen.getByTestId('mock-start-other-port'));
+    await screen.findByTestId('mock-stop');
+    expect(payloadsOf('startMock')[1]).toEqual({ workspaceId: 'ws-1', mockUid: 'mock0001', port: 0 });
+    expect(screen.queryByTestId('mock-run-refusal')).toBeNull();
+  });
+
+  it('a refusal with no way around carries no button', async () => {
+    startAnswer = { success: false, reason: 'no-mock' };
+    renderTab();
+    fireEvent.click(screen.getByTestId('mock-start'));
+    const refusal = await screen.findByTestId('mock-run-refusal');
+    expect(refusal.textContent).toContain('This mock is not saved here yet.');
+    expect(screen.queryByTestId('mock-start-other-port')).toBeNull();
+  });
+
+  it('while the mock runs, unsaved edits are said not to run, and a save hands it what was saved', async () => {
+    listed = [RUNNING];
+    renderTab('route001');
+    await screen.findByTestId('mock-stop');
+    expect(screen.queryByTestId('mock-run-line')).toBeNull();
+
+    fireEvent.change(screen.getByTestId('mock-route-path'), { target: { value: '/notes/:noteId' } });
+    expect((await screen.findByTestId('mock-run-line')).textContent).toBe('Unsaved edits run once they are saved.');
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(payloadsOf('updateMock')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]));
+    expect(saveMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a save of a mock that does not run hands nothing over', async () => {
+    renderTab('route001');
+    fireEvent.change(screen.getByTestId('mock-route-path'), { target: { value: '/notes/:noteId' } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(payloadsOf('updateMock')).toEqual([]);
+    expect(screen.queryByTestId('mock-run-line')).toBeNull();
+  });
+
+  it('says so when the list of what runs could not be read', async () => {
+    listRefused = true;
+    renderTab();
+    expect((await screen.findByTestId('mock-run-line')).textContent).toBe(
+      'The desktop app did not answer; a mock started there may still be running.',
+    );
+  });
+
+  it('titles the place button’s list "Run mock on"', async () => {
+    renderTab();
+    fireEvent.click(screen.getByTestId('execution-place-chip'));
+    expect((await screen.findByTestId('execution-place-popover')).textContent).toContain('Run mock on');
   });
 });

@@ -607,6 +607,17 @@ export const sharedComponents = {
     'Das Ausführen von Anfragen auf einem Server ist auf diesem Gerät in den Einstellungen ausgeschaltet.',
   'shared.executionPlace.reason.preferenceUnavailable':
     'Diese Anfrage soll auf {place} laufen; von hier aus ist das noch nicht möglich.',
+  'shared.executionPlace.mock.picker.title': 'Mock ausführen auf',
+  'shared.executionPlace.mock.tip.needsPlace': 'Kann hier nicht laufen: benötigt die Desktop-App',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Verbinde die Desktop-App, um diesen Mock zu starten — Bearbeiten und Speichern funktioniert hier.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Aktualisiere die Desktop-App, um diesen Mock zu starten — Bearbeiten und Speichern funktioniert hier.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'Läuft in der Desktop-App. Dieser Browser übergibt ihr den Mock und die Werte, die er nennt, und die Desktop-App auf diesem Computer beantwortet die Aufrufe.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Ein Mock kann nicht im Browser laufen',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'Ein Mock kann nicht im Browser laufen. Führe ihn in der Desktop-App aus.',
   'shared.desktopTeaser.cta': 'Desktop-App herunterladen',
   'shared.desktopTeaser.openApp': 'In der Desktop-App öffnen',
   'shared.desktopTeaser.launchApp': 'Desktop-App öffnen',

@@ -37,8 +37,14 @@ import {
 } from '@openheaders/ui/shared/status';
 import { Button, Popover, Radio, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
-import { useState } from 'react';
-import { executionPlaceCopy, executionPlaceRosterLabel, executionPlaceRosterReason } from './execution-place-copy';
+import { useMemo, useState } from 'react';
+import {
+  executionPlaceCopy,
+  executionPlacePickerTitle,
+  executionPlaceRosterLabel,
+  executionPlaceRosterReason,
+  type MockPlaceSubject,
+} from './execution-place-copy';
 import { postSettingsReveal } from '../data/settings-reveal';
 import { PlaceMark } from './PlaceMark';
 import type {
@@ -62,6 +68,8 @@ export interface ExecutionPlaceControlProps {
   /** Controlled popover state — a disabled primary's hint opens the picker. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** What the button's words are about; absent = a request. */
+  kind?: 'mock';
 }
 
 /** Front the connected desktop app on its workbench — the S1 answer
@@ -191,10 +199,12 @@ const ExecutionPlaceControl: React.FC<ExecutionPlaceControlProps> = ({
   onPick,
   open,
   onOpenChange,
+  kind,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const copy = executionPlaceCopy(resolution, t);
+  const subject = useMemo((): MockPlaceSubject | undefined => (kind ? { kind, roster } : undefined), [kind, roster]);
+  const copy = executionPlaceCopy(resolution, t, subject);
   const muted = resolution.state === 'ready' && resolution.place === 'here' && resolution.alternatives.length === 0;
   // The warning tone whenever the send will not run as configured — a
   // place this surface needs and lacks, or a chosen place it cannot
@@ -234,7 +244,7 @@ const ExecutionPlaceControl: React.FC<ExecutionPlaceControlProps> = ({
           {onPick !== undefined && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <Text type="secondary" style={{ fontSize: 11 }}>
-                {t('shared.executionPlace.picker.title')}
+                {executionPlacePickerTitle(t, subject)}
               </Text>
               <Radio.Group
                 value={selected}
@@ -277,7 +287,7 @@ const ExecutionPlaceControl: React.FC<ExecutionPlaceControlProps> = ({
                         }}
                       >
                         <Text type="secondary" style={{ fontSize: 11 }}>
-                          {executionPlaceRosterReason(row.reason, t)}
+                          {executionPlaceRosterReason(row.reason, t, subject)}
                         </Text>
                         {rowAction(row, () => setOpen(false))}
                       </span>

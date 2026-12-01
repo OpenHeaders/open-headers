@@ -15,8 +15,20 @@ import type {
   ExecutionPlaceResolution,
   ExecutionPlaceRole,
   ExecutionPlaceRosterReason,
+  ExecutionPlaceRosterRow,
   PageSessionKnob,
 } from './resolve-execution-place';
+
+/**
+ * A mock's words on the same button: a mock is started, not sent, and
+ * runs on no browser. Its roster rides along — the row of a connected
+ * desktop app that runs no mocks is what tells "update" from "connect".
+ * Absent, the words are a request's.
+ */
+export interface MockPlaceSubject {
+  kind: 'mock';
+  roster: readonly ExecutionPlaceRosterRow[];
+}
 
 export interface ExecutionPlaceCopy {
   /** The hover line — the button's accessible name. */
@@ -51,11 +63,24 @@ export function executionPlaceRosterLabel(role: ExecutionPlaceRole, t: Translate
   return t(executionPlaceRosterLabelKey(role));
 }
 
+/** The title over the picker's rows. */
+export function executionPlacePickerTitle(t: Translate, subject?: MockPlaceSubject): string {
+  return t(subject ? 'shared.executionPlace.mock.picker.title' : 'shared.executionPlace.picker.title');
+}
+
 /** Why a roster row is disabled, in one short line. */
-export function executionPlaceRosterReason(reason: ExecutionPlaceRosterReason, t: Translate): string {
+export function executionPlaceRosterReason(
+  reason: ExecutionPlaceRosterReason,
+  t: Translate,
+  subject?: MockPlaceSubject,
+): string {
   switch (reason) {
     case 'kind-not-here':
-      return t('shared.executionPlace.roster.reason.kindNotHere');
+      return t(
+        subject
+          ? 'shared.executionPlace.mock.roster.reason.kindNotHere'
+          : 'shared.executionPlace.roster.reason.kindNotHere',
+      );
     case 'desktop-not-running':
       return t('shared.executionPlace.roster.reason.desktopNotRunning');
     case 'desktop-not-paired':
@@ -87,12 +112,16 @@ export function executionPlaceRosterReason(reason: ExecutionPlaceRosterReason, t
  *  cannot run names the way around; a chosen place the surface cannot
  *  honour names the choice — the request CAN run here, the user said
  *  elsewhere. */
-export function executionPlaceHintTitle(resolution: ExecutionPlaceResolution, t: Translate): string {
+export function executionPlaceHintTitle(
+  resolution: ExecutionPlaceResolution,
+  t: Translate,
+  subject?: MockPlaceSubject,
+): string {
   const { reason } = resolution;
   if (reason.kind === 'server-off' || reason.kind === 'preference-unavailable') {
     return t('shared.executionPlace.hint.setTo', { place: roleName(resolution.place, resolution.placeName, t) });
   }
-  return t('shared.executionPlace.hint.cannotRunHere');
+  return t(subject ? 'shared.executionPlace.mock.hint.cannotRunHere' : 'shared.executionPlace.hint.cannotRunHere');
 }
 
 /** The knob names the page-realm planes, the HTTP editor and the control share. */
@@ -122,7 +151,11 @@ function localHere(t: Translate): string {
     : t('shared.executionPlace.tip.localDesktop');
 }
 
-export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Translate): ExecutionPlaceCopy {
+export function executionPlaceCopy(
+  resolution: ExecutionPlaceResolution,
+  t: Translate,
+  subject?: MockPlaceSubject,
+): ExecutionPlaceCopy {
   const { reason } = resolution;
   const place = roleName(resolution.place, resolution.placeName, t);
   switch (reason.kind) {
@@ -148,6 +181,18 @@ export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Tran
         knobs: null,
       };
     case 'companion-required':
+      if (subject) {
+        const outdated = subject.roster.some((row) => row.reason === 'desktop-no-mocks');
+        return {
+          chip: t('shared.executionPlace.mock.tip.needsPlace'),
+          reason: t(
+            outdated
+              ? 'shared.executionPlace.mock.reason.updateRequired'
+              : 'shared.executionPlace.mock.reason.companionRequired',
+          ),
+          knobs: null,
+        };
+      }
       return {
         chip: t('shared.executionPlace.tip.needsPlace'),
         reason: t('shared.executionPlace.reason.companionRequired'),
@@ -168,7 +213,9 @@ export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Tran
     case 'no-runtime':
       return {
         chip: t('shared.executionPlace.tip.unavailable'),
-        reason: t('shared.executionPlace.reason.noRuntime'),
+        reason: t(
+          subject ? 'shared.executionPlace.roster.reason.notForwarded' : 'shared.executionPlace.reason.noRuntime',
+        ),
         knobs: null,
       };
     case 'delegated': {
@@ -188,7 +235,11 @@ export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Tran
       if (reason.role === 'desktop-app') {
         return {
           chip: t('shared.executionPlace.tip.localDesktop'),
-          reason: t('shared.executionPlace.reason.delegatedDesktopApp'),
+          reason: t(
+            subject
+              ? 'shared.executionPlace.mock.reason.delegatedDesktopApp'
+              : 'shared.executionPlace.reason.delegatedDesktopApp',
+          ),
           knobs,
         };
       }

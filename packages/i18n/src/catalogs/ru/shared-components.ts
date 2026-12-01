@@ -617,6 +617,17 @@ export const sharedComponents = {
   'shared.executionPlace.reason.serverOff': 'Выполнение запросов на сервере выключено в настройках этого устройства.',
   'shared.executionPlace.reason.preferenceUnavailable':
     'Для этого запроса задано место выполнения: {place}. Отсюда оно пока недоступно.',
+  'shared.executionPlace.mock.picker.title': 'Запускать мок на',
+  'shared.executionPlace.mock.tip.needsPlace': 'Здесь запустить нельзя: нужно настольное приложение',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Подключите настольное приложение, чтобы запустить этот мок — редактирование и сохранение работают здесь.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Обновите настольное приложение, чтобы запустить этот мок — редактирование и сохранение работают здесь.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'Выполняется в настольном приложении. Этот браузер передаёт ему мок и значения, которые тот называет, и настольное приложение на этом компьютере отвечает на вызовы.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Мок нельзя запустить в браузере',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'Мок нельзя запустить в браузере. Запустите его в настольном приложении.',
   'shared.desktopTeaser.cta': 'Скачать настольное приложение',
   'shared.desktopTeaser.openApp': 'Открыть в настольном приложении',
   'shared.desktopTeaser.launchApp': 'Открыть настольное приложение',

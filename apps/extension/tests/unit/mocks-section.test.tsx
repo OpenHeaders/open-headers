@@ -4,11 +4,13 @@
  * child row a route in stored order — the request tree's method tag
  * and the path, a list route by its path, a route of a kind this build
  * does not know by its kind with "needs update"; "duplicate key" on
- * the mock another answers for; the filter by a mock's name or a
+ * the mock another answers for; a mock that runs in the running dot
+ * with its port at the row's end; the filter by a mock's name or a
  * route's path; the row's rename, duplicate and delete; the header's
  * `+`; the tab's label by the mock's live name and its breadcrumbs.
  */
 
+import type { RunningMockWire } from '@openheaders/core/bridge';
 import { MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Mock, MockRoute } from '@openheaders/core/types';
 import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
@@ -46,7 +48,10 @@ function makeMock(overrides: Partial<Mock> = {}): Mock {
   };
 }
 
-function nodesOf(mocks: Mock[], options: { expanded?: string[]; filterText?: string } = {}) {
+function nodesOf(
+  mocks: Mock[],
+  options: { expanded?: string[]; filterText?: string; running?: RunningMockWire[] } = {},
+) {
   const calls = {
     toggleExpand: vi.fn(),
     renameMock: vi.fn(),
@@ -59,6 +64,7 @@ function nodesOf(mocks: Mock[], options: { expanded?: string[]; filterText?: str
   const { result } = renderHook(() =>
     useMockNodes({
       mocks,
+      runningMocks: options.running ?? [],
       filterText: options.filterText ?? '',
       isExpandedKey: (id) => expanded.has(id),
       ...calls,
@@ -125,6 +131,32 @@ describe('useMockNodes', () => {
     render(<span data-testid="badge">{nodes[0].badge}</span>);
     expect(screen.getByTestId('badge').textContent).toBe('duplicate key');
     expect(nodes[1].badge).toBeUndefined();
+  });
+
+  it('a mock that runs wears the running dot and its port at the row’s end, before "duplicate key"', () => {
+    const winner = makeMock({ uid: 'aaaa0001' });
+    const loser = makeMock({ uid: 'bbbb0002', name: 'Notes copy', key: 'NOTES' });
+    const running: RunningMockWire = {
+      workspaceId: 'ws-1',
+      mockUid: 'bbbb0002',
+      name: 'Notes copy',
+      port: 8142,
+      addresses: ['127.0.0.1'],
+      startedAt: 1,
+    };
+    const { nodes } = nodesOf([winner, loser], { running: [running] });
+    render(
+      <>
+        <span data-testid="stopped">{nodes[0].icon}</span>
+        <span data-testid="running">{nodes[1].icon}</span>
+        <span data-testid="running-end">{nodes[1].badge}</span>
+      </>,
+    );
+    expect(screen.getByTestId('stopped').firstElementChild?.getAttribute('data-running')).toBe('false');
+    expect(screen.getByTestId('running').firstElementChild?.getAttribute('data-running')).toBe('true');
+    expect(screen.getByTestId('mock-row-port').textContent).toBe(':8142');
+    expect(screen.getByTestId('running-end').textContent).toBe(':8142duplicate key');
+    expect(nodes[0].badge).toBeUndefined();
   });
 
   it('opening a mock toggles its routes and opens its tab; a route’s row opens the tab on that route', () => {

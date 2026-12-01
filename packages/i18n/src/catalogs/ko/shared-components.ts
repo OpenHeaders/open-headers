@@ -562,6 +562,17 @@ export const sharedComponents = {
   'shared.executionPlace.reason.serverOff': '서버에서 요청 실행이 이 기기의 설정에서 꺼져 있습니다.',
   'shared.executionPlace.reason.preferenceUnavailable':
     '이 요청은 {place}에서 실행하도록 설정되어 있지만, 여기에서는 아직 실행할 수 없습니다.',
+  'shared.executionPlace.mock.picker.title': 'Mock 실행 위치',
+  'shared.executionPlace.mock.tip.needsPlace': '여기에서는 실행할 수 없음: 데스크톱 앱이 필요합니다',
+  'shared.executionPlace.mock.reason.companionRequired':
+    '이 Mock을 시작하려면 데스크톱 앱을 연결하세요. 편집과 저장은 여기에서 할 수 있습니다.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    '이 Mock을 시작하려면 데스크톱 앱을 업데이트하세요. 편집과 저장은 여기에서 할 수 있습니다.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    '데스크톱 앱에서 실행됩니다. 이 브라우저가 Mock과 Mock이 참조하는 값을 이 컴퓨터의 데스크톱 앱에 전달하며, 그곳에서 호출에 응답합니다.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Mock은 브라우저에서 실행할 수 없습니다',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'Mock은 브라우저에서 실행할 수 없습니다. 데스크톱 앱에서 실행하세요.',
   'shared.desktopTeaser.cta': '데스크톱 앱 다운로드',
   'shared.desktopTeaser.openApp': '데스크톱 앱에서 열기',
   'shared.desktopTeaser.launchApp': '데스크톱 앱 열기',

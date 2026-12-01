@@ -82,6 +82,7 @@ import { getWorkbenchTerminalTabs } from './components/panels/terminal/terminal-
 import { toggleTerminalTabSearch } from './components/panels/terminal/terminal-tab-search-toggle';
 import MigrationReportModal from './components/import/MigrationReportModal';
 import { WorkflowRunScopePublisher } from './components/live/WorkflowRunScopePublisher';
+import { useWatchRunningMocks } from './components/mock/use-running-mocks';
 import SaveToCollectionModal from './components/save/SaveToCollectionModal';
 import ShellLayout from './components/shell/ShellLayout';
 import type { SidebarView } from './components/sidebar/types';
@@ -144,6 +145,7 @@ import { subscribeServerAdminReveal } from './data/server-admin-reveal';
 import { subscribeSettingsReveal } from './data/settings-reveal';
 import { subscribeSpecsSectionReveal } from './data/specs-section-reveal';
 import { subscribeTrafficStorageReveal } from './data/traffic-storage-reveal';
+import { installRunningMocksStore } from './data/running-mocks-store';
 import { installWorkflowRunStore } from './data/workflow-run-store';
 import { subscribeWorkflowStatusReveal } from './data/workflow-status-reveal';
 import { useWorkspaceIntentRouter } from './hooks/useWorkspaceIntentRouter';
@@ -506,6 +508,12 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // this page lives — started here so a run is seen whether or not its
   // workflow's tab is open.
   useEffect(() => installWorkflowRunStore(), []);
+
+  // What runs in the shown workspace, read where a place can be asked
+  // and again whenever the engine says its list changed — so a mock's
+  // row and tab show it running whether or not its tab is open.
+  useEffect(() => installRunningMocksStore(), []);
+  useWatchRunningMocks(editingScopeWorkspaceId);
 
   // A Spec tab with no spec of its format to pick sends the user to
   // where one gets created: the API Requests window's SPECS section.

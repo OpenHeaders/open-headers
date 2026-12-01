@@ -189,16 +189,18 @@ export function graphqlTag(muted = false): React.ReactNode {
 }
 
 /** A mock's mark wherever a mock is listed — its sidebar row, its tab,
- *  its row in the Git window: the dot of something that runs. */
-export function mockDot(): React.ReactNode {
+ *  its row in the Git window: the dot of something that runs, in the
+ *  success tone while it does. */
+export function mockDot(running = false): React.ReactNode {
   return createElement('span', {
     key: 'mock',
+    'data-running': running ? 'true' : 'false',
     style: {
       display: 'inline-block',
       width: 8,
       height: 8,
       borderRadius: '50%',
-      background: 'var(--ant-color-text-tertiary, #999)',
+      background: running ? 'var(--ant-color-success, #52c41a)' : 'var(--ant-color-text-tertiary, #999)',
       marginRight: 2,
       flexShrink: 0,
     },

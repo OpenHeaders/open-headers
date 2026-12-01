@@ -3,7 +3,14 @@
  * The header names the mock and shows the reference a request names it
  * by — the saved key's, the one that names it now; the Routes tab holds
  * its routes and their answers, the Settings tab its key and its port.
- * Nothing here starts a mock.
+ *
+ * The header starts and stops the mock where the request bar sends:
+ * Start runs the SAVED mock at the place the button after Save names,
+ * and is off under its hint where no place runs one. While the mock
+ * runs the header shows the address that answers, a save hands the
+ * running mock what was saved, and unsaved edits are said not to run.
+ * What kept a Start, a Stop or that hand-over from taking is one
+ * sentence under the header.
  *
  * The tab edits a draft and saves it whole in one batch
  * (`applyMockSave`). The draft is held against what was saved when its
@@ -26,14 +33,21 @@ import { EntityConflictBanner, EntityConflictDialog } from '@openheaders/ui/shar
 import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { useMocks } from '@openheaders/ui/shared/hooks/readers/useMocks';
 import { applyMockSave } from '@openheaders/ui/shared/sync/mock-write-client';
-import { App, Empty, Tabs, Typography, theme } from 'antd';
+import { Alert, App, Button, Empty, Tabs, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { executionPlaceCopy, type MockPlaceSubject } from '../../execution-place/execution-place-copy';
+import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
+import { useRequestExecutionPlaces } from '../../execution-place/local-place';
+import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
+import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
 import { toneDot } from '../request-editor/request-tab-items';
 import EditorHeader from '../shell/EditorHeader';
 import { mockDot } from '../sidebar/icons';
 import MockRoutesTab from './MockRoutesTab';
+import { MockAddress, MockRunButton } from './MockRunControls';
 import MockSettingsTab from './MockSettingsTab';
+import { isPortHeld, mockReadRefusalSentence, mockRunFailureSentence } from './mock-run-words';
 import {
   conflictsAfter,
   type DraftConflicts,
@@ -46,6 +60,8 @@ import {
   rebaseDraft,
 } from './mock-draft';
 import { useMockConflictResolution } from './use-mock-conflict-resolution';
+import { useMockRun } from './use-mock-run';
+import { useRunningMock, useRunningMocks, useWatchRunningMocks } from './use-running-mocks';
 
 type MockTabKey = 'routes' | 'settings';
 
@@ -98,6 +114,21 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   // What the draft is held against: the mock as saved when the draft last met it.
   const baseRef = useRef<MockDraft | null>(null);
   const formFingerprint = useMemo(() => (draft ? draftFingerprint(draft) : ''), [draft]);
+
+  // Where a Start runs the mock: this device's pick for it, else the one place that runs mocks from here.
+  const places = useRequestExecutionPlaces(workspaceId);
+  const executionPlace = useExecutionPlace({ kind: 'mock', preference: places.placeOf(mockUid) ?? 'auto' });
+  const placeSubject = useMemo(
+    (): MockPlaceSubject => ({ kind: 'mock', roster: executionPlace.roster }),
+    [executionPlace.roster],
+  );
+  const placeBlocked = executionPlace.state !== 'ready';
+  const [placeOpen, setPlaceOpen] = useState(false);
+  useWatchRunningMocks(workspaceId);
+  const running = useRunningMock(workspaceId, mockUid);
+  const listRefused = useRunningMocks(workspaceId).refused;
+  const run = useMockRun(workspaceId, mockUid, executionPlace.target);
+  const isRunning = running !== null;
 
   const { isDirty } = useReprime<Mock>({
     liveEntity: mock,
@@ -158,13 +189,17 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
       workspaceId,
       surfaceId: 'workbench',
     });
-    if (result.ok) return;
+    if (result.ok) {
+      // A save while the mock runs hands the running mock what was saved.
+      if (isRunning) void run.update();
+      return;
+    }
     message.error(
       result.reason === 'not-found'
         ? t('workbench.editors.mock.deletedElsewhere')
         : t('workbench.editors.mock.saveFailed'),
     );
-  }, [mock, draft, workspaceId, message, t]);
+  }, [mock, draft, workspaceId, message, t, isRunning, run.update]);
   const handleSaveSync = useCallback(() => void handleSave(), [handleSave]);
 
   const shell = useEditorShell({
@@ -198,6 +233,12 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   const setRoutes = (routes: MockRoute[]) => editDraft({ routes });
   const setSettings = (patch: Partial<MockSettings>) => editDraft(patch);
   const settingsUnsaved = draft.key !== mock.key || draft.port !== mock.port;
+  const quietLine =
+    listRefused !== null
+      ? mockReadRefusalSentence(listRefused, t)
+      : isRunning && isDirty
+        ? t('workbench.editors.mock.run.unsaved')
+        : null;
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
@@ -209,7 +250,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
         <EditorHeader
           title={
             <>
-              {mockDot()}
+              {mockDot(isRunning)}
               <Typography.Text strong style={{ fontSize: 13 }}>
                 {mock.name}
               </Typography.Text>
@@ -221,10 +262,62 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
               >
                 {mockReference(mock.key)}
               </Typography.Text>
+              {running !== null && <MockAddress running={running} />}
             </>
+          }
+          actions={
+            <PlaceRequiredHint
+              active={placeBlocked}
+              resolution={executionPlace}
+              reason={executionPlaceCopy(executionPlace, t, placeSubject).reason}
+              onChoose={() => setPlaceOpen(true)}
+              subject={placeSubject}
+            >
+              <MockRunButton
+                running={isRunning}
+                busy={run.busy}
+                blocked={placeBlocked}
+                onStart={() => void run.start()}
+                onStop={() => void run.stop()}
+              />
+            </PlaceRequiredHint>
+          }
+          trailing={
+            <ExecutionPlaceControl
+              kind="mock"
+              resolution={executionPlace}
+              roster={executionPlace.roster}
+              preference={places.placeOf(mockUid) ?? 'auto'}
+              onPick={(role) => void places.setPlace(mockUid, role ?? undefined)}
+              open={placeOpen}
+              onOpenChange={setPlaceOpen}
+            />
           }
           shell={shell.headerProps}
         />
+        {run.failure !== null && (
+          <Alert
+            type="error"
+            showIcon
+            banner
+            closable
+            onClose={run.dismiss}
+            data-testid="mock-run-refusal"
+            title={mockRunFailureSentence(run.failure, t)}
+            action={
+              isPortHeld(run.failure) ? (
+                <Button size="small" data-testid="mock-start-other-port" onClick={() => void run.start(0)}>
+                  {t('workbench.editors.mock.run.otherPort')}
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
+        {quietLine !== null && (
+          <div className="oh-mock-run-line" data-testid="mock-run-line">
+            {quietLine}
+          </div>
+        )}
         {/* No field of the tab carries a chip of its own, so one conflict shows the banner too. */}
         <EntityConflictBanner
           count={conflictCount}

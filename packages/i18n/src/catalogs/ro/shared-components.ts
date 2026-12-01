@@ -621,6 +621,16 @@ export const sharedComponents = {
     'Rularea cererilor pe un server este dezactivată în Setările acestui dispozitiv.',
   'shared.executionPlace.reason.preferenceUnavailable':
     'Locul de rulare setat pentru această solicitare este {place}, indisponibil de aici deocamdată.',
+  'shared.executionPlace.mock.picker.title': 'Rulează mockul pe',
+  'shared.executionPlace.mock.tip.needsPlace': 'Nu poate rula aici: necesită aplicația desktop',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Conectați aplicația desktop pentru a porni acest mock — editarea și salvarea funcționează aici.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Actualizați aplicația desktop pentru a porni acest mock — editarea și salvarea funcționează aici.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'Rulează în aplicația desktop. Acest browser îi predă mockul și valorile pe care le numește, iar aplicația desktop de pe acest computer răspunde la apeluri.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Un mock nu poate rula în browser',
+  'shared.executionPlace.mock.hint.cannotRunHere': 'Un mock nu poate rula în browser. Rulați-l în aplicația desktop.',
   'shared.desktopTeaser.cta': 'Descărcare aplicație desktop',
   'shared.desktopTeaser.openApp': 'Deschidere în aplicația desktop',
   'shared.desktopTeaser.launchApp': 'Deschidere aplicație desktop',

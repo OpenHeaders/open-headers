@@ -614,6 +614,17 @@ export const sharedComponents = {
   'shared.executionPlace.reason.serverOff': 'Running requests on a server is turned off in Settings on this device.',
   'shared.executionPlace.reason.preferenceUnavailable':
     'This request is set to run on {place}, which cannot run it from here yet.',
+  // A mock's words on the same button: it is started, not sent.
+  'shared.executionPlace.mock.picker.title': 'Run mock on',
+  'shared.executionPlace.mock.tip.needsPlace': 'Cannot run here: needs the desktop app',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Connect the desktop app to start this mock — editing and saving work here.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Update the desktop app to start this mock — editing and saving work here.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'Runs on the desktop app. This browser hands it the mock and the values it names, and the desktop app on this computer answers the calls.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'A mock cannot run in the browser',
+  'shared.executionPlace.mock.hint.cannotRunHere': 'A mock cannot run in the browser. Run it on the desktop app.',
   'shared.desktopTeaser.cta': 'Download the desktop app',
   'shared.desktopTeaser.openApp': 'Open in the desktop app',
   'shared.desktopTeaser.launchApp': 'Open the desktop app',

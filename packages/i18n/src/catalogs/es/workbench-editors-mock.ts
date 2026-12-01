@@ -76,4 +76,22 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.portHint': 'La aplicación de escritorio responde por este mock en este puerto.',
   'workbench.editors.mock.deletedElsewhere': 'Este mock se ha eliminado.',
   'workbench.editors.mock.saveFailed': 'No se pudo guardar el mock.',
+  'workbench.editors.mock.run.start': 'Iniciar',
+  'workbench.editors.mock.run.unsaved': 'Los cambios sin guardar se ejecutan una vez guardados.',
+  'workbench.editors.mock.run.portInUseByMock': 'El puerto {port} está en uso por el mock «{name}».',
+  'workbench.editors.mock.run.portInUse': 'El puerto {port} está en uso por otro programa.',
+  'workbench.editors.mock.run.portNotAllowed': 'Este equipo no permite el puerto {port}.',
+  'workbench.editors.mock.run.bindFailed': 'El mock no pudo escuchar en el puerto {port}.',
+  'workbench.editors.mock.run.bindFailedCode': 'El mock no pudo escuchar en el puerto {port} ({code}).',
+  'workbench.editors.mock.run.otherPort': 'Iniciar en otro puerto solo esta vez',
+  'workbench.editors.mock.run.noMock': 'Este mock aún no está guardado aquí.',
+  'workbench.editors.mock.run.noPlace': 'Actualiza la aplicación de escritorio para ejecutar mocks.',
+  'workbench.editors.mock.run.tooLarge':
+    'Este mock ocupa {size}; la aplicación de escritorio acepta como máximo {max}.',
+  'workbench.editors.mock.run.unreachable':
+    'La aplicación de escritorio no respondió; un mock iniciado allí puede seguir en ejecución.',
+  'workbench.editors.mock.run.refused': 'La aplicación de escritorio lo rechazó: {error}',
+  'workbench.editors.mock.run.startFailed': 'No se pudo iniciar el mock.',
+  'workbench.editors.mock.run.stopFailed': 'No se pudo detener el mock.',
+  'workbench.editors.mock.run.updateFailed': 'No se pudo actualizar el mock en ejecución.',
 } as const satisfies Catalog;
