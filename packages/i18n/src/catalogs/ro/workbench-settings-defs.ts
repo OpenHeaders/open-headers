@@ -499,7 +499,7 @@ export const workbenchSettingsDefs = {
     'Cât din corpul unui răspuns păstrează executorul pentru afișare. Corpurile mai mari sunt trunchiate la această limită — dimensiunea completă este măsurată și raportată în continuare. Ridicarea limitei crește consumul de memorie per filă de cerere deschisă.',
   'workbench.settings.def.requests.executionPlace.label': 'Locul de execuție',
   'workbench.settings.def.requests.executionPlace.description':
-    'Unde își deschid conexiunea cererile API pe acest dispozitiv dacă o cerere nu își setează propriul loc.',
+    'Unde își deschid conexiunile cererile API și fluxurile de lucru pe acest dispozitiv dacă o cerere sau un flux de lucru nu își setează propriul loc.',
   'workbench.settings.def.requests.executionPlace.option.auto.label': 'Automat',
   'workbench.settings.def.requests.executionPlace.option.auto.description':
     'Rulează aici când acest dispozitiv poate, altfel în singurul loc care poate.',
@@ -511,7 +511,7 @@ export const workbenchSettingsDefs = {
     'Serverul care furnizează spațiul de lucru deschide conexiunea; valorile rezolvate ajung la el.',
   'workbench.settings.def.requests.allowServerExecution.label': 'Rulare cereri pe un server',
   'workbench.settings.def.requests.allowServerExecution.description':
-    'Permite unei cereri de pe acest dispozitiv să ruleze pe serverul spațiului de lucru atunci când serverul este ales sau când nimic altceva nu o poate rula — cererea este completată mai întâi aici, cu variabile și secrete, apoi trimisă la server. Dezactivat, nicio cerere de pe acest dispozitiv nu ajunge pe un server; locul Server afișează atunci „Dezactivat în Setări”.',
+    'Permite unei cereri sau unui pas al unui flux de lucru de pe acest dispozitiv să ruleze pe serverul spațiului de lucru atunci când serverul este ales sau când nimic altceva nu îl poate rula — este completat mai întâi aici, cu variabile și secrete, apoi trimis la server. Dezactivat, nicio cerere și niciun pas de flux de lucru de pe acest dispozitiv nu ajunge pe un server; locul Server afișează atunci „Dezactivat în Setări”.',
   'workbench.settings.def.requests.sseEventsNewestFirst.label': 'Cele mai noi primele',
   'workbench.settings.def.requests.sseEventsNewestFirst.description':
     'Ordinea listei Server-Sent Events — cele mai noi evenimente sus. Dezactivați pentru a citi de la cele mai vechi. Bara de instrumente a listei modifică aceeași setare.',

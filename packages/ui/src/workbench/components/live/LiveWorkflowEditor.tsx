@@ -34,6 +34,13 @@
  * own Stop does not reach has, after its phrase, the words that lead
  * to its Workflow Status row.
  *
+ * After Save, where Run can run the workflow, the place button says
+ * where a run opens its connections on this device ("Run workflow on",
+ * `use-workflow-place.ts`): a pick is this device's, kept at once, and
+ * no edit of the workflow. While that place is not ready Run is off
+ * under the hint that opens the picker — a run is never sent from here
+ * instead.
+ *
  * A workflow that holds a step of an action the model does not know
  * (the workflow runs plan, Laws) opens read-only in edit mode: one
  * banner says why, the form and the graph take no edit, Run is off,
@@ -84,6 +91,9 @@ import type { LiveWorkflow } from '@openheaders/core/types';
 import { Alert, App, Button, Tag, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { executionPlaceCopy, type WorkflowPlaceSubject } from '../../execution-place/execution-place-copy';
+import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
+import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import EditorHeader from '../shell/EditorHeader';
 import { readFieldPath } from '@openheaders/ui/shared/awareness/field-path';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
@@ -105,6 +115,7 @@ import StopInStatusLink, { stopsOnStatusRow } from './StopInStatusLink';
 import { useArrangedDraft } from './use-arranged-draft';
 import { keepNodePlaces, useKeptNodePlaces } from './use-kept-node-places';
 import { useRunByHand } from './use-run-by-hand';
+import { useWorkflowPlace } from './use-workflow-place';
 import { useShownWorkflowRun } from './use-workflow-run';
 import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
 import WorkflowView from './WorkflowView';
@@ -154,6 +165,9 @@ function emptyDraft(seedSteps?: readonly WorkflowSeedStep[]): Draft {
 
 // Re-aliased to match existing component call sites.
 const draftFromWorkflow = draftFromWorkflowCore;
+
+/** The place button's words on this header are a workflow's. */
+const WORKFLOW_SUBJECT: WorkflowPlaceSubject = { kind: 'workflow' };
 
 // ── The header's Run (both modes) ──────────────────────────────────
 
@@ -248,6 +262,11 @@ const EditMode: React.FC<EditProps> = ({
   const needsUpdate = workflow !== null && workflowNeedsUpdate(workflow);
   const runsHere = workflowRunsHere();
   const canRun = workflow !== null && canRunWorkflowHere(workflow);
+  // Where a run of the saved workflow opens its connections on this
+  // device. A place that is not ready holds Run off, never replaced.
+  const runPlace = useWorkflowPlace(editingWorkspaceId, workflow);
+  const placeBlocked = canRun && runPlace.resolved.state !== 'ready';
+  const [placeOpen, setPlaceOpen] = useState(false);
   const boundVars = useMemo(() => variables.filter((v) => v.workflowUid === workflowUid), [variables, workflowUid]);
 
   // The user's edits go through `editDraft` and can be undone; what
@@ -562,16 +581,37 @@ const EditMode: React.FC<EditProps> = ({
           runWord={t('workbench.editors.live.workflow.run')}
         />
       ) : (
-        <RunButton
-          disabled={!canRun}
-          running={byHand.pressed}
-          onRun={() => void handleRefreshNow()}
-          stopWord={byHand.stopsHere ? t('workbench.editors.live.workflow.stop') : undefined}
-        />
+        <PlaceRequiredHint
+          active={placeBlocked}
+          resolution={runPlace.resolved}
+          reason={executionPlaceCopy(runPlace.resolved, t, WORKFLOW_SUBJECT).reason}
+          onChoose={() => setPlaceOpen(true)}
+          subject={WORKFLOW_SUBJECT}
+        >
+          <RunButton
+            disabled={!canRun || placeBlocked}
+            running={byHand.pressed}
+            onRun={() => void handleRefreshNow()}
+            stopWord={byHand.stopsHere ? t('workbench.editors.live.workflow.stop') : undefined}
+          />
+        </PlaceRequiredHint>
       )}
       {!runsHere ? <RunUnavailableInfo /> : sessionRunsElsewhere(workflow) && <SessionRunElsewhereInfo />}
     </>
   );
+
+  // Shown where Run can run this workflow: a button that sets a place no run would follow says nothing true.
+  const editHeaderTrailing = canRun ? (
+    <ExecutionPlaceControl
+      kind="workflow"
+      resolution={runPlace.resolved}
+      roster={runPlace.resolved.roster}
+      preference={runPlace.preference}
+      onPick={runPlace.pick}
+      open={placeOpen}
+      onOpenChange={setPlaceOpen}
+    />
+  ) : undefined;
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
@@ -580,7 +620,12 @@ const EditMode: React.FC<EditProps> = ({
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
     >
-      <EditorHeader title={editHeaderTitle} actions={editHeaderActions} shell={shell.headerProps} />
+      <EditorHeader
+        title={editHeaderTitle}
+        actions={editHeaderActions}
+        trailing={editHeaderTrailing}
+        shell={shell.headerProps}
+      />
       <EntityConflictBanner
         count={allConflicts.size}
         forceVisible={hasDialogOnlyConflict(allConflicts)}

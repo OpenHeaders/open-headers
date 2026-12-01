@@ -453,7 +453,7 @@ export const workbenchSettingsDefs = {
     'How much of a response body the executor keeps for display. Larger bodies are truncated at this limit — the full size is still measured and reported. Raising the limit increases memory use per open request tab.',
   'workbench.settings.def.requests.executionPlace.label': 'Execution place',
   'workbench.settings.def.requests.executionPlace.description':
-    'Where API requests open their connection on this device unless a request sets its own.',
+    'Where API requests and workflows open their connections on this device unless one sets its own.',
   'workbench.settings.def.requests.executionPlace.option.auto.label': 'Automatic',
   'workbench.settings.def.requests.executionPlace.option.auto.description':
     'Runs here when this device can, else on the one place that can.',
@@ -465,7 +465,7 @@ export const workbenchSettingsDefs = {
     'The server providing the workspace opens the connection; the resolved values travel to it.',
   'workbench.settings.def.requests.allowServerExecution.label': 'Run requests on a server',
   'workbench.settings.def.requests.allowServerExecution.description':
-    'Let a request from this device run on the workspace’s server when the server is chosen or nothing else can run it — the request is filled in here first, variables and secrets included, then sent to the server. Off keeps every request from this device off any server; the Server place then reads Turned off in Settings.',
+    'Let a request or a workflow step from this device run on the workspace’s server when the server is chosen or nothing else can run it — it is filled in here first, variables and secrets included, then sent to the server. Off keeps every request and workflow step from this device off any server; the Server place then reads Turned off in Settings.',
   'workbench.settings.def.requests.sseEventsNewestFirst.label': 'Newest First',
   'workbench.settings.def.requests.sseEventsNewestFirst.description':
     'Order of the Server-Sent Events list — newest events at the top. Turn off to read oldest first. The list toolbar changes this same setting.',

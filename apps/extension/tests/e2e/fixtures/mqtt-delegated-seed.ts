@@ -132,11 +132,30 @@ const workflow: LiveWorkflow = v.parse(LiveWorkflowSchema, {
   published: true,
 });
 
+// A workflow of one call: it runs in the browser or at any connected place, so its place can be picked.
+const rebootByCall: LiveWorkflow = v.parse(LiveWorkflowSchema, {
+  schemaVersion: 5,
+  uid: 'e2emqwf2',
+  path: `live-workflows/${toFolderName('Reboot by a call', 'e2emqwf2')}`,
+  name: 'Reboot by a call',
+  steps: [
+    {
+      uid: 'e2emqst2',
+      id: 'reboot',
+      requestUid: 'e2emqreb',
+      captures: [{ uid: 'e2emqci2', name: 'commandId', extractor: { kind: 'json-path', path: '$.commandId' } }],
+    },
+  ],
+  refresh: { kind: 'manual' },
+  enabled: true,
+  published: true,
+});
+
 const values: Record<string, unknown> = {
   [`oh.ws.${workspaceId}.requestCollections`]: [collection],
   [`oh.ws.${workspaceId}.mqttRequests`]: [request, deviceProbe],
   [`oh.ws.${workspaceId}.requests`]: [reboot],
-  [`oh.ws.${workspaceId}.liveWorkflows`]: [workflow],
+  [`oh.ws.${workspaceId}.liveWorkflows`]: [workflow, rebootByCall],
 };
 
 process.stdout.write(JSON.stringify(values));

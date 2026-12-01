@@ -267,6 +267,25 @@ test('R1 — a reboot commanded over HTTP is acknowledged over MQTT: the answer 
   await expect(message.getByTestId('wf-run-message-fields')).toContainText('devices/dev-1/status');
 });
 
+// ── The place button on the workflow's header ───────────────────────
+
+test('P1 — after Save the place button says a run opens its connections in the desktop app, its picker titled Run workflow on', async () => {
+  const button = visible('execution-place-chip');
+  await expect(button).toHaveAttribute('aria-label', 'Runs locally: in the desktop app');
+  await button.click();
+
+  const picker = visible('execution-place-popover');
+  await expect(picker).toContainText('Run workflow on');
+  await expect(picker).toContainText('Runs in this app, on this computer.');
+  // This workspace has no server: its row is listed, off, with the reason.
+  const server = picker.locator('[data-testid="execution-place-option"][data-role="workspace-server"]');
+  await expect(server).toHaveAttribute('data-available', 'false');
+  await expect(picker).toContainText('Available in a server workspace');
+
+  await button.click();
+  await expect(workbench.getByTestId('execution-place-popover').filter({ visible: true })).toHaveCount(0);
+});
+
 test('R2 — a name published over MQTT is read back over HTTP: the send is acknowledged, the call polls until it holds', async () => {
   await runWorkflow('e2ewrwf2');
   await expectVerdict('passed');

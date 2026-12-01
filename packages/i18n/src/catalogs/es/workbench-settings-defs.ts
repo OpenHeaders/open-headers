@@ -579,7 +579,7 @@ export const workbenchSettingsDefs = {
     'memoria usada por cada pestaña de solicitud abierta.',
   'workbench.settings.def.requests.executionPlace.label': 'Lugar de ejecución',
   'workbench.settings.def.requests.executionPlace.description':
-    'Dónde abren su conexión las solicitudes de API en este dispositivo salvo que una solicitud defina el suyo.',
+    'Dónde abren sus conexiones las solicitudes de API y los workflows en este dispositivo salvo que una solicitud o un workflow defina el suyo.',
   'workbench.settings.def.requests.executionPlace.option.auto.label': 'Automático',
   'workbench.settings.def.requests.executionPlace.option.auto.description':
     'Se ejecuta aquí cuando este dispositivo puede, y si no, en el único lugar que puede.',
@@ -591,7 +591,7 @@ export const workbenchSettingsDefs = {
     'El servidor que proporciona el espacio de trabajo abre la conexión; los valores resueltos viajan hasta él.',
   'workbench.settings.def.requests.allowServerExecution.label': 'Ejecutar solicitudes en un servidor',
   'workbench.settings.def.requests.allowServerExecution.description':
-    'Permite que una solicitud de este dispositivo se ejecute en el servidor del espacio de trabajo cuando se elige el servidor o nada más puede ejecutarla: la solicitud se prepara primero aquí, variables y secretos incluidos, y luego se envía al servidor. Desactivado, ninguna solicitud de este dispositivo va a un servidor; el lugar Servidor indica entonces «Desactivado en Configuración».',
+    'Permite que una solicitud o un paso de un workflow de este dispositivo se ejecute en el servidor del espacio de trabajo cuando se elige el servidor o nada más puede ejecutarlo: se prepara primero aquí, variables y secretos incluidos, y luego se envía al servidor. Desactivado, ninguna solicitud ni paso de workflow de este dispositivo va a un servidor; el lugar Servidor indica entonces «Desactivado en Configuración».',
   'workbench.settings.def.requests.sseEventsNewestFirst.label': 'Más recientes primero',
   'workbench.settings.def.requests.sseEventsNewestFirst.description':
     'Orden de la lista de Server-Sent Events — los eventos más recientes arriba. Desactívalo para leer del ' +

@@ -279,13 +279,15 @@ function withSizedPane(run: () => void): void {
     unobserve(): void {}
     disconnect(): void {}
   }
+  // The observer alone is put back: the setup's own globals stay for the cases after this one.
+  const observer = globalThis.ResizeObserver;
   vi.stubGlobal('ResizeObserver', ReportingResizeObserver);
   const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
   try {
     run();
   } finally {
     rect.mockRestore();
-    vi.unstubAllGlobals();
+    vi.stubGlobal('ResizeObserver', observer);
   }
 }
 
@@ -2518,10 +2520,13 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
   afterEach(() => {
     unregisterCapability('workflowSessionSteps');
     unregisterCapability('workflowSessionAuthoring');
+    unregisterCapability('mqttPageSession');
   });
 
   it('runs on a press where the host runs session steps, under no banner', async () => {
     registerCapability('workflowSessionSteps', () => true);
+    // A host that runs session steps says how it opens the session: here, in the page.
+    registerCapability('mqttPageSession', () => true);
     const { container } = renderWorkflow(sessionFixture);
 
     expect(container.querySelector('[data-workflow-needs-update]')).toBeNull();
@@ -2771,5 +2776,104 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     closeStep();
     expect(screen.getByTestId('wf-form-session-verdict')).toBeTruthy();
     expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', true);
+  });
+});
+
+// After Save, where Run can run the workflow, the place button says where
+// a run opens its connections on this device. A pick is the device's.
+
+describe('LiveWorkflowEditor — the place button', () => {
+  const slot = wsKeys('ws-places').executionPlaces;
+  let kept: Map<string, unknown>;
+  let installed: HostStorage | null;
+
+  beforeEach(() => {
+    kept = new Map();
+    installed = getHostStorage();
+    setHostStorage({
+      get: async (spec) => kept.get(spec.key) as never,
+      getMany: async () => ({}) as never,
+      set: async (spec, value) => {
+        kept.set(spec.key, value);
+      },
+      setMany: async () => undefined,
+      remove: async () => undefined,
+      getValidated: async () => null,
+      getValidatedArray: async () => [],
+      subscribe: () => () => undefined,
+    });
+  });
+
+  afterEach(() => {
+    if (installed !== null) setHostStorage(installed);
+  });
+
+  const renderScoped = () =>
+    render(
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <AwarenessIdentityProvider value={testIdentity}>
+            <EditingScopeWorkspaceProvider workspaceId="ws-places">
+              <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} />
+            </EditingScopeWorkspaceProvider>
+          </AwarenessIdentityProvider>
+        </App>
+      </ConfigProvider>,
+    );
+
+  const placeButton = (): HTMLElement => screen.getByTestId('execution-place-chip');
+
+  it('says where a run opens its connections, its picker titled Run workflow on', async () => {
+    renderScoped();
+
+    expect(placeButton().getAttribute('data-place')).toBe('here');
+    expect(placeButton().getAttribute('data-state')).toBe('ready');
+    expect(runButton()).toHaveProperty('disabled', false);
+
+    fireEvent.click(placeButton());
+    expect((await screen.findByTestId('execution-place-popover')).textContent).toContain('Run workflow on');
+  });
+
+  it('a pick kept for a place that is down holds Run off under the hint; Reset is kept at once and is no edit', async () => {
+    kept.set(slot.key, { [workflowFixture.uid]: 'desktop-app' });
+    renderScoped();
+
+    await waitFor(() => expect(runButton()).toHaveProperty('disabled', true));
+    expect(placeButton().getAttribute('data-state')).toBe('unsupported');
+
+    fireEvent.mouseEnter(runButton().parentElement as HTMLElement);
+    const hint = await screen.findByTestId('execution-place-hint');
+    expect(hint.textContent).toContain('This workflow is set to run on the desktop app.');
+    expect(hint.textContent).toContain(
+      'This workflow is set to run on the desktop app, which cannot run it from here yet.',
+    );
+
+    fireEvent.click(screen.getByTestId('execution-place-hint-choose'));
+    fireEvent.click(await screen.findByTestId('execution-place-reset'));
+
+    await waitFor(() => expect(kept.get(slot.key)).toEqual({}));
+    await waitFor(() => expect(runButton()).toHaveProperty('disabled', false));
+    expect(screen.getByRole('button', { name: /Saved$/ })).toHaveProperty('disabled', true);
+    expect(updateWorkflowMock).not.toHaveBeenCalled();
+  });
+
+  it('is not shown where Run cannot run the workflow: a surface that runs none, a draft never saved', () => {
+    registerCapability('workflowRunUnavailable', () => true);
+    try {
+      renderScoped();
+      expect(screen.queryByTestId('execution-place-chip')).toBeNull();
+    } finally {
+      unregisterCapability('workflowRunUnavailable');
+      cleanup();
+    }
+
+    render(
+      <App>
+        <AwarenessIdentityProvider value={testIdentity}>
+          <LiveWorkflowEditor mode="create" onCreated={vi.fn()} />
+        </AwarenessIdentityProvider>
+      </App>,
+    );
+    expect(screen.queryByTestId('execution-place-chip')).toBeNull();
   });
 });
