@@ -11,6 +11,7 @@
  * request, never a collection's or folder's knob.
  */
 
+import { executionPlaceRosterRoles } from '@openheaders/core/execution-place';
 import { EXECUTION_PLACE_ROLES } from '@openheaders/core/schemas';
 import type { ExecutionPlaceRole } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -19,7 +20,6 @@ import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { SelectKnobRow } from '@openheaders/ui/shared/settings-rows';
 import type React from 'react';
 import { executionPlaceRosterLabel } from './execution-place-copy';
-import { executionPlaceRosterRoles } from './resolve-execution-place';
 
 /** The first option's value — never stored; picking it clears the knob. */
 const AUTOMATIC = 'automatic';

@@ -64,9 +64,11 @@
  * state — the reader never guesses it.
  */
 
-import type { RequestRuntimeKind } from '@openheaders/core/capabilities';
-import type { Host } from '@openheaders/ui/shared/host-vocabulary';
-import type { DesktopCompanionState } from '@openheaders/ui/shared/status';
+import type { Host } from '../backends/viewer-host';
+import type { RequestRuntimeKind } from '../capabilities';
+import type { ExecutionPlaceRole } from '../types';
+
+export type { ExecutionPlaceRole };
 
 export type ExecutionRequestKind =
   | 'http'
@@ -77,11 +79,20 @@ export type ExecutionRequestKind =
   | 'mqtt'
   | 'mock';
 
-export type ExecutionPlaceRole = 'here' | 'desktop-app' | 'workspace-server';
-
 export type ExecutionPlacePreference = 'auto' | ExecutionPlaceRole;
 
 export type ExecutionPlaceState = 'ready' | 'needs-companion' | 'unsupported';
+
+/** The desktop app on this device, by its record's live wire — or, with
+ *  no record, by whether it was ever installed here. */
+export type DesktopCompanionState =
+  | 'connected'
+  | 'connecting'
+  | 'not-connected'
+  | 'off'
+  | 'installed-not-connected'
+  | 'not-installed'
+  | 'unknown';
 
 /** The MQTT dial transport by URL scheme — ws(s):// rides a WebSocket
  *  any page can open; mqtt(s):// dials a raw TCP socket no page can. */

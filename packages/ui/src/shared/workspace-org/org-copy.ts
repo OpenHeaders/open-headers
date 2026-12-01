@@ -6,12 +6,12 @@
  * locale with the raw names riding inside the keyed values.
  */
 
+import type { BackendPlace } from '@openheaders/core/backends';
 import type { OrgDescriptor, OrgHostHintKind } from '@openheaders/core/identity';
 import { orgHostHintKind } from '@openheaders/core/identity';
 import type { BackendReach } from '@openheaders/core/protocol';
 import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import type { BackendPlace } from '../backend/backend-place';
 
 const HINT_KEYS: Record<OrgHostHintKind, MessageKey> = {
   browser: 'shared.org.hint.browser',

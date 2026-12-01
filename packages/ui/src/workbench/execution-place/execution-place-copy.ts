@@ -8,16 +8,16 @@
  * labels and reasons live here too.
  */
 
-import type { MessageKey } from '@openheaders/i18n';
-import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import type {
   ExecutionPlaceResolution,
   ExecutionPlaceRole,
   ExecutionPlaceRosterReason,
   ExecutionPlaceRosterRow,
   PageSessionKnob,
-} from './resolve-execution-place';
+} from '@openheaders/core/execution-place';
+import type { MessageKey } from '@openheaders/i18n';
+import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 
 /**
  * A mock's words on the same button: a mock is started, not sent, and

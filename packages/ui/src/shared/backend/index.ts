@@ -1,3 +1,5 @@
+export type { BackendPlace } from '@openheaders/core/backends';
+export { backendAddressText, backendPlace, desktopAppRecord, urlHost } from '@openheaders/core/backends';
 export type {
   AddressCheck,
   AddressCheckInput,
@@ -5,8 +7,6 @@ export type {
   ServerSignInMethod,
 } from './address-check';
 export { checkBackendAddress, liveConnectionRefusal } from './address-check';
-export type { BackendPlace } from './backend-place';
-export { backendAddressText, backendPlace, desktopAppRecord, urlHost } from './backend-place';
 export {
   ensureBackendsHydrated,
   primaryBackendUrl,

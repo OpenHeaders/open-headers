@@ -11,12 +11,12 @@
  * child alone.
  */
 
+import type { ExecutionPlaceResolution } from '@openheaders/core/execution-place';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Popover, Typography } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import { executionPlaceHintTitle, type MockPlaceSubject } from './execution-place-copy';
-import type { ExecutionPlaceResolution } from './resolve-execution-place';
 
 const { Text } = Typography;
 

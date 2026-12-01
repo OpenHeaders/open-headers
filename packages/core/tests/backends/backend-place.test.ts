@@ -5,8 +5,8 @@
  * desktop app carries no name, it IS this computer.
  */
 
-import { backendAddressText, backendPlace, desktopAppRecord, urlHost } from '@openheaders/ui/shared/backend';
 import { describe, expect, it } from 'vitest';
+import { backendAddressText, backendPlace, desktopAppRecord, urlHost } from '../../src/backends';
 
 describe('backendPlace', () => {
   it("the label wins on every host; the kind stays the record's", () => {

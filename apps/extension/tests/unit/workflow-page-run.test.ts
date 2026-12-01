@@ -14,6 +14,12 @@ import type {
   LiveWorkflowStepSignalWire,
 } from '@openheaders/core/bridge';
 import {
+  type ExecutionPlaceFacts,
+  type ExecutionPlacePreference,
+  mqttTransportOf,
+  resolveExecutionPlaceFromFacts,
+} from '@openheaders/core/execution-place';
+import {
   initialCircuitSnapshot,
   type RunSession,
   type SessionHost,
@@ -29,14 +35,6 @@ import type {
   WorkflowStep,
 } from '@openheaders/core/types';
 import type { WorkflowRunScope } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
-import {
-  type ExecutionPlaceFacts,
-  resolveExecutionPlaceFromFacts,
-} from '@openheaders/ui/workbench/execution-place/execution-place-facts';
-import {
-  type ExecutionPlacePreference,
-  mqttTransportOf,
-} from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createWorkflowRunBridge } from '@/host/workflow-page-run';
 

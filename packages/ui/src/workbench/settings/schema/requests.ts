@@ -3,13 +3,13 @@
  * workbench Send path).
  */
 
+import { executionPlaceRosterRoles } from '@openheaders/core/execution-place';
 import { EXECUTION_PLACE_ROLES } from '@openheaders/core/schemas';
 import type { ExecutionPlaceRole } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import * as v from 'valibot';
 import { getCurrentHost } from '../../../shared/host-vocabulary';
 import { executionPlaceRosterLabelKey } from '../../execution-place/execution-place-copy';
-import { executionPlaceRosterRoles } from '../../execution-place/resolve-execution-place';
 import DeviceTrustRow from '../components/device-trust-row';
 import SystemTrustRow from '../components/system-trust-row';
 import TrustedRootsRow from '../components/trusted-roots-row';

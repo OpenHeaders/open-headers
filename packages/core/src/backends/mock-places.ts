@@ -12,6 +12,9 @@ import { hostStorage } from '../storage/host-storage';
 import { OH } from '../storage/keys';
 import { createMutex } from '../utils/mutex';
 
+/** Backend record ids whose open wire said the backend runs mocks. */
+export type BackendMockPlaces = Readonly<Record<string, true>>;
+
 const withMockPlacesLock = createMutex();
 
 /** Record whether one backend runs mocks; `false` removes its entry. */

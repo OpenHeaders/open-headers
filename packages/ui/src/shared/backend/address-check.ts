@@ -21,6 +21,7 @@
  * device.
  */
 
+import { desktopAppRecord } from '@openheaders/core/backends';
 import type { ServerMetaRead } from '@openheaders/core/capabilities';
 import {
   backendAddressCandidates,
@@ -31,7 +32,6 @@ import {
 } from '@openheaders/core/identity';
 import type { BackendConnection } from '@openheaders/core/types';
 import { type Host, viewerHostKind } from '../host-vocabulary';
-import { desktopAppRecord } from './backend-place';
 import {
   gateModeOf,
   OIDC_META_PATH,

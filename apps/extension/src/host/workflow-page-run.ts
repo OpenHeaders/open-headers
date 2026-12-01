@@ -33,6 +33,7 @@ import type {
   LiveWorkflowRunEventWire,
   LiveWorkflowRunOutcomeWire,
 } from '@openheaders/core/bridge';
+import type { ExecutionPlaceReason } from '@openheaders/core/execution-place';
 import {
   type ChainRunOutcome,
   type ChainRunStopped,
@@ -58,7 +59,6 @@ import {
 } from '@openheaders/oracle/live/workflow-run-feed';
 import { registerStoppableRun, stopWorkflowRun } from '@openheaders/oracle/live/workflow-run-stops';
 import type { WorkflowRunScope } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
-import type { ExecutionPlaceReason } from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
 
 export interface WorkflowPageRunHost {
   /** The bridge beneath — the worker answers every channel this page does not. */

@@ -7,23 +7,20 @@
  * suite (`execution-place-resolve.test.ts`) passes unmodified.
  */
 
-import { setBackendRunsMocks } from '@openheaders/core/backends';
+import { type BackendMockPlaces, setBackendRunsMocks } from '@openheaders/core/backends';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
-import { OH } from '@openheaders/core/storage';
-import type { BackendConnection } from '@openheaders/core/types';
-import type { BackendMockPlaces } from '@openheaders/ui/shared/hooks/useBackendMockPlaces';
-import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
-import type { DesktopCompanionState } from '@openheaders/ui/shared/status';
 import {
   type ExecutionPlaceFacts,
-  resolveExecutionPlaceFromFacts,
-} from '@openheaders/ui/workbench/execution-place/execution-place-facts';
-import {
   type ExecutionPlaceInput,
   type ExecutionPlaceMarkers,
   resolveExecutionPlace,
+  resolveExecutionPlaceFromFacts,
   resolveExecutionPlaceRoster,
-} from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
+} from '@openheaders/core/execution-place';
+import { OH } from '@openheaders/core/storage';
+import type { BackendConnection } from '@openheaders/core/types';
+import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
+import type { DesktopCompanionState } from '@openheaders/ui/shared/status';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@openheaders/ui/workbench/settings/schema/requests';

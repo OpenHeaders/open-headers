@@ -14,6 +14,14 @@
  * and keeps that snapshot to its end.
  */
 
+import {
+  type ExecutionPlaceFacts,
+  type ExecutionPlacePreference,
+  mqttTransportOf,
+  type ResolvedExecutionPlace,
+  resolveExecutionPlaceFromFacts,
+  resolveExecutionPlacePreference,
+} from '@openheaders/core/execution-place';
 import type { ScriptPackageModule } from '@openheaders/core/scripts';
 import type { ExecutionPlaceRole, LiveWorkflow, MqttRequest } from '@openheaders/core/types';
 import type { ResolutionError } from '@openheaders/core/variables';
@@ -21,16 +29,6 @@ import {
   buildRendererResolver,
   type RendererResolverInputs,
 } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
-import {
-  type ExecutionPlaceFacts,
-  type ResolvedExecutionPlace,
-  resolveExecutionPlaceFromFacts,
-} from '@openheaders/ui/workbench/execution-place/execution-place-facts';
-import {
-  type ExecutionPlacePreference,
-  mqttTransportOf,
-} from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
-import { resolveExecutionPlacePreference } from '@openheaders/ui/workbench/execution-place/resolve-preference';
 import {
   type MqttPageSessionScope,
   makeMqttPageResolutionFactory,

@@ -5,6 +5,7 @@
  * its captures by reference.
  */
 
+import type { ExecutionPlaceFacts } from '@openheaders/core/execution-place';
 import type { Environment, MqttRequest } from '@openheaders/core/types';
 import type { ResolutionError } from '@openheaders/core/variables';
 import type { RendererResolverInputs } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
@@ -14,7 +15,6 @@ import {
   publishWorkflowRunScope,
   type WorkflowRunScopeInputs,
 } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
-import type { ExecutionPlaceFacts } from '@openheaders/ui/workbench/execution-place/execution-place-facts';
 import { describe, expect, it } from 'vitest';
 
 function environment(uid: string, device: string): Environment {

@@ -41,6 +41,7 @@
 
 import { CaretRightOutlined, CopyOutlined } from '@ant-design/icons';
 import { hostBridge } from '@openheaders/core/bridge';
+import { resolveExecutionPlacePreference } from '@openheaders/core/execution-place';
 import {
   censusDocument,
   compileGraphqlRequest,
@@ -99,7 +100,6 @@ import {
 } from '../../execution-place/local-place';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
-import { resolveExecutionPlacePreference } from '../../execution-place/resolve-preference';
 import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';

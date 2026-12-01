@@ -11,10 +11,10 @@
  * already forwards by construction (the web tab).
  */
 
-import type { ExecutionPlaceTarget } from '@openheaders/core/bridge';
-import type { BackendMockPlaces } from '@openheaders/ui/shared/hooks/useBackendMockPlaces';
-import type { DesktopCompanionState } from '@openheaders/ui/shared/status';
+import type { BackendMockPlaces } from '../backends/mock-places';
+import type { ExecutionPlaceTarget } from '../bridge';
 import {
+  type DesktopCompanionState,
   type ExecutionPlaceInput,
   type ExecutionPlaceMarkers,
   type ExecutionPlacePreference,
@@ -26,7 +26,13 @@ import {
   resolveExecutionPlace,
   resolveExecutionPlaceRoster,
 } from './resolve-execution-place';
-import type { WorkspaceServer } from './useWorkspaceServer';
+import {
+  resolveWorkflowExecutionPlace,
+  resolveWorkflowExecutionPlaceRoster,
+  type WorkflowPlaceInput,
+  type WorkflowStepNeed,
+} from './resolve-workflow-place';
+import type { WorkspaceServer } from './workspace-server';
 
 export interface ExecutionPlaceFacts {
   markers: ExecutionPlaceMarkers;
@@ -65,37 +71,72 @@ export interface ResolvedExecutionPlace extends ExecutionPlaceResolution {
   roster: readonly ExecutionPlaceRosterRow[];
 }
 
+/** What a workflow brings to the reader beside the device's facts. */
+export interface WorkflowPlaceRequest {
+  /** One a step that opens a connection, in the workflow's order (`workflowStepNeeds`). */
+  needs: readonly WorkflowStepNeed[];
+  /** The workflow's pick on this device (or the settings row's role); absent = Auto. */
+  preference?: ExecutionPlacePreference;
+}
+
 export function resolveExecutionPlaceFromFacts(
   facts: ExecutionPlaceFacts,
   request: ExecutionPlaceRequest,
 ): ResolvedExecutionPlace {
-  const { markers, server } = facts;
   const { mqttTransport, preference, inapplicableKnobs, delegationKnobs, secretManagerReferences } = request;
   const mockPlaces = request.kind === 'mock' ? mockPlacesOf(facts) : NO_MOCK_PLACES;
   const input: ExecutionPlaceInput = {
     kind: request.kind,
-    markers,
     ...(mqttTransport !== undefined ? { mqttTransport } : {}),
-    desktopApp: facts.desktopApp,
-    desktopAppLaunchable: facts.desktopAppLaunchable,
-    ...(server !== null ? { workspaceServer: { name: server.name, connected: server.connected } } : {}),
-    ...(facts.serverAllowed ? {} : { serverAllowed: false }),
+    ...deviceInputOf(facts),
     ...(mockPlaces.length > 0 ? { mockPlaces } : {}),
     ...(preference !== undefined ? { preference } : {}),
     ...(inapplicableKnobs !== undefined ? { inapplicableKnobs } : {}),
     ...(delegationKnobs !== undefined ? { delegationKnobs } : {}),
     ...(secretManagerReferences !== undefined ? { secretManagerReferences } : {}),
   };
-  const resolution = resolveExecutionPlace(input);
+  return withTarget(facts, resolveExecutionPlace(input), resolveExecutionPlaceRoster(input));
+}
+
+/** A workflow's place from the same facts, by the same rule: one place for every step's connection. */
+export function resolveWorkflowPlaceFromFacts(
+  facts: ExecutionPlaceFacts,
+  request: WorkflowPlaceRequest,
+): ResolvedExecutionPlace {
+  const { preference } = request;
+  const input: WorkflowPlaceInput = {
+    needs: request.needs,
+    ...deviceInputOf(facts),
+    ...(preference !== undefined ? { preference } : {}),
+  };
+  return withTarget(facts, resolveWorkflowExecutionPlace(input), resolveWorkflowExecutionPlaceRoster(input));
+}
+
+/** What the reader takes of the device, whatever is sent. */
+function deviceInputOf(
+  facts: ExecutionPlaceFacts,
+): Pick<ExecutionPlaceInput, 'markers' | 'desktopApp' | 'desktopAppLaunchable' | 'workspaceServer' | 'serverAllowed'> {
+  const { server } = facts;
+  return {
+    markers: facts.markers,
+    desktopApp: facts.desktopApp,
+    desktopAppLaunchable: facts.desktopAppLaunchable,
+    ...(server !== null ? { workspaceServer: { name: server.name, connected: server.connected } } : {}),
+    ...(facts.serverAllowed ? {} : { serverAllowed: false }),
+  };
+}
+
+function withTarget(
+  facts: ExecutionPlaceFacts,
+  resolution: ExecutionPlaceResolution,
+  roster: readonly ExecutionPlaceRosterRow[],
+): ResolvedExecutionPlace {
+  const { markers, server } = facts;
   // The served tab has one place by construction and its seam leases
   // that wire for every send, whatever the frame says: the frame
   // names nothing there (the S4 rule), the server read only names it.
   const serverBackendId = markers.remoteRequestDispatch === null ? (server?.backendId ?? null) : null;
-  return {
-    ...resolution,
-    target: targetOf(resolution, facts.desktopAppBackendId, serverBackendId),
-    roster: resolveExecutionPlaceRoster(input),
-  };
+  return { ...resolution, target: targetOf(resolution, facts.desktopAppBackendId, serverBackendId), roster };
 }
 
 const NO_MOCK_PLACES: NonNullable<ExecutionPlaceInput['mockPlaces']> = [];

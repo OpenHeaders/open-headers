@@ -30,6 +30,7 @@
 import { CaretRightOutlined, CopyOutlined, LoadingOutlined, SwapOutlined } from '@ant-design/icons';
 import { hostBridge } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
+import { type PageSessionKnob, resolveExecutionPlacePreference } from '@openheaders/core/execution-place';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useSecretManagerReferenceCount } from '@openheaders/ui/shared/secret-manager-references';
 import { REQUEST_ENTITY_TYPE } from '@openheaders/core/sync';
@@ -67,8 +68,6 @@ import {
   withLocalPlace,
   type WithLocalPlace,
 } from '../../execution-place/local-place';
-import type { PageSessionKnob } from '../../execution-place/resolve-execution-place';
-import { resolveExecutionPlacePreference } from '../../execution-place/resolve-preference';
 import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';

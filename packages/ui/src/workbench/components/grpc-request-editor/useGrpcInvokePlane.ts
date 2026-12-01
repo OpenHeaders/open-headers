@@ -19,6 +19,7 @@
 
 import { hostBridge } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
+import type { ExecutionPlacePreference } from '@openheaders/core/execution-place';
 import type { ExecutedGrpcSnapshot, GrpcRequest as GrpcRequestEntity, Spec } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { getGrpcResponseExampleSyncMirrorForWorkspace } from '@openheaders/ui/context/mirrors/grpc-response-example-sync-mirror';
@@ -33,7 +34,6 @@ import {
 import { App } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
-import type { ExecutionPlacePreference } from '../../execution-place/resolve-execution-place';
 import { type UseExecutionPlaceResult, useExecutionPlace } from '../../execution-place/useExecutionPlace';
 import {
   capturedGrpcRequestFromDraft,

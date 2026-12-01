@@ -4,25 +4,25 @@
  * the desktop app's companion state through the ONE shared derivation
  * (`useDesktopCompanion` — the status row's) and the workspace's server
  * through `useWorkspaceServer`; the pure reader over those facts
- * (`execution-place-facts.ts`) takes the per-editor transport facts and
+ * (core's `execution-place`) takes the per-editor transport facts and
  * the resolved preference (the per-send pick today; the settings layers
  * fold in beneath it) and names the send's TARGET beside the resolution.
  */
 
 import { getCapability } from '@openheaders/core/capabilities';
+import {
+  type ExecutionPlaceFacts,
+  type ExecutionPlaceMarkers,
+  type ExecutionPlaceRequest,
+  type ResolvedExecutionPlace,
+  resolveExecutionPlaceFromFacts,
+} from '@openheaders/core/execution-place';
 import { desktopAppRecord, useBackends } from '@openheaders/ui/shared/backend';
 import { useBackendMockPlaces } from '@openheaders/ui/shared/hooks/useBackendMockPlaces';
 import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { useDesktopCompanion } from '@openheaders/ui/shared/status';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { useMemo } from 'react';
-import {
-  type ExecutionPlaceFacts,
-  type ExecutionPlaceRequest,
-  type ResolvedExecutionPlace,
-  resolveExecutionPlaceFromFacts,
-} from './execution-place-facts';
-import type { ExecutionPlaceMarkers } from './resolve-execution-place';
 import { useWorkspaceServer } from './useWorkspaceServer';
 
 export type UseExecutionPlaceInput = ExecutionPlaceRequest;

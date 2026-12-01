@@ -6,8 +6,8 @@
  * this device's topology.
  */
 
-import { resolveExecutionPlacePreference } from '@openheaders/ui/workbench/execution-place/resolve-preference';
 import { describe, expect, it } from 'vitest';
+import { resolveExecutionPlacePreference } from '../../src/execution-place';
 
 describe('resolveExecutionPlacePreference', () => {
   it("the request's own place wins over the global row", () => {

@@ -41,6 +41,7 @@
  */
 
 import { CaretRightOutlined, ReloadOutlined } from '@ant-design/icons';
+import { resolveExecutionPlacePreference } from '@openheaders/core/execution-place';
 import { collectMqttTemplateGroups } from '@openheaders/core/live';
 import { MQTT_REQUEST_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { MqttRequest as MqttRequestEntity } from '@openheaders/core/types';
@@ -69,7 +70,6 @@ import {
   type WithLocalPlace,
 } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
-import { resolveExecutionPlacePreference } from '../../execution-place/resolve-preference';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
 import { composePublishWire } from './compose';

@@ -38,6 +38,7 @@
  */
 
 import { CaretRightOutlined, CheckOutlined } from '@ant-design/icons';
+import { resolveExecutionPlacePreference } from '@openheaders/core/execution-place';
 import { collectGrpcTemplateGroups } from '@openheaders/core/live';
 import { GRPC_REQUEST_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { GrpcRequest } from '@openheaders/core/types';
@@ -58,7 +59,6 @@ import { useSetting, useSettingValue } from '../../settings/hooks';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { splitLocalPlace, useRequestExecutionPlaces, withLocalPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
-import { resolveExecutionPlacePreference } from '../../execution-place/resolve-preference';
 import EditorHeader from '../shell/EditorHeader';
 import { createImportedProtoSpecSeed } from '../specs/spec-scaffold';
 import DocsTab from '../request-editor/DocsTab';

@@ -6,6 +6,7 @@
  * they were.
  */
 
+import type { ExecutionPlaceResolution, ExecutionPlaceRosterRow } from '@openheaders/core/execution-place';
 import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
 import {
   isPortHeld,
@@ -21,10 +22,6 @@ import {
   executionPlaceRosterReason,
   type MockPlaceSubject,
 } from '@openheaders/ui/workbench/execution-place/execution-place-copy';
-import type {
-  ExecutionPlaceResolution,
-  ExecutionPlaceRosterRow,
-} from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
 import { describe, expect, it } from 'vitest';
 
 const t = getTranslator(DEFAULT_LOCALE);

@@ -9,14 +9,11 @@
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import type { ExecutionPlaceResolution, ExecutionPlaceRosterRow } from '@openheaders/core/execution-place';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { subscribeSettingsReveal } from '@openheaders/ui/workbench/data/settings-reveal';
 import ExecutionPlaceControl from '@openheaders/ui/workbench/execution-place/ExecutionPlaceControl';
 import { executionPlaceCopy } from '@openheaders/ui/workbench/execution-place/execution-place-copy';
-import type {
-  ExecutionPlaceResolution,
-  ExecutionPlaceRosterRow,
-} from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 

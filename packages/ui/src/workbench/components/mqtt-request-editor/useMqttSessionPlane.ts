@@ -26,6 +26,11 @@
 
 import { hostBridge, type MqttPublishWire, type MqttSubscriptionWire } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
+import {
+  type ExecutionPlacePreference,
+  mqttTransportOf,
+  type PageSessionKnob,
+} from '@openheaders/core/execution-place';
 import type { ExecutedMqttSnapshot, MqttRequest as MqttRequestEntity, MqttTopicRow } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { getMqttResponseExampleSyncMirrorForWorkspace } from '@openheaders/ui/context/mirrors/mqtt-response-example-sync-mirror';
@@ -40,11 +45,6 @@ import {
 import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
-import {
-  type ExecutionPlacePreference,
-  mqttTransportOf,
-  type PageSessionKnob,
-} from '../../execution-place/resolve-execution-place';
 import { type UseExecutionPlaceResult, useExecutionPlace } from '../../execution-place/useExecutionPlace';
 import {
   capturedMqttRequestFromDraft,

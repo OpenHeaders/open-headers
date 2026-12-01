@@ -11,11 +11,9 @@
  * subscription shape as {@link useBackendReach}.
  */
 
+import type { BackendMockPlaces } from '@openheaders/core/backends';
 import { getHostStorage, OH } from '@openheaders/core/storage';
 import { useEffect, useState } from 'react';
-
-/** Backend record ids whose open wire said the backend runs mocks. */
-export type BackendMockPlaces = Readonly<Record<string, true>>;
 
 const EMPTY: BackendMockPlaces = {};
 

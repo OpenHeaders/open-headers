@@ -22,6 +22,7 @@
 
 import { hostBridge } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
+import type { ExecutionPlacePreference, PageSessionKnob } from '@openheaders/core/execution-place';
 import type { ExecutedWsSnapshot, WebSocketRequest as WebSocketRequestEntity } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { getWsResponseExampleSyncMirrorForWorkspace } from '@openheaders/ui/context/mirrors/ws-response-example-sync-mirror';
@@ -36,7 +37,6 @@ import {
 import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { executionPlaceCopy, PAGE_KNOB_KEY } from '../../execution-place/execution-place-copy';
-import type { ExecutionPlacePreference, PageSessionKnob } from '../../execution-place/resolve-execution-place';
 import { type UseExecutionPlaceResult, useExecutionPlace } from '../../execution-place/useExecutionPlace';
 import { findRequestAncestry, resolveInheritedAuthFor } from '../request-container/ancestry';
 import type { InheritedSettingsView } from '../shared/inherited-settings/inherited-settings';

@@ -1,6 +1,7 @@
+export type { DesktopCompanionState } from '@openheaders/core/execution-place';
 export type { AddonsPillProps } from './AddonsPill';
 export { AddonsPill } from './AddonsPill';
-export type { DesktopCompanion, DesktopCompanionState } from './companion-rows';
+export type { DesktopCompanion } from './companion-rows';
 export {
   BrowserHelperAliasRow,
   DesktopAppRow,

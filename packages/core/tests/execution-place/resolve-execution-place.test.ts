@@ -5,16 +5,16 @@
  * pin is the record.
  */
 
-import type { DesktopCompanionState } from '@openheaders/ui/shared/status';
+import { describe, expect, it } from 'vitest';
 import {
+  type DesktopCompanionState,
   type ExecutionPlaceMarkers,
   type ExecutionRequestKind,
   isSessionKind,
   mqttTransportOf,
   resolveExecutionPlace,
   resolveExecutionPlaceRoster,
-} from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
-import { describe, expect, it } from 'vitest';
+} from '../../src/execution-place';
 
 const EXTENSION: ExecutionPlaceMarkers = {
   requestRuntime: 'browser',

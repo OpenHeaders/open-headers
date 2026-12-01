@@ -1,0 +1,46 @@
+/**
+ * `@openheaders/core/execution-place` — the one reader that says where a
+ * request, a mock or a workflow would run on this device, why, and what
+ * to do about it. Pure over the device's facts, so a page, a worker and
+ * a main process read a place by the same rule.
+ */
+
+export {
+  type ExecutionPlaceFacts,
+  type ExecutionPlaceRequest,
+  type ResolvedExecutionPlace,
+  resolveExecutionPlaceFromFacts,
+  resolveWorkflowPlaceFromFacts,
+  type WorkflowPlaceRequest,
+} from './execution-place-facts';
+export {
+  type DesktopCompanionState,
+  type ExecutionPlaceCta,
+  type ExecutionPlaceInput,
+  type ExecutionPlaceMarkers,
+  type ExecutionPlacePreference,
+  type ExecutionPlaceReason,
+  type ExecutionPlaceResolution,
+  type ExecutionPlaceRole,
+  type ExecutionPlaceRosterReason,
+  type ExecutionPlaceRosterRow,
+  type ExecutionPlaceState,
+  type ExecutionRequestKind,
+  executionPlaceRosterRoles,
+  isSessionKind,
+  type MqttTransport,
+  mqttTransportOf,
+  type PageSessionKnob,
+  resolveExecutionPlace,
+  resolveExecutionPlaceRoster,
+  type WorkspaceServerState,
+} from './resolve-execution-place';
+export { resolveExecutionPlacePreference } from './resolve-preference';
+export {
+  resolveWorkflowExecutionPlace,
+  resolveWorkflowExecutionPlaceRoster,
+  type WorkflowPlaceInput,
+  type WorkflowStepNeed,
+  workflowStepNeeds,
+} from './resolve-workflow-place';
+export { deriveWorkspaceServer, type WorkspaceServer } from './workspace-server';

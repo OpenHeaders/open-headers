@@ -28,6 +28,13 @@
 
 import { FunctionOutlined, SelectOutlined } from '@ant-design/icons';
 import { getCapability } from '@openheaders/core/capabilities';
+import type {
+  ExecutionPlaceCta,
+  ExecutionPlacePreference,
+  ExecutionPlaceResolution,
+  ExecutionPlaceRole,
+  ExecutionPlaceRosterRow,
+} from '@openheaders/core/execution-place';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
   DesktopConnectAction,
@@ -47,13 +54,6 @@ import {
 } from './execution-place-copy';
 import { postSettingsReveal } from '../data/settings-reveal';
 import { PlaceMark } from './PlaceMark';
-import type {
-  ExecutionPlaceCta,
-  ExecutionPlacePreference,
-  ExecutionPlaceResolution,
-  ExecutionPlaceRole,
-  ExecutionPlaceRosterRow,
-} from './resolve-execution-place';
 
 const { Text } = Typography;
 

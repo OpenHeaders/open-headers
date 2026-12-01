@@ -9,8 +9,7 @@
  * this device's topology.
  */
 
-import type { ExecutionPlaceRole } from '@openheaders/core/types';
-import type { ExecutionPlacePreference } from './resolve-execution-place';
+import type { ExecutionPlacePreference, ExecutionPlaceRole } from './resolve-execution-place';
 
 export function resolveExecutionPlacePreference(
   own: ExecutionPlaceRole | undefined,

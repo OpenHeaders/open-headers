@@ -4,13 +4,20 @@
  * in memory for synchronous reads by connection modules and UI alike.
  */
 
+export type { BackendPlace } from './backend-place';
+export { backendAddressText, backendPlace, desktopAppRecord, urlHost } from './backend-place';
 export {
   dismissBackendIdentityChange,
   type RecordBackendIdentityChangeInput,
   recordBackendIdentityChange,
   resolvePendingBackendIdentityChange,
 } from './identity-changes';
-export { backendRunsMocks, resetBackendMockPlaces, setBackendRunsMocks } from './mock-places';
+export {
+  type BackendMockPlaces,
+  backendRunsMocks,
+  resetBackendMockPlaces,
+  setBackendRunsMocks,
+} from './mock-places';
 export {
   clearBackendOrgConflict,
   pruneBackendOrgConflictsForBackend,
@@ -35,3 +42,4 @@ export {
   updatePrimaryBackend,
   watchBackendsInHostStorage,
 } from './registry';
+export { type Host, viewerHostKind } from './viewer-host';

@@ -12,9 +12,9 @@
  * place.
  */
 
-import { type ProvidingBackendKind, providingBackendKind, wsUrlToHttpOrigin } from '@openheaders/core/identity';
-import type { BackendConnection } from '@openheaders/core/types';
-import { type Host, viewerHostKind } from '../host-vocabulary';
+import { type ProvidingBackendKind, providingBackendKind, wsUrlToHttpOrigin } from '../identity';
+import type { BackendConnection } from '../types';
+import { type Host, viewerHostKind } from './viewer-host';
 
 export interface BackendPlace {
   kind: ProvidingBackendKind;

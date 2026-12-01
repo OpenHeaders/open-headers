@@ -7,10 +7,10 @@
  * gone record yield none.
  */
 
-import type { IdentitySnapshot } from '@openheaders/core/identity';
-import type { BackendConnection } from '@openheaders/core/types';
-import { deriveWorkspaceServer } from '@openheaders/ui/workbench/execution-place/useWorkspaceServer';
 import { describe, expect, it } from 'vitest';
+import { deriveWorkspaceServer } from '../../src/execution-place';
+import type { IdentitySnapshot } from '../../src/identity';
+import type { BackendConnection } from '../../src/types';
 
 const NONE_PINNED = (): boolean => false;
 

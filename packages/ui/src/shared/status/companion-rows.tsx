@@ -27,6 +27,7 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { createBackend, updateBackend } from '@openheaders/core/backends';
 import { getCapability, type InstallTargetBrowser, type NmHostPresenceVerdict } from '@openheaders/core/capabilities';
+import type { DesktopCompanionState } from '@openheaders/core/execution-place';
 import { WS_PORT } from '@openheaders/core/protocol';
 import type { BackendConnection, BackendSyncStatus, ExecutionPlaceRole, SyncPeerEntry } from '@openheaders/core/types';
 import { BROWSER_DISPLAY_NAME, BROWSER_KINDS, type BrowserKind } from '@openheaders/core/utils';
@@ -50,15 +51,6 @@ import { usePackageAliases } from '../hooks/usePackageAliases';
 import { useStatus } from '../hooks/useStatus';
 import { hostKindIcon } from '../workspace-org/org-scope-vocabulary';
 import { ADDON_GLYPH_COLOR, ADDON_GLYPH_SIZE, type AddonGlyph, AddonMark, AddonRow } from './addon-row';
-
-export type DesktopCompanionState =
-  | 'connected'
-  | 'connecting'
-  | 'not-connected'
-  | 'off'
-  | 'installed-not-connected'
-  | 'not-installed'
-  | 'unknown';
 
 /**
  * Derivation of the Desktop-app row's state. The desktop app's record

@@ -247,6 +247,10 @@
     "./activity-monitor": {
       "import": "./src/activity-monitor/index.ts",
       "default": "./dist/activity-monitor/index.js"
+    },
+    "./execution-place": {
+      "import": "./src/execution-place/index.ts",
+      "default": "./dist/execution-place/index.js"
     }
   },
   "scripts": {
