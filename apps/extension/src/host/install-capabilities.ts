@@ -22,6 +22,7 @@ import './install-cdp-capability';
 import './install-csp-exempt-capability';
 import './install-whats-new-capability';
 import './install-workflow-authoring';
+import { WORKER_PLACE_MARKERS } from '@/background/modules/request-executor/place-markers';
 import { hasSidePanelSurface } from '@/background/view-mode/select-adapter';
 import { getBrowserAPI } from '@/types/browser';
 import { companionReveal } from './companion-reveal';
@@ -76,8 +77,9 @@ registerCapability('companionReveal', companionReveal);
 
 // The HTTP / GraphQL-query Send honours an explicit execution place —
 // the SW's executor delegates the round-trip to the named backend
-// (the Execution Place plan, Phase C); the reader offers the legs.
-registerCapability('delegatedRequestDispatch', () => true);
+// (the Execution Place plan, Phase C); the reader offers the legs. The
+// fact is the worker's, declared beside its executor.
+registerCapability('delegatedRequestDispatch', () => WORKER_PLACE_MARKERS.delegatedRequestDispatch);
 
 // In-app daemon pairing (WS-A2): exchange a typed 6-digit code for an
 // auth token over a direct localhost/LAN HTTP fetch. Unlike the caps

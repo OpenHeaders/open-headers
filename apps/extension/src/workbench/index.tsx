@@ -36,6 +36,7 @@ import Workbench from '@openheaders/ui/workbench/App';
 import { SettingsProvider } from '@openheaders/ui/workbench/settings';
 import { App as AntApp } from 'antd';
 import { createRoot } from 'react-dom/client';
+import { WORKER_PLACE_MARKERS } from '@/background/modules/request-executor/place-markers';
 import { companionReveal } from '@/host/companion-reveal';
 import { desktopLaunch } from '@/host/desktop-launch';
 import { nmAutoPair } from '@/host/nm-auto-pair';
@@ -85,8 +86,9 @@ registerCapability('companionReveal', companionReveal);
 // `install-grpc-invoke-host` above — the call executes in this page.
 
 // The HTTP / GraphQL-query Send honours an explicit execution place
-// (the SW's delegated leg) — the curated entry carries it too.
-registerCapability('delegatedRequestDispatch', () => true);
+// (the SW's delegated leg, declared beside its executor) — the curated
+// entry carries it too.
+registerCapability('delegatedRequestDispatch', () => WORKER_PLACE_MARKERS.delegatedRequestDispatch);
 
 // A mock's Start honours an explicit place too: the SW reads the mock
 // and resolves its values, and the named backend runs it — the reader

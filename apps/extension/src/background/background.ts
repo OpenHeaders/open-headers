@@ -96,6 +96,7 @@ import {
   setFallbackPriorityProbe,
   startLiveScheduler,
 } from './modules/live-refresh-scheduler';
+import { installWorkflowRunPlaces } from './modules/live-workflow-run-places';
 import { resumeOrphanedMigrationPull } from './modules/migration-run/orphan-resume';
 import { rehydrateCacheBypassFromSessionRules } from './modules/net/cache-bypass';
 import { rehydrateNetworkConditionsFromSession } from './modules/net/network-conditions';
@@ -144,6 +145,8 @@ installServiceWorkerErrorListeners(self);
 installDelegatedSocketRelay();
 // A place that runs a mock for this device tells what changed there — relay it to the open pages.
 installDelegatedMockRelay();
+// A workflow this worker runs opens its connections at the workflow's place.
+installWorkflowRunPlaces();
 // Dev seams for the playground's probes/runners — inert unless the
 // driver sets the parity-hook flag (see the module docs).
 installParityRuleImport();
