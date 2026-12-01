@@ -48,6 +48,7 @@ import type {
   MqttRequest,
   MqttResponseExample,
   Org,
+  People,
   ProxyCaptureSettings,
   ProxyCaRecord,
   ProxyTrustChange,
@@ -688,6 +689,8 @@ export interface WorkspaceKeys {
   workspaceVars: StorageKey<WorkspaceVariables>;
   vault: StorageKey<Vault>;
   trustedRoots: StorageKey<TrustedRoots>;
+  /** Who the workspace's work is by — the people singleton's projection. */
+  people: StorageKey<People>;
   /** Collection order of the three trees — the workspace-roots singleton's projection. */
   workspaceRoots: StorageKey<WorkspaceRoots>;
   /** Child order of every container of the three trees — the sets' projection, read back at restart. */
@@ -898,6 +901,7 @@ export function wsKeys(workspaceId: string): WorkspaceKeys {
     workspaceVars: storageKey<WorkspaceVariables>(`${p}.workspaceVars`),
     vault: storageKey<Vault>(`${p}.vault`, { sensitive: true }),
     trustedRoots: storageKey<TrustedRoots>(`${p}.trustedRoots`),
+    people: storageKey<People>(`${p}.people`),
     workspaceRoots: storageKey<WorkspaceRoots>(`${p}.workspaceRoots`),
     treeOrder: storageKey<TreeOrderRecord>(`${p}.treeOrder`),
     pauseMarkers: storageKey<PauseMarkersRecord>(`${p}.pauseMarkers`),

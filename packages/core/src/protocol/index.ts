@@ -212,6 +212,7 @@ export type {
   SyncOAuthBundlePostState,
   SyncPauseMarkerEntry,
   SyncPauseMarkersPostState,
+  SyncPeoplePostState,
   SyncRequestCollectionPostState,
   SyncRequestFolderPostState,
   SyncRequestPostState,

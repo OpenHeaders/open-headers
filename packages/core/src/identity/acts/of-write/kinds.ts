@@ -24,6 +24,7 @@ import { MQTT_REQUEST_ENTITY_TYPE } from '../../../sync/mutators/mqtt-request/ty
 import { MQTT_RESPONSE_EXAMPLE_ENTITY_TYPE } from '../../../sync/mutators/mqtt-response-example/types';
 import { OAUTH_BUNDLE_ENTITY_TYPE } from '../../../sync/mutators/oauth-bundle/types';
 import { PAUSE_MARKERS_ENTITY_TYPE } from '../../../sync/mutators/pause-markers/types';
+import { PEOPLE_ENTITY_TYPE } from '../../../sync/mutators/people/types';
 import { REQUEST_ENTITY_TYPE } from '../../../sync/mutators/request/types';
 import { REQUEST_COLLECTION_ENTITY_TYPE } from '../../../sync/mutators/request-collection/types';
 import { REQUEST_FOLDER_ENTITY_TYPE } from '../../../sync/mutators/request-folder/types';
@@ -70,11 +71,14 @@ export type KindRow =
   /** A record of ordered sets, each another thing's. */
   | { readonly judged: 'by-set'; readonly actBySetPath: ReadonlyMap<string, WorkspaceAct> }
   | { readonly judged: 'as-the-workspace-list' }
-  | { readonly judged: 'outside-the-table' };
+  | { readonly judged: 'outside-the-table' }
+  /** A record the server writes by itself: no act of the table is asked, since no person may write it. */
+  | { readonly judged: 'server-alone' };
 
 const a = (thing: LivedThing): KindRow => ({ judged: 'as-a-thing', thing });
 const always = (act: WorkspaceAct): KindRow => ({ judged: 'as-one-act', act });
 const OUTSIDE: KindRow = { judged: 'outside-the-table' };
+const THE_SERVERS: KindRow = { judged: 'server-alone' };
 
 const ROW_BY_KIND: ReadonlyMap<string, KindRow> = new Map<string, KindRow>([
   [RULE_ENTITY_TYPE, a('rule')],
@@ -134,10 +138,17 @@ const ROW_BY_KIND: ReadonlyMap<string, KindRow> = new Map<string, KindRow>([
   [LAYOUT_STATE_ENTITY_TYPE, OUTSIDE],
   [ACTIVE_WORKSPACE_ENTITY_TYPE, OUTSIDE],
   [SNAPSHOT_WATERMARK_ENTITY_TYPE, OUTSIDE],
+
+  [PEOPLE_ENTITY_TYPE, THE_SERVERS],
 ]);
 
 export function writeRowOfKind(kind: string): KindRow | undefined {
   return ROW_BY_KIND.get(kind);
+}
+
+/** Whether a kind is the server's alone to write — asked wherever a write could come from a person. */
+export function isServerAloneKind(kind: string): boolean {
+  return ROW_BY_KIND.get(kind)?.judged === 'server-alone';
 }
 
 /** Every kind the table holds a row for. */

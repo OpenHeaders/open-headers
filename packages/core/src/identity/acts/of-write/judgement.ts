@@ -22,10 +22,13 @@ export type WriteJudgement =
   /** State of the machine's own person, never a row of the table. */
   | { readonly judged: 'outside-the-table' }
   /** Names nothing a role holds: the host's own operator alone. */
-  | { readonly judged: 'operator-alone' };
+  | { readonly judged: 'operator-alone' }
+  /** A record the server writes by itself: no person's write, the operator's included. */
+  | { readonly judged: 'server-alone' };
 
 export const OUTSIDE_THE_TABLE: WriteJudgement = { judged: 'outside-the-table' };
 export const OPERATOR_ALONE: WriteJudgement = { judged: 'operator-alone' };
+export const SERVER_ALONE: WriteJudgement = { judged: 'server-alone' };
 
 export function asking(workspaceId: string, ...acts: ActAsked['act'][]): WriteJudgement {
   return { judged: 'by-acts', asked: acts.map((act) => ({ act, workspaceId })) };

@@ -156,6 +156,7 @@ export {
 } from './mqtt-response-example';
 export type { ParseEntityOptions } from './parse';
 export { describeSchemaIssues, parseEntity, parseEntityArray, schemaParseError } from './parse';
+export { PeopleSchema, PersonSchema } from './people';
 export { ProxyCaptureSettingsSchema } from './proxy-capture';
 export { ProxyCaRecordSchema, ProxyTrustChangeSchema, ProxyTrustStoreIdSchema } from './proxy-trust';
 export {

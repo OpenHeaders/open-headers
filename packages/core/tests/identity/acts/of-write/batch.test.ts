@@ -48,6 +48,7 @@ describe('a batch asks the union of what its writes ask', () => {
     expect(actsOfBatch([inTheWorkspace(addToSet('vault', 'secrets', 'API_KEY'))], NOTHING_HELD)).toEqual({
       asked: [],
       operatorAlone: false,
+      serverAlone: false,
     });
     const batch = actsOfBatch(
       [
@@ -58,5 +59,16 @@ describe('a batch asks the union of what its writes ask', () => {
     );
     expect(told(batch)).toEqual(['workspace:create on ws-a']);
     expect(batch.operatorAlone).toBe(true);
+    expect(batch.serverAlone).toBe(false);
+  });
+
+  it('says so when one write is to a record the server writes by itself, beside what the others ask', () => {
+    const batch = actsOfBatch(
+      [inTheWorkspace(setField('rule', 'name')), inTheWorkspace(addToSet('people', 'rows', 'member-1'))],
+      NOTHING_HELD,
+    );
+    expect(told(batch)).toEqual([`rule:update on ${WORKSPACE}`]);
+    expect(batch.serverAlone).toBe(true);
+    expect(batch.operatorAlone).toBe(false);
   });
 });

@@ -15,6 +15,7 @@ import {
   OPERATOR_ALONE,
   OUTSIDE_THE_TABLE,
   type PriorOfWrite,
+  SERVER_ALONE,
   type WriteJudgement,
 } from './judgement';
 import { type KindRow, type LivedThing, writeRowOfKind } from './kinds';
@@ -22,7 +23,7 @@ import { isSetWrite } from './set-write';
 import { judgeWorkspaceListWrite } from './workspace-list';
 
 export type { ActAsked, PriorOfWrite, SetMemberNamed, WriteJudgement } from './judgement';
-export { kindsWithAWriteRow } from './kinds';
+export { isServerAloneKind, kindsWithAWriteRow } from './kinds';
 
 /** What a server judges a write by when it has no name for what is written. */
 const A_WRITE_WITH_NO_NAME: WorkspaceAct = 'workspace:update';
@@ -33,6 +34,7 @@ export function actsOfWrite(write: WriteToJudge, prior: PriorOfWrite): WriteJudg
   const { workspaceId, body } = write;
   const row = writeRowOfKind(body.type);
   if (row?.judged === 'outside-the-table') return OUTSIDE_THE_TABLE;
+  if (row?.judged === 'server-alone') return SERVER_ALONE;
   if (workspaceId === EXTENSION_WORKSPACE_GLOBAL_SCOPE) {
     return row?.judged === 'as-the-workspace-list' ? judgeWorkspaceListWrite(body, prior) : OPERATOR_ALONE;
   }
@@ -43,18 +45,22 @@ export function actsOfWrite(write: WriteToJudge, prior: PriorOfWrite): WriteJudg
 export interface BatchJudgement {
   readonly asked: readonly ActAsked[];
   readonly operatorAlone: boolean;
+  /** One write is to a record the server writes by itself: no person may send the batch. */
+  readonly serverAlone: boolean;
 }
 
 export function actsOfBatch(writes: readonly WriteToJudge[], prior: PriorOfWrite): BatchJudgement {
   const asked = new Map<string, ActAsked>();
   let operatorAlone = false;
+  let serverAlone = false;
   for (const write of writes) {
     const judgement = actsOfWrite(write, prior);
     if (judgement.judged === 'operator-alone') operatorAlone = true;
+    if (judgement.judged === 'server-alone') serverAlone = true;
     if (judgement.judged !== 'by-acts') continue;
     for (const ask of judgement.asked) asked.set(`${ask.act} ${ask.workspaceId}`, ask);
   }
-  return { asked: [...asked.values()], operatorAlone };
+  return { asked: [...asked.values()], operatorAlone, serverAlone };
 }
 
 function actOnAWorkspace(row: KindRow | undefined, write: WriteToJudge, prior: PriorOfWrite): WorkspaceAct {

@@ -33,6 +33,7 @@ export {
   actsOfBatch,
   actsOfWrite,
   type BatchJudgement,
+  isServerAloneKind,
   kindsWithAWriteRow,
   type PriorOfWrite,
   type SetMemberNamed,

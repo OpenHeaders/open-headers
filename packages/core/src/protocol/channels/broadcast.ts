@@ -42,6 +42,7 @@ import type {
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
+  SyncPeoplePostState,
   SyncRequestCollectionPostState,
   SyncRequestFolderPostState,
   SyncRequestPostState,
@@ -676,6 +677,11 @@ export interface BridgeBroadcastContract {
      * + sync transports carry it freely.
      */
     pauseMarkersPostState?: SyncPauseMarkersPostState;
+    /**
+     * Post-commit projection for people envelopes. Singleton entity —
+     * a name and a kind for each person a write of the workspace names.
+     */
+    peoplePostState?: SyncPeoplePostState;
     /**
      * Post-commit projection for layout-state envelopes (Phase B).
      * Singleton entity. Pure UX state, not secrets — broadcast + sync

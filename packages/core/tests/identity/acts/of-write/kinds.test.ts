@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actsOfWrite, kindsWithAWriteRow } from '../../../../src/identity';
+import { actsOfWrite, isServerAloneKind, kindsWithAWriteRow } from '../../../../src/identity';
 import { isHeldByGrantAlone, WORKSPACE_ACTS_BY_ROLE } from '../../../../src/identity/acts/table';
 import type { MutationBody } from '../../../../src/sync/envelope/types';
 import * as mutators from '../../../../src/sync/mutators';
@@ -60,6 +60,9 @@ const ONE_ACT_BY_KIND: ReadonlyArray<readonly [kind: string, act: string]> = [
 ];
 
 const OUTSIDE_THE_TABLE = ['vault', 'layout-state', 'active-workspace', 'snapshot-watermark'];
+
+/** The records the server writes by itself. */
+const THE_SERVERS_ALONE = ['people'];
 
 const on = (act: string) => [`${act} on ${WORKSPACE}`];
 const judge = (body: MutationBody, prior = NOTHING_HELD) => asked(actsOfWrite(inTheWorkspace(body), prior));
@@ -123,6 +126,27 @@ describe('a write the table does not judge', () => {
   });
 });
 
+describe('a write to a record the server writes by itself', () => {
+  const SERVER_ALONE = { judged: 'server-alone' };
+
+  it.each(THE_SERVERS_ALONE)("%s is no person's, whatever the write, in a workspace and in the list scope", (kind) => {
+    for (const body of [...everyWriteTo(kind), ...everyWriteTo(kind, 'rows'), fromANewerBuild(kind)]) {
+      expect(actsOfWrite(inTheWorkspace(body), NOTHING_HELD)).toEqual(SERVER_ALONE);
+      expect(actsOfWrite(inTheListScope(body), NOTHING_HELD)).toEqual(SERVER_ALONE);
+    }
+  });
+
+  it.each(THE_SERVERS_ALONE)("%s is no person's whether or not the judge holds the row a write names", (kind) => {
+    const prior = holding({ 'member-1': { id: 'member-1', name: 'John Doe', kind: 'user' } });
+    expect(actsOfWrite(inTheWorkspace(addToSet(kind, 'rows', 'member-1')), prior)).toEqual(SERVER_ALONE);
+  });
+
+  it('is asked of one reader, which names these kinds and no other', () => {
+    expect(kindsWithAWriteRow().filter(isServerAloneKind)).toEqual(THE_SERVERS_ALONE);
+    expect(isServerAloneKind('monitor')).toBe(false);
+  });
+});
+
 describe('a write this build has no name for', () => {
   it('to a kind it does not know is a plain write to the workspace', () => {
     for (const body of everyWriteTo('monitor')) expect(judge(body)).toEqual(on('workspace:update'));
@@ -154,6 +178,7 @@ describe('the table a kind is total', () => {
       ...THING_BY_KIND.map(([kind]) => kind),
       ...ONE_ACT_BY_KIND.map(([kind]) => kind),
       ...OUTSIDE_THE_TABLE,
+      ...THE_SERVERS_ALONE,
       'files',
       'workspace-roots',
       'extensionWorkspace',

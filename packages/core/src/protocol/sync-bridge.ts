@@ -27,6 +27,7 @@ import type {
   Mock,
   MqttRequest,
   MqttResponseExample,
+  People,
   Request,
   ResponseExample,
   Rule,
@@ -609,6 +610,18 @@ export interface SyncPauseMarkersPostState {
 }
 
 /**
+ * Post-commit projection for a people envelope. Singleton entity per
+ * workspace — one materialized record at the fixed id `people`. Carries
+ * the folded {@link People}, its rows ordered by the person's id.
+ *
+ * Not sensitive — a name and a kind for an id the workspace's work
+ * already carries. The server alone writes it; a host only reads.
+ */
+export interface SyncPeoplePostState {
+  people: People;
+}
+
+/**
  * Post-commit projection for a layout-state envelope. Singleton entity
  * per workspace — there is exactly one materialized record at the fixed
  * id `layout-state`. The catalog stores the layout as a whole-object
@@ -892,6 +905,11 @@ export interface SyncBroadcastEvent {
    * leave it `undefined`.
    */
   pauseMarkersPostState?: SyncPauseMarkersPostState;
+  /**
+   * Populated for people envelopes whose batch left a materialized
+   * record in place. Rolled-back batches leave it `undefined`.
+   */
+  peoplePostState?: SyncPeoplePostState;
   /**
    * Populated for layout-state envelopes whose batch left a materialized
    * record in place. Tombstoned (singleton deletion is a workspace-level
