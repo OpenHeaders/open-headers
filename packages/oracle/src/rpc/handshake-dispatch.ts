@@ -35,6 +35,7 @@ import {
   type DaemonPeerDisplayIdentity,
   emitAuditEntry,
   getIdentitySnapshot,
+  hasAct,
   hasCapability,
   type IdentitySnapshot,
   isOperator,
@@ -371,7 +372,9 @@ export async function handleStateVector(
     const snapshot = await resolveSnapshot(peerConn.claims.userId);
     const isGlobalScope = message.workspaceId === EXTENSION_WORKSPACE_GLOBAL_SCOPE;
     const capability = isGlobalScope ? ('workspace.list' as const) : ('workspace.read' as const);
-    const decision = hasCapability(snapshot, capability, isGlobalScope ? {} : { workspaceId: message.workspaceId });
+    const decision = isGlobalScope
+      ? hasCapability(snapshot, capability)
+      : hasAct(snapshot, 'workspace:read', { workspaceId: message.workspaceId });
     emitAuditEntry({
       actorUserId: peerConn.claims.userId,
       capability,
@@ -409,7 +412,7 @@ export async function handleStateVector(
       responderOptions = {
         ...responderOptions,
         workspaceListRowFilter: (rowWorkspaceId) =>
-          hasCapability(snapshot, 'workspace.read', { workspaceId: rowWorkspaceId }).allow,
+          hasAct(snapshot, 'workspace:read', { workspaceId: rowWorkspaceId }).allow,
         workspaceListRevealIds: reveal,
       };
     }

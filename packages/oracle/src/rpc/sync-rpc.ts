@@ -27,10 +27,9 @@
  */
 
 import {
-  type Capability,
   emitAuditEntry,
   getIdentitySnapshot,
-  hasCapability,
+  hasAct,
   type IdentitySnapshot,
   isOperator,
   resolveDaemonPeerIdentitySnapshot,
@@ -113,6 +112,7 @@ import {
 } from '../sync/service';
 import { getOracleForWorkspace, nextSwMutatorContextForWorkspace } from '../sync/service/accessors';
 import { getSyncPersistenceProvider } from '../sync/sync-persistence-provider';
+import { judgeSyncGateRule, SYNC_GATE_RULES } from './sync-gate-rules';
 
 export type SyncRpcResult = { kind: 'sync'; response: unknown } | { kind: 'async'; promise: Promise<unknown> };
 
@@ -160,107 +160,6 @@ export class PermissionDeniedError extends Error {
 }
 
 /**
- * Renderer→SW capability gate (the unified-oracle model §5.8).
- *
- * Every renderer-originated message type in the table below maps to a
- * capability + a workspaceId extractor. `gateDispatch` consults
- * {@link getIdentitySnapshot} via {@link hasCapability}, emits an audit
- * entry on every decision (allow or deny), and throws
- * {@link PermissionDeniedError} on deny so the outer message-handler /
- * `ipcMain.handle` surfaces a uniform error frame.
- *
- * Peer-driven entry points (`SYNC_MUTATION_TYPE`, `SYNC_MUTATION_BATCH_TYPE`,
- * `SYNC_AWARENESS_PRESENCE_TYPE`) deliberately skip this gate — those ride
- * the SW→peer handshake gate + per-envelope mutation forwarder gate
- * (U2.3, sync-mutation-forwarder.ts + sync-mutation-receiver.ts).
- */
-interface GateRule {
-  readonly capability: Capability;
-  /**
-   * Resolve the workspaceId to gate against. Return `null` for
-   * workspace-id-less capabilities (`workspace.list`, `daemon.admin`).
-   * Return `undefined` to skip the check (handler will degrade
-   * gracefully — e.g. snapshot reads with no workspaceId and no active
-   * workspace return an empty list).
-   */
-  readonly resolveWorkspaceId: (message: Record<string, unknown>) => string | null | undefined;
-}
-
-const WORKSPACE_ID_FROM_MESSAGE: GateRule['resolveWorkspaceId'] = (msg) => {
-  const ws = msg.workspaceId;
-  if (typeof ws === 'string' && ws.length > 0) return ws;
-  return peekActiveWorkspaceId() ?? undefined;
-};
-
-const APPLY_WORKSPACE_ID: GateRule['resolveWorkspaceId'] = (msg) => {
-  const request = msg as unknown as SyncApplyRequest;
-  return request.batch?.mutations?.[0]?.workspaceId;
-};
-
-const NO_WORKSPACE: GateRule['resolveWorkspaceId'] = () => null;
-
-const GATE_RULES: ReadonlyMap<string, GateRule> = new Map<string, GateRule>([
-  // Canonical write entry point.
-  ['oh.sync.apply', { capability: 'workspace.write', resolveWorkspaceId: APPLY_WORKSPACE_ID }],
-
-  // Per-workspace snapshot reads (the 20 entity types).
-  ...(
-    [
-      'oh.sync.snapshotRules',
-      'oh.sync.snapshotEnvironments',
-      'oh.sync.snapshotCollections',
-      'oh.sync.snapshotWorkspaceVariables',
-      'oh.sync.snapshotVault',
-      'oh.sync.snapshotFolders',
-      'oh.sync.snapshotRequests',
-      'oh.sync.snapshotGrpcRequests',
-      'oh.sync.snapshotWebSocketRequests',
-      'oh.sync.snapshotMqttRequests',
-      'oh.sync.snapshotGraphqlRequests',
-      'oh.sync.snapshotRequestCollections',
-      'oh.sync.snapshotRequestFolders',
-      'oh.sync.snapshotTemplates',
-      'oh.sync.snapshotTemplateCollections',
-      'oh.sync.snapshotTemplateFolders',
-      'oh.sync.snapshotLiveVariables',
-      'oh.sync.snapshotLiveWorkflows',
-      'oh.sync.snapshotScriptPackages',
-      'oh.sync.snapshotResponseExamples',
-      'oh.sync.snapshotGrpcResponseExamples',
-      'oh.sync.snapshotWsResponseExamples',
-      'oh.sync.snapshotMqttResponseExamples',
-      'oh.sync.snapshotSpecs',
-      'oh.sync.snapshotMocks',
-      'oh.sync.snapshotOAuthBundle',
-      'oh.sync.snapshotPauseMarkers',
-      'oh.sync.snapshotTrustedRoots',
-      'oh.sync.snapshotWorkspaceRoots',
-      'oh.sync.snapshotLayoutState',
-      'oh.sync.snapshotFallbackPriority',
-      'oh.sync.snapshotFiles',
-    ] as const
-  ).map((t) => [t, { capability: 'workspace.read', resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE }] as const),
-
-  // Workspace metadata list — "which workspaces exist on this host".
-  // Allow for any installed snapshot; per-workspace visibility enforced
-  // downstream via `workspace.read` on each snapshot read.
-  ['oh.sync.snapshotExtensionWorkspaces', { capability: 'workspace.list', resolveWorkspaceId: NO_WORKSPACE }],
-
-  // Activity-log reads + writes (per-workspace).
-  ['oh.sync.listActivity', { capability: 'workspace.read', resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE }],
-  ['oh.sync.listActivityMutes', { capability: 'workspace.read', resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE }],
-  ['oh.sync.markActivityRead', { capability: 'workspace.write', resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE }],
-  ['oh.sync.muteActivityEntity', { capability: 'workspace.write', resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE }],
-  ['oh.sync.unmuteActivityEntity', { capability: 'workspace.write', resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE }],
-  ['oh.sync.revertActivity', { capability: 'workspace.write', resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE }],
-
-  // Awareness — presence-plane reads. Bounded; `workspace.read` suffices
-  // since presence carries no privileged content.
-  ['oh.awareness.publish', { capability: 'workspace.read', resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE }],
-  ['oh.awareness.snapshot', { capability: 'workspace.read', resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE }],
-]);
-
-/**
  * The identity a gate decision is made AS. Local dispatch derives it
  * from the registry snapshot; peer dispatch resolves the sending user's
  * own snapshot and threads it here so the decision subject is the peer,
@@ -276,10 +175,24 @@ function localGateSubject(): GateSubject {
   return { snapshot, actorUserId: snapshot?.user.id ?? 'unknown' };
 }
 
+/**
+ * Renderer→SW capability gate (the unified-oracle model §5.8).
+ *
+ * Every renderer-originated message type with a rule in
+ * {@link SYNC_GATE_RULES} is judged as the rule asks, an audit entry is
+ * emitted on every decision (allow or deny), and a deny throws
+ * {@link PermissionDeniedError} so the outer message-handler /
+ * `ipcMain.handle` surfaces a uniform error frame.
+ *
+ * Peer-driven entry points (`SYNC_MUTATION_TYPE`, `SYNC_MUTATION_BATCH_TYPE`,
+ * `SYNC_AWARENESS_PRESENCE_TYPE`) deliberately skip this gate — those ride
+ * the SW→peer handshake gate + per-envelope mutation forwarder gate
+ * (U2.3, sync-mutation-forwarder.ts + sync-mutation-receiver.ts).
+ */
 function gateDispatch(message: Record<string, unknown>, subject: GateSubject): void {
   const type = message.type;
   if (typeof type !== 'string') return;
-  const rule = GATE_RULES.get(type);
+  const rule = SYNC_GATE_RULES.get(type);
   if (!rule) return;
 
   const workspaceId = rule.resolveWorkspaceId(message);
@@ -291,8 +204,7 @@ function gateDispatch(message: Record<string, unknown>, subject: GateSubject): v
     return;
   }
 
-  const ctx = workspaceId === null ? {} : { workspaceId };
-  const decision = hasCapability(subject.snapshot, rule.capability, ctx);
+  const decision = judgeSyncGateRule(rule, subject.snapshot, workspaceId);
   emitAuditEntry({
     actorUserId: subject.actorUserId,
     capability: rule.capability,
@@ -425,7 +337,7 @@ const NOT_READY_RESPONSE: SyncRpcNotReadyResponse = { notReady: true };
  */
 function ownsSyncRpcChannel(type: string): boolean {
   return (
-    GATE_RULES.has(type) ||
+    SYNC_GATE_RULES.has(type) ||
     type === SYNC_MUTATION_TYPE ||
     type === SYNC_MUTATION_BATCH_TYPE ||
     type === SYNC_AWARENESS_PRESENCE_TYPE
@@ -449,7 +361,7 @@ async function dispatchSyncRpcAsPeer(message: Record<string, unknown>, peer: Syn
 
   if (type === SYNC_AWARENESS_PRESENCE_TYPE) {
     const msg = message as unknown as SyncAwarenessPresenceMessage;
-    const decision = hasCapability(snapshot, 'workspace.read', { workspaceId: msg.workspaceId });
+    const decision = hasAct(snapshot, 'workspace:read', { workspaceId: msg.workspaceId });
     emitAuditEntry({
       actorUserId: peer.userId,
       capability: 'workspace.read',
@@ -524,7 +436,7 @@ function filterWorkspaceListRows(
   entry: SyncExtensionWorkspacePostState,
   snapshot: IdentitySnapshot,
 ): SyncExtensionWorkspacePostState {
-  const allowed = (workspaceId: string): boolean => hasCapability(snapshot, 'workspace.read', { workspaceId }).allow;
+  const allowed = (workspaceId: string): boolean => hasAct(snapshot, 'workspace:read', { workspaceId }).allow;
   const workspaces = entry.workspaces.filter((ws) => allowed(ws.id));
   const orderKeys: Record<string, string> = {};
   for (const ws of workspaces) {
