@@ -247,6 +247,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     onSelectRoute?.(uid);
   };
   const settingsUnsaved = draft.key !== mock.key || draft.port !== mock.port;
+  const reference = mockReference(mock.key);
   const quietLine =
     listRefused !== null
       ? mockReadRefusalSentence(listRefused, t)
@@ -265,17 +266,17 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
           title={
             <>
               {mockDot(isRunning)}
-              <Typography.Text strong style={{ fontSize: 13 }}>
+              {/* In a narrow pane the name and the reference are cut short, never wrapped. */}
+              <Typography.Text strong ellipsis style={{ fontSize: 13, minWidth: 0 }}>
                 {mock.name}
               </Typography.Text>
               <PresenceBadge entityType={MOCK_ENTITY_TYPE} entityId={mock.uid} excludeInstanceId={localInstanceId} />
-              <Typography.Text
-                copyable
-                style={{ fontSize: 12, fontFamily: token.fontFamilyCode }}
-                data-testid="mock-editor-reference"
-              >
-                {mockReference(mock.key)}
-              </Typography.Text>
+              <span className="oh-mock-reference" data-testid="mock-editor-reference">
+                <Typography.Text ellipsis style={{ fontSize: 12, fontFamily: token.fontFamilyCode }}>
+                  {reference}
+                </Typography.Text>
+                <Typography.Text copyable={{ text: reference }} />
+              </span>
               {running !== null && <MockAddress running={running} />}
             </>
           }

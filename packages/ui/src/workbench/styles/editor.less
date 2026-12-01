@@ -1892,9 +1892,27 @@ button.oh-wf-steps-grip {
 // panes. The rows of a "when" are the workflow criteria card's
 // (`.oh-wf-criteria-grid`), the grips its steps card's.
 
+// A mock's reference in its header: its text gives way before it wraps,
+// its copy mark stays.
+.oh-mock-reference {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+
+  > :first-child {
+    min-width: 0;
+  }
+
+  > :last-child {
+    flex: none;
+  }
+}
+
 // A running mock's address after its reference: the dot, then the whole
 // address — the port alone once the editor's pane is narrow.
 .oh-mock-address {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
