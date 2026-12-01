@@ -27,6 +27,7 @@ export {
   WORKSPACE_ACTS,
   type WorkspaceAct,
 } from './acts/names';
+export { actOfGitCall, type GitAct, type GitCall, gitCallsWithARow, isGitCall } from './acts/of-git-call';
 export {
   type ActAsked,
   actsOfBatch,
