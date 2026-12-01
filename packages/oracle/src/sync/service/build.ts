@@ -25,6 +25,7 @@ import {
 import { hydrateOracleFromLog } from '../hydrate-from-log';
 import { ruleOracleLockAcquirer } from '../lock-adapter';
 import { EntityOracle } from '../oracle';
+import { createPeopleWriter } from '../people-writer';
 import { createSwContextHandle } from '../sw-context';
 import { getSyncPersistenceProvider } from '../sync-persistence-provider';
 import { createTreeSlotReconciler } from '../tree-slot-reconciler';
@@ -89,6 +90,10 @@ export function buildService(deps: WireDeps): WorkspaceServiceState {
   // reads back; written from the live sets on every containment write.
   const treeOrder = createTreeOrderCache(deps.workspaceId, oracle, broadcast);
   caches.push(treeOrder);
+  // The people record's one writer: inert unless this host answers
+  // names and speaks for the workspace.
+  const peopleWriter = createPeopleWriter(deps.workspaceId, oracle, broadcast, () => context.next());
+  caches.push(peopleWriter);
 
   const awareness = createAwarenessStore({
     workspaceId: deps.workspaceId,
@@ -123,10 +128,11 @@ export function buildService(deps: WireDeps): WorkspaceServiceState {
   // start; over a hydrated log every pass is a synchronous re-projection
   // and appends nothing. The tree slot reconciler's hydration pass runs
   // after them as a permanent reconciliation of slot-less children (it
-  // mints only when it heals), then the order cache arms. The `hydrated`
-  // promise resolves after all of it, and every reader of the oracle or
-  // its log awaits it — including a handshake's state-vector read, which
-  // therefore appends nothing.
+  // mints only when it heals), then the order cache arms, then the people
+  // writer's pass (it mints only a row that is missing or differs). The
+  // `hydrated` promise resolves after all of it, and every reader of the
+  // oracle or its log awaits it — including a handshake's state-vector
+  // read, which therefore appends nothing.
   const folderRegistrations = new Set<EntityRegistration>([
     FOLDER_REGISTRATION,
     REQUEST_FOLDER_REGISTRATION,
@@ -144,6 +150,7 @@ export function buildService(deps: WireDeps): WorkspaceServiceState {
     for (const cache of folderCaches) await cache.hydrateFromStorage();
     await treeSlots.hydrateFromStorage();
     await treeOrder.hydrateFromStorage();
+    await peopleWriter.hydrateFromStorage();
   })();
 
   // Active-bound runners (DNR + resolver-invalidate) are NOT subscribed

@@ -56,6 +56,7 @@ import {
   refreshIdentitySnapshotFromHostStorage,
   resetAuditSink,
   resolveDaemonUserGitAttribution,
+  resolveDaemonUserPerson,
   setAuditSink,
   setWorkspaceVisibilityProvider,
 } from '@openheaders/core/identity';
@@ -659,6 +660,9 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   setOracleHostHooks({
     getActiveWorkspaceId,
     peekActiveWorkspaceId,
+    // This host holds the directory of the people it admits, so it is
+    // the one that names them in the people record of its workspaces.
+    resolvePerson: resolveDaemonUserPerson,
     broadcastSyncEvent: (event) => {
       // Local surfaces keep the legacy `syncBroadcast` channel — they
       // consume the full `OracleSyncBroadcastEvent` (envelope +

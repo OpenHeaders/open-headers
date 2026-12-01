@@ -164,6 +164,11 @@ export class EntityOracle {
     return this.store.materializeOne(type, id);
   }
 
+  /** Every user id behind a field this scope shows — see `InMemoryDocumentStore.liveFieldAuthors`. */
+  liveFieldAuthors(): Set<string> {
+    return this.store.liveFieldAuthors();
+  }
+
   /** Whether `(type, id)` is known deleted — see `InMemoryDocumentStore.isTombstoned`. */
   isTombstoned(type: string, id: string): boolean {
     return this.store.isTombstoned(type, id);

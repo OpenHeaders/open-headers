@@ -135,6 +135,7 @@ export {
   resolveDaemonPeerDisplayIdentity,
   resolveDaemonPeerIdentitySnapshot,
 } from './daemon-peer-snapshot';
+export { resolveDaemonUserPerson } from './daemon-user-person';
 export {
   type AbsorbPersonalSeatResult,
   absorbPersonalSeat,

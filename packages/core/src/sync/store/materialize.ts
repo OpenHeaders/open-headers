@@ -29,7 +29,7 @@
  */
 
 import type { EntityType } from '../envelope';
-import { compareHlc } from '../hlc';
+import { compareHlc, type HLC } from '../hlc';
 import { type Leaf, unflattenLeaves } from '../mutators';
 import { currentSetPaths, isCurrentWrite, isEntityDeleted, liveOrderedItemsAt } from '../mutators/state';
 import type { EntityState, FieldOrigin } from '../mutators/types';
@@ -60,23 +60,52 @@ export interface MaterializedEntity {
   fieldAuthors?: Record<string, string>;
 }
 
+/**
+ * Whether the entity shows at all. Unobservable until created: the
+ * store mints implicit state for any mutation kind, so a non-create
+ * replayed ahead of its entity's `create` (a peer's log interleaving)
+ * would otherwise materialize a half-shaped entity into every
+ * projection. The state converges the moment the create lands.
+ * Well-known singletons opt out — their empty state exists a priori
+ * (see EntitySchema.observableWithoutCreate).
+ */
+function isObservable(state: EntityState, schema?: EntitySchema): boolean {
+  if (isEntityDeleted(state)) return false;
+  return state.createHlc !== null || schema?.observableWithoutCreate === true;
+}
+
+/** Whether a field's winning write shows: written since the last restore, and no later unset covers it. */
+function isLiveField(state: EntityState, path: string, hlc: HLC): boolean {
+  if (!isCurrentWrite(state, hlc)) return false;
+  const tombstoneHlc = state.fieldTombstones.get(path);
+  return !(tombstoneHlc && compareHlc(tombstoneHlc, hlc) >= 0);
+}
+
+/**
+ * Add to `authors` the user id behind each field the entity shows —
+ * what {@link MaterializedEntity.fieldAuthors} would hold, read with no
+ * entity built. A scan over a whole store asks this of every state.
+ */
+export function collectLiveFieldAuthors(
+  state: EntityState,
+  schema: EntitySchema | undefined,
+  authors: Set<string>,
+): void {
+  if (!isObservable(state, schema)) return;
+  for (const [path, entry] of state.fieldValues) {
+    if (entry.author === undefined || !isLiveField(state, path, entry.hlc)) continue;
+    authors.add(entry.author);
+  }
+}
+
 export function materializeEntity(state: EntityState, schema?: EntitySchema): MaterializedEntity | null {
-  if (isEntityDeleted(state)) return null;
-  // Unobservable until created: the store mints implicit state for any
-  // mutation kind, so a non-create replayed ahead of its entity's
-  // `create` (a peer's log interleaving) would otherwise materialize a
-  // half-shaped entity into every projection. The state converges the
-  // moment the create lands. Well-known singletons opt out — their
-  // empty state exists a priori (see EntitySchema.observableWithoutCreate).
-  if (!state.createHlc && !schema?.observableWithoutCreate) return null;
+  if (!isObservable(state, schema)) return null;
 
   const fieldLeaves: Leaf[] = [];
   const fieldOrigins: Record<string, FieldOrigin> = {};
   let fieldAuthors: Record<string, string> | undefined;
   for (const [path, entry] of state.fieldValues) {
-    if (!isCurrentWrite(state, entry.hlc)) continue;
-    const tombstoneHlc = state.fieldTombstones.get(path);
-    if (tombstoneHlc && compareHlc(tombstoneHlc, entry.hlc) >= 0) continue;
+    if (!isLiveField(state, path, entry.hlc)) continue;
     fieldLeaves.push({ path, value: entry.value });
     fieldOrigins[path] = entry.origin;
     if (entry.author !== undefined) {

@@ -165,3 +165,73 @@ describe('field author', () => {
     expect(authorsOf(store)).toEqual({ name: JOHN });
   });
 });
+
+describe("every author of a store's live fields", () => {
+  const other = (id: string, payload: Record<string, unknown>, ms: number, userId?: string): MutationEnvelope =>
+    env({ kind: 'create', type: 'request', id, payload }, ms, userId);
+
+  it('is nobody in a store no person-stamped write reached', () => {
+    expect(new InMemoryDocumentStore().liveFieldAuthors()).toEqual(new Set());
+    expect(storeOf([create({ name: 'a' }, 1_000)]).liveFieldAuthors()).toEqual(new Set());
+  });
+
+  it('is each person once, across every entity', () => {
+    const store = storeOf([
+      create({ name: 'a', desc: 'd' }, 1_000, JOHN),
+      other('q1', { name: 'one' }, 1_100, JANE),
+      other('q2', { name: 'two' }, 1_200, JOHN),
+      other('q3', { name: 'three' }, 1_300),
+    ]);
+    expect(store.liveFieldAuthors()).toEqual(new Set([JOHN, JANE]));
+  });
+
+  it('leaves out a person whose every write lost, was removed or was written over by nobody', () => {
+    const store = storeOf([
+      create({ name: 'a', enabled: false }, 1_000, JOHN),
+      set('name', 'b', 2_000, JANE),
+      set('enabled', true, 3_000),
+      set('desc', 'd', 2_500, JOHN),
+      unset('desc', 2_600, JANE),
+    ]);
+    expect(authorsOf(store)).toEqual({ name: JANE });
+    expect(store.liveFieldAuthors()).toEqual(new Set([JANE]));
+  });
+
+  it('leaves out a deleted entity, and reads a restored one from its restore on', () => {
+    const del = env({ kind: 'delete', type: 'rule', id: 'r1' }, 2_000, JANE);
+    const deleted = storeOf([create({ name: 'a' }, 1_000, JOHN), del]);
+    expect(deleted.liveFieldAuthors()).toEqual(new Set());
+
+    const restored = storeOf([
+      create({ name: 'a', desc: 'd' }, 1_000, JOHN),
+      del,
+      create({ name: 'b' }, 3_000, JANE, true),
+    ]);
+    expect(restored.liveFieldAuthors()).toEqual(new Set([JANE]));
+  });
+
+  it('leaves out an entity written ahead of its create, until the create lands', () => {
+    const store = storeOf([set('name', 'b', 2_000, JANE)]);
+    expect(store.materializeOne('rule', 'r1')).toBeNull();
+    expect(store.liveFieldAuthors()).toEqual(new Set());
+
+    store.apply(create({ desc: 'd' }, 1_000, JOHN));
+    expect(store.liveFieldAuthors()).toEqual(new Set([JOHN, JANE]));
+  });
+
+  it('agrees with what each entity materializes, in every order of the same writes', () => {
+    const writes = [
+      create({ name: 'a', enabled: false }, 1_000, JOHN),
+      set('name', 'b', 2_000, JANE),
+      set('name', 'c', 1_500),
+      other('q1', { name: 'one', url: 'https://api.openheaders.io' }, 1_100, JOHN),
+      env({ kind: 'setField', type: 'request', id: 'q1', path: 'name', value: 'renamed' }, 2_200),
+    ];
+    for (const order of permutations(writes)) {
+      const store = storeOf(order);
+      const materialized = new Set(store.materializeAll().flatMap((m) => Object.values(m.fieldAuthors ?? {})));
+      expect(store.liveFieldAuthors()).toEqual(materialized);
+      expect(materialized).toEqual(new Set([JOHN, JANE]));
+    }
+  });
+});

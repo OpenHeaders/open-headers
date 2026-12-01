@@ -39,7 +39,7 @@ import type {
   SyncWorkspaceVariablesPostState,
 } from '@openheaders/core/protocol';
 import type { FieldOrigin, MutationEnvelope, MutatorOutcome } from '@openheaders/core/sync';
-import type { LogEntry, Rule } from '@openheaders/core/types';
+import type { LogEntry, Person, Rule } from '@openheaders/core/types';
 import type { PausedUids } from '@openheaders/core/utils';
 import type { SecretManagerFailures, SecretManagerRegistry, TotpRegistry } from '@openheaders/core/variables';
 
@@ -214,6 +214,15 @@ export interface OracleHostHooks {
    * workspace's rule view.
    */
   onWorkspaceSwitched?: (nextRules: readonly Rule[], pausedUids: PausedUids) => void;
+  /**
+   * Who a user id is, as a row of a workspace's people record — `null`
+   * for an id this host does not know. Installed by the hosts that hold
+   * a directory of the people they admit (the shared daemon spine); its
+   * presence is what makes a host write that record for the workspaces
+   * it speaks for (`people-writer.ts`). Absent = this host answers no
+   * names and writes no row.
+   */
+  resolvePerson?: (userId: string) => Promise<Person | null>;
 }
 
 export interface OracleStatusReport {
