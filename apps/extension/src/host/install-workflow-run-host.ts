@@ -14,10 +14,10 @@
  *
  * A `listen` that runs its request's scripts runs them on this page's
  * sandbox under the run's tier; where the page has no sandbox (Firefox)
- * the run is refused before its first step. A session opens where its
- * request's Connect would: here over the page's own WebSocket, or over
- * the delegated socket of the place the request resolves to (the desktop
- * app, the workspace's server), an mqtt(s):// dial included.
+ * the run is refused before its first step. Every session of a run opens
+ * at the run's one place: here over the page's own WebSocket, or over the
+ * delegated socket of the backend the run names (the desktop app, the
+ * workspace's server), an mqtt(s):// dial included.
  */
 
 import { getHostBridge, setHostBridge } from '@openheaders/core/bridge';
@@ -43,21 +43,19 @@ const runScriptHost = getPageRunScriptHost();
 const { bridge, endOpenSessions } = createWorkflowRunBridge({
   base: baseBridge,
   getScope: getWorkflowRunScope,
-  sessionsFor: (scope, environmentId) =>
+  sessionsFor: (scope, environmentId, target) =>
     createMqttRunSessionHost({
       // This realm pins none of the engine's workspaces: its scopes are handed in.
       workspaceId: null,
       environmentId,
-      transport: browserMqttTransport,
-      // A request whose place is another host: that place opens the stream, the session stays here.
-      transportFor: (request) => {
-        const { target } = scope.mqttPlace(request);
-        if (target === null) return null;
-        return createDelegatingMqttTransport({
-          wire: pageDelegatedSocketWireFor(target.backendId),
-          workspaceId: scope.workspaceId,
-        });
-      },
+      // A run whose place is another backend: that backend opens every stream, the session stays here.
+      transport:
+        target === null
+          ? browserMqttTransport
+          : createDelegatingMqttTransport({
+              wire: pageDelegatedSocketWireFor(target.backendId),
+              workspaceId: scope.workspaceId,
+            }),
       findRequest: (uid) => scope.mqttRequests.find((request) => request.uid === uid) ?? null,
       sessionScope: async (request, stepCaptures) => {
         const session = await scope.mqttSession(request, { environmentId, stepCaptures });

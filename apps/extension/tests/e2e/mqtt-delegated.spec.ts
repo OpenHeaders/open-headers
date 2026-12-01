@@ -22,10 +22,11 @@
  *       page realm) — the CONNECT the server dialled carries the
  *       scripted client id; Disconnect settles clean and the timeline
  *       header attributes the run to the answering host ("Sent from").
- *   D4  a workflow run in this page opens its `listen` through the same
- *       place: the runner, the window and the captures stay here, the
- *       server dials the broker, and the device's answer to this run's
- *       reboot is the match.
+ *   D4  a workflow run in this page takes its whole run to the same
+ *       place — the one connected place that can dial its `listen`: the
+ *       runner, the window and the captures stay here, the server dials
+ *       the broker and sends the reboot, and the device's answer to this
+ *       run's reboot is the match.
  *   D5  daemon gone → the chip falls back to the honest companion
  *       state ("Needs the desktop app") and Connect disables with the
  *       tcp-scheme copy — never a silent downgrade to ws.
@@ -485,9 +486,9 @@ test('D3 — opt-in ON: the session runs over the delegated socket, scripted in 
   await expect(tag).toContainText(`Sent from ${expectedLabel}`);
 });
 
-// ── D4: a workflow's session through the place ──────────────────────
+// ── D4: a workflow's run through the place ──────────────────────────
 
-test('D4 — a workflow run in the page opens its listen through the server: the answer to this run’s reboot is the match', async () => {
+test('D4 — a workflow run in the page opens its connections through the server: the answer to this run’s reboot is the match', async () => {
   test.setTimeout(20_000);
   await workbench.showWorkflowsView();
   await page.locator('[data-item-id="workflow-e2emqwf1"]').click();

@@ -103,6 +103,15 @@ export function setWorkflowRunPlaces(places: WorkflowRunPlaces | null): void {
   runPlaces = places;
 }
 
+/**
+ * The transport toward a place a run names itself — a run that lives in
+ * the workbench page resolves its place there and names the backend on
+ * each call. `null` when nobody answers a place in this worker.
+ */
+export function placeTransportAt(backendId: string, workspaceId: string): RequestTransport | null {
+  return runPlaces?.requestTransportAt(backendId, workspaceId) ?? null;
+}
+
 // ── FetchAdapter — translates runChain hops into executor calls ────
 
 /**

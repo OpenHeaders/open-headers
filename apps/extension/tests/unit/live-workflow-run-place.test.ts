@@ -59,6 +59,7 @@ import { hostStorage, OH, wsKeys } from '@openheaders/core/storage';
 import { buildAddBatch } from '@openheaders/core/sync-builders/mutations/request-mutations';
 import type {
   BackendConnection,
+  CallWorkflowStep,
   ExecutionPlaceRole,
   ExtensionWorkspace,
   LiveWorkflow,
@@ -85,6 +86,7 @@ import {
 import { reset as resetSetting, set as setSetting } from '@openheaders/ui/workbench/settings/store';
 import { bootstrapSettings } from '@utils/settings-bootstrap';
 import { liveChainAdapter, setWorkflowRunPlaces } from '@/background/modules/live-chain-adapter';
+import { ackPageRunStepLeave, callPageRunStep } from '@/background/modules/live-page-run';
 import { installWorkflowRunPlaces } from '@/background/modules/live-workflow-run-places';
 import { LIVE_BYPASS_HEADER } from '@/background/modules/request-executor/live-chain';
 import { installBackingStorage } from '../helpers/chrome-storage-backing';
@@ -169,7 +171,7 @@ function makeRequest(uid: string, name: string, method: Request['method'], url: 
   };
 }
 
-const TOKEN_STEP: WorkflowStep = {
+const TOKEN_STEP: CallWorkflowStep = {
   uid: 'stptoken',
   id: 'token',
   requestUid: 'reqtoken',
@@ -471,5 +473,44 @@ describe('a run and its place', () => {
 
     expect(far.calls).toEqual([]);
     expect(fetched).toEqual(BOTH_CALLS);
+  });
+});
+
+describe('a Call of a run that lives in the workbench page', () => {
+  /** One Call as the page hands it over, sent once the page noted its leave. */
+  async function pageCall(callId: string, backendId?: string) {
+    const calling = callPageRunStep({
+      callId,
+      workspaceId: WORKSPACE,
+      workflowUid: WORKFLOW_UID,
+      environmentId: null,
+      step: TOKEN_STEP,
+      stepCaptures: {},
+      ...(backendId !== undefined ? { executionPlace: { backendId } } : {}),
+    });
+    await vi.waitFor(() => expect(ackPageRunStepLeave(callId)).toBe(true));
+    return calling;
+  }
+
+  it('goes through the backend the page named, under the workspace, unmarked — the page resolved the place, not this worker', async () => {
+    await joinBoth(BOTH_UP);
+    await pick('here');
+
+    expect(await pageCall('call-1', SERVER)).toMatchObject({ success: true, response: { status: 200 } });
+
+    expect(far.calls).toEqual([`${SERVER} ${WORKSPACE} POST ${TOKEN_URL}`]);
+    expect(far.headerNames.flat()).not.toContain(LIVE_BYPASS_HEADER.toLowerCase());
+    expect(fetched).toEqual([]);
+  });
+
+  it("goes by the worker's own fetch, marked, when the page named no place — whatever is saved here", async () => {
+    await joinBoth(BOTH_UP);
+    await pick('workspace-server');
+
+    expect(await pageCall('call-1')).toMatchObject({ success: true, response: { status: 200 } });
+
+    expect(far.calls).toEqual([]);
+    expect(fetched).toEqual([`POST ${TOKEN_URL}`]);
+    expect(marks).toEqual([WORKFLOW_UID]);
   });
 });

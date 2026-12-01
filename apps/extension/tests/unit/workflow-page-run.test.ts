@@ -9,6 +9,7 @@
 import type {
   BridgeRpcRequest,
   BridgeRpcResponse,
+  ExecutionPlaceTarget,
   HostBridge,
   LiveWorkflowRunEventWire,
   LiveWorkflowStepSignalWire,
@@ -16,8 +17,8 @@ import type {
 import {
   type ExecutionPlaceFacts,
   type ExecutionPlacePreference,
-  mqttTransportOf,
-  resolveExecutionPlaceFromFacts,
+  resolveWorkflowRunPlaceFromFacts,
+  workflowStepNeeds,
 } from '@openheaders/core/execution-place';
 import {
   initialCircuitSnapshot,
@@ -35,7 +36,7 @@ import type {
   WorkflowStep,
 } from '@openheaders/core/types';
 import type { WorkflowRunScope } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWorkflowRunBridge } from '@/host/workflow-page-run';
 
 const WS = 'ws-devices';
@@ -298,21 +299,27 @@ const alone: ExecutionPlaceFacts = {
   serverAllowed: true,
 };
 
-/** A request's place by the editors' own reader, over the facts and the preference a case sets. */
-function placeBy(facts: ExecutionPlaceFacts, preference: ExecutionPlacePreference = 'auto') {
-  return (request: MqttRequest) =>
-    resolveExecutionPlaceFromFacts(facts, { kind: 'mqtt', mqttTransport: mqttTransportOf(request.url), preference });
+/** What a case sets of the device: its facts, and the place the workflow follows there (its pick, or the global row). */
+interface DevicePlace {
+  facts?: ExecutionPlaceFacts;
+  pick?: ExecutionPlacePreference;
 }
 
-function makeScope(over: Partial<WorkflowRunScope> = {}): WorkflowRunScope {
+/** The scope's workflow place by the run reader the real scope uses, over the scope's own MQTT requests. */
+function makeScope(over: Partial<WorkflowRunScope> = {}, device: DevicePlace = {}): WorkflowRunScope {
+  const mqttRequests = over.mqttRequests ?? [probe];
   return {
     workspaceId: WS,
     workflows: [scenario, httpOnly],
-    mqttRequests: [probe],
+    mqttRequests,
     mqttSession: async () => {
       throw new Error('no session scope is asked of this suite');
     },
-    mqttPlace: placeBy(alone),
+    workflowPlace: (workflow) =>
+      resolveWorkflowRunPlaceFromFacts(device.facts ?? alone, {
+        needs: workflowStepNeeds(workflow, (uid) => mqttRequests.find((request) => request.uid === uid)?.url),
+        preference: device.pick ?? 'auto',
+      }),
     templates: (run) => (template) => ({
       result: template.replace('{{step.reboot.commandId}}', run.stepCaptures.get('reboot')?.get('commandId') ?? ''),
       errors: [],
@@ -322,17 +329,22 @@ function makeScope(over: Partial<WorkflowRunScope> = {}): WorkflowRunScope {
 }
 
 function pageOver(worker: ReturnType<typeof fakeWorker>, sessions: SessionHost, scope: WorkflowRunScope | null) {
+  /** The target each run's sessions were asked for, in order. */
+  const sessionTargets: Array<ExecutionPlaceTarget | null> = [];
   const { bridge, endOpenSessions } = createWorkflowRunBridge({
     base: worker.bridge,
     getScope: () => scope,
-    sessionsFor: () => sessions,
+    sessionsFor: (_scope, _environmentId, target) => {
+      sessionTargets.push(target);
+      return sessions;
+    },
     runsScripts: false,
   });
   const frames: LiveWorkflowRunEventWire[] = [];
   bridge.subscribe('liveWorkflowRunEvent', (frame) => frames.push(frame));
   const press = (workflowUid: string, workspaceId: string = WS) =>
     bridge.call('refreshLiveWorkflowNow', { workflowUid, environmentId: null, workspaceId, runId: 'run-1' });
-  return { bridge, endOpenSessions, frames, press };
+  return { bridge, endOpenSessions, frames, press, sessionTargets };
 }
 
 beforeEach(() => {
@@ -598,65 +610,136 @@ describe('what the page refuses before a run', () => {
   });
 });
 
-describe('a listen whose session opens on another place', () => {
+describe('a run and its one place', () => {
   const tcp: MqttRequest = { ...probe, url: 'mqtt://broker.openheaders.io:1883' };
   const withServer: ExecutionPlaceFacts = {
     ...alone,
     server: { backendId: 'backend-team', name: 'Team server', connected: true },
   };
+  /** The desktop app connected on this device beside the workspace's server. */
+  const withBoth: ExecutionPlaceFacts = { ...withServer, desktopApp: 'connected', desktopAppBackendId: 'backend-app' };
+  const AT_APP: ExecutionPlaceTarget = { backendId: 'backend-app' };
+  const AT_SERVER: ExecutionPlaceTarget = { backendId: 'backend-team' };
+
+  /** A press run to its end: the device answers the reboot on its status topic. */
+  async function runOver(scope: WorkflowRunScope) {
+    const sessions = fakeSessions();
+    const worker = fakeWorker({ onSent: () => sessions.deliver('devices/dev-1/status', STATUS_BODY) });
+    const page = pageOver(worker, sessions.host, scope);
+    const answer = await page.press('wfdevice');
+    return { worker, page, answer };
+  }
+
+  it('with nothing picked opens the session on this page and names no place on a call, whatever is connected', async () => {
+    const { worker, page, answer } = await runOver(makeScope({}, { facts: withBoth }));
+
+    expect(answer).toEqual({ success: true, run: row });
+    expect(page.sessionTargets).toEqual([null]);
+    expect(worker.calls).toHaveLength(1);
+    expect(worker.calls[0]).not.toHaveProperty('executionPlace');
+  });
+
+  it('opens the session and sends every call at the server picked for the workflow', async () => {
+    const { worker, page, answer } = await runOver(makeScope({}, { facts: withBoth, pick: 'workspace-server' }));
+
+    expect(answer).toEqual({ success: true, run: row });
+    expect(page.sessionTargets).toEqual([AT_SERVER]);
+    expect(worker.calls.map((call) => call.executionPlace)).toEqual([AT_SERVER]);
+    expect(log.at(-1)).toBe('commit passed');
+  });
+
+  it('opens the session and sends every call at the desktop app picked for the workflow', async () => {
+    const { worker, page } = await runOver(makeScope({}, { facts: withBoth, pick: 'desktop-app' }));
+
+    expect(page.sessionTargets).toEqual([AT_APP]);
+    expect(worker.calls.map((call) => call.executionPlace)).toEqual([AT_APP]);
+  });
+
+  it('stays here when here is picked, with every place connected', async () => {
+    const { worker, page } = await runOver(makeScope({}, { facts: withBoth, pick: 'here' }));
+
+    expect(page.sessionTargets).toEqual([null]);
+    expect(worker.calls[0]).not.toHaveProperty('executionPlace');
+  });
 
   it('runs a listen on a raw TCP broker once a connected place can dial it', async () => {
     const sessions = fakeSessions();
     const worker = fakeWorker({ onSent: () => sessions.deliver('devices/dev-1/status', STATUS_BODY) });
-    const page = pageOver(worker, sessions.host, makeScope({ mqttRequests: [tcp], mqttPlace: placeBy(withServer) }));
+    const page = pageOver(worker, sessions.host, makeScope({ mqttRequests: [tcp] }, { facts: withServer }));
 
     expect(await page.press('wfdevice')).toEqual({ success: true, run: row });
     expect(log).toContain('open probe');
     expect(log.at(-1)).toBe('commit passed');
   });
 
-  it('refuses a listen whose request is set to a place that is not connected, naming the place', async () => {
-    const worker = fakeWorker();
-    const page = pageOver(worker, fakeSessions().host, makeScope({ mqttPlace: placeBy(alone, 'desktop-app') }));
+  it('takes the whole run of a listen on a raw TCP broker to the first connected place, its calls with it', async () => {
+    const both = await runOver(makeScope({ mqttRequests: [tcp] }, { facts: withBoth }));
+    const serverAlone = await runOver(makeScope({ mqttRequests: [tcp] }, { facts: withServer }));
 
-    await page.press('wfdevice');
-
-    expect(worker.commits[0].outcome).toEqual({
-      kind: 'refused',
-      stepId: 'probe',
-      reason: 'Step "probe" cannot run here: "Probe MQTT" is set to run on the desktop app, which is not connected.',
-    });
-    expect(log).toEqual(['begin', 'commit refused']);
+    expect(both.page.sessionTargets).toEqual([AT_APP]);
+    expect(both.worker.calls.map((call) => call.executionPlace)).toEqual([AT_APP]);
+    expect(serverAlone.page.sessionTargets).toEqual([AT_SERVER]);
+    expect(serverAlone.worker.calls.map((call) => call.executionPlace)).toEqual([AT_SERVER]);
   });
 
-  it('refuses a listen set to the workspace’s server, by the server or by this device’s own switch', async () => {
+  it('asks its place once, after the check, and keeps it to its end', async () => {
+    const scope = makeScope({}, { facts: withBoth, pick: 'workspace-server' });
+    const workflowPlace = vi.fn(scope.workflowPlace);
+
+    await runOver({ ...scope, workflowPlace });
+    const unchecked = fakeWorker();
+    await pageOver(unchecked, fakeSessions().host, { ...scope, mqttRequests: [], workflowPlace }).press('wfdevice');
+
+    expect(workflowPlace).toHaveBeenCalledExactlyOnceWith(scenario);
+    expect(unchecked.commits[0].outcome).toMatchObject({ kind: 'refused', stepId: 'probe' });
+  });
+
+  it('refuses a workflow set to a place that is not connected before its first step, and opens nothing from here', async () => {
+    const worker = fakeWorker();
+    const page = pageOver(worker, fakeSessions().host, makeScope({}, { pick: 'desktop-app' }));
+    const reason = 'This workflow is set to run on the desktop app, and it is not connected.';
+
+    expect(await page.press('wfdevice')).toEqual({ success: false, error: reason });
+
+    expect(worker.commits[0].outcome).toEqual({ kind: 'refused', stepId: 'probe', reason });
+    expect(log).toEqual(['begin', 'commit refused']);
+    expect(page.sessionTargets).toEqual([]);
+    expect(worker.calls).toEqual([]);
+    expect(page.frames.map((frame) => frame.fact)).toMatchObject([
+      { type: 'begin', trigger: 'manual' },
+      { type: 'step-settle', stepId: 'probe', settlement: { state: 'cannot-run', reason } },
+      { type: 'step-settle', stepId: 'reboot', settlement: { state: 'not-run' } },
+      { type: 'step-settle', stepId: 'status', settlement: { state: 'not-run' } },
+      { type: 'end', ok: false },
+    ]);
+  });
+
+  it('refuses a workflow set to the workspace’s server, by the server or by this device’s own switch', async () => {
     const noServer = fakeWorker();
-    await pageOver(noServer, fakeSessions().host, makeScope({ mqttPlace: placeBy(alone, 'workspace-server') })).press(
-      'wfdevice',
-    );
+    await pageOver(noServer, fakeSessions().host, makeScope({}, { pick: 'workspace-server' })).press('wfdevice');
     const switchedOff = fakeWorker();
     await pageOver(
       switchedOff,
       fakeSessions().host,
-      makeScope({ mqttPlace: placeBy({ ...withServer, serverAllowed: false }, 'workspace-server') }),
+      makeScope({}, { facts: { ...withServer, serverAllowed: false }, pick: 'workspace-server' }),
     ).press('wfdevice');
 
     expect(noServer.commits[0].outcome).toMatchObject({
-      reason:
-        'Step "probe" cannot run here: "Probe MQTT" is set to run on the workspace\'s server, which is not connected.',
+      stepId: 'probe',
+      reason: "This workflow is set to run on the workspace's server, and none is connected.",
     });
     expect(switchedOff.commits[0].outcome).toMatchObject({
-      reason:
-        'Step "probe" cannot run here: "Probe MQTT" is set to run on the workspace\'s server, which this device\'s settings keep requests off.',
+      stepId: 'probe',
+      reason: "This workflow is set to run on the workspace's server, which this device's settings keep requests off.",
     });
   });
 
-  it('refuses a raw TCP broker set to run here by the socket a page cannot open', async () => {
+  it('refuses a workflow on a raw TCP broker set to run here by the socket a page cannot open', async () => {
     const worker = fakeWorker();
     const page = pageOver(
       worker,
       fakeSessions().host,
-      makeScope({ mqttRequests: [tcp], mqttPlace: placeBy(withServer, 'here') }),
+      makeScope({ mqttRequests: [tcp] }, { facts: withServer, pick: 'here' }),
     );
 
     await page.press('wfdevice');

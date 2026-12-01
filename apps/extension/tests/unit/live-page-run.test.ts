@@ -5,9 +5,14 @@
  * once the page noted its leave, and the run's one commit.
  */
 
-import type { LiveWorkflowRunOutcomeWire, LiveWorkflowStepSignalWire } from '@openheaders/core/bridge';
+import type {
+  BridgeRpcRequest,
+  LiveWorkflowRunOutcomeWire,
+  LiveWorkflowStepSignalWire,
+} from '@openheaders/core/bridge';
 import type { ExecutionPolicyResult } from '@openheaders/core/live';
 import type { CallWorkflowStep, LiveWorkflow, Request, WorkflowStep } from '@openheaders/core/types';
+import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const executeForLiveChainMock = vi.fn();
@@ -326,6 +331,63 @@ describe('a call step of a run that lives in the page', () => {
 
   it('answers false to a stop for a call that is not going', () => {
     expect(pageRun.stopPageRunStep('call-gone')).toBe(false);
+  });
+});
+
+describe('a call step that names the run’s place', () => {
+  const placeTransport: RequestTransport = {
+    send: async () => {
+      throw new Error('the executor is stubbed in this suite');
+    },
+  };
+
+  function installPlace() {
+    const requestTransportAt = vi.fn((_backendId: string, _workspaceId: string) => placeTransport);
+    adapterModule.setWorkflowRunPlaces({
+      placeFor: async () => {
+        throw new Error('a run that lives in the page asks its place there');
+      },
+      requestTransportAt,
+    });
+    return requestTransportAt;
+  }
+
+  async function sent(call: BridgeRpcRequest<'callLiveWorkflowStep'>) {
+    const calling = pageRun.callPageRunStep(call);
+    await settleTick();
+    pageRun.ackPageRunStepLeave(call.callId);
+    return calling;
+  }
+
+  it('hands the executor the transport toward the backend the page named, under the workspace', async () => {
+    executeForLiveChainMock.mockResolvedValue(answer(REBOOT_BODY));
+    const requestTransportAt = installPlace();
+
+    expect(await sent({ ...callOf('call-1'), executionPlace: { backendId: 'backend-team' } })).toMatchObject({
+      success: true,
+    });
+
+    expect(requestTransportAt).toHaveBeenCalledExactlyOnceWith('backend-team', WS);
+    expect(executeForLiveChainMock.mock.calls[0][1].placeTransport).toBe(placeTransport);
+  });
+
+  it('asks no transport and hands the executor none for a call that names no place', async () => {
+    executeForLiveChainMock.mockResolvedValue(answer(REBOOT_BODY));
+    const requestTransportAt = installPlace();
+
+    await sent(callOf('call-1'));
+
+    expect(requestTransportAt).not.toHaveBeenCalled();
+    expect(executeForLiveChainMock.mock.calls[0][1]).not.toHaveProperty('placeTransport');
+  });
+
+  it('refuses a call that names a place when nobody answers one here, and sends nothing', async () => {
+    expect(
+      await pageRun.callPageRunStep({ ...callOf('call-1'), executionPlace: { backendId: 'backend-team' } }),
+    ).toEqual({ success: false, error: 'The call names a place this extension cannot send from.' });
+
+    expect(state.signals).toEqual([]);
+    expect(executeForLiveChainMock).not.toHaveBeenCalled();
   });
 });
 

@@ -57,9 +57,8 @@ export interface MqttRunSessionHostOptions {
   workspaceId: string | null;
   /** `null` = "No environment". */
   environmentId: string | null;
+  /** Opens every stream of the run — this host's own, or the one toward the run's place. */
   transport: MqttByteTransport;
-  /** A realm where a request's stream may open on another host names that transport; `null` = `transport`. */
-  transportFor?: (request: MqttRequest) => MqttByteTransport | null;
   /** The MQTT request a `listen` step names; `null` when the workspace holds none by that uid. */
   findRequest(uid: string): MqttRequest | null;
   /**
@@ -82,7 +81,6 @@ export function createMqttRunSessionHost(options: MqttRunSessionHostOptions): Se
     workspaceId,
     environmentId,
     transport,
-    transportFor,
     findRequest,
     sessionScope,
     resolveScriptHost,
@@ -186,7 +184,7 @@ export function createMqttRunSessionHost(options: MqttRunSessionHostOptions): Se
           {
             workspaceId,
             environmentId,
-            transport: transportFor?.(request) ?? transport,
+            transport,
             sendId,
             observer,
             ...(scope !== null ? scope : { stepCaptures: opening.stepCaptures }),

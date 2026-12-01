@@ -6,7 +6,9 @@
  * engine's reader of a run's place to the delegating transport a
  * person's Send already rides toward an explicit backend id, and
  * installs both on the chain adapter. The run stays in this worker and
- * keeps its cookie jar; only the connections open at the place.
+ * keeps its cookie jar; only the connections open at the place. A run
+ * that lives in the workbench page resolves its place there, names the
+ * backend on each call, and rides the same transport from here.
  */
 
 import { ALLOW_SERVER_EXECUTION_SETTING, EXECUTION_PLACE_SETTING } from '@openheaders/core/execution-place';
