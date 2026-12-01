@@ -5,6 +5,7 @@
  * a main process read a place by the same rule.
  */
 
+export { deriveDesktopCompanionState } from './desktop-companion-state';
 export {
   type ExecutionPlaceFacts,
   type ExecutionPlaceRequest,

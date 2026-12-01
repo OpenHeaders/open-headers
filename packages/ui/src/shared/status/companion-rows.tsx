@@ -27,9 +27,9 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { createBackend, updateBackend } from '@openheaders/core/backends';
 import { getCapability, type InstallTargetBrowser, type NmHostPresenceVerdict } from '@openheaders/core/capabilities';
-import type { DesktopCompanionState } from '@openheaders/core/execution-place';
+import { type DesktopCompanionState, deriveDesktopCompanionState } from '@openheaders/core/execution-place';
 import { WS_PORT } from '@openheaders/core/protocol';
-import type { BackendConnection, BackendSyncStatus, ExecutionPlaceRole, SyncPeerEntry } from '@openheaders/core/types';
+import type { ExecutionPlaceRole, SyncPeerEntry } from '@openheaders/core/types';
 import { BROWSER_DISPLAY_NAME, BROWSER_KINDS, type BrowserKind } from '@openheaders/core/utils';
 import type { MessageKey } from '@openheaders/i18n';
 import { Button, Typography } from 'antd';
@@ -52,30 +52,6 @@ import { useStatus } from '../hooks/useStatus';
 import { hostKindIcon } from '../workspace-org/org-scope-vocabulary';
 import { ADDON_GLYPH_COLOR, ADDON_GLYPH_SIZE, type AddonGlyph, AddonMark, AddonRow } from './addon-row';
 
-/**
- * Derivation of the Desktop-app row's state. The desktop app's record
- * (when one exists — `desktopAppRecord`, the place rule for this host)
- * is the whole answer — its sync slot is live wire
- * truth; only a record-less registry consults the presence probe
- * (`true` / `false` / `null` = unresolved or no capability).
- */
-export function deriveDesktopCompanionState(
-  backends: readonly BackendConnection[],
-  syncSlots: Readonly<Record<string, BackendSyncStatus | undefined>>,
-  presence: boolean | null,
-): DesktopCompanionState {
-  const desktopApp = desktopAppRecord(getCurrentHost(), backends);
-  if (desktopApp) {
-    if (!desktopApp.enabled) return 'off';
-    const slot = syncSlots[desktopApp.id];
-    if (!slot) return 'connecting';
-    return slot.state === 'green' ? 'connected' : 'not-connected';
-  }
-  if (presence === true) return 'installed-not-connected';
-  if (presence === false) return 'not-installed';
-  return 'unknown';
-}
-
 /** The desktop app on this device as one live read: the row's state
  *  plus whether a launch can succeed. */
 export interface DesktopCompanion {
@@ -95,7 +71,8 @@ export interface DesktopCompanion {
 export function useDesktopCompanion(): DesktopCompanion {
   const backends = useBackends();
   const { snapshot: syncSlots } = useBackendSyncStatus();
-  const hasDesktopAppRecord = desktopAppRecord(getCurrentHost(), backends) !== undefined;
+  const host = getCurrentHost();
+  const hasDesktopAppRecord = desktopAppRecord(host, backends) !== undefined;
   const [presence, setPresence] = React.useState<NmHostPresenceVerdict | null>(null);
 
   React.useEffect(() => {
@@ -114,7 +91,7 @@ export function useDesktopCompanion(): DesktopCompanion {
     };
   }, [hasDesktopAppRecord]);
 
-  const state = deriveDesktopCompanionState(backends, syncSlots, presence === null ? null : presence.present);
+  const state = deriveDesktopCompanionState(host, backends, syncSlots, presence === null ? null : presence.present);
   const launchable =
     getCapability('desktopLaunch') !== undefined && (hasDesktopAppRecord || presence?.anchored === true);
   return { state, launchable };

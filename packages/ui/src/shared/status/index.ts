@@ -8,7 +8,6 @@ export {
   DesktopConnectAction,
   DesktopDownloadAction,
   DesktopOpenAppAction,
-  deriveDesktopCompanionState,
   desktopCompanionRunsRequests,
   ExtensionInstallAction,
   ExtensionsRow,
