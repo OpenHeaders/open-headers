@@ -182,6 +182,7 @@ describe('createDelegatedMocksRpc — the gate', () => {
   it.each(WRITES)('%s is gated on workspace.write as the peer, audited', async (type, message) => {
     await call(type, message);
     expect(h.resolveSnapshot).toHaveBeenCalledWith('user-1');
+    expect(h.hasAct).toHaveBeenCalledWith({ userId: 'user-1' }, 'mock:run', { workspaceId: WORKSPACE });
     expect(h.audits).toEqual([
       { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: WORKSPACE, decision: { allow: true } },
     ]);
@@ -189,6 +190,7 @@ describe('createDelegatedMocksRpc — the gate', () => {
 
   it.each(READS)('%s is gated on workspace.read as the peer, audited', async (type, message) => {
     await call(type, message);
+    expect(h.hasAct).toHaveBeenCalledWith({ userId: 'user-1' }, 'workspace:read', { workspaceId: WORKSPACE });
     expect(h.audits).toEqual([
       { actorUserId: 'user-1', capability: 'workspace.read', workspaceId: WORKSPACE, decision: { allow: true } },
     ]);
@@ -196,6 +198,7 @@ describe('createDelegatedMocksRpc — the gate', () => {
 
   it('a call opened raw needs the tier that may start the mock', async () => {
     await call(DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { ...target, seq: 1, view: 'raw' });
+    expect(h.hasAct).toHaveBeenCalledWith({ userId: 'user-1' }, 'mock:calls', { workspaceId: WORKSPACE });
     expect(h.audits).toEqual([
       { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: WORKSPACE, decision: { allow: true } },
     ]);
