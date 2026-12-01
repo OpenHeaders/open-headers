@@ -28,6 +28,7 @@ import FormatAwareBodyEditor from '../rule-fields/FormatAwareBodyEditor';
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import MockWhenRows from './MockWhenRows';
 import { headerLeftOut, newWhenRow } from './mock-draft';
+import { statusTone } from './status-tone';
 
 interface MockAnswerCardProps {
   answer: MockAnswer;
@@ -43,12 +44,6 @@ const NO_HEADERS: FixedMockAnswer['headers'] = [];
 
 // What an answer's fields are told: a value of the call is read here.
 const ANSWER_FIELDS: AutoSuggestionContextValue = { mockAnswer: true };
-
-function statusTone(status: number): string {
-  if (status >= 500) return 'var(--oh-wf-failure)';
-  if (status >= 400) return 'var(--ant-color-warning-text)';
-  return 'var(--oh-wf-success)';
-}
 
 const MockAnswerCard: React.FC<MockAnswerCardProps> = ({ answer, open, neverGiven, onToggle, onChange, onRemove }) => {
   const { token } = theme.useToken();

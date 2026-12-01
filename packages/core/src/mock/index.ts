@@ -14,6 +14,7 @@ export {
 } from './call';
 export { addAnswer, moveAnswer, patchAnswer, patchRoute, removeAnswer } from './edit';
 export { duplicateKeyMockUids, mockForKey, mockReference, namesMockKey, suggestMockKey } from './key';
+export { MOCK_LOG_ROWS } from './log';
 export { FIRST_MOCK_PORT, nextMockPort } from './port';
 export { mockReferences, mockTemplateTexts } from './references';
 export { type MockValues, resolveForCall } from './resolve';

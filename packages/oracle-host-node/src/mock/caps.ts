@@ -12,8 +12,8 @@ export const MOCK_STORE_CAP_BYTES = 8 * 1024 * 1024;
 /** The connections one mock keeps open at once. */
 export const MOCK_MAX_CONNECTIONS = 256;
 
-/** The calls a mock's log keeps, the latest first to stay. */
-export const MOCK_LOG_ROWS = 500;
+/** The calls a mock's log keeps, the latest to stay — the number a surface says under its list. */
+export { MOCK_LOG_ROWS } from '@openheaders/core/mock';
 
 /** Body characters the logs hold across every mock — the workflow runs' budget. */
 export const MOCK_LOG_BODY_BUDGET = 32 * 1024 * 1024;

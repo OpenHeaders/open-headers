@@ -2139,3 +2139,180 @@ button.oh-wf-steps-grip {
     min-width: 0;
   }
 }
+
+// The Log tab: the calls, the newest first; a call opened sits beside
+// them, and the foot says what a log keeps. The rows are a workflow's
+// History rows (`.oh-wf-history-row`) on the log's own columns.
+.oh-mock-log {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--oh-wf-text);
+
+  &[data-opened='true'] {
+    grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+
+    > .oh-mock-log-list {
+      border-right: 1px solid var(--oh-wf-card-border);
+    }
+  }
+}
+
+.oh-mock-log-list {
+  min-width: 0;
+  overflow-y: auto;
+}
+
+// When, the method, the path, what answered, the status.
+.oh-mock-log-grid {
+  display: grid;
+  grid-template-columns: 84px 30px minmax(0, 1fr) minmax(0, 150px) 34px;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+
+.oh-mock-log-head,
+.oh-mock-log-row {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.oh-mock-log-head {
+  padding-top: 6px;
+}
+
+.oh-mock-log-status {
+  text-align: right;
+}
+
+// A call nothing of the mock answered.
+.oh-mock-log-row[data-missed='true'] > .oh-mock-log-answer {
+  color: var(--ant-color-warning-text);
+}
+
+.oh-mock-log-foot {
+  // The longhands: the stylesheet's compiler would divide a `1 / -1`.
+  grid-column-start: 1;
+  grid-column-end: -1;
+  padding: 6px 16px;
+  border-top: 1px solid var(--oh-wf-card-border);
+}
+
+// One call opened: its line, then its two halves.
+.oh-mock-call-pane {
+  min-width: 0;
+  padding: 8px 16px 16px;
+  overflow-y: auto;
+}
+
+.oh-mock-call-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  > .oh-mock-route-path {
+    flex: 0 1 auto;
+  }
+
+  > .oh-mock-call-answer {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+
+  > .ant-btn-link {
+    flex: none;
+    height: auto;
+    padding: 0;
+  }
+
+  // The close mark, at the line's end.
+  > .ant-btn-text {
+    flex: none;
+    margin-left: auto;
+  }
+}
+
+.oh-mock-call-halves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 20px;
+}
+
+.oh-mock-call-half {
+  min-width: 0;
+}
+
+.oh-mock-call-title {
+  margin: 10px 0 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+// A half's headers, and the call's query: a name, then its value whole.
+.oh-mock-call-pairs {
+  display: grid;
+  grid-template-columns: minmax(0, 140px) minmax(0, 1fr);
+  gap: 2px 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+// Between the two widths the list gives up its Answer column, and a
+// call nothing answered keeps its tone on the path.
+@container editor (max-width: 900px) and (min-width: 701px) {
+  .oh-mock-log[data-opened='true'] {
+    .oh-mock-log-grid {
+      grid-template-columns: 84px 30px minmax(0, 1fr) 34px;
+    }
+
+    .oh-mock-log-answer {
+      display: none;
+    }
+
+    .oh-mock-log-row[data-missed='true'] > .oh-mock-route-path {
+      color: var(--ant-color-warning-text);
+    }
+  }
+}
+
+// A pane too narrow for five columns: the same, whether a call is opened or not.
+@container editor (max-width: 480px) {
+  .oh-mock-log {
+    .oh-mock-log-grid {
+      grid-template-columns: 84px 30px minmax(0, 1fr) 34px;
+    }
+
+    .oh-mock-log-answer {
+      display: none;
+    }
+
+    .oh-mock-log-row[data-missed='true'] > .oh-mock-route-path {
+      color: var(--ant-color-warning-text);
+    }
+  }
+}
+
+// A narrow pane: the opened call under the list, its halves one under the other.
+@container editor (max-width: 700px) {
+  .oh-mock-log[data-opened='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: fit-content(150px) minmax(0, 1fr) auto;
+
+    > .oh-mock-log-list {
+      border-right: 0;
+      border-bottom: 1px solid var(--oh-wf-card-border);
+    }
+  }
+
+  .oh-mock-call-halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

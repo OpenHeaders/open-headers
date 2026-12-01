@@ -2,7 +2,8 @@
  * MockEditorTab — a mock's tab: the editor of what the mock answers.
  * The header names the mock and shows the reference a request names it
  * by — the saved key's, the one that names it now; the Routes tab holds
- * its routes and their answers, the Settings tab its key and its port.
+ * its routes and their answers, the Log tab the calls it took, the
+ * Settings tab its key and its port.
  *
  * The header starts and stops the mock where the request bar sends:
  * Start runs the SAVED mock at the place the button after Save names,
@@ -41,9 +42,10 @@ import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { useRequestExecutionPlaces } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
-import { toneDot } from '../request-editor/request-tab-items';
+import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import EditorHeader from '../shell/EditorHeader';
 import { mockDot } from '../sidebar/icons';
+import MockLogTab from './MockLogTab';
 import MockRoutesTab from './MockRoutesTab';
 import { MockAddress, MockRunButton } from './MockRunControls';
 import MockSettingsTab from './MockSettingsTab';
@@ -59,11 +61,14 @@ import {
   NO_CONFLICTS,
   rebaseDraft,
 } from './mock-draft';
+import { type OpenedMockCall, useMockCalls, useWatchMockCalls } from './use-mock-calls';
 import { useMockConflictResolution } from './use-mock-conflict-resolution';
 import { useMockRun } from './use-mock-run';
 import { useRunningMock, useRunningMocks, useWatchRunningMocks } from './use-running-mocks';
 
-type MockTabKey = 'routes' | 'settings';
+type MockTabKey = 'routes' | 'log' | 'settings';
+
+const TAB_KEYS: readonly MockTabKey[] = ['routes', 'log', 'settings'];
 
 /** The draft, and what it is to tell of: the two change together when another surface saves. */
 interface MockEditing {
@@ -129,6 +134,11 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   const listRefused = useRunningMocks(workspaceId).refused;
   const run = useMockRun(workspaceId, mockUid, executionPlace.target);
   const isRunning = running !== null;
+  // The calls the mock took, read while its tab is open: the Log tab's count and its rows.
+  const placeBackendId = executionPlace.target?.backendId ?? null;
+  useWatchMockCalls(workspaceId, mockUid, !placeBlocked, placeBackendId);
+  const calls = useMockCalls(workspaceId, mockUid);
+  const [openedCall, setOpenedCall] = useState<OpenedMockCall | null>(null);
 
   const { isDirty } = useReprime<Mock>({
     liveEntity: mock,
@@ -232,6 +242,10 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     setEditing((current) => (current === null ? current : { ...current, draft: { ...current.draft, ...patch } }));
   const setRoutes = (routes: MockRoute[]) => editDraft({ routes });
   const setSettings = (patch: Partial<MockSettings>) => editDraft(patch);
+  const selectRoute = (uid: string) => {
+    setPickedUid(uid);
+    onSelectRoute?.(uid);
+  };
   const settingsUnsaved = draft.key !== mock.key || draft.port !== mock.port;
   const quietLine =
     listRefused !== null
@@ -330,7 +344,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
           className="oh-mock-tabs"
           size="small"
           activeKey={tabKey}
-          onChange={(key) => setTabKey(key === 'settings' ? 'settings' : 'routes')}
+          onChange={(key) => setTabKey(TAB_KEYS.find((held) => held === key) ?? 'routes')}
           items={[
             {
               key: 'routes',
@@ -338,6 +352,15 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
                 <span data-testid="mock-tab-routes">
                   {t('workbench.editors.mock.routes.title')}
                   {toneDot(false, routesUnsaved, false)}
+                </span>
+              ),
+            },
+            {
+              key: 'log',
+              label: (
+                <span data-testid="mock-tab-log">
+                  {t('workbench.editors.mock.log.title')}
+                  {calls.calls.length > 0 && <TabCount n={calls.calls.length} />}
                 </span>
               ),
             },
@@ -352,17 +375,30 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             },
           ]}
         />
-        {tabKey === 'routes' ? (
+        {tabKey === 'routes' && (
           <MockRoutesTab
             routes={draft.routes}
             onChange={setRoutes}
             selectedUid={routeUid ?? pickedUid}
-            onSelect={(uid) => {
-              setPickedUid(uid);
-              onSelectRoute?.(uid);
+            onSelect={selectRoute}
+          />
+        )}
+        {tabKey === 'log' && (
+          <MockLogTab
+            workspaceId={workspaceId}
+            mock={mock}
+            backendId={placeBackendId}
+            running={isRunning}
+            reading={calls}
+            opened={openedCall}
+            onOpen={setOpenedCall}
+            onOpenRoute={(uid) => {
+              selectRoute(uid);
+              setTabKey('routes');
             }}
           />
-        ) : (
+        )}
+        {tabKey === 'settings' && (
           <MockSettingsTab mockUid={mock.uid} mocks={mocks} value={draft} saved={mock} onChange={setSettings} />
         )}
         <EntityConflictDialog

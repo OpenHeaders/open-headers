@@ -18,12 +18,15 @@
  * place runs one; Start and Stop naming the workspace and the mock, the
  * address that answers, a held port said in words with "Start on
  * another port this once", a save that hands the running mock what was
- * saved, and the lines for unsaved edits and a list that was not read.
+ * saved, and the lines for unsaved edits and a list that was not read —
+ * and the Log tab's place in the tab: its count from the calls read when
+ * the tab opens, and "Open the route" back onto the Routes tab.
  */
 
 import {
   getHostBridge,
   type HostBridge,
+  type MockCallRowWire,
   type MockStartAnswer,
   type RunningMockWire,
   setHostBridge,
@@ -32,6 +35,7 @@ import { registerCapability, unregisterCapability } from '@openheaders/core/capa
 import type { Mock, MockRoute } from '@openheaders/core/types';
 import type { MergeConflictModalProps } from '@openheaders/ui/shared/merge-editor';
 import type { KeyValueRow } from '@openheaders/ui/workbench/components/request-editor/KeyValueTable';
+import { __resetMockCallsStoreForTests } from '@openheaders/ui/workbench/data/mock-calls-store';
 import { __resetRunningMocksStoreForTests } from '@openheaders/ui/workbench/data/running-mocks-store';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
@@ -180,6 +184,16 @@ vi.mock('@openheaders/ui/workbench/components/request-editor/KeyValueTable', asy
       />
     </div>
   ),
+}));
+
+// An opened call's two bodies sit in the timelines' viewer, which mounts the code editor.
+vi.mock('@openheaders/ui/workbench/components/shared/TimelineMessageViewer', () => ({
+  default: ({ text }: { text: string }) => <pre data-testid="call-body">{text}</pre>,
+  useTimelineViewerModes: () => ({
+    modeOf: () => ({ format: null, view: 'pretty' }),
+    setMode: () => undefined,
+    actionsOf: () => ({ current: null }),
+  }),
 }));
 
 // The Monaco editor stays out of jsdom: the stub shows the three texts it was handed and answers
@@ -760,11 +774,28 @@ describe('the header where this app runs mocks', () => {
   };
   const STARTED: MockStartAnswer = { success: true, port: 8141, addresses: ['127.0.0.1', '::1'] };
 
+  const TAKEN: MockCallRowWire = {
+    seq: 1,
+    at: RUNNING.startedAt + 1000,
+    method: 'GET',
+    path: '/notes/7',
+    status: 200,
+    routeUid: 'route001',
+    answerUid: 'answer01',
+  };
+
   let listed: RunningMockWire[] = [];
   let listRefused = false;
   let startAnswer: MockStartAnswer = STARTED;
+  let logged: MockCallRowWire[] = [];
   const call = vi.fn(async (type: string, _payload?: unknown): Promise<unknown> => {
     switch (type) {
+      case 'getMockCalls':
+        return { startedAt: logged.length > 0 ? RUNNING.startedAt : null, calls: logged };
+      case 'getMockCallDetail':
+        return {
+          detail: { row: TAKEN, query: [], callHeaders: [], replyHeaders: [], bodies: { call: '', reply: '{}' } },
+        };
       case 'listRunningMocks':
         return listRefused ? { mocks: [], refused: { reason: 'place-unreachable' } } : { mocks: listed };
       case 'startMock':
@@ -799,10 +830,12 @@ describe('the header where this app runs mocks', () => {
     cleanup();
     unregisterCapability('mockRunner');
     __resetRunningMocksStoreForTests();
+    __resetMockCallsStoreForTests();
     if (bridgeBefore !== null) setHostBridge(bridgeBefore);
     listed = [];
     listRefused = false;
     startAnswer = STARTED;
+    logged = [];
     call.mockClear();
   });
 
@@ -893,5 +926,46 @@ describe('the header where this app runs mocks', () => {
     renderTab();
     fireEvent.click(screen.getByTestId('execution-place-chip'));
     expect((await screen.findByTestId('execution-place-popover')).textContent).toContain('Run mock on');
+  });
+
+  it('the Log tab counts the calls read when the tab opens, by its workspace and its mock', async () => {
+    listed = [RUNNING];
+    logged = [TAKEN, { ...TAKEN, seq: 2 }];
+    renderTab();
+    const label = screen.getByTestId('mock-tab-log');
+    await waitFor(() => expect(within(label).getByTestId('oh-section-count').textContent).toBe('2'));
+    expect(payloadsOf('getMockCalls')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
+
+    fireEvent.click(label);
+    expect(screen.getByTestId('mock-log-row-2')).toBeTruthy();
+    expect(screen.queryByTestId('mock-routes')).toBeNull();
+  });
+
+  it('with no call the Log tab carries no count, and says there are none yet', async () => {
+    listed = [RUNNING];
+    renderTab();
+    await screen.findByTestId('mock-stop');
+    const label = screen.getByTestId('mock-tab-log');
+    expect(within(label).queryByTestId('oh-section-count')).toBeNull();
+
+    fireEvent.click(label);
+    expect(screen.getByTestId('mock-log-empty').textContent).toContain('No calls yet.');
+  });
+
+  it('"Open the route" on an opened call shows that route on the Routes tab', async () => {
+    listed = [RUNNING];
+    logged = [TAKEN];
+    const { calls } = renderTab();
+    fireEvent.click(screen.getByTestId('mock-tab-log'));
+    fireEvent.click(await screen.findByTestId('mock-log-row-1'));
+    expect(payloadsOf('getMockCallDetail')).toEqual([
+      { workspaceId: 'ws-1', mockUid: 'mock0001', seq: 1, view: 'raw' },
+    ]);
+
+    fireEvent.click(await screen.findByTestId('mock-call-open-route'));
+    expect(calls.onSelectRoute).toHaveBeenCalledWith('route001');
+    expect(screen.getByTestId('mock-routes')).toBeTruthy();
+    expect(screen.queryByTestId('mock-log')).toBeNull();
+    expect(screen.getByTestId('mock-route-route001').getAttribute('data-selected')).toBe('true');
   });
 });
