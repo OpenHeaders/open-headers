@@ -666,14 +666,15 @@ test('daemon gone: Invoke disables with the connect copy while composing stays u
   await openGrpcRequest('e2egrpc1');
   await waitInvokeEnabled(false);
 
-  // The honest tooltip on the disabled Invoke.
+  // The hover card — the place-required hint, in the tooltip's stead —
+  // carries the copy over the button that opens the place picker.
+  await page.mouse.move(0, 0);
   await invokeButton().hover();
-  await page
-    .locator('.ant-tooltip')
-    .filter({ visible: true })
-    .getByText(/Connect the desktop app to invoke/)
-    .first()
-    .waitFor({ state: 'visible', timeout: 5_000 });
+  const hint = page.getByTestId('execution-place-hint').filter({ visible: true });
+  await expect(hint).toContainText('Connect the desktop app to invoke');
+  await expect(hint.getByTestId('execution-place-hint-choose')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(hint).toHaveCount(0);
 
   // Compose stays usable — the method selector still opens and lists
   // the linked spec's rpcs.
