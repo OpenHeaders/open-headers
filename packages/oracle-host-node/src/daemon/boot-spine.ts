@@ -1796,10 +1796,10 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
           metricsHttpHandler(req, res) ||
           oauthHttp.handler(req, res) ||
           pairingHttpHandler(req, res) ||
-          (nmBootstrapHttpHandler !== null && nmBootstrapHttpHandler(req, res)) ||
+          nmBootstrapHttpHandler?.(req, res) ||
           mcpInstall.handler(req, res) ||
-          (oidcHttpHandler !== null && oidcHttpHandler(req, res)) ||
-          (passwordHttpHandler !== null && passwordHttpHandler(req, res)) ||
+          oidcHttpHandler?.(req, res) ||
+          passwordHttpHandler?.(req, res) ||
           setupHttpHandler(req, res) ||
           oauthCallback.handler(req, res) ||
           publicWorkspaceHttpHandler(req, res) ||
