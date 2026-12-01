@@ -22,7 +22,7 @@
  * born committed, for click-to-open editors (vs hover triggers).
  */
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useDismiss } from './use-dismiss';
 
 export interface HoverPopoverBaseState {
@@ -173,6 +173,15 @@ export function createHoverPopoverHost<TState extends HoverPopoverBaseState>(
         unmountTimer.current = null;
       }
     }, []);
+
+    // A pending close never outlives the host.
+    useEffect(
+      () => () => {
+        cancelClose();
+        cancelUnmount();
+      },
+      [cancelClose, cancelUnmount],
+    );
 
     const closeNow = useCallback(() => {
       cancelClose();
