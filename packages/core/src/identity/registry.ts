@@ -1,6 +1,9 @@
 /**
- * In-memory mirror of the persisted identity rows (`OH.syntheticIdentity`
- * + `OH.workspaceRoleAssignments`). The resolver reads from here
+ * In-memory mirror of the host's persisted identity: the person's record
+ * (`OH.syntheticIdentity`), their grants (`OH.workspaceRoleAssignments`),
+ * the Orgs joined whose back end is still held (`OH.joinedOrgs` against
+ * `OH.backends`) and, where a host handed in its workspaces, what each
+ * back end said (`OH.backendActs`). The resolver reads from here
  * synchronously; the host's boot path keeps it warm by calling
  * `refreshIdentitySnapshotFromHostStorage` after each
  * `ensureSyntheticIdentity` / `ensureWorkspaceRoleAssignments` cycle.
