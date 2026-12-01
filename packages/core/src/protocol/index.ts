@@ -1,3 +1,5 @@
+export type { SyncActsChangeMessage, SyncActsMessage, SyncActsWholeMessage } from './acts';
+export { SYNC_ACTS_TYPE, SyncActsMessageSchema } from './acts';
 export type {
   AppKind,
   AwarenessBroadcastEvent,

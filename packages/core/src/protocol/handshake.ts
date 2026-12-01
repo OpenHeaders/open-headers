@@ -303,6 +303,16 @@ export interface SyncWelcomeAccept {
    * the protocol integer stays.
    */
   runsMocks?: boolean;
+  /**
+   * This backend tells the joiner what its person may do, in a message
+   * of its own right after this one and again whenever it changes (the
+   * acts wire type). Stated only by a host that does; a joiner keeps
+   * what it is told only where its WELCOME says so, and a WELCOME
+   * without it means "as before" — nothing told, nothing kept. Absent
+   * from a responder that predates the field. Additive — the protocol
+   * integer stays.
+   */
+  tellsActs?: boolean;
 }
 
 /** The person a WELCOME names — display fields only, never an id or a credential. */
@@ -340,6 +350,7 @@ const SyncWelcomeAcceptSchema = v.object({
   user: v.optional(SyncWelcomeUserSchema),
   maxFrameBytes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
   runsMocks: v.optional(v.boolean()),
+  tellsActs: v.optional(v.boolean()),
 }) satisfies v.GenericSchema<SyncWelcomeAccept>;
 
 const SyncWelcomeRejectSchema = v.object({

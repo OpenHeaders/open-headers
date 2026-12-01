@@ -16,6 +16,7 @@
  *      (U1.6 / U1.7 — next slices).
  */
 
+export { type ActsFact, actsFactOf, KNOWN_ACTS, serverActsHeld, workspaceActsHeld } from './acts/fact';
 export { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from './acts/functional-roles';
 export {
   type Act,

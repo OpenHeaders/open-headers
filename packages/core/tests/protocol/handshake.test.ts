@@ -127,6 +127,17 @@ describe('SyncWelcomeMessageSchema', () => {
     expect(() => v.parse(SyncWelcomeMessageSchema, { ...accept, user: { email: null } })).toThrow();
   });
 
+  it('round-trips an accept from a backend that tells acts, and reads none into one that does not say', () => {
+    const telling = { ...accept, tellsActs: true };
+    expect(v.parse(SyncWelcomeMessageSchema, telling)).toEqual(telling);
+    expect(v.parse(SyncWelcomeMessageSchema, accept)).not.toHaveProperty('tellsActs');
+    expect(() => v.parse(SyncWelcomeMessageSchema, { ...accept, tellsActs: 'yes' })).toThrow();
+  });
+
+  it('takes an accept carrying a key this build does not know, the key dropped', () => {
+    expect(v.parse(SyncWelcomeMessageSchema, { ...accept, saysSomethingLater: true })).toEqual(accept);
+  });
+
   it('round-trips a reject', () => {
     expect(v.parse(SyncWelcomeMessageSchema, reject)).toEqual(reject);
   });
