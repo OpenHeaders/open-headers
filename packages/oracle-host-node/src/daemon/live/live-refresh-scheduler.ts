@@ -15,6 +15,9 @@
  *   - the dispatch-time circuit semantics (`gateCircuitForFire` —
  *     attempt gate + open→half-open probe-start) are the same
  *     host-neutral live-cache machinery the extension provider runs;
+ *   - a fire whose workflow's place is not ready waits for it
+ *     (`gatePlaceForFire`, asked before the circuit), and the waiting
+ *     rows fire the moment a backend's wire comes up;
  *   - each fire runs the chain via `./chain-runner`, which reuses the
  *     C1 lifted resolve→execute core over the Node transport;
  *   - reconciliation is driven reactively off the host-neutral oracle
@@ -46,6 +49,7 @@ import { getActiveEnvironmentId, onEnvironmentStoreChange } from '@openheaders/o
 import { onRequestStoreChange } from '@openheaders/oracle/entity/request-store';
 import { startDefinitionalFreshness, stopDefinitionalFreshness } from '@openheaders/oracle/live/definitional-freshness';
 import { gateCircuitForFire } from '@openheaders/oracle/live/fire-circuit-gate';
+import { gatePlaceForFire, onBackendConnected } from '@openheaders/oracle/live/fire-place-gate';
 import {
   listCachesForWorkflow,
   onLiveCacheStoreChange,
@@ -71,7 +75,7 @@ import {
 } from '@openheaders/oracle/scheduling';
 import { getActiveWorkspaceId, onWorkspaceStoreChange } from '@openheaders/oracle/workspace/extension-workspace-store';
 import type { SpineStatusReporter } from '../status-seam';
-import { runRegisteredWorkflowRefresh } from './chain-runner';
+import { runRegisteredWorkflowRefresh, workflowRunPlaceFor } from './chain-runner';
 import { recomputeLiveStatus } from './live-status';
 
 const LOG = 'HostLiveRunner';
@@ -182,6 +186,20 @@ class CircuitBlockedError extends Error {
   }
 }
 
+/**
+ * Sentinel thrown when `gatePlaceForFire` holds a fire back: the
+ * workflow's place is not ready, so the run waits for it. Not a failure
+ * — nothing was sent and nothing counted; `recordFailure` returns the
+ * row as the gate left it and the core's post-fire re-arm checks again
+ * at the alarm floor. A class for the same reason as its sibling above.
+ */
+class PlaceWaitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PlaceWait';
+  }
+}
+
 const provider: RefreshProvider<LiveKeyPayload, LiveEntry, WorkflowRunCache | null> = {
   keyPrefix: LIVE_KEY_PREFIX,
   decodeKey: (key) => codec.decode(key),
@@ -207,6 +225,20 @@ const provider: RefreshProvider<LiveKeyPayload, LiveEntry, WorkflowRunCache | nu
   computeDependencies: (entries) => computeWorkflowDependencies(entries, (w, u, e) => codec.encode({ w, u, e })),
   async refresh(entry, payload) {
     const now = Date.now();
+    // The fire asks its run's place before its circuit: a place that is
+    // not ready is a wait, and a fire that waits moves no probe.
+    const place = await workflowRunPlaceFor(entry.workspaceId, entry.workflow);
+    const placeOk = await gatePlaceForFire({
+      place,
+      cache: entry.cache,
+      workflowUid: payload.u,
+      environmentId: payload.e,
+      workspaceId: payload.w,
+      nowMs: now,
+    });
+    if (!placeOk) {
+      throw new PlaceWaitError(`place-wait: workflow ${payload.u}`);
+    }
     const circuitOk = await gateCircuitForFire({
       circuit: entry.cache?.circuit ?? null,
       workflowUid: payload.u,
@@ -222,20 +254,22 @@ const provider: RefreshProvider<LiveKeyPayload, LiveEntry, WorkflowRunCache | nu
     // per-fire success log would be pure noise on an always-on host,
     // so `onSucceeded` below is silent. A fire a person stopped wrote
     // nothing and counts no failure: the core's post-fire re-arm reads
-    // the row as it was and tries again at the alarm floor.
+    // the row as it was and tries again at the alarm floor. The place
+    // the gate read rides into the run: a fire asks it once.
     await runRegisteredWorkflowRefresh({
       workspaceId: entry.workspaceId,
       workflow: entry.workflow,
       environmentId: entry.environmentId,
       trigger: 'schedule',
+      ...(place !== undefined ? { place } : {}),
     });
   },
   async recordFailure(_payload, _err, job) {
     // No defensive cache write: an ordinary refresh failure is recorded
     // by the runner itself (with the failed step id), and a
-    // circuit-blocked skip deliberately wrote nothing. Return the
-    // current row so `onFailed` has context; the core's post-fire
-    // re-arm targets the backoff window either way.
+    // circuit-blocked skip or a wait for the place deliberately counted
+    // nothing. Return the current row so `onFailed` has context; the
+    // core's post-fire re-arm targets the backoff window either way.
     return job?.cache ?? null;
   },
   onStoreChange(callback) {
@@ -268,6 +302,10 @@ const provider: RefreshProvider<LiveKeyPayload, LiveEntry, WorkflowRunCache | nu
   onFailed(payload, err) {
     if (err instanceof CircuitBlockedError) {
       logger.debug(LOG, `Circuit open for ${payload.u} — refresh declined`);
+      return;
+    }
+    if (err instanceof PlaceWaitError) {
+      logger.debug(LOG, `Place not ready for ${payload.u} — refresh waits`);
       return;
     }
     // An unexpected store/engine fault (an ordinary refresh failure is
@@ -307,6 +345,14 @@ function scheduleStatusRecompute(): void {
 // ── Lifecycle ─────────────────────────────────────────────────────
 
 let started = false;
+let stopPlaceWake: (() => void) | null = null;
+
+/** Fire, at once, every refresh whose row says it waits for its place. */
+async function fireWaitingRefreshes(): Promise<void> {
+  for (const entry of await collectEntries()) {
+    if (entry.cache?.placeWait !== undefined) void scheduler.handleFire(provider.encodeKey(entry));
+  }
+}
 
 export interface StartLiveRunnerOptions {
   /** Receives the aggregated `live` status entry on every recompute. */
@@ -323,6 +369,13 @@ export function startLiveRunner(options: StartLiveRunnerOptions): void {
   started = true;
   statusReporter = options.reportStatus;
   scheduler.start();
+  // A place a fire waits for comes back with its backend's wire: the
+  // waiting rows fire then, not at their next floor check.
+  stopPlaceWake = onBackendConnected(() => {
+    void fireWaitingRefreshes().catch((e) =>
+      logger.warn(LOG, `waking the waiting refreshes failed: ${(e as Error).message}`),
+    );
+  });
   // The host-neutral definitional-freshness detectors (LF1–LF4) own
   // their own store subscriptions; the only host-specific seam is
   // `refreshNow` — the core's gated `handleFire`, so an edit-triggered
@@ -367,6 +420,8 @@ export function stopLiveRunner(): void {
   if (!started) return;
   started = false;
   statusReporter = null;
+  stopPlaceWake?.();
+  stopPlaceWake = null;
   stopDefinitionalFreshness();
   scheduler.stop();
   timer.clearAll();

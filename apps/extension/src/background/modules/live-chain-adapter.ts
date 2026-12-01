@@ -41,7 +41,8 @@
  *     for that case as Phase F UI).
  *
  * A run has one place: asked once, after the check that the workflow
- * can run, and kept to the run's end. A place on another backend hands
+ * can run, and kept to the run's end — or handed in by a fire, which
+ * asks before its gates. A place on another backend hands
  * every step that backend's transport; a place that is not ready
  * refuses the run by its sentence, and nothing is sent from here
  * instead. Who answers is installed at boot (`setWorkflowRunPlaces`);
@@ -219,7 +220,10 @@ export function buildFetchAdapter(
  *      so Phase G's aggregation + Status pill have structured input.
  */
 export const liveChainAdapter: LiveRefreshAdapter = {
-  async refreshWorkflow({ workspaceId, workflow, environmentId, bypass = false, runId, trigger, stop }) {
+  async runPlaceFor(workspaceId, workflow) {
+    return runPlaces?.placeFor(workspaceId, workflow);
+  },
+  async refreshWorkflow({ workspaceId, workflow, environmentId, bypass = false, runId, trigger, stop, place: asked }) {
     // The run's step events — a fact per event on the broadcast, each
     // step's product held for the page that asks (the workflow runs
     // plan, The Run view). Scheduled and manual runs alike.
@@ -240,7 +244,7 @@ export const liveChainAdapter: LiveRefreshAdapter = {
     // per-tab MWPT workspace's chain therefore fires correctly even
     // when a different workspace is runtime-Active in DNR.
     const places = runPlaces;
-    const place = await places?.placeFor(workspaceId, workflow);
+    const place = asked ?? (await places?.placeFor(workspaceId, workflow));
     const placeFault = place === undefined ? null : workflowRunPlaceFault(place);
     if (placeFault !== null) {
       // The place is the whole workflow's: its refusal is named on the first step.

@@ -175,7 +175,13 @@ export type {
   WorkflowStep,
 } from './live';
 // ── Live cache row ─────────────────────────────────────────────────
-export type { LiveValueRecord, RefreshHealth, WorkflowRunCache, WorkflowStepOutcome } from './live-cache';
+export type {
+  LiveValueRecord,
+  RefreshHealth,
+  WorkflowPlaceWait,
+  WorkflowRunCache,
+  WorkflowStepOutcome,
+} from './live-cache';
 // ── Offline-fallback priority list (WS-C C14) ──────────────────────
 export type { LiveFallbackPriorityMember, LiveFallbackPrioritySnapshot } from './live-fallback-priority';
 // ── Mocks ──────────────────────────────────────────────────────────

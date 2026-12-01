@@ -14,6 +14,7 @@ import {
 import type { LiveVariable, LiveWorkflow } from '@openheaders/core/types';
 import { getActiveEnvironmentId, onActiveEnvironmentChange } from '@openheaders/oracle/entity/environment-store';
 import { startDefinitionalFreshness, stopDefinitionalFreshness } from '@openheaders/oracle/live/definitional-freshness';
+import { onBackendConnected } from '@openheaders/oracle/live/fire-place-gate';
 import {
   listCachesForWorkflow,
   resetCircuitForRun,
@@ -36,7 +37,7 @@ import { createAlarmsRefreshTimer, RefreshScheduler } from '../refresh-scheduler
 import { getActiveWorkspaceId, onActiveWorkspaceChange } from '../workspace/workspace-store';
 import { refreshAdapter } from './adapter';
 import { buildAlarmName, codec, type LiveAlarmPayload } from './codec';
-import { toCacheSummary } from './entries';
+import { collectEntries, toCacheSummary } from './entries';
 import { isNetworkOnline, LiveSchedulerNotReadyError } from './errors';
 import { provider } from './provider';
 import { recomputeLiveStatus } from './status';
@@ -339,6 +340,7 @@ export function startLiveScheduler(): void {
   // discipline + circuit handling.
   startDefinitionalFreshness({ refreshNow: refreshLiveWorkflowSynchronously });
   installSwitchWarmSubscriptions();
+  installPlaceWake();
   void recomputeLiveStatus().catch(() => {});
 }
 
@@ -346,6 +348,39 @@ export function stopLiveScheduler(): void {
   scheduler.stop();
   stopDefinitionalFreshness();
   removeSwitchWarmSubscriptions();
+  removePlaceWake();
+}
+
+// ── Place wake ────────────────────────────────────────────────────
+//
+// A fire whose workflow's place is not ready waits, checked again at
+// the alarm floor. The place comes back with its backend's wire, so the
+// rows that say they wait fire the moment one comes up — through the
+// same dispatch an alarm takes, every gate included.
+
+let placeWakeTeardown: (() => void) | null = null;
+
+function installPlaceWake(): void {
+  if (placeWakeTeardown) return; // idempotent
+  placeWakeTeardown = onBackendConnected(() => {
+    void fireWaitingRefreshes().catch((err) => {
+      logger.info('LiveScheduler', `Waking the waiting refreshes failed: ${(err as Error).message}`);
+    });
+  });
+}
+
+function removePlaceWake(): void {
+  placeWakeTeardown?.();
+  placeWakeTeardown = null;
+}
+
+async function fireWaitingRefreshes(): Promise<void> {
+  for (const entry of await collectEntries()) {
+    if (entry.cache?.placeWait === undefined) continue;
+    void refreshLiveWorkflowSynchronously(entry.workspaceId, entry.workflow.uid, entry.environmentId).catch((err) => {
+      logger.info('LiveScheduler', `Waking the refresh of ${entry.workflow.uid} failed: ${(err as Error).message}`);
+    });
+  }
 }
 
 // ── Switch-warm subscriptions ─────────────────────────────────────

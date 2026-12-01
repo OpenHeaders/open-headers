@@ -76,6 +76,14 @@ export function setWorkflowRunPlaces(places: WorkflowRunPlaces | null): void {
         };
 }
 
+/** Where a run of this workflow opens its connections, as this host reads it; `undefined` on a host with one place. */
+export async function workflowRunPlaceFor(
+  workspaceId: string,
+  workflow: LiveWorkflow,
+): Promise<WorkflowRunPlace | undefined> {
+  return workflowRouteHost.runPlaceFor?.(workspaceId, workflow);
+}
+
 /** Run a workflow once at its place and commit the outcome to the live cache. */
 export function runWorkflowRefresh(args: WorkflowRefreshArgs): Promise<WorkflowRefreshResult> {
   return runWorkflowRefreshOver(args, workflowRouteHost);

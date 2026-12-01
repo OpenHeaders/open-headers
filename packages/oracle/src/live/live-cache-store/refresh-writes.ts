@@ -210,6 +210,9 @@ export async function recordRefreshError(input: RefreshErrorInput, workspaceId?:
       // preserve the C9 exclusive-degraded mark until a genuinely fresh
       // remote value (or an own success) clears it.
       exclusiveDegradedSince: previous?.exclusiveDegradedSince,
+      // A failed run says nothing of the place a scheduled fire waits
+      // for: a refused press leaves the wait as it was.
+      placeWait: previous?.placeWait,
       // The classified failure category (WS-C C7). Absent input (the
       // defensive scheduler-fallback path) preserves the previous health
       // rather than guessing.

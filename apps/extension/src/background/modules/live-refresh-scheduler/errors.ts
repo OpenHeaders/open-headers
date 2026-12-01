@@ -150,6 +150,24 @@ export class FireStoppedError extends Error {
 }
 
 /**
+ * Sentinel thrown when the place gate holds a fire back: the workflow's
+ * place — the desktop app, the workspace's server — is not ready, so the
+ * run waits for it (the workflow runs plan, Decisions log, S76). Not a
+ * failure — nothing was sent and nothing counted: `recordFailure` writes
+ * nothing of its own (the gate kept the row's mark of the wait, the
+ * circuit as it was), and the core's post-fire re-arm checks again at
+ * the alarm floor. `onFailed`
+ * logs it at info. A class (not a string match) so the narrowing in those
+ * branches stays exhaustive.
+ */
+export class PlaceWaitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PlaceWait';
+  }
+}
+
+/**
  * Thrown when an attempt is refused because the platform reports
  * `navigator.onLine === false`. Not a circuit failure — the provider
  * is (probably) fine; the client has no way to reach it. Treating
@@ -258,6 +276,13 @@ export function describeRefreshFailure(err: Error, workflowUid: string): Refresh
       level: 'info',
       errorClass: 'FireStopped',
       message: `A person stopped the run of workflow ${workflowUid} — nothing was written`,
+    };
+  }
+  if (err instanceof PlaceWaitError) {
+    return {
+      level: 'info',
+      errorClass: 'PlaceWait',
+      message: `Place not ready for workflow ${workflowUid} — refresh waits, nothing was sent`,
     };
   }
   if (err instanceof LiveSchedulerNotReadyError) {

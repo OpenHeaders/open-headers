@@ -38,6 +38,8 @@ export const alarmsGetAllMock = vi.fn<() => Promise<chrome.alarms.Alarm[]>>();
 export const recordLogMock = vi.fn();
 export const recordRefreshErrorMock = vi.fn();
 export const markExclusiveDegradedForRunMock = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null);
+export const markPlaceWaitForRunMock = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null);
+export const clearPlaceWaitForRunMock = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null);
 export const deriveExecutionPolicyForWorkflowMock = vi.fn<
   () => { policy: 'idempotent' | 'exclusive'; reasons: unknown[] }
 >(() => ({ policy: 'idempotent', reasons: [] }));
@@ -103,6 +105,7 @@ export interface TestCacheRow {
   lastExtractorOk: boolean;
   definitionallyStale?: boolean;
   lastSyncedValueAt?: number;
+  placeWait?: { since: number; place: 'here' | 'desktop-app' | 'workspace-server'; reason: string };
   circuit?: {
     state: 'closed' | 'half-open' | 'open';
     consecutiveFailures: number;
@@ -222,6 +225,8 @@ vi.mock('@openheaders/oracle/live/live-cache-store', () => ({
   markWorkflowDefinitionallyStale: (...args: unknown[]) => markWorkflowDefinitionallyStaleMock(...args),
   markRunDefinitionallyStale: (...args: unknown[]) => markRunDefinitionallyStaleMock(...args),
   markExclusiveDegradedForRun: (...args: unknown[]) => markExclusiveDegradedForRunMock(...args),
+  markPlaceWaitForRun: (...args: unknown[]) => markPlaceWaitForRunMock(...args),
+  clearPlaceWaitForRun: (...args: unknown[]) => clearPlaceWaitForRunMock(...args),
 }));
 
 // Isolate the scheduler's C9 escape-hatch branch from the policy
@@ -382,6 +387,8 @@ beforeEach(async () => {
   markWorkflowDefinitionallyStaleMock.mockClear();
   markRunDefinitionallyStaleMock.mockClear();
   markExclusiveDegradedForRunMock.mockClear();
+  markPlaceWaitForRunMock.mockClear();
+  clearPlaceWaitForRunMock.mockClear();
   deriveExecutionPolicyForWorkflowMock.mockReset();
   deriveExecutionPolicyForWorkflowMock.mockReturnValue({ policy: 'idempotent', reasons: [] });
   isFallbackEligibleForWorkflowMock.mockReset();

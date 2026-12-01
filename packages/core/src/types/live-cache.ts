@@ -7,7 +7,9 @@
  * bridge RPC. The pure shape lives here as the single source of truth.
  */
 
+import type { ExecutionPlaceReason } from '../execution-place';
 import type { CircuitSnapshot } from '../live';
+import type { ExecutionPlaceRole } from './request';
 
 /**
  * How the *producing* host's last refresh of a live value fared, as a
@@ -38,6 +40,19 @@ export type RefreshHealth = 'ok' | 'source-failing' | 'auth-failing';
  * refresh), so the failure point lives on the row-level `lastErrorStepId`.
  */
 export type WorkflowStepOutcome = 'completed' | 'skipped';
+
+/**
+ * A schedule's fire that found its workflow's place not ready and waits
+ * for it: nothing was sent and nothing was counted.
+ */
+export interface WorkflowPlaceWait {
+  /** Wall-clock ms of the first fire that found the place not ready. */
+  since: number;
+  /** The place the run is set to open its connections at. */
+  place: ExecutionPlaceRole;
+  /** Why that place is not ready, in the place reader's own word. */
+  reason: ExecutionPlaceReason['kind'];
+}
 
 /**
  * One workflow's last-extraction snapshot for one environment.
@@ -164,6 +179,15 @@ export interface WorkflowRunCache {
    */
   exclusiveDegradedSince?: number;
   /**
+   * Set while this host's scheduled fires wait for the workflow's place.
+   * A fire that finds the place not ready keeps it — `since` from the
+   * first such fire — and the next fire that finds the place ready lifts
+   * it; a run that passes writes a row without it, a run that fails keeps
+   * it. Host-local runner bookkeeping — never enters
+   * {@link LiveValueRecord}, never syncs.
+   */
+  placeWait?: WorkflowPlaceWait;
+  /**
    * The producing host's last-refresh health for this row (WS-C C7).
    * Unlike the host-local bookkeeping above, this is part of the synced
    * value subset — it rides §4 in {@link LiveValueRecord} so a deferring
@@ -184,7 +208,7 @@ export interface WorkflowRunCache {
  * (`circuit`, `consecutiveFailures`, `lastError*`, `lastExtractorOk`,
  * `serverWaitUntil`, `stepResponseBytes`, `stepOutcomes`, `definitionallyStale`,
  * `definitionallyStaleSince`,
- * `lastSyncedValueAt`, `exclusiveDegradedSince`) is per-host *runner*
+ * `lastSyncedValueAt`, `exclusiveDegradedSince`, `placeWait`) is per-host *runner*
  * bookkeeping that each host derives for itself and never syncs.
  *
  * `workflowUid` + `environmentId` are carried explicitly (not only in

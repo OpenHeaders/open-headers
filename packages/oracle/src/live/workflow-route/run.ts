@@ -29,9 +29,10 @@
  * run is refused before the first step (`../run-check`).
  *
  * A run has one place: asked of the host once, after that check, and
- * kept to the run's end. A place on another backend hands every step
- * that backend's transports; a place that is not ready refuses the run
- * by its sentence, and nothing is sent from here instead.
+ * kept to the run's end — or handed in by a caller that asked already, a
+ * schedule's fire. A place on another backend hands every step that
+ * backend's transports; a place that is not ready refuses the run by its
+ * sentence, and nothing is sent from here instead.
  *
  * Atomic refresh discipline: either every step succeeds and ALL captures
  * commit as one write, or some step fails and the prior cache row is
@@ -39,7 +40,7 @@
  * partial capture set.
  */
 
-import { workflowRunPlaceFault } from '@openheaders/core/execution-place';
+import { type WorkflowRunPlace, workflowRunPlaceFault } from '@openheaders/core/execution-place';
 import {
   type ChainRunFailure,
   type ChainRunOutcome,
@@ -89,6 +90,8 @@ export interface WorkflowRefreshArgs {
   trigger?: RunTrigger;
   /** The caller's own cancel — it aborts when an agent's caller goes away. Read by a registered run alone. */
   cancel?: AbortSignal;
+  /** The run's place where its caller already asked it — a schedule's fire asks before its gates. Absent, the route asks its host. */
+  place?: WorkflowRunPlace;
 }
 
 export type WorkflowRefreshResult =
@@ -185,7 +188,7 @@ async function prepareRun(
     for (const event of runRefusalEvents(workflow, Date.now(), checked.refusals)) onEvent(event);
     return { refused: await refuseRun(workspaceId, workflow, environmentId, bypass, checked.refusals[0]) };
   }
-  const place = await host.runPlaceFor?.(workspaceId, workflow);
+  const place = args.place ?? (await host.runPlaceFor?.(workspaceId, workflow));
   const placeFault = place === undefined ? null : workflowRunPlaceFault(place);
   if (placeFault !== null) {
     // The place is the whole workflow's: its refusal is named on the first step.

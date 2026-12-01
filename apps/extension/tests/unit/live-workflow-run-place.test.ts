@@ -443,6 +443,24 @@ describe('a run and its place', () => {
     expect(far.calls).toEqual(through(APP));
   });
 
+  it('asks no place again where a fire hands its own read in, and answers a fire the place it would run at', async () => {
+    const { placeFor, requestTransportAt } = installCounted();
+
+    expect(await liveChainAdapter.runPlaceFor?.(WORKSPACE, WORKFLOW)).toBe(AT_APP);
+    placeFor.mockClear();
+    await liveChainAdapter.refreshWorkflow({
+      workspaceId: WORKSPACE,
+      workflow: WORKFLOW,
+      environmentId: null,
+      trigger: 'schedule',
+      place: AT_APP,
+    });
+
+    expect(placeFor).not.toHaveBeenCalled();
+    expect(requestTransportAt).toHaveBeenCalledExactlyOnceWith(APP, WORKSPACE);
+    expect(far.calls).toEqual(through(APP));
+  });
+
   it('asks no place for a workflow that holds a session step: it is refused here as before', async () => {
     const { placeFor } = installCounted();
     const listen: WorkflowStep = {

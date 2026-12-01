@@ -190,6 +190,15 @@ describe('a place that is ready', () => {
     expect(asked.place).toHaveBeenCalledTimes(1);
     expect(asked.request.mock.calls).toEqual([[WORKSPACE, { backendId: SERVER }]]);
   });
+
+  it('is not asked again where the caller hands its own read in — a schedule’s fire asks before its gates', async () => {
+    const { seam, asked } = host(HERE);
+
+    await runRegisteredWorkflowRefresh({ ...args, trigger: 'schedule', place: ON_SERVER }, seam);
+
+    expect(asked.place).not.toHaveBeenCalled();
+    expect(asked.request.mock.calls).toEqual([[WORKSPACE, { backendId: SERVER }]]);
+  });
 });
 
 describe('a place that is not ready', () => {
