@@ -12,6 +12,10 @@
  * honour it answers, so a picked place is named as unavailable, never
  * replaced. With no place for them all, the first step that cannot run
  * by itself answers with its own state and rung.
+ *
+ * What a place away from here is handed — the secret-manager values the
+ * steps' requests name, the cookie jar a delegated call leaves behind —
+ * is the whole workflow's, so whichever step answers carries it.
  */
 
 import { isCallStep, isListenStep } from '../live/step-actions';
@@ -39,7 +43,14 @@ export interface WorkflowStepNeed {
 export interface WorkflowPlaceInput
   extends Pick<
     ExecutionPlaceInput,
-    'markers' | 'desktopApp' | 'desktopAppLaunchable' | 'workspaceServer' | 'serverAllowed' | 'preference'
+    | 'markers'
+    | 'desktopApp'
+    | 'desktopAppLaunchable'
+    | 'workspaceServer'
+    | 'serverAllowed'
+    | 'preference'
+    | 'delegationKnobs'
+    | 'secretManagerReferences'
   > {
   /** One a step that opens a connection, in the workflow's order (`workflowStepNeeds`). */
   needs: readonly WorkflowStepNeed[];

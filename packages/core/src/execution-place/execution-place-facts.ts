@@ -77,6 +77,10 @@ export interface WorkflowPlaceRequest {
   needs: readonly WorkflowStepNeed[];
   /** The workflow's pick on this device (or the settings row's role); absent = Auto. */
   preference?: ExecutionPlacePreference;
+  /** Memoized by the caller — the knobs of its steps' requests a delegated socket cannot honour. */
+  delegationKnobs?: readonly PageSessionKnob[];
+  /** The secret-manager rows its steps' requests reference, counted once each. */
+  secretManagerReferences?: number;
 }
 
 export function resolveExecutionPlaceFromFacts(
@@ -103,11 +107,13 @@ export function resolveWorkflowPlaceFromFacts(
   facts: ExecutionPlaceFacts,
   request: WorkflowPlaceRequest,
 ): ResolvedExecutionPlace {
-  const { preference } = request;
+  const { preference, delegationKnobs, secretManagerReferences } = request;
   const input: WorkflowPlaceInput = {
     needs: request.needs,
     ...deviceInputOf(facts),
     ...(preference !== undefined ? { preference } : {}),
+    ...(delegationKnobs !== undefined ? { delegationKnobs } : {}),
+    ...(secretManagerReferences !== undefined ? { secretManagerReferences } : {}),
   };
   return withTarget(facts, resolveWorkflowExecutionPlace(input), resolveWorkflowExecutionPlaceRoster(input));
 }

@@ -405,6 +405,45 @@ describe('steps that each run somewhere and nowhere together', () => {
   });
 });
 
+describe('what a place away from here is handed', () => {
+  const handed = { secretManagerReferences: 2, delegationKnobs: ['cookieJar'] as const };
+
+  it('a picked server is named the secret-manager values and the cookie jar left behind', () => {
+    const on = device(EXTENSION, 'connected', { ...SERVER_UP, ...handed, preference: 'workspace-server' });
+    expect(resolve([CALL, CALL], on).reason).toEqual({
+      kind: 'delegated',
+      role: 'workspace-server',
+      knobs: ['cookieJar'],
+      secretManagers: 2,
+    });
+  });
+
+  it('whichever step answers carries them: a Listen first, at Automatic', () => {
+    const on = device(EXTENSION, 'connected', { ...SERVER_UP, ...handed });
+    expect(resolve([LISTEN_TCP, CALL], on).reason).toEqual({
+      kind: 'delegated',
+      role: 'desktop-app',
+      knobs: ['cookieJar'],
+      secretManagers: 2,
+    });
+  });
+
+  it('a workflow that runs here hands nothing to name', () => {
+    const on = device(EXTENSION, 'connected', { ...SERVER_UP, ...handed });
+    expect(resolve([CALL, LISTEN_WS], on).reason).toEqual({ kind: 'runs-here-browser' });
+  });
+
+  it('a served tab names them toward its one server', () => {
+    const on = device(WEB, 'unknown', { ...SERVER_UP, ...handed });
+    expect(resolve(REBOOT_AND_CONFIRM, on).reason).toEqual({
+      kind: 'delegated',
+      role: 'workspace-server',
+      knobs: ['cookieJar'],
+      secretManagers: 2,
+    });
+  });
+});
+
 describe('workflowStepNeeds', () => {
   const steps: WorkflowStep[] = [
     { uid: 'stplistn', id: 'probe', action: 'listen', sessionRequestUid: 'mqttprob', timeoutMs: 5_000, captures: [] },
@@ -477,6 +516,21 @@ describe('resolveWorkflowPlaceFromFacts', () => {
       ['desktop-app', null],
       ['workspace-server', 'server-off'],
     ]);
+  });
+
+  it('hands the reader what the workflow sends: the count and the knobs', () => {
+    const resolved = resolveWorkflowPlaceFromFacts(facts, {
+      needs: [CALL],
+      preference: 'workspace-server',
+      secretManagerReferences: 1,
+      delegationKnobs: ['cookieJar'],
+    });
+    expect(resolved.reason).toEqual({
+      kind: 'delegated',
+      role: 'workspace-server',
+      knobs: ['cookieJar'],
+      secretManagers: 1,
+    });
   });
 
   it("names nothing on a served tab: its one wire is its seam's", () => {
