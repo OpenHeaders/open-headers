@@ -20,6 +20,7 @@ import { getOrCreateWorkspaceService, releaseWorkspaceService } from '../service
 import { applyWorkspaceSnapshot } from '../snapshot-applier';
 import { recordWorkspaceSnapshotWatermark } from '../snapshot-watermark';
 import { readWorkspaceStateVector } from '../state-vector-reader';
+import { heedWelcomeTellsActs } from './acts-receiver';
 import { type BackendWireHandle, setBackendMaxFrameBytes } from './backend-connection-manager';
 import { applyPeerStateVectorToPendingOut, flushPendingOutToBackend } from './mutation-forwarder';
 import { foldScopeGitHead, type ScopeGitHeadChange } from './scope-git-head-tracker';
@@ -218,6 +219,7 @@ export function createSyncHandshakeForWire(
         logger.warn(SCOPE, 'backendMockPlaces write failed', err),
       );
     },
+    onTellsActs: (tells) => heedWelcomeTellsActs(wire.backendId, tells),
     // First-join only — a reconnect must NOT re-adopt, otherwise the
     // re-sent WELCOME would overwrite a local active-workspace switch
     // the user made since.

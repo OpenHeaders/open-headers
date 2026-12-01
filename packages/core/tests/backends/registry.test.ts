@@ -186,6 +186,16 @@ describe('backends registry — mirror + cap-1 writer', () => {
     expect(await hostStorage.get(OH.joinedOrgs)).toEqual([{ org: orgA, backendId: STORED.id }]);
   });
 
+  it("removeBackend drops what the removed record's server said the person may do, and no other's", async () => {
+    const second: BackendConnection = { ...STORED, id: '01900000-0000-7000-8000-0000000000bb', label: 'LAN' };
+    await hostStorage.set(OH.backends, [STORED, second]);
+    const kept = { known: ['workspace:read'], server: [], lists: [['workspace:read']], workspaces: { 'ws-docs': 0 } };
+    await hostStorage.set(OH.backendActs, { [STORED.id]: kept, [second.id]: kept });
+    await refreshBackendsFromHostStorage();
+    expect(await removeBackend(second.id)).toBe(true);
+    expect(await hostStorage.get(OH.backendActs)).toEqual({ [STORED.id]: kept });
+  });
+
   it('classifies loopback URLs', () => {
     expect(isLoopbackBackendUrl('ws://127.0.0.1:8137')).toBe(true);
     expect(isLoopbackBackendUrl('ws://localhost:8137')).toBe(true);

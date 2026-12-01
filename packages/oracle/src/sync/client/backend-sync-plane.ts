@@ -1,4 +1,5 @@
 import { setBackendReach, setBackendRunsMocks } from '@openheaders/core/backends';
+import { handleIncomingActsFrame } from './acts-receiver';
 import {
   type InboundFrameHandler,
   registerInboundFrameHandler,
@@ -87,6 +88,7 @@ export function installBackendSyncPlane(deps: BackendSyncPlaneDeps): SyncWiring 
   });
   registerInboundFrameHandler(handleIncomingMutationFrame);
   registerInboundFrameHandler(handleIncomingWorkspaceRetractFrame);
+  registerInboundFrameHandler(handleIncomingActsFrame);
   for (const handler of deps.extraInboundHandlers ?? []) {
     registerInboundFrameHandler(handler);
   }

@@ -20,6 +20,7 @@
  * modules and declared in the respective module — not registered here.
  */
 
+import type { KeptActs } from '../identity/acts/kept';
 import type { BackendReach } from '../protocol';
 import type { ScriptExecutionMode, ScriptSlotRecord } from '../scripts';
 import type { TelemetryInstallContext } from '../telemetry/client';
@@ -573,6 +574,17 @@ export const OH = {
    * record removal. Rendered by the connections list under the row.
    */
   backendIdentityChanges: storageKey<BackendIdentityChange[]>('oh.backendIdentityChanges'),
+  /**
+   * What each backend's server last told this host the person may do
+   * ({@link KeptActs}), by the id of the wire that delivered it — an
+   * `OH.backends` record id, or the web tab's one fixed id. Durable: the
+   * server's last word stands across a disconnect and a restart, a whole
+   * message replaces an entry, a WELCOME that does not say the server
+   * tells acts clears it, and removing the record drops it. Names no
+   * person and no role. The writers live in `@openheaders/core/backends`
+   * (`acts.ts`).
+   */
+  backendActs: storageKey<Record<string, KeptActs>>('oh.backendActs'),
   /**
    * Per-workspace script execution mode — `workspaceId → 'safe' |
    * 'developer'`. Deliberately a HOST-LOCAL global slot (not a

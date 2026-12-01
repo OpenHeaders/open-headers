@@ -4,6 +4,7 @@
  * in memory for synchronous reads by connection modules and UI alike.
  */
 
+export { applyBackendActsMessage, clearBackendActs } from './acts';
 export type { BackendPlace } from './backend-place';
 export { backendAddressText, backendPlace, desktopAppRecord, urlHost } from './backend-place';
 export {
