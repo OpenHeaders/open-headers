@@ -53,4 +53,5 @@ export {
   type WorkflowStepNeed,
   workflowStepNeeds,
 } from './resolve-workflow-place';
+export { workflowRunPlaceFault } from './workflow-run-place-fault';
 export { deriveWorkspaceServer, type WorkspaceServer } from './workspace-server';

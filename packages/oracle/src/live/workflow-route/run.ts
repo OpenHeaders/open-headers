@@ -28,12 +28,18 @@
  * transport (the workflow runs plan, The model); what the host cannot
  * run is refused before the first step (`../run-check`).
  *
+ * A run has one place: asked of the host once, after that check, and
+ * kept to the run's end. A place on another backend hands every step
+ * that backend's transports; a place that is not ready refuses the run
+ * by its sentence, and nothing is sent from here instead.
+ *
  * Atomic refresh discipline: either every step succeeds and ALL captures
  * commit as one write, or some step fails and the prior cache row is
  * preserved with the failure context stamped. `runChain` never returns a
  * partial capture set.
  */
 
+import { workflowRunPlaceFault } from '@openheaders/core/execution-place';
 import {
   type ChainRunFailure,
   type ChainRunOutcome,
@@ -103,7 +109,7 @@ export interface WorkflowRefreshStopped {
 }
 
 /**
- * Run a workflow once over the host's transports and commit the outcome
+ * Run a workflow once over its place's transports and commit the outcome
  * to the live cache. Returns the outcome for the caller to log and re-arm
  * on; never throws for an ordinary refresh failure (the cache write
  * already records it). A thrown error here is an unexpected store or
@@ -179,6 +185,15 @@ async function prepareRun(
     for (const event of runRefusalEvents(workflow, Date.now(), checked.refusals)) onEvent(event);
     return { refused: await refuseRun(workspaceId, workflow, environmentId, bypass, checked.refusals[0]) };
   }
+  const place = await host.runPlaceFor?.(workspaceId, workflow);
+  const placeFault = place === undefined ? null : workflowRunPlaceFault(place);
+  if (placeFault !== null) {
+    // The place is the whole workflow's: its refusal is named on the first step.
+    const refusal: RunRefusal = { stepId: workflow.steps[0].id, reason: placeFault };
+    for (const event of runRefusalEvents(workflow, Date.now(), [refusal])) onEvent(event);
+    return { refused: await refuseRun(workspaceId, workflow, environmentId, bypass, refusal) };
+  }
+  const target = place?.target ?? undefined;
   // Host script capability, consulted per refresh: only steps with
   // `runScripts: true` reach the runner (the adapter gates per step),
   // and it runs under the strict chain contract — read-only `oh.*`
@@ -186,7 +201,7 @@ async function prepareRun(
   // without the capability (the headless daemon) resolves null and
   // opted-in steps run scriptless.
   const scripts = await resolveScriptRunner({ workspaceId, hostContext: 'chain' });
-  const transport = host.requestTransportFor(workspaceId);
+  const transport = host.requestTransportFor(workspaceId, target);
   const adapter = buildChainFetchAdapter({
     workspaceId,
     environmentId,
@@ -207,7 +222,7 @@ async function prepareRun(
       sessions: createMqttRunSessionHost({
         workspaceId,
         environmentId,
-        transport: host.mqttTransportFor(workspaceId),
+        transport: host.mqttTransportFor(workspaceId, target),
         findRequest: findMqttRequest,
         // A run's session rides the run's tier, never the editor's.
         resolveScriptHost: () => resolveSessionScriptHost({ workspaceId, hostContext: 'chain' }),

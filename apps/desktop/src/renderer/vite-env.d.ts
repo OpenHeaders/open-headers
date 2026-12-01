@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+import type { ExecutionPlaceMarkers } from '@openheaders/core/execution-place';
+
 /**
  * Build metadata injected by electron-vite at build time. See
  * `electron.vite.config.ts` — the renderer target's `define` block.
@@ -65,6 +67,7 @@ declare global {
         packageSwitch: boolean;
         packageDataTakenIn: boolean;
         packageDataLeftAt: string | null;
+        placeMarkers: ExecutionPlaceMarkers;
       };
       invoke(message: Record<string, unknown>): Promise<unknown>;
       onBroadcast(handler: (envelope: { type: string; payload: unknown }) => void): () => void;
@@ -133,5 +136,3 @@ declare global {
     };
   }
 }
-
-export {};
