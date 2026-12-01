@@ -32,6 +32,7 @@ import {
   getIdentitySnapshot,
   hasCapability,
   type IdentitySnapshot,
+  isOperator,
   resolveDaemonPeerIdentitySnapshot,
 } from '@openheaders/core/identity';
 import type {
@@ -506,7 +507,7 @@ async function dispatchSyncRpcAsPeer(message: Record<string, unknown>, peer: Syn
   // holds `workspace.read` on, matching the catch-up responder and the
   // live fan-out. The operator (LocalAdmin) reads every row through the
   // same resolver branch, so the solo tier is untouched.
-  if (type === 'oh.sync.snapshotExtensionWorkspaces' && snapshot && !snapshot.localAdmin) {
+  if (type === 'oh.sync.snapshotExtensionWorkspaces' && snapshot && !isOperator(snapshot)) {
     const { entries } = response as { entries: SyncExtensionWorkspacePostState[] };
     return { entries: entries.map((entry) => filterWorkspaceListRows(entry, snapshot)) };
   }

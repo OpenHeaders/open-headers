@@ -37,6 +37,7 @@ import {
   getIdentitySnapshot,
   hasCapability,
   type IdentitySnapshot,
+  isOperator,
   listDeliveredWorkspaceIds,
   markWorkspaceListDelivered,
   type ResolveDaemonPeerUserResult,
@@ -400,7 +401,7 @@ export async function handleStateVector(
     // revoke, a first join since the ledger exists) streams its full
     // row history on top (the workspace-list scope plan, Part 4), and
     // the ledger marks what the user then holds once SYNCED went out.
-    if (isGlobalScope && snapshot && !snapshot.localAdmin) {
+    if (isGlobalScope && snapshot && !isOperator(snapshot)) {
       const readDelivered = options.readDeliveredWorkspaceIds ?? listDeliveredWorkspaceIds;
       const delivered = await readDelivered(snapshot.principal.id);
       const reveal = new Set(readableWorkspaceIds(snapshot).filter((workspaceId) => !delivered.has(workspaceId)));
@@ -425,7 +426,7 @@ export async function handleStateVector(
     try {
       const fresh = await resolveSnapshot(peerConn.claims.userId);
       const held =
-        fresh && !fresh.localAdmin && fresh.principal.id === markDeliveredFor ? readableWorkspaceIds(fresh) : [];
+        fresh && !isOperator(fresh) && fresh.principal.id === markDeliveredFor ? readableWorkspaceIds(fresh) : [];
       if (held.length > 0) {
         const markDelivered = options.markDeliveredWorkspaceIds ?? markWorkspaceListDelivered;
         await markDelivered(markDeliveredFor, held);
