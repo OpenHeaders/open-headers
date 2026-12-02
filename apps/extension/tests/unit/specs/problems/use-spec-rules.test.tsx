@@ -6,8 +6,9 @@
  * text that reads, under the tab's own name; the standing is pending
  * until the first answer, the last answer stays while the next check is
  * out, and an answer counts only for the latest text asked; a text that
- * stops reading lets the answers go; a person's ask goes through the
- * host's second door and says so until it is answered.
+ * stops reading is said nothing of, and the last answer shows again
+ * once it reads; a person's ask goes through the host's second door and
+ * says so until it is answered.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -151,19 +152,29 @@ describe('useSpecRules — a host that runs the rules', () => {
     expect(result.current.standing).toMatchObject({ kind: 'ran', problems: [] });
   });
 
-  it('lets the answers go when the text stops reading, and asks afresh when it reads again', async () => {
+  it('says nothing of a text that does not read, and shows the last answer again while the next check is out', async () => {
     const asks = installFakeHost();
     const { result, rerender } = mount({ text: TEXT, reads: true });
-    rerender({ text: 'paths: one: two', reads: false });
-    expect(result.current.standing).toEqual({ kind: 'none' });
-    // The answer of the text before is nobody's now.
     await asks[0].answer(findings(FINDING));
+    const last = result.current.standing;
+
+    rerender({ text: 'paths: one: two', reads: false });
     expect(result.current.standing).toEqual({ kind: 'none' });
     expect(asks).toHaveLength(1);
 
+    rerender({ text: LATER, reads: true });
+    expect(asks).toHaveLength(2);
+    expect(result.current.standing).toBe(last);
+    await asks[1].answer(findings());
+    expect(result.current.standing).toMatchObject({ kind: 'ran', problems: [] });
+  });
+
+  it('is pending when a text reads for the first time after one that did not', () => {
+    const asks = installFakeHost();
+    const { result, rerender } = mount({ text: 'paths: one: two', reads: false });
     rerender({ text: TEXT, reads: true });
     expect(result.current.standing).toEqual({ kind: 'pending' });
-    expect(asks).toHaveLength(2);
+    expect(asks).toHaveLength(1);
   });
 
   it('says the rules were given up or could not run', async () => {

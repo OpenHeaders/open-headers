@@ -7,7 +7,9 @@
  * blink at every pause in typing; an answer counts only for the latest
  * text asked. Until the first answer the standing is `pending`. A text
  * that does not read has no rule findings — its reader's fault is the
- * one problem said — and the answers of the text before it are let go.
+ * one problem said — and is not asked about; once the text reads again
+ * the last answer shows until the new one lands, so an open list is not
+ * emptied by a half-typed line.
  * A host that runs no rules leaves the standing at `none`, or at
  * `elsewhere` where it declared that the rules run on another browser.
  *
@@ -56,12 +58,7 @@ export function useSpecRules(text: string | null, format: SpecFormat, reads: boo
   }, []);
 
   useEffect(() => {
-    if (host === null || ruled === null || text === null) return;
-    if (!reads) {
-      lastAsk.current += 1;
-      setAnswered(NO_RULES_STANDING);
-      return;
-    }
+    if (host === null || ruled === null || text === null || !reads) return;
     take(text, ruled, host.check(asker, text, ruled));
   }, [host, ruled, asker, text, reads, take]);
 
