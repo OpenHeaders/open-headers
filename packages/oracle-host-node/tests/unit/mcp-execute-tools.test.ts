@@ -619,7 +619,7 @@ describe('workflows_run', () => {
     expect(result.message).toBe('boom');
   });
 
-  it('answers a run a person stopped from the app at its head: stopped, the step, a sentence — no failure', async () => {
+  it('answers a stopped run at its head: stopped, the step, a sentence true whoever stopped it — no failure', async () => {
     const { workflowUid } = await saveWorkflow();
     const stopped = createExecuteToolDefinitions({
       transport: createNodeRequestTransport(),
@@ -634,7 +634,7 @@ describe('workflows_run', () => {
       ok: false,
       stopped: true,
       stoppedStepId: 's1',
-      message: 'A person stopped the run in the app at step s1. Nothing was written.',
+      message: 'The run was stopped at step s1. Nothing was written.',
     });
   });
 

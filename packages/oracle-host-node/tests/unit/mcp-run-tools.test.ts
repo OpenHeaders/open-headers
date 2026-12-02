@@ -520,7 +520,7 @@ describe('runs_execute workflow', () => {
     expect(report.totals.failed).toBe(1);
   });
 
-  it('tells a run a person stopped from the app at the report’s head, its rows as after a failure', async () => {
+  it('tells a stopped run at the report’s head, its rows as after a failure', async () => {
     await saveWorkflow();
     workflowOutcome = { ok: false, stopped: true, stoppedStepId: null };
 
@@ -530,7 +530,7 @@ describe('runs_execute workflow', () => {
       ok: false,
       stopped: true,
       stoppedStepId: null,
-      message: 'A person stopped the run in the app between two steps. Nothing was written.',
+      message: 'The run was stopped between two steps. Nothing was written.',
       totals: { items: 2, passed: 0, failed: 0, skipped: 2 },
     });
     expect(report.items.map((item) => [item.name, item.status])).toEqual([

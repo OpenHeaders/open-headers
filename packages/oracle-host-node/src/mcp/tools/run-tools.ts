@@ -235,7 +235,8 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
         'carries none. A workflow a ' +
         'server asked to wait (a 429 or 503 with Retry-After on its last run) is not run until that time, ' +
         'at most an hour: the report answers ok: false, refused: true, the time left in message, and ' +
-        'every step skipped. A workflow run a person stops from the app answers ok: false, stopped: true, ' +
+        'every step skipped. A workflow run stopped while it goes, by a person in the app or by ' +
+        'workflows_stop, answers ok: false, stopped: true, ' +
         'stoppedStepId and a message, every step skipped: nothing was written. A workflow run whose caller ' +
         'goes away while it goes — its connection closes — is stopped the same way. A collection/folder call ' +
         'carrying a _meta.progressToken streams live per-item ' +
@@ -302,7 +303,7 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
             trigger: 'agent',
             ...(ctx.signal !== undefined ? { cancel: ctx.signal } : {}),
           });
-          // A run a person stopped from the app: told at the head, its rows as after a failure — nothing was committed.
+          // A stopped run: told at the head, its rows as after a failure — nothing was committed.
           if ('stopped' in outcome) {
             const items = workflow.steps.map((step): McpRunItem => ({ ...stepRow(step), status: 'skipped' }));
             return {

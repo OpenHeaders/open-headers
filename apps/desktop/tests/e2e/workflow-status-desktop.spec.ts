@@ -34,7 +34,8 @@
  *       second resume change nothing and say so.
  *   W8c `oh workflow stop` cuts a run a person started in the app: the
  *       page says stopped, History holds it by its trigger, and a second
- *       stop finds no run going.
+ *       stop finds no run going; an agent's run it cuts is told it was
+ *       stopped, in the one sentence a person's Stop gets.
  *   W9  The workflow is set to run on a server and its workspace has
  *       none: the next fire waits — the row's pill reads WAITING, the
  *       header counts it, the line and the workflow's Environments card
@@ -459,9 +460,7 @@ test('W2 — an agent’s run goes: the header leads to the row, lit; the row’
   await statusRow().getByTestId('wf-status-stop').click();
   const ended = await run;
   expect(ended.code, ended.stdout).toBe(1);
-  expect(ended.stderr).toContain(
-    'oh: stopped — A person stopped the run in the app at step token. Nothing was written.',
-  );
+  expect(ended.stderr).toContain('oh: stopped — The run was stopped at step token. Nothing was written.');
 
   await expect(rowRunLine()).toHaveText('Stopped at token');
   await expect(rowRunLine()).toHaveAttribute('data-run-state', 'stopped');
@@ -635,6 +634,16 @@ test('W8c — oh stops a run a person started in the app: the run is cut, the pa
   const none = await oh(['workflow', 'stop', 'Token']);
   expect(none.code, none.stderr).toBe(0);
   expect(none.stdout).toContain(`no run of workflow Token (${WORKFLOW_UID}) is going on the daemon host`);
+
+  // A command's stop of an agent's run: its starter is told the one sentence, whoever stopped it.
+  const run = oh(['run', 'workflow', 'Token']);
+  await expect(visible('wf-header-status')).toHaveText('Running, 1 of 2 done');
+  const cut = await oh(['workflow', 'stop', 'Token']);
+  expect(cut.code, cut.stderr).toBe(0);
+  expect(cut.stdout).toContain(`stopped 1 run(s) of workflow Token (${WORKFLOW_UID}): agent`);
+  const ended = await run;
+  expect(ended.code, ended.stdout).toBe(1);
+  expect(ended.stderr).toContain('oh: stopped — The run was stopped at step token. Nothing was written.');
   rig.release();
 });
 

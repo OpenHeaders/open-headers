@@ -101,8 +101,8 @@ export interface McpWorkflowRunArgs {
 
 /** Outcome contract of the injected runner. Mirrors the desktop chain
  *  runner's result: failure is a value (already committed to the live
- *  cache by the runner), not an exception. A run a person stopped from
- *  the app is a third value: it wrote nothing. `stepExecutedOn` names
+ *  cache by the runner), not an exception. A run stopped while it went
+ *  is a third value: it wrote nothing. `stepExecutedOn` names
  *  the host that answered a step in this host's place, by step id —
  *  present only where one did. */
 export type McpWorkflowRunOutcome =
@@ -116,10 +116,10 @@ export type McpWorkflowRunOutcome =
     }
   | { ok: false; stopped: true; stoppedStepId: string | null };
 
-/** What a stopped run's report says at its head (the workflow runs plan, Decisions log, S57). */
+/** What a stopped run's report says at its head, whoever stopped it (the workflow runs plan, Decisions log, S82). */
 export function workflowStoppedMessage(stoppedStepId: string | null): string {
   const where = stoppedStepId === null ? 'between two steps' : `at step ${stoppedStepId}`;
-  return `A person stopped the run in the app ${where}. Nothing was written.`;
+  return `The run was stopped ${where}. Nothing was written.`;
 }
 
 export interface McpExecuteToolDeps {
@@ -385,9 +385,9 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         'A failure on a 429 or 503 whose Retry-After asks for a wait is answered with serverWaitUntil; ' +
         'until that time (at most an hour) the workflow is not run again under that environment — the ' +
         'call answers ok: false, refused: true and the time left. Nothing lifts it: wait, then run again. ' +
-        'A person can stop the run from the app while it goes: the call then answers ok: false, ' +
-        'stopped: true and stoppedStepId, and nothing was written. A call whose caller goes away while ' +
-        'the run goes — its connection closes — is stopped the same way: nothing is written.',
+        'The run can be stopped while it goes, by a person in the app or by workflows_stop: the call then ' +
+        'answers ok: false, stopped: true and stoppedStepId, and nothing was written. A call whose caller ' +
+        'goes away while the run goes — its connection closes — is stopped the same way: nothing is written.',
       inputSchema: {
         type: 'object',
         properties: {
