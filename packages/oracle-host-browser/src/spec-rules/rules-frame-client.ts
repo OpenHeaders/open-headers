@@ -3,10 +3,12 @@
  * rules (`@openheaders/spec-rules/host`) over a hidden sandboxed frame
  * of the room (`../live/sandbox-frame`).
  *
- * ONE run at a time. A text asked while a run is out waits for it; a
- * newer text takes the place of the one waiting, which is answered as
- * superseded — a tab that types on is never queued behind its own older
- * texts. What comes up from the room is read as a stranger's text
+ * ONE run at a time. A text asked while a run is out waits for it, one
+ * waiting text an asker: a newer text takes the place of the same
+ * asker's waiting one, which is answered as superseded — a tab that
+ * types on is never queued behind its own older texts — and the askers
+ * that wait take their turns in the order they began to wait. What
+ * comes up from the room is read as a stranger's text
  * (`@openheaders/spec-rules/received-findings`) and counts only under
  * the name of the run in flight.
  *
@@ -43,6 +45,7 @@ export interface RulesFrameClientOptions {
 }
 
 interface Asked {
+  asker: string;
   text: string;
   format: RuledFormat;
   settle(outcome: RulesCheckOutcome): void;
@@ -62,7 +65,8 @@ function outcomeOf(received: ReceivedRulesOutcome): RulesCheckOutcome {
 export function createRulesFrameClient(options: RulesFrameClientOptions): SpecRulesHost {
   const givenUp = createGivenUpTexts();
   let inFlight: Run | null = null;
-  let waiting: Asked | null = null;
+  /** The text each asker waits with, in the order they began to wait. */
+  const waiting = new Map<string, Asked>();
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
   let runCount = 0;
 
@@ -83,16 +87,21 @@ export function createRulesFrameClient(options: RulesFrameClientOptions): SpecRu
     if (run.watchdog !== null) clearTimeout(run.watchdog);
     inFlight = null;
     run.settle(outcome);
-    const next = waiting;
-    waiting = null;
-    if (next === null) {
-      idleTimer = setTimeout(() => frame.close(), options.idleCloseMs);
-    } else if (givenUp.has(next.text, next.format)) {
-      // The text that waited is the one the rules were just given up on.
-      next.settle({ kind: 'gave-up' });
-    } else {
+    startNext();
+  }
+
+  function startNext(): void {
+    for (const next of waiting.values()) {
+      waiting.delete(next.asker);
+      if (givenUp.has(next.text, next.format)) {
+        // A text that waited is the one the rules were just given up on.
+        next.settle({ kind: 'gave-up' });
+        continue;
+      }
       start(next);
+      return;
     }
+    idleTimer = setTimeout(() => frame.close(), options.idleCloseMs);
   }
 
   function giveUp(run: Run): void {
@@ -119,24 +128,25 @@ export function createRulesFrameClient(options: RulesFrameClientOptions): SpecRu
     );
   }
 
-  function check(text: string, format: RuledFormat): Promise<RulesCheckOutcome> {
+  function check(asker: string, text: string, format: RuledFormat): Promise<RulesCheckOutcome> {
     if (givenUp.has(text, format)) return Promise.resolve({ kind: 'gave-up' });
     return new Promise((settle) => {
-      const asked: Asked = { text, format, settle };
+      const asked: Asked = { asker, text, format, settle };
       if (inFlight === null) {
         start(asked);
         return;
       }
-      waiting?.settle({ kind: 'superseded' });
-      waiting = asked;
+      waiting.get(asker)?.settle({ kind: 'superseded' });
+      // An asker that already waits keeps its turn.
+      waiting.set(asker, asked);
     });
   }
 
   return {
     check,
-    checkAgain(text, format) {
+    checkAgain(asker, text, format) {
       givenUp.forget(text, format);
-      return check(text, format);
+      return check(asker, text, format);
     },
   };
 }

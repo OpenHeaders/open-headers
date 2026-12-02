@@ -2,8 +2,9 @@
  * The page's side of the rules' room — a text is posted under a run's
  * name once the room listens and its findings come back; what comes up
  * counts only from the room, as a result, under the run in flight; one
- * run at a time, a newer text taking the place of the one waiting; a
- * run with no answer in the host's time is given up, its frame removed
+ * run at a time, a newer text taking the place of the same asker's
+ * waiting one and of no other's, the askers in the order they began to
+ * wait; a run with no answer in the host's time is given up, its frame removed
  * and its text not asked again until a person asks; the frame leaves
  * after a while with no text. The page is the shared fake.
  */
@@ -23,6 +24,9 @@ import { type FakeFrameDom, type FakeIframe, installFakeFrameDom } from '../help
 
 const GIVE_UP_AFTER_MS = 5_000;
 const IDLE_CLOSE_MS = 60_000;
+
+/** The asker of every case that has one tab; the cases of several name theirs. */
+const TAB = 'tab-a';
 
 const FINDING: RuleFinding = {
   rule: 'operation-operationId',
@@ -79,7 +83,7 @@ afterEach(() => {
 describe('createRulesFrameClient — a text and its findings', () => {
   it('mounts no frame until a text is asked, then posts it once the room listens', async () => {
     expect(dom.created).toHaveLength(0);
-    const outcome = watch(client.check('openapi: 3.1.0\n', 'openapi'));
+    const outcome = watch(client.check(TAB, 'openapi: 3.1.0\n', 'openapi'));
     expect(dom.created).toHaveLength(1);
     const [frame] = dom.created;
     expect(frame.src).toBe('https://app.openheaders.io/spec-rules.html');
@@ -99,7 +103,7 @@ describe('createRulesFrameClient — a text and its findings', () => {
   });
 
   it('counts the findings past the most a page holds', async () => {
-    const outcome = watch(client.check('text', 'asyncapi'));
+    const outcome = watch(client.check(TAB, 'text', 'asyncapi'));
     const [frame] = dom.created;
     roomListens(frame);
     await settle();
@@ -109,7 +113,7 @@ describe('createRulesFrameClient — a text and its findings', () => {
   });
 
   it("answers the room's failure in its sentence", async () => {
-    const outcome = watch(client.check('text', 'openapi'));
+    const outcome = watch(client.check(TAB, 'text', 'openapi'));
     const [frame] = dom.created;
     roomListens(frame);
     await settle();
@@ -124,7 +128,7 @@ describe('createRulesFrameClient — a text and its findings', () => {
   });
 
   it('takes a result only from the room, as a result, under the run in flight', async () => {
-    const outcome = watch(client.check('text', 'openapi'));
+    const outcome = watch(client.check(TAB, 'text', 'openapi'));
     const [frame] = dom.created;
     roomListens(frame);
     await settle();
@@ -141,13 +145,13 @@ describe('createRulesFrameClient — a text and its findings', () => {
   });
 
   it('answers a room that never says it listens as a failure, and mounts afresh for the next text', async () => {
-    const outcome = watch(client.check('text', 'openapi'));
+    const outcome = watch(client.check(TAB, 'text', 'openapi'));
     dom.created[0].load();
     await vi.advanceTimersByTimeAsync(SANDBOX_READY_GRACE_MS);
     expect(outcome.current).toEqual({ kind: 'failed', error: RULES_ROOM_NOT_READY_MESSAGE });
     expect(dom.created[0].removed).toBe(true);
 
-    const again = watch(client.check('text', 'openapi'));
+    const again = watch(client.check(TAB, 'text', 'openapi'));
     expect(dom.created).toHaveLength(2);
     roomListens(dom.created[1]);
     await settle();
@@ -159,8 +163,8 @@ describe('createRulesFrameClient — a text and its findings', () => {
 
 describe('createRulesFrameClient — one run at a time', () => {
   it('holds a second text until the first is answered', async () => {
-    const first = watch(client.check('first', 'openapi'));
-    const second = watch(client.check('second', 'openapi'));
+    const first = watch(client.check(TAB, 'first', 'openapi'));
+    const second = watch(client.check(TAB, 'second', 'openapi'));
     const [frame] = dom.created;
     roomListens(frame);
     await settle();
@@ -178,10 +182,10 @@ describe('createRulesFrameClient — one run at a time', () => {
     expect(second.current).toEqual({ kind: 'findings', findings: [FINDING], leftOut: 0 });
   });
 
-  it('lets a newer text take the place of the one waiting', async () => {
-    const first = watch(client.check('first', 'openapi'));
-    const second = watch(client.check('second', 'openapi'));
-    const third = watch(client.check('third', 'openapi'));
+  it("lets a newer text take the place of the same asker's waiting one", async () => {
+    const first = watch(client.check(TAB, 'first', 'openapi'));
+    const second = watch(client.check(TAB, 'second', 'openapi'));
+    const third = watch(client.check(TAB, 'third', 'openapi'));
     await settle();
     expect(second.current).toEqual({ kind: 'superseded' });
     expect(first.current).toBeNull();
@@ -196,11 +200,49 @@ describe('createRulesFrameClient — one run at a time', () => {
     await settle();
     expect(third.current).toMatchObject({ kind: 'findings' });
   });
+
+  it('holds one waiting text an asker, and runs them in the order they began to wait', async () => {
+    const running = watch(client.check('tab-a', 'a1', 'openapi'));
+    const b1 = watch(client.check('tab-b', 'b1', 'openapi'));
+    const c1 = watch(client.check('tab-c', 'c1', 'asyncapi'));
+    // The second tab types on: its newer text takes its own older one's place and keeps its turn.
+    const b2 = watch(client.check('tab-b', 'b2', 'openapi'));
+    await settle();
+    expect(b1.current).toEqual({ kind: 'superseded' });
+    expect(c1.current).toBeNull();
+
+    const [frame] = dom.created;
+    roomListens(frame);
+    await settle();
+    for (const turn of [0, 1, 2]) {
+      answer(frame, asked(frame)[turn].runId);
+      await settle();
+    }
+    expect(asked(frame).map((message) => message.text)).toEqual(['a1', 'b2', 'c1']);
+    expect(running.current).toMatchObject({ kind: 'findings' });
+    expect(b2.current).toMatchObject({ kind: 'findings' });
+    expect(c1.current).toMatchObject({ kind: 'findings' });
+  });
+
+  it("waits with the newer text of the asker whose run is out, behind the others' turns", async () => {
+    void client.check('tab-a', 'a1', 'openapi');
+    void client.check('tab-b', 'b1', 'openapi');
+    const a2 = watch(client.check('tab-a', 'a2', 'openapi'));
+    const [frame] = dom.created;
+    roomListens(frame);
+    await settle();
+    for (const turn of [0, 1, 2]) {
+      answer(frame, asked(frame)[turn].runId);
+      await settle();
+    }
+    expect(asked(frame).map((message) => message.text)).toEqual(['a1', 'b1', 'a2']);
+    expect(a2.current).toMatchObject({ kind: 'findings' });
+  });
 });
 
 describe('createRulesFrameClient — a text that hangs the rules', () => {
   async function hang(text: string): Promise<{ frame: FakeIframe; runId: string }> {
-    const outcome = watch(client.check(text, 'openapi'));
+    const outcome = watch(client.check(TAB, text, 'openapi'));
     const frame = dom.created[dom.created.length - 1];
     roomListens(frame);
     await settle();
@@ -211,7 +253,7 @@ describe('createRulesFrameClient — a text that hangs the rules', () => {
   }
 
   it('gives a run up when no answer comes in the time allowed, and removes its frame', async () => {
-    const outcome = watch(client.check('hangs', 'openapi'));
+    const outcome = watch(client.check(TAB, 'hangs', 'openapi'));
     const [frame] = dom.created;
     roomListens(frame);
     await settle();
@@ -225,7 +267,7 @@ describe('createRulesFrameClient — a text that hangs the rules', () => {
   });
 
   it('counts the time from the moment the text is posted, not while the frame comes up', async () => {
-    const outcome = watch(client.check('slow to come up', 'openapi'));
+    const outcome = watch(client.check(TAB, 'slow to come up', 'openapi'));
     const [frame] = dom.created;
     await vi.advanceTimersByTimeAsync(GIVE_UP_AFTER_MS * 3);
     expect(outcome.current).toBeNull();
@@ -242,16 +284,16 @@ describe('createRulesFrameClient — a text that hangs the rules', () => {
     const { frame, runId } = await hang('hangs');
     // The stuck frame's late answer is nobody's.
     answer(frame, runId);
-    expect(await client.check('hangs', 'openapi')).toEqual({ kind: 'gave-up' });
+    expect(await client.check(TAB, 'hangs', 'openapi')).toEqual({ kind: 'gave-up' });
     expect(dom.created).toHaveLength(1);
     // The same text under the other format was never tried.
-    void client.check('hangs', 'asyncapi');
+    void client.check(TAB, 'hangs', 'asyncapi');
     expect(dom.created).toHaveLength(2);
   });
 
   it('checks another text in a frame mounted afresh', async () => {
     await hang('hangs');
-    const outcome = watch(client.check('reads', 'openapi'));
+    const outcome = watch(client.check(TAB, 'reads', 'openapi'));
     expect(dom.created).toHaveLength(2);
     roomListens(dom.created[1]);
     await settle();
@@ -262,7 +304,7 @@ describe('createRulesFrameClient — a text that hangs the rules', () => {
 
   it('checks the text again when a person asks', async () => {
     await hang('hangs');
-    const outcome = watch(client.checkAgain('hangs', 'openapi'));
+    const outcome = watch(client.checkAgain(TAB, 'hangs', 'openapi'));
     expect(dom.created).toHaveLength(2);
     roomListens(dom.created[1]);
     await settle();
@@ -271,14 +313,14 @@ describe('createRulesFrameClient — a text that hangs the rules', () => {
     await settle();
     expect(outcome.current).toEqual({ kind: 'findings', findings: [FINDING], leftOut: 0 });
     // It read this time, so it is asked like any text from here on.
-    void client.check('hangs', 'openapi');
+    void client.check(TAB, 'hangs', 'openapi');
     await settle();
     expect(asked(dom.created[1])).toHaveLength(2);
   });
 
   it('answers the same text waiting behind the run as given up too, with no second run', async () => {
-    const first = watch(client.check('hangs', 'openapi'));
-    const behind = watch(client.check('hangs', 'openapi'));
+    const first = watch(client.check(TAB, 'hangs', 'openapi'));
+    const behind = watch(client.check(TAB, 'hangs', 'openapi'));
     const [frame] = dom.created;
     roomListens(frame);
     await settle();
@@ -288,9 +330,27 @@ describe('createRulesFrameClient — a text that hangs the rules', () => {
     expect(dom.created).toHaveLength(1);
   });
 
+  it("answers every asker that waited with the text as given up, and goes on to the next asker's", async () => {
+    const first = watch(client.check('tab-a', 'hangs', 'openapi'));
+    const same = watch(client.check('tab-b', 'hangs', 'openapi'));
+    const other = watch(client.check('tab-c', 'reads', 'openapi'));
+    roomListens(dom.created[0]);
+    await settle();
+    await vi.advanceTimersByTimeAsync(GIVE_UP_AFTER_MS);
+    expect(first.current).toEqual({ kind: 'gave-up' });
+    expect(same.current).toEqual({ kind: 'gave-up' });
+    expect(dom.created).toHaveLength(2);
+    roomListens(dom.created[1]);
+    await settle();
+    expect(asked(dom.created[1]).map((message) => message.text)).toEqual(['reads']);
+    answer(dom.created[1], asked(dom.created[1])[0].runId);
+    await settle();
+    expect(other.current).toMatchObject({ kind: 'findings' });
+  });
+
   it('goes on to another text that waited behind the run', async () => {
-    const first = watch(client.check('hangs', 'openapi'));
-    const behind = watch(client.check('reads', 'openapi'));
+    const first = watch(client.check(TAB, 'hangs', 'openapi'));
+    const behind = watch(client.check(TAB, 'reads', 'openapi'));
     roomListens(dom.created[0]);
     await settle();
     await vi.advanceTimersByTimeAsync(GIVE_UP_AFTER_MS);
@@ -307,14 +367,14 @@ describe('createRulesFrameClient — a text that hangs the rules', () => {
 describe('createRulesFrameClient — the frame with no text to check', () => {
   async function checkOnce(frame: FakeIframe, text: string): Promise<void> {
     const before = asked(frame).length;
-    void client.check(text, 'openapi');
+    void client.check(TAB, text, 'openapi');
     await settle();
     answer(frame, asked(frame)[before].runId);
     await settle();
   }
 
   it('leaves after a while with no text, and the next text mounts it afresh', async () => {
-    void client.check('first', 'openapi');
+    void client.check(TAB, 'first', 'openapi');
     const [frame] = dom.created;
     roomListens(frame);
     await settle();
@@ -330,7 +390,7 @@ describe('createRulesFrameClient — the frame with no text to check', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(frame.removed).toBe(true);
 
-    void client.check('third', 'openapi');
+    void client.check(TAB, 'third', 'openapi');
     expect(dom.created).toHaveLength(2);
   });
 });

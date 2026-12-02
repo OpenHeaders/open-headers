@@ -10,6 +10,12 @@
  * this text (they did not finish in the time a host allows, and are not
  * asked again for the same text until a person asks); or that a newer
  * text took this one's place before its turn came.
+ *
+ * A check names its asker — a tab that shows one spec. A host runs one
+ * check at a time and holds one waiting text an asker: a newer text
+ * takes the place of the same asker's waiting one and of no other's, so
+ * a tab that types on is never queued behind its own older texts and
+ * never loses its turn to another tab.
  */
 
 import type { RuledFormat, RuleFinding } from './finding';
@@ -26,9 +32,9 @@ export type RulesCheckOutcome =
   | { kind: 'superseded' };
 
 export interface SpecRulesHost {
-  check(text: string, format: RuledFormat): Promise<RulesCheckOutcome>;
+  check(asker: string, text: string, format: RuledFormat): Promise<RulesCheckOutcome>;
   /** A person asked: check a text again though the rules were given up on it. */
-  checkAgain(text: string, format: RuledFormat): Promise<RulesCheckOutcome>;
+  checkAgain(asker: string, text: string, format: RuledFormat): Promise<RulesCheckOutcome>;
 }
 
 let installed: SpecRulesHost | null = null;
