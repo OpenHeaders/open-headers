@@ -37,6 +37,7 @@ import type { OAuthBundlesContextValue } from '@openheaders/ui/context';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../../helpers/save-seating';
 
 if (typeof document.queryCommandSupported !== 'function') {
   document.queryCommandSupported = (() => false) as typeof document.queryCommandSupported;
@@ -214,9 +215,12 @@ const { OAuthBundlesContext } = await import('@openheaders/ui/context');
 const { resolveWorkbenchIdentity } = await import('@/host/surface-identity-resolvers');
 const testIdentity = resolveWorkbenchIdentity();
 
+beforeEach(seatAPersonWhoMaySave);
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  unseatThePerson();
   requestsState = {
     collections: [makeCollection()],
     folders: [FOLDER],
@@ -238,7 +242,9 @@ function renderEditor(props: Partial<React.ComponentProps<typeof RequestContaine
   return render(
     <App>
       <AwarenessIdentityProvider value={testIdentity}>
-        <RequestContainerEditor kind="collection" entityUid="col00001" overview={overview} {...props} />
+        <InAShownWorkspace>
+          <RequestContainerEditor kind="collection" entityUid="col00001" overview={overview} {...props} />
+        </InAShownWorkspace>
       </AwarenessIdentityProvider>
     </App>,
   );

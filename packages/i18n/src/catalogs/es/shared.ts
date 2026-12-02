@@ -21,6 +21,8 @@ export const shared = {
   'shared.action.copy': 'Copiar',
   'shared.action.remove': 'Quitar',
   'shared.action.openWindowsSettings': 'Abrir Configuración de Windows',
+  'shared.permissions.readOnlyLine':
+    'Solo puedes leer este espacio de trabajo. Los cambios que hagas aquí no se guardan.',
   'shared.toast.copiedToClipboard': 'Copiado al portapapeles',
   'shared.toast.copyFailed': 'Acceso al portapapeles denegado — copia el valor manualmente',
   'shared.count.rules': ({ count }, locale) =>

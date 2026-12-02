@@ -72,6 +72,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'Не сохранять',
   'workbench.tabbar.closeGuard.cancel': 'Отмена',
   'workbench.tabbar.closeGuard.save': 'Сохранить изменения',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'Закрыть эту вкладку?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'Вкладка содержит изменения, которые не сохранены.',
+  'workbench.tabbar.closeGuard.closeTab': 'Закрыть вкладку',
   'workbench.tabbar.closeGuard.draftTitle': 'Отменить черновик?',
   'workbench.tabbar.closeGuard.draftBody':
     'Элемент ещё не опубликован. Отмена удаляет черновик; если оставить его, он останется в боковой панели, чтобы закончить позже.',

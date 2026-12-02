@@ -49,6 +49,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'Ne pas enregistrer',
   'workbench.tabbar.closeGuard.cancel': 'Annuler',
   'workbench.tabbar.closeGuard.save': 'Enregistrer les modifications',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'Fermer cet onglet ?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'comporte des modifications qui ne sont pas enregistrées.',
+  'workbench.tabbar.closeGuard.closeTab': 'Fermer l’onglet',
   'workbench.tabbar.closeGuard.draftTitle': 'Abandonner le brouillon ?',
   'workbench.tabbar.closeGuard.draftBody':
     "n'a pas encore été publié. L'abandonner supprime le brouillon ; le garder le laisse dans votre barre " +

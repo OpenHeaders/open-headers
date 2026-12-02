@@ -33,7 +33,12 @@ interface UseEditorRegistrationsOptions {
 export interface EditorRegistrations {
   handleDirtyChange: (tabId: string, dirty: boolean) => void;
   handleSaved: (tabId: string, uid: string) => void;
-  registerSaveRef: (tabId: string, saveFn: () => void) => void;
+  /**
+   * Offer a tab's save to the keyboard and the close prompt. Hands back
+   * its withdrawal: the tab offers no save from then on — unless a later
+   * registration took the tab's place, which stands.
+   */
+  registerSaveRef: (tabId: string, saveFn: () => void) => () => void;
   /**
    * Forget a tab's save function — the tab's editor is gone (its
    * containment boundary caught a render error and shows the fallback
@@ -72,6 +77,9 @@ export function useEditorRegistrations({
   const registerSaveRef = useCallback(
     (tabId: string, saveFn: () => void) => {
       saveRefMap.current.set(tabId, saveFn);
+      return () => {
+        if (saveRefMap.current.get(tabId) === saveFn) saveRefMap.current.delete(tabId);
+      };
     },
     [saveRefMap],
   );

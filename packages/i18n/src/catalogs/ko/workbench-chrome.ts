@@ -61,6 +61,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': '저장 안 함',
   'workbench.tabbar.closeGuard.cancel': '취소',
   'workbench.tabbar.closeGuard.save': '변경 사항 저장',
+  'workbench.tabbar.closeGuard.noSaveTitle': '이 탭을 닫으시겠습니까?',
+  'workbench.tabbar.closeGuard.noSaveBody': '탭에 저장되지 않은 변경이 있습니다.',
+  'workbench.tabbar.closeGuard.closeTab': '탭 닫기',
   'workbench.tabbar.closeGuard.draftTitle': '초안을 버리시겠습니까?',
   'workbench.tabbar.closeGuard.draftBody':
     '항목은 아직 게시되지 않았습니다. 버리면 초안이 삭제됩니다. 유지하면 사이드바에 남아 나중에 마무리할 수 있습니다.',

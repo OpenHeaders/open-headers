@@ -85,6 +85,18 @@
   }
 }
 
+// The read-only line the header draws beside itself. It keeps its
+// height in the editor's flex column and follows a bottom-docked
+// header to the foot of the editor, where it comes first in the
+// markup so it still sits between the header and the body.
+.rules-editor-header-line {
+  flex-shrink: 0;
+}
+
+.rules-editor-header-line--bottom {
+  order: 1;
+}
+
 .rules-editor-header-title {
   flex: 1;
   min-width: 0;

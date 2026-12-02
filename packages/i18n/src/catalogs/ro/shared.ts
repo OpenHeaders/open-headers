@@ -87,6 +87,8 @@ export const shared = {
   'shared.action.copy': 'Copiere',
   'shared.action.remove': 'Eliminare',
   'shared.action.openWindowsSettings': 'Deschidere Setări Windows',
+  'shared.permissions.readOnlyLine':
+    'Puteți doar citi acest spațiu de lucru. Modificările făcute aici nu sunt salvate.',
   'shared.toast.copiedToClipboard': 'Copiat în clipboard',
   'shared.toast.copyFailed': 'Accesul la clipboard a fost refuzat — copiați valoarea manual',
   'shared.count.rules': ({ count }, locale) =>

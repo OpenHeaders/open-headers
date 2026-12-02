@@ -25,6 +25,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { App, ConfigProvider } from 'antd';
 import * as v from 'valibot';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../helpers/save-seating';
 
 // Monaco (transitively pulled in via EntityConflictDialog) calls
 // `document.queryCommandSupported` at module-load time. The polyfill
@@ -180,8 +181,11 @@ const { AwarenessIdentityProvider } = await import('@openheaders/ui/shared/aware
 const { resolveWorkbenchIdentity } = await import('@/host/surface-identity-resolvers');
 const testIdentity = resolveWorkbenchIdentity();
 
+beforeEach(seatAPersonWhoMaySave);
+
 afterEach(() => {
   cleanup();
+  unseatThePerson();
   requestsState = {
     requests: [makeRequest()],
     graphqlRequests: [],
@@ -201,7 +205,9 @@ function renderEditor(requestOpeners?: StepRequestOpeners) {
     <ConfigProvider theme={{ token: { motion: false } }}>
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} requestOpeners={requestOpeners} />
+          <InAShownWorkspace>
+            <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} requestOpeners={requestOpeners} />
+          </InAShownWorkspace>
         </AwarenessIdentityProvider>
       </App>
     </ConfigProvider>,
@@ -1037,7 +1043,9 @@ describe('LiveWorkflowEditor — undo and redo', () => {
   const editorTree = () => (
     <App>
       <AwarenessIdentityProvider value={testIdentity}>
-        <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} />
+        <InAShownWorkspace>
+          <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} />
+        </InAShownWorkspace>
       </AwarenessIdentityProvider>
     </App>
   );
@@ -2865,7 +2873,7 @@ describe('LiveWorkflowEditor — the place button', () => {
   let kept: Map<string, unknown>;
   let installed: HostStorage | null;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     kept = new Map();
     installed = getHostStorage();
     setHostStorage({
@@ -2880,6 +2888,8 @@ describe('LiveWorkflowEditor — the place button', () => {
       getValidatedArray: async () => [],
       subscribe: () => () => undefined,
     });
+    // This block keeps a storage of its own: the person is seated into it too.
+    await seatAPersonWhoMaySave();
   });
 
   afterEach(() => {

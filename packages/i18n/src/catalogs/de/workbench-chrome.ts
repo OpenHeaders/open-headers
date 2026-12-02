@@ -57,6 +57,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'Nicht speichern',
   'workbench.tabbar.closeGuard.cancel': 'Abbrechen',
   'workbench.tabbar.closeGuard.save': 'Änderungen speichern',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'Diesen Tab schließen?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'hat Änderungen, die nicht gespeichert sind.',
+  'workbench.tabbar.closeGuard.closeTab': 'Tab schließen',
   'workbench.tabbar.closeGuard.draftTitle': 'Entwurf verwerfen?',
   'workbench.tabbar.closeGuard.draftBody':
     'wurde noch nicht veröffentlicht. Verwerfen löscht den Entwurf; Behalten lässt ihn zum späteren ' +

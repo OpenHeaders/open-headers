@@ -51,6 +51,7 @@ import { App, ConfigProvider } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../helpers/save-seating';
 
 // EditorHeader reads `keyboard.save` via useShortcutLabel; the registry
 // is populated by importing the schema barrel for its side effects.
@@ -234,8 +235,11 @@ const { AwarenessIdentityProvider } = await import('@openheaders/ui/shared/aware
 const { resolveWorkbenchIdentity } = await import('@/host/surface-identity-resolvers');
 const testIdentity = resolveWorkbenchIdentity();
 
+beforeEach(seatAPersonWhoMaySave);
+
 afterEach(() => {
   cleanup();
+  unseatThePerson();
   window.localStorage.clear();
   mocksState = [makeMock()];
   httpRequests = [];
@@ -257,13 +261,15 @@ function tree(routeUid: string | undefined, calls: Calls) {
     <ConfigProvider theme={{ token: { motion: false } }}>
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <MockEditorTab
-            mockUid="mock0001"
-            workspaceId="ws-1"
-            routeUid={routeUid}
-            onSelectRoute={calls.onSelectRoute}
-            onDirtyChange={calls.onDirtyChange}
-          />
+          <InAShownWorkspace workspaceId="ws-1">
+            <MockEditorTab
+              mockUid="mock0001"
+              workspaceId="ws-1"
+              routeUid={routeUid}
+              onSelectRoute={calls.onSelectRoute}
+              onDirtyChange={calls.onDirtyChange}
+            />
+          </InAShownWorkspace>
         </AwarenessIdentityProvider>
       </App>
     </ConfigProvider>

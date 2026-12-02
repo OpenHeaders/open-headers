@@ -68,22 +68,25 @@ export function useTabLifecycle({
   // ── Confirmation modal ──────────────────────────────────────────
 
   // Save is offered only while the tab's editor has a save function
-  // registered. A tab whose editor crashed (its containment boundary
-  // shows the fallback) unregistered it: the prompt still guards the
-  // draft — Don't save / Cancel — but never offers a Save that would
-  // call a closure of an unmounted component.
+  // registered. A tab with none — its editor crashed (the containment
+  // boundary shows the fallback), or the person may not save into the
+  // workspace — still has its draft guarded, in words of its own: the
+  // prompt asks whether to close, and never names a Save it cannot offer.
   const confirmUnsaved = useCallback(
     (tab: { id: string; label: string }): Promise<'discard' | 'save' | 'cancel'> => {
       const canSave = saveRefMap.current.has(tab.id);
       return new Promise((resolve) => {
         const instance = modal.confirm({
           title: (
-            <span style={{ fontSize: 13, fontWeight: 600 }}>{t('workbench.tabbar.closeGuard.unsavedTitle')}</span>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>
+              {t(canSave ? 'workbench.tabbar.closeGuard.unsavedTitle' : 'workbench.tabbar.closeGuard.noSaveTitle')}
+            </span>
           ),
           width: 380,
           content: (
             <p style={{ fontSize: 12, margin: '4px 0 0', lineHeight: 1.5 }}>
-              <strong>{tab.label}</strong> {t('workbench.tabbar.closeGuard.unsavedBody')}
+              <strong>{tab.label}</strong>{' '}
+              {t(canSave ? 'workbench.tabbar.closeGuard.unsavedBody' : 'workbench.tabbar.closeGuard.noSaveBody')}
             </p>
           ),
           icon: null,
@@ -101,7 +104,7 @@ export function useTabLifecycle({
                   resolve('discard');
                 }}
               >
-                {t('workbench.tabbar.closeGuard.dontSave')}
+                {t(canSave ? 'workbench.tabbar.closeGuard.dontSave' : 'workbench.tabbar.closeGuard.closeTab')}
               </Button>
               <Button
                 size="small"

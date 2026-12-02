@@ -83,6 +83,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'Fără salvare',
   'workbench.tabbar.closeGuard.cancel': 'Anulare',
   'workbench.tabbar.closeGuard.save': 'Salvare modificări',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'Închidere filă?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'Fila conține modificări care nu sunt salvate.',
+  'workbench.tabbar.closeGuard.closeTab': 'Închidere filă',
   'workbench.tabbar.closeGuard.draftTitle': 'Renunțare la ciornă?',
   'workbench.tabbar.closeGuard.draftBody':
     'Elementul nu a fost publicat încă. Renunțarea șterge ciorna; păstrarea o lasă în bara laterală, ca să o finalizați mai târziu.',

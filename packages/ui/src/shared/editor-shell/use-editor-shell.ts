@@ -23,10 +23,12 @@
  * for their own wiring without buying any JSX wrapper.
  */
 
-import { useEffect, useMemo } from 'react';
+import { useWorkbenchEditingScopeWorkspaceId } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
+import { type EffectCallback, useEffect, useMemo } from 'react';
 import { useEditorDirty } from '../awareness/use-editor-dirty';
 import { useEditorLifecycle } from '../awareness/use-editor-lifecycle';
 import type { EntityFieldProps } from '../awareness/EntityField';
+import { useSaveStanding } from '../permissions/useSaveStanding';
 import {
   brandHeaderWiring,
   brandScopeWiring,
@@ -64,7 +66,10 @@ export interface UseEditorShellInput {
   needsUpdate?: boolean;
   onSave: () => void;
   onDirtyChange?: (dirty: boolean) => void;
-  registerSaveRef?: (saveFn: () => void) => void;
+  /** Registers the tab's save for the keyboard and the close prompt. A
+   *  registrar may hand back its withdrawal; the shell calls it when the
+   *  save is no longer offered. */
+  registerSaveRef?: (saveFn: () => void) => ReturnType<EffectCallback>;
   options?: {
     /** Sensitive-entity carve-out (Vault). When true, `field` returns
      *  null so the editor cannot accidentally publish per-field focus
@@ -104,12 +109,18 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  // Save-ref registration — wired once per identity. The editor passes
-  // a stable callback (typically wrapped in useCallback) so the
-  // breadcrumb / Cmd+S plumbing collects exactly one handle.
+  // Only Save needs an act: the draft is the person's own. What saving
+  // this kind asks is judged on the workspace the surface shows.
+  const saveStanding = useSaveStanding(entityType, entityId !== null, useWorkbenchEditingScopeWorkspaceId());
+
+  // Save-ref registration — the editor passes a stable callback
+  // (typically wrapped in useCallback) so the Cmd+S and close-prompt
+  // plumbing collects exactly one handle, and only while the person may
+  // save: a save that is not offered is withdrawn.
   useEffect(() => {
-    registerSaveRef?.(onSave);
-  }, [registerSaveRef, onSave]);
+    if (saveStanding !== 'held') return;
+    return registerSaveRef?.(onSave);
+  }, [registerSaveRef, onSave, saveStanding]);
 
   // Lifecycle status — Draft means "not Live yet", whether that's
   // because the entity is missing required fields OR is complete-
@@ -145,8 +156,8 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
   useEditorLifecycle({ entityType, entityId }, status);
 
   const headerProps = useMemo(
-    () => brandHeaderWiring({ isDirty, isPublished, status, onSave }),
-    [isDirty, isPublished, status, onSave],
+    () => brandHeaderWiring({ isDirty, isPublished, status, onSave, saveStanding }),
+    [isDirty, isPublished, status, onSave, saveStanding],
   );
 
   const scopeProps = useMemo(

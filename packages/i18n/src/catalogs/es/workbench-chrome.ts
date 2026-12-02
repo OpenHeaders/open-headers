@@ -56,6 +56,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'No guardar',
   'workbench.tabbar.closeGuard.cancel': 'Cancelar',
   'workbench.tabbar.closeGuard.save': 'Guardar los cambios',
+  'workbench.tabbar.closeGuard.noSaveTitle': '¿Cerrar esta pestaña?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'tiene cambios que no se han guardado.',
+  'workbench.tabbar.closeGuard.closeTab': 'Cerrar pestaña',
   'workbench.tabbar.closeGuard.draftTitle': '¿Descartar el borrador?',
   'workbench.tabbar.closeGuard.draftBody':
     'aún no se ha publicado. Descartarlo elimina el borrador; conservarlo lo deja en tu barra lateral para ' +

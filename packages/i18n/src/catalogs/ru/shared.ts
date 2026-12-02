@@ -65,6 +65,8 @@ export const shared = {
   'shared.action.copy': 'Копировать',
   'shared.action.remove': 'Удалить',
   'shared.action.openWindowsSettings': 'Открыть параметры Windows',
+  'shared.permissions.readOnlyLine':
+    'Это рабочее пространство доступно вам только для чтения. Изменения здесь не сохраняются.',
   'shared.toast.copiedToClipboard': 'Скопировано в буфер обмена',
   'shared.toast.copyFailed': 'Доступ к буферу обмена запрещён — скопируйте значение вручную',
   'shared.count.rules': ({ count }, locale) =>

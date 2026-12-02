@@ -58,6 +58,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': '保存しない',
   'workbench.tabbar.closeGuard.cancel': 'キャンセル',
   'workbench.tabbar.closeGuard.save': '変更を保存',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'このタブを閉じますか？',
+  'workbench.tabbar.closeGuard.noSaveBody': 'には保存されていない変更があります。',
+  'workbench.tabbar.closeGuard.closeTab': 'タブを閉じる',
   'workbench.tabbar.closeGuard.draftTitle': '下書きを破棄しますか？',
   'workbench.tabbar.closeGuard.draftBody':
     'はまだ公開されていません。破棄すると下書きが削除されます。保持するとサイドバーに残り、後で仕上げられます。',

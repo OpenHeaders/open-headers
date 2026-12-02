@@ -10,6 +10,7 @@ import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '../../../sync/mutators/extensi
 import type { WorkspaceAct } from '../names';
 import { fineActOfField } from './fine-fields';
 import {
+  A_WRITE_WITH_NO_NAME,
   type ActAsked,
   asking,
   OPERATOR_ALONE,
@@ -24,9 +25,7 @@ import { judgeWorkspaceListWrite } from './workspace-list';
 
 export type { ActAsked, PriorOfWrite, SetMemberNamed, WriteJudgement } from './judgement';
 export { isServerAloneKind, kindsWithAWriteRow } from './kinds';
-
-/** What a server judges a write by when it has no name for what is written. */
-const A_WRITE_WITH_NO_NAME: WorkspaceAct = 'workspace:update';
+export { actOfSave, type SaveJudgement } from './of-save';
 
 export type WriteToJudge = Pick<MutationEnvelope, 'workspaceId' | 'body'>;
 

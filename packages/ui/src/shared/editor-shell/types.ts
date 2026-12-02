@@ -8,6 +8,7 @@
 
 import type { MenuProps } from 'antd';
 import type React from 'react';
+import type { ActStanding } from '../permissions/standing';
 
 declare const SHELL_HEADER_BRAND: unique symbol;
 declare const SHELL_SCOPE_BRAND: unique symbol;
@@ -35,6 +36,10 @@ export interface EditorShellHeaderWiring {
   isPublished?: boolean;
   status: EditorLifecycleStatus;
   onSave: () => void;
+  /** Whether the person may save this draft into the workspace shown:
+   *  Save is offered only while `held`; `not-held` is said under the
+   *  header; `unknown` offers and says nothing. */
+  saveStanding: ActStanding;
 }
 
 export interface EditorShellScopeWiring {
@@ -52,6 +57,7 @@ export function brandHeaderWiring(value: {
   isPublished?: boolean;
   status: EditorLifecycleStatus;
   onSave: () => void;
+  saveStanding: ActStanding;
 }): EditorShellHeaderWiring {
   return value as unknown as EditorShellHeaderWiring;
 }

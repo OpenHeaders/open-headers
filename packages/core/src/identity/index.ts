@@ -40,12 +40,14 @@ export {
 export { actOfGitCall, type GitAct, type GitCall, gitCallsWithARow, isGitCall } from './acts/of-git-call';
 export {
   type ActAsked,
+  actOfSave,
   actsOfBatch,
   actsOfWrite,
   type BatchJudgement,
   isServerAloneKind,
   kindsWithAWriteRow,
   type PriorOfWrite,
+  type SaveJudgement,
   type SetMemberNamed,
   type WriteJudgement,
   type WriteToJudge,

@@ -37,6 +37,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'Don’t save',
   'workbench.tabbar.closeGuard.cancel': 'Cancel',
   'workbench.tabbar.closeGuard.save': 'Save changes',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'Close this tab?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'has changes that are not saved.',
+  'workbench.tabbar.closeGuard.closeTab': 'Close tab',
   'workbench.tabbar.closeGuard.draftTitle': 'Discard draft?',
   'workbench.tabbar.closeGuard.draftBody':
     'hasn’t been published yet. Discarding deletes the draft; keeping leaves it in your sidebar to finish later.',

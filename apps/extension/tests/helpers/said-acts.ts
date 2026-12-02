@@ -14,6 +14,7 @@ import {
   type KeptActs,
   KNOWN_ACTS,
   keptActsAfter,
+  refreshIdentitySnapshotFromHostStorage,
   type WorkspaceAct,
   wholeActsMessage,
 } from '@openheaders/core/identity';
@@ -67,6 +68,25 @@ function keptAs(acts: readonly WorkspaceAct[]): KeptActs {
 /** The worker's write of the kept word: the team's server said `acts` of its workspace. */
 export function theWorkerKeeps(acts: readonly WorkspaceAct[]): Promise<void> {
   return hostStorage.set(OH.backendActs, { [TEAM_SERVER.id]: keptAs(acts) });
+}
+
+/** The workspaces a host hands the registry, each with its Org: the team's, and one of the device's own. */
+export function workspaceOrgsOf(record: SyntheticIdentityRecord): ReadonlyMap<string, string> {
+  return new Map([
+    [TEAM_WORKSPACE, TEAM_ORG.id],
+    [OWN_WORKSPACE, record.org.id],
+  ]);
+}
+
+/**
+ * The team's server said `acts`, on a page that shares its host's realm:
+ * the host keeps the word and replaces the mirror itself, so the page
+ * reads it at once. The host's workspaces must be handed in first
+ * (`setWorkspaceOrgsProvider`).
+ */
+export async function theHostMirrors(acts: readonly WorkspaceAct[]): Promise<void> {
+  await theWorkerKeeps(acts);
+  await refreshIdentitySnapshotFromHostStorage();
 }
 
 export function workspaceOf(id: string, orgId: string): ExtensionWorkspace {

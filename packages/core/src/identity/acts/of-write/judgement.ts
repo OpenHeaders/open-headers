@@ -26,6 +26,9 @@ export type WriteJudgement =
   /** A record the server writes by itself: no person's write, the operator's included. */
   | { readonly judged: 'server-alone' };
 
+/** What a server judges a write by when it has no name for what is written. */
+export const A_WRITE_WITH_NO_NAME: WorkspaceAct = 'workspace:update';
+
 export const OUTSIDE_THE_TABLE: WriteJudgement = { judged: 'outside-the-table' };
 export const OPERATOR_ALONE: WriteJudgement = { judged: 'operator-alone' };
 export const SERVER_ALONE: WriteJudgement = { judged: 'server-alone' };
