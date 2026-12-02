@@ -18,13 +18,22 @@
  * forwards the page's `sandbox.ready` / `script.result` /
  * `script.host-request` posts up on `oh:script-sandbox:up`, and relays
  * whatever arrives on `oh:script-sandbox:down` back into the page.
+ *
+ * The window never moves: its navigation rule is "nowhere", so a
+ * script cannot take the window — and the bridge its preload carries —
+ * to another page. And a message on the up channel is taken from the
+ * room alone (`room-sender.ts`): the live window's top frame, showing
+ * the room's page.
  */
 
 import { join } from 'node:path';
 import type { SandboxTransport } from '@openheaders/oracle-host-node/daemon';
 import { BrowserWindow, ipcMain } from 'electron';
 import { createLogger } from '../bootstrap/logger';
+import { NOWHERE } from '../bootstrap/navigation-rule';
+import { rendererPage } from '../bootstrap/renderer-page';
 import { attachWindowSecurity } from '../bootstrap/security';
+import { isFromRoom } from './room-sender';
 
 const logger = createLogger('script-sandbox');
 
@@ -47,10 +56,17 @@ export function createSandboxWindowTransport(onUp: (message: unknown) => void): 
   let win: BrowserWindow | null = null;
   let readyPromise: Promise<void> | null = null;
 
-  // One process-wide listener; filters on the live window's sender so a
-  // stale window's late messages (or any other renderer) can't inject.
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  const roomPage = rendererPage(
+    join(__dirname, '..', 'renderer', 'sandbox.html'),
+    devUrl ? `${devUrl}/sandbox.html` : undefined,
+  );
+
+  // One process-wide listener; takes a message from the live room
+  // alone, so a stale window's late messages, any other renderer and a
+  // frame that is not the room's own page can't inject.
   ipcMain.on(UP_CHANNEL, (event, message: unknown) => {
-    if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
+    if (!win || !isFromRoom(event, win, roomPage.address, process.platform)) return;
     onUp(message);
   });
 
@@ -70,14 +86,14 @@ export function createSandboxWindowTransport(onUp: (message: unknown) => void): 
         nodeIntegration: false,
       },
     });
-    attachWindowSecurity(created);
+    attachWindowSecurity(created, NOWHERE);
     win = created;
     liveSandboxWindow = created;
 
     const ready = new Promise<void>((resolve, reject) => {
       let settled = false;
       const readyListener = (event: Electron.IpcMainEvent, message: unknown): void => {
-        if (event.sender !== created.webContents) return;
+        if (!isFromRoom(event, created, roomPage.address, process.platform)) return;
         const data = message as { type?: unknown } | null;
         if (!data || data.type !== 'sandbox.ready') return;
         settled = true;
@@ -100,12 +116,7 @@ export function createSandboxWindowTransport(onUp: (message: unknown) => void): 
     });
     created.on('closed', dropWindow);
 
-    const devUrl = process.env.ELECTRON_RENDERER_URL;
-    const load = devUrl
-      ? created.loadURL(`${devUrl}/sandbox.html`)
-      : created.loadFile(join(__dirname, '..', 'renderer', 'sandbox.html'));
-
-    return Promise.all([load, ready]).then(() => {
+    return Promise.all([roomPage.load(created), ready]).then(() => {
       logger.info('sandbox window ready');
     });
   };

@@ -1,8 +1,16 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fake = await vi.hoisted(async () => {
   const { EventEmitter } = await import('node:events');
-  const state = { launchHidden: false, quitting: false, nextSurfaceId: 1 };
+  const state = {
+    launchHidden: false,
+    quitting: false,
+    nextSurfaceId: 1,
+    /** Every window handed to the guards, with the navigation rule it stated. */
+    guards: [] as { win: unknown; rule: unknown }[],
+  };
 
   class FakeWebContents extends EventEmitter {
     /** Whether a hidden page rests: Electron's default. */
@@ -57,10 +65,14 @@ const fake = await vi.hoisted(async () => {
     isDestroyed(): boolean {
       return this.destroyed;
     }
-    loadURL(): Promise<void> {
+    /** What the window was told to load, in order. */
+    loaded: string[] = [];
+    loadURL(url: string): Promise<void> {
+      this.loaded.push(`url ${url}`);
       return Promise.resolve();
     }
-    loadFile(): Promise<void> {
+    loadFile(file: string): Promise<void> {
+      this.loaded.push(`file ${file}`);
       return Promise.resolve();
     }
   }
@@ -81,7 +93,11 @@ vi.mock('@/main/bootstrap/logger', () => ({
 }));
 vi.mock('@/main/bootstrap/protocol', () => ({ markRendererReadyAndDrain() {}, resetRendererReady() {} }));
 vi.mock('@/main/bootstrap/renderer-broadcast', () => ({ sendToRendererWindow: vi.fn() }));
-vi.mock('@/main/bootstrap/security', () => ({ attachWindowSecurity() {} }));
+vi.mock('@/main/bootstrap/security', () => ({
+  attachWindowSecurity(win: unknown, rule: unknown) {
+    fake.state.guards.push({ win, rule });
+  },
+}));
 vi.mock('@/main/bootstrap/session-sentinel', () => ({ releaseSentinelOnSessionEnd: vi.fn() }));
 vi.mock('@/main/bootstrap/window-chrome', () => ({
   frameBackgroundColor: () => '#000000',
@@ -103,6 +119,7 @@ async function loadWindowManager() {
   fake.FakeWindow.all = [];
   fake.FakeWindow.focused = null;
   fake.FakeWindow.shown = [];
+  fake.state.guards = [];
   const manager = await import('@/main/bootstrap/window-manager');
   const { surfaceViewers } = await import('@/main/lifeline/surface-viewers');
   const { sendToRendererWindow } = await import('@/main/bootstrap/renderer-broadcast');
@@ -356,5 +373,44 @@ describe("window manager — the windows off the screen for another program's wi
     manager.hideOpenWindows()();
 
     expect(forceForegroundWindow).not.toHaveBeenCalled();
+  });
+});
+
+describe('window manager — where a workbench window may take itself', () => {
+  const realDevUrl = process.env.ELECTRON_RENDERER_URL;
+
+  afterEach(() => {
+    if (realDevUrl === undefined) delete process.env.ELECTRON_RENDERER_URL;
+    else process.env.ELECTRON_RENDERER_URL = realDevUrl;
+  });
+
+  it("holds the main window and a second window of a built app to the bundle's own page, the page each loads", async () => {
+    delete process.env.ELECTRON_RENDERER_URL;
+    const { manager } = await loadWindowManager();
+
+    const main = fakeOf(manager.createMainWindow());
+    const child = fakeOf(manager.createChildWindow());
+
+    expect(fake.state.guards.map((guard) => guard.win)).toEqual([main, child]);
+    const [file] = main.loaded.map((entry) => entry.replace(/^file /, ''));
+    expect(main.loaded).toEqual([`file ${file}`]);
+    expect(child.loaded).toEqual([`file ${file}`]);
+    expect(path.basename(file)).toBe('index.html');
+    expect(path.basename(path.dirname(file))).toBe('renderer');
+    const rule = { kind: 'own-page', page: pathToFileURL(file).href };
+    expect(fake.state.guards.map((guard) => guard.rule)).toEqual([rule, rule]);
+  });
+
+  it("holds both windows to the dev server's page while one runs", async () => {
+    process.env.ELECTRON_RENDERER_URL = 'http://localhost:5173';
+    const { manager } = await loadWindowManager();
+
+    const main = fakeOf(manager.createMainWindow());
+    const child = fakeOf(manager.createChildWindow());
+
+    expect(main.loaded).toEqual(['url http://localhost:5173']);
+    expect(child.loaded).toEqual(['url http://localhost:5173']);
+    const rule = { kind: 'own-page', page: 'http://localhost:5173' };
+    expect(fake.state.guards.map((guard) => guard.rule)).toEqual([rule, rule]);
   });
 });

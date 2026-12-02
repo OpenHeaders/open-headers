@@ -16,8 +16,10 @@ import { shouldLaunchHidden } from './launch-flags';
 import { LAUNCH_MARKER } from './launch-marker';
 import { isQuitting } from './lifecycle';
 import { createLogger } from './logger';
+import { ownPageOnly } from './navigation-rule';
 import { markRendererReadyAndDrain, resetRendererReady } from './protocol';
 import { sendToRendererWindow } from './renderer-broadcast';
+import { type RendererPage, rendererPage } from './renderer-page';
 import { attachWindowSecurity } from './security';
 import { releaseSentinelOnSessionEnd } from './session-sentinel';
 import { frameBackgroundColor, titleBarOverlayOptions } from './window-chrome';
@@ -35,6 +37,11 @@ const MIN_HEIGHT = 600;
 const logger = createLogger('startup');
 
 let mainWindow: BrowserWindow | null = null;
+
+/** The workbench page every window of this module shows. */
+function workbenchPage(): RendererPage {
+  return rendererPage(join(__dirname, '..', 'renderer', 'index.html'), process.env.ELECTRON_RENDERER_URL);
+}
 
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow;
@@ -88,7 +95,8 @@ export function createMainWindow(): BrowserWindow {
   if (restored?.maximized) win.maximize();
   if (restored?.fullscreen) win.setFullScreen(true);
 
-  attachWindowSecurity(win);
+  const page = workbenchPage();
+  attachWindowSecurity(win, ownPageOnly(page.address));
   attachWindowStateTracking(win);
   attachWindowSupervisor(win);
   releaseSentinelOnSessionEnd(win);
@@ -117,12 +125,7 @@ export function createMainWindow(): BrowserWindow {
     logger.info(`renderer loaded (+${process.uptime().toFixed(2)}s)`);
   });
 
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
-  if (devUrl) {
-    void win.loadURL(devUrl);
-  } else {
-    void win.loadFile(join(__dirname, '..', 'renderer', 'index.html'));
-  }
+  void page.load(win);
 
   // Hide-on-launch: skip the auto-show. Window stays invisible (but
   // mounted and hydrating in the background) until something — tray
@@ -260,15 +263,11 @@ export function createChildWindow(): BrowserWindow {
     },
   });
 
-  attachWindowSecurity(win);
+  const page = workbenchPage();
+  attachWindowSecurity(win, ownPageOnly(page.address));
   attachWindowSupervisor(win);
 
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
-  if (devUrl) {
-    void win.loadURL(devUrl);
-  } else {
-    void win.loadFile(join(__dirname, '..', 'renderer', 'index.html'));
-  }
+  void page.load(win);
 
   win.once('ready-to-show', () => {
     if (!isQuitting()) win.show();
