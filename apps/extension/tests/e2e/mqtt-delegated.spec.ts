@@ -545,6 +545,16 @@ function placePicker() {
   return page.getByTestId('execution-place-popover').filter({ visible: true });
 }
 
+/**
+ * Pick the server in the open picker. A pick is kept after a read of the
+ * device's slot, so the option turns a moment after the press.
+ */
+async function pickServer(): Promise<void> {
+  const option = placePicker().locator('[data-testid="execution-place-option"][data-role="workspace-server"]');
+  await option.click();
+  await expect(option).toBeChecked();
+}
+
 test('D4b — a workflow’s place button: a pick is kept on this device at once, Save as it was, and the next run passes', async () => {
   test.setTimeout(30_000);
   await workbench.showWorkflowsView();
@@ -556,7 +566,7 @@ test('D4b — a workflow’s place button: a pick is kept on this device at once
   await expect(placeChip()).toHaveAttribute('aria-label', 'Runs locally: in this browser extension');
   await placeChip().click();
   await expect(placePicker()).toContainText('Run workflow on');
-  await placePicker().locator('[data-testid="execution-place-option"][data-role="workspace-server"]').check();
+  await pickServer();
 
   await expect(placeChip()).toHaveAttribute('aria-label', `Runs remotely: on ${BACKEND_LABEL}`);
   await expect(placePicker()).toContainText('Each step is filled in here first');
@@ -604,7 +614,7 @@ test('D4c — a request’s place button: a pick is kept on this device at once,
   await expect(placeChip()).toHaveAttribute('aria-label', 'Runs locally: in this browser extension');
   await expect(saved()).toBeDisabled();
   await placeChip().click();
-  await placePicker().locator('[data-testid="execution-place-option"][data-role="workspace-server"]').check();
+  await pickServer();
 
   await expect(placeChip()).toHaveAttribute('aria-label', `Runs remotely: on ${BACKEND_LABEL}`);
   await expect.poll(keptPlaces).toEqual({ e2emqwf2: 'workspace-server', e2emqreb: 'workspace-server' });
