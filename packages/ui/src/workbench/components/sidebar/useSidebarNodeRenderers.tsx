@@ -59,9 +59,10 @@ export interface SidebarNodeRenderers {
   renderTreeNodeRow: (node: TreeNode) => React.ReactElement;
   renderEmptyState: (emptyCreate?: () => void, emptyExtra?: EmptySectionAction) => React.ReactNode;
   renderNodes: (nodes: TreeNode[], emptyCreate?: () => void) => React.ReactNode;
+  /** `config` is null for a tree whose rows the person may not move: the rows are drawn plain. */
   renderTreeDndNodes: (
     nodes: TreeNode[],
-    config: TreeDndConfig,
+    config: TreeDndConfig | null,
     emptyCreate?: () => void,
     emptyExtra?: EmptySectionAction,
   ) => React.ReactNode;
@@ -145,11 +146,12 @@ export function useSidebarNodeRenderers({
    *  the id prefixes, the live order reads and the mutator binding. */
   const renderTreeDndNodes = (
     nodes: TreeNode[],
-    config: TreeDndConfig,
+    config: TreeDndConfig | null,
     emptyCreate?: () => void,
     emptyExtra?: EmptySectionAction,
   ) => {
     if (nodes.length === 0) return renderEmptyState(emptyCreate, emptyExtra);
+    if (config === null) return nodes.map(renderTreeNodeRow);
     return (
       <TreeDnd
         nodes={nodes}

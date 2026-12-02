@@ -38,7 +38,9 @@ import { type SpecOutlineNode, specFileOutlineKey } from '../specs/spec-outline'
 import { type SpecInsertTarget, specAcceptsInserts } from '../specs/spec-outline-insert';
 import { specRootFile } from '../specs/spec-root-file';
 import { type SpecTextSyntax, specFileSyntax } from '../specs/spec-text-syntax';
+import type { RowOffers } from '../../offers/row-offers';
 import { composeBadge, methodTag, routeTag } from './icons';
+import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 
 const QUIET = 'var(--ant-color-text-tertiary, #999)';
@@ -266,6 +268,9 @@ export interface SpecOutlineRowsParams {
   onReveal: (outlineKey: string) => void;
   /** Open the spec's tab and add a part to its text. */
   onInsert: (target: SpecInsertTarget) => void;
+  /** What the person may do to a file's row. A group's "+" adds text to
+   *  the open tab's draft and stays for everyone. */
+  fileOffers: RowOffers['specs']['file'];
   setRenamingId: (id: string | null) => void;
   confirmDelete: (name: string, onConfirm: () => void) => void;
   renameFile: (file: SpecFile, fileName: string) => void;
@@ -402,6 +407,9 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
     const id = specOutlineNodeId(p.spec.uid, fileKey);
     const isRoot = file.uid === rootFile?.uid;
     const remove = () => p.confirmDelete(file.fileName, () => p.deleteFile(file));
+    // The root file is nobody's to delete or to make root again.
+    const mayRemove = p.fileOffers.remove && !isRoot;
+    const mayMakeRoot = p.fileOffers.makeRoot && !isRoot;
     rows.push({
       id,
       kind: 'leaf',
@@ -413,27 +421,34 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
       badge: isRoot
         ? composeBadge({ label: p.t('workbench.editors.spec.outline.rootBadge'), color: QUIET }, null, undefined, p.t)
         : undefined,
-      canRename: true,
-      canDelete: !isRoot,
       canAddChild: false,
       onOpen: () => p.onReveal(fileKey),
-      onRename: (fileName: string) => p.renameFile(file, fileName),
-      ...(isRoot ? {} : { onDelete: remove }),
+      ...offeredRowWrites(
+        { rename: p.fileOffers.rename, remove: mayRemove },
+        { onRename: (fileName: string) => p.renameFile(file, fileName), onDelete: remove },
+      ),
       actionMenuItems: [
-        {
-          key: 'rename',
-          icon: <EditOutlined />,
-          label: p.t('workbench.sidebar.menu.rename'),
-          onClick: () => p.setRenamingId(id),
-        },
-        ...(isRoot
-          ? []
-          : [
+        ...(p.fileOffers.rename
+          ? [
+              {
+                key: 'rename',
+                icon: <EditOutlined />,
+                label: p.t('workbench.sidebar.menu.rename'),
+                onClick: () => p.setRenamingId(id),
+              },
+            ]
+          : []),
+        ...(mayMakeRoot
+          ? [
               {
                 key: 'make-root',
                 label: p.t('workbench.editors.spec.outline.makeRoot'),
                 onClick: () => p.makeRootFile(file),
               },
+            ]
+          : []),
+        ...(mayRemove
+          ? [
               {
                 key: 'delete',
                 icon: <DeleteOutlined />,
@@ -441,7 +456,8 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
                 danger: true,
                 onClick: remove,
               },
-            ]),
+            ]
+          : []),
       ],
     });
   }

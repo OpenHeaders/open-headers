@@ -71,6 +71,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useEnvSwitcher } from '../../services/env-switcher';
 import { useSettingValue } from '../../settings/hooks';
+import { offersRequestWithNoPlace } from '../../offers/create-offers';
 import type { RequestKind } from '../../request-kind-menu';
 import type { WorkbenchTab, WorkflowSeedStep } from '../../types';
 import CreateWorkflowFromRequestsModal, {
@@ -106,6 +107,7 @@ import { useSidebarExpansion } from './useSidebarExpansion';
 import { useSidebarInteraction } from './useSidebarInteraction';
 import { usePersistedFlag } from './use-persisted-flag';
 import { useSidebarNodeRenderers } from './useSidebarNodeRenderers';
+import { useSidebarOffers } from './useSidebarOffers';
 import { specExpandableRowIds } from './spec-outline-rows';
 import { useSpecNodes } from './useSpecNodes';
 import { useSpecOutlines } from './useSpecOutlines';
@@ -322,6 +324,10 @@ const Sidebar: React.FC<SidebarProps> = ({
     renameTemplateFolder,
     deleteTemplateFolder,
   } = useRules();
+
+  // What the person is offered in the shown workspace: read once here,
+  // handed to every builder, menu and section below.
+  const offers = useSidebarOffers(activeWorkspaceId);
 
   const resolver = useVariableResolver();
   const unresolvableRuleUids = useMemo(() => {
@@ -799,9 +805,17 @@ const Sidebar: React.FC<SidebarProps> = ({
   );
 
   // ── Tree dnd configs (one per tree) ────────────────────────────────
-  const { rulesDndConfig, requestDndConfig, templateDndConfig } = useTreeDndConfigs({ activeWorkspaceId });
+  const mayMove = useMemo(
+    () => ({
+      rules: offers.rows.rules.move,
+      requests: offers.rows.requests.move,
+      templates: offers.rows.templates.move,
+    }),
+    [offers.rows],
+  );
+  const { rulesDndConfig, requestDndConfig, templateDndConfig } = useTreeDndConfigs({ activeWorkspaceId, mayMove });
   const treeDndConfigs = useMemo(
-    () => [rulesDndConfig, requestDndConfig, templateDndConfig],
+    () => [rulesDndConfig, requestDndConfig, templateDndConfig].filter((config) => config !== null),
     [rulesDndConfig, requestDndConfig, templateDndConfig],
   );
 
@@ -815,6 +829,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     });
 
   const rulesNodes = useRulesTreeNodes({
+    offers: offers.rows.rules,
     rules,
     localCollections,
     localCollectionTrees,
@@ -850,6 +865,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const { systemTemplateNodes, templateNodes } = useTemplateTreeNodes({
+    offers: offers.rows.templates,
     templateCollectionTrees,
     isExpandedKey,
     setExpandedKeys,
@@ -873,6 +889,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const requestNodes = useRequestTreeNodes({
+    offers: offers.rows.requests,
     requestCollectionTrees,
     requestCollections,
     allRequests,
@@ -944,6 +961,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const environmentNodes = useEnvironmentNodes({
+    offers: offers.rows.environments,
     environments,
     activeEnvironmentId,
     defaultEnvironmentId,
@@ -960,6 +978,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const driftedSpecUids = useDriftedSpecUids(specs, requestCollections);
   const specNodes = useSpecNodes({
+    offers: offers.rows.specs,
     specs,
     outlineOf: specOutlineOf,
     driftedSpecUids,
@@ -978,6 +997,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const { mocks: runningMocks } = useRunningMocks(activeWorkspaceId);
   const mockNodes = useMockNodes({
+    offers: offers.rows.mocks,
     mocks,
     runningMocks,
     filterText,
@@ -991,6 +1011,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const workflowNodes = useWorkflowNodes({
+    offers: offers.rows.workflows,
     liveWorkflows,
     liveVariables,
     liveCaches,
@@ -1025,6 +1046,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     createNewSpec,
     createNewMock,
   } = useSidebarCreateActions({
+    offers: offers.creates,
     localCollections,
     requestCollections,
     templateCollections,
@@ -1177,14 +1199,26 @@ const Sidebar: React.FC<SidebarProps> = ({
     [search.openBar, search.open, closeSearch],
   );
 
-  const createMenuItems = buildCreateMenuItems({ onCreateRule, createNewCollection }, t);
+  // The roads the workbench hands in, each kept only where the person
+  // is offered what it makes: a road to a new tab with no Save is absent
+  // like a create that writes at once.
+  const createRule = offers.creates.rule ? onCreateRule : undefined;
+  const createWorkflow = offers.creates.workflow ? onCreateWorkflow : undefined;
+  const addSampleCollection = offers.creates.sampleCollection ? onAddSampleCollection : undefined;
+  const hasRequestCollection = requestCollections.length > 0;
+
+  const createMenuItems = buildCreateMenuItems(
+    { ...(createRule ? { onCreateRule: createRule } : {}), ...(createNewCollection ? { createNewCollection } : {}) },
+    t,
+  );
 
   const requestImportMenuItems = buildRequestImportMenuItems(
     {
-      createNewRequestCollection,
+      ...(createNewRequestCollection ? { createNewRequestCollection } : {}),
       onCreateRequest,
       onCreateRequestOfKind,
-      onAddSampleCollection,
+      offersRequestKind: (kind) => offersRequestWithNoPlace(offers.creates, kind, hasRequestCollection),
+      ...(addSampleCollection ? { onAddSampleCollection: addSampleCollection } : {}),
       onImport,
     },
     t,
@@ -1223,7 +1257,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         createMenuItems={createMenuItems}
         requestImportMenuItems={requestImportMenuItems}
         createNewEnvironment={createNewEnvironment}
-        onCreateWorkflow={onCreateWorkflow}
+        onCreateWorkflow={createWorkflow}
         selectedCount={selectedIds.size}
         exportableSelectedCount={exportableSelectedCount}
         onExportSelection={onExportSelection}
@@ -1272,7 +1306,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               requestNodes={requestNodes}
               requestDndConfig={requestDndConfig}
               createNewRequestCollection={createNewRequestCollection}
-              onAddSampleCollection={onAddSampleCollection}
+              onAddSampleCollection={addSampleCollection}
               renderTreeDndNodes={renderTreeDndNodes}
             />
             <SpecsSection
@@ -1333,7 +1367,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             sectionsExpanded={sectionsExpanded}
             toggleSection={toggleSection}
             setSectionsExpanded={setSectionsExpanded}
-            onCreateWorkflow={onCreateWorkflow}
+            onCreateWorkflow={createWorkflow}
             workflowNodes={workflowNodes}
             renderNodes={renderNodes}
           />

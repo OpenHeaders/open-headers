@@ -8,6 +8,10 @@
  * the owning section and open its overview / select it). The template
  * variant is exposed once here so the TEMPLATES section header and its
  * empty-state stop re-inlining the same body.
+ *
+ * A handler is handed back only where the person is offered that
+ * create: the `+`, the menu entry and the empty state's Create that
+ * would call it are then absent together.
  */
 
 import type { Collection, Environment, Mock, Spec } from '@openheaders/core/types';
@@ -16,6 +20,7 @@ import { NEW_TEMPLATE_COLLECTION_NAME, uniqueName } from '@openheaders/ui/shared
 import type { App } from 'antd';
 import type React from 'react';
 import { useCallback } from 'react';
+import type { CreateOffers } from '../../offers/create-offers';
 import type { SpecCreateKind } from '../specs/spec-scaffold';
 import { specNodeId } from './spec-outline-rows';
 
@@ -23,6 +28,7 @@ import { specNodeId } from './spec-outline-rows';
 type SidebarMessageApi = ReturnType<typeof App.useApp>['message'];
 
 export interface UseSidebarCreateActionsParams {
+  offers: CreateOffers;
   localCollections: Collection[];
   requestCollections: Collection[];
   templateCollections: Collection[];
@@ -46,15 +52,16 @@ export interface UseSidebarCreateActionsParams {
 }
 
 export interface SidebarCreateActions {
-  createNewCollection: () => Promise<void>;
-  createNewRequestCollection: () => Promise<void>;
-  createNewTemplateCollection: () => Promise<void>;
-  createNewEnvironment: () => Promise<void>;
-  createNewSpec: (kind?: SpecCreateKind) => Promise<void>;
-  createNewMock: () => Promise<void>;
+  createNewCollection?: () => Promise<void>;
+  createNewRequestCollection?: () => Promise<void>;
+  createNewTemplateCollection?: () => Promise<void>;
+  createNewEnvironment?: () => Promise<void>;
+  createNewSpec?: (kind?: SpecCreateKind) => Promise<void>;
+  createNewMock?: () => Promise<void>;
 }
 
 export function useSidebarCreateActions({
+  offers,
   localCollections,
   requestCollections,
   templateCollections,
@@ -149,11 +156,11 @@ export function useSidebarCreateActions({
   }, [createMock, mocks, onSelectMock, message, t, setSectionsExpanded]);
 
   return {
-    createNewCollection,
-    createNewRequestCollection,
-    createNewTemplateCollection,
-    createNewEnvironment,
-    createNewSpec,
-    createNewMock,
+    ...(offers.ruleCollection ? { createNewCollection } : {}),
+    ...(offers.requestCollection ? { createNewRequestCollection } : {}),
+    ...(offers.templateCollection ? { createNewTemplateCollection } : {}),
+    ...(offers.environment ? { createNewEnvironment } : {}),
+    ...(offers.spec ? { createNewSpec } : {}),
+    ...(offers.mock ? { createNewMock } : {}),
   };
 }

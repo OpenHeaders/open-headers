@@ -6,6 +6,9 @@
  *
  *   - buildCreateMenuItems       → HTTP Rules "New rule" menu
  *   - buildRequestImportMenuItems → API Requests "Add request" menu
+ *
+ * An entry that makes something is drawn only where its handler is
+ * handed in: the sidebar leaves out what the person is not offered.
  */
 
 import { FolderAddOutlined, FolderOpenOutlined, ImportOutlined, PlusOutlined } from '@ant-design/icons';
@@ -14,29 +17,35 @@ import { type RequestKind, buildRequestKindMenuItems } from '../../request-kind-
 import { buildRuleTypeMenuItems } from '../../rule-type-menu';
 
 interface BuildCreateMenuItemsOptions {
-  onCreateRule: (type: string, context?: { collectionId: string; folderPath?: string }, templateKey?: string) => void;
-  createNewCollection: () => Promise<void>;
+  onCreateRule?: (type: string, context?: { collectionId: string; folderPath?: string }, templateKey?: string) => void;
+  createNewCollection?: () => Promise<void>;
 }
 
 export function buildCreateMenuItems({ onCreateRule, createNewCollection }: BuildCreateMenuItemsOptions, t: Translate) {
   return [
-    {
-      key: 'collection',
-      icon: <FolderOpenOutlined />,
-      label: t('workbench.sidebar.menu.newCollection'),
-      onClick: () => void createNewCollection(),
-    },
-    { type: 'divider' as const, key: 'div-collection' },
-    ...buildRuleTypeMenuItems(onCreateRule, t),
+    ...(createNewCollection
+      ? [
+          {
+            key: 'collection',
+            icon: <FolderOpenOutlined />,
+            label: t('workbench.sidebar.menu.newCollection'),
+            onClick: () => void createNewCollection(),
+          },
+        ]
+      : []),
+    ...(createNewCollection && onCreateRule ? [{ type: 'divider' as const, key: 'div-collection' }] : []),
+    ...(onCreateRule ? buildRuleTypeMenuItems(onCreateRule, t) : []),
   ];
 }
 
 interface BuildRequestImportMenuItemsOptions {
-  createNewRequestCollection: () => Promise<void>;
+  createNewRequestCollection?: () => Promise<void>;
   onCreateRequest?: (context?: { collectionId?: string; folderPath?: string }) => void;
   /** Destination-less create per protocol. When wired, "New Request"
    *  expands into the four kinds instead of minting HTTP outright. */
   onCreateRequestOfKind?: (kind: RequestKind) => void;
+  /** The kinds "New Request" lists for the person looking; every kind when absent. */
+  offersRequestKind?: (kind: RequestKind) => boolean;
   /** Adds the sample request collection. */
   onAddSampleCollection?: () => Promise<void>;
   /** Opens the import hub — curl/URL/HAR/Postman/workspace are
@@ -49,18 +58,23 @@ export function buildRequestImportMenuItems(
     createNewRequestCollection,
     onCreateRequest,
     onCreateRequestOfKind,
+    offersRequestKind,
     onAddSampleCollection,
     onImport,
   }: BuildRequestImportMenuItemsOptions,
   t: Translate,
 ) {
   return [
-    {
-      key: 'collection',
-      icon: <FolderOpenOutlined />,
-      label: t('workbench.sidebar.menu.newCollection'),
-      onClick: () => void createNewRequestCollection(),
-    },
+    ...(createNewRequestCollection
+      ? [
+          {
+            key: 'collection',
+            icon: <FolderOpenOutlined />,
+            label: t('workbench.sidebar.menu.newCollection'),
+            onClick: () => void createNewRequestCollection(),
+          },
+        ]
+      : []),
     ...(onCreateRequestOfKind || onCreateRequest
       ? [
           onCreateRequestOfKind
@@ -68,7 +82,7 @@ export function buildRequestImportMenuItems(
                 key: 'new-request',
                 icon: <PlusOutlined />,
                 label: t('workbench.sidebar.menu.newRequest'),
-                children: buildRequestKindMenuItems(onCreateRequestOfKind, t),
+                children: buildRequestKindMenuItems(onCreateRequestOfKind, t, offersRequestKind),
               }
             : {
                 key: 'new-request',

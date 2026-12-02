@@ -6,10 +6,14 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 import { createElement, useMemo } from 'react';
 import { mockRouteLabel, mockRouteTag } from '../mock/route-face';
+import type { RowOffers } from '../../offers/row-offers';
 import { composeBadge, mockDot } from './icons';
+import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 
 interface UseMockNodesParams {
+  /** What the person may do to a mock's row. */
+  offers: RowOffers['mocks'];
   mocks: readonly Mock[];
   /** The workspace's mocks that run, as the page last read them. */
   runningMocks: readonly RunningMockWire[];
@@ -92,8 +96,6 @@ export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
             ? composeBadge({ label: t('workbench.sidebar.badge.duplicateKey'), color: WARNING }, null, undefined, t)
             : undefined,
         ),
-        canRename: true,
-        canDelete: true,
         canAddChild: false,
         // Same idiom as a request row with saved examples: opening
         // also toggles the route rows.
@@ -101,16 +103,22 @@ export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
           if (hasRoutes) p.toggleExpand(id);
           p.onSelectMock?.(mock.uid, mock.name);
         },
-        onRename: async (name: string) => {
-          void p.renameMock(mock.uid, name);
-        },
-        onDuplicate: () => {
-          void p.duplicateMock(mock.uid);
-        },
-        onDelete: () =>
-          p.confirmDelete(mock.name, () => {
-            void p.deleteMock(mock.uid);
-          }),
+        ...offeredRowWrites(p.offers, {
+          onRename: async (name: string) => {
+            void p.renameMock(mock.uid, name);
+          },
+          onDelete: () =>
+            p.confirmDelete(mock.name, () => {
+              void p.deleteMock(mock.uid);
+            }),
+        }),
+        ...(p.offers.duplicate
+          ? {
+              onDuplicate: () => {
+                void p.duplicateMock(mock.uid);
+              },
+            }
+          : {}),
         awareness: { entityType: MOCK_ENTITY_TYPE, entityId: mock.uid },
       });
 
@@ -136,6 +144,7 @@ export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
     }
     return items;
   }, [
+    p.offers,
     p.mocks,
     p.runningMocks,
     lowerFilter,

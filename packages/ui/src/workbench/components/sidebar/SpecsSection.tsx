@@ -29,7 +29,7 @@ const CREATE_KINDS: readonly SpecCreateKind[] = ['http', 'grpc', 'websocket', 'm
 interface SpecsSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
-  createNewSpec: (kind?: SpecCreateKind) => Promise<void>;
+  createNewSpec?: (kind?: SpecCreateKind) => Promise<void>;
   specNodes: TreeNode[];
   renderNodes: SidebarNodeRenderers['renderNodes'];
 }
@@ -51,6 +51,7 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({
         expanded={sectionsExpanded.specs}
         onToggle={() => toggleSection('specs')}
         actions={
+          createNewSpec && (
           <Dropdown
             trigger={['click']}
             onOpenChange={setCreateMenuOpen}
@@ -77,11 +78,12 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({
               />
             </Tooltip>
           </Dropdown>
+          )
         }
       />
       {sectionsExpanded.specs && (
         <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderNodes(specNodes, () => void createNewSpec())}
+          {renderNodes(specNodes, createNewSpec && (() => void createNewSpec()))}
         </div>
       )}
     </>

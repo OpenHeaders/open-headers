@@ -40,21 +40,23 @@ const WorkflowsSection: React.FC<WorkflowsSectionProps> = ({
         expanded={sectionsExpanded.workflows}
         onToggle={() => toggleSection('workflows')}
         actions={
-          <Tooltip title={t('workbench.sidebar.header.newWorkflow')} placement="bottom">
-            <PlusOutlined
-              style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
-              onClick={(e) => {
-                e.stopPropagation();
-                setSectionsExpanded((prev) => ({ ...prev, workflows: true }));
-                onCreateWorkflow?.();
-              }}
-            />
-          </Tooltip>
+          onCreateWorkflow && (
+            <Tooltip title={t('workbench.sidebar.header.newWorkflow')} placement="bottom">
+              <PlusOutlined
+                style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSectionsExpanded((prev) => ({ ...prev, workflows: true }));
+                  onCreateWorkflow();
+                }}
+              />
+            </Tooltip>
+          )
         }
       />
       {sectionsExpanded.workflows && (
         <div className="oh-scroll-topline" style={{ overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderNodes(workflowNodes, () => onCreateWorkflow?.())}
+          {renderNodes(workflowNodes, onCreateWorkflow && (() => onCreateWorkflow()))}
         </div>
       )}
     </>

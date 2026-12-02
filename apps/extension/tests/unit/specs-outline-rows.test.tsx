@@ -57,6 +57,7 @@ import * as specValidation from '@openheaders/ui/workbench/components/specs/spec
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import type { ItemType } from 'antd/es/menu/interface';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EVERY_ROW_CONTROL } from '../helpers/row-offers';
 
 const ROOT: SpecFile = { uid: 'fil00001', fileName: 'index.yaml', content: OPENAPI_31_SCAFFOLD };
 
@@ -92,6 +93,7 @@ function nodesOf(specs: Spec[], options: { expanded?: string[]; filterText?: str
   const drifted = new Set(options.drifted ?? []);
   const { result } = renderHook(() =>
     useSpecNodes({
+      offers: EVERY_ROW_CONTROL.specs,
       specs,
       outlineOf: useSpecOutlines(specs),
       driftedSpecUids: drifted,

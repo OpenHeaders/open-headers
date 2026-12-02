@@ -9,9 +9,11 @@ import type { LiveWorkflow } from '@openheaders/core/types';
 import { createElement, useMemo } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import type { RowOffers } from '../../offers/row-offers';
 import type { WorkbenchTab } from '../../types';
 import { exportNodeFields } from './export-fields';
 import { composeBadge } from './icons';
+import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 
@@ -22,6 +24,8 @@ interface LiveCache {
 }
 
 interface UseWorkflowNodesParams {
+  /** What the person may do to a workflow's row. */
+  offers: RowOffers['workflows'];
   liveWorkflows: readonly LiveWorkflow[];
   liveVariables: readonly { workflowUid: string }[];
   liveCaches: Record<string, LiveCache[] | undefined>;
@@ -182,23 +186,24 @@ export function useWorkflowNodes(p: UseWorkflowNodesParams): TreeNode[] {
           },
         }),
         badge,
-        canRename: true,
-        canDelete: true,
         canAddChild: false,
         onOpen: () => p.onSelectLiveWorkflow?.(wf.uid, wf.name),
-        onRename: async (name: string) => {
-          await p.renameWorkflow(wf.uid, name);
-        },
-        onDelete: () =>
-          p.confirmDelete(wf.name, () => {
-            void p.deleteWorkflow(wf.uid);
-          }),
+        ...offeredRowWrites(p.offers, {
+          onRename: async (name: string) => {
+            await p.renameWorkflow(wf.uid, name);
+          },
+          onDelete: () =>
+            p.confirmDelete(wf.name, () => {
+              void p.deleteWorkflow(wf.uid);
+            }),
+        }),
         ...exportNodeFields({ kind: 'liveWorkflow', uid: wf.uid, name: wf.name }, p.onExportEntity),
         awareness: { entityType: LIVE_WORKFLOW_ENTITY_TYPE, entityId: wf.uid },
       });
     }
     return items;
   }, [
+    p.offers,
     p.liveWorkflows,
     p.liveVariables,
     p.liveCaches,

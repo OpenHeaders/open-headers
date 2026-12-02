@@ -3,18 +3,22 @@ import { COLLECTION_ENTITY_TYPE, FOLDER_ENTITY_TYPE, RULE_ENTITY_TYPE } from '@o
 import type { Rule, TreeNode as CoreTreeNode } from '@openheaders/core/types';
 import { hasNestedPauseMarkers, isRuleComplete, type PauseMarkers } from '@openheaders/core/utils';
 import { useCallback, useMemo } from 'react';
-import { useT } from '@openheaders/ui/context/LocaleContext';
+import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import type { PauseTarget } from '@openheaders/ui/context/PauseMarkersContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import type { RowOffers } from '../../offers/row-offers';
 import type { WorkbenchTab } from '../../types';
 import { buildRuleIcon } from '../shared/rule-icon';
 import { exportNodeFields } from './export-fields';
 import { composeBadge, iconEl } from './icons';
 import { containerActionMenuItems, containerAddMenuItems, ruleTypeSubmenu } from './menus';
+import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 
 interface UseRulesTreeNodesParams {
+  /** What the person may do to a row of this tree — a row carries only the controls offered. */
+  offers: RowOffers['rules'];
   rules: readonly Rule[];
   localCollections: readonly { uid: string; path: string }[];
   localCollectionTrees: readonly { uid: string; name: string; path: string; tree: CoreTreeNode[] }[];
@@ -75,6 +79,44 @@ function subtreeHasRuleMatch(nodes: CoreTreeNode[], lowerFilter: string): boolea
   return false;
 }
 
+/**
+ * What an empty collection or folder says under its title: the
+ * invitation and a button for each thing the person may add — the same
+ * rule types the container's `+` offers, so the button picks nothing on
+ * the user's behalf. Nothing where neither is offered: the title alone
+ * says the container is empty.
+ */
+function emptyContainerInvitation(
+  onAddRule: ((type: string) => void) | undefined,
+  onAddFolder: (() => void) | undefined,
+  t: Translate,
+): Pick<TreeNode, 'placeholderMessage' | 'placeholderActions'> {
+  if (!onAddRule && !onAddFolder) return {};
+  return {
+    placeholderMessage: t('workbench.sidebar.placeholder.addRuleOrFolder'),
+    placeholderActions: [
+      ...(onAddRule
+        ? [
+            {
+              label: t('workbench.sidebar.placeholder.addRule'),
+              icon: iconEl(PlusOutlined, 'var(--ant-color-text-tertiary, #999)'),
+              menuItems: ruleTypeSubmenu(onAddRule, t),
+            },
+          ]
+        : []),
+      ...(onAddFolder
+        ? [
+            {
+              label: t('workbench.sidebar.placeholder.addFolder'),
+              icon: iconEl(FolderOutlined, 'var(--ant-color-text-tertiary, #999)'),
+              onClick: onAddFolder,
+            },
+          ]
+        : []),
+    ],
+  };
+}
+
 export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
   const t = useT();
   const { dirtyTone } = useUiTheme();
@@ -98,19 +140,28 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
           const folderPaused = p.pausedUids.has(node.uid);
           const folderHasOwnMarker = p.pauseMarkers.has(node.uid);
           const folderHasNestedMarkers = hasNestedPauseMarkers(node.children, p.pauseMarkers);
-          const onAddRule = (type: string) => p.onCreateRule(type, { collectionId, folderPath: node.path });
-          const onAddFolder = () => {
-            void p.createLocalFolder(t('workbench.sidebar.defaults.newFolder'), node.path).then((f) => {
-              if (f) {
-                p.setExpandedKeys((prev) => {
-                  const next = new Set(prev);
-                  next.add(fid);
-                  return next;
+          const offers = p.offers.folder;
+          const onAddRule = offers.addRule
+            ? (type: string) => p.onCreateRule(type, { collectionId, folderPath: node.path })
+            : undefined;
+          const onAddFolder = offers.addFolder
+            ? () => {
+                void p.createLocalFolder(t('workbench.sidebar.defaults.newFolder'), node.path).then((f) => {
+                  if (f) {
+                    p.setExpandedKeys((prev) => {
+                      const next = new Set(prev);
+                      next.add(fid);
+                      return next;
+                    });
+                    p.onOpenFolderOverview?.(f.uid, f.name, true);
+                  }
                 });
-                p.onOpenFolderOverview?.(f.uid, f.name, true);
               }
+            : undefined;
+          const onDelete = () =>
+            p.confirmDelete(node.name, () => {
+              void p.deleteLocalFolder(node.uid);
             });
-          };
 
           items.push({
             id: fid,
@@ -123,41 +174,39 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
               FolderOutlined,
               folderPaused ? 'var(--ant-color-warning, #faad14)' : 'var(--ant-color-text-tertiary, #999)',
             ),
-            canRename: true,
-            canDelete: true,
             canAddChild: true,
             ...exportNodeFields({ kind: 'folder', uid: node.uid, name: node.name }, p.onExportEntity),
             onOpen: () => {
               p.toggleExpand(fid);
               p.onOpenFolderOverview?.(node.uid, node.name);
             },
-            onRename: async (name: string) => {
-              void p.renameLocalFolder(node.uid, name);
-            },
-            onDelete: () =>
-              p.confirmDelete(node.name, () => {
-                void p.deleteLocalFolder(node.uid);
-              }),
+            ...offeredRowWrites(offers, {
+              onRename: async (name: string) => {
+                void p.renameLocalFolder(node.uid, name);
+              },
+              onDelete,
+            }),
             addMenuItems: containerAddMenuItems(
               {
-                onAddRule,
-                onAddFolder,
+                ...(onAddRule ? { onAddRule } : {}),
+                ...(onAddFolder ? { onAddFolder } : {}),
               },
               t,
             ),
             actionMenuItems: containerActionMenuItems(
               {
-                onRename: () => p.setRenamingId(fid),
-                onDelete: () =>
-                  p.confirmDelete(node.name, () => {
-                    void p.deleteLocalFolder(node.uid);
-                  }),
+                ...(offers.rename ? { onRename: () => p.setRenamingId(fid) } : {}),
+                ...(offers.remove ? { onDelete } : {}),
                 effectivelyPaused: folderPaused,
                 hasOwnMarker: folderHasOwnMarker,
                 hasNestedMarkers: folderHasNestedMarkers,
-                onTogglePause: () => p.togglePause({ type: 'folder', uid: node.uid, path: node.path }),
-                onClearOverride: () => p.clearPauseOverride(node.uid),
-                onClearNested: () => p.clearNestedPauseOverrides(node.children),
+                ...(offers.pause
+                  ? {
+                      onTogglePause: () => p.togglePause({ type: 'folder', uid: node.uid, path: node.path }),
+                      onClearOverride: () => p.clearPauseOverride(node.uid),
+                      onClearNested: () => p.clearNestedPauseOverrides(node.children),
+                    }
+                  : {}),
                 kind: 'folder',
                 ...(p.onExportEntity
                   ? { onExport: () => p.onExportEntity?.({ kind: 'folder', uid: node.uid, name: node.name }) }
@@ -189,21 +238,7 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
                 canDelete: false,
                 canAddChild: false,
                 placeholderTitle: t('workbench.sidebar.placeholder.folderEmptyTitle'),
-                placeholderMessage: t('workbench.sidebar.placeholder.addRuleOrFolder'),
-                placeholderActions: [
-                  {
-                    label: t('workbench.sidebar.placeholder.addRule'),
-                    icon: iconEl(PlusOutlined, 'var(--ant-color-text-tertiary, #999)'),
-                    // Same rule types the folder's `+` offers — the CTA
-                    // picks nothing on the user's behalf.
-                    menuItems: ruleTypeSubmenu(onAddRule, t),
-                  },
-                  {
-                    label: t('workbench.sidebar.placeholder.addFolder'),
-                    icon: iconEl(FolderOutlined, 'var(--ant-color-text-tertiary, #999)'),
-                    onClick: onAddFolder,
-                  },
-                ],
+                ...emptyContainerInvitation(onAddRule, onAddFolder, t),
               });
             }
           }
@@ -237,32 +272,40 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
             parentId,
             icon: buildRuleIcon({ ruleType: node.ruleType, rule: fullRule, isActive, paused: rulePaused }),
             badge,
-            canRename: true,
-            canDelete: true,
             canAddChild: false,
-            hoverActions: [
-              node.enabled
-                ? {
-                    icon: iconEl(StopOutlined, 'var(--ant-color-text-tertiary, #999)', 11),
-                    tooltip: t('workbench.sidebar.rule.disable'),
-                    onClick: () => p.handleToggleRule(node.uid, false),
-                  }
-                : {
-                    icon: iconEl(CheckCircleOutlined, 'var(--ant-color-text-tertiary, #999)', 11),
-                    tooltip: t('workbench.sidebar.rule.enable'),
-                    onClick: () => p.handleToggleRule(node.uid, true),
-                  },
-            ],
-            onOpen: () => p.onSelectRule(node.uid),
-            onRename: fullRule
-              ? async (name: string) => {
-                  void p.updateLocalRule(node.uid, { name });
+            // The row's "Off" badge says the state to everyone; the
+            // control that changes it is offered only to who may.
+            ...(p.offers.rule.switchOnOff
+              ? {
+                  hoverActions: [
+                    node.enabled
+                      ? {
+                          icon: iconEl(StopOutlined, 'var(--ant-color-text-tertiary, #999)', 11),
+                          tooltip: t('workbench.sidebar.rule.disable'),
+                          onClick: () => p.handleToggleRule(node.uid, false),
+                        }
+                      : {
+                          icon: iconEl(CheckCircleOutlined, 'var(--ant-color-text-tertiary, #999)', 11),
+                          tooltip: t('workbench.sidebar.rule.enable'),
+                          onClick: () => p.handleToggleRule(node.uid, true),
+                        },
+                  ],
                 }
-              : undefined,
-            onDelete: () =>
-              p.confirmDelete(node.name, () => {
-                p.onDeleteRule?.(node.uid);
-              }),
+              : {}),
+            onOpen: () => p.onSelectRule(node.uid),
+            // A rule whose record has not reached the page yet has no name to edit.
+            ...offeredRowWrites(
+              { rename: p.offers.rule.rename && fullRule !== undefined, remove: p.offers.rule.remove },
+              {
+                onRename: async (name: string) => {
+                  void p.updateLocalRule(node.uid, { name });
+                },
+                onDelete: () =>
+                  p.confirmDelete(node.name, () => {
+                    p.onDeleteRule?.(node.uid);
+                  }),
+              },
+            ),
             // Awareness identity for the rule leaf — TreeNodeRow wraps
             // the inline-rename input with `<EntityField path="name">`
             // when present, so renaming a rule from the sidebar
@@ -278,6 +321,7 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
       return items;
     },
     [
+      p.offers,
       p.isExpandedKey,
       lowerFilter,
       p.rules,
@@ -318,19 +362,28 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
 
       const colId = `col-${collection.uid}`;
       const isExpanded = p.isExpandedKey(colId);
-      const onAddRule = (type: string) => p.onCreateRule(type, { collectionId: collection.uid });
-      const onAddFolder = () => {
-        void p.createLocalFolder(t('workbench.sidebar.defaults.newFolder'), collection.path).then((f) => {
-          if (f) {
-            p.setExpandedKeys((prev) => {
-              const next = new Set(prev);
-              next.add(colId);
-              return next;
+      const offers = p.offers.collection;
+      const onAddRule = offers.addRule
+        ? (type: string) => p.onCreateRule(type, { collectionId: collection.uid })
+        : undefined;
+      const onAddFolder = offers.addFolder
+        ? () => {
+            void p.createLocalFolder(t('workbench.sidebar.defaults.newFolder'), collection.path).then((f) => {
+              if (f) {
+                p.setExpandedKeys((prev) => {
+                  const next = new Set(prev);
+                  next.add(colId);
+                  return next;
+                });
+                p.onOpenFolderOverview?.(f.uid, f.name, true);
+              }
             });
-            p.onOpenFolderOverview?.(f.uid, f.name, true);
           }
+        : undefined;
+      const onDelete = () =>
+        p.confirmDelete(collection.name, () => {
+          void p.deleteLocalCollection(collection.uid);
         });
-      };
 
       const colPaused = p.pausedUids.has(collection.uid);
       const colHasOwnMarker = p.pauseMarkers.has(collection.uid);
@@ -345,41 +398,40 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
           FolderOpenOutlined,
           colPaused ? 'var(--ant-color-warning, #faad14)' : 'var(--ant-color-text-tertiary, #999)',
         ),
-        canRename: true,
-        canDelete: true,
         canAddChild: true,
         ...exportNodeFields({ kind: 'collection', uid: collection.uid, name: collection.name }, p.onExportEntity),
         onOpen: () => {
           p.toggleExpand(colId);
           p.onOpenCollectionOverview?.(collection.uid, collection.name);
         },
-        onRename: async (name) => {
-          void p.renameLocalCollection(collection.uid, name);
-        },
-        onDelete: () =>
-          p.confirmDelete(collection.name, () => {
-            void p.deleteLocalCollection(collection.uid);
-          }),
+        ...offeredRowWrites(offers, {
+          onRename: async (name: string) => {
+            void p.renameLocalCollection(collection.uid, name);
+          },
+          onDelete,
+        }),
         addMenuItems: containerAddMenuItems(
           {
-            onAddRule,
-            onAddFolder,
+            ...(onAddRule ? { onAddRule } : {}),
+            ...(onAddFolder ? { onAddFolder } : {}),
           },
           t,
         ),
         actionMenuItems: containerActionMenuItems(
           {
-            onRename: () => p.setRenamingId(colId),
-            onDelete: () =>
-              p.confirmDelete(collection.name, () => {
-                void p.deleteLocalCollection(collection.uid);
-              }),
+            ...(offers.rename ? { onRename: () => p.setRenamingId(colId) } : {}),
+            ...(offers.remove ? { onDelete } : {}),
             effectivelyPaused: colPaused,
             hasOwnMarker: colHasOwnMarker,
             hasNestedMarkers: colHasNestedMarkers,
-            onTogglePause: () => p.togglePause({ type: 'collection', uid: collection.uid, path: collection.path }),
-            onClearOverride: () => p.clearPauseOverride(collection.uid),
-            onClearNested: () => p.clearNestedPauseOverrides(collection.tree),
+            ...(offers.pause
+              ? {
+                  onTogglePause: () =>
+                    p.togglePause({ type: 'collection', uid: collection.uid, path: collection.path }),
+                  onClearOverride: () => p.clearPauseOverride(collection.uid),
+                  onClearNested: () => p.clearNestedPauseOverrides(collection.tree),
+                }
+              : {}),
             kind: 'collection',
             ...(p.onExportEntity
               ? {
@@ -415,21 +467,7 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
             canDelete: false,
             canAddChild: false,
             placeholderTitle: t('workbench.sidebar.placeholder.collectionEmptyTitle'),
-            placeholderMessage: t('workbench.sidebar.placeholder.addRuleOrFolder'),
-            placeholderActions: [
-              {
-                label: t('workbench.sidebar.placeholder.addRule'),
-                icon: iconEl(PlusOutlined, 'var(--ant-color-text-tertiary, #999)'),
-                // Same rule types the collection's `+` offers — the CTA
-                // picks nothing on the user's behalf.
-                menuItems: ruleTypeSubmenu(onAddRule, t),
-              },
-              {
-                label: t('workbench.sidebar.placeholder.addFolder'),
-                icon: iconEl(FolderOutlined, 'var(--ant-color-text-tertiary, #999)'),
-                onClick: onAddFolder,
-              },
-            ],
+            ...emptyContainerInvitation(onAddRule, onAddFolder, t),
           });
         }
       }
@@ -437,6 +475,7 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
 
     return items;
   }, [
+    p.offers,
     p.localCollectionTrees,
     lowerFilter,
     p.isExpandedKey,

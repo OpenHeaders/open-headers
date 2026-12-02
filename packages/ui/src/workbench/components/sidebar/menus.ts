@@ -34,11 +34,15 @@ export function ruleTypeSubmenu(onAddRule: (type: string) => void, t: Translate)
  * Keeping the two sets in separate helpers avoids the old mistake of
  * filtering a single big list per-button, which let modify actions leak
  * into `+` and create actions leak into `⋯`.
+ *
+ * An entry that writes is drawn only where its handler is handed in: a
+ * tree builder leaves out what the person is not offered, and a menu
+ * left with no entry is not drawn at all.
  */
 export interface ContainerAddMenuOptions extends RequestKindAddMenuOptions {
   /** Rules side — emits a submenu of rule types. */
   onAddRule?: (type: string) => void;
-  onAddFolder: () => void;
+  onAddFolder?: () => void;
 }
 
 export function containerAddMenuItems(
@@ -63,18 +67,20 @@ export function containerAddMenuItems(
       children: kinds,
     });
   }
-  items.push({
-    key: 'add-folder',
-    icon: createElement(FolderOutlined),
-    label: t('workbench.sidebar.menu.addFolder'),
-    onClick: onAddFolder,
-  });
+  if (onAddFolder) {
+    items.push({
+      key: 'add-folder',
+      icon: createElement(FolderOutlined),
+      label: t('workbench.sidebar.menu.addFolder'),
+      onClick: onAddFolder,
+    });
+  }
   return items;
 }
 
 export interface ContainerActionMenuOptions {
-  onRename: () => void;
-  onDelete: () => void;
+  onRename?: () => void;
+  onDelete?: () => void;
   kind: 'collection' | 'folder';
   /** Pause controls — only surfaced when callers wire them (Rules side). */
   effectivelyPaused?: boolean;
@@ -146,12 +152,14 @@ export function containerActionMenuItems(
     }
     items.push({ type: 'divider' as const, key: 'div-pause' });
   }
-  items.push({
-    key: 'rename',
-    icon: createElement(EditOutlined),
-    label: t('workbench.sidebar.menu.rename'),
-    onClick: onRename,
-  });
+  if (onRename) {
+    items.push({
+      key: 'rename',
+      icon: createElement(EditOutlined),
+      label: t('workbench.sidebar.menu.rename'),
+      onClick: onRename,
+    });
+  }
   if (isCollection && onOpenVariables) {
     items.push({
       key: 'edit-variables',
@@ -176,20 +184,23 @@ export function containerActionMenuItems(
       onClick: onExport,
     });
   }
-  items.push({
-    key: 'delete',
-    icon: createElement(DeleteOutlined),
-    label: t('workbench.sidebar.menu.delete'),
-    danger: true,
-    onClick: onDelete,
-  });
+  if (onDelete) {
+    items.push({
+      key: 'delete',
+      icon: createElement(DeleteOutlined),
+      label: t('workbench.sidebar.menu.delete'),
+      danger: true,
+      onClick: onDelete,
+    });
+  }
   return items;
 }
 
 // `+` on a template collection or folder only adds children.
 // Modify-actions (Rename / Edit Variables / Export / Delete) belong on
 // the `⋯` menu, wired via `containerActionMenuItems` by the tree builder.
-export function templateContainerAddMenuItems(onAddFolder: () => void, t: Translate): ItemType[] {
+export function templateContainerAddMenuItems(onAddFolder: (() => void) | undefined, t: Translate): ItemType[] {
+  if (!onAddFolder) return [];
   return [
     {
       key: 'add-folder',

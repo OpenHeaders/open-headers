@@ -21,6 +21,7 @@ import { type TabDisplayLookups, tabDisplayLabel } from '@openheaders/ui/workben
 import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EVERY_ROW_CONTROL } from '../helpers/row-offers';
 
 const t = getTranslator(DEFAULT_LOCALE);
 
@@ -63,6 +64,7 @@ function nodesOf(
   const expanded = new Set(options.expanded ?? []);
   const { result } = renderHook(() =>
     useMockNodes({
+      offers: EVERY_ROW_CONTROL.mocks,
       mocks,
       runningMocks: options.running ?? [],
       filterText: options.filterText ?? '',

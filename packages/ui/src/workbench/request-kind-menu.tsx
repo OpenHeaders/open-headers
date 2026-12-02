@@ -61,10 +61,15 @@ export function requestKindMeta(kind: RequestKind): RequestKindMenuItem {
 const REQUEST_KIND_BADGE_WIDTH = 36;
 
 /**
- * Build Ant Design menu items for the destination-less create menus.
+ * Build Ant Design menu items for the destination-less create menus —
+ * every kind, or the kinds `offered` keeps for the person looking.
  */
-export function buildRequestKindMenuItems(onClick: (kind: RequestKind) => void, t: Translate) {
-  return ALL_REQUEST_KINDS.map((rk) => ({
+export function buildRequestKindMenuItems(
+  onClick: (kind: RequestKind) => void,
+  t: Translate,
+  offered: (kind: RequestKind) => boolean = () => true,
+) {
+  return ALL_REQUEST_KINDS.filter((rk) => offered(rk.key)).map((rk) => ({
     key: rk.key,
     icon: codeBadge(rk.code, REQUEST_KIND_BADGE_WIDTH),
     label: t(rk.labelKey),

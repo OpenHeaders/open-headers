@@ -5,12 +5,16 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useMemo, useSyncExternalStore } from 'react';
 import { postSpecEditorCommand } from '../specs/spec-editor-commands';
 import { getSpecLiveOutlines, subscribeSpecLiveOutlines } from '../specs/spec-live-outline';
+import type { RowOffers } from '../../offers/row-offers';
 import { composeBadge, iconEl } from './icons';
+import { offeredRowWrites } from './offered-row';
 import { buildSpecOutlineRows, specNodeId, specOutlineMatches } from './spec-outline-rows';
 import type { TreeNode } from './types';
 import type { SpecOutlineReader } from './useSpecOutlines';
 
 interface UseSpecNodesParams {
+  /** What the person may do to a spec's row and to a row of its files. */
+  offers: RowOffers['specs'];
   specs: readonly Spec[];
   /** A spec's outline groups — asked only for a spec whose rows show. */
   outlineOf: SpecOutlineReader;
@@ -68,20 +72,20 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
               t,
             )
           : undefined,
-        canRename: true,
-        canDelete: true,
         canAddChild: false,
         onOpen: () => {
           if (expandable) p.toggleExpand(id);
           openSpec();
         },
-        onRename: async (name: string) => {
-          void p.renameSpec(spec.uid, name);
-        },
-        onDelete: () =>
-          p.confirmDelete(spec.name, () => {
-            void p.deleteSpec(spec.uid);
-          }),
+        ...offeredRowWrites(p.offers.spec, {
+          onRename: async (name: string) => {
+            void p.renameSpec(spec.uid, name);
+          },
+          onDelete: () =>
+            p.confirmDelete(spec.name, () => {
+              void p.deleteSpec(spec.uid);
+            }),
+        }),
         awareness: { entityType: SPEC_ENTITY_TYPE, entityId: spec.uid },
       });
 
@@ -104,6 +108,7 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
             postSpecEditorCommand(spec.uid, { kind: 'insert', target });
             openSpec();
           },
+          fileOffers: p.offers.file,
           setRenamingId: p.setRenamingId,
           confirmDelete: p.confirmDelete,
           renameFile: (file, fileName) => {
@@ -120,6 +125,7 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
     }
     return items;
   }, [
+    p.offers,
     p.specs,
     p.outlineOf,
     live,

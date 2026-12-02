@@ -12,6 +12,9 @@
  * one (each is its own batch — the catalogs' verbs — so a peer sees
  * every row land where it was put); the toast reports how many rows
  * moved, and a failure among them.
+ *
+ * A tree whose rows the person may not move has no config at all: no
+ * drag starts in it and the keys that move a row find nothing to call.
  */
 
 import {
@@ -164,12 +167,14 @@ function buildTreeDndConfig<TParentRef extends TreeDndParentRef>(
 
 export interface UseTreeDndConfigsParams {
   activeWorkspaceId: string | null;
+  /** Whether the person may move the rows of each tree. */
+  mayMove: { readonly rules: boolean; readonly requests: boolean; readonly templates: boolean };
 }
 
 export interface TreeDndConfigs {
-  rulesDndConfig: TreeDndConfig;
-  requestDndConfig: TreeDndConfig;
-  templateDndConfig: TreeDndConfig;
+  rulesDndConfig: TreeDndConfig | null;
+  requestDndConfig: TreeDndConfig | null;
+  templateDndConfig: TreeDndConfig | null;
 }
 
 const RULE_LEAF_KINDS: ReadonlyArray<TreeDndLeafKind> = [{ idPrefix: 'rule-', entityType: RULE_ENTITY_TYPE }];
@@ -186,7 +191,7 @@ const TEMPLATE_LEAF_KINDS: ReadonlyArray<TreeDndLeafKind> = [{ idPrefix: 'tpl-',
  * Build the three tree dnd configs (rules / requests / templates).
  * Each memoizes on its own mutators + the active workspace.
  */
-export function useTreeDndConfigs({ activeWorkspaceId }: UseTreeDndConfigsParams): TreeDndConfigs {
+export function useTreeDndConfigs({ activeWorkspaceId, mayMove }: UseTreeDndConfigsParams): TreeDndConfigs {
   const { moveFolder: moveRulesFolder } = useFolderMutator({ workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
   const { moveRequestFolder } = useRequestFolderMutator({ workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
   const { moveTemplateFolder } = useTemplateFolderMutator({ workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
@@ -203,80 +208,86 @@ export function useTreeDndConfigs({ activeWorkspaceId }: UseTreeDndConfigsParams
 
   const rulesDndConfig = useMemo(
     () =>
-      buildTreeDndConfig<FolderParentRef>(
-        {
-          tree: 'rules',
-          collectionIdPrefix: 'col-',
-          folderIdPrefix: 'folder-',
-          leafKinds: RULE_LEAF_KINDS,
-          childrenPath: FOLDER_CHILDREN_PATH,
-          itemsPath: FOLDER_ITEMS_PATH,
-          rootsPath: WORKSPACE_ROOTS_RULE_COLLECTIONS_PATH,
-          collectionMirror: getCollectionSyncMirrorForWorkspace,
-          folderMirror: getFolderSyncMirrorForWorkspace,
-          toParentRef: (parent) => ({
-            type: parent.kind === 'collection' ? COLLECTION_ENTITY_TYPE : FOLDER_ENTITY_TYPE,
-            uid: parent.uid,
-          }),
-          moveFolder: moveRulesFolder,
-        },
-        moves,
-        report,
-        activeWorkspaceId,
-      ),
-    [moveRulesFolder, moves, report, activeWorkspaceId],
+      mayMove.rules
+        ? buildTreeDndConfig<FolderParentRef>(
+            {
+              tree: 'rules',
+              collectionIdPrefix: 'col-',
+              folderIdPrefix: 'folder-',
+              leafKinds: RULE_LEAF_KINDS,
+              childrenPath: FOLDER_CHILDREN_PATH,
+              itemsPath: FOLDER_ITEMS_PATH,
+              rootsPath: WORKSPACE_ROOTS_RULE_COLLECTIONS_PATH,
+              collectionMirror: getCollectionSyncMirrorForWorkspace,
+              folderMirror: getFolderSyncMirrorForWorkspace,
+              toParentRef: (parent) => ({
+                type: parent.kind === 'collection' ? COLLECTION_ENTITY_TYPE : FOLDER_ENTITY_TYPE,
+                uid: parent.uid,
+              }),
+              moveFolder: moveRulesFolder,
+            },
+            moves,
+            report,
+            activeWorkspaceId,
+          )
+        : null,
+    [mayMove.rules, moveRulesFolder, moves, report, activeWorkspaceId],
   );
 
   const requestDndConfig = useMemo(
     () =>
-      buildTreeDndConfig<RequestFolderParentRef>(
-        {
-          tree: 'requests',
-          collectionIdPrefix: 'req-col-',
-          folderIdPrefix: 'req-folder-',
-          leafKinds: REQUEST_LEAF_KINDS,
-          childrenPath: REQUEST_FOLDER_CHILDREN_PATH,
-          itemsPath: REQUEST_FOLDER_ITEMS_PATH,
-          rootsPath: WORKSPACE_ROOTS_REQUEST_COLLECTIONS_PATH,
-          collectionMirror: getRequestCollectionSyncMirrorForWorkspace,
-          folderMirror: getRequestFolderSyncMirrorForWorkspace,
-          toParentRef: (parent) => ({
-            type: parent.kind === 'collection' ? REQUEST_COLLECTION_ENTITY_TYPE : REQUEST_FOLDER_ENTITY_TYPE,
-            uid: parent.uid,
-          }),
-          moveFolder: moveRequestFolder,
-        },
-        moves,
-        report,
-        activeWorkspaceId,
-      ),
-    [moveRequestFolder, moves, report, activeWorkspaceId],
+      mayMove.requests
+        ? buildTreeDndConfig<RequestFolderParentRef>(
+            {
+              tree: 'requests',
+              collectionIdPrefix: 'req-col-',
+              folderIdPrefix: 'req-folder-',
+              leafKinds: REQUEST_LEAF_KINDS,
+              childrenPath: REQUEST_FOLDER_CHILDREN_PATH,
+              itemsPath: REQUEST_FOLDER_ITEMS_PATH,
+              rootsPath: WORKSPACE_ROOTS_REQUEST_COLLECTIONS_PATH,
+              collectionMirror: getRequestCollectionSyncMirrorForWorkspace,
+              folderMirror: getRequestFolderSyncMirrorForWorkspace,
+              toParentRef: (parent) => ({
+                type: parent.kind === 'collection' ? REQUEST_COLLECTION_ENTITY_TYPE : REQUEST_FOLDER_ENTITY_TYPE,
+                uid: parent.uid,
+              }),
+              moveFolder: moveRequestFolder,
+            },
+            moves,
+            report,
+            activeWorkspaceId,
+          )
+        : null,
+    [mayMove.requests, moveRequestFolder, moves, report, activeWorkspaceId],
   );
 
   const templateDndConfig = useMemo(
     () =>
-      buildTreeDndConfig<TemplateFolderParentRef>(
-        {
-          tree: 'templates',
-          collectionIdPrefix: 'tpl-col-',
-          folderIdPrefix: 'tpl-folder-',
-          leafKinds: TEMPLATE_LEAF_KINDS,
-          childrenPath: TEMPLATE_FOLDER_CHILDREN_PATH,
-          itemsPath: TEMPLATE_FOLDER_ITEMS_PATH,
-          rootsPath: WORKSPACE_ROOTS_TEMPLATE_COLLECTIONS_PATH,
-          collectionMirror: getTemplateCollectionSyncMirrorForWorkspace,
-          folderMirror: getTemplateFolderSyncMirrorForWorkspace,
-          toParentRef: (parent) => ({
-            type: parent.kind === 'collection' ? TEMPLATE_COLLECTION_ENTITY_TYPE : TEMPLATE_FOLDER_ENTITY_TYPE,
-            uid: parent.uid,
-          }),
-          moveFolder: moveTemplateFolder,
-        },
-        moves,
-        report,
-        activeWorkspaceId,
-      ),
-    [moveTemplateFolder, moves, report, activeWorkspaceId],
+      mayMove.templates
+        ? buildTreeDndConfig<TemplateFolderParentRef>(
+            {
+              tree: 'templates',
+              collectionIdPrefix: 'tpl-col-',
+              folderIdPrefix: 'tpl-folder-',
+              leafKinds: TEMPLATE_LEAF_KINDS,
+              childrenPath: TEMPLATE_FOLDER_CHILDREN_PATH,
+              itemsPath: TEMPLATE_FOLDER_ITEMS_PATH,
+              rootsPath: WORKSPACE_ROOTS_TEMPLATE_COLLECTIONS_PATH,
+              collectionMirror: getTemplateCollectionSyncMirrorForWorkspace,
+              folderMirror: getTemplateFolderSyncMirrorForWorkspace,
+              toParentRef: (parent) => ({
+                type: parent.kind === 'collection' ? TEMPLATE_COLLECTION_ENTITY_TYPE : TEMPLATE_FOLDER_ENTITY_TYPE,
+                uid: parent.uid,
+              }),
+              moveFolder: moveTemplateFolder,
+            },
+            moves,
+            report,
+            activeWorkspaceId,
+          )
+        : null,
+    [mayMove.templates, moveTemplateFolder, moves, report, activeWorkspaceId],
   );
 
   return { rulesDndConfig, requestDndConfig, templateDndConfig };
