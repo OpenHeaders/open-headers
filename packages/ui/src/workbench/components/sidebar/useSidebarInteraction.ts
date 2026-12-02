@@ -26,8 +26,10 @@
 import type { TreeNode as CoreTreeNode } from '@openheaders/core/types';
 import { rangeIds, type SelectionAnchor, toggleId } from '@openheaders/ui/shared/selection';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { getSpecLiveCarets, subscribeSpecLiveCarets } from '../specs/spec-live-caret';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
+import { specCaretRowId } from './spec-outline-rows';
 import { isSelectableRow, selectableRowIds } from './tree-selection';
 import type { SidebarView, TreeNode } from './types';
 import { useSelectOpenedTab } from './useSelectOpenedTab';
@@ -128,9 +130,18 @@ export function useSidebarInteraction({
     anchorRef.current = null;
   }, []);
 
+  // An open spec's tab is selected by the row of the part its caret is
+  // in, where one shows; the spec's own row otherwise.
+  const carets = useSyncExternalStore(subscribeSpecLiveCarets, getSpecLiveCarets);
+  const caretRowId = useMemo(
+    () => specCaretRowId(activeTabId, carets, allFlatItems),
+    [activeTabId, carets, allFlatItems],
+  );
+
   const isSelected = useCallback(
     (id: string) => {
       if (!alwaysSelectOpened || !activeTabId) return false;
+      if (caretRowId !== null) return id === caretRowId;
       if (activeTabId === id) return true;
       if (id.startsWith('rule-') && activeTabId === `edit-${id.replace('rule-', '')}`) return true;
       if (id.startsWith('tpl-') && activeTabId === `tpl-edit-${id.replace('tpl-', '')}`) return true;
@@ -142,8 +153,15 @@ export function useSidebarInteraction({
         (id === 'script-packages-row' && activeTabId === 'script-packages')
       );
     },
-    [activeTabId, alwaysSelectOpened],
+    [activeTabId, alwaysSelectOpened, caretRowId],
   );
+
+  // The caret reaching another part brings that part's row into view;
+  // typing inside one part moves nothing.
+  useEffect(() => {
+    if (!alwaysSelectOpened || caretRowId === null) return;
+    containerRef.current?.querySelector(`[data-item-id="${caretRowId}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [alwaysSelectOpened, caretRowId, containerRef]);
 
   const isFocused = useCallback((id: string) => focusedId === id, [focusedId]);
 

@@ -7,18 +7,21 @@
  * that takes a part, on OpenAPI alone and by what the text is written
  * in, whatever its file is named; the filter by a spec's name
  * or a part's; the outline read from an open tab's text before the
- * saved one, parsed only when asked and once per text.
+ * saved one, parsed only when asked and once per text; the row of the
+ * part an open tab's caret is in, selected in the spec's own row's place.
  */
 
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Spec, SpecFile } from '@openheaders/core/types';
 import { replaceOwnedKeys } from '@openheaders/ui/workbench/components/sidebar/expanded-key-ownership';
 import {
+  specCaretRowId,
   specExpandableRowIds,
   specNodeId,
   specOutlineNodeId,
 } from '@openheaders/ui/workbench/components/sidebar/spec-outline-rows';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
+import { useSidebarInteraction } from '@openheaders/ui/workbench/components/sidebar/useSidebarInteraction';
 import { useSpecNodes } from '@openheaders/ui/workbench/components/sidebar/useSpecNodes';
 import { useSpecOutlines } from '@openheaders/ui/workbench/components/sidebar/useSpecOutlines';
 import {
@@ -27,6 +30,11 @@ import {
   subscribeSpecEditorCommands,
   takeSpecEditorCommand,
 } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
+import {
+  __resetSpecLiveCaretsForTests,
+  publishSpecLiveCaret,
+  retractSpecLiveCaret,
+} from '@openheaders/ui/workbench/components/specs/spec-live-caret';
 import {
   __resetSpecLiveOutlinesForTests,
   publishSpecLiveOutline,
@@ -109,6 +117,7 @@ afterEach(() => {
   cleanup();
   __resetSpecEditorCommandsForTests();
   __resetSpecLiveOutlinesForTests();
+  __resetSpecLiveCaretsForTests();
   vi.restoreAllMocks();
 });
 
@@ -470,5 +479,71 @@ describe('Expand All and Collapse All', () => {
     const open = new Set([SPEC_ID, rowId('paths'), 'col-abc']);
     expect(replaceOwnedKeys(open, new Set(), 'api-requests')).toEqual(new Set(['col-abc']));
     expect(replaceOwnedKeys(open, new Set(), 'http-rules')).toEqual(new Set([SPEC_ID, rowId('paths')]));
+  });
+});
+
+describe('the row of the part the caret is in', () => {
+  const carets = new Map([['spc00001', ['paths', 'path:/notes', 'operation:/notes:get']]]);
+  const rowsWith = (expanded: string[]) => nodesOf([makeSpec()], { expanded }).nodes;
+
+  it('is the innermost row of the part that shows; a closed row stands for what it holds', () => {
+    const open = rowsWith([SPEC_ID, rowId('paths'), rowId('path:/notes')]);
+    expect(specCaretRowId(SPEC_ID, carets, open)).toBe(rowId('operation:/notes:get'));
+    expect(specCaretRowId(SPEC_ID, carets, rowsWith([SPEC_ID, rowId('paths')]))).toBe(rowId('path:/notes'));
+    expect(specCaretRowId(SPEC_ID, carets, rowsWith([SPEC_ID]))).toBe(rowId('paths'));
+  });
+
+  it('is none while the spec’s own row is closed, above every part, and for a tab that is not the spec’s', () => {
+    const open = rowsWith([SPEC_ID, rowId('paths')]);
+    expect(specCaretRowId(SPEC_ID, carets, rowsWith([]))).toBeNull();
+    expect(specCaretRowId(SPEC_ID, new Map([['spc00001', []]]), open)).toBeNull();
+    expect(specCaretRowId(SPEC_ID, new Map(), open)).toBeNull();
+    expect(specCaretRowId('request-req00001', carets, open)).toBeNull();
+    expect(specCaretRowId(null, carets, open)).toBeNull();
+  });
+
+  it('the sidebar selects it in the place of the spec’s own row, and hands the selection back', () => {
+    const rows = rowsWith([SPEC_ID, rowId('paths')]);
+    const interaction = (alwaysSelectOpened: boolean) =>
+      renderHook(() =>
+        useSidebarInteraction({
+          allFlatItems: rows,
+          activeTabId: SPEC_ID,
+          view: 'api-requests',
+          filterText: '',
+          alwaysSelectOpened,
+          openWithSingleClick: true,
+          openCollectionsWithSingleClick: true,
+          openFoldersWithSingleClick: true,
+          isExpandedKey: () => false,
+          localCollectionTrees: [],
+          templateCollectionTrees: [],
+          requestCollectionTrees: [],
+          containerRef: { current: null },
+          toggleExpand: vi.fn(),
+          setRenamingId: vi.fn(),
+          setExpandedKeys: vi.fn(),
+          setSectionsExpanded: vi.fn(),
+        }),
+      ).result;
+
+    const result = interaction(true);
+    expect(result.current.isSelected(SPEC_ID)).toBe(true);
+
+    act(() => publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']));
+    expect(result.current.isSelected(rowId('path:/notes'))).toBe(true);
+    expect(result.current.isSelected(SPEC_ID)).toBe(false);
+    expect(result.current.isSelected(rowId('paths'))).toBe(false);
+
+    act(() => publishSpecLiveCaret('spc00001', []));
+    expect(result.current.isSelected(SPEC_ID)).toBe(true);
+
+    act(() => publishSpecLiveCaret('spc00001', ['paths']));
+    expect(result.current.isSelected(rowId('paths'))).toBe(true);
+    act(() => retractSpecLiveCaret('spc00001'));
+    expect(result.current.isSelected(SPEC_ID)).toBe(true);
+
+    act(() => publishSpecLiveCaret('spc00001', ['paths']));
+    expect(interaction(false).current.isSelected(rowId('paths'))).toBe(false);
   });
 });

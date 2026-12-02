@@ -7,7 +7,8 @@
  * sits under its group's label. Files is the last group — the spec's
  * own files, the root one marked. A row's click puts the caret of the
  * spec's tab on the part (opening the tab where it is closed); a group
- * that takes a new part offers it on `+`.
+ * that takes a new part offers it on `+`. The other way round, the row
+ * of the part the tab's caret is in reads as the selected one.
  *
  * Pure over the outline it is handed: the groups come from the open
  * tab's text or the saved text, decided by the caller. Whether a group
@@ -59,6 +60,32 @@ export function specNodeId(specUid: string): string {
 export function specOutlineNodeId(specUid: string, outlineKey: string): string {
   const safe = outlineKey.replace(/["\\\n\r%]/g, (char) => `%${char.charCodeAt(0).toString(16).padStart(2, '0')}`);
   return `${specNodeId(specUid)}:${safe}`;
+}
+
+/**
+ * The row an open spec tab's caret is on: the innermost row of the
+ * caret's part that shows. A caret opens no row — where the part's own
+ * row sits under a closed one, the closed one stands for it. Null for a
+ * tab that is no spec's, and while no row of the part shows: the spec's
+ * own row then keeps the tab's selection.
+ */
+export function specCaretRowId(
+  activeTabId: string | null | undefined,
+  carets: ReadonlyMap<string, readonly string[]>,
+  rows: readonly { id: string }[],
+): string | null {
+  if (!activeTabId) return null;
+  for (const [specUid, chain] of carets) {
+    if (specNodeId(specUid) !== activeTabId) continue;
+    const ids = chain.map((key) => specOutlineNodeId(specUid, key));
+    let innermost = -1;
+    for (const row of rows) {
+      const at = ids.indexOf(row.id);
+      if (at > innermost) innermost = at;
+    }
+    return innermost < 0 ? null : ids[innermost];
+  }
+  return null;
 }
 
 const GROUP_LABEL_KEYS: Record<string, MessageKey> = {
