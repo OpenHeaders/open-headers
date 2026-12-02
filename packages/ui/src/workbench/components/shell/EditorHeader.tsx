@@ -23,7 +23,7 @@ import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
-import type { EditorLifecycleStatus, EditorShellHeaderWiring } from '@openheaders/ui/shared/editor-shell';
+import type { EditorShellHeaderWiring } from '@openheaders/ui/shared/editor-shell';
 import { useShortcutLabel } from '../../hooks/useWorkspaceShortcuts';
 import { useSetting } from '../../settings/hooks';
 import LayoutMenuIcon from './LayoutMenuIcon';
@@ -67,12 +67,9 @@ export interface EditorHeaderProps {
 }
 
 const EditorHeader: React.FC<EditorHeaderProps> = ({ title, actions, trailing, overflowItems, shell }) => {
-  const wiring = shell as unknown as
-    | { isDirty: boolean; isPublished?: boolean; status: EditorLifecycleStatus; onSave: () => void }
-    | undefined;
   const t = useT();
-  const isDirty = !!wiring?.isDirty;
-  const onSave = wiring?.onSave;
+  const isDirty = !!shell?.isDirty;
+  const onSave = shell?.onSave;
   const { token } = theme.useToken();
   const { saveAccent } = useUiTheme();
   const saveLabel = useShortcutLabel('save');
