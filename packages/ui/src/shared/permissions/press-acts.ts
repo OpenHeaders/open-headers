@@ -1,0 +1,97 @@
+/**
+ * The presses — what each press of a control that writes asks of the
+ * person, as the acts the workspace's server judges its batches by.
+ *
+ * One row a press, named by what the person does. A row lists every act
+ * the press's batches ask, so a control is offered only where the whole
+ * press would be accepted. Most presses ask more than their own verb:
+ *
+ *   - a thing made or removed in a tree also takes or frees a slot in
+ *     its parent's order, which is the tree's `update`;
+ *   - a thing made with members of its own — a spec's files, a mock's
+ *     routes, a workflow's steps — writes them as its `update`.
+ *
+ * The rows are not typed from memory: a suite presses each one through
+ * its own write client against the engine, holds the row to the batches
+ * sent, and has the engine's gate take them from a person who holds
+ * exactly the row (`press-acts-proof`).
+ */
+
+import type { WorkspaceAct } from '@openheaders/core/identity';
+import type { HeldActs } from './held-acts';
+
+export const PRESS_ACTS = {
+  'rule-collection.create': ['rule:create', 'rule:update'],
+  'rule-collection.rename': ['rule:update'],
+  'rule-collection.delete': ['rule:delete', 'rule:update'],
+  'rule-folder.create': ['rule:create', 'rule:update'],
+  'rule-folder.rename': ['rule:update'],
+  'rule-folder.delete': ['rule:delete', 'rule:update'],
+  'rule.create': ['rule:create', 'rule:update'],
+  'rule.rename': ['rule:update'],
+  'rule.delete': ['rule:delete', 'rule:update'],
+  'rule.switch': ['rule:pause'],
+  'rule-tree.pause': ['rule:pause'],
+  'rule-tree.move': ['rule:update'],
+
+  'template-collection.create': ['template:create', 'template:update'],
+  'template-collection.rename': ['template:update'],
+  'template-collection.delete': ['template:delete', 'template:update'],
+  'template-folder.create': ['template:create', 'template:update'],
+  'template-folder.rename': ['template:update'],
+  'template-folder.delete': ['template:delete', 'template:update'],
+  'template.rename': ['template:update'],
+  'template.delete': ['template:delete', 'template:update'],
+  'template-tree.move': ['template:update'],
+
+  'request-collection.create': ['request:create', 'request:update'],
+  'request-collection.rename': ['request:update'],
+  'request-collection.delete': ['request:delete', 'request:update'],
+  'request-folder.create': ['request:create', 'request:update'],
+  'request-folder.rename': ['request:update'],
+  'request-folder.delete': ['request:delete', 'request:update'],
+  'request.create': ['request:create', 'request:update'],
+  'request.rename': ['request:update'],
+  'request.delete': ['request:delete', 'request:update'],
+  'request.convert-to-graphql': ['request:create', 'request:update', 'request:delete'],
+  'request-example.rename': ['request:update'],
+  'request-example.duplicate': ['request:create', 'request:update'],
+  'request-example.delete': ['request:delete', 'request:update'],
+  'request-tree.move': ['request:update'],
+  'sample-collection.add': [
+    'request:create',
+    'request:update',
+    'spec:create',
+    'spec:update',
+    'workflow:create',
+    'workflow:update',
+  ],
+
+  'spec.create': ['spec:create', 'spec:update'],
+  'spec.rename': ['spec:update'],
+  'spec.delete': ['spec:delete'],
+  'spec-file.rename': ['spec:update'],
+  'spec-file.make-root': ['spec:update'],
+  'spec-file.delete': ['spec:update'],
+
+  'mock.create': ['mock:create', 'mock:update'],
+  'mock.rename': ['mock:update'],
+  'mock.duplicate': ['mock:create', 'mock:update'],
+  'mock.delete': ['mock:delete'],
+
+  'environment.create': ['environment:create'],
+  'environment.rename': ['environment:update'],
+  'environment.delete': ['environment:delete'],
+
+  'workflow.create': ['workflow:create', 'workflow:update'],
+  'workflow.rename': ['workflow:update'],
+  'workflow.delete': ['workflow:delete'],
+  'live-variable.create': ['workflow:create'],
+} as const satisfies Record<string, readonly WorkspaceAct[]>;
+
+export type Press = keyof typeof PRESS_ACTS;
+
+/** Whether a press is offered: every act its batch asks is held. */
+export function pressOffered(held: HeldActs, press: Press): boolean {
+  return held.holdsEvery(PRESS_ACTS[press]);
+}

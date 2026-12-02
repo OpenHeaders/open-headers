@@ -1,0 +1,137 @@
+/**
+ * Test fixture — a page whose bridge reaches a real engine in the same
+ * process: the engine's own dispatcher and gate answer the page's calls,
+ * and what the engine commits reaches the page's mirrors as the worker's
+ * broadcast does.
+ *
+ * A suite mocks the bridge module over a {@link PageBridge} it hoists,
+ * then connects it here. The person is seated by what they hold on the
+ * one workspace: the engine's gate and the page's read judge the same
+ * snapshot, as on a page that shares its host's realm.
+ */
+
+import {
+  clearIdentitySnapshot,
+  ensureSyntheticIdentity,
+  installIdentitySnapshot,
+  type WorkspaceAct,
+} from '@openheaders/core/identity';
+import { advanceHlc, initialHlc, type MutationBatch, type MutatorContext } from '@openheaders/core/sync';
+import type { SyntheticIdentityRecord } from '@openheaders/core/types';
+import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
+import { setOracleHostHooks } from '@openheaders/oracle/sync';
+import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
+import type { RendererContextHandle } from '@openheaders/ui/context';
+import { installBackingStorage } from './chrome-storage-backing';
+
+/** What a suite hoists and mocks the bridge module over. */
+export interface PageBridge {
+  route: (type: string, payload: unknown) => Promise<unknown>;
+  subscribers: Map<string, Array<(payload: unknown) => void>>;
+}
+
+/** One batch the page sent, with the engine's answer: whether it was applied, and the answer whole. */
+export interface SentBatch {
+  batch: MutationBatch;
+  applied: boolean;
+  response: unknown;
+}
+
+export interface PageOverEngine {
+  workspaceId: string;
+  /** Every batch the page sent since the last `forget`, in order. */
+  sent: SentBatch[];
+  forget(): void;
+  /** Seat the person as one who holds exactly `acts` on the workspace. */
+  seat(acts: readonly WorkspaceAct[]): void;
+  /** What a write client is handed: the workspace, the surface, a clock of its own. */
+  writeOptions(): { workspaceId: string; surfaceId: string; context: RendererContextHandle };
+  disconnect(): void;
+}
+
+const SEATED_AT = '2026-12-02T00:00:00.000Z';
+const SURFACE = 'workbench';
+
+function clockFor(workspaceId: string): RendererContextHandle {
+  const nodeId = `${SURFACE}-test`;
+  let hlc = initialHlc(nodeId, 0);
+  return {
+    nodeId,
+    surfaceId: SURFACE,
+    workspaceId,
+    peekHlc: () => hlc,
+    next: (opts = {}) => {
+      hlc = advanceHlc(hlc, hlc.physicalMs + 1, opts.observed);
+      const ctx: MutatorContext = {
+        workspaceId,
+        hlc,
+        surfaceId: opts.surfaceId ?? SURFACE,
+        deviceId: nodeId,
+        ...(opts.batchId ? { batchId: opts.batchId } : {}),
+      };
+      return ctx;
+    },
+  };
+}
+
+function isApply(payload: unknown): payload is { batch: MutationBatch } {
+  return typeof payload === 'object' && payload !== null && 'batch' in payload;
+}
+
+function wasApplied(response: unknown): boolean {
+  return typeof response === 'object' && response !== null && 'ok' in response && response.ok === true;
+}
+
+export async function connectPageToEngine(bridge: PageBridge, workspaceId: string): Promise<PageOverEngine> {
+  installBackingStorage();
+  const record: SyntheticIdentityRecord = await ensureSyntheticIdentity({ hostKind: 'browser', now: SEATED_AT });
+  const sent: SentBatch[] = [];
+  const context = clockFor(workspaceId);
+
+  bridge.subscribers.clear();
+  setOracleHostHooks({
+    broadcastSyncEvent: (event) => {
+      for (const handler of bridge.subscribers.get('syncBroadcast') ?? []) handler(event);
+    },
+  });
+  __initSyncServiceForTests(workspaceId);
+
+  bridge.route = async (type, payload) => {
+    const note = (applied: boolean, response: unknown): void => {
+      if (type === 'oh.sync.apply' && isApply(payload)) sent.push({ batch: payload.batch, applied, response });
+    };
+    // A refusal may be thrown at the dispatch itself or by the promise it hands back.
+    try {
+      const result = dispatchSyncRpc({ type, ...(typeof payload === 'object' && payload !== null ? payload : {}) });
+      if (result === null) throw new Error(`${type} is not a channel the engine answers`);
+      const response = result.kind === 'async' ? await result.promise : result.response;
+      note(wasApplied(response), response);
+      return response;
+    } catch (refusal) {
+      note(false, refusal instanceof Error ? refusal.message : refusal);
+      throw refusal;
+    }
+  };
+
+  return {
+    workspaceId,
+    sent,
+    forget: () => {
+      sent.length = 0;
+    },
+    seat: (acts) => {
+      installIdentitySnapshot({
+        record,
+        wras: [],
+        saidActsByWorkspaceId: new Map([[workspaceId, new Set(acts)]]),
+      });
+    },
+    writeOptions: () => ({ workspaceId, surfaceId: SURFACE, context }),
+    disconnect: () => {
+      bridge.route = () => Promise.reject(new Error('no engine is connected'));
+      disposeSyncService();
+      setOracleHostHooks({});
+      clearIdentitySnapshot();
+    },
+  };
+}
