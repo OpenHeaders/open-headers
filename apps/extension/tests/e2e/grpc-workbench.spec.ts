@@ -482,6 +482,16 @@ test('Generate Collection on the single-service spec lands flat with pre-filled 
   await page.getByTestId('spec-generate-collection').filter({ visible: true }).first().click();
   const nameInput = page.getByTestId('spec-generate-name').filter({ visible: true }).first();
   await expect(nameInput).toHaveValue('BookService');
+  // The dialog draws what it will make: one service, so no folder.
+  await expect(page.locator('[data-testid="planned-collection-tree"] .rules-sidebar-item-label')).toHaveText([
+    'BookService',
+    'GetBook',
+    'DelayedBook',
+    'WatchBooks',
+    'UploadBooks',
+    'Chat',
+  ]);
+  await expect(page.getByTestId('planned-collection-counts')).toHaveText('5 gRPC requests');
   await page.getByTestId('spec-generate-confirm').filter({ visible: true }).first().click();
 
   // One request per rpc: the 5 generated join the 2 seeded.
@@ -580,6 +590,15 @@ test('Generate Collection on the two-service spec folders per service full name'
   await page.getByTestId('spec-generate-collection').filter({ visible: true }).first().click();
   const nameInput = page.getByTestId('spec-generate-name').filter({ visible: true }).first();
   await expect(nameInput).toHaveValue('ShelfSuite');
+  // The dialog draws what it will make: a folder a service, its rpcs inside.
+  await expect(page.locator('[data-testid="planned-collection-tree"] .rules-sidebar-item-label')).toHaveText([
+    'ShelfSuite',
+    'openheaders.e2e.LibraryService',
+    'GetShelf',
+    'openheaders.e2e.ShelfService',
+    'ListShelves',
+  ]);
+  await expect(page.getByTestId('planned-collection-counts')).toHaveText('2 gRPC requests · 2 folders');
   await page.getByTestId('spec-generate-confirm').filter({ visible: true }).first().click();
 
   await expect.poll(async () => (await wsSlot('grpcRequests')).length, { timeout: 5_000 }).toBe(9);

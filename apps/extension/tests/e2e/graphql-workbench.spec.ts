@@ -604,6 +604,18 @@ test('E11 — Generate Collection lands one GraphQL request per root field, fold
   await nameInput.waitFor({ state: 'visible', timeout: 5_000 });
   await nameInput.fill(GENERATED_COLLECTION);
   await page.getByTestId('spec-generate-graphql-url').filter({ visible: true }).first().fill(PROBE_URL);
+  // The dialog draws what it will make: a folder a root type, its fields inside.
+  await expect(page.locator('[data-testid="planned-collection-tree"] .rules-sidebar-item-label')).toHaveText([
+    GENERATED_COLLECTION,
+    'Query',
+    'viewer',
+    'user',
+    'search',
+    'Mutation',
+    'createNote',
+    'deleteNote',
+  ]);
+  await expect(page.getByTestId('planned-collection-counts')).toHaveText('5 GraphQL requests · 2 folders');
   // The scaffold's Subscription field is named and left out.
   await expect(page.getByTestId('spec-generate-graphql-subscriptions').filter({ visible: true }).first()).toContainText(
     'noteCreated',
