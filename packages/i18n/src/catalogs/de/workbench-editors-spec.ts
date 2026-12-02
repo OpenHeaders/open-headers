@@ -149,8 +149,6 @@ export const workbenchEditorsSpec = {
     'dieser Spezifikation verknüpft.',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} gRPC-Anfrage', other: '{count} gRPC-Anfragen' }),
-  'workbench.editors.spec.generateProto.servicesCount': ({ count }, locale) =>
-    plural(locale, Number(count), { one: '{count} Service', other: '{count} Services' }),
   'workbench.editors.spec.generateProto.empty':
     'Das Dokument deklariert keine Service-Methoden, aus denen generiert werden könnte.',
   'workbench.editors.spec.generateProto.partial': 'Mit Lücken generiert — {created} erstellt, {failed} fehlgeschlagen.',

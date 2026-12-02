@@ -140,8 +140,6 @@ export const workbenchEditorsSpec = {
     'この仕様からコレクションを生成します。サービスのメソッドは、例のメッセージが事前入力された gRPC リクエストになり、サービスごとのフォルダーにまとめられます。コレクションはこの仕様にリンクされたままになります。',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 件の gRPC リクエスト' }),
-  'workbench.editors.spec.generateProto.servicesCount': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '{count} 個のサービス' }),
   'workbench.editors.spec.generateProto.empty': 'ドキュメントには生成元となるサービスメソッドが宣言されていません。',
   'workbench.editors.spec.generateProto.partial': '欠けのある生成：{created} 件作成、{failed} 件失敗。',
   'workbench.editors.spec.generateWs.blurb':

@@ -128,8 +128,6 @@ export const workbenchEditorsSpec = {
     'Generate a collection from this specification. Service methods become gRPC requests with their example messages pre-filled, grouped in a folder per service. The collection stays linked to this spec.',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} gRPC request', other: '{count} gRPC requests' }),
-  'workbench.editors.spec.generateProto.servicesCount': ({ count }, locale) =>
-    plural(locale, Number(count), { one: '{count} service', other: '{count} services' }),
   'workbench.editors.spec.generateProto.empty': 'The document declares no service methods to generate from.',
   'workbench.editors.spec.generateProto.partial': 'Generated with gaps — {created} created, {failed} failed.',
   'workbench.editors.spec.generateWs.blurb':

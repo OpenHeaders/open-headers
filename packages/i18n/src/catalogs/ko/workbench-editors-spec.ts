@@ -139,8 +139,6 @@ export const workbenchEditorsSpec = {
     '이 사양에서 컬렉션을 생성합니다. 서비스 메서드는 예시 메시지가 미리 채워진 gRPC 요청이 되며, 서비스마다 폴더 하나로 묶입니다. 컬렉션은 이 사양에 연결된 채로 유지됩니다.',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>
     plural(locale, Number(count), { other: 'gRPC 요청 {count}개' }),
-  'workbench.editors.spec.generateProto.servicesCount': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '서비스 {count}개' }),
   'workbench.editors.spec.generateProto.empty': '문서에 생성할 서비스 메서드가 선언되어 있지 않습니다.',
   'workbench.editors.spec.generateProto.partial': '일부만 생성되었습니다. {created}개 생성, {failed}개 실패.',
   'workbench.editors.spec.generateWs.blurb':

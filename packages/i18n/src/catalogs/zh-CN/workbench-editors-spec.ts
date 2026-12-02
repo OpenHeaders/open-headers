@@ -133,8 +133,6 @@ export const workbenchEditorsSpec = {
     '从此规范生成一个集合。服务方法变成 gRPC 请求并预填充示例消息，按服务分组到各自的文件夹。集合会与此规范保持关联。',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个 gRPC 请求' }),
-  'workbench.editors.spec.generateProto.servicesCount': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '{count} 个服务' }),
   'workbench.editors.spec.generateProto.empty': '文档未声明可供生成的服务方法。',
   'workbench.editors.spec.generateProto.partial': '生成时有缺口——{created} 个已创建，{failed} 个失败。',
   'workbench.editors.spec.generateWs.blurb':

@@ -1,8 +1,10 @@
 /**
  * GenerateProtoCollectionModal — the Protobuf spec editor's Generate
  * Collection action (the gRPC-client plan Phase G). Pins:
- *   - the modal pre-fills the name from the spec entity and shows the
- *     method/service counts;
+ *   - the modal pre-fills the name from the spec entity and counts what
+ *     it will make;
+ *   - the tree beside the name is the collection that will be made: a
+ *     folder a service when there is more than one, a gRPC row an rpc;
  *   - Generate creates the collection, one folder per service (multi-
  *     service specs), one GrpcRequest per rpc with the example message
  *     pre-filled, then records `specLink` {specUid, sourceHash};
@@ -57,6 +59,30 @@ const SPEC: Spec = {
   rootFileUid: 'fil00001',
   files: [{ uid: 'fil00001', fileName: 'index.proto', content: PROTO_CONTENT }],
 };
+
+const SINGLE_SERVICE = [
+  'syntax = "proto3";',
+  'package library.v1;',
+  'message GetBookRequest { string name = 1; }',
+  'message Book { string name = 1; }',
+  'service Library {',
+  '  rpc GetBook(GetBookRequest) returns (Book);',
+  '}',
+].join('\n');
+
+const SINGLE_SERVICE_SPEC: Spec = {
+  ...SPEC,
+  files: [{ uid: 'fil00001', fileName: 'index.proto', content: SINGLE_SERVICE }],
+};
+
+/** The tree's rows as drawn: a row's id, its kind's tag where it has one, its name. */
+function drawn(): string[] {
+  return [...document.querySelectorAll('[data-testid="planned-collection-tree"] [data-item-id]')].map((row) => {
+    const name = row.querySelector('.rules-sidebar-item-label')?.textContent ?? '';
+    const tag = (row.textContent ?? '').slice(0, -name.length || undefined);
+    return [row.getAttribute('data-item-id'), tag, name].filter((part) => part !== '').join(' ');
+  });
+}
 
 function makeRequestsValue(overrides: Partial<RequestsContextValue> = {}): RequestsContextValue {
   return {
@@ -146,8 +172,27 @@ describe('GenerateProtoCollectionModal', () => {
   it('pre-fills the name from the spec and shows the counts', () => {
     renderModal(makeRequestsValue());
     expect((screen.getByTestId('spec-generate-name') as HTMLInputElement).value).toBe('Books API');
-    expect(screen.getByText('2 gRPC requests')).toBeTruthy();
-    expect(screen.getByText('2 services')).toBeTruthy();
+    expect(screen.getByTestId('planned-collection-counts').textContent).toBe('2 gRPC requests · 2 folders');
+  });
+
+  it('draws the collection it will make, a folder a service and a gRPC row an rpc', () => {
+    renderModal(makeRequestsValue());
+    expect(drawn()).toEqual([
+      'planned:collection Books API',
+      'planned:folder:library.v1.Library library.v1.Library',
+      'planned:request:0 gRPC GetBook',
+      'planned:folder:library.v1.Shelf library.v1.Shelf',
+      'planned:request:1 gRPC GetBook',
+    ]);
+
+    fireEvent.change(screen.getByTestId('spec-generate-name'), { target: { value: 'Shelves' } });
+    expect(drawn()[0]).toBe('planned:collection Shelves');
+  });
+
+  it('draws a single-service spec flat', () => {
+    renderModal(makeRequestsValue(), { spec: SINGLE_SERVICE_SPEC, content: SINGLE_SERVICE });
+    expect(drawn()).toEqual(['planned:collection Books API', 'planned:request:0 gRPC GetBook']);
+    expect(screen.getByTestId('planned-collection-counts').textContent).toBe('1 gRPC request');
   });
 
   it('generates per-service folders and gRPC requests, then records the specLink', async () => {
@@ -204,16 +249,6 @@ describe('GenerateProtoCollectionModal', () => {
   });
 
   it('lands single-service specs flat in the collection root', async () => {
-    const singleService = [
-      'syntax = "proto3";',
-      'package library.v1;',
-      'message GetBookRequest { string name = 1; }',
-      'message Book { string name = 1; }',
-      'service Library {',
-      '  rpc GetBook(GetBookRequest) returns (Book);',
-      '}',
-    ].join('\n');
-    const spec: Spec = { ...SPEC, files: [{ uid: 'fil00001', fileName: 'index.proto', content: singleService }] };
     const createCollection = vi.fn(async (name: string) => ({
       schemaVersion: 5 as const,
       uid: 'col00001',
@@ -226,7 +261,7 @@ describe('GenerateProtoCollectionModal', () => {
     const createFolder = vi.fn(async () => null);
     const createGrpcRequest = vi.fn(async () => null);
     const value = makeRequestsValue({ createCollection, createFolder, createGrpcRequest });
-    renderModal(value, { spec, content: singleService });
+    renderModal(value, { spec: SINGLE_SERVICE_SPEC, content: SINGLE_SERVICE });
 
     fireEvent.click(screen.getByTestId('spec-generate-confirm'));
 

@@ -158,8 +158,6 @@ export const workbenchEditorsSpec = {
       few: '{count} cereri gRPC',
       other: '{count} de cereri gRPC',
     }),
-  'workbench.editors.spec.generateProto.servicesCount': ({ count }, locale) =>
-    plural(locale, Number(count), { one: '{count} serviciu', few: '{count} servicii', other: '{count} de servicii' }),
   'workbench.editors.spec.generateProto.empty':
     'Documentul nu declară nicio metodă de serviciu din care să se genereze.',
   'workbench.editors.spec.generateProto.partial': 'Generată cu lacune — create: {created}, eșuate: {failed}.',

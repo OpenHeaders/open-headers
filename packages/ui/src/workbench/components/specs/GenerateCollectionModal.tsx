@@ -16,7 +16,6 @@
  * like every import (nothing lossless presents as loss).
  */
 
-import { ImportOutlined } from '@ant-design/icons';
 import { hostBridge } from '@openheaders/core/bridge';
 import {
   hashImportSource,
@@ -30,7 +29,7 @@ import {
   SPEC_GENERATION_BASELINE,
 } from '@openheaders/core/import';
 import type { Spec } from '@openheaders/core/types';
-import { Alert, App as AntApp, Button, Divider, Input, Modal, Segmented, Tooltip, Typography, theme } from 'antd';
+import { Alert, App as AntApp, Divider, Segmented, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -40,6 +39,7 @@ import { landSectionedCollections, type SectionedCollection } from '../import/la
 import PlannedCollectionTreeView from '../import/PlannedCollectionTreeView';
 import { plannedCollectionTree } from '../import/planned-collection-tree';
 import { SectionHeader } from '../sidebar/SectionHeader';
+import { GenerateCollectionFrame, GenerateColumns, GenerateNameField } from './GenerateCollectionFrame';
 
 interface GenerateCollectionModalProps {
   open: boolean;
@@ -229,49 +229,14 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
         ].join(' · ');
 
   return (
-    <Modal
+    <GenerateCollectionFrame
       open={open}
-      title={
-        <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>
-          {t('workbench.editors.spec.generate.modalTitle')}
-        </span>
-      }
+      editorDirty={editorDirty}
+      busy={busy}
+      canGenerate={canGenerate}
       onCancel={onCancel}
-      footer={
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button onClick={onCancel} size="small" disabled={busy}>
-            {t('shared.action.cancel')}
-          </Button>
-          <Tooltip title={canGenerate ? undefined : t('workbench.editors.spec.generate.nameRequired')}>
-            <span>
-              <Button
-                type="primary"
-                size="small"
-                icon={<ImportOutlined />}
-                onClick={() => void handleGenerate()}
-                disabled={!canGenerate}
-                loading={busy}
-                data-testid="spec-generate-confirm"
-              >
-                {t('workbench.editors.spec.generate.action')}
-              </Button>
-            </span>
-          </Tooltip>
-        </div>
-      }
-      width={760}
-      destroyOnHidden
-      styles={{ body: { maxHeight: '65vh', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'none' } }}
+      onGenerate={() => void handleGenerate()}
     >
-      {editorDirty && (
-        <Alert
-          type="info"
-          showIcon
-          title={t('workbench.editors.spec.generate.dirtyHint')}
-          style={{ marginBottom: 12 }}
-        />
-      )}
-
       {stage?.kind === 'error' && (
         <Alert
           type="error"
@@ -283,93 +248,82 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
 
       {result !== null && tree !== null && (
         <>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
-            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-              <div style={{ padding: '0 0 7px', borderBottom: `1px solid ${token.colorSplit}` }}>
-                <Typography.Text strong style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
-                  {t('workbench.editors.spec.generate.field.name')}
-                </Typography.Text>
-                <Input
-                  size="small"
-                  value={name}
-                  onChange={(e) => setTypedName(e.target.value)}
-                  onPressEnter={() => void handleGenerate()}
-                  placeholder={t('workbench.editors.spec.generate.namePlaceholder')}
-                  style={{ fontSize: 12 }}
-                  data-testid="spec-generate-name"
+          <GenerateColumns
+            fields={
+              <>
+                <GenerateNameField value={name} onChange={setTypedName} onPressEnter={() => void handleGenerate()} />
+                <ChoiceRow
+                  label={t('workbench.editors.spec.generate.field.requestNames')}
+                  help={t('workbench.editors.spec.generate.field.requestNamesHelp')}
+                  value={choices.requestNames}
+                  options={[
+                    { value: 'summary', label: t('workbench.editors.spec.generate.option.summary') },
+                    { value: 'path', label: t('workbench.editors.spec.generate.option.path') },
+                  ]}
+                  onChange={(value) => choose('requestNames', value)}
+                  testid="spec-generate-request-names"
                 />
-              </div>
-              <ChoiceRow
-                label={t('workbench.editors.spec.generate.field.requestNames')}
-                help={t('workbench.editors.spec.generate.field.requestNamesHelp')}
-                value={choices.requestNames}
-                options={[
-                  { value: 'summary', label: t('workbench.editors.spec.generate.option.summary') },
-                  { value: 'path', label: t('workbench.editors.spec.generate.option.path') },
-                ]}
-                onChange={(value) => choose('requestNames', value)}
-                testid="spec-generate-request-names"
-              />
-              <ChoiceRow
-                label={t('workbench.editors.spec.generate.field.folders')}
-                help={t('workbench.editors.spec.generate.field.foldersHelp')}
-                value={choices.folders}
-                options={[
-                  { value: 'tags', label: t('workbench.editors.spec.outline.groups.tags') },
-                  { value: 'paths', label: t('workbench.editors.spec.outline.groups.paths') },
-                  { value: 'none', label: t('workbench.editors.spec.generate.option.none') },
-                ]}
-                onChange={(value) => choose('folders', value)}
-                testid="spec-generate-folders"
-              />
-              {/* The app's own section fold, set out so its mark starts at the labels' edge. */}
-              <div style={{ margin: '0 -14px' }}>
-                <SectionHeader
-                  title={t('workbench.editors.spec.generate.more')}
-                  expanded={moreOpen}
-                  onToggle={() => setMoreOpen((prev) => !prev)}
-                  testid="spec-generate-more"
+                <ChoiceRow
+                  label={t('workbench.editors.spec.generate.field.folders')}
+                  help={t('workbench.editors.spec.generate.field.foldersHelp')}
+                  value={choices.folders}
+                  options={[
+                    { value: 'tags', label: t('workbench.editors.spec.outline.groups.tags') },
+                    { value: 'paths', label: t('workbench.editors.spec.outline.groups.paths') },
+                    { value: 'none', label: t('workbench.editors.spec.generate.option.none') },
+                  ]}
+                  onChange={(value) => choose('folders', value)}
+                  testid="spec-generate-folders"
                 />
-              </div>
-              {moreOpen && (
-                <>
-                  <ChoiceRow
-                    label={t('workbench.editors.spec.generate.field.optionalParameters')}
-                    help={t('workbench.editors.spec.generate.field.optionalParametersHelp')}
-                    value={choices.optionalParameters}
-                    options={[
-                      { value: 'off', label: t('workbench.editors.spec.generate.option.off') },
-                      { value: 'on', label: t('workbench.editors.spec.generate.option.on') },
-                    ]}
-                    onChange={(value) => choose('optionalParameters', value)}
-                    testid="spec-generate-optional-parameters"
+                {/* The app's own section fold, set out so its mark starts at the labels' edge. */}
+                <div style={{ margin: '0 -14px' }}>
+                  <SectionHeader
+                    title={t('workbench.editors.spec.generate.more')}
+                    expanded={moreOpen}
+                    onToggle={() => setMoreOpen((prev) => !prev)}
+                    testid="spec-generate-more"
                   />
-                  <ChoiceRow
-                    label={t('workbench.editors.spec.generate.field.deprecatedOperations')}
-                    help={t('workbench.editors.spec.generate.field.deprecatedOperationsHelp')}
-                    value={choices.deprecatedOperations}
-                    options={[
-                      { value: 'included', label: t('workbench.editors.spec.generate.option.included') },
-                      { value: 'left-out', label: t('workbench.editors.spec.generate.option.leftOut') },
-                    ]}
-                    onChange={(value) => choose('deprecatedOperations', value)}
-                    testid="spec-generate-deprecated-operations"
-                  />
-                  <ChoiceRow
-                    label={t('workbench.editors.request.tab.authorization')}
-                    help={t('workbench.editors.spec.generate.field.authorizationHelp')}
-                    value={choices.authorization}
-                    options={[
-                      { value: 'inherited', label: t('workbench.editors.spec.generate.option.inherited') },
-                      { value: 'each-request', label: t('workbench.editors.spec.generate.option.eachRequest') },
-                    ]}
-                    onChange={(value) => choose('authorization', value)}
-                    testid="spec-generate-authorization"
-                  />
-                </>
-              )}
-            </div>
-            <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+                </div>
+                {moreOpen && (
+                  <>
+                    <ChoiceRow
+                      label={t('workbench.editors.spec.generate.field.optionalParameters')}
+                      help={t('workbench.editors.spec.generate.field.optionalParametersHelp')}
+                      value={choices.optionalParameters}
+                      options={[
+                        { value: 'off', label: t('workbench.editors.spec.generate.option.off') },
+                        { value: 'on', label: t('workbench.editors.spec.generate.option.on') },
+                      ]}
+                      onChange={(value) => choose('optionalParameters', value)}
+                      testid="spec-generate-optional-parameters"
+                    />
+                    <ChoiceRow
+                      label={t('workbench.editors.spec.generate.field.deprecatedOperations')}
+                      help={t('workbench.editors.spec.generate.field.deprecatedOperationsHelp')}
+                      value={choices.deprecatedOperations}
+                      options={[
+                        { value: 'included', label: t('workbench.editors.spec.generate.option.included') },
+                        { value: 'left-out', label: t('workbench.editors.spec.generate.option.leftOut') },
+                      ]}
+                      onChange={(value) => choose('deprecatedOperations', value)}
+                      testid="spec-generate-deprecated-operations"
+                    />
+                    <ChoiceRow
+                      label={t('workbench.editors.request.tab.authorization')}
+                      help={t('workbench.editors.spec.generate.field.authorizationHelp')}
+                      value={choices.authorization}
+                      options={[
+                        { value: 'inherited', label: t('workbench.editors.spec.generate.option.inherited') },
+                        { value: 'each-request', label: t('workbench.editors.spec.generate.option.eachRequest') },
+                      ]}
+                      onChange={(value) => choose('authorization', value)}
+                      testid="spec-generate-authorization"
+                    />
+                  </>
+                )}
+              </>
+            }
+            tree={
               <PlannedCollectionTreeView
                 name={name}
                 namePlaceholder={t('workbench.editors.spec.generate.namePlaceholder')}
@@ -377,13 +331,13 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
                 caption={t('workbench.editors.spec.generate.treeCaption')}
                 counts={counts}
               />
-            </div>
-          </div>
+            }
+          />
           <Divider style={{ margin: '12px 0' }} />
           <ImportReportPanel report={result.report} token={token} />
         </>
       )}
-    </Modal>
+    </GenerateCollectionFrame>
   );
 };
 

@@ -153,8 +153,6 @@ export const workbenchEditorsSpec = {
       many: '{count} requêtes gRPC',
       other: '{count} requêtes gRPC',
     }),
-  'workbench.editors.spec.generateProto.servicesCount': ({ count }, locale) =>
-    plural(locale, Number(count), { one: '{count} service', many: '{count} services', other: '{count} services' }),
   'workbench.editors.spec.generateProto.empty':
     'Le document ne déclare aucune méthode de service à partir de laquelle générer.',
   'workbench.editors.spec.generateProto.partial': 'Génération incomplète — {created} créées, {failed} en échec.',

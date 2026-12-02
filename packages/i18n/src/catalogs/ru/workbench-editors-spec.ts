@@ -174,13 +174,6 @@ export const workbenchEditorsSpec = {
       many: '{count} запросов gRPC',
       other: '{count} запросов gRPC',
     }),
-  'workbench.editors.spec.generateProto.servicesCount': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} сервис',
-      few: '{count} сервиса',
-      many: '{count} сервисов',
-      other: '{count} сервисов',
-    }),
   'workbench.editors.spec.generateProto.empty':
     'Документ не объявляет методов сервисов, из которых можно генерировать.',
   'workbench.editors.spec.generateProto.partial':
