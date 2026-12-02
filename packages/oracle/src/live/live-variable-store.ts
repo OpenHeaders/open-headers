@@ -29,6 +29,7 @@ import type { MutationBatch, MutatorContext } from '@openheaders/core/sync';
 import {
   buildAddLiveVariableBatch,
   buildDeleteLiveVariableBatch,
+  buildLiveVariableOverrideBatch,
   buildUpdateLiveVariableBatch,
 } from '@openheaders/core/sync-builders/mutations/live-variable-mutations';
 import type { LiveVariable, LiveVariableOverride } from '@openheaders/core/types';
@@ -220,14 +221,34 @@ export async function publishLiveVariablesProducedByRun(
 }
 
 /**
- * Set or clear a manual-override on an LV. Thin wrapper over
- * `updateLiveVariable` that keeps the override's shape coherent.
+ * Set a manual override on an LV, or clear it — an act of its own
+ * ({@link buildLiveVariableOverrideBatch}), never an update's patch,
+ * which skips a cleared field. Clearing where none is set writes
+ * nothing.
  */
 export async function setLiveVariableOverride(
   uid: string,
   override: LiveVariableOverride | null,
 ): Promise<LiveVariableWriteResult> {
-  return updateLiveVariable(uid, { manualOverride: override ?? undefined });
+  assertLoaded();
+  const oracle = getOracleForCurrentWorkspace();
+  const ctx = nextSwMutatorContext({ surfaceId: 'sw' });
+  if (!oracle || !ctx) {
+    return { ok: false, reason: 'other', message: 'sync service not initialized' };
+  }
+  const existing = variables.find((v) => v.uid === uid);
+  if (!existing) return { ok: false, reason: 'not-found' };
+  if (override === null && existing.manualOverride === undefined) return { ok: true, variable: existing };
+
+  const result = await oracle.apply(buildLiveVariableOverrideBatch(uid, override, ctx).batch);
+  if (!result.ok) {
+    return {
+      ok: false,
+      reason: 'other',
+      message: result.failure?.detail ?? 'oracle rejected live-variable batch',
+    };
+  }
+  return { ok: true, variable: { ...existing, manualOverride: override ?? undefined } };
 }
 
 // ── Sync engine plumbing ────────────────────────────────────────────

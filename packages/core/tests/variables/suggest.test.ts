@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { LiveReferenceState } from '../../src/live/reference-state';
+import type { LiveVariable } from '../../src/types/live';
 import {
   buildSuggestions,
   type CollectionEntry,
   type EnvironmentEntry,
   filterSuggestions,
-  type LiveSuggestionEntry,
   leavesCaretInside,
   type SuggestionContext,
   type SuggestionRegistries,
@@ -24,7 +25,7 @@ function makeRegistries(overrides: Partial<SuggestionRegistries> = {}): Suggesti
     defaultEnvironmentId: null,
     collections: [],
     workspaceVariables: [],
-    liveRegistry: new Map<string, LiveSuggestionEntry>(),
+    liveStates: new Map<string, LiveReferenceState>(),
     ...overrides,
   };
 }
@@ -41,11 +42,35 @@ function vault(name: string, value: string): VaultSecretEntry {
   return { kind: 'string', name, value };
 }
 
+function liveVariable(workflowUid = 'wfxxxxxx'): LiveVariable {
+  return {
+    schemaVersion: 5,
+    uid: 'lvxxxxxx',
+    path: 'live-variables/token',
+    name: 'token',
+    workflowUid,
+    stepId: 'signIn',
+    captureName: 'token',
+    enabled: true,
+    published: true,
+  };
+}
+
 function live(
   value: string,
   opts: { stale?: boolean; definitionallyStale?: boolean; workflowUid?: string } = {},
-): LiveSuggestionEntry {
-  return { value, ...opts };
+): LiveReferenceState {
+  return {
+    kind: 'value',
+    variable: liveVariable(opts.workflowUid),
+    workflow: null,
+    value,
+    overridden: false,
+    expired: opts.stale === true,
+    needsRerun: opts.definitionallyStale === true,
+    extractedAt: 0,
+    expiresAt: null,
+  };
 }
 
 function collection(uid: string, vars: ReadonlyArray<VariableEntry>): CollectionEntry {
@@ -291,22 +316,22 @@ describe('buildSuggestions', () => {
     });
 
     it('masks live entries by default regardless of value shape', () => {
-      const liveReg = new Map<string, LiveSuggestionEntry>([
+      const liveReg = new Map<string, LiveReferenceState>([
         ['authToken', live('plain-jwt')],
         ['csrf', live('abc', { workflowUid: 'wf-1' })],
       ]);
-      const out = buildSuggestions(makeRegistries({ liveRegistry: liveReg }), {});
+      const out = buildSuggestions(makeRegistries({ liveStates: liveReg }), {});
       for (const s of out.filter((s) => s.scope === 'live')) {
         expect(s.preview).toMatchObject({ masked: true });
       }
     });
 
     it('flags live stale entries with kind "stale" and lower priority', () => {
-      const liveReg = new Map<string, LiveSuggestionEntry>([
+      const liveReg = new Map<string, LiveReferenceState>([
         ['fresh', live('f')],
         ['stale', live('s', { stale: true })],
       ]);
-      const out = buildSuggestions(makeRegistries({ liveRegistry: liveReg }), {});
+      const out = buildSuggestions(makeRegistries({ liveStates: liveReg }), {});
       const liveList = out.filter((s) => s.scope === 'live');
       const fresh = liveList.find((s) => s.reference === 'live.fresh')!;
       const stale = liveList.find((s) => s.reference === 'live.stale')!;
@@ -316,12 +341,12 @@ describe('buildSuggestions', () => {
     });
 
     it('carries definitionallyStale through the preview, orthogonal to expiry staleness', () => {
-      const liveReg = new Map<string, LiveSuggestionEntry>([
+      const liveReg = new Map<string, LiveReferenceState>([
         ['fresh', live('f')],
         ['needsRerun', live('n', { definitionallyStale: true })],
         ['both', live('b', { stale: true, definitionallyStale: true })],
       ]);
-      const out = buildSuggestions(makeRegistries({ liveRegistry: liveReg }), {});
+      const out = buildSuggestions(makeRegistries({ liveStates: liveReg }), {});
       const byRef = (r: string) => out.find((s) => s.reference === r)!;
       // definitionallyStale rides the preview as an orthogonal flag —
       // a needs-re-run value that hasn't expired keeps `kind: 'value'`.
@@ -349,10 +374,52 @@ describe('buildSuggestions', () => {
     });
   });
 
-  describe('liveRegistry carries workflowUid through to the suggestion', () => {
+  describe('a live variable with no value yet', () => {
+    const notRun: LiveReferenceState = {
+      kind: 'idle',
+      variable: liveVariable(),
+      workflow: null,
+      cause: 'variable-off',
+    };
+
+    it('is offered with where it stands and the active environment’s name', () => {
+      const out = buildSuggestions(
+        makeRegistries({
+          liveStates: new Map([['token', notRun]]),
+          environments: [env('e1', 'Staging', [])],
+          activeEnvironmentId: 'e1',
+        }),
+        {},
+      );
+      const entry = out.find((s) => s.reference === 'live.token')!;
+      expect(entry.preview).toEqual({ kind: 'live-state', state: notRun, activeEnvironmentName: 'Staging' });
+      expect(entry.workflowUid).toBe('wfxxxxxx');
+    });
+
+    it('sorts below one that holds a value', () => {
+      const out = buildSuggestions(
+        makeRegistries({
+          liveStates: new Map([
+            ['waiting', notRun],
+            ['held', live('abc')],
+          ]),
+        }),
+        {},
+      );
+      const byRef = (r: string) => out.find((s) => s.reference === r)!;
+      expect(byRef('live.waiting').priority).toBeLessThan(byRef('live.held').priority);
+    });
+
+    it('offers nothing for a name no variable has', () => {
+      const out = buildSuggestions(makeRegistries({ liveStates: new Map([['ghost', { kind: 'no-variable' }]]) }), {});
+      expect(out.filter((s) => s.scope === 'live')).toEqual([]);
+    });
+  });
+
+  describe('a live state carries workflowUid through to the suggestion', () => {
     it('plumbs workflowUid', () => {
-      const liveReg = new Map<string, LiveSuggestionEntry>([['token', live('abc', { workflowUid: 'wf-42' })]]);
-      const out = buildSuggestions(makeRegistries({ liveRegistry: liveReg }), {});
+      const liveReg = new Map<string, LiveReferenceState>([['token', live('abc', { workflowUid: 'wf-42' })]]);
+      const out = buildSuggestions(makeRegistries({ liveStates: liveReg }), {});
       const entry = out.find((s) => s.scope === 'live')!;
       expect(entry.workflowUid).toBe('wf-42');
     });
@@ -540,10 +607,7 @@ describe('buildSuggestions — disabled rows', () => {
   const disabled = (name: string, value: string): VariableEntry => ({ name, value, enabled: false });
 
   it('still offers a disabled workspace row, marked entryDisabled and deprioritized', () => {
-    const out = buildSuggestions(
-      makeRegistries({ workspaceVariables: [v('ON', 'a'), disabled('OFF', 'b')] }),
-      {},
-    );
+    const out = buildSuggestions(makeRegistries({ workspaceVariables: [v('ON', 'a'), disabled('OFF', 'b')] }), {});
     const on = out.find((s) => s.reference === 'workspace.ON');
     const off = out.find((s) => s.reference === 'workspace.OFF');
     expect(on?.preview).toMatchObject({ kind: 'value', value: 'a' });
@@ -593,10 +657,7 @@ describe('buildSuggestions — disabled rows', () => {
   });
 
   it('disabled rows sort below enabled peers on an empty query', () => {
-    const all = buildSuggestions(
-      makeRegistries({ workspaceVariables: [disabled('AAA', 'x'), v('BBB', 'y')] }),
-      {},
-    );
+    const all = buildSuggestions(makeRegistries({ workspaceVariables: [disabled('AAA', 'x'), v('BBB', 'y')] }), {});
     const filtered = refs(filterSuggestions(all, ''));
     expect(filtered.indexOf('workspace.BBB')).toBeLessThan(filtered.indexOf('workspace.AAA'));
   });

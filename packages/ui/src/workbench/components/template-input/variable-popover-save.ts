@@ -93,8 +93,6 @@ export async function runUpdate(
       next[idx] = { ...next[idx], value: draft };
       return mutator.replaceWorkspaceVariables(next);
     }
-    case 'live':
-      return mutator.setLiveOverride(c.lv.uid, { value: draft });
     case 'step':
     case 'file':
     case 'dynamic':

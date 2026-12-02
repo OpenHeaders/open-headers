@@ -200,33 +200,6 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.actionIssue.injectTriggerRequiresFilter':
     'Injectarea după un mesaj potrivit necesită un filtru de mesaje.',
 
-  // ── Resolution banner ──────────────────────────────────────────────
-  'workbench.editors.rule.resolution.header': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} variabilă nerezolvată în această regulă',
-      few: '{count} variabile nerezolvate în această regulă',
-      other: '{count} de variabile nerezolvate în această regulă',
-    }),
-  'workbench.editors.rule.resolution.reason.unresolved': 'nerezolvată',
-  'workbench.editors.rule.resolution.reason.unsetInScope': 'nu este în sferă',
-  'workbench.editors.rule.resolution.reason.unknownNamespace': 'spațiu de nume necunoscut',
-  'workbench.editors.rule.resolution.reason.stepOutOfContext': 'referință la pas în afara sferei',
-  'workbench.editors.rule.resolution.reason.callOutOfContext': 'referință la apel în afara sferei',
-  'workbench.editors.rule.resolution.reason.empty': 'goală',
-  'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'valoare nevalidă',
-  'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'necesită autorizare',
-  'workbench.editors.rule.resolution.reason.secretNotFound': 'secretul nu a fost găsit',
-  'workbench.editors.rule.resolution.reason.secretUnavailable': 'managerul nu este disponibil',
-  'workbench.editors.rule.resolution.reason.secretBrokerUnreachable': 'aplicația desktop nu este conectată',
-  'workbench.editors.rule.resolution.hint.noCacheForEnv':
-    'nicio rulare în cache pentru mediul „{envName}” — deschideți fluxul de lucru și apăsați Rulare sub acest mediu pentru a-l popula',
-  'workbench.editors.rule.resolution.hint.disabledLv':
-    'variabila live este dezactivată — activați-o în editorul de variabile Live',
-  'workbench.editors.rule.resolution.hint.draftLv':
-    'variabila live este o ciornă — deschideți-o și apăsați Salvare pentru a o publica',
-  'workbench.editors.rule.resolution.noEnvironment': 'Fără mediu',
-  'workbench.editors.rule.resolution.activeEnvFallback': 'mediul activ',
-
   // ── Rule fields — cross-type vocabulary ────────────────────────────
   'workbench.editors.rule.fields.actionsTitle': 'Acțiuni',
   'workbench.editors.rule.fields.addAction': 'Adăugare acțiune',

@@ -542,7 +542,7 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
     registerSaveAsTemplateRef?.(openSaveAsTemplate);
   }, [registerSaveAsTemplateRef, openSaveAsTemplate]);
 
-  // Collection the rule belongs to — used by the resolution banner so
+  // Collection the rule belongs to — the fields' suggestion context, so
   // collection-scoped `{{collection.X}}` references resolve correctly.
   const bannerCollectionId = useMemo<string | undefined>(() => {
     if (liveRule) {

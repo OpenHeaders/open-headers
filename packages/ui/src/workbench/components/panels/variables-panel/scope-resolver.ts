@@ -7,11 +7,11 @@
 import type { Environment, Vault, WorkspaceVariables } from '@openheaders/core/types';
 import {
   EMPTY_SECRET_MANAGER_REGISTRY,
+  type LiveRegistry,
   type SecretManagerFailures,
   VariableResolver,
 } from '@openheaders/core/variables';
 import { type CollectionFamilies, feedCollectionVariablesToResolver } from '@openheaders/ui/shared/variables';
-import type { LiveRegistry } from './live-registry';
 
 export interface ScopeResolverInput {
   vault: Vault;

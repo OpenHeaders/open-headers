@@ -107,6 +107,7 @@ import { ImportTextProvider } from './hooks/ImportTextContext';
 import { OpenServerAdminProvider } from './hooks/OpenServerAdminContext';
 import { OpenSettingsProvider } from './hooks/OpenSettingsContext';
 import { OpenVaultProvider } from './hooks/OpenVaultContext';
+import { type WorkflowOpeners, WorkflowOpenersProvider } from './hooks/WorkflowOpenersContext';
 import { useAddSampleCollection } from './hooks/useAddSampleCollection';
 import { useCommandPaletteData } from './hooks/useCommandPaletteData';
 import { useEditingScopeWorkspaceId } from './hooks/useEditingScopeWorkspaceId';
@@ -1021,6 +1022,21 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     openVault();
   }, [closeSettings, openVault]);
 
+  // The same on the way to a workflow's tab, from the popover on a live reference.
+  const workflowOpeners = useMemo<WorkflowOpeners>(
+    () => ({
+      open: (uid, name) => {
+        closeSettings();
+        openLiveWorkflowEdit(uid, name);
+      },
+      create: () => {
+        closeSettings();
+        openCreateLiveWorkflow();
+      },
+    }),
+    [closeSettings, openLiveWorkflowEdit, openCreateLiveWorkflow],
+  );
+
   // ── Save-to-collection flow ────────────────────────────────────
   // Both rule-create and request-create scratch tabs hand their form
   // values to a save-flow hook that fast-paths to a preferred
@@ -1872,6 +1888,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       <OpenVaultProvider openVault={openVaultFromAnywhere}>
       <ImportTextProvider importText={importText}>
       <SwitchWorkspaceProvider switchWorkspace={handleSwitchWorkspace}>
+      <WorkflowOpenersProvider openers={workflowOpeners}>
       <VariablePopoverProvider>
         {/* The root fault probe: a developer command arms it and the
             root boundary above the providers shows its fallback. */}
@@ -2151,6 +2168,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           </ConnectionProvider>
         </div>
       </VariablePopoverProvider>
+      </WorkflowOpenersProvider>
       </SwitchWorkspaceProvider>
       </ImportTextProvider>
       </OpenVaultProvider>

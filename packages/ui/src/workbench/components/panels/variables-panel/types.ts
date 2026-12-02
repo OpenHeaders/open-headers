@@ -1,8 +1,8 @@
 /**
  * Shared types + scope config for the Scope panel. The display model
  * (`DisplayVariable`) is what every view renders; the model builders
- * (`scope-variables`, `live-registry`) produce it and the views never
- * touch raw domain shapes.
+ * (`scope-variables`) produce it and the views never touch raw domain
+ * shapes.
  */
 
 import type {
@@ -51,6 +51,12 @@ export type ScopeEntity =
   | { kind: 'mqtt-request'; entity: MqttRequest }
   | { kind: 'graphql-request'; entity: GraphqlRequest };
 
+/** What a value cell says in place of a value. */
+export interface DisplayNote {
+  text: string;
+  tone: 'secondary' | 'warning' | 'error';
+}
+
 export interface DisplayVariable {
   name: string;
   value: string;
@@ -74,6 +80,9 @@ export interface DisplayVariable {
    *  recipe changed since the cached value was extracted. The row
    *  badges "needs re-run". */
   definitionallyStale?: boolean;
+  /** Present only on a `live` row that holds no value — where the
+   *  variable stands, in the words of the reference's own popover. */
+  note?: DisplayNote;
 }
 
 /** The five scope buckets the "All" view renders, in priority order. */

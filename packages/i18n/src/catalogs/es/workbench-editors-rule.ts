@@ -213,34 +213,6 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.actionIssue.injectTriggerRequiresFilter':
     'Inyectar tras un mensaje coincidente requiere un filtro de mensajes.',
 
-  // ── Resolution banner ──────────────────────────────────────────────
-  'workbench.editors.rule.resolution.header': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} variable sin resolver en esta regla',
-      many: '{count} variables sin resolver en esta regla',
-      other: '{count} variables sin resolver en esta regla',
-    }),
-  'workbench.editors.rule.resolution.reason.unresolved': 'sin resolver',
-  'workbench.editors.rule.resolution.reason.unsetInScope': 'fuera de ámbito',
-  'workbench.editors.rule.resolution.reason.unknownNamespace': 'espacio de nombres desconocido',
-  'workbench.editors.rule.resolution.reason.stepOutOfContext': 'ref. de paso fuera de ámbito',
-  'workbench.editors.rule.resolution.reason.callOutOfContext': 'ref. de llamada fuera de ámbito',
-  'workbench.editors.rule.resolution.reason.empty': 'vacía',
-  'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'valor no válido',
-  'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'autorización requerida',
-  'workbench.editors.rule.resolution.reason.secretNotFound': 'secreto no encontrado',
-  'workbench.editors.rule.resolution.reason.secretUnavailable': 'gestor no disponible',
-  'workbench.editors.rule.resolution.reason.secretBrokerUnreachable': 'aplicación de escritorio no conectada',
-  'workbench.editors.rule.resolution.hint.noCacheForEnv':
-    'no hay ejecución en caché para el entorno «{envName}» — abre el workflow y haz clic en Ejecutar bajo ' +
-    'ese entorno para rellenarla',
-  'workbench.editors.rule.resolution.hint.disabledLv':
-    'la variable Live está desactivada — actívala en el editor de Variables Live',
-  'workbench.editors.rule.resolution.hint.draftLv':
-    'la variable Live es un borrador — ábrela y haz clic en Guardar para publicarla',
-  'workbench.editors.rule.resolution.noEnvironment': 'Sin entorno',
-  'workbench.editors.rule.resolution.activeEnvFallback': 'entorno activo',
-
   // ── Rule fields — cross-type vocabulary ────────────────────────────
   'workbench.editors.rule.fields.actionsTitle': 'Acciones',
   'workbench.editors.rule.fields.addAction': 'Añadir una acción',

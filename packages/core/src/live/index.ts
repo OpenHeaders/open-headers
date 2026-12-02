@@ -101,6 +101,8 @@ export {
 } from './offline-fallback-election';
 export type { PriorityValue } from './priority-evaluator';
 export { comparePriority, PRIORITY_LAST, priorityValue } from './priority-evaluator';
+export type { LiveReferenceIdleCause, LiveReferenceInput, LiveReferenceState } from './reference-state';
+export { liveNameOfReference, liveReferenceState, liveReferenceStates, liveRegistryOf } from './reference-state';
 export type { CacheSummary } from './refresh-cadence';
 export {
   computeDeferredFireAt,

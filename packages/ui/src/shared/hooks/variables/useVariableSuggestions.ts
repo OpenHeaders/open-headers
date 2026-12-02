@@ -11,18 +11,14 @@
  * mounting ten {@link TemplateInput} instances on one page fires one
  * effective listener per store, not ten.
  *
- * The live-registry construction mirrors `VariablesPanel` and
- * `variables-resolver.buildLiveRegistry` — enabled LVs only, cache
- * filtered to the active env, honoring manualOverride.until. Keep the
- * three in sync when extending.
+ * The live rows are {@link useLiveReferences}'s states: every live
+ * variable is offered, one with no value saying what it waits for.
  *
  * See the variable-autocomplete plan Phase B.
  */
 
-import { isLiveVariableEffective } from '@openheaders/core/live';
 import {
   buildSuggestions,
-  type LiveSuggestionEntry,
   type SuggestionContext,
   type SuggestionRegistries,
   type VariableSuggestion,
@@ -30,11 +26,9 @@ import {
 import { iterateAllCollections } from '@openheaders/ui/shared/variables';
 import { useMemo } from 'react';
 import { useEnvVarVault } from '../readers/useEnvVarVault';
-import { useAllLiveCaches } from '../readers/useLiveCache';
-import { useLiveVariables } from '../readers/useLiveVariables';
-import { useLiveWorkflows } from '../readers/useLiveWorkflows';
 import { useRequests } from '../readers/useRequests';
 import { useRules } from '../readers/useRules';
+import { useLiveReferences } from './useLiveReference';
 
 export interface UseVariableSuggestionsApi {
   suggestions: VariableSuggestion[];
@@ -52,47 +46,7 @@ export function useVariableSuggestions(context: SuggestionContext): UseVariableS
   } = useEnvVarVault();
   const { localCollections, templateCollections } = useRules();
   const { collections: requestCollections } = useRequests();
-  const { variables: liveVariables, isReady: lvReady } = useLiveVariables();
-  const { workflows: liveWorkflows, isReady: lwReady } = useLiveWorkflows();
-
-  const liveWorkflowUids = useMemo(() => liveWorkflows.map((w) => w.uid), [liveWorkflows]);
-  const { byWorkflowUid: liveCaches, isReady: cacheReady } = useAllLiveCaches(liveWorkflowUids);
-
-  // LiveRegistry mirrors the SW's `buildLiveRegistry` + VariablesPanel's
-  // snapshot: effective LVs (published + enabled) only, active-env cache
-  // row wins over null-env, manual override (still within `until`)
-  // short-circuits. Keep parallel to those two sites.
-  const liveRegistry = useMemo<ReadonlyMap<string, LiveSuggestionEntry>>(() => {
-    const nowMs = Date.now();
-    const registry = new Map<string, LiveSuggestionEntry>();
-    for (const lv of liveVariables) {
-      if (!isLiveVariableEffective(lv)) continue;
-      if (lv.manualOverride) {
-        const activeOverride = lv.manualOverride.until === undefined || lv.manualOverride.until > nowMs;
-        if (activeOverride) {
-          registry.set(lv.name, {
-            value: lv.manualOverride.value,
-            stale: false,
-            workflowUid: lv.workflowUid,
-          });
-          continue;
-        }
-      }
-      const runs = liveCaches[lv.workflowUid] ?? [];
-      const run =
-        runs.find((r) => r.environmentId === activeEnvironmentId) ?? runs.find((r) => r.environmentId === null) ?? null;
-      if (!run) continue;
-      const value = run.stepCaptures[lv.stepId]?.[lv.captureName];
-      if (typeof value !== 'string') continue;
-      registry.set(lv.name, {
-        value,
-        stale: run.expiresAt !== null && run.expiresAt < nowMs,
-        definitionallyStale: run.definitionallyStale === true,
-        workflowUid: lv.workflowUid,
-      });
-    }
-    return registry;
-  }, [liveVariables, liveCaches, activeEnvironmentId]);
+  const { states: liveStates, isReady: liveReady } = useLiveReferences();
 
   const registries = useMemo<SuggestionRegistries>(
     () => ({
@@ -108,7 +62,7 @@ export function useVariableSuggestions(context: SuggestionContext): UseVariableS
         }),
       ].map((c) => ({ uid: c.uid, variables: c.variables ?? [] })),
       workspaceVariables: workspaceVariables.variables,
-      liveRegistry,
+      liveStates,
     }),
     [
       vault,
@@ -119,7 +73,7 @@ export function useVariableSuggestions(context: SuggestionContext): UseVariableS
       requestCollections,
       templateCollections,
       workspaceVariables,
-      liveRegistry,
+      liveStates,
     ],
   );
 
@@ -131,6 +85,6 @@ export function useVariableSuggestions(context: SuggestionContext): UseVariableS
 
   return {
     suggestions,
-    isReady: envsReady && lvReady && lwReady && cacheReady,
+    isReady: envsReady && liveReady,
   };
 }

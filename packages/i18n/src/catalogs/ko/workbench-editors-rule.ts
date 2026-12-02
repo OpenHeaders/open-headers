@@ -191,28 +191,6 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.actionIssue.injectTriggerRequiresFilter':
     '일치하는 메시지 뒤에 삽입하려면 메시지 필터가 필요합니다.',
 
-  // ── Resolution banner ──────────────────────────────────────────────
-  'workbench.editors.rule.resolution.header': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '이 규칙에 해결되지 않은 변수 {count}개' }),
-  'workbench.editors.rule.resolution.reason.unresolved': '미해결',
-  'workbench.editors.rule.resolution.reason.unsetInScope': '범위에 없음',
-  'workbench.editors.rule.resolution.reason.unknownNamespace': '알 수 없는 이름 공간',
-  'workbench.editors.rule.resolution.reason.stepOutOfContext': '단계 참조가 범위 밖',
-  'workbench.editors.rule.resolution.reason.callOutOfContext': '호출 참조가 범위 밖',
-  'workbench.editors.rule.resolution.reason.empty': '비어 있음',
-  'workbench.editors.rule.resolution.reason.invalidResolvedValue': '잘못된 값',
-  'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': '인가 필요',
-  'workbench.editors.rule.resolution.reason.secretNotFound': '시크릿을 찾을 수 없음',
-  'workbench.editors.rule.resolution.reason.secretUnavailable': '관리자를 사용할 수 없음',
-  'workbench.editors.rule.resolution.reason.secretBrokerUnreachable': '데스크톱 앱 미연결',
-  'workbench.editors.rule.resolution.hint.noCacheForEnv':
-    '“{envName}” 환경의 캐시된 실행이 없습니다. 워크플로를 열고 이 환경 아래의 실행을 눌러 채우세요',
-  'workbench.editors.rule.resolution.hint.disabledLv':
-    '라이브 변수가 비활성 상태입니다. 라이브 변수 편집기에서 활성화하세요',
-  'workbench.editors.rule.resolution.hint.draftLv': '라이브 변수가 초안 상태입니다. 열어서 저장을 눌러 게시하세요',
-  'workbench.editors.rule.resolution.noEnvironment': '환경 없음',
-  'workbench.editors.rule.resolution.activeEnvFallback': '활성 환경',
-
   // ── Rule fields — cross-type vocabulary ────────────────────────────
   'workbench.editors.rule.fields.actionsTitle': '작업',
   'workbench.editors.rule.fields.addAction': '작업 추가',

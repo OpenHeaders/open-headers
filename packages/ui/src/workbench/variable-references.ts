@@ -1,11 +1,10 @@
 /**
- * `{{VAR}}` reference extraction helpers — shared between the
- * VariablesPanel inspector and the rule-editor resolution banner.
+ * `{{VAR}}` reference extraction helpers.
  *
- * Both surfaces need to walk an arbitrary value (a rule, a draft, a
- * template literal tree) and harvest every string that contains a
- * template reference. Keeping the regex + walker in one place means
- * both surfaces see the same set of references and can't drift.
+ * A surface that names an entity's references walks an arbitrary value
+ * (a rule, a draft, a template literal tree) and harvests every string
+ * that contains a template reference. Keeping the regex + walker in one
+ * place means every such surface sees the same set of references.
  */
 
 /**

@@ -16,7 +16,7 @@ import { Tooltip, Typography, theme } from 'antd';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { scopeBadge, unknownScopeBadge } from '../../shared/scope-colors';
 import TotpPreview from '../../totp/TotpPreview';
-import { type DisplayVariable } from './types';
+import type { DisplayVariable } from './types';
 
 const { Text } = Typography;
 
@@ -29,7 +29,8 @@ type EmptyMode = 'empty' | 'unresolved';
 interface VariableTableProps {
   variables: DisplayVariable[];
   /** Prepend a leading column with the variable's resolved-scope glyph
-   *  (V/E/C/W/↻); unresolved rows show a muted "?" instead. */
+   *  (V/E/C/W/↻); unresolved rows show a muted "?" instead — but a
+   *  live variable with no value keeps its glyph beside its note. */
   showScopeGlyph?: boolean;
   emptyMode?: EmptyMode;
 }
@@ -76,6 +77,12 @@ function VariableTableRow({ variable, showScopeGlyph, emptyMode, isLast }: Varia
   };
   const showValue = !variable.isSensitive || revealed;
   const unresolved = !variable.resolved && emptyMode === 'unresolved';
+  const noteColor =
+    variable.note?.tone === 'error'
+      ? token.colorError
+      : variable.note?.tone === 'warning'
+        ? token.colorWarning
+        : token.colorTextSecondary;
 
   return (
     <div
@@ -88,7 +95,7 @@ function VariableTableRow({ variable, showScopeGlyph, emptyMode, isLast }: Varia
     >
       {showScopeGlyph && (
         <div style={{ ...cellStyle, justifyContent: 'center', borderRight: border }}>
-          {variable.resolved ? scopeBadge(variable.scope, 16) : unknownScopeBadge(16)}
+          {variable.resolved || variable.note !== undefined ? scopeBadge(variable.scope, 16) : unknownScopeBadge(16)}
         </div>
       )}
       <div style={cellStyle}>
@@ -109,6 +116,14 @@ function VariableTableRow({ variable, showScopeGlyph, emptyMode, isLast }: Varia
             period={variable.totp.period}
             density="compact"
           />
+        ) : variable.note !== undefined ? (
+          <Text
+            data-testid="oh-variable-row-note"
+            style={{ ...textStyle, fontFamily: undefined, color: noteColor }}
+            title={variable.note.text}
+          >
+            {variable.note.text}
+          </Text>
         ) : unresolved ? (
           <Text style={{ ...textStyle, color: token.colorError }}>
             {t('workbench.variables.panel.valueUnresolved')}

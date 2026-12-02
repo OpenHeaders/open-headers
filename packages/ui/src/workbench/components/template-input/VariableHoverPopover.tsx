@@ -3,10 +3,11 @@
  * is hovered. Shows the resolved value as a directly editable textarea
  * + a Save button + the scope it resolves from.
  *
- * Editable scopes (vault `string`, environment, collection, workspace,
- * live override) write through the same versioned bridge RPCs the
- * dedicated editors use. Read-only scopes (vault `totp`, step, file,
- * dynamic) disable the textarea and hide Save.
+ * Editable scopes (vault `string`, environment, collection, workspace)
+ * write through the same versioned bridge RPCs the dedicated editors
+ * use. Read-only scopes (vault `totp`, step, file, dynamic) disable the
+ * textarea and hide Save. A `{{live.…}}` reference never reaches this
+ * card: the host gives it `LiveReferencePopover`.
  *
  * The save dispatch (`runUpdate` / `runCreate` / `surfaceResult`) lives
  * in `variable-popover-save.ts`; the "Add to" create flow in
@@ -549,7 +550,6 @@ function isCandidateEditable(c: VariableCandidate): boolean {
     case 'environment':
     case 'collection':
     case 'workspace':
-    case 'live':
       return true;
     case 'step':
     case 'file':
@@ -567,8 +567,6 @@ function currentValue(c: VariableCandidate | null, fallback: string): string {
     case 'collection':
     case 'workspace':
       return c.variable.value;
-    case 'live':
-      return c.override?.value ?? c.cached?.value ?? fallback;
     default:
       return fallback;
   }
@@ -584,8 +582,6 @@ function scopeLabelFor(c: VariableCandidate, t: Translate): string {
       return t('shared.templateInput.scope.collectionNamed', { name: c.collectionName });
     case 'workspace':
       return t('shared.templateInput.scope.workspace');
-    case 'live':
-      return c.override ? t('shared.templateInput.scope.liveOverride') : t('shared.templateInput.scope.live');
     case 'step':
       return t('shared.templateInput.scope.stepNamed', { capture: `${c.stepId}.${c.captureName}` });
     case 'file':
@@ -612,9 +608,6 @@ function describeUnresolved(
     return lookup.activeEnvName
       ? t('shared.templateInput.unresolved.envNotSet', { name: lookup.activeEnvName })
       : t('shared.templateInput.unresolved.noActiveEnv');
-  }
-  if (lookup.namespace === 'live') {
-    return t('shared.templateInput.unresolved.live');
   }
   return t('shared.templateInput.unresolved.notDefined');
 }

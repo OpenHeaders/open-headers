@@ -104,7 +104,8 @@ describe('the Scope panel over the standing', () => {
       contextEntity: { kind: 'rule', entity: rule },
       activeCollectionId: null,
       resolver: resolverWith(EMPTY_SECRET_MANAGER_FAILURES),
-      liveVariables: [],
+      liveStates: new Map(),
+      liveNote: () => ({ text: '', tone: 'secondary' }),
       vault: VAULT,
     });
     expect(inContextErrors).toEqual([]);
@@ -126,7 +127,8 @@ describe('the Scope panel over the standing', () => {
       contextEntity: { kind: 'rule', entity: rule },
       activeCollectionId: null,
       resolver: resolverWith(failures),
-      liveVariables: [],
+      liveStates: new Map(),
+      liveNote: () => ({ text: '', tone: 'secondary' }),
       vault: VAULT,
     });
     expect(inContextVars[0]?.resolved).toBe(false);

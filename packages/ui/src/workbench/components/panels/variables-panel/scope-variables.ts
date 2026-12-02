@@ -20,38 +20,47 @@ import {
   collectMqttRequestTemplateStrings,
   collectRequestTemplateStrings,
   collectWebSocketRequestTemplateStrings,
-  isLiveVariableEffective,
+  type LiveReferenceState,
+  liveNameOfReference,
 } from '@openheaders/core/live';
 import { formatSecretLocator } from '@openheaders/core/secret-providers';
-import type { Environment, LiveVariable, Variable, Vault, WorkspaceVariables } from '@openheaders/core/types';
+import type { Environment, Variable, Vault, WorkspaceVariables } from '@openheaders/core/types';
 import type { ResolutionError, VariableResolver } from '@openheaders/core/variables';
 import { type CollectionFamilies, findCollectionByUid } from '@openheaders/ui/shared/variables';
 import { collectTemplateStrings } from '../../../variable-references';
-import type { LiveRegistry } from './live-registry';
-import type { AllScopeVariables, DisplayScope, DisplayVariable, ScopeEntity } from './types';
+import type { AllScopeVariables, DisplayNote, DisplayScope, DisplayVariable, ScopeEntity } from './types';
 
-export interface AllScopeVariablesInput {
+/** Every live variable's state by its name, and what a row says of one that holds no value. */
+export interface LiveRowsInput {
+  liveStates: ReadonlyMap<string, LiveReferenceState>;
+  liveNote: (state: LiveReferenceState) => DisplayNote;
+}
+
+/** The row of a live variable: its value, or where it stands with none. */
+function liveRow(
+  name: string,
+  state: Exclude<LiveReferenceState, { kind: 'no-variable' }>,
+  live: LiveRowsInput,
+): DisplayVariable {
+  const row = { name, scope: 'live' as const, liveVariableUid: state.variable.uid };
+  return state.kind === 'value'
+    ? // Values can contain secrets (tokens) — mask by default.
+      { ...row, value: state.value, isSensitive: true, resolved: true, definitionallyStale: state.needsRerun }
+    : { ...row, value: '', isSensitive: false, resolved: false, note: live.liveNote(state) };
+}
+
+export interface AllScopeVariablesInput extends LiveRowsInput {
   vault: Vault;
   environments: Environment[];
   activeEnvironmentId: string | null;
   workspaceVariables: WorkspaceVariables;
   families: CollectionFamilies;
   activeCollectionId: string | null;
-  liveVariables: LiveVariable[];
-  liveRegistry: LiveRegistry;
 }
 
 export function buildAllScopeVariables(input: AllScopeVariablesInput): AllScopeVariables {
-  const {
-    vault,
-    environments,
-    activeEnvironmentId,
-    workspaceVariables,
-    families,
-    activeCollectionId,
-    liveVariables,
-    liveRegistry,
-  } = input;
+  const { vault, environments, activeEnvironmentId, workspaceVariables, families, activeCollectionId, liveStates } =
+    input;
 
   const vaultList: DisplayVariable[] = vault.secrets.map((s) => {
     // TOTP entries surface a live `TotpPreview` (rendered when `totp` is
@@ -130,30 +139,18 @@ export function buildAllScopeVariables(input: AllScopeVariablesInput): AllScopeV
     resolved: v.value !== '',
   }));
 
-  const liveList: DisplayVariable[] = liveVariables
-    .filter((lv) => isLiveVariableEffective(lv))
-    .map((lv) => {
-      const entry = liveRegistry.get(lv.name);
-      return {
-        name: lv.name,
-        value: entry?.value ?? '',
-        scope: 'live' as const,
-        // Values can contain secrets (tokens) — mask by default.
-        isSensitive: true,
-        resolved: entry !== undefined,
-        liveVariableUid: lv.uid,
-        definitionallyStale: entry?.definitionallyStale === true,
-      };
-    });
+  const liveList: DisplayVariable[] = [];
+  for (const [name, state] of liveStates) {
+    if (state.kind !== 'no-variable') liveList.push(liveRow(name, state, input));
+  }
 
   return { vault: vaultList, environment: envDisplay, collection: collList, workspace: wsList, live: liveList };
 }
 
-export interface InContextVariablesInput {
+export interface InContextVariablesInput extends LiveRowsInput {
   contextEntity: ScopeEntity | null;
   activeCollectionId: string | null;
   resolver: VariableResolver;
-  liveVariables: LiveVariable[];
   /** The vault — a deferred TOTP or secret-manager reference reads as
    *  the All view's row (the live preview, the reference), not a blank. */
   vault: Vault;
@@ -214,7 +211,7 @@ function scopeEntityTemplateStrings(scope: ScopeEntity): string[] {
 }
 
 export function buildInContextVariables(input: InContextVariablesInput): InContextVariablesResult {
-  const { contextEntity, activeCollectionId, resolver, liveVariables, vault } = input;
+  const { contextEntity, activeCollectionId, resolver, liveStates, vault } = input;
   if (!contextEntity) return { inContextVars: [], inContextErrors: [] };
 
   const templateStrings = scopeEntityTemplateStrings(contextEntity);
@@ -227,6 +224,8 @@ export function buildInContextVariables(input: InContextVariablesInput): InConte
     const { variables, errors } = resolver.resolveTemplate(str, ctx);
     for (const v of variables) {
       if (seenVars.has(v.name)) continue;
+      const liveName = liveNameOfReference(v.name);
+      const liveState = liveName === null ? undefined : liveStates.get(liveName);
       if (v.resolved) {
         const scope = (v.scope ?? 'workspace') as DisplayScope;
         // A vault row resolved without a value is a deferred one — the
@@ -238,9 +237,14 @@ export function buildInContextVariables(input: InContextVariablesInput): InConte
           scope,
           isSensitive: v.isSensitive ?? false,
           resolved: true,
-          ...(scope === 'live' ? { liveVariableUid: liveVariables.find((lv) => lv.name === v.name)?.uid } : {}),
+          ...(liveState !== undefined && liveState.kind !== 'no-variable'
+            ? { liveVariableUid: liveState.variable.uid }
+            : {}),
           ...(deferred ?? {}),
         });
+      } else if (liveState !== undefined && liveState.kind !== 'no-variable') {
+        // A live variable there is, with no value a send would use: the row says where it stands.
+        seenVars.set(v.name, liveRow(v.name, liveState, input));
       } else {
         seenVars.set(v.name, {
           name: v.name,

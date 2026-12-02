@@ -41,9 +41,11 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
+import type { LiveVariableSyncMirror, LiveWorkflowSyncMirror, RendererContextHandle } from '@openheaders/ui/context';
 import {
   applyLiveVariableCreate,
   applyLiveVariableDelete,
+  applyLiveVariableOverride,
   applyLiveVariablePublish,
   applyLiveVariableUpdate,
 } from '@openheaders/ui/shared/sync/live-variable-write-client';
@@ -54,9 +56,6 @@ import {
   applyLiveWorkflowSchedulePause,
   applyLiveWorkflowUpdate,
 } from '@openheaders/ui/shared/sync/live-workflow-write-client';
-import type { LiveVariableSyncMirror } from '@openheaders/ui/context';
-import type { LiveWorkflowSyncMirror } from '@openheaders/ui/context';
-import type { RendererContextHandle } from '@openheaders/ui/context';
 
 function makeContextHandle(workspaceId = 'ws-1', surfaceId = 'workbench'): RendererContextHandle {
   let hlc = initialHlc(`${surfaceId}-test`, 0);
@@ -81,8 +80,7 @@ function makeContextHandle(workspaceId = 'ws-1', surfaceId = 'workbench'): Rende
 
 function makeWorkflowMirror(workflow: LiveWorkflow | null): LiveWorkflowSyncMirror {
   return {
-    getLiveWorkflowMirror: (uid: string) =>
-      workflow && workflow.uid === uid ? { workflow } : null,
+    getLiveWorkflowMirror: (uid: string) => (workflow && workflow.uid === uid ? { workflow } : null),
     subscribeLiveWorkflowMirror: () => () => undefined,
     hydrated: Promise.resolve(),
     dispose: () => undefined,
@@ -91,8 +89,7 @@ function makeWorkflowMirror(workflow: LiveWorkflow | null): LiveWorkflowSyncMirr
 
 function makeVariableMirror(lv: LiveVariable | null): LiveVariableSyncMirror {
   return {
-    getLiveVariableMirror: (uid: string) =>
-      lv && lv.uid === uid ? { liveVariable: lv } : null,
+    getLiveVariableMirror: (uid: string) => (lv && lv.uid === uid ? { liveVariable: lv } : null),
     subscribeLiveVariableMirror: () => () => undefined,
     hydrated: Promise.resolve(),
     dispose: () => undefined,
@@ -377,6 +374,60 @@ describe('applyLiveVariableUpdate auto-unpublish', () => {
     );
     const batch = (mockCall.mock.calls[0][1] as { batch: MutationBatch }).batch;
     expect(batch.mutations).toHaveLength(1);
+  });
+});
+
+describe('applyLiveVariableOverride', () => {
+  const opts = (lv: LiveVariable | null) => ({
+    workspaceId: 'ws-1',
+    surfaceId: 'workbench',
+    mirror: makeVariableMirror(lv),
+    context: makeContextHandle(),
+  });
+  const sentBatch = (): MutationBatch => (mockCall.mock.calls[0][1] as { batch: MutationBatch }).batch;
+
+  it('sets by one setField of the whole override, of its own: a published LV is not unpublished', async () => {
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    const published = { ...baseLv, published: true };
+    const result = await applyLiveVariableOverride('lvxxxxx1', { value: 'typed' }, opts(published));
+    expect(result).toEqual({ ok: true, liveVariable: { ...published, manualOverride: { value: 'typed' } } });
+    expect(mockCall.mock.calls[0][0]).toBe('oh.sync.apply');
+    expect(sentBatch().mutations.map((envelope) => envelope.body)).toEqual([
+      {
+        kind: 'setField',
+        type: LIVE_VARIABLE_ENTITY_TYPE,
+        id: 'lvxxxxx1',
+        path: 'manualOverride',
+        value: { value: 'typed' },
+      },
+    ]);
+  });
+
+  it('clears by one unsetField of the same path, and the LV stays published', async () => {
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    const overridden = { ...baseLv, published: true, manualOverride: { value: 'typed' } };
+    const result = await applyLiveVariableOverride('lvxxxxx1', null, opts(overridden));
+    expect(result).toMatchObject({ ok: true, liveVariable: { published: true, manualOverride: undefined } });
+    expect(sentBatch().mutations.map((envelope) => envelope.body)).toEqual([
+      { kind: 'unsetField', type: LIVE_VARIABLE_ENTITY_TYPE, id: 'lvxxxxx1', path: 'manualOverride' },
+    ]);
+  });
+
+  it('writes nothing where there is no override to clear', async () => {
+    const published = { ...baseLv, published: true };
+    expect(await applyLiveVariableOverride('lvxxxxx1', null, opts(published))).toEqual({
+      ok: true,
+      liveVariable: published,
+    });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+
+  it('returns not-found when the mirror has no entry', async () => {
+    expect(await applyLiveVariableOverride('missing', { value: 'typed' }, opts(null))).toEqual({
+      ok: false,
+      reason: 'not-found',
+    });
+    expect(mockCall).not.toHaveBeenCalled();
   });
 });
 
