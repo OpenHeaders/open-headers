@@ -240,6 +240,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                     boundCount={boundCount}
                     verdictOnly={model.holdsSession}
                     schedulePaused={workflow !== undefined && isWorkflowSchedulePaused(workflow)}
+                    schedulePausedAt={workflow?.schedulePausedAt}
                   />
                 )}
                 <WorkflowSettingsCard

@@ -20,6 +20,9 @@
  *       card say why — and nothing is sent, nothing written.
  *   S3  The pick taken back, the waiting fire runs at its next check and
  *       the row says nothing of the wait.
+ *   S4  The row's Pause holds the schedule: the row reads PAUSED and
+ *       when, the header counts it, the workflow's own header and its
+ *       Environments card say so; Resume takes all of it back.
  *
  * S2 and S3 each wait for the scheduler's own fire, which comes no
  * sooner than 30 s after the row's last write or the last fire: the two
@@ -245,4 +248,26 @@ test('S3 — the pick taken back: the waiting fire runs at its next check, and t
   await expect(statusRow().getByTestId('wf-status-wait-line')).toHaveCount(0);
   await expect(page.getByTestId('wf-status-summary-waiting')).toHaveCount(0);
   await expect(statusRow()).toContainText('HEALTHY');
+});
+
+test('S4 — the row’s Pause holds the schedule: the row, the count, the header and the card say paused; Resume takes it back', async () => {
+  const rowPause = statusRow().getByTestId('wf-status-pause');
+  await expect(rowPause).toHaveText('Pause');
+  await rowPause.click();
+
+  await expect(statusRow().getByTestId('wf-status-paused')).toHaveText('PAUSED');
+  await expect(statusRow()).not.toContainText('HEALTHY');
+  await expect(statusRow().getByTestId('wf-status-paused-line')).toHaveText(/^paused · /);
+  await expect(statusRow()).not.toContainText('runs again');
+  await expect(rowPause).toHaveText('Resume');
+  await expect(page.getByTestId('wf-status-summary-paused')).toHaveText('1 paused');
+  await expect(visible('wf-header-paused')).toHaveText('Paused');
+  await expect(visible('wf-env-paused')).toHaveText(/^paused · /);
+
+  await rowPause.click();
+  await expect(statusRow().getByTestId('wf-status-paused')).toHaveCount(0);
+  await expect(statusRow()).toContainText('HEALTHY');
+  await expect(rowPause).toHaveText('Pause');
+  await expect(page.getByTestId('wf-status-summary-paused')).toHaveCount(0);
+  await expect(visible('wf-header-paused')).toHaveCount(0);
 });

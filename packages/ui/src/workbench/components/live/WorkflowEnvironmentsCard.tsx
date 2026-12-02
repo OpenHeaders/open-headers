@@ -24,6 +24,7 @@ import {
   describeCircuit,
   describePlaceWait,
   describeRunSchedule,
+  describeSchedulePause,
   formatCountdown,
   type PerEnvRunSummary,
   serverWaitFireAt,
@@ -51,6 +52,8 @@ interface RowProps {
   verdictOnly: boolean;
   /** A person paused the workflow's schedule: the row promises no next run. */
   schedulePaused: boolean;
+  /** When — the row says "paused · 2h ago" where the next run's promise stood. */
+  schedulePausedAt: number | undefined;
   /** Whether the workspace has a server — what a row that waits for one says. */
   workspaceHasServer: boolean;
 }
@@ -61,6 +64,7 @@ const EnvironmentRow: React.FC<RowProps> = ({
   refresh,
   verdictOnly,
   schedulePaused,
+  schedulePausedAt,
   workspaceHasServer,
 }) => {
   const t = useT();
@@ -69,10 +73,11 @@ const EnvironmentRow: React.FC<RowProps> = ({
   // The schedule's own line counts down a server's wait, to the later of it and the circuit's.
   const waitsOnServer = serverWaitFireAt(run, refresh) !== null;
   // The row's scheduled fires wait for the workflow's place: the card says the row's own sentence.
-  const placeWaitLine = describePlaceWait(run, workspaceHasServer, t);
-  // A paused circuit and a server's wait count down to the next attempt, a wait for the place
-  // counts up; nothing else ticks — and no countdown ticks for a schedule a person paused: no
-  // attempt is coming.
+  // A paused schedule has no fire coming, so none waits.
+  const placeWaitLine = schedulePaused ? null : describePlaceWait(run, workspaceHasServer, t);
+  // A circuit that backs off and a server's wait count down to the next attempt, a wait for the
+  // place counts up; nothing else ticks — and no countdown ticks for a schedule a person paused:
+  // no attempt is coming.
   const [, setNow] = useState(Date.now());
   const counting =
     placeWaitLine !== null ||
@@ -82,6 +87,18 @@ const EnvironmentRow: React.FC<RowProps> = ({
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [counting]);
+
+  const pauseFact: Fact | null =
+    schedulePausedAt === undefined
+      ? null
+      : {
+          key: 'paused',
+          node: (
+            <span data-testid="wf-env-paused" style={{ color: PLAIN_INK }}>
+              {describeSchedulePause(schedulePausedAt, t)}
+            </span>
+          ),
+        };
 
   const facts: Fact[] = [];
   if (run === null) {
@@ -95,13 +112,15 @@ const EnvironmentRow: React.FC<RowProps> = ({
         </span>
       ),
     });
+    if (pauseFact !== null) facts.push(pauseFact);
   } else {
-    for (const chunk of describeRunSchedule(run, refresh, t, Date.now(), schedulePaused)) {
-      facts.push({
-        key: chunk.text,
-        node: <span style={chunk.tone === 'warning' ? { color: WARNING_INK } : undefined}>{chunk.text}</span>,
-      });
-    }
+    const scheduleFacts: Fact[] = describeRunSchedule(run, refresh, t, Date.now(), schedulePaused).map((chunk) => ({
+      key: chunk.text,
+      node: <span style={chunk.tone === 'warning' ? { color: WARNING_INK } : undefined}>{chunk.text}</span>,
+    }));
+    // The pause stands where the next run's promise stood: after when the run was.
+    if (pauseFact !== null) scheduleFacts.splice(run.extractedAt > 0 ? 1 : 0, 0, pauseFact);
+    facts.push(...scheduleFacts);
     if (placeWaitLine !== null) {
       facts.push({
         key: 'place-wait',
@@ -188,6 +207,8 @@ interface Props {
   verdictOnly: boolean;
   /** A person paused the workflow's schedule. */
   schedulePaused?: boolean;
+  /** When they did: each row says it. */
+  schedulePausedAt?: number;
 }
 
 const WorkflowEnvironmentsCard: React.FC<Props> = ({
@@ -196,6 +217,7 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({
   boundCount,
   verdictOnly,
   schedulePaused = false,
+  schedulePausedAt,
 }) => {
   const t = useT();
   const { activeEnvironmentId } = useEnvironments();
@@ -226,6 +248,7 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({
           refresh={refresh}
           verdictOnly={verdictOnly}
           schedulePaused={schedulePaused}
+          schedulePausedAt={schedulePausedAt}
           workspaceHasServer={workspaceHasServer}
         />
       ))}

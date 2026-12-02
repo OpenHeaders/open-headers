@@ -41,8 +41,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'простой',
   'workbench.editors.live.circuit.idleHint': 'Кеша ещё нет — запустите рабочий процесс, чтобы заполнить его.',
-  'workbench.editors.live.circuit.pausedLabel': 'на паузе',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'повтор отложен',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Выключатель разомкнут после {count} сбоя подряд. Автоматический повтор отложен. Нажмите «Повторить сейчас», чтобы обойти задержку.',
       few: 'Выключатель разомкнут после {count} сбоев подряд. Автоматический повтор отложен. Нажмите «Повторить сейчас», чтобы обойти задержку.',
@@ -384,6 +384,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': 'Каждые {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': 'До истечения',
   'workbench.editors.live.workflow.disabledTag': 'Выключено',
+  'workbench.editors.live.workflow.pausedTag': 'На паузе',
+  'workbench.editors.live.workflow.pauseSchedule': 'Приостановить расписание',
+  'workbench.editors.live.workflow.resumeSchedule': 'Возобновить расписание',
   'workbench.editors.live.workflow.notFound': 'Рабочий процесс не найден.',
   'workbench.editors.live.workflow.needsUpdate':
     'В этом рабочем процессе есть шаги, для которых нужна более новая версия OpenHeaders. Обновите приложение, чтобы изменить или запустить его.',
@@ -587,6 +590,10 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': 'Неизвестное окружение',
   'workbench.editors.live.status.activeSuffix': '(активно)',
   'workbench.editors.live.status.pillPaused': 'НА ПАУЗЕ',
+  'workbench.editors.live.status.pillBackingOff': 'ПОВТОР ОТЛОЖЕН',
+  'workbench.editors.live.status.pausedSince': 'на паузе · {when}',
+  'workbench.editors.live.status.pauseFailed': 'Не удалось приостановить расписание.',
+  'workbench.editors.live.status.resumeFailed': 'Не удалось возобновить расписание.',
   'workbench.editors.live.status.pillProbing': 'ПРОВЕРКА',
   'workbench.editors.live.status.pillRetrying': 'ПОВТОР',
   'workbench.editors.live.status.pillHealthy': 'ИСПРАВНО',
@@ -594,6 +601,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} с повтором',
   'workbench.editors.live.status.summaryProbing': '{count} на проверке',
   'workbench.editors.live.status.summaryPaused': '{count} на паузе',
+  'workbench.editors.live.status.summaryBackingOff': '{count} с отложенным повтором',
   'workbench.editors.live.status.loading': 'Загрузка…',
   'workbench.editors.live.status.empty':
     'Запусков рабочих процессов пока нет. Создайте рабочий процесс и нажмите «Запустить».',

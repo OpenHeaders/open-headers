@@ -22,8 +22,18 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 const h = vi.hoisted(() => {
   const feed: { onFrame: ((frame: LiveWorkflowRunEventWire) => void) | null } = { onFrame: null };
-  return { feed, call: vi.fn<(...args: unknown[]) => Promise<{ success: boolean }>>() };
+  return {
+    feed,
+    call: vi.fn<(...args: unknown[]) => Promise<{ success: boolean }>>(),
+    pause: vi.fn<(...args: unknown[]) => Promise<{ ok: true } | { ok: false; reason: 'other' }>>(),
+  };
 });
+
+// The write itself has its own suite; here a press is watched, and its answer set.
+vi.mock('@openheaders/ui/shared/sync/live-workflow-write-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@openheaders/ui/shared/sync/live-workflow-write-client')>()),
+  applyLiveWorkflowSchedulePause: (...args: unknown[]) => h.pause(...args),
+}));
 
 vi.mock('@openheaders/core/bridge', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@openheaders/core/bridge')>();
@@ -196,6 +206,8 @@ beforeEach(() => {
   cacheState = { byWorkflowUid: { [workflow.uid]: [makeRow(), makeRow({ environmentId: STAGING })] }, isReady: true };
   h.call.mockReset();
   h.call.mockResolvedValue({ success: true });
+  h.pause.mockReset();
+  h.pause.mockResolvedValue({ ok: true });
   scrolled.mockClear();
   animated.mockClear();
   Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrolled });
@@ -391,6 +403,155 @@ describe('a row whose schedule a person paused', () => {
 
     expect(rowOf(QA).querySelector('[data-testid="wf-status-run-line"]')?.textContent).toBe('Stopped at token');
     expect(rowOf(QA).textContent).not.toContain('runs again');
+  });
+
+  const HOUR = 3_600_000;
+  const backingOff = (): LiveWorkflowRunSnapshot =>
+    makeRow({
+      consecutiveFailures: 3,
+      circuit: {
+        ...initialCircuitSnapshot(),
+        state: 'open',
+        consecutiveFailures: 3,
+        consecutiveOpenings: 1,
+        nextAttemptAt: Date.now() + 4 * 60_000,
+      },
+    });
+
+  it('reads PAUSED in the pill of every row of the workflow, with when on its line', () => {
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() - 2 * HOUR };
+    renderPanel();
+
+    for (const environmentId of [QA, STAGING]) {
+      const row = rowOf(environmentId);
+      expect(row.querySelector('[data-testid="wf-status-paused"]')?.textContent).toBe('PAUSED');
+      expect(row.textContent).not.toContain('HEALTHY');
+      expect(row.querySelector('[data-testid="wf-status-paused-line"]')?.textContent).toBe('paused · 2h ago');
+    }
+  });
+
+  it('is counted as paused in the header, and as nothing else', () => {
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() - 60_000 };
+    renderPanel();
+
+    expect(screen.getByTestId('wf-status-summary-paused').textContent).toBe('2 paused');
+    expect(screen.queryByText(/healthy/)).toBeNull();
+  });
+
+  it('keeps PAUSED over a circuit that backs off: its failures and Reset circuit stay, no attempt is promised', () => {
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() - 60_000 };
+    cacheState = { byWorkflowUid: { [workflow.uid]: [backingOff()] }, isReady: true };
+    renderPanel();
+
+    const row = rowOf(QA);
+    expect(row.querySelector('[data-testid="wf-status-paused"]')?.textContent).toBe('PAUSED');
+    expect(row.textContent).not.toContain('BACKING OFF');
+    expect(row.textContent).not.toContain('next attempt');
+    expect(row.textContent).toContain('Reset circuit');
+    expect(screen.getByTestId('wf-status-summary-paused').textContent).toBe('1 paused');
+    expect(screen.queryByText(/backing off/)).toBeNull();
+  });
+
+  it('keeps PAUSED over a wait for the workflow’s place: no fire is coming, so none waits', () => {
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() - 60_000 };
+    cacheState = {
+      byWorkflowUid: {
+        [workflow.uid]: [
+          makeRow({ placeWait: { since: Date.now() - HOUR, place: 'desktop-app', reason: 'preference-unavailable' } }),
+        ],
+      },
+      isReady: true,
+    };
+    renderPanel();
+
+    const row = rowOf(QA);
+    expect(row.querySelector('[data-testid="wf-status-paused"]')?.textContent).toBe('PAUSED');
+    expect(row.querySelector('[data-testid="wf-status-waiting"]')).toBeNull();
+    expect(row.querySelector('[data-testid="wf-status-wait-line"]')).toBeNull();
+    expect(screen.queryByTestId('wf-status-summary-waiting')).toBeNull();
+  });
+
+  it('a circuit that backs off with nobody’s pause reads BACKING OFF, and is counted so', () => {
+    cacheState = { byWorkflowUid: { [workflow.uid]: [backingOff()] }, isReady: true };
+    renderPanel();
+
+    const row = rowOf(QA);
+    expect(row.textContent).toContain('BACKING OFF');
+    expect(row.textContent).toContain('next attempt in 4m');
+    expect(row.querySelector('[data-testid="wf-status-paused"]')).toBeNull();
+    expect(row.querySelector('[data-testid="wf-status-paused-line"]')).toBeNull();
+    expect(screen.getByText('1 backing off')).toBeTruthy();
+    expect(screen.queryByTestId('wf-status-summary-paused')).toBeNull();
+  });
+});
+
+describe('a row’s Pause and Resume', () => {
+  const pauseOf = (environmentId: string): HTMLElement => {
+    const button = rowOf(environmentId).querySelector<HTMLElement>('[data-testid="wf-status-pause"]');
+    if (button === null) throw new Error(`no Pause in the row of ${environmentId}`);
+    return button;
+  };
+  const heldWord = (button: HTMLElement): string | null | undefined =>
+    button.querySelector('.oh-wf-held-label')?.getAttribute('data-other');
+
+  it('every row has Pause beside Run now, holding the width of Resume; a press pauses the workflow at once', async () => {
+    renderPanel();
+
+    for (const environmentId of [QA, STAGING]) {
+      expect(pauseOf(environmentId).textContent).toBe('Pause');
+      expect(heldWord(pauseOf(environmentId))).toBe('Resume');
+    }
+    await act(async () => {
+      fireEvent.click(pauseOf(STAGING));
+    });
+
+    expect(h.pause).toHaveBeenCalledTimes(1);
+    expect(h.pause).toHaveBeenCalledWith(workflow.uid, true, { workspaceId: WS, surfaceId: 'workbench' });
+  });
+
+  it('a paused workflow’s rows have Resume, holding the width of Pause; a press resumes it', async () => {
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() - 60_000 };
+    renderPanel();
+
+    expect(pauseOf(QA).textContent).toBe('Resume');
+    expect(heldWord(pauseOf(QA))).toBe('Pause');
+    await act(async () => {
+      fireEvent.click(pauseOf(QA));
+    });
+
+    expect(h.pause).toHaveBeenCalledWith(workflow.uid, false, { workspaceId: WS, surfaceId: 'workbench' });
+  });
+
+  it('a workflow that runs by hand has Pause too', () => {
+    shownWorkflow = { ...workflow, refresh: { kind: 'manual' } };
+    renderPanel();
+
+    expect(pauseOf(QA).textContent).toBe('Pause');
+  });
+
+  it('a press that could not be applied says so in one sentence, and the row stays as it was', async () => {
+    h.pause.mockResolvedValue({ ok: false, reason: 'other' });
+    renderPanel();
+
+    await act(async () => {
+      fireEvent.click(pauseOf(QA));
+    });
+
+    expect(await screen.findByText('The schedule could not be paused.')).toBeTruthy();
+    expect(pauseOf(QA).textContent).toBe('Pause');
+    expect(pauseOf(QA)).toHaveProperty('disabled', false);
+  });
+
+  it('a Resume that could not be applied says its own sentence', async () => {
+    h.pause.mockRejectedValue(new Error('offline'));
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() - 60_000 };
+    renderPanel();
+
+    await act(async () => {
+      fireEvent.click(pauseOf(QA));
+    });
+
+    expect(await screen.findByText('The schedule could not be resumed.')).toBeTruthy();
   });
 });
 

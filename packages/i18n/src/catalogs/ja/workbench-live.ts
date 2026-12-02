@@ -27,8 +27,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'アイドル',
   'workbench.editors.live.circuit.idleHint': 'キャッシュはまだありません。ワークフローを実行して値を用意してください。',
-  'workbench.editors.live.circuit.pausedLabel': '一時停止中',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'バックオフ中',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       other:
         '{count} 回の連続失敗の後、サーキットは開放されています。自動再試行は先送りされています。バックオフをバイパスするには「今すぐ再試行」をクリックしてください。',
@@ -341,6 +341,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': '{interval} ごと',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': '期限切れ前',
   'workbench.editors.live.workflow.disabledTag': '無効',
+  'workbench.editors.live.workflow.pausedTag': '一時停止中',
+  'workbench.editors.live.workflow.pauseSchedule': 'スケジュールを一時停止',
+  'workbench.editors.live.workflow.resumeSchedule': 'スケジュールを再開',
   'workbench.editors.live.workflow.notFound': 'ワークフローが見つかりません。',
   'workbench.editors.live.workflow.needsUpdate':
     'このワークフローには、より新しいバージョンの OpenHeaders が必要なステップがあります。編集または実行するには更新してください。',
@@ -541,6 +544,10 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': '不明な環境',
   'workbench.editors.live.status.activeSuffix': '（アクティブ）',
   'workbench.editors.live.status.pillPaused': '一時停止中',
+  'workbench.editors.live.status.pillBackingOff': 'バックオフ中',
+  'workbench.editors.live.status.pausedSince': '一時停止 · {when}',
+  'workbench.editors.live.status.pauseFailed': 'スケジュールを一時停止できませんでした。',
+  'workbench.editors.live.status.resumeFailed': 'スケジュールを再開できませんでした。',
   'workbench.editors.live.status.pillProbing': 'プローブ中',
   'workbench.editors.live.status.pillRetrying': '再試行中',
   'workbench.editors.live.status.pillHealthy': '正常',
@@ -548,6 +555,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} 件再試行中',
   'workbench.editors.live.status.summaryProbing': '{count} 件プローブ中',
   'workbench.editors.live.status.summaryPaused': '{count} 件一時停止中',
+  'workbench.editors.live.status.summaryBackingOff': '{count} 件バックオフ中',
   'workbench.editors.live.status.loading': '読み込み中…',
   'workbench.editors.live.status.empty':
     'ワークフローの実行はまだありません。ワークフローを作成し、「実行」を押してください。',

@@ -97,6 +97,13 @@ const needsUpdateFixture: LiveWorkflow = v.parse(LiveWorkflowSchema, {
 let workflowState: LiveWorkflow = workflowFixture;
 const updateWorkflowMock = vi.fn(async (..._args: unknown[]) => ({ success: true }));
 const refreshNowMock = vi.fn(async (..._args: unknown[]) => ({ success: true }));
+// The pause's write has its own suite; here a press of the header's row is watched.
+const pauseWrite = vi.hoisted(() => ({ press: vi.fn(async (..._args: unknown[]) => ({ ok: true })) }));
+
+vi.mock('@openheaders/ui/shared/sync/live-workflow-write-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@openheaders/ui/shared/sync/live-workflow-write-client')>()),
+  applyLiveWorkflowSchedulePause: (...args: unknown[]) => pauseWrite.press(...args),
+}));
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useLiveWorkflows', () => ({
   useLiveWorkflows: () => ({
@@ -185,6 +192,7 @@ afterEach(() => {
   workflowState = workflowFixture;
   updateWorkflowMock.mockClear();
   refreshNowMock.mockClear();
+  pauseWrite.press.mockClear();
 });
 
 // Motion off: jsdom never ends an animation, and a popover that closed would stay drawn.
@@ -2386,6 +2394,76 @@ describe('LiveWorkflowEditor — the header is the toolbar', () => {
     renderEditor();
 
     expect(screen.queryByTestId('wf-header-status')).toBeNull();
+  });
+
+  it('a workflow whose schedule a person paused wears "Paused" after its name; one nobody paused wears no tag', () => {
+    renderEditor();
+    expect(screen.queryByTestId('wf-header-paused')).toBeNull();
+    cleanup();
+
+    workflowState = { ...workflowFixture, schedulePausedAt: Date.now() - 2 * 3_600_000 };
+    renderEditor();
+    expect(screen.getByTestId('wf-header-paused').textContent).toBe('Paused');
+  });
+
+  const renderInWorkspace = () =>
+    render(
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <AwarenessIdentityProvider value={testIdentity}>
+            <EditingScopeWorkspaceProvider workspaceId="ws-toolbar">
+              <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} />
+            </EditingScopeWorkspaceProvider>
+          </AwarenessIdentityProvider>
+        </App>
+      </ConfigProvider>,
+    );
+
+  it('the schedule’s list opens with Pause schedule: a press pauses the saved workflow at once, and saves no draft', async () => {
+    renderInWorkspace();
+    fireEvent.click(screen.getByTestId('wf-header-schedule'));
+    expect(screen.getByTestId('wf-schedule-pause').textContent).toBe('Pause schedule');
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('wf-schedule-pause'));
+    });
+
+    expect(pauseWrite.press).toHaveBeenCalledTimes(1);
+    expect(pauseWrite.press).toHaveBeenCalledWith(workflowFixture.uid, true, {
+      workspaceId: 'ws-toolbar',
+      surfaceId: 'workbench',
+    });
+    expect(updateWorkflowMock).not.toHaveBeenCalled();
+  });
+
+  it('a paused workflow’s list opens with Resume schedule and when it was paused: a press resumes it', async () => {
+    workflowState = { ...workflowFixture, schedulePausedAt: Date.now() - 2 * 3_600_000 };
+    renderInWorkspace();
+    fireEvent.click(screen.getByTestId('wf-header-schedule'));
+    expect(screen.getByTestId('wf-schedule-pause').textContent).toBe('Resume schedulepaused · 2h ago');
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('wf-schedule-pause'));
+    });
+
+    expect(pauseWrite.press).toHaveBeenCalledWith(workflowFixture.uid, false, {
+      workspaceId: 'ws-toolbar',
+      surfaceId: 'workbench',
+    });
+  });
+
+  it('a draft never saved has no pause in its schedule’s list', () => {
+    render(
+      <App>
+        <AwarenessIdentityProvider value={testIdentity}>
+          <LiveWorkflowEditor mode="create" onCreated={vi.fn()} />
+        </AwarenessIdentityProvider>
+      </App>,
+    );
+    fireEvent.click(screen.getByTestId('wf-header-schedule'));
+
+    expect(screen.getByTestId('wf-schedule-kind-manual')).toBeTruthy();
+    expect(screen.queryByTestId('wf-schedule-pause')).toBeNull();
   });
 
   it('a draft never saved has Run in view, off, with an (i) that says a save comes first', async () => {

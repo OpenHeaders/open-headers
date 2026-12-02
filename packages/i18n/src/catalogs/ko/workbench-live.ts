@@ -32,8 +32,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': '유휴',
   'workbench.editors.live.circuit.idleHint': '아직 캐시가 없습니다. 워크플로를 실행해 채우세요.',
-  'workbench.editors.live.circuit.pausedLabel': '일시 중지됨',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': '백오프 중',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       other:
         '연속 {count}회 실패 후 서킷이 개방되었습니다. 자동 재시도는 미뤄집니다. 백오프를 건너뛰려면 “지금 재시도”를 누르세요.',
@@ -345,6 +345,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': '{interval}마다',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': '만료 전',
   'workbench.editors.live.workflow.disabledTag': '비활성',
+  'workbench.editors.live.workflow.pausedTag': '일시 중지됨',
+  'workbench.editors.live.workflow.pauseSchedule': '일정 일시 중지',
+  'workbench.editors.live.workflow.resumeSchedule': '일정 다시 시작',
   'workbench.editors.live.workflow.notFound': '워크플로를 찾을 수 없습니다.',
   'workbench.editors.live.workflow.needsUpdate':
     '이 워크플로에는 더 새로운 버전의 OpenHeaders가 필요한 단계가 있습니다. 편집하거나 실행하려면 업데이트하세요.',
@@ -544,6 +547,10 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': '알 수 없는 환경',
   'workbench.editors.live.status.activeSuffix': '(활성)',
   'workbench.editors.live.status.pillPaused': '일시 중지됨',
+  'workbench.editors.live.status.pillBackingOff': '백오프 중',
+  'workbench.editors.live.status.pausedSince': '일시 중지됨 · {when}',
+  'workbench.editors.live.status.pauseFailed': '일정을 일시 중지하지 못했습니다.',
+  'workbench.editors.live.status.resumeFailed': '일정을 다시 시작하지 못했습니다.',
   'workbench.editors.live.status.pillProbing': '프로빙 중',
   'workbench.editors.live.status.pillRetrying': '재시도 중',
   'workbench.editors.live.status.pillHealthy': '정상',
@@ -551,6 +558,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '재시도 중 {count}개',
   'workbench.editors.live.status.summaryProbing': '프로빙 중 {count}개',
   'workbench.editors.live.status.summaryPaused': '일시 중지됨 {count}개',
+  'workbench.editors.live.status.summaryBackingOff': '백오프 중 {count}개',
   'workbench.editors.live.status.loading': '불러오는 중…',
   'workbench.editors.live.status.empty': '아직 워크플로 실행이 없습니다. 워크플로를 만들고 실행을 누르세요.',
   'workbench.editors.live.status.failuresCount': '실패: {count}',

@@ -23,8 +23,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'idle',
   'workbench.editors.live.circuit.idleHint': 'No cache yet — run the workflow to populate.',
-  'workbench.editors.live.circuit.pausedLabel': 'paused',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'backing off',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Circuit is open after {count} consecutive failure. Automatic retry is deferred. Click Retry now to bypass the backoff.',
       other:
@@ -351,6 +351,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': 'Every {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': 'Before expiry',
   'workbench.editors.live.workflow.disabledTag': 'Disabled',
+  'workbench.editors.live.workflow.pausedTag': 'Paused',
+  'workbench.editors.live.workflow.pauseSchedule': 'Pause schedule',
+  'workbench.editors.live.workflow.resumeSchedule': 'Resume schedule',
   'workbench.editors.live.workflow.notFound': 'Workflow not found.',
   'workbench.editors.live.workflow.needsUpdate':
     'This workflow has steps that need a newer version of OpenHeaders. Update to edit or run it.',
@@ -549,6 +552,10 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': 'Unknown env',
   'workbench.editors.live.status.activeSuffix': '(active)',
   'workbench.editors.live.status.pillPaused': 'PAUSED',
+  'workbench.editors.live.status.pillBackingOff': 'BACKING OFF',
+  'workbench.editors.live.status.pausedSince': 'paused · {when}',
+  'workbench.editors.live.status.pauseFailed': 'The schedule could not be paused.',
+  'workbench.editors.live.status.resumeFailed': 'The schedule could not be resumed.',
   'workbench.editors.live.status.pillProbing': 'PROBING',
   'workbench.editors.live.status.pillRetrying': 'RETRYING',
   'workbench.editors.live.status.pillHealthy': 'HEALTHY',
@@ -556,6 +563,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} retrying',
   'workbench.editors.live.status.summaryProbing': '{count} probing',
   'workbench.editors.live.status.summaryPaused': '{count} paused',
+  'workbench.editors.live.status.summaryBackingOff': '{count} backing off',
   'workbench.editors.live.status.loading': 'Loading…',
   'workbench.editors.live.status.empty': 'No workflow runs yet. Create a workflow and press Run.',
   'workbench.editors.live.status.failuresCount': 'failures: {count}',

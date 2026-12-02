@@ -5,7 +5,8 @@
  * workspace, showing the circuit state (CLOSED / HALF-OPEN / OPEN),
  * consecutive-failure + consecutive-openings counts, last-error
  * message, and a live ticking countdown to `nextAttemptAt` for
- * paused circuits. Per-row actions:
+ * circuits that back off. A workflow whose schedule a person paused
+ * reads PAUSED on every row of it, with when. Per-row actions:
  *   • Run now — forces a probe, bypassing both the canSchedule
  *     binding gate AND the circuit's `canAttempt` gate when open. It
  *     reads Stop while a run of the row goes — a press, a schedule's
@@ -25,7 +26,13 @@
  * timer runs.
  */
 
-import { CaretRightOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  CaretRightOutlined,
+  PauseCircleOutlined,
+  PauseOutlined,
+  PlayCircleOutlined,
+  PlusOutlined,
+} from '@ant-design/icons';
 import { useEnvironments } from '@openheaders/ui/shared/hooks/readers/useEnvironments';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useAllLiveCaches } from '@openheaders/ui/shared/hooks/readers/useLiveCache';
@@ -48,6 +55,7 @@ import {
   describeCircuit,
   describePlaceWait,
   describeRunSchedule,
+  describeSchedulePause,
   formatCountdown,
   isScheduleDue,
   type ScheduleChunk,
@@ -58,6 +66,7 @@ import { canRunWorkflowHere } from './run-availability';
 import { describeRowRun } from './run-display';
 import StepGlyph from './StepGlyph';
 import { useRunByHand } from './use-run-by-hand';
+import { useSchedulePause } from './use-schedule-pause';
 import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
 
 const { Text } = Typography;
@@ -82,8 +91,10 @@ interface Row {
    * "expires in 3h" for expires-in/at).
    */
   refreshPolicy: RefreshPolicy;
-  /** A person paused the workflow's schedule: the row promises no next run. */
+  /** A person paused the workflow's schedule: the row says so and promises no next run. */
   schedulePaused: boolean;
+  /** When — the row's "paused · 2h ago". */
+  schedulePausedAt: number | undefined;
   environmentId: string | null;
   environmentName: string;
   run: LiveWorkflowRunSnapshot;
@@ -139,6 +150,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
           workflowName: wf.name,
           refreshPolicy: wf.refresh,
           schedulePaused: isWorkflowSchedulePaused(wf),
+          schedulePausedAt: wf.schedulePausedAt,
           environmentId: run.environmentId,
           environmentName: envName(run.environmentId),
           run,
@@ -187,14 +199,16 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
 
   // 1-second ticker — only lives while at least one row has a future
   // nextAttemptAt or server's wait to count down, or a wait for its
-  // place to count up. No allocation on healthy-only dashboards.
+  // place to count up. No allocation on healthy-only dashboards, and
+  // none for a paused row: no attempt of its own is coming.
   const needsTick = useMemo(() => {
     const now = Date.now();
     return rows.some(
       (r) =>
-        (r.run.circuit?.state === 'open' && (r.run.circuit.nextAttemptAt ?? 0) > now) ||
-        serverWaitFireAt(r.run, r.refreshPolicy, now) !== null ||
-        r.run.placeWait !== undefined,
+        !r.schedulePaused &&
+        ((r.run.circuit?.state === 'open' && (r.run.circuit.nextAttemptAt ?? 0) > now) ||
+          serverWaitFireAt(r.run, r.refreshPolicy, now) !== null ||
+          r.run.placeWait !== undefined),
     );
   }, [rows]);
   const [, setNow] = useState(Date.now());
@@ -322,7 +336,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
 
 export default WorkflowStatusPanel;
 
-// ── Overall summary (N healthy / M failing / K paused / J waiting) ──
+// ── Overall summary (N healthy / M failing / K backing off / P paused / J waiting) ──
 
 const OverallSummary: React.FC<{ rows: Row[] }> = ({ rows }) => {
   const t = useT();
@@ -332,16 +346,19 @@ const OverallSummary: React.FC<{ rows: Row[] }> = ({ rows }) => {
     let failing = 0;
     let healthy = 0;
     let waiting = 0;
+    let paused = 0;
     for (const r of rows) {
       const c = r.run.circuit;
-      // A row counts once, by its pill: one that waits for its place is counted as waiting alone.
-      if (r.run.placeWait !== undefined) waiting++;
+      // A row counts once, by its pill: one a person paused as paused alone, one that waits for
+      // its place as waiting alone.
+      if (r.schedulePaused) paused++;
+      else if (r.run.placeWait !== undefined) waiting++;
       else if (c?.state === 'open') open++;
       else if (c?.state === 'half-open') halfOpen++;
       else if (c && c.consecutiveFailures > 0) failing++;
       else healthy++;
     }
-    return { open, halfOpen, failing, healthy, waiting, total: rows.length };
+    return { open, halfOpen, failing, healthy, waiting, paused, total: rows.length };
   }, [rows]);
   if (counts.total === 0) return null;
   return (
@@ -363,7 +380,12 @@ const OverallSummary: React.FC<{ rows: Row[] }> = ({ rows }) => {
       )}
       {counts.open > 0 && (
         <Tag color="error" style={{ fontSize: 10, marginInlineEnd: 0 }}>
-          {t('workbench.editors.live.status.summaryPaused', { count: counts.open })}
+          {t('workbench.editors.live.status.summaryBackingOff', { count: counts.open })}
+        </Tag>
+      )}
+      {counts.paused > 0 && (
+        <Tag data-testid="wf-status-summary-paused" style={{ fontSize: 10, marginInlineEnd: 0 }}>
+          {t('workbench.editors.live.status.summaryPaused', { count: counts.paused })}
         </Tag>
       )}
       {counts.waiting > 0 && (
@@ -451,13 +473,18 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
     </Text>
   );
   const runNow = t('workbench.editors.live.status.runNow');
+  // Pause and Resume are the workflow's, pressed from any of its rows: the app's own pair of words.
+  const pause = useSchedulePause(workspaceId);
+  const pauseWord = t('workbench.overview.action.pause');
+  const resumeWord = t('workbench.overview.action.resume');
   const level = classifyRun(row.run);
   const descriptor = describeCircuit(row.run, t);
   const c = row.run.circuit;
   // The schedule's own line already counts down to the later of the two.
   const waitsOnServer = serverWaitFireAt(row.run, row.refreshPolicy) !== null;
-  // The row's scheduled fires wait for the workflow's place: the pill says so, the line says how long and why.
-  const placeWaitLine = describePlaceWait(row.run, workspaceHasServer, t);
+  // The row's scheduled fires wait for the workflow's place: the pill says so, the line says how long
+  // and why. A paused schedule has no fire coming, so none waits.
+  const placeWaitLine = row.schedulePaused ? null : describePlaceWait(row.run, workspaceHasServer, t);
 
   const statePillColor = (): 'success' | 'warning' | 'error' | 'default' => {
     if (!c) return 'default';
@@ -469,11 +496,39 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
 
   const stateLabel = (): string => {
     if (!c) return t('workbench.editors.live.circuit.idleLabel');
-    if (c.state === 'open') return t('workbench.editors.live.status.pillPaused');
+    if (c.state === 'open') return t('workbench.editors.live.status.pillBackingOff');
     if (c.state === 'half-open') return t('workbench.editors.live.status.pillProbing');
     if (c.consecutiveFailures > 0) return t('workbench.editors.live.status.pillRetrying');
     return t('workbench.editors.live.status.pillHealthy');
   };
+
+  // One pill a row: a person's pause first — health stays on the row's dot and line — then a wait
+  // for the workflow's place, then the circuit's own word.
+  let pill: React.ReactNode;
+  if (row.schedulePaused) {
+    pill = (
+      <span data-testid="wf-status-paused" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <PauseOutlined aria-hidden style={{ fontSize: 9, color: token.colorTextTertiary }} />
+        <Text style={{ fontSize: 10, letterSpacing: 0.4 }}>{t('workbench.editors.live.status.pillPaused')}</Text>
+      </span>
+    );
+  } else if (placeWaitLine !== null) {
+    pill = (
+      <span data-testid="wf-status-waiting" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <StepGlyph kind="waiting" label={t('workbench.editors.live.status.pillWaiting')} size={9} />
+        <Text style={{ fontSize: 10, letterSpacing: 0.4 }}>{t('workbench.editors.live.status.pillWaiting')}</Text>
+      </span>
+    );
+  } else {
+    pill = (
+      <Tooltip title={descriptor.hint}>
+        <Badge
+          status={statePillColor()}
+          text={<Text style={{ fontSize: 10, letterSpacing: 0.4 }}>{stateLabel()}</Text>}
+        />
+      </Tooltip>
+    );
+  }
 
   // When an `onOpenWorkflow` handler is wired the row becomes a
   // keyboard-navigable button (double-click OR Enter/Space opens the
@@ -529,23 +584,16 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
           {isActiveEnv && ` ${t('workbench.editors.live.status.activeSuffix')}`}
         </Text>
         <div style={{ flex: 1 }} />
-        {placeWaitLine !== null ? (
-          <span data-testid="wf-status-waiting" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <StepGlyph kind="waiting" label={t('workbench.editors.live.status.pillWaiting')} size={9} />
-            <Text style={{ fontSize: 10, letterSpacing: 0.4 }}>{t('workbench.editors.live.status.pillWaiting')}</Text>
-          </span>
-        ) : (
-          <Tooltip title={descriptor.hint}>
-            <Badge
-              status={statePillColor()}
-              text={<Text style={{ fontSize: 10, letterSpacing: 0.4 }}>{stateLabel()}</Text>}
-            />
-          </Tooltip>
-        )}
+        {pill}
       </div>
 
-      {/* Row 2 — meta: counts, schedule chunks, circuit countdown, last-error */}
+      {/* Row 2 — meta: the pause, counts, schedule chunks, circuit countdown, last-error */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 11, color: token.colorTextSecondary }}>
+        {row.schedulePausedAt !== undefined && (
+          <Text data-testid="wf-status-paused-line" style={{ fontSize: 11, color: token.colorText }}>
+            {describeSchedulePause(row.schedulePausedAt, t)}
+          </Text>
+        )}
         {c && c.consecutiveFailures > 0 && (
           <Tooltip title={t('workbench.editors.live.status.failuresTooltip')}>
             <Text type="secondary" style={{ fontSize: 11 }}>
@@ -623,6 +671,18 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
             )}
           </Button>
         )}
+        <Button
+          size="small"
+          icon={row.schedulePaused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
+          data-testid="wf-status-pause"
+          data-paused={row.schedulePaused}
+          disabled={pause.pressing}
+          onClick={() => void pause.press(row.workflowUid, !row.schedulePaused)}
+        >
+          <span {...heldLabel('even', row.schedulePaused ? pauseWord : resumeWord)}>
+            {row.schedulePaused ? resumeWord : pauseWord}
+          </span>
+        </Button>
         {c && (c.state !== 'closed' || c.consecutiveFailures > 0 || c.consecutiveOpenings > 0) && (
           <Tooltip title={t('workbench.editors.live.status.resetCircuitTooltip')}>
             <Button size="small" icon={<RollbackIcon />} onClick={onResetCircuit}>

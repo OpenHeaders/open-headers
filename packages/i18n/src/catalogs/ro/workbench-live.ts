@@ -47,8 +47,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'inactiv',
   'workbench.editors.live.circuit.idleHint': 'Niciun cache încă — rulați fluxul de lucru pentru a-l popula.',
-  'workbench.editors.live.circuit.pausedLabel': 'în pauză',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'în backoff',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Circuitul este deschis după {count} eșec consecutiv. Reîncercarea automată este amânată. Apăsați „Reîncercare acum” pentru a ocoli backoff-ul.',
       few: 'Circuitul este deschis după {count} eșecuri consecutive. Reîncercarea automată este amânată. Apăsați „Reîncercare acum” pentru a ocoli backoff-ul.',
@@ -383,6 +383,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': 'La fiecare {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': 'Înainte de expirare',
   'workbench.editors.live.workflow.disabledTag': 'Dezactivat',
+  'workbench.editors.live.workflow.pausedTag': 'În pauză',
+  'workbench.editors.live.workflow.pauseSchedule': 'Pune programarea în pauză',
+  'workbench.editors.live.workflow.resumeSchedule': 'Reia programarea',
   'workbench.editors.live.workflow.notFound': 'Fluxul de lucru nu a fost găsit.',
   'workbench.editors.live.workflow.needsUpdate':
     'Acest flux de lucru are pași care necesită o versiune mai nouă de OpenHeaders. Actualizați pentru a-l edita sau rula.',
@@ -584,6 +587,10 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': 'Mediu necunoscut',
   'workbench.editors.live.status.activeSuffix': '(activ)',
   'workbench.editors.live.status.pillPaused': 'ÎN PAUZĂ',
+  'workbench.editors.live.status.pillBackingOff': 'ÎN BACKOFF',
+  'workbench.editors.live.status.pausedSince': 'în pauză · {when}',
+  'workbench.editors.live.status.pauseFailed': 'Programarea nu a putut fi pusă în pauză.',
+  'workbench.editors.live.status.resumeFailed': 'Programarea nu a putut fi reluată.',
   'workbench.editors.live.status.pillProbing': 'VERIFICARE',
   'workbench.editors.live.status.pillRetrying': 'REÎNCERCARE',
   'workbench.editors.live.status.pillHealthy': 'SĂNĂTOS',
@@ -591,6 +598,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} cu reîncercare',
   'workbench.editors.live.status.summaryProbing': '{count} în verificare',
   'workbench.editors.live.status.summaryPaused': '{count} în pauză',
+  'workbench.editors.live.status.summaryBackingOff': '{count} în backoff',
   'workbench.editors.live.status.loading': 'Se încarcă…',
   'workbench.editors.live.status.empty':
     'Nicio rulare de flux de lucru încă. Creați un flux de lucru și apăsați „Rulare”.',

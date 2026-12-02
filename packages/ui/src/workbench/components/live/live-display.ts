@@ -175,8 +175,8 @@ export function describeCircuit(run: LiveWorkflowRunSnapshot | null, t: Translat
   const c = run.circuit;
   if (c.state === 'open') {
     return {
-      label: t('workbench.editors.live.circuit.pausedLabel'),
-      hint: t('workbench.editors.live.circuit.pausedHint', { count: c.consecutiveFailures }),
+      label: t('workbench.editors.live.circuit.backingOffLabel'),
+      hint: t('workbench.editors.live.circuit.backingOffHint', { count: c.consecutiveFailures }),
       level: 'red',
       actionable: true,
       nextAttemptAt: c.nextAttemptAt,
@@ -327,6 +327,17 @@ export function describeRunSchedule(
     });
   }
   return chunks;
+}
+
+/**
+ * What a surface says of a schedule a person paused: the word and when.
+ * The time is the pausing device's own, so one ahead of this clock reads
+ * as just now.
+ */
+export function describeSchedulePause(pausedAt: number, t: Translate, nowMs: number = Date.now()): string {
+  return t('workbench.editors.live.status.pausedSince', {
+    when: formatRelativeMs(Math.min(pausedAt, nowMs - 1000), nowMs),
+  });
 }
 
 /** When the schedule runs a row again — said only for a time still ahead. */

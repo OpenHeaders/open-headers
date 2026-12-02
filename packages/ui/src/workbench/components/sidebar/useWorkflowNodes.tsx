@@ -1,4 +1,9 @@
-import { isWorkflowComplete, isWorkflowDraft, workflowNeedsUpdate } from '@openheaders/core/live';
+import {
+  isWorkflowComplete,
+  isWorkflowDraft,
+  isWorkflowSchedulePaused,
+  workflowNeedsUpdate,
+} from '@openheaders/core/live';
 import { LIVE_WORKFLOW_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { createElement, useMemo } from 'react';
@@ -103,8 +108,8 @@ export function useWorkflowNodes(p: UseWorkflowNodesParams): TreeNode[] {
       // Configuration-state badge, precedence matches rules.
       // Draft (publication gate) and incomplete (data-shape) are
       // orthogonal — same model as session 55's Rule sidebar tags.
-      // Precedence: needs update > incomplete > unresolved > draft > off,
-      // so the most actionable issue wins the single badge slot. A
+      // Precedence: needs update > incomplete > unresolved > draft > off >
+      // paused, so the most actionable issue wins the single badge slot. A
       // workflow with a step this build does not know is never
       // complete; "needs update" says why, where "incomplete" would
       // send the user looking for a field to fill.
@@ -122,6 +127,8 @@ export function useWorkflowNodes(p: UseWorkflowNodesParams): TreeNode[] {
         textBadge = { label: t('workbench.sidebar.badge.draft'), color: 'var(--ant-color-text-tertiary, #999)' };
       } else if (!wf.enabled) {
         textBadge = { label: t('workbench.sidebar.badge.off'), color: 'var(--ant-color-text-tertiary, #999)' };
+      } else if (isWorkflowSchedulePaused(wf)) {
+        textBadge = { label: t('workbench.sidebar.badge.paused'), color: 'var(--ant-color-text-tertiary, #999)' };
       }
       const stateBadge = composeBadge(textBadge, p.dirtyWorkflowUids?.has(wf.uid) ? dirtyTone : null, undefined, t);
 

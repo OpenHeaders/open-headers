@@ -23,8 +23,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'en reposo',
   'workbench.editors.live.circuit.idleHint': 'Aún no hay caché — ejecuta el workflow para llenarla.',
-  'workbench.editors.live.circuit.pausedLabel': 'pausado',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'en backoff',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       one:
         'El circuito está abierto tras {count} fallo consecutivo. El reintento automático está aplazado. ' +
@@ -370,6 +370,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': 'Cada {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': 'Antes de caducar',
   'workbench.editors.live.workflow.disabledTag': 'Desactivado',
+  'workbench.editors.live.workflow.pausedTag': 'En pausa',
+  'workbench.editors.live.workflow.pauseSchedule': 'Pausar programación',
+  'workbench.editors.live.workflow.resumeSchedule': 'Reanudar programación',
   'workbench.editors.live.workflow.notFound': 'Workflow no encontrado.',
   'workbench.editors.live.workflow.needsUpdate':
     'Este workflow tiene pasos que necesitan una versión más reciente de OpenHeaders. Actualiza para editarlo o ejecutarlo.',
@@ -580,6 +583,10 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': 'Env desconocido',
   'workbench.editors.live.status.activeSuffix': '(activo)',
   'workbench.editors.live.status.pillPaused': 'PAUSADO',
+  'workbench.editors.live.status.pillBackingOff': 'EN BACKOFF',
+  'workbench.editors.live.status.pausedSince': 'en pausa · {when}',
+  'workbench.editors.live.status.pauseFailed': 'No se pudo pausar la programación.',
+  'workbench.editors.live.status.resumeFailed': 'No se pudo reanudar la programación.',
   'workbench.editors.live.status.pillProbing': 'SONDEO',
   'workbench.editors.live.status.pillRetrying': 'REINTENTO',
   'workbench.editors.live.status.pillHealthy': 'SANO',
@@ -587,6 +594,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} en reintento',
   'workbench.editors.live.status.summaryProbing': '{count} en sondeo',
   'workbench.editors.live.status.summaryPaused': '{count} pausados',
+  'workbench.editors.live.status.summaryBackingOff': '{count} en backoff',
   'workbench.editors.live.status.loading': 'Cargando…',
   'workbench.editors.live.status.empty': 'Aún no hay ejecuciones de workflow. Crea un workflow y pulsa Ejecutar.',
   'workbench.editors.live.status.failuresCount': 'fallos: {count}',

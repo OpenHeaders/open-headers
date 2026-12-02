@@ -72,6 +72,7 @@ import {
   type DraftWorkflow,
   draftFromWorkflow as draftFromWorkflowCore,
   isWorkflowComplete,
+  isWorkflowSchedulePaused,
   newDraftCapture,
   planLiveVariableReconcile,
   stripDraftSteps,
@@ -86,6 +87,7 @@ import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell'
 import { useLiveWorkflowConflictResolution } from './use-live-workflow-conflict-resolution';
 import { applyLiveWorkflowPublish } from '@openheaders/ui/shared/sync/live-workflow-write-client';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
+import { useSchedulePause } from './use-schedule-pause';
 import type { WorkflowSeedStep } from '../../types';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { Alert, App, Button, Tag, Typography, theme } from 'antd';
@@ -521,6 +523,7 @@ const EditMode: React.FC<EditProps> = ({
 
   const run = useMemo(() => pickActiveRun(runs, activeEnvironmentId ?? null), [runs, activeEnvironmentId]);
   const level = classifyRun(run);
+  const schedulePause = useSchedulePause(editingWorkspaceId);
 
   if (!workflow) {
     return (
@@ -534,6 +537,8 @@ const EditMode: React.FC<EditProps> = ({
 
   // The banner speaks for a workflow that was refused; the phrase is a run's.
   const runStatus = runsHere && shownRun !== null && !shownRun.refused ? describeRunStatus(shownRun.record, t) : null;
+  // The pause is the saved workflow's, applied at once: never the draft's.
+  const schedulePaused = isWorkflowSchedulePaused(workflow);
 
   const editHeaderTitle = (
     <>
@@ -550,6 +555,11 @@ const EditMode: React.FC<EditProps> = ({
         {workflow.name}
       </Title>
       {!draft.enabled && <Tag style={{ marginInlineEnd: 0 }}>{t('workbench.editors.live.workflow.disabledTag')}</Tag>}
+      {schedulePaused && (
+        <Tag data-testid="wf-header-paused" style={{ marginInlineEnd: 0 }}>
+          {t('workbench.editors.live.workflow.pausedTag')}
+        </Tag>
+      )}
       {runStatus !== null && (
         <Text
           type={runStatus.tone}
@@ -572,6 +582,12 @@ const EditMode: React.FC<EditProps> = ({
         draft={draft}
         onChange={(refresh) => editDraft({ ...draft, refresh })}
         readOnly={needsUpdate}
+        pause={{
+          paused: schedulePaused,
+          pausedAt: workflow.schedulePausedAt,
+          pressing: schedulePause.pressing,
+          onPress: () => void schedulePause.press(workflow.uid, !schedulePaused),
+        }}
       />
       {byHand.stoppableRunId !== null ? (
         <WorkflowStopButton

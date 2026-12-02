@@ -9,8 +9,8 @@
 
 import type { DraftWorkflow } from '@openheaders/core/live';
 import type { RefreshPolicy } from '@openheaders/core/types';
-import ScheduleDropdown from '@openheaders/ui/workbench/components/live/ScheduleDropdown';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import ScheduleDropdown, { type SchedulePauseRow } from '@openheaders/ui/workbench/components/live/ScheduleDropdown';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type React from 'react';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -60,12 +60,14 @@ const Harness: React.FC<{
   steps?: DraftWorkflow['steps'];
   readOnly?: boolean;
   onRefresh?: (next: RefreshPolicy) => void;
-}> = ({ initial, steps = CALLS, readOnly, onRefresh }) => {
+  pause?: SchedulePauseRow;
+}> = ({ initial, steps = CALLS, readOnly, onRefresh, pause }) => {
   const [refresh, setRefresh] = useState(initial);
   return (
     <ScheduleDropdown
       draft={{ name: 'Token chain', description: '', steps, refresh, enabled: true, waitBetweenCallsMs: 0 }}
       readOnly={readOnly}
+      pause={pause}
       onChange={(next) => {
         setRefresh(next);
         onRefresh?.(next);
@@ -224,5 +226,85 @@ describe('the header’s schedule', () => {
 
     expect(word().textContent).toBe('Every 5 min');
     expect(word()).toHaveProperty('disabled', true);
+  });
+});
+
+// The workflow runs plan, Decisions log, S58 and S83: a saved workflow's
+// list opens with its pause, above a divider — an act, not a kind.
+
+describe('a saved workflow’s pause, first in the schedule’s list', () => {
+  const EVERY_FIVE: RefreshPolicy = { kind: 'interval', seconds: 300 };
+  const pauseRow = () => screen.getByTestId('wf-schedule-pause');
+  const isOpen = () => word().classList.contains('ant-dropdown-open');
+  const rows = () => within(screen.getByTestId('wf-schedule-menu')).getAllByRole('menuitem');
+
+  it('a draft never saved lists the four kinds and no pause', () => {
+    render(<Harness initial={EVERY_FIVE} />);
+    fireEvent.click(word());
+
+    expect(screen.queryByTestId('wf-schedule-pause')).toBeNull();
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('a workflow nobody paused lists Pause schedule above a divider and the kinds, with no time beside it', () => {
+    render(
+      <Harness
+        initial={EVERY_FIVE}
+        pause={{ paused: false, pausedAt: undefined, pressing: false, onPress: vi.fn() }}
+      />,
+    );
+    fireEvent.click(word());
+
+    expect(rows()).toHaveLength(5);
+    expect(rows()[0].contains(pauseRow())).toBe(true);
+    expect(pauseRow().textContent).toBe('Pause schedule');
+    expect(screen.queryByTestId('wf-schedule-pause-when')).toBeNull();
+    expect(within(screen.getByTestId('wf-schedule-menu')).getAllByRole('separator')).toHaveLength(1);
+    expect(checked()).toEqual(['interval']);
+  });
+
+  it('a press of it acts at once and closes the list, the draft’s schedule as it was', () => {
+    const onPress = vi.fn();
+    const onRefresh = vi.fn();
+    render(
+      <Harness
+        initial={EVERY_FIVE}
+        onRefresh={onRefresh}
+        pause={{ paused: false, pausedAt: undefined, pressing: false, onPress }}
+      />,
+    );
+    fireEvent.click(word());
+    expect(isOpen()).toBe(true);
+
+    fireEvent.click(pauseRow());
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(isOpen()).toBe(false);
+    expect(word().textContent).toBe('Every 5 min');
+  });
+
+  it('a paused workflow lists Resume schedule, with when it was paused beside it', () => {
+    const onPress = vi.fn();
+    const pausedAt = Date.now() - 2 * 3_600_000;
+    render(<Harness initial={EVERY_FIVE} pause={{ paused: true, pausedAt, pressing: false, onPress }} />);
+    fireEvent.click(word());
+
+    expect(pauseRow().getAttribute('data-paused')).toBe('true');
+    expect(pauseRow().textContent).toBe('Resume schedulepaused · 2h ago');
+    expect(screen.getByTestId('wf-schedule-pause-when').textContent).toBe('paused · 2h ago');
+
+    fireEvent.click(pauseRow());
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('between a press and its answer the row is off', () => {
+    const onPress = vi.fn();
+    render(<Harness initial={EVERY_FIVE} pause={{ paused: false, pausedAt: undefined, pressing: true, onPress }} />);
+    fireEvent.click(word());
+
+    expect(rows()[0].getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(pauseRow());
+    expect(onPress).not.toHaveBeenCalled();
   });
 });

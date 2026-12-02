@@ -27,8 +27,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': '空闲',
   'workbench.editors.live.circuit.idleHint': '还没有缓存——运行工作流来填充。',
-  'workbench.editors.live.circuit.pausedLabel': '已暂停',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': '退避中',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       other: '连续 {count} 次失败后电路已断开。自动重试被推迟。点击“立即重试”可跳过 backoff。',
     }),
@@ -329,6 +329,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': '每 {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': '过期前',
   'workbench.editors.live.workflow.disabledTag': '已禁用',
+  'workbench.editors.live.workflow.pausedTag': '已暂停',
+  'workbench.editors.live.workflow.pauseSchedule': '暂停计划',
+  'workbench.editors.live.workflow.resumeSchedule': '恢复计划',
   'workbench.editors.live.workflow.notFound': '未找到工作流。',
   'workbench.editors.live.workflow.needsUpdate': '此工作流包含需要更新版本 OpenHeaders 的步骤。请更新后再编辑或运行。',
   'workbench.editors.live.workflow.sessionRunsElsewhere': '包含会话步骤的工作流在“{surface}”标签页中运行。',
@@ -521,6 +524,10 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': '未知环境',
   'workbench.editors.live.status.activeSuffix': '（活动）',
   'workbench.editors.live.status.pillPaused': '已暂停',
+  'workbench.editors.live.status.pillBackingOff': '退避中',
+  'workbench.editors.live.status.pausedSince': '已暂停 · {when}',
+  'workbench.editors.live.status.pauseFailed': '无法暂停计划。',
+  'workbench.editors.live.status.resumeFailed': '无法恢复计划。',
   'workbench.editors.live.status.pillProbing': '探测中',
   'workbench.editors.live.status.pillRetrying': '重试中',
   'workbench.editors.live.status.pillHealthy': '健康',
@@ -528,6 +535,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} 个重试中',
   'workbench.editors.live.status.summaryProbing': '{count} 个探测中',
   'workbench.editors.live.status.summaryPaused': '{count} 个已暂停',
+  'workbench.editors.live.status.summaryBackingOff': '{count} 个退避中',
   'workbench.editors.live.status.loading': '加载中…',
   'workbench.editors.live.status.empty': '还没有工作流运行。创建一个工作流并按“运行”。',
   'workbench.editors.live.status.failuresCount': '失败：{count}',

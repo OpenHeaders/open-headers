@@ -153,7 +153,50 @@ describe('the Environments card', () => {
     expect(screen.getByTestId('wf-env-envstage').textContent).toBe('Staging (active)last 3m ago');
   });
 
-  it('says when a scheduled workflow runs again, a paused circuit, the last error with its step, and a stale value', () => {
+  it('says a person’s pause, with when, where the next run’s promise stood — in every environment’s row', () => {
+    const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+    h.activeEnvironmentId = 'envprod0';
+    render(
+      <WorkflowEnvironmentsCard
+        runs={[makeRun({ expiresAt: Date.now() + 2 * MINUTE })]}
+        refresh={every5m}
+        boundCount={1}
+        verdictOnly={false}
+        schedulePaused
+        schedulePausedAt={Date.now() - 120 * MINUTE}
+      />,
+    );
+
+    expect(screen.getByTestId('wf-env-envstage').textContent).toBe('Staginglast 3m ago · paused · 2h ago');
+    // The active environment has not run yet: its row says the pause after that.
+    expect(screen.getByTestId('wf-env-envprod0').textContent).toBe(
+      'Production (active)never run for this env — press Run to populate · paused · 2h ago',
+    );
+  });
+
+  it('a paused schedule waits for no place: the row says the pause, and nothing of a wait', () => {
+    const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+    const waiting = makeRun({
+      extractedAt: Date.now() - 20 * MINUTE,
+      expiresAt: Date.now() - 15 * MINUTE,
+      placeWait: { since: Date.now() - 12 * MINUTE, place: 'desktop-app', reason: 'preference-unavailable' },
+    });
+    render(
+      <WorkflowEnvironmentsCard
+        runs={[waiting]}
+        refresh={every5m}
+        boundCount={1}
+        verdictOnly={false}
+        schedulePaused
+        schedulePausedAt={Date.now() - 5 * MINUTE}
+      />,
+    );
+
+    expect(screen.getByTestId('wf-env-envstage').textContent).toBe('Staging (active)last 20m ago · paused · 5m ago');
+    expect(screen.queryByTestId('wf-env-wait')).toBeNull();
+  });
+
+  it('says when a scheduled workflow runs again, a circuit that backs off, the last error with its step, and a stale value', () => {
     const now = Date.now();
     render(
       <WorkflowEnvironmentsCard
@@ -182,7 +225,7 @@ describe('the Environments card', () => {
     );
 
     expect(screen.getByTestId('wf-env-envstage').textContent).toBe(
-      'Staging (active)last 3m ago · runs again in 2m · paused · next attempt in 12m · HTTP 401 (login) · needs re-run',
+      'Staging (active)last 3m ago · runs again in 2m · backing off · next attempt in 12m · HTTP 401 (login) · needs re-run',
     );
   });
 

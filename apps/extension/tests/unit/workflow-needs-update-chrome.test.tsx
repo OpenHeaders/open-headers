@@ -77,6 +77,15 @@ describe('the sidebar row of a workflow', () => {
     expect(badgeOf(workflow([CALL]))).toBe('');
   });
 
+  it('reads "paused" for a workflow whose schedule a person paused', () => {
+    expect(badgeOf(workflow([CALL], { schedulePausedAt: 1_700_000_000_000 }))).toBe('paused');
+  });
+
+  it('keeps off and draft ahead of paused: the slot’s last word', () => {
+    expect(badgeOf(workflow([CALL], { enabled: false, schedulePausedAt: 1_700_000_000_000 }))).toBe('off');
+    expect(badgeOf(workflow([CALL], { published: false, schedulePausedAt: 1_700_000_000_000 }))).toBe('draft');
+  });
+
   it('can still be renamed and deleted from the row', () => {
     const { result } = renderHook(() =>
       useWorkflowNodes({

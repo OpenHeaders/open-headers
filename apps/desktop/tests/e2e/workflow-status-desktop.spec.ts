@@ -24,14 +24,18 @@
  *   W6  An agent's client cancels its call through the stdio bridge: the
  *       run is cut the same way, and the cancelled call is answered
  *       nothing.
- *   W7  A person pauses the workflow's schedule — the one write a
- *       control makes, through the page's sync door: an agent's run
- *       still runs, the row promises no next run, and no fire comes.
- *   W8  Resumed, the fire comes.
+ *   W7  A person pauses the workflow's schedule with the row's Pause: the
+ *       row reads PAUSED and when, its button Resume, the header counts
+ *       it, and the workflow says so in its own header, on its
+ *       Environments card and in the sidebar; an agent's run still runs,
+ *       the row promises no next run, and no fire comes.
+ *   W8  Resumed from the schedule's list in the workflow's header, every
+ *       surface says nothing of a pause, and the fire comes.
  *   W8b `oh workflow pause` and `oh workflow resume` write the same
- *       pause: `oh workflow list` says paused, the row promises no next
- *       run, and resumed it promises one again; a second pause and a
- *       second resume change nothing and say so.
+ *       pause: `oh workflow list` says paused, the row reads PAUSED with
+ *       Resume and promises no next run, and resumed it promises one
+ *       again; a second pause and a second resume change nothing and say
+ *       so.
  *   W8c `oh workflow stop` cuts a run a person started in the app: the
  *       page says stopped, History holds it by its trigger, and a second
  *       stop finds no run going; an agent's run it cuts is told it was
@@ -252,32 +256,6 @@ async function rowExtractedAt(): Promise<number | undefined> {
     workspaceId,
   });
   return answer.runs[0]?.extractedAt;
-}
-
-/**
- * Pause or resume the workflow's schedule as a control does: one write of
- * its own, minted by the core mutators under tsx, through the page's sync
- * door.
- */
-async function setSchedule(act: 'pause' | 'resume'): Promise<void> {
-  const minted = spawnSync(
-    'pnpm',
-    [
-      '--filter',
-      '@openheaders/extension',
-      'exec',
-      'tsx',
-      path.join(__dirname, 'fixtures/workflow-status-desktop-pause.ts'),
-    ],
-    {
-      cwd: REPO_ROOT,
-      env: { ...process.env, OH_E2E_WORKSPACE_ID: workspaceId, OH_E2E_SCHEDULE: act },
-      encoding: 'utf-8',
-    },
-  );
-  expect(minted.status, minted.stderr).toBe(0);
-  const applied = await invoke<{ ok: boolean }>({ type: 'oh.sync.apply', batch: JSON.parse(minted.stdout) });
-  expect(applied.ok).toBe(true);
 }
 
 /**
@@ -556,9 +534,23 @@ test('W6 — an agent’s client cancels its call through the stdio bridge: the 
   expect(bridge.answers).toEqual([]);
 });
 
-test('W7 — a person pauses the schedule: an agent’s run still runs, the row promises no next run, and no fire comes', async () => {
+test('W7 — a person pauses the schedule with the row’s Pause: every surface says paused, an agent’s run still runs, and no fire comes', async () => {
   test.setTimeout(FIRE_WAIT_MS + 40_000);
-  await setSchedule('pause');
+  const rowPause = statusRow().getByTestId('wf-status-pause');
+  await expect(rowPause).toHaveText('Pause');
+  await rowPause.click();
+
+  // The pause is said wherever the workflow's state is: its row, the count, its header, the sidebar, its card.
+  await expect(statusRow().getByTestId('wf-status-paused')).toHaveText('PAUSED');
+  await expect(statusRow()).not.toContainText('HEALTHY');
+  await expect(statusRow().getByTestId('wf-status-paused-line')).toHaveText(/^paused · /);
+  await expect(rowPause).toHaveText('Resume');
+  await expect(workbench.getByTestId('wf-status-summary-paused')).toHaveText('1 paused');
+  await expect(visible('wf-header-paused')).toHaveText('Paused');
+  await expect(workbench.locator(`[data-item-id="workflow-${WORKFLOW_UID}"]`)).toContainText('paused');
+  await visible('wf-panel-tab-overview').click();
+  await expect(visible('wf-env-paused')).toHaveText(/^paused · /);
+  await visible('wf-panel-tab-history').click();
 
   // An explicit run is no start of the schedule's: it runs, and writes the row.
   const before = (await rowExtractedAt()) ?? 0;
@@ -577,10 +569,25 @@ test('W7 — a person pauses the schedule: an agent’s run still runs, the row 
   await expect(statusRow()).not.toContainText('runs again');
 });
 
-test('W8 — resumed, the fire comes: the schedule writes the row again', async () => {
+test('W8 — resumed from the schedule’s list in the header, nothing says paused and the fire comes: the schedule writes the row again', async () => {
   test.setTimeout(FIRE_WAIT_MS + 30_000);
   const written = (await rowExtractedAt()) ?? 0;
-  await setSchedule('resume');
+
+  // The list opens with the pause, and says when it was made.
+  await visible('wf-header-schedule').click();
+  const resume = workbench.locator('.ant-dropdown:not(.ant-dropdown-hidden)').last().getByTestId('wf-schedule-pause');
+  await expect(resume).toContainText('Resume schedule');
+  await expect(resume.getByTestId('wf-schedule-pause-when')).toHaveText(/^paused · /);
+  await resume.click();
+
+  // The act closes the list, and every surface that said paused says nothing of it.
+  await expect(workbench.locator('.ant-dropdown:not(.ant-dropdown-hidden)')).toHaveCount(0);
+  await expect(visible('wf-header-paused')).toHaveCount(0);
+  await expect(statusRow().getByTestId('wf-status-paused')).toHaveCount(0);
+  await expect(statusRow().getByTestId('wf-status-paused-line')).toHaveCount(0);
+  await expect(statusRow().getByTestId('wf-status-pause')).toHaveText('Pause');
+  await expect(workbench.getByTestId('wf-status-summary-paused')).toHaveCount(0);
+  await expect(workbench.locator(`[data-item-id="workflow-${WORKFLOW_UID}"]`)).not.toContainText('paused');
 
   // The quiet stretch: the row was due all along, so its fire is armed at the alarm floor, 30 s after the resume.
   await expect.poll(rowExtractedAt, { timeout: FIRE_WAIT_MS }).toBeGreaterThan(written);
@@ -597,6 +604,8 @@ test('W8b — oh pauses and resumes the schedule: its list says paused, the row 
   expect(paused.code, paused.stderr).toBe(0);
   expect(paused.stdout).toContain(`workflow Token (${WORKFLOW_UID}) → schedule paused`);
   // The pause is the workflow's own field: the page reads the command's as it read the person's.
+  await expect(statusRow().getByTestId('wf-status-paused')).toHaveText('PAUSED');
+  await expect(statusRow().getByTestId('wf-status-pause')).toHaveText('Resume');
   await expect(statusRow()).not.toContainText('runs again');
   const listed = await oh(['workflow', 'list']);
   expect(listed.stdout).toMatch(/Token {2}2 step\(s\) {2}\(paused\)/);
@@ -609,6 +618,8 @@ test('W8b — oh pauses and resumes the schedule: its list says paused, the row 
   const resumed = await oh(['workflow', 'resume', 'Token']);
   expect(resumed.code, resumed.stderr).toBe(0);
   expect(resumed.stdout).toContain(`workflow Token (${WORKFLOW_UID}) → schedule resumed`);
+  await expect(statusRow().getByTestId('wf-status-paused')).toHaveCount(0);
+  await expect(statusRow().getByTestId('wf-status-pause')).toHaveText('Pause');
   await expect(statusRow()).toContainText('runs again');
   expect((await oh(['workflow', 'list'])).stdout).not.toContain('(paused)');
 

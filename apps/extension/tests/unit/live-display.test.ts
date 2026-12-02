@@ -12,9 +12,11 @@ import type { RefreshPolicy } from '@openheaders/core/types';
 import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
 import {
   classifyStepRun,
+  describeCircuit,
   describePlaceWait,
   describeRunSchedule,
   describeSchedule,
+  describeSchedulePause,
   formatCountdown,
   formatRelativeMs,
   isScheduleDue,
@@ -41,6 +43,28 @@ function makeRun(overrides: Partial<LiveWorkflowRunSnapshot> = {}): LiveWorkflow
     ...overrides,
   };
 }
+
+describe('a person’s pause and a circuit’s backoff are two words', () => {
+  const NOW = 1_700_050_000_000;
+
+  it('a pause says the word and when', () => {
+    expect(describeSchedulePause(NOW - 2 * 3_600_000, t, NOW)).toBe('paused · 2h ago');
+    expect(describeSchedulePause(NOW - 45_000, t, NOW)).toBe('paused · 45s ago');
+  });
+
+  it('a pause stamped by a device whose clock is ahead reads as just now, never as a time to come', () => {
+    expect(describeSchedulePause(NOW + 90_000, t, NOW)).toBe('paused · 1s ago');
+  });
+
+  it('an open circuit is said to back off, not to be paused', () => {
+    const open = makeRun({
+      consecutiveFailures: 3,
+      circuit: { ...initialCircuitSnapshot(), state: 'open', consecutiveFailures: 3, nextAttemptAt: NOW + 60_000 },
+    });
+
+    expect(describeCircuit(open, t)).toMatchObject({ label: 'backing off', level: 'red', nextAttemptAt: NOW + 60_000 });
+  });
+});
 
 describe('describePlaceWait', () => {
   const NOW = 1_700_050_000_000;

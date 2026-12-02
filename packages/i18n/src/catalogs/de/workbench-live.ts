@@ -25,8 +25,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'Leerlauf',
   'workbench.editors.live.circuit.idleHint': 'Noch kein Cache — führe den Workflow aus, um ihn zu füllen.',
-  'workbench.editors.live.circuit.pausedLabel': 'pausiert',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'im Backoff',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       one:
         'Der Schaltkreis ist nach {count} Fehlschlag in Folge offen. Die automatische Wiederholung ist ' +
@@ -368,6 +368,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': 'Alle {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': 'Vor Ablauf',
   'workbench.editors.live.workflow.disabledTag': 'Deaktiviert',
+  'workbench.editors.live.workflow.pausedTag': 'Pausiert',
+  'workbench.editors.live.workflow.pauseSchedule': 'Zeitplan pausieren',
+  'workbench.editors.live.workflow.resumeSchedule': 'Zeitplan fortsetzen',
   'workbench.editors.live.workflow.notFound': 'Workflow nicht gefunden.',
   'workbench.editors.live.workflow.needsUpdate':
     'Dieser Workflow enthält Schritte, die eine neuere Version von OpenHeaders benötigen. Aktualisiere, um ihn zu bearbeiten oder auszuführen.',
@@ -577,6 +580,10 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': 'Unbekannte Umgebung',
   'workbench.editors.live.status.activeSuffix': '(aktiv)',
   'workbench.editors.live.status.pillPaused': 'PAUSIERT',
+  'workbench.editors.live.status.pillBackingOff': 'IM BACKOFF',
+  'workbench.editors.live.status.pausedSince': 'pausiert · {when}',
+  'workbench.editors.live.status.pauseFailed': 'Der Zeitplan konnte nicht pausiert werden.',
+  'workbench.editors.live.status.resumeFailed': 'Der Zeitplan konnte nicht fortgesetzt werden.',
   'workbench.editors.live.status.pillProbing': 'SONDIERT',
   'workbench.editors.live.status.pillRetrying': 'WIEDERHOLT',
   'workbench.editors.live.status.pillHealthy': 'GESUND',
@@ -584,6 +591,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} in Wiederholung',
   'workbench.editors.live.status.summaryProbing': '{count} in Sondierung',
   'workbench.editors.live.status.summaryPaused': '{count} pausiert',
+  'workbench.editors.live.status.summaryBackingOff': '{count} im Backoff',
   'workbench.editors.live.status.loading': 'Lädt…',
   'workbench.editors.live.status.empty': 'Noch keine Workflow-Läufe. Erstelle einen Workflow und drücke Ausführen.',
   'workbench.editors.live.status.failuresCount': 'Fehlschläge: {count}',
