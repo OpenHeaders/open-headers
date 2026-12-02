@@ -1,0 +1,43 @@
+/**
+ * The host's runner of a spec's rules — the seam between a page that
+ * shows a spec's problems and whatever its host checks a text with. A
+ * host that runs the rules installs one runner at boot; a page reads
+ * it and, where there is none, shows the problems its own readers find
+ * and no more.
+ *
+ * A check answers one of four ways, and none of them throws: the
+ * findings; a failure, in one sentence; that the rules were given up on
+ * this text (they did not finish in the time a host allows, and are not
+ * asked again for the same text until a person asks); or that a newer
+ * text took this one's place before its turn came.
+ */
+
+import type { RuledFormat, RuleFinding } from './finding';
+
+export type RulesCheckOutcome =
+  | {
+      kind: 'findings';
+      findings: RuleFinding[];
+      /** Findings past the most a page holds, counted and not kept. */
+      leftOut: number;
+    }
+  | { kind: 'failed'; error: string }
+  | { kind: 'gave-up' }
+  | { kind: 'superseded' };
+
+export interface SpecRulesHost {
+  check(text: string, format: RuledFormat): Promise<RulesCheckOutcome>;
+  /** A person asked: check a text again though the rules were given up on it. */
+  checkAgain(text: string, format: RuledFormat): Promise<RulesCheckOutcome>;
+}
+
+let installed: SpecRulesHost | null = null;
+
+/** Install (or replace) the host's runner; `null` takes it away. */
+export function installSpecRulesHost(host: SpecRulesHost | null): void {
+  installed = host;
+}
+
+export function getSpecRulesHost(): SpecRulesHost | null {
+  return installed;
+}

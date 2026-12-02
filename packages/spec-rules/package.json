@@ -11,6 +11,10 @@
       "import": "./src/finding.ts",
       "default": "./dist/finding.js"
     },
+    "./host": {
+      "import": "./src/host.ts",
+      "default": "./dist/host.js"
+    },
     "./protocol": {
       "import": "./src/protocol.ts",
       "default": "./dist/protocol.js"

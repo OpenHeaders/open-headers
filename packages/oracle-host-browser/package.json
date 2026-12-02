@@ -15,6 +15,10 @@
       "import": "./src/live/*.ts",
       "default": "./dist/live/*.js"
     },
+    "./spec-rules/*": {
+      "import": "./src/spec-rules/*.ts",
+      "default": "./dist/spec-rules/*.js"
+    },
     "./sync/*": {
       "import": "./src/sync/*.ts",
       "default": "./dist/sync/*.js"
@@ -28,7 +32,8 @@
   },
   "dependencies": {
     "@openheaders/core": "workspace:*",
-    "@openheaders/oracle": "workspace:*"
+    "@openheaders/oracle": "workspace:*",
+    "@openheaders/spec-rules": "workspace:*"
   },
   "devDependencies": {
     "@types/ws": "^8.18.1",

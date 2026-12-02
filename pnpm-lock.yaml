@@ -553,6 +553,9 @@ importers:
       '@openheaders/oracle':
         specifier: workspace:*
         version: link:../oracle
+      '@openheaders/spec-rules':
+        specifier: workspace:*
+        version: link:../spec-rules
     devDependencies:
       '@types/ws':
         specifier: ^8.18.1
