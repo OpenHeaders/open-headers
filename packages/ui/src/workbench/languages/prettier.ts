@@ -12,7 +12,7 @@
  *   1. Monaco's `DocumentFormattingEditProvider` (see
  *      `components/monaco/formatters.ts`) — lets `editor.action.formatDocument`
  *      dispatch to Prettier for languages Monaco doesn't natively
- *      format (JS / XML).
+ *      format (JS / XML / YAML).
  *   2. Format-on-save in `RuleEditor`, which formats in-memory strings
  *      that aren't bound to a Monaco editor.
  *
@@ -31,7 +31,7 @@ import type { LanguageId } from './registry';
 /** Languages where Prettier is our formatter — Monaco has no built-in
  *  formatter for these. CSS / HTML / JSON are handled by Monaco's own
  *  LSP workers (CSS / HTML) or a native short-circuit (JSON). */
-const PRETTIER_LANGUAGES = new Set<LanguageId>(['javascript', 'xml']);
+const PRETTIER_LANGUAGES = new Set<LanguageId>(['javascript', 'xml', 'yaml']);
 
 export function isPrettierLanguage(language: LanguageId): boolean {
   return PRETTIER_LANGUAGES.has(language);
@@ -98,6 +98,7 @@ const PRETTIER_PARSER: Partial<Record<LanguageId, string>> = {
   css: 'css',
   html: 'html',
   xml: 'xml',
+  yaml: 'yaml',
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: matches Prettier's permissive Plugin signature
@@ -120,6 +121,10 @@ async function loadPlugins(language: LanguageId): Promise<PrettierPlugin[]> {
     case 'xml': {
       const xml = await import('@prettier/plugin-xml');
       return [xml.default];
+    }
+    case 'yaml': {
+      const yaml = await import('prettier/plugins/yaml');
+      return [yaml.default];
     }
     default:
       throw new FormatError(`No Prettier plugin loader for ${language}`, language);
