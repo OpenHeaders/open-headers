@@ -239,6 +239,7 @@ export {
   type SetHomeOrgLogoResult,
   setHomeOrgLogo,
   setPinnedBackendIds,
+  subscribeIdentitySnapshot,
 } from './registry';
 export {
   authorizedOrgIds,
