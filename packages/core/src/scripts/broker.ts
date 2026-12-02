@@ -28,6 +28,10 @@
  *     dispatched without one answers off the host's active-workspace
  *     mirrors. Scripts can't reach into another workspace's vault or
  *     variables either way.
+ *   • A host request is answered only for an execution this broker
+ *     started and has not seen settle (`./execution-ledger`): the id on
+ *     a request is the runtime's word, and a request under any other id
+ *     is refused.
  *   • Executions dispatched with `hostContext: 'chain'` (a workflow
  *     step with `runScripts: true`) get a READ-ONLY tier:
  *     `oh.sendRequest` and `oh.variables.set` are rejected — a
@@ -37,6 +41,7 @@
  */
 
 import { hostLogger as logger } from '../logger';
+import { createExecutionLedger, type ScriptHostContext } from './execution-ledger';
 import type {
   HttpScriptKind,
   RequestSnapshot,
@@ -72,7 +77,7 @@ interface RunScriptBase {
   source: string;
   timeoutMs?: number;
   /** Host-API tier — see the module doc. Default `'interactive'`. */
-  hostContext?: 'interactive' | 'chain';
+  hostContext?: ScriptHostContext;
   /** The execution's variable scope — what `oh.variables.get` and
    *  `oh.vault.get` read; see the module doc. */
   scope?: ScriptVariableScope;
@@ -105,9 +110,6 @@ export type ScriptHostRequestHandler = (
   scope: ScriptVariableScope | null,
 ) => Promise<ScriptHostResponse>;
 
-/** Host ops rejected for chain-context executions. */
-const CHAIN_BLOCKED_OPS = new Set<ScriptHostRequest['op']>(['sendRequest', 'variables.set']);
-
 export interface ScriptBroker {
   runScript(opts: RunScriptOptions): Promise<ScriptExecutionResult>;
   /** The session settled: drop its runtime context and release its pin
@@ -130,9 +132,8 @@ export interface ScriptBrokerDeps {
 
 export function createScriptBroker(deps: ScriptBrokerDeps): ScriptBroker {
   const pendingExecs = new Map<string, (result: ScriptExecutionResult) => void>();
-  const chainExecutionIds = new Set<string>();
-  /** The variable scope of every execution in flight that carries one. */
-  const executionScopes = new Map<string, ScriptVariableScope>();
+  /** Every execution in flight, with its tier and its variable scope. */
+  const ledger = createExecutionLedger();
   /** Sessions that ran at least one hook — each pins the runtime open. */
   const openSessions = new Set<string>();
   let inFlight = 0;
@@ -163,18 +164,10 @@ export function createScriptBroker(deps: ScriptBrokerDeps): ScriptBroker {
   const transport = deps.createTransport(onUp);
 
   async function answerHostRequest(request: ScriptHostRequest): Promise<ScriptHostResponse> {
-    // Chain-context gate — see the module doc.
-    if (chainExecutionIds.has(request.executionId) && CHAIN_BLOCKED_OPS.has(request.op)) {
-      const api = request.op === 'sendRequest' ? 'oh.sendRequest' : 'oh.variables.set';
-      return {
-        executionId: request.executionId,
-        rpcId: request.rpcId,
-        ok: false,
-        error: `${api} is not available in workflow runs — step scripts are read-only (captures publish values; requests belong to steps)`,
-      };
-    }
+    const admission = ledger.admit(request);
+    if (!admission.admitted) return admission.response;
     try {
-      return await deps.handleHostRequest(request, executionScopes.get(request.executionId) ?? null);
+      return await deps.handleHostRequest(request, admission.scope);
     } catch (err) {
       return {
         executionId: request.executionId,
@@ -255,8 +248,7 @@ export function createScriptBroker(deps: ScriptBrokerDeps): ScriptBroker {
         ? { ...base, kind: opts.kind, sessionId: opts.sessionId, hook: opts.hook }
         : { ...base, kind: opts.kind, request: opts.request, response: opts.response };
 
-      if (opts.hostContext === 'chain') chainExecutionIds.add(executionId);
-      if (opts.scope !== undefined) executionScopes.set(executionId, opts.scope);
+      ledger.open(executionId, { hostContext: opts.hostContext, scope: opts.scope });
       try {
         return await sendExecute(request);
       } catch (err) {
@@ -271,8 +263,7 @@ export function createScriptBroker(deps: ScriptBrokerDeps): ScriptBroker {
           durationMs: 0,
         };
       } finally {
-        chainExecutionIds.delete(executionId);
-        executionScopes.delete(executionId);
+        ledger.close(executionId);
         inFlight -= 1;
         settleIdle();
       }

@@ -3,9 +3,10 @@
  * (`hostContext: 'chain'`) gets a READ-ONLY `oh.*` surface: the host
  * refuses `sendRequest` + `variables.set` while that execution is in
  * flight, and the gate is scoped to the execution id (interactive runs
- * are untouched; the id is unregistered after the run settles). The
- * read ops answer off the execution's variable scope when the run
- * carries one, else off the active workspace's mirrors.
+ * are untouched). The read ops answer off the execution's variable
+ * scope when the run carries one, else off the active workspace's
+ * mirrors. Once the run settles its id is answered nothing, and neither
+ * is an id the host never started.
  */
 
 import type {
@@ -14,6 +15,7 @@ import type {
   ScriptHostResponse,
   ScriptVariableScope,
 } from '@openheaders/core/scripts';
+import { EXECUTION_ENDED_MESSAGE } from '@openheaders/core/scripts/execution-ledger';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@openheaders/oracle/entity/environment-store', () => ({
@@ -179,16 +181,22 @@ describe('chain-context host-RPC gate', () => {
     await runScript({ ...scriptInput, hostContext: 'chain', scope });
     expect(midRunReplies.map((reply) => (reply.ok ? reply.value : reply.error))).toEqual(['scoped-x', 'scoped-vault']);
     const after = await handleScriptHostRequest(hostRequest(lastExecutionId, 'variables.get'));
-    expect(after).toMatchObject({ ok: true, value: null });
+    expect(after).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
   });
 
-  it('unregisters the execution id after the chain run settles', async () => {
+  it('answers nothing under the execution id once the chain run settled', async () => {
     midRunOps = [];
     await runScript({ ...scriptInput, hostContext: 'chain' });
-    // The SAME id that was gated mid-run is no longer gated post-run —
-    // the refusal message gives way to the ungated failure mode.
-    const reply = await handleScriptHostRequest(hostRequest(lastExecutionId, 'sendRequest'));
-    expect(reply.ok).toBe(false);
-    if (!reply.ok) expect(reply.error).toMatch(/request executor not wired/);
+    // A call made after the run is not served outside the run's tier:
+    // the same id that was read-only mid-run is answered nothing at all.
+    for (const op of ['sendRequest', 'variables.set', 'vault.get'] as const) {
+      const reply = await handleScriptHostRequest(hostRequest(lastExecutionId, op));
+      expect(reply).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
+    }
+  });
+
+  it('answers nothing under an id this host never started', async () => {
+    const reply = await handleScriptHostRequest(hostRequest('forged-by-sibling', 'vault.get'));
+    expect(reply).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
   });
 });

@@ -472,4 +472,145 @@ test.describe('Request executor — post-response scripts', () => {
       expect.objectContaining({ name: 'oh.sendRequest still reaches the wire', passed: true }),
     );
   });
+
+  test('a script cannot send anything out by an image or a font either', async () => {
+    // Security boundary: `connect-src` closes fetch / XHR / WebSocket and
+    // nothing else — an image or a font request is a load of its own
+    // kind. The sandbox CSP's `default-src 'none'` closes those: the page
+    // reports each refused load, and the script reads the reports. The
+    // echo endpoint answers no image, so a load that fails says nothing;
+    // the refusal the page reports is the check.
+    const { snapshot } = await execScripted(
+      draft({
+        postResponseScript: `
+          const refused = [];
+          document.addEventListener('securitypolicyviolation', (event) => refused.push(event.effectiveDirective));
+          const image = new Image();
+          const imageSettled = new Promise((resolve) => {
+            image.onload = () => resolve('loaded');
+            image.onerror = () => resolve('failed');
+          });
+          image.src = '${API_ECHO_URL}?leak=image';
+          await imageSettled;
+          try {
+            await new FontFace('leak', 'url(${API_ECHO_URL}?leak=font)').load();
+          } catch {}
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          console.log('refused-loads', refused.join(','));
+          oh.test('an image request is refused by the sandbox CSP', () => oh.expect(refused.includes('img-src')).toBeTruthy());
+          oh.test('a font request is refused by the sandbox CSP', () => oh.expect(refused.includes('font-src')).toBeTruthy());
+        `,
+      }),
+    );
+    const post = snapshot.scripts!.postResponse!;
+    for (const entry of post.consoleLog) {
+      console.log('[sandbox]', entry.args.join(' '));
+    }
+    expect(post.assertions).toContainEqual(
+      expect.objectContaining({ name: 'an image request is refused by the sandbox CSP', passed: true }),
+    );
+    expect(post.assertions).toContainEqual(
+      expect.objectContaining({ name: 'a font request is refused by the sandbox CSP', passed: true }),
+    );
+  });
+});
+
+test.describe('The script sandbox — whom it listens to', () => {
+  const SANDBOX_FRAME_ID = 'oh-e2e-script-sandbox';
+  const FRAME_BESIDE_ID = 'oh-e2e-frame-beside';
+
+  function executeMessage(executionId: string): Record<string, unknown> {
+    return {
+      type: 'script.execute',
+      request: {
+        executionId,
+        kind: 'pre-request',
+        source: 'oh.variables.get("e2e_readiness_probe");',
+        request: { method: 'GET', url: API_ECHO_URL, headers: [], params: [], pathParams: [], body: { type: 'none' } },
+      },
+    };
+  }
+
+  /** The execution ids the sandbox frame sent anything up under, as the page that mounted it heard them. */
+  function heardFromSandbox(): Promise<string[]> {
+    return rpcPage.evaluate(() => (globalThis as { ohE2eHeardFromSandbox?: string[] }).ohE2eHeardFromSandbox ?? []);
+  }
+
+  test.afterEach(async () => {
+    await rpcPage.evaluate(
+      (ids) => {
+        for (const id of ids) document.getElementById(id)?.remove();
+      },
+      [SANDBOX_FRAME_ID, FRAME_BESIDE_ID],
+    );
+  });
+
+  test('a frame beside the sandbox cannot make it run a script — the page that mounted it can', async () => {
+    // Two frames of the sandbox page in one page: the first stands for
+    // the script sandbox, the second for any other sandboxed frame
+    // mounted beside it. Any frame can post into a frame beside it; the
+    // sandbox runs what its own page posts and nothing else.
+    await rpcPage.evaluate(
+      ({ sandboxId, besideId }) =>
+        new Promise<void>((resolve) => {
+          const heard: string[] = [];
+          (globalThis as { ohE2eHeardFromSandbox?: string[] }).ohE2eHeardFromSandbox = heard;
+          const mount = (id: string): HTMLIFrameElement => {
+            const frame = document.createElement('iframe');
+            frame.id = id;
+            frame.setAttribute('sandbox', 'allow-scripts');
+            frame.hidden = true;
+            frame.src = chrome.runtime.getURL('sandbox.html');
+            return frame;
+          };
+          const sandbox = mount(sandboxId);
+          const beside = mount(besideId);
+          const ready = new Set<Window>();
+          window.addEventListener('message', (event) => {
+            const data = event.data as {
+              type?: string;
+              result?: { executionId: string };
+              request?: { executionId: string };
+            } | null;
+            if (data === null || typeof data !== 'object') return;
+            if (data.type === 'sandbox.ready' && event.source !== null) {
+              ready.add(event.source as Window);
+              if (sandbox.contentWindow && beside.contentWindow && ready.size === 2) resolve();
+              return;
+            }
+            if (event.source !== sandbox.contentWindow) return;
+            const executionId = data.result?.executionId ?? data.request?.executionId;
+            if (executionId !== undefined) heard.push(executionId);
+          });
+          document.body.append(sandbox, beside);
+        }),
+      { sandboxId: SANDBOX_FRAME_ID, besideId: FRAME_BESIDE_ID },
+    );
+
+    const besideHandle = await rpcPage.$(`#${FRAME_BESIDE_ID}`);
+    const beside = await besideHandle?.contentFrame();
+    if (!beside) throw new Error('the frame beside the sandbox has no content frame');
+    const reached = await beside.evaluate((message) => {
+      let posted = 0;
+      for (let index = 0; index < window.parent.frames.length; index++) {
+        const frame = window.parent.frames[index];
+        if (frame === window) continue;
+        frame.postMessage(message, '*');
+        posted += 1;
+      }
+      return posted;
+    }, executeMessage('forged-by-the-frame-beside'));
+    // The post itself goes through — only the sandbox's own check stands in its way.
+    expect(reached).toBe(1);
+
+    await rpcPage.evaluate(
+      ({ sandboxId, message }) => {
+        (document.getElementById(sandboxId) as HTMLIFrameElement).contentWindow?.postMessage(message, '*');
+      },
+      { sandboxId: SANDBOX_FRAME_ID, message: executeMessage('posted-by-the-page') },
+    );
+
+    await expect.poll(heardFromSandbox).toContain('posted-by-the-page');
+    expect(await heardFromSandbox()).not.toContain('forged-by-the-frame-beside');
+  });
 });

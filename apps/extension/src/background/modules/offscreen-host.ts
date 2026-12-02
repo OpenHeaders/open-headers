@@ -21,6 +21,9 @@
  *     a run dispatched without one answers off the ACTIVE workspace's
  *     mirrors. Scripts can't reach into another workspace's vault or
  *     variables either way; a write lands on the active workspace.
+ *   • A host request is answered only for an execution this host
+ *     started and has not seen settle (core's execution ledger): the
+ *     id on a request is the sandbox's word.
  *   • The sandbox iframe runs under a manifest-declared sandboxed
  *     origin (see `manifests/chrome/manifest.json` > `sandbox.pages`)
  *     so the CSP relaxation to allow `new Function(...)` is scoped to
@@ -42,6 +45,7 @@ import type {
   ScriptPackageModule,
   ScriptVariableScope,
 } from '@openheaders/core/scripts';
+import { createExecutionLedger, type ScriptHostContext } from '@openheaders/core/scripts/execution-ledger';
 import type { Request } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
 import { logger } from '@utils/logger';
@@ -185,21 +189,15 @@ export interface RunScriptOptions {
    * workspace state; the chain's sanctioned output path is captures →
    * live variables. Default `'interactive'` = full `oh.*` surface.
    */
-  hostContext?: 'interactive' | 'chain';
+  hostContext?: ScriptHostContext;
   /** The execution's variable scope — what `oh.variables.get` and
    *  `oh.vault.get` read; see the module doc. */
   scope?: ScriptVariableScope;
 }
 
-/** Execution ids currently running under `hostContext: 'chain'` —
- *  consulted by the host-RPC gate below. */
-const chainExecutionIds = new Set<string>();
-
-/** The variable scope of every execution in flight that carries one. */
-const executionScopes = new Map<string, ScriptVariableScope>();
-
-/** Host ops rejected for chain-context executions. */
-const CHAIN_BLOCKED_OPS = new Set<ScriptHostRequest['op']>(['sendRequest', 'variables.set']);
+/** Every execution in flight, with its tier and its variable scope —
+ *  consulted by the host-RPC handler below. */
+const ledger = createExecutionLedger();
 
 let nextExecCounter = 0;
 
@@ -243,14 +241,12 @@ export async function runScript(opts: RunScriptOptions): Promise<ScriptExecution
     packages: packages.length > 0 ? packages : undefined,
   };
 
-  if (opts.hostContext === 'chain') chainExecutionIds.add(executionId);
-  if (opts.scope !== undefined) executionScopes.set(executionId, opts.scope);
+  ledger.open(executionId, { hostContext: opts.hostContext, scope: opts.scope });
   try {
     const result = await sendExecuteToOffscreen(request);
     return result;
   } finally {
-    chainExecutionIds.delete(executionId);
-    executionScopes.delete(executionId);
+    ledger.close(executionId);
     inFlight -= 1;
     if (inFlight <= 0) scheduleIdleClose();
   }
@@ -378,17 +374,10 @@ async function sendExecuteToOffscreen(request: ScriptExecutionRequest): Promise<
  * back to the sandbox without additional error handling.
  */
 export async function handleScriptHostRequest(request: ScriptHostRequest): Promise<ScriptHostResponse> {
+  const admission = ledger.admit(request);
+  if (!admission.admitted) return admission.response;
+  const { scope } = admission;
   try {
-    // Chain-context gate — see `RunScriptOptions.hostContext`.
-    if (chainExecutionIds.has(request.executionId) && CHAIN_BLOCKED_OPS.has(request.op)) {
-      const api = request.op === 'sendRequest' ? 'oh.sendRequest' : 'oh.variables.set';
-      return errorReply(
-        request.executionId,
-        request.rpcId,
-        `${api} is not available in workflow runs — step scripts are read-only (captures publish values; requests belong to steps)`,
-      );
-    }
-    const scope = executionScopes.get(request.executionId) ?? null;
     switch (request.op) {
       case 'variables.get':
         return okReply(request, await readScopedVariable(scope, request.name));

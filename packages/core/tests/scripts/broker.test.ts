@@ -6,8 +6,9 @@
  * close after the last in-flight run, an open session holds the
  * runtime until `endSession`, transport faults fold into failed results
  * (never throws), chain-context executions get the read-only `oh.*`
- * tier, and the execution's variable scope reaches the handler with
- * each RPC for as long as the run is in flight.
+ * tier, the execution's variable scope reaches the handler with
+ * each RPC for as long as the run is in flight, and a host request is
+ * answered for no execution but one in flight.
  */
 
 import { setHostLogger } from '@openheaders/core/logger';
@@ -19,6 +20,7 @@ import type {
   SessionHookInput,
 } from '@openheaders/core/scripts';
 import { createScriptBroker, type SandboxTransport, type ScriptBroker } from '@openheaders/core/scripts/broker';
+import { EXECUTION_ENDED_MESSAGE } from '@openheaders/core/scripts/execution-ledger';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 setHostLogger({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
@@ -96,6 +98,8 @@ function makeRig(options: RigOptions = {}) {
     broker,
     transport,
     handleHostRequest,
+    /** One message up from the sandbox, as the transport delivers it. */
+    up: (message: unknown) => upListener?.(message),
     /** Answer one execute by hand — for rigs built with `autoRespond: false`. */
     respond: (executionId: string) => upListener?.({ type: 'script.result', result: okResult(executionId) }),
     executes: () => posted.filter((m) => m.type === 'script.execute').map((m) => m.request as ScriptExecutionRequest),
@@ -257,6 +261,33 @@ describe('host-request tiering', () => {
     await run(rig, 'chain');
     expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'variables.get' }), null);
     expect(rig.hostResponses()[0]?.ok).toBe(true);
+  });
+
+  it('refuses a host request under an id the broker never started, without reaching the handler', async () => {
+    const rig = makeRig();
+    rig.up({
+      type: 'script.host-request',
+      request: { executionId: 'forged', rpcId: 'forged:1', op: 'vault.get', ref: 'r' },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rig.handleHostRequest).not.toHaveBeenCalled();
+    expect(rig.hostResponses()).toEqual([
+      { executionId: 'forged', rpcId: 'forged:1', ok: false, error: EXECUTION_ENDED_MESSAGE },
+    ]);
+  });
+
+  it('refuses a host request that comes after its run settled — a chain run stays read-only to the end', async () => {
+    const rig = makeRig();
+    await run(rig, 'chain');
+    const executionId = rig.executes()[0]?.executionId;
+    if (executionId === undefined) throw new Error('execute never posted');
+    rig.up({
+      type: 'script.host-request',
+      request: { executionId, rpcId: `${executionId}:late`, op: 'variables.set', name: 'n', value: 'v' },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rig.handleHostRequest).not.toHaveBeenCalled();
+    expect(rig.hostResponses()[0]).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
   });
 
   it('a handler throw folds into an error reply', async () => {

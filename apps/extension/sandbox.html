@@ -10,11 +10,13 @@
       the default script-src to allow `'unsafe-eval'` so user-provided
       pre-request / test scripts can be compiled via `new Function(...)`.
 
-      The sandbox CSP also sets `connect-src 'none'`: a user script cannot
-      open its own fetch / XHR / WebSocket. All network from a script must
-      go through `oh.sendRequest`, which posts to the SW and runs the
-      fetch there (with host permissions, no CORS gating) — so the only
-      outbound path is the mediated, workspace-scoped one.
+      The sandbox CSP also sets `default-src 'none'` and `connect-src
+      'none'`: a user script cannot open its own fetch / XHR / WebSocket,
+      and no image, font, media or any other load leaves the page either.
+      All network from a script must go through `oh.sendRequest`, which
+      posts to the SW and runs the fetch there (with host permissions, no
+      CORS gating) — so the only outbound path is the mediated,
+      workspace-scoped one.
     -->
 </head>
 <body>

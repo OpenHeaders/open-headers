@@ -116,6 +116,10 @@
       "import": "./src/scripts/broker.ts",
       "default": "./dist/scripts/broker.js"
     },
+    "./scripts/execution-ledger": {
+      "import": "./src/scripts/execution-ledger.ts",
+      "default": "./dist/scripts/execution-ledger.js"
+    },
     "./totp": {
       "import": "./src/totp/index.ts",
       "default": "./dist/totp/index.js"
