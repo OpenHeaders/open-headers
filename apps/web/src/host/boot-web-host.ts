@@ -23,6 +23,7 @@ import {
   refreshIdentitySnapshotFromHostStorage,
   setAuditSink,
   setPinnedBackendIds,
+  setWorkspaceOrgsProvider,
 } from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { hostStorage, OH } from '@openheaders/core/storage';
@@ -45,6 +46,7 @@ import {
   bootstrap as bootstrapWorkspaces,
   getActiveWorkspaceId,
   getWorkspace,
+  listWorkspaceOrgs,
   listWorkspaces,
   onWorkspaceStoreChange,
   peekActiveWorkspaceId,
@@ -166,6 +168,9 @@ export async function bootWebHost(): Promise<void> {
   //    the boot below runs its global half and defers the
   //    per-workspace steps to the first adoption.
   await bootstrapWorkspaces({ seedOnEmpty: false });
+  // Ahead of the first reconcile and refresh: both read the live list to
+  // know where the serving daemon speaks for a workspace.
+  setWorkspaceOrgsProvider(listWorkspaceOrgs);
   await ensureWorkspaceRoleAssignments(listWorkspaces().map((ws) => ws.id)).catch((err: unknown) => {
     logger.warn(SCOPE, 'ensureWorkspaceRoleAssignments failed', err);
   });

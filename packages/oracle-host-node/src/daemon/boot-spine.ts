@@ -59,6 +59,7 @@ import {
   resolveDaemonUserGitAttribution,
   resolveDaemonUserPerson,
   setAuditSink,
+  setWorkspaceOrgsProvider,
   setWorkspaceVisibilityProvider,
 } from '@openheaders/core/identity';
 import { setLicenseSnapshotProvider, setPersonalSeatRedemptionProvider } from '@openheaders/core/licensing';
@@ -122,6 +123,7 @@ import {
   bootstrap as bootstrapWorkspaces,
   getActiveWorkspaceId,
   getWorkspace,
+  listWorkspaceOrgs,
   listWorkspaces,
   onWorkspaceStoreChange,
   peekActiveWorkspaceId,
@@ -769,11 +771,16 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   //    access epic's grant floor rests on ("nothing to give them" is
   //    never the reason a user has nothing).
   await bootstrapWorkspaces({ seedOnEmpty: true });
-  // U1.8 — every workspace owns an owner-role WRA for the synthetic
-  // principal. Reconcile once after `bootstrapWorkspaces` resolves
-  // the list; the subscription below covers creates / deletes during
-  // the process lifetime. Errors are logged but non-fatal — the next
-  // mutation re-fires the reconcile.
+  // The identity layer's window onto the live workspace list and each
+  // one's Org (the Permissions plan, section 2: one record a workspace)
+  // — ahead of the first reconcile and refresh, which both read it to
+  // know where a back end this host joined speaks.
+  setWorkspaceOrgsProvider(listWorkspaceOrgs);
+  // U1.8 — every workspace this host speaks for owns an owner-role WRA
+  // for the synthetic principal. Reconcile once after
+  // `bootstrapWorkspaces` resolves the list; the subscription below
+  // covers creates / deletes during the process lifetime. Errors are
+  // logged but non-fatal — the next mutation re-fires the reconcile.
   await ensureWorkspaceRoleAssignments(listWorkspaces().map((ws) => ws.id)).catch((err: unknown) => {
     hostLogger.warn(SCOPE, 'ensureWorkspaceRoleAssignments failed', err);
   });

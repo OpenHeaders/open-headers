@@ -146,6 +146,15 @@ export function listWorkspaces(): ExtensionWorkspace[] {
   return [...workspaces].sort(compareWorkspaces);
 }
 
+/**
+ * Every workspace the host holds → its Org, as the list stands now —
+ * what a host hands the identity layer as its window onto the list. The
+ * stored list lags this one by a write.
+ */
+export function listWorkspaceOrgs(): ReadonlyMap<string, string> {
+  return new Map(workspaces.map((w) => [w.id, w.orgId]));
+}
+
 export function getActiveWorkspaceId(): string {
   if (!activeWorkspaceId) {
     throw new Error('WorkspaceStore: read before bootstrap — activeWorkspaceId is null');

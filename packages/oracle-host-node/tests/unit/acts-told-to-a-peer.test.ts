@@ -14,151 +14,24 @@
  * the other real-server suites.
  */
 
-import { createServer } from 'node:net';
 import {
   actsFactOf,
   createDaemonUser,
   grantWorkspaceRole,
   type KeptActs,
   keptActsAfter,
-  mintDaemonAuthToken,
   resolveDaemonPeerIdentitySnapshot,
   wholeActsMessage,
   workspaceActsHeld,
 } from '@openheaders/core/identity';
-import {
-  PROTOCOL_VERSION,
-  SYNC_ACTS_TYPE,
-  SYNC_HELLO_TYPE,
-  SYNC_WELCOME_TYPE,
-  type SyncActsMessage,
-  SyncActsMessageSchema,
-} from '@openheaders/core/protocol';
-import { hostStorage, OH } from '@openheaders/core/storage';
-import { listWorkspaces } from '@openheaders/oracle/workspace/extension-workspace-store';
-import * as v from 'valibot';
+import type { SyncActsMessage } from '@openheaders/core/protocol';
 import { describe, expect, it } from 'vitest';
-import { WebSocket } from 'ws';
-import { createActsTeller } from '../../src/daemon/acts-teller';
-import { type OracleWsServer, startOracleWsServer } from '../../src/host-runtime/ws-server';
-import { type Rig, withRig } from './role-gate-matrix/rig';
-
-const IDENTITY = { role: 'daemon' as const, nodeId: 'team-server-node', agent: '@openheaders/daemon@test' };
-
-async function freePort(): Promise<number> {
-  return new Promise<number>((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const addr = probe.address();
-      const port = typeof addr === 'object' && addr ? addr.port : 0;
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-function typeOf(frame: unknown): unknown {
-  return typeof frame === 'object' && frame !== null && 'type' in frame ? frame.type : undefined;
-}
-
-/** A host's end of the wire: its WELCOME, and every acts message after it, in order. */
-interface HostEnd {
-  readonly welcome: Record<string, unknown>;
-  readonly acts: SyncActsMessage[];
-  /** A frame the server answers — everything it sent before the answer has arrived. */
-  roundTrip(): Promise<void>;
-  close(): void;
-}
-
-async function connectAs(port: number, rig: Rig): Promise<HostEnd> {
-  const token = await mintDaemonAuthToken({ label: "John Doe's browser", userId: rig.userId });
-  const client = new WebSocket(`ws://127.0.0.1:${port}`);
-  await new Promise<void>((resolve, reject) => {
-    client.once('open', () => resolve());
-    client.once('error', reject);
-  });
-  const acts: SyncActsMessage[] = [];
-  const pongs: Array<() => void> = [];
-  const welcomed = new Promise<Record<string, unknown>>((resolve) => {
-    client.on('message', (raw) => {
-      const frame: Record<string, unknown> = JSON.parse(raw.toString());
-      const type = typeOf(frame);
-      if (type === SYNC_WELCOME_TYPE) resolve(frame);
-      else if (type === SYNC_ACTS_TYPE) acts.push(v.parse(SyncActsMessageSchema, frame));
-      else if (type === 'pong') pongs.shift()?.();
-    });
-  });
-  client.send(
-    JSON.stringify({
-      type: SYNC_HELLO_TYPE,
-      protocolVersion: PROTOCOL_VERSION,
-      role: 'extension',
-      nodeId: 'john-does-browser',
-      workspaceId: rig.workspaceId,
-      agent: '@openheaders/extension@test',
-      authToken: token.secret,
-    }),
-  );
-  const welcome = await welcomed;
-  expect(welcome.accepted).toBe(true);
-  return {
-    welcome,
-    acts,
-    roundTrip: () =>
-      new Promise<void>((resolve) => {
-        pongs.push(resolve);
-        client.send(JSON.stringify({ type: 'ping', t: Date.now() }));
-      }),
-    close: () => client.close(),
-  };
-}
-
-/** Run `scene` against a team's server on the rig, with or without the teller's word on its WELCOME. */
-async function onATeamsServer(
-  rig: Rig,
-  tellsActs: boolean,
-  scene: (connect: () => Promise<HostEnd>) => Promise<void>,
-): Promise<void> {
-  const teller = createActsTeller({ listWorkspaceIds: () => listWorkspaces().map((ws) => ws.id) });
-  let server: OracleWsServer | null = null;
-  const hosts: HostEnd[] = [];
-  try {
-    const port = await freePort();
-    server = await startOracleWsServer({
-      host: '127.0.0.1',
-      port,
-      handshakeIdentity: IDENTITY,
-      ...(tellsActs ? { tellsActs: true } : {}),
-    });
-    if (tellsActs) teller.setWsServer(server);
-    await scene(async () => {
-      const host = await connectAs(port, rig);
-      hosts.push(host);
-      return host;
-    });
-  } finally {
-    for (const host of hosts) host.close();
-    teller.dispose();
-    await server?.close();
-  }
-}
-
-async function principalIdOf(userId: string): Promise<string> {
-  const record = ((await hostStorage.get(OH.daemonUsers)) ?? []).find((candidate) => candidate.user.id === userId);
-  if (!record) throw new Error('the rig seeded no such person');
-  return record.principal.id;
-}
+import { withRig } from './role-gate-matrix/rig';
+import { until } from './said-acts-end-to-end/host-end';
+import { grantThePersonARole, onATeamsServer } from './said-acts-end-to-end/team-server';
 
 function heldOn(message: SyncActsMessage | KeptActs, workspaceId: string): readonly string[] | undefined {
   return workspaceId in message.workspaces ? message.lists[message.workspaces[workspaceId]] : undefined;
-}
-
-async function until(condition: () => boolean): Promise<void> {
-  for (let i = 0; i < 400; i++) {
-    if (condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error('until: condition never became true');
 }
 
 describe("a read-only member's host on a team's server", () => {
@@ -189,11 +62,7 @@ describe("a read-only member's host on a team's server", () => {
         await host.roundTrip();
         expect(host.acts).toHaveLength(1);
 
-        await grantWorkspaceRole({
-          principalId: await principalIdOf(rig.userId),
-          workspaceId: rig.workspaceId,
-          role: 'editor',
-        });
+        await grantThePersonARole(rig, 'editor');
         await until(() => host.acts.length === 2);
         const [, change] = host.acts;
         const promoted = await resolveDaemonPeerIdentitySnapshot(rig.userId);

@@ -9,6 +9,7 @@
  * A workspace no back end speaks for has no entry: there the host speaks.
  */
 
+import { speakersOfWorkspaces } from '../workspace-speakers';
 import type { KeptActs } from './kept';
 import { workspaceActsOfKeptWord } from './kept-reading';
 import { WORKSPACE_ACTS, type WorkspaceAct } from './names';
@@ -46,9 +47,7 @@ export function workspaceEntriesOf(inputs: WorkspaceEntriesInputs): WorkspaceAct
   };
 
   const entries = new Map<string, ReadonlySet<WorkspaceAct>>();
-  for (const [workspaceId, orgId] of inputs.orgOfWorkspace) {
-    const backendId = inputs.backendOfOrg.get(orgId);
-    if (backendId === undefined) continue;
+  for (const [workspaceId, backendId] of speakersOfWorkspaces(inputs.orgOfWorkspace, inputs.backendOfOrg)) {
     entries.set(workspaceId, saidBy(backendId)?.get(workspaceId) ?? EVERY_WORKSPACE_ACT);
   }
   return entries;

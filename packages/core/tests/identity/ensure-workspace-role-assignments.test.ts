@@ -19,17 +19,25 @@
  *   - Principal-aware (Phase 5 slice 2): another principal's grant on a
  *     workspace never suppresses the synthetic owner mint; foreign rows
  *     survive reconciles for live workspaces and drop with dead ones.
+ *   - One record a workspace: where a back end this host joined speaks
+ *     for a workspace, the synthetic principal holds no row — none
+ *     minted, one already there dropped, another person's kept; a host
+ *     that handed in no list reconciles as before and reads no binding.
  */
 
 import * as v from 'valibot';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearIdentitySnapshot,
   ensureSyntheticIdentity,
   ensureWorkspaceRoleAssignments,
+  getOrgBackendBindings,
+  setWorkspaceOrgsProvider,
 } from '../../src/identity';
 import { WorkspaceRoleAssignmentSchema } from '../../src/schemas';
 import { hostStorage, setHostStorage } from '../../src/storage/host-storage';
 import { OH } from '../../src/storage/keys';
+import type { Org, WorkspaceRoleAssignment } from '../../src/types';
 import { createHostStorageFake, type HostStorageFake } from './_host-storage-fake';
 
 const NOW = '2026-05-19T00:00:00.000Z';
@@ -182,6 +190,147 @@ describe('ensureWorkspaceRoleAssignments', () => {
       const next = await ensureWorkspaceRoleAssignments([W1]);
       expect(next.map((w) => w.workspaceId)).toEqual([W1, W1]);
       expect(next.some((w) => w.principalId === FOREIGN_PRINCIPAL && w.role === 'editor')).toBe(true);
+    });
+  });
+
+  describe('where a back end speaks for a workspace (one record a workspace)', () => {
+    const TEAM_ORG: Org = {
+      id: '01900000-0000-7000-8000-0000000000bb',
+      name: 'openheaders.io',
+      hostKind: 'daemon',
+      isPrivate: false,
+    };
+    const TEAM_SERVER = '01900000-0000-7000-8000-00000000aaaa';
+    const TEAM_WORKSPACE = W1;
+    const OWN_WORKSPACE = W2;
+    const FOREIGN_PRINCIPAL = '01900000-bbbb-7000-8000-000000000009';
+
+    let homeOrgId: string;
+    let ownPrincipalId: string;
+
+    /** The host joined the team's server: its record and the Org's binding, as stored — no refresh ran. */
+    async function joinTheTeamServer(): Promise<void> {
+      await hostStorage.set(OH.backends, [
+        {
+          id: TEAM_SERVER,
+          label: '',
+          url: 'wss://team.openheaders.io',
+          authToken: '',
+          autoConnect: true,
+          enabled: true,
+          addedAt: NOW,
+          lastConnectedAt: null,
+        },
+      ]);
+      await hostStorage.set(OH.joinedOrgs, [{ org: TEAM_ORG, backendId: TEAM_SERVER }]);
+    }
+
+    function handInTheWorkspaces(): void {
+      setWorkspaceOrgsProvider(
+        () =>
+          new Map([
+            [TEAM_WORKSPACE, TEAM_ORG.id],
+            [OWN_WORKSPACE, homeOrgId],
+          ]),
+      );
+    }
+
+    beforeEach(async () => {
+      const record = await hostStorage.get(OH.syntheticIdentity);
+      if (!record) throw new Error('no identity was persisted');
+      homeOrgId = record.org.id;
+      ownPrincipalId = record.principal.id;
+    });
+
+    afterEach(() => {
+      clearIdentitySnapshot();
+    });
+
+    it("mints no owner row there, and one for a workspace of the host's own Org", async () => {
+      await joinTheTeamServer();
+      handInTheWorkspaces();
+
+      const wras = await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE, OWN_WORKSPACE]);
+
+      expect(wras.map((w) => [w.workspaceId, w.principalId, w.role])).toEqual([
+        [OWN_WORKSPACE, ownPrincipalId, 'owner'],
+      ]);
+      expect(await hostStorage.get(OH.workspaceRoleAssignments)).toEqual(wras);
+    });
+
+    it('reads the binding as stored, ahead of the first refresh of the mirror', async () => {
+      await joinTheTeamServer();
+      handInTheWorkspaces();
+      expect(getOrgBackendBindings().size).toBe(0);
+
+      const wras = await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE]);
+
+      expect(wras).toEqual([]);
+    });
+
+    it("drops the host's own row already there, and keeps the row of its own workspace as it was", async () => {
+      const before = await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE, OWN_WORKSPACE]);
+      expect(before).toHaveLength(2);
+      await joinTheTeamServer();
+      handInTheWorkspaces();
+
+      const after = await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE, OWN_WORKSPACE]);
+
+      expect(after).toEqual([before.find((w) => w.workspaceId === OWN_WORKSPACE)]);
+      expect(await hostStorage.get(OH.workspaceRoleAssignments)).toEqual(after);
+    });
+
+    it("keeps another person's grant there", async () => {
+      await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE]);
+      const persisted = (await hostStorage.get(OH.workspaceRoleAssignments)) ?? [];
+      const theirs: WorkspaceRoleAssignment = {
+        id: '01900000-cccc-7000-8000-000000000004',
+        principalId: FOREIGN_PRINCIPAL,
+        workspaceId: TEAM_WORKSPACE,
+        role: 'editor',
+      };
+      await hostStorage.set(OH.workspaceRoleAssignments, [...persisted, theirs]);
+      await joinTheTeamServer();
+      handInTheWorkspaces();
+
+      expect(await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE])).toEqual([theirs]);
+    });
+
+    it('writes nothing where nothing moved', async () => {
+      await joinTheTeamServer();
+      handInTheWorkspaces();
+      await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE, OWN_WORKSPACE]);
+      const writes = vi.spyOn(fake, 'set');
+
+      await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE, OWN_WORKSPACE]);
+
+      expect(writes).not.toHaveBeenCalled();
+    });
+
+    it("mints the owner row again once the back end's record is gone — the host speaks again", async () => {
+      await joinTheTeamServer();
+      handInTheWorkspaces();
+      expect(await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE])).toEqual([]);
+
+      await hostStorage.set(OH.backends, []);
+      const wras = await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE]);
+
+      expect(wras.map((w) => [w.workspaceId, w.principalId, w.role])).toEqual([
+        [TEAM_WORKSPACE, ownPrincipalId, 'owner'],
+      ]);
+    });
+
+    it('mints for every workspace and reads no binding on a host that handed in no list', async () => {
+      await joinTheTeamServer();
+      const reads = vi.spyOn(fake, 'get');
+
+      const wras = await ensureWorkspaceRoleAssignments([TEAM_WORKSPACE, OWN_WORKSPACE]);
+
+      expect(wras.map((w) => w.workspaceId)).toEqual([TEAM_WORKSPACE, OWN_WORKSPACE]);
+      const slotsRead = reads.mock.calls.map(([spec]) => spec.key);
+      expect(slotsRead).toContain(OH.workspaceRoleAssignments.key);
+      expect(slotsRead).not.toContain(OH.joinedOrgs.key);
+      expect(slotsRead).not.toContain(OH.backends.key);
     });
   });
 });

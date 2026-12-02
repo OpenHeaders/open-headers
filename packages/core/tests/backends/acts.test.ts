@@ -1,8 +1,19 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { applyBackendActsMessage, clearBackendActs } from '../../src/backends';
+import {
+  clearIdentitySnapshot,
+  ensureSyntheticIdentity,
+  getIdentitySnapshot,
+  hasAct,
+  recordJoinedOrg,
+  refreshIdentitySnapshotFromHostStorage,
+  setWorkspaceOrgsProvider,
+} from '../../src/identity';
+import { subscribeIdentitySnapshot } from '../../src/identity/registry';
 import { SYNC_ACTS_TYPE, type SyncActsChangeMessage, type SyncActsWholeMessage } from '../../src/protocol/acts';
 import { hostStorage, setHostStorage } from '../../src/storage/host-storage';
 import { OH } from '../../src/storage/keys';
+import type { Org } from '../../src/types';
 import { createHostStorageFake } from '../identity/_host-storage-fake';
 
 const BACKEND_A = '01900000-0000-7000-8000-0000000000aa';
@@ -96,5 +107,90 @@ describe('what each backend told this host the person may do', () => {
     await clearBackendActs(BACKEND_A);
 
     expect(await hostStorage.get(OH.backendActs)).toBe(before);
+  });
+});
+
+describe("the host's own record after a back end's word is written", () => {
+  const NOW = '2026-12-02T00:00:00.000Z';
+  const TEAM_ORG: Org = {
+    id: '01900000-0000-7000-8000-0000000000cc',
+    name: 'openheaders.io',
+    hostKind: 'daemon',
+    isPrivate: false,
+  };
+  const ON_THE_TEAMS = { workspaceId: 'ws-docs' };
+  const NOT_HELD = { allow: false, reason: 'insufficient-workspace-role' };
+
+  let mirrorsInstalled: number;
+  let stopCounting: () => void;
+
+  beforeEach(async () => {
+    clearIdentitySnapshot();
+    setHostStorage(createHostStorageFake());
+    await ensureSyntheticIdentity({ hostKind: 'browser', now: NOW });
+    await hostStorage.set(OH.backends, [
+      {
+        id: BACKEND_A,
+        label: '',
+        url: 'wss://team.openheaders.io',
+        authToken: '',
+        autoConnect: true,
+        enabled: true,
+        addedAt: NOW,
+        lastConnectedAt: null,
+      },
+    ]);
+    await recordJoinedOrg(TEAM_ORG, BACKEND_A);
+    setWorkspaceOrgsProvider(() => new Map([['ws-docs', TEAM_ORG.id]]));
+    await refreshIdentitySnapshotFromHostStorage();
+    mirrorsInstalled = 0;
+    stopCounting = subscribeIdentitySnapshot(() => {
+      mirrorsInstalled++;
+    });
+  });
+
+  afterEach(() => {
+    stopCounting();
+    clearIdentitySnapshot();
+  });
+
+  it('follows a whole message at once, with no refresh asked by the caller', async () => {
+    expect(hasAct(getIdentitySnapshot(), 'rule:update', ON_THE_TEAMS)).toEqual({ allow: true });
+
+    await applyBackendActsMessage(BACKEND_A, WHOLE);
+
+    expect(mirrorsInstalled).toBe(1);
+    expect(hasAct(getIdentitySnapshot(), 'rule:update', ON_THE_TEAMS)).toEqual(NOT_HELD);
+    expect(hasAct(getIdentitySnapshot(), 'workspace:read', ON_THE_TEAMS)).toEqual({ allow: true });
+  });
+
+  it('follows a change', async () => {
+    await applyBackendActsMessage(BACKEND_A, WHOLE);
+
+    await applyBackendActsMessage(BACKEND_A, PROMOTED);
+
+    expect(mirrorsInstalled).toBe(2);
+    expect(hasAct(getIdentitySnapshot(), 'rule:update', ON_THE_TEAMS)).toEqual({ allow: true });
+  });
+
+  it('follows a clear back to every act', async () => {
+    await applyBackendActsMessage(BACKEND_A, WHOLE);
+
+    await clearBackendActs(BACKEND_A);
+
+    expect(mirrorsInstalled).toBe(2);
+    expect(hasAct(getIdentitySnapshot(), 'rule:update', ON_THE_TEAMS)).toEqual({ allow: true });
+  });
+
+  it('is left as it stands by a message that changes nothing', async () => {
+    await applyBackendActsMessage(BACKEND_A, WHOLE);
+    const stood = getIdentitySnapshot();
+
+    await applyBackendActsMessage(BACKEND_A, { ...WHOLE, lists: [[...READS]] });
+    await applyBackendActsMessage(BACKEND_B, PROMOTED);
+    await clearBackendActs(BACKEND_B);
+
+    expect(mirrorsInstalled).toBe(1);
+    expect(getIdentitySnapshot()).toBe(stood);
   });
 });
