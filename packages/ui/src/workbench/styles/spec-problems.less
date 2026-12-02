@@ -1,0 +1,51 @@
+// ── A spec's problems ──────────────────────────────────────────────
+// The strip under a spec's text and the list its counts open: a row a
+// problem, a row with a place moves the caret there.
+
+.oh-spec-problems-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.oh-spec-problems-list {
+  flex: none;
+  max-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  font-size: 12px;
+}
+
+.oh-spec-problem-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 3px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+}
+
+button.oh-spec-problem-row {
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--ant-color-fill-secondary, rgba(128, 128, 128, 0.12));
+    outline: none;
+  }
+}
+
+.oh-spec-problem-line {
+  font-size: 11px;
+  white-space: nowrap;
+}

@@ -7,9 +7,10 @@
  * (`useReprime` — the mirror row is the baseline; a peer edit reprimes
  * a clean buffer). Save writes the whole file row through
  * `applySpecSetFile` verbatim — the buffer persists byte-for-byte,
- * never normalized. Validation is parse-on-idle through
- * `parseOpenApi` in report-only mode (`spec-validation.ts`); the
- * status strip shows error/warning counts, local only.
+ * never normalized. The text's problems are read on idle
+ * (`spec-validation.ts`), local only: the strip under the text counts
+ * them and opens their list, a row there moves the caret to its
+ * problem, and the text underlines them (`problems/`).
  *
  * The header names the spec; the row under it holds the format and
  * syntax marks and, outside the text, the shared Find / Replace /
@@ -31,15 +32,7 @@
  * mirror only ever sees a Save.
  */
 
-import {
-  CheckCircleOutlined,
-  CloseCircleOutlined,
-  FileTextOutlined,
-  FolderOutlined,
-  PlusOutlined,
-  SyncOutlined,
-  WarningOutlined,
-} from '@ant-design/icons';
+import { CheckCircleOutlined, FileTextOutlined, FolderOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Collection, SpecFile } from '@openheaders/core/types';
 import { App, Badge, Button, Empty, Popover, Tooltip, Typography, theme } from 'antd';
@@ -61,6 +54,9 @@ import GenerateCollectionModal from './GenerateCollectionModal';
 import GenerateGraphqlCollectionModal from './GenerateGraphqlCollectionModal';
 import GenerateProtoCollectionModal from './GenerateProtoCollectionModal';
 import GenerateWsCollectionModal from './GenerateWsCollectionModal';
+import SpecProblemsStrip from './problems/SpecProblemsStrip';
+import type { SpecProblemPlace } from './problems/spec-problem';
+import { clearSpecProblemMarkers, showSpecProblemMarkers } from './problems/spec-problem-markers';
 import { subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';
 import { attachSpecEditorServices } from './spec-editor-services';
 import SpecEditorToolbar from './SpecEditorToolbar';
@@ -123,7 +119,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // first real content then parses with no idle delay.
   const analysisContent = rootFile === null || (draft === '' && rootFile.content !== '') ? null : draft;
   const specFormat = spec?.format ?? 'openapi-3.1';
-  const { validation, outline, outlineText, outlineBehind, syntax } = useSpecAnalysis(
+  const { problems, outline, outlineText, outlineBehind, syntax } = useSpecAnalysis(
     analysisContent,
     specFormat,
     specFileNameSyntax(rootFile?.fileName ?? ''),
@@ -245,6 +241,26 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     editor.focus();
   }, []);
 
+  // A problem's row → the caret on its place.
+  const handleRevealProblem = useCallback((place: SpecProblemPlace) => {
+    const editor = editorRef.current;
+    const model = editor?.getModel();
+    if (!editor || !model) return;
+    const position = model.getPositionAt(place.start);
+    editor.setPosition(position);
+    editor.revealPositionInCenterIfOutsideViewport(position);
+    editor.focus();
+  }, []);
+
+  // The text underlines the problems the last read found.
+  useEffect(() => {
+    const monacoApi = monacoRef.current;
+    const model = editorRef.current?.getModel();
+    if (!editorMounted || !monacoApi || !model || problems === null) return;
+    showSpecProblemMarkers(monacoApi, model, problems);
+    return () => clearSpecProblemMarkers(monacoApi, model);
+  }, [editorMounted, problems]);
+
   // Go to symbol: the engine's own list over the text, fed this spec's
   // parts by the tab's language services.
   const handleGoToSymbol = useCallback(() => {
@@ -260,7 +276,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // editable token ends up selected for immediate renaming. Planned
   // off the LIVE model text (not the parse-on-idle draft) so the spot
   // never trails a just-typed edit; a non-parsing buffer plans null —
-  // the validation strip is already explaining why. The snippets are
+  // the strip under the text is already explaining why. The snippets are
   // YAML: a text that has turned JSON since its row offered the `+`
   // takes none.
   const syntaxRef = useRef(syntax);
@@ -347,7 +363,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // against the outline of THIS text, so a tab that has just opened
   // lands on the part once its text is in. A key the text no longer
   // holds reveals nothing; the tab is open, which is what was asked.
-  const analysisRan = validation !== null;
+  const analysisRan = problems !== null;
   const outlineRef = useRef(outline);
   outlineRef.current = outline;
   useEffect(() => {
@@ -442,8 +458,6 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   const language = textSyntax ?? specFileLanguage(rootFile.fileName);
   const syntaxLabel =
     textSyntax !== null ? SPEC_TEXT_SYNTAX_LABELS[textSyntax] : specFileSyntaxLabel(rootFile.fileName);
-  const errorCount = validation?.errors.length ?? 0;
-  const warningCount = validation?.warnings.length ?? 0;
 
   // Vendor parity: the toolbar button reads "Generate Collection"
   // until a link exists, then flips to a "Collections" popover listing
@@ -621,52 +635,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
             onCancel={() => setUpdateTarget(null)}
           />
         )}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            padding: '3px 12px',
-            borderTop: `1px solid ${token.colorBorderSecondary}`,
-            fontSize: 11,
-            color: token.colorTextTertiary,
-            flexShrink: 0,
-          }}
-        >
-          {validation !== null &&
-            (errorCount === 0 && warningCount === 0 ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <CheckCircleOutlined style={{ color: token.colorSuccess }} />
-                {t('workbench.editors.spec.validation.clean')}
-              </span>
-            ) : (
-              <>
-                {errorCount > 0 && (
-                  <Tooltip title={validation.errors.join('\n')}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: token.colorError }}>
-                      <CloseCircleOutlined />
-                      {t('workbench.editors.spec.validation.errors', { count: errorCount })}
-                    </span>
-                  </Tooltip>
-                )}
-                {warningCount > 0 && (
-                  <Tooltip
-                    title={
-                      <div style={{ whiteSpace: 'pre-wrap' }}>
-                        {validation.warnings.slice(0, 8).join('\n')}
-                        {warningCount > 8 ? '\n…' : ''}
-                      </div>
-                    }
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: token.colorWarning }}>
-                      <WarningOutlined />
-                      {t('workbench.editors.spec.validation.warnings', { count: warningCount })}
-                    </span>
-                  </Tooltip>
-                )}
-              </>
-            ))}
-        </div>
+        <SpecProblemsStrip problems={problems} onReveal={handleRevealProblem} />
       </div>
     </EntityScopeProvider>
   );

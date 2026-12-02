@@ -1670,3 +1670,58 @@ test('E27 — Generate Collection draws the collection it will make, redraws it 
     .allTextContents();
   expect(labels.filter((label) => made.includes(label))).toEqual(made);
 });
+
+// ── E28: a spec's problems ──────────────────────────────────────────
+
+test('E28 — a text that does not read is underlined and counted on the strip; the count opens the list, a row puts the caret on its problem, and the list closes with the last one', async () => {
+  // Leg E27 ended on the collection's rows: the spec's own row brings its tab back.
+  await page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page.getByTestId('spec-toolbar').filter({ visible: true }).first()).toBeVisible();
+  const errors = page.getByTestId('spec-problems-errors').filter({ visible: true });
+  const list = page.getByTestId('spec-problems-list').filter({ visible: true });
+  const underline = page.locator('.monaco-editor .squiggly-error').filter({ visible: true });
+  await expect(errors).toHaveCount(0);
+  await expect(underline).toHaveCount(0);
+
+  // The strip and the underline follow the text after the typing pause.
+  await workbench.fillMonaco(0, 'paths: one: two');
+  await expect(errors).toHaveText('1 error');
+  await expect(underline).toHaveCount(1);
+  await expect(list).toHaveCount(0);
+
+  // The count opens the list: the reader's sentence, and the line it stopped on.
+  await errors.click();
+  const row = list.getByTestId('spec-problem-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Nested mappings are not allowed in compact mappings');
+  await expect(row.getByTestId('spec-problem-line')).toHaveText('Line 1');
+
+  // The row puts the caret where the reader stopped: a letter typed lands there.
+  await row.click();
+  await page.keyboard.type('Z');
+  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toBe('paths: Zone: two');
+
+  // A text that reads and declares no paths: the error and its underline
+  // leave, and a warning of the whole document holds the list — a plain
+  // row with no line.
+  await workbench.fillMonaco(0, '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{}}');
+  await expect(errors).toHaveCount(0);
+  await expect(underline).toHaveCount(0);
+  await expect(page.getByTestId('spec-problems-warnings').filter({ visible: true })).toHaveText('1 warning');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('The document declares no paths');
+  await expect(row.getByTestId('spec-problem-line')).toHaveCount(0);
+
+  // A text with no problem: the list closes with the last one.
+  await workbench.fillMonaco(
+    0,
+    '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"summary":"List memos","responses":{"200":{"description":"The memos"}}}}}}',
+  );
+  await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
+  await expect(list).toHaveCount(0);
+});

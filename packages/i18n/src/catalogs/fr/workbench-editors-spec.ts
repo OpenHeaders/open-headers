@@ -42,6 +42,7 @@ export const workbenchEditorsSpec = {
       many: '{count} avertissements',
       other: '{count} avertissements',
     }),
+  'workbench.editors.spec.problems.line': 'Ligne {line}',
   'workbench.editors.spec.outline.rootBadge': 'RACINE',
   'workbench.editors.spec.outline.makeRoot': 'Marquer comme fichier racine',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

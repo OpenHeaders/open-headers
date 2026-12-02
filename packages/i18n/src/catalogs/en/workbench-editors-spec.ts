@@ -32,6 +32,7 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { one: '{count} error', other: '{count} errors' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} warning', other: '{count} warnings' }),
+  'workbench.editors.spec.problems.line': 'Line {line}',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Mark as Root file',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

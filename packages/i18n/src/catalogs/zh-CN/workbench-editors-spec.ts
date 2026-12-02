@@ -41,6 +41,7 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '{count} 个错误' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个警告' }),
+  'workbench.editors.spec.problems.line': '第 {line} 行',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': '标记为 Root 文件',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

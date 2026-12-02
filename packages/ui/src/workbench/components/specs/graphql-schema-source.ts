@@ -37,19 +37,29 @@ export function isGraphqlSdlFileName(fileName: string): boolean {
 
 export interface GraphqlSchemaSource {
   readonly kind: GraphqlSchemaSourceKind;
+  /** The text read as SDL or as JSON; false when its reader stopped. */
+  readonly readable: boolean;
   readonly result: SchemaResult;
 }
 
 /** Read the root text into the model; problems are reported, never thrown. */
 export function readGraphqlSchemaSource(content: string): GraphqlSchemaSource {
   const kind = graphqlSchemaSourceKind(content);
-  if (kind === 'sdl') return { kind, result: schemaFromSdl(content) };
+  if (kind === 'sdl') {
+    // A syntax error yields no schema; a build problem yields one.
+    const result = schemaFromSdl(content);
+    return { kind, readable: result.schema !== null, result };
+  }
   let json: unknown;
   try {
     json = JSON.parse(content);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { kind, result: { schema: null, errors: [{ message: `Not valid JSON: ${message}`, start: 0, end: 0 }] } };
+    return {
+      kind,
+      readable: false,
+      result: { schema: null, errors: [{ message: `Not valid JSON: ${message}`, start: 0, end: 0 }] },
+    };
   }
-  return { kind, result: schemaFromIntrospection(json) };
+  return { kind, readable: true, result: schemaFromIntrospection(json) };
 }

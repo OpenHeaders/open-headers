@@ -57,6 +57,7 @@ export const workbenchEditorsSpec = {
       many: '{count} предупреждений',
       other: '{count} предупреждений',
     }),
+  'workbench.editors.spec.problems.line': 'Строка {line}',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Пометить как файл Root',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

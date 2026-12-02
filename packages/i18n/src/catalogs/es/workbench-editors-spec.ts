@@ -46,6 +46,7 @@ export const workbenchEditorsSpec = {
       many: '{count} advertencias',
       other: '{count} advertencias',
     }),
+  'workbench.editors.spec.problems.line': 'Línea {line}',
   'workbench.editors.spec.outline.rootBadge': 'RAÍZ',
   'workbench.editors.spec.outline.makeRoot': 'Marcar como archivo raíz',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

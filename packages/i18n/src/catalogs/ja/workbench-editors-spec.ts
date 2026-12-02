@@ -44,6 +44,7 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '{count} 件のエラー' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 件の警告' }),
+  'workbench.editors.spec.problems.line': '{line} 行',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Root ファイルに指定',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

@@ -1,0 +1,154 @@
+/**
+ * A spec text's problems — parse-on-idle's pure core.
+ *
+ * Pins the contract: a text that does not read, or reads as something
+ * else, is an error; the spots a generated collection would not keep
+ * and an AsyncAPI census's issues are warnings; the blank scaffolds
+ * read with no problem (0 errors / 0 warnings on creation). A problem
+ * carries its place wherever its parser knows one, and says what found
+ * it: the text's own reader, the format's, or the conversion.
+ */
+
+import { readSpecProblems } from '@openheaders/ui/workbench/components/specs/problems/read-spec-problems';
+import { countSpecProblems } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
+import {
+  ASYNCAPI_30_MQTT_SCAFFOLD,
+  ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
+  GRAPHQL_SDL_SCAFFOLD,
+  OPENAPI_31_SCAFFOLD,
+  PROTO3_SCAFFOLD,
+} from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import { describe, expect, it } from 'vitest';
+
+describe('readSpecProblems — OpenAPI', () => {
+  it('reads the blank scaffold and a JSON document with no problem', () => {
+    expect(readSpecProblems(OPENAPI_31_SCAFFOLD, 'openapi-3.1')).toEqual([]);
+    const doc = JSON.stringify({
+      openapi: '3.1.0',
+      info: { title: 'Test API', version: '1.0.0' },
+      servers: [{ url: 'https://api.openheaders.io' }],
+      paths: { '/status': { get: { responses: { '200': { description: 'OK' } } } } },
+    });
+    expect(readSpecProblems(doc, 'openapi-3.1')).toEqual([]);
+  });
+
+  it('places a text that is neither JSON nor YAML where its reader stopped', () => {
+    const text = "openapi: '3.1.0'\ninfo: one: two\npaths: {}\n";
+    const problems = readSpecProblems(text, 'openapi-3.1');
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ severity: 'error', source: 'text' });
+    expect(problems[0].message).toContain('not valid JSON or YAML');
+    expect(problems[0].place?.line).toBe(2);
+    expect(text.slice(0, problems[0].place?.start).split('\n')).toHaveLength(2);
+  });
+
+  it('gives no place to a text that reads and is not an OpenAPI 3.x document', () => {
+    const swagger = readSpecProblems('swagger: "2.0"\ninfo:\n  title: Old\n  version: "1.0"\n', 'openapi-3.1');
+    expect(swagger).toHaveLength(1);
+    expect(swagger[0]).toMatchObject({ severity: 'error', source: 'document', place: null });
+    expect(swagger[0].message).toContain('Swagger 2.0');
+    const list = readSpecProblems('- just\n- a\n- list\n', 'openapi-3.1');
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ severity: 'error', source: 'document', place: null });
+  });
+
+  it('lists what a generated collection would not keep as warnings with no place', () => {
+    const problems = readSpecProblems(
+      'openapi: "3.1.0"\ninfo:\n  title: Empty API\n  version: "1.0.0"\n',
+      'openapi-3.1',
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ severity: 'warning', source: 'conversion', place: null });
+    expect(problems[0].message).toContain('paths');
+    expect(countSpecProblems(problems, 'error')).toBe(0);
+    expect(countSpecProblems(problems, 'warning')).toBe(1);
+  });
+});
+
+describe('readSpecProblems — GraphQL', () => {
+  it('reads the scaffold with no problem', () => {
+    expect(readSpecProblems(GRAPHQL_SDL_SCAFFOLD, 'graphql')).toEqual([]);
+  });
+
+  it('places a syntax error as the text reader’s and a build problem as the document’s', () => {
+    const syntax = readSpecProblems('type Query {', 'graphql');
+    expect(syntax).toHaveLength(1);
+    expect(syntax[0]).toMatchObject({ severity: 'error', source: 'text' });
+    expect(syntax[0].place?.line).toBe(1);
+    const duplicate = readSpecProblems('type A { id: ID }\ntype A { id: ID }', 'graphql');
+    expect(duplicate).toEqual([
+      {
+        severity: 'error',
+        source: 'document',
+        message: 'Type `A` is defined more than once.',
+        place: { start: 23, end: 24, line: 2 },
+      },
+    ]);
+  });
+
+  it('gives no place to an introspection root’s problems', () => {
+    const good = readSpecProblems(
+      JSON.stringify({ data: { __schema: { queryType: { name: 'Query' }, types: [], directives: [] } } }),
+      'graphql',
+    );
+    expect(good).toEqual([]);
+    const bad = readSpecProblems('{ "data": ', 'graphql');
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toMatchObject({ severity: 'error', source: 'text', place: null });
+    expect(bad[0].message).toContain('Not valid JSON');
+    expect(readSpecProblems('{ "data": {} }', 'graphql')).toEqual([
+      {
+        severity: 'error',
+        source: 'document',
+        message: 'Introspection: no `__schema` object in the response.',
+        place: null,
+      },
+    ]);
+  });
+});
+
+describe('readSpecProblems — Protobuf', () => {
+  it('reads the scaffold with no problem', () => {
+    expect(readSpecProblems(PROTO3_SCAFFOLD, 'protobuf')).toEqual([]);
+  });
+
+  it('places a structural failure on its line', () => {
+    const problems = readSpecProblems('message Broken {\n  string name = ;\n}\n', 'protobuf');
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ severity: 'error', source: 'text' });
+    expect(problems[0].place?.line).toBe(2);
+  });
+});
+
+describe('readSpecProblems — AsyncAPI', () => {
+  it.each([
+    ['websocket', ASYNCAPI_30_WEBSOCKET_SCAFFOLD],
+    ['mqtt', ASYNCAPI_30_MQTT_SCAFFOLD],
+  ])('reads the %s scaffold with no problem', (_kind, scaffold) => {
+    expect(readSpecProblems(scaffold, 'asyncapi')).toEqual([]);
+  });
+
+  it('places invalid YAML where its reader stopped', () => {
+    const problems = readSpecProblems('asyncapi: 3.0.0\ninfo: one: two\nchannels: {}\n', 'asyncapi');
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ severity: 'error', source: 'text' });
+    expect(problems[0].place?.line).toBe(2);
+  });
+
+  it('gives no place to a text that reads and is not an AsyncAPI document', () => {
+    const problems = readSpecProblems('openapi: 3.1.0\ninfo:\n  title: Not AsyncAPI\n', 'asyncapi');
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ severity: 'error', source: 'document', place: null });
+    expect(problems[0].message).toContain('asyncapi');
+  });
+
+  it('lists the census issues as warnings with no place', () => {
+    const problems = readSpecProblems(
+      'asyncapi: 3.0.0\nchannels:\n  events:\n    messages:\n      lost:\n        $ref: "#/components/messages/Nope"\n',
+      'asyncapi',
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ severity: 'warning', source: 'document', place: null });
+    expect(problems[0].message).toContain('channels.events.messages.lost');
+  });
+});

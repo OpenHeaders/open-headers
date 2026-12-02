@@ -77,6 +77,14 @@ describe('graphql schema source', () => {
     expect(bad.result.schema).toBeNull();
     expect(bad.result.errors[0].message).toContain('Not valid JSON');
   });
+
+  it('says whether the text read: not on a syntax error or malformed JSON, yes on a build problem', () => {
+    expect(readGraphqlSchemaSource(SDL).readable).toBe(true);
+    expect(readGraphqlSchemaSource('type Query {').readable).toBe(false);
+    expect(readGraphqlSchemaSource('type A { id: ID }\ntype A { id: ID }').readable).toBe(true);
+    expect(readGraphqlSchemaSource('{ nope').readable).toBe(false);
+    expect(readGraphqlSchemaSource('{ "data": {} }').readable).toBe(true);
+  });
 });
 
 describe('readIntrospectionSnapshot', () => {

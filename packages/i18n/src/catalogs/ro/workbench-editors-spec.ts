@@ -52,6 +52,7 @@ export const workbenchEditorsSpec = {
       few: '{count} avertismente',
       other: '{count} de avertismente',
     }),
+  'workbench.editors.spec.problems.line': 'Linia {line}',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Marcare ca fișier Root',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

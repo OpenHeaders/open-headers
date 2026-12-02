@@ -43,6 +43,7 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '오류 {count}건' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { other: '경고 {count}건' }),
+  'workbench.editors.spec.problems.line': '{line}행',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Root 파일로 지정',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

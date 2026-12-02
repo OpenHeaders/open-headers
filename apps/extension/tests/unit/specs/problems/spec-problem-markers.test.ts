@@ -1,0 +1,103 @@
+/**
+ * The underlines under a spec's problems — one marker a problem that
+ * has a place, in the model's own lines and columns; one fault, one
+ * underline: a JSON text that does not read is the JSON checker's.
+ */
+
+import type { SpecProblem } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
+import { specProblemPlace } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
+import {
+  clearSpecProblemMarkers,
+  SPEC_PROBLEM_MARKER_OWNER,
+  type SpecProblemMarkerHost,
+  type SpecProblemMarkerModel,
+  showSpecProblemMarkers,
+} from '@openheaders/ui/workbench/components/specs/problems/spec-problem-markers';
+import type * as monaco from 'monaco-editor';
+import { describe, expect, it } from 'vitest';
+
+const ERROR = 8;
+const WARNING = 4;
+
+function makeHost() {
+  const calls: Array<{ owner: string; markers: monaco.editor.IMarkerData[] }> = [];
+  const host: SpecProblemMarkerHost = {
+    editor: { setModelMarkers: (_model, owner, markers) => calls.push({ owner, markers }) },
+    MarkerSeverity: { Error: ERROR, Warning: WARNING },
+  };
+  return { host, calls };
+}
+
+function makeModel(text: string, language: string, disposed = false): SpecProblemMarkerModel {
+  return {
+    getPositionAt: (offset) => {
+      const before = text.slice(0, Math.min(offset, text.length)).split('\n');
+      return { lineNumber: before.length, column: before[before.length - 1].length + 1 };
+    },
+    getLanguageId: () => language,
+    isDisposed: () => disposed,
+  };
+}
+
+const TEXT = 'openapi: 3.1.0\ninfo: one: two\npaths: {}\n';
+
+function problem(overrides: Partial<SpecProblem> = {}): SpecProblem {
+  return {
+    severity: 'error',
+    source: 'text',
+    message: 'Does not read',
+    place: specProblemPlace(TEXT, 24),
+    ...overrides,
+  };
+}
+
+describe('showSpecProblemMarkers', () => {
+  it('draws a problem at its place and leaves one of the whole document out', () => {
+    const { host, calls } = makeHost();
+    showSpecProblemMarkers(host, makeModel(TEXT, 'yaml'), [
+      problem(),
+      problem({ severity: 'warning', source: 'document', message: 'A span', place: specProblemPlace(TEXT, 15, 19) }),
+      problem({ source: 'document', message: 'No place', place: null }),
+    ]);
+    expect(calls).toEqual([
+      {
+        owner: SPEC_PROBLEM_MARKER_OWNER,
+        markers: [
+          {
+            startLineNumber: 2,
+            startColumn: 10,
+            endLineNumber: 2,
+            endColumn: 10,
+            message: 'Does not read',
+            severity: ERROR,
+          },
+          { startLineNumber: 2, startColumn: 1, endLineNumber: 2, endColumn: 5, message: 'A span', severity: WARNING },
+        ],
+      },
+    ]);
+  });
+
+  it('leaves a JSON text that does not read to the JSON checker, and draws its other problems', () => {
+    const { host, calls } = makeHost();
+    showSpecProblemMarkers(host, makeModel(TEXT, 'json'), [
+      problem(),
+      problem({ source: 'document', message: 'Of the document' }),
+    ]);
+    expect(calls[0].markers.map((marker) => marker.message)).toEqual(['Of the document']);
+  });
+
+  it('clamps a place past the end of a later, shorter text', () => {
+    const { host, calls } = makeHost();
+    showSpecProblemMarkers(host, makeModel('short', 'yaml'), [problem()]);
+    expect(calls[0].markers[0]).toMatchObject({ startLineNumber: 1, startColumn: 6, endLineNumber: 1, endColumn: 6 });
+  });
+});
+
+describe('clearSpecProblemMarkers', () => {
+  it('clears a live model and leaves a disposed one alone', () => {
+    const { host, calls } = makeHost();
+    clearSpecProblemMarkers(host, makeModel(TEXT, 'yaml'));
+    clearSpecProblemMarkers(host, makeModel(TEXT, 'yaml', true));
+    expect(calls).toEqual([{ owner: SPEC_PROBLEM_MARKER_OWNER, markers: [] }]);
+  });
+});
