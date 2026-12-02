@@ -206,21 +206,19 @@ describe('what the model refuses, the save tool refuses by the same sentence', (
     );
   });
 
-  it('refuses a refresh policy other than manual, at the create and on a patch', async () => {
+  it('takes a refresh policy like any other workflow, at the create and on a patch', async () => {
     const steps = await rebootSteps();
-    const sentence =
-      'invalid workflow: A workflow with a session step is refreshed by hand; this one\'s refresh policy is "interval".';
 
-    await expect(
-      call('workflows_save', { workflow: { name: 'Reboot', steps, refresh: { kind: 'interval', seconds: 60 } } }),
-    ).rejects.toThrow(sentence);
-    const created = (await call('workflows_save', { workflow: { name: 'Reboot', steps } })) as {
-      workflow: { uid: string };
-    };
-    await expect(
-      call('workflows_save', { uid: created.workflow.uid, workflow: { refresh: { kind: 'interval', seconds: 60 } } }),
-    ).rejects.toThrow(sentence);
-    expect(stored()[0].refresh).toEqual({ kind: 'manual' });
+    const created = (await call('workflows_save', {
+      workflow: { name: 'Reboot', steps, refresh: { kind: 'interval', seconds: 60 } },
+    })) as { workflow: { uid: string } };
+    expect(stored()[0].refresh).toEqual({ kind: 'interval', seconds: 60 });
+
+    await call('workflows_save', {
+      uid: created.workflow.uid,
+      workflow: { refresh: { kind: 'interval', seconds: 300 } },
+    });
+    expect(stored()[0].refresh).toEqual({ kind: 'interval', seconds: 300 });
   });
 });
 

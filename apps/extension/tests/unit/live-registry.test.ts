@@ -193,6 +193,22 @@ describe('buildLiveRegistry semantics', () => {
     expect(mod.getLiveRegistrySnapshot().size).toBe(0);
   });
 
+  it('a workflow that gained a session step feeds no rule: a binding it kept reads nothing', async () => {
+    listWorkflowRunCachesMock.mockResolvedValue([makeRun()]);
+    await mod.hydrateLiveCacheMirror();
+    getLiveVariablesMock.mockReturnValue([makeLV()]);
+    const listen: LiveWorkflow['steps'][number] = {
+      uid: 'stplistn',
+      id: 'probe',
+      action: 'listen',
+      sessionRequestUid: 'mqttprob',
+      timeoutMs: 5_000,
+      captures: [],
+    };
+    getLiveWorkflowsMock.mockReturnValue([makeWorkflow({ steps: [listen, ...makeWorkflow().steps] })]);
+    expect(mod.getLiveRegistrySnapshot().size).toBe(0);
+  });
+
   it('env-switch isolation: cache keyed to a different env does NOT resolve', async () => {
     // Cache has rows for env-staging AND null. Active is env-prod →
     // neither row matches → registry empty.

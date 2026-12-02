@@ -70,7 +70,6 @@ export type StructuralIssue =
   | 'poll-without-criteria'
   | 'poll-exceeds-limit'
   // ── Session steps (`validateSessionSteps`) ───────────────────
-  | 'session-refresh-not-manual'
   | 'session-step-status-read'
   | 'session-step-unknown-listen'
   | 'session-step-unreachable-listen'

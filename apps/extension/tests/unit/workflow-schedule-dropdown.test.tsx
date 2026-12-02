@@ -7,6 +7,7 @@
  * example (S43).
  */
 
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { DraftWorkflow } from '@openheaders/core/live';
 import type { RefreshPolicy } from '@openheaders/core/types';
 import ScheduleDropdown, { type SchedulePauseRow } from '@openheaders/ui/workbench/components/live/ScheduleDropdown';
@@ -205,20 +206,68 @@ describe('the header’s schedule', () => {
     expect(word().textContent).toBe('Manual');
   });
 
-  it('a workflow that holds a session step runs by hand: the word stays, the list is off, an (i) says why', async () => {
-    render(<Harness initial={MANUAL} steps={WITH_SESSION} />);
+  it('a workflow that holds a session step sets its schedule like any other: the list opens, and a kind is picked', () => {
+    const onRefresh = vi.fn();
+    render(<Harness initial={MANUAL} steps={WITH_SESSION} onRefresh={onRefresh} />);
 
     expect(word().textContent).toBe('Manual');
-    expect(word()).toHaveProperty('disabled', true);
-    fireEvent.click(screen.getByRole('button', { name: 'About Runs' }));
-    expect(await screen.findByText('A workflow with session steps runs when you press Run.')).toBeTruthy();
+    expect(word()).toHaveProperty('disabled', false);
+    expect(screen.queryByRole('button', { name: 'About Runs' })).toBeNull();
+    fireEvent.click(word());
+    fireEvent.click(kind('interval'));
+    expect(onRefresh).toHaveBeenLastCalledWith({ kind: 'interval', seconds: 300 });
+    expect(word().textContent).toBe('Every 5 min');
   });
 
-  it('a session workflow still on a schedule keeps the list open, so it can be set to a run by hand', () => {
+  it('where the host fires no schedule of a session workflow, an (i) beside a schedule that is set names who does', async () => {
     render(<Harness initial={{ kind: 'interval', seconds: 300 }} steps={WITH_SESSION} />);
 
     expect(word()).toHaveProperty('disabled', false);
+    fireEvent.click(screen.getByRole('button', { name: 'About Runs' }));
+    expect(
+      await screen.findByText('A workflow with session steps runs on its schedule in the desktop app or on a server.'),
+    ).toBeTruthy();
+  });
+
+  it('says nothing of another host for a workflow of calls, or where this host fires the schedule itself', () => {
+    const calls = render(<Harness initial={{ kind: 'interval', seconds: 300 }} />);
     expect(screen.queryByRole('button', { name: 'About Runs' })).toBeNull();
+    calls.unmount();
+
+    registerCapability('workflowSessionSchedule', () => true);
+    try {
+      render(<Harness initial={{ kind: 'interval', seconds: 300 }} steps={WITH_SESSION} />);
+      expect(screen.queryByRole('button', { name: 'About Runs' })).toBeNull();
+    } finally {
+      unregisterCapability('workflowSessionSchedule');
+    }
+  });
+
+  it('offers a session step’s capture as the source of an expiry', () => {
+    const steps: DraftWorkflow['steps'] = [
+      WITH_SESSION[0],
+      {
+        uid: 'stpexpct',
+        id: 'status',
+        action: 'expect',
+        on: 'probe',
+        after: 'probe',
+        match: [],
+        timeoutMs: 10_000,
+        captures: [{ uid: 'capttl00', name: 'ttl', extractor: { kind: 'json-path', path: '$.ttl' } }],
+      },
+    ];
+    const onRefresh = vi.fn();
+    render(<Harness initial={MANUAL} steps={steps} onRefresh={onRefresh} />);
+
+    fireEvent.click(word());
+    fireEvent.click(kind('expires-in'));
+    expect(onRefresh).toHaveBeenLastCalledWith({
+      kind: 'expires-in',
+      stepId: 'status',
+      captureName: 'ttl',
+      leadSeconds: 30,
+    });
   });
 
   it('a read-only workflow says its schedule and lists nothing', () => {

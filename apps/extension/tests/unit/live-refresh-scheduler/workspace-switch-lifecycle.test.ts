@@ -67,7 +67,7 @@ describe('cross-workspace switch recovery (LF1/LF2/LF4)', () => {
 
   it('recovers a request edit made while another workspace was active (LF1)', async () => {
     H.scheduler.__setRequestEditRefreshDebounceMs(0);
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: vi.fn(async () => {}) });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner());
 
     // Workspace A — workflow WA embeds request RA.
     storeState.requests = new Map([['reqAAAA1', makeRequest({ uid: 'reqAAAA1' })]]);
@@ -101,7 +101,7 @@ describe('cross-workspace switch recovery (LF1/LF2/LF4)', () => {
 
   it('recovers a variable edit made while another workspace was active (LF2)', async () => {
     H.scheduler.__setVariableEditRefreshDebounceMs(0);
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: vi.fn(async () => {}) });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner());
     activeSwitchState.activeEnvId = 'env-a';
 
     // Workspace A — WA's request resolves `{{env.token}}` in env-a.
@@ -135,7 +135,7 @@ describe('cross-workspace switch recovery (LF1/LF2/LF4)', () => {
 
   it('recovers a cascade detected just before a switch away (LF4)', async () => {
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: vi.fn(async () => {}) });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner());
     activeSwitchState.activeEnvId = 'env-dev';
     storeState.requests.set('reqA00001', makeRequest({ uid: 'reqA00001' }));
     storeState.requests.set('reqB00001', requestRef('reqB00001', '{{live.authToken}}'));
@@ -279,7 +279,7 @@ describe('laptop sleep / wake — stale-cache recovery', () => {
     // scheduler only sees a populated store — simulated here by having
     // `storeState.workflows` pre-seeded before dispatch.
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     storeState.workflows = [makeWorkflow({ refresh: { kind: 'interval', seconds: 4 * 3600 } })];
     storeState.variables = [makeVariable()];
     storeState.caches = [
@@ -335,7 +335,7 @@ describe('laptop sleep / wake — stale-cache recovery', () => {
 describe('kickActiveContextRefresh', () => {
   it('fires immediate sync refresh for an overdue workflow', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     storeState.workflows = [makeWorkflow({ refresh: { kind: 'interval', seconds: 4 * 3600 } })];
     storeState.variables = [makeVariable()];
     storeState.caches = [
@@ -359,7 +359,7 @@ describe('kickActiveContextRefresh', () => {
 
   it('skips workflows that are still fresh within the cadence window', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     storeState.workflows = [makeWorkflow({ refresh: { kind: 'interval', seconds: 4 * 3600 } })];
     storeState.variables = [makeVariable()];
     storeState.caches = [
@@ -381,7 +381,7 @@ describe('kickActiveContextRefresh', () => {
 
   it('fires for a never-refreshed workflow (no cache row)', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     storeState.workflows = [makeWorkflow({ refresh: { kind: 'interval', seconds: 4 * 3600 } })];
     storeState.variables = [makeVariable()];
     // No caches entry — workflow has never refreshed.
@@ -392,7 +392,7 @@ describe('kickActiveContextRefresh', () => {
 
   it('warms nothing for a schedule a person paused, overdue or never run', async () => {
     const refreshSpy = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     storeState.workflows = [makeWorkflow({ refresh: { kind: 'interval', seconds: 4 * 3600 }, schedulePausedAt: NOW })];
     storeState.variables = [makeVariable()];
     await H.scheduler.kickActiveContextRefresh('ws-live', null, NOW);
@@ -400,11 +400,31 @@ describe('kickActiveContextRefresh', () => {
     expect(refreshSpy).not.toHaveBeenCalled();
   });
 
-  it('skips workflows with no enabled bindings', async () => {
+  it('skips a workflow run by hand that no enabled binding reads', async () => {
     const refreshSpy = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
-    storeState.workflows = [makeWorkflow()];
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
+    storeState.workflows = [makeWorkflow({ refresh: { kind: 'manual' } })];
     storeState.variables = [makeVariable({ enabled: false })];
+    await H.scheduler.kickActiveContextRefresh('ws-live', null, NOW);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(refreshSpy).not.toHaveBeenCalled();
+  });
+
+  it('warms a workflow with a schedule of its own, whatever reads it', async () => {
+    const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
+    storeState.workflows = [makeWorkflow()];
+    storeState.variables = [];
+    await H.scheduler.kickActiveContextRefresh('ws-live', null, NOW);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(refreshSpy).toHaveBeenCalledOnce();
+  });
+
+  it('warms none its runner does not run whole', async () => {
+    const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runsWhole: () => false, refreshWorkflow: refreshSpy }));
+    storeState.workflows = [makeWorkflow()];
+    storeState.variables = [makeVariable()];
     await H.scheduler.kickActiveContextRefresh('ws-live', null, NOW);
     await new Promise((r) => setTimeout(r, 0));
     expect(refreshSpy).not.toHaveBeenCalled();
@@ -415,7 +435,7 @@ describe('kickActiveContextRefresh', () => {
     // workflow. Only one refresh should run — both LVs get their
     // value from the same chain execution.
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     storeState.workflows = [makeWorkflow()];
     storeState.variables = [
       makeVariable({ uid: 'lv0001a', name: 'token', captureName: 'v' }),
@@ -429,7 +449,7 @@ describe('kickActiveContextRefresh', () => {
   it('is env-scoped — fires for the active env even when another env is warm', async () => {
     type RefreshArgs = { workspaceId: string; workflow: LiveWorkflow; environmentId: string | null };
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     storeState.workflows = [makeWorkflow({ refresh: { kind: 'interval', seconds: 4 * 3600 } })];
     storeState.variables = [makeVariable()];
     storeState.caches = [

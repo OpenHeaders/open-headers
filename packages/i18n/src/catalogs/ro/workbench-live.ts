@@ -409,7 +409,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     'Doar secvențial în v1. Execuția paralelă va veni într-o versiune viitoare.',
   'workbench.editors.live.form.runsSection': 'Rulare',
-  'workbench.editors.live.form.sessionPolicyInfo': 'Un flux de lucru cu pași de sesiune rulează când apăsați Rulare.',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    'Un flux de lucru cu pași de sesiune rulează după programarea sa în aplicația desktop sau pe un server.',
   'workbench.editors.live.form.sessionNoLiveVariables':
     'Un flux de lucru cu pași de sesiune dă un verdict; capturile sale nu sunt expuse ca variabile Live.',
 

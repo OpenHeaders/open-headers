@@ -5,9 +5,8 @@
  */
 
 import { type CacheSummary, initialCircuitSnapshot } from '@openheaders/core/live';
-import type { LiveVariable, LiveWorkflow } from '@openheaders/core/types';
+import type { LiveWorkflow } from '@openheaders/core/types';
 import { listCachesForWorkflow, type WorkflowRunCache } from '@openheaders/oracle/live/live-cache-store';
-import { getLiveVariablesForWorkflow } from '@openheaders/oracle/live/live-variable-store';
 import { getLiveWorkflows } from '@openheaders/oracle/live/live-workflow-store';
 import { hostStorage, OH } from '@openheaders/oracle/storage';
 
@@ -34,10 +33,6 @@ export function toCacheSummary(run: WorkflowRunCache | null | undefined): CacheS
     // get the 5s±5s tier. The fallback to `initialCircuitSnapshot`
     // mirrors `normalizeBlob`'s per-row tolerant read.
     circuit: run.circuit ?? initialCircuitSnapshot(),
-    // A definitionally-stale row's recipe changed — the cadence math
-    // overrides the healthy tick to "fire ASAP" so the wrong-recipe
-    // value is not served until natural expiry.
-    definitionallyStale: run.definitionallyStale,
     // A server's wait moves the next fire later, never sooner.
     serverWaitUntil: run.serverWaitUntil,
   };
@@ -55,7 +50,6 @@ export function toCacheSummary(run: WorkflowRunCache | null | undefined): CacheS
 export interface LiveEntry {
   workspaceId: string;
   workflow: LiveWorkflow;
-  boundVariables: LiveVariable[];
   cache: WorkflowRunCache | null;
   environmentId: string | null;
 }
@@ -89,12 +83,10 @@ export async function collectEntries(): Promise<LiveEntry[]> {
   for (const workflow of activeWorkflows) {
     const runs = await listCachesForWorkflow(workflow.uid, activeId);
     const envs: Array<string | null> = runs.length > 0 ? runs.map((r) => r.environmentId) : [null];
-    const boundVariables = getLiveVariablesForWorkflow(workflow.uid);
     for (const envId of envs) {
       out.push({
         workspaceId: activeId,
         workflow,
-        boundVariables,
         cache: runs.find((r) => r.environmentId === envId) ?? null,
         environmentId: envId,
       });

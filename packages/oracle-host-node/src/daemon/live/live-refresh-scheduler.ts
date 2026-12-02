@@ -26,14 +26,12 @@
  *   - the cross-workflow dependency graph depth-orders same-wave fires
  *     (downstream after upstream), exactly like the extension.
  *
- * The definitional-freshness suite (LF1–LF4 immediate refresh-on-edit +
- * the chained-workflow cascade) is host-neutral in
- * `@openheaders/oracle/live/definitional-freshness` and wired here via
- * the `refreshNow` seam — the core's gated `handleFire`: now that the
- * host is a value PRODUCER for deferring peers (C6+), a request /
- * variable / definition / upstream edit must re-mint this host's value
- * immediately rather than propagating a wrong-recipe token until the
- * next cadence tick.
+ * The definitional-freshness suite (LF1–LF4) is host-neutral in
+ * `@openheaders/oracle/live/definitional-freshness`. An edit to a
+ * request, a variable or a definition flags the affected rows and
+ * starts no run; the chained-workflow cascade alone refreshes at once,
+ * through the `refreshNow` seam wired here — the core's gated
+ * `handleFire` — when an upstream workflow made a new value.
  *
  * Active-workspace-only, exactly like the extension: only the workspace
  * the user is currently using has live timers. A workspace switch
@@ -43,7 +41,7 @@
  */
 
 import { type CacheSummary, computeNextFireAt, initialCircuitSnapshot } from '@openheaders/core/live';
-import type { LiveVariable, LiveWorkflow } from '@openheaders/core/types';
+import type { LiveWorkflow } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
 import { getActiveEnvironmentId, onEnvironmentStoreChange } from '@openheaders/oracle/entity/environment-store';
 import { onRequestStoreChange } from '@openheaders/oracle/entity/request-store';
@@ -55,11 +53,7 @@ import {
   onLiveCacheStoreChange,
   type WorkflowRunCache,
 } from '@openheaders/oracle/live/live-cache-store';
-import {
-  getLiveVariablesForWorkflow,
-  getLiveVariablesForWorkflowInWorkspace,
-  onLiveVariableStoreChange,
-} from '@openheaders/oracle/live/live-variable-store';
+import { onLiveVariableStoreChange } from '@openheaders/oracle/live/live-variable-store';
 import {
   getLiveWorkflowInWorkspace,
   getLiveWorkflows,
@@ -106,7 +100,6 @@ const codec = createKeyCodec<LiveKeyPayload>(LIVE_KEY_PREFIX, (p): p is LiveKeyP
 interface LiveEntry {
   workspaceId: string;
   workflow: LiveWorkflow;
-  boundVariables: LiveVariable[];
   cache: WorkflowRunCache | null;
   environmentId: string | null;
 }
@@ -126,7 +119,6 @@ function toCacheSummary(run: WorkflowRunCache | null): CacheSummary | null {
     consecutiveFailures: run.consecutiveFailures,
     lastErrorAt: run.lastErrorAt,
     circuit: run.circuit ?? initialCircuitSnapshot(),
-    definitionallyStale: run.definitionallyStale,
     serverWaitUntil: run.serverWaitUntil,
   };
 }
@@ -154,12 +146,10 @@ async function collectEntries(): Promise<LiveEntry[]> {
   for (const workflow of workflows) {
     const runs = await listCachesForWorkflow(workflow.uid, activeId);
     const envs: Array<string | null> = runs.length > 0 ? runs.map((r) => r.environmentId) : [seedEnv];
-    const boundVariables = getLiveVariablesForWorkflow(workflow.uid);
     for (const environmentId of envs) {
       out.push({
         workspaceId: activeId,
         workflow,
-        boundVariables,
         cache: runs.find((r) => r.environmentId === environmentId) ?? null,
         environmentId,
       });
@@ -209,19 +199,17 @@ const provider: RefreshProvider<LiveKeyPayload, LiveEntry, WorkflowRunCache | nu
   async getByKey(payload) {
     const workflow = getLiveWorkflowInWorkspace(payload.u, payload.w);
     if (!workflow) return null;
-    const boundVariables = getLiveVariablesForWorkflowInWorkspace(payload.u, payload.w);
     const runs = await listCachesForWorkflow(payload.u, payload.w);
     const cache = runs.find((r) => r.environmentId === payload.e) ?? null;
     return {
       workspaceId: payload.w,
       workflow,
-      boundVariables,
       cache,
       environmentId: payload.e,
     };
   },
   computeNextFireAt: (entry, nowMs) => computeNextFireAt(entry.workflow, toCacheSummary(entry.cache), nowMs),
-  canSchedule: (entry) => canScheduleWorkflow(entry.workflow, entry.boundVariables),
+  canSchedule: (entry) => canScheduleWorkflow(entry.workflow),
   computeDependencies: (entries) => computeWorkflowDependencies(entries, (w, u, e) => codec.encode({ w, u, e })),
   async refresh(entry, payload) {
     const now = Date.now();
@@ -378,12 +366,9 @@ export function startLiveRunner(options: StartLiveRunnerOptions): void {
   });
   // The host-neutral definitional-freshness detectors (LF1–LF4) own
   // their own store subscriptions; the only host-specific seam is
-  // `refreshNow` — the core's gated `handleFire`, so an edit-triggered
+  // `refreshNow` — the core's gated `handleFire`, so the cascade's
   // active-env refresh carries the same circuit handling + cache-write
-  // discipline as a cadence fire. Now that the host is a value
-  // PRODUCER for deferring peers (C6+), it must self-correct a
-  // wrong-recipe value on edit rather than propagating it until the
-  // next cadence tick.
+  // discipline as a cadence fire. An edit calls it never.
   startDefinitionalFreshness({
     refreshNow: (workspaceId, workflowUid, environmentId) =>
       scheduler.handleFire(codec.encode({ w: workspaceId, u: workflowUid, e: environmentId })),

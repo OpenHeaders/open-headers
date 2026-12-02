@@ -410,8 +410,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     'В v1 только последовательно. Параллельное выполнение появится в одном из следующих выпусков.',
   'workbench.editors.live.form.runsSection': 'Запуск',
-  'workbench.editors.live.form.sessionPolicyInfo':
-    'Рабочий процесс с шагами сеанса выполняется, когда вы нажимаете «Запустить».',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    'Рабочий процесс с шагами сеанса выполняется по расписанию в настольном приложении или на сервере.',
   'workbench.editors.live.form.sessionNoLiveVariables':
     'Рабочий процесс с шагами сеанса выносит вердикт; его захваты не раскрываются как переменные Live.',
 

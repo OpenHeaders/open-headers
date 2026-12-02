@@ -6,7 +6,7 @@
  * freshly re-imported module is reached as `H.scheduler` (a live binding).
  */
 
-import type { Environment, LiveWorkflow, Request } from '@openheaders/core/types';
+import type { Environment, Request } from '@openheaders/core/types';
 import { describe, expect, it, vi } from 'vitest';
 import * as H from './_harness';
 
@@ -40,10 +40,9 @@ describe('material request-edit refresh', () => {
     await flushAsync();
   }
 
-  it('flags every env row + refreshes the active env on a material edit', async () => {
-    type RefreshArgs = { workspaceId: string; workflow: LiveWorkflow; environmentId: string | null };
-    const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+  it('flags every env row on a material edit and starts no run, the active env’s neither', async () => {
+    const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-dev';
     await startPrimed();
     expect(markWorkflowDefinitionallyStaleMock).not.toHaveBeenCalled();
@@ -53,18 +52,17 @@ describe('material request-edit refresh', () => {
     for (const fn of storeState.listeners.request) fn();
     await flushAsync();
 
-    // Every env row flagged definitionally stale — the flag drives the
-    // due-now alarm for the non-active envs. No bare cache clear.
+    // Every env row flagged definitionally stale — each says it needs a
+    // re-run. No bare cache clear.
     expect(markWorkflowDefinitionallyStaleMock).toHaveBeenCalledWith('wflow001', 'ws-live');
     expect(clearWorkflowRunCacheMock).not.toHaveBeenCalled();
-    // Active env refreshed immediately so it has no wrong-recipe window.
-    expect(refreshSpy).toHaveBeenCalledOnce();
-    expect(refreshSpy.mock.calls[0]?.[0]).toMatchObject({ environmentId: 'env-dev' });
+    // An edit never starts a run: the next one is the schedule's, or a person's.
+    expect(refreshSpy).not.toHaveBeenCalled();
   });
 
   it('flags a disabled non-manual workflow without refreshing it', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimed(makeWorkflow({ enabled: false }));
 
     storeState.requests.set('reqfetch1', makeRequest({ method: 'POST' }));
@@ -81,7 +79,7 @@ describe('material request-edit refresh', () => {
 
   it('flags a workflow whose schedule a person paused without running it', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimed(makeWorkflow({ schedulePausedAt: 1 }));
 
     storeState.requests.set('reqfetch1', makeRequest({ method: 'POST' }));
@@ -95,7 +93,7 @@ describe('material request-edit refresh', () => {
 
   it('ignores a cosmetic edit (rename) — fingerprint unchanged', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimed();
 
     storeState.requests.set('reqfetch1', makeRequest({ name: 'Renamed', description: 'docs' }));
@@ -108,7 +106,7 @@ describe('material request-edit refresh', () => {
 
   it('flags a manual-trigger workflow definitionally stale instead of auto-running it', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimed(makeWorkflow({ refresh: { kind: 'manual' } }));
 
     storeState.requests.set('reqfetch1', makeRequest({ method: 'POST' }));
@@ -124,7 +122,7 @@ describe('material request-edit refresh', () => {
 
   it('does not flag a manual workflow on a cosmetic edit', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimed(makeWorkflow({ refresh: { kind: 'manual' } }));
 
     storeState.requests.set('reqfetch1', makeRequest({ name: 'Renamed' }));
@@ -138,8 +136,6 @@ describe('material request-edit refresh', () => {
 // ── Variable-edit refresh (LF2) ───────────────────────────────────
 
 describe('variable-edit refresh (LF2)', () => {
-  type RefreshArgs = { workspaceId: string; workflow: LiveWorkflow; environmentId: string | null };
-
   function makeEnvironment(uid: string, vars: Array<{ name: string; value: string }>): Environment {
     return {
       schemaVersion: 5,
@@ -177,9 +173,9 @@ describe('variable-edit refresh (LF2)', () => {
     for (const fn of storeState.listeners.environment) fn();
   }
 
-  it('refreshes the active env when one of its variables changes', async () => {
-    const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+  it('flags the active env’s row when one of its variables changes, and starts no run', async () => {
+    const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-dev';
     await startPrimed();
 
@@ -190,18 +186,16 @@ describe('variable-edit refresh (LF2)', () => {
     fireEnvChange();
     await flushAsync();
 
-    expect(refreshSpy).toHaveBeenCalledOnce();
-    expect(refreshSpy.mock.calls[0]?.[0]).toMatchObject({ environmentId: 'env-dev' });
-    // env-dev's row is flagged definitionally stale (a failed refresh
-    // leaves the flag for the due-now alarm to retry; a successful one
-    // clears it) and is refreshed in place — never dropped.
+    // env-dev's row is flagged definitionally stale — kept, never
+    // dropped — and nothing runs: its next run takes the new value.
     expect(markRunDefinitionallyStaleMock).toHaveBeenCalledWith('wflow001', 'env-dev', 'ws-live');
     expect(clearWorkflowRunCacheForEnvironmentMock).not.toHaveBeenCalled();
+    expect(refreshSpy).not.toHaveBeenCalled();
   });
 
-  it('treats toggling a referenced variable to disabled as a value change (LF2 fires)', async () => {
-    const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+  it('treats toggling a referenced variable to disabled as a value change (LF2 flags)', async () => {
+    const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-dev';
     await startPrimed();
 
@@ -213,13 +207,13 @@ describe('variable-edit refresh (LF2)', () => {
     fireEnvChange();
     await flushAsync();
 
-    expect(refreshSpy).toHaveBeenCalledOnce();
     expect(markRunDefinitionallyStaleMock).toHaveBeenCalledWith('wflow001', 'env-dev', 'ws-live');
+    expect(refreshSpy).not.toHaveBeenCalled();
   });
 
   it('flags a non-active env row when that env variable changes', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-prod';
     await startPrimed();
 
@@ -231,15 +225,15 @@ describe('variable-edit refresh (LF2)', () => {
     await flushAsync();
 
     // env-dev is non-active — its row is flagged definitionally stale
-    // (kept, not dropped) so the due-now alarm re-warms it.
+    // (kept, not dropped) until its next run.
     expect(markRunDefinitionallyStaleMock).toHaveBeenCalledWith('wflow001', 'env-dev', 'ws-live');
     expect(clearWorkflowRunCacheForEnvironmentMock).not.toHaveBeenCalled();
     expect(refreshSpy).not.toHaveBeenCalled();
   });
 
   it('flips every env row when an environment-independent vault secret changes', async () => {
-    const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-dev';
     storeState.vault = {
       schemaVersion: 5,
@@ -255,11 +249,9 @@ describe('variable-edit refresh (LF2)', () => {
     await flushAsync();
 
     // A vault secret is environment-independent — every env row flips.
-    // The active env (env-dev) is refreshed; all three rows (env-dev,
-    // env-prod, "No environment") are flagged definitionally stale,
-    // never dropped.
-    expect(refreshSpy).toHaveBeenCalledOnce();
-    expect(refreshSpy.mock.calls[0]?.[0]).toMatchObject({ environmentId: 'env-dev' });
+    // All three rows (env-dev, env-prod, "No environment") are flagged
+    // definitionally stale, never dropped, and none is run.
+    expect(refreshSpy).not.toHaveBeenCalled();
     expect(clearWorkflowRunCacheForEnvironmentMock).not.toHaveBeenCalled();
     const flaggedEnvs = markRunDefinitionallyStaleMock.mock.calls.map((c) => c[1]);
     expect(flaggedEnvs).toContain('env-dev');
@@ -269,7 +261,7 @@ describe('variable-edit refresh (LF2)', () => {
 
   it('flags a manual workflow affected env rows instead of refreshing', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-dev';
     await startPrimed('{{env.token}}', makeWorkflow({ refresh: { kind: 'manual' } }));
 
@@ -288,7 +280,7 @@ describe('variable-edit refresh (LF2)', () => {
 
   it('ignores an edit to a variable the workflow does not reference', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-dev';
     await startPrimed();
 
@@ -309,7 +301,7 @@ describe('variable-edit refresh (LF2)', () => {
 
   it('does not trigger on a request edit that changes the variable ref set', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-dev';
     await startPrimed();
     clearWorkflowRunCacheForEnvironmentMock.mockClear();
@@ -327,7 +319,7 @@ describe('variable-edit refresh (LF2)', () => {
 
   it('flags an ineffective non-manual workflow without refreshing it', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-dev';
     // A disabled workflow is not schedulable — but a variable edit must
     // still flag its row definitionally stale so the value re-warms on

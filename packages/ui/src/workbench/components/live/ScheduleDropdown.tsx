@@ -12,9 +12,10 @@
  * like a JWT `exp` claim). Their words say which, and the example under
  * their fields shows it, one run with each kind a slice of it.
  *
- * A workflow that holds a session step runs by hand: the word stays, the
- * list is off, and an (i) beside it says why. A policy that is not
- * manual yet stays open so it can be set.
+ * The list is the same for every workflow, whatever its steps (the
+ * Decisions log, S86). Where this surface's host fires no schedule of a
+ * workflow that holds a session step, an (i) beside a schedule that is
+ * set names the hosts that do (`run-availability`).
  *
  * A saved workflow's list opens with one row of another kind, above a
  * divider (Decisions log, S58): Pause schedule, or Resume schedule with
@@ -23,12 +24,11 @@
  */
 
 import { DownOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons';
-import { type DraftWorkflow, isSessionStep } from '@openheaders/core/live';
+import type { DraftWorkflow } from '@openheaders/core/live';
 import type { RefreshPolicy } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
-import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import { Button, ConfigProvider, Dropdown, type MenuProps } from 'antd';
 import type React from 'react';
 import { useMemo, useState } from 'react';
@@ -36,6 +36,7 @@ import CappedMenuPopup from '../shared/CappedMenuPopup';
 import { menuCheckIcon } from '../shared/menu-check';
 import { describeSchedule, describeSchedulePause } from './live-display';
 import RefreshPolicyEditor, { captureTargetsOf, defaultPolicyFor } from './RefreshPolicyEditor';
+import { ScheduleFiresElsewhereInfo, scheduleFiresElsewhere } from './run-availability';
 import { usePanelSizes } from './use-panel-sizes';
 
 const KINDS: { kind: RefreshPolicy['kind']; labelKey: MessageKey }[] = [
@@ -79,7 +80,6 @@ const ScheduleDropdown: React.FC<Props> = ({ draft, onChange, readOnly = false, 
   const [open, setOpen] = useState(false);
   const { refresh } = draft;
   const captures = useMemo(() => captureTargetsOf(draft), [draft]);
-  const runsByHand = draft.steps.some(isSessionStep) && refresh.kind === 'manual';
 
   const pick = (kind: RefreshPolicy['kind']) => {
     if (kind !== refresh.kind) onChange(defaultPolicyFor(kind, captures));
@@ -120,7 +120,7 @@ const ScheduleDropdown: React.FC<Props> = ({ draft, onChange, readOnly = false, 
     <>
       <Dropdown
         open={open}
-        disabled={readOnly || runsByHand}
+        disabled={readOnly}
         trigger={['click']}
         placement="bottomRight"
         // A row pressed leaves the list open for its fields; `pick` closes it where there are none.
@@ -171,14 +171,7 @@ const ScheduleDropdown: React.FC<Props> = ({ draft, onChange, readOnly = false, 
           <DownOutlined style={{ fontSize: 9 }} />
         </Button>
       </Dropdown>
-      {runsByHand && (
-        <InfoTrigger
-          content={{
-            title: t('workbench.editors.live.form.runsSection'),
-            summary: t('workbench.editors.live.form.sessionPolicyInfo'),
-          }}
-        />
-      )}
+      {scheduleFiresElsewhere(draft) && <ScheduleFiresElsewhereInfo />}
     </>
   );
 };

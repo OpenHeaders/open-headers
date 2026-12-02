@@ -6,19 +6,12 @@ import {
 } from '@openheaders/core/live';
 import { formatSecretLocator } from '@openheaders/core/secret-providers';
 import { logger } from '@openheaders/core/utils';
-import {
-  getActiveEnvironmentId,
-  getEnvironments,
-  getVault,
-  getWorkspaceVariables,
-} from '../../entity/environment-store';
+import { getEnvironments, getVault, getWorkspaceVariables } from '../../entity/environment-store';
 import { getRequest, getRequestCollections } from '../../entity/request-store';
 import { getActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { markRunDefinitionallyStale } from '../live-cache-store';
-import { getLiveVariablesForWorkflow } from '../live-variable-store';
 import { getLiveWorkflows } from '../live-workflow-store';
-import { canScheduleWorkflow } from '../scheduling-gate';
-import { type ChangedWorkflowEnv, LOG, refreshNow } from './shared';
+import { type ChangedWorkflowEnv, LOG } from './shared';
 
 // ── LF2 — variable-edit detector ──────────────────────────────────
 //
@@ -172,55 +165,27 @@ async function settleVariableEditRefresh(): Promise<void> {
     }
   }
   if (changed.length === 0) return;
-  await refreshWorkflowsForChangedVariables(changed);
+  await flagRunsForChangedVariables(changed);
 }
 
-/** Flag every affected (workflow, env) row definitionally stale; refresh the active env of those runnable now. */
-async function refreshWorkflowsForChangedVariables(changed: ReadonlyArray<ChangedWorkflowEnv>): Promise<void> {
+/**
+ * Flag every affected (workflow, env) row definitionally stale. The flag
+ * is the whole treatment, whatever the workflow's schedule: an edit
+ * never starts a run (the workflow runs plan, Decisions log, S86). The
+ * row says it needs a re-run until its next run takes the new value.
+ */
+async function flagRunsForChangedVariables(changed: ReadonlyArray<ChangedWorkflowEnv>): Promise<void> {
   let workspaceId: string;
   try {
     workspaceId = getActiveWorkspaceId();
   } catch {
     return; // bootstrap race — workspace pointer not hydrated yet
   }
-  const activeEnvironmentId = getActiveEnvironmentId();
-
-  // Group the changed envs by workflow so each workflow is gated once.
-  const byWorkflow = new Map<string, Array<string | null>>();
   for (const { workflowUid, environmentId } of changed) {
-    const envs = byWorkflow.get(workflowUid);
-    if (envs) envs.push(environmentId);
-    else byWorkflow.set(workflowUid, [environmentId]);
-  }
-
-  const workflowsByUid = new Map(getLiveWorkflows().map((w) => [w.uid, w]));
-  for (const [workflowUid, environmentIds] of byWorkflow) {
-    const workflow = workflowsByUid.get(workflowUid);
-    if (!workflow) continue;
-    // Flag every changed env cache row definitionally stale, before any
-    // gate. This is the whole treatment for manual workflows and for a
-    // workflow not schedulable right now (disabled, unpublished,
-    // deleted-request step) — `computeNextFireAt` honors the flag, so a
-    // flagged row is due as soon as the workflow can run again.
-    for (const environmentId of environmentIds) {
-      try {
-        await markRunDefinitionallyStale(workflowUid, environmentId, workspaceId);
-      } catch (err) {
-        logger.info(LOG, `definitional-stale flag failed for ${workflowUid}: ${(err as Error).message}`);
-      }
-    }
-    // Manual workflows never auto-run on an edit — the flag is the
-    // whole treatment.
-    if (workflow.refresh.kind === 'manual') continue;
-    // Non-manual + runnable now: refresh the ACTIVE env immediately when
-    // its variables changed, so the value the user is resolving has no
-    // wrong-recipe window.
-    const boundVariables = getLiveVariablesForWorkflow(workflowUid);
-    if (!canScheduleWorkflow(workflow, boundVariables)) continue;
-    if (environmentIds.includes(activeEnvironmentId)) {
-      void refreshNow?.(workspaceId, workflowUid, activeEnvironmentId).catch((err) => {
-        logger.info(LOG, `variable-edit refresh failed for ${workflowUid}: ${(err as Error).message}`);
-      });
+    try {
+      await markRunDefinitionallyStale(workflowUid, environmentId, workspaceId);
+    } catch (err) {
+      logger.info(LOG, `definitional-stale flag failed for ${workflowUid}: ${(err as Error).message}`);
     }
   }
 }

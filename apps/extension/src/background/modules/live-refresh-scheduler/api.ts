@@ -11,16 +11,11 @@ import {
   isLiveVariableEffective,
   MIN_ALARM_DELAY_MS,
 } from '@openheaders/core/live';
-import type { LiveVariable, LiveWorkflow } from '@openheaders/core/types';
 import { getActiveEnvironmentId, onActiveEnvironmentChange } from '@openheaders/oracle/entity/environment-store';
 import { startDefinitionalFreshness, stopDefinitionalFreshness } from '@openheaders/oracle/live/definitional-freshness';
 import { onBackendConnected } from '@openheaders/oracle/live/fire-place-gate';
-import {
-  listCachesForWorkflow,
-  resetCircuitForRun,
-  type WorkflowRunCache,
-} from '@openheaders/oracle/live/live-cache-store';
-import { getLiveVariables, getLiveVariablesForWorkflow } from '@openheaders/oracle/live/live-variable-store';
+import { listCachesForWorkflow, resetCircuitForRun } from '@openheaders/oracle/live/live-cache-store';
+import { getLiveVariables } from '@openheaders/oracle/live/live-variable-store';
 import { getLiveWorkflows } from '@openheaders/oracle/live/live-workflow-store';
 import {
   beginManualRefresh,
@@ -37,7 +32,7 @@ import { createAlarmsRefreshTimer, RefreshScheduler } from '../refresh-scheduler
 import { getActiveWorkspaceId, onActiveWorkspaceChange } from '../workspace/workspace-store';
 import { refreshAdapter } from './adapter';
 import { buildAlarmName, codec, type LiveAlarmPayload } from './codec';
-import { collectEntries, toCacheSummary } from './entries';
+import { collectEntries, type LiveEntry, toCacheSummary } from './entries';
 import { isNetworkOnline, LiveSchedulerNotReadyError } from './errors';
 import { provider } from './provider';
 import { recomputeLiveStatus } from './status';
@@ -71,18 +66,10 @@ const scheduler = new RefreshScheduler(provider, 'LiveScheduler', createAlarmsRe
  * Schedule (or re-schedule) the alarm for one workflow-run identity.
  * Safe to call repeatedly. Returns `true` when an alarm was scheduled,
  * `false` when the workflow was skipped (manual-only, cadence returned
- * null, no bindings, disabled, or alarms shim unavailable).
+ * null, disabled, one this worker does not run whole, or alarms shim
+ * unavailable).
  */
-export async function scheduleLiveWorkflowRefresh(
-  entry: {
-    workspaceId: string;
-    workflow: LiveWorkflow;
-    boundVariables: LiveVariable[];
-    cache: WorkflowRunCache | null;
-    environmentId: string | null;
-  },
-  nowMs: number = Date.now(),
-): Promise<boolean> {
+export async function scheduleLiveWorkflowRefresh(entry: LiveEntry, nowMs: number = Date.now()): Promise<boolean> {
   return scheduler.schedule(entry, nowMs);
 }
 
@@ -149,11 +136,14 @@ export async function refreshLiveWorkflowSynchronously(
  * Drive an opportunistic warm pass for the active (workspace, env)
  * context. Called when the user switches workspaces or environments.
  *
- * Walks the active workspace's enabled live variables; for each one
- * whose backing workflow has NO cache row (or a stale one) for the
- * new active env, enqueues a refresh via the alarm path. The alarm
- * path fires immediately when scheduled with a 0-delay window, then
- * the standard cadence resumes from the new extractedAt.
+ * Walks the active workspace's workflows that have something to keep
+ * warm — one an enabled live variable reads, whatever its schedule, and
+ * one with a schedule of its own, whatever reads it; a workflow run by
+ * hand that nothing reads is left to its person. For each with NO cache
+ * row (or a stale one) for the new active env, enqueues a refresh via
+ * the alarm path. The alarm path fires immediately when scheduled with
+ * a 0-delay window, then the standard cadence resumes from the new
+ * extractedAt.
  *
  * Intentionally fire-and-forget — the caller (workspace/env switch)
  * shouldn't block UI on N OAuth round-trips. Sync-warm LVs
@@ -173,18 +163,17 @@ export async function kickActiveContextRefresh(
 ): Promise<void> {
   const workflows = getLiveWorkflows();
   if (workflows.length === 0) return;
-  // Only effective bindings (published + enabled) trigger a warm pass —
-  // a draft / disabled LV's workflow has nothing to satisfy.
-  const lvs = getLiveVariables().filter((v) => isLiveVariableEffective(v));
-  if (lvs.length === 0) return;
-
-  // De-dupe targets: many LVs may bind the same workflow, but one
-  // workflow run produces every binding's value. Map lookup by uid.
-  const targetWorkflowUids = new Set<string>();
-  for (const lv of lvs) targetWorkflowUids.add(lv.workflowUid);
+  // Only effective bindings (published + enabled) count as a reader —
+  // a draft / disabled LV's workflow has nothing to satisfy. Many LVs
+  // may bind the same workflow, but one run produces every binding's
+  // value: a set of uids.
+  const readWorkflowUids = new Set<string>();
+  for (const lv of getLiveVariables()) {
+    if (isLiveVariableEffective(lv)) readWorkflowUids.add(lv.workflowUid);
+  }
 
   for (const workflow of workflows) {
-    if (!targetWorkflowUids.has(workflow.uid)) continue;
+    if (workflow.refresh.kind === 'manual' && !readWorkflowUids.has(workflow.uid)) continue;
     const runs = await listCachesForWorkflow(workflow.uid, activeWorkspaceId);
     const cache = runs.find((r) => r.environmentId === activeEnvironmentId) ?? null;
     if (cache != null) {
@@ -196,8 +185,7 @@ export async function kickActiveContextRefresh(
       // Already fresh + scheduled — nothing to do.
       if (nextAt != null && nextAt - nowMs > MIN_ALARM_DELAY_MS * 2) continue;
     }
-    const boundVariables = getLiveVariablesForWorkflow(workflow.uid);
-    if (!canScheduleWorkflow(workflow, boundVariables)) continue;
+    if (!canScheduleWorkflow(workflow)) continue;
     // Fire-and-forget: we want the switch to feel snappy, not block
     // on chains that may take seconds. Failures land in observability
     // through the normal alarm-failure path.
@@ -336,8 +324,8 @@ export function startLiveScheduler(): void {
   // The host-neutral definitional-freshness detectors (LF1–LF4) own
   // their own store subscriptions; the only host-specific seam is
   // `refreshNow` — the sync-warm adapter path the alarm dispatch uses,
-  // so an edit-triggered active-env refresh carries the same cache-write
-  // discipline + circuit handling.
+  // so the cascade's active-env refresh carries the same cache-write
+  // discipline + circuit handling. An edit calls it never.
   startDefinitionalFreshness({ refreshNow: refreshLiveWorkflowSynchronously });
   installSwitchWarmSubscriptions();
   installPlaceWake();

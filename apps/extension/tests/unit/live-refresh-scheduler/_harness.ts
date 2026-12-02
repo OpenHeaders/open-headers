@@ -29,6 +29,7 @@ import type {
   WorkspaceVariables,
 } from '@openheaders/core/types';
 import { afterEach, beforeEach, vi } from 'vitest';
+import type { LiveRefreshAdapter } from '@/background/modules/live-refresh-scheduler';
 
 // ── Global mocks ──────────────────────────────────────────────────
 
@@ -358,6 +359,15 @@ export function makeRequest(overrides: Partial<Request> = {}): Request {
     body: { type: 'none' },
     ...overrides,
   };
+}
+
+/**
+ * The runner a case installs — the port the scheduler hands a run to. It
+ * runs every workflow whole and its run passes, unless the case says
+ * otherwise.
+ */
+export function makeRunner(overrides: Partial<LiveRefreshAdapter> = {}): LiveRefreshAdapter {
+  return { runsWhole: () => true, refreshWorkflow: async () => {}, ...overrides };
 }
 
 /** Drain the debounce timer + the chain of detached async hops. */

@@ -392,8 +392,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     "Séquentiel uniquement en v1. L'exécution parallèle arrivera dans une prochaine version.",
   'workbench.editors.live.form.runsSection': 'Exécution',
-  'workbench.editors.live.form.sessionPolicyInfo':
-    "Un workflow avec des étapes de session s'exécute quand vous appuyez sur Exécuter.",
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    "Un workflow avec des étapes de session s'exécute selon sa planification dans l'application de bureau ou sur un serveur.",
   'workbench.editors.live.form.sessionNoLiveVariables':
     'Un workflow avec des étapes de session rend un verdict ; ses captures ne sont pas exposées comme variables live.',
 

@@ -220,6 +220,8 @@ export function buildFetchAdapter(
  *      so Phase G's aggregation + Status pill have structured input.
  */
 export const liveChainAdapter: LiveRefreshAdapter = {
+  // This worker's runner knows calls alone: a session lives with a page.
+  runsWhole: isRunnableWorkflow,
   async runPlaceFor(workspaceId, workflow) {
     return runPlaces?.placeFor(workspaceId, workflow);
   },

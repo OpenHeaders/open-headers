@@ -206,6 +206,7 @@ export {
   isWorkflowEffective,
   isWorkflowSchedulePaused,
   withoutSchedulePause,
+  workflowFeedsLiveVariables,
   workflowHoldsSession,
   workflowNeedsUpdate,
   workflowStepsResolvable,

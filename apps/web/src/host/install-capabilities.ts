@@ -30,6 +30,12 @@ registerCapability('openExternalUrl', (url) => {
   return Promise.resolve({ ok: true });
 });
 
+// A workflow's schedule is fired by the host that serves this tab — a
+// server or the desktop app — whose runner opens a session as it sends a
+// call: a workflow with session steps is fired there too, signed in or
+// not.
+registerCapability('workflowSessionSchedule', () => true);
+
 // The anonymous public viewer (F5b) is a session-less, wire-less
 // read-only mount — everything below is a signed-tab affordance (a
 // daemon session, wire verbs, remote dispatch) and stays unregistered

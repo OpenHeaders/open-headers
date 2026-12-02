@@ -352,7 +352,7 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelLabel': '并行运行相互独立的步骤',
   'workbench.editors.live.form.parallelTooltip': 'v1 仅支持顺序执行。并行执行将在未来版本推出。',
   'workbench.editors.live.form.runsSection': '运行',
-  'workbench.editors.live.form.sessionPolicyInfo': '包含会话步骤的工作流在你按下“运行”时运行。',
+  'workbench.editors.live.form.sessionScheduleElsewhere': '包含会话步骤的工作流按计划在桌面应用或服务器上运行。',
   'workbench.editors.live.form.sessionNoLiveVariables': '包含会话步骤的工作流给出判定；其捕获不会公开为 Live 变量。',
 
   // ── Workflow step editor ────────────────────────────────────────────

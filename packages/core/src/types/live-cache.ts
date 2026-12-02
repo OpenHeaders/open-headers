@@ -123,11 +123,11 @@ export interface WorkflowRunCache {
    * the embedded request's executable surface, the workflow definition,
    * or a variable it resolves — but the value has NOT been re-extracted
    * since. Distinct from time-staleness (`expiresAt`): a definitionally-
-   * stale value is wrong-recipe, not merely old. Set on a *manual*-
-   * trigger workflow's rows when a material edit lands (the workflow
-   * must not auto-run), so the LV picker / inspector can badge "needs
-   * re-run." A successful `putWorkflowRunCache` writes a row without
-   * this flag, clearing it.
+   * stale value is wrong-recipe, not merely old. Set on a workflow's
+   * rows when a material edit lands, whatever its schedule — an edit
+   * never starts a run — so every surface that shows the value says
+   * "needs re-run." A successful `putWorkflowRunCache` writes a row
+   * without this flag, clearing it.
    */
   definitionallyStale?: boolean;
   /**
@@ -141,7 +141,7 @@ export interface WorkflowRunCache {
    * The flag's only other clear path is a successful local
    * `putWorkflowRunCache`, which a pure consumer never reaches — so without
    * this timestamp the flag would stick forever on a connected peer (a
-   * permanent wrong-"needs re-run" badge + a 30s alarm hot-loop). The merge
+   * permanent wrong-"needs re-run" badge). The merge
    * (`applySyncedLiveValues`) clears the flag when a synced value with
    * `extractedAt ≥ definitionallyStaleSince` lands — that value provably
    * post-dates the recipe change, so it is the corrected value. Comparing a

@@ -1,12 +1,9 @@
 import { workflowDefinitionFingerprint } from '@openheaders/core/live';
 import { logger } from '@openheaders/core/utils';
-import { getActiveEnvironmentId } from '../../entity/environment-store';
 import { getActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { clearWorkflowRunCache, markWorkflowDefinitionallyStale } from '../live-cache-store';
-import { getLiveVariablesForWorkflow } from '../live-variable-store';
 import { getLiveWorkflows } from '../live-workflow-store';
-import { canScheduleWorkflow } from '../scheduling-gate';
-import { LOG, refreshNow } from './shared';
+import { LOG } from './shared';
 
 // ── LF3 — workflow delete + definition edit ───────────────────────
 //
@@ -20,7 +17,7 @@ import { LOG, refreshNow } from './shared';
 //   • Definition edit — re-pointing a step at a different request,
 //     changing an extractor, adding / removing / reordering steps.
 //     Treated like a material request edit (LF1): flag every env row
-//     definitionally stale + refresh the active env when runnable.
+//     definitionally stale. The edit starts no run.
 //
 // Both off the same `onLiveWorkflowStoreChange` broadcast against one
 // workspace-tagged baseline. The fingerprint excludes cosmetic +
@@ -42,7 +39,7 @@ function snapshotWorkflowDefinitions(): Map<string, string> {
   return out;
 }
 
-/** Diff the active workspace's workflow definitions; purge deletes, refresh edits. */
+/** Diff the active workspace's workflow definitions; purge deletes, flag edits. */
 export async function settleWorkflowDefinitionChanges(): Promise<void> {
   let workspaceId: string;
   try {
@@ -72,32 +69,21 @@ export async function settleWorkflowDefinitionChanges(): Promise<void> {
       logger.info(LOG, `workflow-delete cache purge failed for ${uid}: ${(err as Error).message}`);
     });
   }
-  if (edited.length > 0) await refreshWorkflowsForChangedDefinitions(edited, workspaceId);
+  if (edited.length > 0) await flagWorkflowsForChangedDefinitions(edited, workspaceId);
 }
 
-/** Flag every edited workflow definitionally stale; refresh the active env of those runnable now. */
-async function refreshWorkflowsForChangedDefinitions(
-  editedUids: readonly string[],
-  workspaceId: string,
-): Promise<void> {
-  const activeEnvironmentId = getActiveEnvironmentId();
-  const workflowsByUid = new Map(getLiveWorkflows().map((w) => [w.uid, w]));
+/**
+ * Flag every edited workflow definitionally stale. The flag is the whole
+ * treatment, whatever the workflow's schedule: an edit never starts a
+ * run (the workflow runs plan, Decisions log, S86). Each env's row says
+ * it needs a re-run until its next run takes the new definition.
+ */
+async function flagWorkflowsForChangedDefinitions(editedUids: readonly string[], workspaceId: string): Promise<void> {
   for (const uid of editedUids) {
-    const workflow = workflowsByUid.get(uid);
-    if (!workflow) continue;
-    // Flag every env cache row definitionally stale, before any gate —
-    // the whole treatment for manual workflows and for one not
-    // schedulable right now; `computeNextFireAt` honors the flag.
     try {
       await markWorkflowDefinitionallyStale(uid, workspaceId);
     } catch (err) {
       logger.info(LOG, `definitional-stale flag failed for ${uid}: ${(err as Error).message}`);
     }
-    if (workflow.refresh.kind === 'manual') continue;
-    const boundVariables = getLiveVariablesForWorkflow(uid);
-    if (!canScheduleWorkflow(workflow, boundVariables)) continue;
-    void refreshNow?.(workspaceId, uid, activeEnvironmentId).catch((err) => {
-      logger.info(LOG, `workflow-definition refresh failed for ${uid}: ${(err as Error).message}`);
-    });
   }
 }

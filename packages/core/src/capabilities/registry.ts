@@ -1137,6 +1137,20 @@ export interface Capabilities {
   workflowSessionSteps?: () => boolean;
 
   /**
+   * Declares that this surface's host fires the schedule of a workflow
+   * that holds a session step (the workflow runs plan, Decisions log,
+   * S86): its scheduler hands a fire to a runner that runs such a
+   * workflow whole. Registered by the desktop app, whose main process
+   * fires and opens the session, and by the signed-in web tab, whose
+   * server does; the extension leaves it absent on every surface — its
+   * schedule fires in a worker that holds no session, so such a
+   * workflow's schedule is another host's. Every surface sets the
+   * schedule; where this is absent an (i) beside a schedule that is set
+   * names the hosts that run it. Presence is the whole signal.
+   */
+  workflowSessionSchedule?: () => boolean;
+
+  /**
    * Declares that this surface offers Listen, Send and Expect in a
    * step's type selector (the workflow runs plan, Decisions log, S16):
    * a build opts in, and one that does not leaves it absent — no release

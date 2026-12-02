@@ -7,8 +7,8 @@
  * run condition, and drops the rest. The defaults carry the arming: a
  * send or an expect is on the nearest listen above it, and an expect
  * waits after the step before it. The first session step of a workflow
- * makes it a verdict: its refresh is manual, and a capture no live
- * variable is bound to yet is no longer exposed.
+ * makes it a verdict: a capture no live variable is bound to yet is no
+ * longer exposed. When the workflow runs stays as it was set (S86).
  */
 
 import {
@@ -106,11 +106,10 @@ function stepUnderAction(
   }
 }
 
-/** A workflow that just gained a session step: refreshed by hand, and exposing nothing no live variable holds yet. */
+/** A workflow that just gained a session step: exposing nothing no live variable holds yet. */
 function asVerdictWorkflow(draft: DraftWorkflow): DraftWorkflow {
   return {
     ...draft,
-    refresh: { kind: 'manual' },
     steps: draft.steps.map((step) =>
       isCallStep(step) && step.captures.some((capture) => capture.exposed && capture.liveUid === undefined)
         ? {

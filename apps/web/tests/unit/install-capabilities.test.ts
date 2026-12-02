@@ -41,6 +41,12 @@ describe('install-capabilities — workflows', () => {
     expect(hasCapability('workflowRunStop')).toBe(true);
   });
 
+  it('the serving host fires a session workflow’s schedule, for a signed-in tab and the public view alike', async () => {
+    expect((await installed()).hasCapability('workflowSessionSchedule')).toBe(true);
+    h.publicView = true;
+    expect((await installed()).hasCapability('workflowSessionSchedule')).toBe(true);
+  });
+
   it('the public view runs no workflow, so it stops none', async () => {
     h.publicView = true;
     const { hasCapability } = await installed();

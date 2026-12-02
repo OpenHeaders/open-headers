@@ -366,8 +366,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelLabel': '独立したステップを並列に実行',
   'workbench.editors.live.form.parallelTooltip': 'v1 では逐次実行のみです。並列実行は今後のリリースで提供予定です。',
   'workbench.editors.live.form.runsSection': '実行',
-  'workbench.editors.live.form.sessionPolicyInfo':
-    'セッションステップのあるワークフローは、「実行」を押したときに実行されます。',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    'セッションステップのあるワークフローは、デスクトップアプリまたはサーバーでスケジュールどおりに実行されます。',
   'workbench.editors.live.form.sessionNoLiveVariables':
     'セッションステップのあるワークフローは判定を返します。キャプチャはライブ変数として公開されません。',
 

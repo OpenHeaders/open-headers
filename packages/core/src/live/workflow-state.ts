@@ -80,8 +80,9 @@ export function workflowNeedsUpdate(wf: LiveWorkflow): boolean {
 /**
  * Does this workflow hold a session step — a `listen`, a `send` or an
  * `expect`? Such a workflow gives a verdict and publishes no live
- * variable (the workflow runs plan, Decisions log, S16): it is refreshed
- * by hand and is never effective. A malformed row answers false.
+ * variable (the workflow runs plan, Decisions log, S16). It is scheduled
+ * like any other (S86); a host whose schedule cannot run it whole asks
+ * here. A malformed row answers false.
  */
 export function workflowHoldsSession(wf: LiveWorkflow): boolean {
   try {
@@ -157,10 +158,10 @@ export function withoutSchedulePause(wf: LiveWorkflow): LiveWorkflow {
  *                               against the user's network.
  *   - `wf.enabled === true`   — user's explicit toggle
  *   - `isWorkflowComplete`    — incomplete workflows don't schedule
- *   - no session step         — the schedule and the refresh after a
- *                               definition change start a run with
- *                               nobody pressing; a session is opened on
- *                               a press alone
+ *
+ * The kinds of its steps are not asked: when a workflow runs is its own
+ * setting (the workflow runs plan, Decisions log, S86). What a host's
+ * schedule can run whole is that host's to say, at its scheduler.
  *
  * Every call site that needs "effective workflow set" — scheduler
  * enumeration, sidebar badge filter, DNR compile-time sync-warm
@@ -169,5 +170,16 @@ export function withoutSchedulePause(wf: LiveWorkflow): LiveWorkflow {
 export function isWorkflowEffective(wf: LiveWorkflow): boolean {
   if (isWorkflowDraft(wf)) return false;
   if (wf.enabled !== true) return false;
-  return isWorkflowComplete(wf) && !workflowHoldsSession(wf);
+  return isWorkflowComplete(wf);
+}
+
+/**
+ * Does this workflow's kept run feed the live variables bound to it? An
+ * effective workflow's does, unless it holds a session step: that one
+ * gives a verdict and publishes no live variable (the workflow runs
+ * plan, Decisions log, S16) — a binding it kept from before its first
+ * session step reads nothing.
+ */
+export function workflowFeedsLiveVariables(wf: LiveWorkflow): boolean {
+  return isWorkflowEffective(wf) && !workflowHoldsSession(wf);
 }

@@ -79,7 +79,7 @@ beforeEach(() => {
 describe('a fire whose place is not ready', () => {
   it('runs nothing and records no failure: the gate keeps the row’s mark of the wait', async () => {
     const refreshWorkflow = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ runPlaceFor: async () => APP_AWAY, refreshWorkflow });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runPlaceFor: async () => APP_AWAY, refreshWorkflow }));
 
     await fire();
 
@@ -95,7 +95,7 @@ describe('a fire whose place is not ready', () => {
   });
 
   it('logs the wait at info, by its own class', async () => {
-    H.scheduler.__setLiveRefreshAdapter({ runPlaceFor: async () => APP_AWAY, refreshWorkflow: vi.fn() });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runPlaceFor: async () => APP_AWAY, refreshWorkflow: vi.fn() }));
 
     await fire();
 
@@ -103,7 +103,7 @@ describe('a fire whose place is not ready', () => {
   });
 
   it('re-arms the alarm, so the place is checked again', async () => {
-    H.scheduler.__setLiveRefreshAdapter({ runPlaceFor: async () => APP_AWAY, refreshWorkflow: vi.fn() });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runPlaceFor: async () => APP_AWAY, refreshWorkflow: vi.fn() }));
     alarmsCreateMock.mockClear();
 
     await fire();
@@ -126,7 +126,7 @@ describe('a fire whose place is not ready', () => {
         },
       }),
     ];
-    H.scheduler.__setLiveRefreshAdapter({ runPlaceFor: async () => APP_AWAY, refreshWorkflow: vi.fn() });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runPlaceFor: async () => APP_AWAY, refreshWorkflow: vi.fn() }));
 
     await fire();
 
@@ -139,7 +139,7 @@ describe('a fire whose place is ready', () => {
   it('asks the place once and hands the run what it read', async () => {
     const runPlaceFor = vi.fn(async () => AT_APP);
     const refreshWorkflow = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ runPlaceFor, refreshWorkflow });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runPlaceFor, refreshWorkflow }));
 
     await fire();
 
@@ -154,7 +154,7 @@ describe('a fire whose place is ready', () => {
   it('lifts the mark a waiting fire left, then runs', async () => {
     storeState.caches = [dueRow({ placeWait: WAITING })];
     const refreshWorkflow = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ runPlaceFor: async () => AT_APP, refreshWorkflow });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runPlaceFor: async () => AT_APP, refreshWorkflow }));
 
     await fire();
 
@@ -164,7 +164,7 @@ describe('a fire whose place is ready', () => {
 
   it('runs as before where the adapter answers no place: the run is handed none', async () => {
     const refreshWorkflow = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow }));
 
     await fire();
 
@@ -183,7 +183,7 @@ describe('a backend’s wire coming up', () => {
   it('fires the row that waits at once, without its alarm', async () => {
     storeState.caches = [dueRow({ placeWait: WAITING })];
     const refreshWorkflow = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ runPlaceFor: async () => AT_APP, refreshWorkflow });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runPlaceFor: async () => AT_APP, refreshWorkflow }));
     H.scheduler.startLiveScheduler();
 
     await wireComesUp();
@@ -195,7 +195,7 @@ describe('a backend’s wire coming up', () => {
 
   it('fires no row that does not wait', async () => {
     const refreshWorkflow = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ runPlaceFor: async () => AT_APP, refreshWorkflow });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runPlaceFor: async () => AT_APP, refreshWorkflow }));
     H.scheduler.startLiveScheduler();
 
     await wireComesUp();
@@ -206,7 +206,7 @@ describe('a backend’s wire coming up', () => {
   it('is heard no more once the scheduler is stopped', async () => {
     storeState.caches = [dueRow({ placeWait: WAITING })];
     const refreshWorkflow = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ runPlaceFor: async () => AT_APP, refreshWorkflow });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ runPlaceFor: async () => AT_APP, refreshWorkflow }));
     H.scheduler.startLiveScheduler();
     H.scheduler.stopLiveScheduler();
 

@@ -286,6 +286,10 @@ if (packageDataTakenIn || packageDataLeftAt !== null) {
 // session a `listen` step names.
 registerCapability('workflowSessionSteps', () => true);
 
+// …and its schedule fires here: the main process hands a fire to the
+// runner a press uses, so a workflow with session steps is fired whole.
+registerCapability('workflowSessionSchedule', () => true);
+
 // A run a person started is stopped here: the main process cuts the step
 // in flight and writes nothing.
 registerCapability('workflowRunStop', () => true);

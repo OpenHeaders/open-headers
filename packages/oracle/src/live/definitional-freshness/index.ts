@@ -6,17 +6,23 @@
  * resolves (LF2), the workflow DEFINITION itself (LF3), and any
  * UPSTREAM live value its request embeds (LF4). When any of those
  * changes, every value the workflow already cached was minted by a
- * recipe that no longer exists — and the resolver keeps serving that
- * wrong-recipe token until the next cadence tick. For env-gated auth
- * that is a hard blocker, not stale-but-fine.
+ * recipe that no longer exists.
  *
- * Each detector therefore flags the affected `(workflow, env)` cache
- * rows definitionally stale (`computeNextFireAt` then makes each row due
- * now, re-warming even a workflow not runnable at the instant of the
- * edit) and — for a non-manual workflow runnable right now — refreshes
- * the ACTIVE env immediately so the env the user is resolving has no
- * wrong-recipe window. Manual-trigger workflows never auto-run; the flag
- * is their whole treatment.
+ * Each detector flags the affected `(workflow, env)` cache rows
+ * definitionally stale: every surface that shows the value says it
+ * needs a re-run, and the first run after — on the workflow's schedule,
+ * or a person's press — clears the flag.
+ *
+ * An EDIT never starts a run (the workflow runs plan, Decisions log,
+ * S86): for a changed request, variable or definition (LF1–LF3) the
+ * flag is the whole treatment, whatever the workflow's schedule — when
+ * a workflow runs is its person's to say, and a save may be the first
+ * of several. The cadence does not read the flag either.
+ *
+ * The chained case alone starts one (LF4): an upstream workflow made a
+ * new value — no edit — so a non-manual consumer runnable right now
+ * refreshes its ACTIVE env at once; a value built on the old one may no
+ * longer be accepted where it is sent.
  *
  * This module owns the detector state (per-workspace fingerprint
  * baselines + debounce timers + the cascade bucket) and its own
@@ -24,8 +30,8 @@
  * once via {@link startDefinitionalFreshness}, passing the single
  * host-specific seam — `refreshNow`, a gated immediate refresh of one
  * `(workspace, workflow, env)` identity (the extension's sync-warm
- * adapter path / the desktop's gated fire). Both hosts share one
- * definition of "the recipe changed."
+ * adapter path / the desktop's gated fire), which the cascade alone
+ * calls. Both hosts share one definition of "the recipe changed."
  */
 
 export { startDefinitionalFreshness, stopDefinitionalFreshness } from './lifecycle';

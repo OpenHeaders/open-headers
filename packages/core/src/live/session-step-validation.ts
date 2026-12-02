@@ -10,7 +10,9 @@
  *   - An `expect`'s address is fixed when its trigger starts, so it reads
  *     no capture from the trigger or later.
  *   - A session step has no status: nothing reads one from it.
- *   - A workflow with a session step is manual.
+ *
+ * When the workflow runs is its own setting, whatever its steps: nothing
+ * here reads its refresh policy.
  *
  * Returns `StructuralError[]` — empty means valid. Never throws. A
  * workflow with no session step answers empty.
@@ -37,14 +39,6 @@ export function validateSessionSteps(workflow: LiveWorkflow): StructuralError[] 
   for (const step of workflow.steps) byId.set(step.id, step);
   const ancestors = computeTransitiveAncestors(workflow);
   const ancestorsOf = (stepId: string): ReadonlySet<string> => ancestors.get(stepId) ?? new Set<string>();
-
-  if (workflow.refresh.kind !== 'manual') {
-    errors.push({
-      issue: 'session-refresh-not-manual',
-      stepId: null,
-      message: `A workflow with a session step is refreshed by hand; this one's refresh policy is "${workflow.refresh.kind}".`,
-    });
-  }
 
   for (const step of workflow.steps) {
     if (!isKnownStep(step) || step.runIf === undefined) continue;

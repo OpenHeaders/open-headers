@@ -370,7 +370,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     'v1에서는 순차 실행만 지원합니다. 병렬 실행은 향후 릴리스에서 제공됩니다.',
   'workbench.editors.live.form.runsSection': '실행',
-  'workbench.editors.live.form.sessionPolicyInfo': '세션 단계가 있는 워크플로는 실행을 누를 때 실행됩니다.',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    '세션 단계가 있는 워크플로는 데스크톱 앱이나 서버에서 일정에 따라 실행됩니다.',
   'workbench.editors.live.form.sessionNoLiveVariables':
     '세션 단계가 있는 워크플로는 판정을 내립니다. 캡처는 라이브 변수로 노출되지 않습니다.',
 

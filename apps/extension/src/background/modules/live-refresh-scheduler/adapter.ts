@@ -10,6 +10,14 @@ import type { LiveWorkflow } from '@openheaders/core/types';
 
 export interface LiveRefreshAdapter {
   /**
+   * Whether this runner runs every step of the workflow. A run is whole
+   * at one place or not at all, so the scheduler holds no timer for a
+   * workflow its runner would refuse: such a workflow's schedule is
+   * fired by a host that runs it whole — the desktop app, a server.
+   */
+  runsWhole(workflow: LiveWorkflow): boolean;
+
+  /**
    * Where a run of this workflow opens its connections — what a fire
    * asks before its gates, so a place that is not ready is a wait and
    * never a failed run. `undefined` where nobody answers a place in this

@@ -2717,7 +2717,7 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     expect(updateWorkflowMock).not.toHaveBeenCalled();
   });
 
-  it('gives a verdict: its refresh is fixed at manual, and its captures offer no exposure', async () => {
+  it('gives a verdict: its captures offer no exposure, and its schedule is set like any other', () => {
     const captured: LiveWorkflow = {
       ...sessionFixture,
       steps: sessionFixture.steps.map((step) =>
@@ -2729,12 +2729,11 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     const { container } = renderWorkflow(captured);
 
     expect(screen.getByTestId('wf-header-schedule').textContent).toBe('Manual');
-    expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', true);
+    expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', false);
+    expect(screen.queryByRole('button', { name: 'About Runs' })).toBeNull();
     expect(screen.getByTestId('wf-form-session-verdict').textContent).toBe(
       'A workflow with session steps gives a verdict; its captures are not exposed as live variables.',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'About Runs' }));
-    expect(await screen.findByText('A workflow with session steps runs when you press Run.')).toBeTruthy();
     openStep('reboot');
     const reboot = container.querySelector('[data-step-card="reboot"]');
     expect(reboot?.querySelector('[data-testid$="-capture-0-name"]')).toHaveProperty('value', 'commandId');
@@ -2861,7 +2860,7 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     expect(screen.getByTestId('wf-step-0-session-request').textContent).toContain('Select an MQTT request');
     closeStep();
     expect(screen.getByTestId('wf-form-session-verdict')).toBeTruthy();
-    expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', true);
+    expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', false);
   });
 });
 

@@ -376,7 +376,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     'Sequential only in v1. Parallel execution coming in a future release.',
   'workbench.editors.live.form.runsSection': 'Runs',
-  'workbench.editors.live.form.sessionPolicyInfo': 'A workflow with session steps runs when you press Run.',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    'A workflow with session steps runs on its schedule in the desktop app or on a server.',
   'workbench.editors.live.form.sessionNoLiveVariables':
     'A workflow with session steps gives a verdict; its captures are not exposed as live variables.',
 

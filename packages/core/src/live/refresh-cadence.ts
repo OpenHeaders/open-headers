@@ -43,17 +43,6 @@ export interface CacheSummary {
    */
   circuit?: CircuitSnapshot;
   /**
-   * The cached value was minted by a recipe that no longer exists — a
-   * material request edit, a referenced variable change, or an upstream
-   * live value the workflow consumes (the definitional-freshness
-   * detectors set this). When true the healthy-path cadence is
-   * overridden to "fire as soon as the alarm floor allows" so the
-   * wrong-recipe value is not served until natural expiry. The circuit
-   * tiers still take precedence — a failing workflow stays on its
-   * backoff curve rather than hot-looping.
-   */
-  definitionallyStale?: boolean;
-  /**
    * Wall-clock ms a server asked this host to stay away until. A fire
    * the math would answer sooner is answered at this time instead; it
    * never makes a fire where there is none.
@@ -252,19 +241,11 @@ function ownNextFireAt(workflow: LiveWorkflow, cache: CacheSummary | null, nowMs
     return Math.max(target, nowMs + MIN_ALARM_DELAY_MS);
   }
 
-  // 2. Definitional staleness — the cached value's recipe changed.
-  //    Once the circuit/backoff tiers above have cleared (a flagged
-  //    row that is also failing stays on its backoff curve, never
-  //    hot-loops), a flagged row is due as soon as the alarm floor
-  //    allows: serving the wrong-recipe value until the policy's
-  //    natural expiry is exactly the staleness the detectors exist to
-  //    close. Manual workflows are excluded — they return null below;
-  //    the flag is a "needs re-run" badge, not an auto-run trigger.
-  if (workflow.refresh.kind !== 'manual' && cache?.definitionallyStale) {
-    return nowMs + MIN_ALARM_DELAY_MS;
-  }
-
-  // 3. Healthy path — per refresh policy.
+  // 2. Healthy path — per refresh policy. A row whose recipe changed
+  //    since its value was made (the definitional-freshness flag) is
+  //    not asked here: an edit never starts a run (the workflow runs
+  //    plan, Decisions log, S86) — the next fire on the policy takes
+  //    the change, and until then the row says it needs a re-run.
   const policy = workflow.refresh;
   switch (policy.kind) {
     case 'manual':

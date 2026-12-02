@@ -26,10 +26,7 @@ import {
   recordRefreshError,
   type WorkflowRunCache,
 } from '@openheaders/oracle/live/live-cache-store';
-import {
-  getLiveVariablesForWorkflowInWorkspace,
-  onLiveVariableStoreChange,
-} from '@openheaders/oracle/live/live-variable-store';
+import { onLiveVariableStoreChange } from '@openheaders/oracle/live/live-variable-store';
 import { getLiveWorkflowInWorkspace, onLiveWorkflowStoreChange } from '@openheaders/oracle/live/live-workflow-store';
 import { ManualRunStopped } from '@openheaders/oracle/live/manual-refresh';
 import { canScheduleWorkflow } from '@openheaders/oracle/live/scheduling-gate';
@@ -85,20 +82,21 @@ export const provider: RefreshProvider<LiveAlarmPayload, LiveEntry, WorkflowRunC
     // missing → null → cancel) while unblocking (2) cleanly.
     const workflow = getLiveWorkflowInWorkspace(payload.u, payload.w);
     if (!workflow) return null;
-    const boundVariables = getLiveVariablesForWorkflowInWorkspace(payload.u, payload.w);
     const runs = await listCachesForWorkflow(payload.u, payload.w);
     const cache = runs.find((r) => r.environmentId === payload.e) ?? null;
     return {
       workspaceId: payload.w,
       workflow,
-      boundVariables,
       cache,
       environmentId: payload.e,
     };
   },
   computeNextFireAt: (entry, nowMs) =>
     applyDeferOverride(entry.cache, computeNextFireAtCore(entry.workflow, toCacheSummary(entry.cache), nowMs), nowMs),
-  canSchedule: (entry) => canScheduleWorkflow(entry.workflow, entry.boundVariables),
+  // The shared gate, then this host's own: a timer only for a workflow
+  // the worker's runner runs whole. With no runner installed the fire
+  // itself says so (`LiveSchedulerNotReadyError`).
+  canSchedule: (entry) => canScheduleWorkflow(entry.workflow) && (refreshAdapter?.runsWhole(entry.workflow) ?? true),
   computeDependencies: (entries) => computeWorkflowDependencies(entries, (w, u, e) => codec.encode({ w, u, e })),
   async refresh(entry, payload) {
     if (!refreshAdapter) {

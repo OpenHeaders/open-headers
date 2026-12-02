@@ -287,6 +287,18 @@ describe('a reboot commanded over HTTP, acknowledged over MQTT', () => {
     expect(seen).toEqual(['connect', 'subscribe devices/dev-1/#', 'disconnect']);
   });
 
+  it('passes the same on a schedule of its own: the run stamps when it is due again', async () => {
+    await saveProbe();
+    const workflow = await seedWorkflow([LISTEN, await rebootStep(), statusStep()], { kind: 'interval', seconds: 60 });
+
+    expect(await run(workflow)).toEqual({ ok: true, skippedStepIds: [] });
+
+    const cache = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
+    expect(cache?.stepOutcomes).toEqual({ probe: 'completed', reboot: 'completed', status: 'completed' });
+    expect(cache?.expiresAt).toBe((cache?.extractedAt ?? 0) + 60_000);
+    expect(seen).toEqual(['connect', 'subscribe devices/dev-1/#', 'disconnect']);
+  });
+
   it('fails the expect at its deadline, naming what it waited for, and still closes its session', async () => {
     await saveProbe();
     const workflow = await seedWorkflow([
@@ -387,13 +399,13 @@ describe('a run this host refuses before its first step', () => {
 
   it('refuses what the model’s validator refuses, by its sentence', async () => {
     await saveProbe();
-    const workflow = await seedWorkflow([LISTEN, await rebootStep(), statusStep()], { kind: 'interval', seconds: 60 });
+    const workflow = await seedWorkflow([LISTEN, await rebootStep(), statusStep({ on: 'reboot' })]);
 
     expect(await run(workflow)).toMatchObject({
       ok: false,
-      failedStepId: 'probe',
+      failedStepId: 'status',
       failedPhase: 'unsupported',
-      message: 'A workflow with a session step is refreshed by hand; this one\'s refresh policy is "interval".',
+      message: 'Step "status" names "reboot" as its session, which is not a listen step.',
     });
     expect(seen).toEqual([]);
   });

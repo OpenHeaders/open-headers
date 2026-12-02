@@ -7,33 +7,29 @@
  * read over the active-workspace stores + the core effectiveness rules.
  */
 
-import {
-  callStepsOf,
-  isLiveVariableEffective,
-  isWorkflowEffective,
-  isWorkflowSchedulePaused,
-} from '@openheaders/core/live';
-import type { LiveVariable, LiveWorkflow } from '@openheaders/core/types';
+import { callStepsOf, isWorkflowEffective, isWorkflowSchedulePaused } from '@openheaders/core/live';
+import type { LiveWorkflow } from '@openheaders/core/types';
 import { getRequest, isRequestStoreHydrated } from '../entity/request-store';
 
 /**
- * A workflow is schedulable when it's enabled, no person paused its
- * schedule, it has at least one effective LV pointing at it (the v1
- * reference-count heuristic), and every step's backing request still
- * exists. The pause is asked here and never in `isWorkflowEffective`:
- * a paused workflow's last value keeps feeding rules. Returns `true` even for
- * `manual` refresh policies — `computeNextFireAt` declines the fire in
- * that case, but the scheduler still wants the entry so a stale timer
- * gets cleared.
+ * A workflow is schedulable when it's effective, no person paused its
+ * schedule, and every step's backing request still exists. When it runs
+ * is the workflow's own setting (the workflow runs plan, Decisions log,
+ * S86): what reads its captures is not asked, and neither are the kinds
+ * of its steps — a host whose schedule cannot run a workflow whole says
+ * so at its own scheduler. The pause is asked here and never in
+ * `isWorkflowEffective`: a paused workflow's last value keeps feeding
+ * rules. Returns `true` even for `manual` refresh policies —
+ * `computeNextFireAt` declines the fire in that case, but the scheduler
+ * still wants the entry so a stale timer gets cleared.
  *
  * The request-existence check is skipped until the request store has
  * hydrated (cold-wake window) so a transient empty store never strips
  * a live timer.
  */
-export function canScheduleWorkflow(workflow: LiveWorkflow, boundVariables: LiveVariable[]): boolean {
+export function canScheduleWorkflow(workflow: LiveWorkflow): boolean {
   if (!isWorkflowEffective(workflow)) return false;
   if (isWorkflowSchedulePaused(workflow)) return false;
-  if (!boundVariables.some((v) => isLiveVariableEffective(v))) return false;
   if (isRequestStoreHydrated()) {
     for (const step of callStepsOf(workflow)) {
       if (step.requestUid.length > 0 && !getRequest(step.requestUid)) return false;

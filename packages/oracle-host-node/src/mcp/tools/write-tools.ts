@@ -669,8 +669,8 @@ const WORKFLOW_SESSION_STEPS_DESCRIPTION =
   "request and completes when its subscriptions are granted; send publishes one of that request's saved " +
   "messages on a listen step's session; expect waits on that session for a message that lands after the " +
   'step named by after starts, and passes when every match row holds. A workflow with a session step gives ' +
-  'a verdict: its refresh stays manual, it takes no exposes, and it runs when asked (workflows_run), never ' +
-  'on a schedule.';
+  'a verdict: it takes no exposes. It runs when asked (workflows_run) and on its refresh policy like any ' +
+  'other workflow.';
 
 const WORKFLOW_SESSION_STEPS_SHAPE =
   ' Session steps: { id, action: listen, sessionRequestUid, timeoutMs, runScripts?, captures: [] }, ' +

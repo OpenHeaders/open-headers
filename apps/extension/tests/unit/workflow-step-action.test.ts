@@ -119,7 +119,7 @@ describe('a workflow’s first session step', () => {
   const bound = { uid: 'capbound', name: 'token', extractor: { kind: 'whole-body' as const } };
   const fresh = { uid: 'capfresh', name: 'expiry', extractor: { kind: 'whole-body' as const } };
 
-  it('sets the refresh to manual, and exposes no capture a live variable does not hold yet', () => {
+  it('leaves when the workflow runs as it was set, and exposes no capture a live variable does not hold yet', () => {
     const login = call('stpcall0', 'login', {
       captures: [
         { ...bound, exposed: true, liveName: 'token', liveUid: 'lvtoken1' },
@@ -128,7 +128,7 @@ describe('a workflow’s first session step', () => {
     });
     const draft = draftOf([login, call('stpcall1', 'step2')], { refresh: { kind: 'interval', seconds: 300 } });
     const out = withStepAction(draft, 1, 'listen');
-    expect(out.refresh).toEqual({ kind: 'manual' });
+    expect(out.refresh).toBe(draft.refresh);
     expect(out.steps[0]).toEqual({
       ...login,
       captures: [
