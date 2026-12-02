@@ -241,6 +241,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@openheaders/core": "workspace:*",
     "@openheaders/i18n": "workspace:*",
+    "@openheaders/spec-rules": "workspace:*",
     "@prettier/plugin-xml": "^3.4.2",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/addon-web-links": "^0.12.0",

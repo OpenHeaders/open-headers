@@ -10,7 +10,8 @@
 
 import { positionAt } from '@openheaders/core/graphql';
 
-export type SpecProblemSeverity = 'error' | 'warning';
+/** Gravest first. The app's own readers say the first two; a rule may say any of the four. */
+export type SpecProblemSeverity = 'error' | 'warning' | 'information' | 'hint';
 
 /**
  * What found the problem:
@@ -18,9 +19,10 @@ export type SpecProblemSeverity = 'error' | 'warning';
  *   JSON, SDL or Protobuf;
  * - `document` — the text reads, and is not a sound document of its
  *   format;
- * - `conversion` — a spot a generated collection would not keep.
+ * - `conversion` — a spot a generated collection would not keep;
+ * - `{ rule }` — a rule the text was checked against, by its name.
  */
-export type SpecProblemSource = 'text' | 'document' | 'conversion';
+export type SpecProblemSource = 'text' | 'document' | 'conversion' | { rule: string };
 
 export interface SpecProblemPlace {
   /** Character offsets in the text the problem was read from. */
@@ -40,6 +42,11 @@ export interface SpecProblem {
 /** The place `start`..`end` is in `text`; a check that knows one spot gives `start` alone. */
 export function specProblemPlace(text: string, start: number, end: number = start): SpecProblemPlace {
   return { start, end, line: positionAt(text, start).line };
+}
+
+/** The name of the rule that found a problem; `null` for a problem of the app's own readers. */
+export function specProblemRule(problem: SpecProblem): string | null {
+  return typeof problem.source === 'object' ? problem.source.rule : null;
 }
 
 export function countSpecProblems(problems: readonly SpecProblem[], severity: SpecProblemSeverity): number {

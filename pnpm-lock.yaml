@@ -710,6 +710,9 @@ importers:
       '@openheaders/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@openheaders/spec-rules':
+        specifier: workspace:*
+        version: link:../spec-rules
       '@prettier/plugin-xml':
         specifier: ^3.4.2
         version: 3.4.2(prettier@3.9.6)
