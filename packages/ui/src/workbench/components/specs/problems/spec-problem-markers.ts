@@ -10,11 +10,17 @@
  * One fault takes one underline: a text in JSON that does not read is
  * already underlined by the app's JSON checker (`json-diagnostics`,
  * every `json` model), so that problem draws none here.
+ *
+ * A grade draws as the engine draws it: an error and a warning in their
+ * colours, an information finding in the engine's own, a hint as the
+ * engine's dots under where it starts. A rule's finding carries the
+ * rule's name as the marker's code, so the hover over it says which
+ * rule spoke.
  */
 
 import type * as monaco from 'monaco-editor';
 import { JSON_LANGUAGE_ID } from '../../monaco/json-diagnostics';
-import type { SpecProblem, SpecProblemPlace } from './spec-problem';
+import { type SpecProblem, type SpecProblemPlace, type SpecProblemSeverity, specProblemRule } from './spec-problem';
 
 export const SPEC_PROBLEM_MARKER_OWNER = 'openheaders-spec';
 
@@ -30,8 +36,17 @@ export interface SpecProblemMarkerHost {
   editor: {
     setModelMarkers(model: SpecProblemMarkerModel, owner: string, markers: monaco.editor.IMarkerData[]): void;
   };
-  MarkerSeverity: { readonly Error: monaco.MarkerSeverity; readonly Warning: monaco.MarkerSeverity };
+  MarkerSeverity: Readonly<Record<MarkerGrade, monaco.MarkerSeverity>>;
 }
+
+type MarkerGrade = 'Error' | 'Warning' | 'Info' | 'Hint';
+
+const MARKER_GRADES: Record<SpecProblemSeverity, MarkerGrade> = {
+  error: 'Error',
+  warning: 'Warning',
+  information: 'Info',
+  hint: 'Hint',
+};
 
 function underlinedHere(problem: SpecProblem, model: SpecProblemMarkerModel): boolean {
   return !(problem.source === 'text' && model.getLanguageId() === JSON_LANGUAGE_ID);
@@ -58,10 +73,12 @@ export function showSpecProblemMarkers(
   const markers: monaco.editor.IMarkerData[] = [];
   for (const problem of problems) {
     if (problem.place === null || !underlinedHere(problem, model)) continue;
+    const rule = specProblemRule(problem);
     markers.push({
       ...rangeOf(model, problem.place),
       message: problem.message,
-      severity: problem.severity === 'error' ? monacoApi.MarkerSeverity.Error : monacoApi.MarkerSeverity.Warning,
+      severity: monacoApi.MarkerSeverity[MARKER_GRADES[problem.severity]],
+      ...(rule !== null && { code: rule }),
     });
   }
   monacoApi.editor.setModelMarkers(model, SPEC_PROBLEM_MARKER_OWNER, markers);

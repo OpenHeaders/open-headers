@@ -3,10 +3,11 @@
  * says beside its counts, and which problems the list holds.
  *
  * - `none` — nothing to say: the format has no rules, the text does not
- *   read, no answer has come yet, or the host neither runs the rules
- *   nor says where they run (it shows a spec's problems as it always
- *   has);
+ *   read, or the host neither runs the rules nor says where they run
+ *   (it shows a spec's problems as it always has);
  * - `elsewhere` — the host says the rules run on another browser;
+ * - `pending` — the rules were asked and have answered nothing yet, so
+ *   the strip cannot say the text has no problem;
  * - `ran` — the rules checked a text: their findings as problems;
  * - `gave-up` — the rules did not finish on this text and are not asked
  *   again until a person asks;
@@ -22,6 +23,7 @@ import type { SpecProblem } from './spec-problem';
 export type SpecRulesStanding =
   | { kind: 'none' }
   | { kind: 'elsewhere'; format: RuledFormat }
+  | { kind: 'pending' }
   | {
       kind: 'ran';
       format: RuledFormat;
@@ -34,6 +36,11 @@ export type SpecRulesStanding =
   | { kind: 'asked-again' };
 
 export const NO_RULES_STANDING: SpecRulesStanding = { kind: 'none' };
+
+/** Whether the strip may say a text with no listed problem has none: the rules, where they run, have answered. */
+export function rulesLeaveNothingOpen(standing: SpecRulesStanding): boolean {
+  return standing.kind === 'none' || standing.kind === 'elsewhere' || standing.kind === 'ran';
+}
 
 /** The standing an answered check leaves; `null` for a check a newer text took the place of. */
 export function standingAfter(text: string, format: RuledFormat, outcome: RulesCheckOutcome): SpecRulesStanding | null {

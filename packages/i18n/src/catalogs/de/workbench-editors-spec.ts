@@ -46,7 +46,20 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { one: '{count} Fehler', other: '{count} Fehler' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} Warnung', other: '{count} Warnungen' }),
+  'workbench.editors.spec.validation.hints': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} Hinweis', other: '{count} Hinweise' }),
   'workbench.editors.spec.problems.line': 'Zeile {line}',
+  'workbench.editors.spec.rules.builtIn': '{format}-Regeln, integriert',
+  'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} weiterer Befund nicht aufgeführt',
+      other: '{count} weitere Befunde nicht aufgeführt',
+    }),
+  'workbench.editors.spec.rules.elsewhere': 'Die {format}-Regeln laufen in Chrome und Edge',
+  'workbench.editors.spec.rules.gaveUp': 'Die Regeln wurden mit diesem Text nicht fertig',
+  'workbench.editors.spec.rules.failed': 'Die Regeln konnten nicht ausgeführt werden: {reason}',
+  'workbench.editors.spec.rules.checking': 'Regeln werden geprüft…',
+  'workbench.editors.spec.rules.again': 'Erneut versuchen',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Als Root-Datei markieren',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

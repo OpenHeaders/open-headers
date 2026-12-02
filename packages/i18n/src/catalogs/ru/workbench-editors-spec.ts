@@ -57,7 +57,27 @@ export const workbenchEditorsSpec = {
       many: '{count} предупреждений',
       other: '{count} предупреждений',
     }),
+  'workbench.editors.spec.validation.hints': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} подсказка',
+      few: '{count} подсказки',
+      many: '{count} подсказок',
+      other: '{count} подсказок',
+    }),
   'workbench.editors.spec.problems.line': 'Строка {line}',
+  'workbench.editors.spec.rules.builtIn': 'Правила {format}, встроенные',
+  'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'ещё {count} замечание не показано',
+      few: 'ещё {count} замечания не показаны',
+      many: 'ещё {count} замечаний не показано',
+      other: 'ещё {count} замечаний не показано',
+    }),
+  'workbench.editors.spec.rules.elsewhere': 'Правила {format} выполняются в Chrome и Edge',
+  'workbench.editors.spec.rules.gaveUp': 'Правила не завершились на этом тексте',
+  'workbench.editors.spec.rules.failed': 'Не удалось выполнить правила: {reason}',
+  'workbench.editors.spec.rules.checking': 'Проверка правил…',
+  'workbench.editors.spec.rules.again': 'Повторить',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Пометить как файл Root',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

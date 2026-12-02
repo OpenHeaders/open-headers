@@ -1,7 +1,9 @@
 /**
  * The underlines under a spec's problems — one marker a problem that
  * has a place, in the model's own lines and columns; one fault, one
- * underline: a JSON text that does not read is the JSON checker's.
+ * underline: a JSON text that does not read is the JSON checker's. A
+ * grade draws as the engine's own, and a rule's finding carries the
+ * rule's name as the marker's code.
  */
 
 import type { SpecProblem } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
@@ -18,12 +20,14 @@ import { describe, expect, it } from 'vitest';
 
 const ERROR = 8;
 const WARNING = 4;
+const INFO = 2;
+const HINT = 1;
 
 function makeHost() {
   const calls: Array<{ owner: string; markers: monaco.editor.IMarkerData[] }> = [];
   const host: SpecProblemMarkerHost = {
     editor: { setModelMarkers: (_model, owner, markers) => calls.push({ owner, markers }) },
-    MarkerSeverity: { Error: ERROR, Warning: WARNING },
+    MarkerSeverity: { Error: ERROR, Warning: WARNING, Info: INFO, Hint: HINT },
   };
   return { host, calls };
 }
@@ -84,6 +88,29 @@ describe('showSpecProblemMarkers', () => {
       problem({ source: 'document', message: 'Of the document' }),
     ]);
     expect(calls[0].markers.map((marker) => marker.message)).toEqual(['Of the document']);
+  });
+
+  it("draws each grade as the engine's own, and names the rule that spoke", () => {
+    const { host, calls } = makeHost();
+    const grades = ['error', 'warning', 'information', 'hint'] as const;
+    showSpecProblemMarkers(host, makeModel(TEXT, 'yaml'), [
+      ...grades.map((severity) => problem({ severity, source: { rule: `rule-of-${severity}` } })),
+      problem({ source: 'document' }),
+    ]);
+    expect(calls[0].markers.map((marker) => [marker.severity, marker.code])).toEqual([
+      [ERROR, 'rule-of-error'],
+      [WARNING, 'rule-of-warning'],
+      [INFO, 'rule-of-information'],
+      [HINT, 'rule-of-hint'],
+      [ERROR, undefined],
+    ]);
+    expect(calls[0].markers[4]).not.toHaveProperty('code');
+  });
+
+  it('draws a rule’s finding in a JSON text: only the reader’s own fault is the JSON checker’s', () => {
+    const { host, calls } = makeHost();
+    showSpecProblemMarkers(host, makeModel(TEXT, 'json'), [problem({ source: { rule: 'info-contact' } })]);
+    expect(calls[0].markers).toHaveLength(1);
   });
 
   it('clamps a place past the end of a later, shorter text', () => {

@@ -41,7 +41,17 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '{count} 个错误' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个警告' }),
+  'workbench.editors.spec.validation.hints': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 条提示' }),
   'workbench.editors.spec.problems.line': '第 {line} 行',
+  'workbench.editors.spec.rules.builtIn': '{format} 规则（内置）',
+  'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '另有 {count} 条未列出' }),
+  'workbench.editors.spec.rules.elsewhere': '{format} 规则在 Chrome 和 Edge 中运行',
+  'workbench.editors.spec.rules.gaveUp': '规则未能在此文本上完成',
+  'workbench.editors.spec.rules.failed': '规则无法运行：{reason}',
+  'workbench.editors.spec.rules.checking': '正在检查规则…',
+  'workbench.editors.spec.rules.again': '重试',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': '标记为 Root 文件',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

@@ -1,6 +1,35 @@
 // ── A spec's problems ──────────────────────────────────────────────
 // The strip under a spec's text and the list its counts open: a row a
-// problem, a row with a place moves the caret there.
+// problem, a row with a place moves the caret there. The strip's right
+// side is what the rules say of the text; on a narrow pane it takes a
+// line of its own.
+
+.oh-spec-problems-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  flex-shrink: 0;
+  padding: 3px 12px;
+  font-size: 11px;
+}
+
+.oh-spec-rules-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow-wrap: anywhere;
+}
+
+.ant-btn.oh-spec-rules-again {
+  height: auto;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
 
 .oh-spec-problems-count {
   display: inline-flex;
@@ -43,6 +72,19 @@ button.oh-spec-problem-row {
     background: var(--ant-color-fill-secondary, rgba(128, 128, 128, 0.12));
     outline: none;
   }
+}
+
+// The rule column, as drawn: 170 wide, only when a rule found a problem.
+.oh-spec-problems-list-ruled .oh-spec-problem-row {
+  grid-template-columns: 14px 170px minmax(0, 1fr) auto;
+}
+
+.oh-spec-problem-rule {
+  overflow: hidden;
+  font-family: var(--ant-font-family-code);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .oh-spec-problem-line {

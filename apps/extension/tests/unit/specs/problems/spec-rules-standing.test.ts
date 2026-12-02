@@ -11,6 +11,7 @@
 import type { SpecProblem } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
 import {
   NO_RULES_STANDING,
+  rulesLeaveNothingOpen,
   type SpecRulesStanding,
   shownSpecProblems,
   specTextReads,
@@ -64,6 +65,21 @@ describe('standingAfter', () => {
 
   it('leaves no standing for a check a newer text took the place of', () => {
     expect(standingAfter(TEXT, 'openapi', { kind: 'superseded' })).toBeNull();
+  });
+});
+
+describe('rulesLeaveNothingOpen', () => {
+  it('lets a text be called clean where no rules run here, or once they have answered', () => {
+    expect(rulesLeaveNothingOpen(NO_RULES_STANDING)).toBe(true);
+    expect(rulesLeaveNothingOpen({ kind: 'elsewhere', format: 'asyncapi' })).toBe(true);
+    expect(rulesLeaveNothingOpen(RAN)).toBe(true);
+  });
+
+  it('does not while the rules are out, were given up, or could not run', () => {
+    expect(rulesLeaveNothingOpen({ kind: 'pending' })).toBe(false);
+    expect(rulesLeaveNothingOpen({ kind: 'asked-again' })).toBe(false);
+    expect(rulesLeaveNothingOpen({ kind: 'gave-up' })).toBe(false);
+    expect(rulesLeaveNothingOpen({ kind: 'failed', error: 'The room did not load.' })).toBe(false);
   });
 });
 

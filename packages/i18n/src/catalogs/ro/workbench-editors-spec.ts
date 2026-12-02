@@ -52,7 +52,21 @@ export const workbenchEditorsSpec = {
       few: '{count} avertismente',
       other: '{count} de avertismente',
     }),
+  'workbench.editors.spec.validation.hints': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} sugestie', few: '{count} sugestii', other: '{count} de sugestii' }),
   'workbench.editors.spec.problems.line': 'Linia {line}',
+  'workbench.editors.spec.rules.builtIn': 'Reguli {format}, incluse',
+  'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'încă {count} constatare, nelistată',
+      few: 'încă {count} constatări, nelistate',
+      other: 'încă {count} de constatări, nelistate',
+    }),
+  'workbench.editors.spec.rules.elsewhere': 'Regulile {format} rulează în Chrome și Edge',
+  'workbench.editors.spec.rules.gaveUp': 'Regulile nu s-au încheiat pe acest text',
+  'workbench.editors.spec.rules.failed': 'Regulile nu au putut rula: {reason}',
+  'workbench.editors.spec.rules.checking': 'Se verifică regulile…',
+  'workbench.editors.spec.rules.again': 'Reîncercare',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Marcare ca fișier Root',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

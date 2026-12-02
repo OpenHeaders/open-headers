@@ -44,7 +44,17 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '{count} 件のエラー' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 件の警告' }),
+  'workbench.editors.spec.validation.hints': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 件のヒント' }),
   'workbench.editors.spec.problems.line': '{line} 行',
+  'workbench.editors.spec.rules.builtIn': '{format} ルール（組み込み）',
+  'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
+    plural(locale, Number(count), { other: 'ほか {count} 件は一覧にありません' }),
+  'workbench.editors.spec.rules.elsewhere': '{format} ルールは Chrome と Edge で実行されます',
+  'workbench.editors.spec.rules.gaveUp': 'このテキストではルールが完了しませんでした',
+  'workbench.editors.spec.rules.failed': 'ルールを実行できませんでした: {reason}',
+  'workbench.editors.spec.rules.checking': 'ルールを確認中…',
+  'workbench.editors.spec.rules.again': '再試行',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Root ファイルに指定',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

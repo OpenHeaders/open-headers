@@ -42,7 +42,25 @@ export const workbenchEditorsSpec = {
       many: '{count} avertissements',
       other: '{count} avertissements',
     }),
+  'workbench.editors.spec.validation.hints': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} suggestion',
+      many: '{count} suggestions',
+      other: '{count} suggestions',
+    }),
   'workbench.editors.spec.problems.line': 'Ligne {line}',
+  'workbench.editors.spec.rules.builtIn': 'Règles {format}, intégrées',
+  'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} autre constat non listé',
+      many: '{count} autres constats non listés',
+      other: '{count} autres constats non listés',
+    }),
+  'workbench.editors.spec.rules.elsewhere': 'Les règles {format} s’exécutent dans Chrome et Edge',
+  'workbench.editors.spec.rules.gaveUp': 'Les règles n’ont pas abouti sur ce texte',
+  'workbench.editors.spec.rules.failed': 'Les règles n’ont pas pu s’exécuter : {reason}',
+  'workbench.editors.spec.rules.checking': 'Vérification des règles…',
+  'workbench.editors.spec.rules.again': 'Réessayer',
   'workbench.editors.spec.outline.rootBadge': 'RACINE',
   'workbench.editors.spec.outline.makeRoot': 'Marquer comme fichier racine',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

@@ -10,7 +10,10 @@
  * never normalized. The text's problems are read on idle
  * (`spec-validation.ts`), local only: the strip under the text counts
  * them and opens their list, a row there moves the caret to its
- * problem, and the text underlines them (`problems/`).
+ * problem, and the text underlines them (`problems/`). Where the host
+ * runs a spec's rules, an OpenAPI or AsyncAPI text that reads is handed
+ * to them after each idle read and their findings join the problems;
+ * the strip says how the text stands to them.
  *
  * The header names the spec; the row under it holds the format and
  * syntax marks and, outside the text, the shared Find / Replace /
@@ -57,6 +60,8 @@ import GenerateWsCollectionModal from './GenerateWsCollectionModal';
 import SpecProblemsStrip from './problems/SpecProblemsStrip';
 import type { SpecProblemPlace } from './problems/spec-problem';
 import { clearSpecProblemMarkers, showSpecProblemMarkers } from './problems/spec-problem-markers';
+import { shownSpecProblems, specTextReads } from './problems/spec-rules-standing';
+import { useSpecRules } from './problems/use-spec-rules';
 import { subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';
 import { attachSpecEditorServices } from './spec-editor-services';
 import SpecEditorToolbar from './SpecEditorToolbar';
@@ -119,10 +124,21 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // first real content then parses with no idle delay.
   const analysisContent = rootFile === null || (draft === '' && rootFile.content !== '') ? null : draft;
   const specFormat = spec?.format ?? 'openapi-3.1';
-  const { problems, outline, outlineText, outlineBehind, syntax } = useSpecAnalysis(
-    analysisContent,
-    specFormat,
-    specFileNameSyntax(rootFile?.fileName ?? ''),
+  const {
+    problems: readProblems,
+    text: readText,
+    outline,
+    outlineText,
+    outlineBehind,
+    syntax,
+  } = useSpecAnalysis(analysisContent, specFormat, specFileNameSyntax(rootFile?.fileName ?? ''));
+
+  // The rules of this host over the text as last read, and the problems
+  // the strip counts: the readers' own, then the rules' findings.
+  const rules = useSpecRules(readText, specFormat, readProblems !== null && specTextReads(readProblems));
+  const problems = useMemo(
+    () => shownSpecProblems(readProblems, rules.runHere, rules.standing),
+    [readProblems, rules.runHere, rules.standing],
   );
 
   // The sidebar's rows under this spec, and the preview's cards, follow
@@ -252,7 +268,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     editor.focus();
   }, []);
 
-  // The text underlines the problems the last read found.
+  // The text underlines the problems the last read and the rules found.
   useEffect(() => {
     const monacoApi = monacoRef.current;
     const model = editorRef.current?.getModel();
@@ -363,7 +379,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // against the outline of THIS text, so a tab that has just opened
   // lands on the part once its text is in. A key the text no longer
   // holds reveals nothing; the tab is open, which is what was asked.
-  const analysisRan = problems !== null;
+  const analysisRan = readProblems !== null;
   const outlineRef = useRef(outline);
   outlineRef.current = outline;
   useEffect(() => {
@@ -635,7 +651,12 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
             onCancel={() => setUpdateTarget(null)}
           />
         )}
-        <SpecProblemsStrip problems={problems} onReveal={handleRevealProblem} />
+        <SpecProblemsStrip
+          problems={problems}
+          rules={rules.standing}
+          onCheckAgain={rules.checkAgain}
+          onReveal={handleRevealProblem}
+        />
       </div>
     </EntityScopeProvider>
   );

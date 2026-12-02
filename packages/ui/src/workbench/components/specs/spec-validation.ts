@@ -64,6 +64,10 @@ const PARSE_IDLE_MS = 500;
 export interface SpecAnalysis {
   /** The problems of the latest text read, null until the first parse lands. */
   problems: SpecProblem[] | null;
+  /** The text those problems were read from — what a problem's place is
+   *  a place in, and the text a host's rules are asked about. Null with
+   *  no problems yet. */
+  text: string | null;
   /** Last GOOD outline groups — held through parse failures so a
    *  half-typed edit doesn't blank the structure pane; null until the
    *  buffer has parsed once. */
@@ -96,11 +100,19 @@ export function useSpecAnalysis(content: string | null, format: SpecFormat, name
   // TYPING from parsing per keystroke, so it governs edits only.
   const [analysis, setAnalysis] = useState<SpecAnalysis>(() => {
     if (content === null) {
-      return { problems: null, outline: null, outlineText: null, outlineBehind: false, syntax: nameSyntax };
+      return {
+        problems: null,
+        text: null,
+        outline: null,
+        outlineText: null,
+        outlineBehind: false,
+        syntax: nameSyntax,
+      };
     }
     const outline = buildSpecOutlineGroups(content, format);
     return {
       problems: readSpecProblems(content, format),
+      text: content,
       outline,
       outlineText: outline !== null ? content : null,
       outlineBehind: false,
@@ -122,6 +134,7 @@ export function useSpecAnalysis(content: string | null, format: SpecFormat, name
       const outline = buildSpecOutlineGroups(content, format);
       setAnalysis((prev) => ({
         problems,
+        text: content,
         outline: outline ?? prev.outline,
         outlineText: outline !== null ? content : prev.outlineText,
         outlineBehind: outline === null && prev.outline !== null,

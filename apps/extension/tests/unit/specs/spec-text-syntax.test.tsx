@@ -229,6 +229,24 @@ describe('the syntax as the tab is told it', () => {
     expect(result.current).toMatchObject({ outlineText: JSON_TEXT, outlineBehind: false });
   });
 
+  it('says the text its problems were read from: none before the first read, then the text of each idle tick', () => {
+    vi.useFakeTimers();
+    const beforeTheText: { content: string | null } = { content: null };
+    const { result, rerender } = renderHook(({ content }) => useSpecAnalysis(content, 'openapi-3.1', 'yaml'), {
+      initialProps: beforeTheText,
+    });
+    expect(result.current).toMatchObject({ problems: null, text: null });
+    rerender({ content: YAML_TEXT });
+    expect(result.current.text).toBe(YAML_TEXT);
+    rerender({ content: 'paths: one: two' });
+    expect(result.current.text).toBe(YAML_TEXT);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.text).toBe('paths: one: two');
+    expect(result.current.problems).toHaveLength(1);
+  });
+
   it('a GraphQL root is never read for it: an introspection result keeps its file’s name', () => {
     const { result } = renderHook(() => useSpecAnalysis('{ "__schema": {} }', 'graphql', 'yaml'));
     expect(result.current.syntax).toBe('yaml');

@@ -43,7 +43,17 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '오류 {count}건' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { other: '경고 {count}건' }),
+  'workbench.editors.spec.validation.hints': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '힌트 {count}건' }),
   'workbench.editors.spec.problems.line': '{line}행',
+  'workbench.editors.spec.rules.builtIn': '{format} 규칙, 기본 제공',
+  'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count}건이 더 있으며 목록에 없습니다' }),
+  'workbench.editors.spec.rules.elsewhere': '{format} 규칙은 Chrome 및 Edge 브라우저에서 실행됩니다',
+  'workbench.editors.spec.rules.gaveUp': '이 텍스트에서 규칙이 끝나지 않았습니다',
+  'workbench.editors.spec.rules.failed': '규칙을 실행할 수 없습니다: {reason}',
+  'workbench.editors.spec.rules.checking': '규칙 확인 중…',
+  'workbench.editors.spec.rules.again': '다시 시도',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Root 파일로 지정',
   'workbench.editors.spec.outline.groups.servers': 'Servers',
