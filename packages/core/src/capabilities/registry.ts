@@ -1197,6 +1197,19 @@ export interface Capabilities {
    * known until that list is read. Presence is the whole signal.
    */
   pageIdentityRealm?: () => boolean;
+
+  /**
+   * Declares that this surface checks a spec's text with its own
+   * readers alone while the same app on another browser also checks it
+   * against rules. Registered only by the extension on a browser whose
+   * manifest serves no rules page (Firefox and Safari). A host that runs
+   * the rules installs their runner instead, and a host that does
+   * neither — the desktop app, the web tab — shows a spec's problems as
+   * it always has. Where this is present the strip under a spec's text
+   * says in one sentence where the rules run. Presence is the whole
+   * signal.
+   */
+  specRulesElsewhere?: () => boolean;
 }
 
 export type CapabilityName = keyof Capabilities;

@@ -107,7 +107,8 @@
   },
   "sandbox": {
     "pages": [
-      "sandbox.html"
+      "sandbox.html",
+      "spec-rules.html"
     ]
   }
 }

@@ -50,6 +50,7 @@
     "@openheaders/oracle": "workspace:*",
     "@openheaders/oracle-host-browser": "workspace:*",
     "@openheaders/rule-engine": "workspace:*",
+    "@openheaders/spec-rules": "workspace:*",
     "@openheaders/ui": "workspace:*",
     "@prettier/plugin-xml": "^3.4.2",
     "allotment": "^1.20.5",

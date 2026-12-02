@@ -327,6 +327,9 @@ importers:
       '@openheaders/rule-engine':
         specifier: workspace:*
         version: link:../../packages/rule-engine
+      '@openheaders/spec-rules':
+        specifier: workspace:*
+        version: link:../../packages/spec-rules
       '@openheaders/ui':
         specifier: workspace:*
         version: link:../../packages/ui

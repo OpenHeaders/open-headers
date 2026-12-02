@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Open Headers — rules room</title>
+    <!--
+      This page is declared in manifest.json under `sandbox.pages`, which
+      serves it with a unique opaque origin (no extension API, no other
+      extension page within reach) and allows `'unsafe-eval'`: the rules
+      engine builds code from the rules and from the text it is given.
+
+      The sandbox CSP sets `default-src 'none'` and `connect-src 'none'`:
+      no fetch, no socket, no image, no font and no other load leaves the
+      page. The room is given a text and a format and answers findings;
+      it holds nothing else and has no call it can make back.
+    -->
+</head>
+<body>
+    <script type="module" src="./src/spec-rules/room.ts"></script>
+</body>
+</html>

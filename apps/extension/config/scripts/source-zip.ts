@@ -28,9 +28,11 @@ const RELEASES = path.join(EXT_ROOT, 'releases');
 const VERSION: string = JSON.parse(fs.readFileSync(path.join(EXT_ROOT, 'package.json'), 'utf8')).version;
 
 // The buildable subset: the extension, its workspace dependency closure
-// (extension → core, i18n, oracle, oracle-host-browser, rule-engine, ui;
-// ui → core + i18n; oracle-host-browser → core + oracle), and the root
-// manifests pnpm/turbo need to install and build.
+// (extension → core, i18n, oracle, oracle-host-browser, rule-engine,
+// spec-rules, ui; ui → core + i18n; oracle-host-browser → core + oracle +
+// spec-rules), and the root manifests pnpm/turbo need to install and
+// build. The Firefox build reads a finding's shape from spec-rules and
+// bundles none of its rules engine.
 const WORKSPACE_PACKAGES = [
   'apps/extension',
   'packages/core',
@@ -38,6 +40,7 @@ const WORKSPACE_PACKAGES = [
   'packages/oracle',
   'packages/oracle-host-browser',
   'packages/rule-engine',
+  'packages/spec-rules',
   'packages/ui',
 ];
 

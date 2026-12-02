@@ -4,6 +4,8 @@ import * as path from 'node:path';
 import { FIREFOX_BETA_EXTENSION_ID } from '@openheaders/core/protocol/constants';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, build as viteBuild } from 'vite';
+import { belongsInRulesRoom, holdsRulesEngine } from './src/bundling/rules-room-walls';
+import { manifestNamesRulesRoom, RULES_ROOM_PAGE } from './src/spec-rules/rules-room-page';
 
 const browser = process.env.BROWSER || 'chrome';
 const isDev = process.argv.includes('--watch');
@@ -38,6 +40,31 @@ const buildInfo = {
   date: new Date().toISOString(),
   channel,
 };
+
+// One set of minifier options for every file the build writes, the
+// rules' room included; none in dev.
+const productionTerserOptions: Record<string, unknown> | undefined = isDev
+  ? undefined
+  : {
+      compress: {
+        // Release: extra pass flattens harder, debug-level console
+        // calls compile out (warn/error stay for user bug reports).
+        passes: isReleaseChannel ? 2 : 1,
+        drop_console: false,
+        drop_debugger: isReleaseChannel,
+        ...(isReleaseChannel && { pure_funcs: ['console.log', 'console.debug', 'console.info'] }),
+      },
+      mangle: isReleaseChannel
+        ? true
+        : {
+            keep_classnames: true,
+            keep_fnames: true,
+          },
+      format: {
+        beautify: false,
+        comments: false,
+      },
+    };
 
 /**
  * Firefox-only: keep the ~8 MB `ts.worker` (the bundled TS compiler +
@@ -420,6 +447,84 @@ function buildPerfObserverPlugin() {
   };
 }
 
+/**
+ * The outward wall of the rules' room (`src/bundling/rules-room-walls`):
+ * the rules engine builds code as it loads, so it may live in the room's
+ * own file and in no other. A chunk of this build that holds the engine,
+ * or a way to it, fails the build and names the module.
+ */
+function rulesEngineWallPlugin(): Plugin {
+  return {
+    name: 'rules-engine-wall',
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        const inside = chunk.moduleIds.find(holdsRulesEngine);
+        if (inside !== undefined) {
+          this.error(`The rules engine may be loaded by the rules' room alone; ${chunk.fileName} holds ${inside}.`);
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Build the rules' room (`spec-rules.html`, the sandboxed page a spec's
+ * text is checked in) as a build of its own, so it shares no file with
+ * any other page: the room, the rules unit and the engine in files only
+ * the room loads. Built only for a browser whose manifest serves the
+ * page as a sandboxed one. The inward wall runs here: a module of the
+ * app that is not the rules' fails the room's build.
+ */
+function buildRulesRoomPlugin(): Plugin {
+  const manifest: unknown = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, `manifests/${browser}/manifest.json`), 'utf8'),
+  );
+  const inwardWall: Plugin = {
+    name: 'rules-room-holds-only-the-rules',
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        const stranger = chunk.moduleIds.find((id) => !belongsInRulesRoom(id));
+        if (stranger !== undefined) this.error(`The rules' room holds the rules alone; it was handed ${stranger}.`);
+      }
+    },
+  };
+  return {
+    name: 'build-rules-room',
+    async writeBundle() {
+      if (!manifestNamesRulesRoom(manifest)) return;
+      await viteBuild({
+        configFile: false,
+        root: __dirname,
+        publicDir: false,
+        plugins: [inwardWall],
+        build: {
+          outDir: `dist/${browser}`,
+          emptyOutDir: false,
+          target: 'es2022',
+          minify: isDev ? false : 'terser',
+          ...(productionTerserOptions !== undefined && { terserOptions: productionTerserOptions }),
+          sourcemap: false,
+          modulePreload: false,
+          // The engine is one large file by design: it is the room's alone.
+          chunkSizeWarningLimit: 4600,
+          rollupOptions: {
+            input: { 'spec-rules': path.resolve(__dirname, RULES_ROOM_PAGE) },
+            output: {
+              entryFileNames: 'js/spec-rules/index.js',
+              chunkFileNames: isReleaseChannel ? 'js/spec-rules/[hash].js' : 'js/spec-rules/[name].js',
+            },
+          },
+        },
+        define: {
+          globalThis: 'globalThis',
+        },
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     ...(browser === 'firefox' ? [firefoxTsServiceStubPlugin()] : []),
@@ -431,6 +536,8 @@ export default defineConfig({
     copyAssetsPlugin(),
     buildFireBridgePlugin(),
     buildPerfObserverPlugin(),
+    rulesEngineWallPlugin(),
+    buildRulesRoomPlugin(),
   ],
 
   resolve: {
@@ -458,28 +565,7 @@ export default defineConfig({
     // Production: Terser — store channel preserves class/function names
     // for store review; release channel mangles fully
     minify: isDev ? false : 'terser',
-    ...(!isDev && {
-      terserOptions: {
-        compress: {
-          // Release: extra pass flattens harder, debug-level console
-          // calls compile out (warn/error stay for user bug reports).
-          passes: isReleaseChannel ? 2 : 1,
-          drop_console: false,
-          drop_debugger: isReleaseChannel,
-          ...(isReleaseChannel && { pure_funcs: ['console.log', 'console.debug', 'console.info'] }),
-        },
-        mangle: isReleaseChannel
-          ? true
-          : {
-              keep_classnames: true,
-              keep_fnames: true,
-            },
-        format: {
-          beautify: false,
-          comments: false,
-        },
-      } as Record<string, unknown>,
-    }),
+    ...(productionTerserOptions !== undefined && { terserOptions: productionTerserOptions }),
     sourcemap: false,
     // Disable module preload polyfill — it references `document` which
     // crashes the background service worker.
