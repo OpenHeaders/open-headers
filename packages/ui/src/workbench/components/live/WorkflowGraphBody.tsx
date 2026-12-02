@@ -19,7 +19,9 @@
  * Selection: a click selects a node, and the view's panel shows that
  * step; a click on the empty canvas deselects. Selection is ephemeral UI
  * state owned by `LiveWorkflowEditor` — it never touches the draft. A
- * step selected from elsewhere is brought into view.
+ * step selected from elsewhere is brought into view. The pointer over a
+ * node keeps that step's path at full strength and fades the rest
+ * (`graph-path.ts`), on any graph, editable or not.
  *
  * Run marks: every node wears its step's mark (`step-mark.ts`). While
  * the page keeps a run of the workflow (`run`) a mark is that run's own
@@ -128,6 +130,7 @@ import {
   stepOwnTemplates,
 } from './graph-lines';
 import { type Point, type Rect, type Size, viewportCentredOn } from './graph-minimap';
+import { FADE_TRANSITION, FADED_OPACITY, graphPathOf, PATH_LINGER_MS } from './graph-path';
 import { boundsOfNodes, freezePlaces, type PlacedStep, placedPositions, snapPlace } from './graph-places';
 import { routeGraph } from './graph-routing';
 import { fittedScale, wheelZoomFactor, zoomedScale, zoomOutStopOf } from './graph-zoom';
@@ -143,6 +146,7 @@ import {
 } from './step-facts';
 import type { StepPick, StepPickerChoices } from './step-picker';
 import { type DraftHistoryControls, REDO_HINT_CHORD, UNDO_CHORD } from './use-draft-history';
+import { useLingering } from './use-lingering';
 import { useStepRequests } from './use-step-requests';
 import { useWaitClock } from './use-wait-clock';
 import type { ShownWorkflowRun } from './use-workflow-run';
@@ -328,7 +332,8 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
   const [drag, setDrag] = useState<ConnectDrag | null>(null);
   // Edge selection for the remove affordance — graph-only UI state.
   const [selectedEdge, setSelectedEdge] = useState<GraphEdgeRef | null>(null);
-  // The node under the pointer shows its connect ring.
+  // The node under the pointer: the graph shows its path, and where it
+  // can be edited the node shows its connect ring.
   const [hoveredStepId, setHoveredStepId] = useState<string | null>(null);
   // Right-click context menu — graph-only UI state, pane coordinates.
   const [menu, setMenu] = useState<GraphMenu | null>(null);
@@ -470,6 +475,15 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
     set.add(drag.from);
     return set;
   }, [drag, layout]);
+
+  // The path of the step under the pointer, held a moment after the
+  // pointer leaves it. A connection being drawn or a node being moved
+  // shows none: the pointer is at work there, not looking.
+  const pathStepId = useLingering(drag === null && move === null ? hoveredStepId : null, PATH_LINGER_MS);
+  const path = useMemo(
+    () => (pathStepId === null ? null : graphPathOf(layout.nodes, pathStepId)),
+    [layout, pathStepId],
+  );
 
   // Selected edge survives only while the layout still has it — an
   // edit that drops the edge drops the selection with it (derived).
@@ -1083,6 +1097,7 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
           capsules={capsuleViews}
           selectedStepId={selectedStepId ?? null}
           selectedEdge={activeEdge}
+          path={path}
           onSelectEdge={editable ? setSelectedEdge : undefined}
           onRemoveEdge={editable ? (edge) => removeEdge(edge.from, edge.to) : undefined}
         >
@@ -1103,6 +1118,7 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
               x={pos.x}
               y={pos.y}
               selected={selectedStepId === step.id}
+              faded={path !== null && !path.steps.has(step.id)}
               drag={movable ? dragOf(step.id) : undefined}
               moving={move?.stepId === step.id}
               start={node.parents.length === 0}
@@ -1116,9 +1132,7 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
                   : undefined
               }
               onContextMenu={handleNodeContextMenu(step)}
-              onHover={
-                editable ? (over) => setHoveredStepId((id) => (over ? step.id : id === step.id ? null : id)) : undefined
-              }
+              onHover={(over) => setHoveredStepId((id) => (over ? step.id : id === step.id ? null : id))}
               protocol={protocolOfStep(step, draft.steps, stepRequests)}
               kind={action !== undefined ? t(STEP_KIND_WORD[action]) : ''}
               does={doesOfStep(step, draft.steps, stepRequests, t)}
@@ -1189,7 +1203,9 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
                   borderRadius: '50%',
                   border: '2px solid var(--oh-wf-accent)',
                   background: 'var(--oh-wf-surface)',
-                  opacity: shown ? 1 : 0,
+                  // The selected step's ring fades with its node.
+                  opacity: !shown ? 0 : path !== null && !path.steps.has(id) ? FADED_OPACITY : 1,
+                  transition: FADE_TRANSITION,
                   cursor: 'crosshair',
                   touchAction: 'none',
                   zIndex: 2,
