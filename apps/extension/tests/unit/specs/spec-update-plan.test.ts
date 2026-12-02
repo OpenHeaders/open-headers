@@ -22,12 +22,18 @@
  */
 
 import { parseOpenApi } from '@openheaders/core/import';
-import type { Collection, PathParam, Request } from '@openheaders/core/types';
+import type { Collection, PathParam, Request, SpecGenerationChoices } from '@openheaders/core/types';
 import { buildSpecUpdatePlan, specUpdatePlanSize } from '@openheaders/ui/workbench/components/specs/spec-update-plan';
 import { describe, expect, it } from 'vitest';
 
 function specYaml(
-  opts: { extraOp?: boolean; statusParam?: boolean; dropUsers?: boolean; server?: string; petDescription?: string } = {},
+  opts: {
+    extraOp?: boolean;
+    statusParam?: boolean;
+    dropUsers?: boolean;
+    server?: string;
+    petDescription?: string;
+  } = {},
 ) {
   const lines = [
     "openapi: '3.1.0'",
@@ -96,8 +102,11 @@ function specYaml(
 }
 
 /** Live rows as the landing loop would have created them from v1. */
-function liveFromParsed(content: string): { collection: Collection; requests: Request[] } {
-  const parsed = parseOpenApi(content);
+function liveFromParsed(
+  content: string,
+  choices?: SpecGenerationChoices,
+): { collection: Collection; requests: Request[] } {
+  const parsed = parseOpenApi(content, { choices });
   const requests: Request[] = parsed.requests.map((r, i) => ({
     schemaVersion: 5,
     uid: `req0000${i + 1}`,
@@ -220,6 +229,45 @@ describe('buildSpecUpdatePlan', () => {
     const collection = { ...live.collection, auth: { type: 'bearer' as const, token: 'user-token' } };
     const plan = buildSpecUpdatePlan(parseOpenApi(specYaml()), { collection, requests: live.requests });
     expect(plan.auth).toBeNull();
+  });
+});
+
+describe('buildSpecUpdatePlan — OAuth 2.0', () => {
+  const oauthDoc = (tokenUrl = 'https://auth.openheaders.io/token') =>
+    JSON.stringify({
+      openapi: '3.1.0',
+      info: { title: 'OpenHeaders API', version: '1.0.0' },
+      servers: [{ url: 'https://api.openheaders.io' }],
+      security: [{ main: [] }],
+      components: {
+        securitySchemes: { main: { type: 'oauth2', flows: { clientCredentials: { tokenUrl, scopes: {} } } } },
+      },
+      paths: {
+        '/notes': { get: { summary: 'List notes' } },
+        '/own': { get: { summary: 'Own', security: [{ main: [] }] } },
+      },
+    });
+  const credentialOf = (auth: Request['auth'] | undefined) => (auth?.type === 'oauth2' ? auth.credentialRef : null);
+
+  it('plans empty for the text that made the collection — a credential reference is not content', () => {
+    const live = liveFromParsed(oauthDoc());
+    expect(specUpdatePlanSize(buildSpecUpdatePlan(parseOpenApi(oauthDoc()), live))).toBe(0);
+  });
+
+  it('plans empty the same way where the authorization is written on every request', () => {
+    const choices: SpecGenerationChoices = { authorization: 'each-request' };
+    const live = liveFromParsed(oauthDoc(), choices);
+    expect(live.requests.every((r) => r.auth.type === 'oauth2')).toBe(true);
+    expect(specUpdatePlanSize(buildSpecUpdatePlan(parseOpenApi(oauthDoc(), { choices }), live))).toBe(0);
+  });
+
+  it('writes a changed config over the live one with the live credential reference kept', () => {
+    const live = liveFromParsed(oauthDoc());
+    const plan = buildSpecUpdatePlan(parseOpenApi(oauthDoc('https://auth.openheaders.io/v2/token')), live);
+    expect(plan.auth).toMatchObject({ type: 'oauth2', tokenEndpoint: 'https://auth.openheaders.io/v2/token' });
+    expect(credentialOf(plan.auth ?? undefined)).toBe(credentialOf(live.collection.auth));
+    expect(plan.changes.map((c) => [c.name, c.changedFields])).toEqual([['Own', ['auth']]]);
+    expect(credentialOf(plan.changes[0]?.updates.auth)).toBe(credentialOf(live.requests[1]?.auth));
   });
 });
 
