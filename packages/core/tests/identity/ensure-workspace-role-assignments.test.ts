@@ -160,7 +160,7 @@ describe('ensureWorkspaceRoleAssignments', () => {
       expect(foreign?.role).toBe('viewer');
     });
 
-    it("foreign rows survive reconciles for live workspaces and drop with dead ones", async () => {
+    it('foreign rows survive reconciles for live workspaces and drop with dead ones', async () => {
       await ensureWorkspaceRoleAssignments([W1, W2]);
       const persisted = (await hostStorage.get(OH.workspaceRoleAssignments)) ?? [];
       await hostStorage.set(OH.workspaceRoleAssignments, [
