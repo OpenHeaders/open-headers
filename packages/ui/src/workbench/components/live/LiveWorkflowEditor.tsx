@@ -88,6 +88,7 @@ import { useLiveWorkflowConflictResolution } from './use-live-workflow-conflict-
 import { applyLiveWorkflowPublish } from '@openheaders/ui/shared/sync/live-workflow-write-client';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import { useSchedulePause } from './use-schedule-pause';
+import { useSchedulePausedBy } from './use-schedule-paused-by';
 import type { WorkflowSeedStep } from '../../types';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { Alert, App, Button, Tag, Typography, theme } from 'antd';
@@ -524,6 +525,7 @@ const EditMode: React.FC<EditProps> = ({
   const run = useMemo(() => pickActiveRun(runs, activeEnvironmentId ?? null), [runs, activeEnvironmentId]);
   const level = classifyRun(run);
   const schedulePause = useSchedulePause(editingWorkspaceId);
+  const schedulePausedBy = useSchedulePausedBy(editingWorkspaceId, workflowUid);
 
   if (!workflow) {
     return (
@@ -585,6 +587,7 @@ const EditMode: React.FC<EditProps> = ({
         pause={{
           paused: schedulePaused,
           pausedAt: workflow.schedulePausedAt,
+          pausedBy: schedulePausedBy,
           pressing: schedulePause.pressing,
           onPress: () => void schedulePause.press(workflow.uid, !schedulePaused),
         }}

@@ -48,12 +48,23 @@ describe('a person’s pause and a circuit’s backoff are two words', () => {
   const NOW = 1_700_050_000_000;
 
   it('a pause says the word and when', () => {
-    expect(describeSchedulePause(NOW - 2 * 3_600_000, t, NOW)).toBe('paused · 2h ago');
-    expect(describeSchedulePause(NOW - 45_000, t, NOW)).toBe('paused · 45s ago');
+    expect(describeSchedulePause({ at: NOW - 2 * 3_600_000 }, t, NOW)).toBe('paused · 2h ago');
+    expect(describeSchedulePause({ at: NOW - 45_000 }, t, NOW)).toBe('paused · 45s ago');
+  });
+
+  it('a pause that names a person says who, before when', () => {
+    expect(describeSchedulePause({ at: NOW - 2 * 3_600_000, by: 'John Doe' }, t, NOW)).toBe(
+      'paused by John Doe · 2h ago',
+    );
+  });
+
+  it('a pause that names nobody says no name, and no empty place for one', () => {
+    expect(describeSchedulePause({ at: NOW - 45_000, by: undefined }, t, NOW)).toBe('paused · 45s ago');
   });
 
   it('a pause stamped by a device whose clock is ahead reads as just now, never as a time to come', () => {
-    expect(describeSchedulePause(NOW + 90_000, t, NOW)).toBe('paused · 1s ago');
+    expect(describeSchedulePause({ at: NOW + 90_000 }, t, NOW)).toBe('paused · 1s ago');
+    expect(describeSchedulePause({ at: NOW + 90_000, by: 'John Doe' }, t, NOW)).toBe('paused by John Doe · 1s ago');
   });
 
   it('an open circuit is said to back off, not to be paused', () => {

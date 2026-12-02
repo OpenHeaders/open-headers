@@ -56,6 +56,8 @@ export interface SchedulePauseRow {
   paused: boolean;
   /** When it was paused: said at the row's right. */
   pausedAt: number | undefined;
+  /** Who paused it, by name — absent where the pause names nobody this surface can name. */
+  pausedBy?: string;
   /** Between a press and its answer: the row is off. */
   pressing: boolean;
   /** Pause the schedule, or resume it — applied at once. */
@@ -105,7 +107,7 @@ const ScheduleDropdown: React.FC<Props> = ({ draft, onChange, readOnly = false, 
                 )}
                 {pause.pausedAt !== undefined && (
                   <span data-testid="wf-schedule-pause-when" style={{ color: 'var(--ant-color-text-secondary)' }}>
-                    {describeSchedulePause(pause.pausedAt, t)}
+                    {describeSchedulePause({ at: pause.pausedAt, by: pause.pausedBy }, t)}
                   </span>
                 )}
               </span>

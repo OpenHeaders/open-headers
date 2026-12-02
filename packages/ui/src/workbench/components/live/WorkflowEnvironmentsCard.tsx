@@ -54,6 +54,8 @@ interface RowProps {
   schedulePaused: boolean;
   /** When — the row says "paused · 2h ago" where the next run's promise stood. */
   schedulePausedAt: number | undefined;
+  /** Who, by name — the row says "paused by John Doe · 2h ago" where the pause names a person. */
+  schedulePausedBy: string | undefined;
   /** Whether the workspace has a server — what a row that waits for one says. */
   workspaceHasServer: boolean;
 }
@@ -65,6 +67,7 @@ const EnvironmentRow: React.FC<RowProps> = ({
   verdictOnly,
   schedulePaused,
   schedulePausedAt,
+  schedulePausedBy,
   workspaceHasServer,
 }) => {
   const t = useT();
@@ -95,7 +98,7 @@ const EnvironmentRow: React.FC<RowProps> = ({
           key: 'paused',
           node: (
             <span data-testid="wf-env-paused" style={{ color: PLAIN_INK }}>
-              {describeSchedulePause(schedulePausedAt, t)}
+              {describeSchedulePause({ at: schedulePausedAt, by: schedulePausedBy }, t)}
             </span>
           ),
         };
@@ -209,6 +212,8 @@ interface Props {
   schedulePaused?: boolean;
   /** When they did: each row says it. */
   schedulePausedAt?: number;
+  /** Who did, by name, where the pause names a person: each row says it. */
+  schedulePausedBy?: string;
 }
 
 const WorkflowEnvironmentsCard: React.FC<Props> = ({
@@ -218,6 +223,7 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({
   verdictOnly,
   schedulePaused = false,
   schedulePausedAt,
+  schedulePausedBy,
 }) => {
   const t = useT();
   const { activeEnvironmentId } = useEnvironments();
@@ -249,6 +255,7 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({
           verdictOnly={verdictOnly}
           schedulePaused={schedulePaused}
           schedulePausedAt={schedulePausedAt}
+          schedulePausedBy={schedulePausedBy}
           workspaceHasServer={workspaceHasServer}
         />
       ))}

@@ -554,6 +554,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.pillPaused': 'PAUSED',
   'workbench.editors.live.status.pillBackingOff': 'BACKING OFF',
   'workbench.editors.live.status.pausedSince': 'paused · {when}',
+  'workbench.editors.live.status.pausedSinceBy': 'paused by {name} · {when}',
   'workbench.editors.live.status.pauseFailed': 'The schedule could not be paused.',
   'workbench.editors.live.status.resumeFailed': 'The schedule could not be resumed.',
   'workbench.editors.live.status.pillProbing': 'PROBING',

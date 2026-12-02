@@ -549,6 +549,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.pillPaused': '일시 중지됨',
   'workbench.editors.live.status.pillBackingOff': '백오프 중',
   'workbench.editors.live.status.pausedSince': '일시 중지됨 · {when}',
+  'workbench.editors.live.status.pausedSinceBy': '{name} 님이 일시 중지함 · {when}',
   'workbench.editors.live.status.pauseFailed': '일정을 일시 중지하지 못했습니다.',
   'workbench.editors.live.status.resumeFailed': '일정을 다시 시작하지 못했습니다.',
   'workbench.editors.live.status.pillProbing': '프로빙 중',

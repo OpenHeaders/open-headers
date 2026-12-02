@@ -298,6 +298,19 @@ describe('a saved workflow’s pause, first in the schedule’s list', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('a paused workflow says who paused it beside Resume schedule, where the pause names a person', () => {
+    const pausedAt = Date.now() - 2 * 3_600_000;
+    render(
+      <Harness
+        initial={EVERY_FIVE}
+        pause={{ paused: true, pausedAt, pausedBy: 'John Doe', pressing: false, onPress: vi.fn() }}
+      />,
+    );
+    fireEvent.click(word());
+
+    expect(screen.getByTestId('wf-schedule-pause-when').textContent).toBe('paused by John Doe · 2h ago');
+  });
+
   it('between a press and its answer the row is off', () => {
     const onPress = vi.fn();
     render(<Harness initial={EVERY_FIVE} pause={{ paused: false, pausedAt: undefined, pressing: true, onPress }} />);

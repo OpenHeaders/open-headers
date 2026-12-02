@@ -37,10 +37,12 @@ import {
   type StepMarkSources,
 } from './step-facts';
 import { usePanelSizes } from './use-panel-sizes';
+import { useSchedulePausedBy } from './use-schedule-paused-by';
 import { useStepRequests } from './use-step-requests';
 import { useWaitClock } from './use-wait-clock';
 import type { WorkflowFormModel } from './use-workflow-form-model';
 import type { KeptWorkflowRun } from '../../data/workflow-run-store';
+import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import type { ShownWorkflowRun } from './use-workflow-run';
 import WorkflowAttentionCard, { type AttentionPhase, needsAttention } from './WorkflowAttentionCard';
 import WorkflowCapturesCard, { type OverviewCapture } from './WorkflowCapturesCard';
@@ -105,6 +107,8 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
   const { fontSize, theme: sizes } = usePanelSizes();
   const stepRequests = useStepRequests();
   const now = useWaitClock(run?.record ?? null);
+  const editingWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
+  const schedulePausedBy = useSchedulePausedBy(editingWorkspaceId, workflow?.uid);
 
   const hasHistory = workflow !== undefined;
   const page: WorkflowPanelTab = hasHistory ? tab : 'overview';
@@ -241,6 +245,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                     verdictOnly={model.holdsSession}
                     schedulePaused={workflow !== undefined && isWorkflowSchedulePaused(workflow)}
                     schedulePausedAt={workflow?.schedulePausedAt}
+                    schedulePausedBy={schedulePausedBy}
                   />
                 )}
                 <WorkflowSettingsCard

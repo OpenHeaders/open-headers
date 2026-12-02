@@ -111,6 +111,11 @@ let workspaceServer: WorkspaceServer | null = null;
 vi.mock('@openheaders/ui/workbench/execution-place/useWorkspaceServer', () => ({
   useWorkspaceServer: () => workspaceServer,
 }));
+// Mutable so a case names who paused the schedule; who that is has its own suite.
+let pausedByName: string | undefined;
+vi.mock('@openheaders/ui/workbench/components/live/use-schedule-paused-by', () => ({
+  useSchedulePausedBy: () => pausedByName,
+}));
 
 const { default: WorkflowStatusPanel } = await import('@openheaders/ui/workbench/components/live/WorkflowStatusPanel');
 const { default: StopInStatusLink, stopsOnStatusRow } = await import(
@@ -203,6 +208,7 @@ beforeEach(() => {
   seq = 0;
   shownWorkflow = workflow;
   workspaceServer = null;
+  pausedByName = undefined;
   cacheState = { byWorkflowUid: { [workflow.uid]: [makeRow(), makeRow({ environmentId: STAGING })] }, isReady: true };
   h.call.mockReset();
   h.call.mockResolvedValue({ success: true });
@@ -427,6 +433,18 @@ describe('a row whose schedule a person paused', () => {
       expect(row.querySelector('[data-testid="wf-status-paused"]')?.textContent).toBe('PAUSED');
       expect(row.textContent).not.toContain('HEALTHY');
       expect(row.querySelector('[data-testid="wf-status-paused-line"]')?.textContent).toBe('paused · 2h ago');
+    }
+  });
+
+  it('says who paused it on that line, in every row of the workflow, where the pause names a person', () => {
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() - 2 * HOUR };
+    pausedByName = 'John Doe';
+    renderPanel();
+
+    for (const environmentId of [QA, STAGING]) {
+      expect(rowOf(environmentId).querySelector('[data-testid="wf-status-paused-line"]')?.textContent).toBe(
+        'paused by John Doe · 2h ago',
+      );
     }
   });
 

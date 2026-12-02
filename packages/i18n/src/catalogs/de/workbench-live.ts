@@ -582,6 +582,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.pillPaused': 'PAUSIERT',
   'workbench.editors.live.status.pillBackingOff': 'IM BACKOFF',
   'workbench.editors.live.status.pausedSince': 'pausiert · {when}',
+  'workbench.editors.live.status.pausedSinceBy': 'pausiert von {name} · {when}',
   'workbench.editors.live.status.pauseFailed': 'Der Zeitplan konnte nicht pausiert werden.',
   'workbench.editors.live.status.resumeFailed': 'Der Zeitplan konnte nicht fortgesetzt werden.',
   'workbench.editors.live.status.pillProbing': 'SONDIERT',

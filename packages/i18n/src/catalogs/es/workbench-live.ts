@@ -585,6 +585,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.pillPaused': 'PAUSADO',
   'workbench.editors.live.status.pillBackingOff': 'EN BACKOFF',
   'workbench.editors.live.status.pausedSince': 'en pausa · {when}',
+  'workbench.editors.live.status.pausedSinceBy': 'en pausa por {name} · {when}',
   'workbench.editors.live.status.pauseFailed': 'No se pudo pausar la programación.',
   'workbench.editors.live.status.resumeFailed': 'No se pudo reanudar la programación.',
   'workbench.editors.live.status.pillProbing': 'SONDEO',

@@ -589,6 +589,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.pillPaused': 'ÎN PAUZĂ',
   'workbench.editors.live.status.pillBackingOff': 'ÎN BACKOFF',
   'workbench.editors.live.status.pausedSince': 'în pauză · {when}',
+  'workbench.editors.live.status.pausedSinceBy': 'pus în pauză de {name} · {when}',
   'workbench.editors.live.status.pauseFailed': 'Programarea nu a putut fi pusă în pauză.',
   'workbench.editors.live.status.resumeFailed': 'Programarea nu a putut fi reluată.',
   'workbench.editors.live.status.pillProbing': 'VERIFICARE',

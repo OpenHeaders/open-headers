@@ -526,6 +526,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.pillPaused': '已暂停',
   'workbench.editors.live.status.pillBackingOff': '退避中',
   'workbench.editors.live.status.pausedSince': '已暂停 · {when}',
+  'workbench.editors.live.status.pausedSinceBy': '由 {name} 暂停 · {when}',
   'workbench.editors.live.status.pauseFailed': '无法暂停计划。',
   'workbench.editors.live.status.resumeFailed': '无法恢复计划。',
   'workbench.editors.live.status.pillProbing': '探测中',

@@ -329,15 +329,22 @@ export function describeRunSchedule(
   return chunks;
 }
 
+/** A schedule a person paused: when, and who — by name — where the pause names a person this surface can name. */
+export interface SchedulePause {
+  at: number;
+  by?: string;
+}
+
 /**
- * What a surface says of a schedule a person paused: the word and when.
- * The time is the pausing device's own, so one ahead of this clock reads
- * as just now.
+ * What a surface says of a schedule a person paused: the word, who where
+ * a name is known, and when. The time is the pausing device's own, so
+ * one ahead of this clock reads as just now.
  */
-export function describeSchedulePause(pausedAt: number, t: Translate, nowMs: number = Date.now()): string {
-  return t('workbench.editors.live.status.pausedSince', {
-    when: formatRelativeMs(Math.min(pausedAt, nowMs - 1000), nowMs),
-  });
+export function describeSchedulePause(pause: SchedulePause, t: Translate, nowMs: number = Date.now()): string {
+  const when = formatRelativeMs(Math.min(pause.at, nowMs - 1000), nowMs);
+  return pause.by === undefined
+    ? t('workbench.editors.live.status.pausedSince', { when })
+    : t('workbench.editors.live.status.pausedSinceBy', { name: pause.by, when });
 }
 
 /** When the schedule runs a row again — said only for a time still ahead. */

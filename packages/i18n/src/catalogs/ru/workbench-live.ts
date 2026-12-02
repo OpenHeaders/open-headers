@@ -592,6 +592,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.pillPaused': 'НА ПАУЗЕ',
   'workbench.editors.live.status.pillBackingOff': 'ПОВТОР ОТЛОЖЕН',
   'workbench.editors.live.status.pausedSince': 'на паузе · {when}',
+  'workbench.editors.live.status.pausedSinceBy': 'на паузу поставил(а) {name} · {when}',
   'workbench.editors.live.status.pauseFailed': 'Не удалось приостановить расписание.',
   'workbench.editors.live.status.resumeFailed': 'Не удалось возобновить расписание.',
   'workbench.editors.live.status.pillProbing': 'ПРОВЕРКА',

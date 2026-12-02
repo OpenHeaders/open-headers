@@ -174,6 +174,27 @@ describe('the Environments card', () => {
     );
   });
 
+  it('says who paused it, in every environment’s row, where the pause names a person', () => {
+    const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+    h.activeEnvironmentId = 'envprod0';
+    render(
+      <WorkflowEnvironmentsCard
+        runs={[makeRun({ expiresAt: Date.now() + 2 * MINUTE })]}
+        refresh={every5m}
+        boundCount={1}
+        verdictOnly={false}
+        schedulePaused
+        schedulePausedAt={Date.now() - 120 * MINUTE}
+        schedulePausedBy="John Doe"
+      />,
+    );
+
+    expect(screen.getByTestId('wf-env-envstage').textContent).toBe('Staginglast 3m ago · paused by John Doe · 2h ago');
+    expect(screen.getByTestId('wf-env-envprod0').textContent).toBe(
+      'Production (active)never run for this env — press Run to populate · paused by John Doe · 2h ago',
+    );
+  });
+
   it('a paused schedule waits for no place: the row says the pause, and nothing of a wait', () => {
     const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
     const waiting = makeRun({

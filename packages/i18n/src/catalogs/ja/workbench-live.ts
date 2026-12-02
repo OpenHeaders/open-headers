@@ -546,6 +546,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.pillPaused': '一時停止中',
   'workbench.editors.live.status.pillBackingOff': 'バックオフ中',
   'workbench.editors.live.status.pausedSince': '一時停止 · {when}',
+  'workbench.editors.live.status.pausedSinceBy': '{name} が一時停止 · {when}',
   'workbench.editors.live.status.pauseFailed': 'スケジュールを一時停止できませんでした。',
   'workbench.editors.live.status.resumeFailed': 'スケジュールを再開できませんでした。',
   'workbench.editors.live.status.pillProbing': 'プローブ中',

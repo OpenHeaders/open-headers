@@ -67,6 +67,7 @@ import { describeRowRun } from './run-display';
 import StepGlyph from './StepGlyph';
 import { useRunByHand } from './use-run-by-hand';
 import { useSchedulePause } from './use-schedule-pause';
+import { useSchedulePausedBy } from './use-schedule-paused-by';
 import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
 
 const { Text } = Typography;
@@ -475,6 +476,7 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
   const runNow = t('workbench.editors.live.status.runNow');
   // Pause and Resume are the workflow's, pressed from any of its rows: the app's own pair of words.
   const pause = useSchedulePause(workspaceId);
+  const pausedBy = useSchedulePausedBy(workspaceId, row.workflowUid);
   const pauseWord = t('workbench.overview.action.pause');
   const resumeWord = t('workbench.overview.action.resume');
   const level = classifyRun(row.run);
@@ -591,7 +593,7 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 11, color: token.colorTextSecondary }}>
         {row.schedulePausedAt !== undefined && (
           <Text data-testid="wf-status-paused-line" style={{ fontSize: 11, color: token.colorText }}>
-            {describeSchedulePause(row.schedulePausedAt, t)}
+            {describeSchedulePause({ at: row.schedulePausedAt, by: pausedBy }, t)}
           </Text>
         )}
         {c && c.consecutiveFailures > 0 && (
