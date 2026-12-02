@@ -1,6 +1,10 @@
 /**
- * Safe-mode fork transport — the `child_process.fork` lifecycle half
- * of the daemon's script runtime, behind the same
+ * Fork transport — wired to nothing today: a server registers no
+ * script room (`install.ts`), because this fork alone is not a wall a
+ * script can be left behind.
+ *
+ * The `child_process.fork` lifecycle half of a server's script room,
+ * behind the same
  * {@link SandboxTransport} seam the desktop's transports implement, so
  * the one host-neutral broker drives it unchanged:
  *   • forked lazily on the first `ensureReady()`, reused after;

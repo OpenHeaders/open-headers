@@ -304,9 +304,8 @@ export async function runDaemon(argv: readonly string[]): Promise<void> {
       },
     });
 
-    // Scripted sends need the spine's stores and executor — install
-    // after boot. Registers nothing on the SEA binary (honest
-    // scriptless posture) or when the runner bundle is absent.
+    // A script room needs the spine's stores and executor — install
+    // after boot. A server registers none today, so this answers null.
     const scriptRuntime = installScriptRuntime();
 
     // Unattended auto-update — opt-in (`updates.autoUpdate`, default
