@@ -27,6 +27,17 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.deletedElsewhere': 'Эта спецификация была удалена в другом сеансе.',
   'workbench.editors.spec.saveFailed': 'Не удалось сохранить спецификацию.',
   'workbench.editors.spec.toolbar.goToSymbol': 'К символу',
+  'workbench.editors.spec.convert.refused': 'Не удалось преобразовать текст: {reason}',
+  'workbench.editors.spec.convert.confirmTitle': 'Преобразовать в JSON?',
+  'workbench.editors.spec.convert.confirmBody': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'В этом YAML {count} комментарий. JSON не может содержать комментарии, поэтому он не сохранится. Отмена вернёт YAML.',
+      few: 'В этом YAML {count} комментария. JSON не может содержать комментарии, поэтому они не сохранятся. Отмена вернёт YAML.',
+      many: 'В этом YAML {count} комментариев. JSON не может содержать комментарии, поэтому они не сохранятся. Отмена вернёт YAML.',
+      other:
+        'В этом YAML {count} комментариев. JSON не может содержать комментарии, поэтому они не сохранятся. Отмена вернёт YAML.',
+    }),
+  'workbench.editors.spec.convert.confirmOk': 'Преобразовать',
   'workbench.editors.spec.validation.clean': 'Проблем не найдено',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), {

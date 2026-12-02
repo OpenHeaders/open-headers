@@ -15,6 +15,11 @@
  * syntax marks and, outside the text, the shared Find / Replace /
  * Format cluster, the Editor menu and Copy.
  *
+ * An OpenAPI or AsyncAPI text says what it is written in
+ * (`spec-text-syntax`): the label and the colouring follow the text,
+ * and the row's syntax picker rewrites the text in the other syntax
+ * (`spec-syntax-convert`) as one undoable edit.
+ *
  * The outline lives in the sidebar, under the spec's row. The tab says
  * what its text's outline is after each parse-on-idle tick
  * (`spec-live-outline`), so those rows follow unsaved edits, and takes
@@ -61,7 +66,13 @@ import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outl
 import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget } from './spec-outline-insert';
 import { specRootFile } from './spec-root-file';
-import { SPEC_TEXT_SYNTAX_LABELS, specFileNameSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
+import { convertSpecText } from './spec-syntax-convert';
+import {
+  SPEC_TEXT_SYNTAX_LABELS,
+  type SpecTextSyntax,
+  specFileNameSyntax,
+  specFormatHasTextSyntax,
+} from './spec-text-syntax';
 import { specFileLanguage, specFileSyntaxLabel, useSpecAnalysis } from './spec-validation';
 import UpdateCollectionModal from './UpdateCollectionModal';
 import { useSpecSourceHash } from './use-spec-drift';
@@ -81,7 +92,7 @@ interface SpecEditorTabProps {
 
 const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onDirtyChange, registerSaveRef }) => {
   const { token } = theme.useToken();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const t = useT();
   const localInstanceId = useLocalInstanceId();
   const specs = useSpecs(workspaceId);
@@ -258,6 +269,58 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     editor.revealPositionInCenterIfOutsideViewport(start);
     editor.focus();
   }, []);
+
+  // The syntax picker's pick → the whole text rewritten in the other
+  // syntax as ONE edit between two undo stops, so undo brings the text
+  // back and the label, which follows the text, with it. Converted off
+  // the LIVE model text. Comments have nowhere to go in JSON: a text
+  // that holds any asks first, and the text is read again at the yes.
+  const handleConvert = useCallback(
+    (to: SpecTextSyntax) => {
+      const editor = editorRef.current;
+      const monacoApi = monacoRef.current;
+      const model = editor?.getModel();
+      if (!editor || !monacoApi || !model) return;
+      const convert = () => {
+        const text = model.getValue();
+        if (text.trim() === '') return null;
+        const { tabSize, insertSpaces } = model.getOptions();
+        const result = convertSpecText(text, to, { tabSize, insertSpaces });
+        if (result.ok) return result;
+        message.error(t('workbench.editors.spec.convert.refused', { reason: result.message }));
+        return null;
+      };
+      const apply = (text: string) => {
+        navHighlightRef.current?.clear();
+        editor.pushUndoStop();
+        editor.executeEdits(
+          'spec-convert',
+          [{ range: model.getFullModelRange(), text }],
+          [new monacoApi.Selection(1, 1, 1, 1)],
+        );
+        editor.pushUndoStop();
+        editor.revealLine(1);
+        editor.focus();
+      };
+      const result = convert();
+      if (result === null) return;
+      if (result.commentsLost === 0) {
+        apply(result.text);
+        return;
+      }
+      modal.confirm({
+        title: t('workbench.editors.spec.convert.confirmTitle'),
+        content: t('workbench.editors.spec.convert.confirmBody', { count: result.commentsLost }),
+        okText: t('workbench.editors.spec.convert.confirmOk'),
+        cancelText: t('shared.action.cancel'),
+        onOk: () => {
+          const again = convert();
+          if (again !== null) apply(again.text);
+        },
+      });
+    },
+    [message, modal, t],
+  );
 
   // The sidebar's commands for this spec. One parks until the editor
   // is up AND the first analysis has run — a reveal resolves its key
@@ -447,6 +510,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
           <SpecEditorToolbar
             format={spec.format}
             syntaxLabel={syntaxLabel}
+            syntax={textSyntax}
+            onConvert={handleConvert}
             language={language}
             actionsTarget={actionsRef}
             wrap={wrap}

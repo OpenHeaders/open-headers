@@ -28,6 +28,16 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.deletedElsewhere': 'Această specificație a fost ștearsă într-o altă sesiune.',
   'workbench.editors.spec.saveFailed': 'Specificația nu a putut fi salvată.',
   'workbench.editors.spec.toolbar.goToSymbol': 'Către simbol',
+  'workbench.editors.spec.convert.refused': 'Textul nu a putut fi convertit: {reason}',
+  'workbench.editors.spec.convert.confirmTitle': 'Conversie în JSON?',
+  'workbench.editors.spec.convert.confirmBody': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Acest YAML conține {count} comentariu. JSON nu poate conține comentarii, așa că nu va fi păstrat. Anularea readuce YAML-ul.',
+      few: 'Acest YAML conține {count} comentarii. JSON nu poate conține comentarii, așa că nu vor fi păstrate. Anularea readuce YAML-ul.',
+      other:
+        'Acest YAML conține {count} de comentarii. JSON nu poate conține comentarii, așa că nu vor fi păstrate. Anularea readuce YAML-ul.',
+    }),
+  'workbench.editors.spec.convert.confirmOk': 'Conversie',
   'workbench.editors.spec.validation.clean': 'Nicio problemă găsită',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} eroare', few: '{count} erori', other: '{count} de erori' }),

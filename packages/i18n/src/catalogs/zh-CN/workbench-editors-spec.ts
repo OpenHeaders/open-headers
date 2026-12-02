@@ -26,6 +26,13 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.deletedElsewhere': '此规范已在另一个会话中被删除。',
   'workbench.editors.spec.saveFailed': '无法保存规范。',
   'workbench.editors.spec.toolbar.goToSymbol': '前往符号',
+  'workbench.editors.spec.convert.refused': '无法转换文本：{reason}',
+  'workbench.editors.spec.convert.confirmTitle': '转换为 JSON？',
+  'workbench.editors.spec.convert.confirmBody': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '此 YAML 包含 {count} 条注释。JSON 不能包含注释，因此注释不会保留。撤销可恢复 YAML。',
+    }),
+  'workbench.editors.spec.convert.confirmOk': '转换',
   'workbench.editors.spec.validation.clean': '未发现问题',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个错误' }),

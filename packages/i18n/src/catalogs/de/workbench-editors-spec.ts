@@ -27,6 +27,15 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.deletedElsewhere': 'Diese Spezifikation wurde in einer anderen Sitzung gelöscht.',
   'workbench.editors.spec.saveFailed': 'Spezifikation konnte nicht gespeichert werden.',
   'workbench.editors.spec.toolbar.goToSymbol': 'Zum Symbol',
+  'workbench.editors.spec.convert.refused': 'Text konnte nicht konvertiert werden: {reason}',
+  'workbench.editors.spec.convert.confirmTitle': 'In JSON konvertieren?',
+  'workbench.editors.spec.convert.confirmBody': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Dieses YAML enthält {count} Kommentar. JSON kann keine Kommentare enthalten, er bleibt daher nicht erhalten. Rückgängig stellt das YAML wieder her.',
+      other:
+        'Dieses YAML enthält {count} Kommentare. JSON kann keine Kommentare enthalten, sie bleiben daher nicht erhalten. Rückgängig stellt das YAML wieder her.',
+    }),
+  'workbench.editors.spec.convert.confirmOk': 'Konvertieren',
   'workbench.editors.spec.validation.clean': 'Keine Probleme gefunden',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} Fehler', other: '{count} Fehler' }),

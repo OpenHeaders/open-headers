@@ -26,6 +26,14 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.deletedElsewhere': 'この仕様は別のセッションで削除されました。',
   'workbench.editors.spec.saveFailed': '仕様を保存できませんでした。',
   'workbench.editors.spec.toolbar.goToSymbol': 'シンボルへ移動',
+  'workbench.editors.spec.convert.refused': 'テキストを変換できませんでした: {reason}',
+  'workbench.editors.spec.convert.confirmTitle': 'JSON に変換しますか？',
+  'workbench.editors.spec.convert.confirmBody': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other:
+        'この YAML には {count} 件のコメントがあります。JSON はコメントを保持できないため、コメントは残りません。元に戻すと YAML に戻ります。',
+    }),
+  'workbench.editors.spec.convert.confirmOk': '変換',
   'workbench.editors.spec.validation.clean': '問題は見つかりませんでした',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 件のエラー' }),

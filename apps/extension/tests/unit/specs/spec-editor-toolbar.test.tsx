@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /**
  * SpecEditorToolbar — the row between a spec tab's header and its
- * text: the two marks, then Go to symbol, Find / Replace / Format, the
- * Editor menu and Copy, each an icon and a name, driving the editor
- * from outside.
+ * text: the format mark and the syntax picker (a plain mark on a root
+ * whose syntax is its file's), then Go to symbol, Find / Replace /
+ * Format, the Editor menu and Copy, each an icon and a name, driving
+ * the editor from outside.
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
@@ -46,10 +47,13 @@ function renderToolbar(overrides: Partial<React.ComponentProps<typeof SpecEditor
   const target = makeTarget();
   const onWrapChange = vi.fn();
   const onGoToSymbol = vi.fn();
+  const onConvert = vi.fn();
   const view = render(
     <SpecEditorToolbar
       format="openapi-3.1"
       syntaxLabel="YAML"
+      syntax="yaml"
+      onConvert={onConvert}
       language="yaml"
       actionsTarget={{ current: target }}
       wrap={false}
@@ -59,19 +63,59 @@ function renderToolbar(overrides: Partial<React.ComponentProps<typeof SpecEditor
       {...overrides}
     />,
   );
-  return { view, target, onWrapChange, onGoToSymbol };
+  return { view, target, onWrapChange, onGoToSymbol, onConvert };
+}
+
+/** The picker's rows — the glyph's own letters (the SVG's text, a prefix) stripped. */
+const pickerRows = (): Array<{ name: string; current: boolean }> =>
+  Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).map((row) => ({
+    name: (row.textContent ?? '').slice(row.querySelector('svg')?.textContent?.length ?? 0),
+    current: row.classList.contains('ant-dropdown-menu-item-selected'),
+  }));
+
+async function openSyntaxPicker(): Promise<void> {
+  fireEvent.click(screen.getByTestId('spec-syntax'));
+  await waitFor(() => expect(document.querySelector('.ant-dropdown-menu')).not.toBeNull());
 }
 
 describe('SpecEditorToolbar', () => {
-  it('shows the format and the syntax as marks', () => {
+  it('shows the format as a mark and what the text is written in on the picker', () => {
     renderToolbar();
     expect(screen.getByTestId('spec-format').textContent).toBe('OpenAPI 3.1');
-    expect(screen.getByTestId('spec-syntax').textContent).toBe('YAML');
+    expect(screen.getByTestId('spec-syntax').tagName).toBe('BUTTON');
+    expect(screen.getByTestId('spec-syntax-label').textContent).toBe('YAML');
+  });
+
+  it('a root whose syntax is its file’s keeps the plain mark', () => {
+    renderToolbar({ format: 'protobuf', syntaxLabel: 'PROTO', syntax: null, language: 'protobuf' });
+    const mark = screen.getByTestId('spec-syntax');
+    expect(mark.tagName).not.toBe('BUTTON');
+    expect(mark.textContent).toBe('PROTO');
+  });
+
+  it('the picker lists YAML and JSON, the current one marked; picking the other asks for the conversion', async () => {
+    const { onConvert } = renderToolbar({ syntax: 'json' });
+    expect(screen.getByTestId('spec-syntax-label').textContent).toBe('JSON');
+    await openSyntaxPicker();
+    expect(pickerRows()).toEqual([
+      { name: 'YAML', current: false },
+      { name: 'JSON', current: true },
+    ]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'YAML' }));
+    expect(onConvert).toHaveBeenCalledTimes(1);
+    expect(onConvert).toHaveBeenCalledWith('yaml');
+  });
+
+  it('picking the syntax the text already is asks for nothing', async () => {
+    const { onConvert } = renderToolbar();
+    await openSyntaxPicker();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'YAML' }));
+    expect(onConvert).not.toHaveBeenCalled();
   });
 
   it('names every button beside its icon', () => {
     renderToolbar();
-    const names = Array.from(screen.getByTestId('spec-toolbar').querySelectorAll('button')).map((button) => ({
+    const names = Array.from(screen.getByTestId('spec-toolbar-buttons').querySelectorAll('button')).map((button) => ({
       name: button.textContent,
       icon: button.querySelector('.anticon') !== null,
     }));

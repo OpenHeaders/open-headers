@@ -26,6 +26,14 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.deletedElsewhere': '이 사양은 다른 세션에서 삭제되었습니다.',
   'workbench.editors.spec.saveFailed': '사양을 저장할 수 없습니다.',
   'workbench.editors.spec.toolbar.goToSymbol': '기호로 이동',
+  'workbench.editors.spec.convert.refused': '텍스트를 변환할 수 없습니다: {reason}',
+  'workbench.editors.spec.convert.confirmTitle': 'JSON 형식으로 변환할까요?',
+  'workbench.editors.spec.convert.confirmBody': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other:
+        '이 YAML 문서에는 주석이 {count}개 있습니다. JSON 형식은 주석을 담을 수 없어 주석이 유지되지 않습니다. 실행 취소하면 YAML 문서로 돌아갑니다.',
+    }),
+  'workbench.editors.spec.convert.confirmOk': '변환',
   'workbench.editors.spec.validation.clean': '문제 없음',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { other: '오류 {count}건' }),
