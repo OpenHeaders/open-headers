@@ -12,12 +12,7 @@ import { TEMPLATES_BY_TYPE } from '../../rule-templates';
 import { renderTwoToneIcon } from '../shared/TwoToneIconPicker';
 import { exportNodeFields } from './export-fields';
 import { iconEl } from './icons';
-import {
-  containerActionMenuItems,
-  DEFAULT_TEMPLATE_COLLECTION,
-  templateCollectionMenuItems,
-  templateFolderMenuItems,
-} from './menus';
+import { containerActionMenuItems, DEFAULT_TEMPLATE_COLLECTION, templateContainerAddMenuItems } from './menus';
 import type { TreeNode } from './types';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 
@@ -134,16 +129,19 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
               p.confirmDelete(node.name, () => {
                 void p.deleteTemplateFolder(node.uid);
               }),
-            addMenuItems: templateFolderMenuItems(
-              onAddFolder,
-              () => p.setRenamingId(fid),
-              () =>
-                p.confirmDelete(node.name, () => {
-                  void p.deleteTemplateFolder(node.uid);
-                }),
-              p.onExportEntity
-                ? () => p.onExportEntity?.({ kind: 'folder', uid: node.uid, name: node.name })
-                : undefined,
+            addMenuItems: templateContainerAddMenuItems(onAddFolder, t),
+            actionMenuItems: containerActionMenuItems(
+              {
+                onRename: () => p.setRenamingId(fid),
+                onDelete: () =>
+                  p.confirmDelete(node.name, () => {
+                    void p.deleteTemplateFolder(node.uid);
+                  }),
+                kind: 'folder',
+                ...(p.onExportEntity
+                  ? { onExport: () => p.onExportEntity?.({ kind: 'folder', uid: node.uid, name: node.name }) }
+                  : {}),
+              },
               t,
             ),
             awareness: { entityType: TEMPLATE_FOLDER_ENTITY_TYPE, entityId: node.uid },
@@ -355,7 +353,7 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
                 void p.deleteTemplateCollection(collection.uid);
               })
           : undefined,
-        addMenuItems: templateCollectionMenuItems(onAddFolder, t),
+        addMenuItems: templateContainerAddMenuItems(onAddFolder, t),
         actionMenuItems: isDefault
           ? undefined
           : containerActionMenuItems(

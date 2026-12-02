@@ -186,10 +186,10 @@ export function containerActionMenuItems(
   return items;
 }
 
-// `+` on a template collection only adds children. Modify-actions
-// (Rename / Edit Variables / Export / Delete) belong on the `⋯`
-// menu, wired via `containerActionMenuItems` by the tree builder.
-export function templateCollectionMenuItems(onAddFolder: () => void, t: Translate): ItemType[] {
+// `+` on a template collection or folder only adds children.
+// Modify-actions (Rename / Edit Variables / Export / Delete) belong on
+// the `⋯` menu, wired via `containerActionMenuItems` by the tree builder.
+export function templateContainerAddMenuItems(onAddFolder: () => void, t: Translate): ItemType[] {
   return [
     {
       key: 'add-folder',
@@ -198,39 +198,4 @@ export function templateCollectionMenuItems(onAddFolder: () => void, t: Translat
       onClick: onAddFolder,
     },
   ];
-}
-
-export function templateFolderMenuItems(
-  onAddFolder: () => void,
-  onRename: () => void,
-  onDelete: () => void,
-  onExport: (() => void) | undefined,
-  t: Translate,
-): ItemType[] {
-  const items: ItemType[] = [
-    {
-      key: 'add-folder',
-      icon: createElement(FolderOutlined),
-      label: t('workbench.sidebar.menu.addFolder'),
-      onClick: onAddFolder,
-    },
-    { type: 'divider' as const, key: 'div' },
-    { key: 'rename', icon: createElement(EditOutlined), label: t('workbench.sidebar.menu.rename'), onClick: onRename },
-  ];
-  if (onExport) {
-    items.push({
-      key: 'export',
-      icon: createElement(ExportOutlined),
-      label: t('workbench.sidebar.menu.export'),
-      onClick: onExport,
-    });
-  }
-  items.push({
-    key: 'delete',
-    icon: createElement(DeleteOutlined),
-    label: t('workbench.sidebar.menu.delete'),
-    danger: true,
-    onClick: onDelete,
-  });
-  return items;
 }
