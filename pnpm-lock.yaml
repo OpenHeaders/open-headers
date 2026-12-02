@@ -674,12 +674,18 @@ importers:
       '@stoplight/spectral-core':
         specifier: 1.24.1
         version: 1.24.1
+      '@stoplight/spectral-functions':
+        specifier: 1.11.1
+        version: 1.11.1
       '@stoplight/spectral-parsers':
         specifier: 1.0.5
         version: 1.0.5
       '@stoplight/spectral-rulesets':
         specifier: 1.23.1
         version: 1.23.1
+      '@stoplight/yaml-ast-parser':
+        specifier: 0.0.50
+        version: 0.0.50
       valibot:
         specifier: 1.4.2
         version: 1.4.2(typescript@5.9.3)

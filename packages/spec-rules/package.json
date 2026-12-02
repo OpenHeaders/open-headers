@@ -41,8 +41,10 @@
   "dependencies": {
     "@stoplight/json-ref-resolver": "3.1.6",
     "@stoplight/spectral-core": "1.24.1",
+    "@stoplight/spectral-functions": "1.11.1",
     "@stoplight/spectral-parsers": "1.0.5",
     "@stoplight/spectral-rulesets": "1.23.1",
+    "@stoplight/yaml-ast-parser": "0.0.50",
     "valibot": "1.4.2"
   },
   "devDependencies": {
