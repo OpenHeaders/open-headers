@@ -1449,3 +1449,68 @@ test('E24 — the syntax picker converts a spec’s text as one edit that undo t
   await expect.poll(copiedText, { timeout: 5_000 }).toBe('{\n  "paths": {}\n}\n');
   await expect(syntax).toHaveText('JSON');
 });
+
+// ── E25: the caret's row ────────────────────────────────────────────
+
+test('E25 — the sidebar selects the row of the part the caret is in: a closed row stands for what it holds, the spec’s own row above every part', async () => {
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  const specRowId = await specRow.getAttribute('data-item-id');
+  const row = (outlineKey?: string) =>
+    page
+      .locator(`[data-item-id="${outlineKey === undefined ? specRowId : `${specRowId}:${outlineKey}`}"]`)
+      .filter({ visible: true });
+  const SELECTED = /(^|\s)selected(\s|$)/;
+  const goToSymbol = async (name: string): Promise<void> => {
+    await toolbar.getByTestId('spec-go-to-symbol').click();
+    const picker = page.locator('.quick-input-widget').filter({ visible: true }).first();
+    await picker.waitFor({ state: 'visible', timeout: 5_000 });
+    await picker.locator('.monaco-list-row').filter({ hasText: name }).first().click();
+    await picker.waitFor({ state: 'hidden', timeout: 5_000 });
+  };
+
+  await workbench.fillMonaco(
+    0,
+    '{"openapi":"3.1.0","paths":{"/notes":{"get":{"summary":"List notes"},"post":{"summary":"Create a note"}}},"components":{"schemas":{"Ticket":{"type":"object"}}}}',
+  );
+
+  // The rows follow the text after the typing pause.
+  await expect(row('paths')).toContainText('1');
+
+  // Paths is closed: its row stands for the operation the caret is in,
+  // and the spec's own row gives the selection up.
+  await goToSymbol('POST /notes');
+  await expect(row('path:/notes')).toHaveCount(0);
+  await expect(row('paths')).toHaveClass(SELECTED);
+  await expect(row()).not.toHaveClass(SELECTED);
+
+  // A row's click opens it and puts the caret on its part; the caret
+  // back in the operation, the path's row stands for it.
+  await row('paths').click();
+  await expect(row('paths')).toHaveClass(SELECTED);
+  await goToSymbol('POST /notes');
+  await expect(row('path:/notes')).toHaveClass(SELECTED);
+  await expect(row('paths')).not.toHaveClass(SELECTED);
+
+  // With its path open the operation's own row is the selected one.
+  await row('path:/notes').click();
+  await expect(row('path:/notes')).toHaveClass(SELECTED);
+  await goToSymbol('POST /notes');
+  await expect(row('operation:/notes:post')).toHaveClass(SELECTED);
+  await expect(row('path:/notes')).not.toHaveClass(SELECTED);
+
+  // A schema under the closed Components selects Components.
+  await goToSymbol('Ticket');
+  await expect(row('components')).toHaveClass(SELECTED);
+  await expect(row('operation:/notes:post')).not.toHaveClass(SELECTED);
+
+  // Above every part the caret is in the document's head: the spec's own row.
+  await page.locator('.monaco-editor').filter({ visible: true }).first().click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
+  await expect(row()).toHaveClass(SELECTED);
+  await expect(row('components')).not.toHaveClass(SELECTED);
+});
