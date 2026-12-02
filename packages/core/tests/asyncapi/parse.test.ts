@@ -294,4 +294,21 @@ channels:
   it('throws AsyncApiParseError when the asyncapi declaration is missing', () => {
     expect(() => parseAsyncApi('openapi: 3.1.0\ninfo:\n  title: Not AsyncAPI\n')).toThrow(AsyncApiParseError);
   });
+
+  it('says where reading stopped on invalid YAML, and nothing on a text that reads', () => {
+    const failure = (text: string): AsyncApiParseError => {
+      try {
+        parseAsyncApi(text);
+      } catch (err) {
+        if (err instanceof AsyncApiParseError) return err;
+      }
+      throw new Error('expected an AsyncApiParseError');
+    };
+    const unread = 'asyncapi: 3.0.0\ninfo: one: two\nchannels: {}\n';
+    const offset = failure(unread).offset;
+    expect(offset).not.toBeNull();
+    expect(unread.slice(0, offset ?? 0).split('\n')).toHaveLength(2);
+    expect(failure('- just\n- a list\n').offset).toBeNull();
+    expect(failure('openapi: 3.1.0\ninfo:\n  title: Not AsyncAPI\n').offset).toBeNull();
+  });
 });

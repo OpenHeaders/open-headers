@@ -140,8 +140,14 @@ export interface OpenApiParseResult {
 }
 
 export class OpenApiParseError extends Error {
-  constructor(message: string) {
+  /** Where reading stopped, as a character offset, when the text is not
+   *  valid JSON or YAML; null when the text reads but is not an OpenAPI
+   *  3.x document. */
+  readonly offset: number | null;
+
+  constructor(message: string, offset: number | null = null) {
     super(message);
     this.name = 'OpenApiParseError';
+    this.offset = offset;
   }
 }

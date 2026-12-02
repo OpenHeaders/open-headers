@@ -329,15 +329,15 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
   const doc = parseDocument(source);
   const firstError = doc.errors[0];
   if (firstError !== undefined) {
-    throw new AsyncApiParseError(firstError.message, firstError.pos[0] ?? 0);
+    throw new AsyncApiParseError(firstError.message, firstError.pos[0]);
   }
   if (!isMap(doc.contents)) {
-    throw new AsyncApiParseError('The document is not a mapping.', 0);
+    throw new AsyncApiParseError('The document is not a mapping.', null);
   }
   const root = doc.contents;
   const version = scalarProp(root, 'asyncapi');
   if (version === null) {
-    throw new AsyncApiParseError('Missing `asyncapi` version declaration.', 0);
+    throw new AsyncApiParseError('Missing `asyncapi` version declaration.', null);
   }
 
   const builder = new CensusBuilder(root);

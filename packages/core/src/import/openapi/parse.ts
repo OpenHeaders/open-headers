@@ -1,4 +1,4 @@
-import { parse as parseYaml } from 'yaml';
+import { parse as parseYaml, YAMLParseError } from 'yaml';
 import type { AuthConfig, PathParam, QueryParam, RequestHeader } from '../../types/request';
 import { parsePathParamNames } from '../../utils/url';
 import { generateUid } from '../../utils/workspace';
@@ -142,6 +142,7 @@ function parseDocument(input: string): Record<string, unknown> {
     } catch (err) {
       throw new OpenApiParseError(
         `OpenAPI document is not valid JSON or YAML: ${err instanceof Error ? err.message : String(err)}`,
+        err instanceof YAMLParseError ? err.pos[0] : null,
       );
     }
   }

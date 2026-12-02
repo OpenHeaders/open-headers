@@ -47,6 +47,23 @@ describe('parseOpenApi — entry gate', () => {
     expect(() => parseOpenApi(JSON.stringify({ hello: 'world' }))).toThrow(OpenApiParseError);
   });
 
+  it('says where reading stopped on a text that does not read, and nothing on one that reads', () => {
+    const failure = (text: string): OpenApiParseError => {
+      try {
+        parseOpenApi(text);
+      } catch (err) {
+        if (err instanceof OpenApiParseError) return err;
+      }
+      throw new Error('expected an OpenApiParseError');
+    };
+    const unread = "openapi: '3.1.0'\ninfo: one: two\npaths: {}\n";
+    const offset = failure(unread).offset;
+    expect(offset).not.toBeNull();
+    expect(unread.slice(0, offset ?? 0).split('\n')).toHaveLength(2);
+    expect(failure(JSON.stringify({ hello: 'world' })).offset).toBeNull();
+    expect(failure('- just\n- a list\n').offset).toBeNull();
+  });
+
   it('refuses Swagger 2.0 by name', () => {
     expect(() => parseOpenApi(JSON.stringify({ swagger: '2.0', info: { title: 'Old' } }))).toThrow(
       /Swagger 2\.0 documents aren't supported yet/,

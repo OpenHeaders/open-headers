@@ -116,10 +116,12 @@ export interface AsyncApiCensus {
  *  a non-mapping root, or no `asyncapi` version declaration. Position
  *  formatted into the message where the AST carries one. */
 export class AsyncApiParseError extends Error {
-  /** Character offset of the offending spot. */
-  readonly offset: number;
+  /** Where reading stopped, as a character offset, when the text is not
+   *  valid YAML or JSON; null when the text reads but is not an AsyncAPI
+   *  document. */
+  readonly offset: number | null;
 
-  constructor(message: string, offset: number) {
+  constructor(message: string, offset: number | null) {
     super(message);
     this.name = 'AsyncApiParseError';
     this.offset = offset;
