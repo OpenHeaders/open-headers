@@ -11,6 +11,10 @@
  * `parseOpenApi` in report-only mode (`spec-validation.ts`); the
  * status strip shows error/warning counts, local only.
  *
+ * The header names the spec; the row under it holds the format and
+ * syntax marks and, outside the text, the shared Find / Replace /
+ * Format cluster, the Editor menu and Copy.
+ *
  * The outline lives in the sidebar, under the spec's row. The tab says
  * what its text's outline is after each parse-on-idle tick
  * (`spec-live-outline`), so those rows follow unsaved edits, and takes
@@ -31,7 +35,7 @@ import {
 } from '@ant-design/icons';
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Collection, SpecFile } from '@openheaders/core/types';
-import { App, Badge, Button, Empty, Popover, Tag, Tooltip, Typography, theme } from 'antd';
+import { App, Badge, Button, Empty, Popover, Tooltip, Typography, theme } from 'antd';
 import type * as monaco from 'monaco-editor';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -42,7 +46,9 @@ import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { applySpecSetFile } from '@openheaders/ui/shared/sync/spec-write-client';
 import type { Monaco } from '@monaco-editor/react';
+import { useSettingValue } from '../../settings/hooks';
 import CodeEditor from '../shared/CodeEditor';
+import type { CodeEditorActionsTarget } from '../shared/CodeEditorActions';
 import EditorHeader from '../shell/EditorHeader';
 import GenerateCollectionModal from './GenerateCollectionModal';
 import GenerateGraphqlCollectionModal from './GenerateGraphqlCollectionModal';
@@ -50,7 +56,7 @@ import GenerateProtoCollectionModal from './GenerateProtoCollectionModal';
 import GenerateWsCollectionModal from './GenerateWsCollectionModal';
 import { subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';
 import { attachSpecEditorServices } from './spec-editor-services';
-import { SPEC_FORMAT_LABELS } from './spec-format-labels';
+import SpecEditorToolbar from './SpecEditorToolbar';
 import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outline';
 import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget } from './spec-outline-insert';
@@ -136,6 +142,18 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     const plan = buildWsCollectionPlan(spec);
     return plan.server !== null || plan.mqttServer !== null;
   }, [spec]);
+
+  // The row above the text drives the editor from outside it. Wrap
+  // follows the global `editor.wordWrap` until the Editor menu toggles
+  // it for this tab.
+  const actionsRef = useRef<CodeEditorActionsTarget | null>(null);
+  const globalWordWrap = useSettingValue('editor.wordWrap');
+  const [wrapOverride, setWrapOverride] = useState<boolean | null>(null);
+  const wrap = wrapOverride ?? globalWordWrap !== 'off';
+  const wordWrapOverride = wrapOverride === null ? undefined : wrapOverride ? 'on' : 'off';
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const getText = useCallback(() => draftRef.current, []);
 
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
@@ -290,15 +308,14 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   const headerTitle = (
     <>
       <FileTextOutlined style={{ fontSize: 13, color: token.colorTextTertiary }} />
-      <Typography.Text strong style={{ fontSize: 13 }}>
-        {rootFile.fileName}
+      <Typography.Text strong style={{ fontSize: 13 }} data-testid="spec-header-name">
+        {spec.name}
       </Typography.Text>
-      <Tag style={{ fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 }}>{SPEC_FORMAT_LABELS[spec.format]}</Tag>
-      <Tag style={{ fontSize: 10, lineHeight: '16px' }}>{specFileSyntaxLabel(rootFile.fileName)}</Tag>
       <PresenceBadge entityType={SPEC_ENTITY_TYPE} entityId={spec.uid} excludeInstanceId={localInstanceId} />
     </>
   );
 
+  const language = specFileLanguage(rootFile.fileName);
   const errorCount = validation?.errors.length ?? 0;
   const warningCount = validation?.warnings.length ?? 0;
 
@@ -408,15 +425,29 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: token.colorBgContainer }}>
         <EditorHeader title={headerTitle} actions={headerActions} shell={shell.headerProps} />
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 8 }}>
-          <CodeEditor
-            fill
-            value={draft}
-            onChange={setDraft}
-            language={specFileLanguage(rootFile.fileName)}
-            variableAutoComplete={false}
-            linkDetection
-            onEditorMount={handleEditorMount}
+          <SpecEditorToolbar
+            format={spec.format}
+            syntaxLabel={specFileSyntaxLabel(rootFile.fileName)}
+            language={language}
+            actionsTarget={actionsRef}
+            wrap={wrap}
+            onWrapChange={setWrapOverride}
+            getText={getText}
           />
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <CodeEditor
+              fill
+              value={draft}
+              onChange={setDraft}
+              language={language}
+              variableAutoComplete={false}
+              linkDetection
+              actions="external"
+              actionsRef={actionsRef}
+              wordWrapOverride={wordWrapOverride}
+              onEditorMount={handleEditorMount}
+            />
+          </div>
         </div>
         {isGraphql ? (
           <GenerateGraphqlCollectionModal
