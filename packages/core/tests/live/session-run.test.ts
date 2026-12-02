@@ -607,17 +607,22 @@ describe('a listen', () => {
       session: elsewhere.session.session,
       executedOn: { kind: 'backend', name: 'Acme' },
     };
-    await elsewhere.start();
+    const answered = await elsewhere.start();
     expect(elsewhere.settlementOf('probe').settlement).toEqual({
       state: 'ready',
       readyMs: 0,
       captureNames: [],
       executedOn: { kind: 'backend', name: 'Acme' },
     });
+    expect(answered).toMatchObject({
+      ok: true,
+      stepExecutedOn: new Map([['probe', { kind: 'backend', name: 'Acme' }]]),
+    });
 
     const here = rig([LISTEN]);
-    await here.start();
+    const own = await here.start();
     expect(here.settlementOf('probe').settlement).not.toHaveProperty('executedOn');
+    expect(own).not.toHaveProperty('stepExecutedOn');
   });
 
   it('hands the session the run’s captures by reference', async () => {

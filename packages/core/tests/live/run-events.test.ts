@@ -464,6 +464,34 @@ describe('a call another host sent in this device’s place', () => {
     expect(settlementOf(refused.events, 'profile')).not.toHaveProperty('executedOn');
   });
 
+  it('answers the run with who sent each step, a listener or none — and with nothing where this device sent', async () => {
+    const outcomeOf = (steps: CallWorkflowStep[], adapter: FetchAdapter) =>
+      runChain({
+        workflow: workflowOf(steps),
+        adapter,
+        context: { workflowUid: goldens.workflowUid, workspaceId: 'ws-run-pins', environmentId: null },
+        sleep: async () => undefined,
+      });
+
+    const passed = await outcomeOf([loginStep('$.access_token'), profileStep], adapterFor(null, ANSWERED_BY));
+    expect(passed.ok).toBe(true);
+    expect(passed.stepExecutedOn).toEqual(
+      new Map([
+        ['login', ANSWERED_BY],
+        ['profile', ANSWERED_BY],
+      ]),
+    );
+
+    const refused = await outcomeOf([loginStep('$.access_token'), profileStep], adapterFor('reqprofl', ANSWERED_BY));
+    expect(refused.ok).toBe(false);
+    expect(refused.stepExecutedOn?.get('profile')).toEqual(ANSWERED_BY);
+
+    const own = await outcomeOf([loginStep('$.access_token')], adapterFor());
+    expect(own).not.toHaveProperty('stepExecutedOn');
+    const ownRefused = await outcomeOf([profileStep], adapterFor('reqprofl'));
+    expect(ownRefused).not.toHaveProperty('stepExecutedOn');
+  });
+
   it('crosses to a page with its settle', async () => {
     const { events } = await eventsOf(workflowOf([loginStep('$.access_token')]), adapterFor(null, ANSWERED_BY));
     const settle = events.find((event) => event.type === 'step-settle');

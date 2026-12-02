@@ -363,6 +363,8 @@ async function seedDeviceWorkflow(): Promise<LiveWorkflow> {
 const run = (workflow: LiveWorkflow) => runWorkflowRefresh({ workspaceId: wsId, workflow, environmentId: null });
 
 const PASSED = { ok: true, skippedStepIds: [] };
+/** A run the server answered names it on the Listen and the Call; the Wait rides the Listen's session and says nothing. */
+const PASSED_ON_SERVER = { ...PASSED, stepExecutedOn: { probe: STAMP, reboot: STAMP } };
 const ONE_SESSION = ['connect', 'subscribe devices/dev-1/#', 'disconnect'];
 const ONE_CALL = ['POST /api/devices/dev-1/reboot'];
 
@@ -415,7 +417,7 @@ describe("the workspace's server picked for the workflow", () => {
     await joinServer('up');
     await pick('workspace-server');
 
-    expect(await run(workflow)).toEqual(PASSED);
+    expect(await run(workflow)).toEqual(PASSED_ON_SERVER);
 
     expect(placed.calls).toEqual([`${SERVER} ${wsId} POST ${REBOOT_URL()}`]);
     expect(placed.opens).toEqual([`${SERVER} ${wsId} ${PROBE_URL()}`]);
@@ -430,7 +432,9 @@ describe("the workspace's server picked for the workflow", () => {
     await joinServer('up');
     await pick('workspace-server');
 
-    expect(await runRegisteredWorkflowRefresh({ workspaceId: wsId, workflow, environmentId: null })).toEqual(PASSED);
+    expect(await runRegisteredWorkflowRefresh({ workspaceId: wsId, workflow, environmentId: null })).toEqual(
+      PASSED_ON_SERVER,
+    );
 
     expect(placed.calls).toHaveLength(1);
     expect(placed.opens).toHaveLength(1);
@@ -483,7 +487,7 @@ describe('the Settings row "Execution place"', () => {
     await joinServer('up');
     await settings({ 'requests.executionPlace': 'workspace-server' });
 
-    expect(await run(workflow)).toEqual(PASSED);
+    expect(await run(workflow)).toEqual(PASSED_ON_SERVER);
 
     expect(placed.calls).toHaveLength(1);
     expect(placed.opens).toHaveLength(1);

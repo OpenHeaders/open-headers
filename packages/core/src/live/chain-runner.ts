@@ -156,6 +156,8 @@ export interface ChainRunSuccess {
    * Observability — lets the log show "recovered on attempt 2 of 3".
    */
   stepAttempts: Map<string, number>;
+  /** The host that answered a step in this device's place, by step id. Absent where this device sent every step. */
+  stepExecutedOn?: Map<string, RunExecutedOn>;
   /** Wall-clock ms when the chain finished resolving the last step. */
   completedAt: number;
   /** The latest time a response of the run asked its caller to stay away until. Absent where none asked. */
@@ -194,6 +196,8 @@ export interface ChainRunFailure {
   partialStepStatuses: Map<string, number>;
   /** Phase I — steps skipped before the failure. Observability only. */
   skippedStepIds: string[];
+  /** The host that answered a step in this device's place, the failing step's among them. Absent where none did. */
+  stepExecutedOn?: Map<string, RunExecutedOn>;
   /** The latest time a response of the run asked its caller to stay away until. Absent where none asked. */
   serverWaitUntil?: number;
 }
@@ -338,6 +342,13 @@ async function walkChain(
   let askedUntil: number | undefined;
   const serverTime = (): { serverWaitUntil?: number } =>
     askedUntil === undefined ? {} : { serverWaitUntil: askedUntil };
+  // The host that answered each step in this device's place — kept for the run's outcome as its settle says it.
+  const stepExecutedOn = new Map<string, RunExecutedOn>();
+  const noteAnswerer = (stepId: string, executedOn: RunExecutedOn | undefined): void => {
+    if (executedOn !== undefined) stepExecutedOn.set(stepId, executedOn);
+  };
+  const answerers = (): { stepExecutedOn?: Map<string, RunExecutedOn> } =>
+    stepExecutedOn.size === 0 ? {} : { stepExecutedOn };
   // The workflow's own wait between calls, and when the call before ended — read only where one is set.
   const pace = workflow.waitBetweenCallsMs ?? 0;
   let callEndedAt: number | undefined;
@@ -426,6 +437,7 @@ async function walkChain(
     partialStepResponseBytes: stepResponseBytes,
     partialStepStatuses: stepStatuses,
     skippedStepIds,
+    ...answerers(),
     ...serverTime(),
   });
 
@@ -557,6 +569,7 @@ async function walkChain(
       stepCaptures.set(stepId, outcome.captures);
       stepAttempts.set(stepId, 1);
       state.set(stepId, 'complete');
+      if (outcome.settlement.state === 'ready') noteAnswerer(stepId, outcome.settlement.executedOn);
       onEvent?.({
         type: 'step-settle',
         at: now(),
@@ -684,6 +697,7 @@ async function walkChain(
     if (!attempt.ok) {
       state.set(step.id, 'failed');
       const failed = attempt.snapshot;
+      noteAnswerer(stepId, failed?.executedOn);
       onEvent?.({
         type: 'step-settle',
         at: now(),
@@ -705,6 +719,7 @@ async function walkChain(
       return { ...failure(step.id, 'fetch', attempt.reason), attemptsMade: attempts };
     }
     const response = attempt.response;
+    noteAnswerer(stepId, response.snapshot?.executedOn);
     if (!verdict.ok) {
       state.set(step.id, 'failed');
       const failedReason = poll === undefined ? verdict.reason : `${verdict.reason} (after ${sends} attempts)`;
@@ -799,6 +814,7 @@ async function walkChain(
     stepStatuses,
     skippedStepIds,
     stepAttempts,
+    ...answerers(),
     completedAt: now(),
     ...serverTime(),
   };

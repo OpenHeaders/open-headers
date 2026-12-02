@@ -13,7 +13,13 @@
  * run (atomic cache commit, publish-on-run), reshaped as report items.
  */
 
-import { isKnownStep, isSessionStep, UNKNOWN_STEP_PHASE, unknownStepMessage } from '@openheaders/core/live';
+import {
+  isKnownStep,
+  isSessionStep,
+  type RunExecutedOn,
+  UNKNOWN_STEP_PHASE,
+  unknownStepMessage,
+} from '@openheaders/core/live';
 import type { LiveWorkflow, Request, SessionWorkflowStep } from '@openheaders/core/types';
 import { getWorkflowRunCache } from '@openheaders/oracle/live/live-cache-store';
 import { snapshotLiveWorkflowPostStates } from '@openheaders/oracle/sync/service';
@@ -54,6 +60,8 @@ export interface McpRunItem {
   durationMs?: number;
   assertions?: Array<{ name: string; passed: boolean; message?: string }>;
   error?: string;
+  /** The host that answered a workflow's call or listen in this host's place; a step this host sent carries none. */
+  executedOn?: RunExecutedOn;
 }
 
 /** Contract of the injected suite runner — the host's execution loop
@@ -172,16 +180,21 @@ function stepRow(step: LiveWorkflow['steps'][number]): Pick<McpRunItem, 'kind' |
  *  first step ran nothing: a step of an action this build does not know
  *  is an `error` row with its reason, the step this host's own check
  *  refused is an `error` row with the check's sentence, every other step
- *  `skipped`. */
+ *  `skipped`. A row with a verdict says who answered its step, where
+ *  another host did. */
 function workflowItems(
   workflow: LiveWorkflow,
   outcome: Exclude<McpWorkflowRunOutcome, { stopped: true }>,
 ): McpRunItem[] {
+  const answeredBy = (stepId: string): Pick<McpRunItem, 'executedOn'> => {
+    const executedOn = outcome.stepExecutedOn?.[stepId];
+    return executedOn === undefined ? {} : { executedOn };
+  };
   return workflow.steps.map((step) => {
     const row = stepRow(step);
     if (outcome.ok) {
-      const status = outcome.skippedStepIds.includes(step.id) ? ('skipped' as const) : ('passed' as const);
-      return { ...row, status };
+      if (outcome.skippedStepIds.includes(step.id)) return { ...row, status: 'skipped' as const };
+      return { ...row, status: 'passed' as const, ...answeredBy(step.id) };
     }
     if (outcome.failedPhase === UNKNOWN_STEP_PHASE) {
       if (!isKnownStep(step)) return { ...row, status: 'error' as const, error: unknownStepMessage(step) };
@@ -189,7 +202,12 @@ function workflowItems(
       return { ...row, status: 'skipped' as const };
     }
     if (step.id === outcome.failedStepId) {
-      return { ...row, status: 'failed' as const, error: `${outcome.failedPhase}: ${outcome.message}` };
+      return {
+        ...row,
+        status: 'failed' as const,
+        error: `${outcome.failedPhase}: ${outcome.message}`,
+        ...answeredBy(step.id),
+      };
     }
     return { ...row, status: 'skipped' as const };
   });
@@ -211,7 +229,10 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
         'workflow target runs exactly like workflows_run (atomic captures, publish-on-run), reported as ' +
         "per-step items. A workflow holding a step this host's version does not know runs nothing: each such " +
         'step reports status error with its reason, and totals.errors counts them; so does a step this host ' +
-        'refuses for a reason of its own. A listen, send or expect step carries its action. A workflow a ' +
+        'refuses for a reason of its own. A listen, send or expect step carries its action. A call or a ' +
+        'listen another host answered in place of this one — the workflow is set to run on the desktop ' +
+        'app or a server — carries executedOn, the name that host gave itself; a step this host sent ' +
+        'carries none. A workflow a ' +
         'server asked to wait (a 429 or 503 with Retry-After on its last run) is not run until that time, ' +
         'at most an hour: the report answers ok: false, refused: true, the time left in message, and ' +
         'every step skipped. A workflow run a person stops from the app answers ok: false, stopped: true, ' +

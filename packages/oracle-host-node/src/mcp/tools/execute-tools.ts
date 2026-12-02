@@ -34,7 +34,13 @@
  * that already implements it for the scheduler.
  */
 
-import { keptServerWaitUntil, serverWaitLeft, serverWaitRefusal, serverWaitUntil } from '@openheaders/core/live';
+import {
+  keptServerWaitUntil,
+  type RunExecutedOn,
+  serverWaitLeft,
+  serverWaitRefusal,
+  serverWaitUntil,
+} from '@openheaders/core/live';
 import type { OAuth2DeviceState, OAuth2TokenBundle } from '@openheaders/core/oauth';
 import type { LiveWorkflow, OAuth2Auth, Request } from '@openheaders/core/types';
 import { getTokenBundle } from '@openheaders/oracle/entity/oauth-token-store';
@@ -95,10 +101,18 @@ export interface McpWorkflowRunArgs {
 /** Outcome contract of the injected runner. Mirrors the desktop chain
  *  runner's result: failure is a value (already committed to the live
  *  cache by the runner), not an exception. A run a person stopped from
- *  the app is a third value: it wrote nothing. */
+ *  the app is a third value: it wrote nothing. `stepExecutedOn` names
+ *  the host that answered a step in this host's place, by step id —
+ *  present only where one did. */
 export type McpWorkflowRunOutcome =
-  | { ok: true; skippedStepIds: readonly string[] }
-  | { ok: false; failedStepId: string; failedPhase: string; message: string }
+  | { ok: true; skippedStepIds: readonly string[]; stepExecutedOn?: Readonly<Record<string, RunExecutedOn>> }
+  | {
+      ok: false;
+      failedStepId: string;
+      failedPhase: string;
+      message: string;
+      stepExecutedOn?: Readonly<Record<string, RunExecutedOn>>;
+    }
   | { ok: false; stopped: true; stoppedStepId: string | null };
 
 /** What a stopped run's report says at its head (the workflow runs plan, Decisions log, S57). */

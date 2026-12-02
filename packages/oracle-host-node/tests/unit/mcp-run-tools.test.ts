@@ -660,6 +660,47 @@ describe('runs_execute workflow — session steps', () => {
     expect(report.totals).toEqual({ items: 3, passed: 0, failed: 1, skipped: 2 });
   });
 
+  it('says who answered a passed call and listen where another host did, and nothing on a step it names none for', async () => {
+    await receiveSessionWorkflow();
+    const server = { kind: 'backend' as const, name: 'Acme' };
+    workflowOutcome = { ok: true, skippedStepIds: [], stepExecutedOn: { probe: server, reboot: server } };
+
+    const report = await call('runs_execute', { kind: 'workflow', ref: 'Device' });
+
+    expect(report.items).toEqual([
+      { kind: 'step', uid: 'stplistn', name: 'probe', action: 'listen', status: 'passed', executedOn: server },
+      { kind: 'step', uid: 'stpreboo', name: 'reboot', status: 'passed', executedOn: server },
+      { kind: 'step', uid: 'stpexpct', name: 'status', action: 'expect', status: 'passed' },
+    ]);
+  });
+
+  it('says it on the step that failed alone — a skipped row says nothing of a host', async () => {
+    await receiveSessionWorkflow();
+    const server = { kind: 'backend' as const, name: 'Acme' };
+    workflowOutcome = {
+      ok: false,
+      failedStepId: 'reboot',
+      failedPhase: 'fetch',
+      message: 'Connection refused by 127.0.0.1.',
+      stepExecutedOn: { probe: server, reboot: server },
+    };
+
+    const report = await call('runs_execute', { kind: 'workflow', ref: 'Device' });
+
+    expect(report.items).toEqual([
+      { kind: 'step', uid: 'stplistn', name: 'probe', action: 'listen', status: 'skipped' },
+      {
+        kind: 'step',
+        uid: 'stpreboo',
+        name: 'reboot',
+        status: 'failed',
+        error: 'fetch: Connection refused by 127.0.0.1.',
+        executedOn: server,
+      },
+      { kind: 'step', uid: 'stpexpct', name: 'status', action: 'expect', status: 'skipped' },
+    ]);
+  });
+
   it('reports the step this host’s check refused as an error with the check’s sentence, the rest skipped', async () => {
     await receiveSessionWorkflow();
     const sentence = 'Step "probe" names a session request that is not an MQTT request in this workspace.';

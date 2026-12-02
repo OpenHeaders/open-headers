@@ -193,6 +193,48 @@ describe('a place that is ready', () => {
     expect(h.createMqttRunSessionHost.mock.calls[0][0].executedOn()).toBe(ANSWERED_BY);
   });
 
+  it('answers who sent each step as the run’s outcome says it — a passed run’s and a failed one’s', async () => {
+    const { seam } = host(ON_SERVER);
+    h.runChain.mockResolvedValueOnce({
+      ok: true,
+      stepCaptures: new Map(),
+      stepResponseBytes: new Map(),
+      stepAttempts: new Map(),
+      completedAt: 1_000,
+      skippedStepIds: [],
+      stepExecutedOn: new Map([
+        ['token', ANSWERED_BY],
+        ['profile', ANSWERED_BY],
+      ]),
+    });
+
+    expect(await runRegisteredWorkflowRefresh(args, seam)).toEqual({
+      ok: true,
+      skippedStepIds: [],
+      stepExecutedOn: { token: ANSWERED_BY, profile: ANSWERED_BY },
+    });
+
+    h.runChain.mockResolvedValueOnce({
+      ok: false,
+      failedStepId: 'profile',
+      failedPhase: 'fetch',
+      failedReason: 'Connection refused by 127.0.0.1.',
+      partialStepCaptures: new Map(),
+      partialStepResponseBytes: new Map(),
+      partialStepStatuses: new Map(),
+      skippedStepIds: [],
+      stepExecutedOn: new Map([['profile', ANSWERED_BY]]),
+    });
+
+    expect(await runWorkflowRefresh(args, seam)).toEqual({
+      ok: false,
+      failedStepId: 'profile',
+      failedPhase: 'fetch',
+      message: 'Connection refused by 127.0.0.1.',
+      stepExecutedOn: { profile: ANSWERED_BY },
+    });
+  });
+
   it('is asked the same for a run a schedule or an agent started', async () => {
     const { seam, asked } = host(ON_SERVER);
 

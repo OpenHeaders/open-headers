@@ -48,6 +48,7 @@ import {
   classifyRefreshHealth,
   deriveExpiresAt,
   type RunChainArgs,
+  type RunExecutedOn,
   type RunRefusal,
   type RunTrigger,
   runChain,
@@ -94,13 +95,18 @@ export interface WorkflowRefreshArgs {
   place?: WorkflowRunPlace;
 }
 
+/** The host that answered a step in this host's place, by step id. */
+export type WorkflowStepAnswerers = Readonly<Record<string, RunExecutedOn>>;
+
+/** `stepExecutedOn` rides only a run another host answered a step of; on a failed run the failing step's is among them. */
 export type WorkflowRefreshResult =
-  | { ok: true; skippedStepIds: readonly string[] }
+  | { ok: true; skippedStepIds: readonly string[]; stepExecutedOn?: WorkflowStepAnswerers }
   | {
       ok: false;
       failedStepId: string;
       failedPhase: ChainRunFailure['failedPhase'] | typeof UNKNOWN_STEP_PHASE;
       message: string;
+      stepExecutedOn?: WorkflowStepAnswerers;
     };
 
 /** A run the person stopped: it neither passed nor failed, and wrote nothing. */
@@ -240,9 +246,11 @@ async function prepareRun(
 /** Write a run's outcome to the live cache, and answer it. */
 async function commitOutcome(args: WorkflowRefreshArgs, outcome: ChainRunOutcome): Promise<WorkflowRefreshResult> {
   const { workspaceId, workflow, environmentId, bypass = false } = args;
+  const answerers =
+    outcome.stepExecutedOn === undefined ? {} : { stepExecutedOn: Object.fromEntries(outcome.stepExecutedOn) };
   if (outcome.ok) {
     await commitSuccess(workspaceId, workflow, environmentId, outcome);
-    return { ok: true, skippedStepIds: outcome.skippedStepIds };
+    return { ok: true, skippedStepIds: outcome.skippedStepIds, ...answerers };
   }
   await commitFailure(workspaceId, workflow, environmentId, outcome, bypass);
   return {
@@ -250,6 +258,7 @@ async function commitOutcome(args: WorkflowRefreshArgs, outcome: ChainRunOutcome
     failedStepId: outcome.failedStepId,
     failedPhase: outcome.failedPhase,
     message: outcome.failedReason,
+    ...answerers,
   };
 }
 
