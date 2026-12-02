@@ -4,6 +4,12 @@ import * as path from 'node:path';
 import { FIREFOX_BETA_EXTENSION_ID } from '@openheaders/core/protocol/constants';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, build as viteBuild } from 'vite';
+import {
+  type RoomSources,
+  roomSourceFile,
+  roomSourcesStand,
+  type SourceStamp,
+} from './src/bundling/rules-room-sources';
 import { belongsInRulesRoom, holdsRulesEngine } from './src/bundling/rules-room-walls';
 import { manifestNamesRulesRoom, RULES_ROOM_PAGE } from './src/spec-rules/rules-room-page';
 
@@ -475,11 +481,20 @@ function rulesEngineWallPlugin(): Plugin {
  * the room loads. Built only for a browser whose manifest serves the
  * page as a sandboxed one. The inward wall runs here: a module of the
  * app that is not the rules' fails the room's build.
+ *
+ * A watch session builds the room once, into a folder of its own beside
+ * the installed packages, and copies it in at each rebuild; it builds
+ * the room again only after a save of a file the room was built from
+ * (`src/bundling/rules-room-sources`).
  */
 function buildRulesRoomPlugin(): Plugin {
   const manifest: unknown = JSON.parse(
     fs.readFileSync(path.resolve(__dirname, `manifests/${browser}/manifest.json`), 'utf8'),
   );
+  const outDir = path.resolve(__dirname, `dist/${browser}`);
+  const sessionRoom = path.resolve(__dirname, `node_modules/.cache/rules-room/${browser}`);
+  let sessionRoomSources: RoomSources = new Map();
+
   const inwardWall: Plugin = {
     name: 'rules-room-holds-only-the-rules',
     generateBundle(_options, bundle) {
@@ -490,37 +505,70 @@ function buildRulesRoomPlugin(): Plugin {
       }
     },
   };
+
+  const readSourceStamp = (file: string): SourceStamp | null => {
+    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    return stat?.isFile() ? { modifiedAt: stat.mtimeMs, size: stat.size } : null;
+  };
+
+  /** Builds the room into a folder and answers the app's own files it read, each stamped before it was read. */
+  const buildRoomInto = async (folder: string): Promise<RoomSources> => {
+    const sources = new Map<string, SourceStamp>();
+    const stampSources: Plugin = {
+      name: 'rules-room-source-stamps',
+      enforce: 'pre',
+      load(id) {
+        const file = roomSourceFile(id);
+        const stamp = file === null ? null : readSourceStamp(file);
+        if (file !== null && stamp !== null) sources.set(file, stamp);
+        return null;
+      },
+    };
+    await viteBuild({
+      configFile: false,
+      root: __dirname,
+      publicDir: false,
+      plugins: [inwardWall, stampSources],
+      build: {
+        outDir: folder,
+        // The session's own folder holds the room alone; the output folder holds every page.
+        emptyOutDir: folder === sessionRoom,
+        target: 'es2022',
+        minify: isDev ? false : 'terser',
+        ...(productionTerserOptions !== undefined && { terserOptions: productionTerserOptions }),
+        sourcemap: false,
+        modulePreload: false,
+        // The engine is one large file by design: it is the room's alone.
+        chunkSizeWarningLimit: 4600,
+        rollupOptions: {
+          input: { 'spec-rules': path.resolve(__dirname, RULES_ROOM_PAGE) },
+          output: {
+            entryFileNames: 'js/spec-rules/index.js',
+            chunkFileNames: isReleaseChannel ? 'js/spec-rules/[hash].js' : 'js/spec-rules/[name].js',
+          },
+        },
+      },
+      define: {
+        globalThis: 'globalThis',
+      },
+    });
+    return sources;
+  };
+
   return {
     name: 'build-rules-room',
     async writeBundle() {
       if (!manifestNamesRulesRoom(manifest)) return;
-      await viteBuild({
-        configFile: false,
-        root: __dirname,
-        publicDir: false,
-        plugins: [inwardWall],
-        build: {
-          outDir: `dist/${browser}`,
-          emptyOutDir: false,
-          target: 'es2022',
-          minify: isDev ? false : 'terser',
-          ...(productionTerserOptions !== undefined && { terserOptions: productionTerserOptions }),
-          sourcemap: false,
-          modulePreload: false,
-          // The engine is one large file by design: it is the room's alone.
-          chunkSizeWarningLimit: 4600,
-          rollupOptions: {
-            input: { 'spec-rules': path.resolve(__dirname, RULES_ROOM_PAGE) },
-            output: {
-              entryFileNames: 'js/spec-rules/index.js',
-              chunkFileNames: isReleaseChannel ? 'js/spec-rules/[hash].js' : 'js/spec-rules/[name].js',
-            },
-          },
-        },
-        define: {
-          globalThis: 'globalThis',
-        },
-      });
+      if (!isDev) {
+        await buildRoomInto(outDir);
+        return;
+      }
+      if (!roomSourcesStand(sessionRoomSources, readSourceStamp)) {
+        // A build that fails leaves no room to copy in the next time.
+        sessionRoomSources = new Map();
+        sessionRoomSources = await buildRoomInto(sessionRoom);
+      }
+      fs.cpSync(sessionRoom, outDir, { recursive: true });
     },
   };
 }

@@ -32,11 +32,18 @@ export function holdsRulesEngine(moduleId: string): boolean {
   return id.includes(ENGINE_PACKAGES) || ENGINE_FOLDERS.some((folder) => id.includes(folder));
 }
 
+/**
+ * Whether a module is the bundler's own helper, not a file: a virtual
+ * id, or the empty stand-in it gives a package that asks for a Node
+ * built-in.
+ */
+export function isBundlerHelper(moduleId: string): boolean {
+  return BUNDLER_HELPERS.some((prefix) => moduleId.startsWith(prefix));
+}
+
 /** Whether a module may be part of the room's own build. */
 export function belongsInRulesRoom(moduleId: string): boolean {
-  // The bundler's own helpers carry a virtual id; the last is the empty
-  // stand-in it gives a package that asks for a Node built-in.
-  if (BUNDLER_HELPERS.some((prefix) => moduleId.startsWith(prefix))) return true;
+  if (isBundlerHelper(moduleId)) return true;
   const id = withForwardSlashes(moduleId).split('?')[0];
   return id.includes('/node_modules/') || id.includes(RULES_UNIT) || id.endsWith(ROOM_ENTRY) || id.endsWith(ROOM_PAGE);
 }
