@@ -43,6 +43,7 @@ import type { EditableRowAdapter } from '../request-editor/editable-grid-types';
 import { PAYLOAD_FORMAT_LANGUAGE } from '../mqtt-request-editor/compose';
 import {
   CompactQosSelect,
+  ComposeBar,
   EncodingErrorLine,
   EncodingSelect,
   payloadPlaceholder,
@@ -292,13 +293,15 @@ const MqttResponseExampleView: React.FC<MqttResponseExampleViewProps> = ({
                             />
                           </div>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                          <EncodingSelect
-                            value={draft.payloadFormat}
-                            onChange={(payloadFormat) => setDraft((d) => (d ? { ...d, payloadFormat } : d))}
-                            testId="mqtt-example-payload-format"
-                          />
-                          <span style={{ flex: 1 }} />
+                        <ComposeBar
+                          encoding={
+                            <EncodingSelect
+                              value={draft.payloadFormat}
+                              onChange={(payloadFormat) => setDraft((d) => (d ? { ...d, payloadFormat } : d))}
+                              testId="mqtt-example-payload-format"
+                            />
+                          }
+                        >
                           <MessagePropertiesPopover
                             value={draft.publishProperties}
                             onChange={(publishProperties) => setDraft((d) => (d ? { ...d, publishProperties } : d))}
@@ -326,7 +329,7 @@ const MqttResponseExampleView: React.FC<MqttResponseExampleViewProps> = ({
                             example={t('workbench.editors.mqtt.topicExample')}
                             testId="mqtt-example-topic"
                           />
-                        </div>
+                        </ComposeBar>
                         <EncodingErrorLine error={encodingError} testId="mqtt-example-encoding-error" />
                       </div>
                     )}
