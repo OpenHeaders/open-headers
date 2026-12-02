@@ -26,8 +26,10 @@ interface PlannedCollectionTreeViewProps {
   name: string;
   namePlaceholder: string;
   tree: PlannedCollectionTree;
-  /** One line over the tree — what the dialog will make, counted. */
+  /** The heading over the tree. */
   caption: string;
+  /** Under the heading, one quiet line — what the dialog will make, counted. */
+  counts: string;
 }
 
 const PlannedCollectionTreeView: React.FC<PlannedCollectionTreeViewProps> = ({
@@ -35,6 +37,7 @@ const PlannedCollectionTreeView: React.FC<PlannedCollectionTreeViewProps> = ({
   namePlaceholder,
   tree,
   caption,
+  counts,
 }) => {
   const { token } = theme.useToken();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -107,17 +110,11 @@ const PlannedCollectionTreeView: React.FC<PlannedCollectionTreeViewProps> = ({
       }}
       data-testid="planned-collection-tree"
     >
-      <div
-        style={{
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: 0.5,
-          color: token.colorTextSecondary,
-          padding: '6px 12px 4px',
-        }}
-        data-testid="planned-collection-caption"
-      >
-        {caption}
+      <div style={{ padding: '6px 12px 4px' }}>
+        <div style={{ fontSize: 12, fontWeight: 600 }}>{caption}</div>
+        <div style={{ fontSize: 11, color: token.colorTextSecondary }} data-testid="planned-collection-counts">
+          {counts}
+        </div>
       </div>
       <div style={{ height: TREE_HEIGHT, overflowY: 'auto', overscrollBehavior: 'none' }}>
         {rows.map((row) => (

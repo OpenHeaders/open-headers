@@ -171,9 +171,7 @@ describe('GenerateCollectionModal', () => {
   it('pre-fills the name from info.title and shows the counts', () => {
     renderModal(makeRequestsValue());
     expect((screen.getByTestId('spec-generate-name') as HTMLInputElement).value).toBe('OpenHeaders API');
-    expect(screen.getByTestId('planned-collection-caption').textContent).toBe(
-      'What you get · 1 request · 1 collection variable',
-    );
+    expect(screen.getByTestId('planned-collection-counts').textContent).toBe('1 request · 1 collection variable');
   });
 
   it('draws the collection it will make, and redraws it at each choice', () => {
@@ -197,8 +195,8 @@ describe('GenerateCollectionModal', () => {
       'planned:request:1 Read a note',
       'planned:request:0 List notes',
     ]);
-    expect(screen.getByTestId('planned-collection-caption').textContent).toBe(
-      'What you get · 2 requests · 2 folders · 1 collection variable',
+    expect(screen.getByTestId('planned-collection-counts').textContent).toBe(
+      '2 requests · 2 folders · 1 collection variable',
     );
 
     fireEvent.click(within(screen.getByTestId('spec-generate-request-names')).getByText('Path'));
@@ -221,8 +219,8 @@ describe('GenerateCollectionModal', () => {
     expect(screen.getByTestId('spec-generate-authorization')).toBeTruthy();
 
     fireEvent.click(within(screen.getByTestId('spec-generate-deprecated-operations')).getByText('Left out'));
-    expect(screen.getByTestId('planned-collection-caption').textContent).toBe(
-      'What you get · 1 request · 1 folder · 1 collection variable',
+    expect(screen.getByTestId('planned-collection-counts').textContent).toBe(
+      '1 request · 1 folder · 1 collection variable',
     );
   });
 

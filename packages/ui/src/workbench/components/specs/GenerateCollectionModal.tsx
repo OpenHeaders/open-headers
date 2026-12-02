@@ -215,11 +215,10 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
     }
   }, [result, busy, name, content, choices, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
 
-  const caption =
+  const counts =
     result === null || tree === null
       ? ''
       : [
-          t('workbench.editors.spec.generate.treeCaption'),
           t('workbench.editors.spec.generate.requestsCount', { count: tree.requestCount }),
           ...(tree.folderCount > 0
             ? [t('workbench.editors.spec.generate.foldersCount', { count: tree.folderCount })]
@@ -262,6 +261,7 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
       }
       width={760}
       destroyOnHidden
+      styles={{ body: { maxHeight: '65vh', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'none' } }}
     >
       {editorDirty && (
         <Alert
@@ -322,12 +322,15 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
                 onChange={(value) => choose('folders', value)}
                 testid="spec-generate-folders"
               />
-              <SectionHeader
-                title={t('workbench.editors.spec.generate.more')}
-                expanded={moreOpen}
-                onToggle={() => setMoreOpen((prev) => !prev)}
-                testid="spec-generate-more"
-              />
+              {/* The app's own section fold, set out so its mark starts at the labels' edge. */}
+              <div style={{ margin: '0 -14px' }}>
+                <SectionHeader
+                  title={t('workbench.editors.spec.generate.more')}
+                  expanded={moreOpen}
+                  onToggle={() => setMoreOpen((prev) => !prev)}
+                  testid="spec-generate-more"
+                />
+              </div>
               {moreOpen && (
                 <>
                   <ChoiceRow
@@ -371,7 +374,8 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
                 name={name}
                 namePlaceholder={t('workbench.editors.spec.generate.namePlaceholder')}
                 tree={tree}
-                caption={caption}
+                caption={t('workbench.editors.spec.generate.treeCaption')}
+                counts={counts}
               />
             </div>
           </div>

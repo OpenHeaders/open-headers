@@ -127,6 +127,10 @@
  *       in an operation shows its card from the unsaved text; a schema's
  *       name in the card moves the caret to the schema, and "Used by"
  *       back to the operation, the sidebar's row following each time.
+ *   E27 Generate Collection on that spec: the dialog draws the
+ *       collection it will make, redraws it when Folders reads Paths,
+ *       keeps three choices under More, and the sidebar then holds the
+ *       collection as it was drawn.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1583,4 +1587,74 @@ test('E26 — the Spec Preview window shows the card of the part the caret is in
   await expect(row('components')).not.toHaveClass(SELECTED);
 
   await workbench.collapseRightSidebar();
+});
+
+// ── E27: Generate Collection's choices and its tree ─────────────────
+
+const MEMO_COLLECTION = 'Memo Generated';
+
+test('E27 — Generate Collection draws the collection it will make, redraws it at a choice, and the sidebar then holds it as drawn', async () => {
+  await workbench.fillMonaco(
+    0,
+    '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"tags":["memos"],"summary":"List memos"}},"/memos/{memoId}":{"get":{"tags":["memos"],"summary":"Read a memo"}}}}',
+  );
+  await saveAndAwaitClean();
+
+  await page.getByTestId('spec-generate-collection').filter({ visible: true }).first().click();
+  const nameInput = page.getByTestId('spec-generate-name').filter({ visible: true }).first();
+  await expect(nameInput).toHaveValue('Memo API');
+  const drawn = page.locator('[data-testid="planned-collection-tree"] .rules-sidebar-item-label');
+  const counts = page.getByTestId('planned-collection-counts');
+
+  // As before: a folder a tag, names from the summary.
+  await expect(drawn).toHaveText(['Memo API', 'memos', 'List memos', 'Read a memo']);
+  await expect(counts).toHaveText('2 requests · 1 folder · 1 collection variable');
+
+  // Folders by path: a folder a step, a folder's folders above its requests.
+  await page.getByTestId('spec-generate-folders').getByText('Paths', { exact: true }).click();
+  await expect(drawn).toHaveText(['Memo API', 'memos', '{memoId}', 'Read a memo', 'List memos']);
+  await expect(counts).toHaveText('2 requests · 2 folders · 1 collection variable');
+
+  // The name typed is the collection row's.
+  await nameInput.fill(MEMO_COLLECTION);
+  await expect(drawn.first()).toHaveText(MEMO_COLLECTION);
+
+  // The three under More are closed until pressed.
+  await expect(page.getByTestId('spec-generate-authorization')).toHaveCount(0);
+  await page.getByTestId('spec-generate-more').click();
+  await expect(page.getByTestId('spec-generate-authorization')).toBeVisible();
+
+  await page.getByTestId('spec-generate-confirm').filter({ visible: true }).first().click();
+
+  // The spec's button now lists the collection it made.
+  await expect(page.getByTestId('spec-collections-popover').filter({ visible: true }).first()).toHaveText(
+    'Collections (1)',
+  );
+
+  // The sidebar holds what was drawn, in the order it was drawn.
+  const collection = page
+    .locator('[data-item-id^="req-col-"]')
+    .filter({ hasText: MEMO_COLLECTION })
+    .filter({ visible: true })
+    .first();
+  await collection.waitFor({ state: 'visible', timeout: 10_000 });
+  const folder = (name: string) =>
+    page.locator('[data-item-id^="req-folder-"]').filter({ hasText: name }).filter({ visible: true }).first();
+  const request = (name: string) =>
+    page.locator('[data-item-id^="request-"]').filter({ hasText: name }).filter({ visible: true }).first();
+  // A sidebar row toggles: each level is pressed only while what it holds stays hidden.
+  const shows = (row: Locator) => row.isVisible().catch(() => false);
+  if (!(await shows(folder('memos')))) await collection.click();
+  await folder('memos').waitFor({ state: 'visible', timeout: 5_000 });
+  if (!(await shows(request('List memos')))) await folder('memos').click();
+  await request('List memos').waitFor({ state: 'visible', timeout: 5_000 });
+  if (!(await shows(request('Read a memo')))) await folder('{memoId}').click();
+  await request('Read a memo').waitFor({ state: 'visible', timeout: 5_000 });
+  const made = ['memos', '{memoId}', 'Read a memo', 'List memos'];
+  const labels = await page
+    .locator('[data-item-id^="req-folder-"], [data-item-id^="request-"]')
+    .filter({ visible: true })
+    .locator('.rules-sidebar-item-label')
+    .allTextContents();
+  expect(labels.filter((label) => made.includes(label))).toEqual(made);
 });
