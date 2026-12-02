@@ -131,6 +131,17 @@
  *       collection it will make, redraws it when Folders reads Paths,
  *       keeps three choices under More, and the sidebar then holds the
  *       collection as it was drawn.
+ *   E28 a spec's problems: a text that does not read is underlined and
+ *       counted on the strip, the count opens the list and a row puts
+ *       the caret on its problem; a text that reads is checked against
+ *       the built-in rules — a finding is listed under its rule's name
+ *       with its line, the strip names the rules that ran, and the row
+ *       puts the caret on the part the rule speaks of; a text that keeps
+ *       every rule closes the list.
+ *   E29 a text that hangs the rules: the strip says they did not finish
+ *       within the watchdog's time and never calls the text clean; Try
+ *       again asks again and says so; a text that reads is then checked
+ *       in a room mounted afresh, and a request's script still runs.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1673,7 +1684,12 @@ test('E27 — Generate Collection draws the collection it will make, redraws it 
 
 // ── E28: a spec's problems ──────────────────────────────────────────
 
-test('E28 — a text that does not read is underlined and counted on the strip; the count opens the list, a row puts the caret on its problem, and the list closes with the last one', async () => {
+// One text keeps every built-in OpenAPI rule; the other lacks a contact alone.
+const RULED_CLEAN_TEXT =
+  '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0","description":"Keeps memos","contact":{"name":"John Doe"}},"servers":[{"url":"https://api.openheaders.io"}],"tags":[{"name":"memos"}],"paths":{"/memos":{"get":{"tags":["memos"],"summary":"List memos","description":"Returns the memos","operationId":"listMemos","responses":{"200":{"description":"The memos"}}}}}}';
+const RULED_ONE_FINDING_TEXT = RULED_CLEAN_TEXT.replace(',"contact":{"name":"John Doe"}', '');
+
+test('E28 — a text that does not read is underlined and counted on the strip; the count opens the list and a row puts the caret on its problem; a rule’s finding is listed under its name and its row jumps; the list closes with the last one', async () => {
   // Leg E27 ended on the collection's rows: the spec's own row brings its tab back.
   await page
     .locator('[data-item-id^="spec-"]')
@@ -1685,13 +1701,15 @@ test('E28 — a text that does not read is underlined and counted on the strip; 
   const errors = page.getByTestId('spec-problems-errors').filter({ visible: true });
   const list = page.getByTestId('spec-problems-list').filter({ visible: true });
   const underline = page.locator('.monaco-editor .squiggly-error').filter({ visible: true });
-  await expect(errors).toHaveCount(0);
-  await expect(underline).toHaveCount(0);
+  const rulesLine = page.getByTestId('spec-rules-line').filter({ visible: true });
 
-  // The strip and the underline follow the text after the typing pause.
+  // The strip and the underline follow the text after the typing pause;
+  // a text that does not read is not handed to the rules, and what they
+  // said of the text before it leaves with it.
   await workbench.fillMonaco(0, 'paths: one: two');
   await expect(errors).toHaveText('1 error');
   await expect(underline).toHaveCount(1);
+  await expect(rulesLine).toHaveCount(0);
   await expect(list).toHaveCount(0);
 
   // The count opens the list: the reader's sentence, and the line it stopped on.
@@ -1706,22 +1724,75 @@ test('E28 — a text that does not read is underlined and counted on the strip; 
   await page.keyboard.type('Z');
   await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toBe('paths: Zone: two');
 
-  // A text that reads and declares no paths: the error and its underline
-  // leave, and a warning of the whole document holds the list — a plain
-  // row with no line.
-  await workbench.fillMonaco(0, '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{}}');
+  // A text that reads is checked against the built-in rules: the error
+  // and its underline leave, and the one finding is listed under its
+  // rule's name with its line; the strip names the rules that ran.
+  await workbench.fillMonaco(0, RULED_ONE_FINDING_TEXT);
   await expect(errors).toHaveCount(0);
   await expect(underline).toHaveCount(0);
   await expect(page.getByTestId('spec-problems-warnings').filter({ visible: true })).toHaveText('1 warning');
+  await expect(rulesLine).toHaveText('OpenAPI rules, built in');
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText('The document declares no paths');
-  await expect(row.getByTestId('spec-problem-line')).toHaveCount(0);
+  await expect(row.getByTestId('spec-problem-rule')).toHaveText('info-contact');
+  await expect(row).toContainText('Info object must have "contact" object.');
+  await expect(row.getByTestId('spec-problem-line')).toHaveText('Line 1');
+  await expect(page.locator('.monaco-editor .squiggly-warning').filter({ visible: true })).toHaveCount(1);
 
-  // A text with no problem: the list closes with the last one.
-  await workbench.fillMonaco(
-    0,
-    '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"summary":"List memos","responses":{"200":{"description":"The memos"}}}}}}',
-  );
+  // The rule's row puts the caret on the part the rule speaks of.
+  await row.click();
+  await page.keyboard.type('Z');
+  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toContain('"info":Z{"title"');
+
+  // A text that keeps every rule: the list closes with the last problem.
+  await workbench.fillMonaco(0, RULED_CLEAN_TEXT);
   await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
+  await expect(rulesLine).toHaveText('OpenAPI rules, built in');
   await expect(list).toHaveCount(0);
+});
+
+// ── E29: a text that hangs the rules ────────────────────────────────
+
+// A pattern that never ends on its example: the rule that checks an
+// example against its schema does not come back.
+const RULES_HANG_TEXT =
+  '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"summary":"List memos","responses":{"200":{"description":"The memos","content":{"application/json":{"schema":{"type":"string","pattern":"^(a+)+$"},"example":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!"}}}}}}}}';
+// The rules' watchdog is ten seconds; the strip trails the text by the typing pause.
+const RULES_GIVE_UP_BUDGET_MS = 14_000;
+const ECHO_URL = 'http://127.0.0.1:3000/api/echo';
+
+test('E29 — a text that hangs the rules is said within the watchdog’s time; Try again asks again; a text that reads is checked right after and a request’s script still runs', async () => {
+  test.setTimeout(90_000);
+  const sentence = page.getByTestId('spec-rules-sentence').filter({ visible: true });
+  const clean = page.getByTestId('spec-problems-clean').filter({ visible: true });
+
+  // The strip says the rules did not finish, and does not call the text clean.
+  await workbench.fillMonaco(0, RULES_HANG_TEXT);
+  await expect(sentence).toHaveText('The rules did not finish on this text', { timeout: RULES_GIVE_UP_BUDGET_MS });
+  await expect(clean).toHaveCount(0);
+
+  // Try again asks again, says so, and the rules give up once more.
+  await page.getByTestId('spec-rules-again').filter({ visible: true }).click();
+  await expect(sentence).toHaveText('Checking the rules…');
+  await expect(page.getByTestId('spec-rules-again').filter({ visible: true })).toHaveCount(0);
+  await expect(sentence).toHaveText('The rules did not finish on this text', { timeout: RULES_GIVE_UP_BUDGET_MS });
+
+  // A text that reads is checked in a room mounted afresh.
+  await workbench.fillMonaco(0, RULED_CLEAN_TEXT);
+  await expect(clean).toHaveText('No problems found');
+  await expect(sentence).toHaveText('OpenAPI rules, built in');
+
+  // A request's script still runs: the stuck room took no other sandboxed page with it.
+  const uid = await workbench.seedRequest({
+    name: 'After the rules',
+    method: 'POST',
+    url: ECHO_URL,
+    auth: { type: 'none' },
+    body: { type: 'none' },
+  });
+  await workbench.openRequest(uid);
+  await workbench.openEditorTab(/Scripts/);
+  await workbench.fillMonaco(0, "oh.setHeader('X-After-Rules', 'ran');");
+  await workbench.send();
+  const echo = await workbench.responseEcho<{ headers: Record<string, string | string[] | undefined> }>();
+  expect(echo.headers['x-after-rules']).toBe('ran');
 });
