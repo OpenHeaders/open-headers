@@ -25,9 +25,10 @@
  * buffer stops parsing (a half-typed edit shouldn't blank the
  * structure pane).
  *
- * Syntax derives from the file extension (invariant #15) — the
- * `specFileLanguage` / `specFileSyntaxLabel` pair is the single
- * mapping the editor body and header badge share.
+ * A Protobuf or GraphQL root's syntax derives from the file extension
+ * (invariant #15) — the `specFileLanguage` / `specFileSyntaxLabel`
+ * pair. An OpenAPI or AsyncAPI text says its own (`spec-text-syntax`),
+ * told with the same idle tick.
  */
 
 import { type AsyncApiIssue, AsyncApiParseError, parseAsyncApi } from '@openheaders/core/asyncapi';
@@ -42,6 +43,13 @@ import { buildGraphqlOutline } from './graphql-outline';
 import { isGraphqlSdlFileName, readGraphqlSchemaSource } from './graphql-schema-source';
 import { buildProtoOutline } from './proto-outline';
 import { buildSpecOutline, type SpecOutlineNode, specOutlineGroups } from './spec-outline';
+import {
+  SPEC_TEXT_SYNTAX_LABELS,
+  type SpecTextSyntax,
+  specFileNameSyntax,
+  specFormatHasTextSyntax,
+  specTextSyntax,
+} from './spec-text-syntax';
 
 export interface SpecValidationResult {
   /** Parse failures — the document does not parse at all. */
@@ -54,14 +62,14 @@ export interface SpecValidationResult {
 export function specFileLanguage(fileName: string): LanguageId {
   if (fileName.endsWith('.proto')) return 'protobuf';
   if (isGraphqlSdlFileName(fileName)) return 'graphql';
-  return fileName.endsWith('.json') ? 'json' : 'yaml';
+  return specFileNameSyntax(fileName);
 }
 
-/** Header badge label for a spec source file's syntax. */
+/** The syntax mark's label for a spec source file, from its extension. */
 export function specFileSyntaxLabel(fileName: string): string {
   if (fileName.endsWith('.proto')) return 'PROTO';
   if (isGraphqlSdlFileName(fileName)) return 'SDL';
-  return fileName.endsWith('.json') ? 'JSON' : 'YAML';
+  return SPEC_TEXT_SYNTAX_LABELS[specFileNameSyntax(fileName)];
 }
 
 function errorMessage(err: unknown): string {
@@ -146,13 +154,20 @@ export interface SpecAnalysis {
    *  half-typed edit doesn't blank the structure pane; null until the
    *  buffer has parsed once. */
   outline: SpecOutlineNode[] | null;
+  /** What the text is written in — the root file name's syntax until a
+   *  text says its own. Read only for a format written in YAML or JSON. */
+  syntax: SpecTextSyntax;
+}
+
+function tellSyntax(content: string, format: SpecFormat, held: SpecTextSyntax): SpecTextSyntax {
+  return specFormatHasTextSyntax(format) ? specTextSyntax(content, held) : held;
 }
 
 /**
- * Debounced analysis of the live buffer — validation and outline from
- * one idle tick, never per keystroke.
+ * Debounced analysis of the live buffer — validation, outline and the
+ * text's syntax from one idle tick, never per keystroke.
  */
-export function useSpecAnalysis(content: string | null, format: SpecFormat): SpecAnalysis {
+export function useSpecAnalysis(content: string | null, format: SpecFormat, nameSyntax: SpecTextSyntax): SpecAnalysis {
   // `content` is null while the tab has no real document yet (the
   // entity is still loading from storage). The FIRST real content
   // analyzes with no delay — synchronously with the render when it's
@@ -161,18 +176,31 @@ export function useSpecAnalysis(content: string | null, format: SpecFormat): Spe
   // TYPING from parsing per keystroke, so it governs edits only.
   const [analysis, setAnalysis] = useState<SpecAnalysis>(() =>
     content === null
-      ? { validation: null, outline: null }
-      : { validation: validateSpecSource(content, format), outline: buildSpecOutlineGroups(content, format) },
+      ? { validation: null, outline: null, syntax: nameSyntax }
+      : {
+          validation: validateSpecSource(content, format),
+          outline: buildSpecOutlineGroups(content, format),
+          syntax: tellSyntax(content, format, nameSyntax),
+        },
   );
   // Last content actually analyzed; null until the first real content.
   const analyzedRef = useRef<string | null>(content);
+  const nameSyntaxRef = useRef(nameSyntax);
+  nameSyntaxRef.current = nameSyntax;
   useEffect(() => {
     if (content === null || content === analyzedRef.current) return;
     const run = () => {
+      // The first text is held against its file's name; every later one
+      // against what the text before it was.
+      const first = analyzedRef.current === null;
       analyzedRef.current = content;
       const validation = validateSpecSource(content, format);
       const outline = buildSpecOutlineGroups(content, format);
-      setAnalysis((prev) => ({ validation, outline: outline ?? prev.outline }));
+      setAnalysis((prev) => ({
+        validation,
+        outline: outline ?? prev.outline,
+        syntax: tellSyntax(content, format, first ? nameSyntaxRef.current : prev.syntax),
+      }));
     };
     if (analyzedRef.current === null) {
       run();

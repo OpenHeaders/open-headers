@@ -61,6 +61,7 @@ import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outl
 import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget } from './spec-outline-insert';
 import { specRootFile } from './spec-root-file';
+import { SPEC_TEXT_SYNTAX_LABELS, specFileNameSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { specFileLanguage, specFileSyntaxLabel, useSpecAnalysis } from './spec-validation';
 import UpdateCollectionModal from './UpdateCollectionModal';
 import { useSpecSourceHash } from './use-spec-drift';
@@ -104,7 +105,11 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // just arrived but `populate` hasn't landed in the buffer yet. The
   // first real content then parses with no idle delay.
   const analysisContent = rootFile === null || (draft === '' && rootFile.content !== '') ? null : draft;
-  const { validation, outline } = useSpecAnalysis(analysisContent, spec?.format ?? 'openapi-3.1');
+  const { validation, outline, syntax } = useSpecAnalysis(
+    analysisContent,
+    spec?.format ?? 'openapi-3.1',
+    specFileNameSyntax(rootFile?.fileName ?? ''),
+  );
 
   // The sidebar's rows under this spec follow this text while the tab
   // is open, and the saved text once it closes.
@@ -324,7 +329,12 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     </>
   );
 
-  const language = specFileLanguage(rootFile.fileName);
+  // An OpenAPI or AsyncAPI text says what it is written in; the label
+  // and the colouring follow the text, not the file's name.
+  const textSyntax = specFormatHasTextSyntax(spec.format) ? syntax : null;
+  const language = textSyntax ?? specFileLanguage(rootFile.fileName);
+  const syntaxLabel =
+    textSyntax !== null ? SPEC_TEXT_SYNTAX_LABELS[textSyntax] : specFileSyntaxLabel(rootFile.fileName);
   const errorCount = validation?.errors.length ?? 0;
   const warningCount = validation?.warnings.length ?? 0;
 
@@ -436,7 +446,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 8 }}>
           <SpecEditorToolbar
             format={spec.format}
-            syntaxLabel={specFileSyntaxLabel(rootFile.fileName)}
+            syntaxLabel={syntaxLabel}
             language={language}
             actionsTarget={actionsRef}
             wrap={wrap}
