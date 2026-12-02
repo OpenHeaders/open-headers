@@ -98,6 +98,15 @@ describe('a room stops a run', () => {
     expect(room.run('"still open"')).toEqual({ outcome: 'text', text: 'still open' });
   });
 
+  it('by its own memory object: a script that throws the words of a memory that ran out, or nothing, has only thrown', async () => {
+    const room = await roomWith();
+    expect(room.run('throw new InternalError("out of memory")')).toMatchObject({
+      outcome: 'threw',
+      name: 'InternalError',
+    });
+    expect(room.run('throw null')).toEqual({ outcome: 'threw', name: 'Error', message: 'null' });
+  });
+
   it('when a thrown value never finishes being read', async () => {
     const room = await roomWith({ timeMs: 150 });
     expect(room.run('throw { get name() { while (true) {} } }')).toEqual({ outcome: 'stopped', reason: 'time' });

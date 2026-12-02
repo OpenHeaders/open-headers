@@ -2,9 +2,10 @@
  * The room — one fresh engine for one run, and every limit a run is
  * held to, kept from OUTSIDE the engine:
  *
- *   • memory: the engine lives in a memory object made here, and its
- *     maximum is the limit — the engine cannot grow past it whatever
- *     runs inside;
+ *   • memory: the engine lives in a memory object made here
+ *     (`./room-memory`), and its maximum is the limit — the engine
+ *     cannot grow past it whatever runs inside, and a growth that was
+ *     refused stops the run, caught by the script or not;
  *   • stack: the engine's own, far smaller than the stack of the thread
  *     it runs on, so deep recursion ends as the engine's error;
  *   • time: a deadline from the moment the room opens, enforced by the
@@ -28,10 +29,11 @@
  * these same limits, with nothing more in reach than the script had.
  */
 
-import { ENGINE_START_BYTES, type RoomLimits } from '../limits';
+import type { RoomLimits } from '../limits';
 import { MAX_MESSAGE_LENGTH } from '../received-result';
 import { plainText } from '../stranger-text';
 import { newEngine } from './artifact';
+import { RoomMemory } from './room-memory';
 import { type Crossing, raiseTextWall } from './text-wall';
 
 /** Why a room stopped a run. */
@@ -68,22 +70,18 @@ export interface Room {
   close(): void;
 }
 
-const WASM_PAGE_BYTES = 65536;
-
-function pagesOf(bytes: number): number {
-  return Math.floor(bytes / WASM_PAGE_BYTES);
-}
-
 /**
- * The engine's own word for a limit it met, read from what it threw. A
- * script can throw the same words; all that follows from them is that
- * its own room stops.
+ * Whether what was thrown is the engine saying its stack ran out — the
+ * one limit a room knows only by the engine's word. A script can throw
+ * the same words; all that follows from them is that its own room
+ * stops.
  */
-function limitMet(name: string, message: string): RoomStop | null {
-  if (name === 'InternalError' && message === 'out of memory') return 'memory';
-  if (name === 'RangeError' && message === 'Maximum call stack size exceeded') return 'stack';
-  return null;
+function stackRanOut(name: string, message: string): boolean {
+  return name === 'RangeError' && message === 'Maximum call stack size exceeded';
 }
+
+/** What one text came to: a crossing of the wall, or a fault on the host's side of it. */
+type Crossed = Crossing | { came: 'fault'; detail: string };
 
 function faultDetail(fault: unknown): string {
   return plainText(fault instanceof Error ? `${fault.name}: ${fault.message}` : 'a fault', MAX_MESSAGE_LENGTH);
@@ -95,10 +93,7 @@ function faultDetail(fault: unknown): string {
  * made); a limit of nothing is a room whose first run stops on it.
  */
 export async function openRoom(limits: RoomLimits): Promise<Room> {
-  const memory = new WebAssembly.Memory({
-    initial: pagesOf(ENGINE_START_BYTES),
-    maximum: pagesOf(limits.memoryBytes),
-  });
+  const memory = new RoomMemory(limits.memoryBytes);
   const engine = await newEngine(memory);
   const runtime = engine.newRuntime();
   // The wall's own text runs first, before the stack and the clock that are the script's.
@@ -122,7 +117,7 @@ export async function openRoom(limits: RoomLimits): Promise<Room> {
     return { outcome: 'stopped', reason, ...(detail === undefined ? {} : { detail }) };
   }
 
-  function outcomeOf(crossing: Crossing): RoomOutcome {
+  function outcomeOf(crossing: Crossed): RoomOutcome {
     switch (crossing.came) {
       case 'text':
         return { outcome: 'text', text: crossing.text };
@@ -131,11 +126,19 @@ export async function openRoom(limits: RoomLimits): Promise<Room> {
       case 'too-long':
       case 'never-settles':
         return stopped(crossing.came);
-      case 'threw': {
-        const limit = limitMet(crossing.name, crossing.message);
-        if (limit !== null) return stopped(limit);
+      case 'threw':
+        if (stackRanOut(crossing.name, crossing.message)) return stopped('stack');
         return { outcome: 'threw', name: crossing.name, message: crossing.message };
-      }
+      case 'fault':
+        return stopped('fault', crossing.detail);
+    }
+  }
+
+  function crossed(text: string): Crossed {
+    try {
+      return wall.cross(text);
+    } catch (fault) {
+      return { came: 'fault', detail: faultDetail(fault) };
     }
   }
 
@@ -144,14 +147,11 @@ export async function openRoom(limits: RoomLimits): Promise<Room> {
       if (spent) return stopped('spent');
       if (!hasStack) return stopped('stack');
       if (performance.now() >= deadline) return stopped('time');
-      let crossing: Crossing;
-      try {
-        crossing = wall.cross(text);
-      } catch (fault) {
-        return stopped('fault', faultDetail(fault));
-      }
-      // The room's own flag, not what the engine threw: a script can throw the engine's words.
+      const crossing = crossed(text);
+      // The room's own two facts come first, whatever the engine threw or the host met:
+      // a script can throw the engine's words, and an engine out of memory throws none.
       if (interrupted) return stopped('time');
+      if (memory.refusedGrowth) return stopped('memory');
       return outcomeOf(crossing);
     },
     close() {
