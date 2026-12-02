@@ -114,8 +114,6 @@ interface Props {
   mqttRequests?: readonly MqttRequest[];
   /** The MQTT requests as the request picker shows them. */
   sessionRequests?: StepRequestChoice[];
-  /** The workflow publishes live variables — a call's captures carry the exposure line. */
-  exposable?: boolean;
 }
 
 const WorkflowStepEditor: React.FC<Props> = ({
@@ -135,7 +133,6 @@ const WorkflowStepEditor: React.FC<Props> = ({
   steps = [],
   mqttRequests = [],
   sessionRequests = [],
-  exposable = true,
 }) => {
   // ── Derived error subsets ───────────────────────────────────────
   const gateErrors = useMemo(
@@ -280,7 +277,7 @@ const WorkflowStepEditor: React.FC<Props> = ({
           {isListenStep(step) ? null : isSendStep(step) || isExpectStep(step) ? (
             <SessionStepCaptures step={step} onChange={onChange} {...captures} />
           ) : (
-            <CallStepCaptures step={step} onChange={onChange} exposable={exposable} {...captures} />
+            <CallStepCaptures step={step} onChange={onChange} {...captures} />
           )}
           <StepUsesCard index={index} uses={captureFacts.uses} goToStep={captureFacts.goToStep} />
           <DescriptionCard

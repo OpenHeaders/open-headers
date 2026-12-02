@@ -398,8 +398,6 @@ export const workbenchLive = {
   'workbench.editors.live.form.runsSection': 'Ejecución',
   'workbench.editors.live.form.sessionScheduleElsewhere':
     'Un workflow con pasos de sesión se ejecuta según su programación en la aplicación de escritorio o en un servidor.',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'Un workflow con pasos de sesión da un veredicto; sus capturas no se exponen como variables live.',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': 'Este paso necesita una versión más reciente de OpenHeaders.',
@@ -635,7 +633,6 @@ export const workbenchLive = {
     'El workflow o una entrada que resuelve cambió desde que se extrajo este valor — ejecútalo de nuevo para ' +
     'volver a extraer.',
   'workbench.editors.live.status.neverRunForEnv': 'nunca ejecutado para este env — pulsa Ejecutar para llenarlo',
-  'workbench.editors.live.status.notRunYet': 'aún no ejecutado — pulsa Ejecutar',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': 'Crear un workflow desde «{name}»',

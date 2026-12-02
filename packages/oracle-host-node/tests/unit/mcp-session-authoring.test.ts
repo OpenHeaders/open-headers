@@ -222,34 +222,76 @@ describe('what the model refuses, the save tool refuses by the same sentence', (
   });
 });
 
-describe('a workflow that holds a session gives a verdict', () => {
-  const sentence =
-    "'exposes' cannot bind — a workflow with session steps gives a verdict; its captures are not exposed as live variables.";
+describe('a workflow that holds a session exposes its captures like any other', () => {
+  const bindings = () =>
+    snapshotLiveVariablePostStates(wsId).map(({ liveVariable: { name, stepId, captureName } }) => ({
+      name,
+      stepId,
+      captureName,
+    }));
 
-  it('takes no exposes at the create, and saves nothing', async () => {
-    const authoring = call('workflows_save', {
+  it('binds a call’s capture and an expect’s at the create', async () => {
+    const result = (await call('workflows_save', {
       workflow: { name: 'Reboot', steps: await rebootSteps() },
-      exposes: [{ name: 'rebootCommand', stepId: 'reboot', captureName: 'command' }],
-    });
+      exposes: [
+        { name: 'rebootCommand', stepId: 'reboot', captureName: 'command' },
+        { name: 'deviceState', stepId: 'status', captureName: 'state' },
+      ],
+    })) as { liveVariables: Array<{ reference: string }> };
 
-    await expect(authoring).rejects.toThrow(sentence);
-    expect(stored()).toEqual([]);
-    expect(snapshotLiveVariablePostStates(wsId)).toEqual([]);
+    expect(result.liveVariables.map((each) => each.reference)).toEqual([
+      '{{live.rebootCommand}}',
+      '{{live.deviceState}}',
+    ]);
+    expect(bindings()).toEqual([
+      { name: 'rebootCommand', stepId: 'reboot', captureName: 'command' },
+      { name: 'deviceState', stepId: 'status', captureName: 'state' },
+    ]);
   });
 
-  it('takes none on a patch either', async () => {
+  it('binds one on a patch', async () => {
     const created = (await call('workflows_save', { workflow: { name: 'Reboot', steps: await rebootSteps() } })) as {
       workflow: { uid: string };
     };
 
+    await call('workflows_save', {
+      uid: created.workflow.uid,
+      workflow: {},
+      exposes: [{ name: 'deviceState', stepId: 'status', captureName: 'state' }],
+    });
+
+    expect(bindings()).toEqual([{ name: 'deviceState', stepId: 'status', captureName: 'state' }]);
+  });
+
+  it('refuses a capture the session step does not declare, and one on a listen, which captures nothing', async () => {
+    const steps = await rebootSteps();
+
     await expect(
       call('workflows_save', {
-        uid: created.workflow.uid,
-        workflow: {},
-        exposes: [{ name: 'deviceState', stepId: 'status', captureName: 'state' }],
+        workflow: { name: 'Reboot', steps },
+        exposes: [{ name: 'uptime', stepId: 'status', captureName: 'uptime' }],
       }),
-    ).rejects.toThrow(sentence);
-    expect(snapshotLiveVariablePostStates(wsId)).toEqual([]);
+    ).rejects.toThrow("'exposes[0]' references unknown capture 'uptime' on step 'status'");
+    await expect(
+      call('workflows_save', {
+        workflow: { name: 'Reboot', steps },
+        exposes: [{ name: 'ready', stepId: 'probe', captureName: 'ready' }],
+      }),
+    ).rejects.toThrow("'exposes[0]' references unknown capture 'ready' on step 'probe'");
+    expect(stored()).toEqual([]);
+    expect(bindings()).toEqual([]);
+  });
+
+  it('refuses a patch that removes the capture a live variable is bound to on a session step', async () => {
+    const created = (await call('workflows_save', {
+      workflow: { name: 'Reboot', steps: await rebootSteps() },
+      exposes: [{ name: 'deviceState', stepId: 'status', captureName: 'state' }],
+    })) as { workflow: { uid: string } };
+    const without = stored()[0].steps.map((step) => (isExpectStep(step) ? { ...step, captures: [] } : step));
+
+    await expect(call('workflows_save', { uid: created.workflow.uid, workflow: { steps: without } })).rejects.toThrow(
+      'this patch removes the step/capture behind {{live.deviceState}}',
+    );
   });
 });
 

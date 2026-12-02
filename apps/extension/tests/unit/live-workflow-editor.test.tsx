@@ -116,8 +116,9 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useLiveWorkflows', () => ({
     refreshNow: refreshNowMock,
   }),
 }));
+const createVariableMock = vi.fn(async (..._args: unknown[]) => ({ success: true }));
 vi.mock('@openheaders/ui/shared/hooks/readers/useLiveVariables', () => ({
-  useLiveVariables: () => ({ variables: [], isReady: true }),
+  useLiveVariables: () => ({ variables: [], isReady: true, createVariable: createVariableMock }),
 }));
 function makeRequest(overrides: Partial<Request> = {}): Request {
   return {
@@ -2557,8 +2558,8 @@ describe('LiveWorkflowEditor — on a surface that runs no workflow', () => {
 //
 // The workflow runs plan, Decisions log, S10 and S16: a workflow whose
 // steps are `listen`, `send` and `expect` is edited on every surface,
-// and run where the host declares that it runs session steps. It gives
-// a verdict: its refresh is manual and its captures are not exposed.
+// and run where the host declares that it runs session steps. It is
+// scheduled and its captures are exposed like any other's (S86).
 // Listen, Send and Expect are offered in a step's type selector only
 // where the surface declares that it authors them.
 
@@ -2689,11 +2690,13 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     expect(screen.getByTestId('wf-step-2-on').textContent).toContain('probe2');
   });
 
-  it('its environments speak of a run, not of live variables', () => {
-    const { container } = renderWorkflow(sessionFixture);
+  it('its environments read as any workflow’s: the never-run line and the binding count', () => {
+    renderWorkflow(sessionFixture);
 
-    expect(container.textContent).toContain('not run yet — press Run');
-    expect(container.textContent).not.toContain('bound:');
+    expect(screen.getByTestId('wf-env-none').textContent).toBe(
+      'No environment (active)never run for this env — press Run to populate',
+    );
+    expect(screen.getByTestId('wf-env-bound').textContent).toBe('bound: 0 variables');
   });
 
   it('a workflow of calls keeps its binding count and its never-run line, on the active environment’s row', () => {
@@ -2717,28 +2720,46 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     expect(updateWorkflowMock).not.toHaveBeenCalled();
   });
 
-  it('gives a verdict: its captures offer no exposure, and its schedule is set like any other', () => {
-    const captured: LiveWorkflow = {
-      ...sessionFixture,
-      steps: sessionFixture.steps.map((step) =>
-        step.id === 'reboot'
-          ? { ...step, captures: [{ uid: 'capcmd00', name: 'commandId', extractor: { kind: 'whole-body' } }] }
+  const capturing = (): LiveWorkflow => ({
+    ...sessionFixture,
+    steps: sessionFixture.steps.map((step) =>
+      step.id === 'reboot'
+        ? { ...step, captures: [{ uid: 'capcmd00', name: 'commandId', extractor: { kind: 'whole-body' } }] }
+        : step.id === 'status'
+          ? { ...step, captures: [{ uid: 'capstate', name: 'state', extractor: { kind: 'whole-body' } }] }
           : step,
-      ),
-    };
-    const { container } = renderWorkflow(captured);
+    ),
+  });
+
+  it('is like any other: a call’s capture and an expect’s carry the exposure row, and its schedule is set', () => {
+    renderWorkflow(capturing());
 
     expect(screen.getByTestId('wf-header-schedule').textContent).toBe('Manual');
     expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', false);
     expect(screen.queryByRole('button', { name: 'About Runs' })).toBeNull();
-    expect(screen.getByTestId('wf-form-session-verdict').textContent).toBe(
-      'A workflow with session steps gives a verdict; its captures are not exposed as live variables.',
-    );
+    expect(screen.queryByTestId('wf-form-session-verdict')).toBeNull();
     openStep('reboot');
-    const reboot = container.querySelector('[data-step-card="reboot"]');
-    expect(reboot?.querySelector('[data-testid$="-capture-0-name"]')).toHaveProperty('value', 'commandId');
-    expect(reboot?.querySelector('[data-testid$="-capture-1-name"]')).toBeNull();
-    expect(screen.queryByRole('switch', { name: /Expose capture/ })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Expose capture commandId as live variable' })).toBeTruthy();
+    openStep('status');
+    expect(
+      screen.getByRole('switch', { name: 'Expose capture state as live variable' }).getAttribute('aria-checked'),
+    ).toBe('false');
+  });
+
+  it('an expect’s capture switched on is a live variable at the save, bound to the step and the capture', async () => {
+    renderWorkflow(capturing());
+    openStep('status');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Expose capture state as live variable' }));
+    fireEvent.click(screen.getByRole('button', { name: /Save/ }));
+
+    await waitFor(() => expect(createVariableMock).toHaveBeenCalledTimes(1));
+    expect(createVariableMock.mock.calls[0][0]).toMatchObject({
+      name: 'state',
+      workflowUid: 'wfdevice',
+      stepId: 'status',
+      captureName: 'state',
+    });
   });
 
   it('a workflow of calls keeps its policy open and its exposure rows', () => {
@@ -2796,7 +2817,7 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     expect(screen.queryByTestId('wf-graph-result-probe')).toBeNull();
   });
 
-  it('a session step’s captures are on its node, unexposed', () => {
+  it('a session step’s captures are on its node, unexposed while no live variable reads them', () => {
     const capturing: LiveWorkflow = {
       ...sessionFixture,
       steps: sessionFixture.steps.map((step) =>
@@ -2846,7 +2867,7 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     expect(screen.queryByText('Listen')).toBeNull();
   });
 
-  it('where it does, picking Listen makes the step one and the workflow a verdict', () => {
+  it('where it does, picking Listen makes the step one and moves nothing else of the workflow', () => {
     registerCapability('workflowSessionAuthoring', () => true);
     const { container } = renderEditor();
     openStep('only');
@@ -2859,7 +2880,7 @@ describe('LiveWorkflowEditor — a workflow that holds session steps', () => {
     expect(container.querySelector('[data-step-card="only"]')?.getAttribute('data-step-action')).toBe('listen');
     expect(screen.getByTestId('wf-step-0-session-request').textContent).toContain('Select an MQTT request');
     closeStep();
-    expect(screen.getByTestId('wf-form-session-verdict')).toBeTruthy();
+    expect(screen.queryByTestId('wf-form-session-verdict')).toBeNull();
     expect(screen.getByTestId('wf-header-schedule')).toHaveProperty('disabled', false);
   });
 });

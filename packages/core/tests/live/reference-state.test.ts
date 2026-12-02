@@ -210,7 +210,7 @@ describe('liveReferenceState', () => {
       expect(idleCause({ knownRequestUids: new Set(['reqxxxxx']) })).toBe('value');
     });
 
-    it('holds a session step', () => {
+    it('is not kept from it by a session step: such a workflow fills a variable like any other', () => {
       const session = v.parse(LiveWorkflowSchema, {
         ...wf(),
         steps: [
@@ -225,7 +225,7 @@ describe('liveReferenceState', () => {
           step('signIn', 'reqxxxxx'),
         ],
       });
-      expect(idleCause({ workflows: [session] })).toBe('workflow-verdict-only');
+      expect(idleCause({ workflows: [session] })).toBe('value');
     });
 
     it('says so even with a kept run', () => {

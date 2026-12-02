@@ -5,9 +5,6 @@
  * and the wait it leaves between two calls. When the workflow runs is
  * its header's to say and to set (the workflow runs plan, Decisions log,
  * S42).
- *
- * The foot of a workflow that holds a session step says what such a
- * workflow gives.
  */
 
 import { InfoCircleOutlined } from '@ant-design/icons';
@@ -29,8 +26,6 @@ interface Props {
   /** The wait between calls; 0 = none. */
   waitBetweenCallsMs: number;
   onWaitBetweenCallsChange: (next: number) => void;
-  /** The workflow holds a session step. */
-  holdsSession: boolean;
 }
 
 const WorkflowSettingsCard: React.FC<Props> = ({
@@ -38,7 +33,6 @@ const WorkflowSettingsCard: React.FC<Props> = ({
   onEnabledChange,
   waitBetweenCallsMs,
   onWaitBetweenCallsChange,
-  holdsSession,
 }) => {
   const t = useT();
   const parallelLabel = t('workbench.editors.live.form.parallelLabel');
@@ -57,13 +51,6 @@ const WorkflowSettingsCard: React.FC<Props> = ({
             ? `${enabledWord} · ${waitLabel} ${formatDurationMs(waitBetweenCallsMs)}`
             : enabledWord,
       }}
-      footer={
-        holdsSession ? (
-          <span data-testid="wf-form-session-verdict">
-            {t('workbench.editors.live.form.sessionNoLiveVariables')}
-          </span>
-        ) : undefined
-      }
     >
       <div className="oh-wf-switches">
         <span className="oh-wf-check" data-field-path={LIVE_WORKFLOW_FIELD.enabled}>

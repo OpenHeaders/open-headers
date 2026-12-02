@@ -96,7 +96,6 @@ describe('the Environments card', () => {
         ]}
         refresh={MANUAL}
         boundCount={2}
-        verdictOnly={false}
       />,
     );
 
@@ -116,7 +115,7 @@ describe('the Environments card', () => {
 
   it('shows the active environment before its first run, beside one that has run', () => {
     h.activeEnvironmentId = 'envprod0';
-    render(<WorkflowEnvironmentsCard runs={[makeRun()]} refresh={MANUAL} boundCount={1} verdictOnly={false} />);
+    render(<WorkflowEnvironmentsCard runs={[makeRun()]} refresh={MANUAL} boundCount={1} />);
 
     expect(screen.getByTestId('wf-env-envprod0').textContent).toBe(
       'Production (active)never run for this env — press Run to populate',
@@ -131,7 +130,7 @@ describe('the Environments card', () => {
       expiresAt: Date.now() - 15 * MINUTE,
       placeWait: { since: Date.now() - 12 * MINUTE, place: 'desktop-app', reason: 'preference-unavailable' },
     });
-    render(<WorkflowEnvironmentsCard runs={[waiting]} refresh={every5m} boundCount={1} verdictOnly={false} />);
+    render(<WorkflowEnvironmentsCard runs={[waiting]} refresh={every5m} boundCount={1} />);
 
     expect(screen.getByTestId('wf-env-envstage').textContent).toBe(
       'Staging (active)last 20m ago · Waiting 12m for the desktop app · not connected',
@@ -142,14 +141,10 @@ describe('the Environments card', () => {
   it('promises no next run while a person paused the schedule: when it last ran, and nothing more', () => {
     const run = makeRun({ expiresAt: Date.now() + 2 * MINUTE });
     const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
-    const { rerender } = render(
-      <WorkflowEnvironmentsCard runs={[run]} refresh={every5m} boundCount={1} verdictOnly={false} />,
-    );
+    const { rerender } = render(<WorkflowEnvironmentsCard runs={[run]} refresh={every5m} boundCount={1} />);
     expect(screen.getByTestId('wf-env-envstage').textContent).toContain('runs again in');
 
-    rerender(
-      <WorkflowEnvironmentsCard runs={[run]} refresh={every5m} boundCount={1} verdictOnly={false} schedulePaused />,
-    );
+    rerender(<WorkflowEnvironmentsCard runs={[run]} refresh={every5m} boundCount={1} schedulePaused />);
     expect(screen.getByTestId('wf-env-envstage').textContent).toBe('Staging (active)last 3m ago');
   });
 
@@ -161,7 +156,6 @@ describe('the Environments card', () => {
         runs={[makeRun({ expiresAt: Date.now() + 2 * MINUTE })]}
         refresh={every5m}
         boundCount={1}
-        verdictOnly={false}
         schedulePaused
         schedulePausedAt={Date.now() - 120 * MINUTE}
       />,
@@ -182,7 +176,6 @@ describe('the Environments card', () => {
         runs={[makeRun({ expiresAt: Date.now() + 2 * MINUTE })]}
         refresh={every5m}
         boundCount={1}
-        verdictOnly={false}
         schedulePaused
         schedulePausedAt={Date.now() - 120 * MINUTE}
         schedulePausedBy="John Doe"
@@ -207,7 +200,6 @@ describe('the Environments card', () => {
         runs={[waiting]}
         refresh={every5m}
         boundCount={1}
-        verdictOnly={false}
         schedulePaused
         schedulePausedAt={Date.now() - 5 * MINUTE}
       />,
@@ -241,7 +233,6 @@ describe('the Environments card', () => {
         ]}
         refresh={{ kind: 'interval', seconds: 300 }}
         boundCount={1}
-        verdictOnly={false}
       />,
     );
 
@@ -249,19 +240,9 @@ describe('the Environments card', () => {
       'Staging (active)last 3m ago · runs again in 2m · backing off · next attempt in 12m · HTTP 401 (login) · needs re-run',
     );
   });
-
-  it('a workflow that gives a verdict says nothing of bindings, and its never-run line names no live variable', () => {
-    render(<WorkflowEnvironmentsCard runs={[]} refresh={MANUAL} boundCount={0} verdictOnly />);
-
-    expect(screen.queryByTestId('wf-env-bound')).toBeNull();
-    expect(screen.getByTestId('wf-env-envstage').textContent).toBe('Staging (active)not run yet — press Run');
-  });
 });
 
-const SettingsHarness: React.FC<{ holdsSession?: boolean; waitMs?: number }> = ({
-  holdsSession = false,
-  waitMs = 0,
-}) => {
+const SettingsHarness: React.FC<{ waitMs?: number }> = ({ waitMs = 0 }) => {
   const [enabled, setEnabled] = useState(true);
   const [wait, setWait] = useState(waitMs);
   return (
@@ -270,7 +251,6 @@ const SettingsHarness: React.FC<{ holdsSession?: boolean; waitMs?: number }> = (
       onEnabledChange={setEnabled}
       waitBetweenCallsMs={wait}
       onWaitBetweenCallsChange={setWait}
-      holdsSession={holdsSession}
     />
   );
 };
@@ -322,13 +302,5 @@ describe('the Settings card', () => {
   it('a workflow that waits between calls shows its wait', () => {
     render(<SettingsHarness waitMs={500} />);
     expect(waitInput().value).toBe('500 ms');
-  });
-
-  it('a workflow that holds a session step says what it gives at the card’s foot', () => {
-    render(<SettingsHarness holdsSession />);
-
-    expect(screen.getByTestId('wf-form-session-verdict').textContent).toBe(
-      'A workflow with session steps gives a verdict; its captures are not exposed as live variables.',
-    );
   });
 });

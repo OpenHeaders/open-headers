@@ -28,7 +28,6 @@ import {
   validateStepRequestsExist,
   validateWorkflowShape,
   WORKFLOW_NEEDS_UPDATE_MESSAGE,
-  workflowHoldsSession,
 } from '@openheaders/core/live';
 import {
   EnvironmentSchema,
@@ -519,7 +518,7 @@ function assertBoundLiveVariablesIntact(workspaceId: string, merged: LiveWorkflo
     .filter((lv) => {
       const step = merged.steps.find((s) => s.id === lv.stepId);
       if (!step) return true;
-      return !isUnknownStep(step) && !step.captures.some((c) => c.name === lv.captureName);
+      return isKnownStep(step) && !step.captures.some((c) => c.name === lv.captureName);
     });
   if (orphaned.length > 0) {
     throw new McpToolInputError(
@@ -541,9 +540,10 @@ interface ExposeInput {
  * Validate the `exposes` bindings against the workflow they attach to:
  * each must reference a declared step + capture, and names must be
  * unique within the call and against the workspace's existing live
- * variables (`{{live.<name>}}` is a workspace-wide namespace). Where the
- * build authors session steps, a workflow that holds one takes none: it
- * gives a verdict and publishes no live variable.
+ * variables (`{{live.<name>}}` is a workspace-wide namespace). A capture
+ * binds on any step this build authors — a session step's as a call's
+ * where it authors session steps (the workflow runs plan, Decisions log,
+ * S86).
  */
 function readExposeInputs(
   raw: unknown,
@@ -554,11 +554,6 @@ function readExposeInputs(
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) {
     throw new McpToolInputError("'exposes' must be an array of { name, stepId, captureName } records");
-  }
-  if (sessionAuthoring && raw.length > 0 && workflowHoldsSession(workflow)) {
-    throw new McpToolInputError(
-      "'exposes' cannot bind — a workflow with session steps gives a verdict; its captures are not exposed as live variables.",
-    );
   }
   const existingNames = new Set(snapshotLiveVariablePostStates(workspaceId).map((ps) => ps.liveVariable.name));
   const seen = new Set<string>();
@@ -583,7 +578,7 @@ function readExposeInputs(
     if (!step) {
       throw new McpToolInputError(`'exposes[${index}]' references unknown step '${stepId}'`);
     }
-    if (isUnknownStep(step)) {
+    if (!isKnownStep(step) || (!sessionAuthoring && isSessionStep(step))) {
       throw new McpToolInputError(`'exposes[${index}]' cannot bind — ${unknownStepMessage(step)}`);
     }
     if (!step.captures.some((c) => c.name === captureName)) {
@@ -668,9 +663,9 @@ const WORKFLOW_SESSION_STEPS_DESCRIPTION =
   ' A step with an action works on an MQTT session instead of sending a request: listen opens a saved MQTT ' +
   "request and completes when its subscriptions are granted; send publishes one of that request's saved " +
   "messages on a listen step's session; expect waits on that session for a message that lands after the " +
-  'step named by after starts, and passes when every match row holds. A workflow with a session step gives ' +
-  'a verdict: it takes no exposes. It runs when asked (workflows_run) and on its refresh policy like any ' +
-  'other workflow.';
+  'step named by after starts, and passes when every match row holds. A send and an expect capture from ' +
+  "their message, and exposes binds such a capture as it binds a call's. A workflow with a session step " +
+  'runs when asked (workflows_run) and on its refresh policy like any other workflow.';
 
 const WORKFLOW_SESSION_STEPS_SHAPE =
   ' Session steps: { id, action: listen, sessionRequestUid, timeoutMs, runScripts?, captures: [] }, ' +

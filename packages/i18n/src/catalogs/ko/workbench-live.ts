@@ -372,8 +372,6 @@ export const workbenchLive = {
   'workbench.editors.live.form.runsSection': '실행',
   'workbench.editors.live.form.sessionScheduleElsewhere':
     '세션 단계가 있는 워크플로는 데스크톱 앱이나 서버에서 일정에 따라 실행됩니다.',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    '세션 단계가 있는 워크플로는 판정을 내립니다. 캡처는 라이브 변수로 노출되지 않습니다.',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': '이 단계에는 더 새로운 버전의 OpenHeaders가 필요합니다.',
@@ -591,7 +589,6 @@ export const workbenchLive = {
   'workbench.editors.live.status.needsReRunTooltip':
     '이 값을 추출한 뒤 워크플로나 워크플로가 해석하는 입력이 바뀌었습니다. 다시 실행해 다시 추출하세요.',
   'workbench.editors.live.status.neverRunForEnv': '이 환경에서 실행된 적 없음. 실행을 눌러 채우세요',
-  'workbench.editors.live.status.notRunYet': '아직 실행되지 않음. 실행을 누르세요',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': '“{name}”에서 워크플로 만들기',

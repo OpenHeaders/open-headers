@@ -5,7 +5,6 @@ import {
   isWorkflowEffective,
   isWorkflowSchedulePaused,
   withoutSchedulePause,
-  workflowFeedsLiveVariables,
   workflowStepsResolvable,
 } from '../../src/live/workflow-state';
 import type { LiveWorkflow, WorkflowStep } from '../../src/types/live';
@@ -112,35 +111,17 @@ describe('isWorkflowEffective', () => {
   it('stays true while a person paused the schedule — the last value keeps feeding rules', () => {
     expect(isWorkflowEffective(wf({ schedulePausedAt: 1_764_500_000_000 }))).toBe(true);
   });
-});
 
-describe('workflowFeedsLiveVariables', () => {
-  const listen: WorkflowStep = {
-    uid: 'stplistn',
-    id: 'probe',
-    action: 'listen',
-    sessionRequestUid: 'mqttxxxx',
-    timeoutMs: 5_000,
-    captures: [],
-  };
-
-  it('is true for an effective workflow of calls', () => {
-    expect(workflowFeedsLiveVariables(wf())).toBe(true);
-  });
-
-  it('is false for one that is not effective', () => {
-    expect(workflowFeedsLiveVariables(wf({ enabled: false }))).toBe(false);
-    expect(workflowFeedsLiveVariables(wf({ published: false }))).toBe(false);
-  });
-
-  it('is false for one that holds a session step, though it is effective: a verdict only', () => {
-    const session = wf({ steps: [listen, step('step1', 'reqxxxxx')] });
-    expect(isWorkflowEffective(session)).toBe(true);
-    expect(workflowFeedsLiveVariables(session)).toBe(false);
-  });
-
-  it('stays true while a person paused the schedule', () => {
-    expect(workflowFeedsLiveVariables(wf({ schedulePausedAt: 1_764_500_000_000 }))).toBe(true);
+  it('is true for one that holds a session step: its run feeds live variables like any other', () => {
+    const listen: WorkflowStep = {
+      uid: 'stplistn',
+      id: 'probe',
+      action: 'listen',
+      sessionRequestUid: 'mqttxxxx',
+      timeoutMs: 5_000,
+      captures: [],
+    };
+    expect(isWorkflowEffective(wf({ steps: [listen, step('step1', 'reqxxxxx')] }))).toBe(true);
   });
 });
 

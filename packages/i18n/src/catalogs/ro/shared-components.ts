@@ -117,8 +117,6 @@ export const sharedComponents = {
   'shared.templateInput.live.variableOff': 'Variabila este oprită.',
   'shared.templateInput.live.workflowOff': 'Fluxul de lucru este oprit.',
   'shared.templateInput.live.workflowUnfinished': 'Fluxul de lucru nu poate rula încă.',
-  'shared.templateInput.live.workflowVerdictOnly':
-    'Un flux de lucru cu pași de sesiune nu completează nicio variabilă Live.',
   'shared.templateInput.live.workflowMissing': 'Fluxul de lucru care o completa nu mai există.',
   'shared.templateInput.live.overridden': 'Suprascrisă manual. Valoarea fluxului de lucru nu este folosită.',
   'shared.templateInput.live.override': 'Suprascriere…',

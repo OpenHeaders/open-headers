@@ -79,10 +79,9 @@ export function workflowNeedsUpdate(wf: LiveWorkflow): boolean {
 
 /**
  * Does this workflow hold a session step — a `listen`, a `send` or an
- * `expect`? Such a workflow gives a verdict and publishes no live
- * variable (the workflow runs plan, Decisions log, S16). It is scheduled
- * like any other (S86); a host whose schedule cannot run it whole asks
- * here. A malformed row answers false.
+ * `expect`? It is scheduled like any other and its captures are exposed
+ * like any other's (the workflow runs plan, Decisions log, S86); a host
+ * that cannot run it whole asks here. A malformed row answers false.
  */
 export function workflowHoldsSession(wf: LiveWorkflow): boolean {
   try {
@@ -171,15 +170,4 @@ export function isWorkflowEffective(wf: LiveWorkflow): boolean {
   if (isWorkflowDraft(wf)) return false;
   if (wf.enabled !== true) return false;
   return isWorkflowComplete(wf);
-}
-
-/**
- * Does this workflow's kept run feed the live variables bound to it? An
- * effective workflow's does, unless it holds a session step: that one
- * gives a verdict and publishes no live variable (the workflow runs
- * plan, Decisions log, S16) — a binding it kept from before its first
- * session step reads nothing.
- */
-export function workflowFeedsLiveVariables(wf: LiveWorkflow): boolean {
-  return isWorkflowEffective(wf) && !workflowHoldsSession(wf);
 }

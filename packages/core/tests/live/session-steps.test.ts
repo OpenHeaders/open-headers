@@ -19,7 +19,6 @@ import { workflowDefinitionFingerprint } from '../../src/live/workflow-scan';
 import {
   isWorkflowComplete,
   isWorkflowEffective,
-  workflowFeedsLiveVariables,
   workflowHoldsSession,
   workflowNeedsUpdate,
 } from '../../src/live/workflow-state';
@@ -166,12 +165,6 @@ describe('the predicates', () => {
     expect(isWorkflowEffective(workflow)).toBe(true);
     expect(workflowHoldsSession(scenario([CALL]))).toBe(false);
     expect(isWorkflowEffective(scenario([CALL]))).toBe(true);
-  });
-
-  it('feed no live variable from a workflow of session steps: a verdict only', () => {
-    expect(workflowFeedsLiveVariables(scenario())).toBe(false);
-    expect(workflowFeedsLiveVariables(scenario([CALL]))).toBe(true);
-    expect(workflowFeedsLiveVariables(scenario([CALL], { enabled: false }))).toBe(false);
   });
 
   it('read it as incomplete while a listen has no request, or a rule of the model is broken', () => {

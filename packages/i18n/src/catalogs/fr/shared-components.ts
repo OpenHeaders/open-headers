@@ -98,8 +98,6 @@ export const sharedComponents = {
   'shared.templateInput.live.variableOff': 'La variable est désactivée.',
   'shared.templateInput.live.workflowOff': 'Le workflow est désactivé.',
   'shared.templateInput.live.workflowUnfinished': 'Le workflow ne peut pas encore être exécuté.',
-  'shared.templateInput.live.workflowVerdictOnly':
-    'Un workflow avec des étapes de session ne remplit aucune variable Live.',
   'shared.templateInput.live.workflowMissing': "Le workflow qui la remplissait n'existe plus.",
   'shared.templateInput.live.overridden': "Substituée à la main. La valeur du workflow n'est pas utilisée.",
   'shared.templateInput.live.override': 'Substituer…',

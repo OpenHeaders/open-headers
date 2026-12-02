@@ -15,15 +15,10 @@ import type { WorkflowRunCache } from '../types/live-cache';
 import { parseReference } from '../variables/namespaces';
 import type { LiveRegistry, ResolvedLiveValue } from '../variables/resolver/registries';
 import { isLiveVariableDraft } from './variable-state';
-import { isWorkflowComplete, isWorkflowDraft, workflowHoldsSession, workflowStepsResolvable } from './workflow-state';
+import { isWorkflowComplete, isWorkflowDraft, workflowStepsResolvable } from './workflow-state';
 
 /** Why a reference stays without a value however often its workflow is run. */
-export type LiveReferenceIdleCause =
-  | 'variable-off'
-  | 'workflow-missing'
-  | 'workflow-off'
-  | 'workflow-unfinished'
-  | 'workflow-verdict-only';
+export type LiveReferenceIdleCause = 'variable-off' | 'workflow-missing' | 'workflow-off' | 'workflow-unfinished';
 
 export type LiveReferenceState =
   /** No live variable has the name. */
@@ -67,7 +62,6 @@ function idleCauseOf(
   knownRequestUids: ReadonlySet<string> | null,
 ): LiveReferenceIdleCause | null {
   if (workflow.enabled !== true) return 'workflow-off';
-  if (workflowHoldsSession(workflow)) return 'workflow-verdict-only';
   if (isWorkflowDraft(workflow) || !isWorkflowComplete(workflow)) return 'workflow-unfinished';
   if (knownRequestUids !== null && !workflowStepsResolvable(workflow, knownRequestUids)) return 'workflow-unfinished';
   return null;

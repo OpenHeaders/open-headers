@@ -116,7 +116,6 @@ export const sharedComponents = {
   'shared.templateInput.live.variableOff': 'Переменная выключена.',
   'shared.templateInput.live.workflowOff': 'Рабочий процесс выключен.',
   'shared.templateInput.live.workflowUnfinished': 'Рабочий процесс пока нельзя запустить.',
-  'shared.templateInput.live.workflowVerdictOnly': 'Рабочий процесс с шагами сеанса не заполняет переменные Live.',
   'shared.templateInput.live.workflowMissing': 'Рабочего процесса, который её заполнял, больше нет.',
   'shared.templateInput.live.overridden': 'Переопределена вручную. Значение рабочего процесса не используется.',
   'shared.templateInput.live.override': 'Переопределить…',

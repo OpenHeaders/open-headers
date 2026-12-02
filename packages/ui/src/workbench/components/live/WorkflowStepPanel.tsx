@@ -206,7 +206,6 @@ const WorkflowStepPanel: React.FC<Props> = ({
                     steps={draft.steps}
                     mqttRequests={model.mqttRequests}
                     sessionRequests={model.sessionRequests}
-                    exposable={!model.holdsSession}
                     dependencies={dependencies}
                     // Only a transitive ancestor can be named by a run condition or a priority.
                     reachableSteps={Array.from(dependencyRow?.reachable ?? []).map((id) => ({ id, label: id }))}

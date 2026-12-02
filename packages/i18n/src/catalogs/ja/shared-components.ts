@@ -104,7 +104,6 @@ export const sharedComponents = {
   'shared.templateInput.live.variableOff': '変数はオフになっています。',
   'shared.templateInput.live.workflowOff': 'ワークフローはオフになっています。',
   'shared.templateInput.live.workflowUnfinished': 'ワークフローはまだ実行できません。',
-  'shared.templateInput.live.workflowVerdictOnly': 'セッションステップを含むワークフローはライブ変数を供給しません。',
   'shared.templateInput.live.workflowMissing': 'この値を供給していたワークフローはもうありません。',
   'shared.templateInput.live.overridden': '手動で上書きされています。ワークフローの値は使われません。',
   'shared.templateInput.live.override': '上書き…',

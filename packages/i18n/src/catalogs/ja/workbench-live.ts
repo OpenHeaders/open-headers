@@ -368,8 +368,6 @@ export const workbenchLive = {
   'workbench.editors.live.form.runsSection': '実行',
   'workbench.editors.live.form.sessionScheduleElsewhere':
     'セッションステップのあるワークフローは、デスクトップアプリまたはサーバーでスケジュールどおりに実行されます。',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'セッションステップのあるワークフローは判定を返します。キャプチャはライブ変数として公開されません。',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': 'このステップには、より新しいバージョンの OpenHeaders が必要です。',
@@ -590,7 +588,6 @@ export const workbenchLive = {
     'この値を抽出した後にワークフローまたはそれが解決する入力が変わりました。再抽出するにはもう一度実行してください。',
   'workbench.editors.live.status.neverRunForEnv':
     'この環境ではまだ実行されていません。「実行」を押して値を用意してください',
-  'workbench.editors.live.status.notRunYet': 'まだ実行されていません。「実行」を押してください',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': '「{name}」からワークフローを作成',

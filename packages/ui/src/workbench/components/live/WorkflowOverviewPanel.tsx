@@ -242,7 +242,6 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                     runs={runs}
                     refresh={draft.refresh}
                     boundCount={boundCount}
-                    verdictOnly={model.holdsSession}
                     schedulePaused={workflow !== undefined && isWorkflowSchedulePaused(workflow)}
                     schedulePausedAt={workflow?.schedulePausedAt}
                     schedulePausedBy={schedulePausedBy}
@@ -253,7 +252,6 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                   onEnabledChange={(enabled) => setDraft({ ...draft, enabled })}
                   waitBetweenCallsMs={draft.waitBetweenCallsMs}
                   onWaitBetweenCallsChange={(waitBetweenCallsMs) => setDraft({ ...draft, waitBetweenCallsMs })}
-                  holdsSession={model.holdsSession}
                 />
                 <DescriptionCard
                   testId="wf-description"

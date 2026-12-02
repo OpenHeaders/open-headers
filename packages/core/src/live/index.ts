@@ -50,6 +50,7 @@ export type {
   DraftCallStep,
   DraftCapture,
   DraftKnownStep,
+  DraftSessionStep,
   DraftStep,
   DraftWorkflow,
   LvCreateOp,
@@ -168,6 +169,7 @@ export { formatWait, SESSION_CLOSE_DEADLINE_MS } from './session-step-runner';
 export { validateSessionSteps } from './session-step-validation';
 export { RUN_WINDOW_MAX_BYTES, RUN_WINDOW_MAX_MESSAGES } from './session-window';
 export {
+  capturingStepsOf,
   isCallStep,
   isChainWorkflow,
   isExpectStep,
@@ -206,7 +208,6 @@ export {
   isWorkflowEffective,
   isWorkflowSchedulePaused,
   withoutSchedulePause,
-  workflowFeedsLiveVariables,
   workflowHoldsSession,
   workflowNeedsUpdate,
   workflowStepsResolvable,

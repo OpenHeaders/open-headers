@@ -48,8 +48,6 @@ interface RowProps {
   entry: PerEnvRunSummary;
   name: string;
   refresh: RefreshPolicy;
-  /** The workflow gives a verdict and publishes no live variable. */
-  verdictOnly: boolean;
   /** A person paused the workflow's schedule: the row promises no next run. */
   schedulePaused: boolean;
   /** When — the row says "paused · 2h ago" where the next run's promise stood. */
@@ -64,7 +62,6 @@ const EnvironmentRow: React.FC<RowProps> = ({
   entry,
   name,
   refresh,
-  verdictOnly,
   schedulePaused,
   schedulePausedAt,
   schedulePausedBy,
@@ -107,13 +104,7 @@ const EnvironmentRow: React.FC<RowProps> = ({
   if (run === null) {
     facts.push({
       key: 'never',
-      node: (
-        <span style={{ color: WARNING_INK }}>
-          {t(
-            verdictOnly ? 'workbench.editors.live.status.notRunYet' : 'workbench.editors.live.status.neverRunForEnv',
-          )}
-        </span>
-      ),
+      node: <span style={{ color: WARNING_INK }}>{t('workbench.editors.live.status.neverRunForEnv')}</span>,
     });
     if (pauseFact !== null) facts.push(pauseFact);
   } else {
@@ -206,8 +197,6 @@ interface Props {
   refresh: RefreshPolicy;
   /** How many live variables read the workflow. */
   boundCount: number;
-  /** The workflow gives a verdict and publishes no live variable: the card says nothing of bindings. */
-  verdictOnly: boolean;
   /** A person paused the workflow's schedule. */
   schedulePaused?: boolean;
   /** When they did: each row says it. */
@@ -220,7 +209,6 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({
   runs,
   refresh,
   boundCount,
-  verdictOnly,
   schedulePaused = false,
   schedulePausedAt,
   schedulePausedBy,
@@ -239,11 +227,9 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({
       // The active environment stands first, there before its first run.
       fold={{ id: 'environments', summary: entries.length > 0 ? nameOf(entries[0].environmentId) : undefined }}
       extra={
-        !verdictOnly && (
-          <span className="oh-wf-label" data-testid="wf-env-bound">
-            {t('workbench.editors.live.status.boundCount', { count: boundCount })}
-          </span>
-        )
+        <span className="oh-wf-label" data-testid="wf-env-bound">
+          {t('workbench.editors.live.status.boundCount', { count: boundCount })}
+        </span>
       }
     >
       {entries.map((entry) => (
@@ -252,7 +238,6 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({
           entry={entry}
           name={nameOf(entry.environmentId)}
           refresh={refresh}
-          verdictOnly={verdictOnly}
           schedulePaused={schedulePaused}
           schedulePausedAt={schedulePausedAt}
           schedulePausedBy={schedulePausedBy}

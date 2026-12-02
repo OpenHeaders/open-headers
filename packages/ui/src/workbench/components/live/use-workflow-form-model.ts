@@ -10,7 +10,6 @@ import {
   type DraftKnownStep,
   type DraftWorkflow,
   isKnownStep,
-  isSessionStep,
   validateSessionRequests,
   validateSessionSteps,
   validateStepRequestsExist,
@@ -39,10 +38,6 @@ export function useWorkflowFormModel(draft: DraftWorkflow, setDraft: (next: Draf
     collectionTrees: requestCollectionTrees,
     isReady: requestsReady,
   } = useRequests();
-  // A workflow that holds a session step gives a verdict (the workflow
-  // runs plan, Decisions log, S16): its captures are not exposed as live
-  // variables.
-  const holdsSession = useMemo(() => draft.steps.some(isSessionStep), [draft.steps]);
   const sessionAuthoring = hasCapability('workflowSessionAuthoring');
 
   // A full LiveWorkflow shape so the validators and the layout helper see
@@ -243,7 +238,6 @@ export function useWorkflowFormModel(draft: DraftWorkflow, setDraft: (next: Draf
   };
 
   return {
-    holdsSession,
     sessionAuthoring,
     errorsByStepId,
     workflowLevelErrors,

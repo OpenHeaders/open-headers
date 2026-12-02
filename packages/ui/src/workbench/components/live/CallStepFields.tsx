@@ -4,20 +4,18 @@
  * scripts run — and the Captures card of its response.
  *
  * Each capture carries an exposure line — the switch that makes it a
- * `{{live.<name>}}` — unless the workflow holds a session step: such a
- * workflow publishes no live variable (the workflow runs plan, Decisions
- * log, S16), so its captures offer none and a new one is not exposed.
+ * `{{live.<name>}}`.
  */
 
-import type { DraftCallStep, DraftCapture, StructuralError } from '@openheaders/core/live';
+import type { DraftCallStep, StructuralError } from '@openheaders/core/live';
 import { newDraftCapture } from '@openheaders/core/live';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
 import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import { noteFeatureUsed } from '@openheaders/ui/shared/product-telemetry';
-import { Button, Checkbox, ConfigProvider, Input, Select, Switch, Tooltip, theme } from 'antd';
+import { Button, Checkbox, Select, Tooltip, theme } from 'antd';
 import type React from 'react';
-import { scopeBadge } from '../shared/scope-colors';
+import CaptureExposure from './CaptureExposure';
 import StepCapturesEditor from './StepCapturesEditor';
 import WorkflowCard, { CardField } from './WorkflowCard';
 import { workflowSectionInfo } from './workflow-section-info';
@@ -135,74 +133,22 @@ interface CapturesProps {
   step: DraftCallStep;
   index: number;
   onChange: (next: DraftCallStep) => void;
-  /** The workflow publishes live variables — its captures carry the exposure line. */
-  exposable: boolean;
   /** The steps that read a capture, by its name. */
   readersOf: (captureName: string) => readonly string[];
   /** The values the captures last held, by name. */
   lastValues: Readonly<Record<string, string>>;
 }
 
-export const CallStepCaptures: React.FC<CapturesProps> = ({
-  step,
-  index,
-  onChange,
-  exposable,
-  readersOf,
-  lastValues,
-}) => {
-  const t = useT();
-  // A read-only form switches every control off through the provider;
-  // the controls below that set their own `disabled` must agree with it.
-  const readOnly = ConfigProvider.useConfig().componentDisabled === true;
-  const exposeLabel = t('workbench.editors.live.step.exposeAs');
-
-  const renderExposure = (capture: DraftCapture, rowIndex: number, update: (next: DraftCapture) => void) => (
-    // Expose switch — flipping on creates a Live Variable (on save)
-    // that resolves `{{live.<liveName>}}` from this capture. Off by
-    // default for pre-existing captures without an LV; on by default
-    // for newly-added captures. The live-name defaults to the capture
-    // name but can be overridden inline for alias-style renames.
-    <div className="oh-wf-expose">
-      <Switch
-        size="small"
-        checked={capture.exposed}
-        onChange={(exposed) => {
-          const next: DraftCapture = { ...capture, exposed };
-          // First-time expose seeds liveName from capture name so the
-          // user sees a sensible default.
-          if (exposed && !capture.liveName.trim()) next.liveName = capture.name;
-          update(next);
-        }}
-        aria-label={t('workbench.editors.live.step.exposeAria', { name: capture.name || rowIndex + 1 })}
-      />
-      <span className="oh-wf-quiet oh-wf-expose-label">
-        {scopeBadge('live', 13)} {exposeLabel}
-      </span>
-      <span className="oh-wf-code oh-wf-quiet">{'{{'}live.</span>
-      <Input
-        className="oh-wf-code"
-        disabled={readOnly || !capture.exposed}
-        style={{ flex: '0 1 150px', minWidth: 60 }}
-        placeholder={capture.name}
-        aria-label={exposeLabel}
-        value={capture.liveName}
-        onChange={(e) => update({ ...capture, liveName: e.target.value })}
-      />
-      <span className="oh-wf-code oh-wf-quiet">{'}}'}</span>
-      <InfoTrigger content={{ title: exposeLabel, summary: t('workbench.editors.live.step.exposeTooltip') }} />
-    </div>
-  );
-
-  return (
-    <StepCapturesEditor
-      index={index}
-      captures={step.captures}
-      onChange={(captures) => onChange({ ...step, captures })}
-      newCapture={(name) => ({ ...newDraftCapture(name, { kind: 'whole-body' }), exposed: exposable })}
-      renderExposure={exposable ? renderExposure : undefined}
-      readersOf={readersOf}
-      lastValues={lastValues}
-    />
-  );
-};
+export const CallStepCaptures: React.FC<CapturesProps> = ({ step, index, onChange, readersOf, lastValues }) => (
+  <StepCapturesEditor
+    index={index}
+    captures={step.captures}
+    onChange={(captures) => onChange({ ...step, captures })}
+    newCapture={(name) => newDraftCapture(name, { kind: 'whole-body' })}
+    renderExposure={(capture, rowIndex, update) => (
+      <CaptureExposure capture={capture} rowIndex={rowIndex} onChange={update} />
+    )}
+    readersOf={readersOf}
+    lastValues={lastValues}
+  />
+);

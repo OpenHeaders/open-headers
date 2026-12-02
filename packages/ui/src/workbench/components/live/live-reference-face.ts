@@ -26,7 +26,6 @@ const IDLE_LINE: Record<LiveReferenceIdleCause, MessageKey> = {
   'workflow-missing': 'shared.templateInput.live.workflowMissing',
   'workflow-off': 'shared.templateInput.live.workflowOff',
   'workflow-unfinished': 'shared.templateInput.live.workflowUnfinished',
-  'workflow-verdict-only': 'shared.templateInput.live.workflowVerdictOnly',
 };
 
 export function liveReferenceFace(

@@ -105,7 +105,6 @@ export const sharedComponents = {
   'shared.templateInput.live.variableOff': '变量已关闭。',
   'shared.templateInput.live.workflowOff': '工作流已关闭。',
   'shared.templateInput.live.workflowUnfinished': '工作流暂时无法运行。',
-  'shared.templateInput.live.workflowVerdictOnly': '包含会话步骤的工作流不填充 Live 变量。',
   'shared.templateInput.live.workflowMissing': '填充此值的工作流已不存在。',
   'shared.templateInput.live.overridden': '已手动覆盖。不使用工作流的值。',
   'shared.templateInput.live.override': '覆盖…',

@@ -411,8 +411,6 @@ export const workbenchLive = {
   'workbench.editors.live.form.runsSection': 'Rulare',
   'workbench.editors.live.form.sessionScheduleElsewhere':
     'Un flux de lucru cu pași de sesiune rulează după programarea sa în aplicația desktop sau pe un server.',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'Un flux de lucru cu pași de sesiune dă un verdict; capturile sale nu sunt expuse ca variabile Live.',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': 'Acest pas necesită o versiune mai nouă de OpenHeaders.',
@@ -637,7 +635,6 @@ export const workbenchLive = {
   'workbench.editors.live.status.needsReRunTooltip':
     'Fluxul de lucru sau o intrare pe care o rezolvă s-a schimbat de când a fost extrasă această valoare — rulați-l din nou pentru a extrage din nou.',
   'workbench.editors.live.status.neverRunForEnv': 'nicio rulare pentru acest mediu — apăsați „Rulare” pentru a popula',
-  'workbench.editors.live.status.notRunYet': 'încă nerulat — apăsați „Rulare”',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': 'Creare flux de lucru din „{name}”',

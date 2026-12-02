@@ -334,9 +334,8 @@ test('A1 — a reboot commanded over HTTP and acknowledged over MQTT is authored
   await addEqualsRow('wf-step-2-match', 1, '$.commandId', '{{step.reboot.commandId}}');
   await addJsonCapture(2, 0, 'state', '$.state');
 
-  // A workflow that holds a session gives a verdict: its own panel says so. Its schedule stays as a new workflow's is.
+  // A workflow that holds a session is saved like any other. Its schedule stays as a new workflow's is.
   await closeStep();
-  await expect(workbench.getByTestId('wf-form-session-verdict').filter({ visible: true })).toBeVisible();
   await save();
 
   await expect

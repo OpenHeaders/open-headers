@@ -91,7 +91,6 @@ import {
   isListenStep,
   isSessionStep,
   isUnknownStep,
-  toDraftCapture,
   validateSessionRequests,
   validateSessionSteps,
   validateStepRequestsExist,
@@ -890,14 +889,8 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
       .filter((each) => isSessionStep(each) && !isListenStep(each) && each.on === listenId)
       .map((each) => each.id);
 
-  // A session step's captures carry no exposure: they read as a call's
-  // unexposed ones do.
   const capturesOf = (step: DraftStep | undefined): DraftCapture[] =>
-    step === undefined || !isKnownStep(step)
-      ? []
-      : isSessionStep(step)
-        ? step.captures.map((capture) => toDraftCapture(capture, null))
-        : step.captures;
+    step === undefined || !isKnownStep(step) ? [] : step.captures;
 
   // ── What a line says ───────────────────────────────────────────────
 

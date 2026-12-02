@@ -378,8 +378,6 @@ export const workbenchLive = {
   'workbench.editors.live.form.runsSection': 'Runs',
   'workbench.editors.live.form.sessionScheduleElsewhere':
     'A workflow with session steps runs on its schedule in the desktop app or on a server.',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'A workflow with session steps gives a verdict; its captures are not exposed as live variables.',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': 'This step needs a newer version of OpenHeaders.',
@@ -600,7 +598,6 @@ export const workbenchLive = {
   'workbench.editors.live.status.needsReRunTooltip':
     'The workflow or an input it resolves changed since this value was extracted — run it again to re-extract.',
   'workbench.editors.live.status.neverRunForEnv': 'never run for this env — press Run to populate',
-  'workbench.editors.live.status.notRunYet': 'not run yet — press Run',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': 'Create Workflow from “{name}”',

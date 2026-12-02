@@ -285,7 +285,6 @@ describe('a reference a run cannot move', () => {
     ['variable-off', 'The variable is turned off.'],
     ['workflow-off', 'The workflow is turned off.'],
     ['workflow-unfinished', 'The workflow cannot run yet.'],
-    ['workflow-verdict-only', 'A workflow with session steps fills no live variable.'],
   ] as const)('%s: one sentence, the workflow named, no button', (cause, sentence) => {
     mount({ kind: 'idle', variable: VARIABLE, workflow: WORKFLOW, cause });
     expect(line()).toBe(sentence);

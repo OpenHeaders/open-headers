@@ -105,7 +105,6 @@ export const sharedComponents = {
   'shared.templateInput.live.variableOff': '변수가 꺼져 있습니다.',
   'shared.templateInput.live.workflowOff': '워크플로가 꺼져 있습니다.',
   'shared.templateInput.live.workflowUnfinished': '워크플로를 아직 실행할 수 없습니다.',
-  'shared.templateInput.live.workflowVerdictOnly': '세션 단계가 있는 워크플로는 라이브 변수를 채우지 않습니다.',
   'shared.templateInput.live.workflowMissing': '이 값을 채우던 워크플로가 더 이상 없습니다.',
   'shared.templateInput.live.overridden': '수동으로 재정의되었습니다. 워크플로의 값은 사용되지 않습니다.',
   'shared.templateInput.live.override': '재정의…',

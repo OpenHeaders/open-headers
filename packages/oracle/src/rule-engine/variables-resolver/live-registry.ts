@@ -14,7 +14,7 @@
 // wake from `background.ts` to prime the runtime-Active workspace's
 // mirror before the first DNR compile.
 
-import { isLiveVariableEffective, workflowFeedsLiveVariables, workflowStepsResolvable } from '@openheaders/core/live';
+import { isLiveVariableEffective, isWorkflowEffective, workflowStepsResolvable } from '@openheaders/core/live';
 import type { LiveVariable, LiveWorkflow } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
 import { EMPTY_LIVE_REGISTRY, type LiveRegistry, type ResolvedLiveValue } from '@openheaders/core/variables';
@@ -146,9 +146,8 @@ function buildLiveRegistryFor(
   if (lvs.length === 0) return EMPTY_LIVE_REGISTRY;
 
   // A cached capture must stop feeding rules once its backing workflow
-  // no longer feeds live variables (disabled, unpublished, made
-  // incomplete, or given a session step — a verdict only) OR once one
-  // of its steps references a request that was deleted —
+  // is no longer effective (disabled, unpublished, or made incomplete)
+  // OR once one of its steps references a request that was deleted —
   // such a workflow can never re-run that step, so its cached value is
   // frozen-stale and must not keep feeding env-gated traffic. The cache
   // row is intentionally KEPT — fixing the step (or re-enabling the
@@ -156,7 +155,7 @@ function buildLiveRegistryFor(
   // Mirrors how a disabled LV is skipped rather than purged.
   const effectiveWorkflowUids = new Set<string>();
   for (const wf of liveWorkflows) {
-    if (!workflowFeedsLiveVariables(wf)) continue;
+    if (!isWorkflowEffective(wf)) continue;
     if (knownRequestUids !== null && !workflowStepsResolvable(wf, knownRequestUids)) continue;
     effectiveWorkflowUids.add(wf.uid);
   }

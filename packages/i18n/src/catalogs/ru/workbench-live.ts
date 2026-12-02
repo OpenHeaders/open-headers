@@ -412,8 +412,6 @@ export const workbenchLive = {
   'workbench.editors.live.form.runsSection': 'Запуск',
   'workbench.editors.live.form.sessionScheduleElsewhere':
     'Рабочий процесс с шагами сеанса выполняется по расписанию в настольном приложении или на сервере.',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'Рабочий процесс с шагами сеанса выносит вердикт; его захваты не раскрываются как переменные Live.',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': 'Для этого шага нужна более новая версия OpenHeaders.',
@@ -640,7 +638,6 @@ export const workbenchLive = {
     'Рабочий процесс или разрешаемые им входные данные изменились после извлечения этого значения — запустите его снова, чтобы извлечь заново.',
   'workbench.editors.live.status.neverRunForEnv':
     'в этом окружении ещё не запускался — нажмите «Запустить», чтобы заполнить',
-  'workbench.editors.live.status.notRunYet': 'ещё не запускался — нажмите «Запустить»',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': 'Создать рабочий процесс из «{name}»',

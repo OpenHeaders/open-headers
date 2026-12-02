@@ -254,7 +254,15 @@ describe('the header’s schedule', () => {
         after: 'probe',
         match: [],
         timeoutMs: 10_000,
-        captures: [{ uid: 'capttl00', name: 'ttl', extractor: { kind: 'json-path', path: '$.ttl' } }],
+        captures: [
+          {
+            uid: 'capttl00',
+            name: 'ttl',
+            extractor: { kind: 'json-path', path: '$.ttl' },
+            exposed: false,
+            liveName: 'ttl',
+          },
+        ],
       },
     ];
     const onRefresh = vi.fn();

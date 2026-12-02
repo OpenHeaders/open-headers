@@ -14,11 +14,10 @@
  */
 
 import {
-  callStepsOf,
   type DraftCapture,
   type DraftStep,
   type DraftWorkflow,
-  isUnknownStep,
+  isKnownStep,
   pickPrimaryLv,
   stripDraftSteps,
   toDraftCapture,
@@ -113,11 +112,10 @@ export function useLiveWorkflowConflictResolution({
         // draft capture's exposure metadata (matched by uid). New /
         // unmatched captures fall back to the toDraftCapture default.
         const draftCapByUid = new Map<string, DraftCapture>();
-        for (const s of callStepsOf(d)) for (const c of s.captures) draftCapByUid.set(c.uid, c);
+        for (const s of d.steps.filter(isKnownStep)) for (const c of s.captures) draftCapByUid.set(c.uid, c);
         const nextSteps: DraftStep[] = transient.steps.map((s) =>
-          isUnknownStep(s)
-            ? s
-            : {
+          isKnownStep(s)
+            ? {
                 ...s,
                 captures: s.captures.map((c) => {
                   const existing = draftCapByUid.get(c.uid);
@@ -125,7 +123,8 @@ export function useLiveWorkflowConflictResolution({
                     ? { ...c, exposed: existing.exposed, liveName: existing.liveName, liveUid: existing.liveUid }
                     : toDraftCapture(c, pickPrimaryLv(s.id, c.name, boundVars));
                 }),
-              },
+              }
+            : s,
         );
         return {
           ...d,
@@ -220,12 +219,12 @@ export function useLiveWorkflowConflictResolution({
       }>;
       const nextSteps: DraftStep[] | undefined = Array.isArray(raw.steps)
         ? raw.steps.map((step) =>
-            isUnknownStep(step)
-              ? step
-              : {
+            isKnownStep(step)
+              ? {
                   ...step,
                   captures: step.captures.map((c) => toDraftCapture(c, pickPrimaryLv(step.id, c.name, boundVars))),
-                },
+                }
+              : step,
           )
         : undefined;
       setDraft((d) =>

@@ -353,7 +353,6 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip': 'v1 仅支持顺序执行。并行执行将在未来版本推出。',
   'workbench.editors.live.form.runsSection': '运行',
   'workbench.editors.live.form.sessionScheduleElsewhere': '包含会话步骤的工作流按计划在桌面应用或服务器上运行。',
-  'workbench.editors.live.form.sessionNoLiveVariables': '包含会话步骤的工作流给出判定；其捕获不会公开为 Live 变量。',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': '此步骤需要更新版本的 OpenHeaders。',
@@ -567,7 +566,6 @@ export const workbenchLive = {
   'workbench.editors.live.status.needsReRunTooltip':
     '自提取此值以来，工作流或其解析的某个输入已发生变化——再次运行以重新提取。',
   'workbench.editors.live.status.neverRunForEnv': '此环境从未运行过——按“运行”来填充',
-  'workbench.editors.live.status.notRunYet': '尚未运行——按“运行”',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': '从“{name}”创建工作流',
