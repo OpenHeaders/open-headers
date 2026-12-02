@@ -7,6 +7,8 @@
  * start and whenever a persisted identity slot changes —
  * `OH.syntheticIdentity` (a rename, a promotion) or `OH.joinedOrgs` (a
  * join adding an Org; a removed back end prunes its rows there too).
+ * Where the page keeps a realm of its own it also lays that realm's two
+ * wires (`own-realm`), ahead of the first fill.
  *
  * A reader follows the mirror itself, so it also sees a replace made by
  * a host that shares the page's realm.
@@ -14,6 +16,7 @@
 
 import { refreshIdentitySnapshotFromHostStorage, subscribeIdentitySnapshot } from '@openheaders/core/identity';
 import { getHostStorage, OH } from '@openheaders/core/storage';
+import { followOwnIdentityRealm } from './own-realm';
 
 let readers = 0;
 let stopFeed: (() => void) | null = null;
@@ -24,9 +27,11 @@ export function refreshPageIdentityMirror(): void {
 }
 
 function startFeed(): () => void {
+  const stopOwnRealm = followOwnIdentityRealm(refreshPageIdentityMirror);
   refreshPageIdentityMirror();
   const storage = getHostStorage();
   const stops = [
+    stopOwnRealm,
     storage?.subscribe(OH.syntheticIdentity, refreshPageIdentityMirror),
     storage?.subscribe(OH.joinedOrgs, refreshPageIdentityMirror),
   ];

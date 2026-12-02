@@ -294,5 +294,10 @@ registerCapability('workflowRunStop', () => true);
 // a build that opts in (the workflow runs plan, Decisions log, S16).
 if (__WORKFLOW_SESSION_AUTHORING__) registerCapability('workflowSessionAuthoring', () => true);
 
+// The window keeps an identity mirror of its own: the main process holds
+// the workspace store, so the window's identity feed hands the mirror the
+// workspace list the window shows.
+registerCapability('pageIdentityRealm', () => true);
+
 // No `closeSurface` registration — the workbench window is the long-
 // lived primary; nothing in shared UI should close it implicitly.

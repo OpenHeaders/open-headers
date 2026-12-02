@@ -167,6 +167,11 @@
       "import": "./src/shared/identity-mirror/*",
       "default": "./dist/shared/identity-mirror/*.js"
     },
+    "./shared/permissions/*": {
+      "types": "./dist/shared/permissions/*.d.ts",
+      "import": "./src/shared/permissions/*",
+      "default": "./dist/shared/permissions/*.js"
+    },
     "./shared/awareness/*": {
       "import": "./src/shared/awareness/*",
       "default": "./dist/shared/awareness/*.js"

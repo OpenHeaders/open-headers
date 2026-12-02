@@ -1169,6 +1169,20 @@ export interface Capabilities {
    * nothing. Presence is the whole signal.
    */
   workflowPageRun?: () => boolean;
+
+  /**
+   * Declares that this surface's page keeps an identity mirror of its
+   * own, in a realm apart from the host that holds the workspace list:
+   * what a back end said the person holds on a workspace reaches that
+   * mirror only once the page hands in the list it shows. Registered by
+   * the extension's pages and the desktop app's window. The web tab
+   * shares its host's realm, where the host's start hands the list in,
+   * and leaves it absent. Where it is present the page's identity feed
+   * hands in the page's own workspace list and follows what the back
+   * ends said, and whether the person holds an act on a workspace is not
+   * known until that list is read. Presence is the whole signal.
+   */
+  pageIdentityRealm?: () => boolean;
 }
 
 export type CapabilityName = keyof Capabilities;

@@ -20,6 +20,7 @@ import { registerCapability } from '@openheaders/core/capabilities';
 import { createBridgedServerSignIn } from '@openheaders/core/identity';
 import './install-cdp-capability';
 import './install-csp-exempt-capability';
+import './install-page-identity-realm';
 import './install-whats-new-capability';
 import './install-workflow-authoring';
 import { WORKER_PLACE_MARKERS } from '@/background/modules/request-executor/place-markers';

@@ -63,3 +63,20 @@ describe('install-capabilities — workflows', () => {
     expect((await installed()).hasCapability('workflowSessionAuthoring')).toBe(false);
   });
 });
+
+// The tab's page shares its host's realm: the host's start hands the
+// identity mirror its workspace list, so the page declares no realm of
+// its own — signed in or not.
+describe('install-capabilities — the identity realm', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal('__WORKFLOW_SESSION_AUTHORING__', false);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([false, true])('declares no realm of its own (public view: %s)', async (publicView) => {
+    h.publicView = publicView;
+    expect((await installed()).hasCapability('pageIdentityRealm')).toBe(false);
+  });
+});
