@@ -30,6 +30,9 @@
     },
     "function-table.ts": {
       "sha256": "c55c607807b7cc8922f5c68405abfdaaa1b3f6e155c4825154b44c3fed99fb9d"
+    },
+    "engine-bytes.ts": {
+      "sha256": "1782e44d8474a0e606ac256c961a9408b815c7fe1f4b0f794d67d7b56c0b752d"
     }
   }
 }

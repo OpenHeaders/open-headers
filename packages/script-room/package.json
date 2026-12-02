@@ -18,6 +18,10 @@
     "./received-result": {
       "import": "./src/received-result.ts",
       "default": "./dist/received-result.js"
+    },
+    "./room": {
+      "import": "./src/engine/room.ts",
+      "default": "./dist/engine/room.js"
     }
   },
   "scripts": {

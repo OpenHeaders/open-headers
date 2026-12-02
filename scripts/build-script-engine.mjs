@@ -15,6 +15,9 @@
  *   node scripts/build-script-engine.mjs          # build; write the outputs and their record
  *   node scripts/build-script-engine.mjs --check  # build; compare with the committed outputs
  *
+ * The build also writes the file's bytes once more as a text module,
+ * the one way every host takes them.
+ *
  * The outputs are committed (`packages/script-room/src/engine/built/`)
  * with a record of what made them, so no ordinary build of any
  * platform needs the compiler: a workflow runs `--check` whenever an
@@ -50,7 +53,33 @@ const WASM_FILE = 'engine.wasm';
 const LOADER_FILE = 'engine.mjs';
 const LOADER_TYPES_FILE = 'engine.d.mts';
 const TABLE_FILE = 'function-table.ts';
+const BYTES_FILE = 'engine-bytes.ts';
 const RECORD_FILE = 'build-record.json';
+
+/**
+ * The WebAssembly file once more, as a module that holds its bytes in
+ * base64. A host imports it: a browser bundle, a single-file server, a
+ * worker thread and a document with no network all get the bytes the
+ * same way, with nothing fetched and nothing read from a disk.
+ */
+function renderBytesModule(wasm) {
+  return [
+    "// biome-ignore-all format: written by the engine's build, one line",
+    '/**',
+    ` * The script engine's WebAssembly file as text — the bytes of \`./${WASM_FILE}\``,
+    ' * in base64, so every host takes them the same way: imported, never',
+    ' * fetched and never read from a disk.',
+    ' *',
+    " * WRITTEN BY THE ENGINE'S BUILD (`scripts/build-script-engine.mjs`) from",
+    ' * the file it compiled, and recorded with it in `./build-record.json`.',
+    ' * Never edited by hand.',
+    ' */',
+    '',
+    'export const ENGINE_WASM_BASE64 =',
+    `  '${wasm.toString('base64')}';`,
+    '',
+  ].join('\n');
+}
 
 /**
  * The loader's type, beside it: a host calls it with the memory and the
@@ -220,11 +249,13 @@ async function build() {
     writeFileSync(path.join(workDir, 'build.sh'), containerScript(inputs.engine));
     runContainer(workDir, inputs.toolchain);
 
+    const wasm = readFileSync(path.join(workDir, 'out', WASM_FILE));
     const outputs = new Map([
-      [WASM_FILE, readFileSync(path.join(workDir, 'out', WASM_FILE))],
+      [WASM_FILE, wasm],
       [LOADER_FILE, readFileSync(path.join(workDir, 'out', LOADER_FILE))],
       [LOADER_TYPES_FILE, Buffer.from(LOADER_TYPES, 'utf8')],
       [TABLE_FILE, Buffer.from(renderFunctionTable(functions), 'utf8')],
+      [BYTES_FILE, Buffer.from(renderBytesModule(wasm), 'utf8')],
     ]);
     const record = {
       inputs,

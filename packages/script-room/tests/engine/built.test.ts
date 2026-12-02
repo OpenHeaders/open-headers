@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import record from '../../src/engine/built/build-record.json';
+import { ENGINE_WASM_BASE64 } from '../../src/engine/built/engine-bytes';
 import { ENGINE_START_BYTES } from '../../src/limits';
 
 const BUILT = new URL('../../src/engine/built/', import.meta.url);
@@ -69,6 +70,10 @@ describe('the built engine and its record', () => {
 
   it('was built from the C side as it stands now', () => {
     expect(sha256(readFileSync(new URL('c/interface.c', ENGINE_SOURCES)))).toBe(record.cSide.sha256);
+  });
+
+  it("holds the file's bytes once more as text, the same bytes", () => {
+    expect(sha256(Buffer.from(ENGINE_WASM_BASE64, 'base64'))).toBe(record.outputs[WASM_FILE].sha256);
   });
 
   it('names its compiler by a digest and its engine by a hash', () => {
