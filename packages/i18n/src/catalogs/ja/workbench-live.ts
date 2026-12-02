@@ -329,6 +329,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': 'ハイライトされた実行がグラフに表示されています。',
   'workbench.editors.live.history.shownRun': '{when} の実行を表示中',
   'workbench.editors.live.history.backToLatest': '最新に戻る',
+  'workbench.editors.live.history.clearView': '表示をクリア',
+  'workbench.editors.live.history.noRunShown': '実行は表示されていません',
   'workbench.editors.live.workflow.run': '実行',
   'workbench.editors.live.workflow.stop': '停止',
   'workbench.editors.live.workflow.stopInStatus': 'ワークフローステータスで停止',

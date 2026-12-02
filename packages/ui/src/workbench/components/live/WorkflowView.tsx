@@ -12,8 +12,10 @@
  * dividers are always mounted, and the layout shows the one it uses.
  *
  * The run the two draw is the latest, until a run is picked from the
- * workflow's History: then the graph and the panel draw that one, and a
- * line at the panel's head says which, with the way back.
+ * workflow's History or the view is cleared there: then the graph and
+ * the panel draw that one, or none — the workflow as it is before its
+ * first run — and a line at the panel's head says which, with the way
+ * back.
  *
  * The draft's undo and redo are the view's: its shortcut acts wherever
  * focus is in the view, a field that takes typing aside.
@@ -87,7 +89,7 @@ interface Props {
   /**
    * The active environment's cache row: the graph's marks while no run is
    * kept, and the values a step captured — `undefined` for a draft never
-   * saved.
+   * saved. A cleared view draws none of it.
    */
   cacheRun?: LiveWorkflowRunSnapshot | null;
   /** Every environment's cache row of the workflow — absent for a draft never saved. */
@@ -108,7 +110,7 @@ const WorkflowView: React.FC<Props> = ({
   onSelectStep,
   workflow,
   run: latestRun,
-  cacheRun,
+  cacheRun: latestCacheRun,
   runs,
   boundVars,
   requestOpeners,
@@ -137,7 +139,11 @@ const WorkflowView: React.FC<Props> = ({
   };
   const nameFocused = useCallback(() => setRenamingStepUid(null), []);
   const keptRuns = useWorkflowRuns(workflow?.uid ?? '');
-  const { run, picked, pick, backToLatest } = useWorkflowRunPick(keptRuns, latestRun);
+  const { run, cacheRun, picked, cleared, pick, clear, backToLatest } = useWorkflowRunPick(
+    keptRuns,
+    latestRun,
+    latestCacheRun,
+  );
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
 
@@ -232,7 +238,7 @@ const WorkflowView: React.FC<Props> = ({
       <aside ref={panelRef} className="oh-workflow-view-panel" data-testid="wf-panel">
         <Sash axis="x" edge="start" begin={beginWidth} onReset={resetWidth} />
         <Sash axis="y" edge="start" begin={beginHeight} onReset={resetHeight} />
-        {picked !== null && <WorkflowShownRunBar record={picked} onBackToLatest={backToLatest} />}
+        {(picked !== null || cleared) && <WorkflowShownRunBar record={picked} onBackToLatest={backToLatest} />}
         <KeptSectionFolds>
           {selectedIndex >= 0 ? (
             <WorkflowStepPanel
@@ -265,6 +271,7 @@ const WorkflowView: React.FC<Props> = ({
               run={run}
               keptRuns={keptRuns}
               onPickRun={pick}
+              onClearRun={clear}
               cacheRun={cacheRun}
               runs={runs}
               boundCount={boundVars?.length}

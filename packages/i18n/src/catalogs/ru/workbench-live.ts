@@ -372,6 +372,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': 'Выделенный запуск — тот, что показан на графе.',
   'workbench.editors.live.history.shownRun': 'Показан запуск от {when}',
   'workbench.editors.live.history.backToLatest': 'Вернуться к последнему',
+  'workbench.editors.live.history.clearView': 'Очистить вид',
+  'workbench.editors.live.history.noRunShown': 'Запуск не показан',
   'workbench.editors.live.workflow.run': 'Запустить',
   'workbench.editors.live.workflow.stop': 'Остановить',
   'workbench.editors.live.workflow.stopInStatus': 'Остановить в «Состояние рабочих процессов»',

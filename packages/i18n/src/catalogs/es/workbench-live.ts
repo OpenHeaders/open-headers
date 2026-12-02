@@ -358,6 +358,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': 'La ejecución resaltada es la que se muestra en el grafo.',
   'workbench.editors.live.history.shownRun': 'Se muestra la ejecución de {when}',
   'workbench.editors.live.history.backToLatest': 'Volver a la última',
+  'workbench.editors.live.history.clearView': 'Limpiar vista',
+  'workbench.editors.live.history.noRunShown': 'No se muestra ninguna ejecución',
   'workbench.editors.live.workflow.run': 'Ejecutar',
   'workbench.editors.live.workflow.stop': 'Detener',
   'workbench.editors.live.workflow.stopInStatus': 'Detener en Estado de los workflows',

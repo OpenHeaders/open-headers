@@ -339,6 +339,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': 'The highlighted run is the one drawn on the graph.',
   'workbench.editors.live.history.shownRun': 'Showing the run of {when}',
   'workbench.editors.live.history.backToLatest': 'Back to latest',
+  'workbench.editors.live.history.clearView': 'Clear view',
+  'workbench.editors.live.history.noRunShown': 'No run shown',
   'workbench.editors.live.workflow.run': 'Run',
   'workbench.editors.live.workflow.stop': 'Stop',
   'workbench.editors.live.workflow.stopInStatus': 'Stop in Workflow Status',

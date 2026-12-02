@@ -371,6 +371,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': 'Rularea evidențiată este cea desenată pe graf.',
   'workbench.editors.live.history.shownRun': 'Se afișează rularea de la {when}',
   'workbench.editors.live.history.backToLatest': 'Înapoi la cea mai recentă',
+  'workbench.editors.live.history.clearView': 'Golește vizualizarea',
+  'workbench.editors.live.history.noRunShown': 'Nicio rulare afișată',
   'workbench.editors.live.workflow.run': 'Rulare',
   'workbench.editors.live.workflow.stop': 'Oprire',
   'workbench.editors.live.workflow.stopInStatus': 'Oprire în Starea fluxurilor de lucru',

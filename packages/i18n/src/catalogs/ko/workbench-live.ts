@@ -333,6 +333,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': '강조 표시된 실행이 그래프에 표시된 실행입니다.',
   'workbench.editors.live.history.shownRun': '{when} 실행을 표시 중',
   'workbench.editors.live.history.backToLatest': '최신 실행으로 돌아가기',
+  'workbench.editors.live.history.clearView': '보기 지우기',
+  'workbench.editors.live.history.noRunShown': '표시된 실행 없음',
   'workbench.editors.live.workflow.run': '실행',
   'workbench.editors.live.workflow.stop': '중지',
   'workbench.editors.live.workflow.stopInStatus': '워크플로 상태에서 중지',

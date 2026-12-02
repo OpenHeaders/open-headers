@@ -317,6 +317,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': '高亮的运行即图中所绘制的那一次。',
   'workbench.editors.live.history.shownRun': '正在显示 {when} 的运行',
   'workbench.editors.live.history.backToLatest': '返回最新',
+  'workbench.editors.live.history.clearView': '清空视图',
+  'workbench.editors.live.history.noRunShown': '未显示任何运行',
   'workbench.editors.live.workflow.run': '运行',
   'workbench.editors.live.workflow.stop': '停止',
   'workbench.editors.live.workflow.stopInStatus': '在工作流状态中停止',

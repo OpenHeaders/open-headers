@@ -8,9 +8,9 @@
  * log, S39 and S42).
  *
  * A saved workflow where it runs has a second page, History, the runs
- * this page saw: the panel's head is then its row of two tabs, and a
- * run pressed in History is the one the whole view draws. A workflow
- * with one page has no head.
+ * this page saw: the panel's head is then its row of two tabs, a run
+ * pressed in History is the one the whole view draws, and History's
+ * Clear view has it draw none. A workflow with one page has no head.
  *
  * Drawn at the step panel's sizes, as the whole workflow view is.
  */
@@ -77,6 +77,8 @@ interface Props {
   keptRuns: readonly KeptWorkflowRun[];
   /** A run of the History was pressed: the view draws it. */
   onPickRun: (runId: string) => void;
+  /** Clear view was pressed: the view draws no run — `null` while it draws none that has ended. */
+  onClearRun: (() => void) | null;
   /** The active environment's cache row: how the last run left each step while no run is kept. */
   cacheRun?: LiveWorkflowRunSnapshot | null;
   /** Every environment's cache row of the workflow — absent for a draft never saved, which has run nowhere. */
@@ -99,6 +101,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
   run,
   keptRuns,
   onPickRun,
+  onClearRun,
   cacheRun,
   runs,
   boundCount = 0,
@@ -215,6 +218,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                   runs={keptRuns}
                   shownRunId={run != null && !run.refused ? run.record.runId : null}
                   onPick={onPickRun}
+                  onClear={onClearRun}
                 />
               </div>
             ) : (

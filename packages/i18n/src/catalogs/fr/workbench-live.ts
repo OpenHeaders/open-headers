@@ -354,6 +354,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': "L'exécution en surbrillance est celle dessinée sur le graphe.",
   'workbench.editors.live.history.shownRun': 'Exécution affichée : celle de {when}',
   'workbench.editors.live.history.backToLatest': 'Revenir à la dernière',
+  'workbench.editors.live.history.clearView': 'Vider la vue',
+  'workbench.editors.live.history.noRunShown': 'Aucune exécution affichée',
   'workbench.editors.live.workflow.run': 'Exécuter',
   'workbench.editors.live.workflow.stop': 'Arrêter',
   'workbench.editors.live.workflow.stopInStatus': 'Arrêter dans Statut des workflows',
