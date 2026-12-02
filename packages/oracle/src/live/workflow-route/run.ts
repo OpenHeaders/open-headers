@@ -169,7 +169,16 @@ export async function runRegisteredWorkflowRefresh(
   const runId = args.runId ?? generateUid();
   const stopping = new AbortController();
   const stop = (): void => stopping.abort();
-  const unregister = registerStoppableRun(runId, stop);
+  const unregister = registerStoppableRun(
+    {
+      runId,
+      workspaceId: args.workspaceId,
+      workflowUid: args.workflow.uid,
+      environmentId: args.environmentId,
+      trigger: args.trigger,
+    },
+    stop,
+  );
   if (cancel?.aborted === true) stop();
   cancel?.addEventListener('abort', stop, { once: true });
   try {

@@ -32,7 +32,7 @@ describe('completionScript', () => {
 
       it('completes verbs per group and the completion shells', () => {
         expect(script).toMatch(/rules\) .*list get toggle/);
-        expect(script).toMatch(/workflow\) .*list history run/);
+        expect(script).toMatch(/workflow\) .*list history pause resume stop run/);
         expect(script).toMatch(/completion\) .*bash zsh/);
         expect(script).toMatch(/channel\) .*stable beta/);
       });
@@ -41,6 +41,7 @@ describe('completionScript', () => {
         expect(script).toMatch(/"vars set"\) .*--collection --secret/);
         expect(script).toMatch(/"env switch"\) .*--none/);
         expect(script).toMatch(/"request send"\) .*--env/);
+        expect(script).toMatch(/"workflow stop"\) .*--env/);
         expect(script).toMatch(/activity\) .*--limit/);
       });
     });

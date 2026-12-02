@@ -57,10 +57,11 @@ import { buildRefreshOAuthHook } from '@openheaders/oracle/live/request-exec/oau
 import { withRefreshRateLimit } from '@openheaders/oracle/live/request-exec/rate-limiter';
 import { runStepRequest } from '@openheaders/oracle/live/request-exec/run-step-request';
 import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
-import { snapshotLiveVariablePostStates, snapshotLiveWorkflowPostStates } from '@openheaders/oracle/sync/service';
+import { snapshotLiveVariablePostStates } from '@openheaders/oracle/sync/service';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
 import {
   findRequest,
+  findWorkflow,
   requireStringArg,
   requireWorkspace,
   resolveEnvironmentArg,
@@ -158,14 +159,6 @@ function tokenFacts(bundle: OAuth2TokenBundle | null) {
 const NEEDS_BROWSER =
   'the authorization code grant needs a browser on the host running the app — run Get new access token from the ' +
   'desktop app or the extension, or switch the request to the device code grant';
-
-function findWorkflow(workspaceId: string, uid: string): LiveWorkflow {
-  const match = snapshotLiveWorkflowPostStates(workspaceId).find((ps) => ps.workflow.uid === uid);
-  if (!match) {
-    throw new McpToolInputError(`no workflow with uid '${uid}' in workspace '${workspaceId}' — see workflows_list`);
-  }
-  return match.workflow;
-}
 
 /**
  * The server's wait a workflow's cache row still holds, and what an

@@ -15,8 +15,11 @@ import {
   formatRuleToggle,
   formatVariableSet,
   formatVariables,
+  formatWorkflowPause,
+  formatWorkflowResume,
   formatWorkflowRun,
   formatWorkflowRuns,
+  formatWorkflowStop,
   formatWorkflows,
   formatWorkspaceDiff,
   formatWorkspaceSwitch,
@@ -131,6 +134,75 @@ describe('formatWorkflows', () => {
     expect(lines[0]).toBe('on   wf-1  auth  2 step(s)  (draft)  → token');
     expect(lines[1]).toBe('off  wf-2  noop  1 step(s)');
     expect(lines[2]).toBe('2 workflow(s) · workspace ws-1');
+  });
+
+  it('marks a workflow whose schedule is paused, ahead of its live variables', () => {
+    const lines = formatWorkflows({
+      workspaceId: 'ws-1',
+      workflows: [
+        {
+          uid: 'wf-1',
+          name: 'auth',
+          enabled: true,
+          published: true,
+          stepCount: 2,
+          schedulePausedAt: 1767225600000,
+          liveVariables: ['token'],
+        },
+      ],
+    });
+    expect(lines[0]).toBe('on   wf-1  auth  2 step(s)  (paused)  → token');
+  });
+});
+
+describe('formatWorkflowPause', () => {
+  const workflow = { uid: 'wf-1', name: 'auth' };
+
+  it('says the schedule is paused', () => {
+    const lines = formatWorkflowPause({ workspaceId: 'ws-1', workflow, pausedAt: 1767225600000, changed: true });
+    expect(lines).toEqual(['workflow auth (wf-1) → schedule paused · workspace ws-1']);
+  });
+
+  it('says since when where it was paused already', () => {
+    const lines = formatWorkflowPause({ workspaceId: 'ws-1', workflow, pausedAt: 1767225600000, changed: false });
+    expect(lines).toEqual([
+      'workflow auth (wf-1) — schedule already paused since 2026-01-01T00:00:00.000Z · workspace ws-1',
+    ]);
+  });
+});
+
+describe('formatWorkflowResume', () => {
+  const workflow = { uid: 'wf-1', name: 'auth' };
+
+  it('says the schedule is resumed, or that it was not paused', () => {
+    expect(formatWorkflowResume({ workspaceId: 'ws-1', workflow, changed: true })).toEqual([
+      'workflow auth (wf-1) → schedule resumed · workspace ws-1',
+    ]);
+    expect(formatWorkflowResume({ workspaceId: 'ws-1', workflow, changed: false })).toEqual([
+      'workflow auth (wf-1) — schedule was not paused · workspace ws-1',
+    ]);
+  });
+});
+
+describe('formatWorkflowStop', () => {
+  const workflow = { uid: 'wf-1', name: 'auth' };
+
+  it('counts the stopped runs and says what started each', () => {
+    const lines = formatWorkflowStop({
+      workspaceId: 'ws-1',
+      workflow,
+      stoppedRuns: [
+        { runId: 'run-1', environmentId: null, trigger: 'schedule' },
+        { runId: 'run-2', environmentId: 'e-1', trigger: 'manual' },
+        { runId: 'run-3', environmentId: null },
+      ],
+    });
+    expect(lines).toEqual(['stopped 3 run(s) of workflow auth (wf-1): schedule, manual, run · workspace ws-1']);
+  });
+
+  it('says where it looked when no run is going', () => {
+    const lines = formatWorkflowStop({ workspaceId: 'ws-1', workflow, stoppedRuns: [] });
+    expect(lines).toEqual(['no run of workflow auth (wf-1) is going on the daemon host · workspace ws-1']);
   });
 });
 

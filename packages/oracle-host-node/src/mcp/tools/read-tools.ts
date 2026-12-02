@@ -124,6 +124,7 @@ function projectWorkflowRow(workflow: LiveWorkflow, liveVariableNames: readonly 
     stepCount: workflow.steps.length,
     refresh: workflow.refresh,
     ...(workflow.waitBetweenCallsMs ? { waitBetweenCallsMs: workflow.waitBetweenCallsMs } : {}),
+    ...(workflow.schedulePausedAt !== undefined ? { schedulePausedAt: workflow.schedulePausedAt } : {}),
     liveVariables: liveVariableNames,
   };
 }
@@ -365,7 +366,8 @@ export function createReadToolDefinitions(): McpToolDefinition[] {
       description:
         'List the live workflows in a workspace — chained request runs that publish {{live.*}} variables ' +
         'on a refresh schedule. Returns uid, name, enabled/published flags, step count, refresh policy, ' +
-        'and the live variables each workflow feeds.',
+        'and the live variables each workflow feeds. A workflow whose schedule a person or an agent paused ' +
+        'carries schedulePausedAt, the time of the pause (see workflows_pause).',
       inputSchema: {
         type: 'object',
         properties: { ...WORKSPACE_ID_PROPERTY },

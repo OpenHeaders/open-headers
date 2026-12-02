@@ -110,6 +110,8 @@ interface WorkflowsPayload {
     enabled: boolean;
     published: boolean;
     stepCount: number;
+    /** There while the workflow's schedule is paused: the time of the pause. */
+    schedulePausedAt?: number;
     liveVariables: string[];
   }[];
 }
@@ -118,7 +120,8 @@ export function formatWorkflows(payload: unknown): string[] {
   const { workspaceId, workflows } = payload as WorkflowsPayload;
   const lines = workflows.map((wf) => {
     const vars = wf.liveVariables.length > 0 ? `  → ${wf.liveVariables.join(', ')}` : '';
-    return `${wf.enabled ? 'on ' : 'off'}  ${wf.uid}  ${wf.name}  ${wf.stepCount} step(s)${wf.published ? '' : '  (draft)'}${vars}`;
+    const paused = wf.schedulePausedAt !== undefined ? '  (paused)' : '';
+    return `${wf.enabled ? 'on ' : 'off'}  ${wf.uid}  ${wf.name}  ${wf.stepCount} step(s)${wf.published ? '' : '  (draft)'}${paused}${vars}`;
   });
   lines.push(`${workflows.length} workflow(s) · workspace ${workspaceId}`);
   return lines;
@@ -183,6 +186,55 @@ export function formatRuleToggle(payload: unknown): string[] {
   const { workspaceId, uid, enabled, published } = payload as RuleTogglePayload;
   const effect = published ? ' — live on connected browser extensions' : '  (draft — no effect on live traffic)';
   return [`rule ${uid} → ${enabled ? 'on' : 'off'}${effect} · workspace ${workspaceId}`];
+}
+
+interface WorkflowRef {
+  uid: string;
+  name: string;
+}
+
+interface WorkflowPausePayload {
+  workspaceId: string;
+  workflow: WorkflowRef;
+  pausedAt: number;
+  /** False when the schedule was paused already: nothing was written. */
+  changed: boolean;
+}
+
+export function formatWorkflowPause(payload: unknown): string[] {
+  const { workspaceId, workflow, pausedAt, changed } = payload as WorkflowPausePayload;
+  const what = changed ? '→ schedule paused' : `— schedule already paused since ${new Date(pausedAt).toISOString()}`;
+  return [`workflow ${workflow.name} (${workflow.uid}) ${what} · workspace ${workspaceId}`];
+}
+
+interface WorkflowResumePayload {
+  workspaceId: string;
+  workflow: WorkflowRef;
+  /** False when the schedule was not paused: nothing was written. */
+  changed: boolean;
+}
+
+export function formatWorkflowResume(payload: unknown): string[] {
+  const { workspaceId, workflow, changed } = payload as WorkflowResumePayload;
+  const what = changed ? '→ schedule resumed' : '— schedule was not paused';
+  return [`workflow ${workflow.name} (${workflow.uid}) ${what} · workspace ${workspaceId}`];
+}
+
+interface WorkflowStopPayload {
+  workspaceId: string;
+  workflow: WorkflowRef;
+  stoppedRuns: { runId: string; environmentId: string | null; trigger?: string }[];
+}
+
+/** Honest about its reach: the runs of the host the command talks to, never a browser's. */
+export function formatWorkflowStop(payload: unknown): string[] {
+  const { workspaceId, workflow, stoppedRuns } = payload as WorkflowStopPayload;
+  const which = `${workflow.name} (${workflow.uid})`;
+  if (stoppedRuns.length === 0) {
+    return [`no run of workflow ${which} is going on the daemon host · workspace ${workspaceId}`];
+  }
+  const started = stoppedRuns.map((run) => run.trigger ?? 'run').join(', ');
+  return [`stopped ${stoppedRuns.length} run(s) of workflow ${which}: ${started} · workspace ${workspaceId}`];
 }
 
 interface EnvironmentSwitchPayload {

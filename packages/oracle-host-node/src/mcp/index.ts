@@ -40,6 +40,7 @@ export { createRuntimeToolDefinitions } from './tools/runtime-tools';
 export { createSecretToolDefinitions } from './tools/secret-tools';
 export { createSessionToolDefinitions, type McpSessionToolDeps } from './tools/session-tools';
 export { createTrafficToolDefinitions, type McpTrafficToolDeps } from './tools/traffic-tools';
+export { createWorkflowControlToolDefinitions } from './tools/workflow-control-tools';
 export { createWriteToolDefinitions } from './tools/write-tools';
 export {
   type McpUsageObserver,

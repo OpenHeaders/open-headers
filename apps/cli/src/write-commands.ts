@@ -7,9 +7,25 @@
  */
 
 import type { CommandSpec } from './command-spec';
+import type { Connection } from './connection';
 import { UsageError } from './exit-codes';
-import { formatEnvironmentSwitch, formatRuleToggle, formatVariableSet, formatWorkspaceSwitch } from './format';
-import { resolveEnvironmentTarget } from './resolvers';
+import {
+  formatEnvironmentSwitch,
+  formatRuleToggle,
+  formatVariableSet,
+  formatWorkflowPause,
+  formatWorkflowResume,
+  formatWorkflowStop,
+  formatWorkspaceSwitch,
+} from './format';
+import { resolveEnvironmentTarget, resolveWorkflowTarget } from './resolvers';
+
+/** The one workflow a control verb names, by name or uid. */
+function workflowTargetArgs(positionals: readonly string[], usage: string): { uid: string } {
+  const [target, extra] = positionals;
+  if (target === undefined || extra !== undefined) throw new UsageError(usage);
+  return { uid: target };
+}
 
 export const WRITE_COMMANDS: readonly CommandSpec[] = [
   {
@@ -80,6 +96,41 @@ export const WRITE_COMMANDS: readonly CommandSpec[] = [
       return { workspaceId: id };
     },
     format: formatWorkspaceSwitch,
+  },
+  {
+    group: 'workflow',
+    verb: 'pause',
+    tool: 'workflows_pause',
+    summary: "Pause a workflow's schedule on every device (a going run is not cut)",
+    argsHelp: '<name-or-uid>',
+    buildArgs: (positionals) => workflowTargetArgs(positionals, 'usage: oh workflow pause <name-or-uid>'),
+    resolveArgs: resolveWorkflowTarget,
+    format: formatWorkflowPause,
+  },
+  {
+    group: 'workflow',
+    verb: 'resume',
+    tool: 'workflows_resume',
+    summary: "Resume a workflow's paused schedule",
+    argsHelp: '<name-or-uid>',
+    buildArgs: (positionals) => workflowTargetArgs(positionals, 'usage: oh workflow resume <name-or-uid>'),
+    resolveArgs: resolveWorkflowTarget,
+    format: formatWorkflowResume,
+  },
+  {
+    group: 'workflow',
+    verb: 'stop',
+    tool: 'workflows_stop',
+    summary: "Stop a workflow's going runs on the daemon host, whatever started them",
+    argsHelp: '<name-or-uid>',
+    extraOptions: { env: { type: 'string' } },
+    buildArgs: (positionals, values) => ({
+      ...workflowTargetArgs(positionals, 'usage: oh workflow stop <name-or-uid> [--env <name-or-uid>]'),
+      ...(typeof values.env === 'string' ? { environmentId: values.env } : {}),
+    }),
+    resolveArgs: async (args: Record<string, unknown>, conn: Connection) =>
+      resolveWorkflowTarget(await resolveEnvironmentTarget(args, conn), conn),
+    format: formatWorkflowStop,
   },
 ];
 

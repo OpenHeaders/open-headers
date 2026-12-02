@@ -224,7 +224,16 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
     press: PagePress,
   ): Promise<BridgeRpcResponse<'refreshLiveWorkflowNow'>> {
     const stopping = new AbortController();
-    const unregister = registerStoppableRun(press.runId, () => stopping.abort());
+    const unregister = registerStoppableRun(
+      {
+        runId: press.runId,
+        workspaceId: scope.workspaceId,
+        workflowUid: press.workflowUid,
+        environmentId: press.environmentId,
+        trigger: 'manual',
+      },
+      () => stopping.abort(),
+    );
     try {
       return await runInPage(scope, press, stopping.signal);
     } finally {

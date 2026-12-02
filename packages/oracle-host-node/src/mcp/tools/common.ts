@@ -19,7 +19,7 @@
  */
 
 import { computeInverseSpec, type MutationBatch, type MutatorContext } from '@openheaders/core/sync';
-import type { Request } from '@openheaders/core/types';
+import type { LiveWorkflow, Request } from '@openheaders/core/types';
 import { getActiveEnvironmentId } from '@openheaders/oracle/entity/environment-store';
 import { compileGraphqlRequest } from '@openheaders/oracle/live/graphql-exec/execute';
 import { makeOracleInverseAccess, peekActiveWorkspaceId, rememberPriorForMutation } from '@openheaders/oracle/sync';
@@ -29,6 +29,7 @@ import {
   nextSwMutatorContextForWorkspace,
   snapshotEnvironmentPostStates,
   snapshotGraphqlRequestPostStates,
+  snapshotLiveWorkflowPostStates,
   snapshotRequestPostStates,
 } from '@openheaders/oracle/sync/service';
 import { listWorkspaces } from '@openheaders/oracle/workspace/extension-workspace-store';
@@ -124,6 +125,15 @@ export function findRequest(workspaceId: string, uid: string): Request {
   const graphql = snapshotGraphqlRequestPostStates(workspaceId).find((ps) => ps.graphqlRequest.uid === uid);
   if (graphql) return compileGraphqlRequest(graphql.graphqlRequest);
   throw new McpToolInputError(`no request with uid '${uid}' in workspace '${workspaceId}' — see requests_list`);
+}
+
+/** Uid-keyed workflow lookup with the agent-readable miss copy. */
+export function findWorkflow(workspaceId: string, uid: string): LiveWorkflow {
+  const match = snapshotLiveWorkflowPostStates(workspaceId).find((ps) => ps.workflow.uid === uid);
+  if (!match) {
+    throw new McpToolInputError(`no workflow with uid '${uid}' in workspace '${workspaceId}' — see workflows_list`);
+  }
+  return match.workflow;
 }
 
 /**

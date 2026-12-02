@@ -263,7 +263,16 @@ export const provider: RefreshProvider<LiveAlarmPayload, LiveEntry, WorkflowRunC
     // person stops it from the page that sees it.
     const runId = generateUid();
     const stopping = new AbortController();
-    const unregister = registerStoppableRun(runId, () => stopping.abort());
+    const unregister = registerStoppableRun(
+      {
+        runId,
+        workspaceId: entry.workspaceId,
+        workflowUid: entry.workflow.uid,
+        environmentId: entry.environmentId,
+        trigger: 'schedule',
+      },
+      () => stopping.abort(),
+    );
     try {
       await refreshAdapter.refreshWorkflow({
         workspaceId: entry.workspaceId,

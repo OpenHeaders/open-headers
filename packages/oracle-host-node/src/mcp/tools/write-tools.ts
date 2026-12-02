@@ -96,7 +96,6 @@ import {
   snapshotEnvironmentPostStates,
   snapshotFolderPostStates,
   snapshotLiveVariablePostStates,
-  snapshotLiveWorkflowPostStates,
   snapshotMqttRequestPostStates,
   snapshotRequestCollectionPostStates,
   snapshotRequestFolderPostStates,
@@ -108,6 +107,7 @@ import { type McpToolCallContext, type McpToolDefinition, McpToolInputError } fr
 import {
   applyMcpMutation,
   findRequest,
+  findWorkflow,
   mintMcpContext,
   parseOrThrow,
   requireStringArg,
@@ -440,14 +440,6 @@ function withWorkflowRowUids(record: Record<string, unknown>): Record<string, un
   return { ...record, steps };
 }
 
-function findWorkflow(workspaceId: string, uid: string): LiveWorkflow {
-  const match = snapshotLiveWorkflowPostStates(workspaceId).find((ps) => ps.workflow.uid === uid);
-  if (!match) {
-    throw new McpToolInputError(`no workflow with uid '${uid}' in workspace '${workspaceId}' — see workflows_list`);
-  }
-  return match.workflow;
-}
-
 /**
  * Canonical structural validation, shared by create and update. A call
  * that writes `steps` authors them, and a step this build does not know
@@ -499,6 +491,20 @@ function assertPatchAllowed(existing: LiveWorkflow, patch: Record<string, unknow
   throw new McpToolInputError(
     `${WORKFLOW_NEEDS_UPDATE_MESSAGE} This host can rename it or switch it on or off; it cannot change ${refused.join(', ')}.`,
   );
+}
+
+/**
+ * A pause is no part of a workflow's definition: `workflows_pause` sets
+ * it and `workflows_resume` lifts it, so a save that carried one would
+ * leave a pause no save can take off.
+ */
+function rejectSchedulePause(input: Record<string, unknown>): void {
+  if ('schedulePausedAt' in input) {
+    throw new McpToolInputError(
+      "'schedulePausedAt' is not part of a workflow's definition — pause its schedule with workflows_pause and " +
+        'resume it with workflows_resume',
+    );
+  }
 }
 
 /**
@@ -1196,6 +1202,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         const workspaceId = requireWorkspace(args);
         const input = withWorkflowRowUids(requireObjectArg(args, 'workflow'));
         rejectEntityManagedFields(input);
+        rejectSchedulePause(input);
 
         if (typeof args.uid === 'string' && args.uid.length > 0) {
           const existing = findWorkflow(workspaceId, args.uid);

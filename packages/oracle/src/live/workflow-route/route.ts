@@ -72,7 +72,8 @@ export async function handleRefreshLiveWorkflowNow(
   // The run's id is the caller's, or minted here: its facts carry it, and its stop names it.
   const runId = typeof message.runId === 'string' ? message.runId : generateUid();
   const stopping = new AbortController();
-  const unregister = registerStoppableRun(runId, () => stopping.abort());
+  const stop = (): void => stopping.abort();
+  const unregister = registerStoppableRun({ runId, workspaceId, workflowUid, environmentId, trigger: 'manual' }, stop);
   let thrown: string | null = null;
   try {
     await refreshWorkflowByUser(

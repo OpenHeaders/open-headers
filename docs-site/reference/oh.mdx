@@ -49,6 +49,9 @@ the daemon's active workspace. The server-side control binary is
 | `oh env switch <name-or-uid>` | Switch the active environment by uid or name |
 | `oh vars set <name> <value>` | Upsert a variable in workspace scope (or a collection scope) |
 | `oh workspace switch <id>` | Make a workspace the active one on the daemon host |
+| `oh workflow pause <name-or-uid>` | Pause a workflow's schedule on every device (a going run is not cut) |
+| `oh workflow resume <name-or-uid>` | Resume a workflow's paused schedule |
+| `oh workflow stop <name-or-uid>` | Stop a workflow's going runs on the daemon host, whatever started them |
 
 ## Execute commands
 
@@ -82,7 +85,7 @@ Sends and runs are real network egress, gated behind the daemon's
 | `--none` | env switch only: select "No environment" |
 | `--collection <uid>` | vars set only: target that collection's variable scope |
 | `--secret` | vars set only: store the value as a masked secret |
-| `--env <name-or-uid>` | request send / workflow run / run: environment to resolve variables under |
+| `--env <name-or-uid>` | request send / workflow run / run: resolve variables under it; workflow stop: its runs alone |
 | `--reporter <format>` | run only: human (default), json, or junit |
 | `--output <file>` | run only: write the report to a file (summary stays on stderr) |
 | `--bail` | run only: stop at the first failure; the rest report skipped |
