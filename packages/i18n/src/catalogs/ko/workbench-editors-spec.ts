@@ -34,6 +34,10 @@ export const workbenchEditorsSpec = {
         '이 YAML 문서에는 주석이 {count}개 있습니다. JSON 형식은 주석을 담을 수 없어 주석이 유지되지 않습니다. 실행 취소하면 YAML 문서로 돌아갑니다.',
     }),
   'workbench.editors.spec.convert.confirmOk': '변환',
+  'workbench.editors.spec.nameKept': '파일은 {name} 이름을 유지합니다. 이 사양에 {taken} 이름의 파일이 이미 있습니다.',
+  'workbench.editors.spec.outline.renameHoldsYaml':
+    '이 파일의 내용은 YAML 형식이므로 이름이 .json 확장자로 끝날 수 없습니다.',
+  'workbench.editors.spec.outline.renameHoldsJson': '이 파일의 내용은 JSON 형식이므로 이름이 .json 확장자로 끝납니다.',
   'workbench.editors.spec.validation.clean': '문제 없음',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { other: '오류 {count}건' }),

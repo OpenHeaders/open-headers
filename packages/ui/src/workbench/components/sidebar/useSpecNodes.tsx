@@ -2,8 +2,9 @@ import { FileTextOutlined } from '@ant-design/icons';
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Spec, SpecFile } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { postSpecEditorCommand } from '../specs/spec-editor-commands';
+import { getSpecLiveOutlines, subscribeSpecLiveOutlines } from '../specs/spec-live-outline';
 import { composeBadge, iconEl } from './icons';
 import { buildSpecOutlineRows, specNodeId, specOutlineMatches } from './spec-outline-rows';
 import type { TreeNode } from './types';
@@ -37,6 +38,7 @@ interface UseSpecNodesParams {
  */
 export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
   const t = useT();
+  const live = useSyncExternalStore(subscribeSpecLiveOutlines, getSpecLiveOutlines);
   const lowerFilter = p.filterText.toLowerCase();
   return useMemo((): TreeNode[] => {
     const items: TreeNode[] = [];
@@ -88,6 +90,7 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
         ...buildSpecOutlineRows({
           spec,
           groups: p.outlineOf(spec),
+          liveSyntax: live.get(spec.uid)?.syntax ?? null,
           lowerFilter: nameMatches ? '' : lowerFilter,
           isExpandedKey: p.isExpandedKey,
           toggleExpand: p.toggleExpand,
@@ -119,6 +122,7 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
   }, [
     p.specs,
     p.outlineOf,
+    live,
     p.driftedSpecUids,
     lowerFilter,
     p.isExpandedKey,

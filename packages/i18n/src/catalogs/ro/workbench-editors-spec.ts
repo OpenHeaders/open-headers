@@ -38,6 +38,11 @@ export const workbenchEditorsSpec = {
         'Acest YAML conține {count} de comentarii. JSON nu poate conține comentarii, așa că nu vor fi păstrate. Anularea readuce YAML-ul.',
     }),
   'workbench.editors.spec.convert.confirmOk': 'Conversie',
+  'workbench.editors.spec.nameKept':
+    'Fișierul păstrează numele {name}: această specificație are deja un fișier numit {taken}.',
+  'workbench.editors.spec.outline.renameHoldsYaml':
+    'Acest fișier conține YAML, așa că numele lui nu se poate termina în .json.',
+  'workbench.editors.spec.outline.renameHoldsJson': 'Acest fișier conține JSON, așa că numele lui se termină în .json.',
   'workbench.editors.spec.validation.clean': 'Nicio problemă găsită',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} eroare', few: '{count} erori', other: '{count} de erori' }),

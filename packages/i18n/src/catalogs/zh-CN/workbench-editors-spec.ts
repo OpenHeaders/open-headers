@@ -33,6 +33,9 @@ export const workbenchEditorsSpec = {
       other: '此 YAML 包含 {count} 条注释。JSON 不能包含注释，因此注释不会保留。撤销可恢复 YAML。',
     }),
   'workbench.editors.spec.convert.confirmOk': '转换',
+  'workbench.editors.spec.nameKept': '文件保留名称 {name}：此规范中已有名为 {taken} 的文件。',
+  'workbench.editors.spec.outline.renameHoldsYaml': '此文件的内容是 YAML，因此其名称不能以 .json 结尾。',
+  'workbench.editors.spec.outline.renameHoldsJson': '此文件的内容是 JSON，因此其名称以 .json 结尾。',
   'workbench.editors.spec.validation.clean': '未发现问题',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个错误' }),

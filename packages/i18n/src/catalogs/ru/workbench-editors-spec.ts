@@ -38,6 +38,10 @@ export const workbenchEditorsSpec = {
         'В этом YAML {count} комментариев. JSON не может содержать комментарии, поэтому они не сохранятся. Отмена вернёт YAML.',
     }),
   'workbench.editors.spec.convert.confirmOk': 'Преобразовать',
+  'workbench.editors.spec.nameKept': 'Файл сохраняет имя {name}: в этой спецификации уже есть файл с именем {taken}.',
+  'workbench.editors.spec.outline.renameHoldsYaml':
+    'Этот файл содержит YAML, поэтому его имя не может оканчиваться на .json.',
+  'workbench.editors.spec.outline.renameHoldsJson': 'Этот файл содержит JSON, поэтому его имя оканчивается на .json.',
   'workbench.editors.spec.validation.clean': 'Проблем не найдено',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), {

@@ -16,9 +16,10 @@
  * Format cluster, the Editor menu and Copy.
  *
  * An OpenAPI or AsyncAPI text says what it is written in
- * (`spec-text-syntax`): the label and the colouring follow the text,
- * and the row's syntax picker rewrites the text in the other syntax
- * (`spec-syntax-convert`) as one undoable edit.
+ * (`spec-text-syntax`): the label, the colouring and, at Save, the
+ * root file's extension follow the text, and the row's syntax picker
+ * rewrites the text in the other syntax (`spec-syntax-convert`) as one
+ * undoable edit.
  *
  * The outline lives in the sidebar, under the spec's row. The tab says
  * what its text's outline is after each parse-on-idle tick
@@ -64,7 +65,7 @@ import { attachSpecEditorServices } from './spec-editor-services';
 import SpecEditorToolbar from './SpecEditorToolbar';
 import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outline';
 import { findSpecOutlineSpan } from './spec-outline';
-import { planSpecInsertion, type SpecInsertTarget } from './spec-outline-insert';
+import { planSpecInsertion, type SpecInsertTarget, specAcceptsInserts } from './spec-outline-insert';
 import { specRootFile } from './spec-root-file';
 import { convertSpecText } from './spec-syntax-convert';
 import {
@@ -72,6 +73,8 @@ import {
   type SpecTextSyntax,
   specFileNameSyntax,
   specFormatHasTextSyntax,
+  specRootFileNameAtSave,
+  specTextSyntax,
 } from './spec-text-syntax';
 import { specFileLanguage, specFileSyntaxLabel, useSpecAnalysis } from './spec-validation';
 import UpdateCollectionModal from './UpdateCollectionModal';
@@ -125,8 +128,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // The sidebar's rows under this spec follow this text while the tab
   // is open, and the saved text once it closes.
   useEffect(() => {
-    if (outline !== null) publishSpecLiveOutline(specUid, outline);
-  }, [specUid, outline]);
+    if (outline !== null) publishSpecLiveOutline(specUid, outline, syntax);
+  }, [specUid, outline, syntax]);
   useEffect(() => () => retractSpecLiveOutline(specUid), [specUid]);
 
   // Generate Collection (Phase E). Linked collections derive from the
@@ -246,12 +249,18 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // editable token ends up selected for immediate renaming. Planned
   // off the LIVE model text (not the parse-on-idle draft) so the spot
   // never trails a just-typed edit; a non-parsing buffer plans null —
-  // the validation strip is already explaining why.
+  // the validation strip is already explaining why. The snippets are
+  // YAML: a text that has turned JSON since its row offered the `+`
+  // takes none.
+  const syntaxRef = useRef(syntax);
+  syntaxRef.current = syntax;
   const handleInsert = useCallback((target: SpecInsertTarget) => {
     const editor = editorRef.current;
     const monacoApi = monacoRef.current;
     const model = editor?.getModel();
-    if (!editor || !monacoApi || !model) return;
+    const format = specFormatRef.current;
+    if (!editor || !monacoApi || !model || format === undefined) return;
+    if (!specAcceptsInserts(format, specTextSyntax(model.getValue(), syntaxRef.current))) return;
     const plan = planSpecInsertion(model.getValue(), target);
     if (!plan) return;
     const position = model.getPositionAt(plan.offset);
@@ -348,18 +357,24 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
 
   const handleSave = useCallback(async () => {
     if (!spec || !rootFile || !workspaceId || !isDirty) return;
+    // The file's extension follows what the saved text is written in,
+    // in the same write.
+    const { fileName, taken } = specRootFileNameAtSave(spec, rootFile, specTextSyntax(draft, syntax));
     const result = await applySpecSetFile(
       spec.uid,
-      { ...rootFile, content: draft },
+      { ...rootFile, fileName, content: draft },
       { workspaceId, surfaceId: SURFACE_ID },
     );
-    if (result.ok) return;
+    if (result.ok) {
+      if (taken !== null) message.warning(t('workbench.editors.spec.nameKept', { name: fileName, taken }));
+      return;
+    }
     if (result.reason === 'not-found') {
       message.error(t('workbench.editors.spec.deletedElsewhere'));
     } else {
       message.error(t('workbench.editors.spec.saveFailed'));
     }
-  }, [spec, rootFile, workspaceId, isDirty, draft, message, t]);
+  }, [spec, rootFile, workspaceId, isDirty, draft, syntax, message, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();

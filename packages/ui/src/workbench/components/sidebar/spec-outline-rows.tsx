@@ -10,7 +10,9 @@
  * that takes a new part offers it on `+`.
  *
  * Pure over the outline it is handed: the groups come from the open
- * tab's text or the saved text, decided by the caller.
+ * tab's text or the saved text, decided by the caller. Whether a group
+ * takes a part is read the same way: by what the text is written in,
+ * the open tab's word before the saved text's.
  */
 
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
@@ -34,6 +36,7 @@ import type React from 'react';
 import { type SpecOutlineNode, specFileOutlineKey } from '../specs/spec-outline';
 import { type SpecInsertTarget, specAcceptsInserts } from '../specs/spec-outline-insert';
 import { specRootFile } from '../specs/spec-root-file';
+import { type SpecTextSyntax, specFileSyntax } from '../specs/spec-text-syntax';
 import { composeBadge, methodTag, routeTag } from './icons';
 import type { TreeNode } from './types';
 
@@ -218,6 +221,8 @@ export interface SpecOutlineRowsParams {
   spec: Spec;
   /** The spec's outline groups — null while its text does not parse. */
   groups: readonly SpecOutlineNode[] | null;
+  /** What the spec's open tab says its text is written in; null with no tab — the saved text then says. */
+  liveSyntax: SpecTextSyntax | null;
   /** Lower-cased filter the rows are cut to; empty keeps every row its expansion shows. */
   lowerFilter: string;
   isExpandedKey: (id: string) => boolean;
@@ -272,7 +277,8 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
   const rows: TreeNode[] = [];
   const specId = specNodeId(p.spec.uid);
   const rootFile = specRootFile(p.spec);
-  const acceptsInserts = rootFile !== null && specAcceptsInserts(p.spec.format, rootFile.fileName);
+  const acceptsInserts =
+    rootFile !== null && specAcceptsInserts(p.spec.format, p.liveSyntax ?? specFileSyntax(rootFile));
 
   const addMenu = (label: MessageKey, target: SpecInsertTarget): Pick<TreeNode, 'canAddChild' | 'addMenuItems'> => ({
     canAddChild: true,

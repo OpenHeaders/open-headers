@@ -4,7 +4,8 @@
  * into a row a group and a row a part; the request tree's method tag on
  * an operation, a count at a group's end, the root file marked; a row's
  * click as a command to the spec's tab, by outline key; `+` on a group
- * that takes a part, on YAML OpenAPI alone; the filter by a spec's name
+ * that takes a part, on OpenAPI alone and by what the text is written
+ * in, whatever its file is named; the filter by a spec's name
  * or a part's; the outline read from an open tab's text before the
  * saved one, parsed only when asked and once per text.
  */
@@ -237,14 +238,29 @@ describe('a spec and its outline rows', () => {
   });
 
   it('only an OpenAPI document written in YAML takes a part', () => {
-    expect(specAcceptsInserts('openapi-3.1', 'index.yaml')).toBe(true);
-    expect(specAcceptsInserts('openapi-3.1', 'index.json')).toBe(false);
-    expect(specAcceptsInserts('asyncapi', 'index.yaml')).toBe(false);
-    expect(specAcceptsInserts('protobuf', 'index.proto')).toBe(false);
-    expect(specAcceptsInserts('graphql', 'index.graphql')).toBe(false);
+    expect(specAcceptsInserts('openapi-3.1', 'yaml')).toBe(true);
+    expect(specAcceptsInserts('openapi-3.1', 'json')).toBe(false);
+    expect(specAcceptsInserts('asyncapi', 'yaml')).toBe(false);
+    expect(specAcceptsInserts('protobuf', 'yaml')).toBe(false);
+    expect(specAcceptsInserts('graphql', 'yaml')).toBe(false);
 
     const json = makeSpec({ files: [{ ...ROOT, fileName: 'index.json', content: '{"openapi":"3.1.0","paths":{}}' }] });
     expect(nodesOf([json], { expanded: [SPEC_ID] }).nodes.some((node) => node.canAddChild)).toBe(false);
+  });
+
+  it('a closed spec takes a part by what its saved text is written in, not by its file’s name', () => {
+    const offers = (spec: Spec) => nodesOf([spec], { expanded: [SPEC_ID] }).nodes.some((node) => node.canAddChild);
+    expect(offers(makeSpec({ files: [{ ...ROOT, fileName: 'index.json' }] }))).toBe(true);
+    expect(offers(makeSpec({ files: [{ ...ROOT, content: '{"openapi":"3.1.0","paths":{}}' }] }))).toBe(false);
+  });
+
+  it('an open tab’s word on its text stands before the saved text’s', () => {
+    const spec = makeSpec();
+    const groups = specValidation.buildSpecOutlineGroups(OPENAPI_31_SCAFFOLD, 'openapi-3.1') ?? [];
+    publishSpecLiveOutline('spc00001', groups, 'json');
+    expect(nodesOf([spec], { expanded: [SPEC_ID] }).nodes.some((node) => node.canAddChild)).toBe(false);
+    publishSpecLiveOutline('spc00001', groups, 'yaml');
+    expect(nodesOf([spec], { expanded: [SPEC_ID] }).nodes.some((node) => node.canAddChild)).toBe(true);
   });
 
   it('Files lists the spec’s files, the root one marked; a file is renamed, made root and deleted from its row', async () => {
@@ -377,7 +393,7 @@ describe('where the outline is read from', () => {
     const before = result.current;
 
     const live = [{ key: 'paths', label: 'paths', kind: 'group' as const, offset: 0, children: [] }];
-    act(() => publishSpecLiveOutline('spc00001', live));
+    act(() => publishSpecLiveOutline('spc00001', live, 'yaml'));
     expect(result.current).not.toBe(before);
     expect(result.current(spec)).toBe(live);
 

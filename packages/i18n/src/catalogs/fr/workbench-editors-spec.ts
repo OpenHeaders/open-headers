@@ -28,6 +28,11 @@ export const workbenchEditorsSpec = {
         "Ce YAML contient {count} commentaires. JSON n'accepte pas les commentaires : ils ne seront pas conservés. Annuler rétablit le YAML.",
     }),
   'workbench.editors.spec.convert.confirmOk': 'Convertir',
+  'workbench.editors.spec.nameKept':
+    'Le fichier garde le nom {name} : cette spécification contient déjà un fichier nommé {taken}.',
+  'workbench.editors.spec.outline.renameHoldsYaml':
+    'Ce fichier contient du YAML : son nom ne peut pas se terminer par .json.',
+  'workbench.editors.spec.outline.renameHoldsJson': 'Ce fichier contient du JSON : son nom se termine par .json.',
   'workbench.editors.spec.validation.clean': 'Aucun problème détecté',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} erreur', many: '{count} erreurs', other: '{count} erreurs' }),

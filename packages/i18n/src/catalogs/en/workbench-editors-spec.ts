@@ -23,6 +23,10 @@ export const workbenchEditorsSpec = {
         'This YAML holds {count} comments. JSON cannot hold comments, so they will not be kept. Undo brings the YAML back.',
     }),
   'workbench.editors.spec.convert.confirmOk': 'Convert',
+  'workbench.editors.spec.nameKept':
+    'The file keeps the name {name}: this specification already has a file named {taken}.',
+  'workbench.editors.spec.outline.renameHoldsYaml': 'This file holds YAML, so its name cannot end in .json.',
+  'workbench.editors.spec.outline.renameHoldsJson': 'This file holds JSON, so its name ends in .json.',
   'workbench.editors.spec.validation.clean': 'No problems found',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} error', other: '{count} errors' }),

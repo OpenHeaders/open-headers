@@ -36,7 +36,7 @@ export function useSpecOutlines(specs: readonly Spec[]): SpecOutlineReader {
     }
     return (spec) => {
       const open = live.get(spec.uid);
-      if (open !== undefined) return open;
+      if (open !== undefined) return open.groups;
       const root = specRootFile(spec);
       if (root === null) return null;
       const held = saved.get(spec.uid);

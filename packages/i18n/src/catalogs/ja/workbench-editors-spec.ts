@@ -34,6 +34,11 @@ export const workbenchEditorsSpec = {
         'この YAML には {count} 件のコメントがあります。JSON はコメントを保持できないため、コメントは残りません。元に戻すと YAML に戻ります。',
     }),
   'workbench.editors.spec.convert.confirmOk': '変換',
+  'workbench.editors.spec.nameKept':
+    'ファイル名は {name} のままです。この仕様には {taken} という名前のファイルが既にあります。',
+  'workbench.editors.spec.outline.renameHoldsYaml':
+    'このファイルの内容は YAML のため、名前を .json で終わらせることはできません。',
+  'workbench.editors.spec.outline.renameHoldsJson': 'このファイルの内容は JSON のため、名前は .json で終わります。',
   'workbench.editors.spec.validation.clean': '問題は見つかりませんでした',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 件のエラー' }),

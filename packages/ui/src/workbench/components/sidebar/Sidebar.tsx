@@ -84,6 +84,7 @@ import RequestsSection from './RequestsSection';
 import RulesSection from './RulesSection';
 import SpecsSection from './SpecsSection';
 import { createBlankSpecSeed, type SpecCreateKind } from '../specs/spec-scaffold';
+import { specFileRenameRefusal } from '../specs/spec-text-syntax';
 import SidebarHeaderActions from './SidebarHeaderActions';
 import { TreeSearchBar } from './TreeSearchBar';
 import type { SidebarView, TreeNode } from './types';
@@ -712,10 +713,23 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   // A spec's files (the outline's Files rows). A rename rewrites the
   // SAVED file row under its new name — an open tab's unsaved text is
-  // not involved.
+  // not involved. A root file's name says what its text is written in,
+  // so a name that says the other syntax is refused with the reason.
   const renameSpecFile = useCallback(
     async (specUid: string, file: SpecFile, fileName: string) => {
       if (!activeWorkspaceId || file.fileName === fileName) return;
+      const spec = specs.find((candidate) => candidate.uid === specUid);
+      const refusedFor = spec === undefined ? null : specFileRenameRefusal(spec, file, fileName);
+      if (refusedFor !== null) {
+        void message.error(
+          t(
+            refusedFor === 'json'
+              ? 'workbench.editors.spec.outline.renameHoldsJson'
+              : 'workbench.editors.spec.outline.renameHoldsYaml',
+          ),
+        );
+        return;
+      }
       const result = await applySpecSetFile(
         specUid,
         { ...file, fileName },
@@ -723,7 +737,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       );
       if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
     },
-    [activeWorkspaceId, message, t],
+    [activeWorkspaceId, specs, message, t],
   );
   const makeSpecRootFile = useCallback(
     async (specUid: string, fileUid: string) => {

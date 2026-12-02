@@ -12,8 +12,8 @@
  * (undoable edit; dirty derives) — never to the mirror; the verbatim
  * save law is untouched.
  *
- * YAML-only by design (S6 ratification): a `.json` root hides the
- * affordances — JSON emission lands with the import legs if demand
+ * YAML-only by design (S6 ratification): a text written in JSON hides
+ * the affordances — JSON emission lands with the import legs if demand
  * shows. Inserted names mint a uniqueness suffix so a second click
  * never creates a duplicate key. Returns null when the buffer does
  * not currently parse to a mapping (the validation strip is already
@@ -24,7 +24,7 @@
 import type { SpecFormat } from '@openheaders/core/types';
 import type { Pair, YAMLMap, YAMLSeq } from 'yaml';
 import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
-import { specFileLanguage } from './spec-validation';
+import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 
 export type SpecInsertTarget =
   | { kind: 'server' }
@@ -48,11 +48,12 @@ export interface SpecInsertion {
 /**
  * Whether a spec's text takes a scaffolded part: the snippets are
  * OpenAPI's and YAML's, so an AsyncAPI document — which shares the
- * group keys but not the snippets — and every root that is not YAML
- * offer no Add.
+ * group keys but not the snippets — and every text that is not YAML
+ * offer no Add. `syntax` is what the text is written in, whatever its
+ * file is named.
  */
-export function specAcceptsInserts(format: SpecFormat, rootFileName: string): boolean {
-  return format !== 'asyncapi' && specFileLanguage(rootFileName) === 'yaml';
+export function specAcceptsInserts(format: SpecFormat, syntax: SpecTextSyntax): boolean {
+  return format !== 'asyncapi' && specFormatHasTextSyntax(format) && syntax === 'yaml';
 }
 
 const OPERATION_VERBS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
