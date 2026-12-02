@@ -167,8 +167,10 @@ export function createPeerWorkspaceMembersRpc(deps: PeerWorkspaceMembersDeps): W
       }
 
       // `member:manage` is held by a grant alone: operating the host
-      // confers nothing here (admin ≠ data-access; the operator holds a
-      // real owner row via the boot reconcile, so no bypass is needed).
+      // confers nothing here (admin ≠ data-access). On a workspace this
+      // host speaks for, the operator holds a real owner row via the
+      // boot reconcile, so no bypass is needed; on one a back end it
+      // joined speaks for, what that back end said is their standing.
       const gate = hasAct(snapshot, 'member:manage', { workspaceId });
       emitAuditEntry({
         actorUserId: peer.userId,
