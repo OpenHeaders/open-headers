@@ -97,6 +97,40 @@ export function useSelectOpenedTab({
     let nodeId: string | null = null;
     let section: 'rules' | 'templates' = 'rules';
 
+    const requestTreeTrail = (matches: (n: TreeNode) => boolean): string[] | null => {
+      for (const col of requestCollectionTrees) {
+        const walk = (nodes: TreeNode[], trail: string[]): string[] | null => {
+          for (const n of nodes) {
+            if (matches(n)) return trail;
+            if (n.type === 'folder') {
+              const r = walk(n.children, [...trail, `req-folder-${n.uid}`]);
+              if (r) return r;
+            }
+          }
+          return null;
+        };
+        const result = walk(col.tree, [`req-col-${col.uid}`]);
+        if (result) return result;
+      }
+      return null;
+    };
+
+    const revealRequestRow = (rowId: string, ancestors: readonly string[]): true => {
+      setExpandedKeys((prev) => {
+        const next = new Set(prev);
+        for (const k of ancestors) next.add(k);
+        return next;
+      });
+      if (shouldAutoExpandSection('api-requests', view)) {
+        setSectionsExpanded((prev) => ({ ...prev, 'api-requests': true }));
+      }
+      setFocusedId(rowId);
+      setTimeout(() => {
+        containerRef.current?.querySelector(`[data-item-id="${rowId}"]`)?.scrollIntoView({ block: 'nearest' });
+      }, 50);
+      return true;
+    };
+
     if (activeTabId.startsWith('edit-')) {
       nodeId = `rule-${activeTabId.replace('edit-', '')}`;
     } else if (activeTabId.startsWith('tpl-edit-')) {
@@ -189,49 +223,24 @@ export function useSelectOpenedTab({
               ? (resolveMqttResponseExampleParent?.(activeTabId.replace('mqtt-example-', '')) ?? null)
               : activeTabId.replace(parentPrefix, '');
       if (!targetUid) return false;
-      let found: { ancestors: string[] } | null = null;
-      for (const col of requestCollectionTrees) {
-        const colKey = `req-col-${col.uid}`;
-        const walk = (nodes: TreeNode[], trail: string[]): string[] | null => {
-          for (const n of nodes) {
-            if (
-              (n.type === 'request' ||
-                n.type === 'grpc-request' ||
-                n.type === 'websocket-request' ||
-                n.type === 'mqtt-request' ||
-                n.type === 'graphql-request') &&
-              n.uid === targetUid
-            )
-              return trail;
-            if (n.type === 'folder') {
-              const r = walk(n.children, [...trail, `req-folder-${n.uid}`]);
-              if (r) return r;
-            }
-          }
-          return null;
-        };
-        const result = walk(col.tree, [colKey]);
-        if (result) {
-          found = { ancestors: isExample ? [...result, `${parentPrefix}${targetUid}`] : result };
-          break;
-        }
-      }
-      if (found) {
-        setExpandedKeys((prev) => {
-          const next = new Set(prev);
-          for (const k of found.ancestors) next.add(k);
-          return next;
-        });
-        if (shouldAutoExpandSection('api-requests', view)) {
-          setSectionsExpanded((prev) => ({ ...prev, 'api-requests': true }));
-        }
-        setFocusedId(nodeId);
-        setTimeout(() => {
-          containerRef.current?.querySelector(`[data-item-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
-        }, 50);
-        return true;
-      }
-      return false;
+      const trail = requestTreeTrail(
+        (n) =>
+          (n.type === 'request' ||
+            n.type === 'grpc-request' ||
+            n.type === 'websocket-request' ||
+            n.type === 'mqtt-request' ||
+            n.type === 'graphql-request') &&
+          n.uid === targetUid,
+      );
+      if (!trail) return false;
+      return revealRequestRow(nodeId, isExample ? [...trail, `${parentPrefix}${targetUid}`] : trail);
+    } else if (activeTabId.startsWith('req-col-') && view === 'api-requests') {
+      return revealRequestRow(activeTabId, []);
+    } else if (activeTabId.startsWith('req-folder-') && view === 'api-requests') {
+      const folderUid = activeTabId.replace('req-folder-', '');
+      const trail = requestTreeTrail((n) => n.type === 'folder' && n.uid === folderUid);
+      if (!trail) return false;
+      return revealRequestRow(activeTabId, trail);
     } else if (activeTabId === 'vault' && view === 'variables') {
       // Singleton opener rows — always visible (no section to expand).
       setTimeout(() => {
