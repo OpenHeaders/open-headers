@@ -62,10 +62,7 @@ export function brandHeaderWiring(value: {
   return value as unknown as EditorShellHeaderWiring;
 }
 
-export function brandScopeWiring(value: {
-  entityType: string;
-  entityId: string | null;
-}): EditorShellScopeWiring {
+export function brandScopeWiring(value: { entityType: string; entityId: string | null }): EditorShellScopeWiring {
   return value as unknown as EditorShellScopeWiring;
 }
 

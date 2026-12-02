@@ -25,9 +25,9 @@
 
 import { useWorkbenchEditingScopeWorkspaceId } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
 import { type EffectCallback, useEffect, useMemo } from 'react';
+import type { EntityFieldProps } from '../awareness/EntityField';
 import { useEditorDirty } from '../awareness/use-editor-dirty';
 import { useEditorLifecycle } from '../awareness/use-editor-lifecycle';
-import type { EntityFieldProps } from '../awareness/EntityField';
 import { useSaveStanding } from '../permissions/useSaveStanding';
 import {
   brandHeaderWiring,
@@ -160,17 +160,11 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
     [isDirty, isPublished, status, onSave, saveStanding],
   );
 
-  const scopeProps = useMemo(
-    () => brandScopeWiring({ entityType, entityId }),
-    [entityType, entityId],
-  );
+  const scopeProps = useMemo(() => brandScopeWiring({ entityType, entityId }), [entityType, entityId]);
 
   const disableField = options?.disableFieldFocus === true;
   const field = useMemo<UseEditorShellOutput['field']>(
-    () =>
-      disableField
-        ? null
-        : (path: string) => ({ path, entityType, entityId }),
+    () => (disableField ? null : (path: string) => ({ path, entityType, entityId })),
     [disableField, entityType, entityId],
   );
 
