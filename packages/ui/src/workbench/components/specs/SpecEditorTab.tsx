@@ -23,7 +23,8 @@
  *
  * The outline lives in the sidebar, under the spec's row. The tab says
  * what its text's outline is after each parse-on-idle tick
- * (`spec-live-outline`), so those rows follow unsaved edits, and takes
+ * (`spec-live-outline`), so those rows follow unsaved edits, says which
+ * part its caret is in (`spec-live-caret`), and takes
  * the rows' commands (`spec-editor-commands`): a reveal puts the caret
  * on a part and marks its section; an insert splices a scaffold snippet
  * into the BUFFER via `executeEdits` — undoable, dirty derives, the
@@ -63,9 +64,11 @@ import GenerateWsCollectionModal from './GenerateWsCollectionModal';
 import { subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';
 import { attachSpecEditorServices } from './spec-editor-services';
 import SpecEditorToolbar from './SpecEditorToolbar';
+import { publishSpecLiveCaret, retractSpecLiveCaret } from './spec-live-caret';
 import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outline';
 import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget, specAcceptsInserts } from './spec-outline-insert';
+import { specOutlinePartAt } from './spec-outline-part';
 import { specRootFile } from './spec-root-file';
 import { convertSpecText } from './spec-syntax-convert';
 import {
@@ -354,6 +357,24 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     run();
     return subscribeSpecEditorCommands(specUid, run);
   }, [specUid, editorMounted, analysisRan, handleNavigate, handleInsert]);
+
+  // The part the caret is in, said when the caret reaches another one
+  // and again when the outline follows the text. Between two ticks the
+  // outline's places trail what was typed since, as a reveal's do.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editorMounted || !editor) return;
+    const tell = () => {
+      const model = editor.getModel();
+      const position = editor.getPosition();
+      if (!model || !position) return;
+      publishSpecLiveCaret(specUid, specOutlinePartAt(outline, model.getOffsetAt(position))?.chain ?? []);
+    };
+    tell();
+    const subscription = editor.onDidChangeCursorPosition(tell);
+    return () => subscription.dispose();
+  }, [specUid, editorMounted, outline]);
+  useEffect(() => () => retractSpecLiveCaret(specUid), [specUid]);
 
   const handleSave = useCallback(async () => {
     if (!spec || !rootFile || !workspaceId || !isDirty) return;
