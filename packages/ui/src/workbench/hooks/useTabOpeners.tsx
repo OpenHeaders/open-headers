@@ -17,6 +17,7 @@
 
 import type { Collection, Rule, Template } from '@openheaders/core/types';
 import { useState } from 'react';
+import type { CreateOffers } from '../offers/create-offers';
 import type { ClosedTab, WorkbenchTab } from '../types';
 import { useLiveOpeners } from './tab-openers/live-openers';
 import { useProxyOpeners } from './tab-openers/proxy-openers';
@@ -43,6 +44,10 @@ interface UseTabOpenersOptions {
   /** Surface attribution carried on every emitted envelope (always
    *  `'workbench'` for this hook; threaded so tests can override). */
   surfaceId: string;
+  /** What the person may make in the shown workspace. An opener whose
+   *  create is not offered goes quiet, whichever control, shortcut or
+   *  other surface asked for it. */
+  createOffers: CreateOffers;
   allTabs: WorkbenchTab[];
   addTab: (tab: WorkbenchTab) => void;
   switchTab: (tabId: string) => void;
@@ -57,6 +62,7 @@ export function useTabOpeners({
   requestCollections,
   workspaceId,
   surfaceId,
+  createOffers,
   allTabs,
   addTab,
   switchTab,
@@ -65,10 +71,19 @@ export function useTabOpeners({
   const [pendingRenameTabId, setPendingRenameTabId] = useState<string | null>(null);
   const context: TabOpenerContext = { allTabs, addTab, switchTab, updateTab, setPendingRenameTabId };
 
-  const ruleOpeners = useRuleOpeners({ rules, localCollections, workspaceId, surfaceId }, context);
-  const requestOpeners = useRequestOpeners({ requestCollections, workspaceId, surfaceId }, context);
+  const ruleOpeners = useRuleOpeners(
+    { rules, localCollections, workspaceId, surfaceId, mayCreateRule: createOffers.rule },
+    context,
+  );
+  const requestOpeners = useRequestOpeners(
+    { requestCollections, workspaceId, surfaceId, mayCreateRequest: createOffers.request },
+    context,
+  );
   const templateOpeners = useTemplateOpeners({ templates }, context);
-  const liveOpeners = useLiveOpeners(context);
+  const liveOpeners = useLiveOpeners(
+    { mayCreateWorkflow: createOffers.workflow, mayCreateLiveVariable: createOffers.liveVariable },
+    context,
+  );
   const proxyOpeners = useProxyOpeners(context);
   const workspaceOpeners = useWorkspaceOpeners(context);
 

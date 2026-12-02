@@ -35,6 +35,7 @@ import { useAllResponseExamples } from '@openheaders/ui/shared/hooks/readers/use
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { useWorkspaces } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
+import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
 import { applyMockUpdate } from '@openheaders/ui/shared/sync/mock-write-client';
 import { applySpecUpdate } from '@openheaders/ui/shared/sync/spec-write-client';
 import {
@@ -126,6 +127,7 @@ import { useSaveRequestFlow } from './hooks/useSaveRequestFlow';
 import { useSaveRuleFlow } from './hooks/useSaveRuleFlow';
 import { useTabLifecycle } from './hooks/useTabLifecycle';
 import { useTabOpeners } from './hooks/useTabOpeners';
+import { createOffersOf } from './offers/create-offers';
 import { useTabSyncEffects } from './hooks/useTabSyncEffects';
 import { useWhatsNewAutoOpen } from './hooks/useWhatsNewAutoOpen';
 import { useWorkbenchActiveTab } from './hooks/useWorkbenchActiveTab';
@@ -388,6 +390,10 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // same seam. Equals the global default in global mode; the tab's
   // slice binding in per-tab mode (MWPT § 6.2).
   const editingScopeWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
+  // What the person may make in the shown workspace — the shell's one
+  // read, handed to every road that leads to a create.
+  const heldActs = useHeldActs(editingScopeWorkspaceId);
+  const createOffers = useMemo(() => createOffersOf(heldActs), [heldActs]);
   // All examples in the editing-scope workspace — feeds the live tab
   // display-label lookup for response-example viewer tabs.
   const responseExamples = useAllResponseExamples(editingScopeWorkspaceId);
@@ -641,6 +647,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     requestCollections: requestsApi.collections,
     workspaceId: editingScopeWorkspaceId,
     surfaceId: 'workbench',
+    createOffers,
     allTabs,
     addTab,
     switchTab,

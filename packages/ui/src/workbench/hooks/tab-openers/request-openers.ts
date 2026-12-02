@@ -32,6 +32,10 @@ export interface UseRequestOpenersOptions {
   workspaceId: string | null;
   /** Surface attribution carried on every emitted envelope. */
   surfaceId: string;
+  /** Whether the person may make a request inside a collection or
+   *  folder. Where not, every create that writes at once goes quiet. An
+   *  HTTP request's new tab writes nothing and opens for everyone. */
+  mayCreateRequest: boolean;
 }
 
 export type RequestOpeners = Pick<
@@ -63,7 +67,7 @@ export type RequestOpeners = Pick<
 >;
 
 export function useRequestOpeners(
-  { requestCollections, workspaceId, surfaceId }: UseRequestOpenersOptions,
+  { requestCollections, workspaceId, surfaceId, mayCreateRequest }: UseRequestOpenersOptions,
   { allTabs, addTab, switchTab, updateTab, setPendingRenameTabId }: TabOpenerContext,
 ): RequestOpeners {
   const t = useT();
@@ -199,6 +203,7 @@ export function useRequestOpeners(
       // mode below, whose Save click runs the where-to-save modal.
       const parentPath = resolveContextParentPath(context, requestCollections);
       if (workspaceId && parentPath) {
+        if (!mayCreateRequest) return;
         const uid = generateUid();
         const seed = buildEmptyRequest({
           uid,
@@ -229,7 +234,7 @@ export function useRequestOpeners(
       });
       setPendingRenameTabId(tabId);
     },
-    [allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
+    [mayCreateRequest, allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
   );
 
   const openGrpcRequestEditTab = useCallback(
@@ -262,7 +267,7 @@ export function useRequestOpeners(
       // the entity persists immediately (born clean, like the rule
       // context-create path).
       const parentPath = resolveContextParentPath(context, requestCollections);
-      if (!workspaceId || !parentPath) return;
+      if (!mayCreateRequest || !workspaceId || !parentPath) return;
       const baseName = t('workbench.shell.tabLabel.newGrpcRequest');
       const existingNames = new Set<string>();
       for (const tab of allTabs) existingNames.add(tab.label);
@@ -291,7 +296,7 @@ export function useRequestOpeners(
         setPendingRenameTabId(tabId);
       });
     },
-    [allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
+    [mayCreateRequest, allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
   );
 
   const openWebSocketRequestEditTab = useCallback(
@@ -324,7 +329,7 @@ export function useRequestOpeners(
       // the entity persists immediately (born clean, like the gRPC
       // context-create path). The menu entry pre-sets the flavor.
       const parentPath = resolveContextParentPath(context, requestCollections);
-      if (!workspaceId || !parentPath) return;
+      if (!mayCreateRequest || !workspaceId || !parentPath) return;
       const baseName =
         context.flavor === 'socketio'
           ? t('workbench.shell.tabLabel.newSocketIoRequest')
@@ -357,7 +362,7 @@ export function useRequestOpeners(
         setPendingRenameTabId(tabId);
       });
     },
-    [allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
+    [mayCreateRequest, allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
   );
 
   const openMqttRequestEditTab = useCallback(
@@ -390,7 +395,7 @@ export function useRequestOpeners(
       // the entity persists immediately (born clean, like the gRPC
       // context-create path).
       const parentPath = resolveContextParentPath(context, requestCollections);
-      if (!workspaceId || !parentPath) return;
+      if (!mayCreateRequest || !workspaceId || !parentPath) return;
       const baseName = t('workbench.shell.tabLabel.newMqttRequest');
       const existingNames = new Set<string>();
       for (const tab of allTabs) existingNames.add(tab.label);
@@ -419,7 +424,7 @@ export function useRequestOpeners(
         setPendingRenameTabId(tabId);
       });
     },
-    [allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
+    [mayCreateRequest, allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
   );
 
   const openDuplicateRequestScratch = useCallback(
@@ -543,7 +548,7 @@ export function useRequestOpeners(
       // the entity persists immediately (born clean, like the gRPC
       // context-create path).
       const parentPath = resolveContextParentPath(context, requestCollections);
-      if (!workspaceId || !parentPath) return;
+      if (!mayCreateRequest || !workspaceId || !parentPath) return;
       const baseName = t('workbench.shell.tabLabel.newGraphqlRequest');
       const existingNames = new Set<string>();
       for (const tab of allTabs) existingNames.add(tab.label);
@@ -572,7 +577,7 @@ export function useRequestOpeners(
         setPendingRenameTabId(tabId);
       });
     },
-    [allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
+    [mayCreateRequest, allTabs, addTab, requestCollections, workspaceId, surfaceId, setPendingRenameTabId, t],
   );
 
   const openMqttResponseExampleTab = useCallback(
