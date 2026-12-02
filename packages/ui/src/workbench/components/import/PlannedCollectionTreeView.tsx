@@ -9,10 +9,10 @@ import { FolderOpenOutlined, FolderOutlined } from '@ant-design/icons';
 import { theme } from 'antd';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { folderTag, iconEl, methodTag } from '../sidebar/icons';
+import { folderTag, graphqlTag, grpcTag, iconEl, methodTag, mqttTag, websocketTag } from '../sidebar/icons';
 import { TreeNodeRow } from '../sidebar/TreeNodeRow';
 import type { TreeNode } from '../sidebar/types';
-import type { PlannedCollectionTree, PlannedNode } from './planned-collection-tree';
+import type { PlannedCollectionTree, PlannedNode, PlannedRequestLead } from './planned-collection-tree';
 
 const QUIET = 'var(--ant-color-text-tertiary, #999)';
 const COLLECTION_ROW_ID = 'planned:collection';
@@ -20,6 +20,22 @@ const TREE_HEIGHT = 300;
 
 const inert = { canRename: false, canDelete: false, canAddChild: false };
 const noop = (): void => {};
+
+/** The sidebar's own tag for a request of each kind. */
+function leadTag(lead: PlannedRequestLead): React.ReactNode {
+  switch (lead.kind) {
+    case 'http':
+      return methodTag(lead.method);
+    case 'grpc':
+      return grpcTag();
+    case 'websocket':
+      return websocketTag('raw');
+    case 'mqtt':
+      return mqttTag();
+    case 'graphql':
+      return graphqlTag();
+  }
+}
 
 interface PlannedCollectionTreeViewProps {
   /** The collection's name as typed; blank reads as `namePlaceholder`. */
@@ -68,7 +84,7 @@ const PlannedCollectionTreeView: React.FC<PlannedCollectionTreeViewProps> = ({
             depth,
             expandable: false,
             parentId,
-            icon: methodTag(node.method),
+            icon: leadTag(node.lead),
             ...inert,
           });
           continue;
