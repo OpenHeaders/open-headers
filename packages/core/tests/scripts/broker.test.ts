@@ -303,7 +303,7 @@ describe('host-request tiering', () => {
 describe('host-request scope', () => {
   it("hands the handler the execution's variable scope with each RPC, and drops it once the run settles", async () => {
     const rig = makeRig({ hostRequestOp: 'variables.get' });
-    const scope: ScriptVariableScope = { readVariable: async () => 'scoped' };
+    const scope: ScriptVariableScope = { readVariable: async () => 'scoped', takeWorkspaceVariable: () => {} };
     await rig.broker.runScript({ kind: 'pre-request', source: 'x;', request: snapshot, scope });
     await vi.advanceTimersByTimeAsync(0);
     expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'variables.get' }), scope);
@@ -315,7 +315,7 @@ describe('host-request scope', () => {
 
   it('a session hook carries its scope too', async () => {
     const rig = makeRig({ hostRequestOp: 'vault.get' });
-    const scope: ScriptVariableScope = { readVariable: async () => null };
+    const scope: ScriptVariableScope = { readVariable: async () => null, takeWorkspaceVariable: () => {} };
     await rig.broker.runScript({ kind: 'ws-on-message', source: 'x;', sessionId: 's1', hook: INBOUND, scope });
     await vi.advanceTimersByTimeAsync(0);
     expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'vault.get' }), scope);

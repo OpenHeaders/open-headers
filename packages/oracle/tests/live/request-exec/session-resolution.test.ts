@@ -113,6 +113,20 @@ describe('buildOracleSessionResolution — a workflow run’s captures', () => {
   });
 });
 
+describe('buildOracleSessionResolution — a hook’s write', () => {
+  it('takes a workspace variable into the layer the session’s later templates resolve through', async () => {
+    const resolution = await buildOracleSessionResolution(REQUEST, { workspaceId: null, environmentId: undefined });
+    const unresolved: UnresolvedReferences = new Map();
+    expect(resolution.resolve('Bearer {{token}}', unresolved)).toBe('Bearer {{token}}');
+
+    resolution.takeWorkspaceVariable({ uid: 'var00001', name: 'token', value: 'set-by-hook', type: 'default' });
+    const after: UnresolvedReferences = new Map();
+    expect(resolution.resolve('Bearer {{token}}', after)).toBe('Bearer set-by-hook');
+    expect(resolution.resolve('{{workspace.token}}', after)).toBe('set-by-hook');
+    expect(after.size).toBe(0);
+  });
+});
+
 describe('buildOracleSessionResolution — the TOTP plane', () => {
   it('reports a resolved code to the tracker the caller hands, and nothing without one', async () => {
     vault.mockReturnValue(totpVault);

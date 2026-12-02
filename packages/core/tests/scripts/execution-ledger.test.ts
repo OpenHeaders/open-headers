@@ -56,7 +56,7 @@ describe('execution ledger', () => {
 
   it("admits under the execution's own scope", () => {
     const ledger = createExecutionLedger();
-    const scope: ScriptVariableScope = { readVariable: async () => 'scoped' };
+    const scope: ScriptVariableScope = { readVariable: async () => 'scoped', takeWorkspaceVariable: () => {} };
     ledger.open('exec-1', { scope });
     ledger.open('exec-2');
     expect(ledger.admit(hostRequest('exec-1', 'variables.get'))).toEqual({ admitted: true, scope });

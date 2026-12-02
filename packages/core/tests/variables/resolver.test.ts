@@ -300,6 +300,66 @@ describe('VariableResolver', () => {
       expect(resolver.resolve('X', { collectionId: 'coll-1' })).toBeNull();
     });
   });
+
+  describe('putWorkspaceVariable — one row as written', () => {
+    it('a new uid joins the workspace layer and resolves', () => {
+      resolver.setWorkspaceVariables(makeWorkspaceVars([makeVariable('REGION', 'eu')]));
+      resolver.putWorkspaceVariable(makeVariable('TOKEN', 'written'));
+      expect(resolver.resolve('TOKEN')).toEqual({
+        name: 'TOKEN',
+        value: 'written',
+        scope: 'workspace',
+        isSensitive: false,
+      });
+      expect(resolver.resolveScoped('TOKEN', 'workspace')?.value).toBe('written');
+      expect(resolver.resolve('REGION')?.value).toBe('eu');
+    });
+
+    it('a row of the same uid is replaced whole, where it stands', () => {
+      const first = makeVariable('TOKEN', 'old', 'secret');
+      const second = makeVariable('REGION', 'eu');
+      resolver.setWorkspaceVariables(makeWorkspaceVars([{ ...first, enabled: false }, second]));
+      expect(resolver.resolve('TOKEN')).toBeNull();
+
+      resolver.putWorkspaceVariable({ uid: first.uid, name: 'TOKEN', value: 'new', type: 'secret' });
+      expect(resolver.resolve('TOKEN')).toEqual({
+        name: 'TOKEN',
+        value: 'new',
+        scope: 'workspace',
+        isSensitive: true,
+      });
+      expect(resolver.findWorkspaceVariable('TOKEN')).toEqual({
+        uid: first.uid,
+        name: 'TOKEN',
+        value: 'new',
+        type: 'secret',
+      });
+      expect(resolver.findWorkspaceVariable('REGION')).toBe(second);
+    });
+
+    it('never edits the installed list in place', () => {
+      const installed = makeWorkspaceVars([makeVariable('TOKEN', 'old')]);
+      const rows = installed.variables;
+      resolver.setWorkspaceVariables(installed);
+      resolver.putWorkspaceVariable({ ...rows[0], value: 'new' });
+      resolver.putWorkspaceVariable(makeVariable('OTHER', 'x'));
+      expect(installed.variables).toBe(rows);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].value).toBe('old');
+    });
+
+    it('a higher scope of the same name still answers first', () => {
+      resolver.setEnvironments([makeEnvironment('Staging', [makeVariable('HOST', 'staging.openheaders.io')])]);
+      resolver.setActiveEnvironmentId(`env-${envCounter}`);
+      resolver.putWorkspaceVariable(makeVariable('HOST', 'written.openheaders.io'));
+      expect(resolver.resolve('HOST')?.value).toBe('staging.openheaders.io');
+      expect(resolver.resolveScoped('HOST', 'workspace')?.value).toBe('written.openheaders.io');
+    });
+
+    it('findWorkspaceVariable answers no row for a name the layer does not hold', () => {
+      expect(resolver.findWorkspaceVariable('NOPE')).toBeUndefined();
+    });
+  });
 });
 
 describe('resolveTemplate (standalone)', () => {

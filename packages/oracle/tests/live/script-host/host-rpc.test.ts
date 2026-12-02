@@ -7,16 +7,37 @@
  * entry answers as `{{vault.ref}}` would, anything else reads as an
  * OAuth credentialRef), and a run without one reads the active
  * workspace's mirrors — a string secret then answers without touching
- * the token store. The OAuth refresh leg over the seam's transport and
- * the write path are pinned by the node host's composition.
+ * the token store. `variables.set` writes the workspace's row through
+ * the apply path — an existing row keeps its uid and type — and hands
+ * the row to the execution's scope once the write succeeded, never
+ * when it was refused. The OAuth refresh leg over the seam's transport
+ * is pinned by the node host's composition.
  */
 
 import type { ScriptHostRequest, ScriptVariableScope } from '@openheaders/core/scripts';
-import type { Request } from '@openheaders/core/types';
+import type { MutationBatch, MutatorContext } from '@openheaders/core/sync';
+import { initialHlc } from '@openheaders/core/sync';
+import type { Request, Variable } from '@openheaders/core/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   tokenBundle: vi.fn(async (..._args: unknown[]): Promise<unknown> => null),
+  apply: vi.fn(async (_request: { batch: MutationBatch }): Promise<unknown> => ({ ok: true })),
+}));
+
+vi.mock('@openheaders/oracle/sync', () => ({
+  makeOracleInverseAccess: () => ({}),
+  rememberPriorForMutation: () => {},
+}));
+vi.mock('@openheaders/oracle/sync/service', () => ({
+  applySyncRequest: (request: { batch: MutationBatch }) => h.apply(request),
+  getOracleForWorkspace: () => null,
+  nextSwMutatorContext: (): MutatorContext => ({
+    workspaceId: 'ws-1',
+    hlc: initialHlc('script-host-test', 0),
+    surfaceId: 'script-host',
+    deviceId: 'script-host-test',
+  }),
 }));
 
 vi.mock('@openheaders/oracle/entity/environment-store', () => ({
@@ -59,7 +80,23 @@ const snapshot = {
 let sent: Request[];
 let seam: ScriptHostSeam;
 
+/** A scope that reads nothing and keeps the rows it is handed. */
+function takingScope(): { scope: ScriptVariableScope; taken: Variable[] } {
+  const taken: Variable[] = [];
+  return {
+    scope: {
+      readVariable: async () => null,
+      takeWorkspaceVariable: (variable) => {
+        taken.push(variable);
+      },
+    },
+    taken,
+  };
+}
+
 beforeEach(() => {
+  h.apply.mockClear();
+  h.apply.mockResolvedValue({ ok: true });
   sent = [];
   seam = {
     refreshTransport: {
@@ -141,6 +178,7 @@ describe('createScriptHostRequestHandler', () => {
             ? '492817'
             : null;
       },
+      takeWorkspaceVariable: () => {},
     };
     const handle = createScriptHostRequestHandler(seam);
     expect(await handle({ ...envelope, op: 'variables.get', name: 'collection.BASE' }, scope)).toMatchObject({
@@ -160,5 +198,47 @@ describe('createScriptHostRequestHandler', () => {
     expect(await handle({ ...envelope, op: 'variables.get', name: 'workspace.region' })).toMatchObject({ value: 'eu' });
     expect(await handle({ ...envelope, op: 'variables.get', name: 'nope' })).toMatchObject({ value: null });
     expect(await handle({ ...envelope, op: 'variables.get', name: 'step.s1.id' })).toMatchObject({ value: null });
+  });
+
+  it("variables.set writes an existing row under its own uid and type, and the execution's scope takes it", async () => {
+    const { scope, taken } = takingScope();
+    const handle = createScriptHostRequestHandler(seam);
+    const reply = await handle({ ...envelope, op: 'variables.set', name: ' region ', value: 'us' }, scope);
+    expect(reply).toEqual({ ...envelope, ok: true, value: null });
+    expect(h.apply).toHaveBeenCalledOnce();
+    expect(taken).toEqual([{ uid: 'var00001', name: 'region', value: 'us', type: 'default' }]);
+  });
+
+  it('variables.set of a new name mints its row, and the scope takes that same row', async () => {
+    const { scope, taken } = takingScope();
+    const handle = createScriptHostRequestHandler(seam);
+    await handle({ ...envelope, op: 'variables.set', name: 'token', value: 'set-by-script' }, scope);
+    expect(taken).toHaveLength(1);
+    expect(taken[0]).toMatchObject({ name: 'token', value: 'set-by-script', type: 'default' });
+    expect(taken[0].uid).not.toBe('var00001');
+    expect(JSON.stringify(h.apply.mock.calls[0][0].batch)).toContain(taken[0].uid);
+  });
+
+  it('a refused write hands the scope nothing and answers the refusal', async () => {
+    const { scope, taken } = takingScope();
+    h.apply.mockResolvedValue({ ok: false, failure: { status: 'rejected', detail: 'read-only workspace' } });
+    const handle = createScriptHostRequestHandler(seam);
+    const reply = await handle({ ...envelope, op: 'variables.set', name: 'token', value: 'x' }, scope);
+    expect(reply).toMatchObject({ ok: false });
+    if (!reply.ok) expect(reply.error).toContain('read-only workspace');
+    expect(taken).toEqual([]);
+    const empty = await handle({ ...envelope, op: 'variables.set', name: '  ', value: 'x' }, scope);
+    expect(empty).toMatchObject({ ok: false, error: 'oh.variables.set: empty variable name' });
+    expect(taken).toEqual([]);
+  });
+
+  it('a run without a scope writes all the same', async () => {
+    const handle = createScriptHostRequestHandler(seam);
+    expect(await handle({ ...envelope, op: 'variables.set', name: 'token', value: 'x' })).toEqual({
+      ...envelope,
+      ok: true,
+      value: null,
+    });
+    expect(h.apply).toHaveBeenCalledOnce();
   });
 });

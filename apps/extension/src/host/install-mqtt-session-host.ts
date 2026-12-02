@@ -117,6 +117,7 @@ async function handleExecuteMqttRequest(
       emitStreamEvent: deliverMqttStreamEventLocally,
       resolution: scope.resolve,
       prepareResolution: scope.prepare,
+      takeWorkspaceVariable: scope.takeWorkspaceVariable,
       referencesSecret: scope.referencesSecret,
       totp: scope.totp,
       authChain: scope.authChain,

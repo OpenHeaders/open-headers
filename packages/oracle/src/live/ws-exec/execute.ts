@@ -102,9 +102,11 @@ import { createScriptVariableScope } from '../request-exec/script-scope';
 import { registerActiveSend } from '../request-exec/send-stream';
 import {
   buildOracleSessionResolution,
+  NO_WORKSPACE_VARIABLE_LAYER,
   type SessionPrepare,
   type SessionReferencesSecret,
   type SessionResolve,
+  type SessionTakeWorkspaceVariable,
 } from '../request-exec/session-resolution';
 import { hasSessionScriptChains } from '../request-exec/session-script-plane';
 import {
@@ -189,6 +191,13 @@ export interface ExecuteWsSessionOptions {
    */
   prepareResolution?: SessionPrepare;
   /**
+   * Host-injected write half (the `resolution` twin): a workspace
+   * variable one of the session's hooks wrote, put into the layer the
+   * closure resolves through so later reads and templates carry it.
+   * Absent = the injector keeps no such layer.
+   */
+  takeWorkspaceVariable?: SessionTakeWorkspaceVariable;
+  /**
    * Host-injected "names a secret-manager entry" check (the
    * `resolution` twin): what the executor records from a template that
    * does — a handshake header, an outbound message — is stamped as
@@ -265,7 +274,9 @@ export async function executeWsSession(
   const prepare = oracleResolution?.prepare ?? options.prepareResolution ?? NO_PREPARE;
   const referencesSecret = oracleResolution?.referencesSecret ?? options.referencesSecret ?? NEVER_SECRET;
   const totp = oracleResolution?.totp ?? options.totp ?? NO_TOTP_COOLDOWN;
-  const resolution = { prepare, resolve: resolveWith };
+  const takeWorkspaceVariable =
+    oracleResolution?.takeWorkspaceVariable ?? options.takeWorkspaceVariable ?? NO_WORKSPACE_VARIABLE_LAYER;
+  const resolution = { prepare, resolve: resolveWith, takeWorkspaceVariable };
   // The hooks' `oh.variables.get` / `oh.vault.get` read this same
   // resolution — On message and After close through this scope (a code
   // they read is no wire usage); the pre-wire hooks through their

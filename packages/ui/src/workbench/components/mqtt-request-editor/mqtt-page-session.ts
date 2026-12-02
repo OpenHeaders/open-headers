@@ -40,7 +40,7 @@ import {
   type TotpUsageTracker,
   totpNamesOf,
 } from '@openheaders/core/totp';
-import type { MqttRequest, Vault, VaultSecretTotp } from '@openheaders/core/types';
+import type { MqttRequest, Variable, Vault, VaultSecretTotp } from '@openheaders/core/types';
 import {
   collectTemplateVariableNames,
   collectUnresolvedReferences,
@@ -88,6 +88,9 @@ export type MqttPagePrepare = (templates: readonly string[]) => Promise<void> | 
 export interface MqttPageSessionScope {
   resolve: MqttPageResolution;
   prepare: MqttPagePrepare;
+  /** The executor's injected write half (`takeWorkspaceVariable`) — the
+   *  ws-page-session sibling's exact contract. */
+  takeWorkspaceVariable: (variable: Variable) => void;
   /** The executor's injected "names a secret-manager entry" check
    *  (`referencesSecret`): what it records from such a template is
    *  stamped secret-bearing so the timelines mask it (L3). */
@@ -211,6 +214,7 @@ export function makeMqttPageResolutionFactory(
         if (remint === null) return asked;
         return Promise.all([asked, remint]).then(() => undefined);
       },
+      takeWorkspaceVariable: (variable) => resolver.putWorkspaceVariable(variable),
       referencesSecret: (templates) => referencesSecretManager(templates, secretNames),
       totp: pageTotpCooldownPlane(inputs.vault, workspaceId),
       authChain: ancestry !== null ? authChainOf(ancestry) : [],

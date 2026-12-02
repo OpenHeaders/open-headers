@@ -38,7 +38,7 @@ import {
   type TotpUsageTracker,
   totpNamesOf,
 } from '@openheaders/core/totp';
-import type { Vault, VaultSecretTotp, WebSocketRequest } from '@openheaders/core/types';
+import type { Variable, Vault, VaultSecretTotp, WebSocketRequest } from '@openheaders/core/types';
 import {
   collectTemplateVariableNames,
   collectUnresolvedReferences,
@@ -91,6 +91,11 @@ export type WsPageScriptScope = PageScriptScope;
 export interface WsPageSessionScope {
   resolve: WsPageResolution;
   prepare: WsPagePrepare;
+  /** The executor's injected write half (`takeWorkspaceVariable`): a
+   *  workspace variable one of the session's hooks wrote, put into the
+   *  layer this scope's resolver reads — the hooks' later reads and the
+   *  session's later templates resolve with it. */
+  takeWorkspaceVariable: (variable: Variable) => void;
   /** The executor's injected "names a secret-manager entry" check
    *  (`referencesSecret`): what it records from such a template is
    *  stamped secret-bearing so the timelines mask it (L3). */
@@ -202,6 +207,7 @@ export function makeWsPageResolutionFactory(
         if (remint === null) return asked;
         return Promise.all([asked, remint]).then(() => undefined);
       },
+      takeWorkspaceVariable: (variable) => resolver.putWorkspaceVariable(variable),
       referencesSecret: (templates) => referencesSecretManager(templates, secretNames),
       totp: pageTotpCooldownPlane(inputs.vault, workspaceId),
       authChain: ancestry !== null ? authChainOf(ancestry) : [],

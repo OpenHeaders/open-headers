@@ -118,6 +118,26 @@ export class VariableResolver {
   }
 
   /**
+   * Take one workspace variable as it was just written — the store's
+   * own rule for a row: the whole record, by its uid. A row of that uid
+   * is replaced where it stands, a new uid joins the end. The installed
+   * list is never edited in place; it may be a mirror's own.
+   */
+  putWorkspaceVariable(variable: Variable): void {
+    const { variables } = this.workspaceVariables;
+    const at = variables.findIndex((row) => row.uid === variable.uid);
+    this.workspaceVariables = {
+      ...this.workspaceVariables,
+      variables: at === -1 ? [...variables, variable] : variables.map((row, index) => (index === at ? variable : row)),
+    };
+  }
+
+  /** The workspace's row of this name as the resolver holds it — disabled and empty rows included. */
+  findWorkspaceVariable(name: string): Variable | undefined {
+    return this.workspaceVariables.variables.find((row) => row.name === name);
+  }
+
+  /**
    * Install the workspace's file registry. Accepts the already-built
    * `FileRegistry` (see `@openheaders/core/files`) so callers can
    * share the snapshot across resolver instances. Pass an array for

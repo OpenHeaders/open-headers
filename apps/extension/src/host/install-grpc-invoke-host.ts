@@ -136,6 +136,7 @@ async function runPageGrpcInvoke(
       emitStreamEvent: deliverGrpcStreamEventLocally,
       resolution: scope.resolve,
       prepareResolution: scope.prepare,
+      takeWorkspaceVariable: scope.takeWorkspaceVariable,
       referencesSecret: scope.referencesSecret,
       totp: scope.totp,
       authChain: scope.authChain,

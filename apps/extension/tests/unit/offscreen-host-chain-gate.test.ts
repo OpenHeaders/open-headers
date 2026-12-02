@@ -177,6 +177,7 @@ describe('chain-context host-RPC gate', () => {
     const scope: ScriptVariableScope = {
       readVariable: async (reference) =>
         reference === 'X' ? 'scoped-x' : reference === 'vault.X' ? 'scoped-vault' : null,
+      takeWorkspaceVariable: () => {},
     };
     await runScript({ ...scriptInput, hostContext: 'chain', scope });
     expect(midRunReplies.map((reply) => (reply.ok ? reply.value : reply.error))).toEqual(['scoped-x', 'scoped-vault']);

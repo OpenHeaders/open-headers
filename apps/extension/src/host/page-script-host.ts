@@ -19,7 +19,9 @@
  * its secret-manager pre-pass (a hook dispatched without one reads the
  * published scope's resolver); `variables.set` through the
  * workspace-variables write client (HLC-stamped, synced, in the
- * Activity Feed like any renderer write); a `vault.get` ref no entry
+ * Activity Feed like any renderer write), the written row then taken
+ * by the scope so the hook's next read resolves with it; a `vault.get`
+ * ref no entry
  * answers reads as an OAuth 2.0 credentialRef off the workspace's
  * token store the page's auth chain reads (the bundle's access token —
  * the SW host's rule); `sendRequest` through the bridge to the SW's own
@@ -44,7 +46,7 @@ import type {
   ScriptVariableScope,
 } from '@openheaders/core/scripts';
 import { createScriptBroker, type ScriptBroker } from '@openheaders/core/scripts/broker';
-import type { Request, Vault, WorkspaceVariables } from '@openheaders/core/types';
+import type { Request, Variable, Vault } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
 import { getTokenBundle } from '@openheaders/oracle/entity/oauth-token-store';
 import { publishActiveMqttMessage, scriptPublishToWire } from '@openheaders/oracle/live/mqtt-exec/session-plane';
@@ -70,9 +72,13 @@ export interface PageScriptScope {
   /** The renderer resolver's read of one name — the full scope walk;
    *  `null` when nothing in scope defines it. */
   resolveVariable(name: string): string | null;
-  /** The workspace variables as mirrored — `variables.set` keeps an
-   *  existing row's uid and type. */
-  workspaceVariables: WorkspaceVariables;
+  /** The workspace's row of this name as the scope's resolver holds it
+   *  — `variables.set` keeps an existing row's uid and type. */
+  findWorkspaceVariable(name: string): Variable | undefined;
+  /** Take a workspace variable a hook wrote into the scope's workspace
+   *  layer: the next read resolves with it, the next write of the name
+   *  finds its row. */
+  takeWorkspaceVariable(variable: Variable): void;
   vault: Vault;
   /** The workspace's Package Library — `oh.require`'s modules. */
   packages: ScriptPackageModule[];
@@ -105,27 +111,34 @@ function requireScope(): PageScriptScope {
   return scope;
 }
 
-async function writeWorkspaceVariable(name: string, value: string): Promise<void> {
+/**
+ * Writes the workspace variable and answers the row as written. The
+ * published scope is this page's copy of the workspace: it takes every
+ * row written here, so a second write of a new name finds the first
+ * one's row instead of minting another.
+ */
+async function writeWorkspaceVariable(name: string, value: string): Promise<Variable> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error('oh.variables.set: empty variable name');
   const current = requireScope();
   if (current.workspaceId === null) throw new Error('oh.variables.set: no workspace to write to');
-  const existing = current.workspaceVariables.variables.find((v) => v.name === trimmed);
+  const existing = current.findWorkspaceVariable(trimmed);
+  const variable: Variable = {
+    uid: existing?.uid ?? generateUid(),
+    name: trimmed,
+    value,
+    type: existing?.type ?? 'default',
+  };
   const result = await applyWorkspaceVarSet(
-    {
-      variable: {
-        uid: existing?.uid ?? generateUid(),
-        name: trimmed,
-        value,
-        type: existing?.type ?? 'default',
-      },
-    },
+    { variable },
     { workspaceId: current.workspaceId, surfaceId: PAGE_SCRIPT_HOST_SURFACE_ID },
   );
   if (!result.ok) {
     const detail = result.reason === 'not-found' ? 'the workspace variables are not available' : result.message;
     throw new Error(`oh.variables.set: ${detail ?? 'the write was rejected'}`);
   }
+  current.takeWorkspaceVariable(variable);
+  return variable;
 }
 
 /** The execution's scope reads the name; a hook dispatched without one reads the published renderer scope. */
@@ -183,9 +196,13 @@ export async function handlePageScriptHostRequest(
     switch (request.op) {
       case 'variables.get':
         return okReply(request, await readScopedVariable(scope, request.name));
-      case 'variables.set':
-        await writeWorkspaceVariable(request.name, request.value);
+      case 'variables.set': {
+        const written = await writeWorkspaceVariable(request.name, request.value);
+        // The execution's own scope takes the row too; a hook dispatched
+        // without one reads the published scope, which has it.
+        scope?.takeWorkspaceVariable(written);
         return okReply(request, null);
+      }
       case 'vault.get':
         return okReply(request, await resolveVaultRef(request.ref, scope));
       case 'sendRequest':

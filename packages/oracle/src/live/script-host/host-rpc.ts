@@ -19,7 +19,9 @@
  *     through the canonical apply path (`applySyncRequest`), so the
  *     mutation is HLC-stamped, persisted, broadcast to renderers and
  *     WS peers, and classified into the Activity Feed with a working
- *     Revert — same discipline as MCP writes.
+ *     Revert — same discipline as MCP writes. The execution's scope
+ *     then takes the written row, so the script's next read resolves
+ *     with it.
  *   • `vault.get(ref)`       — the entry as `{{vault.ref}}` resolves
  *     on this send (a string's literal, a TOTP entry's current code, a
  *     secret manager's value), else an OAuth bundle's access token.
@@ -54,7 +56,7 @@ import type {
 } from '@openheaders/core/scripts';
 import { computeInverseSpec } from '@openheaders/core/sync';
 import { buildSetWorkspaceVarBatch } from '@openheaders/core/sync-builders/mutations/workspace-variables-mutations';
-import type { ExecutedRequestSnapshot, Request } from '@openheaders/core/types';
+import type { ExecutedRequestSnapshot, Request, Variable } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
 import { getWorkspaceVariables } from '../../entity/environment-store';
 import {
@@ -104,9 +106,13 @@ async function handleScriptHostRequest(
     switch (request.op) {
       case 'variables.get':
         return okReply(request, await readScopedVariable(scope, request.name));
-      case 'variables.set':
-        await writeWorkspaceVariable(request.name, request.value);
+      case 'variables.set': {
+        const written = await writeWorkspaceVariable(request.name, request.value);
+        // The execution's scope takes the row it wrote; a run dispatched
+        // without one reads the mirrors, which hold it already.
+        scope?.takeWorkspaceVariable(written);
         return okReply(request, null);
+      }
       case 'vault.get':
         return okReply(request, await resolveVaultRef(request.ref, scope, seam.refreshTransport));
       case 'sendRequest':
@@ -160,7 +166,8 @@ async function readScopedVariable(scope: ScriptVariableScope | null, name: strin
   return (scope ?? (await activeWorkspaceScriptScope())).readVariable(name);
 }
 
-async function writeWorkspaceVariable(name: string, value: string): Promise<void> {
+/** Writes the workspace variable and answers the row as written. */
+async function writeWorkspaceVariable(name: string, value: string): Promise<Variable> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error('oh.variables.set: empty variable name');
   const ctx = nextSwMutatorContext({ surfaceId: SCRIPT_HOST_SURFACE_ID });
@@ -168,17 +175,13 @@ async function writeWorkspaceVariable(name: string, value: string): Promise<void
     throw new Error('oh.variables.set: sync service not initialized');
   }
   const existing = getWorkspaceVariables().variables.find((v) => v.name === trimmed);
-  const { batch } = buildSetWorkspaceVarBatch(
-    {
-      variable: {
-        uid: existing?.uid ?? generateUid(),
-        name: trimmed,
-        value,
-        type: existing?.type ?? 'default',
-      },
-    },
-    ctx,
-  );
+  const variable: Variable = {
+    uid: existing?.uid ?? generateUid(),
+    name: trimmed,
+    value,
+    type: existing?.type ?? 'default',
+  };
+  const { batch } = buildSetWorkspaceVarBatch({ variable }, ctx);
   // Speculative prior capture, mirroring the MCP write plumbing —
   // script writes are a non-renderer surface, so the host classifies
   // them into the Activity Feed (with working Revert) itself.
@@ -196,6 +199,7 @@ async function writeWorkspaceVariable(name: string, value: string): Promise<void
       `oh.variables.set: apply rejected (${response.failure?.status} — ${response.failure?.detail ?? 'no detail'})`,
     );
   }
+  return variable;
 }
 
 async function resolveVaultRef(

@@ -27,14 +27,20 @@
  * records nothing new; On message / After close reads are not a wire
  * usage.
  *
+ * A third half takes a write: `takeWorkspaceVariable(variable)` puts a
+ * workspace variable one of the session's hooks wrote into the layer
+ * `resolve` reads, so the hooks' later reads and the session's later
+ * templates resolve with it (`script-scope.ts`).
+ *
  * The oracle-side build reads the module mirrors (the node hosts and
  * the web tab); a page realm whose mirrors are empty injects the same
  * halves from its renderer scope instead (`options.resolution` +
- * `options.prepareResolution` + `options.totp` on each executor).
+ * `options.prepareResolution` + `options.takeWorkspaceVariable` +
+ * `options.totp` on each executor).
  */
 
 import { referencesTotp, type TotpCooldownPlane, type TotpUsageTracker, totpNamesOf } from '@openheaders/core/totp';
-import type { Vault } from '@openheaders/core/types';
+import type { Variable, Vault } from '@openheaders/core/types';
 import {
   collectTemplateVariableNames,
   collectUnresolvedReferences,
@@ -64,10 +70,16 @@ export type SessionPrepare = (templates: readonly string[]) => Promise<void> | n
  *  executor stamps what it recorded from them as secret-bearing (names
  *  only; the Secret Providers plan's L3), never by reading values. */
 export type SessionReferencesSecret = (templates: readonly string[]) => boolean;
+/** Take a workspace variable one of the session's hooks wrote into the
+ *  layer the session's templates and reads resolve through. */
+export type SessionTakeWorkspaceVariable = (variable: Variable) => void;
+/** A host that injects a resolution and no write half keeps no layer here to put a row into. */
+export const NO_WORKSPACE_VARIABLE_LAYER: SessionTakeWorkspaceVariable = () => {};
 
 export interface SessionResolution {
   resolve: SessionResolve;
   prepare: SessionPrepare;
+  takeWorkspaceVariable: SessionTakeWorkspaceVariable;
   referencesSecret: SessionReferencesSecret;
   /** The scope's vault — the TLS and dial policies' entry reads. */
   vault: Vault;
@@ -141,6 +153,7 @@ export async function buildOracleSessionResolution(
         : null;
       return joinPrepare(secrets.ensure(names), remint);
     },
+    takeWorkspaceVariable: (variable) => resolver.putWorkspaceVariable(variable),
     referencesSecret: (templates) => referencesSecretManager(templates, secretNames),
     vault: scope.vault,
     totp: oracleTotpCooldownPlane(scope.vault, workspaceKey),

@@ -65,9 +65,11 @@ import { createScriptVariableScope } from '../request-exec/script-scope';
 import { registerActiveSend } from '../request-exec/send-stream';
 import {
   buildOracleSessionResolution,
+  NO_WORKSPACE_VARIABLE_LAYER,
   type SessionPrepare,
   type SessionReferencesSecret,
   type SessionResolve,
+  type SessionTakeWorkspaceVariable,
 } from '../request-exec/session-resolution';
 import { hasSessionScriptChains } from '../request-exec/session-script-plane';
 import {
@@ -140,6 +142,10 @@ export interface ExecuteGrpcInvokeOptions {
    *  `resolution` twin): the secret-manager entries they reference,
    *  asked of the host's broker. Absent = nothing to prepare. */
   prepareResolution?: SessionPrepare;
+  /** Host-injected write half (the `resolution` twin): a workspace
+   *  variable one of the call's hooks wrote, put into the layer the
+   *  closure resolves through. Absent = the injector keeps no such layer. */
+  takeWorkspaceVariable?: SessionTakeWorkspaceVariable;
   /** Host-injected "names a secret-manager entry" check (the
    *  `resolution` twin): a metadata pair or the composed message whose
    *  template does is stamped secret-bearing so the timeline masks it
@@ -244,7 +250,9 @@ export async function executeGrpcInvoke(
   const referencesSecret: SessionReferencesSecret =
     oracleResolution?.referencesSecret ?? options.referencesSecret ?? (() => false);
   const totp = oracleResolution?.totp ?? options.totp ?? NO_TOTP_COOLDOWN;
-  const resolution = { prepare, resolve: resolveWith };
+  const takeWorkspaceVariable =
+    oracleResolution?.takeWorkspaceVariable ?? options.takeWorkspaceVariable ?? NO_WORKSPACE_VARIABLE_LAYER;
+  const resolution = { prepare, resolve: resolveWith, takeWorkspaceVariable };
   // The hooks' `oh.variables.get` / `oh.vault.get` read this same
   // resolution — On message and After response through this scope (a
   // code they read is no wire usage); Before invoke through the call's

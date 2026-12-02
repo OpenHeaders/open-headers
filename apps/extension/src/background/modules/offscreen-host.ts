@@ -20,7 +20,9 @@
  *     oracle's `script-scope.ts`), kept here under the execution id;
  *     a run dispatched without one answers off the ACTIVE workspace's
  *     mirrors. Scripts can't reach into another workspace's vault or
- *     variables either way; a write lands on the active workspace.
+ *     variables either way; a write lands on the active workspace, and
+ *     the execution's scope takes the written row so the script's next
+ *     read resolves with it.
  *   • A host request is answered only for an execution this host
  *     started and has not seen settle (core's execution ledger): the
  *     id on a request is the sandbox's word.
@@ -46,7 +48,7 @@ import type {
   ScriptVariableScope,
 } from '@openheaders/core/scripts';
 import { createExecutionLedger, type ScriptHostContext } from '@openheaders/core/scripts/execution-ledger';
-import type { Request } from '@openheaders/core/types';
+import type { Request, Variable } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
 import { logger } from '@utils/logger';
 import type { WireFetchResult, WirePlan } from '@/shared/wire-fetch/plan';
@@ -381,9 +383,13 @@ export async function handleScriptHostRequest(request: ScriptHostRequest): Promi
     switch (request.op) {
       case 'variables.get':
         return okReply(request, await readScopedVariable(scope, request.name));
-      case 'variables.set':
-        await writeWorkspaceVariable(request.name, request.value);
+      case 'variables.set': {
+        const written = await writeWorkspaceVariable(request.name, request.value);
+        // The execution's scope takes the row it wrote; a run dispatched
+        // without one reads the mirrors, which hold it already.
+        scope?.takeWorkspaceVariable(written);
         return okReply(request, null);
+      }
       case 'vault.get':
         return okReply(request, await resolveVaultRef(request.ref, scope));
       case 'sendRequest':
@@ -427,7 +433,8 @@ async function readScopedVariable(scope: ScriptVariableScope | null, name: strin
   return (scope ?? (await activeWorkspaceScriptScope())).readVariable(name);
 }
 
-async function writeWorkspaceVariable(name: string, value: string): Promise<void> {
+/** Writes the workspace variable and answers the row as written. */
+async function writeWorkspaceVariable(name: string, value: string): Promise<Variable> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error('oh.variables.set: empty variable name');
   const oracle = getOracleForCurrentWorkspace();
@@ -436,23 +443,20 @@ async function writeWorkspaceVariable(name: string, value: string): Promise<void
     throw new Error('oh.variables.set: sync service not initialized');
   }
   const existing = getWorkspaceVariables().variables.find((v) => v.name === trimmed);
-  const { batch } = buildSetWorkspaceVarBatch(
-    {
-      variable: {
-        uid: existing?.uid ?? generateUid(),
-        name: trimmed,
-        value,
-        type: existing?.type ?? 'default',
-      },
-    },
-    ctx,
-  );
+  const variable: Variable = {
+    uid: existing?.uid ?? generateUid(),
+    name: trimmed,
+    value,
+    type: existing?.type ?? 'default',
+  };
+  const { batch } = buildSetWorkspaceVarBatch({ variable }, ctx);
   const result = await oracle.apply(batch);
   if (!result.ok) {
     throw new Error(
       `oh.variables.set: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
     );
   }
+  return variable;
 }
 
 async function resolveVaultRef(ref: string, scope: ScriptVariableScope | null): Promise<string | null> {

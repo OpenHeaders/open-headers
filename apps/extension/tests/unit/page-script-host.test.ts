@@ -5,7 +5,9 @@
  * and vault entries through the execution's variable scope the broker
  * hands in (the published scope's resolver for a hook without one),
  * `variables.set` through the workspace write client under the page
- * host's surface id, a `vault.get` ref no entry answers off the
+ * host's surface id — the written row then taken by the published
+ * scope and by the execution's own, so a new name written twice is one
+ * row — a `vault.get` ref no entry answers off the
  * workspace's OAuth token store (a credentialRef's access token),
  * `sendRequest` through the
  * bridge's `executeRequest`, `session.send` into the page-local
@@ -15,6 +17,7 @@
 
 import type { ScriptVariableScope } from '@openheaders/core/scripts';
 import type { ScriptBroker, ScriptBrokerDeps } from '@openheaders/core/scripts/broker';
+import type { Variable } from '@openheaders/core/types';
 import type { SessionScriptInput } from '@openheaders/oracle/live/request-exec/script-hooks';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -74,25 +77,37 @@ import {
   getPageRunScriptHost,
   getPageScriptHost,
   handlePageScriptHostRequest,
+  type PageScriptScope,
   pageScriptHostAvailable,
   setPageScriptScope,
 } from '@/host/page-script-host';
 
 const envelope = { executionId: 'e1', rpcId: 'r1' };
 
+/** The workspace rows the published scope holds — the ones it was built with, then the ones it took. */
+let workspaceRows: Variable[];
+
+/** The row half of a published scope over `workspaceRows`, as the Connect's resolver keeps it. */
+function workspaceLayer(): Pick<PageScriptScope, 'findWorkspaceVariable' | 'takeWorkspaceVariable'> {
+  return {
+    findWorkspaceVariable: (name) => workspaceRows.find((row) => row.name === name),
+    takeWorkspaceVariable: (variable) => {
+      workspaceRows = [...workspaceRows.filter((row) => row.uid !== variable.uid), variable];
+    },
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   h.manifest = { sandbox: { pages: ['sandbox.html'] } };
+  workspaceRows = [{ uid: 'var00001', name: 'token', value: 'old', type: 'default' }];
   setPageScriptScope({
     workspaceId: 'ws1',
     // The renderer resolver's walk — a string vault entry answers under
     // its namespace, as `{{vault.api_key}}` would.
     resolveVariable: (name) =>
       name === 'base' ? 'https://api.openheaders.io' : name === 'vault.api_key' ? 'k-1' : null,
-    workspaceVariables: {
-      schemaVersion: 5,
-      variables: [{ uid: 'var00001', name: 'token', value: 'old', type: 'default' }],
-    },
+    ...workspaceLayer(),
     vault: {
       schemaVersion: 5,
       secrets: [
@@ -134,6 +149,38 @@ describe('the oh.* host RPCs', () => {
     expect(refused).toMatchObject({ ok: false, error: 'oh.variables.set: rejected' });
   });
 
+  it('the published scope takes the written row, and a refused write gives it none', async () => {
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'token', value: 'new' });
+    expect(workspaceRows).toEqual([{ uid: 'var00001', name: 'token', value: 'new', type: 'default' }]);
+    h.varSet.mockResolvedValueOnce({ ok: false, reason: 'other', message: 'rejected' });
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'fresh', value: '1' });
+    expect(workspaceRows).toHaveLength(1);
+  });
+
+  it('a new name written twice is one row — the second write finds the row the first one made', async () => {
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'fresh', value: '1' });
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'fresh', value: '2' });
+    const [first, second] = h.varSet.mock.calls.map(([input]) => (input as { variable: Variable }).variable);
+    expect(first).toMatchObject({ name: 'fresh', value: '1', type: 'default' });
+    expect(second).toEqual({ ...first, value: '2' });
+    expect(workspaceRows.filter((row) => row.name === 'fresh')).toEqual([second]);
+  });
+
+  it("an execution's own scope takes the written row too, after the write and never for a refused one", async () => {
+    const taken: Variable[] = [];
+    const scope: ScriptVariableScope = {
+      readVariable: async () => null,
+      takeWorkspaceVariable: (variable) => {
+        taken.push(variable);
+      },
+    };
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'token', value: 'new' }, scope);
+    expect(taken).toEqual([{ uid: 'var00001', name: 'token', value: 'new', type: 'default' }]);
+    h.varSet.mockResolvedValueOnce({ ok: false, reason: 'other', message: 'rejected' });
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'token', value: 'x' }, scope);
+    expect(taken).toHaveLength(1);
+  });
+
   it('vault.get answers a string secret without touching the token store', async () => {
     expect(await handlePageScriptHostRequest({ ...envelope, op: 'vault.get', ref: 'api_key' })).toMatchObject({
       value: 'k-1',
@@ -162,6 +209,7 @@ describe('the oh.* host RPCs', () => {
         reads.push(reference);
         return reference === 'live.token' ? 'lt-9' : reference === 'vault.otp' ? '492817' : null;
       },
+      takeWorkspaceVariable: () => {},
     };
     expect(
       await handlePageScriptHostRequest({ ...envelope, op: 'variables.get', name: 'live.token' }, scope),
@@ -185,7 +233,7 @@ describe('the oh.* host RPCs', () => {
     setPageScriptScope({
       workspaceId: null,
       resolveVariable: () => null,
-      workspaceVariables: { schemaVersion: 5, variables: [] },
+      ...workspaceLayer(),
       vault: { schemaVersion: 5, secrets: [] },
       packages: [],
     });
@@ -277,7 +325,7 @@ describe('the oh.* host RPCs', () => {
     setPageScriptScope({
       workspaceId: null,
       resolveVariable: () => null,
-      workspaceVariables: { schemaVersion: 5, variables: [] },
+      ...workspaceLayer(),
       vault: { schemaVersion: 5, secrets: [] },
       packages: [],
     });
@@ -316,7 +364,7 @@ describe('the sandbox iframe transport', () => {
 });
 
 describe("a workflow run's script host", () => {
-  const scope: ScriptVariableScope = { readVariable: async () => null };
+  const scope: ScriptVariableScope = { readVariable: async () => null, takeWorkspaceVariable: () => {} };
   const input: SessionScriptInput = {
     kind: 'ws-on-message',
     source: `oh.test('seen', () => {});`,

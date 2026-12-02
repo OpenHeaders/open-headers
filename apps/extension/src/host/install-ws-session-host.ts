@@ -114,6 +114,7 @@ async function runPageWsSession(
       emitStreamEvent: deliverWsStreamEventLocally,
       resolution: scope.resolve,
       prepareResolution: scope.prepare,
+      takeWorkspaceVariable: scope.takeWorkspaceVariable,
       referencesSecret: scope.referencesSecret,
       totp: scope.totp,
       authChain: scope.authChain,
