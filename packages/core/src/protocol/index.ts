@@ -191,11 +191,13 @@ export {
   SyncSnapshotMessageSchema,
   WorkspaceSnapshotSchema,
 } from './snapshot';
+export { redactSnapshotRowAuthors } from './snapshot-row-authors';
 export type {
   SyncApplyAckErr,
   SyncApplyAckOk,
   SyncApplyRequest,
   SyncApplyResponse,
+  SyncAuthoredPostState,
   SyncBridgeMessage,
   SyncBroadcastEvent,
   SyncCollectionPostState,

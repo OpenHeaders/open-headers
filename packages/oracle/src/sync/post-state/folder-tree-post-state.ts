@@ -34,6 +34,7 @@
  * state in one document store.
  */
 
+import type { SyncAuthoredPostState } from '@openheaders/core/protocol';
 import {
   compareHlc,
   type HLC,
@@ -45,6 +46,7 @@ import type { Collection, Folder } from '@openheaders/core/types';
 import { parentPathOf } from '@openheaders/core/utils';
 import type { EntityOracle } from '../oracle';
 import { buildSetMembersExtras } from './flat-entity-post-state';
+import { withRowAuthors } from './row-authors';
 
 type Reads = Pick<
   EntityOracle,
@@ -75,7 +77,7 @@ export interface FolderTreeKinds<C extends string = string, F extends string = s
  * `folders` set republish through the cache's full-refresh path
  * (paths can shift when a parent renames or reparents).
  */
-export interface FolderPostStateProjection {
+export interface FolderPostStateProjection extends SyncAuthoredPostState {
   folder: Folder;
   /** Live `(itemId, orderKey)` pairs at the folder's own `folders` and
    *  `items` sets — the slot lists for nested child folders and leaves.
@@ -111,7 +113,7 @@ export function projectFolderByUidGeneric<C extends string, F extends string>(
   const folder = kinds.projectFolder(materialized, parentPath);
   if (!folder) return null;
 
-  return {
+  const row: FolderPostStateProjection = {
     folder,
     setOrderKeys: buildSetMembersExtras(oracle, kinds.folderType, folderUid, [
       kinds.childrenPath,
@@ -119,6 +121,7 @@ export function projectFolderByUidGeneric<C extends string, F extends string>(
       ...(kinds.folderSetPaths ?? []),
     ]).setOrderKeys,
   };
+  return withRowAuthors(row, materialized);
 }
 
 /**

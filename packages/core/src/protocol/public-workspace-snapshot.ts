@@ -32,7 +32,8 @@
  *   - Runtime state is dropped: pauseMarkers, layoutState,
  *     liveFallbackPriority.
  *   - What the server writes by itself is dropped: the people record,
- *     who the work is by ({@link redactServerAloneSnapshotKeys}).
+ *     who the work is by ({@link redactServerAloneSnapshotKeys}) — and
+ *     with it each row's authors ({@link redactSnapshotRowAuthors}).
  *   - File blob BYTES never enter — the `files` entity is
  *     metadata-only by shape, and no blob route exists on the plane.
  *
@@ -48,6 +49,7 @@ import {
   type WorkspaceSnapshot,
   WorkspaceSnapshotSchema,
 } from './snapshot';
+import { redactSnapshotRowAuthors } from './snapshot-row-authors';
 import type {
   SyncCollectionPostState,
   SyncEnvironmentPostState,
@@ -181,7 +183,7 @@ export interface PublicWorkspaceSnapshotBuildResult {
  * and never runs the variable resolver.
  */
 export function buildPublicWorkspaceSnapshot(snapshot: WorkspaceSnapshot): PublicWorkspaceSnapshotBuildResult {
-  const redacted = redactServerAloneSnapshotKeys(redactSensitiveSnapshotKeys(snapshot));
+  const redacted = redactSnapshotRowAuthors(redactServerAloneSnapshotKeys(redactSensitiveSnapshotKeys(snapshot)));
   let secretValuesStripped = 0;
 
   const workspaceVariables = (redacted.workspaceVariables as SyncWorkspaceVariablesPostState[]).map((state) => {
