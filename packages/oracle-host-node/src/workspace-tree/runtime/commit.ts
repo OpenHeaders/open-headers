@@ -41,10 +41,14 @@ export function syntheticIdentity(): { name: string; email: null } {
  * The user a committed write adds to the pending commit's contributors
  * (§23.6): the one its envelope names, where the write arrived from
  * another host. A write made on this host is the host's own work
- * whoever it names, and adds nobody.
+ * whoever it names, and adds nobody — and so is a row this host seeded
+ * from a snapshot, though its seed names the row's author.
  */
-export function contributorOf(event: Pick<OracleSyncBroadcastEvent, 'envelope' | 'applyOrigin'>): string | undefined {
-  return event.applyOrigin === 'inbound' ? event.envelope.origin.userId : undefined;
+export function contributorOf(
+  event: Pick<OracleSyncBroadcastEvent, 'envelope'>,
+  arrivedFromAnotherHost: (mutationId: string) => boolean,
+): string | undefined {
+  return arrivedFromAnotherHost(event.envelope.mutationId) ? event.envelope.origin.userId : undefined;
 }
 
 /** Drain the pending-work ledgers together — intents and contributors describe the same batch set. */

@@ -27,7 +27,7 @@
  * purge) follows every renderer-direct mutation that needs it.
  */
 
-import { redactServerAloneSnapshotKeys } from '@openheaders/core/protocol';
+import { redactServerAloneSnapshotKeys, redactSnapshotRowAuthors } from '@openheaders/core/protocol';
 import type { ExtensionWorkspace } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
 import {
@@ -280,9 +280,10 @@ export async function duplicateWorkspace(
 
   // The copy is replayed as this host's own writes, and who the
   // source's work is by is the server's alone to write: the copy starts
-  // with no people record.
+  // with no people record, and no row of it is seeded under the person
+  // the source's row names.
   const retargeted = {
-    ...redactServerAloneSnapshotKeys(snapshot),
+    ...redactSnapshotRowAuthors(redactServerAloneSnapshotKeys(snapshot)),
     workspaceId: newMeta.id,
     ...(includeSecrets ? {} : { vault: [], oauthBundles: [] }),
     // Live values are ephemeral cache keyed by run-key; the duplicate

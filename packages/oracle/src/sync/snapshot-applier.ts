@@ -35,6 +35,7 @@
 import {
   MIN_SNAPSHOT_SCHEMA_VERSION,
   SNAPSHOT_SCHEMA_VERSION,
+  type SyncAuthoredPostState,
   type SyncCollectionPostState,
   type SyncEnvironmentPostState,
   type SyncFilesPostState,
@@ -83,6 +84,7 @@ import {
   MQTT_REQUEST_ENTITY_TYPE,
   MQTT_REQUEST_EXAMPLES_PATH,
   MQTT_RESPONSE_EXAMPLE_ENTITY_TYPE,
+  type MutationBatch,
   type MutationBody,
   type MutatorContext,
   mintBatch,
@@ -99,6 +101,7 @@ import {
   WEBSOCKET_REQUEST_EXAMPLES_PATH,
   WS_RESPONSE_EXAMPLE_ENTITY_TYPE,
 } from '@openheaders/core/sync';
+import { authoredSeedBatches } from '@openheaders/core/sync-builders/authored-seed';
 import { seedCollection } from '@openheaders/core/sync-builders/projections/collection-projection';
 import { seedEnvironment } from '@openheaders/core/sync-builders/projections/env-projection';
 import { seedFiles } from '@openheaders/core/sync-builders/projections/files-projection';
@@ -174,20 +177,30 @@ export async function applyWorkspaceSnapshot(
   const byType: Record<string, number> = {};
   let entitiesApplied = 0;
 
-  async function seedEach<T>(
+  async function applyEach<T>(
     label: string,
     items: readonly T[],
-    builder: (item: T, ctx: MutatorContext) => import('@openheaders/core/sync').MutationBatch,
+    batchesOf: (item: T) => MutationBatch[],
   ): Promise<void> {
     if (items.length === 0) return;
     for (const item of items) {
-      const ctx = options.makeContext();
-      const batch = builder(item, ctx);
-      await applySyncRequest({ type: 'oh.sync.apply', batch, applyOrigin: 'inbound' });
+      for (const batch of batchesOf(item)) {
+        await applySyncRequest({ type: 'oh.sync.apply', batch, applyOrigin: 'inbound' });
+      }
     }
     byType[label] = items.length;
     entitiesApplied += items.length;
   }
+
+  // A row is seeded with who its fields are by, where the sender said.
+  const seedEach = <T extends SyncAuthoredPostState>(
+    label: string,
+    items: readonly T[],
+    builder: (item: T, ctx: MutatorContext) => MutationBatch,
+  ): Promise<void> =>
+    applyEach(label, items, (item) =>
+      authoredSeedBatches(item.authors, (ctx) => builder(item, ctx), options.makeContext),
+    );
 
   // Order matters only weakly here: parents before children eases the
   // post-apply broadcast (fewer "parent yet to seed" deferrals in
@@ -296,7 +309,7 @@ export async function applyWorkspaceSnapshot(
   // response examples by their request's `examples` set, and every
   // container post-state carries those sets' `(itemId, orderKey)` pairs. Replay them with the sender's keys so the
   // receiver's tree order is the sender's, not a re-seed from paths.
-  await seedEach<ContainerSlots>('treeSlots', collectTreeSlots(snapshot), (p, ctx) => mintBatch(ctx, p.bodies));
+  await applyEach('treeSlots', collectTreeSlots(snapshot), (p) => [mintBatch(options.makeContext(), p.bodies)]);
 
   return { entitiesApplied, byType };
 }

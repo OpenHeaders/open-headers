@@ -25,7 +25,7 @@ import { OH, type WorkspaceTreeBindingRecord } from '@openheaders/core/storage';
 import { logger } from '@openheaders/core/utils';
 import type { TreeIssue } from '@openheaders/core/workspace-tree';
 import { hostStorage } from '@openheaders/oracle/storage';
-import type { OracleSyncBroadcastEvent } from '@openheaders/oracle/sync';
+import { hasRecentlyApplied, type OracleSyncBroadcastEvent } from '@openheaders/oracle/sync';
 import {
   createWorkspace,
   deleteWorkspace,
@@ -442,7 +442,7 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       }
       // §23.6: the ingest-stamped credential userId of a write that
       // arrived from another host (the operator's own work needs no entry).
-      const contributor = contributorOf(event);
+      const contributor = contributorOf(event, hasRecentlyApplied);
       if (contributor !== undefined) binding.contributors.add(contributor);
       ctx.scheduleAutoCommit(binding);
     },

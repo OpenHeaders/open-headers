@@ -3,8 +3,9 @@
  *
  * The duplicating host replays the source's snapshot into the copy as
  * writes of its own. Who the source's work is by is no host's to write,
- * so the copy is written with the work and without the people record,
- * and the source keeps its own.
+ * so the copy is written with the work and without the people record
+ * — and without the authors the source's rows name — and the source
+ * keeps its own.
  */
 
 import {
@@ -17,7 +18,7 @@ import {
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
 import type { Person, Rule } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
-import { setOracleHostHooks } from '@openheaders/oracle/sync';
+import { buildSnapshotForWorkspace, setOracleHostHooks } from '@openheaders/oracle/sync';
 import { __initGlobalSyncServiceForTests, disposeGlobal } from '@openheaders/oracle/sync/global-service';
 import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
 import {
@@ -113,5 +114,19 @@ describe("a workspace's duplicate", () => {
     expect(intoTheCopy.filter((env) => env.body.type === RULE_ENTITY_TYPE && env.body.id === r.uid)).not.toEqual([]);
     expect(intoTheCopy.filter((env) => env.body.type === PEOPLE_ENTITY_TYPE)).toEqual([]);
     expect(snapshotPeoplePostStates(wsId).map((entry) => entry.people.rows)).toEqual([[john]]);
+  });
+
+  it('names no author of the source: no write into the copy is by the person a source row names', async () => {
+    const r = makeRule(generateUid());
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r, { ...ctx(), userId: john.id }) });
+    const source = await buildSnapshotForWorkspace(wsId);
+    expect(source?.rules.map((row) => row.authors)).toStrictEqual([{ by: john.id }]);
+
+    const copy = await duplicateWorkspace(wsId);
+    if (copy === null) throw new Error('expected the duplicate');
+
+    const intoTheCopy = written.filter((env) => env.workspaceId === copy.id);
+    expect(intoTheCopy.filter((env) => env.body.type === RULE_ENTITY_TYPE)).not.toEqual([]);
+    expect(intoTheCopy.filter((env) => env.origin.userId === john.id)).toEqual([]);
   });
 });
