@@ -120,6 +120,13 @@
  *       YAML and its label back; saved as JSON, the Files row reads
  *       `index.json`; a YAML that holds a comment asks first — Cancel
  *       leaves the text, Convert writes the JSON.
+ *   E25 the caret's row: the sidebar selects the row of the part the
+ *       caret is in — a closed row stands for what it holds, the spec's
+ *       own row above every part.
+ *   E26 the Spec Preview window, opened from the right rail: the caret
+ *       in an operation shows its card from the unsaved text; a schema's
+ *       name in the card moves the caret to the schema, and "Used by"
+ *       back to the operation, the sidebar's row following each time.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1513,4 +1520,67 @@ test('E25 — the sidebar selects the row of the part the caret is in: a closed 
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
   await expect(row()).toHaveClass(SELECTED);
   await expect(row('components')).not.toHaveClass(SELECTED);
+});
+
+// ── E26: the Spec Preview window ────────────────────────────────────
+
+test('E26 — the Spec Preview window shows the card of the part the caret is in, and a name in the card moves the caret there with the sidebar’s row', async () => {
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  const specRowId = await specRow.getAttribute('data-item-id');
+  const row = (outlineKey: string) =>
+    page.locator(`[data-item-id="${specRowId}:${outlineKey}"]`).filter({ visible: true });
+  const SELECTED = /(^|\s)selected(\s|$)/;
+  const goToSymbol = async (name: string): Promise<void> => {
+    await toolbar.getByTestId('spec-go-to-symbol').click();
+    const picker = page.locator('.quick-input-widget').filter({ visible: true }).first();
+    await picker.waitFor({ state: 'visible', timeout: 5_000 });
+    await picker.locator('.monaco-list-row').filter({ hasText: name }).first().click();
+    await picker.waitFor({ state: 'hidden', timeout: 5_000 });
+  };
+
+  // The window is on the right rail from the start, closed until its
+  // icon is pressed.
+  const panel = page.getByTestId('spec-preview').filter({ visible: true });
+  await expect(panel).toHaveCount(0);
+  await page.locator('[data-tool-window="spec-preview"][role="tab"]').first().click();
+  await expect(panel.getByTestId('spec-card')).toBeVisible();
+  const title = panel.getByTestId('spec-card-title');
+  const go = (outlineKey: string) => panel.locator(`[data-testid="spec-card-go"][data-outline-key="${outlineKey}"]`);
+
+  await workbench.fillMonaco(
+    0,
+    '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"summary":"List memos","responses":{"200":{"description":"The memos","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Memo"}}}}}}}}},"components":{"schemas":{"Memo":{"type":"object","properties":{"id":{"type":"string"}}}}}}',
+  );
+  // The rows follow the text after the typing pause — Paths was left open.
+  await expect(row('path:/memos')).toBeVisible();
+
+  // The caret in an operation: its card, read from the unsaved text.
+  await goToSymbol('GET /memos');
+  await expect(title).toHaveText('List memos');
+  await expect(panel.getByTestId('spec-card-where')).toHaveText('Paths › /memos › List memos');
+  await expect(panel.getByTestId('spec-card-method')).toHaveText('GET');
+  await expect(panel.getByTestId('spec-card-url')).toHaveText('/memos');
+  await expect(panel.getByTestId('spec-card-field')).toHaveText(['200Memo[]application/jsonThe memos']);
+
+  // The schema's name in the response is a link: the caret goes to the
+  // schema, its card shows, and the closed Components row stands for it.
+  await go('schema:Memo').click();
+  await expect(title).toHaveText('Memo');
+  await expect(panel.getByTestId('spec-card-where')).toHaveText('Components › Schemas › Memo');
+  await expect(row('components')).toHaveClass(SELECTED);
+  await expect(row('path:/memos')).not.toHaveClass(SELECTED);
+
+  // "Used by" leads back: the caret is in the operation again, and its
+  // path's closed row is the selected one.
+  await go('operation:/memos:get').click();
+  await expect(title).toHaveText('List memos');
+  await expect(row('path:/memos')).toHaveClass(SELECTED);
+  await expect(row('components')).not.toHaveClass(SELECTED);
+
+  await workbench.collapseRightSidebar();
 });
