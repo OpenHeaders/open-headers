@@ -1,7 +1,9 @@
 /**
  * The underlines under a spec's problems — one marker a problem that
  * has a place, in the model's own lines and columns; one fault, one
- * underline: a JSON text that does not read is the JSON checker's. A
+ * underline: a JSON text that does not read is the JSON checker's; a
+ * problem that runs over several lines is drawn on the line it starts
+ * on. A
  * grade draws as the engine's own, and a rule's finding carries the
  * rule's name as the marker's code.
  */
@@ -38,6 +40,8 @@ function makeModel(text: string, language: string, disposed = false): SpecProble
       const before = text.slice(0, Math.min(offset, text.length)).split('\n');
       return { lineNumber: before.length, column: before[before.length - 1].length + 1 };
     },
+    getLineMaxColumn: (lineNumber) => (text.split('\n')[lineNumber - 1] ?? '').length + 1,
+    getLineFirstNonWhitespaceColumn: (lineNumber) => (text.split('\n')[lineNumber - 1] ?? '').search(/\S/) + 1,
     getLanguageId: () => language,
     isDisposed: () => disposed,
   };
@@ -111,6 +115,33 @@ describe('showSpecProblemMarkers', () => {
     const { host, calls } = makeHost();
     showSpecProblemMarkers(host, makeModel(TEXT, 'json'), [problem({ source: { rule: 'info-contact' } })]);
     expect(calls[0].markers).toHaveLength(1);
+  });
+
+  it('draws a problem that runs over lines on the line it starts on', () => {
+    const text = 'paths:\n  /notes:\n    get:\n      summary: List notes\n';
+    const gaps = 'a:\n\nb: 1\n';
+    const { host, calls } = makeHost();
+    showSpecProblemMarkers(host, makeModel(text, 'yaml'), [
+      // From the middle of a line: that line from there to its end.
+      problem({ place: specProblemPlace(text, 9, 30) }),
+      // From the end of a line, where a block's value begins: the line's own text.
+      problem({ place: specProblemPlace(text, 25, text.length) }),
+    ]);
+    // From an empty line: nothing to draw the line by, the spot itself.
+    showSpecProblemMarkers(host, makeModel(gaps, 'yaml'), [problem({ place: specProblemPlace(gaps, 3, 8) })]);
+    const ranges = calls.flatMap((call) =>
+      call.markers.map((marker) => [
+        marker.startLineNumber,
+        marker.startColumn,
+        marker.endLineNumber,
+        marker.endColumn,
+      ]),
+    );
+    expect(ranges).toEqual([
+      [2, 3, 2, 10],
+      [3, 5, 3, 9],
+      [2, 1, 2, 1],
+    ]);
   });
 
   it('clamps a place past the end of a later, shorter text', () => {
