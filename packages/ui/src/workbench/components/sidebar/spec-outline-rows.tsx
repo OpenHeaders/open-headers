@@ -1,0 +1,413 @@
+/**
+ * A spec's outline as sidebar rows — the rows under a spec's own row.
+ *
+ * One row a part: a group (Servers, Paths, Components …) leads with its
+ * glyph and ends with how many parts it holds; an operation leads with
+ * the request tree's method tag; a plain name leads with nothing, so it
+ * sits under its group's label. Files is the last group — the spec's
+ * own files, the root one marked. A row's click puts the caret of the
+ * spec's tab on the part (opening the tab where it is closed); a group
+ * that takes a new part offers it on `+`.
+ *
+ * Pure over the outline it is handed: the groups come from the open
+ * tab's text or the saved text, decided by the caller.
+ */
+
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
+import type { ProtoStreamingShape } from '@openheaders/core/proto';
+import type { Spec, SpecFile } from '@openheaders/core/types';
+import type { MessageKey } from '@openheaders/i18n';
+import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import {
+  ComponentsIcon,
+  FilesIcon,
+  type GlyphIconProps,
+  LockIcon,
+  RouteIcon,
+  SchemaIcon,
+  ServerIcon,
+  ShieldIcon,
+  TagIcon,
+} from '@openheaders/ui/shared/icons';
+import type React from 'react';
+import { type SpecOutlineNode, specFileOutlineKey } from '../specs/spec-outline';
+import { type SpecInsertTarget, specAcceptsInserts } from '../specs/spec-outline-insert';
+import { specRootFile } from '../specs/spec-root-file';
+import { composeBadge, methodTag, routeTag } from './icons';
+import type { TreeNode } from './types';
+
+const QUIET = 'var(--ant-color-text-tertiary, #999)';
+
+/** The outline key of the Files group — beside the derived groups, never among them. */
+const FILES_GROUP_KEY = 'files';
+
+/** The node id of a spec's row — its tab's id. */
+export function specNodeId(specUid: string): string {
+  return `spec-${specUid}`;
+}
+
+/**
+ * The node id of an outline row under its spec's. An outline key holds
+ * what the document's author wrote (a path, a tag's name); the two
+ * characters that would end a quoted attribute selector are written
+ * out, since rows are found again by `[data-item-id="…"]`.
+ */
+export function specOutlineNodeId(specUid: string, outlineKey: string): string {
+  const safe = outlineKey.replace(/["\\\n\r%]/g, (char) => `%${char.charCodeAt(0).toString(16).padStart(2, '0')}`);
+  return `${specNodeId(specUid)}:${safe}`;
+}
+
+const GROUP_LABEL_KEYS: Record<string, MessageKey> = {
+  servers: 'workbench.editors.spec.outline.groups.servers',
+  tags: 'workbench.editors.spec.outline.groups.tags',
+  paths: 'workbench.editors.spec.outline.groups.paths',
+  components: 'workbench.editors.spec.outline.groups.components',
+  'components:schemas': 'workbench.editors.spec.outline.groups.schemas',
+  'components:securitySchemes': 'workbench.editors.spec.outline.groups.securitySchemes',
+  'components:messages': 'workbench.editors.spec.outline.groups.messages',
+  security: 'workbench.editors.spec.outline.groups.security',
+  package: 'workbench.editors.spec.outline.groups.package',
+  imports: 'workbench.editors.spec.outline.groups.imports',
+  services: 'workbench.editors.spec.outline.groups.services',
+  messages: 'workbench.editors.spec.outline.groups.messages',
+  enums: 'workbench.editors.spec.outline.groups.enums',
+  channels: 'workbench.editors.spec.outline.groups.channels',
+  operations: 'workbench.editors.spec.outline.groups.operations',
+  query: 'workbench.editors.spec.outline.groups.query',
+  mutation: 'workbench.editors.spec.outline.groups.mutation',
+  subscription: 'workbench.editors.spec.outline.groups.subscription',
+  types: 'workbench.editors.spec.outline.groups.types',
+  interfaces: 'workbench.editors.spec.outline.groups.interfaces',
+  unions: 'workbench.editors.spec.outline.groups.unions',
+  inputs: 'workbench.editors.spec.outline.groups.inputs',
+  scalars: 'workbench.editors.spec.outline.groups.scalars',
+  directives: 'workbench.editors.spec.outline.groups.directives',
+  [FILES_GROUP_KEY]: 'workbench.editors.spec.outline.groups.files',
+};
+
+/**
+ * A group's glyph says what kind of group it is, so the four formats
+ * share one small set: where a document is served, what a client calls,
+ * what is defined, what holds other groups, what a call must carry.
+ */
+const GROUP_GLYPHS: Record<string, React.FC<GlyphIconProps>> = {
+  servers: ServerIcon,
+  tags: TagIcon,
+  paths: RouteIcon,
+  components: ComponentsIcon,
+  'components:schemas': SchemaIcon,
+  'components:securitySchemes': LockIcon,
+  'components:messages': SchemaIcon,
+  security: ShieldIcon,
+  package: ComponentsIcon,
+  imports: FilesIcon,
+  services: RouteIcon,
+  messages: SchemaIcon,
+  enums: SchemaIcon,
+  channels: RouteIcon,
+  operations: RouteIcon,
+  query: RouteIcon,
+  mutation: RouteIcon,
+  subscription: RouteIcon,
+  types: SchemaIcon,
+  interfaces: SchemaIcon,
+  unions: SchemaIcon,
+  inputs: SchemaIcon,
+  scalars: SchemaIcon,
+  directives: TagIcon,
+  [FILES_GROUP_KEY]: FilesIcon,
+};
+
+/** The groups that take a new part, with what their `+` reads. Components holds groups; Files is entity data. */
+const GROUP_INSERTS: Record<string, { target: SpecInsertTarget; label: MessageKey }> = {
+  servers: { target: { kind: 'server' }, label: 'workbench.editors.spec.outline.add.server' },
+  tags: { target: { kind: 'tag' }, label: 'workbench.editors.spec.outline.add.tag' },
+  paths: { target: { kind: 'path' }, label: 'workbench.editors.spec.outline.add.path' },
+  'components:schemas': { target: { kind: 'schema' }, label: 'workbench.editors.spec.outline.add.schema' },
+  'components:securitySchemes': {
+    target: { kind: 'securityScheme' },
+    label: 'workbench.editors.spec.outline.add.securityScheme',
+  },
+  security: {
+    target: { kind: 'securityRequirement' },
+    label: 'workbench.editors.spec.outline.add.securityRequirement',
+  },
+};
+
+/** Call-shape glyph per streaming shape (rpc rows). */
+const STREAMING_GLYPHS: Record<ProtoStreamingShape, string> = {
+  unary: '→',
+  'server-streaming': '⇊',
+  'client-streaming': '⇈',
+  'bidi-streaming': '⇅',
+};
+
+const STREAMING_LABEL_KEYS: Record<ProtoStreamingShape, MessageKey> = {
+  unary: 'workbench.editors.spec.outline.streaming.unary',
+  'server-streaming': 'workbench.editors.spec.outline.streaming.server',
+  'client-streaming': 'workbench.editors.spec.outline.streaming.client',
+  'bidi-streaming': 'workbench.editors.spec.outline.streaming.bidi',
+};
+
+/** Direction glyph per AsyncAPI operation action. */
+const ACTION_GLYPHS: Record<AsyncApiOperationAction, string> = {
+  send: '↑',
+  receive: '↓',
+};
+
+const ACTION_LABEL_KEYS: Record<AsyncApiOperationAction, MessageKey> = {
+  send: 'workbench.editors.spec.outline.action.send',
+  receive: 'workbench.editors.spec.outline.action.receive',
+};
+
+/** A glyph in the method tag's column, named by its title — a call's shape or direction. */
+function glyphTag(glyph: string, title: string, testId: string): React.ReactNode {
+  return (
+    <span key="glyph" title={title} data-testid={testId} style={{ display: 'inline-flex', flexShrink: 0 }}>
+      {routeTag(glyph)}
+    </span>
+  );
+}
+
+/** The glyph column left empty: a plain name steps in under its group's name. */
+const PLAIN_SLOT = <span key="glyph" aria-hidden style={{ width: 12, flexShrink: 0 }} />;
+
+function groupGlyph(groupKey: string): React.ReactNode {
+  const Glyph = GROUP_GLYPHS[groupKey];
+  return Glyph === undefined ? null : <Glyph key="glyph" style={{ color: QUIET, fontSize: 12 }} />;
+}
+
+/** Quiet text at the row's end that gives way to the label: a field's declared type. */
+function endText(text: string): React.ReactNode {
+  return (
+    <span
+      className="rules-sidebar-item-badge"
+      style={{
+        marginLeft: 'auto',
+        maxWidth: '50%',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        fontSize: 9,
+        fontFamily: "'SF Mono', monospace",
+        color: QUIET,
+      }}
+    >
+      {text}
+    </span>
+  );
+}
+
+function entryIcon(node: SpecOutlineNode, t: Translate): React.ReactNode {
+  if (node.kind === 'operation' && node.method !== undefined) return methodTag(node.method);
+  if (node.kind === 'rpc' && node.streaming !== undefined) {
+    return glyphTag(
+      STREAMING_GLYPHS[node.streaming],
+      t(STREAMING_LABEL_KEYS[node.streaming]),
+      `spec-outline-rpc-${node.streaming}`,
+    );
+  }
+  if (node.kind === 'operation' && node.action !== undefined) {
+    return glyphTag(ACTION_GLYPHS[node.action], t(ACTION_LABEL_KEYS[node.action]), `spec-outline-op-${node.action}`);
+  }
+  return PLAIN_SLOT;
+}
+
+export interface SpecOutlineRowsParams {
+  spec: Spec;
+  /** The spec's outline groups — null while its text does not parse. */
+  groups: readonly SpecOutlineNode[] | null;
+  /** Lower-cased filter the rows are cut to; empty keeps every row its expansion shows. */
+  lowerFilter: string;
+  isExpandedKey: (id: string) => boolean;
+  toggleExpand: (id: string) => void;
+  t: Translate;
+  /** Open the spec's tab. */
+  onOpenSpec: () => void;
+  /** Open the spec's tab with the caret on a part. */
+  onReveal: (outlineKey: string) => void;
+  /** Open the spec's tab and add a part to its text. */
+  onInsert: (target: SpecInsertTarget) => void;
+  setRenamingId: (id: string | null) => void;
+  confirmDelete: (name: string, onConfirm: () => void) => void;
+  renameFile: (file: SpecFile, fileName: string) => void;
+  makeRootFile: (file: SpecFile) => void;
+  deleteFile: (file: SpecFile) => void;
+}
+
+/** Whether a filter keeps a part: by its own name, or by a part it holds. A group's label is structure, not a name. */
+function partMatches(node: SpecOutlineNode, lowerFilter: string): boolean {
+  if (node.kind !== 'group' && node.label.toLowerCase().includes(lowerFilter)) return true;
+  return node.children.some((child) => partMatches(child, lowerFilter));
+}
+
+/** Whether a filter that does not match the spec's own name still keeps the spec, by one of its rows. */
+export function specOutlineMatches(
+  spec: Spec,
+  groups: readonly SpecOutlineNode[] | null,
+  lowerFilter: string,
+): boolean {
+  return (
+    (groups ?? []).some((group) => partMatches(group, lowerFilter)) ||
+    spec.files.some((file) => file.fileName.toLowerCase().includes(lowerFilter))
+  );
+}
+
+/** Every row of a spec that opens — its own, each part that holds parts, Files — for Expand All. */
+export function specExpandableRowIds(spec: Spec, groups: readonly SpecOutlineNode[] | null): string[] {
+  if (spec.files.length === 0) return [];
+  const ids = [specNodeId(spec.uid), specOutlineNodeId(spec.uid, FILES_GROUP_KEY)];
+  const pending = [...(groups ?? [])];
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    if (node.children.length === 0) continue;
+    ids.push(specOutlineNodeId(spec.uid, node.key));
+    pending.push(...node.children);
+  }
+  return ids;
+}
+
+/** The rows under a spec's row, in display order — only the ones its expansion (or a live filter) shows. */
+export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
+  const rows: TreeNode[] = [];
+  const specId = specNodeId(p.spec.uid);
+  const rootFile = specRootFile(p.spec);
+  const acceptsInserts = rootFile !== null && specAcceptsInserts(p.spec.format, rootFile.fileName);
+
+  const addMenu = (label: MessageKey, target: SpecInsertTarget): Pick<TreeNode, 'canAddChild' | 'addMenuItems'> => ({
+    canAddChild: true,
+    addMenuItems: [{ key: 'add', icon: <PlusOutlined />, label: p.t(label), onClick: () => p.onInsert(target) }],
+  });
+
+  const walk = (node: SpecOutlineNode, depth: number, parentId: string, parentLabel: string, cut: boolean): void => {
+    if (cut && !partMatches(node, p.lowerFilter)) return;
+    // A part the filter names shows whole; a part kept for what it holds shows only that.
+    const cutBelow = cut && (node.kind === 'group' || !node.label.toLowerCase().includes(p.lowerFilter));
+    const children = cutBelow ? node.children.filter((child) => partMatches(child, p.lowerFilter)) : node.children;
+    const id = specOutlineNodeId(p.spec.uid, node.key);
+    const isGroup = node.kind === 'group';
+    const expandable = children.length > 0;
+    const insert = !acceptsInserts
+      ? undefined
+      : isGroup
+        ? GROUP_INSERTS[node.key]
+        : node.kind === 'path'
+          ? {
+              target: { kind: 'operation' as const, pathKey: node.label },
+              label: 'workbench.editors.spec.outline.add.operation' as const,
+            }
+          : undefined;
+    // A group of groups (Components) shows no count — its groups carry the numbers.
+    const count = node.children.length > 0 && !node.children.some((child) => child.kind === 'group');
+    const label = isGroup
+      ? GROUP_LABEL_KEYS[node.key] !== undefined
+        ? p.t(GROUP_LABEL_KEYS[node.key])
+        : node.label
+      : // An operation with no summary reads as the request it would generate: its method and path.
+        node.method !== undefined && node.label === node.method
+        ? parentLabel
+        : node.label;
+    rows.push({
+      id,
+      kind: 'leaf',
+      label,
+      depth,
+      expandable,
+      parentId,
+      icon: isGroup ? groupGlyph(node.key) : entryIcon(node, p.t),
+      badge: count
+        ? composeBadge({ label: String(node.children.length), color: QUIET }, null, undefined, p.t)
+        : node.typeText !== undefined
+          ? endText(node.typeText)
+          : node.protocol !== undefined
+            ? composeBadge({ label: node.protocol.toUpperCase(), color: QUIET }, null, undefined, p.t)
+            : undefined,
+      ...(node.deprecated === true ? { labelStruck: true } : {}),
+      canRename: false,
+      canDelete: false,
+      canAddChild: false,
+      ...(insert !== undefined ? addMenu(insert.label, insert.target) : {}),
+      onOpen: () => {
+        if (expandable) p.toggleExpand(id);
+        if (node.offset !== null) p.onReveal(node.key);
+        else p.onOpenSpec();
+      },
+    });
+    if (!expandable || !p.isExpandedKey(id)) return;
+    for (const child of children) walk(child, depth + 1, id, label, cutBelow);
+  };
+
+  const cut = p.lowerFilter !== '';
+  for (const group of p.groups ?? []) walk(group, 1, specId, '', cut);
+
+  const files = cut ? p.spec.files.filter((file) => file.fileName.toLowerCase().includes(p.lowerFilter)) : p.spec.files;
+  if (files.length === 0) return rows;
+  const filesId = specOutlineNodeId(p.spec.uid, FILES_GROUP_KEY);
+  rows.push({
+    id: filesId,
+    kind: 'leaf',
+    label: p.t(GROUP_LABEL_KEYS[FILES_GROUP_KEY]),
+    depth: 1,
+    expandable: true,
+    parentId: specId,
+    icon: groupGlyph(FILES_GROUP_KEY),
+    badge: composeBadge({ label: String(p.spec.files.length), color: QUIET }, null, undefined, p.t),
+    canRename: false,
+    canDelete: false,
+    canAddChild: false,
+    onOpen: () => {
+      p.toggleExpand(filesId);
+      p.onOpenSpec();
+    },
+  });
+  if (!p.isExpandedKey(filesId)) return rows;
+  for (const file of files) {
+    const fileKey = specFileOutlineKey(file.uid);
+    const id = specOutlineNodeId(p.spec.uid, fileKey);
+    const isRoot = file.uid === rootFile?.uid;
+    const remove = () => p.confirmDelete(file.fileName, () => p.deleteFile(file));
+    rows.push({
+      id,
+      kind: 'leaf',
+      label: file.fileName,
+      depth: 2,
+      expandable: false,
+      parentId: filesId,
+      icon: PLAIN_SLOT,
+      badge: isRoot
+        ? composeBadge({ label: p.t('workbench.editors.spec.outline.rootBadge'), color: QUIET }, null, undefined, p.t)
+        : undefined,
+      canRename: true,
+      canDelete: !isRoot,
+      canAddChild: false,
+      onOpen: () => p.onReveal(fileKey),
+      onRename: (fileName: string) => p.renameFile(file, fileName),
+      ...(isRoot ? {} : { onDelete: remove }),
+      actionMenuItems: [
+        {
+          key: 'rename',
+          icon: <EditOutlined />,
+          label: p.t('workbench.sidebar.menu.rename'),
+          onClick: () => p.setRenamingId(id),
+        },
+        ...(isRoot
+          ? []
+          : [
+              {
+                key: 'make-root',
+                label: p.t('workbench.editors.spec.outline.makeRoot'),
+                onClick: () => p.makeRootFile(file),
+              },
+              {
+                key: 'delete',
+                icon: <DeleteOutlined />,
+                label: p.t('workbench.sidebar.menu.delete'),
+                danger: true,
+                onClick: remove,
+              },
+            ]),
+      ],
+    });
+  }
+  return rows;
+}

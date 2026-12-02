@@ -1,23 +1,40 @@
-import { DeleteOutlined, EditOutlined, FileTextOutlined } from '@ant-design/icons';
+import { FileTextOutlined } from '@ant-design/icons';
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
-import { createElement, useMemo } from 'react';
+import type { Spec, SpecFile } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useMemo } from 'react';
+import { postSpecEditorCommand } from '../specs/spec-editor-commands';
 import { composeBadge, iconEl } from './icons';
+import { buildSpecOutlineRows, specNodeId, specOutlineMatches } from './spec-outline-rows';
 import type { TreeNode } from './types';
+import type { SpecOutlineReader } from './useSpecOutlines';
 
 interface UseSpecNodesParams {
-  specs: readonly { uid: string; name: string }[];
+  specs: readonly Spec[];
+  /** A spec's outline groups — asked only for a spec whose rows show. */
+  outlineOf: SpecOutlineReader;
   /** Specs with ≥1 drifted linked collection — drives the row badge
    *  (drift is derived at read time, never cached; Phase F). */
   driftedSpecUids: ReadonlySet<string>;
   filterText: string;
+  isExpandedKey: (id: string) => boolean;
+  toggleExpand: (id: string) => void;
   setRenamingId: (id: string | null) => void;
   confirmDelete: (name: string, onConfirm: () => void) => void;
   renameSpec: (uid: string, name: string) => Promise<unknown> | unknown;
   deleteSpec: (uid: string) => Promise<unknown> | unknown;
+  renameSpecFile: (specUid: string, file: SpecFile, fileName: string) => Promise<unknown> | unknown;
+  makeSpecRootFile: (specUid: string, fileUid: string) => Promise<unknown> | unknown;
+  deleteSpecFile: (specUid: string, fileUid: string) => Promise<unknown> | unknown;
   onSelectSpec?: (uid: string, name: string, autoRename?: boolean) => void;
 }
 
+/**
+ * A row a spec, and under it the spec's outline (`spec-outline-rows`).
+ * Opening a spec's row opens its tab and toggles its outline — the idiom
+ * of a mock and its routes. The filter keeps a spec by its name with
+ * every row, or by a part's name with that part alone.
+ */
 export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
   const t = useT();
   const lowerFilter = p.filterText.toLowerCase();
@@ -25,14 +42,18 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
     const items: TreeNode[] = [];
 
     for (const spec of p.specs) {
-      if (lowerFilter && !spec.name.toLowerCase().includes(lowerFilter)) continue;
-      const id = `spec-${spec.uid}`;
+      const nameMatches = !lowerFilter || spec.name.toLowerCase().includes(lowerFilter);
+      if (!nameMatches && !specOutlineMatches(spec, p.outlineOf(spec), lowerFilter)) continue;
+
+      const id = specNodeId(spec.uid);
+      const expandable = spec.files.length > 0;
+      const openSpec = () => p.onSelectSpec?.(spec.uid, spec.name);
       items.push({
         id,
         kind: 'leaf',
         label: spec.name,
         depth: 0,
-        expandable: false,
+        expandable,
         icon: iconEl(FileTextOutlined, 'var(--ant-color-text-tertiary, #999)'),
         badge: p.driftedSpecUids.has(spec.uid)
           ? composeBadge(
@@ -48,7 +69,10 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
         canRename: true,
         canDelete: true,
         canAddChild: false,
-        onOpen: () => p.onSelectSpec?.(spec.uid, spec.name),
+        onOpen: () => {
+          if (expandable) p.toggleExpand(id);
+          openSpec();
+        },
         onRename: async (name: string) => {
           void p.renameSpec(spec.uid, name);
         },
@@ -56,27 +80,57 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
           p.confirmDelete(spec.name, () => {
             void p.deleteSpec(spec.uid);
           }),
-        addMenuItems: [
-          {
-            key: 'rename',
-            icon: createElement(EditOutlined),
-            label: t('workbench.sidebar.menu.rename'),
-            onClick: () => p.setRenamingId(id),
-          },
-          {
-            key: 'delete',
-            icon: createElement(DeleteOutlined),
-            label: t('workbench.sidebar.menu.delete'),
-            danger: true,
-            onClick: () =>
-              p.confirmDelete(spec.name, () => {
-                void p.deleteSpec(spec.uid);
-              }),
-          },
-        ],
         awareness: { entityType: SPEC_ENTITY_TYPE, entityId: spec.uid },
       });
+
+      if (!expandable || !p.isExpandedKey(id)) continue;
+      items.push(
+        ...buildSpecOutlineRows({
+          spec,
+          groups: p.outlineOf(spec),
+          lowerFilter: nameMatches ? '' : lowerFilter,
+          isExpandedKey: p.isExpandedKey,
+          toggleExpand: p.toggleExpand,
+          t,
+          onOpenSpec: openSpec,
+          onReveal: (outlineKey) => {
+            postSpecEditorCommand(spec.uid, { kind: 'reveal', outlineKey });
+            openSpec();
+          },
+          onInsert: (target) => {
+            postSpecEditorCommand(spec.uid, { kind: 'insert', target });
+            openSpec();
+          },
+          setRenamingId: p.setRenamingId,
+          confirmDelete: p.confirmDelete,
+          renameFile: (file, fileName) => {
+            void p.renameSpecFile(spec.uid, file, fileName);
+          },
+          makeRootFile: (file) => {
+            void p.makeSpecRootFile(spec.uid, file.uid);
+          },
+          deleteFile: (file) => {
+            void p.deleteSpecFile(spec.uid, file.uid);
+          },
+        }),
+      );
     }
     return items;
-  }, [p.specs, p.driftedSpecUids, lowerFilter, p.renameSpec, p.deleteSpec, p.confirmDelete, p.onSelectSpec, p.setRenamingId, t]);
+  }, [
+    p.specs,
+    p.outlineOf,
+    p.driftedSpecUids,
+    lowerFilter,
+    p.isExpandedKey,
+    p.toggleExpand,
+    p.setRenamingId,
+    p.confirmDelete,
+    p.renameSpec,
+    p.deleteSpec,
+    p.renameSpecFile,
+    p.makeSpecRootFile,
+    p.deleteSpecFile,
+    p.onSelectSpec,
+    t,
+  ]);
 }

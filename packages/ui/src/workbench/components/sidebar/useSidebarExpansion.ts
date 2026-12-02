@@ -37,6 +37,8 @@ interface UseSidebarExpansionParams {
   localCollectionTrees: readonly { uid: string; tree: CoreTreeNode[] }[];
   templateCollectionTrees: readonly { uid: string; tree: CoreTreeNode[] }[];
   requestCollectionTrees: readonly { uid: string; tree: CoreTreeNode[] }[];
+  /** Every row of every spec that opens — asked at an Expand All, never per render. */
+  specExpandableRowIds: () => string[];
   setSectionsExpanded: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   setExpandedKeys: React.Dispatch<React.SetStateAction<Set<string>>>;
 }
@@ -54,6 +56,7 @@ export function useSidebarExpansion({
   localCollectionTrees,
   templateCollectionTrees,
   requestCollectionTrees,
+  specExpandableRowIds,
   setSectionsExpanded,
   setExpandedKeys,
 }: UseSidebarExpansionParams): SidebarExpansion {
@@ -131,11 +134,9 @@ export function useSidebarExpansion({
 
     if (view === 'api-requests') {
       const reqOpen = sectionsExpanded['api-requests'] === true;
+      const specsOpen = sectionsExpanded.specs === true;
       const allClosed =
-        !reqOpen &&
-        sectionsExpanded.specs !== true &&
-        sectionsExpanded.mocks !== true &&
-        sectionsExpanded.environments !== true;
+        !reqOpen && !specsOpen && sectionsExpanded.mocks !== true && sectionsExpanded.environments !== true;
       if (allClosed) {
         setSectionsExpanded({ 'api-requests': true, specs: true, mocks: true, environments: true });
       }
@@ -145,6 +146,9 @@ export function useSidebarExpansion({
           ownedKeys.add(`req-col-${col.uid}`);
           collectFolderKeys(col.tree, 'req-folder-', ownedKeys);
         }
+      }
+      if (specsOpen || allClosed) {
+        for (const id of specExpandableRowIds()) ownedKeys.add(id);
       }
       setExpandedKeys((prev) => replaceOwnedKeys(prev, ownedKeys, view));
       return;
@@ -161,6 +165,7 @@ export function useSidebarExpansion({
     localCollectionTrees,
     templateCollectionTrees,
     requestCollectionTrees,
+    specExpandableRowIds,
     setSectionsExpanded,
     setExpandedKeys,
   ]);

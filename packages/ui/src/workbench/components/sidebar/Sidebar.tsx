@@ -55,8 +55,15 @@ import {
   applyMockDuplicate,
   applyMockUpdate,
 } from '@openheaders/ui/shared/sync/mock-write-client';
-import { applySpecCreate, applySpecDelete, applySpecUpdate } from '@openheaders/ui/shared/sync/spec-write-client';
+import {
+  applySpecCreate,
+  applySpecDelete,
+  applySpecRemoveFile,
+  applySpecSetFile,
+  applySpecUpdate,
+} from '@openheaders/ui/shared/sync/spec-write-client';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
+import type { SpecFile } from '@openheaders/core/types';
 import { isRuleResolvable } from '@openheaders/core/utils';
 import { App, Modal } from 'antd';
 import type React from 'react';
@@ -98,7 +105,9 @@ import { useSidebarExpansion } from './useSidebarExpansion';
 import { useSidebarInteraction } from './useSidebarInteraction';
 import { usePersistedFlag } from './use-persisted-flag';
 import { useSidebarNodeRenderers } from './useSidebarNodeRenderers';
+import { specExpandableRowIds } from './spec-outline-rows';
 import { useSpecNodes } from './useSpecNodes';
+import { useSpecOutlines } from './useSpecOutlines';
 import { useTemplateTreeNodes } from './useTemplateTreeNodes';
 import { useVariableSingletonNodes } from './useVariableSingletonNodes';
 import { useWorkflowNodes } from './useWorkflowNodes';
@@ -397,6 +406,14 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [showIndentGuides, setShowIndentGuides] = usePersistedFlag('showIndentGuides', true);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // ── Specs (workspace-level API specification documents) ──────────
+  const specs = useSpecs(activeWorkspaceId);
+  const specOutlineOf = useSpecOutlines(specs);
+  const allSpecExpandableRowIds = useCallback(
+    () => specs.flatMap((spec) => specExpandableRowIds(spec, specOutlineOf(spec))),
+    [specs, specOutlineOf],
+  );
+
   const {
     toggleSection,
     toggleExpand: toggleExpandPersistent,
@@ -408,6 +425,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     localCollectionTrees,
     templateCollectionTrees,
     requestCollectionTrees,
+    specExpandableRowIds: allSpecExpandableRowIds,
     setSectionsExpanded,
     setExpandedKeys,
   });
@@ -664,8 +682,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     [mqttResponseExamplesByRequest],
   );
 
-  // ── Specs (workspace-level API specification documents) ──────────
-  const specs = useSpecs(activeWorkspaceId);
   const createSpecEntity = useCallback(
     async (name: string, kind: SpecCreateKind) => {
       if (!activeWorkspaceId) return null;
@@ -690,6 +706,45 @@ const Sidebar: React.FC<SidebarProps> = ({
       if (!activeWorkspaceId) return;
       const result = await applySpecDelete(uid, { workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
       if (!result.ok) void message.error(t('workbench.sidebar.toast.deleteSpecFailed'));
+    },
+    [activeWorkspaceId, message, t],
+  );
+
+  // A spec's files (the outline's Files rows). A rename rewrites the
+  // SAVED file row under its new name — an open tab's unsaved text is
+  // not involved.
+  const renameSpecFile = useCallback(
+    async (specUid: string, file: SpecFile, fileName: string) => {
+      if (!activeWorkspaceId || file.fileName === fileName) return;
+      const result = await applySpecSetFile(
+        specUid,
+        { ...file, fileName },
+        { workspaceId: activeWorkspaceId, surfaceId: 'workbench' },
+      );
+      if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
+    },
+    [activeWorkspaceId, message, t],
+  );
+  const makeSpecRootFile = useCallback(
+    async (specUid: string, fileUid: string) => {
+      if (!activeWorkspaceId) return;
+      const result = await applySpecUpdate(
+        specUid,
+        { rootFileUid: fileUid },
+        { workspaceId: activeWorkspaceId, surfaceId: 'workbench' },
+      );
+      if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
+    },
+    [activeWorkspaceId, message, t],
+  );
+  const deleteSpecFile = useCallback(
+    async (specUid: string, fileUid: string) => {
+      if (!activeWorkspaceId) return;
+      const result = await applySpecRemoveFile(specUid, fileUid, {
+        workspaceId: activeWorkspaceId,
+        surfaceId: 'workbench',
+      });
+      if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
     },
     [activeWorkspaceId, message, t],
   );
@@ -892,12 +947,18 @@ const Sidebar: React.FC<SidebarProps> = ({
   const driftedSpecUids = useDriftedSpecUids(specs, requestCollections);
   const specNodes = useSpecNodes({
     specs,
+    outlineOf: specOutlineOf,
     driftedSpecUids,
     filterText,
+    isExpandedKey,
+    toggleExpand,
     setRenamingId,
     confirmDelete,
     renameSpec,
     deleteSpec: deleteSpecEntity,
+    renameSpecFile,
+    makeSpecRootFile,
+    deleteSpecFile,
     onSelectSpec,
   });
 

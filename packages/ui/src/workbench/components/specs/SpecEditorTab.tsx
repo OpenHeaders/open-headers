@@ -11,17 +11,16 @@
  * `parseOpenApi` in report-only mode (`spec-validation.ts`); the
  * status strip shows error/warning counts, local only.
  *
- * Phase D: outline rail left of the editor (Allotment split, vendor
- * parity) over the same parse-on-idle tick — clicking an outline row
- * maps its character offset to a position and moves the caret. The
- * rail's visibility toggles from the header, session-local. Add
- * affordances (YAML roots only) splice scaffold snippets into the
- * BUFFER via `executeEdits` — undoable, dirty derives, the mirror
- * only ever sees a Save.
+ * The outline lives in the sidebar, under the spec's row. The tab says
+ * what its text's outline is after each parse-on-idle tick
+ * (`spec-live-outline`), so those rows follow unsaved edits, and takes
+ * the rows' commands (`spec-editor-commands`): a reveal puts the caret
+ * on a part and marks its section; an insert splices a scaffold snippet
+ * into the BUFFER via `executeEdits` — undoable, dirty derives, the
+ * mirror only ever sees a Save.
  */
 
 import {
-  ApartmentOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
   FileTextOutlined,
@@ -32,7 +31,6 @@ import {
 } from '@ant-design/icons';
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Collection, SpecFile } from '@openheaders/core/types';
-import { Allotment } from 'allotment';
 import { App, Badge, Button, Empty, Popover, Tag, Tooltip, Typography, theme } from 'antd';
 import type * as monaco from 'monaco-editor';
 import type React from 'react';
@@ -42,7 +40,7 @@ import { EntityScopeProvider, PresenceBadge, useLocalInstanceId } from '@openhea
 import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
-import { applySpecRemoveFile, applySpecSetFile, applySpecUpdate } from '@openheaders/ui/shared/sync/spec-write-client';
+import { applySpecSetFile } from '@openheaders/ui/shared/sync/spec-write-client';
 import type { Monaco } from '@monaco-editor/react';
 import CodeEditor from '../shared/CodeEditor';
 import EditorHeader from '../shell/EditorHeader';
@@ -50,10 +48,13 @@ import GenerateCollectionModal from './GenerateCollectionModal';
 import GenerateGraphqlCollectionModal from './GenerateGraphqlCollectionModal';
 import GenerateProtoCollectionModal from './GenerateProtoCollectionModal';
 import GenerateWsCollectionModal from './GenerateWsCollectionModal';
-import SpecOutlinePane from './SpecOutlinePane';
+import { subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';
 import { attachSpecEditorServices } from './spec-editor-services';
 import { SPEC_FORMAT_LABELS } from './spec-format-labels';
+import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outline';
+import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget } from './spec-outline-insert';
+import { specRootFile } from './spec-root-file';
 import { specFileLanguage, specFileSyntaxLabel, useSpecAnalysis } from './spec-validation';
 import UpdateCollectionModal from './UpdateCollectionModal';
 import { useSpecSourceHash } from './use-spec-drift';
@@ -78,10 +79,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   const localInstanceId = useLocalInstanceId();
   const specs = useSpecs(workspaceId);
   const spec = specs.find((s) => s.uid === specUid);
-  const rootFile = useMemo(
-    () => (spec ? (spec.files.find((f) => f.uid === spec.rootFileUid) ?? spec.files[0] ?? null) : null),
-    [spec],
-  );
+  const rootFile = useMemo(() => (spec ? specRootFile(spec) : null), [spec]);
 
   const [draft, setDraft] = useState<string>(() => rootFile?.content ?? '');
 
@@ -102,9 +100,12 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   const analysisContent = rootFile === null || (draft === '' && rootFile.content !== '') ? null : draft;
   const { validation, outline } = useSpecAnalysis(analysisContent, spec?.format ?? 'openapi-3.1');
 
-  // Outline rail visibility — session-local by design (a persisted
-  // preference is a settings-schema key away if demand shows).
-  const [outlineOpen, setOutlineOpen] = useState(true);
+  // The sidebar's rows under this spec follow this text while the tab
+  // is open, and the saved text once it closes.
+  useEffect(() => {
+    if (outline !== null) publishSpecLiveOutline(specUid, outline);
+  }, [specUid, outline]);
+  useEffect(() => () => retractSpecLiveOutline(specUid), [specUid]);
 
   // Generate Collection (Phase E). Linked collections derive from the
   // live collection list by specLink — never cached (drift and link
@@ -145,9 +146,11 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   const specFormatRef = useRef(spec?.format);
   specFormatRef.current = spec?.format;
   const editorServicesRef = useRef<monaco.IDisposable | null>(null);
+  const [editorMounted, setEditorMounted] = useState(false);
   const handleEditorMount = useCallback((editor: monaco.editor.IStandaloneCodeEditor, monacoApi: Monaco) => {
     editorRef.current = editor;
     monacoRef.current = monacoApi;
+    setEditorMounted(true);
     navHighlightRef.current = editor.createDecorationsCollection();
     editorServicesRef.current?.dispose();
     if (specFormatRef.current !== undefined) {
@@ -162,9 +165,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     [],
   );
 
-  // Outline click → caret + section highlight (vendor parity: a bar in
-  // the lines-decorations gutter spanning the clicked section, replaced
-  // by the next click). The offsets come from the parse-on-idle AST, so
+  // A revealed part → caret + section highlight (vendor parity: a bar in
+  // the lines-decorations gutter spanning the part's section, replaced
+  // by the next reveal). The offsets come from the parse-on-idle AST, so
   // on a buffer edited since the last tick they can trail the text by a
   // beat — getPositionAt clamps, and the next tick trues it.
   const handleNavigate = useCallback((offset: number, end?: number) => {
@@ -194,7 +197,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     editor.focus();
   }, []);
 
-  // Outline "+" → scaffold snippet spliced into the buffer at the
+  // An outline row's "+" → scaffold snippet spliced into the buffer at the
   // AST-computed spot. `executeEdits` keeps it on the undo stack and
   // routes through onChange, so dirty derives like any typed edit; the
   // editable token ends up selected for immediate renaming. Planned
@@ -224,35 +227,29 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     editor.focus();
   }, []);
 
-  // File-row ⋯ actions (outline Files group). Rename rewrites the
-  // SAVED file row with the new name — the buffer (dirty or not) is
-  // untouched; make-root and delete are spec-level mutations.
-  const handleRenameFile = useCallback(
-    async (fileUid: string, fileName: string) => {
-      if (!spec || !workspaceId) return;
-      const file = spec.files.find((f) => f.uid === fileUid);
-      if (!file || file.fileName === fileName) return;
-      const result = await applySpecSetFile(spec.uid, { ...file, fileName }, { workspaceId, surfaceId: SURFACE_ID });
-      if (!result.ok) message.error(t('workbench.editors.spec.saveFailed'));
-    },
-    [spec, workspaceId, message, t],
-  );
-  const handleMakeRootFile = useCallback(
-    async (fileUid: string) => {
-      if (!spec || !workspaceId) return;
-      const result = await applySpecUpdate(spec.uid, { rootFileUid: fileUid }, { workspaceId, surfaceId: SURFACE_ID });
-      if (!result.ok) message.error(t('workbench.editors.spec.saveFailed'));
-    },
-    [spec, workspaceId, message, t],
-  );
-  const handleDeleteFile = useCallback(
-    async (fileUid: string) => {
-      if (!spec || !workspaceId || fileUid === spec.rootFileUid) return;
-      const result = await applySpecRemoveFile(spec.uid, fileUid, { workspaceId, surfaceId: SURFACE_ID });
-      if (!result.ok) message.error(t('workbench.editors.spec.saveFailed'));
-    },
-    [spec, workspaceId, message, t],
-  );
+  // The sidebar's commands for this spec. One parks until the editor
+  // is up AND the first analysis has run — a reveal resolves its key
+  // against the outline of THIS text, so a tab that has just opened
+  // lands on the part once its text is in. A key the text no longer
+  // holds reveals nothing; the tab is open, which is what was asked.
+  const analysisRan = validation !== null;
+  const outlineRef = useRef(outline);
+  outlineRef.current = outline;
+  useEffect(() => {
+    if (!editorMounted || !analysisRan) return;
+    const run = () => {
+      const command = takeSpecEditorCommand(specUid);
+      if (command === null) return;
+      if (command.kind === 'insert') {
+        handleInsert(command.target);
+        return;
+      }
+      const span = findSpecOutlineSpan(outlineRef.current, command.outlineKey);
+      if (span !== null) handleNavigate(span.offset, span.end);
+    };
+    run();
+    return subscribeSpecEditorCommands(specUid, run);
+  }, [specUid, editorMounted, analysisRan, handleNavigate, handleInsert]);
 
   const handleSave = useCallback(async () => {
     if (!spec || !rootFile || !workspaceId || !isDirty) return;
@@ -404,66 +401,22 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
       </Popover>
     );
 
-  const headerActions = (
-    <>
-      {(!isAsyncApi || asyncApiGeneratable) && generateAction}
-      <Tooltip
-        title={t(outlineOpen ? 'workbench.editors.spec.outline.hide' : 'workbench.editors.spec.outline.show')}
-        placement="bottom"
-      >
-        <Button
-          size="small"
-          type={outlineOpen ? 'default' : 'text'}
-          icon={<ApartmentOutlined />}
-          onClick={() => setOutlineOpen((open) => !open)}
-          aria-pressed={outlineOpen}
-          aria-label={t(outlineOpen ? 'workbench.editors.spec.outline.hide' : 'workbench.editors.spec.outline.show')}
-          style={{ fontSize: 11 }}
-          data-testid="spec-outline-toggle"
-        />
-      </Tooltip>
-    </>
-  );
+  const headerActions = (!isAsyncApi || asyncApiGeneratable) && generateAction;
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: token.colorBgContainer }}>
         <EditorHeader title={headerTitle} actions={headerActions} shell={shell.headerProps} />
-        <div style={{ flex: 1, minHeight: 0 }}>
-          <Allotment proportionalLayout={false} separator>
-            <Allotment.Pane minSize={160} preferredSize={230} visible={outlineOpen} snap>
-              <SpecOutlinePane
-                groups={outline}
-                loading={validation === null}
-                files={spec.files}
-                rootFileUid={spec.rootFileUid}
-                onNavigate={handleNavigate}
-                // Add affordances splice OpenAPI snippets — YAML roots
-                // of OpenAPI specs only (AsyncAPI shares the group
-                // keys but not the snippets; proto roots already fail
-                // the language check).
-                canInsert={specFileLanguage(rootFile.fileName) === 'yaml' && !isAsyncApi}
-                onInsert={handleInsert}
-                onHide={() => setOutlineOpen(false)}
-                onRenameFile={(fileUid, fileName) => void handleRenameFile(fileUid, fileName)}
-                onMakeRootFile={(fileUid) => void handleMakeRootFile(fileUid)}
-                onDeleteFile={(fileUid) => void handleDeleteFile(fileUid)}
-              />
-            </Allotment.Pane>
-            <Allotment.Pane minSize={320}>
-              <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, padding: 8 }}>
-                <CodeEditor
-                  fill
-                  value={draft}
-                  onChange={setDraft}
-                  language={specFileLanguage(rootFile.fileName)}
-                  variableAutoComplete={false}
-                  linkDetection
-                  onEditorMount={handleEditorMount}
-                />
-              </div>
-            </Allotment.Pane>
-          </Allotment>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 8 }}>
+          <CodeEditor
+            fill
+            value={draft}
+            onChange={setDraft}
+            language={specFileLanguage(rootFile.fileName)}
+            variableAutoComplete={false}
+            linkDetection
+            onEditorMount={handleEditorMount}
+          />
         </div>
         {isGraphql ? (
           <GenerateGraphqlCollectionModal

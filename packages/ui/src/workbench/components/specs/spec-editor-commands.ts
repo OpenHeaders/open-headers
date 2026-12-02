@@ -1,0 +1,51 @@
+/**
+ * Commands to a spec's editor tab from outside it — the sidebar's
+ * outline rows put the caret on the part they name, and their `+` adds
+ * a part to the text.
+ *
+ * A command names an outline key, never an offset: the tab resolves the
+ * key against the outline of its OWN text, so a row drawn from the
+ * saved text still lands right in a tab that holds unsaved edits. A
+ * command for a spec whose tab is not open yet parks until that tab's
+ * editor is up and takes it, exactly once (the workflow-status-reveal
+ * posture); a later command for the same spec replaces a parked one.
+ */
+
+import type { SpecInsertTarget } from './spec-outline-insert';
+
+export type SpecEditorCommand =
+  /** Put the caret on the part with this outline key and mark its section. */
+  | { kind: 'reveal'; outlineKey: string }
+  /** Add a scaffolded part to the text. */
+  | { kind: 'insert'; target: SpecInsertTarget };
+
+const pending = new Map<string, SpecEditorCommand>();
+const listeners = new Map<string, Set<() => void>>();
+
+export function postSpecEditorCommand(specUid: string, command: SpecEditorCommand): void {
+  pending.set(specUid, command);
+  for (const listener of listeners.get(specUid) ?? []) listener();
+}
+
+/** Consume the spec's pending command (once). */
+export function takeSpecEditorCommand(specUid: string): SpecEditorCommand | null {
+  const taken = pending.get(specUid) ?? null;
+  pending.delete(specUid);
+  return taken;
+}
+
+/** Observe posts for one spec — fired after the command is parked. Returns unsubscribe. */
+export function subscribeSpecEditorCommands(specUid: string, listener: () => void): () => void {
+  const held = listeners.get(specUid) ?? new Set<() => void>();
+  held.add(listener);
+  listeners.set(specUid, held);
+  return () => {
+    held.delete(listener);
+    if (held.size === 0 && listeners.get(specUid) === held) listeners.delete(specUid);
+  };
+}
+
+export function __resetSpecEditorCommandsForTests(): void {
+  pending.clear();
+  listeners.clear();
+}

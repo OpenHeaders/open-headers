@@ -292,6 +292,37 @@ export function specOutlineGroups(outline: SpecOutline): SpecOutlineNode[] {
   return [outline.servers, outline.tags, outline.paths, outline.components, outline.security];
 }
 
+/** A part's place in the text: where it starts and, when the parser says, where it ends. */
+export interface SpecOutlineSpan {
+  offset: number;
+  end?: number;
+}
+
+/** The outline key of a spec's file — the Files group is entity data, composed beside the derived groups. */
+export function specFileOutlineKey(fileUid: string): string {
+  return `file:${fileUid}`;
+}
+
+/**
+ * Where the part with this outline key sits in the text the groups
+ * were derived from. A file's key is the top of the text: the one root
+ * file is the open buffer. Null for a key the outline does not hold, or
+ * a group whose section is absent from the document.
+ */
+export function findSpecOutlineSpan(groups: readonly SpecOutlineNode[] | null, key: string): SpecOutlineSpan | null {
+  if (key.startsWith('file:')) return { offset: 0 };
+  const pending = [...(groups ?? [])];
+  for (let node = pending.shift(); node !== undefined; node = pending.shift()) {
+    if (node.key === key) {
+      return node.offset === null
+        ? null
+        : { offset: node.offset, ...(node.end !== undefined ? { end: node.end } : {}) };
+    }
+    pending.push(...node.children);
+  }
+  return null;
+}
+
 /**
  * Derive the outline from the source text. Returns null when the text
  * does not parse to a mapping document — the caller keeps the last

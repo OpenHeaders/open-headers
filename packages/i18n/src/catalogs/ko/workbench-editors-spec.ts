@@ -30,13 +30,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '오류 {count}건' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { other: '경고 {count}건' }),
-  'workbench.editors.spec.outline.title': '개요',
-  'workbench.editors.spec.outline.show': '개요 표시',
-  'workbench.editors.spec.outline.hide': '개요 숨기기',
-  'workbench.editors.spec.outline.empty': '문서가 파싱되면 개요가 나타납니다.',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Root 파일로 지정',
-  'workbench.editors.spec.outline.fileMenuAria': '파일 작업',
   'workbench.editors.spec.outline.groups.servers': 'Servers',
   'workbench.editors.spec.outline.groups.tags': 'Tags',
   'workbench.editors.spec.outline.groups.paths': 'Paths',

@@ -37,8 +37,9 @@
  *       "Insert at cursor" lands the field in the document, and the
  *       Schema tab reports the resolved schema with Refresh.
  *   E9  the schema plane's spec source: the SPECS section's `+` menu
- *       mints a GraphQL spec whose editor shows the SDL outline groups
- *       and a clean validation strip; the request's Schema tab points
+ *       mints a GraphQL spec whose row opens in the sidebar into the
+ *       SDL outline groups, with a clean validation strip — a group's
+ *       row lands the caret on its part; the request's Schema tab points
  *       at the Spec tab, the Spec tab links it, the Schema tab reads
  *       the same link and the explorer resolves from the spec (the
  *       entity's synced `specLink`, saved).
@@ -471,13 +472,29 @@ test('E9 — a GraphQL spec from the SPECS menu outlines its SDL, and the reques
     .first()
     .click();
   await commitAutoRename(/^New Specification/, SPEC_NAME);
-  const outline = page.getByTestId('spec-outline-pane').filter({ visible: true }).first();
-  await outline.waitFor({ state: 'visible', timeout: 5_000 });
-  // Root group rows read "▶ Query 3" — the label plus the child count.
+  // The new spec's row is open in the sidebar: a row a group, its count at the row's end.
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  await specRow.waitFor({ state: 'visible', timeout: 5_000 });
+  const specRowId = await specRow.getAttribute('data-item-id');
+  const outlineRow = (key: string) =>
+    page.locator(`[data-item-id="${specRowId}:${key}"]`).filter({ visible: true }).first();
   for (const group of ['Query', 'Mutation', 'Subscription', 'Types', 'Directives']) {
-    await expect(outline.getByRole('treeitem', { name: new RegExp(`^▶ ${group} \\d`) }).first()).toBeVisible();
+    await expect(outlineRow(group.toLowerCase())).toHaveText(new RegExp(`^${group}\\s*\\d+$`));
   }
   await expect(page.getByText('No problems found').filter({ visible: true }).first()).toBeVisible();
+
+  // A group's row puts the caret of the spec's tab on its part — the
+  // section bar marks it — and opens into its own rows.
+  await expect(page.locator('.oh-spec-nav-section')).toHaveCount(0);
+  await outlineRow('mutation').click();
+  await expect(page.locator('.oh-spec-nav-section').filter({ visible: true }).first()).toBeVisible({
+    timeout: 5_000,
+  });
+  await expect(outlineRow('field:Mutation.createNote')).toBeVisible();
 
   // Back on the request: the Schema tab's spec source has no link yet
   // and points at the Spec tab — the binding surface — where the link

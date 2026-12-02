@@ -30,13 +30,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '{count} 件のエラー' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 件の警告' }),
-  'workbench.editors.spec.outline.title': '概要',
-  'workbench.editors.spec.outline.show': '概要を表示',
-  'workbench.editors.spec.outline.hide': '概要を非表示',
-  'workbench.editors.spec.outline.empty': 'ドキュメントが解析できるとアウトラインが表示されます。',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Root ファイルに指定',
-  'workbench.editors.spec.outline.fileMenuAria': 'ファイルの操作',
   'workbench.editors.spec.outline.groups.servers': 'Servers',
   'workbench.editors.spec.outline.groups.tags': 'Tags',
   'workbench.editors.spec.outline.groups.paths': 'Paths',

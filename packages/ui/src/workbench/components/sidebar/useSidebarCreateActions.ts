@@ -17,6 +17,7 @@ import type { App } from 'antd';
 import type React from 'react';
 import { useCallback } from 'react';
 import type { SpecCreateKind } from '../specs/spec-scaffold';
+import { specNodeId } from './spec-outline-rows';
 
 /** Antd `message` API handed down from the sidebar's `App.useApp()` context. */
 type SidebarMessageApi = ReturnType<typeof App.useApp>['message'];
@@ -126,12 +127,14 @@ export function useSidebarCreateActions({
       const spec = await createSpec(name, kind);
       if (spec) {
         setSectionsExpanded((prev) => ({ ...prev, specs: true }));
+        // A new spec shows its outline: the scaffold is the first thing to read.
+        setExpandedKeys((prev) => new Set(prev).add(specNodeId(spec.uid)));
         onSelectSpec?.(spec.uid, spec.name, true);
       } else {
         message.error(t('workbench.sidebar.toast.createSpecFailed'));
       }
     },
-    [createSpec, specs, onSelectSpec, message, t, setSectionsExpanded],
+    [createSpec, specs, onSelectSpec, message, t, setSectionsExpanded, setExpandedKeys],
   );
 
   const createNewMock = useCallback(async () => {

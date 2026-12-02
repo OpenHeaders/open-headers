@@ -31,13 +31,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { one: '{count} Fehler', other: '{count} Fehler' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} Warnung', other: '{count} Warnungen' }),
-  'workbench.editors.spec.outline.title': 'Übersicht',
-  'workbench.editors.spec.outline.show': 'Übersicht anzeigen',
-  'workbench.editors.spec.outline.hide': 'Übersicht ausblenden',
-  'workbench.editors.spec.outline.empty': 'Die Gliederung erscheint, sobald sich das Dokument parsen lässt.',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Als Root-Datei markieren',
-  'workbench.editors.spec.outline.fileMenuAria': 'Dateiaktionen',
   'workbench.editors.spec.outline.groups.servers': 'Servers',
   'workbench.editors.spec.outline.groups.tags': 'Tags',
   'workbench.editors.spec.outline.groups.paths': 'Paths',

@@ -253,7 +253,13 @@ export function TreeNodeRow({
         )
       ) : (
         <>
-          <span className="rules-sidebar-item-label" style={node.labelColor ? { color: node.labelColor } : undefined}>
+          <span
+            className="rules-sidebar-item-label"
+            style={{
+              ...(node.labelColor ? { color: node.labelColor } : {}),
+              ...(node.labelStruck ? { textDecoration: 'line-through', opacity: 0.7 } : {}),
+            }}
+          >
             {highlightQuery ? highlightLabel(node.label, highlightQuery) : node.label}
           </span>
 

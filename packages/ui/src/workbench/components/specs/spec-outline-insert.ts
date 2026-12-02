@@ -21,8 +21,10 @@
  * collection, or when a path has no free verb left.
  */
 
+import type { SpecFormat } from '@openheaders/core/types';
 import type { Pair, YAMLMap, YAMLSeq } from 'yaml';
 import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
+import { specFileLanguage } from './spec-validation';
 
 export type SpecInsertTarget =
   | { kind: 'server' }
@@ -41,6 +43,16 @@ export interface SpecInsertion {
    *  selects it so the user can type the real name straight away. */
   selectionStart: number;
   selectionEnd: number;
+}
+
+/**
+ * Whether a spec's text takes a scaffolded part: the snippets are
+ * OpenAPI's and YAML's, so an AsyncAPI document — which shares the
+ * group keys but not the snippets — and every root that is not YAML
+ * offer no Add.
+ */
+export function specAcceptsInserts(format: SpecFormat, rootFileName: string): boolean {
+  return format !== 'asyncapi' && specFileLanguage(rootFileName) === 'yaml';
 }
 
 const OPERATION_VERBS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];

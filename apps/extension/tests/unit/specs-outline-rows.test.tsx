@@ -1,0 +1,458 @@
+// @vitest-environment jsdom
+/**
+ * A spec's outline under its row in the sidebar: a row a spec, opened
+ * into a row a group and a row a part; the request tree's method tag on
+ * an operation, a count at a group's end, the root file marked; a row's
+ * click as a command to the spec's tab, by outline key; `+` on a group
+ * that takes a part, on YAML OpenAPI alone; the filter by a spec's name
+ * or a part's; the outline read from an open tab's text before the
+ * saved one, parsed only when asked and once per text.
+ */
+
+import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
+import type { Spec, SpecFile } from '@openheaders/core/types';
+import { replaceOwnedKeys } from '@openheaders/ui/workbench/components/sidebar/expanded-key-ownership';
+import {
+  specExpandableRowIds,
+  specNodeId,
+  specOutlineNodeId,
+} from '@openheaders/ui/workbench/components/sidebar/spec-outline-rows';
+import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
+import { useSpecNodes } from '@openheaders/ui/workbench/components/sidebar/useSpecNodes';
+import { useSpecOutlines } from '@openheaders/ui/workbench/components/sidebar/useSpecOutlines';
+import {
+  __resetSpecEditorCommandsForTests,
+  postSpecEditorCommand,
+  subscribeSpecEditorCommands,
+  takeSpecEditorCommand,
+} from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
+import {
+  __resetSpecLiveOutlinesForTests,
+  publishSpecLiveOutline,
+  retractSpecLiveOutline,
+} from '@openheaders/ui/workbench/components/specs/spec-live-outline';
+import { findSpecOutlineSpan, specFileOutlineKey } from '@openheaders/ui/workbench/components/specs/spec-outline';
+import { specAcceptsInserts } from '@openheaders/ui/workbench/components/specs/spec-outline-insert';
+import {
+  GRAPHQL_SDL_SCAFFOLD,
+  OPENAPI_31_SCAFFOLD,
+  PROTO3_SCAFFOLD,
+} from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import * as specValidation from '@openheaders/ui/workbench/components/specs/spec-validation';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import type { ItemType } from 'antd/es/menu/interface';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const ROOT: SpecFile = { uid: 'fil00001', fileName: 'index.yaml', content: OPENAPI_31_SCAFFOLD };
+
+function makeSpec(overrides: Partial<Spec> = {}): Spec {
+  return {
+    schemaVersion: 5,
+    uid: 'spc00001',
+    path: 'specs/notes-spc00001',
+    name: 'Notes API',
+    format: 'openapi-3.1',
+    rootFileUid: ROOT.uid,
+    files: [ROOT],
+    ...overrides,
+  };
+}
+
+const SPEC_ID = specNodeId('spc00001');
+const rowId = (outlineKey: string) => specOutlineNodeId('spc00001', outlineKey);
+
+function nodesOf(specs: Spec[], options: { expanded?: string[]; filterText?: string; drifted?: string[] } = {}) {
+  const calls = {
+    toggleExpand: vi.fn(),
+    setRenamingId: vi.fn(),
+    renameSpec: vi.fn(),
+    deleteSpec: vi.fn(),
+    renameSpecFile: vi.fn(),
+    makeSpecRootFile: vi.fn(),
+    deleteSpecFile: vi.fn(),
+    onSelectSpec: vi.fn(),
+    confirmDelete: vi.fn((_name: string, onConfirm: () => void) => onConfirm()),
+  };
+  const expanded = new Set(options.expanded ?? []);
+  const drifted = new Set(options.drifted ?? []);
+  const { result } = renderHook(() =>
+    useSpecNodes({
+      specs,
+      outlineOf: useSpecOutlines(specs),
+      driftedSpecUids: drifted,
+      filterText: options.filterText ?? '',
+      // A live filter reveals every branch, as the sidebar's own predicate does.
+      isExpandedKey: (id) => (options.filterText ? true : expanded.has(id)),
+      ...calls,
+    }),
+  );
+  return { nodes: result.current, calls };
+}
+
+const byId = (nodes: TreeNode[], id: string): TreeNode => {
+  const node = nodes.find((held) => held.id === id);
+  if (node === undefined) throw new Error(`no row ${id}`);
+  return node;
+};
+
+const textOf = (node: React.ReactNode): string => {
+  const { container, unmount } = render(<span>{node}</span>);
+  const text = container.textContent ?? '';
+  unmount();
+  return text;
+};
+
+const menuKeys = (items: ItemType[] | undefined): string[] => (items ?? []).map((item) => String(item?.key));
+
+afterEach(() => {
+  cleanup();
+  __resetSpecEditorCommandsForTests();
+  __resetSpecLiveOutlinesForTests();
+  vi.restoreAllMocks();
+});
+
+describe('a spec and its outline rows', () => {
+  it('a spec is one row that opens; its groups show under it only while it is expanded, Files last', () => {
+    const spec = makeSpec();
+    const closed = nodesOf([spec]).nodes;
+    expect(closed.map((node) => node.label)).toEqual(['Notes API']);
+    expect(closed[0]).toMatchObject({
+      id: 'spec-spc00001',
+      expandable: true,
+      canRename: true,
+      canDelete: true,
+      awareness: { entityType: SPEC_ENTITY_TYPE, entityId: 'spc00001' },
+    });
+
+    const { nodes } = nodesOf([spec], { expanded: [SPEC_ID] });
+    expect(nodes.map((node) => [node.label, node.depth, node.parentId, node.expandable])).toEqual([
+      ['Notes API', 0, undefined, true],
+      ['Servers', 1, SPEC_ID, true],
+      ['Tags', 1, SPEC_ID, true],
+      ['Paths', 1, SPEC_ID, true],
+      ['Components', 1, SPEC_ID, true],
+      ['Security', 1, SPEC_ID, true],
+      ['Files', 1, SPEC_ID, true],
+    ]);
+  });
+
+  it('a group ends with how many parts it holds — a group of groups with none — and every group leads with a glyph', () => {
+    const { nodes } = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('components')] });
+    const ends = Object.fromEntries(nodes.slice(1).map((node) => [node.label, textOf(node.badge)]));
+    expect(ends).toEqual({
+      Servers: '1',
+      Tags: '1',
+      Paths: '2',
+      Components: '',
+      Schemas: '4',
+      'Security Schemes': '1',
+      Security: '1',
+      Files: '1',
+    });
+    for (const node of nodes.slice(1)) {
+      const { container, unmount } = render(<span>{node.icon}</span>);
+      expect(container.querySelector('svg'), node.label).not.toBeNull();
+      unmount();
+    }
+  });
+
+  it('an operation leads with the request tree’s method tag in its short form; a plain name leads with nothing', () => {
+    const { nodes } = nodesOf([makeSpec()], {
+      expanded: [SPEC_ID, rowId('paths'), rowId('path:/notes'), rowId('path:/notes/{noteId}')],
+    });
+    const rows = nodes.filter((node) => node.depth >= 2).map((node) => [textOf(node.icon), node.label, node.depth]);
+    expect(rows).toEqual([
+      ['', '/notes', 2],
+      ['GET', 'List notes', 3],
+      ['POST', 'Create a note', 3],
+      ['', '/notes/{noteId}', 2],
+      ['GET', 'Read a note', 3],
+      ['DEL', 'Delete a note', 3],
+    ]);
+    expect(textOf(byId(nodes, rowId('path:/notes')).badge)).toBe('2');
+  });
+
+  it('an operation with no summary reads as its method and its path', () => {
+    const content =
+      "openapi: '3.1.0'\ninfo:\n  title: T\n  version: '1'\npaths:\n  /status:\n    get:\n      responses: {}\n";
+    const { nodes } = nodesOf([makeSpec({ files: [{ ...ROOT, content }] })], {
+      expanded: [SPEC_ID, rowId('paths'), rowId('path:/status')],
+    });
+    const operation = byId(nodes, rowId('operation:/status:get'));
+    expect([textOf(operation.icon), operation.label]).toEqual(['GET', '/status']);
+  });
+
+  it('a row’s click opens the spec’s tab with a command that names the part, and toggles a row that holds parts', () => {
+    const { nodes, calls } = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('paths'), rowId('path:/notes')] });
+
+    nodes[0].onOpen?.();
+    expect(calls.toggleExpand).toHaveBeenCalledWith(SPEC_ID);
+    expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
+    expect(takeSpecEditorCommand('spc00001')).toBeNull();
+
+    calls.toggleExpand.mockClear();
+    byId(nodes, rowId('operation:/notes:post')).onOpen?.();
+    expect(calls.toggleExpand).not.toHaveBeenCalled();
+    expect(calls.onSelectSpec).toHaveBeenLastCalledWith('spc00001', 'Notes API');
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'operation:/notes:post' });
+
+    byId(nodes, rowId('paths')).onOpen?.();
+    expect(calls.toggleExpand).toHaveBeenCalledWith(rowId('paths'));
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'paths' });
+  });
+
+  it('a group whose section the text does not hold opens the tab and reveals nothing', () => {
+    const content = "openapi: '3.1.0'\ninfo:\n  title: T\n  version: '1'\n";
+    const { nodes, calls } = nodesOf([makeSpec({ files: [{ ...ROOT, content }] })], { expanded: [SPEC_ID] });
+    const servers = byId(nodes, rowId('servers'));
+    expect(servers.expandable).toBe(false);
+    expect(servers.badge).toBeUndefined();
+    servers.onOpen?.();
+    expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
+    expect(takeSpecEditorCommand('spc00001')).toBeNull();
+  });
+
+  it('a group that takes a part and a path offer it on +, as a command to add; Components and Files offer none', () => {
+    const { nodes, calls } = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('paths'), rowId('components')] });
+    const offers = nodes.filter((node) => node.canAddChild).map((node) => node.label);
+    expect(offers).toEqual([
+      'Servers',
+      'Tags',
+      'Paths',
+      '/notes',
+      '/notes/{noteId}',
+      'Schemas',
+      'Security Schemes',
+      'Security',
+    ]);
+
+    const add = byId(nodes, rowId('path:/notes')).addMenuItems?.[0];
+    expect(add && 'label' in add ? add.label : null).toBe('Add operation');
+    if (add && 'onClick' in add) add.onClick?.({} as never);
+    expect(takeSpecEditorCommand('spc00001')).toEqual({
+      kind: 'insert',
+      target: { kind: 'operation', pathKey: '/notes' },
+    });
+    expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
+  });
+
+  it('only an OpenAPI document written in YAML takes a part', () => {
+    expect(specAcceptsInserts('openapi-3.1', 'index.yaml')).toBe(true);
+    expect(specAcceptsInserts('openapi-3.1', 'index.json')).toBe(false);
+    expect(specAcceptsInserts('asyncapi', 'index.yaml')).toBe(false);
+    expect(specAcceptsInserts('protobuf', 'index.proto')).toBe(false);
+    expect(specAcceptsInserts('graphql', 'index.graphql')).toBe(false);
+
+    const json = makeSpec({ files: [{ ...ROOT, fileName: 'index.json', content: '{"openapi":"3.1.0","paths":{}}' }] });
+    expect(nodesOf([json], { expanded: [SPEC_ID] }).nodes.some((node) => node.canAddChild)).toBe(false);
+  });
+
+  it('Files lists the spec’s files, the root one marked; a file is renamed, made root and deleted from its row', async () => {
+    const other: SpecFile = { uid: 'fil00002', fileName: 'shared.yaml', content: 'components: {}\n' };
+    const spec = makeSpec({ files: [ROOT, other] });
+    const { nodes, calls } = nodesOf([spec], { expanded: [SPEC_ID, rowId('files')] });
+    const root = byId(nodes, rowId(specFileOutlineKey(ROOT.uid)));
+    const second = byId(nodes, rowId(specFileOutlineKey(other.uid)));
+
+    expect([root.label, textOf(root.badge), root.depth, root.parentId]).toEqual([
+      'index.yaml',
+      'ROOT',
+      2,
+      rowId('files'),
+    ]);
+    expect([second.label, second.badge]).toEqual(['shared.yaml', undefined]);
+    expect(menuKeys(root.actionMenuItems)).toEqual(['rename']);
+    expect(menuKeys(second.actionMenuItems)).toEqual(['rename', 'make-root', 'delete']);
+    expect([root.canDelete, root.onDelete, second.canDelete]).toEqual([false, undefined, true]);
+
+    await second.onRename?.('common.yaml');
+    expect(calls.renameSpecFile).toHaveBeenCalledWith('spc00001', other, 'common.yaml');
+    const makeRoot = second.actionMenuItems?.[1];
+    if (makeRoot && 'onClick' in makeRoot) makeRoot.onClick?.({} as never);
+    expect(calls.makeSpecRootFile).toHaveBeenCalledWith('spc00001', 'fil00002');
+    second.onDelete?.();
+    expect(calls.confirmDelete).toHaveBeenCalledWith('shared.yaml', expect.any(Function));
+    expect(calls.deleteSpecFile).toHaveBeenCalledWith('spc00001', 'fil00002');
+
+    root.onOpen?.();
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'file:fil00001' });
+  });
+
+  it('the filter keeps a spec by its name with every row, or by a part’s name with that part alone', () => {
+    const billing = makeSpec({
+      uid: 'spc00002',
+      name: 'Billing API',
+      files: [
+        { ...ROOT, content: "openapi: '3.1.0'\npaths:\n  /charges:\n    post:\n      summary: Refund a charge\n" },
+      ],
+    });
+    const specs = [makeSpec(), billing];
+
+    expect(nodesOf(specs, { filterText: 'refund' }).nodes.map((node) => node.label)).toEqual([
+      'Billing API',
+      'Paths',
+      '/charges',
+      'Refund a charge',
+    ]);
+    expect(nodesOf(specs, { filterText: 'noteinput' }).nodes.map((node) => node.label)).toEqual([
+      'Notes API',
+      'Components',
+      'Schemas',
+      'NoteInput',
+    ]);
+    // A group's label is structure: "paths" names no part of either spec.
+    expect(nodesOf(specs, { filterText: 'paths' }).nodes).toEqual([]);
+    expect(nodesOf(specs, { filterText: 'billing' }).nodes.map((node) => node.label)).toEqual([
+      'Billing API',
+      'Servers',
+      'Tags',
+      'Paths',
+      '/charges',
+      'Refund a charge',
+      'Components',
+      'Schemas',
+      'Security Schemes',
+      'Security',
+      'Files',
+      'index.yaml',
+    ]);
+    expect(nodesOf(specs, { filterText: 'orders' }).nodes).toEqual([]);
+  });
+
+  it('the other formats draw the same rows: a call’s shape in the tag column, a field’s type at the row’s end', () => {
+    const proto = makeSpec({
+      format: 'protobuf',
+      files: [{ ...ROOT, fileName: 'index.proto', content: PROTO3_SCAFFOLD }],
+    });
+    const protoRows = nodesOf([proto], { filterText: 'notes' }).nodes;
+    expect(protoRows.filter((node) => node.depth === 1).map((node) => node.label)).toContain('Services');
+    render(<span>{protoRows.map((node) => node.icon)}</span>);
+    expect(screen.getAllByTestId('spec-outline-rpc-unary')[0].getAttribute('title')).toBe('Unary');
+    cleanup();
+
+    const graphql = makeSpec({
+      format: 'graphql',
+      files: [{ ...ROOT, fileName: 'index.graphql', content: GRAPHQL_SDL_SCAFFOLD }],
+    });
+    const { nodes } = nodesOf([graphql], { expanded: [SPEC_ID, rowId('query')] });
+    const field = nodes.find((node) => node.parentId === rowId('query'));
+    expect(field && textOf(field.badge)).toMatch(/\S/);
+  });
+
+  it('a part’s row id holds no character that would end a quoted attribute selector', () => {
+    const id = specOutlineNodeId('spc00001', 'tag:say "hi" \\ 100%');
+    expect(id).toBe('spec-spc00001:tag:say %22hi%22 %5c 100%25');
+    expect(() => document.querySelector(`[data-item-id="${id}"]`)).not.toThrow();
+  });
+});
+
+describe('where the outline is read from', () => {
+  it('parses the saved text only for a spec that is asked for, and once per text', () => {
+    const build = vi.spyOn(specValidation, 'buildSpecOutlineGroups');
+    const spec = makeSpec();
+    const { result, rerender } = renderHook(({ specs }) => useSpecOutlines(specs), { initialProps: { specs: [spec] } });
+    expect(build).not.toHaveBeenCalled();
+
+    const first = result.current(spec);
+    expect(first?.map((group) => group.key)).toEqual(['servers', 'tags', 'paths', 'components', 'security']);
+    expect(result.current(spec)).toBe(first);
+    expect(build).toHaveBeenCalledTimes(1);
+
+    // The same text under a new list: still held.
+    const same = { ...spec, name: 'Renamed' };
+    rerender({ specs: [same] });
+    expect(result.current(same)).toBe(first);
+    expect(build).toHaveBeenCalledTimes(1);
+
+    const edited = { ...spec, files: [{ ...ROOT, content: "openapi: '3.1.0'\npaths: {}\n" }] };
+    rerender({ specs: [edited] });
+    expect(result.current(edited)).not.toBe(first);
+    expect(build).toHaveBeenCalledTimes(2);
+  });
+
+  it('an open tab’s outline stands before the saved text, and the saved text returns when the tab closes', () => {
+    const spec = makeSpec();
+    const { result } = renderHook(() => useSpecOutlines([spec]));
+    const saved = result.current(spec);
+    const before = result.current;
+
+    const live = [{ key: 'paths', label: 'paths', kind: 'group' as const, offset: 0, children: [] }];
+    act(() => publishSpecLiveOutline('spc00001', live));
+    expect(result.current).not.toBe(before);
+    expect(result.current(spec)).toBe(live);
+
+    act(() => retractSpecLiveOutline('spc00001'));
+    expect(result.current(spec)).toBe(saved);
+  });
+
+  it('a text that does not parse reads as no outline: the spec keeps its Files rows', () => {
+    const broken = makeSpec({ files: [{ ...ROOT, content: 'openapi: [' }] });
+    const { nodes } = nodesOf([broken], { expanded: [SPEC_ID] });
+    expect(nodes.map((node) => node.label)).toEqual(['Notes API', 'Files']);
+  });
+});
+
+describe('a command to a spec’s tab', () => {
+  it('parks until taken, once; a later one for the same spec replaces it; a listener hears its own spec only', () => {
+    const heard = vi.fn();
+    const stop = subscribeSpecEditorCommands('spc00001', heard);
+
+    postSpecEditorCommand('spc00002', { kind: 'reveal', outlineKey: 'paths' });
+    expect(heard).not.toHaveBeenCalled();
+    postSpecEditorCommand('spc00001', { kind: 'reveal', outlineKey: 'paths' });
+    postSpecEditorCommand('spc00001', { kind: 'insert', target: { kind: 'tag' } });
+    expect(heard).toHaveBeenCalledTimes(2);
+
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'insert', target: { kind: 'tag' } });
+    expect(takeSpecEditorCommand('spc00001')).toBeNull();
+    expect(takeSpecEditorCommand('spc00002')).toEqual({ kind: 'reveal', outlineKey: 'paths' });
+
+    stop();
+    postSpecEditorCommand('spc00001', { kind: 'reveal', outlineKey: 'tags' });
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it('a key resolves against the outline it is asked of: a part’s span, the top for a file, nothing for a part not there', () => {
+    const groups = specValidation.buildSpecOutlineGroups(OPENAPI_31_SCAFFOLD, 'openapi-3.1');
+    const span = findSpecOutlineSpan(groups, 'operation:/notes/{noteId}:delete');
+    expect(span).not.toBeNull();
+    if (span === null || span.end === undefined) throw new Error('no span');
+    const text = OPENAPI_31_SCAFFOLD.slice(span.offset, span.end);
+    expect(text.startsWith('delete:')).toBe(true);
+    expect(text).toContain('summary: Delete a note');
+
+    expect(findSpecOutlineSpan(groups, 'file:fil00001')).toEqual({ offset: 0 });
+    expect(findSpecOutlineSpan(null, 'file:fil00001')).toEqual({ offset: 0 });
+    expect(findSpecOutlineSpan(groups, 'operation:/gone:get')).toBeNull();
+    expect(findSpecOutlineSpan(null, 'paths')).toBeNull();
+  });
+});
+
+describe('Expand All and Collapse All', () => {
+  it('a spec’s rows that open are its own, each part that holds parts, and Files', () => {
+    const spec = makeSpec();
+    const groups = specValidation.buildSpecOutlineGroups(OPENAPI_31_SCAFFOLD, 'openapi-3.1');
+    expect(new Set(specExpandableRowIds(spec, groups))).toEqual(
+      new Set([
+        SPEC_ID,
+        rowId('files'),
+        rowId('servers'),
+        rowId('tags'),
+        rowId('paths'),
+        rowId('path:/notes'),
+        rowId('path:/notes/{noteId}'),
+        rowId('components'),
+        rowId('components:schemas'),
+        rowId('components:securitySchemes'),
+        rowId('security'),
+      ]),
+    );
+    expect(specExpandableRowIds(makeSpec({ files: [] }), null)).toEqual([]);
+  });
+
+  it('a spec’s rows belong to the API Requests view: its Collapse All closes them, another view’s leaves them', () => {
+    const open = new Set([SPEC_ID, rowId('paths'), 'col-abc']);
+    expect(replaceOwnedKeys(open, new Set(), 'api-requests')).toEqual(new Set(['col-abc']));
+    expect(replaceOwnedKeys(open, new Set(), 'http-rules')).toEqual(new Set([SPEC_ID, rowId('paths')]));
+  });
+});

@@ -30,13 +30,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '{count} 个错误' }),
   'workbench.editors.spec.validation.warnings': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个警告' }),
-  'workbench.editors.spec.outline.title': '概览',
-  'workbench.editors.spec.outline.show': '显示概览',
-  'workbench.editors.spec.outline.hide': '隐藏概览',
-  'workbench.editors.spec.outline.empty': '文档解析成功后会显示大纲。',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': '标记为 Root 文件',
-  'workbench.editors.spec.outline.fileMenuAria': '文件操作',
   'workbench.editors.spec.outline.groups.servers': 'Servers',
   'workbench.editors.spec.outline.groups.tags': 'Tags',
   'workbench.editors.spec.outline.groups.paths': 'Paths',

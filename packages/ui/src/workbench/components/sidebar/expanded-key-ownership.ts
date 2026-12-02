@@ -35,6 +35,7 @@ const KEY_PREFIX_OWNERSHIP: ReadonlyArray<{ prefix: string; view: SidebarView }>
   { prefix: 'tpl-', view: 'http-rules' },
   { prefix: 'req-col-', view: 'api-requests' },
   { prefix: 'req-folder-', view: 'api-requests' },
+  { prefix: 'spec-', view: 'api-requests' },
   { prefix: 'col-', view: 'http-rules' },
   { prefix: 'folder-', view: 'http-rules' },
 ];
@@ -64,7 +65,11 @@ export function keyOwnedByView(key: string, view: SidebarView): boolean {
  *                  this view's trees as `nextOwned`.
  * - `collapseAll` → pass `new Set()` as `nextOwned`.
  */
-export function replaceOwnedKeys(prev: ReadonlySet<string>, nextOwned: ReadonlySet<string>, view: SidebarView): Set<string> {
+export function replaceOwnedKeys(
+  prev: ReadonlySet<string>,
+  nextOwned: ReadonlySet<string>,
+  view: SidebarView,
+): Set<string> {
   const out = new Set<string>(nextOwned);
   for (const k of prev) {
     if (!keyOwnedByView(k, view)) out.add(k);
