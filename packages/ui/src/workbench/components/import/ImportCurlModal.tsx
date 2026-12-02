@@ -746,11 +746,7 @@ const ReportLines: React.FC<ReportPanelProps> = ({ report, token }) => {
           <WarningOutlined style={{ color: token.colorWarning, fontSize: 12, flexShrink: 0, position: 'relative', top: 1 }} />
           <span style={{ minWidth: 0 }}>
             <strong>{d.path}</strong> {translate('workbench.importExport.curl.droppedWord')}
-            <span style={{ fontSize: 11 }}>
-              {' '}
-              — {d.reason}
-              {d.tracking ? ` (tracking: ${d.tracking})` : ''}
-            </span>
+            <span style={{ fontSize: 11 }}> — {d.reason}</span>
           </span>
         </div>
       ))}
