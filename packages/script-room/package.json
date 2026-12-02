@@ -1,0 +1,24 @@
+{
+  "name": "@openheaders/script-room",
+  "version": "2026.8.3",
+  "private": true,
+  "description": "The room a request's script runs in — a JavaScript engine compiled to WebAssembly and built by this repo, a fresh one for every run, with text across its wall and limits the host owns",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@jitl/quickjs-ffi-types": "0.32.0",
+    "quickjs-emscripten-core": "0.32.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.15",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

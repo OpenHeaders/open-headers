@@ -1,0 +1,35 @@
+{
+  "inputs": {
+    "binding": {
+      "tag": "v0.32.0"
+    },
+    "engine": {
+      "release": "v0.18.0",
+      "archive": "https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/quickjs-amalgam.zip",
+      "sha256": "6c05066a6b62b483e2ba0f83d7a16688c6958182b214bfd693529434cef84a9e"
+    },
+    "toolchain": {
+      "image": "emscripten/emsdk",
+      "version": "5.0.1",
+      "platform": "linux/amd64",
+      "digest": "sha256:40a30b0e22be2b1fce570a5fcbf8124c4ccb22962b49850546863da07d374a51"
+    }
+  },
+  "cSide": {
+    "sha256": "1760d273d6d91a0e2a2bd3a4cd27bf172752deb003835f83222a1063fcb97b4a"
+  },
+  "outputs": {
+    "engine.wasm": {
+      "sha256": "6765062dc49f9734e665f1b3352a2eb9678a4a2400044485ba7adafdc085f830"
+    },
+    "engine.mjs": {
+      "sha256": "f32ac8b6d56c29c8c7040b99e5806d7f4b9f48a1bb956062ef1e0c0a27efe8f9"
+    },
+    "engine.d.mts": {
+      "sha256": "2e85b3a2eb8c74326641c63897bfb253509017f1e204e9f042864e4bce457e77"
+    },
+    "function-table.ts": {
+      "sha256": "c55c607807b7cc8922f5c68405abfdaaa1b3f6e155c4825154b44c3fed99fb9d"
+    }
+  }
+}
