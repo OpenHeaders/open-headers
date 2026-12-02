@@ -38,6 +38,7 @@ export type {
   MqttRequestNode,
   RequestNode,
   RuleNode,
+  SpecGenerationChoices,
   SpecLink,
   TemplateNode,
   TreeNode,

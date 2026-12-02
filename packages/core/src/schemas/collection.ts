@@ -11,17 +11,35 @@ import { SessionScriptSlotsSchema } from './script-slots';
 import { VariableSchema } from './variable';
 
 /**
+ * How a collection was shaped when it was generated from an OpenAPI
+ * document — what a later update parses the document with, so it
+ * compares like with like. A member is kept only where it differs from
+ * the baseline every collection without one was made with: names from
+ * the summary, a folder a tag, optional parameters switched off,
+ * deprecated operations included, authorization inherited.
+ */
+export const SpecGenerationChoicesSchema = v.object({
+  requestNames: v.optional(v.picklist(['summary', 'path'])),
+  folders: v.optional(v.picklist(['tags', 'paths', 'none'])),
+  optionalParameters: v.optional(v.picklist(['off', 'on'])),
+  deprecatedOperations: v.optional(v.picklist(['included', 'left-out'])),
+  authorization: v.optional(v.picklist(['inherited', 'each-request'])),
+});
+
+/**
  * Per-link generation bookkeeping on a collection generated from a
  * spec document. `specUid` is the source spec (ids-only identity — the
  * spec may be deleted later; consumers derive link health at read
  * time). `sourceHash` is the spec root file's content hash at
  * generation time — drift is judged by comparing it against the
- * current content, never by caching live state. One spec links to
- * many collections; each collection carries its own link.
+ * current content, never by caching live state. `choices` is absent on
+ * a collection made with the baseline. One spec links to many
+ * collections; each collection carries its own link.
  */
 export const SpecLinkSchema = v.object({
   specUid: UidSchema,
   sourceHash: v.string(),
+  choices: v.optional(SpecGenerationChoicesSchema),
 });
 
 /**

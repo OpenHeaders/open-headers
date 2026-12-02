@@ -1,3 +1,4 @@
+import type { SpecGenerationChoices } from '../../types/collection';
 import type { AuthConfig } from '../../types/request';
 import type { CapturedRequest, CapturedResponse } from '../../types/response-example';
 import type { CurlRequest } from '../curl';
@@ -106,6 +107,12 @@ export interface OpenApiParseOptions {
    * discarding emitted examples (the Postman precedent).
    */
   responseExamples?: boolean;
+  /**
+   * How the collection is shaped — request names, folders, optional
+   * parameters, deprecated operations, authorization. An absent member
+   * reads as the baseline (`SPEC_GENERATION_BASELINE`).
+   */
+  choices?: SpecGenerationChoices;
 }
 
 /**

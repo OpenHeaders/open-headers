@@ -136,6 +136,7 @@ export {
   type ToolInstallFinding,
 } from './install-detect';
 export {
+  keptSpecGenerationChoices,
   type OpenApiCollectionVariable,
   type OpenApiParsedExample,
   type OpenApiParsedFolder,
@@ -145,7 +146,10 @@ export {
   type OpenApiParseResult,
   type OpenApiSpecFormat,
   parseOpenApi,
+  type ResolvedSpecGenerationChoices,
+  resolveSpecGenerationChoices,
   SCHEMA_ONLY_RESPONSES_DROP_PATH,
+  SPEC_GENERATION_BASELINE,
 } from './openapi';
 export {
   type PostmanCollectionVariable,
