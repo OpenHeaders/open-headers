@@ -1,7 +1,8 @@
 /**
  * specOutlineSymbols — a spec's parts as the names Go to symbol lists:
  * groups dissolve into their parts, an OpenAPI operation reads as its
- * method and path, and every part points at its place in the text.
+ * method and path beside its path, and every part points at its place
+ * in the text.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -52,15 +53,9 @@ describe('specOutlineSymbols', () => {
     expect(shape(symbolsOf(OPENAPI_YAML, 'openapi-3.1'))).toEqual([
       { name: 'https://api.openheaders.io', detail: '', kind: 'server' },
       { name: 'notes', detail: '', kind: 'tag' },
-      {
-        name: '/notes',
-        detail: '',
-        kind: 'path',
-        children: [
-          { name: 'GET /notes', detail: 'List notes', kind: 'operation' },
-          { name: 'POST /notes', detail: '', kind: 'operation' },
-        ],
-      },
+      { name: '/notes', detail: '', kind: 'path' },
+      { name: 'GET /notes', detail: 'List notes', kind: 'operation' },
+      { name: 'POST /notes', detail: '', kind: 'operation' },
       { name: 'Note', detail: '', kind: 'schema' },
       { name: 'bearer', detail: '', kind: 'securityScheme' },
       { name: 'bearer', detail: '', kind: 'securityRequirement' },
@@ -70,9 +65,10 @@ describe('specOutlineSymbols', () => {
   it('points every part at its place in the text', () => {
     const symbols = symbolsOf(OPENAPI_YAML, 'openapi-3.1');
     const path = symbols.find((symbol) => symbol.kind === 'path');
+    const operation = symbols.find((symbol) => symbol.kind === 'operation');
     const schema = symbols.find((symbol) => symbol.kind === 'schema');
     expect(OPENAPI_YAML.slice(path?.offset, path?.end)).toMatch(/^\/notes:\n {4}get:[\s\S]*post: \{\}\n$/);
-    expect(OPENAPI_YAML.slice(path?.children[0].offset).startsWith('get:')).toBe(true);
+    expect(OPENAPI_YAML.slice(operation?.offset).startsWith('get:')).toBe(true);
     expect(OPENAPI_YAML.slice(schema?.offset).startsWith('Note:')).toBe(true);
   });
 
@@ -89,15 +85,11 @@ describe('specOutlineSymbols', () => {
     );
     const symbols = symbolsOf(json, 'openapi-3.1');
     expect(shape(symbols)).toEqual([
-      {
-        name: '/notes',
-        detail: '',
-        kind: 'path',
-        children: [{ name: 'GET /notes', detail: 'List notes', kind: 'operation' }],
-      },
+      { name: '/notes', detail: '', kind: 'path' },
+      { name: 'GET /notes', detail: 'List notes', kind: 'operation' },
       { name: 'Note', detail: '', kind: 'schema' },
     ]);
-    expect(json.slice(symbols[1].offset).startsWith('"Note"')).toBe(true);
+    expect(json.slice(symbols[2].offset).startsWith('"Note"')).toBe(true);
   });
 
   it('lists a Protobuf text by service, call and message, a part with no end spanning none', () => {

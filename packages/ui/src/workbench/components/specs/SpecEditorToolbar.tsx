@@ -20,6 +20,16 @@ import { SPEC_FORMAT_LABELS } from './spec-format-labels';
 
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
 
+const BUTTONS_STYLE: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  justifyContent: 'flex-end',
+  gap: 8,
+  rowGap: 4,
+  marginInlineStart: 'auto',
+};
+
 interface SpecEditorToolbarProps {
   format: SpecFormat;
   syntaxLabel: string;
@@ -66,28 +76,31 @@ const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
       <Tag style={MARK_STYLE} data-testid="spec-syntax">
         {syntaxLabel}
       </Tag>
-      <span style={{ flex: 1 }} />
-      <Button size="small" type="text" icon={<GoToIcon />} onClick={onGoToSymbol} data-testid="spec-go-to-symbol">
-        {t('workbench.editors.spec.toolbar.goToSymbol')}
-      </Button>
-      <CodeEditorActions target={actionsTarget} language={language} />
-      <EditorViewMenu wrap={wrap} onWrapChange={onWrapChange} data-testid="spec-editor-menu" />
-      <span
-        aria-hidden="true"
-        style={{ width: 1, height: 16, background: token.colorBorderSecondary, margin: '0 2px' }}
-      />
-      <Tooltip title={copied ? t('workbench.markdown.copied') : copyLabel} placement="top">
-        <Button
-          size="small"
-          type="text"
-          icon={copied ? <CheckOutlined /> : <CopyOutlined />}
-          onClick={copyText}
-          aria-label={copyLabel}
-          data-testid="spec-copy"
-        >
-          {copyLabel}
+      {/* One group, kept to the right: in a narrow pane the buttons
+          drop under the marks together and break among themselves. */}
+      <div style={BUTTONS_STYLE}>
+        <Button size="small" type="text" icon={<GoToIcon />} onClick={onGoToSymbol} data-testid="spec-go-to-symbol">
+          {t('workbench.editors.spec.toolbar.goToSymbol')}
         </Button>
-      </Tooltip>
+        <CodeEditorActions target={actionsTarget} language={language} />
+        <EditorViewMenu wrap={wrap} onWrapChange={onWrapChange} data-testid="spec-editor-menu" />
+        <span
+          aria-hidden="true"
+          style={{ width: 1, height: 16, background: token.colorBorderSecondary, margin: '0 2px' }}
+        />
+        <Tooltip title={copied ? t('workbench.markdown.copied') : copyLabel} placement="top">
+          <Button
+            size="small"
+            type="text"
+            icon={copied ? <CheckOutlined /> : <CopyOutlined />}
+            onClick={copyText}
+            aria-label={copyLabel}
+            data-testid="spec-copy"
+          >
+            {copyLabel}
+          </Button>
+        </Tooltip>
+      </div>
     </div>
   );
 };

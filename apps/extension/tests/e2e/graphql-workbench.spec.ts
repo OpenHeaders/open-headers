@@ -108,6 +108,13 @@
  *       the Schema tab resolves that one; clearing the picker falls
  *       back to the collection's link (the inherited placeholder, the
  *       introspection source disabled), saved.
+ *   E23 a spec's toolbar row, on an OpenAPI spec from the SPECS menu:
+ *       the header names the spec, the format and syntax marks and the
+ *       six named buttons sit on the row and nothing floats over the
+ *       text; Format lays a YAML text out and Copy hands over the text
+ *       as it stands; Go to symbol lists the path and, beside it, its
+ *       operation (method and path, said once) and a pick puts the
+ *       caret on the part.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1308,4 +1315,53 @@ test('E22 — the Spec tab reads the generated request’s link with its collect
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await saveAndAwaitClean();
+});
+
+// ── E23: a spec's toolbar row ───────────────────────────────────────
+
+const OPENAPI_SPEC_NAME = 'Notes OpenAPI';
+
+test('E23 — a spec’s tab names the spec; its toolbar row formats YAML, copies the text and Go to symbol jumps to a part', async () => {
+  await page.getByTestId('sidebar-create-spec').filter({ visible: true }).first().click();
+  await page
+    .locator('.ant-dropdown')
+    .filter({ visible: true })
+    .getByRole('menuitem', { name: /OpenAPI 3\.1$/ })
+    .first()
+    .click();
+  await commitAutoRename(/^New Specification/, OPENAPI_SPEC_NAME);
+
+  // The header names the spec; the marks sit on the row under it, and
+  // nothing floats over the text.
+  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText(OPENAPI_SPEC_NAME);
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  await expect(toolbar.getByTestId('spec-format')).toHaveText('OpenAPI 3.1');
+  await expect(toolbar.getByTestId('spec-syntax')).toHaveText('YAML');
+  await expect(toolbar.getByRole('button')).toHaveText(['Go to symbol', 'Find', 'Replace', 'Format', 'Editor', 'Copy']);
+  await expect(page.locator('.rules-code-editor-actions').filter({ visible: true })).toHaveCount(0);
+
+  const copiedText = async (): Promise<string> => {
+    await toolbar.getByTestId('spec-copy').click();
+    return page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '');
+  };
+
+  // Format lays a YAML text out; Copy hands over the text as it stands.
+  await workbench.fillMonaco(0, 'paths:   {/notes: {get: {summary:   List notes}}}');
+  expect(await copiedText()).toBe('paths:   {/notes: {get: {summary:   List notes}}}');
+  await toolbar.getByTestId('code-editor-format').click();
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe('paths: { /notes: { get: { summary: List notes } } }\n');
+
+  // Go to symbol lists the spec's parts — the path and its operation,
+  // named by method and path — and a pick puts the caret on the part.
+  await toolbar.getByTestId('spec-go-to-symbol').click();
+  const picker = page.locator('.quick-input-widget').filter({ visible: true }).first();
+  await picker.waitFor({ state: 'visible', timeout: 5_000 });
+  const rows = picker.locator('.monaco-list-row');
+  await expect(rows).toHaveCount(2);
+  // The operation stands beside its path: its row says the path once.
+  await expect(rows.filter({ hasText: 'GET /notes' })).toHaveText('GET /notes');
+  await rows.filter({ hasText: 'GET /notes' }).click();
+  await picker.waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.keyboard.insertText('ZZ');
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe('paths: { /notes: { ZZget: { summary: List notes } } }\n');
 });
