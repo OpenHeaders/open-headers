@@ -5,6 +5,11 @@
  *
  * Each demonstrates its format on a fresh spec: it opens with no
  * problems, fills every outline group, and generates a collection.
+ * The OpenAPI and AsyncAPI templates keep the built-in rules a host
+ * checks a spec against (a contact, an id and a description on every
+ * operation, and for AsyncAPI a license and tags); the AsyncAPI ones
+ * stay on 3.0.0, the version the create menu names, which those rules
+ * note as not the latest.
  * The OpenAPI template is a 3.1 notes API whose request body and
  * responses carry concrete examples, so generated requests arrive
  * with a body and saved response examples. The Protobuf template is a
@@ -40,6 +45,9 @@ info:
   version: '1.0.0'
   title: 'Notes API'
   description: Write, tag and find notes
+  contact:
+    name: OpenHeaders
+    url: https://openheaders.com
 
 servers:
   - url: https://api.openheaders.com/v1
@@ -53,6 +61,8 @@ paths:
       tags:
         - notes
       summary: List notes
+      description: Returns the notes, newest first. A tag narrows the list.
+      operationId: listNotes
       parameters:
         - name: tag
           description: Only the notes carrying this tag
@@ -85,6 +95,8 @@ paths:
       tags:
         - notes
       summary: Create a note
+      description: Creates a note from a title, with an optional body and tags.
+      operationId: createNote
       requestBody:
         required: true
         content:
@@ -123,6 +135,8 @@ paths:
       tags:
         - notes
       summary: Read a note
+      description: Returns the note with the provided id.
+      operationId: readNote
       responses:
         '200':
           description: The note with the provided id
@@ -149,6 +163,8 @@ paths:
       tags:
         - notes
       summary: Delete a note
+      description: Deletes the note with the provided id.
+      operationId: deleteNote
       responses:
         '204':
           description: The note is deleted
@@ -274,6 +290,16 @@ info:
   title: Note Events API
   version: 1.0.0
   description: Live changes to notes, over WebSocket
+  contact:
+    name: OpenHeaders
+    url: https://openheaders.com
+    email: contact@openheaders.com
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+  tags:
+    - name: notes
+      description: Notes and their changes
 
 servers:
   production:
@@ -311,16 +337,19 @@ operations:
     channel:
       $ref: '#/channels/noteEvents'
     summary: Follow the notes carrying a tag
+    description: Send once after connecting; the events of the matching notes follow.
   onNoteEvent:
     action: receive
     channel:
       $ref: '#/channels/noteEvents'
     summary: A note was created, updated or deleted
+    description: Arrives for every change to a note the session follows.
   sendPing:
     action: send
     channel:
       $ref: '#/channels/presence'
     summary: Keep the session alive
+    description: Send every 30 seconds so the server keeps the session open.
 
 components:
   messages:
@@ -385,6 +414,16 @@ info:
   title: Note Topics API
   version: 1.0.0
   description: Live changes to notes, over MQTT
+  contact:
+    name: OpenHeaders
+    url: https://openheaders.com
+    email: contact@openheaders.com
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+  tags:
+    - name: notes
+      description: Notes and their changes
 
 servers:
   production:
@@ -426,16 +465,19 @@ operations:
     channel:
       $ref: '#/channels/noteEvents'
     summary: A note was created, updated or deleted
+    description: Published by the service for every change to a note.
   sendCreateNote:
     action: send
     channel:
       $ref: '#/channels/noteCommands'
     summary: Create a note
+    description: Publish to ask the service for a new note.
   sendStatus:
     action: send
     channel:
       $ref: '#/channels/presence'
     summary: Announce that this client is online
+    description: Publish once after connecting.
 
 components:
   messages:
