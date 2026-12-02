@@ -111,8 +111,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.collectionsButton': 'Коллекции',
   'workbench.editors.spec.generate.popoverTitle': 'Сгенерированные коллекции',
   'workbench.editors.spec.generate.modalTitle': 'ГЕНЕРАЦИЯ КОЛЛЕКЦИИ',
-  'workbench.editors.spec.generate.blurb':
-    'Сгенерировать коллекцию из этой спецификации. Операции становятся запросами под переменной коллекции baseUrl, теги — папками, а схемы безопасности отображаются на авторизацию. Коллекция остаётся привязанной к этой спецификации.',
   'workbench.editors.spec.generate.namePlaceholder': 'Имя коллекции',
   'workbench.editors.spec.generate.nameRequired': 'Коллекции нужно имя',
   'workbench.editors.spec.generate.dirtyHint':
@@ -144,6 +142,29 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.failed': 'Не удалось создать коллекцию.',
   'workbench.editors.spec.generate.linkFailed':
     'Коллекция сгенерирована, но записать её привязку к спецификации не удалось — в этом списке она не появится.',
+  'workbench.editors.spec.generate.field.name': 'Имя',
+  'workbench.editors.spec.generate.field.requestNames': 'Имена запросов',
+  'workbench.editors.spec.generate.field.requestNamesHelp':
+    'Краткое описание; если у операции его нет — её идентификатор, затем метод и путь.',
+  'workbench.editors.spec.generate.field.folders': 'Папки',
+  'workbench.editors.spec.generate.field.foldersHelp': 'Папка на каждый тег, папка на каждый шаг пути или без папок.',
+  'workbench.editors.spec.generate.field.optionalParameters': 'Необязательные параметры',
+  'workbench.editors.spec.generate.field.optionalParametersHelp': 'Выключены в каждом запросе или включены.',
+  'workbench.editors.spec.generate.field.deprecatedOperations': 'Устаревшие операции',
+  'workbench.editors.spec.generate.field.deprecatedOperationsHelp': 'Включены и помечены или пропущены.',
+  'workbench.editors.spec.generate.field.authorizationHelp':
+    'На коллекции и наследуется или записана в каждом запросе.',
+  'workbench.editors.spec.generate.option.summary': 'Краткое описание',
+  'workbench.editors.spec.generate.option.path': 'Путь',
+  'workbench.editors.spec.generate.option.none': 'Нет',
+  'workbench.editors.spec.generate.option.off': 'Выкл.',
+  'workbench.editors.spec.generate.option.on': 'Вкл.',
+  'workbench.editors.spec.generate.option.included': 'Включены',
+  'workbench.editors.spec.generate.option.leftOut': 'Пропущены',
+  'workbench.editors.spec.generate.option.inherited': 'Наследуется',
+  'workbench.editors.spec.generate.option.eachRequest': 'В каждом запросе',
+  'workbench.editors.spec.generate.more': 'Ещё',
+  'workbench.editors.spec.generate.treeCaption': 'Что получится',
   'workbench.editors.spec.generateProto.blurb':
     'Сгенерировать коллекцию из этой спецификации. Методы сервисов становятся запросами gRPC с заранее заполненными примерами сообщений, сгруппированными по папке на каждый сервис. Коллекция остаётся привязанной к этой спецификации.',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>

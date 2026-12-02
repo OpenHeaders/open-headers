@@ -97,10 +97,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.collectionsButton': 'Collections',
   'workbench.editors.spec.generate.popoverTitle': 'Collections générées',
   'workbench.editors.spec.generate.modalTitle': 'GÉNÉRER LA COLLECTION',
-  'workbench.editors.spec.generate.blurb':
-    'Générez une collection à partir de cette spécification. Les opérations deviennent des requêtes sous une ' +
-    'variable de collection baseUrl, les tags deviennent des dossiers et les schémas de sécurité se transposent ' +
-    'en authentification. La collection reste liée à cette spécification.',
   'workbench.editors.spec.generate.namePlaceholder': 'Nom de la collection',
   'workbench.editors.spec.generate.nameRequired': 'La collection doit avoir un nom',
   'workbench.editors.spec.generate.dirtyHint':
@@ -123,6 +119,30 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.linkFailed':
     "La collection a été générée, mais l'enregistrement de son lien vers la spécification a échoué — elle " +
     "n'apparaîtra pas dans cette liste.",
+  'workbench.editors.spec.generate.field.name': 'Nom',
+  'workbench.editors.spec.generate.field.requestNames': 'Noms des requêtes',
+  'workbench.editors.spec.generate.field.requestNamesHelp':
+    "Le résumé ; si une opération n'en a pas, son id, puis sa méthode et son chemin.",
+  'workbench.editors.spec.generate.field.folders': 'Dossiers',
+  'workbench.editors.spec.generate.field.foldersHelp':
+    'Un dossier par tag, un dossier pour chaque étape du chemin, ou aucun.',
+  'workbench.editors.spec.generate.field.optionalParameters': 'Paramètres facultatifs',
+  'workbench.editors.spec.generate.field.optionalParametersHelp': 'Désactivés dans chaque requête, ou activés.',
+  'workbench.editors.spec.generate.field.deprecatedOperations': 'Opérations obsolètes',
+  'workbench.editors.spec.generate.field.deprecatedOperationsHelp': 'Incluses et marquées, ou laissées de côté.',
+  'workbench.editors.spec.generate.field.authorizationHelp':
+    'Sur la collection et héritée, ou écrite dans chaque requête.',
+  'workbench.editors.spec.generate.option.summary': 'Résumé',
+  'workbench.editors.spec.generate.option.path': 'Chemin',
+  'workbench.editors.spec.generate.option.none': 'Aucun',
+  'workbench.editors.spec.generate.option.off': 'Désactivés',
+  'workbench.editors.spec.generate.option.on': 'Activés',
+  'workbench.editors.spec.generate.option.included': 'Incluses',
+  'workbench.editors.spec.generate.option.leftOut': 'Exclues',
+  'workbench.editors.spec.generate.option.inherited': 'Héritée',
+  'workbench.editors.spec.generate.option.eachRequest': 'Chaque requête',
+  'workbench.editors.spec.generate.more': 'Plus',
+  'workbench.editors.spec.generate.treeCaption': 'Ce que vous obtenez',
   'workbench.editors.spec.generateProto.blurb':
     'Générez une collection à partir de cette spécification. Les méthodes de service deviennent des requêtes ' +
     "gRPC avec leurs messages d'exemple pré-remplis, groupées dans un dossier par service. La collection reste " +

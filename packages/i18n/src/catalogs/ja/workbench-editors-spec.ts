@@ -97,8 +97,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.collectionsButton': 'コレクション',
   'workbench.editors.spec.generate.popoverTitle': '生成されたコレクション',
   'workbench.editors.spec.generate.modalTitle': 'コレクションを生成',
-  'workbench.editors.spec.generate.blurb':
-    'この仕様からコレクションを生成します。操作は baseUrl コレクション変数の下のリクエストになり、タグはフォルダーになり、セキュリティスキームは認証に対応付けられます。コレクションはこの仕様にリンクされたままになります。',
   'workbench.editors.spec.generate.namePlaceholder': 'コレクション名',
   'workbench.editors.spec.generate.nameRequired': 'コレクションには名前が必要です',
   'workbench.editors.spec.generate.dirtyHint':
@@ -115,6 +113,29 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.failed': 'コレクションを作成できませんでした。',
   'workbench.editors.spec.generate.linkFailed':
     'コレクションは生成されましたが、仕様へのリンクの記録に失敗しました。この一覧には表示されません。',
+  'workbench.editors.spec.generate.field.name': '名前',
+  'workbench.editors.spec.generate.field.requestNames': 'リクエスト名',
+  'workbench.editors.spec.generate.field.requestNamesHelp':
+    '概要を使います。操作に概要がない場合は ID、次にメソッドとパスを使います。',
+  'workbench.editors.spec.generate.field.folders': 'フォルダー',
+  'workbench.editors.spec.generate.field.foldersHelp': 'タグごとに 1 つ、パスの各段階ごとに 1 つ、またはなし。',
+  'workbench.editors.spec.generate.field.optionalParameters': '任意のパラメーター',
+  'workbench.editors.spec.generate.field.optionalParametersHelp': '各リクエストでオフ、またはオン。',
+  'workbench.editors.spec.generate.field.deprecatedOperations': '非推奨の操作',
+  'workbench.editors.spec.generate.field.deprecatedOperationsHelp': '含めて印を付けるか、除外します。',
+  'workbench.editors.spec.generate.field.authorizationHelp':
+    'コレクションに置いて継承するか、各リクエストに書き込みます。',
+  'workbench.editors.spec.generate.option.summary': '概要',
+  'workbench.editors.spec.generate.option.path': 'パス',
+  'workbench.editors.spec.generate.option.none': 'なし',
+  'workbench.editors.spec.generate.option.off': 'オフ',
+  'workbench.editors.spec.generate.option.on': 'オン',
+  'workbench.editors.spec.generate.option.included': '含める',
+  'workbench.editors.spec.generate.option.leftOut': '除外',
+  'workbench.editors.spec.generate.option.inherited': '継承',
+  'workbench.editors.spec.generate.option.eachRequest': '各リクエスト',
+  'workbench.editors.spec.generate.more': 'その他',
+  'workbench.editors.spec.generate.treeCaption': '生成されるもの',
   'workbench.editors.spec.generateProto.blurb':
     'この仕様からコレクションを生成します。サービスのメソッドは、例のメッセージが事前入力された gRPC リクエストになり、サービスごとのフォルダーにまとめられます。コレクションはこの仕様にリンクされたままになります。',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>

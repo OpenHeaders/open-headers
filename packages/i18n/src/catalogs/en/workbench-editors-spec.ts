@@ -85,8 +85,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.collectionsButton': 'Collections',
   'workbench.editors.spec.generate.popoverTitle': 'Generated collections',
   'workbench.editors.spec.generate.modalTitle': 'GENERATE COLLECTION',
-  'workbench.editors.spec.generate.blurb':
-    'Generate a collection from this specification. Operations become requests under a baseUrl collection variable, tags become folders, and security schemes map to auth. The collection stays linked to this spec.',
   'workbench.editors.spec.generate.namePlaceholder': 'Collection name',
   'workbench.editors.spec.generate.nameRequired': 'The collection needs a name',
   'workbench.editors.spec.generate.dirtyHint':
@@ -103,6 +101,29 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.failed': 'Could not create the collection.',
   'workbench.editors.spec.generate.linkFailed':
     'The collection was generated, but recording its spec link failed — it will not appear in this list.',
+  'workbench.editors.spec.generate.field.name': 'Name',
+  'workbench.editors.spec.generate.field.requestNames': 'Request names',
+  'workbench.editors.spec.generate.field.requestNamesHelp':
+    'The summary; where an operation has none, its id, then its method and path.',
+  'workbench.editors.spec.generate.field.folders': 'Folders',
+  'workbench.editors.spec.generate.field.foldersHelp': 'One folder a tag, a folder for each step of the path, or none.',
+  'workbench.editors.spec.generate.field.optionalParameters': 'Optional parameters',
+  'workbench.editors.spec.generate.field.optionalParametersHelp': 'Switched off on each request, or switched on.',
+  'workbench.editors.spec.generate.field.deprecatedOperations': 'Deprecated operations',
+  'workbench.editors.spec.generate.field.deprecatedOperationsHelp': 'Included and marked, or left out.',
+  'workbench.editors.spec.generate.field.authorizationHelp':
+    'On the collection and inherited, or written on every request.',
+  'workbench.editors.spec.generate.option.summary': 'Summary',
+  'workbench.editors.spec.generate.option.path': 'Path',
+  'workbench.editors.spec.generate.option.none': 'None',
+  'workbench.editors.spec.generate.option.off': 'Off',
+  'workbench.editors.spec.generate.option.on': 'On',
+  'workbench.editors.spec.generate.option.included': 'Included',
+  'workbench.editors.spec.generate.option.leftOut': 'Left out',
+  'workbench.editors.spec.generate.option.inherited': 'Inherited',
+  'workbench.editors.spec.generate.option.eachRequest': 'Each request',
+  'workbench.editors.spec.generate.more': 'More',
+  'workbench.editors.spec.generate.treeCaption': 'What you get',
   'workbench.editors.spec.generateProto.blurb':
     'Generate a collection from this specification. Service methods become gRPC requests with their example messages pre-filled, grouped in a folder per service. The collection stays linked to this spec.',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>

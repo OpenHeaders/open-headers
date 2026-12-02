@@ -101,10 +101,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.collectionsButton': 'Sammlungen',
   'workbench.editors.spec.generate.popoverTitle': 'Generierte Sammlungen',
   'workbench.editors.spec.generate.modalTitle': 'SAMMLUNG GENERIEREN',
-  'workbench.editors.spec.generate.blurb':
-    'Generiere eine Sammlung aus dieser Spezifikation. Operationen werden zu Anfragen unter einer ' +
-    'Sammlungsvariablen baseUrl, Tags werden zu Ordnern, und Sicherheitsschemata werden der Autorisierung ' +
-    'zugeordnet. Die Sammlung bleibt mit dieser Spezifikation verknüpft.',
   'workbench.editors.spec.generate.namePlaceholder': 'Name der Sammlung',
   'workbench.editors.spec.generate.nameRequired': 'Die Sammlung braucht einen Namen',
   'workbench.editors.spec.generate.dirtyHint':
@@ -123,6 +119,30 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.linkFailed':
     'Die Sammlung wurde generiert, aber ihre Verknüpfung mit der Spezifikation konnte nicht gespeichert ' +
     'werden — sie erscheint nicht in dieser Liste.',
+  'workbench.editors.spec.generate.field.name': 'Name',
+  'workbench.editors.spec.generate.field.requestNames': 'Anfragenamen',
+  'workbench.editors.spec.generate.field.requestNamesHelp':
+    'Die Zusammenfassung; hat eine Operation keine, ihre ID, dann Methode und Pfad.',
+  'workbench.editors.spec.generate.field.folders': 'Ordner',
+  'workbench.editors.spec.generate.field.foldersHelp':
+    'Ein Ordner pro Tag, ein Ordner für jeden Schritt des Pfads oder keine.',
+  'workbench.editors.spec.generate.field.optionalParameters': 'Optionale Parameter',
+  'workbench.editors.spec.generate.field.optionalParametersHelp': 'In jeder Anfrage ausgeschaltet oder eingeschaltet.',
+  'workbench.editors.spec.generate.field.deprecatedOperations': 'Veraltete Operationen',
+  'workbench.editors.spec.generate.field.deprecatedOperationsHelp': 'Einbezogen und markiert oder weggelassen.',
+  'workbench.editors.spec.generate.field.authorizationHelp':
+    'An der Sammlung und geerbt oder in jede Anfrage geschrieben.',
+  'workbench.editors.spec.generate.option.summary': 'Zusammenfassung',
+  'workbench.editors.spec.generate.option.path': 'Pfad',
+  'workbench.editors.spec.generate.option.none': 'Keine',
+  'workbench.editors.spec.generate.option.off': 'Aus',
+  'workbench.editors.spec.generate.option.on': 'An',
+  'workbench.editors.spec.generate.option.included': 'Einbezogen',
+  'workbench.editors.spec.generate.option.leftOut': 'Weggelassen',
+  'workbench.editors.spec.generate.option.inherited': 'Geerbt',
+  'workbench.editors.spec.generate.option.eachRequest': 'Jede Anfrage',
+  'workbench.editors.spec.generate.more': 'Mehr',
+  'workbench.editors.spec.generate.treeCaption': 'Das erhältst du',
   'workbench.editors.spec.generateProto.blurb':
     'Generiere eine Sammlung aus dieser Spezifikation. Service-Methoden werden zu gRPC-Anfragen mit ' +
     'vorausgefüllten Beispielnachrichten, gruppiert in einem Ordner pro Service. Die Sammlung bleibt mit ' +

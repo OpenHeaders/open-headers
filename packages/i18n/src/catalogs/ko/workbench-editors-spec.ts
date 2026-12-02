@@ -97,8 +97,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.collectionsButton': '컬렉션',
   'workbench.editors.spec.generate.popoverTitle': '생성된 컬렉션',
   'workbench.editors.spec.generate.modalTitle': '컬렉션 생성',
-  'workbench.editors.spec.generate.blurb':
-    '이 사양에서 컬렉션을 생성합니다. 작업은 baseUrl 컬렉션 변수 아래의 요청이 되고, 태그는 폴더가 되며, 보안 스킴은 인증에 대응됩니다. 컬렉션은 이 사양에 연결된 채로 유지됩니다.',
   'workbench.editors.spec.generate.namePlaceholder': '컬렉션 이름',
   'workbench.editors.spec.generate.nameRequired': '컬렉션에는 이름이 필요합니다',
   'workbench.editors.spec.generate.dirtyHint':
@@ -115,6 +113,28 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.failed': '컬렉션을 만들 수 없습니다.',
   'workbench.editors.spec.generate.linkFailed':
     '컬렉션은 생성되었지만 사양 연결을 기록하지 못했습니다. 이 목록에는 나타나지 않습니다.',
+  'workbench.editors.spec.generate.field.name': '이름',
+  'workbench.editors.spec.generate.field.requestNames': '요청 이름',
+  'workbench.editors.spec.generate.field.requestNamesHelp':
+    '요약을 사용합니다. 작업에 요약이 없으면 ID, 그다음 메서드와 경로를 사용합니다.',
+  'workbench.editors.spec.generate.field.folders': '폴더',
+  'workbench.editors.spec.generate.field.foldersHelp': '태그마다 폴더 하나, 경로의 각 단계마다 폴더 하나, 또는 없음.',
+  'workbench.editors.spec.generate.field.optionalParameters': '선택적 매개변수',
+  'workbench.editors.spec.generate.field.optionalParametersHelp': '각 요청에서 꺼짐 또는 켜짐.',
+  'workbench.editors.spec.generate.field.deprecatedOperations': '사용 중단된 작업',
+  'workbench.editors.spec.generate.field.deprecatedOperationsHelp': '포함하고 표시하거나 제외합니다.',
+  'workbench.editors.spec.generate.field.authorizationHelp': '컬렉션에 두고 상속하거나 모든 요청에 기록합니다.',
+  'workbench.editors.spec.generate.option.summary': '요약',
+  'workbench.editors.spec.generate.option.path': '경로',
+  'workbench.editors.spec.generate.option.none': '없음',
+  'workbench.editors.spec.generate.option.off': '꺼짐',
+  'workbench.editors.spec.generate.option.on': '켜짐',
+  'workbench.editors.spec.generate.option.included': '포함',
+  'workbench.editors.spec.generate.option.leftOut': '제외',
+  'workbench.editors.spec.generate.option.inherited': '상속',
+  'workbench.editors.spec.generate.option.eachRequest': '각 요청',
+  'workbench.editors.spec.generate.more': '더 보기',
+  'workbench.editors.spec.generate.treeCaption': '생성되는 항목',
   'workbench.editors.spec.generateProto.blurb':
     '이 사양에서 컬렉션을 생성합니다. 서비스 메서드는 예시 메시지가 미리 채워진 gRPC 요청이 되며, 서비스마다 폴더 하나로 묶입니다. 컬렉션은 이 사양에 연결된 채로 유지됩니다.',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>

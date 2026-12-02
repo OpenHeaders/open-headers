@@ -7,10 +7,13 @@
  * examples stay off — the file-import examples write-leg residual
  * gates them) and lands through the shared collection-landing loop
  * (`land-collections.ts`) — the exact path the OpenAPI import modal
- * rides. The generated collection then records its `specLink`
- * ({specUid, sourceHash}) so the toolbar popover lists it and Phase F
- * can judge drift; the structured report persists like every import
- * (nothing lossless presents as loss).
+ * rides. Five choices shape what is made; each redraws the tree beside
+ * them from that same parse, so what the dialog shows is what lands.
+ * The generated collection then records its `specLink` ({specUid,
+ * sourceHash}, and the choices that differ from the baseline) so the
+ * toolbar popover lists it, drift can be judged and a later update
+ * parses the document the same way; the structured report persists
+ * like every import (nothing lossless presents as loss).
  */
 
 import { ImportOutlined } from '@ant-design/icons';
@@ -18,19 +21,25 @@ import { hostBridge } from '@openheaders/core/bridge';
 import {
   hashImportSource,
   type ImportReport,
+  keptSpecGenerationChoices,
   OpenApiParseError,
   type OpenApiParseResult,
   parseOpenApi,
+  type ResolvedSpecGenerationChoices,
   recordDrop,
+  SPEC_GENERATION_BASELINE,
 } from '@openheaders/core/import';
 import type { Spec } from '@openheaders/core/types';
-import { Alert, App as AntApp, Button, Divider, Input, Modal, Space, Tag, Tooltip, Typography, theme } from 'antd';
+import { Alert, App as AntApp, Button, Divider, Input, Modal, Segmented, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import ImportReportPanel from '../import/ImportReportPanel';
 import { landSectionedCollections, type SectionedCollection } from '../import/land-collections';
+import PlannedCollectionTreeView from '../import/PlannedCollectionTreeView';
+import { plannedCollectionTree } from '../import/planned-collection-tree';
+import { SectionHeader } from '../sidebar/SectionHeader';
 
 interface GenerateCollectionModalProps {
   open: boolean;
@@ -46,6 +55,42 @@ interface GenerateCollectionModalProps {
 
 type Stage = { kind: 'parsed'; result: OpenApiParseResult } | { kind: 'error'; message: string };
 
+interface ChoiceRowProps<V extends string> {
+  label: string;
+  help: string;
+  value: V;
+  options: Array<{ value: V; label: string }>;
+  onChange: (value: V) => void;
+  testid: string;
+}
+
+/** One choice: its name, one line on what it decides, and the values side by side. */
+function ChoiceRow<V extends string>({ label, help, value, options, onChange, testid }: ChoiceRowProps<V>) {
+  const { token } = theme.useToken();
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) auto',
+        gap: '2px 12px',
+        alignItems: 'center',
+        padding: '7px 0',
+        borderBottom: `1px solid ${token.colorSplit}`,
+      }}
+    >
+      <Typography.Text strong style={{ fontSize: 12 }}>
+        {label}
+      </Typography.Text>
+      <span style={{ gridColumn: 2, gridRow: '1 / span 2', justifySelf: 'end' }}>
+        <Segmented size="small" value={value} onChange={onChange} options={options} data-testid={testid} />
+      </span>
+      <Typography.Text type="secondary" style={{ fontSize: 11, gridColumn: 1 }}>
+        {help}
+      </Typography.Text>
+    </div>
+  );
+}
+
 const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
   open,
   spec,
@@ -59,44 +104,56 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
   const t = useT();
   const requestsApi = useRequests();
 
-  const [stage, setStage] = useState<Stage | null>(null);
-  const [name, setName] = useState('');
+  const [choices, setChoices] = useState<ResolvedSpecGenerationChoices>(SPEC_GENERATION_BASELINE);
+  // Null until typed: the name then reads the document's own title.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each opening, and each saved text, starts from the baseline
   useEffect(() => {
     if (!open) return;
-    try {
-      // Examples stay off (§2) — same posture as the import modal's
-      // OpenAPI path; the parser keeps the honest aggregate note.
-      const result = parseOpenApi(content);
-      setStage({ kind: 'parsed', result });
-      setName(result.collectionName);
-    } catch (err) {
-      setStage({
-        kind: 'error',
-        message: err instanceof OpenApiParseError ? err.message : String(err),
-      });
-      setName('');
-    }
+    setChoices(SPEC_GENERATION_BASELINE);
+    setTypedName(null);
+    setMoreOpen(false);
     setBusy(false);
   }, [open, content]);
 
-  const canGenerate = stage?.kind === 'parsed' && !busy && name.trim().length > 0;
+  // One parse a choice: the tree, the counts, the notes and what lands
+  // are all this result. Examples stay off (§2) — same posture as the
+  // import modal's OpenAPI path; the parser keeps the honest note.
+  const stage = useMemo<Stage | null>(() => {
+    if (!open) return null;
+    try {
+      return { kind: 'parsed', result: parseOpenApi(content, { choices }) };
+    } catch (err) {
+      return { kind: 'error', message: err instanceof OpenApiParseError ? err.message : String(err) };
+    }
+  }, [open, content, choices]);
+
+  const result = stage?.kind === 'parsed' ? stage.result : null;
+  const name = typedName ?? result?.collectionName ?? '';
+  const tree = useMemo(() => (result === null ? null : plannedCollectionTree(result)), [result]);
+
+  const canGenerate = result !== null && !busy && name.trim().length > 0;
+
+  const choose = <K extends keyof ResolvedSpecGenerationChoices>(key: K, value: ResolvedSpecGenerationChoices[K]) =>
+    setChoices((prev) => ({ ...prev, [key]: value }));
 
   const handleGenerate = useCallback(async () => {
-    if (stage?.kind !== 'parsed' || busy) return;
+    if (result === null || busy) return;
     const trimmed = name.trim();
     if (trimmed.length === 0) return;
     setBusy(true);
     try {
       const sourceHash = await hashImportSource(content);
-      const report: ImportReport = { ...stage.result.report, sourceHash };
+      const report: ImportReport = { ...result.report, sourceHash };
       const section: SectionedCollection = {
         name: trimmed,
-        ...(stage.result.collectionAuth !== undefined ? { auth: stage.result.collectionAuth } : {}),
-        ...(stage.result.collectionVariables.length > 0 ? { variables: stage.result.collectionVariables } : {}),
-        folders: stage.result.folders,
-        requests: stage.result.requests,
+        ...(result.collectionAuth !== undefined ? { auth: result.collectionAuth } : {}),
+        ...(result.collectionVariables.length > 0 ? { variables: result.collectionVariables } : {}),
+        folders: result.folders,
+        requests: result.requests,
       };
       const landed = await landSectionedCollections(
         [section],
@@ -125,7 +182,12 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
         void hostBridge.call('recordImportReport', { report }).catch(() => undefined);
         return;
       }
-      const linked = await requestsApi.setCollectionSpecLink(collectionUid, { specUid: spec.uid, sourceHash });
+      const kept = keptSpecGenerationChoices(choices);
+      const linked = await requestsApi.setCollectionSpecLink(collectionUid, {
+        specUid: spec.uid,
+        sourceHash,
+        ...(kept !== undefined ? { choices: kept } : {}),
+      });
       if (!linked) {
         recordDrop(report, {
           path: 'collections[0].specLink',
@@ -145,13 +207,27 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
       onGenerated?.(collectionUid);
       onCancel();
     } catch (err) {
-      message.error(`${t('workbench.editors.spec.generate.failed')} ${err instanceof Error ? err.message : String(err)}`);
+      message.error(
+        `${t('workbench.editors.spec.generate.failed')} ${err instanceof Error ? err.message : String(err)}`,
+      );
     } finally {
       setBusy(false);
     }
-  }, [stage, busy, name, content, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
+  }, [result, busy, name, content, choices, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
 
-  const result = stage?.kind === 'parsed' ? stage.result : null;
+  const caption =
+    result === null || tree === null
+      ? ''
+      : [
+          t('workbench.editors.spec.generate.treeCaption'),
+          t('workbench.editors.spec.generate.requestsCount', { count: tree.requestCount }),
+          ...(tree.folderCount > 0
+            ? [t('workbench.editors.spec.generate.foldersCount', { count: tree.folderCount })]
+            : []),
+          ...(result.collectionVariables.length > 0
+            ? [t('workbench.editors.spec.generate.variablesCount', { count: result.collectionVariables.length })]
+            : []),
+        ].join(' · ');
 
   return (
     <Modal
@@ -184,13 +260,9 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
           </Tooltip>
         </div>
       }
-      width={640}
+      width={760}
       destroyOnHidden
     >
-      <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 12 }}>
-        {t('workbench.editors.spec.generate.blurb')}
-      </Typography.Paragraph>
-
       {editorDirty && (
         <Alert
           type="info"
@@ -209,27 +281,99 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
         />
       )}
 
-      {result && (
+      {result !== null && tree !== null && (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <Input
-              size="small"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onPressEnter={() => void handleGenerate()}
-              placeholder={t('workbench.editors.spec.generate.namePlaceholder')}
-              style={{ fontSize: 12, maxWidth: 280 }}
-              data-testid="spec-generate-name"
-            />
-            <Space size={6} wrap>
-              <Tag>{t('workbench.editors.spec.generate.requestsCount', { count: result.requests.length })}</Tag>
-              <Tag>{t('workbench.editors.spec.generate.foldersCount', { count: result.folders.length })}</Tag>
-              {result.collectionVariables.length > 0 && (
-                <Tag>
-                  {t('workbench.editors.spec.generate.variablesCount', { count: result.collectionVariables.length })}
-                </Tag>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+              <div style={{ padding: '0 0 7px', borderBottom: `1px solid ${token.colorSplit}` }}>
+                <Typography.Text strong style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+                  {t('workbench.editors.spec.generate.field.name')}
+                </Typography.Text>
+                <Input
+                  size="small"
+                  value={name}
+                  onChange={(e) => setTypedName(e.target.value)}
+                  onPressEnter={() => void handleGenerate()}
+                  placeholder={t('workbench.editors.spec.generate.namePlaceholder')}
+                  style={{ fontSize: 12 }}
+                  data-testid="spec-generate-name"
+                />
+              </div>
+              <ChoiceRow
+                label={t('workbench.editors.spec.generate.field.requestNames')}
+                help={t('workbench.editors.spec.generate.field.requestNamesHelp')}
+                value={choices.requestNames}
+                options={[
+                  { value: 'summary', label: t('workbench.editors.spec.generate.option.summary') },
+                  { value: 'path', label: t('workbench.editors.spec.generate.option.path') },
+                ]}
+                onChange={(value) => choose('requestNames', value)}
+                testid="spec-generate-request-names"
+              />
+              <ChoiceRow
+                label={t('workbench.editors.spec.generate.field.folders')}
+                help={t('workbench.editors.spec.generate.field.foldersHelp')}
+                value={choices.folders}
+                options={[
+                  { value: 'tags', label: t('workbench.editors.spec.outline.groups.tags') },
+                  { value: 'paths', label: t('workbench.editors.spec.outline.groups.paths') },
+                  { value: 'none', label: t('workbench.editors.spec.generate.option.none') },
+                ]}
+                onChange={(value) => choose('folders', value)}
+                testid="spec-generate-folders"
+              />
+              <SectionHeader
+                title={t('workbench.editors.spec.generate.more')}
+                expanded={moreOpen}
+                onToggle={() => setMoreOpen((prev) => !prev)}
+                testid="spec-generate-more"
+              />
+              {moreOpen && (
+                <>
+                  <ChoiceRow
+                    label={t('workbench.editors.spec.generate.field.optionalParameters')}
+                    help={t('workbench.editors.spec.generate.field.optionalParametersHelp')}
+                    value={choices.optionalParameters}
+                    options={[
+                      { value: 'off', label: t('workbench.editors.spec.generate.option.off') },
+                      { value: 'on', label: t('workbench.editors.spec.generate.option.on') },
+                    ]}
+                    onChange={(value) => choose('optionalParameters', value)}
+                    testid="spec-generate-optional-parameters"
+                  />
+                  <ChoiceRow
+                    label={t('workbench.editors.spec.generate.field.deprecatedOperations')}
+                    help={t('workbench.editors.spec.generate.field.deprecatedOperationsHelp')}
+                    value={choices.deprecatedOperations}
+                    options={[
+                      { value: 'included', label: t('workbench.editors.spec.generate.option.included') },
+                      { value: 'left-out', label: t('workbench.editors.spec.generate.option.leftOut') },
+                    ]}
+                    onChange={(value) => choose('deprecatedOperations', value)}
+                    testid="spec-generate-deprecated-operations"
+                  />
+                  <ChoiceRow
+                    label={t('workbench.editors.request.tab.authorization')}
+                    help={t('workbench.editors.spec.generate.field.authorizationHelp')}
+                    value={choices.authorization}
+                    options={[
+                      { value: 'inherited', label: t('workbench.editors.spec.generate.option.inherited') },
+                      { value: 'each-request', label: t('workbench.editors.spec.generate.option.eachRequest') },
+                    ]}
+                    onChange={(value) => choose('authorization', value)}
+                    testid="spec-generate-authorization"
+                  />
+                </>
               )}
-            </Space>
+            </div>
+            <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+              <PlannedCollectionTreeView
+                name={name}
+                namePlaceholder={t('workbench.editors.spec.generate.namePlaceholder')}
+                tree={tree}
+                caption={caption}
+              />
+            </div>
           </div>
           <Divider style={{ margin: '12px 0' }} />
           <ImportReportPanel report={result.report} token={token} />

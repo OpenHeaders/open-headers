@@ -7,11 +7,13 @@
  *     UNCHECKED — a default Apply creates and converges but never
  *     deletes, and rewrites the source hash in the same gesture;
  *   - opting a removal row in deletes that request;
+ *   - the document is read with the choices the link keeps, and Apply
+ *     keeps them on the link;
  *   - a non-parsing document shows the error and disables Apply.
  */
 
 import { hashImportSource, parseOpenApi } from '@openheaders/core/import';
-import type { Collection, CollectionTree, Request, Spec } from '@openheaders/core/types';
+import type { Collection, CollectionTree, Request, Spec, SpecGenerationChoices } from '@openheaders/core/types';
 import { RequestsContext, type RequestsContextValue } from '@openheaders/ui/context';
 import UpdateCollectionModal from '@openheaders/ui/workbench/components/specs/UpdateCollectionModal';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -104,9 +106,13 @@ function makeSpec(content: string): Spec {
   };
 }
 
-/** Live collection + rows as landing v1 would have created them. */
-function makeLive(): { collection: Collection; requests: Request[]; tree: CollectionTree } {
-  const parsed = parseOpenApi(V1_CONTENT);
+/** Live collection + rows as landing v1 would have created them, under the choices the link keeps. */
+function makeLive(choices?: SpecGenerationChoices): {
+  collection: Collection;
+  requests: Request[];
+  tree: CollectionTree;
+} {
+  const parsed = parseOpenApi(V1_CONTENT, { choices });
   const requests: Request[] = parsed.requests.map((r, i) => ({
     schemaVersion: 5,
     uid: `req0000${i + 1}`,
@@ -132,7 +138,7 @@ function makeLive(): { collection: Collection; requests: Request[]; tree: Collec
     })),
     pinnedEnvironmentIds: [],
     defaultEnvironmentId: null,
-    specLink: { specUid: 'spc00001', sourceHash: 'sha256:v1' },
+    specLink: { specUid: 'spc00001', sourceHash: 'sha256:v1', ...(choices !== undefined ? { choices } : {}) },
   };
   const tree: CollectionTree = {
     ...collection,
@@ -301,6 +307,37 @@ describe('UpdateCollectionModal', () => {
     await waitFor(() => {
       expect(value.deleteRequest).toHaveBeenCalledWith('req00002');
     });
+  });
+
+  it('reads the document with the choices the collection was made with, and keeps them on the link', async () => {
+    const choices: SpecGenerationChoices = { requestNames: 'path' };
+    const live = makeLive(choices);
+    expect(live.requests.map((r) => r.name)).toEqual(['/status', '/users']);
+    const value = makeRequestsValue(live);
+    renderModal(value, live, V1_CONTENT);
+
+    expect(screen.getByTestId('spec-update-in-sync')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('spec-update-confirm'));
+    const expectedHash = await hashImportSource(V1_CONTENT);
+    await waitFor(() => {
+      expect(value.setCollectionSpecLink).toHaveBeenCalledWith('col00001', {
+        specUid: 'spc00001',
+        sourceHash: expectedHash,
+        choices,
+      });
+    });
+    expect(value.updateRequest).not.toHaveBeenCalled();
+  });
+
+  it('lists every name as changed where the link keeps no choices for a collection named by path', () => {
+    const made = makeLive({ requestNames: 'path' });
+    const live = {
+      ...made,
+      collection: { ...made.collection, specLink: { specUid: 'spc00001', sourceHash: 'sha256:v1' } },
+    };
+    renderModal(makeRequestsValue(live), live, V1_CONTENT);
+    expect(screen.getByText('Changed (2)')).toBeTruthy();
   });
 
   it('disables Apply and shows the error on a non-parsing document', () => {

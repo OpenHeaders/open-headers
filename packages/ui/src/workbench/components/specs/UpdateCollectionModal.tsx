@@ -2,8 +2,9 @@
  * UpdateCollectionModal — the per-link Update action for a
  * spec-generated collection (the API-specs plan Phase F).
  *
- * Parses the SAVED spec source, plans a user-mediated diff against the
- * live collection (spec-update-plan.ts) and presents it as grouped
+ * Parses the SAVED spec source with the choices the collection was
+ * generated with, plans a user-mediated diff against the live
+ * collection (spec-update-plan.ts) and presents it as grouped
  * checkbox rows: adds and changes default on, removals default OFF —
  * orphaned requests survive an apply unless opted in per row, never a
  * silent overwrite. Apply converges the checked rows through the
@@ -112,7 +113,8 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
   useEffect(() => {
     if (!open) return;
     try {
-      const parsed = parseOpenApi(content);
+      // Like with like: the document is read with the choices the collection was made with.
+      const parsed = parseOpenApi(content, { choices: collection.specLink?.choices });
       const uidSet = new Set(liveTree.requestUids);
       const liveRequests = requestsApi.requests.filter((r) => uidSet.has(r.uid));
       const plan = buildSpecUpdatePlan(parsed, { collection, requests: liveRequests });
@@ -216,7 +218,12 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
         else failed++;
       }
 
-      const linked = await requestsApi.setCollectionSpecLink(collection.uid, { specUid: spec.uid, sourceHash });
+      const kept = collection.specLink?.choices;
+      const linked = await requestsApi.setCollectionSpecLink(collection.uid, {
+        specUid: spec.uid,
+        sourceHash,
+        ...(kept !== undefined ? { choices: kept } : {}),
+      });
       if (!linked) failed++;
 
       if (failed > 0) {

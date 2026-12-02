@@ -101,10 +101,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.collectionsButton': 'Colecciones',
   'workbench.editors.spec.generate.popoverTitle': 'Colecciones generadas',
   'workbench.editors.spec.generate.modalTitle': 'GENERAR COLECCIÓN',
-  'workbench.editors.spec.generate.blurb':
-    'Genera una colección a partir de esta especificación. Las operaciones se convierten en solicitudes bajo una ' +
-    'variable de colección baseUrl, los tags se convierten en carpetas y los esquemas de seguridad se asignan a ' +
-    'la autenticación. La colección permanece vinculada a esta especificación.',
   'workbench.editors.spec.generate.namePlaceholder': 'Nombre de la colección',
   'workbench.editors.spec.generate.nameRequired': 'La colección necesita un nombre',
   'workbench.editors.spec.generate.dirtyHint':
@@ -130,6 +126,29 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.linkFailed':
     'La colección se generó, pero no se pudo registrar su vínculo con la especificación — no aparecerá en esta ' +
     'lista.',
+  'workbench.editors.spec.generate.field.name': 'Nombre',
+  'workbench.editors.spec.generate.field.requestNames': 'Nombres de las solicitudes',
+  'workbench.editors.spec.generate.field.requestNamesHelp':
+    'El resumen; si una operación no tiene, su id y, después, su método y su ruta.',
+  'workbench.editors.spec.generate.field.folders': 'Carpetas',
+  'workbench.editors.spec.generate.field.foldersHelp':
+    'Una carpeta por tag, una carpeta por cada paso de la ruta, o ninguna.',
+  'workbench.editors.spec.generate.field.optionalParameters': 'Parámetros opcionales',
+  'workbench.editors.spec.generate.field.optionalParametersHelp': 'Desactivados en cada solicitud, o activados.',
+  'workbench.editors.spec.generate.field.deprecatedOperations': 'Operaciones obsoletas',
+  'workbench.editors.spec.generate.field.deprecatedOperationsHelp': 'Incluidas y marcadas, u omitidas.',
+  'workbench.editors.spec.generate.field.authorizationHelp': 'En la colección y heredada, o escrita en cada solicitud.',
+  'workbench.editors.spec.generate.option.summary': 'Resumen',
+  'workbench.editors.spec.generate.option.path': 'Ruta',
+  'workbench.editors.spec.generate.option.none': 'Ninguna',
+  'workbench.editors.spec.generate.option.off': 'Desactivados',
+  'workbench.editors.spec.generate.option.on': 'Activados',
+  'workbench.editors.spec.generate.option.included': 'Incluidas',
+  'workbench.editors.spec.generate.option.leftOut': 'Omitidas',
+  'workbench.editors.spec.generate.option.inherited': 'Heredada',
+  'workbench.editors.spec.generate.option.eachRequest': 'Cada solicitud',
+  'workbench.editors.spec.generate.more': 'Más',
+  'workbench.editors.spec.generate.treeCaption': 'Lo que obtienes',
   'workbench.editors.spec.generateProto.blurb':
     'Genera una colección a partir de esta especificación. Los métodos de servicio se convierten en solicitudes ' +
     'gRPC con sus mensajes de ejemplo prerrellenados, agrupadas en una carpeta por servicio. La colección ' +

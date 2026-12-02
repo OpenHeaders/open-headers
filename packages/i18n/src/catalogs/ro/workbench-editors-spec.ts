@@ -107,8 +107,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.collectionsButton': 'Colecții',
   'workbench.editors.spec.generate.popoverTitle': 'Colecții generate',
   'workbench.editors.spec.generate.modalTitle': 'GENERARE COLECȚIE',
-  'workbench.editors.spec.generate.blurb':
-    'Generați o colecție din această specificație. Operațiile devin cereri sub o variabilă de colecție baseUrl, etichetele devin foldere, iar schemele de securitate se mapează la autentificare. Colecția rămâne legată de această specificație.',
   'workbench.editors.spec.generate.namePlaceholder': 'Nume colecție',
   'workbench.editors.spec.generate.nameRequired': 'Colecția are nevoie de un nume',
   'workbench.editors.spec.generate.dirtyHint':
@@ -129,6 +127,29 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.failed': 'Colecția nu a putut fi creată.',
   'workbench.editors.spec.generate.linkFailed':
     'Colecția a fost generată, dar înregistrarea legăturii cu specificația a eșuat — nu va apărea în această listă.',
+  'workbench.editors.spec.generate.field.name': 'Nume',
+  'workbench.editors.spec.generate.field.requestNames': 'Numele cererilor',
+  'workbench.editors.spec.generate.field.requestNamesHelp':
+    'Rezumatul; unde o operație nu are, id-ul ei, apoi metoda și calea.',
+  'workbench.editors.spec.generate.field.folders': 'Foldere',
+  'workbench.editors.spec.generate.field.foldersHelp':
+    'Un folder pentru fiecare tag, un folder pentru fiecare pas al căii sau niciunul.',
+  'workbench.editors.spec.generate.field.optionalParameters': 'Parametri opționali',
+  'workbench.editors.spec.generate.field.optionalParametersHelp': 'Dezactivați în fiecare cerere sau activați.',
+  'workbench.editors.spec.generate.field.deprecatedOperations': 'Operații învechite',
+  'workbench.editors.spec.generate.field.deprecatedOperationsHelp': 'Incluse și marcate sau lăsate deoparte.',
+  'workbench.editors.spec.generate.field.authorizationHelp': 'Pe colecție și moștenită sau scrisă în fiecare cerere.',
+  'workbench.editors.spec.generate.option.summary': 'Rezumat',
+  'workbench.editors.spec.generate.option.path': 'Cale',
+  'workbench.editors.spec.generate.option.none': 'Niciunul',
+  'workbench.editors.spec.generate.option.off': 'Dezactivați',
+  'workbench.editors.spec.generate.option.on': 'Activați',
+  'workbench.editors.spec.generate.option.included': 'Incluse',
+  'workbench.editors.spec.generate.option.leftOut': 'Excluse',
+  'workbench.editors.spec.generate.option.inherited': 'Moștenită',
+  'workbench.editors.spec.generate.option.eachRequest': 'Fiecare cerere',
+  'workbench.editors.spec.generate.more': 'Mai multe',
+  'workbench.editors.spec.generate.treeCaption': 'Ce obțineți',
   'workbench.editors.spec.generateProto.blurb':
     'Generați o colecție din această specificație. Metodele serviciilor devin cereri gRPC cu mesajele lor exemplu precompletate, grupate într-un folder per serviciu. Colecția rămâne legată de această specificație.',
   'workbench.editors.spec.generateProto.requestsCount': ({ count }, locale) =>

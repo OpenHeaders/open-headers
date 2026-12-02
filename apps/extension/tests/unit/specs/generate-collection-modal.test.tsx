@@ -3,6 +3,9 @@
  * action (the API-specs plan Phase E). Pins:
  *   - the modal parses the SAVED content and pre-fills the required
  *     name from the document's info.title;
+ *   - the tree beside the choices is the collection that will be
+ *     made, redrawn at each choice, three of them under More;
+ *   - the choices that differ from the baseline ride the link;
  *   - Generate rides the shared landing loop through the Requests
  *     context legs, then records `specLink` {specUid, sourceHash} on
  *     the created collection (sourceHash = sha256 of the saved
@@ -15,7 +18,7 @@ import { hashImportSource } from '@openheaders/core/import';
 import type { Spec } from '@openheaders/core/types';
 import { RequestsContext, type RequestsContextValue } from '@openheaders/ui/context';
 import GenerateCollectionModal from '@openheaders/ui/workbench/components/specs/GenerateCollectionModal';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import type React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -47,6 +50,26 @@ const SPEC_CONTENT = [
   '      responses:',
   "        '200':",
   '          description: OK',
+  '',
+].join('\n');
+
+const NOTES_CONTENT = [
+  "openapi: '3.1.0'",
+  'info:',
+  '  title: Notes API',
+  "  version: '1.0.0'",
+  'servers:',
+  '  - url: https://api.openheaders.io',
+  'paths:',
+  '  /notes:',
+  '    get:',
+  '      tags: [notes]',
+  '      summary: List notes',
+  '  /notes/{noteId}:',
+  '    get:',
+  '      tags: [notes]',
+  '      summary: Read a note',
+  '      deprecated: true',
   '',
 ].join('\n');
 
@@ -148,7 +171,102 @@ describe('GenerateCollectionModal', () => {
   it('pre-fills the name from info.title and shows the counts', () => {
     renderModal(makeRequestsValue());
     expect((screen.getByTestId('spec-generate-name') as HTMLInputElement).value).toBe('OpenHeaders API');
-    expect(screen.getByText('1 request')).toBeTruthy();
+    expect(screen.getByTestId('planned-collection-caption').textContent).toBe(
+      'What you get · 1 request · 1 collection variable',
+    );
+  });
+
+  it('draws the collection it will make, and redraws it at each choice', () => {
+    renderModal(makeRequestsValue(), { content: NOTES_CONTENT });
+    const labels = () =>
+      [...document.querySelectorAll('[data-testid="planned-collection-tree"] [data-item-id]')].map(
+        (row) => `${row.getAttribute('data-item-id')} ${row.querySelector('.rules-sidebar-item-label')?.textContent}`,
+      );
+    expect(labels()).toEqual([
+      'planned:collection Notes API',
+      'planned:folder:notes notes',
+      'planned:request:0 List notes',
+      'planned:request:1 Read a note',
+    ]);
+
+    fireEvent.click(within(screen.getByTestId('spec-generate-folders')).getByText('Paths'));
+    expect(labels()).toEqual([
+      'planned:collection Notes API',
+      'planned:folder:notes notes',
+      'planned:folder:notes/{noteId} {noteId}',
+      'planned:request:1 Read a note',
+      'planned:request:0 List notes',
+    ]);
+    expect(screen.getByTestId('planned-collection-caption').textContent).toBe(
+      'What you get · 2 requests · 2 folders · 1 collection variable',
+    );
+
+    fireEvent.click(within(screen.getByTestId('spec-generate-request-names')).getByText('Path'));
+    fireEvent.click(within(screen.getByTestId('spec-generate-folders')).getByText('None'));
+    expect(labels()).toEqual([
+      'planned:collection Notes API',
+      'planned:request:0 /notes',
+      'planned:request:1 /notes/{noteId}',
+    ]);
+
+    fireEvent.change(screen.getByTestId('spec-generate-name'), { target: { value: 'Memos' } });
+    expect(labels()[0]).toBe('planned:collection Memos');
+  });
+
+  it('keeps three more choices under More, closed until pressed', () => {
+    renderModal(makeRequestsValue(), { content: NOTES_CONTENT });
+    expect(screen.queryByTestId('spec-generate-deprecated-operations')).toBeNull();
+    fireEvent.click(screen.getByTestId('spec-generate-more'));
+    expect(screen.getByTestId('spec-generate-optional-parameters')).toBeTruthy();
+    expect(screen.getByTestId('spec-generate-authorization')).toBeTruthy();
+
+    fireEvent.click(within(screen.getByTestId('spec-generate-deprecated-operations')).getByText('Left out'));
+    expect(screen.getByTestId('planned-collection-caption').textContent).toBe(
+      'What you get · 1 request · 1 folder · 1 collection variable',
+    );
+  });
+
+  it('lands what the tree shows and keeps the choices that differ on the link', async () => {
+    const createCollection = vi.fn(async (name: string) => ({
+      schemaVersion: 5 as const,
+      uid: 'col00001',
+      path: `requests/${name}`,
+      name,
+      variables: [],
+      pinnedEnvironmentIds: [],
+      defaultEnvironmentId: null,
+    }));
+    const createFolder = vi.fn(async (name: string, parentPath: string) => ({
+      schemaVersion: 5 as const,
+      uid: `fld-${name}`,
+      path: `${parentPath}/${name}`,
+      name,
+    }));
+    const createRequest = vi.fn<RequestsContextValue['createRequest']>(async () => null);
+    const setCollectionSpecLink = vi.fn(async () => true);
+    renderModal(makeRequestsValue({ createCollection, createFolder, createRequest, setCollectionSpecLink }), {
+      content: NOTES_CONTENT,
+    });
+
+    fireEvent.click(within(screen.getByTestId('spec-generate-folders')).getByText('Paths'));
+    fireEvent.click(screen.getByTestId('spec-generate-confirm'));
+
+    const expectedHash = await hashImportSource(NOTES_CONTENT);
+    await waitFor(() => {
+      expect(setCollectionSpecLink).toHaveBeenCalledWith('col00001', {
+        specUid: 'spc00001',
+        sourceHash: expectedHash,
+        choices: { folders: 'paths' },
+      });
+    });
+    expect(createFolder.mock.calls).toEqual([
+      ['notes', 'requests/Notes API'],
+      ['{noteId}', 'requests/Notes API/notes'],
+    ]);
+    expect(createRequest.mock.calls.map(([payload]) => [payload.name, payload.parentPath])).toEqual([
+      ['List notes', 'requests/Notes API/notes'],
+      ['Read a note', 'requests/Notes API/notes/{noteId}'],
+    ]);
   });
 
   it('generates through the landing legs and records the specLink with the source hash', async () => {
