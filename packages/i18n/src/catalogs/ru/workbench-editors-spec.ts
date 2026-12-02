@@ -198,7 +198,13 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generateWs.noServer':
     'Документ не объявляет сервера ws, wss или mqtt, к которому можно подключиться.',
   'workbench.editors.spec.generateWs.partial': 'Сгенерировано с пропусками — создано: {created}, с ошибкой: {failed}.',
-  'workbench.editors.spec.generateWs.skipped': 'Пропущено {operation}: {reason}.',
+  'workbench.editors.spec.generateWs.skippedUnknownChannel': ({ count, operations }, locale) =>
+    `${plural(locale, Number(count), {
+      one: 'Не включена {count} операция',
+      few: 'Не включены {count} операции',
+      many: 'Не включено {count} операций',
+      other: 'Не включено {count} операций',
+    })} (${operations}) — в документе нет такого канала.`,
   'workbench.editors.spec.generateGraphql.blurb':
     'Сгенерировать коллекцию из этой схемы. Корневые поля Query и Mutation становятся запросами GraphQL с заранее заполненными документом и примерами переменных, сгруппированными по папке на каждый корневой тип, если есть оба; поля подписок не включаются. Коллекция остаётся привязанной к этой спецификации.',
   'workbench.editors.spec.generateGraphql.requestsCount': ({ count }, locale) =>

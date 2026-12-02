@@ -139,7 +139,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generateWs.empty': 'The document declares no operations to generate from.',
   'workbench.editors.spec.generateWs.noServer': 'The document declares no ws, wss, or mqtt server to connect to.',
   'workbench.editors.spec.generateWs.partial': 'Generated with gaps — {created} created, {failed} failed.',
-  'workbench.editors.spec.generateWs.skipped': 'Skipped {operation}: {reason}.',
+  'workbench.editors.spec.generateWs.skippedUnknownChannel': ({ count, operations }, locale) =>
+    `${plural(locale, Number(count), {
+      one: '{count} operation left out',
+      other: '{count} operations left out',
+    })} (${operations}) — the document has no such channel.`,
   'workbench.editors.spec.generateGraphql.blurb':
     'Generate a collection from this schema. Query and Mutation root fields become GraphQL requests with their document and example variables pre-filled, grouped in a folder per root type when both exist; subscription fields are left out. The collection stays linked to this spec.',
   'workbench.editors.spec.generateGraphql.requestsCount': ({ count }, locale) =>

@@ -10,20 +10,22 @@
  * for an mqtt(s) server (flat landing — channel grouping has no folder
  * precedent worth minting yet) — then record the collection's
  * `specLink` ({specUid, sourceHash} — the root file's saved-content
- * hash, the same identity the drift judge compares against).
- * Write-path failures count into an honest partial toast; skipped
- * operations surface as warnings while what resolved still generates.
+ * hash, the same identity the drift judge compares against). The tree
+ * beside the name is that plan, drawn as it will land. Write-path
+ * failures count into an honest partial toast; the operations left out
+ * are named on one line while what resolved still generates.
  */
 
-import { ImportOutlined } from '@ant-design/icons';
 import { hashImportSource } from '@openheaders/core/import';
 import type { Spec } from '@openheaders/core/types';
-import { Alert, App as AntApp, Button, Input, Modal, Space, Tag, Tooltip, Typography } from 'antd';
+import { Alert, App as AntApp, Typography } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
-import { buildWsCollectionPlan, type WsCollectionPlan } from './ws-collection-plan';
+import PlannedCollectionTreeView from '../import/PlannedCollectionTreeView';
+import { GenerateCollectionFrame, GenerateColumns, GenerateNameField } from './GenerateCollectionFrame';
+import { buildWsCollectionPlan, plannedWsTree, type WsCollectionPlan } from './ws-collection-plan';
 
 interface GenerateWsCollectionModalProps {
   open: boolean;
@@ -60,7 +62,11 @@ const GenerateWsCollectionModal: React.FC<GenerateWsCollectionModalProps> = ({
     setBusy(false);
   }, [open, spec]);
 
+  const tree = useMemo(() => (plan === null ? null : plannedWsTree(plan)), [plan]);
   const planCount = plan === null ? 0 : plan.requests.length + plan.mqttRequests.length;
+  // The one reason an operation is left out of a plan; its sentence says it in words.
+  const unknownChannel =
+    plan === null ? [] : plan.skipped.filter((entry) => entry.reason === 'unknown-channel').map((e) => e.operation);
   const canGenerate = planCount > 0 && !busy && name.trim().length > 0;
 
   const handleGenerate = useCallback(async () => {
@@ -123,58 +129,19 @@ const GenerateWsCollectionModal: React.FC<GenerateWsCollectionModalProps> = ({
   }, [plan, busy, name, content, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
 
   return (
-    <Modal
+    <GenerateCollectionFrame
       open={open}
-      title={
-        <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>
-          {t('workbench.editors.spec.generate.modalTitle')}
-        </span>
-      }
+      editorDirty={editorDirty}
+      busy={busy}
+      canGenerate={canGenerate}
       onCancel={onCancel}
-      footer={
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button onClick={onCancel} size="small" disabled={busy}>
-            {t('shared.action.cancel')}
-          </Button>
-          <Tooltip title={canGenerate ? undefined : t('workbench.editors.spec.generate.nameRequired')}>
-            <span>
-              <Button
-                type="primary"
-                size="small"
-                icon={<ImportOutlined />}
-                onClick={() => void handleGenerate()}
-                disabled={!canGenerate}
-                loading={busy}
-                data-testid="spec-generate-confirm"
-              >
-                {t('workbench.editors.spec.generate.action')}
-              </Button>
-            </span>
-          </Tooltip>
-        </div>
-      }
-      width={640}
-      destroyOnHidden
+      onGenerate={() => void handleGenerate()}
     >
-      <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 12 }}>
-        {t('workbench.editors.spec.generateWs.blurb')}
-      </Typography.Paragraph>
-
-      {editorDirty && (
-        <Alert
-          type="info"
-          showIcon
-          title={t('workbench.editors.spec.generate.dirtyHint')}
-          style={{ marginBottom: 12 }}
-        />
-      )}
-
       {plan !== null && plan.parseError !== null && (
         <Alert
           type="warning"
           showIcon
           title={t('workbench.editors.websocket.spec.parseFailure', { message: plan.parseError })}
-          style={{ marginBottom: 12 }}
         />
       )}
 
@@ -183,7 +150,6 @@ const GenerateWsCollectionModal: React.FC<GenerateWsCollectionModalProps> = ({
           type="warning"
           showIcon
           title={t('workbench.editors.spec.generateWs.noServer')}
-          style={{ marginBottom: 12 }}
           data-testid="spec-generate-ws-no-server"
         />
       )}
@@ -193,51 +159,52 @@ const GenerateWsCollectionModal: React.FC<GenerateWsCollectionModalProps> = ({
           type="warning"
           showIcon
           title={t('workbench.editors.spec.generateWs.empty')}
-          style={{ marginBottom: 12 }}
           data-testid="spec-generate-ws-empty"
         />
       )}
 
-      {plan !== null && planCount > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-          <Input
-            size="small"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onPressEnter={() => void handleGenerate()}
-            placeholder={t('workbench.editors.spec.generate.namePlaceholder')}
-            style={{ fontSize: 12, maxWidth: 280 }}
-            data-testid="spec-generate-name"
-          />
-          <Space size={6} wrap>
-            {plan.requests.length > 0 && (
-              <Tag>{t('workbench.editors.spec.generateWs.requestsCount', { count: plan.requests.length })}</Tag>
-            )}
-            {plan.server !== null && <Tag>{plan.server.protocol ?? 'ws'}</Tag>}
-            {plan.mqttRequests.length > 0 && (
-              <Tag data-testid="spec-generate-mqtt-count">
-                {t('workbench.editors.spec.generateWs.mqttRequestsCount', { count: plan.mqttRequests.length })}
-              </Tag>
-            )}
-            {plan.mqttServer !== null && <Tag>{plan.mqttServer.protocol ?? 'mqtt'}</Tag>}
-          </Space>
-        </div>
+      {plan !== null && tree !== null && planCount > 0 && (
+        <GenerateColumns
+          fields={
+            <>
+              <GenerateNameField value={name} onChange={setName} onPressEnter={() => void handleGenerate()} />
+              <Typography.Paragraph type="secondary" style={{ fontSize: 11, margin: '7px 0 0' }}>
+                {t('workbench.editors.spec.generateWs.blurb')}
+              </Typography.Paragraph>
+            </>
+          }
+          tree={
+            <PlannedCollectionTreeView
+              name={name}
+              namePlaceholder={t('workbench.editors.spec.generate.namePlaceholder')}
+              tree={tree}
+              caption={t('workbench.editors.spec.generate.treeCaption')}
+              counts={[
+                ...(plan.requests.length > 0
+                  ? [t('workbench.editors.spec.generateWs.requestsCount', { count: plan.requests.length })]
+                  : []),
+                ...(plan.mqttRequests.length > 0
+                  ? [t('workbench.editors.spec.generateWs.mqttRequestsCount', { count: plan.mqttRequests.length })]
+                  : []),
+              ].join(' · ')}
+            />
+          }
+        />
       )}
 
-      {plan !== null &&
-        plan.skipped.map((entry) => (
-          <Alert
-            key={entry.operation}
-            type="warning"
-            showIcon
-            title={t('workbench.editors.spec.generateWs.skipped', {
-              operation: entry.operation,
-              reason: entry.reason,
-            })}
-            style={{ marginTop: 8 }}
-          />
-        ))}
-    </Modal>
+      {unknownChannel.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title={t('workbench.editors.spec.generateWs.skippedUnknownChannel', {
+            count: unknownChannel.length,
+            operations: unknownChannel.join(', '),
+          })}
+          style={{ marginTop: 12 }}
+          data-testid="spec-generate-ws-skipped"
+        />
+      )}
+    </GenerateCollectionFrame>
   );
 };
 

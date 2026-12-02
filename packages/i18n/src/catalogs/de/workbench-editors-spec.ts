@@ -165,7 +165,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generateWs.noServer':
     'Das Dokument deklariert keinen ws-, wss- oder mqtt-Server für die Verbindung.',
   'workbench.editors.spec.generateWs.partial': 'Mit Lücken generiert — {created} erstellt, {failed} fehlgeschlagen.',
-  'workbench.editors.spec.generateWs.skipped': '{operation} übersprungen: {reason}.',
+  'workbench.editors.spec.generateWs.skippedUnknownChannel': ({ count, operations }, locale) =>
+    `${plural(locale, Number(count), {
+      one: '{count} Operation ausgelassen',
+      other: '{count} Operationen ausgelassen',
+    })} (${operations}) — das Dokument enthält keinen solchen Kanal.`,
   'workbench.editors.spec.generateGraphql.blurb':
     'Generiere eine Sammlung aus diesem Schema. Die Wurzelfelder von Query und Mutation werden zu GraphQL-Anfragen ' +
     'mit vorausgefülltem Dokument und Beispielvariablen, je Wurzeltyp in einem Ordner gruppiert, wenn beide ' +

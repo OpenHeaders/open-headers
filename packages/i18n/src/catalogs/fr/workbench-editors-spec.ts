@@ -176,7 +176,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generateWs.noServer':
     'Le document ne déclare aucun serveur ws, wss ou mqtt auquel se connecter.',
   'workbench.editors.spec.generateWs.partial': 'Génération incomplète — {created} créées, {failed} en échec.',
-  'workbench.editors.spec.generateWs.skipped': '{operation} ignorée : {reason}.',
+  'workbench.editors.spec.generateWs.skippedUnknownChannel': ({ count, operations }, locale) =>
+    `${plural(locale, Number(count), {
+      one: '{count} opération laissée de côté',
+      many: '{count} opérations laissées de côté',
+      other: '{count} opérations laissées de côté',
+    })} (${operations}) — le document ne contient pas ce canal.`,
   'workbench.editors.spec.generateGraphql.blurb':
     'Générez une collection à partir de ce schéma. Les champs racine Query et Mutation deviennent des requêtes GraphQL ' +
     'avec leur document et des variables d’exemple pré-remplis, regroupées dans un dossier par type racine lorsque les ' +

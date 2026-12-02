@@ -10,13 +10,14 @@
  *     operations, the synthesized payload on send operations — and
  *     leaves the ws family empty (the old honest no-go RETIRED);
  *   - a document naming both servers plans both families from the one
- *     census;
+ *     census, and the tree it draws is flat: the WebSocket requests,
+ *     then the MQTT requests;
  *   - `secure-mqtt` reads as an mqtt server; unknown channels skip
  *     with a reason; a document with no family server plans nothing.
  */
 
 import type { Spec } from '@openheaders/core/types';
-import { buildWsCollectionPlan } from '@openheaders/ui/workbench/components/specs/ws-collection-plan';
+import { buildWsCollectionPlan, plannedWsTree } from '@openheaders/ui/workbench/components/specs/ws-collection-plan';
 import { describe, expect, it } from 'vitest';
 
 const DOC = (servers: string) =>
@@ -104,6 +105,14 @@ describe('buildWsCollectionPlan', () => {
     expect(plan.mqttServer?.protocol).toBe('mqtt');
     expect(plan.requests).toHaveLength(2);
     expect(plan.mqttRequests).toHaveLength(2);
+    const tree = plannedWsTree(plan);
+    expect(tree.folderCount).toBe(0);
+    expect(tree.children).toEqual([
+      { kind: 'request', key: 'request:0', name: 'sendReading', lead: { kind: 'websocket' } },
+      { kind: 'request', key: 'request:1', name: 'onReading', lead: { kind: 'websocket' } },
+      { kind: 'request', key: 'request:2', name: 'sendReading', lead: { kind: 'mqtt' } },
+      { kind: 'request', key: 'request:3', name: 'onReading', lead: { kind: 'mqtt' } },
+    ]);
   });
 
   it('reads secure-mqtt as an mqtts dial target', () => {

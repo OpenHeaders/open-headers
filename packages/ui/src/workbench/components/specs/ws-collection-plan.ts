@@ -19,7 +19,8 @@
  * (subscribing IS how an MQTT client receives), and a `send` operation
  * pre-fills the compose payload from the synthesis. Operations whose
  * channel did not resolve are skipped with a reason, never thrown —
- * what resolved still generates.
+ * what resolved still generates. The landing is flat: the WebSocket
+ * requests, then the MQTT requests, which is the tree a dialog draws.
  */
 
 import {
@@ -32,6 +33,7 @@ import {
 } from '@openheaders/core/asyncapi';
 import type { MqttRequest, Spec, WebSocketRequest } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
+import { type PlannedCollectionTree, plannedGroupsTree } from '../import/planned-collection-tree';
 
 export interface WsRequestPlan {
   /** Request name — the operation's own id (`sendSubscribe`). */
@@ -162,4 +164,12 @@ export function buildWsCollectionPlan(spec: Spec): WsCollectionPlan {
     }
   }
   return { requests, server, mqttRequests, mqttServer, parseError: null, issues: census.issues, skipped };
+}
+
+/** The collection the plan lands as: flat, the WebSocket requests and then the MQTT requests. */
+export function plannedWsTree(plan: WsCollectionPlan): PlannedCollectionTree {
+  return plannedGroupsTree([
+    { folder: null, lead: { kind: 'websocket' }, requests: plan.requests },
+    { folder: null, lead: { kind: 'mqtt' }, requests: plan.mqttRequests },
+  ]);
 }

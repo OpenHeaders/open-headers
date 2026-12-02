@@ -179,7 +179,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generateWs.noServer':
     'Documentul nu declară niciun server ws, wss sau mqtt la care să se conecteze.',
   'workbench.editors.spec.generateWs.partial': 'Generată cu lacune — create: {created}, eșuate: {failed}.',
-  'workbench.editors.spec.generateWs.skipped': 'Omisă {operation}: {reason}.',
+  'workbench.editors.spec.generateWs.skippedUnknownChannel': ({ count, operations }, locale) =>
+    `${plural(locale, Number(count), {
+      one: '{count} operație lăsată deoparte',
+      few: '{count} operații lăsate deoparte',
+      other: '{count} de operații lăsate deoparte',
+    })} (${operations}) — documentul nu are un astfel de canal.`,
   'workbench.editors.spec.generateGraphql.blurb':
     'Generați o colecție din această schemă. Câmpurile rădăcină Query și Mutation devin cereri GraphQL cu documentul și variabilele exemplu precompletate, grupate într-un folder per tip rădăcină când există ambele; câmpurile de abonament sunt lăsate deoparte. Colecția rămâne legată de această specificație.',
   'workbench.editors.spec.generateGraphql.requestsCount': ({ count }, locale) =>

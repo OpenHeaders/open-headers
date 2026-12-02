@@ -144,7 +144,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generateWs.empty': '文档未声明可供生成的操作。',
   'workbench.editors.spec.generateWs.noServer': '文档未声明可连接的 ws、wss 或 mqtt 服务器。',
   'workbench.editors.spec.generateWs.partial': '生成时有缺口——{created} 个已创建，{failed} 个失败。',
-  'workbench.editors.spec.generateWs.skipped': '已跳过 {operation}：{reason}。',
+  'workbench.editors.spec.generateWs.skippedUnknownChannel': ({ count, operations }, locale) =>
+    `已跳过 ${plural(locale, Number(count), { other: '{count} 个操作' })}（${operations}）——文档中没有对应的频道。`,
   'workbench.editors.spec.generateGraphql.blurb':
     '从此模式生成一个集合。Query 和 Mutation 的根字段变成 GraphQL 请求并预填充文档与示例变量，两者都存在时按根类型分组到各自的文件夹；订阅字段不会生成。集合会与此规范保持关联。',
   'workbench.editors.spec.generateGraphql.requestsCount': ({ count }, locale) =>

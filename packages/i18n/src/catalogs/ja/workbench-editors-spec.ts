@@ -152,7 +152,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generateWs.noServer':
     'ドキュメントには接続先となる ws、wss、または mqtt サーバーが宣言されていません。',
   'workbench.editors.spec.generateWs.partial': '欠けのある生成：{created} 件作成、{failed} 件失敗。',
-  'workbench.editors.spec.generateWs.skipped': '{operation} をスキップしました：{reason}。',
+  'workbench.editors.spec.generateWs.skippedUnknownChannel': ({ count, operations }, locale) =>
+    `${plural(locale, Number(count), {
+      other: '{count} 件の操作を除外しました',
+    })}（${operations}）。ドキュメントに該当するチャネルがありません。`,
   'workbench.editors.spec.generateGraphql.blurb':
     'このスキーマからコレクションを生成します。Query と Mutation のルートフィールドは、ドキュメントと例の変数が事前入力された GraphQL リクエストになり、両方がある場合はルート型ごとのフォルダーにまとめられます。subscription のフィールドは除外されます。コレクションはこの仕様にリンクされたままになります。',
   'workbench.editors.spec.generateGraphql.requestsCount': ({ count }, locale) =>

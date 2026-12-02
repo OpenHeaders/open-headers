@@ -150,7 +150,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generateWs.empty': '문서에 생성할 작업이 선언되어 있지 않습니다.',
   'workbench.editors.spec.generateWs.noServer': '문서에 연결할 ws, wss 또는 mqtt 서버가 선언되어 있지 않습니다.',
   'workbench.editors.spec.generateWs.partial': '일부만 생성되었습니다. {created}개 생성, {failed}개 실패.',
-  'workbench.editors.spec.generateWs.skipped': '{operation} 건너뜀: {reason}.',
+  'workbench.editors.spec.generateWs.skippedUnknownChannel': ({ count, operations }, locale) =>
+    `${plural(locale, Number(count), {
+      other: '작업 {count}개 제외됨',
+    })} (${operations}). 문서에 해당 채널이 없습니다.`,
   'workbench.editors.spec.generateGraphql.blurb':
     '이 스키마에서 컬렉션을 생성합니다. Query 및 Mutation 루트 필드는 문서와 예시 변수가 미리 채워진 GraphQL 요청이 되며, 둘 다 있으면 루트 유형마다 폴더 하나로 묶입니다. subscription 필드는 제외됩니다. 컬렉션은 이 사양에 연결된 채로 유지됩니다.',
   'workbench.editors.spec.generateGraphql.requestsCount': ({ count }, locale) =>
