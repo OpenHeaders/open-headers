@@ -25,6 +25,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.notFound': '未找到规范。',
   'workbench.editors.spec.deletedElsewhere': '此规范已在另一个会话中被删除。',
   'workbench.editors.spec.saveFailed': '无法保存规范。',
+  'workbench.editors.spec.toolbar.goToSymbol': '前往符号',
   'workbench.editors.spec.validation.clean': '未发现问题',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个错误' }),

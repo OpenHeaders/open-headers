@@ -17,14 +17,23 @@
  * YAML/JSON editor in the app hits the registry miss and pays nothing.
  * Documents parse at most once per model version (the providers fire
  * on mouse moves; the cache makes repeat hovers free).
+ *
+ * A fourth service serves every format: the spec's parts as the
+ * symbols Go to symbol lists (`spec-symbols.ts`). It registers for the
+ * ONE model, exclusively — a JSON spec lists its parts, not the JSON
+ * language's every key, and no other editor's symbols change — and
+ * reads the text when it is asked, never while typing.
  */
 
 import type { Monaco } from '@monaco-editor/react';
+import type { SpecFormat } from '@openheaders/core/types';
 import type * as monaco from 'monaco-editor';
 import type { Document } from 'yaml';
 import { type AnnotatedSpecFormat, lookupSpecAnnotation } from './openapi-annotations';
 import { collectSpecRefs, parseSpecDocument, resolveSpecPointer, specPathAtOffset } from './spec-doc-path';
 import { SPEC_FORMAT_LABELS } from './spec-format-labels';
+import { type SpecSymbol, specOutlineSymbols } from './spec-symbols';
+import { buildSpecOutlineGroups } from './spec-validation';
 
 /** Monaco language ids a spec root file can carry. */
 const SPEC_LANGUAGES: ReadonlyArray<string> = ['yaml', 'json'];
@@ -154,27 +163,110 @@ function ensureProviders(monacoApi: Monaco): void {
   monacoApi.editor.registerLinkOpener({ open: (resource: monaco.Uri) => openSpecRefLink(resource) });
 }
 
+/** The engine's symbol kind for each kind of part — its icon in the list. */
+const SYMBOL_KINDS: Record<SpecSymbol['kind'], keyof typeof monaco.languages.SymbolKind> = {
+  server: 'Constant',
+  tag: 'Property',
+  path: 'Namespace',
+  operation: 'Method',
+  schema: 'Struct',
+  securityScheme: 'Key',
+  securityRequirement: 'Key',
+  package: 'Package',
+  import: 'File',
+  service: 'Interface',
+  rpc: 'Method',
+  message: 'Struct',
+  enum: 'Enum',
+  channel: 'Event',
+  type: 'Class',
+  field: 'Field',
+  interface: 'Interface',
+  union: 'Class',
+  enumValue: 'EnumMember',
+  input: 'Struct',
+  inputField: 'Field',
+  scalar: 'Variable',
+  directive: 'Function',
+};
+
+function documentSymbol(
+  monacoApi: Monaco,
+  model: monaco.editor.ITextModel,
+  symbol: SpecSymbol,
+): monaco.languages.DocumentSymbol {
+  const start = model.getPositionAt(symbol.offset);
+  // A part with no end of its own spans its line.
+  const end =
+    symbol.end !== undefined
+      ? model.getPositionAt(symbol.end)
+      : { lineNumber: start.lineNumber, column: model.getLineMaxColumn(start.lineNumber) };
+  return {
+    name: symbol.name,
+    detail: symbol.detail,
+    kind: monacoApi.languages.SymbolKind[SYMBOL_KINDS[symbol.kind]],
+    tags: [],
+    range: {
+      startLineNumber: start.lineNumber,
+      startColumn: start.column,
+      endLineNumber: end.lineNumber,
+      endColumn: end.column,
+    },
+    selectionRange: {
+      startLineNumber: start.lineNumber,
+      startColumn: start.column,
+      endLineNumber: start.lineNumber,
+      endColumn: start.column,
+    },
+    children: symbol.children.map((child) => documentSymbol(monacoApi, model, child)),
+  };
+}
+
+/** The spec's parts as this one model's symbols; every other provider
+ *  for the model's language stands down for it. */
+function registerSpecSymbols(
+  monacoApi: Monaco,
+  model: monaco.editor.ITextModel,
+  format: SpecFormat,
+): monaco.IDisposable {
+  const provider: monaco.languages.DocumentSymbolProvider = {
+    displayName: SPEC_FORMAT_LABELS[format],
+    provideDocumentSymbols: (asked) => {
+      const groups = buildSpecOutlineGroups(asked.getValue(), format);
+      return groups === null
+        ? []
+        : specOutlineSymbols(groups).map((symbol) => documentSymbol(monacoApi, asked, symbol));
+    },
+  };
+  return monacoApi.languages.registerDocumentSymbolProvider(
+    { scheme: model.uri.scheme, pattern: model.uri.fsPath, exclusive: true },
+    provider,
+  );
+}
+
 /**
- * Enroll a mounted spec editor's model for the language services.
- * OpenAPI formats only — other formats return an inert disposable (the
- * catalog has nothing for them, so the registry stays clean). Call the
- * disposable on unmount; the providers themselves live for the app
- * (registry-gated), matching the completion/JWT planes.
+ * Enroll a mounted spec editor's model for the language services: the
+ * symbols for every format; hover, links and go-to-definition for the
+ * OpenAPI formats (the catalog has nothing for the others, so their
+ * registry stays clean). Call the disposable on unmount; the three
+ * OpenAPI providers themselves live for the app (registry-gated),
+ * matching the completion/JWT planes.
  */
 export function attachSpecEditorServices(
   editor: monaco.editor.IStandaloneCodeEditor,
   monacoApi: Monaco,
-  format: string,
+  format: SpecFormat,
 ): monaco.IDisposable {
   const model = editor.getModel();
-  if (model === null || (format !== 'openapi-3.0' && format !== 'openapi-3.1')) {
-    return { dispose: () => {} };
-  }
+  if (model === null) return { dispose: () => {} };
+  const symbols = registerSpecSymbols(monacoApi, model, format);
+  if (format !== 'openapi-3.0' && format !== 'openapi-3.1') return symbols;
   const uri = model.uri.toString();
   specModels.set(uri, { format, editor });
   ensureProviders(monacoApi);
   return {
     dispose: () => {
+      symbols.dispose();
       specModels.delete(uri);
       documentCache.delete(uri);
     },

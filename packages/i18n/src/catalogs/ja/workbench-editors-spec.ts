@@ -25,6 +25,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.notFound': '仕様が見つかりません。',
   'workbench.editors.spec.deletedElsewhere': 'この仕様は別のセッションで削除されました。',
   'workbench.editors.spec.saveFailed': '仕様を保存できませんでした。',
+  'workbench.editors.spec.toolbar.goToSymbol': 'シンボルへ移動',
   'workbench.editors.spec.validation.clean': '問題は見つかりませんでした',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 件のエラー' }),

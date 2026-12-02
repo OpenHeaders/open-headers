@@ -1,14 +1,15 @@
 /**
  * SpecEditorToolbar — the row between a spec tab's header and its text:
- * the format and syntax marks on the left; on the right the shared
- * Find / Replace / Format cluster, the Editor menu and Copy, each an
- * icon and a name (the Response body row's shape). Nothing here floats
- * over the text.
+ * the format and syntax marks on the left; on the right Go to symbol,
+ * the shared Find / Replace / Format cluster, the Editor menu and
+ * Copy, each an icon and a name (the Response body row's shape).
+ * Nothing here floats over the text.
  */
 
 import { CheckOutlined, CopyOutlined } from '@ant-design/icons';
 import type { SpecFormat } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { GoToIcon } from '@openheaders/ui/shared/icons';
 import { Button, Tag, Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
@@ -29,6 +30,8 @@ interface SpecEditorToolbarProps {
   onWrapChange: (next: boolean) => void;
   /** The text as it stands, read at the click. */
   getText: () => string;
+  /** Opens the list of the spec's parts over the text. */
+  onGoToSymbol: () => void;
 }
 
 const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
@@ -39,6 +42,7 @@ const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
   wrap,
   onWrapChange,
   getText,
+  onGoToSymbol,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -63,6 +67,9 @@ const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
         {syntaxLabel}
       </Tag>
       <span style={{ flex: 1 }} />
+      <Button size="small" type="text" icon={<GoToIcon />} onClick={onGoToSymbol} data-testid="spec-go-to-symbol">
+        {t('workbench.editors.spec.toolbar.goToSymbol')}
+      </Button>
       <CodeEditorActions target={actionsTarget} language={language} />
       <EditorViewMenu wrap={wrap} onWrapChange={onWrapChange} data-testid="spec-editor-menu" />
       <span

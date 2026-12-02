@@ -215,6 +215,15 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     editor.focus();
   }, []);
 
+  // Go to symbol: the engine's own list over the text, fed this spec's
+  // parts by the tab's language services.
+  const handleGoToSymbol = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.focus();
+    void editor.getAction('editor.action.quickOutline')?.run();
+  }, []);
+
   // An outline row's "+" → scaffold snippet spliced into the buffer at the
   // AST-computed spot. `executeEdits` keeps it on the undo stack and
   // routes through onChange, so dirty derives like any typed edit; the
@@ -433,6 +442,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
             wrap={wrap}
             onWrapChange={setWrapOverride}
             getText={getText}
+            onGoToSymbol={handleGoToSymbol}
           />
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <CodeEditor

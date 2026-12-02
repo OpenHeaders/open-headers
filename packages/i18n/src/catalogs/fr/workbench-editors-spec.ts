@@ -17,6 +17,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.notFound': 'Spécification introuvable.',
   'workbench.editors.spec.deletedElsewhere': 'Cette spécification a été supprimée dans une autre session.',
   'workbench.editors.spec.saveFailed': "Impossible d'enregistrer la spécification.",
+  'workbench.editors.spec.toolbar.goToSymbol': 'Aller au symbole',
   'workbench.editors.spec.validation.clean': 'Aucun problème détecté',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} erreur', many: '{count} erreurs', other: '{count} erreurs' }),

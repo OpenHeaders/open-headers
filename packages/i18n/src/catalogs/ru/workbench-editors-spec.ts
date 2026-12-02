@@ -26,6 +26,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.notFound': 'Спецификация не найдена.',
   'workbench.editors.spec.deletedElsewhere': 'Эта спецификация была удалена в другом сеансе.',
   'workbench.editors.spec.saveFailed': 'Не удалось сохранить спецификацию.',
+  'workbench.editors.spec.toolbar.goToSymbol': 'К символу',
   'workbench.editors.spec.validation.clean': 'Проблем не найдено',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), {

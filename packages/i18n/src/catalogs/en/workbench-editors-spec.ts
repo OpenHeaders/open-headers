@@ -13,6 +13,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.notFound': 'Specification not found.',
   'workbench.editors.spec.deletedElsewhere': 'This specification was deleted in another session.',
   'workbench.editors.spec.saveFailed': 'Could not save the specification.',
+  'workbench.editors.spec.toolbar.goToSymbol': 'Go to symbol',
   'workbench.editors.spec.validation.clean': 'No problems found',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} error', other: '{count} errors' }),

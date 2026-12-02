@@ -25,6 +25,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.notFound': '사양을 찾을 수 없습니다.',
   'workbench.editors.spec.deletedElsewhere': '이 사양은 다른 세션에서 삭제되었습니다.',
   'workbench.editors.spec.saveFailed': '사양을 저장할 수 없습니다.',
+  'workbench.editors.spec.toolbar.goToSymbol': '기호로 이동',
   'workbench.editors.spec.validation.clean': '문제 없음',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { other: '오류 {count}건' }),

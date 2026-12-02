@@ -27,6 +27,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.notFound': 'Specificația nu a fost găsită.',
   'workbench.editors.spec.deletedElsewhere': 'Această specificație a fost ștearsă într-o altă sesiune.',
   'workbench.editors.spec.saveFailed': 'Specificația nu a putut fi salvată.',
+  'workbench.editors.spec.toolbar.goToSymbol': 'Către simbol',
   'workbench.editors.spec.validation.clean': 'Nicio problemă găsită',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} eroare', few: '{count} erori', other: '{count} de erori' }),

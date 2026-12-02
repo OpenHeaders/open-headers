@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
  * SpecEditorToolbar — the row between a spec tab's header and its
- * text: the two marks, then Find / Replace / Format, the Editor menu
- * and Copy, each an icon and a name, driving the editor from outside.
+ * text: the two marks, then Go to symbol, Find / Replace / Format, the
+ * Editor menu and Copy, each an icon and a name, driving the editor
+ * from outside.
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
@@ -44,6 +45,7 @@ function makeTarget(): CodeEditorActionsTarget {
 function renderToolbar(overrides: Partial<React.ComponentProps<typeof SpecEditorToolbar>> = {}) {
   const target = makeTarget();
   const onWrapChange = vi.fn();
+  const onGoToSymbol = vi.fn();
   const view = render(
     <SpecEditorToolbar
       format="openapi-3.1"
@@ -53,10 +55,11 @@ function renderToolbar(overrides: Partial<React.ComponentProps<typeof SpecEditor
       wrap={false}
       onWrapChange={onWrapChange}
       getText={() => 'openapi: 3.1.0\n'}
+      onGoToSymbol={onGoToSymbol}
       {...overrides}
     />,
   );
-  return { view, target, onWrapChange };
+  return { view, target, onWrapChange, onGoToSymbol };
 }
 
 describe('SpecEditorToolbar', () => {
@@ -73,6 +76,7 @@ describe('SpecEditorToolbar', () => {
       icon: button.querySelector('.anticon') !== null,
     }));
     expect(names).toEqual([
+      { name: 'Go to symbol', icon: true },
       { name: 'Find', icon: true },
       { name: 'Replace', icon: true },
       { name: 'Format', icon: true },
@@ -89,6 +93,12 @@ describe('SpecEditorToolbar', () => {
     expect(target.find).toHaveBeenCalledTimes(1);
     expect(target.replace).toHaveBeenCalledTimes(1);
     expect(target.format).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the list of parts from Go to symbol', () => {
+    const { onGoToSymbol } = renderToolbar();
+    fireEvent.click(screen.getByTestId('spec-go-to-symbol'));
+    expect(onGoToSymbol).toHaveBeenCalledTimes(1);
   });
 
   it('toggles Wrap from the Editor menu', async () => {
