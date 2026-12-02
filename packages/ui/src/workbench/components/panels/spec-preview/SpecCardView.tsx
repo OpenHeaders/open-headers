@@ -3,7 +3,8 @@
  * it: a quiet line saying where the part is, its name with its marks,
  * the URL a call goes to, the description as markdown, then what the
  * document says of it under ruled headings — fields, and the parts it
- * names.
+ * names. A name that is a part of the same text is a link: it moves the
+ * caret of the spec's tab there.
  *
  * It words what the card leaves to the view: a fixed heading takes the
  * request editor's own word for that part of a request, a group's name
@@ -14,9 +15,9 @@
 import type { MessageKey } from '@openheaders/i18n';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { MarkdownView } from '@openheaders/ui/shared/markdown';
-import { Tag, theme } from 'antd';
+import { Tag, Typography, theme } from 'antd';
 import type React from 'react';
-import { METHOD_COLORS, methodTag, methodTagText } from '../../sidebar/icons';
+import { METHOD_COLORS, methodTagText } from '../../sidebar/icons';
 import { specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type {
   SpecCard,
@@ -51,16 +52,64 @@ function headingText(heading: SpecCardHeading, t: Translate): string {
   return heading.text;
 }
 
-const TypeText: React.FC<{ parts: readonly SpecCardTypePart[] }> = ({ parts }) => (
-  <span style={{ fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' }}>
-    {parts.map((part, index) => (
-      // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
-      <span key={index}>{part.text}</span>
-    ))}
+/** Puts the caret of the spec's tab on the part with this outline key. */
+type Reveal = (outlineKey: string) => void;
+
+/** A name that leads to its part — the app's link, reached by the keyboard too. */
+const PartLink: React.FC<{ outlineKey: string; onReveal: Reveal; children: React.ReactNode }> = ({
+  outlineKey,
+  onReveal,
+  children,
+}) => (
+  <Typography.Link
+    role="link"
+    tabIndex={0}
+    style={{ fontSize: 'inherit', fontFamily: 'inherit' }}
+    onClick={() => onReveal(outlineKey)}
+    onKeyDown={(event) => {
+      if (event.key === 'Enter') onReveal(outlineKey);
+    }}
+    data-testid="spec-card-go"
+    data-outline-key={outlineKey}
+  >
+    {children}
+  </Typography.Link>
+);
+
+/** An operation's method in a row of links: the request tree's tint, set from the row's left edge. */
+const MethodMark: React.FC<{ method: string }> = ({ method }) => (
+  <span
+    style={{
+      display: 'inline-block',
+      minWidth: 28,
+      marginInlineEnd: 6,
+      fontFamily: MONO,
+      fontSize: 10,
+      fontWeight: 700,
+      color: METHOD_COLORS[method] ?? 'var(--ant-color-text)',
+    }}
+  >
+    {methodTagText(method)}
   </span>
 );
 
-const FieldRow: React.FC<{ field: SpecCardField }> = ({ field }) => {
+const TypeText: React.FC<{ parts: readonly SpecCardTypePart[]; onReveal: Reveal }> = ({ parts, onReveal }) => (
+  <span style={{ fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' }}>
+    {parts.map((part, index) =>
+      part.outlineKey !== undefined ? (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
+        <PartLink key={index} outlineKey={part.outlineKey} onReveal={onReveal}>
+          {part.text}
+        </PartLink>
+      ) : (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
+        <span key={index}>{part.text}</span>
+      ),
+    )}
+  </span>
+);
+
+const FieldRow: React.FC<{ field: SpecCardField; onReveal: Reveal }> = ({ field, onReveal }) => {
   const { token } = theme.useToken();
   const t = useT();
   return (
@@ -69,7 +118,7 @@ const FieldRow: React.FC<{ field: SpecCardField }> = ({ field }) => {
         <b style={{ overflowWrap: 'anywhere', ...(field.deprecated ? STRUCK : {}) }}>{field.name}</b>
         {field.type.length > 0 && (
           <span style={{ color: token.colorTextSecondary }}>
-            <TypeText parts={field.type} />
+            <TypeText parts={field.type} onReveal={onReveal} />
           </span>
         )}
         {field.facts.length > 0 && (
@@ -82,7 +131,9 @@ const FieldRow: React.FC<{ field: SpecCardField }> = ({ field }) => {
         )}
       </div>
       {field.description !== undefined && (
-        <div style={{ color: token.colorTextSecondary, marginTop: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+        <div
+          style={{ color: token.colorTextSecondary, marginTop: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+        >
           {field.description}
         </div>
       )}
@@ -90,18 +141,27 @@ const FieldRow: React.FC<{ field: SpecCardField }> = ({ field }) => {
   );
 };
 
-const LinkRow: React.FC<{ link: SpecCardLink }> = ({ link }) => {
+const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onReveal }) => {
   const { token } = theme.useToken();
   const t = useT();
   const label = link.group !== undefined ? (specOutlineGroupLabel(link.group, t) ?? link.label) : link.label;
+  const name = (
+    <>
+      {link.method !== undefined && <MethodMark method={link.method} />}
+      {label}
+    </>
+  );
   return (
-    <div
-      style={{ display: 'flex', alignItems: 'baseline', gap: 6, padding: '3px 0' }}
-      data-testid="spec-card-link"
-      data-outline-key={link.outlineKey}
-    >
-      {link.method !== undefined && methodTag(link.method)}
-      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{label}</span>
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, padding: '3px 0' }} data-testid="spec-card-link">
+      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        {link.outlineKey !== undefined ? (
+          <PartLink outlineKey={link.outlineKey} onReveal={onReveal}>
+            {name}
+          </PartLink>
+        ) : (
+          name
+        )}
+      </span>
       {link.detail !== undefined && (
         <span style={{ color: token.colorTextTertiary, fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' }}>
           {link.detail}
@@ -111,15 +171,12 @@ const LinkRow: React.FC<{ link: SpecCardLink }> = ({ link }) => {
   );
 };
 
-const Section: React.FC<{ section: SpecCardSection }> = ({ section }) => {
+const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal }> = ({ section, onReveal }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { heading } = section;
   const nothingRefers =
-    section.kind === 'links' &&
-    section.links.length === 0 &&
-    heading?.kind === 'label' &&
-    heading.label === 'usedBy';
+    section.kind === 'links' && section.links.length === 0 && heading?.kind === 'label' && heading.label === 'usedBy';
   return (
     <section style={{ marginTop: heading === null ? 10 : 14 }}>
       {heading !== null && (
@@ -136,7 +193,15 @@ const Section: React.FC<{ section: SpecCardSection }> = ({ section }) => {
           }}
           data-testid="spec-card-heading"
         >
-          <span style={{ overflowWrap: 'anywhere' }}>{headingText(heading, t)}</span>
+          <span style={{ overflowWrap: 'anywhere' }}>
+            {section.headingKey !== undefined ? (
+              <PartLink outlineKey={section.headingKey} onReveal={onReveal}>
+                {headingText(heading, t)}
+              </PartLink>
+            ) : (
+              headingText(heading, t)
+            )}
+          </span>
           {section.chips.map((chip) => (
             <Tag key={chip} style={MARK_STYLE}>
               {chip}
@@ -144,19 +209,21 @@ const Section: React.FC<{ section: SpecCardSection }> = ({ section }) => {
           ))}
           {section.kind === 'fields' && section.of.length > 0 && (
             <span style={{ color: token.colorTextSecondary, fontWeight: 400 }}>
-              <TypeText parts={section.of} />
+              <TypeText parts={section.of} onReveal={onReveal} />
             </span>
           )}
         </div>
       )}
       {heading === null && section.kind === 'fields' && section.of.length > 0 && (
         <div style={{ color: token.colorTextSecondary, padding: '3px 0' }}>
-          <TypeText parts={section.of} />
+          <TypeText parts={section.of} onReveal={onReveal} />
         </div>
       )}
       {section.kind === 'fields'
-        ? section.fields.map((field) => <FieldRow key={field.name} field={field} />)
-        : section.links.map((link) => <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} />)}
+        ? section.fields.map((field) => <FieldRow key={field.name} field={field} onReveal={onReveal} />)
+        : section.links.map((link) => (
+            <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} onReveal={onReveal} />
+          ))}
       {nothingRefers && (
         <div style={{ color: token.colorTextTertiary, padding: '3px 0' }}>
           {t('workbench.editors.spec.preview.usedByNone')}
@@ -170,15 +237,16 @@ interface SpecCardViewProps {
   card: SpecCard;
   /** The name a card with none of its own goes by: the spec's. */
   fallbackTitle: string;
+  /** A name in the card that is a part of the same text moves the caret there. */
+  onReveal: (outlineKey: string) => void;
 }
 
-const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle }) => {
+const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReveal }) => {
   const { token } = theme.useToken();
   const t = useT();
   const crumb = (text: string, group: string | undefined) =>
     group !== undefined ? (specOutlineGroupLabel(group, t) ?? text) : text;
-  const title =
-    card.titleGroup !== undefined ? (specOutlineGroupLabel(card.titleGroup, t) ?? card.title) : card.title;
+  const title = card.titleGroup !== undefined ? (specOutlineGroupLabel(card.titleGroup, t) ?? card.title) : card.title;
   return (
     <div style={{ fontSize: 12 }} data-testid="spec-card">
       {card.where.length > 0 && (
@@ -251,7 +319,7 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle }) => {
       )}
       {card.sections.map((section, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a card's sections are built in one fixed order
-        <Section key={index} section={section} />
+        <Section key={index} section={section} onReveal={onReveal} />
       ))}
       {card.external && (
         <div style={{ color: token.colorTextTertiary, fontSize: 11, marginTop: 12 }} data-testid="spec-card-external">

@@ -5,7 +5,9 @@
  * It follows the focused editor's tab as Variable Scope does, and with
  * two specs side by side the one with the focus. With no spec tab it
  * says one quiet sentence; over a text that does not parse it keeps the
- * last card and says so. Layout only: what is shown comes from
+ * last card and says so. A name in a card that is a part of the same
+ * text is a link: it sends the tab the sidebar rows' own command, by
+ * outline key. Layout only: what is shown comes from
  * `useSpecPreview`, the card's drawing from `SpecCardView`.
  */
 
@@ -16,6 +18,7 @@ import { Typography, theme } from 'antd';
 import type React from 'react';
 import { useMemo } from 'react';
 import type { WorkbenchTab } from '../../../types';
+import { postSpecEditorCommand } from '../../specs/spec-editor-commands';
 import SpecCardView from './SpecCardView';
 import { useSpecPreview } from './use-spec-preview';
 
@@ -62,11 +65,18 @@ const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({ info, onClose, acti
         {preview.state === 'card' && (
           <>
             {preview.behind && (
-              <div style={{ color: token.colorWarningText, fontSize: 11, marginBottom: 8 }} data-testid="spec-preview-behind">
+              <div
+                style={{ color: token.colorWarningText, fontSize: 11, marginBottom: 8 }}
+                data-testid="spec-preview-behind"
+              >
                 {t('workbench.editors.spec.preview.behind')}
               </div>
             )}
-            <SpecCardView card={preview.card} fallbackTitle={activeTab?.label ?? ''} />
+            <SpecCardView
+              card={preview.card}
+              fallbackTitle={activeTab?.label ?? ''}
+              onReveal={(outlineKey) => postSpecEditorCommand(preview.specUid, { kind: 'reveal', outlineKey })}
+            />
           </>
         )}
       </div>
