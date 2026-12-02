@@ -19,12 +19,14 @@
  *
  * Mode gate: the per-workspace script execution mode is HOST-LOCAL
  * (`OH.scriptExecutionModes` — a synced workspace must never carry
- * Developer mode onto another device). `resolveScriptRunner` consults
- * the slot only for a LOCAL INTERACTIVE dispatch: a peer-forwarded
- * send never rides anything but Safe (foreign scripts run Safe or not
- * at all), and chain steps stay Safe regardless of the slot — the
- * strict contract and read-only tier are about unattended scheduling,
- * not just trust. A `'developer'` slot value without a registered
+ * Developer mode onto another device). The gate consults the slot for
+ * one dispatch alone: a person's send or session from this host's own
+ * window. WHO ASKED is stated by the door the ask came through
+ * (`asker.ts`), never by the workspace its frame names: another host's
+ * send and a script's own send run Safe or not at all whatever the
+ * slot says, and chain steps stay Safe regardless of it — the strict
+ * contract and read-only tier are about unattended scheduling, not
+ * just trust. A `'developer'` slot value without a registered
  * Developer runtime falls back to Safe, and the recorded mode says so
  * honestly.
  */
@@ -34,6 +36,7 @@ import { DEFAULT_SCRIPT_EXECUTION_MODE, readScriptExecutionMode } from '@openhea
 import type { RunScriptOptions } from '@openheaders/core/scripts/broker';
 import { hostStorage, OH } from '../../storage';
 import type { SessionScriptHost, StepScriptRunner } from '../request-exec/script-hooks';
+import { askerRidesScriptModeSetting, type ExecuteAsker } from './asker';
 
 /** One script execution the host's broker runs — the broker's own
  *  option shape: an HTTP one-shot, or one hook call of a live session. */
@@ -96,21 +99,25 @@ export interface ResolvedScriptRunner {
 }
 
 /**
- * Resolve the script runner for one dispatch, or `null` when this host
- * has no script runtime. The mode slot is consulted
- * only for a LOCAL INTERACTIVE dispatch: `forwarded` marks a
- * peer-forwarded send (foreign scripts run Safe or not at all), and
- * chain steps stay Safe regardless of the slot — unattended scheduled
- * runs must not inherit a full-runtime opt-in made for hands-on work.
- * A `'developer'` slot without a registered Developer runtime resolves
- * the Safe capability, and the recorded mode says so honestly.
+ * One dispatch as the gate reads it: a send or a session someone asked
+ * for through a door, which says who asked; or a step of a workflow or
+ * a suite, under the read-only tier, which no asker changes.
  */
-export async function resolveScriptRunner(options: {
-  workspaceId: string | null;
-  hostContext: 'interactive' | 'chain';
-  forwarded?: boolean;
-}): Promise<ResolvedScriptRunner | null> {
-  const cap = await resolveCapability(options);
+export type ScriptDispatch =
+  | { hostContext: 'interactive'; workspaceId: string | null; asker: ExecuteAsker }
+  | { hostContext: 'chain'; workspaceId: string | null };
+
+/**
+ * Resolve the script runner for one dispatch, or `null` when this host
+ * has no script runtime. The mode slot is consulted for a person's own
+ * send alone ({@link ScriptDispatch}, `asker.ts`); a chain step stays
+ * Safe regardless of the slot — unattended scheduled runs must not
+ * inherit a full-runtime opt-in made for hands-on work. A `'developer'`
+ * slot without a registered Developer runtime resolves the Safe
+ * capability, and the recorded mode says so honestly.
+ */
+export async function resolveScriptRunner(dispatch: ScriptDispatch): Promise<ResolvedScriptRunner | null> {
+  const cap = await resolveCapability(dispatch);
   if (!cap) return null;
   return {
     mode: cap.mode,
@@ -121,7 +128,7 @@ export async function resolveScriptRunner(options: {
           source: input.source,
           request: input.request,
           response: input.response,
-          hostContext: options.hostContext,
+          hostContext: dispatch.hostContext,
           scope: input.scope,
         })
         .catch(runtimeUnavailable),
@@ -129,37 +136,14 @@ export async function resolveScriptRunner(options: {
 }
 
 /**
- * The request route's `resolveScriptRunner` seam — a workbench Send is
- * a LOCAL INTERACTIVE dispatch or a peer-forwarded one; every host
- * that runs the route over this registry hands it this one adapter.
- */
-export function resolveInteractiveScriptRunner(input: {
-  workspaceId: string;
-  forwarded: boolean;
-}): Promise<ResolvedScriptRunner | null> {
-  return resolveScriptRunner({
-    workspaceId: input.workspaceId,
-    hostContext: 'interactive',
-    forwarded: input.forwarded,
-  });
-}
-
-/**
  * Resolve the session script host for one live session, or `null`
- * when this host has no script runtime. A session a person opened is a
- * LOCAL INTERACTIVE dispatch or a peer-forwarded one — the same mode
- * gate as {@link resolveScriptRunner}: the slot is consulted locally, a
- * forwarded session runs Safe or not at all. A session a workflow run
- * opened asks for `'chain'`: Safe whatever the slot says, and the
- * read-only tier on every hook.
+ * when this host has no script runtime — the same mode gate as
+ * {@link resolveScriptRunner}. A session a workflow run opened asks for
+ * `'chain'`: Safe whatever the slot says, and the read-only tier on
+ * every hook.
  */
-export async function resolveSessionScriptHost(options: {
-  workspaceId: string | null;
-  forwarded?: boolean;
-  hostContext?: 'interactive' | 'chain';
-}): Promise<SessionScriptHost | null> {
-  const hostContext = options.hostContext ?? 'interactive';
-  const cap = await resolveCapability({ ...options, hostContext });
+export async function resolveSessionScriptHost(dispatch: ScriptDispatch): Promise<SessionScriptHost | null> {
+  const cap = await resolveCapability(dispatch);
   if (!cap) return null;
   return {
     mode: cap.mode,
@@ -170,7 +154,7 @@ export async function resolveSessionScriptHost(options: {
           source: input.source,
           sessionId: input.sessionId,
           hook: input.hook,
-          hostContext,
+          hostContext: dispatch.hostContext,
           scope: input.scope,
         })
         .catch(runtimeUnavailable),
@@ -178,15 +162,35 @@ export async function resolveSessionScriptHost(options: {
   };
 }
 
-async function resolveCapability(options: {
-  workspaceId: string | null;
-  hostContext: 'interactive' | 'chain';
-  forwarded?: boolean;
-}): Promise<HostScriptCapability | null> {
-  const requestedMode =
-    options.forwarded === true || options.hostContext === 'chain'
-      ? DEFAULT_SCRIPT_EXECUTION_MODE
-      : await readScriptExecutionModeSlot(options.workspaceId);
+/** What a door hands the execute routes' seams: the gate, asked as that door. */
+export interface DoorScriptSeams {
+  /** The request route's seam — a send's pre-request and post-response chain. */
+  resolveScriptRunner(input: { workspaceId: string }): Promise<ResolvedScriptRunner | null>;
+  /** The session and gRPC routes' seam — a session's hooks. */
+  resolveScriptHost(input: { workspaceId: string }): Promise<SessionScriptHost | null>;
+}
+
+/**
+ * The script seams of one door. The door states who asks through it
+ * once, where it is built; a route asks the seam for the workspace a
+ * send reads under and never learns who asked.
+ */
+export function scriptSeamsOf(asker: ExecuteAsker): DoorScriptSeams {
+  return {
+    resolveScriptRunner: ({ workspaceId }) => resolveScriptRunner({ hostContext: 'interactive', workspaceId, asker }),
+    resolveScriptHost: ({ workspaceId }) =>
+      resolveSessionScriptHost({ hostContext: 'interactive', workspaceId, asker }),
+  };
+}
+
+function ridesModeSetting(dispatch: ScriptDispatch): boolean {
+  return dispatch.hostContext === 'interactive' && askerRidesScriptModeSetting(dispatch.asker);
+}
+
+async function resolveCapability(dispatch: ScriptDispatch): Promise<HostScriptCapability | null> {
+  const requestedMode = ridesModeSetting(dispatch)
+    ? await readScriptExecutionModeSlot(dispatch.workspaceId)
+    : DEFAULT_SCRIPT_EXECUTION_MODE;
   return capabilities[requestedMode] ?? capabilities[DEFAULT_SCRIPT_EXECUTION_MODE] ?? null;
 }
 

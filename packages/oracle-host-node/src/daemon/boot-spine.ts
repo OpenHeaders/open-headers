@@ -230,6 +230,7 @@ import { createProxyTrustService } from './proxy/proxy-trust';
 import { createProxyRoutingControl } from './proxy/routing-push';
 import { createPublicWorkspaceHttpHandler } from './public-workspace-http';
 import { listRunningServices } from './running-services';
+import type { ExecuteAsker } from './script-capability';
 import { createSecretManagerPeerRpc, handleSecretManagerRpc, isSecretManagerRpc } from './secret-manager-rpc';
 import { DEFAULT_SESSION_TTL_DAYS, sessionTtlMsFromDays } from './session-ttl';
 import { createDaemonSetupClaimService } from './setup/setup-claim-service';
@@ -246,6 +247,12 @@ const SCOPE = 'boot-spine';
 // Egress for the resolve-wire path's OAuth refresh leg — the same
 // transport seam every send rides, so the system plane covers it.
 const nodeTransport = createNodeRequestTransport();
+
+// Who asks through the in-process dispatch (`dispatchRpc`): this host's
+// own window, over its bridge. Every send and session that dispatch
+// starts says so to the script gate; the door for other hosts
+// (`peer-requests-rpc.ts`) says otherwise.
+const OWN_WINDOW_DOOR: { asker: ExecuteAsker } = { asker: 'own-window' };
 
 // Pairing service's global unknown-code budget when a trusted proxy
 // fronts the daemon (S30 finding d) — sized so it only trips on a
@@ -1471,12 +1478,12 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     // answered in-process where the transport (and its cookie jar)
     // lives. Same channel contract the extension SW handles.
     if (type === 'executeRequest') {
-      return await handleExecuteRequestRpc(message);
+      return await handleExecuteRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Workbench GraphQL Query — the GraphqlRequest entity compiled ONCE
     // into its HTTP send, then the same run leg as executeRequest.
     if (type === 'executeGraphqlRequest') {
-      return await handleExecuteGraphqlRequestRpc(message);
+      return await handleExecuteGraphqlRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Device trust — this machine's pinned certificates and the
     // presented-chain probe behind the response surface's trust gesture.
@@ -1500,7 +1507,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     // Workbench gRPC Invoke — the GrpcRequest entity's executor plane,
     // same in-process answer posture as executeRequest above.
     if (type === 'executeGrpcRequest') {
-      return await handleExecuteGrpcRequestRpc(message);
+      return await handleExecuteGrpcRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Stop an in-flight interactive send by its caller-minted id — the
     // host-neutral active-send registry the executor registered into.
@@ -1523,18 +1530,18 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     // executor plane, same in-process answer posture; the RPC resolves
     // when the session settles.
     if (type === 'executeWebSocketRequest') {
-      return await handleExecuteWebSocketRequestRpc(message);
+      return await handleExecuteWebSocketRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Workbench GraphQL subscription — the GraphqlRequest entity
     // compiled into the WebSocket session it rides, same plane.
     if (type === 'executeGraphqlSubscription') {
-      return await handleExecuteGraphqlSubscriptionRpc(message);
+      return await handleExecuteGraphqlSubscriptionRpc(message, OWN_WINDOW_DOOR);
     }
     // Workbench MQTT Connect — the MqttRequest entity's executor
     // plane, same in-process answer posture; the RPC resolves when the
     // session settles.
     if (type === 'executeMqttRequest') {
-      return await handleExecuteMqttRequestRpc(message);
+      return await handleExecuteMqttRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Live workflows — a run on a person's press, the cache read, the
     // circuit reset and a run step's product, answered where the chain

@@ -3,13 +3,14 @@
  * every send host inherits: the frame's place reaches the seam by
  * explicit backend id (absent = the host's own socket) with the read
  * workspace as the gate's subject; the pin rules verbatim (unpinned
- * on the active workspace, pinned on a foreign one — a forwarded send
- * — and on an explicit No-environment); a host without an active
+ * on the active workspace, pinned on any other one and on an explicit
+ * No-environment); a host without an active
  * workspace and no stated one answers an error snapshot; uid over
  * draft, a missing uid an error snapshot; a GraphQL Query compiles
  * ONCE into the same run; the live frames ride the seam's sink under
  * the caller's send id; the script gate asks the seam only when the
- * chain carries a script and by the forwarded flag, and a resolved
+ * chain carries a script, by the read workspace and nothing else (who
+ * asked is the seam's own fact, never the route's), and a resolved
  * runner rides the interactive pipeline with the mode stamped; a seam
  * without a runner keeps the step runner.
  */
@@ -100,18 +101,18 @@ const GRAPHQL = {
 
 function fakeHost(): RequestRouteHost & {
   asks: { placeBackendId: string | undefined; workspaceId: string }[];
-  scriptAsks: { workspaceId: string; forwarded: boolean }[];
+  scriptAsks: { workspaceId: string }[];
   emitted: unknown[];
 } {
   const host = {
     asks: [] as { placeBackendId: string | undefined; workspaceId: string }[],
-    scriptAsks: [] as { workspaceId: string; forwarded: boolean }[],
+    scriptAsks: [] as { workspaceId: string }[],
     emitted: [] as unknown[],
     transportFor(placeBackendId: string | undefined, workspaceId: string): RequestTransport {
       host.asks.push({ placeBackendId, workspaceId });
       return placeBackendId !== undefined ? PLACE : OWN;
     },
-    async resolveScriptRunner(input: { workspaceId: string; forwarded: boolean }) {
+    async resolveScriptRunner(input: { workspaceId: string }) {
       host.scriptAsks.push(input);
       return {
         mode: 'safe' as const,
@@ -228,23 +229,20 @@ describe('the request route — the contract', () => {
 });
 
 describe('the request route — the script gate', () => {
-  it('asks the seam only when the chain carries a script, by the read workspace and the forwarded flag, and stamps the mode on the interactive run', async () => {
+  it('asks the seam only when the chain carries a script, by the read workspace alone, and stamps the mode on the interactive run', async () => {
     const host = fakeHost();
     await executeRequestRoute({ draft: REQUEST }, host);
     expect(host.scriptAsks).toEqual([]);
     expect(h.interactiveRuns).toEqual([]);
     h.chain = { pre: [{ source: 'oh.setHeader("X", "1")' }], post: [] };
     const local = await executeRequestRoute({ draft: REQUEST, sendId: 's-2' }, host);
-    const forwarded = await executeRequestRoute({ draft: REQUEST, workspaceId: 'ws-peer' }, host);
-    expect(host.scriptAsks).toEqual([
-      { workspaceId: 'ws-active', forwarded: false },
-      { workspaceId: 'ws-peer', forwarded: true },
-    ]);
+    const pinned = await executeRequestRoute({ draft: REQUEST, workspaceId: 'ws-peer' }, host);
+    expect(host.scriptAsks).toEqual([{ workspaceId: 'ws-active' }, { workspaceId: 'ws-peer' }]);
     expect(h.interactiveRuns).toHaveLength(2);
     expect(h.interactiveRuns[0].options.scriptRunner).toBeTypeOf('function');
     expect((h.interactiveRuns[0].options.stream as { sendId: string }).sendId).toBe('s-2');
     expect(local.snapshot?.scripts).toEqual({ mode: 'safe' });
-    expect(forwarded.snapshot?.scripts).toEqual({ mode: 'safe' });
+    expect(pinned.snapshot?.scripts).toEqual({ mode: 'safe' });
     expect(h.stepRuns).toHaveLength(1);
   });
 

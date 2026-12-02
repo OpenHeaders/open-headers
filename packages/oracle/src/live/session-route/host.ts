@@ -50,11 +50,12 @@ export interface SessionRouteHost {
   /** The MQTT byte-stream transport for one session — the same inputs. */
   mqttTransportFor(placeBackendId: string | undefined, workspaceId: string): SessionTransportLease<MqttByteTransport>;
   /**
-   * The session's script capability — the hooks run through it; a
-   * peer-forwarded session (`forwarded`) runs Safe or not at all.
+   * The session's script capability — the hooks run through it. The
+   * door that builds this seam states who asks through it; the route
+   * names the workspace the session reads under and nothing else.
    * Absent = every session runs scriptless.
    */
-  resolveScriptHost?(input: { workspaceId: string; forwarded: boolean }): Promise<SessionScriptHost | null>;
+  resolveScriptHost?(input: { workspaceId: string }): Promise<SessionScriptHost | null>;
   /**
    * The request transport an expired OAuth 2.0 bundle renews through
    * before a dial attaches it — the host's own HTTP leg, keyed by the

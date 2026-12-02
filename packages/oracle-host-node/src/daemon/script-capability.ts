@@ -7,6 +7,7 @@
  * answer) resolves through the same gate the served web tab uses.
  */
 
+export type { ExecuteAsker } from '@openheaders/oracle/live/script-host/asker';
 export {
   getHostScriptCapability,
   type HostScriptCapabilities,
@@ -14,8 +15,8 @@ export {
   type HostScriptRunOptions,
   type ResolvedScriptRunner,
   readScriptExecutionModeSlot,
-  resolveInteractiveScriptRunner,
   resolveScriptRunner,
   resolveSessionScriptHost,
+  scriptSeamsOf,
   setHostScriptCapabilities,
 } from '@openheaders/oracle/live/script-host/capability';

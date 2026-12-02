@@ -25,9 +25,10 @@
  *
  * The pin rules are every execute route's (`execute-route-scope.ts`):
  * unpinned on this host's runtime-Active workspace (the Active-bound
- * mirrors carry the environment pointer), pinned on a foreign one (a
- * peer-forwarded frame — its scripts run Safe unconditionally), and
- * pinned env-free on an explicit `environmentId: null`. The frame's
+ * mirrors carry the environment pointer), pinned on any other one, and
+ * pinned env-free on an explicit `environmentId: null`. Which room a
+ * script runs in is the seam's answer — the door that built the seam
+ * said who asked — and no part of the pin. The frame's
  * `executionPlace` names the backend the seam DELEGATES the socket to
  * — the peer plane strips it off a peer's frame before it reaches a
  * route, so a context send from a peer never hops onward.
@@ -138,7 +139,7 @@ async function runRequestRoute(
   host: RequestRouteHost,
 ): Promise<ExecuteRequestRouteResult> {
   const scope = executeRouteScope(message);
-  const { workspaceId, readWorkspaceId, forwarded } = pinned;
+  const { workspaceId, readWorkspaceId } = pinned;
   const stream: ExecuteStreamOptions | undefined =
     scope.sendId !== undefined ? { sendId: scope.sendId, emitFrame: host.emitStreamEvent } : undefined;
   try {
@@ -149,7 +150,7 @@ async function runRequestRoute(
     const hasScripts = chain.pre.length > 0 || chain.post.length > 0;
     const resolved =
       hasScripts && host.resolveScriptRunner !== undefined
-        ? await host.resolveScriptRunner({ workspaceId: readWorkspaceId, forwarded })
+        ? await host.resolveScriptRunner({ workspaceId: readWorkspaceId })
         : null;
     // Refresh-on-expired against the workspace the run resolves in —
     // the unpinned (null) dispatch reads and persists through the

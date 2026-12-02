@@ -4,12 +4,15 @@
  * (`live/session-route/`) — and the pin rules every route applies: a
  * send or session runs UNPINNED (`workspaceId: null`, the Active-bound module mirrors
  * with their environment pointer) when the caller's workspace is this
- * host's runtime-Active one or unstated, PINNED to a foreign workspace
- * (a peer-forwarded frame — its scripts run Safe unconditionally),
- * and an explicit `environmentId: null` (the caller's "No
- * environment") pins the active workspace env-free. Storage reads
+ * host's runtime-Active one or unstated, PINNED to any other workspace
+ * the frame names, and an explicit `environmentId: null` (the caller's
+ * "No environment") pins the active workspace env-free. Storage reads
  * always need a concrete workspace: the requested one, else the
  * active one.
+ *
+ * The workspace a frame names decides the pin and nothing else. Who
+ * asked — and so which room a script runs in — is the door's to state
+ * (`script-host/asker.ts`), never this rule's to guess.
  */
 
 import { peekActiveWorkspaceId } from '../workspace/extension-workspace-store';
@@ -36,13 +39,11 @@ export function executeRouteScope(message: Record<string, unknown>): ExecuteRout
   };
 }
 
-/** The pinned run: the executor's `workspaceId` (null = unpinned),
- *  the workspace storage reads and the gate use, and whether the
- *  frame is a peer's (a foreign workspace). */
+/** The pinned run: the executor's `workspaceId` (null = unpinned) and
+ *  the workspace storage reads and the gates use. */
 export interface ExecuteRunScope {
   workspaceId: string | null;
   readWorkspaceId: string;
-  forwarded: boolean;
 }
 
 /** The pin rules over the host's active workspace — null when the
@@ -52,9 +53,9 @@ export function pinExecuteScope(scope: ExecuteRouteScope): ExecuteRunScope | nul
   const { environmentId, requestedWorkspaceId } = scope;
   const readWorkspaceId = requestedWorkspaceId ?? activeWorkspaceId;
   if (readWorkspaceId === null) return null;
-  const forwarded = requestedWorkspaceId !== undefined && requestedWorkspaceId !== activeWorkspaceId;
-  const workspaceId = forwarded ? readWorkspaceId : environmentId === null ? readWorkspaceId : null;
-  return { workspaceId, readWorkspaceId, forwarded };
+  const namesAnotherWorkspace = requestedWorkspaceId !== undefined && requestedWorkspaceId !== activeWorkspaceId;
+  const workspaceId = namesAnotherWorkspace || environmentId === null ? readWorkspaceId : null;
+  return { workspaceId, readWorkspaceId };
 }
 
 export const NO_ACTIVE_WORKSPACE_MESSAGE = 'No active workspace';

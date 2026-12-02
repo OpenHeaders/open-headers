@@ -28,6 +28,11 @@
  * The gates live HERE, beside the channel table — the in-process
  * `dispatchRpc` reaches the same handlers ungated because its caller
  * is the operator by construction.
+ *
+ * This plane is the door for other hosts, and says so on every send it
+ * hands on (`OTHER_HOST`): a peer's script runs in the Safe room or
+ * not at all, whichever workspace its frame names — this host's active
+ * one, another, or none — and whatever script mode a person chose here.
  */
 
 import type { GrpcStreamEventWire, RequestStreamEventWire } from '@openheaders/core/bridge';
@@ -48,7 +53,10 @@ import { daemonExecutedOn } from './executed-on';
 import { assertPeerAct, type PeerActGate, RUNS_A_REQUEST } from './peer-act-gate';
 import { defaultPeerExecuteOptIn, type PeerExecuteOptIn } from './peer-execute-opt-in';
 import { peerGrpcStreamFrameSink, peerStreamFrameSink } from './peer-stream-sinks';
-import { getHostScriptCapability } from './script-capability';
+import { type ExecuteAsker, getHostScriptCapability } from './script-capability';
+
+/** Who asks through this plane — never anyone else. */
+const OTHER_HOST: ExecuteAsker = 'other-host';
 
 /** Honest opt-in refusals — canonical strings live in the protocol
  *  vocabulary (browser surfaces match them to render host-aware
@@ -107,15 +115,15 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
   const executeRequest =
     options.executeRequest ??
     ((message: Record<string, unknown>, emitStreamFrame: (event: RequestStreamEventWire) => void) =>
-      handleExecuteRequestRpc(message, undefined, emitStreamFrame));
+      handleExecuteRequestRpc(message, { asker: OTHER_HOST, emitStreamEvent: emitStreamFrame }));
   const executeGraphqlRequest =
     options.executeGraphqlRequest ??
     ((message: Record<string, unknown>, emitStreamFrame: (event: RequestStreamEventWire) => void) =>
-      handleExecuteGraphqlRequestRpc(message, undefined, emitStreamFrame));
+      handleExecuteGraphqlRequestRpc(message, { asker: OTHER_HOST, emitStreamEvent: emitStreamFrame }));
   const executeGrpcRequest =
     options.executeGrpcRequest ??
     ((message: Record<string, unknown>, emitStreamEvent: (event: GrpcStreamEventWire) => void) =>
-      handleExecuteGrpcRequestRpc(message, undefined, emitStreamEvent));
+      handleExecuteGrpcRequestRpc(message, { asker: OTHER_HOST, emitStreamEvent }));
 
   return {
     owns(type: string): boolean {
@@ -220,8 +228,8 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
         case 'getCookieJarSummary':
           return { cookies: peekCookieJar(workspaceId)?.list() ?? [] };
         case 'getScriptRuntimeInfo':
-          // Forwarded sends only ever ride Safe — the answer is the
-          // Safe capability's presence, never the mode slot.
+          // Another host's send only ever rides Safe — the answer is
+          // the Safe capability's presence, never the mode slot.
           return { scriptRuntime: getHostScriptCapability('safe') !== null ? 'safe' : null };
         case 'clearCookieJar':
           peekCookieJar(workspaceId)?.clear();

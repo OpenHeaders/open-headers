@@ -19,7 +19,8 @@
  * id. The scripts around them run through the tab's Safe script
  * runtime — the sandbox iframe `install-script-sandbox.ts` registers,
  * resolved through the one host-neutral capability gate every host
- * uses.
+ * uses, asked as the door a send came through: the tab's own page for
+ * a person's Send, a script for its own `oh.sendRequest`.
  *
  * The jar inspection trio answers here too, from the tab's own jars;
  * the gRPC upstream riders from the host-neutral active-stream
@@ -37,10 +38,8 @@ import { createDelegatingRequestTransport } from '@openheaders/oracle/live/reque
 import { stopActiveSend } from '@openheaders/oracle/live/request-exec/send-stream';
 import type { RequestRouteHost } from '@openheaders/oracle/live/request-route/host';
 import { executeGraphqlRequestRoute, executeRequestRoute } from '@openheaders/oracle/live/request-route/route';
-import {
-  resolveInteractiveScriptRunner,
-  resolveSessionScriptHost,
-} from '@openheaders/oracle/live/script-host/capability';
+import type { ExecuteAsker } from '@openheaders/oracle/live/script-host/asker';
+import { scriptSeamsOf } from '@openheaders/oracle/live/script-host/capability';
 import { peekActiveWorkspaceId } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { webDelegatedGrpcWire, webDelegatedWire } from './delegated-wire';
 import { broadcastLocal } from './web-broadcast';
@@ -61,21 +60,28 @@ export function isTabRequestsChannel(type: unknown): type is (typeof TAB_CHANNEL
   return typeof type === 'string' && (TAB_CHANNELS as readonly string[]).includes(type);
 }
 
-/** The tab's seam into the shared request route — see the module doc. */
-export const webRequestRouteHost: RequestRouteHost = {
-  transportFor: (_placeBackendId, workspaceId) =>
-    createDelegatingRequestTransport({ wire: webDelegatedWire, workspaceId, jars: cookieJarFor }),
-  resolveScriptRunner: resolveInteractiveScriptRunner,
-  // The tab's live-frame sink — the in-tab fan-out `useLiveSendStream` reads.
-  emitStreamEvent: (event) => broadcastLocal('requestStreamEvent', event),
-};
+/** The tab's seam into the shared request route, built by the door a
+ *  send comes through — see the module doc. */
+export function webRequestRouteHostAs(asker: ExecuteAsker): RequestRouteHost {
+  return {
+    transportFor: (_placeBackendId, workspaceId) =>
+      createDelegatingRequestTransport({ wire: webDelegatedWire, workspaceId, jars: cookieJarFor }),
+    resolveScriptRunner: scriptSeamsOf(asker).resolveScriptRunner,
+    // The tab's live-frame sink — the in-tab fan-out `useLiveSendStream` reads.
+    emitStreamEvent: (event) => broadcastLocal('requestStreamEvent', event),
+  };
+}
+
+/** A person's Send, from the tab's own page. */
+export const webRequestRouteHost: RequestRouteHost = webRequestRouteHostAs('own-window');
 
 /** The tab's seam into the shared gRPC route — the delegating gRPC
  *  transport toward the serving daemon for every call, the OAuth
- *  renewal through the tab's delegating HTTP leg with its jar. */
+ *  renewal through the tab's delegating HTTP leg with its jar; a call
+ *  is a person's, from the tab's own page. */
 export const webGrpcRouteHost: GrpcRouteHost = {
   transportFor: (_placeBackendId, workspaceId) => delegatedGrpcTransportLease(webDelegatedGrpcWire, workspaceId),
-  resolveScriptHost: resolveSessionScriptHost,
+  resolveScriptHost: scriptSeamsOf('own-window').resolveScriptHost,
   refreshTransportFor: (workspaceId) =>
     createDelegatingRequestTransport({ wire: webDelegatedWire, workspaceId, jars: cookieJarFor }),
   // The tab's live-frame sink — the in-tab fan-out `useLiveGrpcStream` reads.

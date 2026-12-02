@@ -11,6 +11,7 @@
  */
 
 import type { Request } from '@openheaders/core/types';
+import type { RequestRouteHost } from '@openheaders/oracle/live/request-route/host';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -20,12 +21,18 @@ const h = vi.hoisted(() => ({
   runs: [] as unknown[],
   ended: [] as string[],
   transportSrcs: [] as string[],
-  routed: [] as { message: unknown; host: unknown }[],
+  routed: [] as { message: unknown; host: RequestRouteHost }[],
   transports: [] as { workspaceId: string }[],
   sent: [] as unknown[],
   handlerSeams: [] as Record<string, unknown>[],
+  /** The host-local script mode slot, as the gate reads it. */
+  scriptModes: undefined as Record<string, string> | undefined,
 }));
 
+vi.mock('@openheaders/oracle/storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@openheaders/oracle/storage')>()),
+  hostStorage: { get: async () => h.scriptModes },
+}));
 vi.mock('@/host/public-view', () => ({ isPublicView: () => h.publicView }));
 vi.mock('@openheaders/oracle/workspace/extension-workspace-store', () => ({
   peekActiveWorkspaceId: () => h.activeWorkspaceId,
@@ -59,7 +66,7 @@ vi.mock('@openheaders/oracle/live/script-host/host-rpc', () => ({
   },
 }));
 vi.mock('@openheaders/oracle/live/request-route/route', () => ({
-  executeRequestRoute: async (message: unknown, host: unknown) => {
+  executeRequestRoute: async (message: unknown, host: RequestRouteHost) => {
     h.routed.push({ message, host });
     return { success: true };
   },
@@ -122,6 +129,7 @@ describe('install-script-sandbox', () => {
     h.transports = [];
     h.sent = [];
     h.handlerSeams = [];
+    h.scriptModes = undefined;
   });
 
   it('registers Safe alone over the oracle broker mounting the bundled sandbox document inline', async () => {
@@ -152,16 +160,35 @@ describe('install-script-sandbox', () => {
 
   it('services oh.* over the tab seam — an ad-hoc send through the tab Send route, the refresh leg through the delegating transport', async () => {
     await import('@/host/install-script-sandbox');
-    const { webRequestRouteHost } = await import('@/host/tab-requests-rpc');
     const seam = h.handlerSeams[0] as Seam;
     expect(h.brokerDeps[0].handleHostRequest).toBeTypeOf('function');
     await seam.sendRequest(DRAFT);
-    expect(h.routed).toEqual([{ message: { draft: DRAFT }, host: webRequestRouteHost }]);
+    expect(h.routed).toHaveLength(1);
+    expect(h.routed[0].message).toEqual({ draft: DRAFT });
     await seam.refreshTransport.send(WIRE_REQUEST);
     expect(h.transports.map((t) => t.workspaceId)).toEqual(['ws-tab']);
     expect(h.sent).toEqual([WIRE_REQUEST]);
     h.activeWorkspaceId = null;
     await expect(seam.refreshTransport.send(WIRE_REQUEST)).rejects.toThrow('No active workspace');
+  });
+
+  it("a script's own send asks the gate as a script — Safe even were a fuller room registered and chosen, which a person's Send would ride", async () => {
+    await import('@/host/install-script-sandbox');
+    const { webRequestRouteHost } = await import('@/host/tab-requests-rpc');
+    const { setHostScriptCapabilities } = await registry();
+    const room = (mode: 'safe' | 'developer') => ({
+      mode,
+      runScript: async () => ({ executionId: mode, succeeded: true, assertions: [], consoleLog: [], durationMs: 1 }),
+      endSession: () => {},
+    });
+    setHostScriptCapabilities({ safe: room('safe'), developer: room('developer') });
+    h.scriptModes = { 'ws-tab': 'developer' };
+
+    await (h.handlerSeams[0] as Seam).sendRequest(DRAFT);
+    const scriptSend = await h.routed[0].host.resolveScriptRunner?.({ workspaceId: 'ws-tab' });
+    expect(scriptSend?.mode).toBe('safe');
+    const ownSend = await webRequestRouteHost.resolveScriptRunner?.({ workspaceId: 'ws-tab' });
+    expect(ownSend?.mode).toBe('developer');
   });
 
   it('the public viewer registers nothing', async () => {

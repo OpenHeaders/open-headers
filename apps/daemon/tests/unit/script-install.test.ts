@@ -33,8 +33,13 @@ describe("a server's script install", () => {
     expect(await resolveSessionScriptHost({ workspaceId: 'ws-openheaders-io', hostContext: 'chain' })).toBeNull();
   });
 
-  it("leaves a person's send with no script runner", async () => {
-    installScriptRuntime();
-    expect(await resolveScriptRunner({ workspaceId: 'ws-openheaders-io', hostContext: 'interactive' })).toBeNull();
-  });
+  it.each(['own-window', 'other-host', 'script'] as const)(
+    'leaves a send asked for by %s with no script runner',
+    async (asker) => {
+      installScriptRuntime();
+      const dispatch = { workspaceId: 'ws-openheaders-io', hostContext: 'interactive', asker } as const;
+      expect(await resolveScriptRunner(dispatch)).toBeNull();
+      expect(await resolveSessionScriptHost(dispatch)).toBeNull();
+    },
+  );
 });

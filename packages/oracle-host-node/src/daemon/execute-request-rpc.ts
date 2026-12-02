@@ -7,13 +7,17 @@
  * Place plan — this host is the context, the place only opens the
  * socket; the jar registry is the node transport's own, so a delegated
  * send reads and writes the same per-workspace jar), the host's script
- * capability under the mode gate (`resolveScriptRunner`: a forwarded
- * send runs Safe or not at all; a host without a runtime — the
- * headless daemon — runs scriptless), and the host's local broadcast
+ * capability asked as the DOOR the send came through (a host without a
+ * runtime — a server — runs scriptless), and the host's local broadcast
  * as the live-frame sink (desktop: `webContents.send` to every open
- * renderer). A peer-forwarded send passes its own sink instead, so
- * frames reach the CALLING surface across the backend wire (see
- * `peer-requests-rpc.ts`).
+ * renderer).
+ *
+ * A send reaches this route through a door, and each door says who
+ * asks through it: the in-process dispatch is this host's own window,
+ * the peer plane another host (it passes its own sink too, so frames
+ * reach the CALLING surface across the backend wire — see
+ * `peer-requests-rpc.ts`), the `oh.*` servicing a script. Nothing here
+ * has a default asker: a door that does not say cannot build the seam.
  */
 
 import { hostBridge, type RequestStreamEventWire } from '@openheaders/core/bridge';
@@ -24,7 +28,7 @@ import { type ExecuteRequestRouteResult, executeRequestRoute } from '@openheader
 import { delegatedWireFor } from '@openheaders/oracle/sync/client/delegated-wire-client';
 import { cookieJarFor } from '../live/cookie-jar';
 import { createNodeRequestTransport } from '../live/node-request-transport';
-import { resolveInteractiveScriptRunner } from './script-capability';
+import { type ExecuteAsker, scriptSeamsOf } from './script-capability';
 
 export type ExecuteRequestRpcResult = ExecuteRequestRouteResult;
 
@@ -37,32 +41,43 @@ function broadcastStreamFrameLocally(event: RequestStreamEventWire): void {
   hostBridge.broadcast('requestStreamEvent', event);
 }
 
-export interface NodeRequestRouteHostOptions {
+/**
+ * The request transport for one send of this host: its own when the
+ * frame names no place, the delegating one toward the named backend
+ * otherwise.
+ */
+export function nodeRequestTransportFor(
+  placeBackendId: string | undefined,
+  workspaceId: string,
+  ownTransport: RequestTransport = nodeTransport,
+): RequestTransport {
+  return placeBackendId !== undefined
+    ? createDelegatingRequestTransport({ wire: delegatedWireFor(placeBackendId), workspaceId, jars: cookieJarFor })
+    : ownTransport;
+}
+
+/** The door one send came through. */
+export interface NodeRequestDoor {
+  /** Who asks through this door — what the script gate reads. */
+  asker: ExecuteAsker;
   /** Injectable for tests and the peer plane; default the node transport and the local broadcast. */
   ownTransport?: RequestTransport;
   emitStreamEvent?: (event: RequestStreamEventWire) => void;
 }
 
-export function createNodeRequestRouteHost(options: NodeRequestRouteHostOptions = {}): RequestRouteHost {
-  const ownTransport = options.ownTransport ?? nodeTransport;
+export function createNodeRequestRouteHost(door: NodeRequestDoor): RequestRouteHost {
   return {
     transportFor: (placeBackendId, workspaceId) =>
-      placeBackendId !== undefined
-        ? createDelegatingRequestTransport({ wire: delegatedWireFor(placeBackendId), workspaceId, jars: cookieJarFor })
-        : ownTransport,
-    resolveScriptRunner: resolveInteractiveScriptRunner,
-    emitStreamEvent: options.emitStreamEvent ?? broadcastStreamFrameLocally,
+      nodeRequestTransportFor(placeBackendId, workspaceId, door.ownTransport),
+    resolveScriptRunner: scriptSeamsOf(door.asker).resolveScriptRunner,
+    emitStreamEvent: door.emitStreamEvent ?? broadcastStreamFrameLocally,
   };
 }
 
-/** Handle one `executeRequest` bridge message through the shared route over this host's seam. */
+/** Handle one `executeRequest` bridge message through the shared route, as the door it came through. */
 export function handleExecuteRequestRpc(
   message: Record<string, unknown>,
-  transport: RequestTransport = nodeTransport,
-  emitStreamFrame: (event: RequestStreamEventWire) => void = broadcastStreamFrameLocally,
+  door: NodeRequestDoor,
 ): Promise<ExecuteRequestRpcResult> {
-  return executeRequestRoute(
-    message,
-    createNodeRequestRouteHost({ ownTransport: transport, emitStreamEvent: emitStreamFrame }),
-  );
+  return executeRequestRoute(message, createNodeRequestRouteHost(door));
 }

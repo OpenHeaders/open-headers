@@ -13,18 +13,16 @@
  */
 
 import { resolveWorkflowRunPlace, type WorkflowRunPlaceHost } from '@openheaders/oracle/live/workflow-run-place';
-import { createNodeRequestRouteHost } from '../execute-request-rpc';
-import { createNodeSessionRouteHost } from '../session-route-host';
+import { nodeRequestTransportFor } from '../execute-request-rpc';
+import { nodeMqttTransportLeaseFor } from '../session-route-host';
 import { setWorkflowRunPlaces } from './chain-runner';
 
 export type { WorkflowRunPlaceHost };
 
 export function installWorkflowRunPlaces(runner: WorkflowRunPlaceHost): void {
-  const requests = createNodeRequestRouteHost();
-  const sessions = createNodeSessionRouteHost();
   setWorkflowRunPlaces({
     placeFor: (workspaceId, workflow) => resolveWorkflowRunPlace(runner, workspaceId, workflow),
-    requestTransportAt: (backendId, workspaceId) => requests.transportFor(backendId, workspaceId),
-    mqttTransportAt: (backendId, workspaceId) => sessions.mqttTransportFor(backendId, workspaceId),
+    requestTransportAt: (backendId, workspaceId) => nodeRequestTransportFor(backendId, workspaceId),
+    mqttTransportAt: (backendId, workspaceId) => nodeMqttTransportLeaseFor(backendId, workspaceId),
   });
 }

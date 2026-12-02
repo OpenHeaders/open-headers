@@ -15,9 +15,9 @@
  * or the entity rides as the editor's live draft; the spec is the
  * CONTEXT's — the executor builds the registry and encodes the
  * message here, whatever place opens the session. The pin rules are
- * every execute route's (`execute-route-scope.ts`); a frame stamped
- * with a foreign workspace is a peer-forwarded call whose hooks run
- * Safe unconditionally. Where the session opens is the host's lease:
+ * every execute route's (`execute-route-scope.ts`); which room a
+ * hook runs in is the seam's answer, the door having said who asked.
+ * Where the session opens is the host's lease:
  * its own HTTP/2 stack, or a place's through the delegating transport,
  * the answering host stamped on the snapshot.
  */
@@ -48,7 +48,7 @@ export async function executeGrpcRequestRoute(
     const scope = executeRouteScope(message);
     const pinned = pinExecuteScope(scope);
     if (pinned === null) return { success: true, snapshot: errorGrpcSnapshot(NO_ACTIVE_WORKSPACE_MESSAGE) };
-    const { workspaceId, readWorkspaceId, forwarded } = pinned;
+    const { workspaceId, readWorkspaceId } = pinned;
 
     let request: GrpcRequest | undefined;
     if (grpcRequestUid) {
@@ -72,9 +72,7 @@ export async function executeGrpcRequestRoute(
 
     const lease = host.transportFor(scope.placeBackendId, readWorkspaceId);
     const scriptHost =
-      host.resolveScriptHost !== undefined
-        ? await host.resolveScriptHost({ workspaceId: readWorkspaceId, forwarded })
-        : null;
+      host.resolveScriptHost !== undefined ? await host.resolveScriptHost({ workspaceId: readWorkspaceId }) : null;
     const refreshTransport = host.refreshTransportFor?.(readWorkspaceId);
     const snapshot = await executeGrpcInvoke(request, {
       workspaceId,

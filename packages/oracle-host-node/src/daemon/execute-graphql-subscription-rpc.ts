@@ -8,26 +8,16 @@
  * snapshot) over this host's seam (`session-route-host.ts`).
  */
 
-import type { WsStreamEventWire } from '@openheaders/core/bridge';
 import {
   type ExecuteWsSessionRouteResult,
   executeGraphqlSubscriptionRoute,
 } from '@openheaders/oracle/live/session-route/ws-route';
-import type { WsTransport } from '@openheaders/oracle/live/ws-exec/transport';
-import { createNodeSessionRouteHost } from './session-route-host';
+import { createNodeSessionRouteHost, type NodeSessionDoor } from './session-route-host';
 
-/** Handle one `executeGraphqlSubscription` bridge message; the
- *  transport and the sink are injectable for tests. */
+/** Handle one `executeGraphqlSubscription` bridge message, as the door it came through. */
 export function handleExecuteGraphqlSubscriptionRpc(
   message: Record<string, unknown>,
-  transport?: WsTransport,
-  emitStreamEvent?: (event: WsStreamEventWire) => void,
+  door: NodeSessionDoor,
 ): Promise<ExecuteWsSessionRouteResult> {
-  return executeGraphqlSubscriptionRoute(
-    message,
-    createNodeSessionRouteHost({
-      ...(transport !== undefined ? { wsTransport: transport } : {}),
-      ...(emitStreamEvent !== undefined ? { emitWsStreamEvent: emitStreamEvent } : {}),
-    }),
-  );
+  return executeGraphqlSubscriptionRoute(message, createNodeSessionRouteHost(door));
 }

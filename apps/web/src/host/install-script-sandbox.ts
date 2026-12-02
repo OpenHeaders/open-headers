@@ -15,9 +15,9 @@
  * vault-ref OAuth refresh leg rides the tab's delegating HTTP leg
  * toward the serving daemon, and an ad-hoc `oh.sendRequest` draft
  * goes through the tab's own Send route — the shared request route
- * over the tab's seam, so it delegates the socket exactly as a
- * workbench Send does and cannot recurse (the draft carries no
- * scripts).
+ * over the tab's seam, built as the door a script asks through — so
+ * it delegates the socket exactly as a workbench Send does and cannot
+ * recurse (the draft carries no scripts).
  *
  * A browser tab never runs Developer mode: there is no full-Node
  * runtime to register and no chooser for it. The anonymous public
@@ -36,7 +36,7 @@ import { createScriptHostRequestHandler } from '@openheaders/oracle/live/script-
 import { peekActiveWorkspaceId } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { createIframeSandboxTransport } from '@openheaders/oracle-host-browser/live/iframe-sandbox-transport';
 import { isPublicView } from './public-view';
-import { webRequestRouteHost } from './tab-requests-rpc';
+import { webRequestRouteHost, webRequestRouteHostAs } from './tab-requests-rpc';
 
 /** The refresh leg keyed by the workspace active at the moment the
  *  script runs — the delegating transport the tab's sends ride. */
@@ -49,11 +49,12 @@ const tabRefreshTransport: RequestTransport = {
 };
 
 if (!isPublicView()) {
+  const scriptSendRouteHost = webRequestRouteHostAs('script');
   const broker = createScriptBroker({
     createTransport: createIframeSandboxTransport({ srcdoc: scriptSandboxDocument }),
     handleHostRequest: createScriptHostRequestHandler({
       refreshTransport: tabRefreshTransport,
-      sendRequest: (draft) => executeRequestRoute({ draft }, webRequestRouteHost),
+      sendRequest: (draft) => executeRequestRoute({ draft }, scriptSendRouteHost),
     }),
   });
   setHostScriptCapabilities({

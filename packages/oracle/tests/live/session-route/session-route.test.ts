@@ -4,9 +4,9 @@
  * explicit backend id (absent = the host's own socket) with the read
  * workspace as the gate's subject, and the lease's stamp lands on the
  * snapshot; the pin rules verbatim (unpinned on the active workspace,
- * pinned on a foreign one — a forwarded session — and on an explicit
- * No-environment); the script host and the OAuth renewal are the
- * seam's; a host without an active workspace and no stated one
+ * pinned on any other one and on an explicit No-environment — a pin
+ * says nothing of who asked); the script host and the OAuth renewal
+ * are the seam's; a host without an active workspace and no stated one
  * answers an error snapshot; `sendId` is required; uid over draft, a
  * missing uid an error snapshot; a GraphQL compile refusal an error
  * snapshot; the riders answer from the registries by plane.
@@ -128,12 +128,12 @@ function mqttRequest(): MqttRequest {
  *  delegated lease when the frame names a place. */
 function fakeHost(): SessionRouteHost & {
   leases: { kind: 'ws' | 'mqtt'; placeBackendId: string | undefined; workspaceId: string }[];
-  scriptAsks: { workspaceId: string; forwarded: boolean }[];
+  scriptAsks: { workspaceId: string }[];
   refreshAsks: string[];
 } {
   const host = {
     leases: [] as { kind: 'ws' | 'mqtt'; placeBackendId: string | undefined; workspaceId: string }[],
-    scriptAsks: [] as { workspaceId: string; forwarded: boolean }[],
+    scriptAsks: [] as { workspaceId: string }[],
     refreshAsks: [] as string[],
     wsTransportFor(placeBackendId: string | undefined, workspaceId: string): SessionTransportLease<WsTransport> {
       host.leases.push({ kind: 'ws', placeBackendId, workspaceId });
@@ -148,7 +148,7 @@ function fakeHost(): SessionRouteHost & {
         ? { transport: OWN_MQTT, executedOn: () => STAMP }
         : ownTransportLease(OWN_MQTT);
     },
-    async resolveScriptHost(input: { workspaceId: string; forwarded: boolean }) {
+    async resolveScriptHost(input: { workspaceId: string }) {
       host.scriptAsks.push(input);
       return null;
     },
@@ -203,14 +203,11 @@ describe('the session route — the host seam', () => {
     expect(host.leases[2].placeBackendId).toBeUndefined();
   });
 
-  it("asks the seam for the script host by the read workspace and the forwarded flag, and renews OAuth through the seam's transport", async () => {
+  it("asks the seam for the script host by the read workspace alone, and renews OAuth through the seam's transport", async () => {
     const host = fakeHost();
     await executeWebSocketRequestRoute({ draft: wsRequest(), sendId: 's-5' }, host);
     await executeWebSocketRequestRoute({ draft: wsRequest(), sendId: 's-6', workspaceId: 'ws-peer' }, host);
-    expect(host.scriptAsks).toEqual([
-      { workspaceId: 'ws-active', forwarded: false },
-      { workspaceId: 'ws-peer', forwarded: true },
-    ]);
+    expect(host.scriptAsks).toEqual([{ workspaceId: 'ws-active' }, { workspaceId: 'ws-peer' }]);
     expect(host.refreshAsks).toEqual(['ws-active', 'ws-peer']);
     expect(h.refreshHooks).toEqual([
       { workspaceId: undefined, transport: REFRESH },
@@ -238,26 +235,22 @@ describe('the session route — the host seam', () => {
 });
 
 describe('the session route — the pin rules', () => {
-  it('runs unpinned on the active workspace, pinned on a foreign one, and pinned env-free on an explicit No environment', () => {
+  it('runs unpinned on the active workspace, pinned on any other one, and pinned env-free on an explicit No environment — and says nothing of who asked', () => {
     expect(pinExecuteScope(executeRouteScope({}))).toEqual({
       workspaceId: null,
       readWorkspaceId: 'ws-active',
-      forwarded: false,
     });
     expect(pinExecuteScope(executeRouteScope({ workspaceId: 'ws-active', environmentId: 'env-1' }))).toEqual({
       workspaceId: null,
       readWorkspaceId: 'ws-active',
-      forwarded: false,
     });
     expect(pinExecuteScope(executeRouteScope({ workspaceId: 'ws-peer' }))).toEqual({
       workspaceId: 'ws-peer',
       readWorkspaceId: 'ws-peer',
-      forwarded: true,
     });
     expect(pinExecuteScope(executeRouteScope({ environmentId: null }))).toEqual({
       workspaceId: 'ws-active',
       readWorkspaceId: 'ws-active',
-      forwarded: false,
     });
     h.activeWorkspaceId = null;
     expect(pinExecuteScope(executeRouteScope({}))).toBeNull();

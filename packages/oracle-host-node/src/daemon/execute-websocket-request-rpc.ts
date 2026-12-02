@@ -10,28 +10,18 @@
  * `executedOn` stamp; nothing is decided here.
  */
 
-import type { WsStreamEventWire } from '@openheaders/core/bridge';
 import {
   type ExecuteWsSessionRouteResult,
   executeWebSocketRequestRoute,
 } from '@openheaders/oracle/live/session-route/ws-route';
-import type { WsTransport } from '@openheaders/oracle/live/ws-exec/transport';
-import { createNodeSessionRouteHost } from './session-route-host';
+import { createNodeSessionRouteHost, type NodeSessionDoor } from './session-route-host';
 
 export type ExecuteWebSocketRequestRpcResult = ExecuteWsSessionRouteResult;
 
-/** Handle one `executeWebSocketRequest` bridge message; the transport
- *  and the sink are injectable for tests. */
+/** Handle one `executeWebSocketRequest` bridge message, as the door it came through. */
 export function handleExecuteWebSocketRequestRpc(
   message: Record<string, unknown>,
-  transport?: WsTransport,
-  emitStreamEvent?: (event: WsStreamEventWire) => void,
+  door: NodeSessionDoor,
 ): Promise<ExecuteWebSocketRequestRpcResult> {
-  return executeWebSocketRequestRoute(
-    message,
-    createNodeSessionRouteHost({
-      ...(transport !== undefined ? { wsTransport: transport } : {}),
-      ...(emitStreamEvent !== undefined ? { emitWsStreamEvent: emitStreamEvent } : {}),
-    }),
-  );
+  return executeWebSocketRequestRoute(message, createNodeSessionRouteHost(door));
 }

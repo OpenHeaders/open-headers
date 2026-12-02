@@ -26,8 +26,22 @@ const h = vi.hoisted(() => ({
   routed: [] as { route: string; message: unknown; host: unknown }[],
   streamSends: [] as { sendId: string; messageText: string }[],
   streamEnds: [] as string[],
+  doorSeams: new Map<string, { resolveScriptRunner: () => Promise<null>; resolveScriptHost: () => Promise<null> }>(),
+  /** The gate's seams as one door is handed them — one pair an asker, so a seam says whose it is. */
+  seamsOf(asker: string) {
+    const built = h.doorSeams.get(asker) ?? {
+      resolveScriptRunner: async () => null,
+      resolveScriptHost: async () => null,
+    };
+    h.doorSeams.set(asker, built);
+    return built;
+  },
 }));
 
+vi.mock('@openheaders/oracle/live/script-host/capability', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@openheaders/oracle/live/script-host/capability')>()),
+  scriptSeamsOf: (asker: string) => h.seamsOf(asker),
+}));
 vi.mock('@openheaders/oracle/workspace/extension-workspace-store', () => ({
   peekActiveWorkspaceId: () => h.activeWorkspaceId,
 }));
@@ -74,16 +88,13 @@ vi.mock('@openheaders/oracle/live/grpc-exec/stream-plane', () => ({
 }));
 
 import { cookieJarFor, resetCookieJars } from '@openheaders/oracle/live/request-exec/cookie-jar';
-import {
-  resolveInteractiveScriptRunner,
-  resolveSessionScriptHost,
-} from '@openheaders/oracle/live/script-host/capability';
 import { webDelegatedGrpcWire, webDelegatedWire } from '@/host/delegated-wire';
 import {
   dispatchTabRequestsRpc,
   isTabRequestsChannel,
   webGrpcRouteHost,
   webRequestRouteHost,
+  webRequestRouteHostAs,
 } from '@/host/tab-requests-rpc';
 import { subscribeLocal } from '@/host/web-broadcast';
 import { setWireRpcSender } from '@/host/wire-rpc';
@@ -156,7 +167,7 @@ describe('tab-requests-rpc', () => {
     ]);
     webGrpcRouteHost.refreshTransportFor?.('ws-tab');
     expect(h.transports).toEqual([{ wire: webDelegatedWire, workspaceId: 'ws-tab', jars: cookieJarFor }]);
-    expect(webGrpcRouteHost.resolveScriptHost).toBe(resolveSessionScriptHost);
+    expect(webGrpcRouteHost.resolveScriptHost).toBe(h.seamsOf('own-window').resolveScriptHost);
   });
 
   it('fans the live frames out on the in-tab broadcasts, and resolves the script chain through the shared capability gate', () => {
@@ -172,7 +183,16 @@ describe('tab-requests-rpc', () => {
     webGrpcRouteHost.emitStreamEvent(grpcFrame);
     expect(grpcFrames).toEqual([grpcFrame]);
     releaseGrpc();
-    expect(webRequestRouteHost.resolveScriptRunner).toBe(resolveInteractiveScriptRunner);
+    expect(webRequestRouteHost.resolveScriptRunner).toBe(h.seamsOf('own-window').resolveScriptRunner);
+  });
+
+  it("asks the gate as the door a send came through: the tab's own page for a person's, a script for its own", () => {
+    expect(webRequestRouteHost.resolveScriptRunner).toBe(h.seamsOf('own-window').resolveScriptRunner);
+    expect(webRequestRouteHostAs('script').resolveScriptRunner).toBe(h.seamsOf('script').resolveScriptRunner);
+    expect(h.seamsOf('script').resolveScriptRunner).not.toBe(h.seamsOf('own-window').resolveScriptRunner);
+    // A script's own send still rides the tab's transport and sink.
+    webRequestRouteHostAs('script').transportFor(undefined, 'ws-tab');
+    expect(h.transports).toEqual([{ wire: webDelegatedWire, workspaceId: 'ws-tab', jars: cookieJarFor }]);
   });
 
   it('routes a Send, a Query and an Invoke to the shared routes with the tab seams', async () => {

@@ -7,9 +7,9 @@
  * Execution Place plan — this host is the context, the registry and
  * the encode are its own, the place only opens the session: the
  * desktop app's own call toward a server), the host's script
- * capability under the mode gate (`resolveSessionScriptHost`: a
- * forwarded call runs Safe or not at all; a host without a runtime
- * runs scriptless), the OAuth 2.0 renewal over the node request
+ * capability under the mode gate, asked as the DOOR the call came
+ * through (the door says who asks; a host without a runtime runs
+ * scriptless), the OAuth 2.0 renewal over the node request
  * transport (its proxy and trust planes cover the token endpoint here
  * too), and the host's local broadcast as the live-frame sink. A
  * peer-forwarded call passes its own sink instead, so frames reach
@@ -25,7 +25,7 @@ import { ownTransportLease } from '@openheaders/oracle/live/session-route/host';
 import { delegatedGrpcWireFor } from '@openheaders/oracle/sync/client/delegated-wire-client';
 import { createNodeGrpcTransport } from '../live/node-grpc-transport';
 import { createNodeRequestTransport } from '../live/node-request-transport';
-import { resolveSessionScriptHost } from './script-capability';
+import { type ExecuteAsker, scriptSeamsOf } from './script-capability';
 
 export type ExecuteGrpcRequestRpcResult = ExecuteGrpcRequestRouteResult;
 
@@ -45,30 +45,32 @@ function broadcastGrpcStreamFrameLocally(event: GrpcStreamEventWire): void {
   hostBridge.broadcast('grpcStreamEvent', event);
 }
 
-export interface NodeGrpcRouteHostOptions {
+/** The door one call came through. */
+export interface NodeGrpcDoor {
+  /** Who asks through this door — what the script gate reads. */
+  asker: ExecuteAsker;
   /** Injectable for tests and the peer plane; default the node transport and the local broadcast. */
   ownTransport?: GrpcTransport;
   emitStreamEvent?: (event: GrpcStreamEventWire) => void;
 }
 
-export function createNodeGrpcRouteHost(options: NodeGrpcRouteHostOptions = {}): GrpcRouteHost {
-  const ownTransport = options.ownTransport ?? nodeGrpcTransport;
+export function createNodeGrpcRouteHost(door: NodeGrpcDoor): GrpcRouteHost {
+  const ownTransport = door.ownTransport ?? nodeGrpcTransport;
   return {
     transportFor: (placeBackendId, workspaceId) =>
       placeBackendId !== undefined
         ? delegatedGrpcTransportLease(delegatedGrpcWireFor(placeBackendId), workspaceId)
         : ownTransportLease(ownTransport),
-    resolveScriptHost: resolveSessionScriptHost,
+    resolveScriptHost: scriptSeamsOf(door.asker).resolveScriptHost,
     refreshTransportFor: () => nodeRequestTransport,
-    emitStreamEvent: options.emitStreamEvent ?? broadcastGrpcStreamFrameLocally,
+    emitStreamEvent: door.emitStreamEvent ?? broadcastGrpcStreamFrameLocally,
   };
 }
 
-/** Handle one `executeGrpcRequest` bridge message through the shared route over this host's seam. */
+/** Handle one `executeGrpcRequest` bridge message through the shared route, as the door it came through. */
 export function handleExecuteGrpcRequestRpc(
   message: Record<string, unknown>,
-  transport: GrpcTransport = nodeGrpcTransport,
-  emitStreamEvent: (event: GrpcStreamEventWire) => void = broadcastGrpcStreamFrameLocally,
+  door: NodeGrpcDoor,
 ): Promise<ExecuteGrpcRequestRpcResult> {
-  return executeGrpcRequestRoute(message, createNodeGrpcRouteHost({ ownTransport: transport, emitStreamEvent }));
+  return executeGrpcRequestRoute(message, createNodeGrpcRouteHost(door));
 }

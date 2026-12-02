@@ -60,12 +60,10 @@ async function runWsSessionRoute(
   host: SessionRouteHost,
   graphql?: GraphqlWsSubscriptionPlan,
 ): Promise<ExecutedWsSnapshot> {
-  const { workspaceId, readWorkspaceId, forwarded } = pinned;
+  const { workspaceId, readWorkspaceId } = pinned;
   const lease = host.wsTransportFor(scope.placeBackendId, readWorkspaceId);
   const scriptHost =
-    host.resolveScriptHost !== undefined
-      ? await host.resolveScriptHost({ workspaceId: readWorkspaceId, forwarded })
-      : null;
+    host.resolveScriptHost !== undefined ? await host.resolveScriptHost({ workspaceId: readWorkspaceId }) : null;
   const refreshTransport = host.refreshTransportFor?.(readWorkspaceId);
   const snapshot = await executeWsSession(request, {
     workspaceId,

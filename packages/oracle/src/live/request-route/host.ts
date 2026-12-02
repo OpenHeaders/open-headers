@@ -33,11 +33,13 @@ export interface RequestRouteHost {
   transportFor(placeBackendId: string | undefined, workspaceId: string): RequestTransport;
   /**
    * The send's script capability — the pre-request / post-response
-   * chain runs through it; a peer-forwarded send (`forwarded`) runs
-   * Safe or not at all. Absent = every send runs scriptless. Asked
-   * only when the request's ancestor chain carries a script.
+   * chain runs through it. The door that builds this seam states who
+   * asks through it (`script-host/capability.ts`, `scriptSeamsOf`);
+   * the route names the workspace the send reads under and nothing
+   * else. Absent = every send runs scriptless. Asked only when the
+   * request's ancestor chain carries a script.
    */
-  resolveScriptRunner?(input: { workspaceId: string; forwarded: boolean }): Promise<ResolvedScriptRunner | null>;
+  resolveScriptRunner?(input: { workspaceId: string }): Promise<ResolvedScriptRunner | null>;
   /** The live-frame sink — the host's `requestStreamEvent` broadcast. */
   emitStreamEvent(event: RequestStreamEventWire): void;
 }

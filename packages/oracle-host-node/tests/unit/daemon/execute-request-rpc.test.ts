@@ -99,10 +99,35 @@ vi.mock('@openheaders/oracle/entity/device-trust-store', () => ({
   getDeviceTrustPems: () => devicePems.value,
 }));
 
+import type { ScriptExecutionResult } from '@openheaders/core/scripts';
+import { OH, setHostStorage } from '@openheaders/core/storage';
 import { __resetRateLimiterForTests } from '@openheaders/oracle/live/request-exec/rate-limiter';
-import { handleExecuteGraphqlRequestRpc } from '../../../src/daemon/execute-graphql-request-rpc';
-import { handleExecuteRequestRpc } from '../../../src/daemon/execute-request-rpc';
+import { handleExecuteGraphqlRequestRpc as graphqlRequestThroughDoor } from '../../../src/daemon/execute-graphql-request-rpc';
+import {
+  type NodeRequestDoor,
+  handleExecuteRequestRpc as requestThroughDoor,
+} from '../../../src/daemon/execute-request-rpc';
 import { setHostScriptCapabilities } from '../../../src/daemon/script-capability';
+import { createHostStorageFake } from '../_host-storage-fake';
+
+type StreamSink = NonNullable<NodeRequestDoor['emitStreamEvent']>;
+
+/** The door every case of this suite speaks through: this host's own window. */
+function ownWindow(transport: RequestTransport, emitStreamEvent?: StreamSink): NodeRequestDoor {
+  return { asker: 'own-window', ownTransport: transport, ...(emitStreamEvent ? { emitStreamEvent } : {}) };
+}
+
+const handleExecuteRequestRpc = (
+  message: Record<string, unknown>,
+  transport: RequestTransport,
+  emitStreamEvent?: StreamSink,
+) => requestThroughDoor(message, ownWindow(transport, emitStreamEvent));
+
+const handleExecuteGraphqlRequestRpc = (
+  message: Record<string, unknown>,
+  transport: RequestTransport,
+  emitStreamEvent?: StreamSink,
+) => graphqlRequestThroughDoor(message, ownWindow(transport, emitStreamEvent));
 
 function makeRequest(overrides: Partial<Request> = {}): Request {
   return {
@@ -761,5 +786,104 @@ describe('handleExecuteGraphqlRequestRpc — draft path', () => {
     const result = await handleExecuteGraphqlRequestRpc({}, transport, () => {});
     expect(result).toEqual({ success: false, error: 'No GraphQL request or draft provided' });
     expect(calls()).toBe(0);
+  });
+});
+
+describe('who asked decides the room, never the workspace a frame names', () => {
+  const SCRIPTED = { preRequestScript: 'oh.setHeader("X-Scripted", "1");' };
+  const ran: string[] = [];
+
+  function runtime(mode: 'safe' | 'developer') {
+    return {
+      mode,
+      endSession: () => {},
+      runScript: async (): Promise<ScriptExecutionResult> => {
+        ran.push(mode);
+        return { executionId: mode, succeeded: true, assertions: [], consoleLog: [], durationMs: 1 };
+      },
+    };
+  }
+
+  /** A person chose Developer here for the workspaces named. */
+  async function chooseDeveloperFor(...workspaceIds: string[]): Promise<void> {
+    const storage = createHostStorageFake();
+    await storage.set(OH.scriptExecutionModes, Object.fromEntries(workspaceIds.map((id) => [id, 'developer'])));
+    setHostStorage(storage);
+  }
+
+  const FRAMES = [
+    ['naming no workspace', {}],
+    ["naming this host's active workspace", { workspaceId: 'ws-active' }],
+    ['naming another workspace', { workspaceId: 'ws-other' }],
+  ] as const;
+
+  beforeEach(() => {
+    ran.length = 0;
+    setHostScriptCapabilities({ safe: runtime('safe'), developer: runtime('developer') });
+  });
+
+  afterEach(() => {
+    setHostScriptCapabilities(null);
+    setHostStorage(createHostStorageFake());
+  });
+
+  it.each(FRAMES)("another host's send runs Safe with Developer chosen here, %s", async (_name, frame) => {
+    await chooseDeveloperFor('ws-active', 'ws-other');
+    const { transport } = captureTransport();
+    const result = await requestThroughDoor(
+      { draft: makeRequest(SCRIPTED), ...frame },
+      { asker: 'other-host', ownTransport: transport },
+    );
+    expect(result.snapshot?.scripts?.mode).toBe('safe');
+    expect(ran).toEqual(['safe']);
+  });
+
+  it.each(FRAMES)("a script's own send runs Safe with Developer chosen here, %s", async (_name, frame) => {
+    await chooseDeveloperFor('ws-active', 'ws-other');
+    const { transport } = captureTransport();
+    const result = await requestThroughDoor(
+      { draft: makeRequest(SCRIPTED), ...frame },
+      { asker: 'script', ownTransport: transport },
+    );
+    expect(result.snapshot?.scripts?.mode).toBe('safe');
+    expect(ran).toEqual(['safe']);
+  });
+
+  it.each(FRAMES)("a send from this host's own window rides the setting, %s", async (_name, frame) => {
+    await chooseDeveloperFor('ws-active', 'ws-other');
+    const { transport } = captureTransport();
+    const result = await handleExecuteRequestRpc({ draft: makeRequest(SCRIPTED), ...frame }, transport);
+    expect(result.snapshot?.scripts?.mode).toBe('developer');
+    expect(ran).toEqual(['developer']);
+  });
+
+  it("the own window's send reads the setting of the workspace it runs under, not the active one's", async () => {
+    await chooseDeveloperFor('ws-active');
+    const { transport } = captureTransport();
+    const other = await handleExecuteRequestRpc({ draft: makeRequest(SCRIPTED), workspaceId: 'ws-other' }, transport);
+    expect(other.snapshot?.scripts?.mode).toBe('safe');
+    const active = await handleExecuteRequestRpc({ draft: makeRequest(SCRIPTED) }, transport);
+    expect(active.snapshot?.scripts?.mode).toBe('developer');
+    expect(ran).toEqual(['safe', 'developer']);
+  });
+
+  it("a GraphQL send follows the same rule: another host's Safe, the own window's by the setting", async () => {
+    await chooseDeveloperFor('ws-active');
+    const draft: GraphqlRequest = {
+      schemaVersion: 5,
+      uid: 'g-door',
+      path: 'requests/default/g-door',
+      name: 'G',
+      url: 'https://api.openheaders.io/graphql',
+      query: 'query Viewer { viewer { id } }',
+      headers: [],
+      auth: { type: 'none' },
+      ...SCRIPTED,
+    };
+    const { transport } = captureTransport();
+    const peer = await graphqlRequestThroughDoor({ draft }, { asker: 'other-host', ownTransport: transport });
+    expect(peer.snapshot?.scripts?.mode).toBe('safe');
+    const own = await handleExecuteGraphqlRequestRpc({ draft }, transport);
+    expect(own.snapshot?.scripts?.mode).toBe('developer');
   });
 });
