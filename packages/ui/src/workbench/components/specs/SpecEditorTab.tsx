@@ -122,17 +122,25 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // just arrived but `populate` hasn't landed in the buffer yet. The
   // first real content then parses with no idle delay.
   const analysisContent = rootFile === null || (draft === '' && rootFile.content !== '') ? null : draft;
-  const { validation, outline, syntax } = useSpecAnalysis(
+  const specFormat = spec?.format ?? 'openapi-3.1';
+  const { validation, outline, outlineText, outlineBehind, syntax } = useSpecAnalysis(
     analysisContent,
-    spec?.format ?? 'openapi-3.1',
+    specFormat,
     specFileNameSyntax(rootFile?.fileName ?? ''),
   );
 
-  // The sidebar's rows under this spec follow this text while the tab
-  // is open, and the saved text once it closes.
+  // The sidebar's rows under this spec, and the preview's cards, follow
+  // this text while the tab is open, and the saved text once it closes.
   useEffect(() => {
-    if (outline !== null) publishSpecLiveOutline(specUid, outline, syntax);
-  }, [specUid, outline, syntax]);
+    if (outline === null || outlineText === null) return;
+    publishSpecLiveOutline(specUid, {
+      groups: outline,
+      syntax,
+      format: specFormat,
+      text: outlineText,
+      behind: outlineBehind,
+    });
+  }, [specUid, outline, outlineText, outlineBehind, syntax, specFormat]);
   useEffect(() => () => retractSpecLiveOutline(specUid), [specUid]);
 
   // Generate Collection (Phase E). Linked collections derive from the

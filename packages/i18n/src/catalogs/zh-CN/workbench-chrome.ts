@@ -363,6 +363,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': '工作流',
   'workbench.toolWindows.notifications': '通知',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': '规范预览',
   'workbench.toolWindows.varScope': '变量作用域',
   'workbench.toolWindows.variables': '变量',
   'workbench.toolWindows.workflowStatus': '工作流状态',
@@ -389,6 +390,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.workflows.summarySuffix': '引用出现，可在任何接受变量的地方使用。',
   'workbench.toolWindows.info.docs.summary':
     '规则、变量、工作流以及工作区编辑器本身的应用内文档——无需离开应用即可浏览。',
+  'workbench.toolWindows.info.specPreview.summary': '已打开规范中光标所在的部分，按当前文本以文档形式呈现。',
   'workbench.toolWindows.info.varScope.summaryPrefix': '活动标签页引用的变量，以及它们解析时对照的每个作用域。裸的',
   'workbench.toolWindows.info.varScope.summaryMiddle': '会按下方的优先级顺序逐层回退；像',
   'workbench.toolWindows.info.varScope.summarySuffix': '这样的命名空间引用则直接指向单个作用域。',

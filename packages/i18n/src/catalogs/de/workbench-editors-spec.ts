@@ -85,6 +85,18 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': 'Schema hinzufügen',
   'workbench.editors.spec.outline.add.securityScheme': 'Sicherheitsschema hinzufügen',
   'workbench.editors.spec.outline.add.securityRequirement': 'Sicherheitsanforderung hinzufügen',
+  'workbench.editors.spec.preview.empty': 'Eine Spezifikation öffnen, um hier den Teil unter dem Cursor zu lesen.',
+  'workbench.editors.spec.preview.unread': 'Dieser Text lässt sich nicht parsen, daher gibt es keinen Teil zu lesen.',
+  'workbench.editors.spec.preview.behind':
+    'Dieser Text lässt sich nicht parsen. Die Karte zeigt den letzten Text, der sich parsen ließ.',
+  'workbench.editors.spec.preview.external':
+    'Ein Verweis auf eine andere Datei wird wie geschrieben genannt; er wird nicht gelesen.',
+  'workbench.editors.spec.preview.required': 'Erforderlich',
+  'workbench.editors.spec.preview.heading.cookies': 'Cookies',
+  'workbench.editors.spec.preview.heading.responses': 'Antworten',
+  'workbench.editors.spec.preview.heading.variables': 'Variablen',
+  'workbench.editors.spec.preview.heading.usedBy': 'Verwendet von',
+  'workbench.editors.spec.preview.usedByNone': 'Nichts verweist auf dieses Schema.',
   'workbench.editors.spec.generate.button': 'Sammlung generieren',
   'workbench.editors.spec.generate.collectionsButton': 'Sammlungen',
   'workbench.editors.spec.generate.popoverTitle': 'Generierte Sammlungen',

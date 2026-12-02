@@ -91,6 +91,18 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': 'Adăugare schemă',
   'workbench.editors.spec.outline.add.securityScheme': 'Adăugare schemă de securitate',
   'workbench.editors.spec.outline.add.securityRequirement': 'Adăugare cerință de securitate',
+  'workbench.editors.spec.preview.empty': 'Deschideți o specificație pentru a citi aici partea de sub cursor.',
+  'workbench.editors.spec.preview.unread': 'Acest text nu poate fi analizat, deci nu există nicio parte de citit.',
+  'workbench.editors.spec.preview.behind':
+    'Acest text nu poate fi analizat. Fișa este a ultimului text care a putut fi analizat.',
+  'workbench.editors.spec.preview.external':
+    'O referință către alt fișier este numită așa cum este scrisă; nu este citită.',
+  'workbench.editors.spec.preview.required': 'Obligatoriu',
+  'workbench.editors.spec.preview.heading.cookies': 'Cookies',
+  'workbench.editors.spec.preview.heading.responses': 'Răspunsuri',
+  'workbench.editors.spec.preview.heading.variables': 'Variabile',
+  'workbench.editors.spec.preview.heading.usedBy': 'Folosit de',
+  'workbench.editors.spec.preview.usedByNone': 'Nimic nu face referire la această schemă.',
   'workbench.editors.spec.generate.button': 'Generare colecție',
   'workbench.editors.spec.generate.collectionsButton': 'Colecții',
   'workbench.editors.spec.generate.popoverTitle': 'Colecții generate',

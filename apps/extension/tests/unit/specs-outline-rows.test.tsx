@@ -39,14 +39,20 @@ import {
   __resetSpecLiveOutlinesForTests,
   publishSpecLiveOutline,
   retractSpecLiveOutline,
+  type SpecLiveOutline,
 } from '@openheaders/ui/workbench/components/specs/spec-live-outline';
-import { findSpecOutlineSpan, specFileOutlineKey } from '@openheaders/ui/workbench/components/specs/spec-outline';
+import {
+  findSpecOutlineSpan,
+  type SpecOutlineNode,
+  specFileOutlineKey,
+} from '@openheaders/ui/workbench/components/specs/spec-outline';
 import { specAcceptsInserts } from '@openheaders/ui/workbench/components/specs/spec-outline-insert';
 import {
   GRAPHQL_SDL_SCAFFOLD,
   OPENAPI_31_SCAFFOLD,
   PROTO3_SCAFFOLD,
 } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import type { SpecTextSyntax } from '@openheaders/ui/workbench/components/specs/spec-text-syntax';
 import * as specValidation from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import type { ItemType } from 'antd/es/menu/interface';
@@ -112,6 +118,15 @@ const textOf = (node: React.ReactNode): string => {
 };
 
 const menuKeys = (items: ItemType[] | undefined): string[] => (items ?? []).map((item) => String(item?.key));
+
+/** What an open tab says of the scaffold's text. */
+const liveOutline = (groups: SpecOutlineNode[], syntax: SpecTextSyntax): SpecLiveOutline => ({
+  groups,
+  syntax,
+  format: 'openapi-3.1',
+  text: OPENAPI_31_SCAFFOLD,
+  behind: false,
+});
 
 afterEach(() => {
   cleanup();
@@ -266,9 +281,9 @@ describe('a spec and its outline rows', () => {
   it('an open tab’s word on its text stands before the saved text’s', () => {
     const spec = makeSpec();
     const groups = specValidation.buildSpecOutlineGroups(OPENAPI_31_SCAFFOLD, 'openapi-3.1') ?? [];
-    publishSpecLiveOutline('spc00001', groups, 'json');
+    publishSpecLiveOutline('spc00001', liveOutline(groups, 'json'));
     expect(nodesOf([spec], { expanded: [SPEC_ID] }).nodes.some((node) => node.canAddChild)).toBe(false);
-    publishSpecLiveOutline('spc00001', groups, 'yaml');
+    publishSpecLiveOutline('spc00001', liveOutline(groups, 'yaml'));
     expect(nodesOf([spec], { expanded: [SPEC_ID] }).nodes.some((node) => node.canAddChild)).toBe(true);
   });
 
@@ -402,7 +417,7 @@ describe('where the outline is read from', () => {
     const before = result.current;
 
     const live = [{ key: 'paths', label: 'paths', kind: 'group' as const, offset: 0, children: [] }];
-    act(() => publishSpecLiveOutline('spc00001', live, 'yaml'));
+    act(() => publishSpecLiveOutline('spc00001', liveOutline(live, 'yaml')));
     expect(result.current).not.toBe(before);
     expect(result.current(spec)).toBe(live);
 

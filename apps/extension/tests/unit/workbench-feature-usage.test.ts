@@ -108,6 +108,7 @@ describe('noteToolWindowFeatureUsed', () => {
     noteToolWindowFeatureUsed('http-rules');
     noteToolWindowFeatureUsed('notifications');
     noteToolWindowFeatureUsed('docs');
+    noteToolWindowFeatureUsed('spec-preview');
     noteToolWindowFeatureUsed('var-scope');
     noteToolWindowFeatureUsed('variables');
     noteToolWindowFeatureUsed('workflow-status');

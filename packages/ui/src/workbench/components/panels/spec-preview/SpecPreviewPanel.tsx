@@ -1,0 +1,77 @@
+/**
+ * SpecPreviewPanel — the right dock's "Spec Preview" window: the part
+ * of the focused spec tab the caret is in, read as documentation.
+ *
+ * It follows the focused editor's tab as Variable Scope does, and with
+ * two specs side by side the one with the focus. With no spec tab it
+ * says one quiet sentence; over a text that does not parse it keeps the
+ * last card and says so. Layout only: what is shown comes from
+ * `useSpecPreview`, the card's drawing from `SpecCardView`.
+ */
+
+import { useT } from '@openheaders/ui/context/LocaleContext';
+import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
+import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
+import { Typography, theme } from 'antd';
+import type React from 'react';
+import { useMemo } from 'react';
+import type { WorkbenchTab } from '../../../types';
+import SpecCardView from './SpecCardView';
+import { useSpecPreview } from './use-spec-preview';
+
+const { Text } = Typography;
+
+interface SpecPreviewPanelProps {
+  /** Title-bar `(i)` popover copy. */
+  info: InfoPopoverContent;
+  onClose: () => void;
+  /** The focused editor's tab — a spec's tab is what the window follows. */
+  activeTab: WorkbenchTab | null;
+  /** Whether the window shows; hidden, it reads nothing. */
+  active: boolean;
+}
+
+const SpecPreviewPanel: React.FC<SpecPreviewPanelProps> = ({ info, onClose, activeTab, active }) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  const headerWiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
+  const preview = useSpecPreview(activeTab, active);
+
+  return (
+    <div
+      className="rules-right-panel rules-right-panel--spec-preview"
+      style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
+      data-testid="spec-preview"
+    >
+      <PanelHeader
+        wiring={headerWiring}
+        title={<strong>{t('workbench.toolWindows.specPreview')}</strong>}
+        info={info}
+      />
+      <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none', padding: '8px 14px 14px' }}>
+        {preview.state === 'none' && (
+          <Text type="secondary" style={{ fontSize: 11 }} data-testid="spec-preview-empty">
+            {t('workbench.editors.spec.preview.empty')}
+          </Text>
+        )}
+        {preview.state === 'unread' && (
+          <Text type="secondary" style={{ fontSize: 11 }} data-testid="spec-preview-unread">
+            {t('workbench.editors.spec.preview.unread')}
+          </Text>
+        )}
+        {preview.state === 'card' && (
+          <>
+            {preview.behind && (
+              <div style={{ color: token.colorWarningText, fontSize: 11, marginBottom: 8 }} data-testid="spec-preview-behind">
+                {t('workbench.editors.spec.preview.behind')}
+              </div>
+            )}
+            <SpecCardView card={preview.card} fallbackTitle={activeTab?.label ?? ''} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default SpecPreviewPanel;

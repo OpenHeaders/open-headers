@@ -358,6 +358,7 @@ export type ToolWindowId =
   | 'workflows'
   | 'workflow-status'
   | 'docs'
+  | 'spec-preview'
   | 'var-scope'
   | 'traffic-monitor'
   | 'activity'

@@ -130,6 +130,7 @@ export const ErrorReportSurfaceSchema = v.picklist([
   'workflows',
   'workflow-status',
   'docs',
+  'spec-preview',
   'var-scope',
   'traffic-monitor',
   'activity',

@@ -1,20 +1,28 @@
 /**
  * A spec's outline as its open tab reads it — the sidebar's rows under
- * a spec follow the text being typed, not the text last saved.
+ * a spec follow the text being typed, not the text last saved, and the
+ * preview reads its cards from the same text.
  *
  * The tab publishes what its own parse-on-idle tick produced — the
- * groups, and what the text is written in — and retracts it when it
- * closes; a spec with no tab has no entry and its rows derive from the
- * saved text. Nothing is stored: the map lives for the page and holds
- * what the open tabs last said.
+ * groups, the text they were read from, what that text is written in,
+ * and whether the text on screen has since stopped parsing — and
+ * retracts it when it closes; a spec with no tab has no entry and its
+ * rows derive from the saved text. Nothing is stored: the map lives for
+ * the page and holds what the open tabs last said.
  */
 
+import type { SpecFormat } from '@openheaders/core/types';
 import type { SpecOutlineNode } from './spec-outline';
 import type { SpecTextSyntax } from './spec-text-syntax';
 
 export interface SpecLiveOutline {
   groups: SpecOutlineNode[];
   syntax: SpecTextSyntax;
+  format: SpecFormat;
+  /** The text the groups were read from: a place in them is a place in it. */
+  text: string;
+  /** The tab's text no longer parses — the groups are those of the last text that did. */
+  behind: boolean;
 }
 
 let outlines: ReadonlyMap<string, SpecLiveOutline> = new Map();
@@ -25,11 +33,16 @@ function replace(next: Map<string, SpecLiveOutline>): void {
   for (const listener of listeners) listener();
 }
 
-export function publishSpecLiveOutline(specUid: string, groups: SpecOutlineNode[], syntax: SpecTextSyntax): void {
+/** Groups are read anew with every text that parses, so the same groups are the same text. */
+function sameOutline(a: SpecLiveOutline, b: SpecLiveOutline): boolean {
+  return a.groups === b.groups && a.syntax === b.syntax && a.format === b.format && a.behind === b.behind;
+}
+
+export function publishSpecLiveOutline(specUid: string, outline: SpecLiveOutline): void {
   const held = outlines.get(specUid);
-  if (held !== undefined && held.groups === groups && held.syntax === syntax) return;
+  if (held !== undefined && sameOutline(held, outline)) return;
   const next = new Map(outlines);
-  next.set(specUid, { groups, syntax });
+  next.set(specUid, outline);
   replace(next);
 }
 

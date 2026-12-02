@@ -383,6 +383,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Рабочие процессы',
   'workbench.toolWindows.notifications': 'Уведомления',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Просмотр спецификации',
   'workbench.toolWindows.varScope': 'Область переменных',
   'workbench.toolWindows.variables': 'Переменные',
   'workbench.toolWindows.workflowStatus': 'Состояние рабочих процессов',
@@ -410,6 +411,8 @@ export const workbenchChrome = {
     ', которую можно использовать везде, где принимается переменная.',
   'workbench.toolWindows.info.docs.summary':
     'Встроенная документация по правилам, переменным, рабочим процессам и самой Рабочей среде — читайте, не покидая приложение.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'Часть открытой спецификации, в которой стоит курсор, в виде документации — по тексту как он есть.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'Переменные, на которые ссылается активная вкладка, и все области, в которых они разрешаются. Простая ссылка',
   'workbench.toolWindows.info.varScope.summaryMiddle':

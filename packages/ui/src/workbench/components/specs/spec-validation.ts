@@ -23,7 +23,8 @@
  * pass. The last validation result stays on screen while the next
  * parse is pending; the outline keeps the last GOOD tree when the
  * buffer stops parsing (a half-typed edit shouldn't blank the
- * structure pane).
+ * structure pane), and says with it the text that tree was read from
+ * and whether the text on screen has moved past it.
  *
  * A Protobuf or GraphQL root's syntax derives from the file extension
  * (invariant #15) — the `specFileLanguage` / `specFileSyntaxLabel`
@@ -154,6 +155,12 @@ export interface SpecAnalysis {
    *  half-typed edit doesn't blank the structure pane; null until the
    *  buffer has parsed once. */
   outline: SpecOutlineNode[] | null;
+  /** The text the outline was read from — what a place in the outline
+   *  is a place in. Null with no outline. */
+  outlineText: string | null;
+  /** The text as it stands does not parse: the outline is that of the
+   *  last text that did. */
+  outlineBehind: boolean;
   /** What the text is written in — the root file name's syntax until a
    *  text says its own. Read only for a format written in YAML or JSON. */
   syntax: SpecTextSyntax;
@@ -174,15 +181,19 @@ export function useSpecAnalysis(content: string | null, format: SpecFormat, name
   // there at mount (a reopened tab paints outlined), immediately in
   // the effect when it arrives later. The idle delay exists to keep
   // TYPING from parsing per keystroke, so it governs edits only.
-  const [analysis, setAnalysis] = useState<SpecAnalysis>(() =>
-    content === null
-      ? { validation: null, outline: null, syntax: nameSyntax }
-      : {
-          validation: validateSpecSource(content, format),
-          outline: buildSpecOutlineGroups(content, format),
-          syntax: tellSyntax(content, format, nameSyntax),
-        },
-  );
+  const [analysis, setAnalysis] = useState<SpecAnalysis>(() => {
+    if (content === null) {
+      return { validation: null, outline: null, outlineText: null, outlineBehind: false, syntax: nameSyntax };
+    }
+    const outline = buildSpecOutlineGroups(content, format);
+    return {
+      validation: validateSpecSource(content, format),
+      outline,
+      outlineText: outline !== null ? content : null,
+      outlineBehind: false,
+      syntax: tellSyntax(content, format, nameSyntax),
+    };
+  });
   // Last content actually analyzed; null until the first real content.
   const analyzedRef = useRef<string | null>(content);
   const nameSyntaxRef = useRef(nameSyntax);
@@ -199,6 +210,8 @@ export function useSpecAnalysis(content: string | null, format: SpecFormat, name
       setAnalysis((prev) => ({
         validation,
         outline: outline ?? prev.outline,
+        outlineText: outline !== null ? content : prev.outlineText,
+        outlineBehind: outline === null && prev.outline !== null,
         syntax: tellSyntax(content, format, first ? nameSyntaxRef.current : prev.syntax),
       }));
     };

@@ -210,6 +210,25 @@ describe('the syntax as the tab is told it', () => {
     expect(result.current.syntax).toBe('json');
   });
 
+  it('says the text its outline was read from, and that it is behind once the text stops parsing', () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ content }) => useSpecAnalysis(content, 'openapi-3.1', 'yaml'), {
+      initialProps: { content: YAML_TEXT },
+    });
+    expect(result.current).toMatchObject({ outlineText: YAML_TEXT, outlineBehind: false });
+    const outline = result.current.outline;
+    rerender({ content: 'paths: one: two' });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current).toMatchObject({ outline, outlineText: YAML_TEXT, outlineBehind: true });
+    rerender({ content: JSON_TEXT });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current).toMatchObject({ outlineText: JSON_TEXT, outlineBehind: false });
+  });
+
   it('a GraphQL root is never read for it: an introspection result keeps its file’s name', () => {
     const { result } = renderHook(() => useSpecAnalysis('{ "__schema": {} }', 'graphql', 'yaml'));
     expect(result.current.syntax).toBe('yaml');

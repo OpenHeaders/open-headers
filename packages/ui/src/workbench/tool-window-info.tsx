@@ -90,6 +90,10 @@ function buildToolWindowInfo(t: Translate): Record<ToolWindowId, InfoPopoverCont
       title: t('workbench.toolWindows.docs'),
       summary: t('workbench.toolWindows.info.docs.summary'),
     },
+    'spec-preview': {
+      title: t('workbench.toolWindows.specPreview'),
+      summary: t('workbench.toolWindows.info.specPreview.summary'),
+    },
     'var-scope': {
       title: t('workbench.toolWindows.varScope'),
       summary: (

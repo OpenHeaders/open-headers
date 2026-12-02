@@ -81,6 +81,18 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': 'Ajouter un schéma',
   'workbench.editors.spec.outline.add.securityScheme': 'Ajouter un schéma de sécurité',
   'workbench.editors.spec.outline.add.securityRequirement': 'Ajouter une exigence de sécurité',
+  'workbench.editors.spec.preview.empty': 'Ouvrez une spécification pour lire ici la partie sous son curseur.',
+  'workbench.editors.spec.preview.unread': "Ce texte ne peut pas être analysé : il n'y a aucune partie à lire.",
+  'workbench.editors.spec.preview.behind':
+    'Ce texte ne peut pas être analysé. La fiche est celle du dernier texte qui a pu être analysé.',
+  'workbench.editors.spec.preview.external':
+    "Une référence à un autre fichier est nommée telle qu'elle est écrite ; elle n'est pas lue.",
+  'workbench.editors.spec.preview.required': 'Obligatoire',
+  'workbench.editors.spec.preview.heading.cookies': 'Cookies',
+  'workbench.editors.spec.preview.heading.responses': 'Réponses',
+  'workbench.editors.spec.preview.heading.variables': 'Variables',
+  'workbench.editors.spec.preview.heading.usedBy': 'Utilisé par',
+  'workbench.editors.spec.preview.usedByNone': 'Rien ne fait référence à ce schéma.',
   'workbench.editors.spec.generate.button': 'Générer la collection',
   'workbench.editors.spec.generate.collectionsButton': 'Collections',
   'workbench.editors.spec.generate.popoverTitle': 'Collections générées',

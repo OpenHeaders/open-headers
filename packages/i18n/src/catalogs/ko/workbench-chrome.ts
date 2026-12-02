@@ -369,6 +369,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': '워크플로',
   'workbench.toolWindows.notifications': '알림',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': '사양 미리보기',
   'workbench.toolWindows.varScope': '변수 범위',
   'workbench.toolWindows.variables': '변수',
   'workbench.toolWindows.workflowStatus': '워크플로 상태',
@@ -395,6 +396,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.workflows.summarySuffix': '참조로 나타나며, 변수를 받는 모든 곳에서 쓸 수 있습니다.',
   'workbench.toolWindows.info.docs.summary':
     '규칙, 변수, 워크플로, 그리고 워크벤치 자체에 대한 앱 내 문서입니다. 앱을 떠나지 않고 둘러볼 수 있습니다.',
+  'workbench.toolWindows.info.specPreview.summary':
+    '열려 있는 사양에서 커서가 있는 부분을 현재 텍스트 그대로 문서처럼 보여 줍니다.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     '활성 탭이 참조하는 변수와 그 변수가 해석되는 모든 범위입니다. 접두사 없는',
   'workbench.toolWindows.info.varScope.summaryMiddle': '참조는 아래 우선순위를 차례로 거칩니다.',

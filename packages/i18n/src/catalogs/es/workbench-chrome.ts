@@ -370,6 +370,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Workflows',
   'workbench.toolWindows.notifications': 'Notificaciones',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Vista previa de la especificación',
   'workbench.toolWindows.varScope': 'Ámbito de las variables',
   'workbench.toolWindows.variables': 'Variables',
   'workbench.toolWindows.workflowStatus': 'Estado de los workflows',
@@ -400,6 +401,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.docs.summary':
     'Documentación integrada para las reglas, las variables, los workflows y el propio workbench — consulta ' +
     'sin salir de la aplicación.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'La parte de la especificación abierta donde está tu cursor, leída como documentación del texto tal como está.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'Las variables que referencia la pestaña activa y cada ámbito contra el que se resuelven. Una referencia ' +
     'simple',

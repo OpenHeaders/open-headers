@@ -85,6 +85,18 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': 'Añadir esquema',
   'workbench.editors.spec.outline.add.securityScheme': 'Añadir esquema de seguridad',
   'workbench.editors.spec.outline.add.securityRequirement': 'Añadir requisito de seguridad',
+  'workbench.editors.spec.preview.empty': 'Abre una especificación para leer aquí la parte bajo su cursor.',
+  'workbench.editors.spec.preview.unread': 'Este texto no se puede analizar, así que no hay ninguna parte que leer.',
+  'workbench.editors.spec.preview.behind':
+    'Este texto no se puede analizar. La tarjeta es del último texto que sí se pudo analizar.',
+  'workbench.editors.spec.preview.external':
+    'Una referencia a otro archivo se nombra tal como está escrita; no se lee.',
+  'workbench.editors.spec.preview.required': 'Obligatorio',
+  'workbench.editors.spec.preview.heading.cookies': 'Cookies',
+  'workbench.editors.spec.preview.heading.responses': 'Respuestas',
+  'workbench.editors.spec.preview.heading.variables': 'Variables',
+  'workbench.editors.spec.preview.heading.usedBy': 'Usado por',
+  'workbench.editors.spec.preview.usedByNone': 'Nada hace referencia a este esquema.',
   'workbench.editors.spec.generate.button': 'Generar colección',
   'workbench.editors.spec.generate.collectionsButton': 'Colecciones',
   'workbench.editors.spec.generate.popoverTitle': 'Colecciones generadas',

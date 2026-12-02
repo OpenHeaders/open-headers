@@ -364,6 +364,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Workflows',
   'workbench.toolWindows.notifications': 'Notifications',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Aperçu de la spécification',
   'workbench.toolWindows.varScope': 'Portée des variables',
   'workbench.toolWindows.variables': 'Variables',
   'workbench.toolWindows.workflowStatus': 'Statut des workflows',
@@ -394,6 +395,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.docs.summary':
     'Documentation intégrée pour les règles, variables, workflows et le workbench lui-même — consultez sans ' +
     "quitter l'application.",
+  'workbench.toolWindows.info.specPreview.summary':
+    'La partie de la spécification ouverte où se trouve votre curseur, lue comme documentation du texte actuel.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     "Les variables référencées par l'onglet actif et chaque portée contre laquelle elles se résolvent. Une " +
     'référence nue',

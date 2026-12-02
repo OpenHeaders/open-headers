@@ -367,6 +367,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'ワークフロー',
   'workbench.toolWindows.notifications': '通知',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': '仕様プレビュー',
   'workbench.toolWindows.varScope': '変数スコープ',
   'workbench.toolWindows.variables': '変数',
   'workbench.toolWindows.workflowStatus': 'ワークフローステータス',
@@ -393,6 +394,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.workflows.summarySuffix': '参照として現れ、変数を受け付けるあらゆる場所で使えます。',
   'workbench.toolWindows.info.docs.summary':
     'ルール、変数、ワークフロー、そしてワークベンチそのもののアプリ内ドキュメントです。アプリを離れずに閲覧できます。',
+  'workbench.toolWindows.info.specPreview.summary':
+    '開いている仕様のうちカーソルがある部分を、現在のテキストからドキュメントとして表示します。',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'アクティブなタブが参照する変数と、それらが解決されるすべてのスコープです。裸の',
   'workbench.toolWindows.info.varScope.summaryMiddle': 'は下の優先順位を順にたどります。',

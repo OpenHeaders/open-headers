@@ -370,6 +370,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Workflows',
   'workbench.toolWindows.notifications': 'Benachrichtigungen',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Spezifikationsvorschau',
   'workbench.toolWindows.varScope': 'Variablen-Geltungsbereich',
   'workbench.toolWindows.variables': 'Variablen',
   'workbench.toolWindows.workflowStatus': 'Workflow-Status',
@@ -401,6 +402,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.docs.summary':
     'Integrierte Dokumentation zu Regeln, Variablen, Workflows und dem Arbeitsbereich-Editor selbst — zum ' +
     'Durchstöbern, ohne die App zu verlassen.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'Der Teil der geöffneten Spezifikation, in dem der Cursor steht, als Dokumentation aus dem aktuellen Text.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'Die Variablen, die der aktive Tab referenziert, und jeder Geltungsbereich, gegen den sie aufgelöst ' +
     'werden. Eine einfache',

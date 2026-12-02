@@ -116,6 +116,11 @@ const GROUP_LABEL_KEYS: Record<string, MessageKey> = {
   [FILES_GROUP_KEY]: 'workbench.editors.spec.outline.groups.files',
 };
 
+/** A group's name as its row words it; null for a group that has no wording of its own. */
+export function specOutlineGroupLabel(groupKey: string, t: Translate): string | null {
+  return Object.hasOwn(GROUP_LABEL_KEYS, groupKey) ? t(GROUP_LABEL_KEYS[groupKey]) : null;
+}
+
 /**
  * A group's glyph says what kind of group it is, so the four formats
  * share one small set: where a document is served, what a client calls,
@@ -333,9 +338,7 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
     // A group of groups (Components) shows no count — its groups carry the numbers.
     const count = node.children.length > 0 && !node.children.some((child) => child.kind === 'group');
     const label = isGroup
-      ? GROUP_LABEL_KEYS[node.key] !== undefined
-        ? p.t(GROUP_LABEL_KEYS[node.key])
-        : node.label
+      ? (specOutlineGroupLabel(node.key, p.t) ?? node.label)
       : // An operation with no summary reads as the request it would generate: its method and path.
         node.method !== undefined && node.label === node.method
         ? parentLabel

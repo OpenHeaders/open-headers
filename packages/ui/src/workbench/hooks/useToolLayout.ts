@@ -94,9 +94,9 @@ export interface WorkbenchViewState {
  * Fresh-profile seed (design § 8). On first open:
  *   - `http-rules` is active in `left-top`; `left-bottom` stacks
  *     `api-requests` (active) + `workflows`.
- *   - `right-top` stacks `notifications` + `docs` (active). Docs leads
- *     because it's the orientation surface users reach for first on a
- *     fresh profile.
+ *   - `right-top` stacks `notifications` + `docs` (active) +
+ *     `spec-preview`. Docs leads because it's the orientation surface
+ *     users reach for first on a fresh profile.
  *   - `right-bottom` stacks `var-scope` + `variables`, collapsed until
  *     the user opens it from the rail.
  * The shared normalizer fills in remaining `defaultSlot` registry
@@ -112,7 +112,7 @@ function makeWorkspaceFreshDockLayout(): ToolLayoutState<ToolWindowId> {
         'left-top': { windows: ['http-rules'], active: 'http-rules' },
         'left-bottom': { windows: ['api-requests', 'workflows'], active: 'api-requests' },
         'right-top': {
-          windows: ['notifications', 'docs'],
+          windows: ['notifications', 'docs', 'spec-preview'],
           active: 'docs',
         },
         'right-bottom': {

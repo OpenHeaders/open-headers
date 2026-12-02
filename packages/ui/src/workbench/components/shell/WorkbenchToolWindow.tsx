@@ -26,6 +26,7 @@ import ActivityFeedPanel from '../panels/ActivityFeedPanel';
 import DocsPanel from '../panels/DocsPanel';
 import ServerAdminPanel from '../server-admin/ServerAdminPanel';
 import { NotificationsPanel } from '@openheaders/ui/shared/notifications';
+import SpecPreviewPanel from '../panels/spec-preview/SpecPreviewPanel';
 import VariablesPanel from '../panels/variables-panel';
 import Sidebar from '../sidebar/Sidebar';
 
@@ -402,6 +403,15 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
       );
     case 'docs':
       return <DocsPanel info={getToolWindowInfo('docs', t)} onClose={() => tl.toggleWindow('docs')} />;
+    case 'spec-preview':
+      return (
+        <SpecPreviewPanel
+          info={getToolWindowInfo('spec-preview', t)}
+          onClose={() => tl.toggleWindow('spec-preview')}
+          activeTab={activeTab ?? null}
+          active={tl.state.docks[slot].active === 'spec-preview'}
+        />
+      );
     case 'var-scope':
       return (
         <VariablesPanel

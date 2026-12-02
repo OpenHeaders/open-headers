@@ -345,6 +345,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Workflows',
   'workbench.toolWindows.notifications': 'Notifications',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Spec Preview',
   'workbench.toolWindows.varScope': 'Variable Scope',
   'workbench.toolWindows.variables': 'Variables',
   'workbench.toolWindows.workflowStatus': 'Workflow Status',
@@ -373,6 +374,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.docs.summary':
     'In-app documentation for rules, variables, workflows, and the workbench itself — browse without leaving ' +
     'the app.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'The part of the open spec your caret is in, read as documentation from the text as it stands.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'The variables the active tab references and every scope they resolve against. A bare',
   'workbench.toolWindows.info.varScope.summaryMiddle': 'falls through the priority order below; namespaced refs like',

@@ -393,6 +393,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Fluxuri de lucru',
   'workbench.toolWindows.notifications': 'Notificări',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Previzualizare specificație',
   'workbench.toolWindows.varScope': 'Sfera variabilelor',
   'workbench.toolWindows.variables': 'Variabile',
   'workbench.toolWindows.workflowStatus': 'Starea fluxurilor de lucru',
@@ -419,6 +420,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.workflows.summarySuffix': 'pe care o puteți folosi oriunde este acceptată o variabilă.',
   'workbench.toolWindows.info.docs.summary':
     'Documentație în aplicație pentru reguli, variabile, fluxuri de lucru și fereastra Workbench însăși — răsfoiți fără a părăsi aplicația.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'Partea din specificația deschisă în care se află cursorul, citită ca documentație din textul așa cum este.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'Variabilele la care face referire fila activă și fiecare sferă în care se rezolvă. O referință simplă',
   'workbench.toolWindows.info.varScope.summaryMiddle':
