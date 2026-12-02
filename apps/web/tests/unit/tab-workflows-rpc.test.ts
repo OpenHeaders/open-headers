@@ -108,7 +108,7 @@ describe('tab-workflows-rpc', () => {
   });
 
   it('opens a listen over the socket wire toward the serving daemon, an mqtt:// dial included', async () => {
-    const transport = webWorkflowRouteHost.mqttTransportFor('ws-tab');
+    const { transport } = webWorkflowRouteHost.mqttTransportFor('ws-tab');
     transport.connect(MQTT_REQUEST, { onConnect: noop, onData: noop, onEnd: noop });
     await Promise.resolve();
     expect(sent[0]).toMatchObject({ type: DELEGATE_MQTT_OPEN_CHANNEL, workspaceId: 'ws-tab', request: MQTT_REQUEST });

@@ -9,9 +9,17 @@
  * message, in order, as it is recorded — never the pooled display feed.
  */
 
+import type { ExecutedRequestSnapshot } from '../types';
 import type { ListenWorkflowStep, SendWorkflowStep } from '../types/live';
 import type { ChainExecutionContext } from './chain-runner';
 import type { ExtractorSubject, StepResponseHeader } from './extractor';
+
+/**
+ * The host that answered a step of a run in this device's place, by the
+ * stamp it put on its own answer — a call it sent, a session whose
+ * connection it opened. Never the sender's guess.
+ */
+export type RunExecutedOn = NonNullable<ExecutedRequestSnapshot['executedOn']>;
 
 export interface SessionMessage {
   /** Its place in the session's own message order: a whole number, never reused, rising. */
@@ -90,7 +98,13 @@ export interface SessionOpenFacts {
 }
 
 export type SessionOpenResult =
-  | { ok: true; session: RunSession; facts?: SessionOpenFacts }
+  | {
+      ok: true;
+      session: RunSession;
+      facts?: SessionOpenFacts;
+      /** The host that opened the session's connection. Absent where this device opened it. */
+      executedOn?: RunExecutedOn;
+    }
   | { ok: false; reason: string };
 
 export interface SessionHost {

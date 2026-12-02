@@ -296,6 +296,78 @@ describe('a Listen’s Last run', () => {
   });
 });
 
+describe('a step another place sent', () => {
+  const ANSWERED_BY = { kind: 'backend', name: 'Acme' } as const;
+
+  it('says which host on a call that passed, on one that failed, and on a listen that is ready', () => {
+    const passed = lastRunOf(
+      CALL,
+      settled(CALL, {
+        state: 'passed',
+        status: 202,
+        responseBytes: 84,
+        attempts: 1,
+        maxAttempts: 1,
+        captureNames: [],
+        executedOn: ANSWERED_BY,
+      }),
+    );
+    expect(passed.executedOn).toEqual(ANSWERED_BY);
+    expect(passed.sentence).toBe('Returned 202.');
+
+    const failed = lastRunOf(
+      CALL,
+      settled(CALL, {
+        state: 'failed',
+        phase: 'fetch',
+        reason: 'connect ECONNREFUSED',
+        attempts: 1,
+        maxAttempts: 1,
+        executedOn: ANSWERED_BY,
+      }),
+    );
+    expect(failed.executedOn).toEqual(ANSWERED_BY);
+
+    const ready = lastRunOf(
+      LISTEN,
+      settled(LISTEN, { state: 'ready', readyMs: 9, captureNames: [], executedOn: ANSWERED_BY }),
+      'open',
+    );
+    expect(ready.executedOn).toEqual(ANSWERED_BY);
+  });
+
+  it('adds no figure: the host is said beside the sentence alone', () => {
+    const passed = lastRunOf(
+      CALL,
+      settled(CALL, {
+        state: 'passed',
+        status: 202,
+        responseBytes: 84,
+        attempts: 1,
+        maxAttempts: 1,
+        captureNames: [],
+        executedOn: ANSWERED_BY,
+      }),
+    );
+    expect(figures(passed)).toEqual([
+      ['status', 'Status', 'Passed'],
+      ['response', 'Response', '202'],
+      ['size', 'Size', '84 B'],
+    ]);
+  });
+
+  it('is not said where this device sent the step, nor while a step still goes', () => {
+    const own = lastRunOf(
+      CALL,
+      settled(CALL, { state: 'passed', status: 202, responseBytes: 84, attempts: 1, maxAttempts: 1, captureNames: [] }),
+    );
+    expect(own).not.toHaveProperty('executedOn');
+    expect(
+      lastRunOf(CALL, { id: 'reboot', uid: 'stpcall0', state: 'running', attempt: 1, maxAttempts: 1 }),
+    ).not.toHaveProperty('executedOn');
+  });
+});
+
 describe('a Wait’s Last run', () => {
   it('shows how far into its deadline it is while it waits', () => {
     const waiting = lastRunOf(WAIT, {

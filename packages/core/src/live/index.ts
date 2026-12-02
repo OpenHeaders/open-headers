@@ -150,6 +150,7 @@ export {
   serverWaitUntil,
 } from './server-wait';
 export type {
+  RunExecutedOn,
   RunSession,
   SessionHost,
   SessionMessage,

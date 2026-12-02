@@ -28,6 +28,7 @@ import type { WorkflowRunPlace } from '@openheaders/core/execution-place';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import type { MqttByteTransport } from '@openheaders/oracle/live/mqtt-exec/transport';
 import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
+import { ownTransportLease, type SessionTransportLease } from '@openheaders/oracle/live/session-route/host';
 import type { WorkflowRouteHost } from '@openheaders/oracle/live/workflow-route/host';
 import {
   runRegisteredWorkflowRefresh as runRegisteredWorkflowRefreshOver,
@@ -52,12 +53,12 @@ const nodeMqttTransport = createNodeMqttTransport();
 export interface WorkflowRunPlaces {
   placeFor(workspaceId: string, workflow: LiveWorkflow): Promise<WorkflowRunPlace>;
   requestTransportAt(backendId: string, workspaceId: string): RequestTransport;
-  mqttTransportAt(backendId: string, workspaceId: string): MqttByteTransport;
+  mqttTransportAt(backendId: string, workspaceId: string): SessionTransportLease<MqttByteTransport>;
 }
 
 const ownWorkflowRouteHost: WorkflowRouteHost = {
   requestTransportFor: () => nodeTransport,
-  mqttTransportFor: () => nodeMqttTransport,
+  mqttTransportFor: () => ownTransportLease(nodeMqttTransport),
 };
 
 let workflowRouteHost = ownWorkflowRouteHost;
@@ -72,7 +73,9 @@ export function setWorkflowRunPlaces(places: WorkflowRunPlaces | null): void {
           requestTransportFor: (workspaceId, target) =>
             target === undefined ? nodeTransport : places.requestTransportAt(target.backendId, workspaceId),
           mqttTransportFor: (workspaceId, target) =>
-            target === undefined ? nodeMqttTransport : places.mqttTransportAt(target.backendId, workspaceId),
+            target === undefined
+              ? ownTransportLease(nodeMqttTransport)
+              : places.mqttTransportAt(target.backendId, workspaceId),
         };
 }
 

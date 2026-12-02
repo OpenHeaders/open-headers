@@ -64,7 +64,7 @@ import type { AttemptRetryCause, SessionClose, StepFailurePhase, StepProduct, Wo
 import { stepsThisRunCannotRun } from './run-requirements';
 import { untilStopped } from './run-stop';
 import { obeyedServerWait, type ServerAnswer, serverWaitRefusal, serverWaitUntil } from './server-wait';
-import type { SessionHost } from './session-port';
+import type { RunExecutedOn, SessionHost } from './session-port';
 import { createSessionStepRunner, type SessionStepRunner } from './session-step-runner';
 import { isCallStep, isKnownStep } from './step-actions';
 import { UNKNOWN_STEP_PHASE } from './unknown-step';
@@ -697,6 +697,7 @@ async function walkChain(
           ...(failed !== undefined && failed.status > 0
             ? { status: failed.status, durationMs: failed.durationMs }
             : {}),
+          ...executedOnOf(failed),
         },
         ...productOf(failed),
       });
@@ -719,6 +720,7 @@ async function walkChain(
           maxAttempts,
           status: response.status,
           ...durationOf(response.snapshot),
+          ...executedOnOf(response.snapshot),
         },
         ...productOf(response.snapshot),
       });
@@ -757,6 +759,7 @@ async function walkChain(
             maxAttempts,
             status: response.status,
             ...durationOf(response.snapshot),
+            ...executedOnOf(response.snapshot),
           },
           ...productOf(response.snapshot),
         });
@@ -782,6 +785,7 @@ async function walkChain(
         attempts,
         maxAttempts,
         captureNames: step.captures.map((capture) => capture.name),
+        ...executedOnOf(response.snapshot),
       },
       ...productOf(response.snapshot),
     });
@@ -812,6 +816,11 @@ function productOf(snapshot: ExecutedRequestSnapshot | undefined): { product?: S
 
 function durationOf(snapshot: ExecutedRequestSnapshot | undefined): { durationMs?: number } {
   return snapshot === undefined ? {} : { durationMs: snapshot.durationMs };
+}
+
+/** The host that answered the call in this device's place, by the stamp on its record of the exchange. */
+function executedOnOf(snapshot: ExecutedRequestSnapshot | undefined): { executedOn?: RunExecutedOn } {
+  return snapshot?.executedOn === undefined ? {} : { executedOn: snapshot.executedOn };
 }
 
 /**

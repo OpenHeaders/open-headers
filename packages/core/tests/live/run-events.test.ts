@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { type FetchAdapter, runChain, StepExecutionError } from '../../src/live/chain-runner';
 import { refusedRunEvents, runFactOf, type WorkflowRunEvent } from '../../src/live/run-events';
+import type { RunExecutedOn } from '../../src/live/session-port';
 import type { ExecutedRequestSnapshot } from '../../src/types';
 import type { CallWorkflowStep, LiveWorkflow, RunnableWorkflow, WorkflowStep } from '../../src/types/live';
 
@@ -24,7 +25,7 @@ const goldens: Goldens = JSON.parse(
 
 const REFUSED = goldens.scenarios.failedAtFetch.commit.error.message;
 
-function snapshot(body: string, error: string | null = null): ExecutedRequestSnapshot {
+function snapshot(body: string, error: string | null = null, answeredBy?: RunExecutedOn): ExecutedRequestSnapshot {
   return {
     status: error === null ? 200 : 0,
     statusText: error === null ? 'OK' : '',
@@ -35,6 +36,7 @@ function snapshot(body: string, error: string | null = null): ExecutedRequestSna
     bodyBytes: new TextEncoder().encode(body).byteLength,
     durationMs: 10,
     error,
+    ...(answeredBy !== undefined ? { executedOn: answeredBy } : {}),
   };
 }
 
@@ -44,12 +46,18 @@ const BODIES: Record<string, string> = {
   reqintro: goldens.responses.introspect,
 };
 
-/** Answers each request its golden body, or throws the fetch failure a scenario names. */
-function adapterFor(failingRequestUid: string | null = null): FetchAdapter {
+/**
+ * Answers each request its golden body, or throws the fetch failure a
+ * scenario names. `answeredBy`: another host sent every exchange, and
+ * stamped its record of each.
+ */
+function adapterFor(failingRequestUid: string | null = null, answeredBy?: RunExecutedOn): FetchAdapter {
   return {
     async executeStep(step) {
-      if (step.requestUid === failingRequestUid) throw new StepExecutionError(REFUSED, snapshot('', REFUSED));
-      const answered = snapshot(BODIES[step.requestUid] ?? '');
+      if (step.requestUid === failingRequestUid) {
+        throw new StepExecutionError(REFUSED, snapshot('', REFUSED, answeredBy));
+      }
+      const answered = snapshot(BODIES[step.requestUid] ?? '', null, answeredBy);
       return {
         status: answered.status,
         statusText: answered.statusText,
@@ -401,6 +409,67 @@ describe('a run refused for a step this build does not know', () => {
       { type: 'step-settle', at: 7, stepId: 'login', settlement: { state: 'not-run' } },
       { type: 'end', at: 7, ok: false, durationMs: 0 },
     ]);
+  });
+});
+
+describe('a call another host sent in this device’s place', () => {
+  const ANSWERED_BY: RunExecutedOn = { kind: 'backend', name: 'Acme' };
+
+  const settlementOf = (events: WorkflowRunEvent[], stepId: string) =>
+    events.flatMap((event) => (event.type === 'step-settle' && event.stepId === stepId ? [event.settlement] : []))[0];
+
+  it('settles passed with that host’s stamp', async () => {
+    const { events } = await eventsOf(workflowOf([loginStep('$.access_token')]), adapterFor(null, ANSWERED_BY));
+
+    expect(settlementOf(events, 'login')).toEqual({ ...LOGIN_PASSED.settlement, executedOn: ANSWERED_BY });
+  });
+
+  it('settles failed with it: before any response, at a capture and at a criterion', async () => {
+    const refused = await eventsOf(workflowOf([profileStep]), adapterFor('reqprofl', ANSWERED_BY));
+    expect(settlementOf(refused.events, 'profile')).toEqual({
+      state: 'failed',
+      phase: 'fetch',
+      reason: REFUSED,
+      attempts: 1,
+      maxAttempts: 1,
+      executedOn: ANSWERED_BY,
+    });
+
+    const noCapture = await eventsOf(workflowOf([loginStep('$.session_token')]), adapterFor(null, ANSWERED_BY));
+    expect(settlementOf(noCapture.events, 'login')).toMatchObject({
+      state: 'failed',
+      phase: 'extract',
+      executedOn: ANSWERED_BY,
+    });
+
+    const held: CallWorkflowStep = {
+      ...profileStep,
+      successCriteria: [
+        { kind: 'equals', uid: 'crtname0', extractor: { kind: 'json-path', path: '$.name' }, value: 'nobody' },
+      ],
+    };
+    const notHeld = await eventsOf(workflowOf([held]), adapterFor(null, ANSWERED_BY));
+    expect(settlementOf(notHeld.events, 'profile')).toMatchObject({
+      state: 'failed',
+      phase: 'criteria',
+      executedOn: ANSWERED_BY,
+    });
+  });
+
+  it('says nothing of a host where this device sent the call', async () => {
+    const passed = await eventsOf(workflowOf([loginStep('$.access_token')]), adapterFor());
+    expect(settlementOf(passed.events, 'login')).not.toHaveProperty('executedOn');
+
+    const refused = await eventsOf(workflowOf([profileStep]), adapterFor('reqprofl'));
+    expect(settlementOf(refused.events, 'profile')).not.toHaveProperty('executedOn');
+  });
+
+  it('crosses to a page with its settle', async () => {
+    const { events } = await eventsOf(workflowOf([loginStep('$.access_token')]), adapterFor(null, ANSWERED_BY));
+    const settle = events.find((event) => event.type === 'step-settle');
+    if (settle === undefined) throw new Error('expected the call’s settle');
+
+    expect(runFactOf(settle)).toMatchObject({ settlement: { state: 'passed', executedOn: ANSWERED_BY } });
   });
 });
 

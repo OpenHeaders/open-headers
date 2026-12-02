@@ -22,8 +22,8 @@
 
 import { getHostBridge, setHostBridge } from '@openheaders/core/bridge';
 import { registerCapability } from '@openheaders/core/capabilities';
-import { createDelegatingMqttTransport } from '@openheaders/oracle/live/delegated-socket/delegating-mqtt-transport';
 import { createMqttRunSessionHost } from '@openheaders/oracle/live/mqtt-exec/run-session';
+import { delegatedMqttTransportLease, ownTransportLease } from '@openheaders/oracle/live/session-route/host';
 import { createBrowserMqttTransport } from '@openheaders/oracle-host-browser/live/browser-mqtt-transport';
 import { getWorkflowRunScope } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
 import { pageDelegatedSocketWireFor } from '@/host/delegated-socket-wire';
@@ -43,19 +43,18 @@ const runScriptHost = getPageRunScriptHost();
 const { bridge, endOpenSessions } = createWorkflowRunBridge({
   base: baseBridge,
   getScope: getWorkflowRunScope,
-  sessionsFor: (scope, environmentId, target) =>
-    createMqttRunSessionHost({
+  sessionsFor: (scope, environmentId, target) => {
+    // A run whose place is another backend: that backend opens every stream, the session stays here.
+    const mqtt =
+      target === null
+        ? ownTransportLease(browserMqttTransport)
+        : delegatedMqttTransportLease(pageDelegatedSocketWireFor(target.backendId), scope.workspaceId);
+    return createMqttRunSessionHost({
       // This realm pins none of the engine's workspaces: its scopes are handed in.
       workspaceId: null,
       environmentId,
-      // A run whose place is another backend: that backend opens every stream, the session stays here.
-      transport:
-        target === null
-          ? browserMqttTransport
-          : createDelegatingMqttTransport({
-              wire: pageDelegatedSocketWireFor(target.backendId),
-              workspaceId: scope.workspaceId,
-            }),
+      transport: mqtt.transport,
+      executedOn: () => mqtt.executedOn(),
       findRequest: (uid) => scope.mqttRequests.find((request) => request.uid === uid) ?? null,
       sessionScope: async (request, stepCaptures) => {
         const session = await scope.mqttSession(request, { environmentId, stepCaptures });
@@ -72,7 +71,8 @@ const { bridge, endOpenSessions } = createWorkflowRunBridge({
         };
       },
       resolveScriptHost: async () => runScriptHost,
-    }),
+    });
+  },
   runsScripts: runScriptHost !== null,
 });
 

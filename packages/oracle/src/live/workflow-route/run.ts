@@ -215,6 +215,8 @@ async function prepareRun(
     // 401 speaks).
     refreshOAuth: buildRefreshOAuthHook(workspaceId, transport),
   });
+  // One lease a run: every `listen` opens over it, and it says who answered.
+  const mqtt = host.mqttTransportFor(workspaceId, target);
   return {
     chain: {
       workflow: checked.workflow,
@@ -225,7 +227,8 @@ async function prepareRun(
       sessions: createMqttRunSessionHost({
         workspaceId,
         environmentId,
-        transport: host.mqttTransportFor(workspaceId, target),
+        transport: mqtt.transport,
+        executedOn: () => mqtt.executedOn(),
         findRequest: findMqttRequest,
         // A run's session rides the run's tier, never the editor's.
         resolveScriptHost: () => resolveSessionScriptHost({ workspaceId, hostContext: 'chain' }),

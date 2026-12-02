@@ -600,6 +600,26 @@ describe('a listen', () => {
     expect(settlementOf('probe').settlement).not.toHaveProperty('timedOut');
   });
 
+  it('settles ready with the host that opened its session in this device’s place, and with none where this device did', async () => {
+    const elsewhere = rig([LISTEN]);
+    elsewhere.session.openResult = {
+      ok: true,
+      session: elsewhere.session.session,
+      executedOn: { kind: 'backend', name: 'Acme' },
+    };
+    await elsewhere.start();
+    expect(elsewhere.settlementOf('probe').settlement).toEqual({
+      state: 'ready',
+      readyMs: 0,
+      captureNames: [],
+      executedOn: { kind: 'backend', name: 'Acme' },
+    });
+
+    const here = rig([LISTEN]);
+    await here.start();
+    expect(here.settlementOf('probe').settlement).not.toHaveProperty('executedOn');
+  });
+
   it('hands the session the run’s captures by reference', async () => {
     const { session, start } = rig([CALL, { ...LISTEN, dependsOn: ['reboot'] }, { ...SEND, dependsOn: ['probe'] }]);
     let handed: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map();

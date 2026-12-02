@@ -10,7 +10,7 @@
  */
 
 import type { WorkflowRunPlace } from '@openheaders/core/execution-place';
-import { UNKNOWN_STEP_PHASE, type WorkflowRunEvent } from '@openheaders/core/live';
+import { type RunExecutedOn, UNKNOWN_STEP_PHASE, type WorkflowRunEvent } from '@openheaders/core/live';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,7 +18,9 @@ const h = vi.hoisted(() => ({
   runChain: vi.fn(),
   buildChainFetchAdapter: vi.fn((_options: { transport: unknown }) => ({ executeStep: vi.fn() })),
   buildRefreshOAuthHook: vi.fn((_workspaceId: unknown, _transport: unknown) => async () => null),
-  createMqttRunSessionHost: vi.fn((_options: { transport: unknown }) => ({ open: vi.fn() })),
+  createMqttRunSessionHost: vi.fn((_options: { transport: unknown; executedOn: () => unknown }) => ({
+    open: vi.fn(),
+  })),
   putWorkflowRunCache: vi.fn(),
   recordRefreshError: vi.fn(),
   recordManualBypassFailureForRun: vi.fn(),
@@ -111,12 +113,13 @@ const SERVER_DOWN_SENTENCE = "This workflow is set to run on the workspace's ser
 
 const requestTransport = { send: vi.fn(), sendStreaming: vi.fn() };
 const mqttTransport = { connect: vi.fn() };
+const ANSWERED_BY: RunExecutedOn = { kind: 'backend', name: 'Acme' };
 
 function host(place?: WorkflowRunPlace) {
   const asked = {
     place: vi.fn(async () => place ?? HERE),
     request: vi.fn(() => requestTransport),
-    mqtt: vi.fn(() => mqttTransport),
+    mqtt: vi.fn(() => ({ transport: mqttTransport, executedOn: () => ANSWERED_BY })),
   };
   const seam: WorkflowRouteHost = {
     requestTransportFor: asked.request,
@@ -180,6 +183,14 @@ describe('a place that is ready', () => {
     expect(h.buildChainFetchAdapter.mock.calls[0][0].transport).toBe(requestTransport);
     expect(h.buildRefreshOAuthHook.mock.calls[0][1]).toBe(requestTransport);
     expect(h.createMqttRunSessionHost.mock.calls[0][0].transport).toBe(mqttTransport);
+  });
+
+  it('on another backend, tells the run’s sessions who answered their open, by the lease’s own stamp', async () => {
+    const { seam } = host(ON_SERVER);
+
+    await runWorkflowRefresh(args, seam);
+
+    expect(h.createMqttRunSessionHost.mock.calls[0][0].executedOn()).toBe(ANSWERED_BY);
   });
 
   it('is asked the same for a run a schedule or an agent started', async () => {

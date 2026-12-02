@@ -9,6 +9,7 @@
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import type React from 'react';
+import ExecutedOnTag from '../request-editor/response/ExecutedOnTag';
 import { STEP_MARK_INK } from './StepGlyph';
 import type { LastRunTiming, StepLastRun } from './step-last-run';
 import WorkflowCard from './WorkflowCard';
@@ -40,7 +41,16 @@ const StepLastRunCard: React.FC<{ lastRun: StepLastRun }> = ({ lastRun }) => {
       title={t('workbench.editors.live.panel.lastRun')}
       info={workflowSectionInfo(t, 'stepLastRun')}
       fold={{ id: 'stepLastRun', summary: state }}
-      line={lastRun.sentence}
+      line={
+        lastRun.executedOn !== undefined ? (
+          <span className="oh-wf-card-line-tagged">
+            <span>{lastRun.sentence}</span>
+            <ExecutedOnTag executedOn={lastRun.executedOn} />
+          </span>
+        ) : (
+          lastRun.sentence
+        )
+      }
       extra={
         lastRun.wordInfo !== undefined ? (
           <span className="oh-wf-card-state-why">

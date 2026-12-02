@@ -21,6 +21,7 @@ import type { WorkflowRunPlace } from '@openheaders/core/execution-place';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import type { MqttByteTransport } from '../mqtt-exec/transport';
 import type { RequestTransport } from '../request-exec/transport';
+import type { SessionTransportLease } from '../session-route/host';
 
 export interface WorkflowRouteHost {
   /** Where this run's connections open. Absent = the host has one place by construction. */
@@ -31,6 +32,10 @@ export interface WorkflowRouteHost {
    * another backend, absent for the host's own.
    */
   requestTransportFor(workspaceId: string, target?: ExecutionPlaceTarget): RequestTransport;
-  /** The byte-stream transport a `listen` step's MQTT session opens over — the same inputs. */
-  mqttTransportFor(workspaceId: string, target?: ExecutionPlaceTarget): MqttByteTransport;
+  /**
+   * The byte-stream transport a `listen` step's MQTT session opens over
+   * — the same inputs — leased with the stamp of who answered its open,
+   * as a request's own Connect leases it.
+   */
+  mqttTransportFor(workspaceId: string, target?: ExecutionPlaceTarget): SessionTransportLease<MqttByteTransport>;
 }

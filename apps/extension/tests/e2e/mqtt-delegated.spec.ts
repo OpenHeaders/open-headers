@@ -488,6 +488,19 @@ test('D3 — opt-in ON: the session runs over the delegated socket, scripted in 
 
 // ── D4: a workflow's run through the place ──────────────────────────
 
+/** The server's own name as it stamps what it sends — unconfigured here, so the machine's, as D3 reads it. */
+const SENT_FROM = `Sent from ${os.hostname().replace(/\.local$/, '')}`;
+
+/** The "Sent from" tag on a step's Last run card, the step opened by its node on the graph and its panel to that tab. */
+async function lastRunTagOf(stepId: string) {
+  await page.getByTestId('wf-graph-fit').filter({ visible: true }).first().click();
+  await page.getByTestId(`wf-graph-node-${stepId}`).filter({ visible: true }).first().click();
+  const tab = page.getByTestId('wf-step-tab-last-run').filter({ visible: true }).first();
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  return page.getByTestId('wf-step-last-run').filter({ visible: true }).getByTestId('oh-response-executed-on');
+}
+
 test('D4 — a workflow run in the page opens its connections through the server: the answer to this run’s reboot is the match', async () => {
   test.setTimeout(20_000);
   await workbench.showWorkflowsView();
@@ -504,6 +517,14 @@ test('D4 — a workflow run in the page opens its connections through the server
   await expect(row('probe')).toContainText('Ready in');
   await expect(row('reboot')).toContainText('202');
   await expect(row('status')).toContainText('Matched after');
+
+  // Each step the server answered says so on its Last run: the listen it opened, the call it sent.
+  await expect(await lastRunTagOf('probe')).toHaveText(SENT_FROM);
+  await expect(await lastRunTagOf('reboot')).toHaveText(SENT_FROM);
+  // A Wait reads the listen's session and sends nothing of its own: its card, open to its message, says no host.
+  const waitTag = await lastRunTagOf('status');
+  await expect(page.getByTestId('wf-run-message').filter({ visible: true }).first()).toBeVisible();
+  await expect(waitTag).toHaveCount(0);
 
   // Back on the request: the next leg reads its chip.
   await workbench.showRequestsView();
@@ -555,6 +576,7 @@ test('D4b — a workflow’s place button: a pick is kept on this device at once
   await page.getByTestId('wf-run').filter({ visible: true }).first().click();
   await expect(view).toHaveAttribute('data-run-verdict', 'passed', { timeout: 10_000 });
   await expect(page.getByTestId('wf-run-row-reboot').filter({ visible: true }).first()).toContainText('202');
+  await expect(await lastRunTagOf('reboot')).toHaveText(SENT_FROM);
 
   // Back on the request: the next leg reads its chip.
   await workbench.showRequestsView();

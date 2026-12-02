@@ -66,7 +66,7 @@ vi.mock('../../../src/entity/device-trust-store', () => ({
   getDeviceTrustPems: () => [],
 }));
 
-import type { SessionMessage, SessionOpenResult } from '@openheaders/core/live';
+import type { RunExecutedOn, SessionMessage, SessionOpenResult } from '@openheaders/core/live';
 import type { ScriptExecutionResult } from '@openheaders/core/scripts';
 import { createMqttRunSessionHost, type MqttRunSessionHostOptions } from '../../../src/live/mqtt-exec/run-session';
 import {
@@ -526,6 +526,31 @@ describe('how a run’s session opened', () => {
       facts: { identityGenerated: true, cleanStart: false, resumed: true, granted: 1 },
     });
     await (await listen.session()).end();
+  });
+});
+
+describe('who opened a run’s session', () => {
+  it('is the host that answered the open, read as the session becomes ready', async () => {
+    let answeredBy: RunExecutedOn | null = null;
+    const listen = await opening(PROBE, { executedOn: () => answeredBy });
+    // The place answers the open after it is asked, and before the broker says a word.
+    answeredBy = { kind: 'backend', name: 'Acme' };
+    listen.grant(0);
+
+    expect(await listen.opened).toMatchObject({ ok: true, executedOn: { kind: 'backend', name: 'Acme' } });
+    await (await listen.session()).end();
+  });
+
+  it('is not said where this host opened it', async () => {
+    const own = await opening();
+    own.grant(0);
+    expect(await own.opened).not.toHaveProperty('executedOn');
+    await (await own.session()).end();
+
+    const leased = await opening(PROBE, { executedOn: () => null });
+    leased.grant(0);
+    expect(await leased.opened).not.toHaveProperty('executedOn');
+    await (await leased.session()).end();
   });
 });
 

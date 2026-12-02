@@ -25,6 +25,6 @@ export function installWorkflowRunPlaces(runner: WorkflowRunPlaceHost): void {
   setWorkflowRunPlaces({
     placeFor: (workspaceId, workflow) => resolveWorkflowRunPlace(runner, workspaceId, workflow),
     requestTransportAt: (backendId, workspaceId) => requests.transportFor(backendId, workspaceId),
-    mqttTransportAt: (backendId, workspaceId) => sessions.mqttTransportFor(backendId, workspaceId).transport,
+    mqttTransportAt: (backendId, workspaceId) => sessions.mqttTransportFor(backendId, workspaceId),
   });
 }
