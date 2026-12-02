@@ -646,9 +646,15 @@ importers:
       '@jitl/quickjs-ffi-types':
         specifier: 0.32.0
         version: 0.32.0
+      '@openheaders/core':
+        specifier: workspace:*
+        version: link:../core
       quickjs-emscripten-core:
         specifier: 0.32.0
         version: 0.32.0
+      valibot:
+        specifier: 1.4.2
+        version: 1.4.2(typescript@5.9.3)
     devDependencies:
       '@types/node':
         specifier: ^22.19.15

@@ -10,10 +10,11 @@ import { newQuickJSWASMModuleFromVariant, type QuickJSWASMModule } from 'quickjs
 import { beforeAll, describe, expect, it } from 'vitest';
 import loadEngine from '../../src/engine/built/engine.mjs';
 import { EngineFunctionTable } from '../../src/engine/built/function-table';
+import { ENGINE_START_BYTES } from '../../src/limits';
 
 const WASM_PAGE = 65536;
-const START_PAGES = 256;
-const MAX_PAGES = 512;
+const START_PAGES = ENGINE_START_BYTES / WASM_PAGE;
+const MAX_PAGES = START_PAGES * 2;
 
 let compiled: WebAssembly.Module;
 

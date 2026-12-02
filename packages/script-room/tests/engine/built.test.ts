@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import record from '../../src/engine/built/build-record.json';
+import { ENGINE_START_BYTES } from '../../src/limits';
 
 const BUILT = new URL('../../src/engine/built/', import.meta.url);
 const ENGINE_SOURCES = new URL('../../../../native/script-engine/', import.meta.url);
@@ -17,6 +18,7 @@ const RECORD_FILE = 'build-record.json';
 const WASM_FILE = 'engine.wasm';
 const LOADER_FILE = 'engine.mjs';
 const TABLE_FILE = 'function-table.ts';
+const WASM_PAGE = 65536;
 
 function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -106,6 +108,27 @@ describe('what the built engine asks of its host', () => {
     expect(imports.filter((entry) => entry.kind === 'memory')).toHaveLength(1);
     expect(imports.filter((entry) => entry.kind === 'function')).toHaveLength(HOST_FUNCTIONS);
     expect(imports).toHaveLength(HOST_FUNCTIONS + 1);
+  });
+
+  it('starts in the memory the limits name, and in no less', async () => {
+    const engine = await compiledEngine();
+    const over = (memory: WebAssembly.Memory): WebAssembly.Imports => {
+      const imports: WebAssembly.Imports = {};
+      for (const entry of WebAssembly.Module.imports(engine)) {
+        const group = imports[entry.module] ?? {};
+        group[entry.name] = entry.kind === 'memory' ? memory : () => 0;
+        imports[entry.module] = group;
+      }
+      return imports;
+    };
+    const startPages = ENGINE_START_BYTES / WASM_PAGE;
+
+    await expect(
+      WebAssembly.instantiate(engine, over(new WebAssembly.Memory({ initial: startPages, maximum: startPages }))),
+    ).resolves.toBeInstanceOf(WebAssembly.Instance);
+    await expect(
+      WebAssembly.instantiate(engine, over(new WebAssembly.Memory({ initial: startPages - 1, maximum: startPages }))),
+    ).rejects.toBeInstanceOf(WebAssembly.LinkError);
   });
 
   it('exports functions and nothing else — no memory, table or global of its own', async () => {
