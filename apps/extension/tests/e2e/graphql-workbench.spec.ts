@@ -109,12 +109,17 @@
  *       back to the collection's link (the inherited placeholder, the
  *       introspection source disabled), saved.
  *   E23 a spec's toolbar row, on an OpenAPI spec from the SPECS menu:
- *       the header names the spec, the format and syntax marks and the
- *       six named buttons sit on the row and nothing floats over the
- *       text; Format lays a YAML text out and Copy hands over the text
- *       as it stands; Go to symbol lists the path and, beside it, its
- *       operation (method and path, said once) and a pick puts the
- *       caret on the part.
+ *       the header names the spec, the format mark, the syntax picker
+ *       and the six named buttons sit on the row and nothing floats
+ *       over the text; Format lays a YAML text out and Copy hands over
+ *       the text as it stands; Go to symbol lists the path and, beside
+ *       it, its operation (method and path, said once) and a pick puts
+ *       the caret on the part.
+ *   E24 the syntax picker on that spec: picking JSON rewrites the text
+ *       as one edit and the label follows the text; one undo brings the
+ *       YAML and its label back; saved as JSON, the Files row reads
+ *       `index.json`; a YAML that holds a comment asks first — Cancel
+ *       leaves the text, Convert writes the JSON.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1336,8 +1341,15 @@ test('E23 — a spec’s tab names the spec; its toolbar row formats YAML, copie
   await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText(OPENAPI_SPEC_NAME);
   const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
   await expect(toolbar.getByTestId('spec-format')).toHaveText('OpenAPI 3.1');
-  await expect(toolbar.getByTestId('spec-syntax')).toHaveText('YAML');
-  await expect(toolbar.getByRole('button')).toHaveText(['Go to symbol', 'Find', 'Replace', 'Format', 'Editor', 'Copy']);
+  await expect(toolbar.getByTestId('spec-syntax-label')).toHaveText('YAML');
+  await expect(toolbar.getByTestId('spec-toolbar-buttons').getByRole('button')).toHaveText([
+    'Go to symbol',
+    'Find',
+    'Replace',
+    'Format',
+    'Editor',
+    'Copy',
+  ]);
   await expect(page.locator('.rules-code-editor-actions').filter({ visible: true })).toHaveCount(0);
 
   const copiedText = async (): Promise<string> => {
@@ -1364,4 +1376,76 @@ test('E23 — a spec’s tab names the spec; its toolbar row formats YAML, copie
   await picker.waitFor({ state: 'hidden', timeout: 5_000 });
   await page.keyboard.insertText('ZZ');
   await expect.poll(copiedText, { timeout: 5_000 }).toBe('paths: { /notes: { ZZget: { summary: List notes } } }\n');
+});
+
+// ── E24: the syntax picker ──────────────────────────────────────────
+
+test('E24 — the syntax picker converts a spec’s text as one edit that undo takes back; Save renames the root file after the text; a YAML with a comment asks first', async () => {
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const syntax = toolbar.getByTestId('spec-syntax-label');
+  const copiedText = async (): Promise<string> => {
+    await toolbar.getByTestId('spec-copy').click();
+    return page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '');
+  };
+  const pickSyntax = async (name: 'YAML' | 'JSON'): Promise<void> => {
+    await toolbar.getByTestId('spec-syntax').click();
+    await page
+      .locator('.ant-dropdown')
+      .filter({ visible: true })
+      .getByRole('menuitem', { name, exact: true })
+      .first()
+      .click();
+  };
+  const YAML_TEXT = 'paths: { /notes: { get: { summary: List notes } } }\n';
+  const JSON_TEXT =
+    '{\n  "paths": {\n    "/notes": {\n      "get": {\n        "summary": "List notes"\n      }\n    }\n  }\n}\n';
+
+  await workbench.fillMonaco(0, 'paths:   {/notes: {get: {summary:   List notes}}}');
+  await toolbar.getByTestId('code-editor-format').click();
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe(YAML_TEXT);
+  await expect(syntax).toHaveText('YAML');
+
+  // Convert is one edit: the text is JSON and the label follows it;
+  // one undo brings the YAML back, and the label with it.
+  await pickSyntax('JSON');
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe(JSON_TEXT);
+  await expect(syntax).toHaveText('JSON');
+  // Copy took the focus: the undo key goes to the text.
+  await page.locator('.monaco-editor').filter({ visible: true }).first().click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z');
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe(YAML_TEXT);
+  await expect(syntax).toHaveText('YAML');
+
+  // Saved as JSON, the root file's extension follows the text.
+  await pickSyntax('JSON');
+  await expect(syntax).toHaveText('JSON');
+  await saveAndAwaitClean();
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  const specRowId = await specRow.getAttribute('data-item-id');
+  await page.locator(`[data-item-id="${specRowId}:files"]`).filter({ visible: true }).first().click();
+  await expect(page.locator(`[data-item-id^="${specRowId}:file:"]`).filter({ visible: true })).toContainText([
+    'index.json',
+  ]);
+
+  // A YAML that holds a comment asks before the comment goes: Cancel
+  // leaves the text, Convert writes the JSON.
+  await workbench.fillMonaco(0, 'paths: {} # the notes');
+  await expect(syntax).toHaveText('YAML');
+  await pickSyntax('JSON');
+  const dialog = page.locator('.ant-modal-confirm').filter({ visible: true }).first();
+  await expect(dialog).toContainText('Convert to JSON?');
+  await expect(dialog).toContainText(
+    'This YAML holds 1 comment. JSON cannot hold comments, so it will not be kept. Undo brings the YAML back.',
+  );
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  expect(await copiedText()).toBe('paths: {} # the notes');
+  await pickSyntax('JSON');
+  await dialog.getByRole('button', { name: 'Convert' }).click();
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe('{\n  "paths": {}\n}\n');
+  await expect(syntax).toHaveText('JSON');
 });
