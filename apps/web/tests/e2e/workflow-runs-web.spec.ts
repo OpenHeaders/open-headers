@@ -13,6 +13,9 @@
  *   W2  A reboot commanded over HTTP, acknowledged over MQTT on the
  *       broker's raw TCP listener — the socket the daemon opens for the
  *       tab: the answer matched by the id of THIS run's command.
+ *   W2b The tab's one place is its server: the place button on the
+ *       workflow's header names it, and W2's Listen and Call each say
+ *       "Sent from" it on their Last run; the Wait says no host.
  *   W3  A listen that runs its request's scripts, on the tab's sandbox:
  *       the run passes, and the Listen row says what the hooks did not do
  *       cleanly.
@@ -65,6 +68,8 @@ const MCP_URL = `${ORIGIN}/mcp`;
 // The playground: the device api and the probe broker's TCP listener.
 const DEVICES_ORIGIN = 'http://127.0.0.1:3000';
 const MQTT_PROBE_PORT = 3131;
+// The server's own name as the place button and a step's "Sent from" say it — unconfigured here, so the machine's.
+const SERVER_NAME = os.hostname().replace(/\.local$/, '');
 
 const INITIALIZE_PARAMS = {
   protocolVersion: '2025-06-18',
@@ -274,6 +279,16 @@ async function expectVerdict(verdict: 'passed' | 'failed' | 'cannot-run'): Promi
   await expect(workflowView()).toHaveAttribute('data-run-verdict', verdict, { timeout: 10_000 });
 }
 
+/** The "Sent from" tag on a step's Last run card, the step opened by its node on the graph and its panel to that tab. */
+async function lastRunTagOf(stepId: string): Promise<Locator> {
+  await page.getByTestId('wf-graph-fit').filter({ visible: true }).first().click();
+  await page.getByTestId(`wf-graph-node-${stepId}`).filter({ visible: true }).first().click();
+  const tab = page.getByTestId('wf-step-tab-last-run').filter({ visible: true }).first();
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  return page.getByTestId('wf-step-last-run').filter({ visible: true }).getByTestId('oh-response-executed-on');
+}
+
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(20_000);
 
@@ -406,6 +421,27 @@ test('W2 — a reboot commanded over HTTP is acknowledged over MQTT on a raw TCP
   const message = page.getByTestId('wf-run-message').filter({ visible: true }).first();
   await expect(message.getByTestId('wf-run-message-row-0')).toContainText('Matched');
   await expect(message.getByTestId('wf-run-message-fields')).toContainText('devices/dev-1/status');
+});
+
+test('W2b — the tab’s one place is its server: the place button names it, and each step the server answered says so on its Last run', async () => {
+  // Reads W2's run: no start is counted here.
+  const button = page.getByTestId('execution-place-chip').filter({ visible: true }).first();
+  await expect(button).toHaveAttribute('aria-label', `Runs remotely: on ${SERVER_NAME}`);
+  await expect(button).toHaveAttribute('data-place', 'workspace-server');
+  await button.click();
+  const picker = page.getByTestId('execution-place-popover').filter({ visible: true });
+  await expect(picker).toContainText('Run workflow on');
+  await expect(picker.locator('[data-testid="execution-place-option"][data-role="workspace-server"]')).toBeChecked();
+  await button.click();
+  await expect(picker).toHaveCount(0);
+
+  // The listen the server opened, the call it sent.
+  await expect(await lastRunTagOf('probe')).toHaveText(`Sent from ${SERVER_NAME}`);
+  await expect(await lastRunTagOf('reboot')).toHaveText(`Sent from ${SERVER_NAME}`);
+  // A Wait reads the listen's session and sends nothing of its own: its card, open to its message, says no host.
+  const waitTag = await lastRunTagOf('status');
+  await expect(page.getByTestId('wf-run-message').filter({ visible: true }).first()).toBeVisible();
+  await expect(waitTag).toHaveCount(0);
 });
 
 test('W3 — a listen that runs its request’s scripts passes, and its row says what the hooks left', async () => {
