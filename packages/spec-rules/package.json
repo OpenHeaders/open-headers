@@ -1,0 +1,49 @@
+{
+  "name": "@openheaders/spec-rules",
+  "version": "2026.8.3",
+  "private": true,
+  "description": "The rules a spec's text is checked against — the rules engine behind a reader that reads nothing, the findings it returns, and the messages that carry a text into its room and findings out",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./finding": {
+      "import": "./src/finding.ts",
+      "default": "./dist/finding.js"
+    },
+    "./protocol": {
+      "import": "./src/protocol.ts",
+      "default": "./dist/protocol.js"
+    },
+    "./received-findings": {
+      "import": "./src/received-findings.ts",
+      "default": "./dist/received-findings.js"
+    },
+    "./engine/*": {
+      "import": "./src/engine/*.ts",
+      "default": "./dist/engine/*.js"
+    },
+    "./realm/*": {
+      "import": "./src/realm/*.ts",
+      "default": "./dist/realm/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@stoplight/json-ref-resolver": "3.1.6",
+    "@stoplight/spectral-core": "1.24.1",
+    "@stoplight/spectral-parsers": "1.0.5",
+    "@stoplight/spectral-rulesets": "1.23.1",
+    "valibot": "1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.15",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
