@@ -7,6 +7,10 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./host-calls": {
+      "import": "./src/host-calls.ts",
+      "default": "./dist/host-calls.js"
+    },
     "./limits": {
       "import": "./src/limits.ts",
       "default": "./dist/limits.js"

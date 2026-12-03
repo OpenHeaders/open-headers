@@ -23,6 +23,15 @@ import { RequestBodySchema } from '@openheaders/core/schemas';
 import * as v from 'valibot';
 import type { RoomLimits } from './limits';
 import type { RoomResult } from './protocol';
+import {
+  FiniteSchema,
+  MessagePropertiesSchema,
+  PayloadFormatSchema,
+  QosSchema,
+  RowsSchema,
+  TextSchema,
+  whereItStopped,
+} from './stranger-shapes';
 import { plainText } from './stranger-text';
 
 /** The most assertions and console lines one result brings to a host; the rest are counted, not kept. */
@@ -35,10 +44,7 @@ export const MAX_NAME_LENGTH = 200;
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MAX_STACK_LENGTH = 4000;
 
-const TextSchema = v.string();
-const FiniteSchema = v.pipe(v.number(), v.finite());
 const ElapsedSchema = v.pipe(v.number(), v.finite(), v.minValue(0));
-const RowsSchema = v.array(v.object({ key: TextSchema, value: TextSchema }));
 
 const RequestMutationSchema = v.object({
   method: v.optional(TextSchema),
@@ -46,17 +52,6 @@ const RequestMutationSchema = v.object({
   headers: v.optional(RowsSchema),
   params: v.optional(RowsSchema),
   body: v.optional(RequestBodySchema),
-});
-
-const QosSchema = v.picklist([0, 1, 2]);
-
-const MessagePropertiesSchema = v.object({
-  userProperties: v.optional(RowsSchema),
-  responseTopic: v.optional(TextSchema),
-  correlationData: v.optional(TextSchema),
-  messageExpiryInterval: v.optional(FiniteSchema),
-  contentType: v.optional(TextSchema),
-  payloadFormatIndicator: v.optional(v.boolean()),
 });
 
 const WillSchema = v.object({
@@ -103,7 +98,7 @@ const SessionMutationSchema = v.variant('kind', [
     kind: v.literal('mqtt-publish'),
     topic: v.optional(TextSchema),
     payload: v.optional(TextSchema),
-    format: v.optional(v.picklist(['text', 'json', 'base64'])),
+    format: v.optional(PayloadFormatSchema),
     qos: v.optional(QosSchema),
     retain: v.optional(v.boolean()),
     properties: v.optional(MessagePropertiesSchema),
@@ -156,14 +151,6 @@ function cutList(data: object, key: 'assertions' | 'consoleLog', most: number): 
   const list: unknown = Reflect.get(data, key);
   if (!Array.isArray(list) || list.length <= most) return { data, leftOut: 0 };
   return { data: { ...data, [key]: list.slice(0, most) }, leftOut: list.length - most };
-}
-
-/** Where the schema stopped reading: its own key names and list positions, never a value of the text. */
-function whereItStopped(issue: v.BaseIssue<unknown>): string {
-  const steps = (issue.path ?? [])
-    .map((step) => step.key)
-    .filter((key) => typeof key === 'string' || typeof key === 'number');
-  return steps.length === 0 ? 'at its top' : `at ${plainText(steps.join('.'), MAX_NAME_LENGTH)}`;
 }
 
 /** The text one run handed back, read as its result. */

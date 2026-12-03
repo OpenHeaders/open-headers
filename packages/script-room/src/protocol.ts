@@ -1,7 +1,8 @@
 /**
  * The messages across the room's wall — the whole of what crosses it.
- * In: one run. Out: one result. Both cross as text and as nothing else:
- * no handle, no host object, no function.
+ * In: one run. Out: one result. While a run lasts: its calls to the
+ * host, each answered. All cross as text and as nothing else: no
+ * handle, no host object, no function.
  *
  * A run is the script envelope every host already builds
  * (`ScriptExecutionRequest`) without the two facts that are the host's
@@ -14,9 +15,20 @@
  * the host states itself: which run it was, and how long it took. The
  * host reads it as a stranger's text (`./received-result`) — the runner
  * shares its engine with the script it ran.
+ *
+ * A call is one `oh.*` request (`ScriptHostRequest`) without the three
+ * facts the host states itself: which run made it, which call of that
+ * run it is, and which live session the run belongs to. Its answer is
+ * the host's response without the first two. The host reads a call as
+ * a stranger's text too (`./host-calls`).
  */
 
-import type { ScriptExecutionRequest, ScriptExecutionResult } from '@openheaders/core/scripts';
+import type {
+  ScriptExecutionRequest,
+  ScriptExecutionResult,
+  ScriptHostRequest,
+  ScriptHostResponse,
+} from '@openheaders/core/scripts';
 
 /** A member of a union without some of its keys, each member kept apart. */
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -26,3 +38,12 @@ export type RoomRun = Without<ScriptExecutionRequest, 'executionId' | 'timeoutMs
 
 /** What one run hands back out of the room. */
 export type RoomResult = Omit<ScriptExecutionResult, 'executionId' | 'durationMs'>;
+
+/** The name a script finds its one road to the host under, on the engine's global object. */
+export const HOST_CALL_FUNCTION = 'hostCall';
+
+/** One call to the host, as the inside writes it. */
+export type RoomHostCall = Without<ScriptHostRequest, 'executionId' | 'rpcId' | 'sessionId'>;
+
+/** The host's answer to one call, as the inside reads it. */
+export type RoomHostAnswer = Without<ScriptHostResponse, 'executionId' | 'rpcId'>;
