@@ -16,9 +16,17 @@
  * changes nothing it does. What that reading runs of the script's (a
  * getter, a proxy's trap) runs under the room's limits like any of its
  * code, and whatever it does, a text comes back.
+ *
+ * A script reaches its host by the functions the wall was raised with
+ * and by nothing else. Each takes one text and answers one text, now or
+ * later; what it is handed is read as any value coming out is. What the
+ * host's side does wrong never crosses in the host's words: a function
+ * that threw, rejected or answered no text is one fixed sentence inside.
+ * An answer that comes later enters the engine only while a crossing is
+ * waiting for it — the engine is never touched between crossings.
  */
 
-import type { QuickJSContext, QuickJSHandle } from 'quickjs-emscripten-core';
+import type { QuickJSContext, QuickJSDeferredPromise, QuickJSHandle, VmCallResult } from 'quickjs-emscripten-core';
 import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from '../received-result';
 import { plainText } from '../stranger-text';
 
@@ -30,17 +38,45 @@ export type Crossing =
   /** Its text is longer than may cross; none of it was copied out. */
   | { came: 'too-long' }
   | { came: 'threw'; name: string; message: string }
-  /** It left a promise nothing in the engine will settle. */
-  | { came: 'never-settles' };
+  /** It left a promise nothing in the engine will settle, with no call to its host out. */
+  | { came: 'never-settles' }
+  /** It was still waiting on its host when the wait was ended. */
+  | { came: 'left-waiting' };
+
+/** A function of the host a script may call: one text in; one text out, now or later. */
+export type HostFunction = (text: string) => string | Promise<string>;
+
+/** The host's functions, each by the name a script finds it under on the engine's global object. */
+export type HostFunctions = Readonly<Record<string, HostFunction>>;
+
+/** How long a crossing may wait on its host — its caller's to say. */
+export interface WaitOnHost {
+  /** Settles when the wait is over. */
+  ends: Promise<void>;
+  /**
+   * Whether it is over already. Asked before every wait: a host that
+   * answers without a pause would let nothing that `ends` hangs on fire.
+   */
+  over(): boolean;
+}
 
 export interface TextWall {
-  /** One text in, run as a script to where it settles; what it came to, out. */
-  cross(text: string): Crossing;
+  /**
+   * One text in, run as a script to where it settles; what it came to,
+   * out. While it waits on an answer of its host the crossing waits
+   * with it, for as long as `wait` lasts.
+   */
+  cross(text: string, wait: WaitOnHost): Promise<Crossing>;
 }
 
 /** The name a text carries in the engine's own traces. */
 const TEXT_NAME = 'script';
 const WALL_NAME = 'wall';
+
+/** All a script learns of a call its host could not answer. */
+export const HOST_CALL_FAILED = 'the host could not answer this call';
+/** What a script is told when it hands a host function anything but one text that may cross. */
+export const HOST_CALL_TAKES_A_TEXT = 'a call to the host takes one text, no longer than a run may hand back';
 
 type ThrownPart = 'name' | 'message';
 
@@ -66,18 +102,33 @@ const THROWN_READER = `(() => {
   };
 })()`;
 
+/** One call's answer, arrived on the host's side and not yet in the engine. `text` is absent when the host failed. */
+interface Arrived {
+  promised: QuickJSDeferredPromise;
+  text?: string;
+}
+
 /**
  * The wall around one context. `maxChars` is the longest text that may
- * come out. The context must be fresh: the wall's reader is only as
- * good as the built-ins it found.
+ * come out; `hostFunctions` are all of its host a script can call. The
+ * context must be fresh: the wall's reader is only as good as the
+ * built-ins it found.
  */
-export function raiseTextWall(context: QuickJSContext, maxChars: number): TextWall {
+export function raiseTextWall(context: QuickJSContext, maxChars: number, hostFunctions: HostFunctions = {}): TextWall {
   const raised = context.evalCode(THROWN_READER, WALL_NAME, { type: 'global' });
   if (raised.error) {
     raised.error.dispose();
     throw new Error("the room's wall could not be raised");
   }
   const reader = raised.value;
+
+  /** Answers that arrived while no crossing could take them in. */
+  const arrived: Arrived[] = [];
+  /** How many calls the engine made that no answer has arrived for. */
+  let callsOut = 0;
+  let onArrival: (() => void) | undefined;
+  /** What the wall's own side of a host call failed on; it ends the crossing it happened in. */
+  let fault: { failure: unknown } | undefined;
 
   /** A value of the engine as text, if it is one. */
   function textOf(value: QuickJSHandle): Crossing {
@@ -111,24 +162,117 @@ export function raiseTextWall(context: QuickJSContext, maxChars: number): TextWa
     }));
   }
 
-  /** Where a run's value settled, once every job it queued has run. */
-  function settledOf(value: QuickJSHandle): Crossing {
+  function hostCallFailed(): QuickJSHandle {
+    return context.newError({ name: 'Error', message: HOST_CALL_FAILED });
+  }
+
+  /** Notes that one answer arrived. Touches nothing of the engine: a crossing takes it in. */
+  function arrive(answer: Arrived): void {
+    arrived.push(answer);
+    onArrival?.();
+  }
+
+  /** One call of a script's, answered at once or promised. Throws when the wall's own side fails. */
+  function answerOf(call: HostFunction, given: QuickJSHandle | undefined): QuickJSHandle | VmCallResult<QuickJSHandle> {
+    const asked: Crossing = given === undefined ? { came: 'no-text' } : textOf(given);
+    if (asked.came !== 'text') {
+      return { error: context.newError({ name: 'TypeError', message: HOST_CALL_TAKES_A_TEXT }) };
+    }
+
+    let answer: string | Promise<string>;
+    try {
+      answer = call(asked.text);
+    } catch {
+      return { error: hostCallFailed() };
+    }
+    if (typeof answer === 'string') return context.newString(answer);
+
+    const promised = context.newPromise();
+    callsOut += 1;
+    Promise.resolve(answer).then(
+      (text: unknown) => arrive(typeof text === 'string' ? { promised, text } : { promised }),
+      () => arrive({ promised }),
+    );
+    return promised.handle;
+  }
+
+  /** Puts one function of the host on the engine's global object, under its name. */
+  function handIn(name: string, call: HostFunction): void {
+    context
+      .newFunction(name, (given) => {
+        try {
+          return answerOf(call, given);
+        } catch (failure) {
+          // Thrown from here it would cross into the script in the host's own words.
+          fault ??= { failure };
+          return undefined;
+        }
+      })
+      .consume((held) => context.setProp(context.global, name, held));
+  }
+
+  /** Settles, inside the engine, every promise whose answer arrived. */
+  function takeIn(): void {
+    for (let answer = arrived.shift(); answer !== undefined; answer = arrived.shift()) {
+      callsOut -= 1;
+      const { promised, text } = answer;
+      if (text === undefined) hostCallFailed().consume(promised.reject);
+      else context.newString(text).consume(promised.resolve);
+    }
+  }
+
+  /** Whether an answer arrived before the wait was over. */
+  async function awaited(wait: WaitOnHost): Promise<boolean> {
+    if (wait.over()) return false;
+    const arrival = new Promise<void>((resolve) => {
+      onArrival = resolve;
+    });
+    try {
+      return await Promise.race([arrival.then(() => true), wait.ends.then(() => false)]);
+    } finally {
+      onArrival = undefined;
+    }
+  }
+
+  /** Where a run's value stands once every job queued so far has run; nothing while it is pending. */
+  function standingOf(value: QuickJSHandle): Crossing | undefined {
     const jobs = context.runtime.executePendingJobs();
     if (jobs.error) return thrownOf(jobs.error);
 
     const state = context.getPromiseState(value);
-    if (state.type === 'pending') return { came: 'never-settles' };
+    if (state.type === 'pending') return undefined;
     if (state.type === 'rejected') return thrownOf(state.error);
     // A value that is no promise is handed back as itself, and is the caller's to free.
     if (state.notAPromise) return textOf(value);
     return state.value.consume(textOf);
   }
 
+  /** Where a run's value settles, waiting on its host for as long as a call is out and the wait lasts. */
+  async function settledOf(value: QuickJSHandle, wait: WaitOnHost): Promise<Crossing> {
+    for (;;) {
+      takeIn();
+      const standing = standingOf(value);
+      if (fault !== undefined) throw fault.failure;
+      if (standing !== undefined) return standing;
+      // An answer arrives on the host's own turn, never while the engine ran: none is waiting here.
+      if (callsOut === 0) return { came: 'never-settles' };
+      if (!(await awaited(wait))) return { came: 'left-waiting' };
+    }
+  }
+
+  for (const [name, call] of Object.entries(hostFunctions)) handIn(name, call);
+
   return {
-    cross(text) {
+    async cross(text, wait) {
       const run = context.evalCode(text, TEXT_NAME, { type: 'global' });
+      if (fault !== undefined) throw fault.failure;
       if (run.error) return thrownOf(run.error);
-      return run.value.consume(settledOf);
+      const value = run.value;
+      try {
+        return await settledOf(value, wait);
+      } finally {
+        value.dispose();
+      }
     },
   };
 }

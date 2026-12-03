@@ -10,6 +10,7 @@ import { newEngine } from '../../src/engine/artifact';
 import { type Crossing, raiseTextWall, type TextWall } from '../../src/engine/text-wall';
 import { ENGINE_START_BYTES } from '../../src/limits';
 import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from '../../src/received-result';
+import { NO_END } from '../hosts';
 
 const START_PAGES = ENGINE_START_BYTES / 65536;
 
@@ -20,7 +21,7 @@ async function freshWall(maxChars = 1000): Promise<TextWall> {
 }
 
 async function crossed(text: string, maxChars?: number): Promise<Crossing> {
-  return (await freshWall(maxChars)).cross(text);
+  return (await freshWall(maxChars)).cross(text, NO_END);
 }
 
 describe('a text out of the wall', () => {
@@ -51,9 +52,12 @@ describe('a text out of the wall', () => {
   it("never calls the value's own toString to read it", async () => {
     const wall = await freshWall();
     expect(
-      wall.cross('({ toString() { globalThis.asked = true; return "x"; }, valueOf() { globalThis.asked = true; } })'),
+      await wall.cross(
+        '({ toString() { globalThis.asked = true; return "x"; }, valueOf() { globalThis.asked = true; } })',
+        NO_END,
+      ),
     ).toEqual({ came: 'no-text' });
-    expect(wall.cross('typeof asked')).toEqual({ came: 'text', text: 'undefined' });
+    expect(await wall.cross('typeof asked', NO_END)).toEqual({ came: 'text', text: 'undefined' });
   });
 
   it('is refused past the longest that may cross, by its real length', async () => {

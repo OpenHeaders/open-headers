@@ -20,6 +20,6 @@ const starter = parentPort;
 
 starter.on('message', async (run: ThreadRun) => {
   const room = await openRoom(narrowRoomLimits(run.narrowing));
-  const outcome: RoomOutcome = room.run(run.text);
+  const outcome: RoomOutcome = await room.run(run.text);
   starter.postMessage(outcome);
 });

@@ -34,11 +34,11 @@ describe('what a script leaves behind', () => {
 
   it('runs in its own run or never: a job queued at the end is run before the room answers', async () => {
     const room = await hostileRoom();
-    expect(room.run('queueMicrotask(() => { globalThis.ranLate = true; }); "answered"')).toEqual({
+    expect(await room.run('queueMicrotask(() => { globalThis.ranLate = true; }); "answered"')).toEqual({
       outcome: 'text',
       text: 'answered',
     });
-    expect(room.run('String(globalThis.ranLate)')).toEqual({ outcome: 'text', text: 'true' });
+    expect(await room.run('String(globalThis.ranLate)')).toEqual({ outcome: 'text', text: 'true' });
   });
 });
 
@@ -55,8 +55,10 @@ describe("what a script cannot change of the room's reading", () => {
 
   it('a thenable that is no promise is not called', async () => {
     const room = await hostileRoom();
-    expect(room.run('({ then(resolve) { globalThis.called = true; resolve("x"); } })')).toEqual({ outcome: 'no-text' });
-    expect(room.run('typeof called')).toEqual({ outcome: 'text', text: 'undefined' });
+    expect(await room.run('({ then(resolve) { globalThis.called = true; resolve("x"); } })')).toEqual({
+      outcome: 'no-text',
+    });
+    expect(await room.run('typeof called')).toEqual({ outcome: 'text', text: 'undefined' });
   });
 });
 

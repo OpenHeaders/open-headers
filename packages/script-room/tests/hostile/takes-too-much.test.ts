@@ -51,7 +51,7 @@ describe('a memory bomb', () => {
 describe('a script that hands back too much', () => {
   it('is stopped before any of its text is copied out', async () => {
     const room = await hostileRoom({ resultChars: 1000 });
-    expect(room.run('"x".repeat(8 * 1024 * 1024)')).toEqual({ outcome: 'stopped', reason: 'too-long' });
+    expect(await room.run('"x".repeat(8 * 1024 * 1024)')).toEqual({ outcome: 'stopped', reason: 'too-long' });
     await expectNextRunClean();
   });
 

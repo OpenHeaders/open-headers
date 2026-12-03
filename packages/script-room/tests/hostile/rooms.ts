@@ -6,18 +6,22 @@
  */
 
 import { expect } from 'vitest';
-import { openRoom, type Room, type RoomOutcome } from '../../src/engine/room';
+import { type HostFunctions, openRoom, type Room, type RoomOutcome } from '../../src/engine/room';
 import { narrowRoomLimits, type RoomLimits } from '../../src/limits';
 
 export const MIB = 1024 * 1024;
 
-export function hostileRoom(narrowing: Partial<RoomLimits> = {}): Promise<Room> {
-  return openRoom(narrowRoomLimits({ timeMs: 300, memoryBytes: 24 * MIB, ...narrowing }));
+export function hostileRoom(narrowing: Partial<RoomLimits> = {}, hostFunctions?: HostFunctions): Promise<Room> {
+  return openRoom(narrowRoomLimits({ timeMs: 300, memoryBytes: 24 * MIB, ...narrowing }), hostFunctions);
 }
 
 /** One hostile text, run in a room of its own. */
-export async function ran(text: string, narrowing: Partial<RoomLimits> = {}): Promise<RoomOutcome> {
-  return (await hostileRoom(narrowing)).run(text);
+export async function ran(
+  text: string,
+  narrowing: Partial<RoomLimits> = {},
+  hostFunctions?: HostFunctions,
+): Promise<RoomOutcome> {
+  return (await hostileRoom(narrowing, hostFunctions)).run(text);
 }
 
 /** A text that reads what a hostile run before it could have left. */
