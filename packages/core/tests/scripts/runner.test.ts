@@ -3,6 +3,8 @@
  * hook calls of one session and nowhere else, each call still runs in
  * a fresh scope, the object cannot be reassigned, and `endScriptSession`
  * drops it. One-shot executions (no `sessionId`) have no `oh.session`.
+ * And the run's time: the core holds a run by the hold its host hands
+ * in, and names no timer of its own.
  */
 
 import type {
@@ -11,8 +13,9 @@ import type {
   ScriptHostRequest,
   SessionHookInput,
 } from '@openheaders/core/scripts';
-import { endScriptSession, executeScript } from '@openheaders/core/scripts/runner';
-import { describe, expect, it } from 'vitest';
+import { type HoldToTime, holdByTimer } from '@openheaders/core/scripts/run-deadline';
+import { endScriptSession, executeScript, type ScriptRunnerDeps } from '@openheaders/core/scripts/runner';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const REQUEST: RequestSnapshot = {
   method: 'GET',
@@ -44,6 +47,7 @@ async function run(source: string, sessionId?: string) {
       ok: true,
       value: null,
     }),
+    holdToTime: holdByTimer,
   });
 }
 
@@ -66,6 +70,7 @@ describe('executeScript — one-shot executions', () => {
           ok: true,
           value: null,
         }),
+        holdToTime: holdByTimer,
       },
     );
     expect(result.succeeded).toBe(true);
@@ -147,5 +152,83 @@ describe('executeScript — session context', () => {
     expect(logged(result)).toEqual(['undefined']);
     endScriptSession('session-h');
     expect(() => endScriptSession('never-ran')).not.toThrow();
+  });
+});
+
+describe('executeScript — a run is held to its time by the hold its host hands in', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function heldBy(holdToTime: HoldToTime): ScriptRunnerDeps {
+    return {
+      sendHostRequest: async (request) => ({
+        executionId: request.executionId,
+        rpcId: request.rpcId,
+        ok: true,
+        value: null,
+      }),
+      holdToTime,
+    };
+  }
+
+  function oneShot(source: string, timeoutMs?: number): ScriptExecutionRequest {
+    executions += 1;
+    return {
+      executionId: `exec-${executions}`,
+      kind: 'pre-request',
+      source,
+      request: REQUEST,
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    };
+  }
+
+  it("fails a script that outlasts the timer's hold, with what it produced first", async () => {
+    const result = await executeScript(
+      oneShot(`console.log('before'); await new Promise(() => {});`, 40),
+      heldBy(holdByTimer),
+    );
+    expect(result.succeeded).toBe(false);
+    expect(result.error).toMatchObject({ name: 'Error', message: 'Script exceeded 40 ms timeout' });
+    expect(logged(result)).toEqual(['before']);
+    expect(result.assertions).toEqual([
+      { name: 'script error', passed: false, message: 'Script exceeded 40 ms timeout' },
+    ]);
+  });
+
+  it.each([
+    ['the default when none is asked', undefined, 5000],
+    ['the time asked', 1200, 1200],
+    ['the most a script may have when more is asked', 90_000, 30_000],
+  ])('asks the hold for %s', async (_name, asked, held) => {
+    const heldFor: number[] = [];
+    await executeScript(
+      oneShot(`oh.setHeader('X-Run', '1');`, asked),
+      heldBy((run, ms) => {
+        heldFor.push(ms);
+        return run;
+      }),
+    );
+    expect(heldFor).toEqual([held]);
+  });
+
+  it('sets no timer of its own under a hold that holds nothing', async () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    const result = await executeScript(
+      oneShot(`await oh.variables.get('token'); console.log('ran');`),
+      heldBy((run) => run),
+    );
+    expect(logged(result)).toEqual(['ran']);
+    expect(timers).not.toHaveBeenCalled();
+  });
+
+  it('fails a run with what its hold rejected with', async () => {
+    const result = await executeScript(
+      oneShot(`console.log('ran');`),
+      heldBy(() => Promise.reject(new Error('held no longer'))),
+    );
+    expect(result.succeeded).toBe(false);
+    expect(result.error).toMatchObject({ message: 'held no longer' });
+    expect(logged(result)).toEqual(['ran']);
   });
 });

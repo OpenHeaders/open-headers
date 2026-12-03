@@ -57,6 +57,7 @@ import type {
   TestAssertion,
 } from './index';
 import { clampScriptTimeoutMs, isSessionScriptExecution, SCRIPT_ERROR_ASSERTION } from './index';
+import type { HoldToTime } from './run-deadline';
 import type {
   GrpcFrameSnapshot,
   GrpcInvokeSnapshot,
@@ -79,6 +80,7 @@ import type {
   WsInboundMessageSnapshot,
   WsOutboundMessageSnapshot,
 } from './session-hooks';
+import { utf8ToBase64 } from './utf8-base64';
 
 /** Minimal console surface handed to scripts — platform-neutral (the
  *  DOM `Console` type isn't available in every host build). */
@@ -93,6 +95,13 @@ export interface ScriptConsole {
 export interface ScriptRunnerDeps {
   /** Reflect one `oh.*` host RPC to the broker and await its reply. */
   sendHostRequest(request: ScriptHostRequest): Promise<ScriptHostResponse>;
+  /**
+   * Holds one run to its time (`./run-deadline`). The core names no
+   * timer of its own: a runtime that shares its event loop with the
+   * script hands in the timer's hold, one whose host stops the run
+   * from outside hands in a hold that holds nothing.
+   */
+  holdToTime: HoldToTime;
   /**
    * Extra identifiers injected into the compiled script's scope (and
    * package bodies). The Safe runtimes pass none — anything beyond
@@ -216,7 +225,7 @@ export async function executeScript(
     // holds hooks that compiled.
     const fn =
       session === null ? compileHook(req.source, extraNames) : compiledHookFor(session, req.source, extraNames);
-    await withTimeout(fn(oh, capturingConsole, ...extraValues), timeoutMs);
+    await deps.holdToTime(fn(oh, capturingConsole, ...extraValues), timeoutMs);
   } catch (err) {
     if (err instanceof Error) {
       error = { name: err.name, message: err.message, stack: err.stack };
@@ -1205,37 +1214,10 @@ function jsonEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** UTF-8 text → base64 — the will payload's byte spelling, without a
- *  platform module (every runtime the runner lives in has `btoa`). */
-function utf8ToBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
 function bodyChanged(a: RequestSnapshot['body'], b: RequestSnapshot['body']): boolean {
   if (a.type !== b.type) return true;
   // Same discriminator: structural compare per variant. JSON compare
   // is accurate enough — bodies are pure data and the diff path runs
   // once per script mutation (not in a hot loop).
   return JSON.stringify(a) !== JSON.stringify(b);
-}
-
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`Script exceeded ${ms} ms timeout`));
-    }, ms);
-    p.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (err) => {
-        clearTimeout(timer);
-        reject(err);
-      },
-    );
-  });
 }

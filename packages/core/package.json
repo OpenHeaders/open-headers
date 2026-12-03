@@ -108,6 +108,10 @@
       "import": "./src/scripts/runner.ts",
       "default": "./dist/scripts/runner.js"
     },
+    "./scripts/run-deadline": {
+      "import": "./src/scripts/run-deadline.ts",
+      "default": "./dist/scripts/run-deadline.js"
+    },
     "./scripts/runtime": {
       "import": "./src/scripts/runtime.ts",
       "default": "./dist/scripts/runtime.js"
