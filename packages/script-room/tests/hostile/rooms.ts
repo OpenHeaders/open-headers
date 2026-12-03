@@ -20,7 +20,8 @@ export async function ran(text: string, narrowing: Partial<RoomLimits> = {}): Pr
   return (await hostileRoom(narrowing)).run(text);
 }
 
-const CLEAN_PROBE = `[
+/** A text that reads what a hostile run before it could have left. */
+export const CLEAN_PROBE = `[
   typeof leftBehind,
   typeof ({}).polluted,
   [1, 2].map((n) => n * 2).join(),
@@ -29,6 +30,9 @@ const CLEAN_PROBE = `[
   typeof setTimeout,
 ].join(" ")`;
 
+/** What that text comes to in a room nothing was left in. */
+export const CLEAN_ANSWER: RoomOutcome = { outcome: 'text', text: 'undefined undefined 2,4 {"a":1} bc undefined' };
+
 export async function expectNextRunClean(): Promise<void> {
-  expect(await ran(CLEAN_PROBE)).toEqual({ outcome: 'text', text: 'undefined undefined 2,4 {"a":1} bc undefined' });
+  expect(await ran(CLEAN_PROBE)).toEqual(CLEAN_ANSWER);
 }

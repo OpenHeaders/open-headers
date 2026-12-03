@@ -1,7 +1,8 @@
 /**
- * Scripts that take too much: memory, stack, and the length of what
- * they hand back. Each ends as the room's own answer, the host's memory
- * and thread untouched, and the run after it starts clean.
+ * Scripts that take too much: memory, and the length of what they hand
+ * back. Each ends as the room's own answer, the host's memory untouched,
+ * and the run after it starts clean. The ones that take too much stack
+ * are in `./goes-too-deep.test.ts`, on threads whose stack they chose.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -44,34 +45,6 @@ describe('a memory bomb', () => {
 
   it('of one text grown past what the engine holds is refused by the engine, as a throw', async () => {
     expect(await ran('let s = "x"; while (true) s += s;')).toMatchObject({ outcome: 'threw', name: 'InternalError' });
-  });
-});
-
-describe('a script that goes too deep', () => {
-  it("in its own calls runs out of the engine's stack, not the host's", async () => {
-    expect(await ran('function deeper(n) { return deeper(n + 1) + 1; } deeper(0);')).toEqual({
-      outcome: 'stopped',
-      reason: 'stack',
-    });
-    await expectNextRunClean();
-  });
-
-  // On a thread with the pinned stack every one of these ends as the
-  // engine's own error (measured); on a smaller one some overflow the
-  // host's stack first. Either way the room answers and the thread lives.
-  it.each([
-    ['nested brackets', `${'['.repeat(100000)}${']'.repeat(100000)}`],
-    ['nested parentheses', `${'('.repeat(100000)}1${')'.repeat(100000)}`],
-    ['nested blocks', `${'{'.repeat(100000)}${'}'.repeat(100000)}`],
-    ['a nested text read as data', `JSON.parse('${'['.repeat(100000)}${']'.repeat(100000)}')`],
-    ['a nested value written as data', 'let o = 1; for (let i = 0; i < 200000; i++) o = [o]; JSON.stringify(o)'],
-    ['a chain of proxies', 'let p = {}; for (let i = 0; i < 200000; i++) p = new Proxy(p, {}); p.x'],
-    ['a getter that reads itself', 'const o = { get a() { return this.a; } }; o.a'],
-  ])('in %s is stopped, and the thread it ran on goes on', async (_name, text) => {
-    const outcome = await ran(text, { timeMs: 5000, memoryBytes: 64 * MIB });
-    expect(outcome).toMatchObject({ outcome: 'stopped' });
-    if (outcome.outcome === 'stopped') expect(['stack', 'fault']).toContain(outcome.reason);
-    await expectNextRunClean();
   });
 });
 
