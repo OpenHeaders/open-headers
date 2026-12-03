@@ -3,11 +3,14 @@
  * parent posts and answers under that run's name, takes a text from no
  * other window and nothing that is not a text to check, loads the
  * engine on the first text and once, answers a failure as that text's
- * failure and goes on, and answers texts in the order they came. The
- * page is a minimal fake — the package runs no jsdom.
+ * failure and goes on, and answers texts in the order they came. With
+ * the built-in engine a text whose aliases unfold past the bound is
+ * that text's failure too. The page is a minimal fake — the package
+ * runs no jsdom.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SPEC_UNFOLDS_TOO_FAR_MESSAGE } from '../../src/engine/spec-text-size';
 import type { RuleFinding } from '../../src/finding';
 import { RULES_LINT, RULES_READY, RULES_RESULT, type RulesLintMessage } from '../../src/protocol';
 import { type LintSpecText, mountRulesRealm } from '../../src/realm/rules-realm';
@@ -169,5 +172,24 @@ describe('mountRulesRealm', () => {
     expect(outcome?.ok).toBe(true);
     const rules = outcome?.ok ? outcome.findings.map((finding) => finding.rule) : [];
     expect(rules).toContain('info-contact');
+  }, 20_000);
+
+  it('answers a text whose aliases unfold past the bound as that text’s failure, and checks the next', async () => {
+    const parts = Array.from({ length: 12 }, (_, level) => {
+      const inner = level === 0 ? Array(6).fill('x') : Array(6).fill(`*l${level - 1}`);
+      return `  l${level}: &l${level} [${inner.join(', ')}]`;
+    });
+    const head = 'openapi: 3.1.0\ninfo:\n  title: Notes API\n  version: 1.0.0\npaths: {}\n';
+    mountRulesRealm();
+    deliver(parentWindow, lint('run-1', `${head}x-notes:\n${parts.join('\n')}\n`));
+    deliver(parentWindow, lint('run-2', head));
+    await vi.waitFor(
+      () => {
+        expect(results()).toHaveLength(2);
+      },
+      { timeout: 15_000 },
+    );
+    expect(readRulesResult(results()[0])?.outcome).toEqual({ ok: false, error: SPEC_UNFOLDS_TOO_FAR_MESSAGE });
+    expect(readRulesResult(results()[1])?.outcome.ok).toBe(true);
   }, 20_000);
 });

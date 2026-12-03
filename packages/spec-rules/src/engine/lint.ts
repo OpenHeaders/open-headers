@@ -12,6 +12,10 @@
  * parser goes on past the fault and the rules would then speak of half
  * a document. The app's readers already say where a text stops reading,
  * and one fault is said once.
+ *
+ * A text whose aliases unfold past what the rules take is not handed to
+ * the engine at all (`./spec-text-size`): the check fails with that
+ * sentence.
  */
 
 import { Document, type ISpectralDiagnostic, Spectral } from '@stoplight/spectral-core';
@@ -19,6 +23,7 @@ import { Yaml } from '@stoplight/spectral-parsers';
 import { RULE_GRADES, type RuledFormat, type RuleFinding, type RuleGrade } from '../finding';
 import { createClosedReader } from './reader';
 import { builtInRuleset } from './rulesets';
+import { SPEC_UNFOLDS_TOO_FAR_MESSAGE, specUnfoldsTooFar } from './spec-text-size';
 
 /** The code the engine gives a problem of its own parser. */
 const PARSER_CODE = 'parser';
@@ -57,6 +62,7 @@ function toFinding(result: ISpectralDiagnostic): RuleFinding {
 }
 
 export async function lintSpecText(text: string, format: RuledFormat): Promise<RuleFinding[]> {
+  if (specUnfoldsTooFar(text)) throw new Error(SPEC_UNFOLDS_TOO_FAR_MESSAGE);
   // YAML's parser reads JSON too, with the same places.
   const results = await engineFor(format).run(new Document(text, Yaml), { ignoreUnknownFormat: true });
   const ofTheParser = results.filter((result) => result.code === PARSER_CODE);
