@@ -8,7 +8,7 @@ import { getSpecRulesHost, installSpecRulesHost, type SpecRulesHost } from '../s
 
 function makeHost(): SpecRulesHost {
   return {
-    check: async () => ({ kind: 'findings', findings: [], leftOut: 0 }),
+    check: async () => ({ kind: 'findings', findings: [], leftOut: 0, rulesFile: { kind: 'none' } }),
     checkAgain: async () => ({ kind: 'gave-up' }),
   };
 }

@@ -26,6 +26,8 @@ import { ruledFormatOf } from './rule-problems';
 import { NO_RULES_STANDING, type SpecRulesStanding, standingAfter } from './spec-rules-standing';
 
 const PENDING: SpecRulesStanding = { kind: 'pending' };
+/** The workspace's rules file as text: no workspace holds one yet, so every check is asked with none. */
+const NO_RULES_FILE = null;
 const ASKED_AGAIN: SpecRulesStanding = { kind: 'asked-again' };
 
 export interface SpecRules {
@@ -59,7 +61,7 @@ export function useSpecRules(text: string | null, format: SpecFormat, reads: boo
 
   useEffect(() => {
     if (host === null || ruled === null || text === null || !reads) return;
-    take(text, ruled, host.check(asker, text, ruled));
+    take(text, ruled, host.check(asker, text, ruled, NO_RULES_FILE));
   }, [host, ruled, asker, text, reads, take]);
 
   // An answer that comes after the tab is gone is nobody's.
@@ -73,7 +75,7 @@ export function useSpecRules(text: string | null, format: SpecFormat, reads: boo
   const checkAgain = useCallback(() => {
     if (host === null || ruled === null || text === null) return;
     setAnswered(ASKED_AGAIN);
-    take(text, ruled, host.checkAgain(asker, text, ruled));
+    take(text, ruled, host.checkAgain(asker, text, ruled, NO_RULES_FILE));
   }, [host, ruled, asker, text, take]);
 
   const runHere = host !== null && ruled !== null;

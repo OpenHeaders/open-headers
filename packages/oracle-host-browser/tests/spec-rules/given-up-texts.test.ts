@@ -1,45 +1,70 @@
 /**
  * The texts the rules were given up on — a text is remembered with its
- * format, forgotten when asked, and only the last few are kept.
+ * format and the rules it was checked against, forgotten when asked,
+ * and only the last few are kept.
  */
 
 import { describe, expect, it } from 'vitest';
-import { createGivenUpTexts, MAX_GIVEN_UP_TEXTS } from '../../src/spec-rules/given-up-texts';
+import { createGivenUpTexts, MAX_GIVEN_UP_TEXTS, type RulesAsk } from '../../src/spec-rules/given-up-texts';
+
+/** A text asked of the OpenAPI rules in a workspace with no rules file. */
+function ask(text: string, over: Partial<RulesAsk> = {}): RulesAsk {
+  return { text, format: 'openapi', rules: null, ...over };
+}
 
 describe('createGivenUpTexts', () => {
   it('remembers a text under its format alone', () => {
     const texts = createGivenUpTexts();
-    expect(texts.has('openapi: 3.1.0\n', 'openapi')).toBe(false);
-    texts.add('openapi: 3.1.0\n', 'openapi');
-    expect(texts.has('openapi: 3.1.0\n', 'openapi')).toBe(true);
-    expect(texts.has('openapi: 3.1.0\n', 'asyncapi')).toBe(false);
-    expect(texts.has('openapi: 3.1.0\n ', 'openapi')).toBe(false);
+    expect(texts.has(ask('openapi: 3.1.0\n'))).toBe(false);
+    texts.add(ask('openapi: 3.1.0\n'));
+    expect(texts.has(ask('openapi: 3.1.0\n'))).toBe(true);
+    expect(texts.has(ask('openapi: 3.1.0\n', { format: 'asyncapi' }))).toBe(false);
+    expect(texts.has(ask('openapi: 3.1.0\n '))).toBe(false);
+  });
+
+  it('remembers a text under the rules it was checked against alone', () => {
+    const texts = createGivenUpTexts();
+    texts.add(ask('openapi: 3.1.0\n', { rules: 'extends: spectral:oas\n' }));
+    expect(texts.has(ask('openapi: 3.1.0\n', { rules: 'extends: spectral:oas\n' }))).toBe(true);
+    expect(texts.has(ask('openapi: 3.1.0\n'))).toBe(false);
+    expect(texts.has(ask('openapi: 3.1.0\n', { rules: 'extends: [[spectral:oas, all]]\n' }))).toBe(false);
+  });
+
+  it('keeps what was asked and nothing that came with it', () => {
+    const texts = createGivenUpTexts();
+    const run = { ...ask('one'), asker: 'tab-a', runId: 'run-1' };
+    texts.add(run);
+    run.text = 'two';
+    expect(texts.has(ask('one'))).toBe(true);
+    expect(texts.has(ask('two'))).toBe(false);
   });
 
   it('forgets a text when asked, and no other', () => {
     const texts = createGivenUpTexts();
-    texts.add('one', 'openapi');
-    texts.add('two', 'openapi');
-    texts.forget('one', 'openapi');
-    expect(texts.has('one', 'openapi')).toBe(false);
-    expect(texts.has('two', 'openapi')).toBe(true);
+    texts.add(ask('one'));
+    texts.add(ask('two'));
+    texts.add(ask('one', { rules: 'rules: {}\n' }));
+    texts.forget(ask('one'));
+    expect(texts.has(ask('one'))).toBe(false);
+    expect(texts.has(ask('two'))).toBe(true);
+    expect(texts.has(ask('one', { rules: 'rules: {}\n' }))).toBe(true);
   });
 
   it('keeps the last few and lets the oldest go', () => {
     const texts = createGivenUpTexts();
-    for (let index = 0; index <= MAX_GIVEN_UP_TEXTS; index++) texts.add(`text ${index}`, 'openapi');
-    expect(texts.has('text 0', 'openapi')).toBe(false);
-    expect(texts.has('text 1', 'openapi')).toBe(true);
-    expect(texts.has(`text ${MAX_GIVEN_UP_TEXTS}`, 'openapi')).toBe(true);
+    for (let index = 0; index <= MAX_GIVEN_UP_TEXTS; index++) texts.add(ask(`text ${index}`));
+    expect(texts.has(ask('text 0'))).toBe(false);
+    expect(texts.has(ask('text 1'))).toBe(true);
+    expect(texts.has(ask(`text ${MAX_GIVEN_UP_TEXTS}`))).toBe(true);
   });
 
   it('keeps a text given up twice once, as the newest', () => {
     const texts = createGivenUpTexts();
-    texts.add('again', 'openapi');
-    for (let index = 1; index < MAX_GIVEN_UP_TEXTS; index++) texts.add(`text ${index}`, 'openapi');
-    texts.add('again', 'openapi');
-    texts.add('one more', 'openapi');
-    expect(texts.has('again', 'openapi')).toBe(true);
-    expect(texts.has('text 1', 'openapi')).toBe(false);
+    texts.add(ask('again'));
+    for (let index = 1; index < MAX_GIVEN_UP_TEXTS; index++) texts.add(ask(`text ${index}`));
+    texts.add(ask('again'));
+    texts.add(ask('one more'));
+    expect(texts.has(ask('again'))).toBe(true);
+    expect(texts.has(ask('text 1'))).toBe(false);
   });
 });

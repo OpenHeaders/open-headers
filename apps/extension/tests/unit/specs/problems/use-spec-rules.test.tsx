@@ -33,6 +33,7 @@ interface Ask {
   asker: string;
   text: string;
   format: string;
+  rules: string | null;
   answer(outcome: RulesCheckOutcome): Promise<void>;
 }
 
@@ -41,13 +42,14 @@ function installFakeHost(): Ask[] {
   const asks: Ask[] = [];
   const door =
     (name: Ask['door']): SpecRulesHost['check'] =>
-    (asker, text, format) =>
+    (asker, text, format, rules) =>
       new Promise((settle) => {
         asks.push({
           door: name,
           asker,
           text,
           format,
+          rules,
           answer: async (outcome) => {
             await act(async () => settle(outcome));
           },
@@ -57,7 +59,12 @@ function installFakeHost(): Ask[] {
   return asks;
 }
 
-const findings = (...found: RuleFinding[]): RulesCheckOutcome => ({ kind: 'findings', findings: found, leftOut: 0 });
+const findings = (...found: RuleFinding[]): RulesCheckOutcome => ({
+  kind: 'findings',
+  findings: found,
+  leftOut: 0,
+  rulesFile: { kind: 'none' },
+});
 
 function mount(
   initial: { text: string | null; reads: boolean },
@@ -104,7 +111,7 @@ describe('useSpecRules — a host that runs the rules', () => {
     const { result } = mount({ text: TEXT, reads: true });
     expect(result.current).toMatchObject({ standing: { kind: 'pending' }, runHere: true });
     expect(asks).toHaveLength(1);
-    expect(asks[0]).toMatchObject({ door: 'check', text: TEXT, format: 'openapi' });
+    expect(asks[0]).toMatchObject({ door: 'check', text: TEXT, format: 'openapi', rules: null });
     expect(asks[0].asker).not.toBe('');
 
     await asks[0].answer(findings(FINDING));
@@ -193,7 +200,13 @@ describe('useSpecRules — a host that runs the rules', () => {
     await asks[0].answer({ kind: 'gave-up' });
     act(() => result.current.checkAgain());
     expect(result.current.standing).toEqual({ kind: 'asked-again' });
-    expect(asks[1]).toMatchObject({ door: 'checkAgain', text: TEXT, format: 'openapi', asker: asks[0].asker });
+    expect(asks[1]).toMatchObject({
+      door: 'checkAgain',
+      text: TEXT,
+      format: 'openapi',
+      rules: null,
+      asker: asks[0].asker,
+    });
     await asks[1].answer(findings(FINDING));
     expect(result.current.standing).toMatchObject({ kind: 'ran' });
   });

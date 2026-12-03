@@ -5,11 +5,14 @@
  * it and, where there is none, shows the problems its own readers find
  * and no more.
  *
- * A check answers one of four ways, and none of them throws: the
- * findings; a failure, in one sentence; that the rules were given up on
- * this text (they did not finish in the time a host allows, and are not
- * asked again for the same text until a person asks); or that a newer
- * text took this one's place before its turn came.
+ * A check is asked with the text, its format and the workspace's rules
+ * file as text (`null` where the workspace has none). It answers one of
+ * four ways, and none of them throws: the findings, with how the check
+ * stood to the rules file; a failure, in one sentence; that the rules
+ * were given up on this text (they did not finish in the time a host
+ * allows, and are not asked again for the same text under the same
+ * rules until a person asks); or that a newer text took this one's
+ * place before its turn came.
  *
  * A check names its asker — a tab that shows one spec. A host runs one
  * check at a time and holds one waiting text an asker: a newer text
@@ -19,6 +22,7 @@
  */
 
 import type { RuledFormat, RuleFinding } from './finding';
+import type { RulesFileStanding } from './rules-file-refusal';
 
 export type RulesCheckOutcome =
   | {
@@ -26,15 +30,16 @@ export type RulesCheckOutcome =
       findings: RuleFinding[];
       /** Findings past the most a page holds, counted and not kept. */
       leftOut: number;
+      rulesFile: RulesFileStanding;
     }
   | { kind: 'failed'; error: string }
   | { kind: 'gave-up' }
   | { kind: 'superseded' };
 
 export interface SpecRulesHost {
-  check(asker: string, text: string, format: RuledFormat): Promise<RulesCheckOutcome>;
+  check(asker: string, text: string, format: RuledFormat, rules: string | null): Promise<RulesCheckOutcome>;
   /** A person asked: check a text again though the rules were given up on it. */
-  checkAgain(asker: string, text: string, format: RuledFormat): Promise<RulesCheckOutcome>;
+  checkAgain(asker: string, text: string, format: RuledFormat, rules: string | null): Promise<RulesCheckOutcome>;
 }
 
 let installed: SpecRulesHost | null = null;

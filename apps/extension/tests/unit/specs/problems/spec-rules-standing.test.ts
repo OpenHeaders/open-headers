@@ -51,6 +51,7 @@ describe('standingAfter', () => {
         },
       ],
       leftOut: 12,
+      rulesFile: { kind: 'none' },
     });
     expect(standing).toEqual({ kind: 'ran', format: 'openapi', problems: [OF_A_RULE], leftOut: 12 });
   });

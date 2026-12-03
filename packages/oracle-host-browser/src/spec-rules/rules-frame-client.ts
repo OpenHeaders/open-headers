@@ -3,6 +3,10 @@
  * rules (`@openheaders/spec-rules/host`) over a hidden sandboxed frame
  * of the room (`../live/sandbox-frame`).
  *
+ * A check is a text, its format and the workspace's rules file as text
+ * or none; all three go into the room, and the room's answer says how
+ * the check stood to the rules file.
+ *
  * ONE run at a time. A text asked while a run is out waits for it, one
  * waiting text an asker: a newer text takes the place of the same
  * asker's waiting one, which is answered as superseded — a tab that
@@ -16,8 +20,9 @@
  * is stuck does not free it, and while it is stuck no sandboxed frame
  * of the page comes up. So the watchdog stops ASKING: a run that has no
  * answer within the host's time is given up, its frame removed, and the
- * text remembered — the same text is answered as given up, with no
- * frame mounted, until a person asks again.
+ * text remembered with its rules — the same text under the same rules
+ * is answered as given up, with no frame mounted, until a person asks
+ * again.
  *
  * The frame is mounted by the first text and removed after a while with
  * no text to check; the next text mounts it afresh.
@@ -28,7 +33,7 @@ import type { RulesCheckOutcome, SpecRulesHost } from '@openheaders/spec-rules/h
 import { isRulesReadyMessage, RULES_LINT, type RulesLintMessage } from '@openheaders/spec-rules/protocol';
 import { type ReceivedRulesOutcome, readRulesResult } from '@openheaders/spec-rules/received-findings';
 import { createSandboxFrame, type SandboxFrameSource } from '../live/sandbox-frame';
-import { createGivenUpTexts } from './given-up-texts';
+import { createGivenUpTexts, type RulesAsk } from './given-up-texts';
 
 /** The mounted frame's test id — the e2e gates find the room by it. */
 export const RULES_FRAME_TEST_ID = 'oh-spec-rules-room';
@@ -44,10 +49,8 @@ export interface RulesFrameClientOptions {
   idleCloseMs: number;
 }
 
-interface Asked {
+interface Asked extends RulesAsk {
   asker: string;
-  text: string;
-  format: RuledFormat;
   settle(outcome: RulesCheckOutcome): void;
 }
 
@@ -58,7 +61,7 @@ interface Run extends Asked {
 
 function outcomeOf(received: ReceivedRulesOutcome): RulesCheckOutcome {
   return received.ok
-    ? { kind: 'findings', findings: received.findings, leftOut: received.leftOut }
+    ? { kind: 'findings', findings: received.findings, leftOut: received.leftOut, rulesFile: received.rulesFile }
     : { kind: 'failed', error: received.error };
 }
 
@@ -93,7 +96,7 @@ export function createRulesFrameClient(options: RulesFrameClientOptions): SpecRu
   function startNext(): void {
     for (const next of waiting.values()) {
       waiting.delete(next.asker);
-      if (givenUp.has(next.text, next.format)) {
+      if (givenUp.has(next)) {
         // A text that waited is the one the rules were just given up on.
         next.settle({ kind: 'gave-up' });
         continue;
@@ -106,7 +109,7 @@ export function createRulesFrameClient(options: RulesFrameClientOptions): SpecRu
 
   function giveUp(run: Run): void {
     frame.close();
-    givenUp.add(run.text, run.format);
+    givenUp.add(run);
     finish(run, { kind: 'gave-up' });
   }
 
@@ -124,7 +127,7 @@ export function createRulesFrameClient(options: RulesFrameClientOptions): SpecRu
           runId: run.runId,
           format: run.format,
           text: run.text,
-          rules: null,
+          rules: run.rules,
         };
         frame.post(message);
         run.watchdog = setTimeout(() => giveUp(run), options.giveUpAfterMs);
@@ -134,10 +137,10 @@ export function createRulesFrameClient(options: RulesFrameClientOptions): SpecRu
     );
   }
 
-  function check(asker: string, text: string, format: RuledFormat): Promise<RulesCheckOutcome> {
-    if (givenUp.has(text, format)) return Promise.resolve({ kind: 'gave-up' });
+  function check(asker: string, text: string, format: RuledFormat, rules: string | null): Promise<RulesCheckOutcome> {
+    if (givenUp.has({ text, format, rules })) return Promise.resolve({ kind: 'gave-up' });
     return new Promise((settle) => {
-      const asked: Asked = { asker, text, format, settle };
+      const asked: Asked = { asker, text, format, rules, settle };
       if (inFlight === null) {
         start(asked);
         return;
@@ -150,9 +153,9 @@ export function createRulesFrameClient(options: RulesFrameClientOptions): SpecRu
 
   return {
     check,
-    checkAgain(asker, text, format) {
-      givenUp.forget(text, format);
-      return check(asker, text, format);
+    checkAgain(asker, text, format, rules) {
+      givenUp.forget({ text, format, rules });
+      return check(asker, text, format, rules);
     },
   };
 }
