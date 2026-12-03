@@ -1,0 +1,76 @@
+/**
+ * One run, inside the room — the app's own runner
+ * (`@openheaders/core/scripts/runner`) between two texts: a run comes in
+ * as text, its result goes out as text, and every `oh.*` call a script
+ * makes leaves as one text on the road to the host and comes back as
+ * one (`../protocol`).
+ *
+ * Nothing here is trusted by the host: this module shares its engine
+ * with the script it runs. What it writes — a call, a result — the
+ * host reads as a stranger's text, and none of the host's own facts are
+ * in here to be taken:
+ *
+ *   • the run's id is a placeholder. The real one never enters the
+ *     room; the host states it, and each call's id, itself;
+ *   • a call leaves without the ids the runner gave it, and without the
+ *     session's — the host names the session a run belongs to;
+ *   • no time is kept. The runner's hold holds nothing: the room's
+ *     deadline, kept from outside the engine, is the only one.
+ *
+ * A call the host could not answer comes back as the wall's one
+ * sentence; it is handed to the runner as a refusal, so a script reads
+ * it in the voice of the `oh.*` verb it called.
+ */
+
+import type { ScriptHostRequest } from '@openheaders/core/scripts';
+import { executeScript } from '@openheaders/core/scripts/runner';
+import type { RoomHostAnswer, RoomHostCall, RoomResult, RoomRun } from '../protocol';
+
+/** The road to the host as the inside holds it: one text out, one text back, now or later. */
+export type HostRoad = (call: string) => string | Promise<string>;
+
+/** The id a run goes by inside the room. */
+export const INSIDE_RUN_ID = 'run';
+
+/** A request of the runner's as the call that leaves the room: without the ids, which are the host's to state. */
+function callOf(request: ScriptHostRequest): RoomHostCall {
+  switch (request.op) {
+    case 'session.send': {
+      const { executionId, rpcId, sessionId, ...call } = request;
+      return call;
+    }
+    case 'session.publish': {
+      const { executionId, rpcId, sessionId, ...call } = request;
+      return call;
+    }
+    default: {
+      const { executionId, rpcId, ...call } = request;
+      return call;
+    }
+  }
+}
+
+async function answerOn(road: HostRoad, request: ScriptHostRequest): Promise<RoomHostAnswer> {
+  try {
+    return JSON.parse(await road(JSON.stringify(callOf(request))));
+  } catch (failure) {
+    return { ok: false, error: failure instanceof Error ? failure.message : String(failure) };
+  }
+}
+
+/** Runs the run `runText` holds, its `oh.*` calls on `road`; its result, as text. */
+export async function runInside(runText: string, road: HostRoad): Promise<string> {
+  const run: RoomRun = JSON.parse(runText);
+  const { executionId, durationMs, ...result } = await executeScript(
+    { ...run, executionId: INSIDE_RUN_ID },
+    {
+      async sendHostRequest(request) {
+        const answer = await answerOn(road, request);
+        return { executionId: request.executionId, rpcId: request.rpcId, ...answer };
+      },
+      holdToTime: (held) => held,
+    },
+  );
+  const handedBack: RoomResult = result;
+  return JSON.stringify(handedBack);
+}

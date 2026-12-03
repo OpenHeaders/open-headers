@@ -42,6 +42,13 @@ export type RoomResult = Omit<ScriptExecutionResult, 'executionId' | 'durationMs
 /** The name a script finds its one road to the host under, on the engine's global object. */
 export const HOST_CALL_FUNCTION = 'hostCall';
 
+/**
+ * The name the runner inside is found under, on the engine's global
+ * object (`./inside/entry`): one run in as text, a promise of its result
+ * as text out.
+ */
+export const RUN_FUNCTION = 'runScript';
+
 /** One call to the host, as the inside writes it. */
 export type RoomHostCall = Without<ScriptHostRequest, 'executionId' | 'rpcId' | 'sessionId'>;
 
