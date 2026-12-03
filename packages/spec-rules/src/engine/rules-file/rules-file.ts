@@ -15,10 +15,11 @@
  */
 
 import { Ruleset } from '@stoplight/spectral-core';
+import type { RulesFileRefusal } from '../../rules-file-refusal';
 import { engineRefusals } from './engine-refusals';
 import { refuseEvaluatedTexts } from './evaluated-texts';
 import { buildExtendedSets } from './extended-sets';
-import { isRecord, type Refuse, type RulesFileRefusal } from './refusal';
+import { isRecord, type Refuse } from './refusal';
 import { buildRule } from './rule-shape';
 import { type RulesText, readRulesText } from './rules-text';
 

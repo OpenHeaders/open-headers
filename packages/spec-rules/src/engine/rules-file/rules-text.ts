@@ -11,8 +11,9 @@
 import { Document } from '@stoplight/spectral-core';
 import { Yaml } from '@stoplight/spectral-parsers';
 import { RULE_GRADES } from '../../finding';
+import type { RulesFileRefusal } from '../../rules-file-refusal';
 import { unfoldsPast } from '../unfolded-size';
-import type { RulesFilePath, RulesFileRefusal } from './refusal';
+import type { RulesFilePath } from './refusal';
 
 /** Many times the longest rules file a person writes. */
 export const MAX_RULES_TEXT_LENGTH = 200_000;

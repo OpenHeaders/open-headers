@@ -12,10 +12,10 @@ import { Yaml } from '@stoplight/spectral-parsers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createClosedReader } from '../../../src/engine/reader';
 import { ENGINE_FUNCTION_NAMES } from '../../../src/engine/rules-file/named-functions';
-import type { RulesFileRefusal } from '../../../src/engine/rules-file/refusal';
 import { MAX_REFUSALS, readRulesFile } from '../../../src/engine/rules-file/rules-file';
 import { MAX_RULES_FILE_PLACES, MAX_RULES_TEXT_LENGTH } from '../../../src/engine/rules-file/rules-text';
 import { RULE_GRADES } from '../../../src/finding';
+import type { RulesFileRefusal } from '../../../src/rules-file-refusal';
 
 const OPENAPI = `openapi: 3.1.0
 info:

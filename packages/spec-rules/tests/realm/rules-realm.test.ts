@@ -1,6 +1,7 @@
 /**
  * The rules' room — it says it listens once it does, checks a text its
- * parent posts and answers under that run's name, takes a text from no
+ * parent posts, with the rules text posted beside it, and answers under
+ * that run's name with how the check stood to the rules file, takes a text from no
  * other window and nothing that is not a text to check, loads the
  * engine on the first text and once, answers a failure as that text's
  * failure and goes on, and answers texts in the order they came. With
@@ -10,6 +11,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SpecLint } from '../../src/engine/lint';
 import { SPEC_UNFOLDS_TOO_FAR_MESSAGE } from '../../src/engine/spec-text-size';
 import type { RuleFinding } from '../../src/finding';
 import { RULES_LINT, RULES_READY, RULES_RESULT, type RulesLintMessage } from '../../src/protocol';
@@ -29,8 +31,13 @@ const FINDING: RuleFinding = {
   span: { start: { line: 1, character: 0 }, end: { line: 3, character: 16 } },
 };
 
-function lint(runId: string, text = 'openapi: 3.1.0\n'): RulesLintMessage {
-  return { type: RULES_LINT, runId, format: 'openapi', text };
+function lint(runId: string, text = 'openapi: 3.1.0\n', rules: string | null = null): RulesLintMessage {
+  return { type: RULES_LINT, runId, format: 'openapi', text, rules };
+}
+
+/** What a check answers when no rules file came with the text. */
+function found(findings: RuleFinding[] = []): SpecLint {
+  return { findings, rulesFile: { kind: 'none' } };
 }
 
 function deliver(source: unknown, data: unknown): void {
@@ -65,41 +72,57 @@ afterEach(() => {
 
 describe('mountRulesRealm', () => {
   it('says it listens once it does, with no engine loaded', () => {
-    const loadEngine = vi.fn(async (): Promise<LintSpecText> => async () => []);
+    const loadEngine = vi.fn(async (): Promise<LintSpecText> => async () => found());
     mountRulesRealm(loadEngine);
     expect(listeners).toHaveLength(1);
     expect(toParent).toEqual([{ type: RULES_READY }]);
     expect(loadEngine).not.toHaveBeenCalled();
   });
 
-  it("checks its parent's text and answers under the run's name", async () => {
-    const seen: Array<[string, string]> = [];
-    mountRulesRealm(async () => async (text, format) => {
-      seen.push([text, format]);
-      return [FINDING];
+  it("checks its parent's text with the rules text beside it and answers under the run's name", async () => {
+    const seen: Array<[string, string, string | null]> = [];
+    mountRulesRealm(async () => async (text, format, rules) => {
+      seen.push([text, format, rules]);
+      return { findings: [FINDING], rulesFile: { kind: 'read' } };
     });
-    deliver(parentWindow, { type: RULES_LINT, runId: 'run-7', format: 'asyncapi', text: 'asyncapi: 3.0.0\n' });
+    deliver(parentWindow, {
+      type: RULES_LINT,
+      runId: 'run-7',
+      format: 'asyncapi',
+      text: 'asyncapi: 3.0.0\n',
+      rules: 'extends: spectral:asyncapi\n',
+    });
     await answered(1);
-    expect(seen).toEqual([['asyncapi: 3.0.0\n', 'asyncapi']]);
-    expect(results()).toEqual([{ type: RULES_RESULT, runId: 'run-7', ok: true, findings: [FINDING] }]);
+    expect(seen).toEqual([['asyncapi: 3.0.0\n', 'asyncapi', 'extends: spectral:asyncapi\n']]);
+    expect(results()).toEqual([
+      { type: RULES_RESULT, runId: 'run-7', ok: true, findings: [FINDING], rulesFile: { kind: 'read' } },
+    ]);
   });
 
   it('takes a text from no other window, and nothing that is not a text to check', async () => {
-    const lintText = vi.fn(async () => []);
+    const lintText = vi.fn(async () => found());
     mountRulesRealm(async () => lintText);
     deliver({ postMessage: () => {} }, lint('from-a-frame-beside'));
     deliver(null, lint('from-nobody'));
     deliver(parentWindow, { type: RULES_LINT, runId: 'no-text', format: 'openapi' });
-    deliver(parentWindow, { type: RULES_LINT, runId: 'no-rules', format: 'graphql', text: 'type Query' });
+    deliver(parentWindow, { type: RULES_LINT, runId: 'no-rules', format: 'graphql', text: 'type Query', rules: null });
+    deliver(parentWindow, {
+      type: RULES_LINT,
+      runId: 'no-word-of-a-rules-file',
+      format: 'openapi',
+      text: 'openapi: 3.1.0\n',
+    });
     deliver(parentWindow, 'spec-rules.lint');
     deliver(parentWindow, lint('run-1'));
     await answered(1);
     expect(lintText).toHaveBeenCalledTimes(1);
-    expect(results()).toEqual([{ type: RULES_RESULT, runId: 'run-1', ok: true, findings: [] }]);
+    expect(results()).toEqual([
+      { type: RULES_RESULT, runId: 'run-1', ok: true, findings: [], rulesFile: { kind: 'none' } },
+    ]);
   });
 
   it('loads the engine on the first text and once', async () => {
-    const loadEngine = vi.fn(async (): Promise<LintSpecText> => async () => []);
+    const loadEngine = vi.fn(async (): Promise<LintSpecText> => async () => found());
     mountRulesRealm(loadEngine);
     deliver(parentWindow, lint('run-1'));
     deliver(parentWindow, lint('run-2'));
@@ -111,28 +134,28 @@ describe('mountRulesRealm', () => {
     const loadEngine = vi
       .fn<() => Promise<LintSpecText>>()
       .mockRejectedValueOnce(new Error('Refused to evaluate a string as JavaScript'))
-      .mockResolvedValue(async () => [FINDING]);
+      .mockResolvedValue(async () => found([FINDING]));
     mountRulesRealm(loadEngine);
     deliver(parentWindow, lint('run-1'));
     deliver(parentWindow, lint('run-2'));
     await answered(2);
     expect(results()).toEqual([
       { type: RULES_RESULT, runId: 'run-1', ok: false, error: 'Refused to evaluate a string as JavaScript' },
-      { type: RULES_RESULT, runId: 'run-2', ok: true, findings: [FINDING] },
+      { type: RULES_RESULT, runId: 'run-2', ok: true, findings: [FINDING], rulesFile: { kind: 'none' } },
     ]);
   });
 
   it('answers a check that throws as that text’s failure and goes on', async () => {
     mountRulesRealm(async () => async (text) => {
       if (text === 'bad') throw new Error('the rules stopped');
-      return [];
+      return found();
     });
     deliver(parentWindow, lint('run-1', 'bad'));
     deliver(parentWindow, lint('run-2', 'good'));
     await answered(2);
     expect(results()).toEqual([
       { type: RULES_RESULT, runId: 'run-1', ok: false, error: 'the rules stopped' },
-      { type: RULES_RESULT, runId: 'run-2', ok: true, findings: [] },
+      { type: RULES_RESULT, runId: 'run-2', ok: true, findings: [], rulesFile: { kind: 'none' } },
     ]);
   });
 
@@ -141,8 +164,8 @@ describe('mountRulesRealm', () => {
     const started: string[] = [];
     mountRulesRealm(async () => (text) => {
       started.push(text);
-      return new Promise<RuleFinding[]>((resolve) => {
-        release.push(() => resolve([]));
+      return new Promise<SpecLint>((resolve) => {
+        release.push(() => resolve(found()));
       });
     });
     deliver(parentWindow, lint('run-1', 'first'));
@@ -191,5 +214,29 @@ describe('mountRulesRealm', () => {
     );
     expect(readRulesResult(results()[0])?.outcome).toEqual({ ok: false, error: SPEC_UNFOLDS_TOO_FAR_MESSAGE });
     expect(readRulesResult(results()[1])?.outcome.ok).toBe(true);
+  }, 20_000);
+
+  it('checks a text against the rules file posted with it, and says a refused file beside the built-in findings', async () => {
+    const text = 'openapi: 3.1.0\ninfo:\n  title: Notes API\n  version: 1.0.0\npaths: {}\n';
+    const house =
+      'rules:\n  house-owner:\n    given: $.info\n    then:\n      field: x-owner\n      function: truthy\n';
+    mountRulesRealm();
+    deliver(parentWindow, lint('run-1', text, house));
+    deliver(parentWindow, lint('run-2', text, house.replace('truthy', 'checkOwner')));
+    await vi.waitFor(
+      () => {
+        expect(results()).toHaveLength(2);
+      },
+      { timeout: 15_000 },
+    );
+    const [read, refused] = results().map((result) => readRulesResult(result)?.outcome);
+    if (!read?.ok || !refused?.ok) throw new Error('a check failed');
+    expect(read.rulesFile).toEqual({ kind: 'read' });
+    expect(read.findings.map((finding) => finding.rule)).toEqual(['house-owner']);
+    expect(refused.rulesFile).toEqual({
+      kind: 'refused',
+      refusals: [{ reason: 'unknown-function', about: 'checkOwner', line: 5 }],
+    });
+    expect(refused.findings.map((finding) => finding.rule)).toContain('info-contact');
   }, 20_000);
 });

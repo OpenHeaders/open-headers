@@ -119,7 +119,13 @@ export function createRulesFrameClient(options: RulesFrameClientOptions): SpecRu
     frame.ensureReady().then(
       () => {
         if (inFlight !== run) return;
-        const message: RulesLintMessage = { type: RULES_LINT, runId: run.runId, format: run.format, text: run.text };
+        const message: RulesLintMessage = {
+          type: RULES_LINT,
+          runId: run.runId,
+          format: run.format,
+          text: run.text,
+          rules: null,
+        };
         frame.post(message);
         run.watchdog = setTimeout(() => giveUp(run), options.giveUpAfterMs);
       },

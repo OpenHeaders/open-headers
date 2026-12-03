@@ -7,7 +7,8 @@
  */
 
 import { RulesetValidationError } from '@stoplight/spectral-core';
-import type { RulesFilePath, RulesFileRefusal } from './refusal';
+import type { RulesFileRefusal } from '../../rules-file-refusal';
+import type { RulesFilePath } from './refusal';
 
 /** The errors a thrown value holds: its own list when it gathers several, else itself. */
 function errorsOf(thrown: unknown): unknown[] {

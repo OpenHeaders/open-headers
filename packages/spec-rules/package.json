@@ -19,6 +19,10 @@
       "import": "./src/protocol.ts",
       "default": "./dist/protocol.js"
     },
+    "./rules-file-refusal": {
+      "import": "./src/rules-file-refusal.ts",
+      "default": "./dist/rules-file-refusal.js"
+    },
     "./received-findings": {
       "import": "./src/received-findings.ts",
       "default": "./dist/received-findings.js"

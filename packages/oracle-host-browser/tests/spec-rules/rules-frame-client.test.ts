@@ -53,7 +53,7 @@ function asked(frame: FakeIframe): RulesLintMessage[] {
 }
 
 function answer(frame: FakeIframe, runId: string, findings: RuleFinding[] = []): void {
-  dom.dispatch(frame.contentWindow, { type: RULES_RESULT, runId, ok: true, findings });
+  dom.dispatch(frame.contentWindow, { type: RULES_RESULT, runId, ok: true, findings, rulesFile: { kind: 'none' } });
 }
 
 /** A check's outcome as it stands: `null` while it is still out. */
@@ -133,9 +133,15 @@ describe('createRulesFrameClient — a text and its findings', () => {
     roomListens(frame);
     await settle();
     const { runId } = asked(frame)[0];
-    dom.dispatch({}, { type: RULES_RESULT, runId, ok: true, findings: [] });
+    dom.dispatch({}, { type: RULES_RESULT, runId, ok: true, findings: [], rulesFile: { kind: 'none' } });
     answer(frame, 'run-of-another-day');
-    dom.dispatch(frame.contentWindow, { type: RULES_RESULT, runId, ok: true, findings: [{ rule: 7 }] });
+    dom.dispatch(frame.contentWindow, {
+      type: RULES_RESULT,
+      runId,
+      ok: true,
+      findings: [{ rule: 7 }],
+      rulesFile: { kind: 'none' },
+    });
     dom.dispatch(frame.contentWindow, 'spec-rules.result');
     await settle();
     expect(outcome.current).toBeNull();

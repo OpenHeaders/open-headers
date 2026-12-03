@@ -74,7 +74,7 @@ function watchFileReads(): () => string[] {
 describe('the reader that reads nothing', () => {
   it('leaves a web address in a reference alone', async () => {
     asked.length = 0;
-    await lintSpecText(textWith(`${webAddress}/schemas.yaml#/Note`), 'openapi');
+    await lintSpecText(textWith(`${webAddress}/schemas.yaml#/Note`), 'openapi', null);
     expect(asked).toEqual([]);
   });
 
@@ -93,7 +93,7 @@ describe('the reader that reads nothing', () => {
     ['a path above the text', () => '../../../../etc/hosts#/Note'],
   ])('opens no file for %s in a reference', async (_name, reference) => {
     const fileReads = watchFileReads();
-    await lintSpecText(textWith(reference()), 'openapi');
+    await lintSpecText(textWith(reference()), 'openapi', null);
     expect(fileReads().filter((file) => file.includes('secret.yaml') || file.includes('etc/hosts'))).toEqual([]);
   });
 
@@ -122,7 +122,7 @@ components:
         id:
           type: string
 `;
-    const findings = await lintSpecText(text, 'openapi');
+    const { findings } = await lintSpecText(text, 'openapi', null);
     expect(findings.find((finding) => finding.rule === 'oas3-valid-media-example')).toMatchObject({ grade: 'error' });
   });
 });

@@ -7,12 +7,17 @@
  * carries is bounded before a page holds it: so many findings, so long
  * a sentence, so long a rule name, and no control character a surface
  * that prints it would act on. A finding is plain text and a place; the
- * page draws it as text.
+ * page draws it as text. How the check stood to the workspace's rules
+ * file comes up beside the findings and is read the same way
+ * (`./received-rules-file`).
  */
 
 import * as v from 'valibot';
 import { RULE_GRADES, type RuleFinding } from './finding';
+import { plainText } from './plain-text';
 import { RULES_RESULT } from './protocol';
+import { readRulesFileStanding } from './received-rules-file';
+import type { RulesFileStanding } from './rules-file-refusal';
 
 /** The most findings one result brings to a page; the rest are counted, not kept. */
 export const MAX_FINDINGS = 2000;
@@ -38,6 +43,7 @@ const ResultSchema = v.variant('ok', [
     runId: v.pipe(v.string(), v.maxLength(MAX_RUN_ID_LENGTH)),
     ok: v.literal(true),
     findings: v.array(FindingSchema),
+    rulesFile: v.unknown(),
   }),
   v.object({
     type: v.literal(RULES_RESULT),
@@ -53,25 +59,13 @@ export type ReceivedRulesOutcome =
       findings: RuleFinding[];
       /** Findings past {@link MAX_FINDINGS}, left out. */
       leftOut: number;
+      rulesFile: RulesFileStanding;
     }
   | { ok: false; error: string };
 
 export interface ReceivedRulesResult {
   runId: string;
   outcome: ReceivedRulesOutcome;
-}
-
-/** Whether a character is a C0 or C1 control character other than the tab and the line feed, or the delete character. */
-function isControlCharacter(code: number): boolean {
-  return (code < 0x20 && code !== 0x09 && code !== 0x0a) || (code >= 0x7f && code <= 0x9f);
-}
-
-function plainText(text: string, maxLength: number): string {
-  let plain = '';
-  for (const character of text.slice(0, maxLength)) {
-    if (!isControlCharacter(character.codePointAt(0) ?? 0)) plain += character;
-  }
-  return plain;
 }
 
 /** The findings of a raw result, cut to the most a page holds before any of them is read. */
@@ -91,11 +85,13 @@ export function readRulesResult(data: unknown): ReceivedRulesResult | null {
   if (!result.ok) {
     return { runId: result.runId, outcome: { ok: false, error: plainText(result.error, MAX_MESSAGE_LENGTH) } };
   }
+  const rulesFile = readRulesFileStanding(result.rulesFile);
+  if (rulesFile === null) return null;
   const findings = result.findings.map((finding) => ({
     rule: plainText(finding.rule, MAX_RULE_LENGTH),
     grade: finding.grade,
     message: plainText(finding.message, MAX_MESSAGE_LENGTH),
     span: finding.span,
   }));
-  return { runId: result.runId, outcome: { ok: true, findings, leftOut } };
+  return { runId: result.runId, outcome: { ok: true, findings, leftOut, rulesFile } };
 }

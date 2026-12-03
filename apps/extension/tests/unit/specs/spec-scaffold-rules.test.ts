@@ -15,14 +15,14 @@ import { describe, expect, it } from 'vitest';
 
 describe('the starter texts and the built-in rules', () => {
   it('the OpenAPI starter keeps every rule', async () => {
-    expect(await lintSpecText(OPENAPI_31_SCAFFOLD, 'openapi')).toEqual([]);
+    expect((await lintSpecText(OPENAPI_31_SCAFFOLD, 'openapi', null)).findings).toEqual([]);
   });
 
   it.each([
     ['WebSocket', ASYNCAPI_30_WEBSOCKET_SCAFFOLD],
     ['MQTT', ASYNCAPI_30_MQTT_SCAFFOLD],
   ])('the AsyncAPI %s starter draws the note on its version and nothing else', async (_kind, scaffold) => {
-    const findings = await lintSpecText(scaffold, 'asyncapi');
+    const { findings } = await lintSpecText(scaffold, 'asyncapi', null);
     expect(findings.map((finding) => [finding.rule, finding.grade])).toEqual([
       ['asyncapi-latest-version', 'information'],
     ]);

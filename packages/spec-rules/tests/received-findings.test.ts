@@ -2,7 +2,8 @@
  * What comes up from the rules' room is read as a stranger's text: a
  * value of another shape is no result, a result is bounded before a
  * page holds it, and nothing a surface would act on survives in a
- * sentence.
+ * sentence. A result of findings says how the check stood to the
+ * workspace's rules file, or it is no result.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -18,14 +19,24 @@ const finding: RuleFinding = {
 };
 
 function result(findings: unknown): Record<string, unknown> {
-  return { type: RULES_RESULT, runId: 'run-1', ok: true, findings };
+  return { type: RULES_RESULT, runId: 'run-1', ok: true, findings, rulesFile: { kind: 'none' } };
 }
 
 describe('readRulesResult', () => {
   it('reads a result of findings', () => {
     expect(readRulesResult(result([finding, { ...finding, span: null }]))).toEqual({
       runId: 'run-1',
-      outcome: { ok: true, findings: [finding, { ...finding, span: null }], leftOut: 0 },
+      outcome: { ok: true, findings: [finding, { ...finding, span: null }], leftOut: 0, rulesFile: { kind: 'none' } },
+    });
+  });
+
+  it('reads how the check stood to the rules file beside the findings', () => {
+    const refused = { kind: 'refused', refusals: [{ reason: 'unknown-function', about: 'checkOwner', line: 9 }] };
+    expect(readRulesResult({ ...result([finding]), rulesFile: refused })?.outcome).toEqual({
+      ok: true,
+      findings: [finding],
+      leftOut: 0,
+      rulesFile: refused,
     });
   });
 
@@ -39,7 +50,9 @@ describe('readRulesResult', () => {
     ['nothing', null],
     ['a string', 'spec-rules.result'],
     ['another message', { type: 'script.result', result: { executionId: 'exec-1' } }],
-    ['a result with no run', { type: RULES_RESULT, ok: true, findings: [] }],
+    ['a result with no run', { type: RULES_RESULT, ok: true, findings: [], rulesFile: { kind: 'none' } }],
+    ['findings with no word of the rules file', { type: RULES_RESULT, runId: 'run-1', ok: true, findings: [] }],
+    ['a rules file standing of its own', { ...result([]), rulesFile: { kind: 'trusted' } }],
     ['a run name longer than any the page gives', { ...result([]), runId: 'r'.repeat(65) }],
     ['findings that are no list', result({ length: 1 })],
     ['a finding with a grade of its own', result([{ ...finding, grade: 'fatal' }])],
@@ -58,7 +71,7 @@ describe('readRulesResult', () => {
 
   it('keeps only what a finding is made of', () => {
     const read = readRulesResult(result([{ ...finding, html: '<img src=x>', onclick: 'alert(1)' }]));
-    expect(read?.outcome).toEqual({ ok: true, findings: [finding], leftOut: 0 });
+    expect(read?.outcome).toEqual({ ok: true, findings: [finding], leftOut: 0, rulesFile: { kind: 'none' } });
   });
 
   it('cuts a sentence and a rule name to their bounds and drops control characters', () => {
@@ -82,15 +95,25 @@ describe('readRulesResult', () => {
 });
 
 describe('readLintMessage', () => {
-  it('reads a text to check', () => {
-    const message = { type: RULES_LINT, runId: 'run-1', format: 'openapi', text: 'openapi: 3.1.0' };
+  it('reads a text to check, with the rules text beside it or none', () => {
+    const message = { type: RULES_LINT, runId: 'run-1', format: 'openapi', text: 'openapi: 3.1.0', rules: null };
     expect(readLintMessage(message)).toEqual(message);
+    const withRules = { ...message, rules: 'extends: spectral:oas\n' };
+    expect(readLintMessage(withRules)).toEqual(withRules);
   });
 
   it.each([
     ['another message', { type: 'script.execute', request: { executionId: 'exec-1', source: '1;' } }],
-    ['a format with no rules', { type: RULES_LINT, runId: 'run-1', format: 'protobuf', text: '' }],
-    ['a text that is no text', { type: RULES_LINT, runId: 'run-1', format: 'openapi', text: ['openapi: 3.1.0'] }],
+    ['a format with no rules', { type: RULES_LINT, runId: 'run-1', format: 'protobuf', text: '', rules: null }],
+    [
+      'a text that is no text',
+      { type: RULES_LINT, runId: 'run-1', format: 'openapi', text: ['openapi: 3.1.0'], rules: null },
+    ],
+    ['a text with no word of the rules file', { type: RULES_LINT, runId: 'run-1', format: 'openapi', text: '' }],
+    [
+      'a rules file that is no text',
+      { type: RULES_LINT, runId: 'run-1', format: 'openapi', text: '', rules: { extends: 'spectral:oas' } },
+    ],
   ])('takes %s for nothing to check', (_name, data) => {
     expect(readLintMessage(data)).toBeNull();
   });
