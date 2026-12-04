@@ -3,7 +3,10 @@
  * (`@openheaders/core/scripts/runner`) between two texts: a run comes in
  * as text, its result goes out as text, and every `oh.*` call a script
  * makes leaves as one text on the road to the host and comes back as
- * one (`../protocol`).
+ * one (`../protocol`). The console lines and the test results a run
+ * makes are in neither: the runner hands each to whoever keeps them as
+ * it is made (`./says`), and the text that goes out at the end carries
+ * the rest.
  *
  * Nothing here is trusted by the host: this module shares its engine
  * with the script it runs. What it writes — a call, a result — the
@@ -26,8 +29,8 @@
  */
 
 import type { ScriptExecutionRequest, ScriptHostRequest } from '@openheaders/core/scripts';
-import { executeScript } from '@openheaders/core/scripts/runner';
-import type { RoomHostAnswer, RoomHostCall, RoomResult, RoomRun } from '../protocol';
+import { executeScript, type RunMade } from '@openheaders/core/scripts/runner';
+import type { RoomHandedBack, RoomHostAnswer, RoomHostCall, RoomRun } from '../protocol';
 
 /** The road to the host as the inside holds it: one text out, one text back, now or later. */
 export type HostRoad = (call: string) => string | Promise<string>;
@@ -71,16 +74,21 @@ async function answerOn(road: HostRoad, request: ScriptHostRequest): Promise<Roo
   }
 }
 
-/** Runs the run `runText` holds, its `oh.*` calls on `road`; its result, as text. */
-export async function runInside(runText: string, road: HostRoad): Promise<string> {
+/**
+ * Runs the run `runText` holds, its `oh.*` calls on `road`, its console
+ * lines and test results handed to `made` as it makes them; the rest of
+ * its result, as text.
+ */
+export async function runInside(runText: string, road: HostRoad, made: RunMade): Promise<string> {
   const run: RoomRun = JSON.parse(runText);
-  const { executionId, durationMs, ...result } = await executeScript(requestOf(run), {
+  const { executionId, durationMs, assertions, consoleLog, ...result } = await executeScript(requestOf(run), {
     async sendHostRequest(request) {
       const answer = await answerOn(road, request);
       return { executionId: request.executionId, rpcId: request.rpcId, ...answer };
     },
     holdToTime: (held) => held,
+    made,
   });
-  const handedBack: RoomResult = result;
+  const handedBack: RoomHandedBack = result;
   return JSON.stringify(handedBack);
 }

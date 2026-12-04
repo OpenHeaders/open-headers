@@ -216,6 +216,93 @@ describe('a run the room stopped', () => {
   });
 });
 
+describe('what a run made before the room stopped it', () => {
+  const MADE = `console.log('before the stop');
+    await oh.test('held before', () => {});
+    await oh.test('failed before', () => { throw new Error('not that'); });`;
+
+  it.each([
+    ['its time', 'for (;;) {}', {}, 'Script exceeded 120 ms timeout'],
+    [
+      'its memory',
+      `const kept = []; for (;;) kept.push(new Array(100000).fill('x'));`,
+      { memoryBytes: 24 * MIB },
+      'the script used more memory than a run may (24 MB)',
+    ],
+    ['a promise nothing will settle', 'await new Promise(() => {});', {}, NEVER_SETTLES],
+    [
+      'a result longer than it may hand back',
+      `oh.setBody({ type: 'json', content: 'x'.repeat(20000) });`,
+      { resultChars: 10_000 },
+      "the script's result is longer than a run may hand back (10000 characters)",
+    ],
+  ])(
+    'on %s is handed back with the stop: its lines, and its test results with the stop after them',
+    async (_name, ending, narrowing, message) => {
+      const timeoutMs = ending === 'for (;;) {}' ? 120 : 20_000;
+      const { host, faults } = notingRunHost(narrowing);
+      const result = await runOneShot(makeOneShot(`${MADE} ${ending}`, { timeoutMs }), host);
+      expect(result).toMatchObject({ executionId: RUN_ID, succeeded: false, error: { name: 'Error', message } });
+      expect(logged(result)).toEqual(['before the stop']);
+      expect(result.assertions).toEqual([
+        { name: 'held before', passed: true, durationMs: expect.any(Number) },
+        { name: 'failed before', passed: false, message: 'not that', durationMs: expect.any(Number) },
+        { name: 'script error', passed: false, message },
+      ]);
+      expect(faults).toEqual([]);
+    },
+  );
+
+  it('is handed back from a wait on a call its host never answers', async () => {
+    const { host } = notingRunHost({}, () => new Promise(() => {}));
+    const result = await runOneShot(makeOneShot(`${MADE} await oh.vault.get('a');`, { timeoutMs: 120 }), host);
+    expect(result.error?.message).toBe('Script exceeded 120 ms timeout');
+    expect(logged(result)).toEqual(['before the stop']);
+    expect(result.assertions.map((assertion) => assertion.name)).toEqual([
+      'held before',
+      'failed before',
+      'script error',
+    ]);
+  });
+
+  it('says how many it did not keep past a thousand, as a run that ended by itself does', async () => {
+    const result = await runOneShot(
+      makeOneShot(`for (let line = 0; line < 1500; line += 1) console.log(line); for (;;) {}`, { timeoutMs: 150 }),
+      notingRunHost().host,
+    );
+    expect(result.error?.message).toBe('Script exceeded 150 ms timeout');
+    expect(result.consoleLog).toHaveLength(1001);
+    expect(logged(result).slice(-2)).toEqual(['999', '500 more console lines were not kept: a run keeps 1000']);
+    expect(result.assertions).toEqual([
+      { name: 'script error', passed: false, message: 'Script exceeded 150 ms timeout' },
+    ]);
+  });
+
+  it('is what it said before the line that was too long to hand back, and nothing after it', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `console.log('before'); console.log('x'.repeat(30000)); console.log('after'); await oh.test('after', () => {});`,
+      ),
+      notingRunHost({ resultChars: 10_000 }).host,
+    );
+    expect(result.error?.message).toBe("the script's result is longer than a run may hand back (10000 characters)");
+    expect(logged(result)).toEqual(['before']);
+    expect(result.assertions.map((assertion) => assertion.name)).toEqual(['script error']);
+  });
+
+  it('is counted with what it handed back at its end: lines and a change that fit apart and not together', async () => {
+    const source = (line: number): string =>
+      `console.log('x'.repeat(${line})); oh.setBody({ type: 'json', content: 'y'.repeat(5000) });`;
+    const { host } = notingRunHost({ resultChars: 10_000 });
+    expect((await runOneShot(makeOneShot(source(4000)), host)).succeeded).toBe(true);
+    expect(await runOneShot(makeOneShot(source(5000)), host)).toMatchObject({
+      succeeded: false,
+      error: { message: "the script's result is longer than a run may hand back (10000 characters)" },
+      consoleLog: [{ level: 'log', args: ['x'.repeat(5000)] }],
+    });
+  });
+});
+
 describe('a host that fails', () => {
   const HOST_WORDS = 'SQLITE_BUSY: database is locked (/Users/someone/Library/app/vault.db)';
 

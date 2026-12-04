@@ -1,10 +1,12 @@
 /**
  * One run inside, driven outside an engine: a run in as text and its
- * result out as text, every `oh.*` call one text on the road with none
- * of the host's ids in it, and a host that could not answer read in the
- * voice of the verb that was called.
+ * result out as text, its console lines and test results handed over as
+ * they are made and in no text, every `oh.*` call one text on the road
+ * with none of the host's ids in it, and a host that could not answer
+ * read in the voice of the verb that was called.
  */
 
+import type { ScriptConsoleEntry, TestAssertion } from '@openheaders/core/scripts';
 import { endScriptSession } from '@openheaders/core/scripts/runner';
 import { describe, expect, it } from 'vitest';
 import { type HostRoad, INSIDE_SESSION_ID, runInside } from '../../src/inside/run';
@@ -44,8 +46,15 @@ function notingRoad(answer: RoomHostAnswer = { ok: true, value: null }) {
   return { asked, road };
 }
 
+/** One run inside: the text it handed back, read with the two lists it handed over as it ran. */
 async function ran(run: RoomRun, road: HostRoad): Promise<RoomResult & Record<string, unknown>> {
-  return JSON.parse(await runInside(JSON.stringify(run), road));
+  const consoleLog: ScriptConsoleEntry[] = [];
+  const assertions: TestAssertion[] = [];
+  const text = await runInside(JSON.stringify(run), road, {
+    consoleLine: (entry) => consoleLog.push(entry),
+    assertion: (assertion) => assertions.push(assertion),
+  });
+  return { ...JSON.parse(text), assertions, consoleLog };
 }
 
 const logged = (result: RoomResult): string[] => result.consoleLog.map((line) => line.args.join(' '));
@@ -62,9 +71,12 @@ describe('a run inside', () => {
     expect(result.assertions).toMatchObject([{ name: 'holds', passed: true }]);
   });
 
-  it("hands back neither the run's id nor how long it took: both are the host's to state", async () => {
-    const result = await ran(oneShot(`console.log('ran');`), notingRoad().road);
-    expect(Object.keys(result).sort()).toEqual(['assertions', 'consoleLog', 'succeeded']);
+  it("hands back neither the run's id nor how long it took, which are the host's to state, and neither of its lists", async () => {
+    const text = await runInside(JSON.stringify(oneShot(`console.log('ran');`)), notingRoad().road, {
+      consoleLine: () => {},
+      assertion: () => {},
+    });
+    expect(text).toBe('{"succeeded":true}');
   });
 
   it('folds what a script threw into a failed result', async () => {
@@ -80,8 +92,8 @@ describe("a live session's hook inside", () => {
     const { road } = notingRoad();
     const first = { ...hook(`oh.session.kept = 'by the first';`), sessionId: 'a-session' };
     const second = { ...hook(`console.log(oh.session.kept);`), sessionId: 'another-session' };
-    await runInside(JSON.stringify(first), road);
-    const result: RoomResult = JSON.parse(await runInside(JSON.stringify(second), road));
+    await ran(first, road);
+    const result = await ran(second, road);
     endScriptSession(INSIDE_SESSION_ID);
     expect(logged(result)).toEqual(['by the first']);
   });

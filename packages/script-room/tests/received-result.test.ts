@@ -1,25 +1,22 @@
+/**
+ * The text a run hands back at its end, read as a stranger's: whether
+ * it succeeded, what it failed on and what it changed. Its two lists
+ * are not in it (`./run-keeper.test` holds how those are read).
+ */
+
 import { describe, expect, it } from 'vitest';
 import { ROOM_LIMITS } from '../src/limits';
-import type { RoomResult } from '../src/protocol';
-import {
-  MAX_ASSERTIONS,
-  MAX_CONSOLE_ARG_LENGTH,
-  MAX_CONSOLE_ARGS,
-  MAX_CONSOLE_LINES,
-  MAX_MESSAGE_LENGTH,
-  MAX_NAME_LENGTH,
-  type ReceivedRoomResult,
-  readRoomResult,
-} from '../src/received-result';
+import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH, MAX_STACK_LENGTH } from '../src/most-kept';
+import type { RoomHandedBack } from '../src/protocol';
+import { type ReceivedRoomResult, readRoomResult } from '../src/received-result';
 
-const PLAIN: RoomResult = { succeeded: true, assertions: [], consoleLog: [] };
-const NOTHING_LEFT_OUT = { assertions: 0, failedAssertions: 0, consoleLines: 0 };
+const PLAIN: RoomHandedBack = { succeeded: true };
 
 function read(value: unknown): ReceivedRoomResult {
   return readRoomResult(JSON.stringify(value), ROOM_LIMITS);
 }
 
-function resultOf(value: unknown): RoomResult {
+function resultOf(value: unknown): RoomHandedBack {
   const received = read(value);
   if (!received.ok) throw new Error(`not read: ${received.error}`);
   return received.result;
@@ -31,23 +28,16 @@ function refusalOf(received: ReceivedRoomResult): string {
 }
 
 describe('a result that is one', () => {
-  it('reads whole: its assertions and its console lines in their order', () => {
-    const result: RoomResult = {
-      succeeded: true,
-      assertions: [
-        { name: 'status is 200', passed: true, durationMs: 1 },
-        { name: 'has a token', passed: false, message: 'expected undefined to be truthy' },
-      ],
-      consoleLog: [
-        { level: 'log', args: ['hello', '{"a":1}'], timeMs: 0 },
-        { level: 'error', args: ['oh no'], timeMs: 3 },
-      ],
+  it('reads whole: that it failed, and on what', () => {
+    const result: RoomHandedBack = {
+      succeeded: false,
+      error: { name: 'TypeError', message: 'x is not a function', stack: 'TypeError: x is not a function\n    at run' },
     };
-    expect(read(result)).toEqual({ ok: true, result, leftOut: NOTHING_LEFT_OUT });
+    expect(read(result)).toEqual({ ok: true, result });
   });
 
   it("reads a request's mutation", () => {
-    const mutation: RoomResult['mutation'] = {
+    const mutation: RoomHandedBack['mutation'] = {
       method: 'POST',
       url: 'https://api.openheaders.io/v1/users',
       headers: [{ key: 'X-Trace', value: 'abc' }],
@@ -57,7 +47,7 @@ describe('a result that is one', () => {
     expect(resultOf({ ...PLAIN, mutation }).mutation).toEqual(mutation);
   });
 
-  it.each<NonNullable<RoomResult['sessionMutation']>>([
+  it.each<NonNullable<RoomHandedBack['sessionMutation']>>([
     {
       kind: 'ws-connect',
       url: 'wss://api.openheaders.io/socket',
@@ -96,14 +86,19 @@ describe('a result that is one', () => {
       executionId: 'exec-of-another-run',
       durationMs: 1,
       mutation: { url: 'https://api.openheaders.io/', handle: { ptr: 1 } },
-      assertions: [{ name: 'a', passed: true, extra: 'x' }],
     });
-    expect(result).toEqual({
-      succeeded: true,
-      mutation: { url: 'https://api.openheaders.io/' },
-      assertions: [{ name: 'a', passed: true }],
-      consoleLog: [],
+    expect(result).toEqual({ succeeded: true, mutation: { url: 'https://api.openheaders.io/' } });
+  });
+
+  it('keeps neither list a text carries all the same: what a run made was said as it made it', () => {
+    const result = resultOf({
+      ...PLAIN,
+      assertions: [{ name: 'all is well', passed: true }],
+      consoleLog: [{ level: 'log', args: ['a line of the text'], timeMs: 0 }],
     });
+    expect(result).toEqual({ succeeded: true });
+    // Whatever stands under the two names is not read, so it makes no text a result that is none.
+    expect(read({ ...PLAIN, assertions: 'none', consoleLog: 7 })).toEqual({ ok: true, result: PLAIN });
   });
 
   it('did not succeed when it carries an error, whatever it says', () => {
@@ -117,80 +112,28 @@ describe('a result that is one', () => {
   });
 
   it('takes nothing from a key named for the prototype', () => {
-    const received = readRoomResult(
-      '{"succeeded":true,"assertions":[],"consoleLog":[],"__proto__":{"polluted":true}}',
-      ROOM_LIMITS,
-    );
-    expect(received).toEqual({ ok: true, result: PLAIN, leftOut: NOTHING_LEFT_OUT });
+    const received = readRoomResult('{"succeeded":true,"__proto__":{"polluted":true}}', ROOM_LIMITS);
+    expect(received).toEqual({ ok: true, result: PLAIN });
     expect(Object.getPrototypeOf(received.ok ? received.result : null)).toBe(Object.prototype);
     expect(Reflect.get({}, 'polluted')).toBeUndefined();
   });
 });
 
 describe('what a result carries is bounded', () => {
-  it('keeps the most assertions a host holds and counts the rest', () => {
-    const assertions = Array.from({ length: MAX_ASSERTIONS + 3 }, (_, i) => ({ name: `a${i}`, passed: true }));
-    const received = read({ ...PLAIN, assertions });
-    expect(received.ok && received.result.assertions).toHaveLength(MAX_ASSERTIONS);
-    expect(received.ok && received.leftOut).toEqual({ assertions: 3, failedAssertions: 0, consoleLines: 0 });
-  });
-
-  it('counts how many of the assertions it did not keep had not passed, a value of no shape among them', () => {
-    const kept = Array.from({ length: MAX_ASSERTIONS }, (_, i) => ({ name: `a${i}`, passed: i !== 4 }));
-    const notKept = [
-      { name: 'passed', passed: true },
-      { name: 'failed', passed: false, message: 'expected 1 to be 2' },
-      { name: 'says yes', passed: 'yes' },
-      'no assertion at all',
-      null,
-      { name: 'passed too', passed: true },
-    ];
-    const received = read({ ...PLAIN, assertions: [...kept, ...notKept] });
-    expect(received.ok && received.result.assertions).toHaveLength(MAX_ASSERTIONS);
-    expect(received.ok && received.leftOut).toEqual({ assertions: 6, failedAssertions: 4, consoleLines: 0 });
-  });
-
-  it('keeps the most console lines a host holds and counts the rest', () => {
-    const consoleLog = Array.from({ length: MAX_CONSOLE_LINES + 2 }, (_, i) => ({
-      level: 'log',
-      args: [`${i}`],
-      timeMs: 0,
-    }));
-    const received = read({ ...PLAIN, consoleLog });
-    expect(received.ok && received.result.consoleLog).toHaveLength(MAX_CONSOLE_LINES);
-    expect(received.ok && received.leftOut).toEqual({ assertions: 0, failedAssertions: 0, consoleLines: 2 });
-  });
-
-  it('cuts a console line to its most arguments and each to its length', () => {
-    const args = Array.from({ length: MAX_CONSOLE_ARGS + 4 }, () => 'x'.repeat(MAX_CONSOLE_ARG_LENGTH + 10));
-    const [line] = resultOf({ ...PLAIN, consoleLog: [{ level: 'info', args, timeMs: 0 }] }).consoleLog;
-    expect(line?.args).toHaveLength(MAX_CONSOLE_ARGS);
-    expect(line?.args.every((arg) => arg.length === MAX_CONSOLE_ARG_LENGTH)).toBe(true);
-  });
-
-  it('cuts a name and a sentence to their lengths', () => {
-    const long = 'n'.repeat(MAX_MESSAGE_LENGTH + MAX_NAME_LENGTH);
-    const result = resultOf({
-      ...PLAIN,
-      error: { name: long, message: long, stack: long },
-      assertions: [{ name: long, passed: false, message: long }],
-    });
+  it("cuts a failure's name, sentence and trace to their lengths", () => {
+    const long = 'n'.repeat(MAX_STACK_LENGTH + MAX_MESSAGE_LENGTH + MAX_NAME_LENGTH);
+    const result = resultOf({ ...PLAIN, error: { name: long, message: long, stack: long } });
     expect(result.error?.name).toHaveLength(MAX_NAME_LENGTH);
     expect(result.error?.message).toHaveLength(MAX_MESSAGE_LENGTH);
-    expect(result.assertions[0]?.name).toHaveLength(MAX_NAME_LENGTH);
-    expect(result.assertions[0]?.message).toHaveLength(MAX_MESSAGE_LENGTH);
+    expect(result.error?.stack).toHaveLength(MAX_STACK_LENGTH);
   });
 
   it('drops the control characters a surface would act on and keeps the tab and the line feed', () => {
     const result = resultOf({
       ...PLAIN,
-      error: { name: 'Err\u001b[2J', message: 'gone\u0007\u009b' },
-      assertions: [{ name: 'a\u0000b', passed: true }],
-      consoleLog: [{ level: 'log', args: ['one\ttwo\nthree\r\u001b[31m'], timeMs: 0 }],
+      error: { name: 'Err\u001b[2J', message: 'gone\u0007\u009b', stack: 'one\ttwo\nthree\r\u001b[31m' },
     });
-    expect(result.error).toEqual({ name: 'Err[2J', message: 'gone' });
-    expect(result.assertions[0]?.name).toBe('ab');
-    expect(result.consoleLog[0]?.args).toEqual(['one\ttwo\nthree[31m']);
+    expect(result.error).toEqual({ name: 'Err[2J', message: 'gone', stack: 'one\ttwo\nthree[31m' });
   });
 });
 
@@ -225,25 +168,18 @@ describe('a text that is no result', () => {
     );
   });
 
-  it('is refused for a list that is none, an assertion that says nothing, a level there is none of', () => {
-    expect(refusalOf(read({ ...PLAIN, assertions: 'none' }))).toContain('(at assertions)');
-    expect(refusalOf(read({ ...PLAIN, assertions: [{ name: 'a' }] }))).toContain('(at assertions.0.passed)');
-    expect(refusalOf(read({ ...PLAIN, consoleLog: [{ level: 'shout', args: [], timeMs: 0 }] }))).toContain(
-      '(at consoleLog.0.level)',
+  it('is refused when it does not say whether it succeeded, or says it in another shape', () => {
+    expect(refusalOf(read({}))).toBe("the script's result is not a result (at succeeded)");
+    expect(refusalOf(read({ succeeded: 'yes' }))).toBe("the script's result is not a result (at succeeded)");
+    expect(refusalOf(read({ ...PLAIN, error: { name: 'E' } }))).toBe(
+      "the script's result is not a result (at error.message)",
     );
-  });
-
-  it('is refused for a time that is no time', () => {
-    const line = (timeMs: string): string =>
-      `{"succeeded":true,"assertions":[],"consoleLog":[{"level":"log","args":[],"timeMs":${timeMs}}]}`;
-    expect(refusalOf(readRoomResult(line('-1'), ROOM_LIMITS))).toContain('(at consoleLog.0.timeMs)');
-    expect(refusalOf(readRoomResult(line('1e999'), ROOM_LIMITS))).toContain('(at consoleLog.0.timeMs)');
   });
 
   it('is an answer and never a throw, however deep it nests', () => {
     const depth = 200_000;
     const nested = `${'['.repeat(depth)}${']'.repeat(depth)}`;
     expect(readRoomResult(nested, ROOM_LIMITS).ok).toBe(false);
-    expect(readRoomResult(`{"succeeded":true,"assertions":${nested},"consoleLog":[]}`, ROOM_LIMITS).ok).toBe(false);
+    expect(readRoomResult(`{"succeeded":true,"error":${nested}}`, ROOM_LIMITS).ok).toBe(false);
   });
 });

@@ -18,6 +18,7 @@
 
 import type { HttpScriptExecution } from '@openheaders/core/scripts';
 import type { RoomLimits } from './limits';
+import { nothingKept } from './run-keeper';
 import { failed, type RunReading } from './run-result';
 
 export function responseBodyTooLong(chars: number, mostChars: number): string {
@@ -31,5 +32,5 @@ export function readAtTheDoor(
 ): RunReading | undefined {
   const chars = request.response?.body.length ?? 0;
   if (chars <= limits.responseBodyChars) return undefined;
-  return { result: failed(responseBodyTooLong(chars, limits.responseBodyChars)) };
+  return { result: failed(responseBodyTooLong(chars, limits.responseBodyChars), nothingKept()) };
 }

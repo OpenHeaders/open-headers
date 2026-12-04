@@ -1,16 +1,18 @@
 /**
  * A room ready for runs — a fresh engine opened over the host's side of
- * a script's calls (`./host-calls`) and the room's own functions
- * (`./library/room-functions`), with the app's own runner evaluated in
- * it as text (`./inside/built/runner-text`) before any script. From
- * then on a run is handed to that runner as text (`./run-call`), one at
- * a time.
+ * a script's calls (`./host-calls`), the room's own functions
+ * (`./library/room-functions`) and its keeper (`./run-keeper`), with
+ * the app's own runner evaluated in it as text
+ * (`./inside/built/runner-text`) before any script. From then on a run
+ * is handed to that runner as text (`./run-call`), one at a time.
  *
  * What the host states about a run is stated at the run's turn, since a
  * room queues its runs: whose calls are made from now on, counted from
- * none, and the moment its own time is counted from. A run still
- * waiting its turn has begun nothing. When its turn is over the room's
- * own functions are told, so nothing a run asked of them outlasts it.
+ * none, whose console lines and test results are kept from now on, and
+ * the moment its own time is counted from. A run still waiting its turn
+ * has begun nothing. When its turn is over the room's own functions are
+ * told, so nothing a run asked of them outlasts it, and what was kept
+ * of it is handed over with what it came to.
  *
  * How long a ready room lives is its caller's: one run
  * (`./one-shot-run`), or a live session (`./session-runs`).
@@ -24,11 +26,18 @@ import { libraryFunctions } from './library/room-functions';
 import type { RoomLimits } from './limits';
 import type { RoomRun } from './protocol';
 import { runCallText } from './run-call';
+import { type KeptOfRun, nothingKept, runKeeper } from './run-keeper';
 
-/** What a run came to, and how long its own run took. */
+/** What a run came to, what was kept of it as it ran, and how long its own run took. */
 export interface RunCame {
   outcome: RoomOutcome;
+  kept: KeptOfRun;
   durationMs: number;
+}
+
+/** A run that never began: it came to `outcome`, made nothing and took no time. */
+export function neverBegan(outcome: RoomOutcome): RunCame {
+  return { outcome, kept: nothingKept(), durationMs: 0 };
 }
 
 export interface ReadyRoom {
@@ -59,7 +68,8 @@ function notEvaluated(evaluated: RoomOutcome): RoomOutcome {
 async function opened(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedRoom> {
   const calls = hostCalls(answer, limits);
   const library = libraryFunctions(limits);
-  const room = await openRoom(limits, { ...calls.functions, ...library.functions });
+  const keeper = runKeeper();
+  const room = await openRoom(limits, { ...calls.functions, ...library.functions }, keeper.handBacks);
   const evaluated = await room.run(INSIDE_RUNNER_TEXT);
   if (evaluated.outcome !== 'no-text') {
     room.close();
@@ -73,10 +83,15 @@ async function opened(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedR
         timeMs,
         begins() {
           calls.runBegins(caller);
+          keeper.runBegins();
           beganAt = performance.now();
         },
       });
-      return { outcome, durationMs: beganAt === undefined ? 0 : Math.round(performance.now() - beganAt) };
+      return {
+        outcome,
+        kept: keeper.runEnded(),
+        durationMs: beganAt === undefined ? 0 : Math.round(performance.now() - beganAt),
+      };
     } finally {
       // Whatever the run came to, and a stop above all: the room's own functions hold nothing for it any longer.
       library.runEnded();
@@ -87,7 +102,7 @@ async function opened(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedR
     ready: true,
     room: {
       run: (run, caller, timeMs) =>
-        ran(run, caller, timeMs).catch((failure: unknown): RunCame => ({ outcome: faultOf(failure), durationMs: 0 })),
+        ran(run, caller, timeMs).catch((failure: unknown): RunCame => neverBegan(faultOf(failure))),
       close: () => room.close(),
     },
   };

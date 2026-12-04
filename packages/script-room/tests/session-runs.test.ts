@@ -218,6 +218,80 @@ describe('the time a hook may take', () => {
   });
 });
 
+describe('what a hook made before it was stopped', () => {
+  it('is handed back with the stop, and the hooks after it made nothing: they never began', async () => {
+    const runs = sessionRuns(sessionHost().host);
+    const stopped = await runs.run(
+      makeHook(`console.log('before the stop'); await oh.test('held before', () => {}); for (;;) {}`, {
+        executionId: 'exec-a',
+        timeoutMs: 120,
+      }),
+    );
+    const after = await runs.run(makeHook(`console.log('never run');`, { executionId: 'exec-b' }));
+
+    expect(stopped.error?.message).toBe('Script exceeded 120 ms timeout');
+    expect(logged(stopped)).toEqual(['before the stop']);
+    expect(stopped.assertions).toEqual([
+      { name: 'held before', passed: true, durationMs: expect.any(Number) },
+      { name: 'script error', passed: false, message: 'Script exceeded 120 ms timeout' },
+    ]);
+    expect(after).toEqual({ executionId: 'exec-b', ...failedOn(SESSION_SCRIPTS_STOPPED), durationMs: 0 });
+  });
+
+  it("is handed back by a hook its session's end cut short, with the sentence of a stopped session", async () => {
+    const { host } = notingRunHost({}, () => new Promise(() => {}));
+    const runs = sessionRuns(host);
+    const waiting = runs.run(
+      makeHook(`console.log('before the end'); await oh.variables.get('never answered');`, { timeoutMs: 20_000 }),
+    );
+    await answersLanded();
+    runs.end(SESSION_ID);
+    const result = await waiting;
+    expect(result.error?.message).toBe(SESSION_SCRIPTS_STOPPED);
+    expect(logged(result)).toEqual(['before the end']);
+  });
+});
+
+describe('what the hooks of one session say', () => {
+  it('is kept for the hook whose turn it is: each has its own lines and its own test results', async () => {
+    const runs = sessionRuns(sessionHost().host);
+    const first = await runs.run(makeHook(`console.log('of the first'); await oh.test('first', () => {});`));
+    const second = await runs.run(makeHook(`console.log('of the second');`));
+    expect(logged(first)).toEqual(['of the first']);
+    expect(first.assertions.map((assertion) => assertion.name)).toEqual(['first']);
+    expect(logged(second)).toEqual(['of the second']);
+    expect(second.assertions).toEqual([]);
+  });
+
+  it('is in the result of the hook in whose turn it was said, when code an earlier hook left waiting says it', async () => {
+    const answers: Array<() => void> = [];
+    const { host } = notingRunHost({}, (request: ScriptHostRequest) => {
+      return new Promise<ScriptHostResponse>((answer) => {
+        answers.push(() => answer(answered(request, 'answered')));
+      });
+    });
+    const runs = sessionRuns(host);
+    const first = await runs.run(
+      makeHook(
+        `oh.variables.get('slow').then(() => console.log('said by what the first left')); console.log('first');`,
+        {
+          executionId: 'exec-a',
+        },
+      ),
+    );
+    const second = runs.run(
+      makeHook(`await oh.variables.get('other'); console.log('second');`, { executionId: 'exec-b' }),
+    );
+    await answersLanded();
+    answers[0]?.();
+    await answersLanded();
+    answers[1]?.();
+
+    expect(logged(first)).toEqual(['first']);
+    expect(logged(await second)).toEqual(['said by what the first left', 'second']);
+  });
+});
+
 describe('two live sessions of one host', () => {
   it('have a room each: neither finds what the other left, nor the `oh.session` of the other', async () => {
     const { host, asked } = sessionHost();

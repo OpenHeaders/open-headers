@@ -5,7 +5,7 @@
  * met, and a thread's starter of a thread that ended by itself.
  */
 
-import { MAX_MESSAGE_LENGTH } from './received-result';
+import { MAX_MESSAGE_LENGTH } from './most-kept';
 import { plainText } from './stranger-text';
 
 export function faultDetail(fault: unknown): string {

@@ -19,7 +19,9 @@
  *     long built-in calls nothing out: the host's own kill stays behind
  *     this deadline;
  *   • what comes out: a text no longer than the limit, read by the wall
- *     (`./text-wall`) without running the script.
+ *     (`./text-wall`) without running the script. What a run hands
+ *     back as it runs counts in that length with the text it settles
+ *     to.
  *
  * A script reaches its host by the functions the room was opened with
  * and by nothing else (`./text-wall`). Time and memory end the engine
@@ -51,9 +53,9 @@ import { faultDetail } from '../fault-detail';
 import type { RoomLimits } from '../limits';
 import { newEngine } from './artifact';
 import { RoomMemory } from './room-memory';
-import { type Crossing, type HostFunctions, raiseTextWall, type WaitOnHost } from './text-wall';
+import { type Crossing, type HandBacks, type HostFunctions, raiseTextWall, type WaitOnHost } from './text-wall';
 
-export type { HostFunction, HostFunctions } from './text-wall';
+export type { HandBack, HandBacks, HostFunction, HostFunctions } from './text-wall';
 
 /** Why a room stopped a run. */
 export type RoomStop =
@@ -140,11 +142,16 @@ function waitUntil(deadline: number): RunWait {
 
 /**
  * Opens a room: a fresh engine under `limits`, with `hostFunctions` as
- * all of its host a script in it can call. The limits are taken as
- * given (`narrowRoomLimits` is where a host's are made); a limit of
- * nothing is a room whose first run stops on it.
+ * all of its host a script in it can call, and `handBacks` as all a run
+ * in it hands back by while it runs. The limits are taken as given
+ * (`narrowRoomLimits` is where a host's are made); a limit of nothing
+ * is a room whose first run stops on it.
  */
-export async function openRoom(limits: RoomLimits, hostFunctions: HostFunctions = {}): Promise<Room> {
+export async function openRoom(
+  limits: RoomLimits,
+  hostFunctions: HostFunctions = {},
+  handBacks: HandBacks = {},
+): Promise<Room> {
   const memory = new RoomMemory(limits.memoryBytes);
   /** The deadline of the run whose turn it is. */
   let deadline = Number.POSITIVE_INFINITY;
@@ -159,7 +166,7 @@ export async function openRoom(limits: RoomLimits, hostFunctions: HostFunctions 
   const engine = await newEngine(memory, () => memory.refusedGrowth || timeIsOver());
   const runtime = engine.newRuntime();
   // The wall's own text runs first, before the stack and the clock that are the script's.
-  const wall = raiseTextWall(runtime.newContext(), limits.resultChars, hostFunctions);
+  const wall = raiseTextWall(runtime.newContext(), limits.resultChars, hostFunctions, handBacks);
 
   // The engine reads a stack of nothing as "no limit": such a room never runs.
   const hasStack = limits.stackBytes > 0;

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { newEngine } from '../../src/engine/artifact';
 import { type Crossing, raiseTextWall, type TextWall } from '../../src/engine/text-wall';
 import { ENGINE_START_BYTES } from '../../src/limits';
-import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from '../../src/received-result';
+import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from '../../src/most-kept';
 import { NEVER_ENDS, NO_END } from '../hosts';
 
 const START_PAGES = ENGINE_START_BYTES / 65536;

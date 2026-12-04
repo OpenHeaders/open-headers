@@ -7,12 +7,16 @@
  * room spent, which only a session's hook can honestly do
  * ({@link readSessionRunOutcome}).
  *
- * A text the runner inside handed back is read as a stranger's
- * (`./received-result`), and what it held past the most a host keeps is
- * said in it (`./left-out`). Everything else is a run that failed, and a
- * person reads why in one fixed sentence, carried the way a script's
- * own failure is carried today: as the result's error and as the
- * "script error" assertion beside whatever else a result shows.
+ * A result's console lines and test results are what was kept of the
+ * run as it made them (`./run-keeper`), whatever it came to: a run the
+ * room stopped hands back everything it made before the stop. What was
+ * past the most a host keeps is said in them (`./left-out`). A text the
+ * runner inside handed back at its end is read as a stranger's
+ * (`./received-result`) for the rest. Everything else is a run that
+ * failed, and a person reads why in one fixed sentence, carried the way
+ * a script's own failure is carried today: as the result's error and as
+ * the "script error" assertion, one more test result after the ones
+ * that were kept.
  *
  *   • a run stopped on its time says what today's timer says
  *     (`outlastedItsTime`), so the words are the same whoever stopped it;
@@ -31,8 +35,9 @@ import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
 import type { RoomOutcome, RoomStop } from './engine/room';
 import { withLeftOutSaid } from './left-out';
 import type { RoomLimits } from './limits';
-import type { RoomResult } from './protocol';
-import { MOST_KEPT, readRoomResult, resultTooLong } from './received-result';
+import type { RoomHandedBack, RoomResult } from './protocol';
+import { readRoomResult, resultTooLong } from './received-result';
+import { type KeptOfRun, MOST_KEPT, withOneMore } from './run-keeper';
 
 const MIB = 1024 * 1024;
 
@@ -54,14 +59,21 @@ export interface RunReading {
   fault?: string;
 }
 
-/** A run that failed on `message`, carried the way a script's own failure is. */
-export function failed(message: string): RoomResult {
-  return {
-    succeeded: false,
-    error: { name: 'Error', message },
-    assertions: [{ name: SCRIPT_ERROR_ASSERTION, passed: false, message }],
-    consoleLog: [],
-  };
+/** What a run handed back at its end, with the two lists that were kept of it, saying what they left out. */
+function withWhatWasKept(handedBack: RoomHandedBack, kept: KeptOfRun): RoomResult {
+  return withLeftOutSaid(
+    { ...handedBack, assertions: kept.assertions, consoleLog: kept.consoleLog },
+    kept.leftOut,
+    MOST_KEPT,
+  );
+}
+
+/** A run that failed on `message`, carried the way a script's own failure is, after whatever was `kept` of it. */
+export function failed(message: string, kept: KeptOfRun): RoomResult {
+  return withWhatWasKept(
+    { succeeded: false, error: { name: 'Error', message } },
+    withOneMore(kept, { name: SCRIPT_ERROR_ASSERTION, passed: false, message }),
+  );
 }
 
 function stopSentence(reason: RoomStop, limits: RoomLimits): string {
@@ -89,20 +101,28 @@ function faultOf(outcome: Extract<RoomOutcome, { outcome: 'stopped' }>): string 
   return undefined;
 }
 
-/** What `outcome` is as a result, under the `limits` the run was held to. Never throws. */
-export function readRunOutcome(outcome: RoomOutcome, limits: RoomLimits): RunReading {
+/** What a text a run handed back at its end is as a result, with what was `kept` of the run. */
+function readText(text: string, limits: RoomLimits, kept: KeptOfRun): RoomResult {
+  const received = readRoomResult(text, limits);
+  if (!received.ok) return failed(received.error, kept);
+  // What a run said as it ran is part of its result: a saying that could not be read makes it none.
+  if (kept.notAResult !== undefined) return failed(kept.notAResult, kept);
+  return withWhatWasKept(received.result, kept);
+}
+
+/**
+ * What `outcome` is as a result, under the `limits` the run was held
+ * to, with what was `kept` of the run as it ran. Never throws.
+ */
+export function readRunOutcome(outcome: RoomOutcome, limits: RoomLimits, kept: KeptOfRun): RunReading {
   switch (outcome.outcome) {
-    case 'text': {
-      const received = readRoomResult(outcome.text, limits);
-      return {
-        result: received.ok ? withLeftOutSaid(received.result, received.leftOut, MOST_KEPT) : failed(received.error),
-      };
-    }
+    case 'text':
+      return { result: readText(outcome.text, limits, kept) };
     case 'no-text':
     case 'threw':
-      return { result: failed(NO_RESULT) };
+      return { result: failed(NO_RESULT, kept) };
     case 'stopped': {
-      const result = failed(stopSentence(outcome.reason, limits));
+      const result = failed(stopSentence(outcome.reason, limits), kept);
       const fault = faultOf(outcome);
       return fault === undefined ? { result } : { result, fault };
     }
@@ -115,9 +135,12 @@ export function readRunOutcome(outcome: RoomOutcome, limits: RoomLimits): RunRea
  * another: once that room is spent — a hook of the session was stopped,
  * or the session ended under one — every hook that finds it so fails,
  * and says why. That is the session's own state and no fault of the
- * host's side, so the host is told of none. Never throws.
+ * host's side, so the host is told of none. A hook that never began
+ * made nothing, and reads that sentence alone. Never throws.
  */
-export function readSessionRunOutcome(outcome: RoomOutcome, limits: RoomLimits): RunReading {
-  if (outcome.outcome === 'stopped' && outcome.reason === 'spent') return { result: failed(SESSION_SCRIPTS_STOPPED) };
-  return readRunOutcome(outcome, limits);
+export function readSessionRunOutcome(outcome: RoomOutcome, limits: RoomLimits, kept: KeptOfRun): RunReading {
+  if (outcome.outcome === 'stopped' && outcome.reason === 'spent') {
+    return { result: failed(SESSION_SCRIPTS_STOPPED, kept) };
+  }
+  return readRunOutcome(outcome, limits, kept);
 }

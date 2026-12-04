@@ -28,8 +28,8 @@ import type { ScriptHostRequest, ScriptHostResponse } from '@openheaders/core/sc
 import * as v from 'valibot';
 import type { HostFunctions } from './engine/text-wall';
 import type { RoomLimits } from './limits';
+import { MAX_MESSAGE_LENGTH } from './most-kept';
 import { HOST_CALL_FUNCTION, type RoomHostAnswer, type RoomHostCall } from './protocol';
-import { MAX_MESSAGE_LENGTH } from './received-result';
 import {
   MessagePropertiesSchema,
   PayloadFormatSchema,

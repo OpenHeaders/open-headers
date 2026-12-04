@@ -20,7 +20,8 @@ import {
 } from '../../src/library/names';
 import { libraryFunctions } from '../../src/library/room-functions';
 import { narrowRoomLimits } from '../../src/limits';
-import { HOST_CALL_FUNCTION, RUN_FUNCTION } from '../../src/protocol';
+import { HOST_CALL_FUNCTION, RUN_FUNCTION, RUN_SAYS_FUNCTION } from '../../src/protocol';
+import { runKeeper } from '../../src/run-keeper';
 import { LIMITS, MIB, notingHost, oneShot, ran, roomWithInside } from './inside-rooms';
 
 describe("the inside's committed text", () => {
@@ -113,6 +114,44 @@ describe('the inside in a fresh engine', () => {
     });
   });
 
+  it('throws at once in a room opened with no keeper of what a run makes', async () => {
+    const room = await openRoom(LIMITS, {
+      ...libraryFunctions(LIMITS).functions,
+      [HOST_CALL_FUNCTION]: notingHost().hostCall,
+    });
+    expect(await room.run(INSIDE_RUNNER_TEXT)).toEqual({
+      outcome: 'threw',
+      name: 'Error',
+      message: 'the room was opened with no keeper of what a run makes',
+    });
+  });
+
+  it('holds the keeper it found: a script that puts another function under its name is still heard by the room', async () => {
+    const room = await roomWithInside();
+    const result = await ran(
+      room,
+      oneShot(`globalThis.${RUN_SAYS_FUNCTION} = () => ''; console.log('said to the room');`),
+    );
+    expect(result.consoleLog.map((line) => line.args.join(' '))).toEqual(['said to the room']);
+  });
+
+  it('hands back neither list in its text: a line and a test result are said as they are made', async () => {
+    const said: string[] = [];
+    const room = await openRoom(
+      LIMITS,
+      { ...libraryFunctions(LIMITS).functions, [HOST_CALL_FUNCTION]: notingHost().hostCall },
+      { [RUN_SAYS_FUNCTION]: (text) => void said.push(text) },
+    );
+    await room.run(INSIDE_RUNNER_TEXT);
+    const run = JSON.stringify(JSON.stringify(oneShot(`console.warn('a line', 2); await oh.test('holds', () => {});`)));
+    const outcome = await room.run(`${RUN_FUNCTION}(${run})`);
+    expect(outcome).toEqual({ outcome: 'text', text: '{"succeeded":true}' });
+    expect(said.map((text) => JSON.parse(text))).toEqual([
+      { line: { level: 'warn', args: ['a line', '2'], timeMs: expect.any(Number) } },
+      { test: { name: 'holds', passed: true, durationMs: expect.any(Number) } },
+    ]);
+  });
+
   it('runs a run: a call out as text, its answer in, and a result a host can read', async () => {
     const host = notingHost('abc');
     const room = await roomWithInside(host.hostCall);
@@ -169,10 +208,11 @@ describe('the inside in a fresh engine', () => {
 
   it('fails a script past its time by the room alone: the runner keeps none', async () => {
     const limits = narrowRoomLimits({ timeMs: 150, memoryBytes: 32 * MIB });
-    const room = await openRoom(limits, {
-      ...libraryFunctions(limits).functions,
-      [HOST_CALL_FUNCTION]: notingHost().hostCall,
-    });
+    const room = await openRoom(
+      limits,
+      { ...libraryFunctions(limits).functions, [HOST_CALL_FUNCTION]: notingHost().hostCall },
+      runKeeper().handBacks,
+    );
     await room.run(INSIDE_RUNNER_TEXT);
     const run = JSON.stringify(JSON.stringify(oneShot(`while (true) {}`)));
     expect(await room.run(`${RUN_FUNCTION}(${run})`)).toEqual({ outcome: 'stopped', reason: 'time' });

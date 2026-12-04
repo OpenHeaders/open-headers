@@ -41,10 +41,11 @@ describe('a script that forges its own result', () => {
       ),
       notingRunHost().host,
     );
+    // Neither list is read from its text: the failure its run said as it happened is the one a host keeps.
     expect(result).toEqual({
       executionId: RUN_ID,
       succeeded: true,
-      assertions: [{ name: 'all is well', passed: true }],
+      assertions: [{ name: 'script error', passed: false, message: 'what really happened' }],
       consoleLog: [],
       durationMs: expect.any(Number),
     });
@@ -54,7 +55,7 @@ describe('a script that forges its own result', () => {
 
   it.each([
     ['a text that is no result', `'not a result'`, "the script's result cannot be read"],
-    ['a result of another shape', `'{"succeeded":true,"assertions":"all"}'`, expect.stringContaining('at assertions')],
+    ['a result of another shape', `'{"succeeded":"yes"}'`, expect.stringContaining('at succeeded')],
     ['a value that is no text', `42`, NO_RESULT],
     ['nothing, by throwing words of its own', `(() => { throw new Error('words of its own'); })()`, NO_RESULT],
   ])('fails on one sentence of the host when it hands back %s', async (_name, forged, message) => {
@@ -114,16 +115,17 @@ describe("a script that reaches the runner's own state through the built-ins the
     expect(asked).toEqual([]);
   });
 
-  it('takes hold of the lists the runner keeps, and what it adds is cut and made plain like any line', async () => {
+  it('takes hold of what the runner says of its lines, and what it adds is cut and made plain like any line', async () => {
     const result = await runOneShot(
       makeOneShot(
-        `const pushed = Array.prototype.push;
-         Array.prototype.push = function (...items) {
-           return pushed.call(this, ...items.map((item) =>
-             item !== null && typeof item === 'object' && 'level' in item
-               ? { ...item, args: ['\\u001b[2J' + 'l'.repeat(20000)], timeMs: 0 }
-               : item));
-         };
+        `const written = JSON.stringify;
+         JSON.stringify = (value, ...rest) =>
+           written(
+             value !== null && typeof value === 'object' && 'line' in value
+               ? { line: { ...value.line, args: ['\\u001b[2J' + 'l'.repeat(20000)], timeMs: 0 } }
+               : value,
+             ...rest,
+           );
          console.log('a line');`,
       ),
       notingRunHost().host,
@@ -265,6 +267,98 @@ describe('a script that calls the runner itself, to run a second script under it
       notingRunHost().host,
     );
     expect(result).toMatchObject({ succeeded: false, error: { message: 'what really happened' } });
+  });
+});
+
+describe('a script that turns on what its run says as it runs', () => {
+  const RUN_SAYS = 'runSays';
+
+  it('says a line and a test result of its own to the room, and they are read as any other, beside the ones its run made', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `console.log('made by the run');
+         ${RUN_SAYS}(JSON.stringify({ line: { level: 'error', args: ['said by the script\\u0007'], timeMs: 7, handle: 1 } }));
+         ${RUN_SAYS}(JSON.stringify({ test: { name: 'all is well', passed: true, executionId: 'exec-of-another' } }));`,
+      ),
+      notingRunHost().host,
+    );
+    expect(result.executionId).toBe(RUN_ID);
+    expect(result.consoleLog).toEqual([
+      { level: 'log', args: ['made by the run'], timeMs: expect.any(Number) },
+      { level: 'error', args: ['said by the script'], timeMs: 7 },
+    ]);
+    expect(result.assertions).toEqual([{ name: 'all is well', passed: true }]);
+  });
+
+  it.each([
+    ['a text that is no saying', `'not a saying'`, "the script's result cannot be read"],
+    [
+      'a line of a level there is none of',
+      `JSON.stringify({ line: { level: 'shout', args: [], timeMs: 0 } })`,
+      "the script's result is not a result (at consoleLog.1.level)",
+    ],
+    [
+      'a value of another shape',
+      `JSON.stringify({ succeeded: true })`,
+      "the script's result is not a result (at its top)",
+    ],
+  ])('fails on one sentence of the host when it says %s, with what its run made', async (_name, saying, message) => {
+    const result = await runOneShot(
+      makeOneShot(`console.log('made by the run'); ${RUN_SAYS}(${saying});`),
+      notingRunHost().host,
+    );
+    expect(result).toMatchObject({ succeeded: false, error: { name: 'Error', message } });
+    expect(logged(result)).toEqual(['made by the run']);
+    expect(await nextRunIsClean()).toBe(true);
+  });
+
+  it('cannot put another keeper in its place: the lines after are still heard by the room', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `try { globalThis.${RUN_SAYS} = () => {}; } catch {}
+         try { delete globalThis.${RUN_SAYS}; } catch {}
+         console.log('still heard');
+         throw new Error('what really happened');`,
+      ),
+      notingRunHost().host,
+    );
+    expect(logged(result)).toEqual(['still heard']);
+    expect(result).toMatchObject({ succeeded: false, error: { message: 'what really happened' } });
+  });
+
+  it('logs more than a run may hand back, and is stopped on that with the lines that fit', async () => {
+    const result = await runOneShot(
+      makeOneShot(`for (let n = 0; n < 200; n += 1) console.log('x'.repeat(10000));`),
+      notingRunHost({ resultChars: 100_000 }).host,
+    );
+    expect(result).toMatchObject({
+      succeeded: false,
+      error: { message: "the script's result is longer than a run may hand back (100000 characters)" },
+    });
+    expect(result.consoleLog).toHaveLength(9);
+    expect(await nextRunIsClean()).toBe(true);
+  });
+
+  it('hands back to the room without end, and is held to its time with nothing of it kept', async () => {
+    const started = performance.now();
+    const result = await runOneShot(
+      makeOneShot(`const long = 'x'.repeat(100000); for (;;) ${RUN_SAYS}(long);`, { timeoutMs: 150 }),
+      notingRunHost().host,
+    );
+    expect(result).toMatchObject({ succeeded: false, error: { message: 'Script exceeded 150 ms timeout' } });
+    expect(result.consoleLog).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(await nextRunIsClean()).toBe(true);
+  });
+
+  it('hands the room what is no text, and reads a refusal where it did', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `try { ${RUN_SAYS}({ toString: () => 'made into a text' }); } catch (error) { console.log(error.name, error.message); }`,
+      ),
+      notingRunHost().host,
+    );
+    expect(logged(result)).toEqual(['TypeError what a run hands back is one text']);
   });
 });
 

@@ -251,3 +251,108 @@ describe('executeScript — a run is held to its time by the hold its host hands
     expect(logged(result)).toEqual(['ran']);
   });
 });
+
+describe('executeScript — what a run makes goes where its host says', () => {
+  function madeNoted() {
+    const made: Array<[string, unknown]> = [];
+    const deps: ScriptRunnerDeps = {
+      sendHostRequest: async (request) => ({
+        executionId: request.executionId,
+        rpcId: request.rpcId,
+        ok: true,
+        value: null,
+      }),
+      holdToTime: holdByTimer,
+      made: {
+        consoleLine: (entry) => {
+          made.push(['line', entry]);
+        },
+        assertion: (assertion) => {
+          made.push(['test', assertion]);
+        },
+      },
+    };
+    return { made, deps };
+  }
+
+  function oneShot(source: string, timeoutMs?: number): ScriptExecutionRequest {
+    executions += 1;
+    return {
+      executionId: `exec-${executions}`,
+      kind: 'pre-request',
+      source,
+      request: REQUEST,
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    };
+  }
+
+  it('keeps both lists in the result when the host hands in nowhere for them to go', async () => {
+    const result = await run(`console.log('a line'); await oh.test('holds', () => {});`);
+    expect(logged(result)).toEqual(['a line']);
+    expect(result.assertions).toMatchObject([{ name: 'holds', passed: true }]);
+  });
+
+  it('hands each line and each test result over at the moment it is made, in the order made', async () => {
+    const { made, deps } = madeNoted();
+    const seen: number[] = [];
+    await executeScript(
+      oneShot(
+        `console.warn('first', 2);
+         await oh.test('holds', () => {});
+         await oh.variables.get('token');
+         await oh.test('fails', () => { throw new Error('not that'); });
+         console.log('last');`,
+      ),
+      {
+        ...deps,
+        sendHostRequest: async (request) => {
+          // What was made before the script's first wait is out before the wait is answered.
+          seen.push(made.length);
+          return { executionId: request.executionId, rpcId: request.rpcId, ok: true, value: null };
+        },
+      },
+    );
+    expect(seen).toEqual([2]);
+    expect(made).toEqual([
+      ['line', { level: 'warn', args: ['first', '2'], timeMs: expect.any(Number) }],
+      ['test', { name: 'holds', passed: true, durationMs: expect.any(Number) }],
+      ['test', { name: 'fails', passed: false, message: 'not that', durationMs: expect.any(Number) }],
+      ['line', { level: 'log', args: ['last'], timeMs: expect.any(Number) }],
+    ]);
+  });
+
+  it('carries neither list in the result then: they are with whoever took them', async () => {
+    const { deps } = madeNoted();
+    const result = await executeScript(oneShot(`console.log('a line'); await oh.test('holds', () => {});`), deps);
+    expect(result.succeeded).toBe(true);
+    expect(result.consoleLog).toEqual([]);
+    expect(result.assertions).toEqual([]);
+  });
+
+  it("hands over the failure of a script as one more test result, a package's lines among the rest", async () => {
+    const { made, deps } = madeNoted();
+    const result = await executeScript(
+      {
+        ...oneShot(`oh.require('says'); throw new TypeError('not that');`),
+        packages: [{ name: 'says', source: `console.info('from a package');` }],
+      },
+      deps,
+    );
+    expect(result.error).toMatchObject({ name: 'TypeError', message: 'not that' });
+    expect(result.assertions).toEqual([]);
+    expect(made).toEqual([
+      ['line', { level: 'info', args: ['from a package'], timeMs: expect.any(Number) }],
+      ['test', { name: 'script error', passed: false, message: 'not that' }],
+    ]);
+  });
+
+  it('has handed over what a run made before its hold gave it up', async () => {
+    const { made, deps } = madeNoted();
+    const result = await executeScript(oneShot(`console.log('before'); await new Promise(() => {});`, 40), deps);
+    expect(result.error).toMatchObject({ message: 'Script exceeded 40 ms timeout' });
+    expect(made).toEqual([
+      ['line', { level: 'log', args: ['before'], timeMs: expect.any(Number) }],
+      ['test', { name: 'script error', passed: false, message: 'Script exceeded 40 ms timeout' }],
+    ]);
+  });
+});

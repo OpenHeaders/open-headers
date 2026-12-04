@@ -13,9 +13,10 @@
  * does; its own time, within the host's limit.
  *
  * No second room is opened for a session. A hook that was stopped
- * spends the room, and every hook of that session after it fails and
- * says why (`readSessionRunOutcome`): a fresh engine would hand the
- * hooks an emptied `oh.session` without a word. So does a hook the
+ * spends the room: it hands back what it made before the stop, and
+ * every hook of that session after it fails and says why
+ * (`readSessionRunOutcome`): a fresh engine would hand the hooks an
+ * emptied `oh.session` without a word. So does a hook the
  * session's end cut short. A session whose room could not be made is
  * answered that for every hook. The session a host starts under an id
  * it ended before is a new one, with a room of its own.
@@ -23,7 +24,7 @@
 
 import type { ScriptExecutionResult, SessionScriptExecution } from '@openheaders/core/scripts';
 import { limitsOfRun } from './limits';
-import { type OpenedRoom, openReadyRoom, type RunCame } from './ready-room';
+import { neverBegan, type OpenedRoom, openReadyRoom, type RunCame } from './ready-room';
 import { type RunHost, resultFor } from './run-host';
 import { readSessionRunOutcome } from './run-result';
 
@@ -57,8 +58,8 @@ export function sessionRuns(host: RunHost): SessionRuns {
       const opened = await roomOf(sessionId);
       const came: RunCame = opened.ready
         ? await opened.room.run(run, { executionId, sessionId }, limits.timeMs)
-        : { outcome: opened.outcome, durationMs: 0 };
-      return resultFor(host, executionId, readSessionRunOutcome(came.outcome, limits), came.durationMs);
+        : neverBegan(opened.outcome);
+      return resultFor(host, executionId, readSessionRunOutcome(came.outcome, limits, came.kept), came.durationMs);
     },
     end(sessionId) {
       const room = rooms.get(sessionId);

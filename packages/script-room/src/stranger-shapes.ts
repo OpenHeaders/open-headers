@@ -29,10 +29,18 @@ export const MessagePropertiesSchema = v.object({
   payloadFormatIndicator: v.optional(v.boolean()),
 });
 
-/** Where a schema stopped reading: its own key names and list positions, never a value of the text. */
-export function whereItStopped(issue: v.BaseIssue<unknown>): string {
+/** Where a reading stopped before it read a single key. */
+export const AT_ITS_TOP = 'at its top';
+
+/**
+ * Where a schema stopped reading: its own key names and list positions,
+ * never a value of the text. `within` is where the value it read stands
+ * in the whole it is a part of.
+ */
+export function whereItStopped(issue: v.BaseIssue<unknown>, within: ReadonlyArray<string | number> = []): string {
   const steps = (issue.path ?? [])
     .map((step) => step.key)
     .filter((key) => typeof key === 'string' || typeof key === 'number');
-  return steps.length === 0 ? 'at its top' : `at ${plainText(steps.join('.'), MAX_WHERE_LENGTH)}`;
+  const all = [...within, ...steps];
+  return all.length === 0 ? AT_ITS_TOP : `at ${plainText(all.join('.'), MAX_WHERE_LENGTH)}`;
 }

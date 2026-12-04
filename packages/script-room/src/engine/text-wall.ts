@@ -31,10 +31,18 @@
  * may be, together, as long as one text that may cross and no longer,
  * and the calls themselves so many and no more. A call past either is
  * refused before its text is copied out.
+ *
+ * What a run hands back is bounded here too, since here is where it
+ * leaves: the text a run settles to, and every text it handed back as
+ * it ran by a function the wall was raised with for that, are together
+ * as long as one text that may cross and no longer. A text past that is
+ * not copied out, nothing after it is taken, and the crossing comes to
+ * "too long" whatever else it came to. Handing back holds nothing of
+ * the host's, so it is refused for no call that is out.
  */
 
 import type { QuickJSContext, QuickJSDeferredPromise, QuickJSHandle, VmCallResult } from 'quickjs-emscripten-core';
-import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from '../received-result';
+import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from '../most-kept';
 import { plainText } from '../stranger-text';
 
 /** What one crossing came to. */
@@ -55,6 +63,12 @@ export type HostFunction = (text: string) => string | Promise<string>;
 
 /** The host's functions, each by the name a script finds it under on the engine's global object. */
 export type HostFunctions = Readonly<Record<string, HostFunction>>;
+
+/** A function a run hands part of its result back by, as it runs: one text in, and nothing out. */
+export type HandBack = (text: string) => void;
+
+/** The functions a run hands back by, each by the name it is found under on the engine's global object. */
+export type HandBacks = Readonly<Record<string, HandBack>>;
 
 /** How long a crossing may wait on its host — its caller's to say. */
 export interface WaitOnHost {
@@ -84,6 +98,8 @@ const WALL_NAME = 'wall';
 export const HOST_CALL_FAILED = 'the host could not answer this call';
 /** What a script is told when it hands a host function anything but one text that may cross. */
 export const HOST_CALL_TAKES_A_TEXT = 'a call to the host takes one text, no longer than a run may hand back';
+/** What a script is told when it hands back anything but one text. */
+export const HAND_BACK_TAKES_A_TEXT = 'what a run hands back is one text';
 /** What a script is told when the calls it has out are as many, or hold as much text, as may be out at once. */
 export const HOST_HOLDS_TOO_MUCH = 'too much is out with the host at once: wait for an answer before the next call';
 
@@ -127,11 +143,16 @@ interface Arrived {
 
 /**
  * The wall around one context. `maxChars` is the longest text that may
- * come out; `hostFunctions` are all of its host a script can call. The
- * context must be fresh: the wall's reader is only as good as the
- * built-ins it found.
+ * come out; `hostFunctions` are all of its host a script can call, and
+ * `handBacks` all it hands back by as it runs. The context must be
+ * fresh: the wall's reader is only as good as the built-ins it found.
  */
-export function raiseTextWall(context: QuickJSContext, maxChars: number, hostFunctions: HostFunctions = {}): TextWall {
+export function raiseTextWall(
+  context: QuickJSContext,
+  maxChars: number,
+  hostFunctions: HostFunctions = {},
+  handBacks: HandBacks = {},
+): TextWall {
   const raised = context.evalCode(THROWN_READER, WALL_NAME, { type: 'global' });
   if (raised.error) {
     raised.error.dispose();
@@ -145,6 +166,10 @@ export function raiseTextWall(context: QuickJSContext, maxChars: number, hostFun
   let callsOut = 0;
   /** How long the texts are, together, that the host was handed and has not answered. */
   let charsOut = 0;
+  /** How long the texts are, together, that the crossing under way handed back as it ran. */
+  let handedBack = 0;
+  /** Whether the crossing under way handed back more than may cross. Nothing past it was taken. */
+  let handedBackTooMuch = false;
   let onArrival: (() => void) | undefined;
   /** What the wall's own side of a host call failed on; it ends the crossing it happened in. */
   let fault: { failure: unknown } | undefined;
@@ -155,11 +180,11 @@ export function raiseTextWall(context: QuickJSContext, maxChars: number, hostFun
     return context.getProp(value, 'length').consume((held) => context.getNumber(held));
   }
 
-  /** A value of the engine as text, if it is one. */
+  /** A value of the engine as the text a crossing settles to, if it is one that may still cross. */
   function textOf(value: QuickJSHandle): Crossing {
     const length = textLengthOf(value);
     if (length === undefined) return { came: 'no-text' };
-    if (!(length <= maxChars)) return { came: 'too-long' };
+    if (!(handedBack + length <= maxChars)) return { came: 'too-long' };
     return { came: 'text', text: context.getString(value) };
   }
 
@@ -230,12 +255,30 @@ export function raiseTextWall(context: QuickJSContext, maxChars: number, hostFun
     return promised.handle;
   }
 
-  /** Puts one function of the host on the engine's global object, under its name. */
-  function handIn(name: string, call: HostFunction): void {
+  /** One text a script hands back as it runs: taken while all it handed back may still cross. Throws when `take` does. */
+  function takenBy(take: HandBack, given: QuickJSHandle | undefined): VmCallResult<QuickJSHandle> | undefined {
+    const length = given === undefined ? undefined : textLengthOf(given);
+    if (given === undefined || length === undefined) {
+      return { error: context.newError({ name: 'TypeError', message: HAND_BACK_TAKES_A_TEXT }) };
+    }
+    if (handedBackTooMuch || !(handedBack + length <= maxChars)) {
+      handedBackTooMuch = true;
+      return undefined;
+    }
+    handedBack += length;
+    take(context.getString(given));
+    return undefined;
+  }
+
+  /** Puts one function on the engine's global object, under its name: `answer` is what a call to it comes to. */
+  function handIn(
+    name: string,
+    answer: (given: QuickJSHandle | undefined) => QuickJSHandle | VmCallResult<QuickJSHandle> | undefined,
+  ): void {
     context
       .newFunction(name, (given) => {
         try {
-          return answerOf(call, given);
+          return answer(given);
         } catch (failure) {
           // Thrown from here it would cross into the script in the host's own words.
           fault ??= { failure };
@@ -294,19 +337,29 @@ export function raiseTextWall(context: QuickJSContext, maxChars: number, hostFun
     }
   }
 
-  for (const [name, call] of Object.entries(hostFunctions)) handIn(name, call);
+  /** What one text came to, once it was run to where it settles. */
+  async function crossed(text: string, wait: WaitOnHost): Promise<Crossing> {
+    const run = context.evalCode(text, TEXT_NAME, { type: 'global' });
+    if (fault !== undefined) throw fault.failure;
+    if (run.error) return thrownOf(run.error);
+    const value = run.value;
+    try {
+      return await settledOf(value, wait);
+    } finally {
+      value.dispose();
+    }
+  }
+
+  for (const [name, call] of Object.entries(hostFunctions)) handIn(name, (given) => answerOf(call, given));
+  for (const [name, take] of Object.entries(handBacks)) handIn(name, (given) => takenBy(take, given));
 
   return {
     async cross(text, wait) {
-      const run = context.evalCode(text, TEXT_NAME, { type: 'global' });
-      if (fault !== undefined) throw fault.failure;
-      if (run.error) return thrownOf(run.error);
-      const value = run.value;
-      try {
-        return await settledOf(value, wait);
-      } finally {
-        value.dispose();
-      }
+      handedBack = 0;
+      handedBackTooMuch = false;
+      const crossing = await crossed(text, wait);
+      // A wait that was ended is its caller's to read; anything else that handed back too much came to that.
+      return handedBackTooMuch && crossing.came !== 'left-waiting' ? { came: 'too-long' } : crossing;
     },
   };
 }

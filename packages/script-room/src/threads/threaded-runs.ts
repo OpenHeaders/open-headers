@@ -46,6 +46,7 @@ import type { RoomOutcome } from '../engine/room';
 import { limitsOfRun, type RoomLimits } from '../limits';
 import { readAtTheDoor } from '../run-door';
 import { type RunHost, resultFor } from '../run-host';
+import { type KeptOfRun, nothingKept } from '../run-keeper';
 import { failed, type RunReading, readRunOutcome, readSessionRunOutcome } from '../run-result';
 import { type RoomThread, startRoomThread, type ThreadRunCame } from './room-thread';
 import type { ThreadStarter } from './thread-link';
@@ -75,7 +76,7 @@ export function tooManyRunsWaiting(most: number): string {
   return `too many scripts are waiting to run on this host (${most}), and this one was not run`;
 }
 
-type ReadOutcome = (outcome: RoomOutcome, limits: RoomLimits) => RunReading;
+type ReadOutcome = (outcome: RoomOutcome, limits: RoomLimits, kept: KeptOfRun) => RunReading;
 
 /** A run its thread did not answer, as the outcome of the room it had there. */
 function outcomeOf(came: Exclude<ThreadRunCame, { came: 'result' }>): RoomOutcome {
@@ -111,7 +112,8 @@ export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: number
   ): ScriptExecutionResult {
     if (came.came === 'result') return came.result;
     const durationMs = came.came === 'killed' ? came.durationMs : 0;
-    return resultFor(host, request.executionId, read(outcomeOf(came), limits), durationMs);
+    // What the run made was kept on its thread, and went with it.
+    return resultFor(host, request.executionId, read(outcomeOf(came), limits, nothingKept()), durationMs);
   }
 
   /** A run's turn at a thread: at once while fewer than the most have theirs, else behind the row. Whether it came. */
@@ -188,7 +190,12 @@ export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: number
       const limits = limitsOfRun(host.limits, request.timeoutMs);
       const came: ThreadRunCame | undefined = closed ? { came: 'gone' } : await ranAlone(request, limits.timeMs);
       if (came === undefined) {
-        return resultFor(host, request.executionId, { result: failed(tooManyRunsWaiting(MOST_RUNS_WAITING)) }, 0);
+        return resultFor(
+          host,
+          request.executionId,
+          { result: failed(tooManyRunsWaiting(MOST_RUNS_WAITING), nothingKept()) },
+          0,
+        );
       }
       return resultOf(request, limits, came, readRunOutcome);
     },

@@ -29,7 +29,7 @@
 import type { HttpScriptExecution, ScriptExecutionResult } from '@openheaders/core/scripts';
 import { limitsOfRun } from './limits';
 import type { RoomRun } from './protocol';
-import { openReadyRoom, type ReadyRoom, type RunCame } from './ready-room';
+import { neverBegan, openReadyRoom, type ReadyRoom, type RunCame } from './ready-room';
 import { readAtTheDoor } from './run-door';
 import { type RunHost, resultFor } from './run-host';
 import { readRunOutcome } from './run-result';
@@ -53,7 +53,7 @@ export async function runOneShot(request: HttpScriptExecution, host: RunHost): P
   const opened = await openReadyRoom(limits, host.answer);
   const came: RunCame = opened.ready
     ? await ranAlone(opened.room, run, executionId, limits.timeMs)
-    : { outcome: opened.outcome, durationMs: 0 };
+    : neverBegan(opened.outcome);
 
-  return resultFor(host, executionId, readRunOutcome(came.outcome, limits), came.durationMs);
+  return resultFor(host, executionId, readRunOutcome(came.outcome, limits, came.kept), came.durationMs);
 }
