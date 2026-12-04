@@ -63,7 +63,10 @@ export function installScriptRuntime(roomThread: URL | null = locateRoomThread()
       endSession: (sessionId) => scripts.endSession(sessionId),
     },
   });
-  logger.info(SCOPE, `scripts run in rooms, Safe only — ${atOnce} at the same moment at the most`);
+  logger.info(
+    SCOPE,
+    `scripts run in rooms, Safe only — ${atOnce.oneShots} at the same moment at the most, and those of ${atOnce.sessions} live sessions`,
+  );
   return {
     dispose(): void {
       setHostScriptCapabilities(null);

@@ -1,7 +1,8 @@
 /**
- * Which thread a run gets, how many one-shot runs have one at the same
- * moment, how long a free thread is kept, and what a run reads whose
- * thread did not answer it. The threads are held by the case's hand
+ * Which thread a run gets, how many one-shot runs and how many live
+ * sessions have one at the same moment, how long a free thread is kept,
+ * and what a run reads whose thread did not answer it or whose session
+ * was turned away. The threads are held by the case's hand
  * (`./hand-threads`), and so is the clock: no engine runs here.
  */
 
@@ -16,6 +17,7 @@ import {
   MOST_RUNS_WAITING,
   threadedRuns,
   tooManyRunsWaiting,
+  tooManySessions,
 } from '../../src/threads/threaded-runs';
 import { makeHook, makeOneShot, notingRunHost, RUN_ID, SESSION_ID } from '../runs';
 import { type HandThread, handThreads, resultOf } from './hand-threads';
@@ -26,6 +28,8 @@ const PAST_ITS_TIME = HOST_TIME_MS + KILL_BEHIND_MS;
 const OTHER_SESSION = 'send-4';
 /** How many one-shot runs a case's host has on threads at once, unless the case says otherwise. */
 const AT_ONCE = 4;
+/** How many live sessions a case's host has on threads at once, unless the case says otherwise. */
+const SESSIONS_AT_ONCE = 4;
 
 function passes(ms = 0): Promise<unknown> {
   return vi.advanceTimersByTimeAsync(ms);
@@ -57,15 +61,20 @@ function failedOn(message: string, durationMs = 0, executionId = RUN_ID): Script
   };
 }
 
-function setUp(atOnce = AT_ONCE) {
+function setUp(oneShots = AT_ONCE, sessions = SESSIONS_AT_ONCE) {
   const threads = handThreads();
   const noting = notingRunHost({ timeMs: HOST_TIME_MS });
-  return { threads, noting, runs: threadedRuns(noting.host, threads.start, atOnce) };
+  return { threads, noting, runs: threadedRuns(noting.host, threads.start, { oneShots, sessions }) };
 }
 
 /** A one-shot run under an id of its own. */
 function oneShotOf(number: number) {
   return makeOneShot(`${number}`, { executionId: `exec-${number}` });
+}
+
+/** A hook of the live session numbered `session`, under an id of its own. */
+function hookOf(session: number, number = session) {
+  return makeHook(`${number}`, { executionId: `exec-${number}`, sessionId: `session-${session}` });
 }
 
 /** The thread at `position` answers the run it was last said. */
@@ -156,7 +165,7 @@ describe('a one-shot run with a response body longer than a script may be handed
   it('takes no thread: it is turned away on the host’s own, in the one sentence', async () => {
     const threads = handThreads();
     const noting = notingRunHost({ timeMs: HOST_TIME_MS, responseBodyChars: 10 });
-    const runs = threadedRuns(noting.host, threads.start, AT_ONCE);
+    const runs = threadedRuns(noting.host, threads.start, { oneShots: AT_ONCE, sessions: SESSIONS_AT_ONCE });
     const response = {
       status: 200,
       statusText: 'OK',
@@ -465,6 +474,114 @@ describe("a live session's hooks", () => {
     expect(at(threads, 0).heard).toHaveLength(1);
     expect(at(threads, 1).heard).toEqual([{ kind: 'hook', request: makeHook('2') }]);
     expect(at(threads, 2).heard).toEqual([{ kind: 'hook', request: makeHook('3', { sessionId: OTHER_SESSION }) }]);
+  });
+});
+
+describe('live sessions past the most a host has on threads at once', () => {
+  it('are turned away: no thread is started, the hook reads one sentence at once, and no fault is told', async () => {
+    const { threads, noting, runs } = setUp(AT_ONCE, 2);
+    void runs.hook(hookOf(1));
+    void runs.hook(hookOf(2));
+    await passes();
+    expect(threads.started).toHaveLength(2);
+
+    expect(await runs.hook(hookOf(3))).toEqual(failedOn(tooManySessions(2), 0, 'exec-3'));
+    expect(tooManySessions(32)).toBe(
+      "too many live sessions are running scripts on this host (32), and this session's scripts are not run",
+    );
+    expect(threads.started).toHaveLength(2);
+    expect(noting.faults).toEqual([]);
+  });
+
+  it('run none of their hooks until their end, though a place came free meanwhile', async () => {
+    const { threads, runs } = setUp(AT_ONCE, 1);
+    void runs.hook(hookOf(1));
+    await passes();
+    expect(await runs.hook(hookOf(2))).toEqual(failedOn(tooManySessions(1), 0, 'exec-2'));
+
+    runs.sessionEnded('session-1');
+    expect(await runs.hook(hookOf(2, 3))).toEqual(failedOn(tooManySessions(1), 0, 'exec-3'));
+    expect(threads.started).toHaveLength(1);
+  });
+
+  it('hold no place themselves: the session that comes after one ended has a thread', async () => {
+    const { threads, runs } = setUp(AT_ONCE, 1);
+    void runs.hook(hookOf(1));
+    await passes();
+    await runs.hook(hookOf(2));
+    runs.sessionEnded('session-1');
+
+    const next = watched(runs.hook(hookOf(3)));
+    await passes();
+    expect(threads.started).toHaveLength(2);
+    expect(at(threads, 1).heard).toEqual([{ kind: 'hook', request: hookOf(3) }]);
+    answers(threads, 1);
+    await passes();
+    expect(next.result).toEqual(resultOf('exec-3'));
+  });
+
+  it('are new sessions once they ended: under the same id a session takes the place that is free', async () => {
+    const { threads, runs } = setUp(AT_ONCE, 1);
+    void runs.hook(hookOf(1));
+    await passes();
+    await runs.hook(hookOf(2));
+    runs.sessionEnded('session-1');
+    runs.sessionEnded('session-2');
+
+    const fresh = watched(runs.hook(hookOf(2, 3)));
+    await passes();
+    expect(threads.started).toHaveLength(2);
+    expect(at(threads, 1).heard).toEqual([{ kind: 'hook', request: hookOf(2, 3) }]);
+    answers(threads, 1);
+    await passes();
+    expect(fresh.result).toEqual(resultOf('exec-3'));
+  });
+
+  it("find a place where a session's thread was ended under a hook: a stopped session holds none", async () => {
+    const { threads, noting, runs } = setUp(AT_ONCE, 1);
+    void runs.hook(hookOf(1));
+    await passes(PAST_ITS_TIME);
+    expect(at(threads, 0).ended).toBe(true);
+
+    const next = watched(runs.hook(hookOf(2)));
+    await passes();
+    expect(threads.started).toHaveLength(2);
+    answers(threads, 1);
+    await passes();
+    expect(next.result).toEqual(resultOf('exec-2'));
+    expect(await runs.hook(hookOf(1, 3))).toEqual(failedOn(SESSION_SCRIPTS_STOPPED, 0, 'exec-3'));
+    expect(noting.faults).toEqual([]);
+  });
+
+  it('are counted apart from one-shot runs: neither takes a place of the other', async () => {
+    const { threads, runs } = setUp(1, 1);
+    void runs.oneShot(oneShotOf(1));
+    await passes();
+    void runs.hook(hookOf(2));
+    await passes();
+    expect(threads.started).toHaveLength(2);
+
+    answers(threads, 0);
+    await passes();
+    expect(await runs.hook(hookOf(3))).toEqual(failedOn(tooManySessions(1), 0, 'exec-3'));
+
+    const oneShot = watched(runs.oneShot(oneShotOf(4)));
+    await passes();
+    expect(threads.started).toHaveLength(2);
+    expect(at(threads, 0).heard.at(-1)).toEqual({ kind: 'one-shot', request: oneShotOf(4) });
+    answers(threads, 0);
+    await passes();
+    expect(oneShot.result).toEqual(resultOf('exec-4'));
+  });
+
+  it('read what any session reads once the host closed its threads', async () => {
+    const { runs } = setUp(AT_ONCE, 1);
+    void runs.hook(hookOf(1));
+    await passes();
+    await runs.hook(hookOf(2));
+
+    runs.close();
+    expect(await runs.hook(hookOf(2, 3))).toEqual(failedOn(SESSION_SCRIPTS_STOPPED, 0, 'exec-3'));
   });
 });
 

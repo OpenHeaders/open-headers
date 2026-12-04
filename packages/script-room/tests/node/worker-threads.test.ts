@@ -14,10 +14,16 @@ import { ENGINE_WASM_BASE64 } from '../../src/engine/built/engine-bytes';
 import { HOST_CALL_FAILED } from '../../src/engine/text-wall';
 import { INSIDE_RUNNER_TEXT } from '../../src/inside/built/runner-text';
 import type { RoomLimits } from '../../src/limits';
-import { LEAST_RUNS_AT_ONCE, type RoomThreadEntry, runsAtOnce, workerThreads } from '../../src/node/worker-threads';
+import {
+  LEAST_RUNS_AT_ONCE,
+  MOST_SESSIONS_AT_ONCE,
+  type RoomThreadEntry,
+  runsAtOnce,
+  workerThreads,
+} from '../../src/node/worker-threads';
 import { ROOM_FAILED, SESSION_SCRIPTS_STOPPED } from '../../src/run-result';
 import { KILL_BEHIND_MS } from '../../src/threads/room-thread';
-import { type ThreadedRuns, threadedRuns } from '../../src/threads/threaded-runs';
+import { type RunsAtOnce, type ThreadedRuns, threadedRuns, tooManySessions } from '../../src/threads/threaded-runs';
 import { answered, logged, MIB, makeHook, makeOneShot, type NotingRunHost, notingRunHost, RUN_ID } from '../runs';
 import { type BuiltEntry, buildThreadEntry } from './built-entry';
 
@@ -53,10 +59,10 @@ function runsOf(
   from: RoomThreadEntry,
   narrowing: Partial<RoomLimits> = {},
   answer?: Parameters<typeof notingRunHost>[1],
-  atOnce = runsAtOnce(),
+  atOnce: Partial<RunsAtOnce> = {},
 ): { runs: ThreadedRuns; noting: NotingRunHost } {
   const noting = notingRunHost({ memoryBytes: 64 * MIB, ...narrowing }, answer);
-  const runs = threadedRuns(noting.host, workerThreads(from), atOnce);
+  const runs = threadedRuns(noting.host, workerThreads(from), { ...runsAtOnce(), ...atOnce });
   opened.push(runs);
   return { runs, noting };
 }
@@ -142,7 +148,7 @@ describe('a script inside one long built-in, which no deadline of the room stops
   });
 
   it('waits its turn on a host that has one run on a thread at once, and is answered after the one before it', async () => {
-    const { runs } = runsOf({ file: entry.file }, { timeMs: TIME_MS }, undefined, 1);
+    const { runs } = runsOf({ file: entry.file }, { timeMs: TIME_MS }, undefined, { oneShots: 1 });
     const order: string[] = [];
     const stuck = runs.oneShot(makeOneShot(STUCK)).then((result) => {
       order.push('stuck');
@@ -158,8 +164,33 @@ describe('a script inside one long built-in, which no deadline of the room stops
 
 describe('a node host', () => {
   it('has one one-shot run a processor on threads at once, and four on a machine with fewer', () => {
-    expect(runsAtOnce()).toBe(Math.max(4, availableParallelism()));
+    expect(runsAtOnce().oneShots).toBe(Math.max(4, availableParallelism()));
     expect(LEAST_RUNS_AT_ONCE).toBe(4);
+  });
+
+  it('has thirty-two live sessions on threads at once', () => {
+    expect(runsAtOnce().sessions).toBe(32);
+    expect(MOST_SESSIONS_AT_ONCE).toBe(32);
+  });
+});
+
+describe('a live session past the most a host has on threads at once', () => {
+  it('runs none of its hooks and says why, while the sessions before it run theirs; at its end a new session has a room', async () => {
+    const { runs, noting } = runsOf({ file: entry.file }, {}, undefined, { sessions: 2 });
+    expect(logged(await runs.hook(makeHook(COUNT)))).toEqual(['1']);
+    expect(logged(await runs.hook(makeHook(COUNT, { sessionId: OTHER_SESSION })))).toEqual(['1']);
+
+    const turnedAway = await runs.hook(makeHook(COUNT, { sessionId: 'send-5' }));
+    expect(turnedAway.succeeded).toBe(false);
+    expect(turnedAway.error?.message).toBe(tooManySessions(2));
+    expect(logged(turnedAway)).toEqual([]);
+    expect(logged(await runs.hook(makeHook(COUNT)))).toEqual(['2']);
+
+    runs.sessionEnded(OTHER_SESSION);
+    expect((await runs.hook(makeHook(COUNT, { sessionId: 'send-5' }))).error?.message).toBe(tooManySessions(2));
+    runs.sessionEnded('send-5');
+    expect(logged(await runs.hook(makeHook(COUNT, { sessionId: 'send-5' })))).toEqual(['1']);
+    expect(noting.faults).toEqual([]);
   });
 });
 

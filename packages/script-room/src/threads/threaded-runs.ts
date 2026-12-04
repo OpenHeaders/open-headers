@@ -20,7 +20,16 @@
  * that wait already, and its time starts with its turn. The row holds
  * {@link MOST_RUNS_WAITING}; a run that finds it full is not run, and
  * says so. A session's hooks wait behind no other party: its thread is
- * its own, and nothing here says how many sessions may be live.
+ * its own.
+ *
+ * So many live sessions have a thread at the same moment as the host
+ * says, and no more. A session's thread is held for as long as the
+ * session lives, whether a hook runs on it or not, so a session past
+ * that cannot wait its turn: it is turned away. None of its hooks runs,
+ * each says so, and that stays so until the session ends, though a
+ * place came free meanwhile — a session runs all of its scripts or
+ * none. The session itself is its host's, and goes on. A session whose
+ * thread was ended holds no place.
  *
  * A run that may not enter a room takes no thread: it is turned away
  * here, on the host's own thread, before anything of it is copied to
@@ -65,6 +74,14 @@ export interface ThreadedRuns {
   close(): void;
 }
 
+/** How many of a host's runs have a thread at the same moment — the host's to say. */
+export interface RunsAtOnce {
+  /** One-shot runs: one past that waits its turn. */
+  oneShots: number;
+  /** Live sessions: one past that is turned away, and runs no script. */
+  sessions: number;
+}
+
 /** How long a thread whose run was answered is kept free for the next one-shot run, before it is ended. */
 export const FREE_THREAD_IDLE_MS = 60_000;
 
@@ -74,6 +91,11 @@ export const MOST_RUNS_WAITING = 1000;
 /** What a one-shot run reads that found the row of waiting runs full. */
 export function tooManyRunsWaiting(most: number): string {
   return `too many scripts are waiting to run on this host (${most}), and this one was not run`;
+}
+
+/** What every hook reads of a live session that came when as many sessions as may had a thread. */
+export function tooManySessions(most: number): string {
+  return `too many live sessions are running scripts on this host (${most}), and this session's scripts are not run`;
 }
 
 type ReadOutcome = (outcome: RoomOutcome, limits: RoomLimits, kept: KeptOfRun) => RunReading;
@@ -90,8 +112,8 @@ function outcomeOf(came: Exclude<ThreadRunCame, { came: 'result' }>): RoomOutcom
   }
 }
 
-/** `host`'s runs, on threads `start` starts, `atOnce` one-shot runs at the same moment at the most. */
-export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: number): ThreadedRuns {
+/** `host`'s runs, on threads `start` starts, `atOnce` of them at the same moment at the most. */
+export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: RunsAtOnce): ThreadedRuns {
   let closed = false;
   /** The one-shot threads kept for the next one-shot runs, the latest freed last, each with the timer of its idle end. */
   const free: Array<{ thread: RoomThread; idleEnd: ReturnType<typeof setTimeout> }> = [];
@@ -103,6 +125,8 @@ export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: number
   const row: Array<() => void> = [];
   /** Each live session's thread, from its first hook to its end. */
   const sessions = new Map<string, RoomThread>();
+  /** The live sessions that were turned away, each until its end. */
+  const turnedAway = new Set<string>();
 
   function resultOf(
     request: HttpScriptExecution | SessionScriptExecution,
@@ -118,7 +142,7 @@ export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: number
 
   /** A run's turn at a thread: at once while fewer than the most have theirs, else behind the row. Whether it came. */
   async function turnCame(): Promise<boolean> {
-    if (running < atOnce) {
+    if (running < atOnce.oneShots) {
       running += 1;
       return true;
     }
@@ -162,12 +186,24 @@ export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: number
     free.push({ thread, idleEnd: setTimeout(() => idledOut(thread), FREE_THREAD_IDLE_MS) });
   }
 
-  function threadOf(sessionId: string): RoomThread {
-    let thread = sessions.get(sessionId);
-    if (thread === undefined) {
-      thread = startRoomThread(start, host);
-      sessions.set(sessionId, thread);
+  /** How many live sessions have a thread now. One whose thread was ended has none. */
+  function sessionsOnThreads(): number {
+    let held = 0;
+    for (const thread of sessions.values()) if (!thread.gone) held += 1;
+    return held;
+  }
+
+  /** The session's own thread, started at its first hook. Nothing for a session that was turned away. */
+  function threadOf(sessionId: string): RoomThread | undefined {
+    const own = sessions.get(sessionId);
+    if (own !== undefined) return own;
+    if (turnedAway.has(sessionId)) return undefined;
+    if (sessionsOnThreads() >= atOnce.sessions) {
+      turnedAway.add(sessionId);
+      return undefined;
     }
+    const thread = startRoomThread(start, host);
+    sessions.set(sessionId, thread);
     return thread;
   }
 
@@ -201,12 +237,25 @@ export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: number
     },
     async hook(request) {
       const limits = limitsOfRun(host.limits, request.timeoutMs);
-      const came: ThreadRunCame = closed
-        ? { came: 'gone' }
-        : await threadOf(request.sessionId).run({ kind: 'hook', request }, limits.timeMs);
-      return resultOf(request, limits, came, readSessionRunOutcome);
+      if (closed) return resultOf(request, limits, { came: 'gone' }, readSessionRunOutcome);
+      const thread = threadOf(request.sessionId);
+      if (thread === undefined) {
+        return resultFor(
+          host,
+          request.executionId,
+          { result: failed(tooManySessions(atOnce.sessions), nothingKept()) },
+          0,
+        );
+      }
+      return resultOf(
+        request,
+        limits,
+        await thread.run({ kind: 'hook', request }, limits.timeMs),
+        readSessionRunOutcome,
+      );
     },
     sessionEnded(sessionId) {
+      turnedAway.delete(sessionId);
       const thread = sessions.get(sessionId);
       if (thread === undefined) return;
       sessions.delete(sessionId);
@@ -217,6 +266,7 @@ export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: number
       for (let thread = freeThread(); thread !== undefined; thread = freeThread()) thread.end();
       for (const thread of [...taken, ...sessions.values()]) thread.end();
       sessions.clear();
+      turnedAway.clear();
       for (const turn of row.splice(0)) turn();
     },
   };

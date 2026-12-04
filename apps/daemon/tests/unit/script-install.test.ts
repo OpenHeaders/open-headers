@@ -2,7 +2,8 @@
  * A server's script install — with a file for its rooms' threads it
  * registers the Safe room and nothing else, in the one registry every
  * gate asks: a suite, a workflow step and each asker of a send resolve
- * a runner, all Safe; the dispose clears it. With no file it registers
+ * a runner, all Safe; its log says how many scripts and how many live
+ * sessions it runs at once; the dispose clears it. With no file it registers
  * no room and every gate answers "none here". The install starts no
  * thread; a file that is not there fails the first script on the
  * host's side, and the log is told why. Where the file is found is
@@ -22,6 +23,7 @@ import {
   resolveSessionScriptHost,
   setHostScriptCapabilities,
 } from '@openheaders/oracle/live/script-host/capability';
+import { runsAtOnce } from '@openheaders/script-room/node/worker-threads';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installScriptRuntime, type ScriptRuntimeHandle } from '../../src/script-sandbox/install';
 import { locateRoomThread, ROOM_THREAD_FILE } from '../../src/script-sandbox/room-thread-file';
@@ -102,6 +104,15 @@ describe("a server's script install, with a file for its rooms' threads", () => 
     // The file is not there: a thread started from it would have failed, and the log been told.
     expect(logged.filter((line) => line.level !== 'info')).toEqual([]);
     expect(logged.map((line) => line.scope)).toEqual(['script-runtime']);
+  });
+
+  it('says how many scripts, and how many live sessions, it runs at the same moment at the most', () => {
+    installed = installScriptRuntime(threadFile());
+    const { oneShots, sessions } = runsAtOnce();
+    expect(sessions).toBe(32);
+    expect(logged.map((line) => line.message)).toEqual([
+      `scripts run in rooms, Safe only — ${oneShots} at the same moment at the most, and those of 32 live sessions`,
+    ]);
   });
 
   it('gives a suite and a workflow step a runner and a session host, Safe', async () => {
