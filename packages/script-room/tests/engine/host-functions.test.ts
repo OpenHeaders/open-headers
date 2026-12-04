@@ -11,19 +11,21 @@ import { newEngine } from '../../src/engine/artifact';
 import {
   HOST_CALL_FAILED,
   HOST_CALL_TAKES_A_TEXT,
+  HOST_HOLDS_TOO_MUCH,
   type HostFunction,
   type HostFunctions,
+  MOST_CALLS_OUT,
   raiseTextWall,
   type TextWall,
 } from '../../src/engine/text-wall';
 import { ENGINE_START_BYTES } from '../../src/limits';
-import { answersLanded, handAnsweredHost, handEndedWait, NO_END } from '../hosts';
+import { answersLanded, handAnsweredHost, handEndedWait, NEVER_ENDS, NO_END } from '../hosts';
 
 const START_PAGES = ENGINE_START_BYTES / 65536;
 
 async function wallWith(hostFunctions: HostFunctions, maxChars = 1000): Promise<TextWall> {
   const memory = new WebAssembly.Memory({ initial: START_PAGES, maximum: START_PAGES * 2 });
-  const engine = await newEngine(memory);
+  const engine = await newEngine(memory, NEVER_ENDS);
   return raiseTextWall(engine.newContext(), maxChars, hostFunctions);
 }
 
@@ -124,6 +126,74 @@ describe('what a script hands a host function', () => {
     const wall = await wallWith({ ask: (text) => String(asked.push(text)) });
     await wall.cross('ask("the first", "a second", { a: 3 })', NO_END);
     expect(asked).toEqual(['the first']);
+  });
+});
+
+describe('what a host holds for the calls it has not answered', () => {
+  const TOO_MUCH = `Error: ${HOST_HOLDS_TOO_MUCH}`;
+
+  it('is no more text, together, than one text that may cross: the call past that is refused, and the host not called', async () => {
+    const host = handAnsweredHost();
+    const wall = await wallWith({ ask: host.ask }, 100);
+    expect(
+      await wall.cross(
+        `ask("a".repeat(60)); ask("b".repeat(40)); try { ask("c") } catch (error) { (${CAUGHT})(error) }`,
+        NO_END,
+      ),
+    ).toEqual({ came: 'text', text: TOO_MUCH });
+    expect(host.asked.map((text) => text.length)).toEqual([60, 40]);
+  });
+
+  it('is let go of when a call is answered, or fails: the next call is taken', async () => {
+    const host = handAnsweredHost();
+    const wall = await wallWith({ ask: host.ask }, 100);
+    await wall.cross('ask("a".repeat(60)); ask("b".repeat(40)); "two out"', NO_END);
+
+    host.answer(0, 'answered');
+    await answersLanded();
+    expect(await wall.cross(`try { ask("c".repeat(61)) } catch (error) { (${CAUGHT})(error) }`, NO_END)).toEqual({
+      came: 'text',
+      text: TOO_MUCH,
+    });
+    await wall.cross('ask("c".repeat(60)); "taken"', NO_END);
+
+    host.fail(1, 'the host gave up');
+    await answersLanded();
+    await wall.cross('ask("d".repeat(40)); "taken"', NO_END);
+    expect(host.asked.map((text) => text.length)).toEqual([60, 40, 60, 40]);
+  });
+
+  it('is nothing for a call answered at once, however many are made', async () => {
+    let calls = 0;
+    const wall = await wallWith(
+      {
+        ask: () => {
+          calls += 1;
+          return 'answered';
+        },
+      },
+      100,
+    );
+    expect(await wall.cross('for (let n = 0; n < 10000; n += 1) ask("x".repeat(100)); "all answered"', NO_END)).toEqual(
+      { came: 'text', text: 'all answered' },
+    );
+    expect(calls).toBe(10_000);
+  });
+
+  it('is so many calls and no more, though each hands over nothing', async () => {
+    const host = handAnsweredHost();
+    const wall = await wallWith({ ask: host.ask });
+    expect(
+      await wall.cross(
+        `let refused = 0; let sentence = "";
+         for (let n = 0; n < ${MOST_CALLS_OUT} + 100; n += 1) {
+           try { ask("") } catch (error) { refused += 1; sentence = (${CAUGHT})(error); }
+         }
+         refused + " " + sentence`,
+        NO_END,
+      ),
+    ).toEqual({ came: 'text', text: `100 ${TOO_MUCH}` });
+    expect(host.asked).toHaveLength(MOST_CALLS_OUT);
   });
 });
 

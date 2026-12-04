@@ -122,6 +122,43 @@ describe('a room stops a run', () => {
     expect(await room.run('"again"')).toEqual(SPENT);
   });
 
+  it("not for the memory its engine's loader asks ahead of its need: a run that takes most of its memory ends as it ended", async () => {
+    // The loader asks for a fifth more than it has before it asks for less: refused the first, granted the second.
+    const room = await roomWith({ memoryBytes: 32 * MIB, timeMs: 20_000 });
+    expect(
+      await room.run(
+        'const hold = []; for (let n = 0; n < 25; n += 1) hold.push(new Uint8Array(1 << 20)); "held " + hold.length',
+      ),
+    ).toEqual({ outcome: 'text', text: 'held 25' });
+    expect(await room.run('"still open"')).toEqual({ outcome: 'text', text: 'still open' });
+  });
+
+  it('where it asked for memory it cannot have, though the script catches every failure and goes on', async () => {
+    const room = await roomWith({ memoryBytes: 24 * MIB, timeMs: 20_000 });
+    const started = performance.now();
+    expect(
+      await room.run('const hold = []; for (;;) { try { hold.push("x".repeat(4096) + hold.length); } catch {} }'),
+    ).toEqual({
+      outcome: 'stopped',
+      reason: 'memory',
+    });
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(await room.run('"again"')).toEqual(SPENT);
+  });
+
+  it('at its deadline when each call to its host costs the host time, answered at once', async () => {
+    const busyHost = (): string => {
+      const until = performance.now() + 20;
+      while (performance.now() < until);
+      return 'answered';
+    };
+    const room = await roomWith({ timeMs: 150 }, { ask: busyHost });
+    const started = performance.now();
+    expect(await room.run('for (;;) ask("x")')).toEqual({ outcome: 'stopped', reason: 'time' });
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(await room.run('"again"')).toEqual(SPENT);
+  });
+
   it("when the engine's stack runs out, as the engine's error and not the host's", async () => {
     const room = await roomWith();
     expect(await room.run('function deeper(n) { return deeper(n + 1) + 1; } deeper(0);')).toEqual({

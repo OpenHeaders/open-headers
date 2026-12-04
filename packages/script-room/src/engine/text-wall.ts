@@ -24,6 +24,13 @@
  * that threw, rejected or answered no text is one fixed sentence inside.
  * An answer that comes later enters the engine only while a crossing is
  * waiting for it — the engine is never touched between crossings.
+ *
+ * What a host holds for the calls it has not answered yet is bounded
+ * here, since no answer can arrive while the engine runs and a script
+ * can call without ever waiting: the texts of the calls that are out
+ * may be, together, as long as one text that may cross and no longer,
+ * and the calls themselves so many and no more. A call past either is
+ * refused before its text is copied out.
  */
 
 import type { QuickJSContext, QuickJSDeferredPromise, QuickJSHandle, VmCallResult } from 'quickjs-emscripten-core';
@@ -77,6 +84,16 @@ const WALL_NAME = 'wall';
 export const HOST_CALL_FAILED = 'the host could not answer this call';
 /** What a script is told when it hands a host function anything but one text that may cross. */
 export const HOST_CALL_TAKES_A_TEXT = 'a call to the host takes one text, no longer than a run may hand back';
+/** What a script is told when the calls it has out are as many, or hold as much text, as may be out at once. */
+export const HOST_HOLDS_TOO_MUCH = 'too much is out with the host at once: wait for an answer before the next call';
+
+/**
+ * The most calls that may be out at once. Measured, a call that is out
+ * costs its host about 2.3 KB beside its text, so this many are held in
+ * less than ten megabytes — where an engine left to fill its own memory
+ * with them made its host hold seven times that memory.
+ */
+export const MOST_CALLS_OUT = 4096;
 
 type ThrownPart = 'name' | 'message';
 
@@ -126,14 +143,22 @@ export function raiseTextWall(context: QuickJSContext, maxChars: number, hostFun
   const arrived: Arrived[] = [];
   /** How many calls the engine made that no answer has arrived for. */
   let callsOut = 0;
+  /** How long the texts are, together, that the host was handed and has not answered. */
+  let charsOut = 0;
   let onArrival: (() => void) | undefined;
   /** What the wall's own side of a host call failed on; it ends the crossing it happened in. */
   let fault: { failure: unknown } | undefined;
 
+  /** How long a value of the engine is, if it is a text. Nothing of it is copied. */
+  function textLengthOf(value: QuickJSHandle): number | undefined {
+    if (context.typeof(value) !== 'string') return undefined;
+    return context.getProp(value, 'length').consume((held) => context.getNumber(held));
+  }
+
   /** A value of the engine as text, if it is one. */
   function textOf(value: QuickJSHandle): Crossing {
-    if (context.typeof(value) !== 'string') return { came: 'no-text' };
-    const length = context.getProp(value, 'length').consume((held) => context.getNumber(held));
+    const length = textLengthOf(value);
+    if (length === undefined) return { came: 'no-text' };
     if (!(length <= maxChars)) return { came: 'too-long' };
     return { came: 'text', text: context.getString(value) };
   }
@@ -174,14 +199,17 @@ export function raiseTextWall(context: QuickJSContext, maxChars: number, hostFun
 
   /** One call of a script's, answered at once or promised. Throws when the wall's own side fails. */
   function answerOf(call: HostFunction, given: QuickJSHandle | undefined): QuickJSHandle | VmCallResult<QuickJSHandle> {
-    const asked: Crossing = given === undefined ? { came: 'no-text' } : textOf(given);
-    if (asked.came !== 'text') {
+    const length = given === undefined ? undefined : textLengthOf(given);
+    if (given === undefined || length === undefined || !(length <= maxChars)) {
       return { error: context.newError({ name: 'TypeError', message: HOST_CALL_TAKES_A_TEXT }) };
+    }
+    if (callsOut >= MOST_CALLS_OUT || charsOut + length > maxChars) {
+      return { error: context.newError({ name: 'Error', message: HOST_HOLDS_TOO_MUCH }) };
     }
 
     let answer: string | Promise<string>;
     try {
-      answer = call(asked.text);
+      answer = call(context.getString(given));
     } catch {
       return { error: hostCallFailed() };
     }
@@ -189,9 +217,15 @@ export function raiseTextWall(context: QuickJSContext, maxChars: number, hostFun
 
     const promised = context.newPromise();
     callsOut += 1;
+    charsOut += length;
+    /** The host let go of the call's text: its answer, or its failure, is in. */
+    const answered = (arrival: Arrived): void => {
+      charsOut -= length;
+      arrive(arrival);
+    };
     Promise.resolve(answer).then(
-      (text: unknown) => arrive(typeof text === 'string' ? { promised, text } : { promised }),
-      () => arrive({ promised }),
+      (text: unknown) => answered(typeof text === 'string' ? { promised, text } : { promised }),
+      () => answered({ promised }),
     );
     return promised.handle;
   }

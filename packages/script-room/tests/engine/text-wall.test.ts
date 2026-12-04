@@ -10,13 +10,13 @@ import { newEngine } from '../../src/engine/artifact';
 import { type Crossing, raiseTextWall, type TextWall } from '../../src/engine/text-wall';
 import { ENGINE_START_BYTES } from '../../src/limits';
 import { MAX_MESSAGE_LENGTH, MAX_NAME_LENGTH } from '../../src/received-result';
-import { NO_END } from '../hosts';
+import { NEVER_ENDS, NO_END } from '../hosts';
 
 const START_PAGES = ENGINE_START_BYTES / 65536;
 
 async function freshWall(maxChars = 1000): Promise<TextWall> {
   const memory = new WebAssembly.Memory({ initial: START_PAGES, maximum: START_PAGES * 2 });
-  const engine = await newEngine(memory);
+  const engine = await newEngine(memory, NEVER_ENDS);
   return raiseTextWall(engine.newContext(), maxChars);
 }
 

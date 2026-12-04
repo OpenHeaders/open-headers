@@ -6,6 +6,9 @@
 
 import type { HostFunction, WaitOnHost } from '../src/engine/text-wall';
 
+/** What an engine is asked when nothing is to end it. */
+export const NEVER_ENDS = (): boolean => false;
+
 /** A wait on the host that nothing ends. */
 export const NO_END: WaitOnHost = { ends: new Promise<void>(() => {}), over: () => false };
 

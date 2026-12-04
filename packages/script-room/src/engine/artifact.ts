@@ -14,12 +14,18 @@
  * success callback alone and would never settle), and a line the
  * engine's C side writes is dropped (the loader would print it on the
  * host's console).
+ *
+ * And one thing is put between the instance and everything else: its
+ * gate (`./engine-gate`). Whatever the instance calls of its host, and
+ * whatever is called of the instance, passes it, so the caller can end
+ * the engine whatever runs inside.
  */
 
 import { newQuickJSWASMModuleFromVariant, type QuickJSWASMModule } from 'quickjs-emscripten-core';
 import loadEngine from './built/engine.mjs';
 import { ENGINE_WASM_BASE64 } from './built/engine-bytes';
 import { EngineFunctionTable } from './built/function-table';
+import { engineGate } from './engine-gate';
 
 function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64);
@@ -41,17 +47,23 @@ function compiledEngine(): Promise<WebAssembly.Module> {
 
 function dropLine(): void {}
 
-/** A fresh engine: one instance of the compiled file over `memory`, sharing nothing with any other. */
-export async function newEngine(memory: WebAssembly.Memory): Promise<QuickJSWASMModule> {
+/**
+ * A fresh engine: one instance of the compiled file over `memory`,
+ * sharing nothing with any other. It ends, whatever runs in it, at its
+ * first call out once `mustEnd` says so, and is entered no more.
+ */
+export async function newEngine(memory: WebAssembly.Memory, mustEnd: () => boolean): Promise<QuickJSWASMModule> {
   const compiled = await compiledEngine();
+  const gate = engineGate(mustEnd);
   return new Promise<QuickJSWASMModule>((resolve, reject) => {
     const loadOverMemory = () =>
       loadEngine({
         wasmMemory: memory,
         instantiateWasm: (imports, onSuccess) => {
-          const exports = WebAssembly.instantiate(compiled, imports).then((instance) => {
-            onSuccess(instance);
-            return instance.exports;
+          const exports = WebAssembly.instantiate(compiled, gate.imports(imports)).then((instance) => {
+            const gated = gate.exports(instance.exports);
+            onSuccess({ exports: gated });
+            return gated;
           });
           // The loader drops this promise: a failure ends the load from here.
           exports.catch(reject);

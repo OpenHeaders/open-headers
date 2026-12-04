@@ -14,7 +14,6 @@ describe('a script that never ends is stopped at the deadline', () => {
     ['a stuck loop', 'while (true) {}'],
     ['a stuck loop inside a function', '(() => { for (;;) {} })()'],
     ['an async loop', '(async () => { while (true) await null; })()'],
-    ['a promise that queues itself again', 'const again = () => Promise.resolve().then(again); again();'],
     ['a microtask that queues itself again', 'const again = () => queueMicrotask(again); again();'],
     ['a stuck regex', '/(a+)+$/.test("a".repeat(40) + "!")'],
     ['a caught interrupt, tried again', 'while (true) { try { while (true) {} } catch {} }'],
@@ -32,6 +31,18 @@ describe('a script that never ends is stopped at the deadline', () => {
   ])('%s', async (_name, text) => {
     const started = performance.now();
     expect(await ran(text, { memoryBytes: 64 * MIB })).toEqual(STOPPED_ON_TIME);
+    expect(performance.now() - started).toBeLessThan(3000);
+    await expectNextRunClean();
+  });
+
+  it('a promise that queues itself again, each one held by the next: at the deadline or when its memory runs out, whichever comes first', async () => {
+    // Every promise of this chain waits on the one after it, so the chain is the script's own
+    // growing data: measured, it fills the most memory a room has just before this room's time.
+    const started = performance.now();
+    const outcome = await ran('const again = () => Promise.resolve().then(again); again();', {
+      memoryBytes: 64 * MIB,
+    });
+    expect([STOPPED_ON_TIME, { outcome: 'stopped', reason: 'memory' }]).toContainEqual(outcome);
     expect(performance.now() - started).toBeLessThan(3000);
     await expectNextRunClean();
   });
