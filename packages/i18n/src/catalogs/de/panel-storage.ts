@@ -176,6 +176,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     'Dieser Frame gibt seine Datenbanken gerade nicht frei — vielleicht hat er wegnavigiert.',
   'panel.storage.idb.noDatabases': 'Keine IndexedDB-Datenbanken für diese Origin.',
+  'panel.storage.idb.noDatabasesOrigins': 'Keine IndexedDB-Datenbanken für die aufgelisteten Origins.',
   'panel.storage.idb.versionTitle': 'Datenbankversion {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} Objektspeicher', other: '{count} Objektspeicher' }),
@@ -217,6 +218,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'Die API existiert nur in sicheren Kontexten (https) — oder dieser Frame lässt sich gerade nicht lesen.',
   'panel.storage.cache.noCaches': 'Keine Caches für diese Origin.',
+  'panel.storage.cache.noCachesOrigins': 'Keine Caches für die aufgelisteten Origins.',
   'panel.storage.cache.noCachesMatch': 'Kein Cache passt zu deinem Filter.',
   'panel.storage.cache.openTitle': 'Den Cache {name} öffnen',
   'panel.storage.cache.deleteTitle': 'Den Cache {name} löschen',

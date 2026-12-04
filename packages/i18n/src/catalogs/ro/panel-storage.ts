@@ -213,6 +213,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     'Acest cadru nu își expune bazele de date în acest moment — este posibil să fi navigat în altă parte.',
   'panel.storage.idb.noDatabases': 'Nicio bază de date IndexedDB pentru această origine.',
+  'panel.storage.idb.noDatabasesOrigins': 'Nicio bază de date IndexedDB pentru originile listate.',
   'panel.storage.idb.versionTitle': 'Versiunea bazei de date: {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), {
@@ -262,6 +263,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'Interfața API există doar în contexte securizate (https) — sau acest cadru nu poate fi citit în acest moment.',
   'panel.storage.cache.noCaches': 'Niciun cache pentru această origine.',
+  'panel.storage.cache.noCachesOrigins': 'Niciun cache pentru originile listate.',
   'panel.storage.cache.noCachesMatch': 'Niciun cache nu corespunde filtrului dvs.',
   'panel.storage.cache.openTitle': 'Deschidere cache {name}',
   'panel.storage.cache.deleteTitle': 'Ștergere cache {name}',

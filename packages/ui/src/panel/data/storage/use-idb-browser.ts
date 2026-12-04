@@ -1,21 +1,28 @@
 /**
- * State + fetch loop for the Storage tool window's IndexedDB section:
- * database/store enumeration, cursor-paged record reads, and the delete
- * ops (record / store clear / database) over the host seam. Mounted
- * alongside `useStorageScopes` and gated by `active` (hooks can't be
- * conditional); inactive means no fetches and no polling.
+ * State + fetch loop for the Storage tool window's IndexedDB section
+ * across the page's stores: every store's databases read and re-read as
+ * one set, the listed stores' databases as one list — each keeping the
+ * store it was read from — the opened object store's cursor-paged
+ * records, and the delete ops (record / object-store clear / database),
+ * each against the store its row came from. Mounted alongside
+ * `useStorageScopes` and gated by `active` (hooks can't be conditional);
+ * inactive means no fetches and no polling.
  *
- * Standard-plane IDB has no change events, so this polls while active —
- * on a slower cadence than DOM storage (enumeration opens every
- * database). Same poll-loop discipline as the rest of the tool window:
- * token-guarded fetches, structural dedupe before every `setState` (RPCs
- * return fresh identities), callbacks keyed on primitives.
+ * The databases ride the stores' round reader (`use-store-reads.ts`).
+ * Standard-plane IDB has no change events, so the records poll while
+ * active too — both on a slower cadence than DOM storage (enumeration
+ * opens every database). Same poll-loop discipline as the rest of the
+ * tool window: token-guarded fetches, structural dedupe before every
+ * `setState` (RPCs return fresh identities), callbacks keyed on
+ * primitives.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInspectedTabId } from '../inspected-tab-context';
 import type { IdbDatabase, IdbRecordsPage } from './storage-inspector-host';
 import { getStorageInspectorHost } from './storage-inspector-host';
+import type { StorageStore } from './storage-stores';
+import { countStoreReads, joinListedReads, listedUnreadable, useStoreReads } from './use-store-reads';
 
 const IDB_POLL_MS = 5000;
 const IDB_PAGE_SIZE = 50;
@@ -54,128 +61,198 @@ function idbRecordsPageEqual(a: IdbRecordsPage, b: IdbRecordsPage): boolean {
   });
 }
 
+/** A database of the joined list — it keeps the store it was read
+ *  from, the one its records and its deletes go back to. */
+export interface StoredIdbDatabase extends IdbDatabase {
+  store: StorageStore;
+}
+
+/** What names one database of the joined list: two stores may hold a
+ *  database of one name. */
+export function idbDatabaseRowId(database: StoredIdbDatabase): string {
+  return `${database.store.key}\n${database.name}`;
+}
+
+/** The opened object store, and the store of the page its database
+ *  lives in — its records are read through that store's frame. */
 export interface IdbSelection {
+  store: StorageStore;
   database: string;
-  store: string;
+  objectStore: string;
+}
+
+interface OpenedObjectStore {
+  storeKey: string;
+  database: string;
+  objectStore: string;
+}
+
+/** A read page with what it was read for — a page is never shown under
+ *  another object store, index or page number than its own. */
+interface RecordsRead {
+  target: string;
+  page: IdbRecordsPage;
 }
 
 export interface IdbBrowserState {
-  /** `null` until the first enumeration lands; with `loading` false it
-   *  means the scope's IndexedDB can't be read. */
-  databases: ReadonlyArray<IdbDatabase> | null;
-  loading: boolean;
+  /** The listed stores' databases as one list, in the roster's order;
+   *  `null` until a listed store's first enumeration has settled. */
+  databases: ReadonlyArray<StoredIdbDatabase> | null;
+  /** How many databases each store holds; a store is absent until read. */
+  counts: ReadonlyMap<string, number>;
+  /** No listed store's IndexedDB could be read at all. */
+  unreadable: boolean;
   selection: IdbSelection | null;
-  selectStore: (database: string, store: string) => void;
+  /** Open an object store of one of the page's stores, named by its key. */
+  selectStore: (storeKey: string, database: string, objectStore: string) => void;
   closeStore: () => void;
   /** Index the records view is scoped to; `null` = the primary cursor. */
   index: string | null;
   setIndex: (index: string | null) => void;
   page: number;
   setPage: (page: number) => void;
-  /** `null` while the selected store's page is in flight. */
+  /** `null` while the selected object store's page is in flight. */
   recordsPage: IdbRecordsPage | null;
   refresh: () => void;
   /** Last delete/clear failed — cleared by the next successful one. */
   mutationFailed: boolean;
-  /** Delete one record of the SELECTED store by its opaque wire key. */
+  /** Delete one record of the SELECTED object store by its opaque wire key. */
   deleteRecord: (primaryKeyWire: string) => void;
-  clearStore: (database: string, store: string) => void;
-  deleteDatabase: (database: string) => void;
+  clearStore: (database: StoredIdbDatabase, objectStore: string) => void;
+  deleteDatabase: (database: StoredIdbDatabase) => void;
+  /** Clears what is listed: every listed store's databases. */
+  clearListed: () => Promise<boolean>;
 }
 
-export function useIdbBrowser(active: boolean, frameId: number | null): IdbBrowserState {
+/**
+ * @param roster the page's stores
+ * @param listed the stores the section lists
+ * @param active whether the section's data is wanted — idle, nothing is read
+ */
+export function useIdbBrowser(
+  roster: readonly StorageStore[],
+  listed: readonly StorageStore[],
+  active: boolean,
+): IdbBrowserState {
   const host = getStorageInspectorHost();
   const tabId = useInspectedTabId();
 
-  const [databases, setDatabases] = useState<ReadonlyArray<IdbDatabase> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [selection, setSelection] = useState<IdbSelection | null>(null);
+  const [opened, setOpened] = useState<OpenedObjectStore | null>(null);
   const [index, setIndexState] = useState<string | null>(null);
   const [page, setPage] = useState(0);
-  const [recordsPage, setRecordsPage] = useState<IdbRecordsPage | null>(null);
+  const [recordsRead, setRecordsRead] = useState<RecordsRead | null>(null);
   const [mutationFailed, setMutationFailed] = useState(false);
   const tokenRef = useRef(0);
 
-  // Scope or activation change → drop everything from the old scope.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scope identity is the reset trigger
+  const listStore = useMemo(
+    () =>
+      host === null || tabId === null ? null : (store: StorageStore) => host.listIndexedDb(tabId, store.scope.frameId),
+    [host, tabId],
+  );
+  const { reads, readAll } = useStoreReads(roster, active, IDB_POLL_MS, listStore, idbDatabasesEqual);
+
+  // Activation or another tab → drop the drill-in with the old reads.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the read identity is the reset trigger
   useEffect(() => {
     tokenRef.current++;
-    setDatabases(null);
-    setLoading(true);
-    setSelection(null);
+    setOpened(null);
     setIndexState(null);
     setPage(0);
-    setRecordsPage(null);
+    setRecordsRead(null);
     setMutationFailed(false);
-  }, [active, frameId]);
+  }, [active, listStore]);
 
-  const listDatabases = useCallback(async () => {
-    if (!active || !host || tabId === null || frameId === null) return;
-    const token = tokenRef.current;
-    const next = await host.listIndexedDb(tabId, frameId);
-    if (token !== tokenRef.current) return;
-    setLoading(false);
-    if (next === null) return; // transient failure — keep the last list
-    setDatabases((prev) => (prev && idbDatabasesEqual(prev, next) ? prev : next));
-  }, [active, host, tabId, frameId]);
+  const databases = useMemo<ReadonlyArray<StoredIdbDatabase> | null>(
+    () => joinListedReads(reads, listed, (list, store) => list.map((database) => ({ ...database, store }))),
+    [reads, listed],
+  );
+  const counts = useMemo(() => countStoreReads(reads, (list) => list.length), [reads]);
+  const unreadable = listedUnreadable(reads, listed);
+
+  // The opened object store belongs to a LISTED store: unticked in the
+  // scope menu, or gone from the page, its records view closes.
+  const openedStore = opened === null ? null : (listed.find((store) => store.key === opened.storeKey) ?? null);
+  const database = opened?.database ?? null;
+  const objectStore = opened?.objectStore ?? null;
+  const selection = useMemo<IdbSelection | null>(
+    () =>
+      openedStore === null || database === null || objectStore === null
+        ? null
+        : { store: openedStore, database, objectStore },
+    [openedStore, database, objectStore],
+  );
 
   // Keyed on the selection PRIMITIVES so a databases re-list never mints
   // a new callback (and thereby resets the records grid) while the same
-  // store stays selected.
-  const database = selection?.database ?? null;
-  const store = selection?.store ?? null;
+  // object store stays selected.
+  const frameId = openedStore?.scope.frameId ?? null;
+  const target =
+    openedStore === null ? null : JSON.stringify([openedStore.key, frameId, database, objectStore, index, page]);
 
   const readRecords = useCallback(async () => {
-    if (!active || !host || tabId === null || frameId === null || database === null || store === null) return;
+    if (!active || !host || tabId === null || frameId === null || database === null || objectStore === null) return;
+    if (target === null) return;
     const token = tokenRef.current;
     const result = await host.readIndexedDbRecords(
       tabId,
       frameId,
       database,
-      store,
+      objectStore,
       page,
       IDB_PAGE_SIZE,
       index ?? undefined,
     );
     if (token !== tokenRef.current) return;
     if (result === null) return; // transient failure — keep the last page
-    setRecordsPage((prev) => (prev && idbRecordsPageEqual(prev, result) ? prev : result));
-  }, [active, host, tabId, frameId, database, store, index, page]);
+    setRecordsRead((prev) =>
+      prev && prev.target === target && idbRecordsPageEqual(prev.page, result) ? prev : { target, page: result },
+    );
+  }, [active, host, tabId, frameId, database, objectStore, index, page, target]);
+  const recordsPage = recordsRead !== null && recordsRead.target === target ? recordsRead.page : null;
 
-  // Selection or page change → drop the stale grid, read immediately.
+  // Selection or page change → read immediately; the page held for the
+  // old target is not shown under the new one.
   useEffect(() => {
-    setRecordsPage(null);
     void readRecords();
   }, [readRecords]);
 
-  // A re-list can drop the selected database/store — or the scoped
-  // index (schema change page-side).
+  // The opened object store's store can leave the listed ones, and a
+  // re-list can drop its database or object store — or the scoped index
+  // (schema change page-side).
   useEffect(() => {
-    if (!selection || !databases) return;
-    const db = databases.find((d) => d.name === selection.database);
-    const storeShape = db?.objectStores.find((s) => s.name === selection.store);
-    if (!storeShape) {
-      setSelection(null);
+    if (opened === null) return;
+    const drop = (): void => {
+      setOpened(null);
       setIndexState(null);
       setPage(0);
+    };
+    if (openedStore === null) {
+      drop();
       return;
     }
-    if (index !== null && !storeShape.indexNames.includes(index)) {
+    const list = reads.get(opened.storeKey)?.value ?? null;
+    if (list === null) return; // its store is not read yet
+    const shape = list
+      .find((db) => db.name === opened.database)
+      ?.objectStores.find((s) => s.name === opened.objectStore);
+    if (!shape) {
+      drop();
+      return;
+    }
+    if (index !== null && !shape.indexNames.includes(index)) {
       setIndexState(null);
       setPage(0);
     }
-  }, [databases, selection, index]);
+  }, [opened, openedStore, reads, index]);
 
   useEffect(() => {
     if (!active) return;
-    void listDatabases();
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      void listDatabases();
       void readRecords();
     }, IDB_POLL_MS);
     return () => clearInterval(timer);
-  }, [active, listDatabases, readRecords]);
+  }, [active, readRecords]);
 
   // Host-pushed invalidations (CDP tracking, attached tabs) — refetch
   // through the SAME read paths the poll uses, coalesced against event
@@ -188,7 +265,7 @@ export function useIdbBrowser(active: boolean, frameId: number | null): IdbBrows
       if (coalesce !== null) return;
       coalesce = setTimeout(() => {
         coalesce = null;
-        void listDatabases();
+        void readAll();
         void readRecords();
       }, IDB_INVALIDATION_COALESCE_MS);
     });
@@ -196,16 +273,16 @@ export function useIdbBrowser(active: boolean, frameId: number | null): IdbBrows
       unsubscribe();
       if (coalesce !== null) clearTimeout(coalesce);
     };
-  }, [active, host, tabId, listDatabases, readRecords]);
+  }, [active, host, tabId, readAll, readRecords]);
 
-  const selectStore = useCallback((db: string, storeName: string) => {
-    setSelection({ database: db, store: storeName });
+  const selectStore = useCallback((storeKey: string, db: string, objectStoreName: string) => {
+    setOpened({ storeKey, database: db, objectStore: objectStoreName });
     setIndexState(null);
     setPage(0);
   }, []);
 
   const closeStore = useCallback(() => {
-    setSelection(null);
+    setOpened(null);
     setIndexState(null);
     setPage(0);
   }, []);
@@ -216,50 +293,62 @@ export function useIdbBrowser(active: boolean, frameId: number | null): IdbBrows
   }, []);
 
   const refresh = useCallback(() => {
-    void listDatabases();
+    void readAll();
     void readRecords();
-  }, [listDatabases, readRecords]);
+  }, [readAll, readRecords]);
 
   // Every mutation refetches through the same read path (invalidation
   // discipline) — the grid never trusts a delete's local outcome.
   const deleteRecord = useCallback(
     (primaryKeyWire: string) => {
-      if (!host || tabId === null || frameId === null || database === null || store === null) return;
-      void host.deleteIndexedDbRecord(tabId, frameId, database, store, primaryKeyWire).then((ok) => {
+      if (!host || tabId === null || frameId === null || database === null || objectStore === null) return;
+      void host.deleteIndexedDbRecord(tabId, frameId, database, objectStore, primaryKeyWire).then((ok) => {
         setMutationFailed(!ok);
         void readRecords();
       });
     },
-    [host, tabId, frameId, database, store, readRecords],
+    [host, tabId, frameId, database, objectStore, readRecords],
   );
 
   const clearStore = useCallback(
-    (db: string, storeName: string) => {
-      if (!host || tabId === null || frameId === null) return;
-      void host.clearIndexedDbStore(tabId, frameId, db, storeName).then((ok) => {
+    (db: StoredIdbDatabase, objectStoreName: string) => {
+      if (!host || tabId === null) return;
+      void host.clearIndexedDbStore(tabId, db.store.scope.frameId, db.name, objectStoreName).then((ok) => {
         setMutationFailed(!ok);
         void readRecords();
       });
     },
-    [host, tabId, frameId, readRecords],
+    [host, tabId, readRecords],
   );
 
   const deleteDatabase = useCallback(
-    (db: string) => {
-      if (!host || tabId === null || frameId === null) return;
-      void host.deleteIndexedDbDatabase(tabId, frameId, db).then((ok) => {
+    (db: StoredIdbDatabase) => {
+      if (!host || tabId === null) return;
+      void host.deleteIndexedDbDatabase(tabId, db.store.scope.frameId, db.name).then((ok) => {
         setMutationFailed(!ok);
         // The stale-selection effect prunes a selection inside the
         // deleted database once the re-list lands.
-        void listDatabases();
+        void readAll();
       });
     },
-    [host, tabId, frameId, listDatabases],
+    [host, tabId, readAll],
   );
+
+  const clearListed = useCallback(async (): Promise<boolean> => {
+    if (!host || tabId === null) return false;
+    let ok = true;
+    for (const db of databases ?? []) {
+      ok = (await host.deleteIndexedDbDatabase(tabId, db.store.scope.frameId, db.name)) && ok;
+    }
+    setMutationFailed(!ok);
+    void readAll();
+    return ok;
+  }, [host, tabId, databases, readAll]);
 
   return {
     databases,
-    loading,
+    counts,
+    unreadable,
     selection,
     selectStore,
     closeStore,
@@ -273,5 +362,6 @@ export function useIdbBrowser(active: boolean, frameId: number | null): IdbBrows
     deleteRecord,
     clearStore,
     deleteDatabase,
+    clearListed,
   };
 }

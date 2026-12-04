@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
 /**
- * Poll-loop stability of the single-store section hooks (IndexedDB,
- * Cache Storage, Usage). Every re-list returns FRESH objects from the
- * RPC; a hook must compare them structurally and keep the previous
- * state object when nothing changed — adopting each one would mint new
- * callbacks, re-fire the reset and poll-restart effects, and flash the
- * view between its rows and "Loading…" forever.
+ * Poll-loop stability of the section hooks with a drill-in or a single
+ * store (IndexedDB, Cache Storage, Usage). Every re-list returns FRESH
+ * objects from the RPC; a hook must compare them structurally and keep
+ * the previous state object when nothing changed — adopting each one
+ * would mint new callbacks, re-fire the reset and poll-restart effects,
+ * and flash the view between its rows and "Loading…" forever.
+ *
+ * IndexedDB and Cache Storage read a SET of the page's stores: each
+ * database and cache keeps its store, an opened object store or cache
+ * is read through its store's frame, and a delete goes to the row's
+ * store.
  */
 
 import type { HostNavigation } from '@openheaders/core/navigation';
 import { setHostNavigation } from '@openheaders/core/navigation';
 import { __resetCookieJarCacheForTests } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
+import { storageStoreRoster } from '@openheaders/ui/panel/data/storage/storage-stores';
 import { useCacheBrowser } from '@openheaders/ui/panel/data/storage/use-cache-browser';
 import { useIdbBrowser } from '@openheaders/ui/panel/data/storage/use-idb-browser';
 import { useStorageQuota } from '@openheaders/ui/panel/data/storage/use-storage-quota';
@@ -41,6 +47,21 @@ const NAV: HostNavigation = {
 };
 
 const SCOPE = { frameId: 0, origin: 'https://openheaders.io', url: 'https://openheaders.io/', isMainFrame: true };
+/** The page's origin again, in a frame under another site: a store of its own. */
+const NESTED_SCOPE = {
+  frameId: 8,
+  origin: 'https://openheaders.io',
+  url: 'https://openheaders.io/nested',
+  isMainFrame: false,
+  partition: { topLevelSite: 'https://openheaders.io', crossSite: true },
+};
+
+// Module-level, as the panel hands them: the same arrays across renders.
+const ROSTER = storageStoreRoster([SCOPE]);
+const [PAGE] = ROSTER;
+const TWO_STORES = storageStoreRoster([SCOPE, NESTED_SCOPE]);
+const NESTED = TWO_STORES[1];
+const PAGE_ALONE = [TWO_STORES[0]];
 
 const IDB_DB: IdbDatabase = {
   name: 'oh-app',
@@ -75,15 +96,20 @@ function installHost() {
   const readDomStorage = vi.fn(() =>
     Promise.resolve({ entries: [{ key: 'theme', value: 'dark', valueLength: 4 }], truncated: false }),
   );
-  const listIndexedDb = vi.fn(() => Promise.resolve([structuredClone(IDB_DB)]));
+  const listIndexedDb = vi.fn(
+    (_tabId: number, _frameId: number): Promise<IdbDatabase[] | null> => Promise.resolve([structuredClone(IDB_DB)]),
+  );
   const readIndexedDbRecords = vi.fn(() => Promise.resolve(structuredClone(IDB_PAGE)));
   const readIndexedDbRecordDocument = vi.fn(
     (): Promise<IdbRecordDocument | null> => Promise.resolve({ text: '{\n  "id": 1\n}', editable: true }),
   );
   const deleteIndexedDbRecord = vi.fn(() => Promise.resolve(true));
   const clearIndexedDbStore = vi.fn(() => Promise.resolve(true));
-  const deleteIndexedDbDatabase = vi.fn(() => Promise.resolve(true));
-  const listCaches = vi.fn((): Promise<Array<{ name: string }> | null> => Promise.resolve(structuredClone(CACHE_LIST)));
+  const deleteIndexedDbDatabase = vi.fn((_tabId: number, _frameId: number, _database: string) => Promise.resolve(true));
+  const listCaches = vi.fn(
+    (_tabId: number, _frameId: number): Promise<Array<{ name: string }> | null> =>
+      Promise.resolve(structuredClone(CACHE_LIST)),
+  );
   const readCacheEntries = vi.fn(() => Promise.resolve(structuredClone(CACHE_PAGE)));
   const deleteCache = vi.fn(() => Promise.resolve(true));
   const deleteCacheEntry = vi.fn(() => Promise.resolve(true));
@@ -165,7 +191,7 @@ afterEach(() => {
 describe('useIdbBrowser poll stability', () => {
   it('does nothing while inactive', async () => {
     const { listIndexedDb, readIndexedDbRecords } = installHost();
-    renderHook(() => useIdbBrowser(false, 0));
+    renderHook(() => useIdbBrowser(ROSTER, ROSTER, false));
 
     await flush(15_000);
     expect(listIndexedDb).not.toHaveBeenCalled();
@@ -174,7 +200,7 @@ describe('useIdbBrowser poll stability', () => {
 
   it('keeps state identities across unchanged re-lists and re-reads', async () => {
     const { listIndexedDb, readIndexedDbRecords } = installHost();
-    const { result } = renderHook(() => useIdbBrowser(true, 0));
+    const { result } = renderHook(() => useIdbBrowser(ROSTER, ROSTER, true));
 
     await flush();
     await flush();
@@ -182,7 +208,7 @@ describe('useIdbBrowser poll stability', () => {
     expect(databases).not.toBeNull();
 
     act(() => {
-      result.current.selectStore('oh-app', 'kv');
+      result.current.selectStore(PAGE.key, 'oh-app', 'kv');
     });
     await flush();
     const page = result.current.recordsPage;
@@ -201,11 +227,11 @@ describe('useIdbBrowser poll stability', () => {
 
   it('coalesces a host invalidation burst into one refetch pass with stable identities', async () => {
     const { listIndexedDb, readIndexedDbRecords, pushInvalidation } = installHost();
-    const { result } = renderHook(() => useIdbBrowser(true, 0));
+    const { result } = renderHook(() => useIdbBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectStore('oh-app', 'kv');
+      result.current.selectStore(PAGE.key, 'oh-app', 'kv');
     });
     await flush();
     const databases = result.current.databases;
@@ -229,11 +255,11 @@ describe('useIdbBrowser poll stability', () => {
 
   it('routes deletes through the host and refetches via the same read path', async () => {
     const { readIndexedDbRecords, deleteIndexedDbRecord, clearIndexedDbStore } = installHost();
-    const { result } = renderHook(() => useIdbBrowser(true, 0));
+    const { result } = renderHook(() => useIdbBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectStore('oh-app', 'kv');
+      result.current.selectStore(PAGE.key, 'oh-app', 'kv');
     });
     await flush();
     expect(result.current.recordsPage).not.toBeNull();
@@ -247,8 +273,9 @@ describe('useIdbBrowser poll stability', () => {
     expect(readIndexedDbRecords.mock.calls.length).toBe(readsBefore + 1);
     expect(result.current.mutationFailed).toBe(false);
 
+    const [database] = result.current.databases ?? [];
     act(() => {
-      result.current.clearStore('oh-app', 'kv');
+      result.current.clearStore(database, 'kv');
     });
     await flush();
     expect(clearIndexedDbStore).toHaveBeenCalledWith(42, 0, 'oh-app', 'kv');
@@ -266,11 +293,11 @@ describe('useIdbBrowser poll stability', () => {
         },
       ]),
     );
-    const { result } = renderHook(() => useIdbBrowser(true, 0));
+    const { result } = renderHook(() => useIdbBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectStore('oh-app', 'orders');
+      result.current.selectStore(PAGE.key, 'oh-app', 'orders');
     });
     await flush();
     act(() => {
@@ -305,11 +332,11 @@ describe('useIdbBrowser poll stability', () => {
   it('flags a failed delete and re-lists after a database delete', async () => {
     const { listIndexedDb, deleteIndexedDbRecord, deleteIndexedDbDatabase } = installHost();
     deleteIndexedDbRecord.mockImplementation(() => Promise.resolve(false));
-    const { result } = renderHook(() => useIdbBrowser(true, 0));
+    const { result } = renderHook(() => useIdbBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectStore('oh-app', 'kv');
+      result.current.selectStore(PAGE.key, 'oh-app', 'kv');
     });
     await flush();
 
@@ -320,8 +347,9 @@ describe('useIdbBrowser poll stability', () => {
     expect(result.current.mutationFailed).toBe(true);
 
     const listsBefore = listIndexedDb.mock.calls.length;
+    const [database] = result.current.databases ?? [];
     act(() => {
-      result.current.deleteDatabase('oh-app');
+      result.current.deleteDatabase(database);
     });
     await flush();
     expect(deleteIndexedDbDatabase).toHaveBeenCalledWith(42, 0, 'oh-app');
@@ -331,14 +359,14 @@ describe('useIdbBrowser poll stability', () => {
 
   it('drops the selection when a re-list no longer has the store', async () => {
     const { listIndexedDb } = installHost();
-    const { result } = renderHook(() => useIdbBrowser(true, 0));
+    const { result } = renderHook(() => useIdbBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectStore('oh-app', 'kv');
+      result.current.selectStore(PAGE.key, 'oh-app', 'kv');
     });
     await flush();
-    expect(result.current.selection).toEqual({ database: 'oh-app', store: 'kv' });
+    expect(result.current.selection).toEqual({ store: PAGE, database: 'oh-app', objectStore: 'kv' });
 
     listIndexedDb.mockImplementation(() => Promise.resolve([]));
     await flush(5000);
@@ -346,10 +374,172 @@ describe('useIdbBrowser poll stability', () => {
   });
 });
 
+describe('useIdbBrowser across the page’s stores', () => {
+  it('lists every listed store’s databases as one list, each keeping its store, and counts every store', async () => {
+    installHost();
+    const { result, rerender } = renderHook(
+      ({ listed }: { listed: typeof TWO_STORES }) => useIdbBrowser(TWO_STORES, listed, true),
+      { initialProps: { listed: TWO_STORES } },
+    );
+
+    await flush();
+    await flush();
+    // Two stores hold a database of one name — two rows.
+    expect(result.current.databases?.map((db) => [db.name, db.store.key])).toEqual([
+      ['oh-app', PAGE.key],
+      ['oh-app', NESTED.key],
+    ]);
+    expect([...result.current.counts]).toEqual([
+      [PAGE.key, 1],
+      [NESTED.key, 1],
+    ]);
+
+    // Narrowed to the page: one row, and the menu still counts both.
+    rerender({ listed: PAGE_ALONE });
+    expect(result.current.databases?.map((db) => db.store.key)).toEqual([PAGE.key]);
+    expect(result.current.counts.get(NESTED.key)).toBe(1);
+  });
+
+  it('reads an opened object store through its own store’s frame, and deletes there', async () => {
+    const { readIndexedDbRecords, deleteIndexedDbRecord, clearIndexedDbStore, deleteIndexedDbDatabase } = installHost();
+    const { result } = renderHook(() => useIdbBrowser(TWO_STORES, TWO_STORES, true));
+
+    await flush();
+    act(() => {
+      result.current.selectStore(NESTED.key, 'oh-app', 'kv');
+    });
+    await flush();
+    expect(result.current.selection?.store).toBe(NESTED);
+    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined);
+
+    act(() => {
+      result.current.deleteRecord('{"n":1}');
+    });
+    await flush();
+    expect(deleteIndexedDbRecord).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', '{"n":1}');
+
+    // A row's clear and delete go to the row's store, whatever is opened.
+    const [pageDb, nestedDb] = result.current.databases ?? [];
+    act(() => {
+      result.current.clearStore(pageDb, 'kv');
+    });
+    await flush();
+    expect(clearIndexedDbStore).toHaveBeenLastCalledWith(42, 0, 'oh-app', 'kv');
+    act(() => {
+      result.current.deleteDatabase(nestedDb);
+    });
+    await flush();
+    expect(deleteIndexedDbDatabase).toHaveBeenLastCalledWith(42, 8, 'oh-app');
+  });
+
+  it('never shows one store’s records under another store’s object store of the same name', async () => {
+    const { readIndexedDbRecords } = installHost();
+    const { result } = renderHook(() => useIdbBrowser(TWO_STORES, TWO_STORES, true));
+
+    await flush();
+    act(() => {
+      result.current.selectStore(PAGE.key, 'oh-app', 'kv');
+    });
+    await flush();
+    expect(result.current.recordsPage).not.toBeNull();
+
+    // The same names in the other store: its page is in flight, not the old one.
+    let land: (page: IdbRecordsPage) => void = () => {};
+    readIndexedDbRecords.mockImplementation(
+      () =>
+        new Promise<IdbRecordsPage>((resolve) => {
+          land = resolve;
+        }),
+    );
+    act(() => {
+      result.current.selectStore(NESTED.key, 'oh-app', 'kv');
+    });
+    expect(result.current.selection?.store).toBe(NESTED);
+    expect(result.current.recordsPage).toBeNull();
+
+    await act(async () => {
+      land({ records: [{ keyPreview: '9', primaryKeyPreview: '9', valuePreview: '{id: 9}' }], truncated: false });
+    });
+    expect(result.current.recordsPage?.records[0]?.keyPreview).toBe('9');
+  });
+
+  it('closes an opened object store whose store is no longer listed', async () => {
+    installHost();
+    const { result, rerender } = renderHook(
+      ({ listed }: { listed: typeof TWO_STORES }) => useIdbBrowser(TWO_STORES, listed, true),
+      { initialProps: { listed: TWO_STORES } },
+    );
+
+    await flush();
+    act(() => {
+      result.current.selectStore(NESTED.key, 'oh-app', 'kv');
+    });
+    await flush();
+    expect(result.current.selection).not.toBeNull();
+
+    rerender({ listed: PAGE_ALONE });
+    await flush();
+    expect(result.current.selection).toBeNull();
+  });
+
+  it('clears what is listed — every listed store’s databases, and no other’s', async () => {
+    const { deleteIndexedDbDatabase, listIndexedDb } = installHost();
+    listIndexedDb.mockImplementation((_tabId, frameId) =>
+      Promise.resolve([{ ...structuredClone(IDB_DB), name: frameId === 0 ? 'oh-app' : 'oh-nested' }]),
+    );
+    const { result, rerender } = renderHook(
+      ({ listed }: { listed: typeof TWO_STORES }) => useIdbBrowser(TWO_STORES, listed, true),
+      { initialProps: { listed: PAGE_ALONE } },
+    );
+
+    await flush();
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.clearListed();
+    });
+    expect(ok).toBe(true);
+    expect(deleteIndexedDbDatabase.mock.calls).toEqual([[42, 0, 'oh-app']]);
+
+    // One blocked delete fails the sweep; the rest still go.
+    rerender({ listed: TWO_STORES });
+    deleteIndexedDbDatabase.mockClear();
+    deleteIndexedDbDatabase.mockImplementation((_tabId, frameId) => Promise.resolve(frameId !== 0));
+    await act(async () => {
+      ok = await result.current.clearListed();
+    });
+    expect(ok).toBe(false);
+    expect(deleteIndexedDbDatabase.mock.calls).toEqual([
+      [42, 0, 'oh-app'],
+      [42, 8, 'oh-nested'],
+    ]);
+    expect(result.current.mutationFailed).toBe(true);
+  });
+
+  it('is unreadable only when no listed store could be read', async () => {
+    const { listIndexedDb } = installHost();
+    listIndexedDb.mockImplementation((_tabId, frameId) =>
+      Promise.resolve(frameId === 0 ? null : [structuredClone(IDB_DB)]),
+    );
+    const { result, rerender } = renderHook(
+      ({ listed }: { listed: typeof TWO_STORES }) => useIdbBrowser(TWO_STORES, listed, true),
+      { initialProps: { listed: TWO_STORES } },
+    );
+
+    await flush();
+    await flush();
+    expect(result.current.unreadable).toBe(false);
+    expect(result.current.databases?.map((db) => db.store.key)).toEqual([NESTED.key]);
+
+    rerender({ listed: PAGE_ALONE });
+    expect(result.current.unreadable).toBe(true);
+    expect(result.current.databases).toEqual([]);
+  });
+});
+
 describe('useCacheBrowser poll stability', () => {
   it('does nothing while inactive', async () => {
     const { listCaches, readCacheEntries } = installHost();
-    renderHook(() => useCacheBrowser(false, 0));
+    renderHook(() => useCacheBrowser(ROSTER, ROSTER, false));
 
     await flush(15_000);
     expect(listCaches).not.toHaveBeenCalled();
@@ -358,15 +548,15 @@ describe('useCacheBrowser poll stability', () => {
 
   it('keeps state identities across unchanged re-lists and re-reads', async () => {
     const { listCaches, readCacheEntries } = installHost();
-    const { result } = renderHook(() => useCacheBrowser(true, 0));
+    const { result } = renderHook(() => useCacheBrowser(ROSTER, ROSTER, true));
 
     await flush();
     await flush();
     const caches = result.current.caches;
-    expect(caches).toEqual([{ name: 'oh-assets-v1' }]);
+    expect(caches).toEqual([{ name: 'oh-assets-v1', store: PAGE }]);
 
     act(() => {
-      result.current.selectCache('oh-assets-v1');
+      result.current.selectCache(PAGE.key, 'oh-assets-v1');
     });
     await flush();
     const page = result.current.entriesPage;
@@ -385,11 +575,11 @@ describe('useCacheBrowser poll stability', () => {
 
   it('adopts a re-read whose only change is a response-metadata column', async () => {
     const { readCacheEntries } = installHost();
-    const { result } = renderHook(() => useCacheBrowser(true, 0));
+    const { result } = renderHook(() => useCacheBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectCache('oh-assets-v1');
+      result.current.selectCache(PAGE.key, 'oh-assets-v1');
     });
     await flush();
     const page = result.current.entriesPage;
@@ -403,42 +593,54 @@ describe('useCacheBrowser poll stability', () => {
     expect(result.current.entriesPage?.entries[0]?.contentLength).toBe(256);
   });
 
-  it('renders unreadable (null) as terminal once loading settles, keeping the last list on later failures', async () => {
+  it('is unreadable once the one listed store’s first read fails, and keeps the last list on later failures', async () => {
     const { listCaches } = installHost();
     listCaches.mockImplementation(() => Promise.resolve(null));
-    const { result } = renderHook(() => useCacheBrowser(true, 0));
+    const { result } = renderHook(() => useCacheBrowser(ROSTER, ROSTER, true));
 
-    await flush();
-    await flush();
     expect(result.current.caches).toBeNull();
-    expect(result.current.loading).toBe(false);
+    await flush();
+    await flush();
+    expect(result.current.caches).toEqual([]);
+    expect(result.current.unreadable).toBe(true);
+
+    listCaches.mockImplementation(() => Promise.resolve(structuredClone(CACHE_LIST)));
+    await flush(5000);
+    expect(result.current.unreadable).toBe(false);
+    const caches = result.current.caches;
+    expect(caches).toHaveLength(1);
+
+    listCaches.mockImplementation(() => Promise.resolve(null));
+    await flush(5000);
+    expect(result.current.caches).toEqual(caches);
+    expect(result.current.unreadable).toBe(false);
   });
 
   it('drops the selection when a re-list no longer has the cache', async () => {
     const { listCaches, readCacheEntries } = installHost();
-    const { result } = renderHook(() => useCacheBrowser(true, 0));
+    const { result } = renderHook(() => useCacheBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectCache('oh-assets-v1');
+      result.current.selectCache(PAGE.key, 'oh-assets-v1');
     });
     await flush();
     expect(readCacheEntries).toHaveBeenCalledWith(42, 0, 'oh-assets-v1', 0, 50);
-    expect(result.current.selectedCache).toBe('oh-assets-v1');
+    expect(result.current.selection).toEqual({ store: PAGE, cache: 'oh-assets-v1' });
 
     listCaches.mockImplementation(() => Promise.resolve([]));
     await flush(5000);
-    expect(result.current.selectedCache).toBeNull();
+    expect(result.current.selection).toBeNull();
     expect(result.current.page).toBe(0);
   });
 
   it('coalesces a cache invalidation burst into one refetch pass, ignoring the idb kind', async () => {
     const { listCaches, readCacheEntries, pushInvalidation } = installHost();
-    const { result } = renderHook(() => useCacheBrowser(true, 0));
+    const { result } = renderHook(() => useCacheBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectCache('oh-assets-v1');
+      result.current.selectCache(PAGE.key, 'oh-assets-v1');
     });
     await flush();
     const caches = result.current.caches;
@@ -461,11 +663,11 @@ describe('useCacheBrowser poll stability', () => {
 
   it('routes deletes through the host and refetches via the same read path', async () => {
     const { listCaches, readCacheEntries, deleteCache, deleteCacheEntry } = installHost();
-    const { result } = renderHook(() => useCacheBrowser(true, 0));
+    const { result } = renderHook(() => useCacheBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectCache('oh-assets-v1');
+      result.current.selectCache(PAGE.key, 'oh-assets-v1');
     });
     await flush();
     expect(result.current.entriesPage).not.toBeNull();
@@ -480,22 +682,77 @@ describe('useCacheBrowser poll stability', () => {
     expect(result.current.mutationFailed).toBe(false);
 
     const listsBefore = listCaches.mock.calls.length;
+    const [target] = result.current.caches ?? [];
     act(() => {
-      result.current.deleteCache('oh-assets-v1');
+      result.current.deleteCache(target);
     });
     await flush();
     expect(deleteCache).toHaveBeenCalledWith(42, 0, 'oh-assets-v1');
     expect(listCaches.mock.calls.length).toBe(listsBefore + 1);
   });
 
+  it('lists two stores’ caches of one name as two rows, opens each through its own frame and deletes there', async () => {
+    const { readCacheEntries, deleteCache, deleteCacheEntry } = installHost();
+    const { result, rerender } = renderHook(
+      ({ listed }: { listed: typeof TWO_STORES }) => useCacheBrowser(TWO_STORES, listed, true),
+      { initialProps: { listed: TWO_STORES } },
+    );
+
+    await flush();
+    await flush();
+    expect(result.current.caches?.map((c) => [c.name, c.store.key])).toEqual([
+      ['oh-assets-v1', PAGE.key],
+      ['oh-assets-v1', NESTED.key],
+    ]);
+    expect([...result.current.counts]).toEqual([
+      [PAGE.key, 1],
+      [NESTED.key, 1],
+    ]);
+
+    act(() => {
+      result.current.selectCache(NESTED.key, 'oh-assets-v1');
+    });
+    await flush();
+    expect(result.current.selection?.store).toBe(NESTED);
+    expect(readCacheEntries).toHaveBeenLastCalledWith(42, 8, 'oh-assets-v1', 0, 50);
+    act(() => {
+      result.current.deleteEntry('https://openheaders.io/asset-0.js', 'GET');
+    });
+    await flush();
+    expect(deleteCacheEntry).toHaveBeenLastCalledWith(
+      42,
+      8,
+      'oh-assets-v1',
+      'https://openheaders.io/asset-0.js',
+      'GET',
+    );
+
+    const [pageCache] = result.current.caches ?? [];
+    act(() => {
+      result.current.deleteCache(pageCache);
+    });
+    await flush();
+    expect(deleteCache).toHaveBeenLastCalledWith(42, 0, 'oh-assets-v1');
+
+    // Its store unticked, the opened cache closes; the sweep clears what is listed.
+    rerender({ listed: PAGE_ALONE });
+    await flush();
+    expect(result.current.selection).toBeNull();
+    deleteCache.mockClear();
+    await act(async () => {
+      await result.current.clearListed();
+    });
+    expect(deleteCache.mock.calls).toEqual([[42, 0, 'oh-assets-v1']]);
+  });
+
   it('flags a failed delete', async () => {
     const { deleteCacheEntry } = installHost();
     deleteCacheEntry.mockImplementation(() => Promise.resolve(false));
-    const { result } = renderHook(() => useCacheBrowser(true, 0));
+    const { result } = renderHook(() => useCacheBrowser(ROSTER, ROSTER, true));
 
     await flush();
     act(() => {
-      result.current.selectCache('oh-assets-v1');
+      result.current.selectCache(PAGE.key, 'oh-assets-v1');
     });
     await flush();
 

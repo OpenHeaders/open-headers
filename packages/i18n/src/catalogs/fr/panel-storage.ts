@@ -188,6 +188,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     "Ce cadre n'expose pas ses bases de données pour le moment — il a peut-être navigué ailleurs.",
   'panel.storage.idb.noDatabases': 'Aucune base de données IndexedDB pour cette origine.',
+  'panel.storage.idb.noDatabasesOrigins': 'Aucune base de données IndexedDB pour les origines listées.',
   'panel.storage.idb.versionTitle': 'Version de la base de données {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} magasin', many: '{count} magasins', other: '{count} magasins' }),
@@ -229,6 +230,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     "L'API n'existe que dans les contextes sécurisés (https) — ou ce cadre ne peut pas être lu pour le moment.",
   'panel.storage.cache.noCaches': 'Aucun cache pour cette origine.',
+  'panel.storage.cache.noCachesOrigins': 'Aucun cache pour les origines listées.',
   'panel.storage.cache.noCachesMatch': 'Aucun cache ne correspond à votre filtre.',
   'panel.storage.cache.openTitle': 'Ouvrir le cache {name}',
   'panel.storage.cache.deleteTitle': 'Supprimer le cache {name}',

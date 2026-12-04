@@ -172,6 +172,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     'このフレームは今、データベースを公開していません。別のページへ移動した可能性があります。',
   'panel.storage.idb.noDatabases': 'このオリジンの IndexedDB データベースはありません。',
+  'panel.storage.idb.noDatabasesOrigins': '一覧のオリジンの IndexedDB データベースはありません。',
   'panel.storage.idb.versionTitle': 'データベースのバージョン {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 個のオブジェクトストア' }),
@@ -213,6 +214,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'この API はセキュアコンテキスト（https）にしか存在しません。または、このフレームは今は読み取れません。',
   'panel.storage.cache.noCaches': 'このオリジンのキャッシュはありません。',
+  'panel.storage.cache.noCachesOrigins': '一覧のオリジンのキャッシュはありません。',
   'panel.storage.cache.noCachesMatch': 'フィルターに一致するキャッシュはありません。',
   'panel.storage.cache.openTitle': 'キャッシュ {name} を開く',
   'panel.storage.cache.deleteTitle': 'キャッシュ {name} を削除',

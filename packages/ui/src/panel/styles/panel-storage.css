@@ -260,6 +260,27 @@
   white-space: nowrap;
 }
 
+/* A database, a cache and a drill-in crumb say their origin at the far
+ * edge of a flex row, before the row's hover-revealed action — which
+ * then follows it instead of pushing itself over. */
+.dt-storage-idb-db-header > .dt-storage-origin,
+.dt-storage-cache-row > .dt-storage-origin {
+  flex: 0 1 auto;
+  max-width: 50%;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.dt-storage-idb-db-header > .dt-storage-origin + .dt-storage-action,
+.dt-storage-cache-row > .dt-storage-origin + .dt-storage-action {
+  margin-left: 0;
+}
+
+.dt-storage-crumb > .dt-storage-origin {
+  flex: 0 1 auto;
+}
+
 .dt-storage-origin-select {
   min-width: 0;
   max-width: 100%;

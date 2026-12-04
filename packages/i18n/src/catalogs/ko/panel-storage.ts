@@ -169,6 +169,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     '이 프레임이 지금은 데이터베이스를 노출하지 않습니다. 다른 페이지로 이동했을 수 있습니다.',
   'panel.storage.idb.noDatabases': '이 출처의 IndexedDB 데이터베이스가 없습니다.',
+  'panel.storage.idb.noDatabasesOrigins': '나열된 출처의 IndexedDB 데이터베이스가 없습니다.',
   'panel.storage.idb.versionTitle': '데이터베이스 버전 {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), { other: '객체 저장소 {count}개' }),
@@ -208,6 +209,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     '이 API 기능은 보안 컨텍스트 (https)에만 존재합니다. 또는 이 프레임을 지금은 읽을 수 없습니다.',
   'panel.storage.cache.noCaches': '이 출처의 캐시가 없습니다.',
+  'panel.storage.cache.noCachesOrigins': '나열된 출처의 캐시가 없습니다.',
   'panel.storage.cache.noCachesMatch': '필터와 일치하는 캐시가 없습니다.',
   'panel.storage.cache.openTitle': '{name} 캐시 열기',
   'panel.storage.cache.deleteTitle': '{name} 캐시 삭제',

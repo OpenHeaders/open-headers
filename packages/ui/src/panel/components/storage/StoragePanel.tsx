@@ -5,10 +5,10 @@
  * scope bar that says which of the page's places the section lists.
  *
  * A section lists a SET of places — all, a few, or the page's alone:
- * Cookies by host (cookies belong to hosts), Local and Session storage
- * by store (an origin's, and a frame's embedded by another site). The
- * rows of the listed places are one list. IndexedDB, Cache Storage and
- * Usage read one store at a time.
+ * Cookies by host (cookies belong to hosts), Local storage, Session
+ * storage, IndexedDB and Cache Storage by store (an origin's, and a
+ * frame's embedded by another site). The rows of the listed places are
+ * one list. Usage reads one store at a time.
  *
  * DOM storage rides the standard data plane (SW injection) with
  * visibility-gated polling; writes ride the same plane and refetch
@@ -88,6 +88,10 @@ export type StorageRevealRequest =
   | { kind: 'dom'; area: DomStorageArea; row?: string }
   | { kind: 'cookies'; row?: string; highlight?: CookieRevealTarget }
   | { kind: 'cache'; cache: string; row?: string };
+
+/** The reveals that open a drill-in — an object store's records, a
+ *  cache's entries. */
+type StorageDrillReveal = Extract<StorageRevealRequest, { kind: 'idb' | 'cache' }>;
 
 /** What an editor-tab open needs from a DOM storage row (plus the
  *  scope's frame, which the panel shell adds). */
@@ -181,6 +185,9 @@ export function StoragePanel({
   // per-kind effects below resolve it to a document open (which makes
   // the grid row active) and bring the row into view.
   const [pendingRow, setPendingRow] = useState<(StorageRevealRequest & { row: string }) | null>(null);
+  // A reveal's object store or cache, parked until the page's own store
+  // is known — a reveal names no store, and its drill-in opens there.
+  const [pendingDrill, setPendingDrill] = useState<StorageDrillReveal | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const revealActiveRow = useActiveRowScroll(rootRef);
   // Jar rows a header row's "Show in Storage" pointed at — marked, never
@@ -197,6 +204,7 @@ export function StoragePanel({
   // biome-ignore lint/correctness/useExhaustiveDependencies: section identity is the reset trigger
   useEffect(() => {
     setPendingRow(null);
+    setPendingDrill(null);
     setHighlightedCookies(null);
     setPendingHighlight(false);
   }, [section]);
@@ -214,7 +222,7 @@ export function StoragePanel({
   const local = useDomStorageSet('local', stores.roster, stores.selected, section === 'local' || filterActive);
   const session = useDomStorageSet('session', stores.roster, stores.selected, section === 'session' || filterActive);
   const dom = domArea === 'session' ? session : local;
-  // IndexedDB, Cache Storage and Usage read one store at a time.
+  // Usage reads one store at a time.
   const picked = usePickedStore(stores.roster);
 
   // "Revealed but filtered" note: a search jump opened a row's document
@@ -245,28 +253,16 @@ export function StoragePanel({
   }, [entries, filterPredicate]);
 
   // The one store the scope bar names, when it names one: the single
-  // listed store of a joined section, the picked store of the others.
-  const namedStore = section === 'cookies' ? null : domShown ? stores.sole : picked.store;
-  const pickedFrameId = picked.store?.scope.frameId ?? null;
+  // listed store of a joined section, Usage's picked store.
+  const namedStore = section === 'cookies' ? null : section === 'quota' ? picked.store : stores.sole;
 
   // ── IndexedDB / Cache Storage / Usage section data (own hooks, own polls) ──
   // While a filter is typed, the sectioned stores' hooks activate too:
   // the nav rail's match-count badges need every section's data, not
   // just the active one's. Idle (no filter) keeps today's gating.
-  const idb = useIdbBrowser(section === 'indexeddb' || filterActive, pickedFrameId);
-  const cacheStorage = useCacheBrowser(section === 'cachestorage' || filterActive, pickedFrameId);
-  const quota = useStorageQuota(section === 'quota', pickedFrameId);
-
-  // Scope-bar sweeps for the sectioned stores — every enumerated
-  // database/cache through the same per-name delete the row lanes use.
-  const clearIdbDatabases = useCallback(async () => {
-    for (const db of idb.databases ?? []) idb.deleteDatabase(db.name);
-    return true;
-  }, [idb.databases, idb.deleteDatabase]);
-  const clearCacheStorage = useCallback(async () => {
-    for (const c of cacheStorage.caches ?? []) cacheStorage.deleteCache(c.name);
-    return true;
-  }, [cacheStorage.caches, cacheStorage.deleteCache]);
+  const idb = useIdbBrowser(stores.roster, stores.selected, section === 'indexeddb' || filterActive);
+  const cacheStorage = useCacheBrowser(stores.roster, stores.selected, section === 'cachestorage' || filterActive);
+  const quota = useStorageQuota(section === 'quota', picked.store?.scope.frameId ?? null);
 
   // Per-section clear outcome — the button hides the moment the confirm
   // lands (no disarmed-label flash while the refetch drains the rows)
@@ -286,7 +282,7 @@ export function StoragePanel({
   useEffect(() => {
     if (sectionClearTimer.current !== null) clearTimeout(sectionClearTimer.current);
     setSectionClearOutcome(null);
-  }, [section, stores.selection, picked.store?.key]);
+  }, [section, stores.selection]);
   useEffect(
     () => () => {
       if (sectionClearTimer.current !== null) clearTimeout(sectionClearTimer.current);
@@ -321,10 +317,10 @@ export function StoragePanel({
   }, [clearHovered, clearExcluded]);
 
   // Editor-tab "Reveal in Storage": switch to the target section, then
-  // (for IndexedDB) select the target store and hand the request back
-  // as consumed. Two effects because activating a section resets the
-  // idb hook's selection (its own scope-reset effect runs first — hook
-  // call order — so the select lands after it).
+  // park the target's drill-in (IndexedDB, Cache Storage) and hand the
+  // request back as consumed. Two effects because activating a section
+  // resets the browser hooks' drill-in (their own reset effect runs
+  // first — hook call order — so the open lands after it).
   const revealSection: StorageSection | null =
     reveal === null
       ? null
@@ -343,8 +339,7 @@ export function StoragePanel({
   const { includeOrigin: includeCookieOrigin, includePage: includeCookiePage } = cookieScope;
   useEffect(() => {
     if (!reveal || section !== revealSection) return;
-    if (reveal.kind === 'idb') selectIdbStore(reveal.database, reveal.store);
-    if (reveal.kind === 'cache') selectCache(reveal.cache);
+    setPendingDrill(reveal.kind === 'idb' || reveal.kind === 'cache' ? reveal : null);
     if (reveal.kind === 'cookies' && reveal.highlight !== undefined) {
       const { rows, origin } = reveal.highlight;
       setHighlightedCookies(new Set(rows));
@@ -367,44 +362,45 @@ export function StoragePanel({
     reveal,
     revealSection,
     section,
-    selectIdbStore,
-    selectCache,
     onRevealConsumed,
     includeCookieOrigin,
     includeCookiePage,
     revealActiveRow,
   ]);
 
-  const selectedFrameId = pickedFrameId;
+  // A record's and a cache entry's document is its store's: it opens
+  // through the frame of the store the drill-in was opened in.
+  const idbFrameId = idb.selection?.store.scope.frameId ?? null;
   const openIdbRecord = useCallback(
     (request: OpenIdbRecordRequest) => {
-      if (selectedFrameId === null) return;
-      onOpenIdbRecord({ ...request, frameId: selectedFrameId });
+      if (idbFrameId === null) return;
+      onOpenIdbRecord({ ...request, frameId: idbFrameId });
     },
-    [onOpenIdbRecord, selectedFrameId],
+    [onOpenIdbRecord, idbFrameId],
   );
   const isIdbRecordActive = useCallback(
     (database: string, store: string, primaryKeyWire: string) =>
-      selectedFrameId !== null &&
+      idbFrameId !== null &&
       activeStorageTabId != null &&
-      activeStorageTabId === idbRecordTabId(selectedFrameId, database, store, primaryKeyWire),
-    [activeStorageTabId, selectedFrameId],
+      activeStorageTabId === idbRecordTabId(idbFrameId, database, store, primaryKeyWire),
+    [activeStorageTabId, idbFrameId],
   );
-  const selectedCacheName = cacheStorage.selectedCache;
+  const cacheFrameId = cacheStorage.selection?.store.scope.frameId ?? null;
+  const selectedCacheName = cacheStorage.selection?.cache ?? null;
   const openCacheEntry = useCallback(
     (url: string, method: string) => {
-      if (selectedFrameId === null || selectedCacheName === null) return;
-      onOpenCacheEntry({ cache: selectedCacheName, url, method, frameId: selectedFrameId });
+      if (cacheFrameId === null || selectedCacheName === null) return;
+      onOpenCacheEntry({ cache: selectedCacheName, url, method, frameId: cacheFrameId });
     },
-    [onOpenCacheEntry, selectedFrameId, selectedCacheName],
+    [onOpenCacheEntry, cacheFrameId, selectedCacheName],
   );
   const isCacheEntryActive = useCallback(
     (url: string, method: string) =>
-      selectedFrameId !== null &&
+      cacheFrameId !== null &&
       selectedCacheName !== null &&
       activeStorageTabId != null &&
-      activeStorageTabId === cacheEntryTabId(selectedFrameId, selectedCacheName, url, method),
-    [activeStorageTabId, selectedFrameId, selectedCacheName],
+      activeStorageTabId === cacheEntryTabId(cacheFrameId, selectedCacheName, url, method),
+    [activeStorageTabId, cacheFrameId, selectedCacheName],
   );
   // A row's document is its store's: it opens through the frame the row
   // was read through.
@@ -525,9 +521,19 @@ export function StoragePanel({
     [highlightedCookies, sortedCookies],
   );
 
+  // A reveal's drill-in opens in the page's own store, which joins the
+  // listed ones — as a search jump's entry does.
   useEffect(() => {
-    if (pendingRow?.kind !== 'idb') return;
-    if (idb.selection?.database !== pendingRow.database || idb.selection.store !== pendingRow.store) return;
+    if (pendingDrill === null || pageStore === null) return;
+    includeStore(pageStore.key);
+    if (pendingDrill.kind === 'idb') selectIdbStore(pageStore.key, pendingDrill.database, pendingDrill.store);
+    else selectCache(pageStore.key, pendingDrill.cache);
+    setPendingDrill(null);
+  }, [pendingDrill, pageStore, includeStore, selectIdbStore, selectCache]);
+
+  useEffect(() => {
+    if (pendingRow?.kind !== 'idb' || pendingDrill !== null) return;
+    if (idb.selection?.database !== pendingRow.database || idb.selection.objectStore !== pendingRow.store) return;
     if (idb.recordsPage === null) return;
     const record = idb.recordsPage.records.find((r) => r.primaryKeyWire === pendingRow.row);
     if (record !== undefined) {
@@ -543,6 +549,7 @@ export function StoragePanel({
     setPendingRow(null);
   }, [
     pendingRow,
+    pendingDrill,
     idb.selection,
     idb.recordsPage,
     openIdbRecord,
@@ -553,8 +560,8 @@ export function StoragePanel({
   ]);
 
   useEffect(() => {
-    if (pendingRow?.kind !== 'cache') return;
-    if (cacheStorage.selectedCache !== pendingRow.cache || cacheStorage.entriesPage === null) return;
+    if (pendingRow?.kind !== 'cache' || pendingDrill !== null) return;
+    if (selectedCacheName !== pendingRow.cache || cacheStorage.entriesPage === null) return;
     // The row key is `method + ' ' + url` — methods are space-free tokens.
     const sep = pendingRow.row.indexOf(' ');
     const method = pendingRow.row.slice(0, sep);
@@ -568,7 +575,8 @@ export function StoragePanel({
     setPendingRow(null);
   }, [
     pendingRow,
-    cacheStorage.selectedCache,
+    pendingDrill,
+    selectedCacheName,
     cacheStorage.entriesPage,
     openCacheEntry,
     revealActiveRow,
@@ -744,11 +752,11 @@ export function StoragePanel({
         : null
       : section === 'indexeddb'
         ? (idb.databases?.length ?? 0) > 0
-          ? clearIdbDatabases
+          ? idb.clearListed
           : null
         : section === 'cachestorage'
           ? (cacheStorage.caches?.length ?? 0) > 0
-            ? clearCacheStorage
+            ? cacheStorage.clearListed
             : null
           : section === 'quota'
             ? null
@@ -900,11 +908,13 @@ export function StoragePanel({
                   onToggle={cookieScope.toggleHost}
                   onToggleAll={cookieScope.toggleAll}
                 />
-              ) : domShown ? (
+              ) : section !== 'quota' ? (
                 <ScopeMenu
                   roster={stores.roster}
                   selection={stores.selection}
-                  counts={dom.counts}
+                  counts={
+                    section === 'indexeddb' ? idb.counts : section === 'cachestorage' ? cacheStorage.counts : dom.counts
+                  }
                   labels={originMenuLabels}
                   onToggle={stores.toggleStore}
                   onToggleAll={stores.toggleAll}
@@ -1008,6 +1018,7 @@ export function StoragePanel({
                 section === 'indexeddb' ? (
                   <IndexedDbSection
                     idb={idb}
+                    stores={stores.selected}
                     filter={filterPredicate}
                     onOpenRecord={openIdbRecord}
                     isRecordActive={isIdbRecordActive}
@@ -1015,6 +1026,7 @@ export function StoragePanel({
                 ) : section === 'cachestorage' ? (
                   <CacheStorageSection
                     cache={cacheStorage}
+                    stores={stores.selected}
                     filter={filterPredicate}
                     onOpenEntry={openCacheEntry}
                     isEntryActive={isCacheEntryActive}

@@ -218,6 +218,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     'Этот фрейм сейчас не открывает доступ к своим базам данных — возможно, он перешёл на другую страницу.',
   'panel.storage.idb.noDatabases': 'Нет баз данных IndexedDB для этого источника.',
+  'panel.storage.idb.noDatabasesOrigins': 'Нет баз данных IndexedDB для показанных источников.',
   'panel.storage.idb.versionTitle': 'Версия базы данных: {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), {
@@ -269,6 +270,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'Этот API существует только в защищённых контекстах (https) — либо этот фрейм сейчас не читается.',
   'panel.storage.cache.noCaches': 'Нет кешей для этого источника.',
+  'panel.storage.cache.noCachesOrigins': 'Нет кешей для показанных источников.',
   'panel.storage.cache.noCachesMatch': 'Ни один кеш не подходит под ваш фильтр.',
   'panel.storage.cache.openTitle': 'Открыть кеш {name}',
   'panel.storage.cache.deleteTitle': 'Удалить кеш {name}',

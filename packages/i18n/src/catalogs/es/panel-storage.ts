@@ -194,6 +194,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     'Este marco no expone sus bases de datos ahora mismo — puede que haya navegado a otra parte.',
   'panel.storage.idb.noDatabases': 'No hay bases de datos IndexedDB para este origen.',
+  'panel.storage.idb.noDatabasesOrigins': 'No hay bases de datos IndexedDB para los orígenes mostrados.',
   'panel.storage.idb.versionTitle': 'Versión {version} de la base de datos',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} almacén', many: '{count} almacenes', other: '{count} almacenes' }),
@@ -235,6 +236,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'La API solo existe en contextos seguros (https) — o este marco no se puede leer ahora mismo.',
   'panel.storage.cache.noCaches': 'No hay cachés para este origen.',
+  'panel.storage.cache.noCachesOrigins': 'No hay cachés para los orígenes mostrados.',
   'panel.storage.cache.noCachesMatch': 'Ninguna caché coincide con tu filtro.',
   'panel.storage.cache.openTitle': 'Abrir la caché {name}',
   'panel.storage.cache.deleteTitle': 'Eliminar la caché {name}',

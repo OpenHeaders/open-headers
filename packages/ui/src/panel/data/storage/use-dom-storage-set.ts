@@ -4,19 +4,16 @@
  * stores' entries as one list, and the writes — each against the store
  * its row came from.
  *
- * Every store of the roster is read while the area is wanted, listed or
- * not: the scope menu shows what each store holds. Standard-plane reads
- * have no change events to ride, so polling is the live tier; a round
- * reads every store at once and the consumer hears once.
- *
- * A read that fails keeps the store's last entries (the view renders a
- * soft note instead of blanking); a store that has never been read is
+ * The reads ride the stores' round reader (`use-store-reads.ts`): every
+ * store of the roster while the area is wanted, listed or not. A read
+ * that fails keeps the store's last entries (the view renders a soft
+ * note instead of blanking); a store that has never been read is
  * unreadable. Writes ride the invalidation discipline: commit through
  * the host, then refetch through the SAME read path — the grid never
  * renders data a write pushed, only what the next read observed.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useInspectedTabId } from '../inspected-tab-context';
 import { notifyDomStorageWrite } from './dom-storage-write-notifier';
 import type {
@@ -27,6 +24,7 @@ import type {
 } from './storage-inspector-host';
 import { getStorageInspectorHost } from './storage-inspector-host';
 import type { StorageStore } from './storage-stores';
+import { countStoreReads, joinListedReads, listedReadFailed, listedUnreadable, useStoreReads } from './use-store-reads';
 
 const ENTRIES_POLL_MS = 2000;
 
@@ -40,15 +38,6 @@ export interface StoredDomEntry extends DomStorageEntry {
 export function domEntryRowId(entry: StoredDomEntry): string {
   return `${entry.store.key}\n${entry.key}`;
 }
-
-interface StoreRead {
-  /** `null` when the store has never been read. */
-  snapshot: DomStorageSnapshot | null;
-  /** The latest read failed (frame gone / page not injectable). */
-  failed: boolean;
-}
-
-const NO_READS: ReadonlyMap<string, StoreRead> = new Map();
 
 function snapshotsEqual(a: DomStorageSnapshot, b: DomStorageSnapshot): boolean {
   if (a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
@@ -101,81 +90,32 @@ export function useDomStorageSet(
 ): DomStorageSetState {
   const host = getStorageInspectorHost();
   const tabId = useInspectedTabId();
-  const [reads, setReads] = useState(NO_READS);
   const [writeFailed, setWriteFailed] = useState(false);
 
-  // What a round reads. A response landing after it changed is dropped.
-  const generationRef = useRef(0);
-  const rosterRef = useRef(roster);
-  rosterRef.current = roster;
+  const readStore = useMemo(
+    () =>
+      host === null || tabId === null
+        ? null
+        : (store: StorageStore) => host.readDomStorage(tabId, store.scope.frameId, area),
+    [host, tabId, area],
+  );
+  const { reads, readAll } = useStoreReads(roster, active, ENTRIES_POLL_MS, readStore, snapshotsEqual);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the read identity is the reset trigger
   useEffect(() => {
-    generationRef.current++;
-    setReads(NO_READS);
     setWriteFailed(false);
-  }, [active, host, tabId, area]);
+  }, [active, readStore]);
 
-  const readAll = useCallback(async () => {
-    if (!active || !host || tabId === null) return;
-    const generation = generationRef.current;
-    const stores = rosterRef.current;
-    const results = await Promise.all(stores.map((store) => host.readDomStorage(tabId, store.scope.frameId, area)));
-    if (generation !== generationRef.current) return;
-    setReads((prev) => {
-      let changed = prev.size !== stores.length;
-      const next = new Map<string, StoreRead>();
-      stores.forEach((store, i) => {
-        const held = prev.get(store.key);
-        const result = results[i];
-        let read: StoreRead;
-        if (result === null) {
-          read = held?.failed ? held : { snapshot: held?.snapshot ?? null, failed: true };
-        } else if (held && !held.failed && held.snapshot !== null && snapshotsEqual(held.snapshot, result)) {
-          read = held;
-        } else {
-          read = { snapshot: result, failed: false };
-        }
-        if (read !== held) changed = true;
-        next.set(store.key, read);
-      });
-      return changed ? next : prev;
-    });
-  }, [active, host, tabId, area]);
+  const counts = useMemo(() => countStoreReads(reads, (snapshot) => snapshot.entries.length), [reads]);
 
-  // The stores and the frames they are read through — a new one is read
-  // at once, without dropping what the others hold.
-  const rosterKey = roster.map((store) => `${store.key}@${store.scope.frameId}`).join('\n');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the roster's identity is its joined text
-  useEffect(() => {
-    if (!active) return;
-    void readAll();
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      void readAll();
-    }, ENTRIES_POLL_MS);
-    return () => clearInterval(timer);
-  }, [active, readAll, rosterKey]);
+  const entries = useMemo<readonly StoredDomEntry[] | null>(
+    () => joinListedReads(reads, listed, (snapshot, store) => snapshot.entries.map((entry) => ({ ...entry, store }))),
+    [reads, listed],
+  );
 
-  const counts = useMemo(() => {
-    const next = new Map<string, number>();
-    for (const [key, read] of reads) if (read.snapshot !== null) next.set(key, read.snapshot.entries.length);
-    return next;
-  }, [reads]);
-
-  const entries = useMemo<readonly StoredDomEntry[] | null>(() => {
-    const settled = listed.filter((store) => reads.has(store.key));
-    if (settled.length === 0 && listed.length > 0) return null;
-    return settled.flatMap((store) =>
-      (reads.get(store.key)?.snapshot?.entries ?? []).map((entry) => ({ ...entry, store })),
-    );
-  }, [reads, listed]);
-
-  const listedReads = listed.map((store) => reads.get(store.key));
-  const truncated = listedReads.some((read) => read?.snapshot?.truncated === true);
-  const readFailed = listedReads.some((read) => read?.failed === true);
-  const unreadable =
-    listed.length > 0 && listedReads.every((read) => read !== undefined && read.snapshot === null && read.failed);
+  const truncated = listed.some((store) => reads.get(store.key)?.value?.truncated === true);
+  const readFailed = listedReadFailed(reads, listed);
+  const unreadable = listedUnreadable(reads, listed);
 
   const settleWrite = useCallback(
     (ok: boolean): boolean => {

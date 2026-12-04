@@ -1,6 +1,8 @@
 /**
  * The Storage tool window's Cache Storage section. Two levels: the
- * scope's named caches, then an opened cache's paged entry grid —
+ * listed stores' named caches — each saying its origin once more than
+ * one store is listed, as two stores may hold a cache of one name —
+ * then an opened cache's paged entry grid —
  * request metadata (URL + method + a bounded request-headers preview)
  * plus the stored response's size and storage-time columns (metadata
  * only; the body lives in the entry's editor tab, opened by the row
@@ -9,8 +11,9 @@
  * attached tabs. Deletes are in scope, all through the two-step
  * arm/confirm idiom — a stored response isn't recoverable.
  *
- * `caches` is a secure-context API, so an http: scope legitimately has
- * no reach — that renders as an explanatory empty state, not an error.
+ * `caches` is a secure-context API, so an http: store legitimately has
+ * no reach — with no listed store in reach that renders as an
+ * explanatory empty state, not an error.
  */
 
 import { DeleteOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons';
@@ -18,16 +21,21 @@ import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 import { useMemo } from 'react';
 import { cacheEntryMatches, cacheMatches } from '../../data/storage/storage-filter';
-import type { CacheBrowserState } from '../../data/storage/use-cache-browser';
+import type { StorageStore } from '../../data/storage/storage-stores';
+import { type CacheBrowserState, cacheRowId } from '../../data/storage/use-cache-browser';
 import type { TextPredicate } from '../../data/text-match';
 import { formatDateTime, formatSize } from '../traffic/formatters';
 import { walkListSelection } from '../walk-list-selection';
 import { ArmedIconButton } from './ArmedIconButton';
 import { CacheEntryColumnInfo } from './CacheEntryColumnInfo';
 import { StorageColumnHeaderCell } from './StorageColumnHeaderCell';
+import { buildStoreOriginLabels, StoreOrigin } from './StoreOrigin';
 
 interface CacheStorageSectionProps {
   cache: CacheBrowserState;
+  /** The listed stores — the ones the caches come from. More than one
+   *  makes every cache, and the entries crumb, say its origin. */
+  stores: ReadonlyArray<StorageStore>;
   filter: TextPredicate;
   /** Open one entry's stored response as an editor-tab document. */
   onOpenEntry?: (url: string, method: string) => void;
@@ -46,19 +54,30 @@ function buildCacheRowLabels(t: Translate) {
     deleteEntryTitle: t('panel.storage.cache.deleteEntryTitle'),
     deleteEntryConfirmTitle: t('panel.storage.cache.deleteEntryConfirmTitle'),
     deleteEntryAria: (url: string) => t('panel.storage.cache.deleteEntryAria', { url }),
+    origin: buildStoreOriginLabels(t),
   };
 }
 
-export function CacheStorageSection({ cache, filter, onOpenEntry, isEntryActive }: CacheStorageSectionProps) {
+export function CacheStorageSection({ cache, stores, filter, onOpenEntry, isEntryActive }: CacheStorageSectionProps) {
   const t = useT();
   const rowLabels = useMemo(() => buildCacheRowLabels(t), [t]);
-  if (cache.selectedCache !== null) {
-    return <EntriesView cache={cache} filter={filter} onOpenEntry={onOpenEntry} isEntryActive={isEntryActive} />;
+  const showOrigin = stores.length > 1;
+  if (cache.selection !== null) {
+    return (
+      <EntriesView
+        cache={cache}
+        stores={stores}
+        filter={filter}
+        onOpenEntry={onOpenEntry}
+        isEntryActive={isEntryActive}
+      />
+    );
   }
   if (cache.caches === null) {
-    return cache.loading ? (
-      <div className="dt-empty">{t('panel.storage.empty.loading')}</div>
-    ) : (
+    return <div className="dt-empty">{t('panel.storage.empty.loading')}</div>;
+  }
+  if (cache.unreadable) {
+    return (
       <div className="dt-empty-hero">
         <strong>{t('panel.storage.cache.cantReadTitle')}</strong>
         <span className="dt-empty-hero-sub">{t('panel.storage.cache.cantReadSub')}</span>
@@ -66,7 +85,11 @@ export function CacheStorageSection({ cache, filter, onOpenEntry, isEntryActive 
     );
   }
   if (cache.caches.length === 0) {
-    return <div className="dt-empty">{t('panel.storage.cache.noCaches')}</div>;
+    return (
+      <div className="dt-empty">
+        {stores.length === 1 ? t('panel.storage.cache.noCaches') : t('panel.storage.cache.noCachesOrigins')}
+      </div>
+    );
   }
 
   const caches = filter.empty ? cache.caches : cache.caches.filter((c) => cacheMatches(c, filter));
@@ -77,21 +100,22 @@ export function CacheStorageSection({ cache, filter, onOpenEntry, isEntryActive 
   return (
     <div className="dt-storage-cache-list">
       {caches.map((c) => (
-        <div key={c.name} className="dt-storage-cache-row">
+        <div key={cacheRowId(c)} className="dt-storage-cache-row">
           <button
             type="button"
             className="dt-storage-cache-open"
-            onClick={() => cache.selectCache(c.name)}
+            onClick={() => cache.selectCache(c.store.key, c.name)}
             title={rowLabels.openTitle(c.name)}
           >
             {c.name}
           </button>
+          {showOrigin && <StoreOrigin store={c.store} labels={rowLabels.origin} />}
           <ArmedIconButton
             icon={<DeleteOutlined />}
             title={rowLabels.deleteTitle(c.name)}
             confirmTitle={rowLabels.deleteConfirmTitle(c.name)}
             ariaLabel={rowLabels.deleteAria(c.name)}
-            onConfirm={() => cache.deleteCache(c.name)}
+            onConfirm={() => cache.deleteCache(c)}
           />
         </div>
       ))}
@@ -99,11 +123,12 @@ export function CacheStorageSection({ cache, filter, onOpenEntry, isEntryActive 
   );
 }
 
-function EntriesView({ cache, filter, onOpenEntry, isEntryActive }: CacheStorageSectionProps) {
+function EntriesView({ cache, stores, filter, onOpenEntry, isEntryActive }: CacheStorageSectionProps) {
   const t = useT();
   const rowLabels = useMemo(() => buildCacheRowLabels(t), [t]);
-  const name = cache.selectedCache;
-  if (name === null) return null;
+  const selection = cache.selection;
+  if (selection === null) return null;
+  const name = selection.cache;
 
   const pageData = cache.entriesPage;
   const entries = pageData
@@ -151,6 +176,7 @@ function EntriesView({ cache, filter, onOpenEntry, isEntryActive }: CacheStorage
         <span className="dt-storage-crumb-path" title={name}>
           {name}
         </span>
+        {stores.length > 1 && <StoreOrigin store={selection.store} labels={rowLabels.origin} />}
         <span className="dt-storage-pager">
           <button
             type="button"

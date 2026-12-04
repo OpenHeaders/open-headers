@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
- * Storage tool window on a page of several stores — Local and Session
- * storage list the chosen stores' entries as one list under an origins
- * menu; IndexedDB, Cache Storage and Usage read one store, picked from
- * the same roster.
+ * Storage tool window on a page of several stores — Local storage,
+ * Session storage, IndexedDB and Cache Storage list the chosen stores'
+ * rows as one list under an origins menu; Usage reads one store, picked
+ * from the same roster.
  */
 
 import type { HostNavigation } from '@openheaders/core/navigation';
@@ -95,8 +95,19 @@ const LOCAL: Record<number, DomStorageSnapshot> = {
   8: snapshot({ token: 'nested-token' }),
 };
 
+/** Every store holds a database and a cache of the same names. */
+const DATABASE = {
+  name: 'oh-app',
+  version: 1,
+  objectStores: [{ name: 'kv', keyPath: 'id', autoIncrement: false, indexNames: [] }],
+};
+const RECORD = { keyPreview: '"who"', primaryKeyPreview: '"who"', valuePreview: '{…}', primaryKeyWire: '{"s":"who"}' };
+
 function installHost(scopes: StorageScope[]) {
-  const listIndexedDb = vi.fn(() => Promise.resolve([]));
+  const listIndexedDb = vi.fn((_tabId: number, _frameId: number) => Promise.resolve([structuredClone(DATABASE)]));
+  const readIndexedDbRecords = vi.fn(() => Promise.resolve({ records: [{ ...RECORD }], truncated: false }));
+  const deleteCache = vi.fn(() => Promise.resolve(true));
+  const readQuota = vi.fn(() => Promise.resolve({ usage: 4096, quota: 120_000_000, breakdown: [] }));
   const clearDomStorage = vi.fn(() => Promise.resolve(true));
   const host: StorageInspectorHost = {
     listScopes: vi.fn(() => Promise.resolve(scopes.map((scope) => ({ ...scope })))),
@@ -109,24 +120,24 @@ function installHost(scopes: StorageScope[]) {
     removeDomStorage: vi.fn(() => Promise.resolve(true)),
     clearDomStorage,
     listIndexedDb,
-    readIndexedDbRecords: vi.fn(() => Promise.resolve({ records: [], truncated: false })),
+    readIndexedDbRecords,
     readIndexedDbRecordDocument: vi.fn(() => Promise.resolve(null)),
     writeIndexedDbRecord: vi.fn(() => Promise.resolve({ ok: true })),
     deleteIndexedDbRecord: vi.fn(() => Promise.resolve(true)),
     clearIndexedDbStore: vi.fn(() => Promise.resolve(true)),
     deleteIndexedDbDatabase: vi.fn(() => Promise.resolve(true)),
-    listCaches: vi.fn(() => Promise.resolve([])),
+    listCaches: vi.fn(() => Promise.resolve([{ name: 'oh-assets' }])),
     readCacheEntries: vi.fn(() => Promise.resolve({ entries: [], truncated: false })),
     readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
-    readQuota: vi.fn(() => Promise.resolve({ usage: 4096, quota: 120_000_000, breakdown: [] })),
+    readQuota,
     clearSiteData: vi.fn(() => Promise.resolve(true)),
     setQuotaOverride: vi.fn(() => Promise.resolve(true)),
-    deleteCache: vi.fn(() => Promise.resolve(true)),
+    deleteCache,
     deleteCacheEntry: vi.fn(() => Promise.resolve(true)),
     subscribeStorageInvalidations: () => () => {},
   };
   setStorageInspectorHost(host);
-  return { listIndexedDb, clearDomStorage };
+  return { listIndexedDb, readIndexedDbRecords, deleteCache, readQuota, clearDomStorage };
 }
 
 async function flush(ms = 1): Promise<void> {
@@ -136,6 +147,7 @@ async function flush(ms = 1): Promise<void> {
 }
 
 const onOpenDomEntry = vi.fn();
+const onOpenIdbRecord = vi.fn();
 
 /** The panel shell's half of the reveal seam: handed down once, dropped
  *  when the panel reports it consumed. */
@@ -149,7 +161,7 @@ function Harness({ jump }: { jump: StorageRevealRequest | null }) {
   return (
     <StoragePanel
       onHide={vi.fn()}
-      onOpenIdbRecord={vi.fn()}
+      onOpenIdbRecord={onOpenIdbRecord}
       onOpenDomEntry={onOpenDomEntry}
       onOpenCookie={vi.fn()}
       onOpenCacheEntry={vi.fn()}
@@ -189,6 +201,7 @@ beforeEach(() => {
   setHostNavigation(NAV);
   __resetCookieJarCacheForTests();
   onOpenDomEntry.mockClear();
+  onOpenIdbRecord.mockClear();
 });
 
 afterEach(() => {
@@ -305,12 +318,94 @@ describe('Storage window — a page of several stores', () => {
     expect(rowTexts()).toEqual([`theme | dark | ${APP}`, `token | app-token | ${APP}`, `token | auth-token | ${AUTH}`]);
   });
 
-  it('IndexedDB reads one store — the page’s until another is picked from the same roster', async () => {
-    const { listIndexedDb } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
+  it('IndexedDB lists every store’s databases under the same menu, and a record opens through its own store’s frame', async () => {
+    const { readIndexedDbRecords } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
     await renderPanel();
     fireEvent.click(screen.getByRole('button', { name: 'IndexedDB' }));
     for (let i = 0; i < 3; i++) await flush();
-    expect(listIndexedDb).toHaveBeenLastCalledWith(42, 0);
+
+    expect(scopeTrigger().textContent).toContain('All origins');
+    expect(screen.queryByLabelText('Storage origin')).toBeNull();
+    const origins = [...document.querySelectorAll('.dt-storage-idb-db-header .dt-storage-origin-name')];
+    expect(origins.map((el) => el.textContent)).toEqual([APP, AUTH, APP]);
+    expect(screen.getByText('3 databases')).toBeTruthy();
+    await openMenu();
+    expect([...document.querySelectorAll('.dt-scope-menu-count')].map((el) => el.textContent)).toEqual(['1', '1', '1']);
+    fireEvent.click(scopeTrigger());
+
+    // The nested frame's database, of the same name as the page's.
+    fireEvent.click(screen.getAllByTitle('Open oh-app › kv')[2]);
+    for (let i = 0; i < 3; i++) await flush();
+    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined);
+    const crumb = document.querySelector('.dt-storage-crumb');
+    expect(crumb?.querySelector('.dt-storage-origin-name')?.textContent).toBe(APP);
+    expect(crumb?.querySelector('.dt-storage-partition-chip')).not.toBeNull();
+
+    fireEvent.click(screen.getByTitle('Open this record in the editor'));
+    expect(onOpenIdbRecord).toHaveBeenLastCalledWith({
+      database: 'oh-app',
+      store: 'kv',
+      primaryKeyWire: '{"s":"who"}',
+      keyPreview: '"who"',
+      frameId: 8,
+    });
+  });
+
+  it('a reveal of an object store opens it in the page’s store, which joins the listed ones', async () => {
+    const { readIndexedDbRecords } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
+    const view = await renderPanel();
+    // The list is narrowed to another store when the reveal lands.
+    await openMenu();
+    fireEvent.click(screen.getByLabelText('All origins'));
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('.dt-scope-menu label input')];
+    fireEvent.click(boxes[2]); // the auth store joins
+    fireEvent.click(boxes[1]); // the page's store leaves
+    await flush();
+
+    view.rerender(<Harness jump={{ kind: 'idb', database: 'oh-app', store: 'kv', row: '{"s":"who"}' }} />);
+    for (let i = 0; i < 6; i++) await flush();
+    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 0, 'oh-app', 'kv', 0, 50, undefined);
+    expect(scopeTrigger().textContent).toContain('Origins: 2');
+    expect(onOpenIdbRecord).toHaveBeenLastCalledWith({
+      database: 'oh-app',
+      store: 'kv',
+      primaryKeyWire: '{"s":"who"}',
+      keyPreview: '"who"',
+      frameId: 0,
+    });
+  });
+
+  it('Cache Storage lists every store’s caches, and its clear deletes what is listed', async () => {
+    const { deleteCache } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
+    await renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Cache Storage' }));
+    for (let i = 0; i < 3; i++) await flush();
+
+    const origins = [...document.querySelectorAll('.dt-storage-cache-row .dt-storage-origin-name')];
+    expect(origins.map((el) => el.textContent)).toEqual([APP, AUTH, APP]);
+
+    // Narrowed to the page and the auth frame: the nested store's cache stays.
+    await openMenu();
+    fireEvent.click(screen.getByLabelText('All origins'));
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('.dt-scope-menu label input')];
+    fireEvent.click(boxes[2]);
+    await flush();
+    const clear = screen.getByRole('button', { name: 'Clear Cache Storage' });
+    fireEvent.click(clear);
+    fireEvent.click(clear);
+    for (let i = 0; i < 3; i++) await flush();
+    expect(deleteCache.mock.calls).toEqual([
+      [42, 0, 'oh-assets'],
+      [42, 4, 'oh-assets'],
+    ]);
+  });
+
+  it('Usage reads one store — the page’s until another is picked from the same roster', async () => {
+    const { readQuota } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
+    await renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Usage' }));
+    for (let i = 0; i < 3; i++) await flush();
+    expect(readQuota).toHaveBeenLastCalledWith(42, 0);
 
     const picker = screen.getByLabelText('Storage origin') as HTMLSelectElement;
     expect([...picker.options].map((option) => option.textContent)).toEqual([
@@ -320,6 +415,6 @@ describe('Storage window — a page of several stores', () => {
     ]);
     fireEvent.change(picker, { target: { value: picker.options[2].value } });
     for (let i = 0; i < 3; i++) await flush();
-    expect(listIndexedDb).toHaveBeenLastCalledWith(42, 8);
+    expect(readQuota).toHaveBeenLastCalledWith(42, 8);
   });
 });

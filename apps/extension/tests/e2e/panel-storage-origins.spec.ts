@@ -17,8 +17,11 @@
  *      by name; Session storage follows the same choice.
  *   3. A row's edit, a new item and a delete each land in that row's
  *      own store and in no other.
- *   4. With the debugger attached, Cache Storage reads an embedded
- *      store's own caches, not the ones its origin holds elsewhere.
+ *   4. IndexedDB lists every store's database — four of one name — each
+ *      saying its origin; an object store opens its own store's records.
+ *   5. With the debugger attached, Cache Storage lists every store's
+ *      cache and opens an embedded store's own, not the ones its origin
+ *      holds elsewhere; a store unticked closes its opened cache.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -273,19 +276,71 @@ test('an edit, a new item and a delete each land in the row’s own store', asyn
   await expect(row('oh_added', AUTH)).toHaveCount(0);
 });
 
-test('with the debugger attached, Cache Storage reads an embedded store’s own caches', async () => {
+test('IndexedDB lists every store’s database, each saying its origin; the nested store’s opens its own records', async () => {
+  await openSection('IndexedDB');
+
+  await expect(scopeTrigger()).toContainText('All origins');
+  // Every store holds a database of the same name — four rows.
+  const databases = panelPage.locator('.dt-storage-idb-db');
+  await expect(databases.locator('.dt-storage-idb-db-name')).toHaveText(Array(4).fill('oh-frame-db'));
+  await expect(databases.locator('.dt-storage-origin-name')).toHaveText([APP, AUTH, OTHER, APP]);
+  await expect(databases.nth(0).locator('.dt-storage-partition-chip')).toHaveCount(0);
+  await expect(databases.nth(2).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  await expect(databases.nth(3).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+
+  await scopeTrigger().click();
+  await expect(panelPage.locator('.dt-scope-menu .dt-scope-menu-count')).toHaveText(['1', '1', '1', '1']);
+  await scopeTrigger().click();
+
+  // The page's origin inside the other site's frame — its own record, and
+  // the crumb says where the object store lives.
+  await databases.nth(3).locator('.dt-storage-idb-store', { hasText: 'kv' }).click();
+  await expect(storageRows().filter({ hasText: 'app/nested' })).toHaveCount(1);
+  await expect(storageRows().filter({ hasText: 'app/top' })).toHaveCount(0);
+  const crumb = panelPage.locator('.dt-storage-crumb');
+  await expect(crumb.locator('.dt-storage-origin-name')).toHaveText(APP);
+  await expect(crumb.locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+
+  // The page's own, under the same names.
+  await panelPage.getByRole('button', { name: 'Back to databases' }).click();
+  await databases.nth(0).locator('.dt-storage-idb-store', { hasText: 'kv' }).click();
+  await expect(storageRows().filter({ hasText: 'app/top' })).toHaveCount(1);
+  await expect(storageRows().filter({ hasText: 'app/nested' })).toHaveCount(0);
+  await expect(crumb.locator('.dt-storage-partition-chip')).toHaveCount(0);
+  await panelPage.getByRole('button', { name: 'Back to databases' }).click();
+});
+
+test('with the debugger attached, Cache Storage lists every store’s cache and opens an embedded store’s own', async () => {
   await openSection('Cache Storage');
-  const picker = panelPage.getByLabel('Storage origin');
-  // The page's own store first: the cache its two frames wrote to.
-  await panelPage.locator('.dt-storage-cache-open', { hasText: 'oh-frame-cache' }).click();
+
+  await expect(scopeTrigger()).toContainText('All origins');
+  const caches = panelPage.locator('.dt-storage-cache-row');
+  await expect(caches.locator('.dt-storage-cache-open')).toHaveText(Array(4).fill('oh-frame-cache'));
+  await expect(caches.locator('.dt-storage-origin-name')).toHaveText([APP, AUTH, OTHER, APP]);
+  await expect(caches.nth(3).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+
+  // The page's own store first: the entry its own frame wrote.
+  await caches.nth(0).locator('.dt-storage-cache-open').click();
   await expect(storageRows().filter({ hasText: 'who=app%2Ftop' })).toHaveCount(1);
   await expect(storageRows().filter({ hasText: 'who=app%2Fnested' })).toHaveCount(0);
+  await panelPage.getByRole('button', { name: 'Back to caches' }).click();
 
   // The page's origin again, inside the other site's frame — its own cache.
-  await picker.selectOption({ index: 3 });
-  await panelPage.locator('.dt-storage-cache-open', { hasText: 'oh-frame-cache' }).click();
+  await caches.nth(3).locator('.dt-storage-cache-open').click();
   await expect(storageRows().filter({ hasText: 'who=app%2Fnested' })).toHaveCount(1);
   await expect(storageRows().filter({ hasText: 'who=app%2Ftop' })).toHaveCount(0);
+  await expect(panelPage.locator('.dt-storage-crumb .dt-storage-partition-chip')).toHaveText('partitioned');
+
+  // Unticked in the menu, the opened cache's store leaves the list and its view closes.
+  await scopeTrigger().click();
+  await storeCheckbox(APP, 1).setChecked(false);
+  await scopeTrigger().click();
+  await expect(panelPage.locator('.dt-storage-crumb')).toHaveCount(0);
+  await expect(caches.locator('.dt-storage-origin-name')).toHaveText([APP, AUTH, OTHER]);
+  await scopeTrigger().click();
+  await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(true);
+  await scopeTrigger().click();
+  await expect(caches).toHaveCount(4);
 });
 
 test('hold the panel open for a look', async () => {

@@ -29,6 +29,7 @@ import { walkListSelection } from '../walk-list-selection';
 import { DomStorageColumnInfo } from './DomStorageColumnInfo';
 import { StorageColumnHeaderCell } from './StorageColumnHeaderCell';
 import { StorageDocSaveButton } from './StorageDocSaveButton';
+import { buildStoreOriginLabels, StoreOrigin } from './StoreOrigin';
 import { UndoableCellInput } from './UndoableCellInput';
 
 function formatLength(chars: number): string {
@@ -45,8 +46,7 @@ function buildGridRowLabels(t: Translate) {
     deleteTitle: t('panel.storage.grid.deleteTitle'),
     deleteAria: (key: string) => t('panel.storage.grid.deleteAria', { key }),
     clipped: (length: string) => t('panel.storage.grid.clipped', { length }),
-    partitioned: t('panel.storage.partitionedChip'),
-    partitionedTitle: (site: string) => t('panel.storage.partitionedTitle', { site }),
+    origin: buildStoreOriginLabels(t),
   };
 }
 
@@ -271,7 +271,7 @@ export function StorageGrid({
                 <span className="dt-storage-clip-note"> … {rowLabels.clipped(formatLength(e.valueLength))}</span>
               )}
             </span>
-            {showOrigin && <OriginCell store={e.store} labels={rowLabels} />}
+            {showOrigin && <StoreOrigin store={e.store} labels={rowLabels.origin} role="gridcell" />}
             <span className="dt-storage-row-actions">
               <button
                 type="button"
@@ -302,24 +302,6 @@ export function StorageGrid({
         );
       })}
     </div>
-  );
-}
-
-/** Which store a row came from — its origin, marked when the browser
- *  keeps that store apart from the origin's own. */
-function OriginCell({ store, labels }: { store: StorageStore; labels: ReturnType<typeof buildGridRowLabels> }) {
-  return (
-    <span className="dt-storage-origin" role="gridcell" title={store.label}>
-      <span className="dt-storage-origin-name">{store.label}</span>
-      {store.partitioned && (
-        <span
-          className="dt-storage-partition-chip"
-          title={labels.partitionedTitle(store.scope.partition?.topLevelSite ?? '')}
-        >
-          {labels.partitioned}
-        </span>
-      )}
-    </span>
   );
 }
 
@@ -479,7 +461,7 @@ function EditRow({ editing, showOrigin, saving, onChange, onCommit, onCancel }: 
           onKeyDown={onKeyDown}
         />
       )}
-      {showOrigin && <OriginCell store={editing.store} labels={rowLabels} />}
+      {showOrigin && <StoreOrigin store={editing.store} labels={rowLabels.origin} role="gridcell" />}
       <span className="dt-storage-row-actions dt-storage-row-actions--pinned">
         <StorageDocSaveButton
           savable={savable && !saving}

@@ -169,6 +169,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadTitle': 'IndexedDB can’t be read',
   'panel.storage.idb.cantReadSub': 'This frame doesn’t expose its databases right now — it may have navigated away.',
   'panel.storage.idb.noDatabases': 'No IndexedDB databases for this origin.',
+  'panel.storage.idb.noDatabasesOrigins': 'No IndexedDB databases for the listed origins.',
   'panel.storage.idb.versionTitle': 'Database version {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} store', other: '{count} stores' }),
@@ -209,6 +210,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'The API only exists in secure contexts (https) — or this frame can’t be read right now.',
   'panel.storage.cache.noCaches': 'No caches for this origin.',
+  'panel.storage.cache.noCachesOrigins': 'No caches for the listed origins.',
   'panel.storage.cache.noCachesMatch': 'No caches match your filter.',
   'panel.storage.cache.openTitle': 'Open the {name} cache',
   'panel.storage.cache.deleteTitle': 'Delete the {name} cache',

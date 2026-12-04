@@ -13,6 +13,7 @@
 
 import { CacheStorageSection } from '@openheaders/ui/panel/components/storage/CacheStorageSection';
 import type { CacheEntry } from '@openheaders/ui/panel/data/storage/storage-inspector-host';
+import { storageStoreRoster } from '@openheaders/ui/panel/data/storage/storage-stores';
 import type { CacheBrowserState } from '@openheaders/ui/panel/data/storage/use-cache-browser';
 import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -37,11 +38,17 @@ function entry(path: string): CacheEntry {
 
 const THREE = [entry('/alpha.js'), entry('/beta.js'), entry('/gamma.js')];
 
+const STORES = storageStoreRoster([
+  { frameId: 0, origin: 'https://openheaders.io', url: 'https://openheaders.io/', isMainFrame: true },
+]);
+const [PAGE] = STORES;
+
 function makeCacheState(entries: ReadonlyArray<CacheEntry>, over: Partial<CacheBrowserState> = {}): CacheBrowserState {
   return {
-    caches: [{ name: 'assets' }],
-    loading: false,
-    selectedCache: 'assets',
+    caches: [{ name: 'assets', store: PAGE }],
+    counts: new Map(),
+    unreadable: false,
+    selection: { store: PAGE, cache: 'assets' },
     selectCache: vi.fn(),
     closeCache: vi.fn(),
     page: 0,
@@ -51,6 +58,7 @@ function makeCacheState(entries: ReadonlyArray<CacheEntry>, over: Partial<CacheB
     mutationFailed: false,
     deleteCache: vi.fn(),
     deleteEntry: vi.fn(),
+    clearListed: vi.fn(() => Promise.resolve(true)),
     ...over,
   };
 }
@@ -68,6 +76,7 @@ function Harness({
   return (
     <CacheStorageSection
       cache={makeCacheState(entries)}
+      stores={STORES}
       filter={filterOf('')}
       onOpenEntry={(url, method) => {
         onOpenSpy(url, method);
