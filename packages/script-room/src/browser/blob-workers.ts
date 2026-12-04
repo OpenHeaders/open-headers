@@ -7,6 +7,10 @@
  * Nothing is fetched. This module, the worker's entry and the frame's
  * own end (`./sandbox-page`) are all of the unit that names a browser.
  *
+ * A browser gives a worker no stack of a chosen size. A script that
+ * goes too deep there runs the worker's own stack out before the
+ * engine's, and the room reads that as the stop it is (`../engine/room`).
+ *
  * A worker that threw is ended here: nothing of it is trusted after
  * that, and a browser ends none by itself.
  */

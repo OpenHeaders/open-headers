@@ -6,9 +6,10 @@
  *
  * On a thread with the stack a node host is pinned to give a room, every
  * one ends as the engine's own stack running out. On a thread with a
- * small stack the host's stack runs out first for most of them: the
- * room answers that as a fault, and the thread goes on. The second half
- * is why the large stack is pinned and not hoped for.
+ * small stack the thread's own stack runs out first for most of them: a
+ * browser's worker is such a thread, and gives no other. The room reads
+ * that as the same stop — the script went too deep, whichever stack
+ * said so — the host is told of no fault, and the thread goes on.
  *
  * The last half is the same scripts on the thread a node host really
  * starts (`src/node/worker-threads`), run as a host runs a script: each
@@ -16,7 +17,10 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { narrowRoomLimits } from '../../src/limits';
 import { ROOM_THREAD_STACK_MB, runsAtOnce, workerThreads } from '../../src/node/worker-threads';
+import { nothingKept } from '../../src/run-keeper';
+import { readRunOutcome, STACK_RAN_OUT } from '../../src/run-result';
 import { type ThreadedRuns, threadedRuns } from '../../src/threads/threaded-runs';
 import { type BuiltEntry, buildThreadEntry } from '../node/built-entry';
 import { logged, makeOneShot, type NotingRunHost, notingRunHost } from '../runs';
@@ -87,21 +91,23 @@ describe('a script that goes too deep, on a thread with a small stack', () => {
     thread = threads.start(SMALL_STACK_MB);
   });
 
-  it.each(DEEP)('in %s is stopped by the room, and the thread goes on', async (_name, text) => {
-    const outcome = await thread.ran(text, LIMITS);
-    expect(outcome).toMatchObject({ outcome: 'stopped' });
-    if (outcome.outcome === 'stopped') expect(['stack', 'fault']).toContain(outcome.reason);
+  it.each(DEEP)('in %s is stopped by the room on its stack, and the thread goes on', async (_name, text) => {
+    expect(await thread.ran(text, LIMITS)).toEqual({ outcome: 'stopped', reason: 'stack' });
     expect(await thread.ran(CLEAN_PROBE)).toEqual(CLEAN_ANSWER);
   });
 
-  it.each(DEEPEST)("in %s runs out of the host's stack first: the room answers a fault", async (_name, text) => {
-    expect(await thread.ran(text, LIMITS)).toEqual({
-      outcome: 'stopped',
-      reason: 'fault',
-      detail: 'RangeError: Maximum call stack size exceeded',
-    });
-    expect(await thread.ran(CLEAN_PROBE)).toEqual(CLEAN_ANSWER);
-  });
+  it.each(DEEPEST)(
+    "in %s, where the thread's own stack runs out first, reads as the script's own stop and tells the host of no fault",
+    async (_name, text) => {
+      const outcome = await thread.ran(text, LIMITS);
+      expect(outcome).toEqual({ outcome: 'stopped', reason: 'stack' });
+
+      const reading = readRunOutcome(outcome, narrowRoomLimits(LIMITS), nothingKept());
+      expect(reading.result.error).toEqual({ name: 'Error', message: STACK_RAN_OUT });
+      expect(reading.fault).toBeUndefined();
+      expect(await thread.ran(CLEAN_PROBE)).toEqual(CLEAN_ANSWER);
+    },
+  );
 });
 
 describe("a script that goes too deep, run as a host runs it on a node host's own thread", () => {

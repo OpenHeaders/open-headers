@@ -7,7 +7,11 @@
  *     cannot grow past it whatever runs inside, and a growth that was
  *     refused ends the engine where it asked, caught by no script;
  *   • stack: the engine's own, far smaller than the stack of the thread
- *     it runs on, so deep recursion ends as the engine's error;
+ *     it runs on, so deep recursion ends as the engine's error. Where a
+ *     host can give a thread no stack of a chosen size, what the
+ *     engine's compiler and built-ins nest on the thread's own stack
+ *     runs that one out first: the same stop, since the script went too
+ *     deep whichever stack said so, and no fault of the host's side;
  *   • time: a deadline for each run, counted from its start — the
  *     room's own time, or less when the run brings a shorter one. While
  *     the engine runs, the deadline is read at every call the engine
@@ -104,17 +108,18 @@ export interface Room {
 }
 
 /**
- * Whether what was thrown is the engine saying its stack ran out — the
- * one limit a room knows only by the engine's word. A script can throw
- * the same words; all that follows from them is that its own room
- * stops.
+ * Whether what was thrown is a stack that ran out — the one limit a
+ * room knows only by word: the engine's, of its own stack, and the
+ * thread's, of the stack the engine itself runs on. Both say it in
+ * these words. A script can throw the same words; all that follows from
+ * them is that its own room stops.
  */
 function stackRanOut(name: string, message: string): boolean {
   return name === 'RangeError' && message === 'Maximum call stack size exceeded';
 }
 
-/** What one text came to: a crossing of the wall, or a fault on the host's side of it. */
-type Crossed = Crossing | { came: 'fault'; detail: string };
+/** What one text came to: a crossing of the wall, the thread's own stack run out under it, or a fault on the host's side. */
+type Crossed = Crossing | { came: 'thread-stack' } | { came: 'fault'; detail: string };
 
 /** A run's wait on its host: over at the run's deadline, or sooner when ended. */
 interface RunWait extends WaitOnHost {
@@ -200,6 +205,8 @@ export async function openRoom(
       case 'threw':
         if (stackRanOut(crossing.name, crossing.message)) return stopped('stack');
         return { outcome: 'threw', name: crossing.name, message: crossing.message };
+      case 'thread-stack':
+        return stopped('stack');
       case 'fault':
         return stopped('fault', crossing.detail);
     }
@@ -211,6 +218,7 @@ export async function openRoom(
     try {
       return await wall.cross(text, waiting);
     } catch (fault) {
+      if (fault instanceof Error && stackRanOut(fault.name, fault.message)) return { came: 'thread-stack' };
       return { came: 'fault', detail: faultDetail(fault) };
     } finally {
       wait = undefined;
