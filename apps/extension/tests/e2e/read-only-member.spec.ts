@@ -20,6 +20,12 @@
  * Made a reader again with the collection paused, the button goes at
  * once and the Overview still says paused.
  *
+ * A request's tab holds the same: its menu has no Convert to GraphQL
+ * request, and Create workflow attaches to an existing workflow alone.
+ * An owner makes a GraphQL and a gRPC request, each list of theirs
+ * holding its import; a reader again, the imports are gone and what
+ * stood beside them stays.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -46,6 +52,15 @@ const REQUEST_URL = 'https://api.openheaders.io/users';
 const READ_ONLY_LINE = 'You can only read this workspace. Changes here are not saved.';
 const COLLECTION_NAME = 'My Rules';
 const SAVE_AS_TEMPLATE = 'Save as User Template';
+const REQUEST_COLLECTION_NAME = 'My Requests';
+const TEAM_REQUEST_NAME = 'Team users query';
+const WORKFLOW_NAME = 'Team sign-in workflow';
+const GRAPHQL_REQUEST_NAME = 'Team GraphQL request';
+const GRPC_REQUEST_NAME = 'Team gRPC request';
+const CONVERT_TO_GRAPHQL = 'Convert to GraphQL request';
+const CREATE_NEW_WORKFLOW = 'Create new workflow';
+const ATTACH_TO_WORKFLOW = 'Attach to existing workflow';
+const IMPORT_PROTO = 'Import a .proto file…';
 // Every rule type, as the tab strip's "+" names it.
 const RULE_TYPES = [
   'Modify Headers',
@@ -67,6 +82,7 @@ let page: Page;
 let teamWorkspaceId: string;
 let ruleUid: string;
 let draftRuleUid: string;
+let requestUid: string;
 let johnId: string;
 
 const editorHeader = (): Locator => page.locator('.rules-editor-header').filter({ visible: true });
@@ -107,6 +123,18 @@ const pauseButton = (): Locator => page.getByTestId('oh-container-pause').filter
 /** The breadcrumb's last name, where it can be edited. */
 const editableName = (): Locator => page.locator('.rules-statusbar .rules-breadcrumb.editable');
 const pausedCount = (): Locator => overview().getByTestId('oh-overview-state-paused');
+const requestCollection = (): Locator =>
+  page.locator('[data-item-id^="req-col-"]').filter({ hasText: REQUEST_COLLECTION_NAME });
+const sidebarRequest = (): Locator => page.locator(`[data-item-id="request-${requestUid}"]`);
+const tabNamed = (name: string): Locator => page.getByRole('tab').filter({ hasText: name });
+/** One of the shown editor's own tabs: every open editor stays mounted. */
+const editorPane = (name: string): Locator =>
+  page.getByRole('tab', { name, exact: true }).filter({ visible: true }).first();
+const createWorkflow = (): Locator => page.getByRole('button', { name: /Create workflow/ }).filter({ visible: true });
+const emptyExplorer = (): Locator => page.getByTestId('graphql-explorer-empty').filter({ visible: true });
+const schemaPane = (): Locator => page.getByTestId('graphql-schema-tab').filter({ visible: true });
+// antd keeps closed lists in the DOM, hidden.
+const openLists = (): Locator => page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -130,6 +158,51 @@ async function moreActions(): Promise<string[]> {
   const words = await entries.allTextContents();
   await closeMenu();
   return words;
+}
+
+/** Open Create workflow on the shown response; returns its entries. */
+async function openCreateWorkflow(): Promise<Locator> {
+  await createWorkflow().click();
+  const entries = openMenus().last().getByRole('menuitem');
+  await expect(entries.first()).toBeVisible();
+  return entries;
+}
+
+/** Open one of the shown gRPC editor's lists; returns the open list. */
+async function openList(testId: string): Promise<Locator> {
+  await page.getByTestId(testId).filter({ visible: true }).click();
+  await expect(openLists()).toHaveCount(1);
+  return openLists();
+}
+
+async function closeList(): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(openLists()).toHaveCount(0);
+}
+
+/** Make a request of one kind from the team collection's "+", named as it is made. */
+async function addRequest(kind: string, name: string): Promise<void> {
+  await requestCollection().hover();
+  await requestCollection().locator('.rules-sidebar-collection-actions .anticon-plus').click();
+  await openMenus().getByRole('menuitem', { name: 'Add Request' }).hover();
+  // A kind's accessible name leads with its code ("GQL GraphQL"): the label at its end.
+  await page
+    .locator('.ant-dropdown-menu-submenu-popup')
+    .filter({ visible: true })
+    .getByRole('menuitem', { name: new RegExp(`${kind}$`) })
+    .click();
+  // The new request's name arrives in a focused field, selected.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const focused = document.activeElement;
+        return focused instanceof HTMLInputElement ? focused.value : '';
+      }),
+    )
+    .toBe(`New ${kind} Request`);
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+  await expect(tabNamed(name)).toHaveCount(1);
 }
 
 /** Open the tab strip's "+" on one of its families; returns the family's own list. */
@@ -191,6 +264,20 @@ test.beforeAll(async () => {
   teamWorkspaceId = listed.workspaceId;
   ruleUid = listed.rules.find((rule) => rule.name === RULE_NAME)?.uid ?? '';
   draftRuleUid = listed.rules.find((rule) => rule.name === DRAFT_RULE_NAME)?.uid ?? '';
+
+  // A request whose body is GraphQL, so its menu can offer the convert; a workflow, so one can be attached to.
+  const saved = (await server.callTool('requests_save', {
+    request: {
+      name: TEAM_REQUEST_NAME,
+      method: 'POST',
+      url: 'https://api.openheaders.io/graphql',
+      body: { type: 'graphql', content: 'query { users { id } }' },
+    },
+  })) as { request: { uid: string } };
+  requestUid = saved.request.uid;
+  await server.callTool('workflows_save', {
+    workflow: { name: WORKFLOW_NAME, steps: [{ id: 'users', requestUid, captures: [] }] },
+  });
 
   const [created] = await server.adminOverWire([
     {
@@ -364,6 +451,25 @@ test("an open tab holds nothing that writes at once: the rule's switch greyed, n
   await expect(headerValue()).toHaveText('one-two');
 });
 
+test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, and Create workflow attaches alone", async () => {
+  if (!(await sidebarRequest().isVisible())) await requestCollection().click();
+  await sidebarRequest().click();
+  await expect(createWorkflow()).toBeVisible();
+  await expect(readOnlyLine()).toHaveCount(1);
+
+  const menu = await moreActions();
+  expect(menu).toContain('Copy as cURL');
+  expect(menu).not.toContain(CONVERT_TO_GRAPHQL);
+
+  await expect(await openCreateWorkflow()).toHaveText([ATTACH_TO_WORKFLOW]);
+  await expect(listEntry(ATTACH_TO_WORKFLOW)).toBeEnabled();
+  await closeMenu();
+
+  // Back on the team's rule, its draft as it was left.
+  await ruleTab().click();
+  await expect(headerValue()).toHaveText('one-two');
+});
+
 test('made an owner while the tab is open: Save, no line, and the kept draft saves', async () => {
   // The shortcut pressed some legs ago has had its time: the server still holds what it held.
   expect(await valueAtTheServer()).toBe('one');
@@ -436,6 +542,31 @@ test("made an owner, an open tab's controls are back: Pause on the collection, a
   await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(true);
 });
 
+test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, and an import in every list of a new GraphQL and a new gRPC request", async () => {
+  await tabNamed(TEAM_REQUEST_NAME).click();
+  await expect(createWorkflow()).toBeVisible();
+  await expect(readOnlyLine()).toHaveCount(0);
+  expect(await moreActions()).toContain(CONVERT_TO_GRAPHQL);
+  await expect(await openCreateWorkflow()).toHaveText([CREATE_NEW_WORKFLOW, ATTACH_TO_WORKFLOW]);
+  await closeMenu();
+
+  await addRequest('GraphQL', GRAPHQL_REQUEST_NAME);
+  await expect(emptyExplorer().getByTestId('graphql-explorer-spec')).toBeVisible();
+  await expect(emptyExplorer().getByTestId('graphql-explorer-import')).toBeVisible();
+  await editorPane('Schema').click();
+  await expect(schemaPane().getByText('OR', { exact: true })).toBeVisible();
+  await expect(schemaPane().getByTestId('graphql-schema-import')).toBeVisible();
+
+  await addRequest('gRPC', GRPC_REQUEST_NAME);
+  let list = await openList('grpc-method-select');
+  await expect(list.locator('.ant-select-item-option')).toHaveText([IMPORT_PROTO]);
+  await closeList();
+  await editorPane('Spec').click();
+  list = await openList('grpc-spec-select');
+  await expect(list.locator('.ant-select-item-option')).toHaveText([IMPORT_PROTO]);
+  await closeList();
+});
+
 test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {
   await sidebarRule(draftRuleUid).click();
   await expect(draftRuleTab()).toHaveCount(1);
@@ -477,4 +608,36 @@ test('made a reader again with the collection paused: Resume goes at once, and t
   await expect(pauseButton()).toHaveCount(0, { timeout: 10_000 });
   await expect(pausedCount()).toBeVisible();
   await expect(editableName()).toHaveCount(0);
+});
+
+test('a reader again, the requests hold no import and no convert, and what stood beside each stays', async () => {
+  await tabNamed(GRAPHQL_REQUEST_NAME).click();
+  await editorPane('Query').click();
+  await expect(emptyExplorer().getByTestId('graphql-explorer-spec')).toBeVisible();
+  await expect(emptyExplorer().getByTestId('graphql-explorer-import')).toHaveCount(0);
+  await editorPane('Schema').click();
+  await expect(schemaPane().getByTestId('graphql-schema-introspect')).toBeVisible();
+  await expect(schemaPane().getByText('OR', { exact: true })).toHaveCount(0);
+  await expect(schemaPane().getByTestId('graphql-schema-import')).toHaveCount(0);
+
+  // Each list opens, on nothing.
+  await tabNamed(GRPC_REQUEST_NAME).click();
+  let list = await openList('grpc-method-select');
+  await expect(list).toContainText('No data');
+  await expect(list.locator('.ant-select-item-option')).toHaveCount(0);
+  await closeList();
+  await editorPane('Spec').click();
+  list = await openList('grpc-spec-select');
+  await expect(list).toContainText('No data');
+  await expect(list.locator('.ant-select-item-option')).toHaveCount(0);
+  await closeList();
+
+  await tabNamed(TEAM_REQUEST_NAME).click();
+  await expect(createWorkflow()).toBeVisible();
+  const menu = await moreActions();
+  expect(menu).toContain('Copy as cURL');
+  expect(menu).not.toContain(CONVERT_TO_GRAPHQL);
+  await expect(await openCreateWorkflow()).toHaveText([ATTACH_TO_WORKFLOW]);
+  await expect(listEntry(ATTACH_TO_WORKFLOW)).toBeEnabled();
+  await closeMenu();
 });
