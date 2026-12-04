@@ -3,7 +3,9 @@
  * (`RoomResult`: a `ScriptExecutionResult` without the two facts the
  * host states itself). No engine is named here: this is the reading of
  * a room's outcome, and it is the same for a room of one run and for a
- * room that lives as long as a session.
+ * room that lives as long as a session — but for a run that found its
+ * room spent, which only a session's hook can honestly do
+ * ({@link readSessionRunOutcome}).
  *
  * A text the runner inside handed back is read as a stranger's
  * (`./received-result`). Everything else is a run that failed, and a
@@ -36,6 +38,8 @@ export const NO_RESULT = "the script's run handed back no result";
 export const STACK_RAN_OUT = "the script's calls went deeper than a run may";
 export const NEVER_SETTLES = 'the script waits on a promise that nothing will settle';
 export const ROOM_FAILED = "the script's room failed on the host's side, and the run was given up";
+/** What every hook of a live session reads once that session's room is spent. */
+export const SESSION_SCRIPTS_STOPPED = "this session's scripts were stopped";
 
 export function memoryRanOut(mostBytes: number): string {
   return `the script used more memory than a run may (${Math.floor(mostBytes / MIB)} MB)`;
@@ -98,4 +102,17 @@ export function readRunOutcome(outcome: RoomOutcome, limits: RoomLimits): RunRea
       return fault === undefined ? { result } : { result, fault };
     }
   }
+}
+
+/**
+ * What a hook's `outcome` in its live session's room is as a result. A
+ * session keeps one room for all of its hooks and is never given
+ * another: once that room is spent — a hook of the session was stopped,
+ * or the session ended under one — every hook that finds it so fails,
+ * and says why. That is the session's own state and no fault of the
+ * host's side, so the host is told of none. Never throws.
+ */
+export function readSessionRunOutcome(outcome: RoomOutcome, limits: RoomLimits): RunReading {
+  if (outcome.outcome === 'stopped' && outcome.reason === 'spent') return { result: failed(SESSION_SCRIPTS_STOPPED) };
+  return readRunOutcome(outcome, limits);
 }

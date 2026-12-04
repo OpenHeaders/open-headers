@@ -12,7 +12,7 @@
  * the limit leaves the limit as it is.
  */
 
-import { MAX_SCRIPT_TIMEOUT_MS } from '@openheaders/core/scripts';
+import { clampScriptTimeoutMs, MAX_SCRIPT_TIMEOUT_MS } from '@openheaders/core/scripts';
 
 export interface RoomLimits {
   /** How long one run may take before the host stops it, in milliseconds. */
@@ -62,4 +62,13 @@ export function narrowRoomLimits(narrowing: Partial<RoomLimits>): RoomLimits {
     resultChars: narrowed(ROOM_LIMITS.resultChars, narrowing.resultChars),
     hostCalls: narrowed(ROOM_LIMITS.hostCalls, narrowing.hostCalls),
   };
+}
+
+/**
+ * What one run is held to: its host's limits, with the time narrowed to
+ * what the run asks for — within today's bounds, and never past the
+ * host's own.
+ */
+export function limitsOfRun(hostLimits: RoomLimits, askedTimeMs: number | undefined): RoomLimits {
+  return { ...hostLimits, timeMs: Math.min(hostLimits.timeMs, clampScriptTimeoutMs(askedTimeMs)) };
 }

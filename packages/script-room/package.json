@@ -30,6 +30,10 @@
     "./room": {
       "import": "./src/engine/room.ts",
       "default": "./dist/engine/room.js"
+    },
+    "./session-runs": {
+      "import": "./src/session-runs.ts",
+      "default": "./dist/session-runs.js"
     }
   },
   "scripts": {

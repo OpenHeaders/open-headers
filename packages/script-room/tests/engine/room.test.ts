@@ -246,3 +246,95 @@ describe('two texts handed to one room', () => {
     expect(await second).toEqual(SPENT);
   });
 });
+
+describe('what a run brings to its turn', () => {
+  it("is a time of its own, shorter than the room allows, and the run after it is held to the room's", async () => {
+    const room = await roomWith({ timeMs: 2000 });
+    const busyFor = (ms: number, text: string) =>
+      `{ const until = Date.now() + ${ms}; while (Date.now() < until) {} } "${text}"`;
+    expect(await room.run(busyFor(60, 'in its own time'), { timeMs: 500 })).toEqual({
+      outcome: 'text',
+      text: 'in its own time',
+    });
+    // Longer than the time the run before it brought: that time went with its run.
+    expect(await room.run(busyFor(700, 'in the time of the room'))).toEqual({
+      outcome: 'text',
+      text: 'in the time of the room',
+    });
+
+    const started = performance.now();
+    expect(await room.run('while (true) {}', { timeMs: 120 })).toEqual({ outcome: 'stopped', reason: 'time' });
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
+  it("is never a time past the room's own", async () => {
+    const room = await roomWith({ timeMs: 120 });
+    const started = performance.now();
+    expect(await room.run('while (true) {}', { timeMs: 30_000 })).toEqual({ outcome: 'stopped', reason: 'time' });
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
+  it.each([0, -1, Number.NaN])('is a time of %s: the run is stopped without being run or told', async (timeMs) => {
+    const room = await roomWith();
+    let told = false;
+    const outcome = await room.run('"never run"', {
+      timeMs,
+      begins() {
+        told = true;
+      },
+    });
+    expect(outcome).toEqual({ outcome: 'stopped', reason: 'time' });
+    expect(told).toBe(false);
+  });
+
+  it('is told when its turn comes, not when it was handed in', async () => {
+    const host = handAnsweredHost();
+    const room = await roomWith({}, { ask: host.ask });
+    const told: string[] = [];
+    const first = room.run('ask("x")', { begins: () => told.push('first') });
+    const second = room.run('"second"', { begins: () => told.push('second') });
+    await answersLanded();
+    expect(told).toEqual(['first']);
+
+    host.answer(0, 'answered');
+    await first;
+    await second;
+    expect(told).toEqual(['first', 'second']);
+  });
+
+  it('is told before its text runs', async () => {
+    const seen: string[] = [];
+    const room = await roomWith(
+      {},
+      {
+        ask(text) {
+          seen.push(text);
+          return 'answered';
+        },
+      },
+    );
+    await room.run('ask("the text ran")', { begins: () => seen.push('the turn began') });
+    expect(seen).toEqual(['the turn began', 'the text ran']);
+  });
+
+  it('is told nothing in a room that is spent', async () => {
+    const room = await roomWith({ timeMs: 100 });
+    const told: string[] = [];
+    const first = room.run('while (true) {}', { begins: () => told.push('first') });
+    const second = room.run('"never run"', { begins: () => told.push('second') });
+    expect(await first).toEqual({ outcome: 'stopped', reason: 'time' });
+    expect(await second).toEqual(SPENT);
+    expect(told).toEqual(['first']);
+  });
+
+  it("that throws when told is a fault on the host's side: the text never runs, and the room is spent", async () => {
+    const room = await roomWith();
+    const outcome = await room.run('globalThis.ran = 1; "ran"', {
+      begins() {
+        throw new Error('the host could not begin it');
+      },
+    });
+    expect(outcome).toEqual({ outcome: 'stopped', reason: 'fault', detail: 'Error: the host could not begin it' });
+    expect(await room.run('"again"')).toEqual(SPENT);
+  });
+});

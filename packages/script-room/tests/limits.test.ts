@@ -1,6 +1,6 @@
-import { MAX_SCRIPT_TIMEOUT_MS } from '@openheaders/core/scripts';
+import { DEFAULT_SCRIPT_TIMEOUT_MS, MAX_SCRIPT_TIMEOUT_MS } from '@openheaders/core/scripts';
 import { describe, expect, it } from 'vitest';
-import { ENGINE_START_BYTES, narrowRoomLimits, ROOM_LIMITS } from '../src/limits';
+import { ENGINE_START_BYTES, limitsOfRun, narrowRoomLimits, ROOM_LIMITS } from '../src/limits';
 
 describe("the room's limits", () => {
   it('lets a run take no longer than any script may', () => {
@@ -42,5 +42,21 @@ describe("the room's limits", () => {
   it('never give the engine less memory than it starts in', () => {
     expect(narrowRoomLimits({ memoryBytes: 1 }).memoryBytes).toBe(ENGINE_START_BYTES);
     expect(narrowRoomLimits({ memoryBytes: ENGINE_START_BYTES + 65536 }).memoryBytes).toBe(ENGINE_START_BYTES + 65536);
+  });
+});
+
+describe('what one run is held to', () => {
+  const HOST = narrowRoomLimits({ timeMs: 8000, hostCalls: 7 });
+
+  it("is its host's limits, with the time it asks for", () => {
+    expect(limitsOfRun(HOST, 250)).toEqual({ ...HOST, timeMs: 250 });
+  });
+
+  it("is never past its host's time, whatever it asks for", () => {
+    expect(limitsOfRun(HOST, 30_000).timeMs).toBe(8000);
+  });
+
+  it.each([undefined, 0, -1, Number.NaN])("is today's time for a run that asks for %s", (asked) => {
+    expect(limitsOfRun(HOST, asked).timeMs).toBe(DEFAULT_SCRIPT_TIMEOUT_MS);
   });
 });

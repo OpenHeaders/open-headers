@@ -129,7 +129,6 @@ describe('the inside in a fresh engine', () => {
     const result = await ran(room, {
       kind: 'mqtt-before-connect',
       source: `oh.setWill({ topic: 'devices/7/status', payload: ${JSON.stringify(payload)} });`,
-      sessionId: 'a-session',
       hook: {
         kind: 'mqtt-before-connect',
         connect: {

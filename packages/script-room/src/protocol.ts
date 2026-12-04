@@ -5,10 +5,12 @@
  * handle, no host object, no function.
  *
  * A run is the script envelope every host already builds
- * (`ScriptExecutionRequest`) without the two facts that are the host's
+ * (`ScriptExecutionRequest`) without the three facts that are the host's
  * alone. The execution's id never enters the room: the host binds a run
- * to the engine it started, so nothing inside can name another run. The
- * time a run may take is a limit the host enforces from outside
+ * to the engine it started, so nothing inside can name another run. Nor
+ * does the id of the live session a hook belongs to: a session has a
+ * room to itself, and the host names the session of every call made in
+ * it. The time a run may take is a limit the host enforces from outside
  * (`./limits`), never a number the inside is trusted to keep.
  *
  * A result is what the runner inside hands back, without the two facts
@@ -34,7 +36,7 @@ import type {
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /** One run, as the host hands it into the room. */
-export type RoomRun = Without<ScriptExecutionRequest, 'executionId' | 'timeoutMs'>;
+export type RoomRun = Without<ScriptExecutionRequest, 'executionId' | 'timeoutMs' | 'sessionId'>;
 
 /** What one run hands back out of the room. */
 export type RoomResult = Omit<ScriptExecutionResult, 'executionId' | 'durationMs'>;

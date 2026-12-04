@@ -5,8 +5,9 @@
  * voice of the verb that was called.
  */
 
+import { endScriptSession } from '@openheaders/core/scripts/runner';
 import { describe, expect, it } from 'vitest';
-import { type HostRoad, runInside } from '../../src/inside/run';
+import { type HostRoad, INSIDE_SESSION_ID, runInside } from '../../src/inside/run';
 import type { RoomHostAnswer, RoomResult, RoomRun } from '../../src/protocol';
 
 const REQUEST = {
@@ -26,7 +27,6 @@ function hook(source: string): RoomRun {
   return {
     kind: 'ws-on-message',
     source,
-    sessionId: 'the-session-as-the-host-wrote-it',
     hook: {
       kind: 'ws-on-message',
       message: { direction: 'down', text: 'hi', dataBase64: 'aGk=', binary: false, index: 0 },
@@ -72,6 +72,18 @@ describe('a run inside', () => {
     expect(result.succeeded).toBe(false);
     expect(result.error).toMatchObject({ name: 'TypeError', message: 'not that' });
     expect(logged(result)).toEqual(['before']);
+  });
+});
+
+describe("a live session's hook inside", () => {
+  it('shares its session with the hooks before it under one name of the room, whatever id a text carries', async () => {
+    const { road } = notingRoad();
+    const first = { ...hook(`oh.session.kept = 'by the first';`), sessionId: 'a-session' };
+    const second = { ...hook(`console.log(oh.session.kept);`), sessionId: 'another-session' };
+    await runInside(JSON.stringify(first), road);
+    const result: RoomResult = JSON.parse(await runInside(JSON.stringify(second), road));
+    endScriptSession(INSIDE_SESSION_ID);
+    expect(logged(result)).toEqual(['by the first']);
   });
 });
 

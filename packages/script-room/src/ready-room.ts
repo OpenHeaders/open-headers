@@ -1,0 +1,92 @@
+/**
+ * A room ready for runs — a fresh engine opened over the host's side of
+ * a script's calls (`./host-calls`), with the app's own runner evaluated
+ * in it as text (`./inside/built/runner-text`) before any script. From
+ * then on a run is handed to that runner as text (`./run-call`), one at
+ * a time.
+ *
+ * What the host states about a run is stated at the run's turn, since a
+ * room queues its runs: whose calls are made from now on, counted from
+ * none, and the moment its own time is counted from. A run still
+ * waiting its turn has begun nothing.
+ *
+ * How long a ready room lives is its caller's: one run
+ * (`./one-shot-run`), or a live session (`./session-runs`).
+ */
+
+import { faultDetail, openRoom, type RoomOutcome } from './engine/room';
+import { type CallingRun, type HostAnswerer, hostCalls } from './host-calls';
+import { INSIDE_RUNNER_TEXT } from './inside/built/runner-text';
+import type { RoomLimits } from './limits';
+import type { RoomRun } from './protocol';
+import { runCallText } from './run-call';
+
+/** What a run came to, and how long its own run took. */
+export interface RunCame {
+  outcome: RoomOutcome;
+  durationMs: number;
+}
+
+export interface ReadyRoom {
+  /**
+   * One run, in its turn: its calls made as `caller`'s, its time
+   * `timeMs` within the room's own. Never rejects.
+   */
+  run(run: RoomRun, caller: CallingRun, timeMs: number): Promise<RunCame>;
+  /** Lets the engine go. A run handed in afterwards, or still waiting, finds the room spent. */
+  close(): void;
+}
+
+/** A room that is ready, or why none could be made: the outcome every run handed to it comes to. */
+export type OpenedRoom = { ready: true; room: ReadyRoom } | { ready: false; outcome: RoomOutcome };
+
+/** What failed on the host's side of the wall, as the outcome of whatever it was failing for. */
+function faultOf(failure: unknown): RoomOutcome {
+  return { outcome: 'stopped', reason: 'fault', detail: faultDetail(failure) };
+}
+
+/** A room whose runner could not be evaluated ran nothing: stopped as it was, or a fault of the host's side. */
+function notEvaluated(evaluated: RoomOutcome): RoomOutcome {
+  return evaluated.outcome === 'stopped'
+    ? evaluated
+    : { outcome: 'stopped', reason: 'fault', detail: "the room's own runner could not be evaluated" };
+}
+
+async function opened(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedRoom> {
+  const calls = hostCalls(answer, limits);
+  const room = await openRoom(limits, calls.functions);
+  const evaluated = await room.run(INSIDE_RUNNER_TEXT);
+  if (evaluated.outcome !== 'no-text') {
+    room.close();
+    return { ready: false, outcome: notEvaluated(evaluated) };
+  }
+
+  async function ran(run: RoomRun, caller: CallingRun, timeMs: number): Promise<RunCame> {
+    let beganAt: number | undefined;
+    const outcome = await room.run(runCallText(run), {
+      timeMs,
+      begins() {
+        calls.runBegins(caller);
+        beganAt = performance.now();
+      },
+    });
+    return { outcome, durationMs: beganAt === undefined ? 0 : Math.round(performance.now() - beganAt) };
+  }
+
+  return {
+    ready: true,
+    room: {
+      run: (run, caller, timeMs) =>
+        ran(run, caller, timeMs).catch((failure: unknown): RunCame => ({ outcome: faultOf(failure), durationMs: 0 })),
+      close: () => room.close(),
+    },
+  };
+}
+
+/**
+ * Opens a room under `limits` whose calls `answer` answers, and makes
+ * it ready. Never rejects: a room that could not be made is an outcome.
+ */
+export function openReadyRoom(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedRoom> {
+  return opened(limits, answer).catch((failure: unknown): OpenedRoom => ({ ready: false, outcome: faultOf(failure) }));
+}

@@ -8,7 +8,15 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomOutcome } from '../src/engine/room';
 import { narrowRoomLimits } from '../src/limits';
-import { memoryRanOut, NEVER_SETTLES, NO_RESULT, ROOM_FAILED, readRunOutcome, STACK_RAN_OUT } from '../src/run-result';
+import {
+  memoryRanOut,
+  NEVER_SETTLES,
+  NO_RESULT,
+  ROOM_FAILED,
+  readRunOutcome,
+  readSessionRunOutcome,
+  STACK_RAN_OUT,
+} from '../src/run-result';
 
 const MIB = 1024 * 1024;
 const LIMITS = narrowRoomLimits({ timeMs: 1500, memoryBytes: 48 * MIB, resultChars: 20_000 });
@@ -104,5 +112,24 @@ describe("a fault on the host's side", () => {
       result: failedOn(ROOM_FAILED),
       fault: 'the run was handed to a room that had already stopped',
     });
+  });
+});
+
+describe("a hook in its live session's room", () => {
+  it('that found the room spent fails on the one sentence of a stopped session, and the host is told of no fault', () => {
+    expect(readSessionRunOutcome({ outcome: 'stopped', reason: 'spent' }, LIMITS)).toEqual({
+      result: failedOn("this session's scripts were stopped"),
+    });
+  });
+
+  it.each<[string, RoomOutcome]>([
+    ['a text', { outcome: 'text', text: '{"succeeded":true,"assertions":[],"consoleLog":[]}' }],
+    ['no text', { outcome: 'no-text' }],
+    ['a throw', { outcome: 'threw', name: 'Error', message: 'm' }],
+    ['a stop on its time', { outcome: 'stopped', reason: 'time' }],
+    ['a stop on its memory', { outcome: 'stopped', reason: 'memory' }],
+    ['a fault', { outcome: 'stopped', reason: 'fault', detail: 'the host said so' }],
+  ])('that came to %s is read as any run is', (_name, outcome) => {
+    expect(readSessionRunOutcome(outcome, LIMITS)).toEqual(readRunOutcome(outcome, LIMITS));
   });
 });

@@ -12,6 +12,9 @@
  *
  *   • the run's id is a placeholder. The real one never enters the
  *     room; the host states it, and each call's id, itself;
+ *   • a live session's id is a placeholder too: a session has a room to
+ *     itself, so one name is all the runner needs to keep what the
+ *     session's hooks share;
  *   • a call leaves without the ids the runner gave it, and without the
  *     session's — the host names the session a run belongs to;
  *   • no time is kept. The runner's hold holds nothing: the room's
@@ -22,7 +25,7 @@
  * it in the voice of the `oh.*` verb it called.
  */
 
-import type { ScriptHostRequest } from '@openheaders/core/scripts';
+import type { ScriptExecutionRequest, ScriptHostRequest } from '@openheaders/core/scripts';
 import { executeScript } from '@openheaders/core/scripts/runner';
 import type { RoomHostAnswer, RoomHostCall, RoomResult, RoomRun } from '../protocol';
 
@@ -31,6 +34,16 @@ export type HostRoad = (call: string) => string | Promise<string>;
 
 /** The id a run goes by inside the room. */
 export const INSIDE_RUN_ID = 'run';
+
+/** The id a live session goes by inside its room. */
+export const INSIDE_SESSION_ID = 'session';
+
+/** A run as the runner takes it: under the ids it goes by inside the room. */
+function requestOf(run: RoomRun): ScriptExecutionRequest {
+  return 'hook' in run
+    ? { ...run, executionId: INSIDE_RUN_ID, sessionId: INSIDE_SESSION_ID }
+    : { ...run, executionId: INSIDE_RUN_ID };
+}
 
 /** A request of the runner's as the call that leaves the room: without the ids, which are the host's to state. */
 function callOf(request: ScriptHostRequest): RoomHostCall {
@@ -61,16 +74,13 @@ async function answerOn(road: HostRoad, request: ScriptHostRequest): Promise<Roo
 /** Runs the run `runText` holds, its `oh.*` calls on `road`; its result, as text. */
 export async function runInside(runText: string, road: HostRoad): Promise<string> {
   const run: RoomRun = JSON.parse(runText);
-  const { executionId, durationMs, ...result } = await executeScript(
-    { ...run, executionId: INSIDE_RUN_ID },
-    {
-      async sendHostRequest(request) {
-        const answer = await answerOn(road, request);
-        return { executionId: request.executionId, rpcId: request.rpcId, ...answer };
-      },
-      holdToTime: (held) => held,
+  const { executionId, durationMs, ...result } = await executeScript(requestOf(run), {
+    async sendHostRequest(request) {
+      const answer = await answerOn(road, request);
+      return { executionId: request.executionId, rpcId: request.rpcId, ...answer };
     },
-  );
+    holdToTime: (held) => held,
+  });
   const handedBack: RoomResult = result;
   return JSON.stringify(handedBack);
 }

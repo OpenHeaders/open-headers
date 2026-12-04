@@ -8,8 +8,9 @@
  *     refused stops the run, caught by the script or not;
  *   • stack: the engine's own, far smaller than the stack of the thread
  *     it runs on, so deep recursion ends as the engine's error;
- *   • time: a deadline for each run, counted from its start. While the
- *     engine runs it is the engine's interrupt — the stop it raises
+ *   • time: a deadline for each run, counted from its start — the
+ *     room's own time, or less when the run brings a shorter one. While
+ *     the engine runs it is the engine's interrupt — the stop it raises
  *     passes a script's `catch` and `finally`; while the run waits on
  *     an answer of its host, where no interrupt is asked, it is a timer
  *     here, and the clock is read again before every wait, since a host
@@ -22,7 +23,10 @@
  * A script reaches its host by the functions the room was opened with
  * and by nothing else (`./text-wall`). One text runs at a time: a text
  * handed in while another is running or waiting takes its turn after
- * it, and its time starts with its turn.
+ * it, and its time starts with its turn. Whoever handed it in is told
+ * when that turn comes ({@link RunTurn}), since what a host states about
+ * a run — whose calls are being made — is true from that moment and not
+ * from the hand-in.
  *
  * A room that was stopped is spent: it answers nothing more, and its
  * engine is never run again — after a deadline, a memory or a stack
@@ -75,9 +79,21 @@ export type RoomOutcome =
   /** The room stopped it. `detail` is the host's own sentence about a fault, never the script's. */
   | { outcome: 'stopped'; reason: RoomStop; detail?: string };
 
+/** What a run brings to its turn in a room. */
+export interface RunTurn {
+  /** How long this run may take. Never more than the room's own time, which it is held to when it brings none. */
+  timeMs?: number;
+  /**
+   * Told when the run's turn has come, before its text runs. A run the
+   * room does not start — it is spent, or the run has no time — is told
+   * nothing.
+   */
+  begins?(): void;
+}
+
 export interface Room {
   /** One text in, run as a script to where it settles, in its turn. Never rejects. */
-  run(text: string): Promise<RoomOutcome>;
+  run(text: string, turn?: RunTurn): Promise<RoomOutcome>;
   /** Lets the engine go. A closed room is spent, and a run still waiting on its host ends as spent. */
   close(): void;
 }
@@ -193,11 +209,17 @@ export async function openRoom(limits: RoomLimits, hostFunctions: HostFunctions 
     }
   }
 
-  async function ran(text: string): Promise<RoomOutcome> {
+  async function ran(text: string, turn: RunTurn): Promise<RoomOutcome> {
+    const timeMs = Math.min(limits.timeMs, turn.timeMs ?? limits.timeMs);
     if (spent) return stopped('spent');
     if (!hasStack) return stopped('stack');
-    if (!(limits.timeMs > 0)) return stopped('time');
-    deadline = performance.now() + limits.timeMs;
+    if (!(timeMs > 0)) return stopped('time');
+    try {
+      turn.begins?.();
+    } catch (fault) {
+      return stopped('fault', faultDetail(fault));
+    }
+    deadline = performance.now() + timeMs;
     const crossing = await crossed(text);
     // The room's own two facts come first, whatever the engine threw or the host met:
     // a script can throw the engine's words, and an engine out of memory throws none.
@@ -207,8 +229,8 @@ export async function openRoom(limits: RoomLimits, hostFunctions: HostFunctions 
   }
 
   return {
-    run(text) {
-      const outcome = turn.then(() => ran(text));
+    run(text, runTurn = {}) {
+      const outcome = turn.then(() => ran(text, runTurn));
       turn = outcome;
       return outcome;
     },
