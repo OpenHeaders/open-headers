@@ -15,9 +15,7 @@ import {
   createScriptBroker as createCoreScriptBroker,
   type ScriptBroker,
 } from '@openheaders/core/scripts/broker';
-import type { ScriptPackageCache } from '../../sync/caches/script-package-cache';
-import { SCRIPT_PACKAGE_REGISTRATION } from '../../sync/entity-registry';
-import { getActiveCacheForRegistration } from '../../sync/service';
+import { listActiveScriptPackages } from './active-script-packages';
 
 export type {
   RunScriptOptions,
@@ -38,16 +36,4 @@ export function createScriptBroker(deps: ScriptBrokerDeps): ScriptBroker {
     handleHostRequest: deps.handleHostRequest,
     listScriptPackages: deps.listScriptPackages ?? listActiveScriptPackages,
   });
-}
-
-/**
- * Snapshot the ACTIVE workspace's script packages for `oh.require` —
- * same workspace posture as the host RPCs (variables / vault). Reads
- * the in-memory sync cache; an unhydrated or missing service yields
- * no packages rather than blocking the execution.
- */
-function listActiveScriptPackages(): ScriptPackageModule[] {
-  const cache = getActiveCacheForRegistration<ScriptPackageCache>(SCRIPT_PACKAGE_REGISTRATION);
-  if (!cache) return [];
-  return cache.getScriptPackages().map((p) => ({ name: p.name, source: p.source }));
 }
