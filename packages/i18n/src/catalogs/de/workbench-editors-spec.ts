@@ -50,6 +50,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { one: '{count} Hinweis', other: '{count} Hinweise' }),
   'workbench.editors.spec.problems.line': 'Zeile {line}',
   'workbench.editors.spec.rules.builtIn': '{format}-Regeln, integriert',
+  'workbench.editors.spec.rules.fromRulesFile': '{format}-Regeln, aus der Regeldatei',
+  'workbench.editors.spec.rules.rulesFileNotUsed': '{format}-Regeln, integriert: Die Regeldatei wurde nicht verwendet',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} weiterer Befund nicht aufgeführt',

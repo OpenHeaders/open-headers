@@ -66,6 +66,8 @@ export const workbenchEditorsSpec = {
     }),
   'workbench.editors.spec.problems.line': 'Строка {line}',
   'workbench.editors.spec.rules.builtIn': 'Правила {format}, встроенные',
+  'workbench.editors.spec.rules.fromRulesFile': 'Правила {format}, из файла правил',
+  'workbench.editors.spec.rules.rulesFileNotUsed': 'Правила {format}, встроенные: файл правил не использован',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'ещё {count} замечание не показано',

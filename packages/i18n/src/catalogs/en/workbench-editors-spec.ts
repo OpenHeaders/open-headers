@@ -36,6 +36,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { one: '{count} hint', other: '{count} hints' }),
   'workbench.editors.spec.problems.line': 'Line {line}',
   'workbench.editors.spec.rules.builtIn': '{format} rules, built in',
+  'workbench.editors.spec.rules.fromRulesFile': '{format} rules, from the rules file',
+  'workbench.editors.spec.rules.rulesFileNotUsed': '{format} rules, built in: the rules file was not used',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} more finding not listed',

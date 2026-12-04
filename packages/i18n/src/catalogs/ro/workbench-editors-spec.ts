@@ -56,6 +56,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { one: '{count} sugestie', few: '{count} sugestii', other: '{count} de sugestii' }),
   'workbench.editors.spec.problems.line': 'Linia {line}',
   'workbench.editors.spec.rules.builtIn': 'Reguli {format}, incluse',
+  'workbench.editors.spec.rules.fromRulesFile': 'Reguli {format}, din fișierul de reguli',
+  'workbench.editors.spec.rules.rulesFileNotUsed': 'Reguli {format}, incluse: fișierul de reguli nu a fost folosit',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'încă {count} constatare, nelistată',

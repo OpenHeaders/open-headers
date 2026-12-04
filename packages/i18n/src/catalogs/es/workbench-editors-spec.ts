@@ -54,6 +54,8 @@ export const workbenchEditorsSpec = {
     }),
   'workbench.editors.spec.problems.line': 'Línea {line}',
   'workbench.editors.spec.rules.builtIn': 'Reglas de {format}, integradas',
+  'workbench.editors.spec.rules.fromRulesFile': 'Reglas de {format}, del archivo de reglas',
+  'workbench.editors.spec.rules.rulesFileNotUsed': 'Reglas de {format}, integradas: no se usó el archivo de reglas',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} hallazgo más sin listar',

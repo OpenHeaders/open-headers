@@ -7,9 +7,12 @@
  * and a problem of the whole document is a plain row; the rule column
  * is drawn only when a rule found a problem; the list closes with the
  * last problem and stays closed. At its right the strip says how the
- * text stands to the rules, and offers the press that asks again.
+ * text stands to the rules (which rules checked it: the built-in ones,
+ * the rules file's, or the built-in ones because the rules file was not
+ * used), and offers the press that asks again.
  */
 
+import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
 import SpecProblemsStrip from '@openheaders/ui/workbench/components/specs/problems/SpecProblemsStrip';
 import type { SpecProblem } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
 import {
@@ -133,7 +136,13 @@ describe('SpecProblemsStrip', () => {
 });
 
 describe('SpecProblemsStrip — what the rules say', () => {
-  const ran = (leftOut = 0): SpecRulesStanding => ({ kind: 'ran', format: 'openapi', problems: [], leftOut });
+  const ran = (leftOut = 0, rulesFile: RulesFileStanding = { kind: 'none' }): SpecRulesStanding => ({
+    kind: 'ran',
+    format: 'openapi',
+    problems: [],
+    leftOut,
+    rulesFile,
+  });
 
   it('says nothing where there is nothing to say, and nothing before the first read', () => {
     const { redraw } = strip([]);
@@ -146,9 +155,38 @@ describe('SpecProblemsStrip — what the rules say', () => {
     const { redraw } = strip([], ran());
     expect(screen.getByTestId('spec-problems-clean')).toBeTruthy();
     expect(screen.getByTestId('spec-rules-line').textContent).toBe('OpenAPI rules, built in');
-    redraw([OF_A_RULE], { kind: 'ran', format: 'asyncapi', problems: [OF_A_RULE], leftOut: 0 });
+    redraw([OF_A_RULE], {
+      kind: 'ran',
+      format: 'asyncapi',
+      problems: [OF_A_RULE],
+      leftOut: 0,
+      rulesFile: { kind: 'none' },
+    });
     expect(screen.getByTestId('spec-problems-warnings').textContent).toBe('1 warning');
     expect(screen.getByTestId('spec-rules-line').textContent).toBe('AsyncAPI rules, built in');
+    expect(screen.queryByTestId('spec-rules-again')).toBeNull();
+  });
+
+  it('says the rules came from the rules file where the workspace’s own checked the text', () => {
+    strip([], ran(0, { kind: 'read' }));
+    expect(screen.getByTestId('spec-rules-sentence').textContent).toBe('OpenAPI rules, from the rules file');
+    expect(screen.getByTestId('spec-problems-clean')).toBeTruthy();
+    expect(screen.queryByTestId('spec-rules-again')).toBeNull();
+  });
+
+  it('says the built-in rules checked the text where the rules file was not used, whatever the reasons', () => {
+    const refused: RulesFileStanding = {
+      kind: 'refused',
+      refusals: [
+        { reason: 'unknown-function', about: 'houseCheck', line: 4 },
+        { reason: 'unknown-key', about: 'functions', line: 0 },
+      ],
+    };
+    strip([OF_A_RULE], ran(0, refused));
+    expect(screen.getByTestId('spec-rules-sentence').textContent).toBe(
+      'OpenAPI rules, built in: the rules file was not used',
+    );
+    expect(screen.getByTestId('spec-problems-warnings').textContent).toBe('1 warning');
     expect(screen.queryByTestId('spec-rules-again')).toBeNull();
   });
 

@@ -47,6 +47,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '힌트 {count}건' }),
   'workbench.editors.spec.problems.line': '{line}행',
   'workbench.editors.spec.rules.builtIn': '{format} 규칙, 기본 제공',
+  'workbench.editors.spec.rules.fromRulesFile': '{format} 규칙, 규칙 파일에서 가져옴',
+  'workbench.editors.spec.rules.rulesFileNotUsed': '{format} 규칙, 기본 제공: 규칙 파일이 사용되지 않았습니다',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count}건이 더 있으며 목록에 없습니다' }),
   'workbench.editors.spec.rules.elsewhere': '{format} 규칙은 Chrome 및 Edge 브라우저에서 실행됩니다',

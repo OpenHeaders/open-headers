@@ -50,6 +50,9 @@ export const workbenchEditorsSpec = {
     }),
   'workbench.editors.spec.problems.line': 'Ligne {line}',
   'workbench.editors.spec.rules.builtIn': 'Règles {format}, intégrées',
+  'workbench.editors.spec.rules.fromRulesFile': 'Règles {format}, du fichier de règles',
+  'workbench.editors.spec.rules.rulesFileNotUsed':
+    'Règles {format}, intégrées : le fichier de règles n’a pas été utilisé',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} autre constat non listé',

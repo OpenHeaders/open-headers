@@ -1,13 +1,14 @@
 /**
  * How a text stands to the rules — the standing an answered check
- * leaves (findings as problems of the text that was asked, a failure in
- * its sentence, the rules given up, nothing for a check a newer text
- * took the place of), whether a text reads, and which problems the
- * strip counts: the app's own readers' first, then the rules'; the
- * spots a generated collection would not keep leave the list only where
- * the host runs the rules.
+ * leaves (findings as problems of the text that was asked with how the
+ * check stood to the rules file, a failure in its sentence, the rules
+ * given up, nothing for a check a newer text took the place of),
+ * whether a text reads, and which problems the strip counts: the app's
+ * own readers' first, then the rules'; the spots a generated collection
+ * would not keep leave the list only where the host runs the rules.
  */
 
+import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
 import type { SpecProblem } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
 import {
   NO_RULES_STANDING,
@@ -36,7 +37,21 @@ const OF_A_RULE: SpecProblem = {
   place: { start: 0, end: 7, line: 1 },
 };
 
-const RAN: SpecRulesStanding = { kind: 'ran', format: 'openapi', problems: [OF_A_RULE], leftOut: 0 };
+const RAN: SpecRulesStanding = {
+  kind: 'ran',
+  format: 'openapi',
+  problems: [OF_A_RULE],
+  leftOut: 0,
+  rulesFile: { kind: 'none' },
+};
+
+const REFUSED: RulesFileStanding = {
+  kind: 'refused',
+  refusals: [
+    { reason: 'unknown-function', about: 'houseCheck', line: 4 },
+    { reason: 'unknown-key', about: 'functions', line: 0 },
+  ],
+};
 
 describe('standingAfter', () => {
   it('turns the findings into problems of the text that was asked, with the count left out', () => {
@@ -53,7 +68,20 @@ describe('standingAfter', () => {
       leftOut: 12,
       rulesFile: { kind: 'none' },
     });
-    expect(standing).toEqual({ kind: 'ran', format: 'openapi', problems: [OF_A_RULE], leftOut: 12 });
+    expect(standing).toEqual({
+      kind: 'ran',
+      format: 'openapi',
+      problems: [OF_A_RULE],
+      leftOut: 12,
+      rulesFile: { kind: 'none' },
+    });
+  });
+
+  it('keeps how the check stood to the rules file: its rules checked the text, or it was refused with every reason', () => {
+    const answered = (rulesFile: RulesFileStanding) =>
+      standingAfter(TEXT, 'openapi', { kind: 'findings', findings: [], leftOut: 0, rulesFile });
+    expect(answered({ kind: 'read' })).toMatchObject({ kind: 'ran', rulesFile: { kind: 'read' } });
+    expect(answered(REFUSED)).toMatchObject({ kind: 'ran', rulesFile: REFUSED });
   });
 
   it('keeps a failure in its sentence and says the rules were given up', () => {

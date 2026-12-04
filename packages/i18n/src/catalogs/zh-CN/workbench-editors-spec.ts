@@ -45,6 +45,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '{count} 条提示' }),
   'workbench.editors.spec.problems.line': '第 {line} 行',
   'workbench.editors.spec.rules.builtIn': '{format} 规则（内置）',
+  'workbench.editors.spec.rules.fromRulesFile': '{format} 规则（来自规则文件）',
+  'workbench.editors.spec.rules.rulesFileNotUsed': '{format} 规则（内置）：未使用规则文件',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), { other: '另有 {count} 条未列出' }),
   'workbench.editors.spec.rules.elsewhere': '{format} 规则在 Chrome 和 Edge 中运行',

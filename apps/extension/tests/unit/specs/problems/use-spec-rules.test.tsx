@@ -10,13 +10,15 @@
  * once it reads; a person's ask goes through the host's second door and
  * says so until it is answered. A check carries the workspace's rules
  * file as text: nothing is asked until the file is known, a rules file
- * that changes or leaves is a new ask for the text that stands, and an
- * answer under the rules that were counts for nothing.
+ * that changes or leaves is a new ask for the text that stands, an
+ * answer under the rules that were counts for nothing, and the standing
+ * keeps how each answered check stood to the file.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { RuleFinding } from '@openheaders/spec-rules/finding';
 import { installSpecRulesHost, type RulesCheckOutcome, type SpecRulesHost } from '@openheaders/spec-rules/host';
+import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
 import type { SpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
 import { useSpecRules } from '@openheaders/ui/workbench/components/specs/problems/use-spec-rules';
 import { act, cleanup, renderHook } from '@testing-library/react';
@@ -257,6 +259,25 @@ describe('useSpecRules — the workspace’s rules file', () => {
     expect(asks[0]).toMatchObject({ door: 'check', text: LATER, format: 'openapi', rules: HOUSE_RULES });
     await asks[0].answer(findings(FINDING));
     expect(result.current.standing).toMatchObject({ kind: 'ran' });
+  });
+
+  it('keeps how each answered check stood to the rules file', async () => {
+    const asks = installFakeHost();
+    const { result, rerender } = mount({ text: TEXT, reads: true, rules: rulesFile(HOUSE_RULES) });
+    await asks[0].answer({ kind: 'findings', findings: [FINDING], leftOut: 0, rulesFile: { kind: 'read' } });
+    expect(result.current.standing).toMatchObject({ kind: 'ran', rulesFile: { kind: 'read' } });
+
+    const refused: RulesFileStanding = {
+      kind: 'refused',
+      refusals: [{ reason: 'unknown-function', about: 'houseCheck', line: 4 }],
+    };
+    rerender({ text: TEXT, reads: true, rules: rulesFile(LATER_RULES) });
+    await asks[1].answer({ kind: 'findings', findings: [], leftOut: 0, rulesFile: refused });
+    expect(result.current.standing).toMatchObject({ kind: 'ran', rulesFile: refused });
+
+    rerender({ text: TEXT, reads: true, rules: NO_RULES_FILE });
+    await asks[2].answer(findings());
+    expect(result.current.standing).toMatchObject({ kind: 'ran', rulesFile: { kind: 'none' } });
   });
 
   it('asks with none once the workspace is known to have no rules file', () => {

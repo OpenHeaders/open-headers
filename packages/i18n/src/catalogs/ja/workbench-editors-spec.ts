@@ -48,6 +48,8 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { other: '{count} 件のヒント' }),
   'workbench.editors.spec.problems.line': '{line} 行',
   'workbench.editors.spec.rules.builtIn': '{format} ルール（組み込み）',
+  'workbench.editors.spec.rules.fromRulesFile': '{format} ルール（ルールファイル）',
+  'workbench.editors.spec.rules.rulesFileNotUsed': '{format} ルール（組み込み）: ルールファイルは使用されませんでした',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), { other: 'ほか {count} 件は一覧にありません' }),
   'workbench.editors.spec.rules.elsewhere': '{format} ルールは Chrome と Edge で実行されます',
