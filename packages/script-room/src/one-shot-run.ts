@@ -19,6 +19,9 @@
  *     bounds and never past the host's limit, is the room's deadline.
  *     The runner inside keeps none.
  *
+ * A run that may not enter a room is not run, and no room is opened
+ * for it (`./run-door`).
+ *
  * A live session's hooks are not run here: they share one engine for
  * as long as the session lasts (`./session-runs`).
  */
@@ -27,6 +30,7 @@ import type { HttpScriptExecution, ScriptExecutionResult } from '@openheaders/co
 import { limitsOfRun } from './limits';
 import type { RoomRun } from './protocol';
 import { openReadyRoom, type ReadyRoom, type RunCame } from './ready-room';
+import { readAtTheDoor } from './run-door';
 import { type RunHost, resultFor } from './run-host';
 import { readRunOutcome } from './run-result';
 
@@ -42,6 +46,8 @@ async function ranAlone(room: ReadyRoom, run: RoomRun, executionId: string, time
 /** Runs one one-shot script in a room of its own. Never rejects: whatever happened is a result. */
 export async function runOneShot(request: HttpScriptExecution, host: RunHost): Promise<ScriptExecutionResult> {
   const { executionId, timeoutMs, ...run } = request;
+  const turnedAway = readAtTheDoor(request, host.limits);
+  if (turnedAway !== undefined) return resultFor(host, executionId, turnedAway, 0);
   const limits = limitsOfRun(host.limits, timeoutMs);
 
   const opened = await openReadyRoom(limits, host.answer);

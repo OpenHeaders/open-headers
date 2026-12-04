@@ -14,6 +14,10 @@
  *     room; one free thread is kept, and a run that finds none starts
  *     its own.
  *
+ * A run that may not enter a room takes no thread: it is turned away
+ * here, on the host's own thread, before anything of it is copied to
+ * another (`../run-door`).
+ *
  * A run its thread did not answer is read as the room it had there
  * would be (`../run-result`), so the words are the same whoever stopped
  * it:
@@ -34,6 +38,7 @@
 import type { HttpScriptExecution, ScriptExecutionResult, SessionScriptExecution } from '@openheaders/core/scripts';
 import type { RoomOutcome } from '../engine/room';
 import { limitsOfRun, type RoomLimits } from '../limits';
+import { readAtTheDoor } from '../run-door';
 import { type RunHost, resultFor } from '../run-host';
 import { type RunReading, readRunOutcome, readSessionRunOutcome } from '../run-result';
 import { type RoomThread, startRoomThread, type ThreadRunCame } from './room-thread';
@@ -121,6 +126,8 @@ export function threadedRuns(host: RunHost, start: ThreadStarter): ThreadedRuns 
 
   return {
     async oneShot(request) {
+      const turnedAway = readAtTheDoor(request, host.limits);
+      if (turnedAway !== undefined) return resultFor(host, request.executionId, turnedAway, 0);
       const limits = limitsOfRun(host.limits, request.timeoutMs);
       const came: ThreadRunCame = closed ? { came: 'gone' } : await ranAlone(request, limits.timeMs);
       return resultOf(request, limits, came, readRunOutcome);

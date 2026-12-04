@@ -52,7 +52,8 @@ export interface RunReading {
   fault?: string;
 }
 
-function failed(message: string): RoomResult {
+/** A run that failed on `message`, carried the way a script's own failure is. */
+export function failed(message: string): RoomResult {
   return {
     succeeded: false,
     error: { name: 'Error', message },

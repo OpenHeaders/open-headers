@@ -22,6 +22,7 @@ describe("the room's limits", () => {
       stackBytes: ROOM_LIMITS.stackBytes * 2,
       resultChars: ROOM_LIMITS.resultChars + 1,
       hostCalls: ROOM_LIMITS.hostCalls + 1,
+      responseBodyChars: ROOM_LIMITS.responseBodyChars * 2,
     };
     expect(narrowRoomLimits(asked)).toEqual(ROOM_LIMITS);
   });
@@ -31,11 +32,12 @@ describe("the room's limits", () => {
   });
 
   it('narrow down to nothing, and never below it', () => {
-    expect(narrowRoomLimits({ timeMs: 0, hostCalls: -5, resultChars: 0.9 })).toEqual({
+    expect(narrowRoomLimits({ timeMs: 0, hostCalls: -5, resultChars: 0.9, responseBodyChars: -1 })).toEqual({
       ...ROOM_LIMITS,
       timeMs: 0,
       hostCalls: 0,
       resultChars: 0,
+      responseBodyChars: 0,
     });
   });
 

@@ -7,6 +7,7 @@
 import { SCRIPT_ERROR_ASSERTION, type ScriptExecutionResult } from '@openheaders/core/scripts';
 import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { responseBodyTooLong } from '../../src/run-door';
 import { ROOM_FAILED, SESSION_SCRIPTS_STOPPED } from '../../src/run-result';
 import { KILL_BEHIND_MS } from '../../src/threads/room-thread';
 import { threadedRuns } from '../../src/threads/threaded-runs';
@@ -124,6 +125,31 @@ describe('a one-shot run', () => {
     await passes();
     expect(threads.started).toHaveLength(2);
     expect(at(threads, 0).heard).toHaveLength(1);
+  });
+});
+
+describe('a one-shot run with a response body longer than a script may be handed', () => {
+  it('takes no thread: it is turned away on the host’s own, in the one sentence', async () => {
+    const threads = handThreads();
+    const noting = notingRunHost({ timeMs: HOST_TIME_MS, responseBodyChars: 10 });
+    const runs = threadedRuns(noting.host, threads.start);
+    const response = {
+      status: 200,
+      statusText: 'OK',
+      url: 'https://api.openheaders.io/v1/report',
+      headers: [],
+      body: 'x'.repeat(11),
+      durationMs: 12,
+    };
+    expect(await runs.oneShot(makeOneShot('1', { kind: 'post-response', response }))).toEqual(
+      failedOn(responseBodyTooLong(11, 10)),
+    );
+    expect(threads.started).toHaveLength(0);
+    expect(noting.faults).toEqual([]);
+
+    void runs.oneShot(makeOneShot('2', { kind: 'post-response', response: { ...response, body: 'x'.repeat(10) } }));
+    await passes();
+    expect(threads.started).toHaveLength(1);
   });
 });
 

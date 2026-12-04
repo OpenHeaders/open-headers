@@ -1,7 +1,8 @@
 /**
  * The room's limits — what one run may take of its host: time, memory,
- * stack, the size of what it hands back, and how often it may call its
- * host. One value. Every limit is enforced from OUTSIDE the engine, by
+ * stack, the size of what it is handed and of what it hands back, and
+ * how often it may call its host. One value. Every limit is enforced
+ * from OUTSIDE the engine, by
  * the host: the memory limit is the maximum of the memory object the
  * host hands in, the time limit is the host's interrupt with the host's
  * own kill behind it. The engine's own caps are a courtesy and are not
@@ -25,6 +26,8 @@ export interface RoomLimits {
   resultChars: number;
   /** The most calls one run may make to its host. */
   hostCalls: number;
+  /** The longest response body a script is handed, in characters: a run with a longer one is not run (`./run-door`). */
+  responseBodyChars: number;
 }
 
 const KIB = 1024;
@@ -41,6 +44,9 @@ export const ROOM_LIMITS: Readonly<RoomLimits> = {
   stackBytes: 256 * KIB,
   resultChars: 4 * MIB,
   hostCalls: 1000,
+  // Measured: the room's memory takes a body of this many characters whatever they are, and
+  // a script still parses one of this length as JSON; one a quarter longer stops the room.
+  responseBodyChars: 4 * MIB,
 };
 
 function narrowed(limit: number, asked: number | undefined, least = 0): number {
@@ -61,6 +67,7 @@ export function narrowRoomLimits(narrowing: Partial<RoomLimits>): RoomLimits {
     stackBytes: narrowed(ROOM_LIMITS.stackBytes, narrowing.stackBytes),
     resultChars: narrowed(ROOM_LIMITS.resultChars, narrowing.resultChars),
     hostCalls: narrowed(ROOM_LIMITS.hostCalls, narrowing.hostCalls),
+    responseBodyChars: narrowed(ROOM_LIMITS.responseBodyChars, narrowing.responseBodyChars),
   };
 }
 
