@@ -391,6 +391,15 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     () => (savedRequest ? canonicalRequestProjection(savedRequest) : buildRequestUpdates(emptyDraft())),
     [savedRequest],
   );
+  // Create mode: the draft equals an empty one under the name the tab
+  // opened with — nothing typed, picked, seeded or renamed — in the
+  // projection every unsaved comparison reads.
+  const [openingName] = useState(draftName);
+  const blankFingerprint = useMemo(
+    () => (isCreateMode ? stableStringify(savedUpdates) : null),
+    [isCreateMode, savedUpdates],
+  );
+  const nothingTyped = formFingerprint === blankFingerprint && draftName === openingName;
   // Per-knob unsaved settings — feeds the Settings tab label and the
   // tab's row/group dots (the salmon tone outranks the neutral dot).
   const unsavedSettings = useMemo(
@@ -588,6 +597,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     entityType: REQUEST_ENTITY_TYPE,
     entityId: requestUid ?? null,
     isDirty,
+    nothingTyped,
     isComplete: liveRequest ? isRequestComplete(liveRequest) : undefined,
     isUnresolved: hasUnresolvedRefs,
     onSave: handleSaveSync,

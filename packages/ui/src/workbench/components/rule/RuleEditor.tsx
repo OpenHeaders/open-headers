@@ -254,7 +254,7 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
   // `applyTemplate` (from the template hook above) threads in so
   // `onPrimed` needs no forward reference; the two baseline refs thread
   // in as the shared coordination layer.
-  const { formValues, isDirty, populateFormFromRule } = useRuleForm({
+  const { formValues, isDirty, nothingTyped, populateFormFromRule } = useRuleForm({
     liveRule,
     ruleUid,
     isCreateMode,
@@ -497,6 +497,7 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
     entityType: RULE_ENTITY_TYPE,
     entityId: ruleUid ?? null,
     isDirty,
+    nothingTyped,
     isPublished,
     isComplete: liveRule ? isRuleComplete(liveRule) : undefined,
     onSave: handleSaveSync,

@@ -12,6 +12,7 @@ import { App as AntApp, Button } from 'antd';
 import { useCallback } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { applyRuleDelete } from '@openheaders/ui/shared/sync/rule-write-client';
+import { isCreateDraftMode } from '../components/tabbar/tab-format';
 import type { WorkbenchTab } from '../types';
 
 interface UseTabLifecycleOptions {
@@ -23,6 +24,9 @@ interface UseTabLifecycleOptions {
   rules: Rule[];
   /** Active workspace id — required for `applyRuleDelete` on Discard. */
   workspaceId: string | null;
+  /** Whether the person may delete a rule — a draft rule's Discard is
+   *  that delete. Without it the tab closes as a saved rule's does. */
+  mayDiscardDraftRule: boolean;
   /** Returns the tabs in the same leaf as the anchor tab — batch close
    *  operations scope to the anchor's editor group. */
   getLeafTabs: (anchorTabId: string) => WorkbenchTab[];
@@ -50,6 +54,7 @@ export function useTabLifecycle({
   allTabs,
   rules,
   workspaceId,
+  mayDiscardDraftRule,
   getLeafTabs,
   getFocusedLeafTabs,
   closeTab,
@@ -64,6 +69,13 @@ export function useTabLifecycle({
   // component tokens inside the dialog.
   const { modal } = AntApp.useApp();
   const t = useT();
+
+  // The draft rule a close would ask about — none for who may not
+  // delete a rule: the prompt's Discard is not theirs to press.
+  const discardableDraftRule = useCallback(
+    (tab: WorkbenchTab): Rule | null => (mayDiscardDraftRule ? tabDraftRule(tab, rules) : null),
+    [mayDiscardDraftRule, rules],
+  );
 
   // ── Confirmation modal ──────────────────────────────────────────
 
@@ -209,7 +221,7 @@ export function useTabLifecycle({
       // publication-gate question subsumes the form-edit question:
       // discarding deletes the rule outright, so any pending form
       // edits are moot.
-      const draftRule = tabDraftRule(tab, rules);
+      const draftRule = discardableDraftRule(tab);
       if (draftRule && workspaceId) {
         const result = await confirmDiscardDraft(tab);
         if (result === 'cancel') return;
@@ -220,15 +232,17 @@ export function useTabLifecycle({
         return;
       }
 
-      // Scratch (*-create) tabs always confirm — closing discards
+      // Clean tab — close directly. A saved thing unchanged, or a new
+      // (*-create) tab nobody typed in: its editor says so.
+      if (!tab.dirty) {
+        closeTab(tabId, true);
+        return;
+      }
+
+      // Scratch (*-create) tab that holds work — closing discards
       // unpersisted form values; saving routes through the where-to-save
       // modal which transitions the tab to *-edit on success.
-      if (
-        tab.mode === 'request-create' ||
-        tab.mode === 'rule-create' ||
-        tab.mode === 'live-variable-create' ||
-        tab.mode === 'live-workflow-create'
-      ) {
+      if (isCreateDraftMode(tab)) {
         const result = await confirmUnsaved(tab);
         if (result === 'save') {
           switchTab(tabId);
@@ -236,12 +250,6 @@ export function useTabLifecycle({
           return; // don't close — save flow will transition the tab
         }
         if (result === 'cancel') return;
-        closeTab(tabId, true);
-        return;
-      }
-
-      // Clean tab — close directly
-      if (!tab.dirty) {
         closeTab(tabId, true);
         return;
       }
@@ -257,7 +265,7 @@ export function useTabLifecycle({
       if (result === 'cancel') return;
       closeTab(tabId, true); // discard
     },
-    [allTabs, rules, workspaceId, closeTab, switchTab, saveRefMap, confirmUnsaved, confirmDiscardDraft],
+    [allTabs, discardableDraftRule, workspaceId, closeTab, switchTab, saveRefMap, confirmUnsaved, confirmDiscardDraft],
   );
 
   // ── Batch close with sequential confirmation ────────────────────
@@ -273,15 +281,8 @@ export function useTabLifecycle({
       for (const id of tabIds) {
         const tab = allTabs.find((t) => t.id === id);
         if (!tab) continue;
-        if (tabDraftRule(tab, rules)) draft.push(id);
-        else if (
-          tab.dirty ||
-          tab.mode === 'request-create' ||
-          tab.mode === 'rule-create' ||
-          tab.mode === 'live-variable-create' ||
-          tab.mode === 'live-workflow-create'
-        )
-          dirty.push(id);
+        if (discardableDraftRule(tab)) draft.push(id);
+        else if (tab.dirty) dirty.push(id);
         else clean.push(id);
       }
 
@@ -292,7 +293,7 @@ export function useTabLifecycle({
       for (const id of draft) {
         const tab = allTabs.find((t) => t.id === id);
         if (!tab) continue;
-        const draftRule = tabDraftRule(tab, rules);
+        const draftRule = discardableDraftRule(tab);
         if (!draftRule) {
           closeTab(id, true);
           continue;
@@ -313,12 +314,7 @@ export function useTabLifecycle({
         const result = await confirmUnsaved(tab);
         if (result === 'cancel') return; // abort remaining
         if (result === 'save') {
-          if (
-            tab.mode === 'request-create' ||
-            tab.mode === 'rule-create' ||
-            tab.mode === 'live-variable-create' ||
-            tab.mode === 'live-workflow-create'
-          ) {
+          if (isCreateDraftMode(tab)) {
             switchTab(id);
             setTimeout(() => saveRefMap.current.get(id)?.(), 50);
             continue; // don't close — save flow handles it
@@ -328,7 +324,7 @@ export function useTabLifecycle({
         closeTab(id, true);
       }
     },
-    [allTabs, rules, workspaceId, closeTab, switchTab, saveRefMap, confirmUnsaved, confirmDiscardDraft],
+    [allTabs, discardableDraftRule, workspaceId, closeTab, switchTab, saveRefMap, confirmUnsaved, confirmDiscardDraft],
   );
 
   // ── Derived batch handlers (leaf-scoped) ──────────────────────
@@ -349,17 +345,9 @@ export function useTabLifecycle({
 
   const handleCloseUnmodified = useCallback(() => {
     for (const tab of getFocusedLeafTabs()) {
-      if (
-        !tab.dirty &&
-        !tabDraftRule(tab, rules) &&
-        tab.mode !== 'request-create' &&
-        tab.mode !== 'rule-create' &&
-        tab.mode !== 'live-variable-create' &&
-        tab.mode !== 'live-workflow-create'
-      )
-        closeTab(tab.id, true);
+      if (!tab.dirty && !discardableDraftRule(tab)) closeTab(tab.id, true);
     }
-  }, [getFocusedLeafTabs, rules, closeTab]);
+  }, [getFocusedLeafTabs, discardableDraftRule, closeTab]);
 
   const handleCloseToLeft = useCallback(
     (tabId: string) => {

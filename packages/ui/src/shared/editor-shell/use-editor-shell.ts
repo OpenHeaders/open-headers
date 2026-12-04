@@ -47,6 +47,10 @@ export interface UseEditorShellInput {
    *  for `create` mode pass an editor-supplied flag. The hook itself
    *  doesn't care which mode produced it. */
   isDirty: boolean;
+  /** `create` mode: the form holds only what a blank one opens with.
+   *  Save stays offered — a blank thing can be saved — but the tab is
+   *  told it holds no work, so it closes unasked. */
+  nothingTyped?: boolean;
   /** Publication state for entities with live runners. Drives the
    *  publish-gate Save semantics on `<EditorHeader>`. */
   isPublished?: boolean;
@@ -91,6 +95,7 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
     entityType,
     entityId,
     isDirty,
+    nothingTyped,
     isPublished,
     isComplete,
     isUnresolved,
@@ -104,10 +109,12 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
   // BC7 — dirty publishing into surface awareness, bundled.
   useEditorDirty({ entityType, entityId }, isDirty);
 
-  // onDirtyChange transition firing.
+  // onDirtyChange transition firing. The tab hears whether closing it
+  // would let work go: a new tab nobody typed in holds none.
+  const holdsWork = isDirty && nothingTyped !== true;
   useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
+    onDirtyChange?.(holdsWork);
+  }, [holdsWork, onDirtyChange]);
 
   // Only Save needs an act: the draft is the person's own. What saving
   // this kind asks is judged on the workspace the surface shows.

@@ -35,6 +35,7 @@ import { useAllResponseExamples } from '@openheaders/ui/shared/hooks/readers/use
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { useWorkspaces } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
+import { pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
 import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
 import { applyMockUpdate } from '@openheaders/ui/shared/sync/mock-write-client';
 import { applySpecUpdate } from '@openheaders/ui/shared/sync/spec-write-client';
@@ -478,6 +479,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     allTabs,
     rules,
     workspaceId: editingScopeWorkspaceId,
+    mayDiscardDraftRule: pressOffered(heldActs, 'rule.delete'),
     getLeafTabs,
     getFocusedLeafTabs,
     closeTab: rawCloseTab,
