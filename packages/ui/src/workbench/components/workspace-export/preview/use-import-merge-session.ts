@@ -20,6 +20,7 @@ import {
   parseTemplate,
   parseVault,
   parseWorkspaceVariables,
+  serializeSpecRules,
 } from '@openheaders/core/codec/yaml';
 import {
   type SerializableEntityKind,
@@ -27,11 +28,26 @@ import {
   serializeEntityYaml,
   type WorkspaceExport,
 } from '@openheaders/core/workspace-export';
+import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { MergeApplyOutcome, MergeFile } from '@openheaders/ui/shared/merge-editor';
 import { useCallback } from 'react';
-import { applyMergeResultsToEnvelope, diffResultToImportBundle } from './diff-to-import-bundle';
+import {
+  applyMergeResultsToEnvelope,
+  diffResultToImportBundle,
+  isRulesFile,
+  SPEC_RULES_IMPORT_TYPE,
+} from './diff-to-import-bundle';
 import type { ImportTargetSelection } from './TargetControl';
 import type { PreviewState } from './types';
+
+/**
+ * A row's text in the editor: the rules file is its own text, every
+ * other entity its canonical YAML.
+ */
+function mergeTextOf(entityType: string, entity: unknown): string {
+  if (entityType === SPEC_RULES_IMPORT_TYPE) return isRulesFile(entity) ? serializeSpecRules(entity) : '';
+  return serializeEntityYaml(entityType as SerializableEntityKind, entity);
+}
 
 interface UseImportMergeSessionArgs {
   effectiveEnvelope: WorkspaceExport | null;
@@ -80,6 +96,7 @@ export function useImportMergeSession({
   closeMergeModal,
   onImported,
 }: UseImportMergeSessionArgs): ImportMergeSession {
+  const t = useT();
   // Per-codec parser dispatcher. Each non-singleton codec needs the
   // entity's `path` from the envelope; we look it up by uid across the
   // typed buckets. Throws on unknown uid / unknown entityType so the
@@ -241,11 +258,14 @@ export function useImportMergeSession({
     const { bundle, workspace } = diffResultToImportBundle(preview.diff, effectiveEnvelope ?? undefined);
     return bundle.entities.map((incoming) => {
       const existing = workspace.findByPathOrUid(incoming);
-      const incomingYaml = serializeEntityYaml(incoming.entityType as SerializableEntityKind, incoming.entity);
+      const incomingYaml = mergeTextOf(incoming.entityType, incoming.entity);
+      // The rules file goes by its page's name; every other row by its path.
+      const label =
+        incoming.entityType === SPEC_RULES_IMPORT_TYPE ? t('workbench.sidebar.singleton.rulesFile') : incoming.path;
       if (existing === undefined) {
         return {
           id: incoming.uid,
-          label: incoming.path,
+          label,
           language: 'yaml',
           group: incoming.entityType,
           kind: 'add' as const,
@@ -255,7 +275,7 @@ export function useImportMergeSession({
           badges: [{ label: 'added by import', tone: 'success' as const }],
         };
       }
-      const existingYaml = serializeEntityYaml(incoming.entityType as SerializableEntityKind, existing);
+      const existingYaml = mergeTextOf(incoming.entityType, existing);
       // 3-pane when we have a snapshot from a prior import —
       // the snapshot is what we last brought in, so it's the
       // honest common ancestor between `theirs` (new incoming)
@@ -263,7 +283,7 @@ export function useImportMergeSession({
       const snapshot = lastImportedSnapshots[incoming.uid];
       return {
         id: incoming.uid,
-        label: incoming.path,
+        label,
         language: 'yaml',
         group: incoming.entityType,
         kind: 'modify' as const,
@@ -274,7 +294,7 @@ export function useImportMergeSession({
         badges: [{ label: 'collision', tone: 'warn' as const }],
       };
     });
-  }, [preview, effectiveEnvelope, lastImportedSnapshots]);
+  }, [preview, effectiveEnvelope, lastImportedSnapshots, t]);
 
   return { handleMergeApply, buildMergeFiles };
 }

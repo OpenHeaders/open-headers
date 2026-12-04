@@ -45,6 +45,7 @@ import type {
   Request,
   Rule,
   Spec,
+  SpecRules,
   Template,
   TrustedRoots,
   Vault,
@@ -103,6 +104,8 @@ export interface BuildWorkspaceExportInput {
     liveVariables: LiveVariable[];
     /** Spec documents. Source text ships verbatim inside `files[]`. */
     specs: Spec[];
+    /** The workspace's rules file, its text as written. Absent writes no `specRules` key. */
+    specRules?: SpecRules;
     /** Mocks, each whole. Absent writes no `mocks` key. */
     mocks?: Mock[];
     /**
@@ -290,6 +293,7 @@ export function buildWorkspaceExport(
       liveWorkflows: input.entities.liveWorkflows.map(withoutSchedulePause),
       liveVariables: input.entities.liveVariables,
       specs,
+      ...(input.entities.specRules ? { specRules: input.entities.specRules } : {}),
       ...(mocks ? { mocks } : {}),
       ...(vault ? { vault } : {}),
       ...(input.entities.trustedRoots ? { trustedRoots: input.entities.trustedRoots } : {}),

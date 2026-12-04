@@ -104,6 +104,7 @@ export async function emitPlanAsLocalMutations(args: EmitPlanArgs): Promise<bool
         ...(target.workspaceVars ? { workspaceVars: target.workspaceVars } : {}),
         ...(target.vault ? { vault: target.vault } : {}),
         ...(target.trustedRoots ? { trustedRoots: target.trustedRoots } : {}),
+        ...(target.specRules ? { specRules: target.specRules } : {}),
       },
       {
         nextCtx: (): MutatorContext => svc.context.next({ surfaceId: 'sw' }),

@@ -159,6 +159,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': '工作区变量',
   'workbench.sidebar.singleton.liveVariables': 'Live 变量',
   'workbench.sidebar.singleton.packageLibrary': '包库',
+  'workbench.sidebar.singleton.rulesFile': '规则文件',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   'workbench.sidebar.defaults.newFolder': '新建文件夹',

@@ -80,7 +80,7 @@ import { reinitForWorkspace } from '@openheaders/oracle/sync/service';
 import { getActiveWorkspaceId } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { bridgeLayoutStateSyncEngine } from '@openheaders/oracle/workspace/layout-store';
 import { emitPlanAsLocalMutations } from './emit';
-import { applyPlanArray, estimatePlanBytes, isInTree, QUOTA_HEADROOM_BYTES } from './plan-helpers';
+import { applyPlanArray, estimatePlanBytes, isInTree, plannedSpecRules, QUOTA_HEADROOM_BYTES } from './plan-helpers';
 import { buildLastImportedSnapshots } from './snapshots';
 import { readTargetWorkspaceState, resolveTargetWorkspace } from './target';
 import type { ImportWorkspaceArgs, ImportWorkspaceResult } from './types';
@@ -209,6 +209,7 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
           plan.trustedRoots.action === 'skip' && (target.trustedRoots?.roots ?? []).length === 0
             ? undefined
             : { schemaVersion: 5, roots: plan.trustedRoots.roots };
+        const nextSpecRules = plannedSpecRules(plan.specRules);
 
         // Atomic-per-area write.
         const writes: ReadonlyArray<readonly [StorageKey<unknown>, unknown]> = [
@@ -229,10 +230,12 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
           [k.mocks, nextMocks],
           ...(nextVault ? [[k.vault, nextVault] as const] : []),
           ...(nextTrustedRoots ? [[k.trustedRoots, nextTrustedRoots] as const] : []),
+          ...(nextSpecRules ? [[k.specRules, nextSpecRules] as const] : []),
         ];
 
         try {
           await hostStorage.setMany(writes);
+          if (nextSpecRules === null) await hostStorage.remove(k.specRules);
         } catch (err) {
           logger.error('WorkspaceImportOrchestrator', 'storage write failed', err);
           throw err;

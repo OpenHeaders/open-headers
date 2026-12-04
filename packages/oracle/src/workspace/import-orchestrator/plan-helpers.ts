@@ -4,7 +4,8 @@
  * path-prefix tree demux.
  */
 
-import type { ImportPlan, PlanEntry } from '@openheaders/core/workspace-export';
+import type { SpecRules } from '@openheaders/core/types';
+import type { ImportPlan, PlanEntry, PlanSpecRules } from '@openheaders/core/workspace-export';
 
 /**
  * Conservative storage quota signal, derived from the tightest host
@@ -32,6 +33,15 @@ export function applyPlanArray<T extends { uid: string }>(target: T[], plan: Pla
   return Array.from(byUid.values());
 }
 
+/**
+ * The stored rules file a plan leaves: the record to write, `null` to
+ * clear the key (a workspace with none), `undefined` to leave it alone.
+ */
+export function plannedSpecRules(plan: PlanSpecRules): SpecRules | null | undefined {
+  if (plan.action === 'skip') return undefined;
+  return plan.text === null ? null : { text: plan.text };
+}
+
 // ── Quota pre-check ──────────────────────────────────────────────
 
 export function estimatePlanBytes(plan: ImportPlan): number {
@@ -48,6 +58,7 @@ export function estimatePlanBytes(plan: ImportPlan): number {
     plan.workspaceVars.variables,
     plan.vault.secrets,
     plan.trustedRoots.roots,
+    plannedSpecRules(plan.specRules) ?? null,
   ];
   let total = 0;
   for (const b of buckets) {

@@ -13,6 +13,7 @@ import { type HostStorage, type StorageKey, setHostStorage, wsKeys } from '@open
 import { type MutatorContext, removeSpecRules, SPEC_RULES_ENTITY_TYPE, setSpecRulesText } from '@openheaders/core/sync';
 import { seedSpecRules } from '@openheaders/core/sync-builders/projections/spec-rules-projection';
 import type { SpecRules } from '@openheaders/core/types';
+import * as v from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SYNC_GATE_RULES } from '../../src/rpc/sync-gate-rules';
 import { InMemoryBroadcast } from '../../src/sync/broadcast';
@@ -50,6 +51,10 @@ function createHostStorageFake(): HostStorage & { store: Map<string, unknown> } 
     store,
     async get<T>(spec: StorageKey<T>): Promise<T | undefined> {
       return store.get(spec.key) as T | undefined;
+    },
+    async getValidated<T>(spec: StorageKey<T>, schema: v.GenericSchema<unknown, T>): Promise<T | null> {
+      const read = v.safeParse(schema, store.get(spec.key));
+      return read.success ? read.output : null;
     },
     async set<T>(spec: StorageKey<T>, value: T): Promise<void> {
       store.set(spec.key, value);
@@ -206,5 +211,30 @@ describe("the rules file's cache", () => {
 
     expect(cache.getSpecRules()).toEqual(HOUSE);
     expect(storage.store.get(key)).toEqual(HOUSE);
+  });
+
+  it('commits a stored text the log never mentions at boot: one an import wrote while no service ran', async () => {
+    storage.store.set(key, HOUSE);
+    const { oracle, broadcast } = makeEngine();
+    const cache = createSpecRulesCache(WORKSPACE, oracle, broadcast, ctx);
+
+    await cache.hydrateFromStorage();
+    await settled();
+
+    expect(projectSpecRulesSingleton(oracle)).toEqual({ specRules: HOUSE });
+    expect(cache.getSpecRules()).toEqual(HOUSE);
+    expect(storage.store.get(key)).toEqual(HOUSE);
+  });
+
+  it('holds none at boot where neither the log nor the storage key holds a text', async () => {
+    const { oracle, broadcast } = makeEngine();
+    const cache = createSpecRulesCache(WORKSPACE, oracle, broadcast, ctx);
+
+    await cache.hydrateFromStorage();
+    await settled();
+
+    expect(projectSpecRulesSingleton(oracle)).toBeNull();
+    expect(cache.getSpecRules()).toBeNull();
+    expect(storage.store.has(key)).toBe(false);
   });
 });

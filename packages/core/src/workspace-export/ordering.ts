@@ -43,6 +43,7 @@ export const WORKSPACE_EXPORT_ENTITIES_FIELD_ORDER = [
   'liveWorkflows',
   'liveVariables',
   'specs',
+  'specRules',
   'mocks',
 ] as const;
 

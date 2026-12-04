@@ -41,6 +41,7 @@ import type {
   Request,
   Rule,
   Spec,
+  SpecRules,
   Template,
   TreeOrderRecord,
   WorkspaceVariables,
@@ -437,6 +438,7 @@ export async function gatherWorkspaceExport(
     liveWorkflows: k.liveWorkflows,
     liveVariables: k.liveVariables,
     specs: k.specs,
+    specRules: k.specRules,
     mocks: k.mocks,
     defaultEnvironmentId: k.defaultEnvironmentId,
     vault: k.vault,
@@ -475,6 +477,7 @@ export async function gatherWorkspaceExport(
   let liveWorkflows: LiveWorkflow[];
   let liveVariables: LiveVariable[];
   let specs: Spec[];
+  let specRules: SpecRules | undefined;
   let mocks: Mock[];
   let envelopeScope: BuildWorkspaceExportInput['scope'];
   let workspaceVarsOut: WorkspaceVariables | undefined;
@@ -489,6 +492,7 @@ export async function gatherWorkspaceExport(
     liveWorkflows = allLiveWorkflows;
     liveVariables = allLiveVariables;
     specs = allSpecs;
+    specRules = src.specRules;
     mocks = allMocks;
     envelopeScope = 'workspace';
     workspaceVarsOut = src.workspaceVars;
@@ -526,8 +530,10 @@ export async function gatherWorkspaceExport(
     collections = allCollections.filter((c) => picked.collections.has(c.uid));
     folders = allFolders.filter((f) => picked.folders.has(f.uid));
     // Specs are not selectable yet (`ExportSelection` carries no spec
-    // uids); selection-scope envelopes ship none.
+    // uids); selection-scope envelopes ship none — and so not the rules
+    // file the workspace checks them against.
     specs = [];
+    specRules = undefined;
     // Nor are mocks: nothing picks one, and a request's `{{mock.<key>}}`
     // does not pull its mock in.
     mocks = [];
@@ -577,6 +583,7 @@ export async function gatherWorkspaceExport(
       liveWorkflows,
       liveVariables,
       specs,
+      ...(specRules ? { specRules } : {}),
       mocks,
       ...(src.vault ? { vault: src.vault } : {}),
       ...(src.trustedRoots ? { trustedRoots: src.trustedRoots } : {}),

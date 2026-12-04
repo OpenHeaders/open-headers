@@ -183,6 +183,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': 'Variabile de spațiu de lucru',
   'workbench.sidebar.singleton.liveVariables': 'Variabile Live',
   'workbench.sidebar.singleton.packageLibrary': 'Biblioteca de pachete',
+  'workbench.sidebar.singleton.rulesFile': 'Fișier de reguli',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   // (New Rules/Requests Collection promoted to `shared.defaults.*` when

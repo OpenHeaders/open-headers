@@ -18,6 +18,7 @@ import {
 const WORKSPACE_VARS_SINGLETON_UID = '__singleton.workspaceVars__';
 const VAULT_SINGLETON_UID = '__singleton.vault__';
 const TRUSTED_ROOTS_SINGLETON_UID = '__singleton.trustedRoots__';
+const SPEC_RULES_SINGLETON_UID = '__singleton.specRules__';
 
 /**
  * Build the next `Record<uid, yaml>` for `lastImportedSnapshots` from
@@ -66,6 +67,12 @@ export function buildLastImportedSnapshots(plan: ImportPlan, prior: Record<strin
       schemaVersion: 5,
       roots: plan.trustedRoots.roots,
     });
+  }
+  // The rules file's snapshot is its text, as its row in the merge
+  // editor is; a plan that leaves the workspace with none keeps no ancestor.
+  if (plan.specRules.action === 'replace') {
+    if (plan.specRules.text === null) delete next[SPEC_RULES_SINGLETON_UID];
+    else next[SPEC_RULES_SINGLETON_UID] = plan.specRules.text;
   }
   return next;
 }

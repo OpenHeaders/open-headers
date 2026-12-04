@@ -171,6 +171,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': "Variables d'espace de travail",
   'workbench.sidebar.singleton.liveVariables': 'Variables Live',
   'workbench.sidebar.singleton.packageLibrary': 'Bibliothèque de packages',
+  'workbench.sidebar.singleton.rulesFile': 'Fichier de règles',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   'workbench.sidebar.defaults.newFolder': 'Nouveau dossier',

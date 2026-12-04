@@ -82,7 +82,7 @@ describe('workspaceFileEntityRef', () => {
     expect(refOf('templates', { kind: 'folder', uid: 'fol00001', name: 'Auth' }).tree).toBe('templates');
   });
 
-  it('a spec, a mock, a workflow, a live variable and an environment go by uid; the workspace’s variables and the vault are their one page; the workspace and its trusted certificates have no editor', () => {
+  it('a spec, a mock, a workflow, a live variable and an environment go by uid; the workspace’s variables and the vault are their one page; the workspace, its trusted certificates and its rules file have no editor', () => {
     for (const kind of ['spec', 'mock', 'workflow', 'live-variable', 'environment'] as const) {
       expect(workspaceFileEntityRef('files', { kind, uid: 'ent00001', name: 'Staging' })).toEqual({
         kind,
@@ -105,6 +105,7 @@ describe('workspaceFileEntityRef', () => {
     });
     expect(workspaceFileEntityRef('workspace', { kind: 'workspace' })).toBeUndefined();
     expect(workspaceFileEntityRef('trusted-roots', { kind: 'trusted-roots' })).toBeUndefined();
+    expect(workspaceFileEntityRef('spec-rules', { kind: 'spec-rules' })).toBeUndefined();
   });
 });
 

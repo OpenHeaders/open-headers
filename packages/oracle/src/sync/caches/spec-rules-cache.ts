@@ -8,11 +8,12 @@
  * the workspace's folder from the stored projections then writes the
  * file no more.
  *
- * No stored projection predates the log for this kind, so the boot pass
- * has nothing to migrate: it re-projects from the oracle or leaves the
- * snapshot empty.
+ * A stored text the log never mentions is one an import wrote while the
+ * workspace's service was not running: the boot pass commits it once
+ * through the seed path, as it does for any singleton.
  */
 
+import { SpecRulesSchema } from '@openheaders/core/schemas';
 import { SPEC_RULES_ENTITY_TYPE } from '@openheaders/core/sync';
 import { seedSpecRules } from '@openheaders/core/sync-builders/projections/spec-rules-projection';
 import type { SpecRules } from '@openheaders/core/types';
@@ -20,6 +21,7 @@ import { hostStorage, wsKeys } from '@openheaders/oracle/storage';
 import type { InMemoryBroadcast } from '../broadcast';
 import type { EntityOracle } from '../oracle';
 import { projectSpecRulesSingleton } from '../post-state/spec-rules-post-state';
+import { driftRecorder } from '../storage-drift';
 import type { SwMutatorContextFactory } from '../sw-context';
 import { createSingletonEntityCache, type SingletonEntityCache } from './singleton-entity-cache';
 
@@ -55,6 +57,14 @@ export function createSpecRulesCache(
         specRules === null
           ? hostStorage.remove(wsKeys(scope).specRules)
           : hostStorage.set(wsKeys(scope).specRules, specRules),
+      loadFromStorage: (scope) =>
+        hostStorage.getValidated(wsKeys(scope).specRules, SpecRulesSchema, {
+          onError: driftRecorder({
+            subsystem: 'workspace',
+            storageKey: wsKeys(scope).specRules.key,
+            workspaceId: scope,
+          }),
+        }),
     },
   );
 

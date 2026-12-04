@@ -892,6 +892,96 @@ describe('importWorkspace — mocks', () => {
   });
 });
 
+describe('importWorkspace — the rules file', () => {
+  const HOUSE = 'extends: spectral:oas\nrules:\n  info-contact: off\n';
+  const STRICTER = 'extends: spectral:oas\nrules:\n  info-contact: error\n';
+  const KEY = 'oh.ws.ws-active.specRules';
+  const withRules = (text: string): WorkspaceExport =>
+    makeExport({ entities: { ...makeExport().entities, rules: [], specRules: { text } } } as Partial<WorkspaceExport>);
+  const importInto = (incoming: WorkspaceExport, strategies: { specRules?: 'replace' | 'skip' } = {}) =>
+    orchestrator.importWorkspace({ incoming, strategies, target: { mode: 'current' }, sourceHash: 'sha256:rules' });
+
+  async function initService(): Promise<void> {
+    const service = await import('@openheaders/oracle/sync/service');
+    service.__initSyncServiceForTests('ws-active');
+    const svc = service.getOrCreateWorkspaceService('ws-active');
+    await svc.hydrated;
+    service.releaseWorkspaceService('ws-active');
+  }
+
+  async function heldText(): Promise<unknown> {
+    const service = await import('@openheaders/oracle/sync/service');
+    const held = service
+      .getOracleForCurrentWorkspace()!
+      .materializeAll()
+      .filter((m) => m.type === 'spec-rules');
+    return held.map((m) => m.data);
+  }
+
+  it('the preview says whether the workspace has one, and its hash follows', async () => {
+    const fresh = await orchestrator.previewWorkspaceImport({
+      incoming: withRules(HOUSE),
+      target: { mode: 'current' },
+    });
+    expect(fresh.diff.specRules).toMatchObject({ state: 'no-collision', defaultStrategy: 'replace' });
+
+    blobs.set(KEY, { text: STRICTER });
+    const held = await orchestrator.previewWorkspaceImport({ incoming: withRules(HOUSE), target: { mode: 'current' } });
+    expect(held.diff.specRules).toMatchObject({
+      state: 'collision-name',
+      defaultStrategy: 'skip',
+      target: { text: STRICTER },
+    });
+    expect(held.snapshotHash).not.toBe(fresh.snapshotHash);
+  });
+
+  it('with no sync service, it is written into a workspace that has none, and kept as the next import’s ancestor', async () => {
+    await importInto(withRules(HOUSE));
+    expect(blobs.get(KEY)).toEqual({ text: HOUSE });
+    const snaps = blobs.get('oh.ws.ws-active.lastImportedSnapshots') as Record<string, string>;
+    expect(snaps['__singleton.specRules__']).toBe(HOUSE);
+  });
+
+  it("with no sync service, a workspace's own stays unless the person takes the incoming one", async () => {
+    blobs.set(KEY, { text: HOUSE });
+    await importInto(withRules(STRICTER));
+    expect(blobs.get(KEY)).toEqual({ text: HOUSE });
+    const snaps = blobs.get('oh.ws.ws-active.lastImportedSnapshots') as Record<string, string>;
+    expect(snaps).not.toHaveProperty('__singleton.specRules__');
+
+    await importInto(withRules(STRICTER), { specRules: 'replace' });
+    expect(blobs.get(KEY)).toEqual({ text: STRICTER });
+  });
+
+  it('a file with no rules file leaves the one held as it is', async () => {
+    blobs.set(KEY, { text: HOUSE });
+    await importInto(makeExport());
+    expect(blobs.get(KEY)).toEqual({ text: HOUSE });
+  });
+
+  it('through the sync service it lands as a local write and its cache stores it', async () => {
+    await initService();
+    await importInto(withRules(HOUSE));
+
+    const { hostStorage } = await import('@openheaders/oracle/storage');
+    expect((hostStorage.setMany as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+    expect(await heldText()).toEqual([{ text: HOUSE }]);
+    expect(blobs.get(KEY)).toEqual({ text: HOUSE });
+  });
+
+  it('through the sync service a taken text replaces the one held', async () => {
+    await initService();
+    await importInto(withRules(HOUSE));
+
+    await importInto(withRules(STRICTER));
+    expect(await heldText()).toEqual([{ text: HOUSE }]);
+
+    await importInto(withRules(STRICTER), { specRules: 'replace' });
+    expect(await heldText()).toEqual([{ text: STRICTER }]);
+    expect(blobs.get(KEY)).toEqual({ text: STRICTER });
+  });
+});
+
 describe('importWorkspace — lastImportedSnapshots', () => {
   it('persists per-uid snapshots after a successful import', async () => {
     await orchestrator.importWorkspace({

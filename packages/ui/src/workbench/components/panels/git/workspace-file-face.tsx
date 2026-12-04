@@ -6,7 +6,7 @@
  * manifest), an entity's row that stands for one file other than its
  * details by its name and that part ("Staging · Secret Values"), a page
  * (the vault, the workspace's variables, the workspace, its trusted
- * certificates) as a header-styled row, a file
+ * certificates, its rules file) as a header-styled row, a file
  * of the user's own by its name and file-type icon. An entity the
  * workspace no longer holds reads as its commit named it, in its kind's
  * icon.
@@ -14,6 +14,7 @@
 
 import {
   AppstoreOutlined,
+  FileDoneOutlined,
   FileTextOutlined,
   FolderOpenOutlined,
   FolderOutlined,
@@ -63,15 +64,17 @@ const SECTION_TITLES: Readonly<Record<WorkspaceFileSectionId, MessageKey>> = {
   environments: 'workbench.sidebar.section.environments',
   workspace: 'workbench.gitLog.resolve.workspaceFile',
   'trusted-roots': 'workbench.trustedRoots.title',
+  'spec-rules': 'workbench.sidebar.singleton.rulesFile',
   files: 'workbench.gitLog.resolve.otherFiles',
 };
 
-/** A page by the name its panel — or, for the two no panel shows, this listing — gives it. */
+/** A page by the name its panel — or, for those no panel shows, this listing — gives it. */
 const PAGE_NAMES: Readonly<Record<WorkspaceFilePage, MessageKey>> = {
   vault: 'workbench.sidebar.singleton.vault',
   'workspace-variables': 'workbench.sidebar.singleton.workspaceVariables',
   workspace: 'workbench.gitLog.resolve.workspaceFile',
   'trusted-roots': 'workbench.trustedRoots.title',
+  'spec-rules': 'workbench.sidebar.singleton.rulesFile',
 };
 
 type NamedPart = 'details' | 'body' | 'variables' | 'query' | 'message' | 'secret-names' | 'secret-values';
@@ -241,6 +244,8 @@ export function useWorkspaceFileFace(): WorkspaceFileFace {
             return iconEl(AppstoreOutlined, QUIET);
           case 'trusted-roots':
             return iconEl(SafetyCertificateOutlined, QUIET);
+          case 'spec-rules':
+            return iconEl(FileDoneOutlined, QUIET);
         }
       },
     };

@@ -42,6 +42,7 @@ import type {
   Request,
   Rule,
   Spec,
+  SpecRules,
   Template,
   TrustedRoot,
   TrustedRoots,
@@ -141,6 +142,8 @@ export interface StrategyMap {
   workspaceVars?: PlanSingletonAction;
   vault?: PlanSingletonAction;
   trustedRoots?: PlanSingletonAction;
+  /** Take the incoming rules file, or keep the workspace's own. */
+  specRules?: PlanSpecRules['action'];
 }
 
 export interface ImporterOptions {
@@ -604,8 +607,7 @@ export function buildImportPlan(
     workspaceVars,
     vault,
     trustedRoots,
-    // An export carries no rules file: an import leaves the workspace's own as it stands.
-    specRules: { action: 'skip' },
+    specRules: resolveSpecRulesSingleton(incoming.entities.specRules, diff.specRules, strategies.specRules),
     uidRemap,
   };
 }
@@ -705,4 +707,20 @@ function resolveTrustedRootsSingleton(
   if (action === 'skip') return { action, roots: target?.roots ?? [] };
   if (action === 'replace') return { action, roots: incoming.roots };
   return { action, roots: mergeRootsByPem(target?.roots ?? [], incoming.roots) };
+}
+
+/**
+ * An export with no rules file leaves the workspace's own as it stands
+ * — an import never removes one. With one, the person's choice decides,
+ * else the diff's default: taken where the workspace has none, left
+ * where it has its own.
+ */
+function resolveSpecRulesSingleton(
+  incoming: SpecRules | undefined,
+  diff: DiffSingleton<SpecRules>,
+  override: PlanSpecRules['action'] | undefined,
+): PlanSpecRules {
+  if (!incoming) return { action: 'skip' };
+  const taken = (override ?? diff.defaultStrategy) === 'replace';
+  return taken ? { action: 'replace', text: incoming.text } : { action: 'skip' };
 }

@@ -22,6 +22,7 @@ import {
   MockSchema,
   RequestSchema,
   RuleSchema,
+  SpecRulesSchema,
   SpecSchema,
   TemplateSchema,
   TrustedRootsSchema,
@@ -124,6 +125,9 @@ export const ExportEntitiesSchema = v.object({
   // Spec files export verbatim inside the entity — `content` is already
   // inline on every `files[]` row, so no sibling-file indirection here.
   specs: v.array(SpecSchema),
+  // The workspace's rules file — its text as written; optional so
+  // envelopes written before it existed, and workspaces with none, parse.
+  specRules: v.optional(SpecRulesSchema),
   // A mock rides whole, its routes and answers inline; optional so
   // envelopes written before it existed still parse.
   mocks: v.optional(v.array(MockSchema)),

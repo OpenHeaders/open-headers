@@ -11,8 +11,14 @@
  * and `'__singleton.vault__'` keep them addressable through the same
  * `findByPathOrUid` lookup the bucket entities use. Singletons with
  * neither incoming nor target content are skipped (no diff to surface).
+ *
+ * The workspace's rules file is a singleton row too, and the one row
+ * whose text in the editor is the entity itself: nothing serializes it
+ * and its result is read back as written.
  */
 
+import { parseSpecRules } from '@openheaders/core/codec/yaml';
+import type { SpecRules } from '@openheaders/core/types';
 import type {
   CollisionState,
   DiffEntry,
@@ -41,13 +47,25 @@ export type ImportEntityType =
   | 'mock'
   | 'workspaceVars'
   | 'vault'
-  | 'trustedRoots';
+  | 'trustedRoots'
+  | 'specRules';
+
+type SingletonEntityType = 'workspaceVars' | 'vault' | 'trustedRoots' | 'specRules';
 
 /** Synthetic uids for the singleton rows. Stable so the merge editor's
  *  per-file result-text cache survives layout changes / file switching. */
 export const WORKSPACE_VARS_SINGLETON_UID = '__singleton.workspaceVars__';
 export const VAULT_SINGLETON_UID = '__singleton.vault__';
 export const TRUSTED_ROOTS_SINGLETON_UID = '__singleton.trustedRoots__';
+export const SPEC_RULES_SINGLETON_UID = '__singleton.specRules__';
+
+/** The rules file's row. */
+export const SPEC_RULES_IMPORT_TYPE = 'specRules' satisfies ImportEntityType;
+
+/** Whether a row's entity is a rules file: the record that holds one text. */
+export function isRulesFile(entity: unknown): entity is SpecRules {
+  return typeof entity === 'object' && entity !== null && 'text' in entity && typeof entity.text === 'string';
+}
 
 export interface DiffToImportBundleResult {
   bundle: ImportBundle;
@@ -130,6 +148,14 @@ export function diffResultToImportBundle(diff: DiffResult, envelope?: WorkspaceE
       entries,
       targets,
     );
+    addSingleton(
+      SPEC_RULES_IMPORT_TYPE,
+      SPEC_RULES_SINGLETON_UID,
+      envelope.entities.specRules,
+      diff.specRules,
+      entries,
+      targets,
+    );
   }
 
   return {
@@ -147,8 +173,8 @@ export function diffResultToImportBundle(diff: DiffResult, envelope?: WorkspaceE
 /** Singular `entityType` strings emitted by `diffResultToImportBundle`,
  *  paired with the plural bucket name on the export envelope. */
 const BUCKET_BY_TYPE: Record<
-  Exclude<ImportEntityType, 'workspaceVars' | 'vault' | 'trustedRoots'>,
-  keyof Omit<DiffResult, 'workspaceVars' | 'vault' | 'trustedRoots'>
+  Exclude<ImportEntityType, SingletonEntityType>,
+  keyof Omit<DiffResult, SingletonEntityType>
 > = {
   collection: 'collections',
   folder: 'folders',
@@ -162,8 +188,17 @@ const BUCKET_BY_TYPE: Record<
   mock: 'mocks',
 };
 
+function isSingletonType(entityType: ImportEntityType): entityType is SingletonEntityType {
+  return (
+    entityType === 'workspaceVars' ||
+    entityType === 'vault' ||
+    entityType === 'trustedRoots' ||
+    entityType === 'specRules'
+  );
+}
+
 function collisionStateOf(diff: DiffResult, entityType: ImportEntityType, uid: string): CollisionState | undefined {
-  if (entityType === 'workspaceVars' || entityType === 'vault' || entityType === 'trustedRoots') return undefined;
+  if (isSingletonType(entityType)) return undefined;
   const bucket = BUCKET_BY_TYPE[entityType];
   const list = diff[bucket] as readonly DiffEntry<{ uid: string }>[];
   return list.find((e) => e.entity.uid === uid)?.state;
@@ -199,6 +234,8 @@ export interface ApplyMergeResultsOutput {
  *      strategy `'update'`.
  *    - non-collision + non-empty → splice + strategy `'new-uid'`.
  *    - singletons: `'replace'` on non-empty, `'skip'` on empty.
+ *    - the rules file: its result is the text itself, read back by its
+ *      own codec (which refuses a text past the longest a workspace holds).
  *  Files absent from `results` (untouched) leave the envelope alone
  *  and fall through to the diff's default strategy. */
 export function applyMergeResultsToEnvelope(args: ApplyMergeResultsArgs): ApplyMergeResultsOutput {
@@ -243,6 +280,15 @@ export function applyMergeResultsToEnvelope(args: ApplyMergeResultsArgs): ApplyM
         const parsed = deserialize(text, file);
         next.entities = { ...next.entities, trustedRoots: parsed as WorkspaceExport['entities']['trustedRoots'] };
         strategies.trustedRoots = 'replace' satisfies PlanSingletonAction;
+      }
+      continue;
+    }
+    if (entityType === SPEC_RULES_IMPORT_TYPE) {
+      if (isEmpty) {
+        strategies.specRules = 'skip';
+      } else {
+        next.entities = { ...next.entities, specRules: parseSpecRules(text) };
+        strategies.specRules = 'replace';
       }
       continue;
     }
