@@ -16,7 +16,8 @@
  * starter's thread.
  *
  * How a thread is started is the one thing a host fills in
- * ({@link ThreadStarter}): `../node/worker-threads` for a node host.
+ * ({@link ThreadStarter}): `../node/worker-threads` for a node host,
+ * `../browser/frame-threads` for a page in a browser.
  */
 
 import type {

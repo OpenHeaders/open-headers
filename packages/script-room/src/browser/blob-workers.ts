@@ -1,0 +1,41 @@
+/**
+ * A room's thread in a browser — a worker, started inside a sandboxed
+ * frame from the text of its entry (`./room-worker-entry`, as the host's
+ * build bundled it). The frame's origin is opaque, so no file of the
+ * host's can be a worker's address there: the text is handed in with the
+ * frame's own script, and a worker is started from a blob of it.
+ * Nothing is fetched. This module, the worker's entry and the frame's
+ * own end (`./sandbox-page`) are all of the unit that names a browser.
+ *
+ * A worker that threw is ended here: nothing of it is trusted after
+ * that, and a browser ends none by itself.
+ */
+
+import type { FromThread, ThreadStarter } from '../threads/thread-link';
+import type { ToRoomWorker } from './started-runs';
+
+/** A frame's threads, each a worker started from `text`. */
+export function blobWorkers(text: string): ThreadStarter {
+  /** The one address every worker of this frame is started from, made at the first. */
+  let address: string | undefined;
+
+  return (limits, events) => {
+    address ??= URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+    const worker = new Worker(address);
+    const say = (message: ToRoomWorker): void => worker.postMessage(message);
+
+    worker.addEventListener('message', (event: MessageEvent<FromThread>) => events.said(event.data));
+    worker.addEventListener('error', (event) => {
+      worker.terminate();
+      events.ended(`the room's worker failed: ${event.message || 'the browser gave no reason'}`);
+    });
+    say({ kind: 'start', limits });
+
+    return {
+      say,
+      end() {
+        worker.terminate();
+      },
+    };
+  };
+}

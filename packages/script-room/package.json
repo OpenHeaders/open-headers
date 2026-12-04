@@ -7,6 +7,22 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./browser/frame-link": {
+      "import": "./src/browser/frame-link.ts",
+      "default": "./dist/browser/frame-link.js"
+    },
+    "./browser/frame-threads": {
+      "import": "./src/browser/frame-threads.ts",
+      "default": "./dist/browser/frame-threads.js"
+    },
+    "./browser/room-worker-entry": {
+      "import": "./src/browser/room-worker-entry.ts",
+      "default": "./dist/browser/room-worker-entry.js"
+    },
+    "./browser/sandbox-page": {
+      "import": "./src/browser/sandbox-page.ts",
+      "default": "./dist/browser/sandbox-page.js"
+    },
     "./host-calls": {
       "import": "./src/host-calls.ts",
       "default": "./dist/host-calls.js"
