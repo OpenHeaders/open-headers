@@ -8,7 +8,7 @@
  * the instant the alt screen closes (the TUI design §2.1).
  */
 
-import { EXIT_INTERRUPTED } from '../exit-codes';
+import { EXIT_INTERRUPTED, EXIT_TERMINATED } from '../exit-codes';
 import type { ProcessLike, TtyInput, TtyOutput } from './tty';
 
 const ENTER_SCREEN = '\x1b[?1049h\x1b[?25l\x1b[?7l';
@@ -20,7 +20,7 @@ const LEAVE_SCREEN = '\x1b[?7h\x1b[?25h\x1b[?1049l';
 
 /** 128 + signal number, the shell convention for signal deaths. */
 export const SIGINT_EXIT_CODE = EXIT_INTERRUPTED;
-export const SIGTERM_EXIT_CODE = 143;
+export const SIGTERM_EXIT_CODE = EXIT_TERMINATED;
 
 export interface TerminalSessionOptions {
   readonly input: TtyInput;

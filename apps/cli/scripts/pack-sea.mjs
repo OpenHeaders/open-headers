@@ -12,7 +12,15 @@
  * itself: `--version` answers the manifest version, help renders, and
  * an unreachable daemon under a clean env exits 3 with the honest
  * copy — the exit-code contract observed in the exact artifact that
- * ships.
+ * ships. The binary is also run as the rules' room
+ * (`./rules-room-probe.mjs`): the one guard that it holds the rules
+ * engine.
+ *
+ * The engine costs this build at every command: the blob resolves no
+ * sibling file, so the bundle inlines the engine, and an inlined module
+ * runs when the binary starts — `oh --version` took 159 ms with it and
+ * 35 ms without (one Mac, 2026-12-04). The compiled binary and the npm
+ * build load the engine only for the room.
  *
  * Run via `pnpm --filter @openheaders/cli run pack:sea` (builds first).
  * One binary per platform/arch — run on the machine you target.
@@ -24,6 +32,7 @@ import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { probeRulesRoom } from './rules-room-probe.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(packageRoot, '..', '..');
@@ -118,6 +127,9 @@ if (!unreachable.stderr.includes('no Open Headers daemon reachable')) {
   fail(`unreachable probe is missing the honest copy: ${unreachable.stderr}`);
 }
 
+const roomFault = probeRulesRoom(binaryPath, []);
+if (roomFault !== null) fail(roomFault);
+
 const sizeMb = (statSync(binaryPath).size / (1024 * 1024)).toFixed(1);
-console.log('pack-sea: verified — version, help, unreachable exit 3');
+console.log("pack-sea: verified — version, help, unreachable exit 3, the rules' room");
 console.log(`pack-sea: binary ${binaryPath} (${sizeMb} MB, ${process.platform}-${process.arch}, node ${process.version})`);

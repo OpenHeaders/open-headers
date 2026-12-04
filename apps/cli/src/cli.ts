@@ -29,6 +29,7 @@ import { EXEC_COMMANDS, findExecCommand } from './exec-commands';
 import { EXIT_OPERATION_FAILED, EXIT_USAGE, exitCodeFor, OperationFailedError } from './exit-codes';
 import { bootCliProductTelemetry, type CliProductTelemetry } from './product-telemetry';
 import { findReadCommand, READ_COMMANDS } from './read-commands';
+import { RULES_ROOM_WORD } from './rules-room-word';
 import { RUN_COMMANDS, runRunCommand } from './run-commands';
 import { runTui } from './tui/run';
 import { bootUpdateNotify } from './update-check';
@@ -118,6 +119,15 @@ function installFatalHandlers(telemetry: CliProductTelemetry): void {
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const [first] = argv;
+
+  // `oh` as the rules' room, a second process of a check (`./rules-room`):
+  // answered before every boot below, so the room reads no config,
+  // counts no session and asks no feed.
+  if (first === RULES_ROOM_WORD) {
+    const { answerAsRulesRoom } = await import('./rules-room');
+    await answerAsRulesRoom();
+    return;
+  }
 
   // Anonymous usage counting (the telemetry plan §2) and crash and error
   // reports (the error reports plan, fork 4): one invocation is one

@@ -17,7 +17,9 @@
  * room is ended past the most a host takes; what is taken is read by
  * the readers a page reads a frame's result with
  * (`../received-findings`, `../received-rules-file-result`) and counts
- * only under the name of its run.
+ * only under the name of its run. Every finding is kept: a host with no
+ * page prints them all and judges its end on all of them, so its bound
+ * is the bytes it takes and no count of findings.
  *
  * A process CAN be stopped, where a sandboxed frame cannot: a room with
  * no answer in the host's time is ended and the rules are given up on
@@ -144,7 +146,7 @@ export async function checkInRulesProcess(
 ): Promise<RulesCheckOutcome> {
   const said = await askRoom(room, { type: RULES_LINT, runId: RUN_ID, format, text, rules });
   return readAnswer<RulesCheckOutcome>(said, (data) => {
-    const result = readRulesResult(data);
+    const result = readRulesResult(data, Number.POSITIVE_INFINITY);
     if (result === null) return null;
     const { runId, outcome } = result;
     return outcome.ok

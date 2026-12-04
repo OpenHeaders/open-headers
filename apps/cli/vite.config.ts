@@ -2,7 +2,9 @@
  * CLI shell build — one Node bundle, `dist/cli.js`, shebanged for the
  * `oh` bin entry. Everything is statically packed (workspace packages
  * included): no CDN, no runtime fetch, no remote code — the enterprise
- * packing constraint applies to every distribution.
+ * packing constraint applies to every distribution. What the entry
+ * loads on demand lands beside it under `dist/assets/`: the rules'
+ * room and the rules engine it alone loads.
  */
 
 import { readFileSync } from 'node:fs';
@@ -14,6 +16,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 export default defineConfig({
   define: {
     __CLI_VERSION__: JSON.stringify(pkg.version),
+    __CLI_BUILD__: JSON.stringify('script'),
     __CLI_CHANGELOG__: JSON.stringify(resolveChangelogEntry(pkg.version)),
   },
   build: {

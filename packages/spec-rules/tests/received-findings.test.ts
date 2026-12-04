@@ -92,6 +92,19 @@ describe('readRulesResult', () => {
     expect(read.outcome.findings).toHaveLength(MAX_FINDINGS);
     expect(read.outcome.leftOut).toBe(25);
   });
+
+  it('keeps as many findings as its caller says, and every one for a caller with no bound', () => {
+    const many = Array.from({ length: MAX_FINDINGS + 25 }, (_, at) => ({ ...finding, rule: `rule-${at}` }));
+    const three = readRulesResult(result(many), 3);
+    if (three === null || !three.outcome.ok) throw new Error('no result read');
+    expect(three.outcome.findings.map(({ rule }) => rule)).toEqual(['rule-0', 'rule-1', 'rule-2']);
+    expect(three.outcome.leftOut).toBe(MAX_FINDINGS + 22);
+
+    const all = readRulesResult(result(many), Number.POSITIVE_INFINITY);
+    if (all === null || !all.outcome.ok) throw new Error('no result read');
+    expect(all.outcome.findings).toHaveLength(MAX_FINDINGS + 25);
+    expect(all.outcome.leftOut).toBe(0);
+  });
 });
 
 describe('readLintMessage', () => {

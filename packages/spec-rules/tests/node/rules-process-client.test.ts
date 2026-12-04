@@ -9,7 +9,8 @@
  * host's stop ends it at once; a host that exits takes its room with
  * it; and each leaves no process behind. What is no answer to the run
  * is no answer, a program that does not start is said, and nothing a
- * room prints on its error stream reaches the host's.
+ * room prints on its error stream reaches the host's. Every finding a
+ * room says is kept, past the most a page holds.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -31,6 +32,7 @@ import {
   rulesProcessDidNotStartMessage,
 } from '../../src/node/rules-process-client';
 import { RULES_FILE_RESULT, RULES_RESULT } from '../../src/protocol';
+import { MAX_FINDINGS } from '../../src/received-findings';
 import { buildEntry } from './built-entry';
 
 const OPENAPI_TEXT = `openapi: 3.1.0
@@ -124,6 +126,17 @@ more();
 /** A room that says the text it is told, whatever it was asked. */
 const SAYS_WHAT_IT_IS_TOLD = `
 process.stdout.write(process.argv[1]);
+`;
+
+/** A room that answers with as many findings as it is told, each under a rule of its own. */
+const SAYS_SO_MANY_FINDINGS = `${READ_THE_ASK}
+const findings = Array.from({ length: Number(process.argv[1]) }, (_, at) => ({
+  rule: 'rule-' + at,
+  grade: 'warning',
+  message: 'A finding.',
+  span: null,
+}));
+process.stdout.write(JSON.stringify({ type: '${RULES_RESULT}', runId: ask.runId, ok: true, findings, rulesFile: { kind: 'none' } }));
 `;
 
 /** A room that prints on its error stream before it answers. */
@@ -300,6 +313,19 @@ describe("a host's side of the rules' room as a process", () => {
     expect(
       await checkRulesFileInRulesProcess(roomOf(SAYS_WHAT_IT_IS_TOLD, JSON.stringify(noneGiven)), HOUSE_RULES),
     ).toEqual(noAnswer);
+  });
+
+  it('keeps every finding a room says, past the most a page holds', async () => {
+    const outcome = await checkInRulesProcess(
+      roomOf(SAYS_SO_MANY_FINDINGS, String(MAX_FINDINGS + 3)),
+      OPENAPI_TEXT,
+      'openapi',
+      null,
+    );
+    if (outcome.kind !== 'findings') throw new Error('the room did not answer with findings');
+    expect(outcome.findings).toHaveLength(MAX_FINDINGS + 3);
+    expect(outcome.findings.at(-1)?.rule).toBe(`rule-${MAX_FINDINGS + 2}`);
+    expect(outcome.leftOut).toBe(0);
   });
 
   it('says a program that does not start', async () => {

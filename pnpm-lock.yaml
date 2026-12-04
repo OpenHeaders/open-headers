@@ -59,6 +59,9 @@ importers:
       '@openheaders/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@openheaders/spec-rules':
+        specifier: workspace:*
+        version: link:../../packages/spec-rules
     devDependencies:
       '@types/node':
         specifier: ^22.19.15

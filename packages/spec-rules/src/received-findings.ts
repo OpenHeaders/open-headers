@@ -57,7 +57,7 @@ export type ReceivedRulesOutcome =
   | {
       ok: true;
       findings: RuleFinding[];
-      /** Findings past {@link MAX_FINDINGS}, left out. */
+      /** Findings past the most the reader keeps, left out. */
       leftOut: number;
       rulesFile: RulesFileStanding;
     }
@@ -68,17 +68,21 @@ export interface ReceivedRulesResult {
   outcome: ReceivedRulesOutcome;
 }
 
-/** The findings of a raw result, cut to the most a page holds before any of them is read. */
-function boundFindings(data: unknown): { bounded: unknown; leftOut: number } {
+/** The findings of a raw result, cut to the most its reader keeps before any of them is read. */
+function boundFindings(data: unknown, mostFindings: number): { bounded: unknown; leftOut: number } {
   if (typeof data !== 'object' || data === null || !('findings' in data)) return { bounded: data, leftOut: 0 };
   const { findings } = data;
-  if (!Array.isArray(findings) || findings.length <= MAX_FINDINGS) return { bounded: data, leftOut: 0 };
-  return { bounded: { ...data, findings: findings.slice(0, MAX_FINDINGS) }, leftOut: findings.length - MAX_FINDINGS };
+  if (!Array.isArray(findings) || findings.length <= mostFindings) return { bounded: data, leftOut: 0 };
+  return { bounded: { ...data, findings: findings.slice(0, mostFindings) }, leftOut: findings.length - mostFindings };
 }
 
-/** A message that came up from the room, read as a result; `null` for anything that is not one. */
-export function readRulesResult(data: unknown): ReceivedRulesResult | null {
-  const { bounded, leftOut } = boundFindings(data);
+/**
+ * A message that came up from the room, read as a result; `null` for
+ * anything that is not one. `mostFindings` is the most the reader
+ * keeps: a page's {@link MAX_FINDINGS} unless its caller says another.
+ */
+export function readRulesResult(data: unknown, mostFindings: number = MAX_FINDINGS): ReceivedRulesResult | null {
+  const { bounded, leftOut } = boundFindings(data, mostFindings);
   const read = v.safeParse(ResultSchema, bounded);
   if (!read.success) return null;
   const result = read.output;

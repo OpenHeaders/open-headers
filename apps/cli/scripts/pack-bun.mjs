@@ -16,10 +16,13 @@
  * the honest copy — the exit-code contract observed in the exact
  * artifact that ships. One probe is the compiled binary's own: run
  * from a folder that holds a `.env` and a `bunfig.toml`, it takes
- * neither.
+ * neither. And the binary is run as the rules' room
+ * (`./rules-room-probe.mjs`): the one guard that it holds the rules
+ * engine.
  *
- * Run via `pnpm --filter @openheaders/cli run pack:bun`. One binary
- * per platform/arch — run on the machine you target.
+ * Run via `pnpm --filter @openheaders/cli run pack:bun` (builds the
+ * rules engine's file first). One binary per platform/arch — run on the
+ * machine you target.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -28,6 +31,7 @@ import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { probeRulesRoom } from './rules-room-probe.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(packageRoot, 'dist-bun');
@@ -101,6 +105,9 @@ const build = spawnSync(
     `__CLI_VERSION__=${JSON.stringify(manifest.version)}`,
     '--define',
     `__CLI_CHANGELOG__=${JSON.stringify(changelogEntry)}`,
+    // One executable that holds its own entry (src/build-kind.ts).
+    '--define',
+    `__CLI_BUILD__=${JSON.stringify('binary')}`,
     '--outfile',
     binaryPath,
     path.join('src', 'cli.ts'),
@@ -176,6 +183,11 @@ if (changelogEntry === '' && !changelog.stdout.includes('no release notes')) {
   fail('changelog probe: no entry exists but the binary printed notes');
 }
 
+const roomFault = probeRulesRoom(binaryPath, []);
+if (roomFault !== null) fail(roomFault);
+
 const sizeMb = (statSync(binaryPath).size / (1024 * 1024)).toFixed(1);
-console.log("pack-bun: verified — version, help, unreachable exit 3, a folder's files not taken, changelog embed");
+console.log(
+  "pack-bun: verified — version, help, unreachable exit 3, a folder's files not taken, changelog embed, the rules' room",
+);
 console.log(`pack-bun: binary ${binaryPath} (${sizeMb} MB, ${process.platform}-${process.arch}, bun ${bunVersion})`);
