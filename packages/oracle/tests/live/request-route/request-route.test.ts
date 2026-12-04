@@ -12,7 +12,9 @@
  * chain carries a script, by the read workspace and nothing else (who
  * asked is the seam's own fact, never the route's), and a resolved
  * runner rides the interactive pipeline with the mode stamped; a seam
- * without a runner keeps the step runner.
+ * without a runner keeps the step runner; the frame's run tells a send
+ * it did not run (answered) from one that failed unexpectedly (thrown
+ * as it was), and the channel words that failure `success: false`.
  */
 
 import type { Request } from '@openheaders/core/types';
@@ -26,6 +28,8 @@ const h = vi.hoisted(() => ({
   stepRuns: [] as { request: Request; options: Record<string, unknown> }[],
   interactiveRuns: [] as { request: Request; options: Record<string, unknown> }[],
   refreshHooks: [] as { workspaceId: string | undefined; transport: unknown }[],
+  /** What the step runner throws in place of answering, when a case sets one. */
+  stepAccident: null as Error | null,
 }));
 
 vi.mock('../../../src/workspace/extension-workspace-store', () => ({
@@ -43,6 +47,7 @@ vi.mock('../../../src/live/request-exec/script-chain', () => ({
 }));
 vi.mock('../../../src/live/request-exec/run-step-request', () => ({
   runStepRequest: async (request: Request, options: Record<string, unknown>) => {
+    if (h.stepAccident !== null) throw h.stepAccident;
     h.stepRuns.push({ request, options });
     return { status: 200, error: null, url: request.url, scripts: null };
   },
@@ -62,7 +67,11 @@ vi.mock('../../../src/live/request-exec/oauth-refresh', () => ({
 
 import type { RequestTransport } from '../../../src/live/request-exec/transport';
 import type { RequestRouteHost } from '../../../src/live/request-route/host';
-import { executeGraphqlRequestRoute, executeRequestRoute } from '../../../src/live/request-route/route';
+import {
+  executeGraphqlRequestRoute,
+  executeRequestRoute,
+  runExecuteRequest,
+} from '../../../src/live/request-route/route';
 
 const OWN: RequestTransport = {
   send: async () => {
@@ -134,6 +143,7 @@ beforeEach(() => {
   h.stepRuns = [];
   h.interactiveRuns = [];
   h.refreshHooks = [];
+  h.stepAccident = null;
 });
 
 describe('the request route — the host seam', () => {
@@ -254,5 +264,47 @@ describe('the request route — the script gate', () => {
     expect(h.interactiveRuns).toEqual([]);
     expect(h.stepRuns).toHaveLength(1);
     expect(result.snapshot?.scripts).toBeNull();
+  });
+});
+
+describe('the request route — a send not run, and one that failed unexpectedly', () => {
+  /** What a store that broke under a send throws: nothing a script may read. */
+  const ACCIDENT = new Error('SQLITE_BUSY: /var/lib/openheaders/oracle.db is locked');
+
+  it("the frame's run answers what the channel answers for a send that ran and for one it did not run", async () => {
+    const host = fakeHost();
+    expect(await runExecuteRequest({ draft: REQUEST }, host)).toEqual(
+      await executeRequestRoute({ draft: REQUEST }, host),
+    );
+    expect(await runExecuteRequest({}, host)).toEqual({ success: false, error: 'No request or draft provided' });
+    h.activeWorkspaceId = null;
+    expect(await runExecuteRequest({ draft: REQUEST }, host)).toEqual({
+      success: true,
+      snapshot: expect.objectContaining({ error: 'No active workspace' }),
+    });
+  });
+
+  it("the frame's run lets a failure under the send through as it was thrown, the run's own and the host seam's", async () => {
+    h.stepAccident = ACCIDENT;
+    await expect(runExecuteRequest({ draft: REQUEST }, fakeHost())).rejects.toBe(ACCIDENT);
+    h.stepAccident = null;
+    const broken: RequestRouteHost = {
+      ...fakeHost(),
+      transportFor: () => {
+        throw ACCIDENT;
+      },
+    };
+    await expect(runExecuteRequest({ draft: REQUEST }, broken)).rejects.toBe(ACCIDENT);
+    expect(h.stepRuns).toEqual([]);
+  });
+
+  it("the channel words the same failure success: false in the throw's words, on both routes", async () => {
+    h.stepAccident = ACCIDENT;
+    const host = fakeHost();
+    expect(await executeRequestRoute({ draft: REQUEST }, host)).toEqual({ success: false, error: ACCIDENT.message });
+    expect(await executeGraphqlRequestRoute({ draft: GRAPHQL }, host)).toEqual({
+      success: false,
+      error: ACCIDENT.message,
+    });
   });
 });

@@ -11,8 +11,9 @@
  * servicing throws reaches a script as one fixed sentence; over the
  * real servicing a refusal it means reaches a script in its own words
  * and an accident inside it as that one sentence, the server's log told
- * the detail; and the install itself runs a workflow step's script on
- * the file.
+ * the detail; over the real Send route too, a send that failed
+ * unexpectedly is that one sentence; and the install itself runs a
+ * workflow step's script on the file.
  *
  * Skips when the file has not been built
  * (`pnpm --filter @openheaders/daemon build` writes it).
@@ -29,6 +30,8 @@ import type {
   SessionHookInput,
 } from '@openheaders/core/scripts';
 import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
+import type { RequestRouteHost } from '@openheaders/oracle/live/request-route/host';
+import { runExecuteRequest } from '@openheaders/oracle/live/request-route/route';
 import { resolveScriptRunner, setHostScriptCapabilities } from '@openheaders/oracle/live/script-host/capability';
 import { createScriptHostRequestHandler } from '@openheaders/oracle/live/script-host/host-rpc';
 import { createRoomScriptRuns, type RoomScriptRuns } from '@openheaders/oracle-host-node/daemon';
@@ -324,6 +327,52 @@ describe.skipIf(!existsSync(BUILT))("a server's scripts on the built file of its
       expect.stringContaining('No active workspace'),
       expect.stringContaining(HOST_CALL_FAILED),
     ]);
+    expect(JSON.stringify(result)).not.toContain('oracle.db');
+    expect(noted).toHaveLength(1);
+    expect(noted[0]).toContain(`script-host sendRequest of run ${result.executionId} failed inside the host: `);
+    expect(noted[0]).toContain('the store at /var/lib/openheaders/oracle.db is locked');
+  }, 20_000);
+
+  it('over the real servicing and the real Send route, tells a script one fixed sentence of a send that failed unexpectedly, and the log its detail', async () => {
+    const noted: string[] = [];
+    setHostLogger({
+      ...QUIET,
+      error: (scope, ...args) => {
+        noted.push([scope, ...args].join(' '));
+      },
+    });
+    const broken: RequestRouteHost = {
+      transportFor: () => {
+        throw new Error('the store at /var/lib/openheaders/oracle.db is locked');
+      },
+      emitStreamEvent: () => {},
+    };
+    const { scripts } = scriptsOver(
+      createScriptHostRequestHandler({
+        refreshTransport: {
+          send: async () => {
+            throw new Error('no refresh leg in this case');
+          },
+        },
+        // The frame names its workspace: this suite boots no workspace store.
+        sendRequest: (draft) => runExecuteRequest({ draft, workspaceId: 'ws-openheaders-io' }, broken),
+      }),
+    );
+    const result = await scripts.runScript({
+      kind: 'pre-request',
+      source: `
+        try {
+          await oh.sendRequest({ method: 'GET', url: 'https://api.openheaders.io/accident' });
+          console.log('SENT');
+        } catch (e) {
+          console.log(e.message);
+        }
+        console.log('the run went on');
+      `,
+      request: snapshot,
+    });
+    expect(result.succeeded).toBe(true);
+    expect(lines(result)).toEqual([expect.stringContaining(HOST_CALL_FAILED), 'the run went on']);
     expect(JSON.stringify(result)).not.toContain('oracle.db');
     expect(noted).toHaveLength(1);
     expect(noted[0]).toContain(`script-host sendRequest of run ${result.executionId} failed inside the host: `);

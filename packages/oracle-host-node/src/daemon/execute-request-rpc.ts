@@ -24,7 +24,11 @@ import { hostBridge, type RequestStreamEventWire } from '@openheaders/core/bridg
 import { createDelegatingRequestTransport } from '@openheaders/oracle/live/request-exec/delegating-transport';
 import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
 import type { RequestRouteHost } from '@openheaders/oracle/live/request-route/host';
-import { type ExecuteRequestRouteResult, executeRequestRoute } from '@openheaders/oracle/live/request-route/route';
+import {
+  type ExecuteRequestRouteResult,
+  executeRequestRoute,
+  runExecuteRequest,
+} from '@openheaders/oracle/live/request-route/route';
 import { delegatedWireFor } from '@openheaders/oracle/sync/client/delegated-wire-client';
 import { cookieJarFor } from '../live/cookie-jar';
 import { createNodeRequestTransport } from '../live/node-request-transport';
@@ -80,4 +84,16 @@ export function handleExecuteRequestRpc(
   door: NodeRequestDoor,
 ): Promise<ExecuteRequestRpcResult> {
   return executeRequestRoute(message, createNodeRequestRouteHost(door));
+}
+
+/**
+ * The same frame's run for a door inside this host that words a failure
+ * itself — the `oh.*` servicing, for a script's own send: a send that
+ * was not run is answered, an unexpected failure is thrown as it was.
+ */
+export function runExecuteRequestThroughDoor(
+  message: Record<string, unknown>,
+  door: NodeRequestDoor,
+): Promise<ExecuteRequestRpcResult> {
+  return runExecuteRequest(message, createNodeRequestRouteHost(door));
 }

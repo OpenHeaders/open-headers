@@ -22,6 +22,8 @@ const h = vi.hoisted(() => ({
   ended: [] as string[],
   transportSrcs: [] as string[],
   routed: [] as { message: unknown; host: RequestRouteHost }[],
+  /** What the route's run throws in place of answering, when a case sets one. */
+  routeAccident: null as Error | null,
   transports: [] as { workspaceId: string }[],
   sent: [] as unknown[],
   handlerSeams: [] as Record<string, unknown>[],
@@ -66,10 +68,14 @@ vi.mock('@openheaders/oracle/live/script-host/host-rpc', () => ({
   },
 }));
 vi.mock('@openheaders/oracle/live/request-route/route', () => ({
-  executeRequestRoute: async (message: unknown, host: RequestRouteHost) => {
+  // The frame's run: what a script's own send rides.
+  runExecuteRequest: async (message: unknown, host: RequestRouteHost) => {
     h.routed.push({ message, host });
+    if (h.routeAccident !== null) throw h.routeAccident;
     return { success: true };
   },
+  // The channel's answers: what a person's Send rides (`tab-requests-rpc`).
+  executeRequestRoute: async () => ({ success: true }),
   executeGraphqlRequestRoute: async () => ({ success: true }),
 }));
 vi.mock('@openheaders/oracle/live/request-exec/delegating-transport', () => ({
@@ -126,6 +132,7 @@ describe('install-script-sandbox', () => {
     h.ended = [];
     h.transportSrcs = [];
     h.routed = [];
+    h.routeAccident = null;
     h.transports = [];
     h.sent = [];
     h.handlerSeams = [];
@@ -189,6 +196,13 @@ describe('install-script-sandbox', () => {
     expect(scriptSend?.mode).toBe('safe');
     const ownSend = await webRequestRouteHost.resolveScriptRunner?.({ workspaceId: 'ws-tab' });
     expect(ownSend?.mode).toBe('developer');
+  });
+
+  it("a script's own send rides the route's run, so a failure under it reaches the servicing as it was thrown", async () => {
+    await import('@/host/install-script-sandbox');
+    h.routeAccident = new Error('the mirror of ws-tab could not be read');
+    await expect((h.handlerSeams[0] as Seam).sendRequest(DRAFT)).rejects.toBe(h.routeAccident);
+    expect(h.routed).toHaveLength(1);
   });
 
   it('the public viewer registers nothing', async () => {

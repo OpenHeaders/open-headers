@@ -17,7 +17,9 @@
  * goes through the tab's own Send route — the shared request route
  * over the tab's seam, built as the door a script asks through — so
  * it delegates the socket exactly as a workbench Send does and cannot
- * recurse (the draft carries no scripts).
+ * recurse (the draft carries no scripts). It rides the route's run and
+ * not the channel's answer: a send that failed unexpectedly reaches the
+ * servicing as the accident it was, never as a refusal's words.
  *
  * A browser tab never runs Developer mode: there is no full-Node
  * runtime to register and no chooser for it. The anonymous public
@@ -29,7 +31,7 @@
 
 import scriptSandboxDocument from 'virtual:openheaders-script-sandbox';
 import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
-import { executeRequestRoute } from '@openheaders/oracle/live/request-route/route';
+import { runExecuteRequest } from '@openheaders/oracle/live/request-route/route';
 import { createScriptBroker } from '@openheaders/oracle/live/script-host/broker';
 import { setHostScriptCapabilities } from '@openheaders/oracle/live/script-host/capability';
 import { createScriptHostRequestHandler } from '@openheaders/oracle/live/script-host/host-rpc';
@@ -54,7 +56,7 @@ if (!isPublicView()) {
     createTransport: createIframeSandboxTransport({ srcdoc: scriptSandboxDocument }),
     handleHostRequest: createScriptHostRequestHandler({
       refreshTransport: tabRefreshTransport,
-      sendRequest: (draft) => executeRequestRoute({ draft }, scriptSendRouteHost),
+      sendRequest: (draft) => runExecuteRequest({ draft }, scriptSendRouteHost),
     }),
   });
   setHostScriptCapabilities({

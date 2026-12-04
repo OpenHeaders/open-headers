@@ -15,7 +15,9 @@ const h = vi.hoisted(() => ({
   getTokenBundle: vi.fn(async (_ref: string, _wsId?: string): Promise<unknown> => null),
   getRefreshConfig: vi.fn(async (_ref: string, _wsId?: string): Promise<unknown> => null),
   putTokenBundle: vi.fn(async (): Promise<void> => {}),
-  executeRequestRpc: vi.fn(async (_input: unknown): Promise<unknown> => ({ success: false, error: 'not under test' })),
+  executeRequestRpc: vi.fn(
+    async (_input: unknown, _door?: unknown): Promise<unknown> => ({ success: false, error: 'not under test' }),
+  ),
   transportSend: vi.fn(async (_req: unknown): Promise<unknown> => null),
   sessionSend: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ success: true })),
   sessionPublish: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ success: true })),
@@ -54,7 +56,7 @@ vi.mock('@openheaders/oracle/sync/service', () => ({
   nextSwMutatorContext: () => null,
 }));
 vi.mock('../../../src/daemon/execute-request-rpc', () => ({
-  handleExecuteRequestRpc: (input: unknown) => h.executeRequestRpc(input),
+  runExecuteRequestThroughDoor: (input: unknown, door: unknown) => h.executeRequestRpc(input, door),
 }));
 // The refresh POST rides the module's node transport (the egress-
 // coverage slice) — stub the seam so no real dial leaves the test.
@@ -214,6 +216,16 @@ describe('handleScriptHostRequest — sendRequest', () => {
     const reply = await handleScriptHostRequest(sendRequest());
     expect(reply.ok).toBe(true);
     if (reply.ok) expect((reply.value as { bodyEncoding?: string }).bodyEncoding).toBeUndefined();
+  });
+
+  it("rides the route's run as the door a script asks through, and lets a failure under it through as it was thrown", async () => {
+    const accident = new Error('SQLITE_BUSY: /var/lib/openheaders/oracle.db is locked');
+    h.executeRequestRpc.mockRejectedValue(accident);
+    await expect(handleScriptHostRequest(sendRequest())).rejects.toBe(accident);
+    expect(h.executeRequestRpc).toHaveBeenCalledWith(
+      { draft: expect.objectContaining({ method: 'GET' }) },
+      { asker: 'script' },
+    );
   });
 });
 

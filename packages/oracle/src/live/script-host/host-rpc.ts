@@ -96,7 +96,9 @@ export interface ScriptHostSeam {
   /** Egress for the vault-ref OAuth refresh leg — the transport the
    *  host's own sends ride. */
   refreshTransport: RequestTransport;
-  /** The host's workbench-Send pipeline for an ad-hoc draft. */
+  /** The host's workbench-Send pipeline for an ad-hoc draft. `success:
+   *  false` is a send the pipeline did not run; one that failed
+   *  unexpectedly is thrown as it was. */
   sendRequest(draft: Request): Promise<ScriptHostSendResult>;
 }
 
