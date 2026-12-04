@@ -57,3 +57,15 @@ export const FRAME_LISTENS = { kind: 'listening' } as const;
 export function frameListens(heard: unknown): boolean {
   return typeof heard === 'object' && heard !== null && 'kind' in heard && heard.kind === FRAME_LISTENS.kind;
 }
+
+/**
+ * Whether what a page heard from its frame is something a frame says of
+ * a thread. A page hands on nothing else: what a window posts is of no
+ * known shape until it is read.
+ */
+export function saidOfThread(heard: unknown): heard is FromFrame {
+  if (typeof heard !== 'object' || heard === null || !('thread' in heard) || !('kind' in heard)) return false;
+  if (typeof heard.thread !== 'number') return false;
+  if (heard.kind === 'ended') return 'detail' in heard && typeof heard.detail === 'string';
+  return heard.kind === 'said' && 'message' in heard && typeof heard.message === 'object' && heard.message !== null;
+}

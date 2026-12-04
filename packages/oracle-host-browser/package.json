@@ -33,6 +33,7 @@
   "dependencies": {
     "@openheaders/core": "workspace:*",
     "@openheaders/oracle": "workspace:*",
+    "@openheaders/script-room": "workspace:*",
     "@openheaders/spec-rules": "workspace:*"
   },
   "devDependencies": {

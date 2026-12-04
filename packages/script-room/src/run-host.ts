@@ -31,7 +31,7 @@ export interface RunHost {
 
 /** The result `host` is answered for the run it started as `executionId`, read as `reading`. */
 export function resultFor(
-  host: RunHost,
+  host: Pick<RunHost, 'noteFault'>,
   executionId: string,
   reading: RunReading,
   durationMs: number,

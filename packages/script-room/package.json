@@ -31,6 +31,10 @@
       "import": "./src/limits.ts",
       "default": "./dist/limits.js"
     },
+    "./no-room": {
+      "import": "./src/no-room.ts",
+      "default": "./dist/no-room.js"
+    },
     "./node/room-thread-entry": {
       "import": "./src/node/room-thread-entry.ts",
       "default": "./dist/node/room-thread-entry.js"

@@ -562,6 +562,9 @@ importers:
       '@openheaders/oracle':
         specifier: workspace:*
         version: link:../oracle
+      '@openheaders/script-room':
+        specifier: workspace:*
+        version: link:../script-room
       '@openheaders/spec-rules':
         specifier: workspace:*
         version: link:../spec-rules
