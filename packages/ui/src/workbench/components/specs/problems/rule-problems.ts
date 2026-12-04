@@ -13,6 +13,7 @@
 import type { SpecFormat } from '@openheaders/core/types';
 import type { RuledFormat, RuleFinding, TextSpot } from '@openheaders/spec-rules/finding';
 import type { SpecProblem } from './spec-problem';
+import { lineEnd, lineStarts } from './text-lines';
 
 /** The rules a spec of this format is checked against; `null` for a format with none. */
 export function ruledFormatOf(format: SpecFormat): RuledFormat | null {
@@ -20,17 +21,9 @@ export function ruledFormatOf(format: SpecFormat): RuledFormat | null {
   return format === 'asyncapi' ? 'asyncapi' : null;
 }
 
-/** Where each line of `text` starts. */
-function lineStarts(text: string): number[] {
-  const starts = [0];
-  for (let at = text.indexOf('\n'); at !== -1; at = text.indexOf('\n', at + 1)) starts.push(at + 1);
-  return starts;
-}
-
 function offsetOf(text: string, starts: readonly number[], spot: TextSpot): number {
   if (spot.line >= starts.length) return text.length;
-  const lineEnd = spot.line + 1 < starts.length ? starts[spot.line + 1] - 1 : text.length;
-  return Math.min(starts[spot.line] + spot.character, lineEnd);
+  return Math.min(starts[spot.line] + spot.character, lineEnd(text, starts, spot.line));
 }
 
 /** Rows read best top to bottom: a finding of the whole document first, then by place. */
