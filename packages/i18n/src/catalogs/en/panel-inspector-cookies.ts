@@ -283,6 +283,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.cookie': 'Several names and values — become a checklist saved together.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'One name and value — fills Name and Value only.',
   'panel.inspector.cookies.fieldInfo.paste.code': 'Console code or its printed result — read, never run.',
+  'panel.inspector.cookies.fieldInfo.paste.request': 'A copied request — its cookies are read, nothing is sent.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Accepts {{variable}} references, resolved once when you save — the jar stores the resolved text.',
   'panel.inspector.cookies.fieldInfo.name.summary':

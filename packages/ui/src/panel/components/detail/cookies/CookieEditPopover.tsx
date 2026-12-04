@@ -26,7 +26,7 @@
  * boolean controls — nothing to template.
  *
  * Add mode leads with a paste row: a `Set-Cookie` or `Cookie` header,
- * or the code a console takes or prints for a cookie, pasted there
+ * or the code that writes, prints or sends a cookie, pasted there
  * fills the fields (see {@link CookiePasteField}); text holding several
  * cookies turns the form into a checklist saved as one batch, on hosts
  * that pass `batch` (see {@link useCookiePasteBatch}).

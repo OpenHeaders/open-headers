@@ -294,6 +294,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.cookie': '複数の名前と値 — まとめて保存するチェックリストになります。',
   'panel.inspector.cookies.fieldInfo.paste.pair': '1 組の名前と値 — Name と Value だけを入力します。',
   'panel.inspector.cookies.fieldInfo.paste.code': 'コンソールのコードまたはその出力 — 読み取るだけで、実行はしません。',
+  'panel.inspector.cookies.fieldInfo.paste.request':
+    'コピーしたリクエスト — Cookie を読み取るだけで、何も送信しません。',
   'panel.inspector.cookies.fieldInfo.templateNote':
     '{{variable}} 参照を受け付け、保存時に 1 回だけ解決されます。ジャーには解決後のテキストが保存されます。',
   'panel.inspector.cookies.fieldInfo.name.summary':

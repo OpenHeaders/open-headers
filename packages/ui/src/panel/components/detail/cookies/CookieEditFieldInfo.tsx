@@ -205,6 +205,7 @@ function cookiePasteInfo(t: Translate): InfoPopoverContent {
           { label: 'Cookie', desc: t('panel.inspector.cookies.fieldInfo.paste.cookie') },
           { label: 'name=value', desc: t('panel.inspector.cookies.fieldInfo.paste.pair') },
           { label: 'document.cookie', desc: t('panel.inspector.cookies.fieldInfo.paste.code') },
+          { label: 'curl', desc: t('panel.inspector.cookies.fieldInfo.paste.request') },
         ],
       },
     ],

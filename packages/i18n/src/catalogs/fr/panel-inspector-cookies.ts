@@ -277,6 +277,7 @@ export const panelInspectorCookies = {
     'Plusieurs noms et valeurs — deviennent une liste enregistrée en une fois.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'Un nom et une valeur — remplit seulement Name et Value.',
   'panel.inspector.cookies.fieldInfo.paste.code': 'Code de console ou son résultat — lu, jamais exécuté.',
+  'panel.inspector.cookies.fieldInfo.paste.request': "Une requête copiée — ses cookies sont lus, rien n'est envoyé.",
   'panel.inspector.cookies.fieldInfo.templateNote':
     "Accepte les références {{variable}}, résolues une fois à l'enregistrement — la réserve stocke le texte " +
     'résolu.',

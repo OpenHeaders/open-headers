@@ -1,4 +1,6 @@
 import {
+  cookieHeaderName,
+  readCookieHeader,
   readCookieHeaderLines,
   readCookieHeaders,
   readSetCookieText,
@@ -128,6 +130,65 @@ describe('readCookieHeaderLines', () => {
   it('keeps the cookies of each line together, and leaves out a line that holds none', () => {
     const lines = readCookieHeaderLines('Cookie: a=1; b=2\nno pair here\n\nSet-Cookie: c=3; Path=/', NOW);
     expect(lines.map((line) => line.map((cookie) => cookie.name))).toEqual([['a', 'b'], ['c']]);
+  });
+});
+
+describe('several Set-Cookie values joined by commas', () => {
+  const names = (text: string) => readCookieHeaderLines(text, NOW).map((group) => group.map((cookie) => cookie.name));
+
+  it("parts a Set-Cookie header at each comma a new cookie follows, never at a date's", () => {
+    const groups = readCookieHeaderLines(
+      'Set-Cookie: a=1, b=2; Path=/account, c=3; Expires=Thu, 18 Dec 2031 12:00:00 GMT, d=4',
+      NOW,
+    );
+    expect(groups.map(([cookie]) => cookie.name)).toEqual(['a', 'b', 'c', 'd']);
+    expect(groups[1][0].stated?.path).toBe('/account');
+    expect(groups[2][0].stated?.expirationDate).toBe(Date.UTC(2031, 11, 18, 12) / 1000);
+  });
+
+  it('parts a line with no header name only where every part reads as a cookie and its attributes', () => {
+    expect(names('sid=abc123; Path=/; HttpOnly, theme=dark; Path=/; Expires=Thu, 18 Dec 2031 12:00:00 GMT')).toEqual([
+      ['sid'],
+      ['theme'],
+    ]);
+    // No attribute anywhere: a pair whose value holds a comma.
+    expect(readCookieHeaders('a=1, b=2', NOW)).toEqual([{ name: 'a', value: '1, b=2', ignored: [] }]);
+    // One part states an attribute: the other is a cookie of its own, not the end of a path.
+    expect(names('a=1; Path=/, b=2')).toEqual([['a'], ['b']]);
+    expect(readCookieHeaderLines('a=1; Path=/, b=2', NOW)[0][0].stated?.path).toBe('/');
+    // A part that is no cookie alone keeps the line whole.
+    expect(names('a=1; b=2, c=3; Path=/')).toEqual([['a', 'b', 'Path']]);
+  });
+
+  it('never parts a Cookie header — a comma there is part of a value', () => {
+    expect(readCookieHeaders('Cookie: a=1, b=2; c=3', NOW)).toEqual([
+      { name: 'a', value: '1, b=2', ignored: [] },
+      { name: 'c', value: '3', ignored: [] },
+    ]);
+  });
+});
+
+describe("reading by a header's name", () => {
+  it('knows the two cookie headers whatever their casing, and no other', () => {
+    expect(cookieHeaderName('Cookie')).toBe('cookie');
+    expect(cookieHeaderName('  SET-COOKIE ')).toBe('set-cookie');
+    expect(cookieHeaderName('cookies')).toBeNull();
+    expect(cookieHeaderName('x-cookie')).toBeNull();
+    expect(cookieHeaderName('')).toBeNull();
+  });
+
+  it('reads a Cookie value as one group of names and values', () => {
+    const groups = readCookieHeader('cookie', 'session=abc123; path=/api', NOW);
+    expect(groups.map((group) => group.map((cookie) => cookie.name))).toEqual([['session', 'path']]);
+    expect(readCookieHeader('cookie', 'no pair', NOW)).toEqual([]);
+  });
+
+  it('reads a Set-Cookie value as whole cookies, each a group of its own', () => {
+    const groups = readCookieHeader('set-cookie', 'a=1, b=2; Secure', NOW);
+    expect(groups.map(([cookie]) => cookie.name)).toEqual(['a', 'b']);
+    expect(groups[0][0].stated).toBeDefined();
+    expect(groups[1][0].stated?.secure).toBe(true);
+    expect(readCookieHeader('set-cookie', 'nameless', NOW)).toEqual([]);
   });
 });
 

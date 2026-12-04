@@ -286,6 +286,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.cookie': '여러 이름과 값 — 한 번에 저장하는 체크리스트가 됩니다.',
   'panel.inspector.cookies.fieldInfo.paste.pair': '이름과 값 한 쌍 — Name과 Value만 채웁니다.',
   'panel.inspector.cookies.fieldInfo.paste.code': '콘솔 코드 또는 그 출력 — 읽기만 하고 실행하지 않습니다.',
+  'panel.inspector.cookies.fieldInfo.paste.request': '복사한 요청 — 쿠키만 읽고 아무것도 보내지 않습니다.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     '{{variable}} 참조를 받으며 저장할 때 한 번만 확인됩니다. 저장소에는 확인된 텍스트가 저장됩니다.',
   'panel.inspector.cookies.fieldInfo.name.summary':

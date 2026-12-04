@@ -439,7 +439,8 @@ describe('paste row (add mode)', () => {
     for (const code of [
       // biome-ignore lint/suspicious/noTemplateCurlyInString: pasted code that interpolates, read as text
       'document.cookie = `sid=${token}; path=/`',
-      "curl 'https://openheaders.io/' -H 'Cookie: sid=abc123'",
+      "curl 'https://openheaders.io/?a=1&b=2' -H 'accept: */*' -b cookies.txt",
+      'xhr.setRequestHeader("Cookie", token)',
       'if (document.cookie == "a=1") {}',
     ]) {
       paste(code);
@@ -447,6 +448,32 @@ describe('paste row (add mode)', () => {
       expect(valueInput().value).toBe('');
       expect(screen.getByText('No cookie could be read from this text.')).toBeTruthy();
     }
+  });
+
+  it('fills Name and Value from the one cookie a copied request sends', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste("curl 'https://openheaders.io/?a=1' \\\n  -H 'accept: */*' \\\n  -b 'session=abc123' \\\n  --compressed");
+
+    expect(nameInput().value).toBe('session');
+    expect(valueInput().value).toBe('abc123');
+    expect(flag(/Secure/)).toBe('true');
+    expect(screen.getByText('Filled Name and Value')).toBeTruthy();
+  });
+
+  it('fills from the Set-Cookie of a whole pasted response, and none of its other headers', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      'HTTP/1.1 200 OK\nCache-Control: max-age=0\nSet-Cookie: session=abc123; Path=/account; HttpOnly\nVary: Cookie',
+    );
+
+    expect(nameInput().value).toBe('session');
+    expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
+    expect(flag(/HttpOnly/)).toBe('true');
+    expect(screen.getByText('Filled from a Set-Cookie header')).toBeTruthy();
   });
 
   it('leaves the fields alone on a Cookie header of several cookies and says how many', async () => {
@@ -592,6 +619,19 @@ describe('paste checklist (add mode, several cookies)', () => {
 
     expect(await screen.findByText('Replaces')).toBeTruthy();
     expect(screen.getByText('Cookies read: 3')).toBeTruthy();
+  });
+
+  it('lists the cookies a copied request sends, and none of its other headers', async () => {
+    renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      'fetch("https://openheaders.io/", {\n  "headers": {\n    "cache-control": "max-age=0",\n    "cookie": "sid=rotated; user=john.doe"\n  }\n});',
+    );
+
+    expect(await screen.findByText('Replaces')).toBeTruthy();
+    expect(screen.getByText('Cookies read: 2')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'user' })).toBeTruthy();
   });
 
   it('saves the batch — a held cookie keeps its own attributes, a new one takes the shared fields', async () => {

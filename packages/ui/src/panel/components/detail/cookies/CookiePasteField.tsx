@@ -1,6 +1,6 @@
 /**
  * The Add cookie form's paste row — a `Set-Cookie` or `Cookie` header,
- * or the code a console takes or prints for a cookie, pasted here fills
+ * or the code that writes, prints or sends a cookie, pasted here fills
  * the fields below it.
  *
  * It must never read as the form's first field: it is a shortcut, set

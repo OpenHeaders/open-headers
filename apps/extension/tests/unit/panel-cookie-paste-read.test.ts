@@ -36,6 +36,47 @@ describe('readCookiePaste — one door for every kind of text', () => {
     expect(read('[{"name":"sid","value":"abc"}]')).toEqual({ cookies: ['sid=abc'], unread: 0 });
   });
 
+  it('reads a request copied as a command', () => {
+    expect(read("curl 'https://openheaders.io/' -H 'accept: */*' -b 'sid=abc123; theme=dark' --compressed")).toEqual({
+      cookies: ['sid=abc123', 'theme=dark'],
+      unread: 0,
+    });
+    expect(read('New-Object System.Net.Cookie("sid", "abc123", "/", ".openheaders.io")')).toEqual({
+      cookies: ['sid=abc123'],
+      unread: 0,
+    });
+  });
+
+  it('reads a cookie header carried in code', () => {
+    expect(read('xhr.setRequestHeader("Cookie", "sid=abc123; theme=dark")')).toEqual({
+      cookies: ['sid=abc123', 'theme=dark'],
+      unread: 0,
+    });
+    expect(read('{"name": "cookie", "value": "sid=abc123; theme=dark"}')).toEqual({
+      cookies: ['sid=abc123', 'theme=dark'],
+      unread: 0,
+    });
+  });
+
+  it('reads the cookie lines of a block of headers, and none of the others', () => {
+    expect(
+      read(
+        'GET / HTTP/1.1\nCache-Control: max-age=0\nAuthorization: Basic dXNlcjpwYXNz==\nCookie: sid=abc123; theme=dark',
+      ),
+    ).toEqual({ cookies: ['sid=abc123', 'theme=dark'], unread: 0 });
+    expect(read('cookie:\nsid=abc123')).toEqual({ cookies: ['sid=abc123'], unread: 0 });
+  });
+
+  it('takes the most telling kind first — a statement over a header, a header in code over a printed value', () => {
+    expect(read('document.cookie = "a=1";\nfetch(url, { headers: { "cookie": "b=2" } })')).toEqual({
+      cookies: ['a=1'],
+      unread: 0,
+    });
+    expect(read('{"cookie": "sid=abc123; theme=dark"}')).toEqual({ cookies: ['sid=abc123', 'theme=dark'], unread: 0 });
+    expect(read('{"cookie": "plain"}')).toEqual({ cookies: ['cookie=plain'], unread: 0 });
+    expect(read('[{"name":"cookie","value":"x"}]')).toEqual({ cookies: ['cookie=x'], unread: 0 });
+  });
+
   it('reads a text that writes a cookie as its statements alone', () => {
     expect(read('document.cookie = "a=1; path=/"\n\'a=1; path=/\'')).toEqual({ cookies: ['a=1'], unread: 0 });
     expect(read('const note = "x=1";\ndocument.cookie = "a=1"')).toEqual({ cookies: ['a=1'], unread: 0 });
@@ -79,22 +120,20 @@ describe('readCookiePaste — a name that is no name refuses its whole line', ()
   });
 
   it('refuses every cookie of the line the name came from — its other values are no more to be trusted', () => {
-    expect(read("curl 'https://openheaders.io/' -H 'Cookie: sid=abc123; theme=dark' --compressed")).toEqual({
+    expect(read("wget --header='Cookie: sid=abc123; theme=dark' https://openheaders.io/")).toEqual({
       cookies: [],
       unread: 1,
     });
-    expect(read('xhr.setRequestHeader("Cookie", "sid=abc123; theme=dark")')).toEqual({ cookies: [], unread: 1 });
-    expect(read('Invoke-WebRequest -Headers @{ "cookie"="sid=abc123; theme=dark" }')).toEqual({
-      cookies: [],
-      unread: 1,
-    });
+    expect(read("curl 'https://openheaders.io/' -b 'two words=1; sid=abc123'")).toEqual({ cookies: [], unread: 1 });
+    expect(read('h.set("Cookie", "o(x)=1; sid=abc123")')).toEqual({ cookies: [], unread: 1 });
   });
 
   it('reads the lines beside a refused one, and counts it', () => {
-    expect(read('Cache-Control: max-age=0\nCookie: sid=abc123; theme=dark')).toEqual({
+    expect(read('two words=1; a=2\nsid=abc123; theme=dark')).toEqual({
       cookies: ['sid=abc123', 'theme=dark'],
       unread: 1,
     });
+    expect(read('Cache-Control: max-age=0\nsid=abc123')).toEqual({ cookies: ['sid=abc123'], unread: 1 });
   });
 
   it('refuses code it does not read instead of filling the form with it', () => {

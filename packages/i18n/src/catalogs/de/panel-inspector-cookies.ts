@@ -291,6 +291,8 @@ export const panelInspectorCookies = {
     'Mehrere Namen und Werte — werden zu einer Checkliste, die zusammen gespeichert wird.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'Ein Name und ein Wert — füllt nur Name und Value aus.',
   'panel.inspector.cookies.fieldInfo.paste.code': 'Konsolencode oder dessen Ausgabe — wird gelesen, nie ausgeführt.',
+  'panel.inspector.cookies.fieldInfo.paste.request':
+    'Eine kopierte Anfrage — ihre Cookies werden gelesen, nichts wird gesendet.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Akzeptiert {{variable}}-Referenzen, einmal beim Speichern aufgelöst — das Glas speichert den aufgelösten Text.',
   'panel.inspector.cookies.fieldInfo.name.summary':

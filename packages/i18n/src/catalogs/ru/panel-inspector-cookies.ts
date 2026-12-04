@@ -274,6 +274,8 @@ export const panelInspectorCookies = {
     'Несколько имён и значений — становятся списком, который сохраняется разом.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'Одно имя и значение — заполняет только Name и Value.',
   'panel.inspector.cookies.fieldInfo.paste.code': 'Код из консоли или его результат — читается, но не выполняется.',
+  'panel.inspector.cookies.fieldInfo.paste.request':
+    'Скопированный запрос — его cookie читаются, ничего не отправляется.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Принимает ссылки {{variable}}, разрешаемые один раз при сохранении — хранилище сохраняет разрешённый текст.',
   'panel.inspector.cookies.fieldInfo.name.summary':

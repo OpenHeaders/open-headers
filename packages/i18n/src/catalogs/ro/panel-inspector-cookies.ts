@@ -283,6 +283,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.cookie': 'Mai multe nume și valori — devin o listă salvată împreună.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'Un nume și o valoare — completează doar Name și Value.',
   'panel.inspector.cookies.fieldInfo.paste.code': 'Cod din consolă sau rezultatul lui — citit, niciodată rulat.',
+  'panel.inspector.cookies.fieldInfo.paste.request':
+    'O cerere copiată — cookie-urile ei sunt citite, nimic nu se trimite.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Acceptă referințe {{variable}}, rezolvate o singură dată la salvare — depozitul stochează textul rezolvat.',
   'panel.inspector.cookies.fieldInfo.name.summary':
