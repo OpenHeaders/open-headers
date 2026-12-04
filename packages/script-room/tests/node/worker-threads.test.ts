@@ -23,10 +23,14 @@ import { type BuiltEntry, buildThreadEntry } from './built-entry';
 const TIME_MS = 300;
 const OTHER_SESSION = 'send-4';
 
-/** Scripts inside ONE built-in of the engine for far longer than a run's time: nothing in the room polls them. */
+/**
+ * Scripts inside ONE built-in of the engine for far longer than a run's time: nothing in the room polls them.
+ * Both are minutes of work on a quiet machine, so neither ends by itself before its thread is ended.
+ */
+const NEVER_FOUND = `'x'.repeat(2 ** 12) + 'y'`;
 const INSIDE_ONE_BUILT_IN: [name: string, source: string][] = [
-  ['a search for a long text that is never found', `'x'.repeat(2 ** 24).indexOf('x'.repeat(2 ** 12) + 'y');`],
-  ['every pair of a long text replaced', `'ab'.repeat(2 ** 23).replaceAll('ab', 'ba');`],
+  ['a search for a long text that is never found', `'x'.repeat(2 ** 24).indexOf(${NEVER_FOUND});`],
+  ['a long text replaced wherever it is found, and it never is', `'x'.repeat(2 ** 24).replaceAll(${NEVER_FOUND}, '');`],
 ];
 const [[, STUCK]] = INSIDE_ONE_BUILT_IN;
 
