@@ -18,8 +18,9 @@ interface GrpcServiceDefinitionTabProps {
   workspaceId: string | null;
   onLinkSpec: (specUid: string) => void;
   /** Open the hidden .proto file picker (owned by the editor — the
-   *  method selector shares it). */
-  onImportProto: () => void;
+   *  method selector shares it). Handed in only where the person may
+   *  make a spec: the list has no import entry without it. */
+  onImportProto?: () => void;
 }
 
 const GrpcServiceDefinitionTab: React.FC<GrpcServiceDefinitionTabProps> = ({
@@ -45,7 +46,7 @@ const GrpcServiceDefinitionTab: React.FC<GrpcServiceDefinitionTabProps> = ({
           value={linkedSpec?.uid ?? null}
           options={[
             ...protobufSpecs.map((s) => ({ value: s.uid, label: s.name })),
-            ...(workspaceId
+            ...(workspaceId && onImportProto
               ? [
                   {
                     value: GRPC_IMPORT_PROTO_VALUE,
@@ -56,7 +57,7 @@ const GrpcServiceDefinitionTab: React.FC<GrpcServiceDefinitionTabProps> = ({
           ]}
           onChange={(specUid: string) => {
             if (specUid === GRPC_IMPORT_PROTO_VALUE) {
-              onImportProto();
+              onImportProto?.();
               return;
             }
             onLinkSpec(specUid);

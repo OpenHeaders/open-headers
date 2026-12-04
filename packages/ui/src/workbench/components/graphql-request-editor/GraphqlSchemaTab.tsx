@@ -32,8 +32,9 @@ interface GraphqlSchemaTabProps {
   hasUrl: boolean;
   /** Clears the request's own link (the introspection pick). */
   onUnlinkSpec: () => void;
-  /** Opens the editor's schema file picker. */
-  onImportSchema: () => void;
+  /** Opens the editor's schema file picker. Handed in only where the
+   *  person may make a spec: the tab has no import row without it. */
+  onImportSchema?: () => void;
   /** Switches the editor to the Spec tab — where the link is set. */
   onOpenSpecTab: () => void;
 }
@@ -186,14 +187,16 @@ const GraphqlSchemaTab: React.FC<GraphqlSchemaTabProps> = ({
         </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text type="secondary" style={{ fontSize: 11 }}>
-          {t('workbench.editors.graphql.schema.or')}
-        </Text>
-        <Button size="small" onClick={onImportSchema} data-testid="graphql-schema-import">
-          {t('workbench.editors.graphql.explorer.importSchema')}
-        </Button>
-      </div>
+      {onImportSchema && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Text type="secondary" style={{ fontSize: 11 }}>
+            {t('workbench.editors.graphql.schema.or')}
+          </Text>
+          <Button size="small" onClick={onImportSchema} data-testid="graphql-schema-import">
+            {t('workbench.editors.graphql.explorer.importSchema')}
+          </Button>
+        </div>
+      )}
 
       {summary !== null && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }} data-testid="graphql-schema-summary">

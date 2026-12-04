@@ -31,6 +31,16 @@ export interface RuleContainerEditorOffers {
   readonly pause: boolean;
 }
 
+/**
+ * A request's tab. What it makes — a spec from an imported file, a new
+ * workflow from a response — is answered with every other road to a
+ * create, in `create-offers`.
+ */
+export interface RequestEditorOffers {
+  /** The "⋯" menu's Convert to GraphQL request, on an HTTP request. */
+  readonly convertToGraphql: boolean;
+}
+
 /** The breadcrumb's rename, by the kind of saved thing a tab shows. */
 export interface RenameOffers {
   readonly collection: Readonly<Record<CollectionFamily, boolean>>;
@@ -48,6 +58,7 @@ export interface RenameOffers {
 export interface EditorOffers {
   readonly rule: RuleEditorOffers;
   readonly ruleContainer: RuleContainerEditorOffers;
+  readonly request: RequestEditorOffers;
   readonly rename: RenameOffers;
 }
 
@@ -60,6 +71,7 @@ export function editorOffersOf(held: HeldActs): EditorOffers {
       restore: offered('rule.restore'),
     },
     ruleContainer: { pause: offered('rule-tree.pause') },
+    request: { convertToGraphql: offered('request.convert-to-graphql') },
     rename: {
       collection: {
         rule: offered('rule-collection.rename'),

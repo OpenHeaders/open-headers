@@ -7,7 +7,8 @@
  *   - a read-only member has none;
  *   - act by act, exactly the controls a person loses without it: a
  *     rule's switch and a container's Pause go together, Save as Template
- *     goes with either of the two acts a template's create asks, and a
+ *     goes with either of the two acts a template's create asks, a
+ *     request's convert with any of the three its press asks, and a
  *     breadcrumb's rename with its own thing's update alone.
  */
 
@@ -23,7 +24,14 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'rule:pause': ['rule.switchOnOff', 'ruleContainer.pause'],
   'template:create': ['rule.saveAsTemplate'],
   'template:update': ['rename.collection.template', 'rename.folder.template', 'rule.saveAsTemplate'],
-  'request:update': ['rename.collection.request', 'rename.folder.request', 'rename.request'],
+  'request:create': ['request.convertToGraphql'],
+  'request:update': [
+    'rename.collection.request',
+    'rename.folder.request',
+    'rename.request',
+    'request.convertToGraphql',
+  ],
+  'request:delete': ['request.convertToGraphql'],
   'environment:update': ['rename.environment'],
   'spec:update': ['rename.spec'],
   'mock:update': ['rename.mock'],

@@ -10,6 +10,10 @@
  * closes on its own once its entity is gone). Shared by the sidebar
  * request row's context menu and the HTTP editor's ⋯ menu; failures
  * surface as a toast carrying the host's message.
+ *
+ * Each of the two reads whether the person may convert and hands the
+ * answer in: the confirmation opens only while it is yes, and closes
+ * if it is lost while open.
  */
 
 import { fromHttpRequest } from '@openheaders/core/graphql';
@@ -18,7 +22,7 @@ import { getResponseExampleSyncMirrorForWorkspace } from '@openheaders/ui/contex
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { App, Modal } from 'antd';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useWorkbenchEditingScopeWorkspaceId } from './EditingScopeWorkspaceContext';
 
 export type ConvertRequestToGraphql = (
@@ -27,14 +31,20 @@ export type ConvertRequestToGraphql = (
   onConverted?: (uid: string, name: string) => void,
 ) => void;
 
-export function useConvertRequestToGraphql(): ConvertRequestToGraphql {
+export function useConvertRequestToGraphql(mayConvert: boolean): ConvertRequestToGraphql {
   const { message } = App.useApp();
   const t = useT();
   const { convertRequestToGraphql } = useRequests();
   const workspaceId = useWorkbenchEditingScopeWorkspaceId();
+  const openConfirm = useRef<{ destroy: () => void } | null>(null);
+
+  useEffect(() => {
+    if (!mayConvert) openConfirm.current?.destroy();
+  }, [mayConvert]);
 
   return useCallback<ConvertRequestToGraphql>(
     (request, onConverted) => {
+      if (!mayConvert) return;
       const preview = fromHttpRequest(request);
       if (preview === null) {
         message.warning(t('workbench.editors.request.convert.notConvertible'));
@@ -64,9 +74,12 @@ export function useConvertRequestToGraphql(): ConvertRequestToGraphql {
         }
       });
       if (examples > 0) notes.push(t('workbench.editors.request.convert.noteExamples', { count: examples }));
-      Modal.confirm({
+      openConfirm.current = Modal.confirm({
         title: <span style={{ fontSize: 13, fontWeight: 600 }}>{t('workbench.editors.request.convert.title')}</span>,
         width: 420,
+        afterClose: () => {
+          openConfirm.current = null;
+        },
         content: (
           <div style={{ fontSize: 12, margin: '4px 0 0' }} data-testid="request-convert-graphql-confirm">
             <p style={{ margin: 0 }}>{t('workbench.editors.request.convert.body', { name: request.name })}</p>
@@ -98,6 +111,6 @@ export function useConvertRequestToGraphql(): ConvertRequestToGraphql {
         },
       });
     },
-    [convertRequestToGraphql, workspaceId, message, t],
+    [mayConvert, convertRequestToGraphql, workspaceId, message, t],
   );
 }

@@ -16,6 +16,13 @@ export type Proof = (page: PageOverEngine) => Promise<PressIt>;
 /** One family's proofs: some of the table's rows. The suite holds the families together to every row. */
 export type ProofSlice = Partial<Record<Press, Proof>>;
 
+/** A press reached by another road than its row's own proof: held to the same row. */
+export interface OtherRoad {
+  readonly road: string;
+  readonly press: Press;
+  readonly proof: Proof;
+}
+
 export type WriteOptions = ReturnType<PageOverEngine['writeOptions']>;
 
 function isOk<T extends { ok: boolean }>(result: T): result is Extract<T, { ok: true }> {

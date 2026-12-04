@@ -91,6 +91,8 @@ export const PRESS_ACTS = {
   'workflow.delete': ['workflow:delete'],
   'live-variable.create': ['workflow:create'],
   'live-variable.rename': ['workflow:update'],
+
+  'trusted-certificate.add': ['certificate:update'],
 } as const satisfies Record<string, readonly WorkspaceAct[]>;
 
 export type Press = keyof typeof PRESS_ACTS;

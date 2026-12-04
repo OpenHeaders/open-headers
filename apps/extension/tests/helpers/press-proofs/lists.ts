@@ -42,8 +42,12 @@ import {
   applySpecSetFile,
   applySpecUpdate,
 } from '@openheaders/ui/shared/sync/spec-write-client';
-import { createBlankSpecSeed } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
-import { landed, type ProofSlice, type WriteOptions } from './proof';
+import {
+  createBlankSpecSeed,
+  createImportedGraphqlSpecSeed,
+  createImportedProtoSpecSeed,
+} from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import { landed, type OtherRoad, type ProofSlice, type WriteOptions } from './proof';
 
 const WORKFLOWS_PATH = 'live-workflows';
 const LIVE_VARIABLES_PATH = 'live-variables';
@@ -172,3 +176,25 @@ export const LIST_PROOFS = {
     return () => applyLiveVariableUpdate(variable.uid, { name: 'renamed' }, page.writeOptions());
   },
 } satisfies ProofSlice;
+
+/** A spec is also made from a file a request's tab imports — the same press, by another seed. */
+export const SPEC_IMPORT_ROADS: readonly OtherRoad[] = [
+  {
+    road: 'a .proto file imported from a gRPC request',
+    press: 'spec.create',
+    proof: async (page) => () =>
+      applySpecCreate(
+        { spec: createImportedProtoSpecSeed('greeter', 'greeter.proto', 'syntax = "proto3";\n') },
+        page.writeOptions(),
+      ),
+  },
+  {
+    road: 'a schema file imported from a GraphQL request',
+    press: 'spec.create',
+    proof: async (page) => () =>
+      applySpecCreate(
+        { spec: createImportedGraphqlSpecSeed('shop', 'shop.graphql', 'type Query {\n  ok: Boolean\n}\n') },
+        page.writeOptions(),
+      ),
+  },
+];

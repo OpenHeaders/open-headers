@@ -521,6 +521,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerAuth={openContainerAuth}
         onOpenContainerScripts={openContainerScripts}
         onOpenContainerSettings={openContainerSettings}
+        mayConvertToGraphql={editorOffers.request.convertToGraphql}
+        mayCreateWorkflow={createOffers.workflow}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}
@@ -545,6 +547,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerScripts={openContainerScripts}
         onOpenContainerSettings={openContainerSettings}
         onOpenPackageLibrary={openScriptPackages}
+        mayImportSpec={createOffers.spec}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -590,6 +593,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerScripts={openContainerScripts}
         onOpenContainerSettings={openContainerSettings}
         onOpenPackageLibrary={openScriptPackages}
+        mayImportSpec={createOffers.spec}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -627,6 +631,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         seedRequestContent={tab.seedRequestContent}
         preferredCollectionId={tab.preferredCollectionId}
         preferredFolderPath={tab.preferredFolderPath}
+        mayConvertToGraphql={editorOffers.request.convertToGraphql}
+        mayCreateWorkflow={createOffers.workflow}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}

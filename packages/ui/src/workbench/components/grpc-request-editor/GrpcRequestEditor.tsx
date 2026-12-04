@@ -122,6 +122,8 @@ export interface GrpcRequestEditorProps {
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
   /** Open the Package Library tab (the Scripts tab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
+  /** Whether the person may make a spec — a .proto file is imported as one. */
+  mayImportSpec: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -136,6 +138,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   onOpenContainerScripts,
   onOpenContainerSettings,
   onOpenPackageLibrary,
+  mayImportSpec,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -235,12 +238,14 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   );
 
   // The .proto import picker BOTH spec entry points share (the method
-  // selector and the Service definition tab).
+  // selector and the Service definition tab) — theirs only where the
+  // person may make a spec, asked again when the file is picked.
   const protoFileInputRef = useRef<HTMLInputElement>(null);
   const handleImportProto = useCallback(() => protoFileInputRef.current?.click(), []);
+  const importProto = mayImportSpec ? handleImportProto : undefined;
   const handleProtoFilePicked = useCallback(
     async (file: File) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayImportSpec) return;
       const text = await file.text().catch((err: Error) => err);
       if (text instanceof Error) {
         toast.error(t('workbench.editors.grpc.spec.importReadFailed', { message: text.message }));
@@ -257,7 +262,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
       }
       setDraft((d) => ({ ...d, specLink: { specUid: result.spec.uid } }));
     },
-    [workspaceId, toast, t],
+    [workspaceId, mayImportSpec, toast, t],
   );
 
   const handleUseExample = useCallback(() => {
@@ -367,7 +372,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
         setDraft={setDraft}
         spec={spec}
         workspaceId={workspaceId}
-        onImportProto={handleImportProto}
+        onImportProto={importProto}
       />
     </SessionLock>
   );
@@ -627,7 +632,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                           spec={spec}
                           workspaceId={workspaceId}
                           onLinkSpec={(specUid) => setDraft((d) => ({ ...d, specLink: { specUid } }))}
-                          onImportProto={handleImportProto}
+                          onImportProto={importProto}
                         />
                       )}
                       {activeTab === 'settings' && (

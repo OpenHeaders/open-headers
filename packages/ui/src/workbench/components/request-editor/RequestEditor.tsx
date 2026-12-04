@@ -161,6 +161,10 @@ interface RequestEditorProps {
   /** Opens a container's Settings section — the Settings rows'
    *  "Inherited from … · Edit in parent" line. */
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
+  /** Whether the person may convert the request to a GraphQL one. */
+  mayConvertToGraphql: boolean;
+  /** Whether the person may make a workflow — the response's Create new workflow. */
+  mayCreateWorkflow: boolean;
 }
 
 /** Payload the request editor hands the extract action. */
@@ -191,6 +195,8 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   onOpenContainerAuth,
   onOpenContainerScripts,
   onOpenContainerSettings,
+  mayConvertToGraphql,
+  mayCreateWorkflow,
 }) => {
   const { token } = theme.useToken();
   const { message } = App.useApp();
@@ -205,7 +211,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     execute,
   } = useRequests();
   const copySnippet = useCopyRequestSnippet();
-  const convertToGraphql = useConvertRequestToGraphql();
+  const convertToGraphql = useConvertRequestToGraphql(mayConvertToGraphql);
 
   const isCreateMode = mode === 'request-create';
 
@@ -862,7 +868,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     // The explicit bridge to the GraphQL kind — a SAVED request whose
     // body already is GraphQL; unsaved edits would be lost, so a dirty
     // form is told to save first.
-    ...(summary !== null && isConvertibleToGraphql(summary)
+    ...(mayConvertToGraphql && summary !== null && isConvertibleToGraphql(summary)
       ? [
           {
             key: 'convert-to-graphql',
@@ -1142,6 +1148,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
                     mode === 'request-edit' && summary ? () => void handleSaveResponse() : undefined
                   }
                   extractRequiresSave={isCreateMode}
+                  mayCreateWorkflow={mayCreateWorkflow}
                   onResend={() => void handleSend()}
                 />
               </Allotment.Pane>

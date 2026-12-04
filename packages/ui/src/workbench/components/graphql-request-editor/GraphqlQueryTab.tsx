@@ -86,7 +86,9 @@ export interface GraphqlExplorerSources {
   error: string | null;
   /** Switches to the Schema tab, where the spec picker lives. */
   onUseSpec: () => void;
-  onImportSchema: () => void;
+  /** Handed in only where the person may make a spec: the scaffold has
+   *  no import action without it. */
+  onImportSchema?: () => void;
 }
 
 interface GraphqlQueryTabProps {
@@ -301,8 +303,9 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
     source === 'spec'
       ? t('workbench.editors.graphql.explorer.useSpec')
       : t('workbench.editors.graphql.explorer.importSchema');
-  const localSourceAction = (source: (typeof EXPLORER_LOCAL_SOURCES)[number]): (() => void) =>
+  const localSourceAction = (source: (typeof EXPLORER_LOCAL_SOURCES)[number]): (() => void) | undefined =>
     source === 'spec' ? sources.onUseSpec : sources.onImportSchema;
+  const localSources = EXPLORER_LOCAL_SOURCES.filter((source) => localSourceAction(source) !== undefined);
 
   const firstProblem = variableProblems[0];
 
@@ -412,7 +415,7 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
                     rowGap: 6,
                   }}
                 >
-                  {EXPLORER_LOCAL_SOURCES.map((source) => (
+                  {localSources.map((source) => (
                     <Button
                       key={source}
                       type="link"

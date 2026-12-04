@@ -11,6 +11,9 @@
  *     more and none fewer;
  *   - the engine's gate takes every one of them from a person who holds
  *     exactly the row and the read.
+ *
+ * A press reached by another road — a spec made from an imported file —
+ * is held to the same row by the same two pins.
  */
 
 import { actsOfBatch, type PriorOfWrite, WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -47,14 +50,23 @@ vi.mock('@utils/logger', () => ({
 
 import { PRESS_ACTS, type Press } from '@openheaders/ui/shared/permissions/press-acts';
 import { connectPageToEngine, type PageOverEngine } from '../../helpers/page-over-engine';
-import { LIST_PROOFS } from '../../helpers/press-proofs/lists';
-import type { Proof } from '../../helpers/press-proofs/proof';
+import { CERTIFICATE_PROOFS } from '../../helpers/press-proofs/certificates';
+import { LIST_PROOFS, SPEC_IMPORT_ROADS } from '../../helpers/press-proofs/lists';
+import type { OtherRoad, Proof } from '../../helpers/press-proofs/proof';
 import { REQUEST_PROOFS } from '../../helpers/press-proofs/requests';
 import { RULE_PROOFS } from '../../helpers/press-proofs/rules';
 import { TEMPLATE_PROOFS } from '../../helpers/press-proofs/templates';
 
 /** Every row of the table has its proof: a row added without one does not compile. */
-const PROOFS: Record<Press, Proof> = { ...RULE_PROOFS, ...TEMPLATE_PROOFS, ...REQUEST_PROOFS, ...LIST_PROOFS };
+const PROOFS: Record<Press, Proof> = {
+  ...RULE_PROOFS,
+  ...TEMPLATE_PROOFS,
+  ...REQUEST_PROOFS,
+  ...LIST_PROOFS,
+  ...CERTIFICATE_PROOFS,
+};
+
+const OTHER_ROADS: readonly OtherRoad[] = SPEC_IMPORT_ROADS;
 
 let page: PageOverEngine;
 let workspaces = 0;
@@ -74,36 +86,60 @@ afterEach(() => {
 });
 
 /** Make what the press stands on as who holds everything, then press as who holds `acts`. */
-async function pressAs(press: Press, acts: readonly WorkspaceAct[]): Promise<void> {
+async function pressAs(proof: Proof, acts: readonly WorkspaceAct[]): Promise<void> {
   page.seat(WORKSPACE_ACTS);
-  const pressIt = await PROOFS[press](page);
+  const pressIt = await proof(page);
   page.forget();
   page.seat(acts);
   await pressIt();
+}
+
+/** The acts core's mapping says the batches just sent ask, each once, in order. */
+function askedOfWhatWasSent() {
+  expect(page.sent.length).toBeGreaterThan(0);
+  const asked = actsOfBatch(
+    page.sent.flatMap((sent) => sent.batch.mutations),
+    NOTHING_HELD_BEFORE,
+  );
+  expect(asked.operatorAlone).toBe(false);
+  expect(asked.serverAlone).toBe(false);
+  return [...new Set(asked.asked.map((ask) => ask.act))].sort();
+}
+
+/** The answers of the engine's gate that turned a batch just sent away. */
+function turnedAway(): unknown[] {
+  expect(page.sent.length).toBeGreaterThan(0);
+  return page.sent.filter((sent) => !sent.applied).map((sent) => sent.response);
 }
 
 const PRESSES = Object.keys(PROOFS) as Press[];
 
 describe('what the batches of a press ask is its row, no act more and none fewer', () => {
   it.each(PRESSES)('%s', async (press) => {
-    await pressAs(press, WORKSPACE_ACTS);
+    await pressAs(PROOFS[press], WORKSPACE_ACTS);
 
-    expect(page.sent.length).toBeGreaterThan(0);
-    const asked = actsOfBatch(
-      page.sent.flatMap((sent) => sent.batch.mutations),
-      NOTHING_HELD_BEFORE,
-    );
-    expect(asked.operatorAlone).toBe(false);
-    expect(asked.serverAlone).toBe(false);
-    expect([...new Set(asked.asked.map((ask) => ask.act))].sort()).toEqual([...PRESS_ACTS[press]].sort());
+    expect(askedOfWhatWasSent()).toEqual([...PRESS_ACTS[press]].sort());
   });
 });
 
 describe("the engine's gate takes a press from who holds exactly its row", () => {
   it.each(PRESSES)('%s', async (press) => {
-    await pressAs(press, [READ, ...PRESS_ACTS[press]]);
+    await pressAs(PROOFS[press], [READ, ...PRESS_ACTS[press]]);
 
-    expect(page.sent.length).toBeGreaterThan(0);
-    expect(page.sent.filter((sent) => !sent.applied).map((sent) => sent.response)).toEqual([]);
+    expect(turnedAway()).toEqual([]);
+  });
+});
+
+describe('a press reached by another road asks the same row, and the gate takes it the same', () => {
+  it.each(OTHER_ROADS)('$press: $road', async ({ press, proof }) => {
+    await pressAs(proof, WORKSPACE_ACTS);
+
+    expect(askedOfWhatWasSent()).toEqual([...PRESS_ACTS[press]].sort());
+  });
+
+  it.each(OTHER_ROADS)('$press, by who holds exactly its row: $road', async ({ press, proof }) => {
+    await pressAs(proof, [READ, ...PRESS_ACTS[press]]);
+
+    expect(turnedAway()).toEqual([]);
   });
 });

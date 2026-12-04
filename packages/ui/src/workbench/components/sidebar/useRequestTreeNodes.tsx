@@ -224,7 +224,7 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
   const t = useT();
   const { dirtyTone } = useUiTheme();
   const copySnippet = useCopyRequestSnippet();
-  const convertToGraphql = useConvertRequestToGraphql();
+  const convertToGraphql = useConvertRequestToGraphql(p.offers.request.convertToGraphql);
   const lowerFilter = p.filterText.toLowerCase();
 
   /**

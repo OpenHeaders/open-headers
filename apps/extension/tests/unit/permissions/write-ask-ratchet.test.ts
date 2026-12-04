@@ -55,9 +55,7 @@ const ASK_INPUT = /\bmay[A-Z]\w*/;
 
 const LISTED: readonly string[] = [
   'add-sample-collection.ts',
-  'components/graphql-request-editor/GraphqlRequestEditor.tsx',
   'components/graphql-request-editor/useGraphqlSubscriptionPlane.ts',
-  'components/grpc-request-editor/GrpcRequestEditor.tsx',
   'components/grpc-request-editor/useGrpcInvokePlane.ts',
   'components/grpc-response-example/GrpcResponseExampleView.tsx',
   'components/live/LiveVariableCreateMode.tsx',
@@ -72,9 +70,6 @@ const LISTED: readonly string[] = [
   'components/request-container/RequestContainerEditor.tsx',
   'components/request-editor/MultipartEditor.tsx',
   'components/request-editor/OAuth2AuthEditor.tsx',
-  'components/request-editor/RequestEditor.tsx',
-  'components/request-editor/response/ResponsePanel.tsx',
-  'components/request-editor/response/TrustCertificateOffer.tsx',
   'components/response-example/ResponseExampleView.tsx',
   'components/script-editor/SaveToPackagePopover.tsx',
   'components/specs/GenerateCollectionModal.tsx',
@@ -96,7 +91,6 @@ const LISTED: readonly string[] = [
   'components/websocket-request-editor/useWsSessionPlane.ts',
   'components/workspace-export/ImportExportModals.tsx',
   'components/ws-response-example/WsResponseExampleView.tsx',
-  'hooks/useConvertRequestToGraphql.tsx',
   'hooks/useResponsiveLayout.ts',
   'hooks/useSaveRuleFlow.ts',
   'services/env-switcher.tsx',

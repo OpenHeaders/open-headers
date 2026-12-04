@@ -50,23 +50,30 @@ const { Text } = Typography;
  * response values can be captured into `{{live.*}}` variables. The
  * action needs only a SAVED request (a stable uid to reference), not a
  * response — so it's offered before the first Send too. On unsaved
- * drafts the host renders the disabled variant below instead.
+ * drafts the host renders the disabled variant below instead. A new
+ * workflow is offered only to who may make one; a step added to an
+ * existing workflow is a draft in that workflow's tab, anyone's.
  */
 const CreateWorkflowDropdown: React.FC<{
   onExtractToWorkflow: (target: 'new' | { workflowUid: string }) => void;
   liveWorkflows: LiveWorkflow[];
-}> = ({ onExtractToWorkflow, liveWorkflows }) => {
+  mayCreateWorkflow: boolean;
+}> = ({ onExtractToWorkflow, liveWorkflows, mayCreateWorkflow }) => {
   const t = useT();
   return (
     <Dropdown
       trigger={['click']}
       menu={{
         items: [
-          {
-            key: 'new',
-            label: t('workbench.editors.request.response.createWorkflowNew'),
-            onClick: () => onExtractToWorkflow('new'),
-          },
+          ...(mayCreateWorkflow
+            ? [
+                {
+                  key: 'new',
+                  label: t('workbench.editors.request.response.createWorkflowNew'),
+                  onClick: () => onExtractToWorkflow('new'),
+                },
+              ]
+            : []),
           {
             key: 'attach',
             label: t('workbench.editors.request.response.createWorkflowAttach'),
@@ -150,6 +157,9 @@ interface ResponsePanelProps {
    * disabled button whose tooltip explains that saving unlocks it.
    */
   extractRequiresSave?: boolean;
+  /** Whether the person may make a workflow — the action's Create new
+   *  workflow is drawn only where they may. */
+  mayCreateWorkflow?: boolean;
   /** Resend the request — the error state's trust gesture retries through it. */
   onResend?: () => void;
   /** A GraphQL send's answer facts (`errors[]`, `extensions`) for the
@@ -169,6 +179,7 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
   onExtractToWorkflow,
   onSaveResponse,
   extractRequiresSave,
+  mayCreateWorkflow = false,
   onResend,
   graphql,
 }) => {
@@ -273,7 +284,11 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
             </Text>
             <div style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               {onExtractToWorkflow ? (
-                <CreateWorkflowDropdown onExtractToWorkflow={onExtractToWorkflow} liveWorkflows={liveWorkflows} />
+                <CreateWorkflowDropdown
+                  onExtractToWorkflow={onExtractToWorkflow}
+                  liveWorkflows={liveWorkflows}
+                  mayCreateWorkflow={mayCreateWorkflow}
+                />
               ) : extractRequiresSave ? (
                 <CreateWorkflowNeedsSave />
               ) : null}
@@ -320,7 +335,11 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, paddingLeft: 12 }}>
                 <ResponseMetaStrip response={response} graphql={graphql} />
                 {onExtractToWorkflow ? (
-                  <CreateWorkflowDropdown onExtractToWorkflow={onExtractToWorkflow} liveWorkflows={liveWorkflows} />
+                  <CreateWorkflowDropdown
+                    onExtractToWorkflow={onExtractToWorkflow}
+                    liveWorkflows={liveWorkflows}
+                    mayCreateWorkflow={mayCreateWorkflow}
+                  />
                 ) : extractRequiresSave ? (
                   <CreateWorkflowNeedsSave />
                 ) : null}

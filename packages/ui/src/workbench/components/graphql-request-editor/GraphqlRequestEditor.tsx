@@ -151,6 +151,8 @@ export interface GraphqlRequestEditorProps {
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
   /** Open the Package Library tab (the Scripts tab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
+  /** Whether the person may make a spec — a schema file is imported as one. */
+  mayImportSpec: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -192,6 +194,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   onOpenContainerScripts,
   onOpenContainerSettings,
   onOpenPackageLibrary,
+  mayImportSpec,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -269,11 +272,14 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   const introspectionError = schemaState.introspection.kind === 'error' ? schemaState.introspection.message : null;
   const schemaFileInputRef = useRef<HTMLInputElement>(null);
   const handleImportSchema = useCallback(() => schemaFileInputRef.current?.click(), []);
+  // The import's two entry points take it only where the person may
+  // make a spec, asked again when the file is picked.
+  const importSchema = mayImportSpec ? handleImportSchema : undefined;
   // An SDL / introspection file lands as a `graphql` Spec (the synced
   // form) and links here — the gRPC editor's .proto import recipe.
   const handleSchemaFilePicked = useCallback(
     async (file: File) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayImportSpec) return;
       const text = await file.text().catch((err: Error) => err);
       if (text instanceof Error) {
         toast.error(t('workbench.editors.graphql.schema.importReadFailed', { message: text.message }));
@@ -291,7 +297,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
       setDraft((d) => ({ ...d, specLink: { specUid: result.spec.uid } }));
       toast.success(t('workbench.editors.graphql.schema.imported', { name }));
     },
-    [workspaceId, toast, t],
+    [workspaceId, mayImportSpec, toast, t],
   );
 
   // ONE parse of the document per keystroke — the Query tab's prettify
@@ -825,7 +831,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                             refreshable: schemaState.choice === 'introspection',
                             error: introspectionError,
                             onUseSpec: () => setActiveTab('spec'),
-                            onImportSchema: handleImportSchema,
+                            onImportSchema: importSchema,
                           }}
                         />
                       )}
@@ -853,7 +859,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                           specs={specs}
                           hasUrl={draft.url.trim() !== ''}
                           onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
-                          onImportSchema={handleImportSchema}
+                          onImportSchema={importSchema}
                           onOpenSpecTab={() => setActiveTab('spec')}
                         />
                       )}

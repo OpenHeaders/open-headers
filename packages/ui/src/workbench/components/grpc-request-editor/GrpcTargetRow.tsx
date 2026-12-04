@@ -37,8 +37,9 @@ interface GrpcTargetRowProps {
   spec: GrpcSpecBinding;
   workspaceId: string | null;
   /** Open the hidden .proto file picker (owned by the editor — the
-   *  Service definition tab shares it). */
-  onImportProto: () => void;
+   *  Service definition tab shares it). Handed in only where the person
+   *  may make a spec: the list has no import entry without it. */
+  onImportProto?: () => void;
 }
 
 const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({ draft, setDraft, spec, workspaceId, onImportProto }) => {
@@ -105,7 +106,7 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({ draft, setDraft, spec, wo
         })),
       });
     }
-    if (workspaceId) {
+    if (workspaceId && onImportProto) {
       const importLabel = t('workbench.editors.grpc.method.importProto');
       groups.push({
         value: GRPC_IMPORT_PROTO_VALUE,
@@ -131,7 +132,7 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({ draft, setDraft, spec, wo
       });
     }
     return groups;
-  }, [linkedSpec, derivation, protobufSpecs, workspaceId, draft.method, selectedOption, t, token]);
+  }, [linkedSpec, derivation, protobufSpecs, workspaceId, onImportProto, draft.method, selectedOption, t, token]);
 
   const handleSelectChange = useCallback(
     (value: string) => {
@@ -143,7 +144,7 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({ draft, setDraft, spec, wo
       } else if (action.kind === 'link-spec') {
         setDraft((d) => ({ ...d, specLink: { specUid: action.specUid } }));
       } else {
-        onImportProto();
+        onImportProto?.();
       }
     },
     [setDraft, onImportProto],
