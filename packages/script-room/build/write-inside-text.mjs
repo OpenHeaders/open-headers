@@ -1,8 +1,8 @@
 /**
  * Write the inside's texts — the unit's runner bundled to the one script
  * a room evaluates before any other, and the room's own library bundled
- * to the one it evaluates at the first touch of a library name
- * (`./inside-text.mjs` holds the rule).
+ * a group a text, each evaluated at the first touch of one of its
+ * group's names (`./inside-text.mjs` holds the rule).
  *
  *   node build/write-inside-text.mjs
  *
@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
   bundleInsideText,
-  bundleLibraryText,
+  bundleLibraryTexts,
   INSIDE_TEXT_MODULE,
   LIBRARY_TEXT_MODULE,
   renderInsideTextModule,
@@ -31,6 +31,8 @@ const inside = await bundleInsideText();
 write(INSIDE_TEXT_MODULE, renderInsideTextModule(inside));
 console.log(`write-inside-text: wrote the inside's text (${inside.length} characters)`);
 
-const library = await bundleLibraryText();
+const library = await bundleLibraryTexts();
 write(LIBRARY_TEXT_MODULE, renderLibraryTextModule(library));
-console.log(`write-inside-text: wrote the library's text (${library.length} characters)`);
+for (const [group, text] of Object.entries(library)) {
+  console.log(`write-inside-text: wrote the library's ${group} (${text.length} characters)`);
+}

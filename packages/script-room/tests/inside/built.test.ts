@@ -6,10 +6,18 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { bundleInsideText, bundleLibraryText } from '../../build/inside-text.mjs';
+import { bundleInsideText, bundleLibraryTexts } from '../../build/inside-text.mjs';
 import { openRoom } from '../../src/engine/room';
 import { INSIDE_RUNNER_TEXT } from '../../src/inside/built/runner-text';
-import { LIBRARY_TEXT } from '../../src/library/built/library-text';
+import { LIBRARY_TEXTS } from '../../src/library/built/library-text';
+import {
+  LIBRARY_ADDRESS_FUNCTION,
+  LIBRARY_DIGEST_FUNCTION,
+  LIBRARY_GROUPS,
+  LIBRARY_RANDOM_FUNCTION,
+  LIBRARY_WAKE_FUNCTION,
+  type LibraryGroup,
+} from '../../src/library/names';
 import { libraryFunctions } from '../../src/library/room-functions';
 import { narrowRoomLimits } from '../../src/limits';
 import { HOST_CALL_FUNCTION, RUN_FUNCTION } from '../../src/protocol';
@@ -31,15 +39,39 @@ describe("the inside's committed text", () => {
   });
 });
 
-describe("the library's committed text", () => {
-  it('is what the sources bundle to now', async () => {
-    expect(LIBRARY_TEXT).toBe(await bundleLibraryText());
+describe("the library's committed texts", () => {
+  /** The room's own functions each group's text reaches for, and no other. */
+  const REACHES_FOR: Record<LibraryGroup, string[]> = {
+    codecs: [],
+    clone: [],
+    timers: [LIBRARY_WAKE_FUNCTION],
+    crypto: [LIBRARY_RANDOM_FUNCTION, LIBRARY_DIGEST_FUNCTION],
+    addresses: [LIBRARY_ADDRESS_FUNCTION],
+  };
+  const ROOM_FUNCTIONS = Object.values(REACHES_FOR).flat();
+
+  it('are one for each group the library lists, and none beside them', () => {
+    expect(Object.keys(LIBRARY_TEXTS).sort()).toEqual(LIBRARY_GROUPS.map(({ group }) => group).sort());
   });
 
-  it('names no path of the machine that built it, and is written in ASCII', () => {
-    expect(LIBRARY_TEXT).not.toMatch(/packages\/|node_modules|\.ts\b/);
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: the range is the claim
-    expect(LIBRARY_TEXT).toMatch(/^[\x00-\x7f]*$/);
+  it('are what the sources bundle to now', async () => {
+    expect(LIBRARY_TEXTS).toEqual(await bundleLibraryTexts());
+  });
+
+  it.each(LIBRARY_GROUPS.map(({ group }) => group))(
+    'hold the %s alone: its text reaches for its own functions of the room and for no other group’s',
+    (group) => {
+      const named = ROOM_FUNCTIONS.filter((name) => LIBRARY_TEXTS[group].includes(`"${name}"`));
+      expect(named).toEqual(REACHES_FOR[group]);
+    },
+  );
+
+  it('name no path of the machine that built them, and are written in ASCII', () => {
+    for (const text of Object.values(LIBRARY_TEXTS)) {
+      expect(text).not.toMatch(/packages\/|node_modules|\.ts\b/);
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: the range is the claim
+      expect(text).toMatch(/^[\x00-\x7f]*$/);
+    }
   });
 });
 

@@ -2,10 +2,16 @@
  * The inside as text — how the unit's own sources become the texts a
  * room evaluates: the runner (`src/inside/entry.ts` and every module
  * behind it), evaluated once before any script, and the room's own
- * library (`src/library/inside/entry.ts`), evaluated at the first touch
- * of one of its names. The rule of that bundling lives here and nowhere
- * else: the writer (`./write-inside-text.mjs`) writes what it gives, and
- * the unit's suite holds each committed text to what it gives now.
+ * library, a text for each of its groups
+ * (`src/library/inside/entries/`), each evaluated at the first touch of
+ * one of its group's names. The rule of that bundling lives here and
+ * nowhere else: the writer (`./write-inside-text.mjs`) writes what it
+ * gives, and the unit's suite holds each committed text to what it
+ * gives now.
+ *
+ * A group of the library is an entry in that folder, and goes by the
+ * entry's name: the suite holds the entries that are there to the
+ * groups the library's names module lists.
  *
  * A text is one script for an engine that has no module loader, no
  * timer and no host object: every import is bundled in, nothing is left
@@ -14,16 +20,19 @@
  * written in ASCII, so it is the same text in any file encoding.
  */
 
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const INSIDE_ENTRY = fileURLToPath(new URL('../src/inside/entry.ts', import.meta.url));
-const LIBRARY_ENTRY = fileURLToPath(new URL('../src/library/inside/entry.ts', import.meta.url));
+const LIBRARY_ENTRIES = fileURLToPath(new URL('../src/library/inside/entries/', import.meta.url));
+const ENTRY_ENDS_IN = '.ts';
 
 /** Where the runner's text is committed, as a module every host imports. */
 export const INSIDE_TEXT_MODULE = fileURLToPath(new URL('../src/inside/built/runner-text.ts', import.meta.url));
 
-/** Where the library's text is committed, beside the room's function that hands it in. */
+/** Where the library's texts are committed, beside the room's function that hands them in. */
 export const LIBRARY_TEXT_MODULE = fileURLToPath(new URL('../src/library/built/library-text.ts', import.meta.url));
 
 /** The sources behind `entry` as they stand now, bundled to one text. */
@@ -52,15 +61,25 @@ export function bundleInsideText() {
   return bundleText(INSIDE_ENTRY);
 }
 
-/** The library's sources as they stand now, bundled to one text. */
-export function bundleLibraryText() {
-  return bundleText(LIBRARY_ENTRY);
+/** The library's groups, by the entries that are there, in the order of their names. */
+function libraryGroups() {
+  return readdirSync(LIBRARY_ENTRIES)
+    .filter((file) => file.endsWith(ENTRY_ENDS_IN))
+    .map((file) => file.slice(0, -ENTRY_ENDS_IN.length))
+    .sort();
 }
 
-/** A module that holds `text` under `name`, as the writer commits it. */
-function renderTextModule(name, about, text) {
+/** The library's sources as they stand now, each group bundled to one text, under the group's name. */
+export async function bundleLibraryTexts() {
+  const groups = libraryGroups();
+  const texts = await Promise.all(groups.map((group) => bundleText(join(LIBRARY_ENTRIES, group + ENTRY_ENDS_IN))));
+  return Object.fromEntries(groups.map((group, at) => [group, texts[at]]));
+}
+
+/** A module that holds `held` (the lines of a value) under `name`, as the writer commits it. */
+function renderTextModule(name, about, held) {
   return [
-    "// biome-ignore-all format: written by the unit's build, one line",
+    "// biome-ignore-all format: written by the unit's build, a text a line",
     '// biome-ignore-all lint/suspicious/noTemplateCurlyInString: the text is a script, held as it was bundled',
     '/**',
     ...about.map((line) => (line === '' ? ' *' : ` * ${line}`)),
@@ -71,7 +90,7 @@ function renderTextModule(name, about, text) {
     ' */',
     '',
     `export const ${name} =`,
-    `  ${JSON.stringify(text)};`,
+    ...held,
     '',
   ].join('\n');
 }
@@ -85,19 +104,20 @@ export function renderInsideTextModule(text) {
       'pins it in a fresh engine (`../entry`), bundled to one script a room',
       'evaluates before any other text.',
     ],
-    text,
+    [`  ${JSON.stringify(text)};`],
   );
 }
 
-/** The module that holds the library's `text`, as the writer commits it. */
-export function renderLibraryTextModule(text) {
+/** The module that holds the library's `texts`, each under its group's name, as the writer commits it. */
+export function renderLibraryTextModule(texts) {
   return renderTextModule(
-    'LIBRARY_TEXT',
+    'LIBRARY_TEXTS',
     [
       "The room's own library as text: what a script reaches beside `oh`",
-      'that the engine lacks (`../inside/entry`), bundled to one script a',
-      'room evaluates at the first touch of one of its names.',
+      'that the engine lacks, each group of its names (`../inside/entries`)',
+      'bundled to one script a room evaluates at the first touch of one of',
+      "the group's names.",
     ],
-    text,
+    ['  {', ...Object.entries(texts).flatMap(([group, text]) => [`    ${group}:`, `      ${JSON.stringify(text)},`]), '  };'],
   );
 }

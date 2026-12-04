@@ -12,10 +12,10 @@
  * runner of the hooks after it.
  *
  * The room's own library is stood in for here too, under the function
- * of the room's that hands its text in (`./library-stand-ins`): held
+ * of the room's that hands its texts in (`./library-stand-ins`): held
  * from this moment like the road. A run ends here, where its result is
  * handed back, and the library is told so: what a run left waiting in
- * it — a timer — ends with the run.
+ * it — a timer, a digest not yet asked for — ends with the run.
  *
  * This module is bundled to text by the unit's build
  * (`build/inside-text.mjs`) and is imported by no host.

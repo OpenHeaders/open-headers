@@ -1,9 +1,9 @@
 /**
  * A function of the room's own, as the library holds it — taken off the
- * engine's global object once, when the library's text is evaluated
- * (`../room-functions` is where a room gets them). A room opened
- * without one has no library: the text fails where it asks, in one
- * sentence.
+ * engine's global object once, when the text of the group that needs it
+ * is evaluated (`../room-functions` is where a room gets them). A room
+ * opened without one has not that group: its text fails where it asks,
+ * in one sentence.
  */
 
 /** One text in; one text out, now or later. */

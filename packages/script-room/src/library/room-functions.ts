@@ -12,16 +12,16 @@
  * runs the room says when a run's turn is over, whatever it came to. A
  * digest a run left out is the platform's to finish, one and no more.
  *
- * The library's text itself is the first of them: it is handed in when
- * a script first touches a library name, so a room whose scripts touch
- * none never evaluates it.
+ * The library's own text is the first of them (`./library-text`): a
+ * group of it is handed in when a script first touches one of the
+ * group's names, so a room whose scripts touch none evaluates none.
  */
 
 import type { HostFunctions } from '../engine/text-wall';
 import type { RoomLimits } from '../limits';
 import { address } from './address';
-import { LIBRARY_TEXT } from './built/library-text';
 import { digests } from './digest';
+import { libraryText } from './library-text';
 import {
   LIBRARY_ADDRESS_FUNCTION,
   LIBRARY_DIGEST_FUNCTION,
@@ -44,7 +44,7 @@ export function libraryFunctions(limits: Pick<RoomLimits, 'timeMs'>): LibraryFun
   const roomWake = wake(limits.timeMs);
   return {
     functions: {
-      [LIBRARY_TEXT_FUNCTION]: () => LIBRARY_TEXT,
+      [LIBRARY_TEXT_FUNCTION]: libraryText,
       [LIBRARY_WAKE_FUNCTION]: roomWake.ask,
       [LIBRARY_RANDOM_FUNCTION]: randomBytes,
       [LIBRARY_ADDRESS_FUNCTION]: address,
