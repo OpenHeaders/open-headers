@@ -1,0 +1,83 @@
+/**
+ * What an open tab carries beyond its Save, for the person looking at
+ * it — one answer a control that writes at once from inside an editor,
+ * or from the breadcrumb under it, worked out once from the acts they
+ * hold and handed down to the tab.
+ *
+ * A control that does is drawn only where its answer is yes. One that
+ * shows a state — a rule's Enabled switch — stays, and can be moved only
+ * where its answer is yes. Save is not here: the editor shell reads its
+ * own standing.
+ *
+ * Each answer is one press of the table: nothing here names an act.
+ */
+
+import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';
+import { type Press, pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
+import type { CollectionFamily } from '@openheaders/ui/shared/variables';
+
+/** A rule's tab. */
+export interface RuleEditorOffers {
+  /** The header's Enabled switch may be flipped. */
+  readonly switchOnOff: boolean;
+  readonly saveAsTemplate: boolean;
+  /** Restore, on a rule deleted from elsewhere. */
+  readonly restore: boolean;
+}
+
+/** A rule collection's or folder's tab. */
+export interface RuleContainerEditorOffers {
+  /** Pause and Resume, in the header. */
+  readonly pause: boolean;
+}
+
+/** The breadcrumb's rename, by the kind of saved thing a tab shows. */
+export interface RenameOffers {
+  readonly collection: Readonly<Record<CollectionFamily, boolean>>;
+  readonly folder: Readonly<Record<CollectionFamily, boolean>>;
+  readonly rule: boolean;
+  /** A request of any kind. */
+  readonly request: boolean;
+  readonly environment: boolean;
+  readonly spec: boolean;
+  readonly mock: boolean;
+  readonly workflow: boolean;
+  readonly liveVariable: boolean;
+}
+
+export interface EditorOffers {
+  readonly rule: RuleEditorOffers;
+  readonly ruleContainer: RuleContainerEditorOffers;
+  readonly rename: RenameOffers;
+}
+
+export function editorOffersOf(held: HeldActs): EditorOffers {
+  const offered = (press: Press): boolean => pressOffered(held, press);
+  return {
+    rule: {
+      switchOnOff: offered('rule.switch'),
+      saveAsTemplate: offered('template.create'),
+      restore: offered('rule.restore'),
+    },
+    ruleContainer: { pause: offered('rule-tree.pause') },
+    rename: {
+      collection: {
+        rule: offered('rule-collection.rename'),
+        request: offered('request-collection.rename'),
+        template: offered('template-collection.rename'),
+      },
+      folder: {
+        rule: offered('rule-folder.rename'),
+        request: offered('request-folder.rename'),
+        template: offered('template-folder.rename'),
+      },
+      rule: offered('rule.rename'),
+      request: offered('request.rename'),
+      environment: offered('environment.rename'),
+      spec: offered('spec.rename'),
+      mock: offered('mock.rename'),
+      workflow: offered('workflow.rename'),
+      liveVariable: offered('live-variable.rename'),
+    },
+  };
+}

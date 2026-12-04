@@ -17,7 +17,10 @@ import {
   applyEnvironmentDelete,
   applyRenameEnvironment,
 } from '@openheaders/ui/shared/sync/env-write-client';
-import { applyLiveVariableCreate } from '@openheaders/ui/shared/sync/live-variable-write-client';
+import {
+  applyLiveVariableCreate,
+  applyLiveVariableUpdate,
+} from '@openheaders/ui/shared/sync/live-variable-write-client';
 import {
   applyLiveWorkflowCreate,
   applyLiveWorkflowDelete,
@@ -85,6 +88,17 @@ async function aWorkflow(opts: WriteOptions) {
   return landed(await applyLiveWorkflowCreate({ workflow, parentPath: WORKFLOWS_PATH }, opts)).workflow;
 }
 
+/** A live variable named `token`, bound to a capture of `workflowUid`'s step. */
+function aLiveVariableOf(workflowUid: string, opts: WriteOptions) {
+  return applyLiveVariableCreate(
+    {
+      liveVariable: buildEmptyLiveVariable({ name: 'token', workflowUid, stepId: 'step1', captureName: 'token' }),
+      parentPath: LIVE_VARIABLES_PATH,
+    },
+    opts,
+  );
+}
+
 export const LIST_PROOFS = {
   'spec.create': async (page) => () => applySpecCreate({ spec: createBlankSpecSeed('A spec') }, page.writeOptions()),
   'spec.rename': async (page) => {
@@ -150,18 +164,11 @@ export const LIST_PROOFS = {
   },
   'live-variable.create': async (page) => {
     const workflow = await aWorkflow(page.writeOptions());
-    return () =>
-      applyLiveVariableCreate(
-        {
-          liveVariable: buildEmptyLiveVariable({
-            name: 'token',
-            workflowUid: workflow.uid,
-            stepId: 'step1',
-            captureName: 'token',
-          }),
-          parentPath: LIVE_VARIABLES_PATH,
-        },
-        page.writeOptions(),
-      );
+    return () => aLiveVariableOf(workflow.uid, page.writeOptions());
+  },
+  'live-variable.rename': async (page) => {
+    const workflow = await aWorkflow(page.writeOptions());
+    const variable = landed(await aLiveVariableOf(workflow.uid, page.writeOptions())).liveVariable;
+    return () => applyLiveVariableUpdate(variable.uid, { name: 'renamed' }, page.writeOptions());
   },
 } satisfies ProofSlice;

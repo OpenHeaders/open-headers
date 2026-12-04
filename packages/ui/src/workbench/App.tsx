@@ -90,6 +90,7 @@ import SaveToCollectionModal from './components/save/SaveToCollectionModal';
 import ShellLayout from './components/shell/ShellLayout';
 import type { SidebarView } from './components/sidebar/types';
 import type { SidebarSearchHandle } from './components/sidebar/useTreeSearch';
+import { breadcrumbRenameOffered } from './components/shell/breadcrumb-rename';
 import StatusBar from './components/shell/StatusBar';
 import { renderTabLabel, tabIcon } from './components/tabbar/tab-format';
 import TopBar from './components/shell/TopBar';
@@ -131,6 +132,7 @@ import { useSaveRuleFlow } from './hooks/useSaveRuleFlow';
 import { useTabLifecycle } from './hooks/useTabLifecycle';
 import { useTabOpeners } from './hooks/useTabOpeners';
 import { createOffersOf, offersRequestWithNoPlace } from './offers/create-offers';
+import { editorOffersOf } from './offers/editor-offers';
 import { useTabSyncEffects } from './hooks/useTabSyncEffects';
 import { useWhatsNewAutoOpen } from './hooks/useWhatsNewAutoOpen';
 import { useWorkbenchActiveTab } from './hooks/useWorkbenchActiveTab';
@@ -184,7 +186,7 @@ import { noteToolWindowFeatureUsed } from './feature-usage';
 import { getFocusedDock } from './stores/focus-region-store';
 import { isToolWindowTeased, TOOL_WINDOW_MAP } from './tool-windows';
 import type { DockSlot, RequestContainerSection, ToolWindowId, WorkbenchTab } from './types';
-import { findFolderByUid } from '@openheaders/ui/shared/variables';
+import { type CollectionFamily, findFolderByUid } from '@openheaders/ui/shared/variables';
 
 // Companion-reveal targets → this surface's dock tool windows. The
 // wire vocabulary names features; both observability features land on
@@ -397,6 +399,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // read, handed to every road that leads to a create.
   const heldActs = useHeldActs(editingScopeWorkspaceId);
   const createOffers = useMemo(() => createOffersOf(heldActs), [heldActs]);
+  const editorOffers = useMemo(() => editorOffersOf(heldActs), [heldActs]);
   // A request started from a "+" that names no place: which kinds that
   // "+" holds, and what the shell's own create answers before it writes.
   const hasRequestCollection = requestsApi.collections.length > 0;
@@ -1238,23 +1241,45 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // `collection-overview` / `folder-overview` are ONE tab mode shared by
   // the rule, request and template families — the uid picks the family
   // (as the breadcrumb and the tab body already do), and the rename
-  // goes to that family's context.
+  // goes to that family's context, offered by that family's answer.
+  const familyOfContainerTab = useCallback(
+    (tab: WorkbenchTab): CollectionFamily => {
+      const uid = tab.entityId;
+      if (tab.mode === 'collection-overview') {
+        if (requestsApi.collections.some((c) => c.uid === uid)) return 'request';
+        if (templateCollections.some((c) => c.uid === uid)) return 'template';
+        return 'rule';
+      }
+      const owner = uid
+        ? findFolderByUid(uid, {
+            ruleTrees: localCollectionTrees,
+            requestTrees: requestsApi.collectionTrees,
+            templateTrees: templateCollectionTrees,
+          })
+        : null;
+      return owner?.family ?? 'rule';
+    },
+    [
+      requestsApi.collections,
+      requestsApi.collectionTrees,
+      templateCollections,
+      localCollectionTrees,
+      templateCollectionTrees,
+    ],
+  );
+
   const handleBreadcrumbRenameFor = useCallback(
     (tab: WorkbenchTab, newName: string) => {
       if (tab.mode === 'collection-overview' && tab.entityId) {
-        const uid = tab.entityId;
-        if (requestsApi.collections.some((c) => c.uid === uid)) void requestsApi.renameCollection(uid, newName);
-        else if (templateCollections.some((c) => c.uid === uid)) void renameTemplateCollection(uid, newName);
-        else void renameLocalCollection(uid, newName);
+        const family = familyOfContainerTab(tab);
+        if (family === 'request') void requestsApi.renameCollection(tab.entityId, newName);
+        else if (family === 'template') void renameTemplateCollection(tab.entityId, newName);
+        else void renameLocalCollection(tab.entityId, newName);
         updateTab(tab.id, { label: newName });
       } else if (tab.mode === 'folder-overview' && tab.entityId) {
-        const owner = findFolderByUid(tab.entityId, {
-          ruleTrees: localCollectionTrees,
-          requestTrees: requestsApi.collectionTrees,
-          templateTrees: templateCollectionTrees,
-        });
-        if (owner?.family === 'request') void requestsApi.renameFolder(tab.entityId, newName);
-        else if (owner?.family === 'template') void renameTemplateFolder(tab.entityId, newName);
+        const family = familyOfContainerTab(tab);
+        if (family === 'request') void requestsApi.renameFolder(tab.entityId, newName);
+        else if (family === 'template') void renameTemplateFolder(tab.entityId, newName);
         else void renameLocalFolder(tab.entityId, newName);
         updateTab(tab.id, { label: newName });
       } else if (tab.mode === 'edit' && tab.ruleUid) {
@@ -1307,13 +1332,11 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       setPendingRenameTabId(null);
     },
     [
+      familyOfContainerTab,
       renameLocalCollection,
       renameLocalFolder,
       renameTemplateCollection,
       renameTemplateFolder,
-      templateCollections,
-      localCollectionTrees,
-      templateCollectionTrees,
       updateLocalRule,
       envApi,
       requestsApi,
@@ -1521,6 +1544,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openRequestFolderScripts={openRequestFolderScripts}
           openBeside={openBeside}
           createOffers={createOffers}
+          editorOffers={editorOffers}
           handleSwitchWorkspace={handleSwitchWorkspace}
           onRuleSaveDraft={ruleSaveFlow.handleSaveDraft}
           onRequestSaveDraft={requestSaveFlow.handleSaveDraft}
@@ -1574,6 +1598,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openRequestFolderScripts,
       openBeside,
       createOffers,
+      editorOffers,
       liveWorkflowsApi.workflows,
       replaceTab,
       editingScopeWorkspaceId,
@@ -2119,23 +2144,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
                 : undefined
             }
             onRename={
-              activeTab &&
-              (activeTab.mode === 'edit' ||
-                activeTab.mode === 'collection-overview' ||
-                activeTab.mode === 'folder-overview' ||
-                activeTab.mode === 'env-edit' ||
-                activeTab.mode === 'spec-edit' ||
-                activeTab.mode === 'mock-edit' ||
-                activeTab.mode === 'request-edit' ||
-                activeTab.mode === 'grpc-edit' ||
-                activeTab.mode === 'websocket-edit' ||
-                activeTab.mode === 'mqtt-edit' ||
-                activeTab.mode === 'graphql-edit' ||
-                activeTab.mode === 'request-create' ||
-                activeTab.mode === 'rule-create' ||
-                activeTab.mode === 'live-variable-edit' ||
-                activeTab.mode === 'live-workflow-edit' ||
-                activeTab.mode === 'live-workflow-create')
+              activeTab && breadcrumbRenameOffered(activeTab, editorOffers.rename, familyOfContainerTab)
                 ? (newName) => handleBreadcrumbRenameFor(activeTab, newName)
                 : undefined
             }

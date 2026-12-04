@@ -62,6 +62,7 @@ import type { SaveRequestFlowApi } from '../../hooks/useSaveRequestFlow';
 import type { SaveRuleFlowApi } from '../../hooks/useSaveRuleFlow';
 import type { UseTabOpenersApi } from '../../hooks/useTabOpeners';
 import type { CreateOffers } from '../../offers/create-offers';
+import type { EditorOffers } from '../../offers/editor-offers';
 import { SettingsTab } from '../../settings/ui';
 import type { RequestContainerSection, WorkbenchTab } from '../../types';
 import { requestOverviewActions, ruleOverviewActions } from './overview-actions';
@@ -122,6 +123,8 @@ interface WorkbenchTabBodyProps {
   openBeside: OpenBeside;
   /** What the person may make in the shown workspace — a container's Overview offers its Add by it. */
   createOffers: CreateOffers;
+  /** What a tab carries beyond its Save for the person: the controls of an editor that write at once. */
+  editorOffers: EditorOffers;
 
   // Shell-local handlers and slices.
   handleSwitchWorkspace: (targetId: string, opts?: { makeActive?: boolean }) => void;
@@ -186,6 +189,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   openRequestFolderScripts,
   openBeside,
   createOffers,
+  editorOffers,
   handleSwitchWorkspace,
   onRuleSaveDraft,
   onRequestSaveDraft,
@@ -251,6 +255,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         tabId={tab.id}
         initialTemplateKey={tab.templateKey}
         initialDraft={tab.initialDraft}
+        maySwitch={editorOffers.rule.switchOnOff}
+        maySaveAsTemplate={editorOffers.rule.saveAsTemplate}
+        mayRestore={editorOffers.rule.restore}
         onSaved={(uid) => handleSaved(tab.id, uid)}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
@@ -300,6 +307,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onSectionChange={(section) => setContainerSection(tab.id, section)}
         unresolvableRuleUids={unresolvableRuleUids}
         overview={ruleOverview}
+        mayPause={editorOffers.ruleContainer.pause}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -343,6 +351,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         entityUid={tab.entityId}
         unresolvableRuleUids={unresolvableRuleUids}
         overview={ruleOverview}
+        mayPause={editorOffers.ruleContainer.pause}
       />
     );
   }
@@ -598,6 +607,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         seedRuleContent={tab.seedRuleContent}
         preferredCollectionId={tab.preferredCollectionId}
         preferredFolderPath={tab.preferredFolderPath}
+        maySwitch={editorOffers.rule.switchOnOff}
+        maySaveAsTemplate={editorOffers.rule.saveAsTemplate}
+        mayRestore={editorOffers.rule.restore}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         registerDuplicateRef={(fn) => registerRuleDuplicateRef(tab.id, fn)}

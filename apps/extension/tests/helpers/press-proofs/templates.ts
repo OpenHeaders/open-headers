@@ -106,6 +106,10 @@ export const TEMPLATE_PROOFS = {
         page.writeOptions(),
       );
   },
+  'template.create': async (page) => {
+    const collection = await aCollection(page.writeOptions());
+    return () => aTemplate(collection.path, page.writeOptions());
+  },
   'template.rename': async (page) => {
     const template = await aTemplate((await aCollection(page.writeOptions())).path, page.writeOptions());
     return () => applyTemplateUpdate(template.uid, { name: 'Renamed' }, page.writeOptions());

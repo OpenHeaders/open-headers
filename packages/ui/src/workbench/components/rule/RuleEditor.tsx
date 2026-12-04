@@ -110,6 +110,12 @@ interface RuleEditorProps {
    *  form is hydrated from it on first mount, then behaves like any
    *  other scratch draft. Honored in create mode only. */
   seedRuleContent?: Omit<Rule, 'uid' | 'path'>;
+  /** Whether the person may flip the Enabled switch — it stays, greyed, where they may not. */
+  maySwitch: boolean;
+  /** Whether the person may make a template: the "⋯" menu's Save as Template. */
+  maySaveAsTemplate: boolean;
+  /** Whether the person may bring back a rule deleted from elsewhere. */
+  mayRestore: boolean;
   onSaved?: (uid: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (saveFn: () => void) => void;
@@ -131,6 +137,9 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
   initialTemplateKey,
   initialDraft,
   seedRuleContent,
+  maySwitch,
+  maySaveAsTemplate,
+  mayRestore,
   onSaved,
   onDirtyChange,
   registerSaveRef,
@@ -656,25 +665,30 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
     </>
   );
   // The switch writes at once, so it can be flipped only while there is
-  // a rule to flip: not in a new rule's tab, not once the rule is gone.
+  // a rule to flip — not in a new rule's tab, not once the rule is gone —
+  // and only by who may. It shows a state, so it stays for everyone.
   const headerActions = (
     <Switch
       size="small"
       checked={isEnabled}
-      disabled={liveRule === undefined}
+      disabled={liveRule === undefined || !maySwitch}
       onChange={handleToggleEnabled}
       checkedChildren={t('workbench.editors.rule.enabled')}
       unCheckedChildren={t('workbench.editors.rule.disabled')}
     />
   );
   const overflowItems = [
-    {
-      key: 'save-as-template',
-      icon: <FileOutlined />,
-      label: t('workbench.editors.rule.saveAsTemplate'),
-      onClick: openSaveAsTemplate,
-    },
-    { type: 'divider' as const },
+    ...(maySaveAsTemplate
+      ? [
+          {
+            key: 'save-as-template',
+            icon: <FileOutlined />,
+            label: t('workbench.editors.rule.saveAsTemplate'),
+            onClick: openSaveAsTemplate,
+          },
+          { type: 'divider' as const },
+        ]
+      : []),
     ...layoutMenuItems,
   ];
 
@@ -694,9 +708,11 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
           title={t('workbench.editors.rule.deleted.message')}
           description={t('workbench.editors.rule.deleted.description')}
           action={
-            <Button size="small" type="primary" onClick={() => void handleUndelete()}>
-              {t('workbench.editors.rule.deleted.restore')}
-            </Button>
+            mayRestore && (
+              <Button size="small" type="primary" onClick={() => void handleUndelete()}>
+                {t('workbench.editors.rule.deleted.restore')}
+              </Button>
+            )
           }
         />
       )}
@@ -854,6 +870,7 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
 
                 <SaveAsTemplateModal
                   open={saveAsTemplateOpen}
+                  mayCreateTemplate={maySaveAsTemplate}
                   ruleType={selectedType ?? 'header'}
                   conditions={form.getFieldValue('conditions') ?? []}
                   formValues={(() => {

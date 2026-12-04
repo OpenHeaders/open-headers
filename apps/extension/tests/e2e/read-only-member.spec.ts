@@ -14,6 +14,12 @@
  * Rule, and an environment list and a Variables window that make no
  * environment. Made an owner, the controls come back with no reload.
  *
+ * Inside an open tab, nothing writes at once either: a rule's Enabled
+ * switch stays, greyed; its menu has no Save as User Template; the
+ * breadcrumb's name is plain text; a collection's header has no Pause.
+ * Made a reader again with the collection paused, the button goes at
+ * once and the Overview still says paused.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -38,6 +44,8 @@ const RULE_NAME = 'Team header rule';
 const DRAFT_RULE_NAME = 'Team draft rule';
 const REQUEST_URL = 'https://api.openheaders.io/users';
 const READ_ONLY_LINE = 'You can only read this workspace. Changes here are not saved.';
+const COLLECTION_NAME = 'My Rules';
+const SAVE_AS_TEMPLATE = 'Save as User Template';
 // Every rule type, as the tab strip's "+" names it.
 const RULE_TYPES = [
   'Modify Headers',
@@ -93,6 +101,12 @@ const environmentList = (): Locator =>
 const listEntry = (text: string): Locator => openMenus().getByRole('menuitem').filter({ hasText: text });
 const variablesWindow = (): Locator => page.locator('.rules-right-panel--variables');
 const variablesWindowCreate = (): Locator => variablesWindow().getByText('Create', { exact: true });
+const enabledSwitch = (): Locator => editorHeader().getByRole('switch');
+// Every open tab stays mounted: the shown one's button alone.
+const pauseButton = (): Locator => page.getByTestId('oh-container-pause').filter({ visible: true });
+/** The breadcrumb's last name, where it can be edited. */
+const editableName = (): Locator => page.locator('.rules-statusbar .rules-breadcrumb.editable');
+const pausedCount = (): Locator => overview().getByTestId('oh-overview-state-paused');
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -106,6 +120,16 @@ async function openRowMenu(uid: string): Promise<Locator> {
 async function closeMenu(): Promise<void> {
   await page.keyboard.press('Escape');
   await expect(openMenus()).toHaveCount(0);
+}
+
+/** What the shown editor's "⋯" menu holds, read and closed again. */
+async function moreActions(): Promise<string[]> {
+  await editorHeader().getByRole('button', { name: 'More actions' }).click();
+  const entries = openMenus().last().getByRole('menuitem');
+  await expect(entries.first()).toBeVisible();
+  const words = await entries.allTextContents();
+  await closeMenu();
+  return words;
 }
 
 /** Open the tab strip's "+" on one of its families; returns the family's own list. */
@@ -123,6 +147,19 @@ async function valueAtTheServer(): Promise<string> {
     rule: { action: { requestHeaders: Array<{ value: string }> } };
   };
   return rule.action.requestHeaders[0].value;
+}
+
+/** Whether the server holds the team's rule as enabled. */
+async function enabledAtTheServer(): Promise<boolean> {
+  const { rule } = (await server.callTool('rules_get', { uid: ruleUid })) as { rule: { enabled: boolean } };
+  return rule.enabled;
+}
+
+async function makeJohn(role: 'viewer' | 'owner'): Promise<void> {
+  const [granted] = await server.adminOverWire([
+    { type: 'oh.daemon.users.grant', userId: johnId, workspaceId: teamWorkspaceId, role },
+  ]);
+  expect(granted.payload).toEqual({ ok: true, updated: true });
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -185,7 +222,7 @@ test("a member who may only read opens the team's rule: no Save, and the line un
 
   const rulesSection = page.getByRole('button', { name: /RULES/ }).filter({ visible: true }).first();
   if ((await rulesSection.getAttribute('aria-expanded')) !== 'true') await rulesSection.click();
-  await page.locator('[data-item-id^="col-"]').filter({ hasText: 'My Rules' }).click();
+  await page.locator('[data-item-id^="col-"]').filter({ hasText: COLLECTION_NAME }).click();
   await page.locator(`[data-item-id="rule-${ruleUid}"]`).click();
 
   await expect(readOnlyLine()).toHaveCount(1);
@@ -309,14 +346,29 @@ test("nothing is offered to make: no Add Rule on the collection's Overview, no n
   await expect(headerValue()).toHaveText('one-two');
 });
 
+test("an open tab holds nothing that writes at once: the rule's switch greyed, no Save as User Template, a name that is plain text, no Pause on the collection", async () => {
+  await expect(enabledSwitch()).toBeDisabled();
+  await expect(enabledSwitch()).toHaveAttribute('aria-checked', 'true');
+  expect(await moreActions()).not.toContain(SAVE_AS_TEMPLATE);
+  await expect(page.locator('.rules-statusbar')).toContainText(RULE_NAME);
+  await expect(editableName()).toHaveCount(0);
+
+  await collectionTab().click();
+  await expect(overview().getByRole('option')).toHaveCount(2);
+  await expect(pauseButton()).toHaveCount(0);
+  await expect(page.locator('.rules-statusbar')).toContainText(COLLECTION_NAME);
+  await expect(editableName()).toHaveCount(0);
+
+  // Back on the team's rule, its draft as it was left.
+  await ruleTab().click();
+  await expect(headerValue()).toHaveText('one-two');
+});
+
 test('made an owner while the tab is open: Save, no line, and the kept draft saves', async () => {
-  // The shortcut pressed two legs ago has had its time: the server still holds what it held.
+  // The shortcut pressed some legs ago has had its time: the server still holds what it held.
   expect(await valueAtTheServer()).toBe('one');
 
-  const [granted] = await server.adminOverWire([
-    { type: 'oh.daemon.users.grant', userId: johnId, workspaceId: teamWorkspaceId, role: 'owner' },
-  ]);
-  expect(granted.payload).toEqual({ ok: true, updated: true });
+  await makeJohn('owner');
 
   await expect(saveButton()).toBeVisible({ timeout: 10_000 });
   await expect(readOnlyLine()).toHaveCount(0);
@@ -369,6 +421,21 @@ test("made an owner, what makes a thing is back: Add Rule on the collection's Ov
   await expect(variablesWindowCreate()).toBeVisible();
 });
 
+test("made an owner, an open tab's controls are back: Pause on the collection, a name that can be edited, Save as User Template, a switch that flips the rule", async () => {
+  await expect(pauseButton()).toHaveText('Pause');
+  await expect(editableName()).toHaveText(COLLECTION_NAME);
+
+  await ruleTab().click();
+  await expect(editableName()).toHaveText(RULE_NAME);
+  expect(await moreActions()).toContain(SAVE_AS_TEMPLATE);
+
+  await expect(enabledSwitch()).toBeEnabled();
+  await enabledSwitch().click();
+  await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(false);
+  await enabledSwitch().click();
+  await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(true);
+});
+
 test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {
   await sidebarRule(draftRuleUid).click();
   await expect(draftRuleTab()).toHaveCount(1);
@@ -397,4 +464,17 @@ test("an owner's blank new rule closes with no prompt, whatever its type", async
     // A prompt would hold the tab open.
     await expect(newRuleTab(), type).toHaveCount(0);
   }
+});
+
+test('made a reader again with the collection paused: Resume goes at once, and the Overview still says paused', async () => {
+  await collectionTab().click();
+  await pauseButton().click();
+  await expect(pauseButton()).toHaveText('Resume');
+  await expect(pausedCount()).toBeVisible();
+
+  await makeJohn('viewer');
+
+  await expect(pauseButton()).toHaveCount(0, { timeout: 10_000 });
+  await expect(pausedCount()).toBeVisible();
+  await expect(editableName()).toHaveCount(0);
 });

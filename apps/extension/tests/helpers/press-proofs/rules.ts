@@ -17,6 +17,7 @@ import { applyPauseMarkerClear, applyPauseMarkerSet } from '@openheaders/ui/shar
 import {
   applyRuleCreate,
   applyRuleDelete,
+  applyRulePublish,
   applyRuleToggle,
   applyRuleUpdate,
 } from '@openheaders/ui/shared/sync/rule-write-client';
@@ -88,6 +89,20 @@ export const RULE_PROOFS = {
   'rule.delete': async (page) => {
     const rule = await aRule((await aCollection(page.writeOptions())).path, page.writeOptions());
     return () => applyRuleDelete(rule.uid, page.writeOptions());
+  },
+  'rule.restore': async (page) => {
+    const collection = await aCollection(page.writeOptions());
+    const gone = await aRule(collection.path, page.writeOptions());
+    landed(await applyRuleDelete(gone.uid, page.writeOptions()));
+    return async () => {
+      const again = landed(
+        await applyRuleCreate(
+          { rule: buildEmptyRule('header', gone.name), parentPath: collection.path },
+          page.writeOptions(),
+        ),
+      );
+      await applyRulePublish(again.rule.uid, page.writeOptions());
+    };
   },
   'rule.switch': async (page) => {
     const rule = await aRule((await aCollection(page.writeOptions())).path, page.writeOptions());

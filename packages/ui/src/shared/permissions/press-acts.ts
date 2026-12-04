@@ -30,6 +30,7 @@ export const PRESS_ACTS = {
   'rule.create': ['rule:create', 'rule:update'],
   'rule.rename': ['rule:update'],
   'rule.delete': ['rule:delete', 'rule:update'],
+  'rule.restore': ['rule:create', 'rule:update'],
   'rule.switch': ['rule:pause'],
   'rule-tree.pause': ['rule:pause'],
   'rule-tree.move': ['rule:update'],
@@ -40,6 +41,7 @@ export const PRESS_ACTS = {
   'template-folder.create': ['template:create', 'template:update'],
   'template-folder.rename': ['template:update'],
   'template-folder.delete': ['template:delete', 'template:update'],
+  'template.create': ['template:create', 'template:update'],
   'template.rename': ['template:update'],
   'template.delete': ['template:delete', 'template:update'],
   'template-tree.move': ['template:update'],
@@ -88,6 +90,7 @@ export const PRESS_ACTS = {
   'workflow.rename': ['workflow:update'],
   'workflow.delete': ['workflow:delete'],
   'live-variable.create': ['workflow:create'],
+  'live-variable.rename': ['workflow:update'],
 } as const satisfies Record<string, readonly WorkspaceAct[]>;
 
 export type Press = keyof typeof PRESS_ACTS;

@@ -3,12 +3,19 @@
  *   - a saved rule's Enabled switch flips the rule;
  *   - where there is no rule to flip — a new rule's tab, a rule deleted
  *     from elsewhere — the switch stays, greyed, and a press moves
- *     nothing.
+ *     nothing;
+ *   - for who may not flip it the switch stays too, greyed, still
+ *     reading the rule's state;
+ *   - the "⋯" menu holds Save as User Template only for who may make a
+ *     template, and its window closes if the answer is lost while it is
+ *     open — and stays closed when the answer comes back;
+ *   - a rule deleted from elsewhere says so to everyone, with Restore
+ *     only for who may bring it back.
  */
 
 import type { Collection, CollectionTree, HeaderRule } from '@openheaders/core/types';
 import { RuleContext, type RuleContextValue } from '@openheaders/ui/context';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../../helpers/save-seating';
@@ -163,8 +170,16 @@ function makeRulesValue(overrides: Partial<RuleContextValue> = {}): RuleContextV
 
 type EditorProps = React.ComponentProps<typeof RuleEditor>;
 
-const SAVED_RULE: EditorProps = { mode: 'edit', ruleUid: 'rultoken' };
-const NEW_RULE: EditorProps = { mode: 'rule-create', seedRuleType: 'header', seedDraftName: 'New rule' };
+/** The answers of a person who may do everything a rule's tab offers. */
+const EVERYTHING = { maySwitch: true, maySaveAsTemplate: true, mayRestore: true };
+
+const SAVED_RULE: EditorProps = { mode: 'edit', ruleUid: 'rultoken', ...EVERYTHING };
+const NEW_RULE: EditorProps = {
+  mode: 'rule-create',
+  seedRuleType: 'header',
+  seedDraftName: 'New rule',
+  ...EVERYTHING,
+};
 
 function tab(props: EditorProps, rules: Partial<RuleContextValue>) {
   return (
@@ -182,10 +197,28 @@ function tab(props: EditorProps, rules: Partial<RuleContextValue>) {
   );
 }
 
-/** Mount a rule's tab; the handle shows the same tab again over other rules. */
+/** Mount a rule's tab; the handle shows the same tab again over other rules, or to a person with other answers. */
 function openTab(props: EditorProps, rules: Partial<RuleContextValue> = {}) {
   const mounted = render(tab(props, rules));
-  return { showOver: (next: Partial<RuleContextValue>) => mounted.rerender(tab(props, next)) };
+  return {
+    showOver: (next: Partial<RuleContextValue>) => mounted.rerender(tab(props, next)),
+    showTo: (answers: Partial<typeof EVERYTHING>) => mounted.rerender(tab({ ...props, ...answers }, rules)),
+  };
+}
+
+const SAVE_AS_TEMPLATE = 'Save as User Template';
+
+/** Open the header's "⋯" menu and resolve its entries' words. */
+async function moreActions(): Promise<string[]> {
+  fireEvent.click(screen.getByLabelText('More actions'));
+  await waitFor(() => expect(document.querySelector('.ant-dropdown-menu')).not.toBeNull());
+  return [...document.querySelectorAll('.ant-dropdown-menu-item')].map((item) => item.textContent ?? '');
+}
+
+/** Whether the Save as User Template window is shown: a closed one lingers in jsdom, marked as leaving. */
+function templateWindowShown(): boolean {
+  const modal = screen.queryByPlaceholderText('My template name')?.closest('.ant-modal');
+  return modal != null && !/-leave/.test(modal.className);
 }
 
 /** The header's switch, by its place: a lookup by role walks the whole editor and takes a minute. */
@@ -222,5 +255,66 @@ describe('a rule’s Enabled switch', () => {
 
     fireEvent.click(enabledSwitch());
     expect(toggleRule).not.toHaveBeenCalled();
+  });
+
+  it('stays for who may not flip it: greyed, reading the rule’s state, and a press sends nothing', () => {
+    const shown = openTab({ ...SAVED_RULE, maySwitch: false }, { rules: [{ ...TOKEN_RULE, enabled: false }] });
+    expect(enabledSwitch().disabled).toBe(true);
+    expect(enabledSwitch().getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(enabledSwitch());
+    expect(toggleRule).not.toHaveBeenCalled();
+
+    shown.showTo({ maySwitch: true });
+    expect(enabledSwitch().disabled).toBe(false);
+  });
+});
+
+describe('a rule’s Save as User Template', () => {
+  it('is in the "⋯" menu for who may make a template, and opens its window', async () => {
+    openTab(SAVED_RULE);
+    expect(await moreActions()).toContain(SAVE_AS_TEMPLATE);
+
+    fireEvent.click(screen.getByText(SAVE_AS_TEMPLATE));
+    await waitFor(() => expect(templateWindowShown()).toBe(true));
+  });
+
+  it('is not in the menu for who may not, and the menu keeps what writes nothing', async () => {
+    openTab({ ...SAVED_RULE, maySaveAsTemplate: false });
+    const entries = await moreActions();
+
+    expect(entries).not.toContain(SAVE_AS_TEMPLATE);
+    expect(entries.length).toBeGreaterThan(0);
+  });
+
+  it('closes its window when the answer is lost while it is open, and stays closed when it comes back', async () => {
+    const shown = openTab(SAVED_RULE);
+    await moreActions();
+    fireEvent.click(screen.getByText(SAVE_AS_TEMPLATE));
+    await waitFor(() => expect(templateWindowShown()).toBe(true));
+
+    shown.showTo({ maySaveAsTemplate: false });
+    await waitFor(() => expect(templateWindowShown()).toBe(false));
+
+    shown.showTo({ maySaveAsTemplate: true });
+    expect(templateWindowShown()).toBe(false);
+  });
+});
+
+describe('a rule deleted from elsewhere', () => {
+  it('offers Restore to who may bring it back', () => {
+    const shown = openTab(SAVED_RULE);
+    shown.showOver({ rules: [] });
+
+    expect(screen.getByText('This rule was deleted from another surface.')).toBeTruthy();
+    expect(screen.getByText('Restore')).toBeTruthy();
+  });
+
+  it('says so to who may not, with no Restore', () => {
+    const shown = openTab({ ...SAVED_RULE, mayRestore: false });
+    shown.showOver({ rules: [] });
+
+    expect(screen.getByText('This rule was deleted from another surface.')).toBeTruthy();
+    expect(screen.queryByText('Restore')).toBeNull();
   });
 });
