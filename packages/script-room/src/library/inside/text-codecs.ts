@@ -5,13 +5,15 @@
  * platform would carry a table for each.
  *
  * Encoding is the core's one rule (`utf8ToBase64`, written for the
- * runner's own need); the engine's `atob` reads its bytes back out.
+ * runner's own need); its bytes are read back out of the base64 as any
+ * bytes that crossed the wall are (`../base64-bytes`).
  * Decoding is the standard's decoder: a byte that cannot go on the
  * sequence before it ends that sequence as U+FFFD and starts its own,
  * so a broken text comes out as long as every platform writes it.
  */
 
 import { utf8ToBase64 } from '@openheaders/core/scripts/utf8-base64';
+import { base64ToBytes } from '../base64-bytes';
 
 const REPLACEMENT = 0xfffd;
 
@@ -34,10 +36,7 @@ export class TextEncoder {
   }
 
   encode(input = ''): Uint8Array {
-    const binary = atob(utf8ToBase64(`${input}`));
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-    return bytes;
+    return base64ToBytes(utf8ToBase64(`${input}`));
   }
 }
 

@@ -12,6 +12,7 @@
  */
 
 import { LIBRARY_NAMES, type Library } from '../names';
+import { crypto } from './crypto';
 import { structuredClone } from './structured-clone';
 import { TextDecoder, TextEncoder } from './text-codecs';
 import { clearInterval, clearTimeout, runEnded, setInterval, setTimeout } from './timers';
@@ -26,10 +27,12 @@ const values = {
   clearTimeout,
   setInterval,
   clearInterval,
+  crypto,
 };
 
 for (const name of LIBRARY_NAMES) {
-  Object.defineProperty(values[name], 'name', { value: name, configurable: true });
+  const value = values[name];
+  if (typeof value === 'function') Object.defineProperty(value, 'name', { value: name, configurable: true });
 }
 
 handOver({ values, runEnded });

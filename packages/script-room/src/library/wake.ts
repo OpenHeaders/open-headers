@@ -17,6 +17,7 @@
  */
 
 import type { HostFunction } from '../engine/text-wall';
+import { wholeNumberOf } from './whole-number';
 
 export interface Wake {
   /**
@@ -36,8 +37,6 @@ interface WakeOut {
   answer(text: string): void;
 }
 
-const WHOLE_NUMBER = /^\d+$/;
-
 /** A room's wake, which waits `mostMs` at the most whatever it is asked. */
 export function wake(mostMs: number): Wake {
   let out: WakeOut | undefined;
@@ -52,10 +51,10 @@ export function wake(mostMs: number): Wake {
   return {
     ask(text) {
       settle();
-      if (!WHOLE_NUMBER.test(text)) return '';
-      const ms = Math.min(Number(text), mostMs);
+      const asked = wholeNumberOf(text);
+      if (asked === undefined) return '';
       return new Promise<string>((answer) => {
-        out = { timer: setTimeout(settle, ms), answer };
+        out = { timer: setTimeout(settle, Math.min(asked, mostMs)), answer };
       });
     },
     settle,

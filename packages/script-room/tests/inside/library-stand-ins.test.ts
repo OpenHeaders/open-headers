@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { HostFunctions } from '../../src/engine/room';
 import { HOST_CALL_FAILED } from '../../src/engine/text-wall';
 import { LIBRARY_TEXT } from '../../src/library/built/library-text';
-import { LIBRARY_NAMES, LIBRARY_TEXT_FUNCTION, LIBRARY_WAKE_FUNCTION } from '../../src/library/names';
+import { LIBRARY_NAMES, LIBRARY_TEXT_FUNCTION, LIBRARY_WAKE_FUNCTION, type LibraryName } from '../../src/library/names';
 import { libraryFunctions } from '../../src/library/room-functions';
 import { LIMITS, lines, notingHost, oneShot, ran, roomWithInside } from './inside-rooms';
 
@@ -24,6 +24,11 @@ function countingLibrary(text: () => string = () => LIBRARY_TEXT) {
     },
   };
   return { counted, own };
+}
+
+/** What `typeof` says of the value under a library name: `crypto` is the one that is no function. */
+function kindOf(name: LibraryName): 'function' | 'object' {
+  return name === 'crypto' ? 'object' : 'function';
 }
 
 const USES_THE_ROAD_ALONE = `oh.setHeader('X-Token', await oh.variables.get('token')); console.log(JSON.stringify(oh.request.headers));`;
@@ -47,22 +52,23 @@ describe("the library's text", () => {
          console.log(new TextDecoder().decode(new TextEncoder().encode('a')), structuredClone({ a: 1 }).a);`,
       ),
     );
-    expect(lines(result)).toEqual([LIBRARY_NAMES.map(() => 'function').join(' '), 'a 1']);
+    expect(lines(result)).toEqual([LIBRARY_NAMES.map(kindOf).join(' '), 'a 1']);
     expect(counted.asks).toBe(1);
   });
 
-  it('gives each value the name it is given under, as an ordinary property of the global object', async () => {
+  it('gives each function the name it is given under, and each value as an ordinary property of the global object', async () => {
     const room = await roomWithInside();
+    const functions = LIBRARY_NAMES.filter((name) => kindOf(name) === 'function');
     const result = await ran(
       room,
       oneShot(
-        `const names = ${JSON.stringify(LIBRARY_NAMES)};
-         console.log(names.map((name) => globalThis[name].name).join(' '));
+        `console.log(${JSON.stringify(functions)}.map((name) => globalThis[name].name).join(' '));
+         console.log('name' in crypto);
          const held = Object.getOwnPropertyDescriptor(globalThis, 'TextEncoder');
          console.log(typeof held.value, held.writable, held.configurable, held.enumerable);`,
       ),
     );
-    expect(lines(result)).toEqual([LIBRARY_NAMES.join(' '), 'function true true false']);
+    expect(lines(result)).toEqual([functions.join(' '), 'false', 'function true true false']);
   });
 
   it('is evaluated once: a stand-in a script kept and calls again finds the library that is there', async () => {
@@ -196,7 +202,10 @@ describe('a room whose library does not arrive', () => {
   });
 
   it('fails every touch in one sentence when the room was opened without a function its library needs', async () => {
-    const room = await roomWithInside(undefined, { [LIBRARY_TEXT_FUNCTION]: () => LIBRARY_TEXT });
+    const allButTheWake = Object.entries(libraryFunctions(LIMITS).functions).filter(
+      ([name]) => name !== LIBRARY_WAKE_FUNCTION,
+    );
+    const room = await roomWithInside(undefined, Object.fromEntries(allButTheWake));
     const result = await ran(
       room,
       oneShot(
