@@ -46,6 +46,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider, PresenceBadge, useLocalInstanceId } from '@openheaders/ui/shared/awareness';
 import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
+import { useSpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { applySpecSetFile } from '@openheaders/ui/shared/sync/spec-write-client';
 import type { Monaco } from '@monaco-editor/react';
@@ -133,9 +134,11 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     syntax,
   } = useSpecAnalysis(analysisContent, specFormat, specFileNameSyntax(rootFile?.fileName ?? ''));
 
-  // The rules of this host over the text as last read, and the problems
-  // the strip counts: the readers' own, then the rules' findings.
-  const rules = useSpecRules(readText, specFormat, readProblems !== null && specTextReads(readProblems));
+  // The rules of this host over the text as last read, under the
+  // workspace's rules file, and the problems the strip counts: the
+  // readers' own, then the rules' findings.
+  const rulesFile = useSpecRulesFile(workspaceId);
+  const rules = useSpecRules(readText, specFormat, readProblems !== null && specTextReads(readProblems), rulesFile);
   const problems = useMemo(
     () => shownSpecProblems(readProblems, rules.runHere, rules.standing),
     [readProblems, rules.runHere, rules.standing],

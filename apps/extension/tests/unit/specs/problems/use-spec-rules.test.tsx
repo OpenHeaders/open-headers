@@ -8,18 +8,29 @@
  * out, and an answer counts only for the latest text asked; a text that
  * stops reading is said nothing of, and the last answer shows again
  * once it reads; a person's ask goes through the host's second door and
- * says so until it is answered.
+ * says so until it is answered. A check carries the workspace's rules
+ * file as text: nothing is asked until the file is known, a rules file
+ * that changes or leaves is a new ask for the text that stands, and an
+ * answer under the rules that were counts for nothing.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { RuleFinding } from '@openheaders/spec-rules/finding';
 import { installSpecRulesHost, type RulesCheckOutcome, type SpecRulesHost } from '@openheaders/spec-rules/host';
+import type { SpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
 import { useSpecRules } from '@openheaders/ui/workbench/components/specs/problems/use-spec-rules';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const TEXT = 'openapi: 3.1.0\npaths: {}\n';
 const LATER = 'openapi: 3.1.0\ninfo: {}\npaths: {}\n';
+
+const HOUSE_RULES = '# Payments house rules\nrules:\n  operation-description: error\n';
+const LATER_RULES = `${HOUSE_RULES}  operation-tags: warn\n`;
+
+const NOT_KNOWN: SpecRulesFile = { known: false };
+const NO_RULES_FILE: SpecRulesFile = { known: true, text: null };
+const rulesFile = (text: string): SpecRulesFile => ({ known: true, text });
 
 const FINDING: RuleFinding = {
   rule: 'info-contact',
@@ -66,11 +77,15 @@ const findings = (...found: RuleFinding[]): RulesCheckOutcome => ({
   rulesFile: { kind: 'none' },
 });
 
-function mount(
-  initial: { text: string | null; reads: boolean },
-  format: 'openapi-3.1' | 'asyncapi' | 'graphql' = 'openapi-3.1',
-) {
-  return renderHook(({ text, reads }: { text: string | null; reads: boolean }) => useSpecRules(text, format, reads), {
+interface Shown {
+  text: string | null;
+  reads: boolean;
+  /** The workspace's rules file; a workspace with none where a case says nothing. */
+  rules?: SpecRulesFile;
+}
+
+function mount(initial: Shown, format: 'openapi-3.1' | 'asyncapi' | 'graphql' = 'openapi-3.1') {
+  return renderHook(({ text, reads, rules = NO_RULES_FILE }: Shown) => useSpecRules(text, format, reads, rules), {
     initialProps: initial,
   });
 }
@@ -224,5 +239,90 @@ describe('useSpecRules — a host that runs the rules', () => {
     unmount();
     await asks[0].answer(findings(FINDING));
     expect(result.current.standing).toEqual({ kind: 'pending' });
+  });
+});
+
+describe('useSpecRules — the workspace’s rules file', () => {
+  it('asks nothing until the rules file is known, pending meanwhile, then asks once with its text', async () => {
+    const asks = installFakeHost();
+    const { result, rerender } = mount({ text: TEXT, reads: true, rules: NOT_KNOWN });
+    expect(result.current).toMatchObject({ standing: { kind: 'pending' }, runHere: true });
+    expect(asks).toHaveLength(0);
+
+    rerender({ text: LATER, reads: true, rules: NOT_KNOWN });
+    expect(asks).toHaveLength(0);
+
+    rerender({ text: LATER, reads: true, rules: rulesFile(HOUSE_RULES) });
+    expect(asks).toHaveLength(1);
+    expect(asks[0]).toMatchObject({ door: 'check', text: LATER, format: 'openapi', rules: HOUSE_RULES });
+    await asks[0].answer(findings(FINDING));
+    expect(result.current.standing).toMatchObject({ kind: 'ran' });
+  });
+
+  it('asks with none once the workspace is known to have no rules file', () => {
+    const asks = installFakeHost();
+    const { rerender } = mount({ text: TEXT, reads: true, rules: NOT_KNOWN });
+    rerender({ text: TEXT, reads: true, rules: NO_RULES_FILE });
+    expect(asks).toHaveLength(1);
+    expect(asks[0].rules).toBeNull();
+  });
+
+  it('asks an empty rules file as a text, not as none', () => {
+    const asks = installFakeHost();
+    mount({ text: TEXT, reads: true, rules: rulesFile('') });
+    expect(asks[0].rules).toBe('');
+  });
+
+  it('asks again for the text that stands when the rules file changes, and when it leaves', async () => {
+    const asks = installFakeHost();
+    const { result, rerender } = mount({ text: TEXT, reads: true, rules: rulesFile(HOUSE_RULES) });
+    await asks[0].answer(findings(FINDING));
+    const first = result.current.standing;
+
+    rerender({ text: TEXT, reads: true, rules: rulesFile(LATER_RULES) });
+    expect(asks).toHaveLength(2);
+    expect(asks[1]).toMatchObject({ door: 'check', text: TEXT, rules: LATER_RULES, asker: asks[0].asker });
+    expect(result.current.standing).toBe(first);
+
+    rerender({ text: TEXT, reads: true, rules: NO_RULES_FILE });
+    expect(asks).toHaveLength(3);
+    expect(asks[2]).toMatchObject({ door: 'check', text: TEXT, rules: null });
+    await asks[2].answer(findings());
+    expect(result.current.standing).toMatchObject({ kind: 'ran', problems: [] });
+  });
+
+  it('asks nothing new for a rules file that is told again unchanged', () => {
+    const asks = installFakeHost();
+    const { rerender } = mount({ text: TEXT, reads: true, rules: rulesFile(HOUSE_RULES) });
+    rerender({ text: TEXT, reads: true, rules: rulesFile(HOUSE_RULES) });
+    expect(asks).toHaveLength(1);
+  });
+
+  it('takes no answer given under the rules that were', async () => {
+    const asks = installFakeHost();
+    const { result, rerender } = mount({ text: TEXT, reads: true, rules: rulesFile(HOUSE_RULES) });
+    rerender({ text: TEXT, reads: true, rules: rulesFile(LATER_RULES) });
+    await asks[0].answer(findings(FINDING));
+    expect(result.current.standing).toEqual({ kind: 'pending' });
+    await asks[1].answer(findings());
+    expect(result.current.standing).toMatchObject({ kind: 'ran', problems: [] });
+  });
+
+  it('carries the rules file through the host’s second door when a person asks', async () => {
+    const asks = installFakeHost();
+    const { result } = mount({ text: TEXT, reads: true, rules: rulesFile(HOUSE_RULES) });
+    await asks[0].answer({ kind: 'gave-up' });
+    act(() => result.current.checkAgain());
+    expect(asks[1]).toMatchObject({ door: 'checkAgain', text: TEXT, rules: HOUSE_RULES });
+  });
+
+  it('is tried again under new rules after the rules were given up on the text', async () => {
+    const asks = installFakeHost();
+    const { result, rerender } = mount({ text: TEXT, reads: true, rules: rulesFile(HOUSE_RULES) });
+    await asks[0].answer({ kind: 'gave-up' });
+    expect(result.current.standing).toEqual({ kind: 'gave-up' });
+    rerender({ text: TEXT, reads: true, rules: rulesFile(LATER_RULES) });
+    expect(asks).toHaveLength(2);
+    expect(asks[1]).toMatchObject({ door: 'check', rules: LATER_RULES });
   });
 });

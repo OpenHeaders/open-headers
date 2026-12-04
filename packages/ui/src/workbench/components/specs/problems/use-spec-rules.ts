@@ -13,6 +13,12 @@
  * A host that runs no rules leaves the standing at `none`, or at
  * `elsewhere` where it declared that the rules run on another browser.
  *
+ * A check is asked with the workspace's rules file as text, or with
+ * none where the workspace has none. Nothing is asked until the file is
+ * known, so a text is not checked without the workspace's rules and
+ * then again with them; a rules file that changes or leaves is a new
+ * ask for the text that stands, as an edit of the text is.
+ *
  * The tab is the asker: its newer text takes the place of its own
  * waiting one at the host, and of no other tab's.
  */
@@ -21,13 +27,12 @@ import { hasCapability } from '@openheaders/core/capabilities';
 import type { SpecFormat } from '@openheaders/core/types';
 import type { RuledFormat } from '@openheaders/spec-rules/finding';
 import { getSpecRulesHost, type RulesCheckOutcome } from '@openheaders/spec-rules/host';
+import type { SpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ruledFormatOf } from './rule-problems';
 import { NO_RULES_STANDING, type SpecRulesStanding, standingAfter } from './spec-rules-standing';
 
 const PENDING: SpecRulesStanding = { kind: 'pending' };
-/** The workspace's rules file as text: no workspace holds one yet, so every check is asked with none. */
-const NO_RULES_FILE = null;
 const ASKED_AGAIN: SpecRulesStanding = { kind: 'asked-again' };
 
 export interface SpecRules {
@@ -41,10 +46,18 @@ export interface SpecRules {
 /**
  * @param text the text the tab's problems were read from; `null` before the first read
  * @param reads whether that text reads as a document of its format
+ * @param rulesFile the workspace's rules file, as far as the page knows it
  */
-export function useSpecRules(text: string | null, format: SpecFormat, reads: boolean): SpecRules {
+export function useSpecRules(
+  text: string | null,
+  format: SpecFormat,
+  reads: boolean,
+  rulesFile: SpecRulesFile,
+): SpecRules {
   const host = getSpecRulesHost();
   const ruled = ruledFormatOf(format);
+  const rulesKnown = rulesFile.known;
+  const rulesText = rulesFile.known ? rulesFile.text : null;
   const asker = useId();
   const [answered, setAnswered] = useState<SpecRulesStanding>(NO_RULES_STANDING);
   const lastAsk = useRef(0);
@@ -60,9 +73,9 @@ export function useSpecRules(text: string | null, format: SpecFormat, reads: boo
   }, []);
 
   useEffect(() => {
-    if (host === null || ruled === null || text === null || !reads) return;
-    take(text, ruled, host.check(asker, text, ruled, NO_RULES_FILE));
-  }, [host, ruled, asker, text, reads, take]);
+    if (host === null || ruled === null || text === null || !reads || !rulesKnown) return;
+    take(text, ruled, host.check(asker, text, ruled, rulesText));
+  }, [host, ruled, asker, text, reads, rulesKnown, rulesText, take]);
 
   // An answer that comes after the tab is gone is nobody's.
   useEffect(
@@ -73,10 +86,10 @@ export function useSpecRules(text: string | null, format: SpecFormat, reads: boo
   );
 
   const checkAgain = useCallback(() => {
-    if (host === null || ruled === null || text === null) return;
+    if (host === null || ruled === null || text === null || !rulesKnown) return;
     setAnswered(ASKED_AGAIN);
-    take(text, ruled, host.checkAgain(asker, text, ruled, NO_RULES_FILE));
-  }, [host, ruled, asker, text, take]);
+    take(text, ruled, host.checkAgain(asker, text, ruled, rulesText));
+  }, [host, ruled, asker, text, rulesKnown, rulesText, take]);
 
   const runHere = host !== null && ruled !== null;
   const saidElsewhere = !runHere && ruled !== null && hasCapability('specRulesElsewhere');
