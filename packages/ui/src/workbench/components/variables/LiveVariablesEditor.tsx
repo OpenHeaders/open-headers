@@ -48,6 +48,8 @@ interface LiveVariablesEditorProps {
   onEditBinding?: (uid: string, name: string) => void;
   /** Spawn a new live variable draft. */
   onCreateLiveVariable?: () => void;
+  /** A row's Delete is drawn only for who may delete a live variable. */
+  mayDelete: boolean;
 }
 
 const GRID_COLS = '1fr 1fr 200px 80px';
@@ -56,6 +58,7 @@ const LiveVariablesEditor: React.FC<LiveVariablesEditorProps> = ({
   onOpenWorkflow,
   onEditBinding,
   onCreateLiveVariable,
+  mayDelete,
 }) => {
   const { token } = theme.useToken();
   const { message } = App.useApp();
@@ -80,10 +83,11 @@ const LiveVariablesEditor: React.FC<LiveVariablesEditorProps> = ({
 
   const handleDelete = useCallback(
     async (uid: string, name: string) => {
+      if (!mayDelete) return;
       const ok = await deleteVariable(uid);
       if (!ok) message.error(t('workbench.variables.live.deleteFailed', { name }));
     },
-    [deleteVariable, message, t],
+    [mayDelete, deleteVariable, message, t],
   );
 
   const handleRefresh = useCallback(
@@ -360,16 +364,18 @@ const LiveVariablesEditor: React.FC<LiveVariablesEditorProps> = ({
                           />
                         </Tooltip>
                       )}
-                      <Tooltip title={t('workbench.variables.live.delete')}>
-                        <Button
-                          type="text"
-                          size="small"
-                          danger
-                          icon={<DeleteOutlined />}
-                          onClick={() => void handleDelete(lv.uid, lv.name)}
-                          aria-label={t('workbench.variables.live.deleteAria', { name: lv.name })}
-                        />
-                      </Tooltip>
+                      {mayDelete && (
+                        <Tooltip title={t('workbench.variables.live.delete')}>
+                          <Button
+                            type="text"
+                            size="small"
+                            danger
+                            icon={<DeleteOutlined />}
+                            onClick={() => void handleDelete(lv.uid, lv.name)}
+                            aria-label={t('workbench.variables.live.deleteAria', { name: lv.name })}
+                          />
+                        </Tooltip>
+                      )}
                     </div>
                   </div>
                 );

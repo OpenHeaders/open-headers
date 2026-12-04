@@ -49,6 +49,8 @@ interface GenerateCollectionModalProps {
   /** The editor buffer has unsaved changes — surfaces the hint that
    *  generation reads the saved document. */
   editorDirty: boolean;
+  /** The opener's answer: nothing is written once it is lost. */
+  mayGenerate: boolean;
   onCancel: () => void;
   onGenerated?: (collectionUid: string) => void;
 }
@@ -96,6 +98,7 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
   spec,
   content,
   editorDirty,
+  mayGenerate,
   onCancel,
   onGenerated,
 }) => {
@@ -141,7 +144,7 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
     setChoices((prev) => ({ ...prev, [key]: value }));
 
   const handleGenerate = useCallback(async () => {
-    if (result === null || busy) return;
+    if (!mayGenerate || result === null || busy) return;
     const trimmed = name.trim();
     if (trimmed.length === 0) return;
     setBusy(true);
@@ -213,7 +216,7 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
     } finally {
       setBusy(false);
     }
-  }, [result, busy, name, content, choices, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
+  }, [mayGenerate, result, busy, name, content, choices, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
 
   const counts =
     result === null || tree === null

@@ -41,6 +41,25 @@ export interface RequestEditorOffers {
   readonly convertToGraphql: boolean;
 }
 
+/** A spec's tab: the collections made from it. */
+export interface SpecEditorOffers {
+  /** Generate Collection, in the header and under the Collections list. */
+  readonly generateCollection: boolean;
+  /** Update, on a generated collection's row. */
+  readonly updateCollection: boolean;
+}
+
+/** The Live Variables page. */
+export interface LiveVariablesPageOffers {
+  /** A row's Delete. */
+  readonly delete: boolean;
+}
+
+/** The Package Library. Its Save reads its own standing, as every Save does. */
+export interface PackageLibraryOffers {
+  readonly delete: boolean;
+}
+
 /** The breadcrumb's rename, by the kind of saved thing a tab shows. */
 export interface RenameOffers {
   readonly collection: Readonly<Record<CollectionFamily, boolean>>;
@@ -59,6 +78,9 @@ export interface EditorOffers {
   readonly rule: RuleEditorOffers;
   readonly ruleContainer: RuleContainerEditorOffers;
   readonly request: RequestEditorOffers;
+  readonly spec: SpecEditorOffers;
+  readonly liveVariables: LiveVariablesPageOffers;
+  readonly packageLibrary: PackageLibraryOffers;
   readonly rename: RenameOffers;
 }
 
@@ -72,6 +94,12 @@ export function editorOffersOf(held: HeldActs): EditorOffers {
     },
     ruleContainer: { pause: offered('rule-tree.pause') },
     request: { convertToGraphql: offered('request.convert-to-graphql') },
+    spec: {
+      generateCollection: offered('spec.generate-collection'),
+      updateCollection: offered('spec.update-collection'),
+    },
+    liveVariables: { delete: offered('live-variable.delete') },
+    packageLibrary: { delete: offered('script-package.delete') },
     rename: {
       collection: {
         rule: offered('rule-collection.rename'),

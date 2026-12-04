@@ -95,9 +95,20 @@ interface SpecEditorTabProps {
   workspaceId: string | null;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
+  /** Generate Collection is drawn only for who may make the collection it writes. */
+  mayGenerateCollection: boolean;
+  /** A generated collection's Update is drawn only for who may make every change it writes. */
+  mayUpdateCollection: boolean;
 }
 
-const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onDirtyChange, registerSaveRef }) => {
+const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
+  specUid,
+  workspaceId,
+  onDirtyChange,
+  registerSaveRef,
+  mayGenerateCollection,
+  mayUpdateCollection,
+}) => {
   const { token } = theme.useToken();
   const { message, modal } = App.useApp();
   const t = useT();
@@ -176,6 +187,14 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   );
   const anyDrift = useMemo(() => linkedCollections.some(isDrifted), [linkedCollections, isDrifted]);
   const [updateTarget, setUpdateTarget] = useState<Collection | null>(null);
+
+  // A window stands only while its answer does.
+  useEffect(() => {
+    if (!mayGenerateCollection) setGenerateOpen(false);
+  }, [mayGenerateCollection]);
+  useEffect(() => {
+    if (!mayUpdateCollection) setUpdateTarget(null);
+  }, [mayUpdateCollection]);
 
   // AsyncAPI generation go/no-go: per-family dispatch — operations
   // seed WebSocketRequests for a ws/wss server and MqttRequests for an
@@ -482,16 +501,21 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     : isGraphql
       ? t('workbench.editors.spec.update.graphqlUnavailable')
       : undefined;
+  // The Collections list shows what was made from this spec, to
+  // everyone; what makes or changes a collection is drawn beside it
+  // only for who may.
   const generateAction =
     linkedCollections.length === 0 ? (
-      <Button
-        size="small"
-        onClick={() => setGenerateOpen(true)}
-        style={{ fontSize: 11 }}
-        data-testid="spec-generate-collection"
-      >
-        {t('workbench.editors.spec.generate.button')}
-      </Button>
+      mayGenerateCollection && (
+        <Button
+          size="small"
+          onClick={() => setGenerateOpen(true)}
+          style={{ fontSize: 11 }}
+          data-testid="spec-generate-collection"
+        >
+          {t('workbench.editors.spec.generate.button')}
+        </Button>
+      )
     ) : (
       <Popover
         trigger="click"
@@ -525,30 +549,34 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
                       />
                     )}
                   </Tooltip>
-                  <Tooltip title={updateUnavailableHint}>
-                    <Button
-                      size="small"
-                      style={{ fontSize: 11 }}
-                      disabled={!drifted || updateUnavailableHint !== undefined}
-                      onClick={() => setUpdateTarget(c)}
-                      data-testid={`spec-link-update-${c.uid}`}
-                    >
-                      {t('workbench.editors.spec.update.button')}
-                    </Button>
-                  </Tooltip>
+                  {mayUpdateCollection && (
+                    <Tooltip title={updateUnavailableHint}>
+                      <Button
+                        size="small"
+                        style={{ fontSize: 11 }}
+                        disabled={!drifted || updateUnavailableHint !== undefined}
+                        onClick={() => setUpdateTarget(c)}
+                        data-testid={`spec-link-update-${c.uid}`}
+                      >
+                        {t('workbench.editors.spec.update.button')}
+                      </Button>
+                    </Tooltip>
+                  )}
                 </div>
               );
             })}
-            <Button
-              size="small"
-              type="text"
-              icon={<PlusOutlined />}
-              onClick={() => setGenerateOpen(true)}
-              style={{ fontSize: 11, justifyContent: 'flex-start', marginTop: 4 }}
-              data-testid="spec-generate-collection"
-            >
-              {t('workbench.editors.spec.generate.button')}
-            </Button>
+            {mayGenerateCollection && (
+              <Button
+                size="small"
+                type="text"
+                icon={<PlusOutlined />}
+                onClick={() => setGenerateOpen(true)}
+                style={{ fontSize: 11, justifyContent: 'flex-start', marginTop: 4 }}
+                data-testid="spec-generate-collection"
+              >
+                {t('workbench.editors.spec.generate.button')}
+              </Button>
+            )}
           </div>
         }
       >
@@ -600,6 +628,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
             spec={spec}
             content={rootFile.content}
             editorDirty={isDirty}
+            mayGenerate={mayGenerateCollection}
             onCancel={() => setGenerateOpen(false)}
           />
         ) : isProtobuf ? (
@@ -608,6 +637,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
             spec={spec}
             content={rootFile.content}
             editorDirty={isDirty}
+            mayGenerate={mayGenerateCollection}
             onCancel={() => setGenerateOpen(false)}
           />
         ) : isAsyncApi ? (
@@ -616,6 +646,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
             spec={spec}
             content={rootFile.content}
             editorDirty={isDirty}
+            mayGenerate={mayGenerateCollection}
             onCancel={() => setGenerateOpen(false)}
           />
         ) : (
@@ -624,6 +655,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
             spec={spec}
             content={rootFile.content}
             editorDirty={isDirty}
+            mayGenerate={mayGenerateCollection}
             onCancel={() => setGenerateOpen(false)}
           />
         )}
@@ -634,6 +666,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
             content={rootFile.content}
             collection={updateTarget}
             editorDirty={isDirty}
+            mayUpdate={mayUpdateCollection}
             onCancel={() => setUpdateTarget(null)}
           />
         )}

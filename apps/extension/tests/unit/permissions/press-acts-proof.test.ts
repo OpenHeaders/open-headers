@@ -55,6 +55,7 @@ import { LIST_PROOFS, SPEC_IMPORT_ROADS } from '../../helpers/press-proofs/lists
 import type { OtherRoad, Proof } from '../../helpers/press-proofs/proof';
 import { REQUEST_PROOFS } from '../../helpers/press-proofs/requests';
 import { RULE_PROOFS } from '../../helpers/press-proofs/rules';
+import { SCRIPT_PACKAGE_PROOFS } from '../../helpers/press-proofs/script-packages';
 import { TEMPLATE_PROOFS } from '../../helpers/press-proofs/templates';
 
 /** Every row of the table has its proof: a row added without one does not compile. */
@@ -63,6 +64,7 @@ const PROOFS: Record<Press, Proof> = {
   ...TEMPLATE_PROOFS,
   ...REQUEST_PROOFS,
   ...LIST_PROOFS,
+  ...SCRIPT_PACKAGE_PROOFS,
   ...CERTIFICATE_PROOFS,
 };
 

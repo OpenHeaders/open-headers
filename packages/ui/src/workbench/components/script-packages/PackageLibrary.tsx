@@ -61,11 +61,18 @@ interface PackageLibraryProps {
   /** Registers the tab's save for the keyboard and the close prompt;
    *  what it hands back withdraws it. */
   registerSaveRef?: (save: () => void) => ReturnType<EffectCallback>;
+  /** Delete is drawn only for who may delete a package. */
+  mayDelete: boolean;
 }
 
 type Selection = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; uid: string };
 
-const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyChange, registerSaveRef }) => {
+const PackageLibrary: React.FC<PackageLibraryProps> = ({
+  workspaceId,
+  onDirtyChange,
+  registerSaveRef,
+  mayDelete,
+}) => {
   const t = useT();
   const { token } = theme.useToken();
   const { message, modal } = App.useApp();
@@ -170,7 +177,7 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
 
   const remove = useCallback(
     async (uid: string) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayDelete) return;
       const result = await applyScriptPackageDelete(uid, { workspaceId, surfaceId: SURFACE_ID });
       if (result.ok) {
         message.success(t('workbench.scriptPackages.deleted'));
@@ -186,7 +193,7 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
           : t('workbench.scriptPackages.deleteFailed'),
       );
     },
-    [workspaceId, selection, message, t],
+    [workspaceId, mayDelete, selection, message, t],
   );
 
   const codeBlock = (code: string) => (
@@ -245,7 +252,7 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
             {t('workbench.scriptPackages.save')}
           </Button>
         )}
-        {selection.kind === 'edit' && (
+        {selection.kind === 'edit' && mayDelete && (
           <Popconfirm
             title={t('workbench.scriptPackages.deleteTitle')}
             description={t('workbench.scriptPackages.deleteDescription')}

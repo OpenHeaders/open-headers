@@ -212,7 +212,12 @@ function makeRequestsValue(
   };
 }
 
-function renderModal(value: RequestsContextValue, live: ReturnType<typeof makeLive>, content: string) {
+function renderModal(
+  value: RequestsContextValue,
+  live: ReturnType<typeof makeLive>,
+  content: string,
+  mayUpdate = true,
+) {
   const onCancel = vi.fn();
   render(
     <App>
@@ -223,6 +228,7 @@ function renderModal(value: RequestsContextValue, live: ReturnType<typeof makeLi
           content={content}
           collection={live.collection}
           editorDirty={false}
+          mayUpdate={mayUpdate}
           onCancel={onCancel}
         />
       </RequestsContext.Provider>
@@ -345,5 +351,17 @@ describe('UpdateCollectionModal', () => {
     renderModal(makeRequestsValue(live), live, 'not: [valid openapi');
     expect(screen.getByText("This specification doesn't parse")).toBeTruthy();
     expect((screen.getByTestId('spec-update-confirm') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('starts no run and writes nothing once the answer is lost', () => {
+    const live = makeLive();
+    const value = makeRequestsValue(live);
+    renderModal(value, live, V1_CONTENT, false);
+
+    fireEvent.click(screen.getByTestId('spec-update-confirm'));
+
+    // A run would have the button turning at once.
+    expect(screen.getByTestId('spec-update-confirm').className).not.toContain('ant-btn-loading');
+    expect(value.setCollectionSpecLink).not.toHaveBeenCalled();
   });
 });

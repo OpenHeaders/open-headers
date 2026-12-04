@@ -158,6 +158,7 @@ function renderModal(
           spec={SPEC}
           content={SPEC_CONTENT}
           editorDirty={false}
+          mayGenerate
           onCancel={onCancel}
           {...props}
         />
@@ -309,5 +310,16 @@ describe('GenerateCollectionModal', () => {
     renderModal(makeRequestsValue(), { content: 'not: [valid openapi' });
     expect(screen.getByText("This specification doesn't parse")).toBeTruthy();
     expect((screen.getByTestId('spec-generate-confirm') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('starts no run and writes nothing once the answer is lost', () => {
+    const createCollection = vi.fn(async () => null);
+    renderModal(makeRequestsValue({ createCollection }), { mayGenerate: false });
+
+    fireEvent.click(screen.getByTestId('spec-generate-confirm'));
+
+    // A run would have the button turning at once.
+    expect(screen.getByTestId('spec-generate-confirm').className).not.toContain('ant-btn-loading');
+    expect(createCollection).not.toHaveBeenCalled();
   });
 });

@@ -76,6 +76,8 @@ export const PRESS_ACTS = {
   'spec-file.make-root': ['spec:update'],
   'spec-file.delete': ['spec:update'],
   'spec-rules.delete': ['spec:update'],
+  'spec.generate-collection': ['request:create', 'request:update'],
+  'spec.update-collection': ['request:create', 'request:update', 'request:delete'],
 
   'mock.create': ['mock:create', 'mock:update'],
   'mock.rename': ['mock:update'],
@@ -91,6 +93,9 @@ export const PRESS_ACTS = {
   'workflow.delete': ['workflow:delete'],
   'live-variable.create': ['workflow:create'],
   'live-variable.rename': ['workflow:update'],
+  'live-variable.delete': ['workflow:delete'],
+
+  'script-package.delete': ['script:delete'],
 
   'trusted-certificate.add': ['certificate:update'],
 } as const satisfies Record<string, readonly WorkspaceAct[]>;

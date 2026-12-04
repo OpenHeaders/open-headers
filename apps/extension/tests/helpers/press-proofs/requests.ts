@@ -1,14 +1,17 @@
 /**
  * The API Requests tree's presses, each through the write client its
  * control calls. A press a row of any request kind carries is made once
- * for every kind, so its row is held to all five.
+ * for every kind, so its row is held to all five. A spec tab's Generate
+ * Collection and Update are here too: what they write is this tree's.
  */
 
+import { withDefaultAuthConfig } from '@openheaders/core/auth-inheritance';
 import {
   REQUEST_COLLECTION_ENTITY_TYPE,
   REQUEST_ENTITY_TYPE,
   REQUEST_FOLDER_ENTITY_TYPE,
 } from '@openheaders/core/sync';
+import type { Collection, ConcreteAuthConfig, SpecLink, Variable } from '@openheaders/core/types';
 import {
   buildEmptyGraphqlRequest,
   buildEmptyGrpcRequest,
@@ -52,6 +55,9 @@ import {
   applyRequestCollectionCreate,
   applyRequestCollectionDelete,
   applyRequestCollectionRename,
+  applyRequestCollectionSetAuthPool,
+  applyRequestCollectionSetSpecLink,
+  applyRequestCollectionVariablesReplacement,
 } from '@openheaders/ui/shared/sync/request-collection-write-client';
 import {
   applyRequestFolderCreate,
@@ -70,6 +76,7 @@ import {
   applyResponseExampleDuplicate,
   applyResponseExampleRename,
 } from '@openheaders/ui/shared/sync/response-example-write-client';
+import { applySpecCreate } from '@openheaders/ui/shared/sync/spec-write-client';
 import { applyTreeCollectionMove, applyTreeLeafMove } from '@openheaders/ui/shared/sync/tree-move-write-client';
 import {
   applyWebSocketRequestCreate,
@@ -83,6 +90,7 @@ import {
   applyWsResponseExampleRename,
 } from '@openheaders/ui/shared/sync/ws-response-example-write-client';
 import { addSampleCollection } from '@openheaders/ui/workbench/add-sample-collection';
+import { createBlankSpecSeed } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { buildSampleCollectionPlan } from '@openheaders/ui/workbench/sample-collection';
 import { savedGrpcExample, savedHttpExample, savedMqttExample, savedWebSocketExample } from '../saved-examples';
 import { firstKey, landed, type ProofSlice, type WriteOptions } from './proof';
@@ -232,6 +240,29 @@ async function aSavedExampleOfEveryKind(parentPath: string, opts: WriteOptions):
   ];
 }
 
+const A_VARIABLE: Variable = {
+  uid: generateUid(),
+  name: 'baseUrl',
+  type: 'default',
+  value: 'https://api.openheaders.io',
+};
+const AN_AUTH: ConcreteAuthConfig = { type: 'bearer', token: '{{token}}' };
+
+/** What ties a generated collection to a spec the workspace holds. */
+async function aSpecLink(opts: WriteOptions): Promise<SpecLink> {
+  const spec = landed(await applySpecCreate({ spec: createBlankSpecSeed('A spec') }, opts)).spec;
+  return { specUid: spec.uid, sourceHash: 'the-saved-text' };
+}
+
+/** A collection's own variables and auth, as a spec's document gives them. */
+async function setVariablesAndAuth(collection: Collection, opts: WriteOptions): Promise<void> {
+  await applyRequestCollectionVariablesReplacement(collection.uid, [A_VARIABLE], [], opts);
+  await applyRequestCollectionSetAuthPool(
+    { collectionUid: collection.uid, ...withDefaultAuthConfig(collection, AN_AUTH, generateUid) },
+    opts,
+  );
+}
+
 export const REQUEST_PROOFS = {
   'request-collection.create': async (page) => () =>
     applyRequestCollectionCreate({ name: 'Requests' }, page.writeOptions()),
@@ -370,6 +401,40 @@ export const REQUEST_PROOFS = {
         page.writeOptions(),
       );
       await applyTreeCollectionMove({ tree: 'requests', uid: other.uid, orderKey: firstKey() }, page.writeOptions());
+    };
+  },
+  // Generate Collection, as its four windows write between them: the collection with its
+  // variables and auth, a folder, a request of every kind, the link.
+  'spec.generate-collection': async (page) => {
+    const specLink = await aSpecLink(page.writeOptions());
+    return async () => {
+      const opts = page.writeOptions();
+      const collection = landed(await applyRequestCollectionCreate({ name: 'Generated' }, opts)).collection;
+      await setVariablesAndAuth(collection, opts);
+      await aFolder(collection.uid, opts);
+      for (const kind of REQUEST_KINDS) await kind.create(mint(collection.path, 'A request'), opts);
+      await applyRequestCollectionSetSpecLink({ collectionUid: collection.uid, specLink }, opts);
+    };
+  },
+  // Update, at its fullest: a folder and a request added, a request changed, one removed,
+  // the collection's variables and auth, the link.
+  'spec.update-collection': async (page) => {
+    const specLink = await aSpecLink(page.writeOptions());
+    const collection = await aCollection(page.writeOptions(), 'Generated');
+    const changed = await anHttpRequest(collection.path, page.writeOptions());
+    const removed = await anHttpRequest(collection.path, page.writeOptions());
+    landed(await applyRequestCollectionSetSpecLink({ collectionUid: collection.uid, specLink }, page.writeOptions()));
+    return async () => {
+      const opts = page.writeOptions();
+      await aFolder(collection.uid, opts);
+      await applyRequestCreate(buildEmptyRequest(mint(collection.path, 'Added')), opts);
+      await applyRequestUpdate(changed.uid, { url: 'https://api.openheaders.io/users' }, opts);
+      await applyRequestDelete(removed.uid, opts);
+      await setVariablesAndAuth(collection, opts);
+      await applyRequestCollectionSetSpecLink(
+        { collectionUid: collection.uid, specLink: { ...specLink, sourceHash: 'a-later-text' } },
+        opts,
+      );
     };
   },
   'sample-collection.add': async (page) => () =>

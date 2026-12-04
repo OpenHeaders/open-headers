@@ -43,6 +43,8 @@ interface UpdateCollectionModalProps {
   /** The editor buffer has unsaved changes — surfaces the hint that
    *  the update reads the saved document. */
   editorDirty: boolean;
+  /** The opener's answer: nothing is written once it is lost. */
+  mayUpdate: boolean;
   onCancel: () => void;
 }
 
@@ -91,6 +93,7 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
   content,
   collection,
   editorDirty,
+  mayUpdate,
   onCancel,
 }) => {
   const { token } = theme.useToken();
@@ -145,7 +148,7 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
   const selectedCount = checked.size;
 
   const handleApply = useCallback(async () => {
-    if (!plan || busy) return;
+    if (!mayUpdate || !plan || busy) return;
     setBusy(true);
     try {
       const sourceHash = await hashImportSource(content);
@@ -237,7 +240,7 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
     } finally {
       setBusy(false);
     }
-  }, [plan, busy, checked, content, liveTree, collection, spec.uid, requestsApi, message, t, onCancel]);
+  }, [mayUpdate, plan, busy, checked, content, liveTree, collection, spec.uid, requestsApi, message, t, onCancel]);
 
   const groupTitle = (label: string) => (
     <Typography.Text strong style={{ fontSize: 11, letterSpacing: 0.5, color: token.colorTextSecondary }}>

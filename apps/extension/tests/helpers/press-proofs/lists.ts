@@ -19,6 +19,7 @@ import {
 } from '@openheaders/ui/shared/sync/env-write-client';
 import {
   applyLiveVariableCreate,
+  applyLiveVariableDelete,
   applyLiveVariableUpdate,
 } from '@openheaders/ui/shared/sync/live-variable-write-client';
 import {
@@ -174,6 +175,11 @@ export const LIST_PROOFS = {
     const workflow = await aWorkflow(page.writeOptions());
     const variable = landed(await aLiveVariableOf(workflow.uid, page.writeOptions())).liveVariable;
     return () => applyLiveVariableUpdate(variable.uid, { name: 'renamed' }, page.writeOptions());
+  },
+  'live-variable.delete': async (page) => {
+    const workflow = await aWorkflow(page.writeOptions());
+    const variable = landed(await aLiveVariableOf(workflow.uid, page.writeOptions())).liveVariable;
+    return () => applyLiveVariableDelete(variable.uid, page.writeOptions());
   },
 } satisfies ProofSlice;
 

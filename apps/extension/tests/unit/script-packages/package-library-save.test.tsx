@@ -1,9 +1,10 @@
 /**
  * The Package Library's Save — a draft outside the shared header, on a
- * mounted tab.
+ * mounted tab — and its Delete, which writes at once.
  *
  * A draft is the person's own; only its Save needs an act: the
  * package's create for a new one, its update for one that exists.
+ * Delete is drawn where the tab is handed the answer for it.
  *
  * Pins:
  *   - a person who holds the save gets Save and the keyboard save, and
@@ -14,8 +15,14 @@
  *   - a new package asks the create and a package that exists the
  *     update, each alone;
  *   - a person who stops holding the save loses Save and the keyboard
- *     save, the draft kept.
+ *     save, the draft kept;
+ *   - Delete is beside an open package for who may delete, asks before
+ *     it deletes, is absent for who may not, and goes when the answer
+ *     is lost.
  */
+
+// The Delete's question measures itself as it opens.
+import '../../helpers/resize-observer';
 
 import { clearIdentitySnapshot, setWorkspaceOrgsProvider, type WorkspaceAct } from '@openheaders/core/identity';
 import type { ScriptPackage } from '@openheaders/core/types';
@@ -56,6 +63,7 @@ vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
 }));
 
 const { default: PackageLibrary } = await import('@openheaders/ui/workbench/components/script-packages/PackageLibrary');
+const { applyScriptPackageDelete } = await import('@openheaders/ui/shared/sync/script-package-write-client');
 
 const LINE = 'You can only read this workspace. Changes here are not saved.';
 const A_PACKAGE_EDITORS: readonly WorkspaceAct[] = ['workspace:read', 'script:update'];
@@ -64,17 +72,21 @@ const A_PACKAGE_AUTHORS: readonly WorkspaceAct[] = ['workspace:read', 'script:cr
 const withdraw = vi.fn();
 const register = vi.fn((_save: () => void) => withdraw);
 
-function mountLibrary() {
-  render(
-    <App>
-      <PackageLibrary workspaceId={TEAM_WORKSPACE} registerSaveRef={register} />
-    </App>,
-  );
+const library = (mayDelete: boolean) => (
+  <App>
+    <PackageLibrary workspaceId={TEAM_WORKSPACE} registerSaveRef={register} mayDelete={mayDelete} />
+  </App>
+);
+
+function mountLibrary(mayDelete = true) {
+  return render(library(mayDelete));
 }
 
 /** Save by its label — the button's accessible name carries its icon's too. */
 const save = (): HTMLElement | null =>
   screen.queryAllByRole('button').find((each) => each.textContent === 'Save') ?? null;
+const remove = (): HTMLElement | null =>
+  screen.queryAllByRole('button').find((each) => each.textContent === 'Delete') ?? null;
 const line = (): HTMLElement | null => screen.queryByText(LINE);
 const opensHelpers = () => fireEvent.click(screen.getByRole('button', { name: 'helpers' }));
 const startsANewOne = () => fireEvent.click(screen.getByRole('button', { name: /New/ }));
@@ -147,5 +159,41 @@ describe("the Package Library's Save", () => {
     expect(withdraw).toHaveBeenCalled();
     expect(description().value).toBe('Half written');
     expect(line()).toBeTruthy();
+  });
+});
+
+describe("the Package Library's Delete", () => {
+  it('is beside an open package for who may delete, and asks before it deletes', async () => {
+    await theHostMirrors(A_PACKAGE_EDITORS);
+    mountLibrary(true);
+    opensHelpers();
+
+    const button = remove();
+    expect(button).toBeTruthy();
+    if (button) fireEvent.click(button);
+
+    expect(await screen.findByText('Delete this package?')).toBeTruthy();
+    expect(applyScriptPackageDelete).not.toHaveBeenCalled();
+  });
+
+  it('is absent for who may not, beside the package they opened', async () => {
+    await theHostMirrors(A_READERS);
+    mountLibrary(false);
+    opensHelpers();
+
+    expect(description().value).toBe('Shared helpers');
+    expect(remove()).toBeNull();
+  });
+
+  it('goes when the answer is lost, the open package staying', async () => {
+    await theHostMirrors(A_PACKAGE_EDITORS);
+    const { rerender } = mountLibrary(true);
+    opensHelpers();
+    expect(remove()).toBeTruthy();
+
+    rerender(library(false));
+
+    expect(description().value).toBe('Shared helpers');
+    expect(remove()).toBeNull();
   });
 });

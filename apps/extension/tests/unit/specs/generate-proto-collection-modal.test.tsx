@@ -159,6 +159,7 @@ function renderModal(
           spec={SPEC}
           content={PROTO_CONTENT}
           editorDirty={false}
+          mayGenerate
           onCancel={onCancel}
           {...props}
         />
@@ -281,5 +282,16 @@ describe('GenerateProtoCollectionModal', () => {
     renderModal(makeRequestsValue(), { spec, content: 'syntax = "proto3";\nmessage Empty {}\n' });
     expect(screen.getByTestId('spec-generate-proto-empty')).toBeTruthy();
     expect((screen.getByTestId('spec-generate-confirm') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('starts no run and writes nothing once the answer is lost', () => {
+    const createCollection = vi.fn(async () => null);
+    renderModal(makeRequestsValue({ createCollection }), { mayGenerate: false });
+
+    fireEvent.click(screen.getByTestId('spec-generate-confirm'));
+
+    // A run would have the button turning at once.
+    expect(screen.getByTestId('spec-generate-confirm').className).not.toContain('ant-btn-loading');
+    expect(createCollection).not.toHaveBeenCalled();
   });
 });

@@ -36,6 +36,8 @@ interface GenerateGraphqlCollectionModalProps {
   /** The editor buffer has unsaved changes — surfaces the hint that
    *  generation reads the saved document. */
   editorDirty: boolean;
+  /** The opener's answer: nothing is written once it is lost. */
+  mayGenerate: boolean;
   onCancel: () => void;
   onGenerated?: (collectionUid: string) => void;
 }
@@ -45,6 +47,7 @@ const GenerateGraphqlCollectionModal: React.FC<GenerateGraphqlCollectionModalPro
   spec,
   content,
   editorDirty,
+  mayGenerate,
   onCancel,
   onGenerated,
 }) => {
@@ -75,7 +78,7 @@ const GenerateGraphqlCollectionModal: React.FC<GenerateGraphqlCollectionModalPro
   const canGenerate = plan !== null && plan.requestCount > 0 && !busy && name.trim().length > 0;
 
   const handleGenerate = useCallback(async () => {
-    if (plan === null || plan.requestCount === 0 || busy) return;
+    if (!mayGenerate || plan === null || plan.requestCount === 0 || busy) return;
     const trimmed = name.trim();
     if (trimmed.length === 0) return;
     setBusy(true);
@@ -122,7 +125,7 @@ const GenerateGraphqlCollectionModal: React.FC<GenerateGraphqlCollectionModalPro
     } finally {
       setBusy(false);
     }
-  }, [plan, busy, name, content, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
+  }, [mayGenerate, plan, busy, name, content, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
 
   return (
     <GenerateCollectionFrame

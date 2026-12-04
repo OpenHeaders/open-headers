@@ -451,6 +451,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         workspaceId={editingScopeWorkspaceId}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+        mayGenerateCollection={editorOffers.spec.generateCollection}
+        mayUpdateCollection={editorOffers.spec.updateCollection}
       />
     );
   }
@@ -497,6 +499,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         workspaceId={editingScopeWorkspaceId}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+        mayDelete={editorOffers.packageLibrary.delete}
       />
     );
   }
@@ -506,6 +509,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenWorkflow={openLiveWorkflowEdit}
         onEditBinding={openLiveVariableEdit}
         onCreateLiveVariable={openCreateLiveVariable}
+        mayDelete={editorOffers.liveVariables.delete}
       />
     );
   }
