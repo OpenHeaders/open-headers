@@ -51,7 +51,6 @@ export const panelStorage = {
   'panel.storage.add.item': 'Adăugare element',
   'panel.storage.refreshTitle': 'Reîmprospătare',
   'panel.storage.refreshAria': 'Reîmprospătare stocare',
-  'panel.storage.originAria': 'Originea stocării',
   'panel.storage.partitionedChip': 'partiționat',
   'panel.storage.partitionedTitle': 'Stocare partiționată — datele acestei origini sunt indexate aici sub {site}.',
   'panel.storage.partitionFallback': 'o partiție',
@@ -286,16 +285,24 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'Interfața API există doar în contexte securizate (https) — sau acest cadru nu poate fi citit în acest moment.',
   'panel.storage.quota.used': '{size} utilizat',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'de {count} origine',
+      few: 'de {count} origini',
+      other: 'de {count} de origini',
+    }),
   'panel.storage.quota.ofTotal': 'din {size} ({percent}%)',
   'panel.storage.quota.type.serviceWorkers': 'Service workeri',
   'panel.storage.quota.type.fileSystems': 'Sisteme de fișiere',
   'panel.storage.quota.type.other': 'Altele',
   'panel.storage.quota.noBreakdown': 'Nicio utilizare pe tip raportată pentru această origine.',
   'panel.storage.quota.debugHint': 'Activați modul Depanare pentru a vedea defalcarea pe tip.',
+  'panel.storage.quota.partitionedHint':
+    'Browserul nu oferă defalcare și nici cotă simulată pentru stocarea partiționată.',
   'panel.storage.quota.sessionNote': 'Stocarea de sesiune este per filă — aceasta golește cadrul filei inspectate',
   'panel.storage.quota.targetsCaption': 'Țintele acțiunii „Golire totală”',
   'panel.storage.quota.targetsTitle':
-    '„Golire totală” (dreapta sus) șterge exact tipurile de date bifate pentru această origine',
+    '„Golire totală” (dreapta sus) șterge exact tipurile de date bifate pentru originile listate',
   'panel.storage.quota.simulateLabel': 'Simulare cotă personalizată',
   'panel.storage.quota.simulateTitle':
     'Face browserul să raporteze și să impună o cotă mai mică pentru această origine — pentru a testa cum se comportă pagina când stocarea se epuizează',
@@ -306,8 +313,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': 'introduceți 0–{max} MB',
   'panel.storage.quota.simulateFailed': 'simularea a eșuat',
   'panel.storage.quota.clearEverything': 'Golire totală',
-  'panel.storage.quota.clearArmedTitle': 'Șterge tipurile de date bifate pentru această origine',
-  'panel.storage.quota.clearTitle': 'Golește tipurile de date bifate pentru această origine',
+  'panel.storage.quota.clearArmedTitle': 'Șterge tipurile de date bifate pentru originile listate',
+  'panel.storage.quota.clearTitle': 'Golește tipurile de date bifate pentru originile listate',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': 'Exemplu de scriere',

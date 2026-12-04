@@ -30,8 +30,11 @@ export interface ScopeMenuLabels {
 interface ScopeMenuProps<T extends ScopeEntry> {
   roster: readonly T[];
   selection: ScopeSelection;
-  /** How many rows each place holds; a place is absent until it is read. */
+  /** How much each place holds — its rows, unless the section counts
+   *  another thing; a place is absent until it is read. */
   counts: ReadonlyMap<string, number>;
+  /** How a count reads, when it is not a number of rows. */
+  formatCount?: (count: number) => string;
   labels: ScopeMenuLabels;
   onToggle: (key: string) => void;
   onToggleAll: () => void;
@@ -50,6 +53,7 @@ export function ScopeMenu<T extends ScopeEntry>({
   roster,
   selection,
   counts,
+  formatCount,
   labels,
   onToggle,
   onToggleAll,
@@ -60,6 +64,10 @@ export function ScopeMenu<T extends ScopeEntry>({
   const label =
     selection.kind === 'all' ? labels.all : selected.length === 1 ? selected[0].label : labels.some(selected.length);
   const offered = offeredScopes(roster, selection, counts);
+  const countText = (key: string): string => {
+    const count = counts.get(key);
+    return count === undefined ? '' : formatCount ? formatCount(count) : String(count);
+  };
 
   return (
     <ToolbarMenuPopover
@@ -90,7 +98,7 @@ export function ScopeMenu<T extends ScopeEntry>({
                 />
                 <span className="dt-scope-menu-name">{entry.label}</span>
                 {renderTag?.(entry)}
-                <span className="dt-scope-menu-count">{counts.get(entry.key) ?? ''}</span>
+                <span className="dt-scope-menu-count">{countText(entry.key)}</span>
               </label>
             ))}
           </Fragment>

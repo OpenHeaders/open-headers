@@ -42,7 +42,6 @@ export const panelStorage = {
   'panel.storage.add.item': 'Añadir un elemento',
   'panel.storage.refreshTitle': 'Actualizar',
   'panel.storage.refreshAria': 'Actualizar el almacenamiento',
-  'panel.storage.originAria': 'Origen del almacenamiento',
   'panel.storage.partitionedChip': 'particionado',
   'panel.storage.partitionedTitle':
     'Almacenamiento particionado — los datos de este origen aquí se indexan bajo {site}.',
@@ -259,17 +258,25 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'La API solo existe en contextos seguros (https) — o este marco no se puede leer ahora mismo.',
   'panel.storage.quota.used': '{size} usados',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'por {count} origen',
+      many: 'por {count} orígenes',
+      other: 'por {count} orígenes',
+    }),
   'panel.storage.quota.ofTotal': 'de {size} ({percent}%)',
   'panel.storage.quota.type.serviceWorkers': 'Service workers',
   'panel.storage.quota.type.fileSystems': 'Sistemas de archivos',
   'panel.storage.quota.type.other': 'Otro',
   'panel.storage.quota.noBreakdown': 'No se informa de uso por tipo para este origen.',
   'panel.storage.quota.debugHint': 'Activa el modo de depuración para ver el desglose por tipo.',
+  'panel.storage.quota.partitionedHint':
+    'El navegador no ofrece desglose ni cuota simulada para el almacenamiento particionado.',
   'panel.storage.quota.sessionNote':
     'El almacenamiento de sesión es por pestaña — esto borra el marco de la pestaña inspeccionada',
   'panel.storage.quota.targetsCaption': 'Objetivos de «Borrar todo»',
   'panel.storage.quota.targetsTitle':
-    'Borrar todo (arriba a la derecha) elimina exactamente los tipos de datos marcados para este origen',
+    'Borrar todo (arriba a la derecha) elimina exactamente los tipos de datos marcados para los orígenes mostrados',
   'panel.storage.quota.simulateLabel': 'Simular una cuota personalizada',
   'panel.storage.quota.simulateTitle':
     'Hacer que el navegador informe y aplique una cuota más pequeña para este origen — para probar cómo se ' +
@@ -281,8 +288,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': 'introduce 0–{max} MB',
   'panel.storage.quota.simulateFailed': 'fallo de la simulación',
   'panel.storage.quota.clearEverything': 'Borrar todo',
-  'panel.storage.quota.clearArmedTitle': 'Elimina los tipos de datos marcados para este origen',
-  'panel.storage.quota.clearTitle': 'Borrar los tipos de datos marcados para este origen',
+  'panel.storage.quota.clearArmedTitle': 'Elimina los tipos de datos marcados para los orígenes mostrados',
+  'panel.storage.quota.clearTitle': 'Borrar los tipos de datos marcados para los orígenes mostrados',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': 'Ejemplo de escritura',

@@ -49,7 +49,6 @@ export const panelStorage = {
   'panel.storage.add.item': 'Добавить элемент',
   'panel.storage.refreshTitle': 'Обновить',
   'panel.storage.refreshAria': 'Обновить хранилище',
-  'panel.storage.originAria': 'Источник хранилища',
   'panel.storage.partitionedChip': 'разделённое',
   'panel.storage.partitionedTitle': 'Разделённое хранилище — данные этого источника здесь хранятся с ключом {site}.',
   'panel.storage.partitionFallback': 'раздела',
@@ -293,17 +292,25 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'Этот API существует только в защищённых контекстах (https) — либо этот фрейм сейчас не читается.',
   'panel.storage.quota.used': 'использовано {size}',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} источником',
+      few: '{count} источниками',
+      many: '{count} источниками',
+      other: '{count} источниками',
+    }),
   'panel.storage.quota.ofTotal': 'из {size} ({percent}%)',
   'panel.storage.quota.type.serviceWorkers': 'Сервис-воркеры',
   'panel.storage.quota.type.fileSystems': 'Файловые системы',
   'panel.storage.quota.type.other': 'Прочее',
   'panel.storage.quota.noBreakdown': 'Для этого источника нет разбивки использования по типам.',
   'panel.storage.quota.debugHint': 'Включите режим отладки, чтобы увидеть разбивку по типам.',
+  'panel.storage.quota.partitionedHint': 'Для разделённого хранилища браузер не даёт ни разбивки, ни имитации квоты.',
   'panel.storage.quota.sessionNote':
     'Сеансовое хранилище отдельно у каждой вкладки — очищается фрейм инспектируемой вкладки',
   'panel.storage.quota.targetsCaption': 'Цели команды «Очистить всё»',
   'panel.storage.quota.targetsTitle':
-    '«Очистить всё» (справа сверху) удаляет ровно отмеченные типы данных для этого источника',
+    '«Очистить всё» (справа сверху) удаляет ровно отмеченные типы данных для показанных источников',
   'panel.storage.quota.simulateLabel': 'Имитировать свою квоту',
   'panel.storage.quota.simulateTitle':
     'Заставить браузер сообщать и соблюдать меньшую квоту для этого источника — чтобы проверить, как страница ведёт себя, когда место заканчивается',
@@ -314,8 +321,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': 'введите 0–{max} MB',
   'panel.storage.quota.simulateFailed': 'ошибка имитации',
   'panel.storage.quota.clearEverything': 'Очистить всё',
-  'panel.storage.quota.clearArmedTitle': 'Удаляет отмеченные типы данных для этого источника',
-  'panel.storage.quota.clearTitle': 'Очистить отмеченные типы данных для этого источника',
+  'panel.storage.quota.clearArmedTitle': 'Удаляет отмеченные типы данных для показанных источников',
+  'panel.storage.quota.clearTitle': 'Очистить отмеченные типы данных для показанных источников',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': 'Пример записи',

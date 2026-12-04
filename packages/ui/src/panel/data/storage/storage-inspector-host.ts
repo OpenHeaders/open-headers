@@ -227,9 +227,10 @@ export interface StorageQuota {
   overrideActive?: boolean;
 }
 
-/** The site-data types the clear gesture can remove. All but one are
- *  origin-scoped; `sessionStorage` is per-tab by nature and clears the
- *  INSPECTED tab's frame through the DOM-storage plane. */
+/** The site-data types the clear gesture can remove. All but
+ *  `cookies` live in a store and are cleared in the store's own frame;
+ *  `sessionStorage` is per-tab by nature and reaches the INSPECTED tab
+ *  alone. Cookies live with hosts: their leg clears the store's host. */
 export type SiteDataType =
   | 'cacheStorage'
   | 'cookies'
@@ -333,13 +334,15 @@ export interface StorageInspectorHost {
   /** Read the scope's storage usage against its origin quota; `null`
    *  when neither transport can answer (non-secure context, frame gone). */
   readQuota(tabId: number, frameId: number): Promise<StorageQuota | null>;
-  /** Clear the scope origin's site data (cookies, DOM storage,
-   *  IndexedDB, Cache Storage, service workers); `types` narrows the
-   *  clear to a subset, absent means all five. `false` on any failure. */
+  /** Clear one store's site data (DOM storage, IndexedDB, Cache
+   *  Storage, service workers — that store's alone) and its host's
+   *  cookies; `types` narrows the clear to a subset, absent means all
+   *  six. `false` on any failure. */
   clearSiteData(tabId: number, frameId: number, types?: ReadonlyArray<SiteDataType>): Promise<boolean>;
   /** Simulate a custom storage quota for the scope's origin (attached
    *  tabs only); `null` clears the simulation. `false` on any failure —
-   *  including a detached tab, which has no override control. */
+   *  including a detached tab and a store embedded by another site,
+   *  which have no override control. */
   setQuotaOverride(tabId: number, frameId: number, quotaBytes: number | null): Promise<boolean>;
   /** Delete a whole named cache; `false` on any failure. */
   deleteCache(tabId: number, frameId: number, cache: string): Promise<boolean>;

@@ -57,11 +57,11 @@ registerCapability('openExternalUrl', openExternalUrl);
 // Debug mode (opt-in CDP path) is registered by `install-cdp-capability`
 // imported above — gated on the runtime exposing the debugging protocol.
 
-// Origin-scoped site-data clearing (the Storage tool window's "Clear
-// site data"). Gated on the MANIFEST permission, not the namespace — a
-// devtools page doesn't see the browsing-data namespace even where the
-// SW-side RPC works fine; the manifest is the honest signal (absent on
-// Safari, where the button would only ever fail).
+// Site-data clearing (the Storage tool window's "Clear everything").
+// The clear runs in each store's own frame and no longer rides the
+// browsing-data API; the gate still reads the manifest permission that
+// has always marked the browsers the gesture is offered on, so no
+// browser gains it unrun (absent on Safari).
 if (getBrowserAPI().runtime.getManifest().permissions?.includes('browsingData')) {
   registerCapability('originDataClearing', () => true);
 }

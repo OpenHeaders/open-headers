@@ -38,7 +38,6 @@ export const panelStorage = {
   'panel.storage.add.item': 'アイテムを追加',
   'panel.storage.refreshTitle': '更新',
   'panel.storage.refreshAria': 'ストレージを更新',
-  'panel.storage.originAria': 'ストレージのオリジン',
   'panel.storage.partitionedChip': 'パーティション化',
   'panel.storage.partitionedTitle':
     'パーティション化されたストレージ。ここにあるこのオリジンのデータは {site} をキーとして保存されています。',
@@ -238,16 +237,20 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'この API はセキュアコンテキスト（https）にしか存在しません。または、このフレームは今は読み取れません。',
   'panel.storage.quota.used': '{size} を使用',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 個のオリジンで' }),
   'panel.storage.quota.ofTotal': '{size} 中（{percent}%）',
   'panel.storage.quota.type.serviceWorkers': 'Service Worker',
   'panel.storage.quota.type.fileSystems': 'ファイルシステム',
   'panel.storage.quota.type.other': 'その他',
   'panel.storage.quota.noBreakdown': 'このオリジンの種類別の使用量は報告されていません。',
   'panel.storage.quota.debugHint': '種類別の内訳を見るにはデバッグモードを有効にしてください。',
+  'panel.storage.quota.partitionedHint':
+    'パーティション化されたストレージには、ブラウザーは内訳もクォータのシミュレーションも提供しません。',
   'panel.storage.quota.sessionNote': 'セッションストレージはタブごとです。これは検査中のタブのフレームをクリアします',
   'panel.storage.quota.targetsCaption': '「すべてクリア」の対象',
   'panel.storage.quota.targetsTitle':
-    '「すべてクリア」（右上）は、このオリジンのチェックしたデータ種別だけを削除します',
+    '「すべてクリア」（右上）は、一覧のオリジンのチェックしたデータ種別だけを削除します',
   'panel.storage.quota.simulateLabel': 'カスタムクォータをシミュレート',
   'panel.storage.quota.simulateTitle':
     'このオリジンについて、ブラウザーにより小さいクォータを報告・適用させます。ストレージが尽きたときのページの挙動をテストするためのものです',
@@ -258,8 +261,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': '0–{max} MB を入力',
   'panel.storage.quota.simulateFailed': 'シミュレーション失敗',
   'panel.storage.quota.clearEverything': 'すべてクリア',
-  'panel.storage.quota.clearArmedTitle': 'このオリジンのチェックしたデータ種別を削除します',
-  'panel.storage.quota.clearTitle': 'このオリジンのチェックしたデータ種別をクリア',
+  'panel.storage.quota.clearArmedTitle': '一覧のオリジンのチェックしたデータ種別を削除します',
+  'panel.storage.quota.clearTitle': '一覧のオリジンのチェックしたデータ種別をクリア',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': '書き込みの例',

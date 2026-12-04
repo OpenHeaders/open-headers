@@ -38,7 +38,6 @@ export const panelStorage = {
   'panel.storage.add.item': '항목 추가',
   'panel.storage.refreshTitle': '새로 고침',
   'panel.storage.refreshAria': '저장소 새로 고침',
-  'panel.storage.originAria': '저장소 출처',
   'panel.storage.partitionedChip': '분할됨',
   'panel.storage.partitionedTitle':
     '분할된 저장소입니다. 여기 있는 이 출처의 데이터는 {site} 아래에 키가 지정되어 있습니다.',
@@ -232,15 +231,18 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     '이 API 기능은 보안 컨텍스트 (https)에만 존재합니다. 또는 이 프레임을 지금은 읽을 수 없습니다.',
   'panel.storage.quota.used': '{size} 사용',
+  'panel.storage.quota.byOrigins': ({ count }, locale) => plural(locale, Number(count), { other: '출처 {count}개' }),
   'panel.storage.quota.ofTotal': '{size} 중 ({percent}%)',
   'panel.storage.quota.type.serviceWorkers': 'Service Worker',
   'panel.storage.quota.type.fileSystems': '파일 시스템',
   'panel.storage.quota.type.other': '기타',
   'panel.storage.quota.noBreakdown': '이 출처의 종류별 사용량이 보고되지 않았습니다.',
   'panel.storage.quota.debugHint': '종류별 내역을 보려면 디버그 모드를 켜세요.',
+  'panel.storage.quota.partitionedHint': '분할된 저장소에는 브라우저가 내역도 할당량 시뮬레이션도 제공하지 않습니다.',
   'panel.storage.quota.sessionNote': '세션 저장소는 탭별입니다. 이 작업은 검사 중인 탭의 프레임을 지웁니다',
   'panel.storage.quota.targetsCaption': '“모두 지우기” 대상',
-  'panel.storage.quota.targetsTitle': '“모두 지우기” (오른쪽 위)는 이 출처에서 체크한 데이터 종류만 정확히 삭제합니다',
+  'panel.storage.quota.targetsTitle':
+    '“모두 지우기” (오른쪽 위)는 나열된 출처에서 체크한 데이터 종류만 정확히 삭제합니다',
   'panel.storage.quota.simulateLabel': '사용자 지정 할당량 시뮬레이션',
   'panel.storage.quota.simulateTitle':
     '이 출처에 대해 브라우저가 더 작은 할당량을 보고하고 적용하게 합니다. 저장 공간이 부족할 때 페이지가 어떻게 동작하는지 테스트하기 위한 것입니다',
@@ -251,8 +253,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': '0–{max} MB 입력',
   'panel.storage.quota.simulateFailed': '시뮬레이션 실패',
   'panel.storage.quota.clearEverything': '모두 지우기',
-  'panel.storage.quota.clearArmedTitle': '이 출처에서 체크한 데이터 종류를 삭제합니다',
-  'panel.storage.quota.clearTitle': '이 출처에서 체크한 데이터 종류 지우기',
+  'panel.storage.quota.clearArmedTitle': '나열된 출처에서 체크한 데이터 종류를 삭제합니다',
+  'panel.storage.quota.clearTitle': '나열된 출처에서 체크한 데이터 종류 지우기',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': '쓰기 예시',

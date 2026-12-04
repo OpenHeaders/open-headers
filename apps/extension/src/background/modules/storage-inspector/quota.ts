@@ -5,26 +5,19 @@
  * usage breakdown when the tab is attached; any failure degrades to an
  * injected `navigator.storage.estimate()`, which reports totals only.
  * The origin is derived SW-side through `frame-origin.ts` — never
- * trusted from the panel.
- *
- * Clear-site-data rides `browsingData.remove({ origins })` — an
- * extension API (permission already held), so ONE transport that works
- * in both inspection modes; no CDP leg needed. The optional `types`
- * subset parameterizes the SAME call's dataTypes map. The one type
- * outside that API's reach is session storage (per-tab, in-memory —
- * no browser-level clear exists), so its leg rides the DOM-storage
- * plane's clear against the inspected frame instead.
+ * trusted from the panel. The CDP tier names an origin's OWN store, so a
+ * store embedded by another site is always read in its frame.
  *
  * Quota simulation (`Storage.overrideQuotaForOrigin`) is CDP-tier-only
- * — the page-side API has no such control, so a detached tab reads a
- * failed override, never a silent no-op.
+ * and binds an origin's own store alone — the page-side API has no such
+ * control and nothing names an embedded store, so a detached tab and an
+ * embedded store both read a failed override, never a silent no-op.
  */
 
-import type { SiteDataTypeWire, StorageQuotaBreakdownWire, StorageQuotaWire } from '@openheaders/core/bridge';
+import type { StorageQuotaBreakdownWire, StorageQuotaWire } from '@openheaders/core/bridge';
 import type { CdpSend } from './cdp-plane-caches';
 import { getAttachedStorageCdpSend } from './cdp-tier';
 import { frameSecurityOrigin } from './frame-origin';
-import { clearDomStorage } from './standard-plane';
 import { getStorageQuotaInjected } from './standard-plane-quota';
 
 interface RawUsageBreakdownRow {
@@ -52,51 +45,6 @@ async function getQuotaViaCdp(send: CdpSend, origin: string): Promise<StorageQuo
   } catch {
     return null;
   }
-}
-
-/** The site-data types one clear can remove (plan §5 row 6). */
-const SITE_DATA_TYPES: ReadonlyArray<SiteDataTypeWire> = [
-  'cacheStorage',
-  'cookies',
-  'indexedDB',
-  'localStorage',
-  'serviceWorkers',
-  'sessionStorage',
-];
-
-type BrowsingDataType = Exclude<SiteDataTypeWire, 'sessionStorage'>;
-
-export async function clearSiteData(
-  tabId: number,
-  frameId: number,
-  types?: ReadonlyArray<SiteDataTypeWire>,
-): Promise<{ ok: boolean }> {
-  // Clamp to the known set; a provided-but-empty selection is a failed
-  // clear, never a silent no-op claiming success.
-  const selected = types === undefined ? SITE_DATA_TYPES : SITE_DATA_TYPES.filter((type) => types.includes(type));
-  if (selected.length === 0) return { ok: false };
-  const browsingDataTypes = selected.filter((type): type is BrowsingDataType => type !== 'sessionStorage');
-  let ok = true;
-  if (browsingDataTypes.length > 0) {
-    if (!chrome.browsingData?.remove) return { ok: false };
-    const origin = await frameSecurityOrigin(tabId, frameId);
-    if (origin === null) return { ok: false };
-    const toRemove: Partial<Record<BrowsingDataType, boolean>> = {};
-    for (const type of browsingDataTypes) toRemove[type] = true;
-    try {
-      await chrome.browsingData.remove({ origins: [origin] }, toRemove);
-    } catch {
-      // Permission denied / enterprise policy — surfaced as a failed clear.
-      ok = false;
-    }
-  }
-  // Session storage's leg — the injected in-frame clear (per-tab by
-  // nature; this wipes the INSPECTED tab's frame).
-  if (selected.includes('sessionStorage')) {
-    const sessionLeg = await clearDomStorage(tabId, frameId, 'session');
-    ok = ok && sessionLeg.ok;
-  }
-  return { ok };
 }
 
 export async function setQuotaOverride(tabId: number, frameId: number, quotaBytes?: number): Promise<{ ok: boolean }> {

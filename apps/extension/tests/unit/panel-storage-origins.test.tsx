@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /**
  * Storage tool window on a page of several stores — Local storage,
- * Session storage, IndexedDB and Cache Storage list the chosen stores'
- * rows as one list under an origins menu; Usage reads one store, picked
- * from the same roster.
+ * Session storage, IndexedDB, Cache Storage and Usage list the chosen
+ * stores as one list under one origins menu.
  */
 
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { HostNavigation } from '@openheaders/core/navigation';
 import { setHostNavigation } from '@openheaders/core/navigation';
 import { StoragePanel, type StorageRevealRequest } from '@openheaders/ui/panel/components/storage/StoragePanel';
@@ -95,6 +95,9 @@ const LOCAL: Record<number, DomStorageSnapshot> = {
   8: snapshot({ token: 'nested-token' }),
 };
 
+/** What each store uses, by the frame it is read through. */
+const USAGE: Record<number, number> = { 0: 4_812_300, 4: 212_400, 8: 9650 };
+
 /** Every store holds a database and a cache of the same names. */
 const DATABASE = {
   name: 'oh-app',
@@ -107,7 +110,12 @@ function installHost(scopes: StorageScope[]) {
   const listIndexedDb = vi.fn((_tabId: number, _frameId: number) => Promise.resolve([structuredClone(DATABASE)]));
   const readIndexedDbRecords = vi.fn(() => Promise.resolve({ records: [{ ...RECORD }], truncated: false }));
   const deleteCache = vi.fn(() => Promise.resolve(true));
-  const readQuota = vi.fn(() => Promise.resolve({ usage: 4096, quota: 120_000_000, breakdown: [] }));
+  const readQuota = vi.fn((_tabId: number, frameId: number) =>
+    Promise.resolve({ usage: USAGE[frameId] ?? 0, quota: 120_000_000 }),
+  );
+  const clearSiteData = vi.fn((_tabId: number, _frameId: number, _types?: ReadonlyArray<string>) =>
+    Promise.resolve(true),
+  );
   const clearDomStorage = vi.fn(() => Promise.resolve(true));
   const host: StorageInspectorHost = {
     listScopes: vi.fn(() => Promise.resolve(scopes.map((scope) => ({ ...scope })))),
@@ -130,14 +138,14 @@ function installHost(scopes: StorageScope[]) {
     readCacheEntries: vi.fn(() => Promise.resolve({ entries: [], truncated: false })),
     readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
     readQuota,
-    clearSiteData: vi.fn(() => Promise.resolve(true)),
+    clearSiteData,
     setQuotaOverride: vi.fn(() => Promise.resolve(true)),
     deleteCache,
     deleteCacheEntry: vi.fn(() => Promise.resolve(true)),
     subscribeStorageInvalidations: () => () => {},
   };
   setStorageInspectorHost(host);
-  return { listIndexedDb, readIndexedDbRecords, deleteCache, readQuota, clearDomStorage };
+  return { listIndexedDb, readIndexedDbRecords, deleteCache, readQuota, clearSiteData, clearDomStorage };
 }
 
 async function flush(ms = 1): Promise<void> {
@@ -400,21 +408,64 @@ describe('Storage window — a page of several stores', () => {
     ]);
   });
 
-  it('Usage reads one store — the page’s until another is picked from the same roster', async () => {
+  it('Usage lists every store under one total, the page’s row open; the menu says what each uses', async () => {
     const { readQuota } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
-    await renderPanel();
+    const { container } = await renderPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Usage' }));
     for (let i = 0; i < 3; i++) await flush();
-    expect(readQuota).toHaveBeenLastCalledWith(42, 0);
 
-    const picker = screen.getByLabelText('Storage origin') as HTMLSelectElement;
-    expect([...picker.options].map((option) => option.textContent)).toEqual([
-      APP,
-      `${AUTH} (iframe)`,
-      `${APP} (iframe) · partitioned`,
+    expect(readQuota.mock.calls.map(([, frameId]) => frameId).sort()).toEqual([0, 4, 8]);
+    expect(screen.queryByLabelText('Storage origin')).toBeNull();
+    expect(screen.getByText('5.0 MB used')).toBeDefined();
+    expect(screen.getByText('by 3 origins')).toBeDefined();
+
+    const rows = [...container.querySelectorAll('.dt-storage-quota-store-row')];
+    expect(rows.map((row) => row.querySelector('.dt-storage-origin-name')?.textContent)).toEqual([APP, AUTH, APP]);
+    expect(rows.map((row) => row.querySelector('.dt-storage-quota-row-size')?.textContent)).toEqual([
+      '4.8 MB',
+      '212 kB',
+      '9.7 kB',
     ]);
-    fireEvent.change(picker, { target: { value: picker.options[2].value } });
-    for (let i = 0; i < 3; i++) await flush();
-    expect(readQuota).toHaveBeenLastCalledWith(42, 8);
+    expect(rows.map((row) => row.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false']);
+    expect(rows[2].querySelector('.dt-storage-partition-chip')?.textContent).toBe('partitioned');
+
+    await openMenu();
+    expect([...document.querySelectorAll('.dt-scope-menu-count')].map((count) => count.textContent)).toEqual([
+      '4.8 MB',
+      '212 kB',
+      '9.7 kB',
+    ]);
+  });
+
+  it('Usage narrowed to one store is that store’s card, and Clear everything clears what is listed', async () => {
+    const { clearSiteData } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
+    registerCapability('originDataClearing', () => true);
+    try {
+      const { container } = await renderPanel();
+      fireEvent.click(screen.getByRole('button', { name: 'Usage' }));
+      for (let i = 0; i < 3; i++) await flush();
+
+      const clear = screen.getByText('Clear everything');
+      fireEvent.click(clear);
+      fireEvent.click(clear);
+      for (let i = 0; i < 3; i++) await flush();
+      expect(clearSiteData.mock.calls.map(([, frameId]) => frameId)).toEqual([0, 4, 8]);
+
+      // "All origins" unticked leaves the page's store alone.
+      await openMenu();
+      fireEvent.click(screen.getByLabelText('All origins'));
+      for (let i = 0; i < 3; i++) await flush();
+      expect(container.querySelectorAll('.dt-storage-quota-store-row')).toHaveLength(0);
+      expect(screen.getByText('4.8 MB used')).toBeDefined();
+
+      clearSiteData.mockClear();
+      const clearOne = screen.getByText('Clear everything');
+      fireEvent.click(clearOne);
+      fireEvent.click(clearOne);
+      for (let i = 0; i < 3; i++) await flush();
+      expect(clearSiteData.mock.calls.map(([, frameId]) => frameId)).toEqual([0]);
+    } finally {
+      unregisterCapability('originDataClearing');
+    }
   });
 });

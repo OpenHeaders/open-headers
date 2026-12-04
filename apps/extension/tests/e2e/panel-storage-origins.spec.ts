@@ -22,6 +22,13 @@
  *   5. With the debugger attached, Cache Storage lists every store's
  *      cache and opens an embedded store's own, not the ones its origin
  *      holds elsewhere; a store unticked closes its opened cache.
+ *   6. Usage lists every store under one total, a row a store saying
+ *      what that store alone uses; the page's row is open on its
+ *      breakdown, an embedded store's row says the browser gives it
+ *      none; the menu counts what each store uses.
+ *   7. Clear everything, with one embedded store listed, empties that
+ *      store in its own frame — and no other store of the page, not
+ *      even the one its origin holds as the page.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -341,6 +348,98 @@ test('with the debugger attached, Cache Storage lists every store’s cache and 
   await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(true);
   await scopeTrigger().click();
   await expect(caches).toHaveCount(4);
+});
+
+test('Usage lists every store under one total, each row saying what its own store uses', async () => {
+  // The page's own store is made far larger than the one its origin holds in the nested frame.
+  await frameAt(`${APP}${FRAME_PATH}?mark=top`).evaluate(async () => {
+    const cache = await caches.open('oh-frame-cache');
+    await cache.put(new Request('/storage/frame-asset?who=padding'), new Response('x'.repeat(300_000)));
+  });
+  await openSection('Usage');
+
+  await expect(scopeTrigger()).toContainText('All origins');
+  const rows = panelPage.locator('.dt-storage-quota-store-row');
+  await expect(rows.locator('.dt-storage-origin-name')).toHaveText([APP, AUTH, OTHER, APP]);
+  await expect(rows.nth(0).locator('.dt-storage-partition-chip')).toHaveCount(0);
+  await expect(rows.nth(2).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  await expect(rows.nth(3).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  await expect(panelPage.locator('.dt-storage-quota-total')).toContainText('by 4 origins');
+
+  // One origin, two stores, two figures: the page's holds the padding, the nested frame's does not.
+  // (The browser takes a moment to count a write; usage is re-read every ten seconds.)
+  await expect(async () => {
+    await panelPage.getByRole('button', { name: 'Refresh storage' }).click();
+    await expect(rows.nth(0).locator('.dt-storage-quota-row-size')).toHaveText(/^3\d\d kB$/, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(rows.nth(3).locator('.dt-storage-quota-row-size')).toHaveText(/^\d+(\.\d)? kB$/);
+  await expect(rows.nth(3).locator('.dt-storage-quota-row-size')).not.toHaveText(/^3\d\d kB$/);
+
+  // The page's row is open on its own breakdown, with the simulation the debugger gives it.
+  await expect(rows.nth(0)).toHaveAttribute('aria-expanded', 'true');
+  for (const closed of [1, 2, 3]) await expect(rows.nth(closed)).toHaveAttribute('aria-expanded', 'false');
+  const details = panelPage.locator('.dt-storage-quota-store-detail');
+  await expect(details).toHaveCount(1);
+  await expect(details.locator('.dt-storage-quota-row-label', { hasText: 'Cache Storage' })).toHaveCount(1);
+  await expect(details.getByLabel('Simulate custom quota')).toBeVisible();
+
+  // An embedded store opens in place: no breakdown, no simulation, and the page's row stays open.
+  await rows.nth(3).click();
+  await expect(details).toHaveCount(2);
+  await expect(details.nth(1)).toContainText(
+    'The browser gives no breakdown and no simulated quota for partitioned storage.',
+  );
+  await expect(details.nth(1).getByLabel('Simulate custom quota')).toHaveCount(0);
+  await rows.nth(3).click();
+  await expect(details).toHaveCount(1);
+
+  await scopeTrigger().click();
+  const counts = panelPage.locator('.dt-scope-menu .dt-scope-menu-count');
+  await expect(counts).toHaveCount(4);
+  await expect(counts.first()).toHaveText(/^3\d\d kB$/);
+  await scopeTrigger().click();
+});
+
+test('Clear everything empties the one embedded store listed, in its own frame, and no other', async () => {
+  const top = frameAt(`${APP}${FRAME_PATH}?mark=top`);
+  const nested = frameAt(NESTED_URL);
+  const other = frameAt(`${OTHER}${FRAME_PATH}`);
+  const held = (frame: Frame) =>
+    frame.evaluate(async () => ({
+      token: localStorage.getItem('oh_frame_token') !== null,
+      session: sessionStorage.getItem('oh_frame_session') !== null,
+      databases: (await indexedDB.databases()).length,
+      caches: (await caches.keys()).length,
+    }));
+  const FULL = { token: true, session: true, databases: 1, caches: 1 };
+  expect(await held(nested)).toEqual(FULL);
+
+  // The nested frame's store alone: the page's origin, kept apart by the browser.
+  await scopeTrigger().click();
+  await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(false);
+  await storeCheckbox(APP, 1).setChecked(true);
+  await storeCheckbox(APP, 0).setChecked(false);
+  await scopeTrigger().click();
+  await expect(scopeTrigger()).toContainText(APP);
+  await expect(panelPage.locator('.dt-storage-scope-bar .dt-storage-partition-chip')).toHaveText('partitioned');
+  // One store listed is that store's own card — no list to read past.
+  await expect(panelPage.locator('.dt-storage-quota-store-row')).toHaveCount(0);
+
+  const clear = panelPage.getByRole('button', { name: 'Clear everything' });
+  await clear.click();
+  await panelPage.getByRole('button', { name: 'Confirm clear?' }).click();
+  await expect(panelPage.locator('.dt-storage-quota-clear-done')).toHaveText('✓ cleared');
+
+  expect(await held(nested)).toEqual({ token: false, session: false, databases: 0, caches: 0 });
+  // Same origin, the page's own store — untouched; so is the other site's frame the nested one sits in.
+  expect(await held(top)).toEqual(FULL);
+  expect(await held(other)).toEqual(FULL);
+  expect(await localItem(frameAt(`${AUTH}${FRAME_PATH}`), 'oh_frame_token')).toBe('auth-token');
+
+  await scopeTrigger().click();
+  await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(true);
+  await scopeTrigger().click();
+  await expect(panelPage.locator('.dt-storage-quota-store-row')).toHaveCount(4);
 });
 
 test('hold the panel open for a look', async () => {

@@ -40,7 +40,8 @@ export interface StorageFooterInput {
   /** IndexedDB / Cache Storage per-name delete failed. */
   deleteFailed: boolean;
   readFailed: boolean;
-  /** Usage section figures; `null` until the quota read lands. */
+  /** Usage section figures; `null` until the usage read lands. The
+   *  total is one store's quota — `null` when several are listed. */
   quotaUsage: number | null;
   quotaTotal: number | null;
 }
@@ -98,12 +99,14 @@ export function buildStorageFooterStatus(t: Translate, input: StorageFooterInput
         : '';
   if (input.section === 'quota') {
     const summary =
-      input.quotaUsage !== null && input.quotaTotal !== null
-        ? t('panel.storage.count.quotaUsed', {
-            used: formatStorageBytes(input.quotaUsage),
-            total: formatStorageBytes(input.quotaTotal),
-          })
-        : '';
+      input.quotaUsage === null
+        ? ''
+        : input.quotaTotal === null
+          ? t('panel.storage.quota.used', { size: formatStorageBytes(input.quotaUsage) })
+          : t('panel.storage.count.quotaUsed', {
+              used: formatStorageBytes(input.quotaUsage),
+              total: formatStorageBytes(input.quotaTotal),
+            });
     return { summary, matches, alert };
   }
   const summary = sectionCountLine(t, input.section, input.filteredCount, input.totalCount, input.filterActive);

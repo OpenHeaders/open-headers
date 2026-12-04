@@ -91,6 +91,14 @@ describe('buildStorageFooterStatus', () => {
     expect(status.matches).toBe('');
   });
 
+  it('renders several origins’ usage as what they use together — their quotas do not add up', () => {
+    const status = buildStorageFooterStatus(
+      t,
+      storageInput({ section: 'quota', quotaUsage: 6_345_250, quotaTotal: null }),
+    );
+    expect(status.summary).toBe('6.3 MB used');
+  });
+
   it('rolls quota bytes through B / kB / GB tiers', () => {
     const status = buildStorageFooterStatus(
       t,

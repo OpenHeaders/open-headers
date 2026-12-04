@@ -5,15 +5,14 @@
  * scope bar that says which of the page's places the section lists.
  *
  * A section lists a SET of places — all, a few, or the page's alone:
- * Cookies by host (cookies belong to hosts), Local storage, Session
- * storage, IndexedDB and Cache Storage by store (an origin's, and a
- * frame's embedded by another site). The rows of the listed places are
- * one list. Usage reads one store at a time.
+ * Cookies by host (cookies belong to hosts), the other five by store (an
+ * origin's, and a frame's embedded by another site). The rows of the
+ * listed places are one list.
  *
  * DOM storage rides the standard data plane (SW injection) with
  * visibility-gated polling; writes ride the same plane and refetch
  * through the read path. Cookies reuse the shipped jar plane.
- * IndexedDB, Cache Storage and Usage (quota) ride their own hooks.
+ * IndexedDB, Cache Storage and Usage ride their own hooks.
  */
 
 import { ReloadOutlined } from '@ant-design/icons';
@@ -57,12 +56,12 @@ import {
 import { useCacheBrowser } from '../../data/storage/use-cache-browser';
 import { type DomStorageSetState, type StoredDomEntry, useDomStorageSet } from '../../data/storage/use-dom-storage-set';
 import { useIdbBrowser } from '../../data/storage/use-idb-browser';
-import { usePickedStore } from '../../data/storage/use-picked-store';
-import { useStorageQuota } from '../../data/storage/use-storage-quota';
 import { useStorageScopes } from '../../data/storage/use-storage-scopes';
+import { useStorageUsage } from '../../data/storage/use-storage-usage';
 import { useStoreScope } from '../../data/storage/use-store-scope';
 import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
 import { CookieEditPopover } from '../detail/cookies/CookieEditPopover';
+import { formatSize } from '../traffic/formatters';
 import { type FilterHiddenHint, FilterHiddenNote } from '../FilterHiddenNote';
 import { FilterInput } from '../FilterInput';
 import { CacheStorageSection } from './CacheStorageSection';
@@ -222,8 +221,6 @@ export function StoragePanel({
   const local = useDomStorageSet('local', stores.roster, stores.selected, section === 'local' || filterActive);
   const session = useDomStorageSet('session', stores.roster, stores.selected, section === 'session' || filterActive);
   const dom = domArea === 'session' ? session : local;
-  // Usage reads one store at a time.
-  const picked = usePickedStore(stores.roster);
 
   // "Revealed but filtered" note: a search jump opened a row's document
   // but the panel's filter hides that grid row. The filter is never
@@ -252,9 +249,8 @@ export function StoragePanel({
     return entries.filter((e) => domEntryMatches(e, filterPredicate));
   }, [entries, filterPredicate]);
 
-  // The one store the scope bar names, when it names one: the single
-  // listed store of a joined section, Usage's picked store.
-  const namedStore = section === 'cookies' ? null : section === 'quota' ? picked.store : stores.sole;
+  // The one store the scope bar names, when a store section lists one.
+  const namedStore = section === 'cookies' ? null : stores.sole;
 
   // ── IndexedDB / Cache Storage / Usage section data (own hooks, own polls) ──
   // While a filter is typed, the sectioned stores' hooks activate too:
@@ -262,7 +258,7 @@ export function StoragePanel({
   // just the active one's. Idle (no filter) keeps today's gating.
   const idb = useIdbBrowser(stores.roster, stores.selected, section === 'indexeddb' || filterActive);
   const cacheStorage = useCacheBrowser(stores.roster, stores.selected, section === 'cachestorage' || filterActive);
-  const quota = useStorageQuota(section === 'quota', picked.store?.scope.frameId ?? null);
+  const usage = useStorageUsage(stores.roster, stores.selected, section === 'quota');
 
   // Per-section clear outcome — the button hides the moment the confirm
   // lands (no disarmed-label flash while the refetch drains the rows)
@@ -616,6 +612,8 @@ export function StoragePanel({
     () => Object.values(navMatchCounts).filter((count) => count > 0).length,
     [navMatchCounts],
   );
+  const usedStores = usage.stores;
+  const soleStore = stores.sole;
   const footerStatus = useMemo<StorageFooterStatus | null>(() => {
     if (!hasScopes) return null;
     const common = { section, filterActive, matchingSections };
@@ -647,7 +645,9 @@ export function StoragePanel({
       });
     }
     if (section === 'quota') {
-      if (quota.quota === null) return null;
+      if (usedStores === null) return null;
+      // One store has a quota to read its usage against; several draw
+      // on pools that do not add up.
       return buildStorageFooterStatus(t, {
         ...common,
         filteredCount: null,
@@ -655,8 +655,8 @@ export function StoragePanel({
         writeFailed: false,
         deleteFailed: false,
         readFailed: false,
-        quotaUsage: quota.quota.usage,
-        quotaTotal: quota.quota.quota,
+        quotaUsage: usedStores.reduce((sum, entry) => sum + entry.quota.usage, 0),
+        quotaTotal: soleStore !== null && usedStores.length === 1 ? usedStores[0].quota.quota : null,
       });
     }
     if (dom.entries === null) return null;
@@ -685,7 +685,8 @@ export function StoragePanel({
     idb.mutationFailed,
     cacheStorage.caches,
     cacheStorage.mutationFailed,
-    quota.quota,
+    usedStores,
+    soleStore,
     filtered,
     entries,
     t,
@@ -784,12 +785,14 @@ export function StoragePanel({
               cacheStorage.caches ? t('panel.storage.count.caches', { count: cacheStorage.caches.length }) : '',
               cacheStorage.mutationFailed ? ` · ${t('panel.storage.note.deleteFailed')}` : '',
             ].join('')
-          : [
-              dom.entries ? t('panel.storage.count.itemsOf', { shown: filtered.length, count: entries.length }) : '',
-              dom.truncated ? ` · ${t('panel.storage.note.truncated')}` : '',
-              dom.readFailed ? ` · ${t('panel.storage.note.readFailed')}` : '',
-              dom.writeFailed ? ` · ${t('panel.storage.note.writeFailed')}` : '',
-            ].join('');
+          : section === 'quota'
+            ? ''
+            : [
+                dom.entries ? t('panel.storage.count.itemsOf', { shown: filtered.length, count: entries.length }) : '',
+                dom.truncated ? ` · ${t('panel.storage.note.truncated')}` : '',
+                dom.readFailed ? ` · ${t('panel.storage.note.readFailed')}` : '',
+                dom.writeFailed ? ` · ${t('panel.storage.note.writeFailed')}` : '',
+              ].join('');
 
   const hostMenuLabels = useMemo<ScopeMenuLabels>(
     () => ({
@@ -849,7 +852,7 @@ export function StoragePanel({
                 if (section === 'cookies') cookieScope.refresh();
                 if (section === 'indexeddb') idb.refresh();
                 if (section === 'cachestorage') cacheStorage.refresh();
-                if (section === 'quota') quota.refresh();
+                if (section === 'quota') usage.refresh();
               }}
               title={t('panel.storage.refreshTitle')}
               aria-label={t('panel.storage.refreshAria')}
@@ -908,33 +911,27 @@ export function StoragePanel({
                   onToggle={cookieScope.toggleHost}
                   onToggleAll={cookieScope.toggleAll}
                 />
-              ) : section !== 'quota' ? (
+              ) : (
+                // A store's count is what the section lists of it: its
+                // rows — or, for Usage, the bytes it uses.
                 <ScopeMenu
                   roster={stores.roster}
                   selection={stores.selection}
                   counts={
-                    section === 'indexeddb' ? idb.counts : section === 'cachestorage' ? cacheStorage.counts : dom.counts
+                    section === 'quota'
+                      ? usage.counts
+                      : section === 'indexeddb'
+                        ? idb.counts
+                        : section === 'cachestorage'
+                          ? cacheStorage.counts
+                          : dom.counts
                   }
+                  formatCount={section === 'quota' ? formatSize : undefined}
                   labels={originMenuLabels}
                   onToggle={stores.toggleStore}
                   onToggleAll={stores.toggleAll}
                   renderTag={partitionedChip}
                 />
-              ) : (
-                <select
-                  className="dt-storage-scope-select"
-                  value={picked.store?.key ?? ''}
-                  onChange={(e) => picked.pick(e.target.value)}
-                  aria-label={t('panel.storage.originAria')}
-                >
-                  {stores.roster.map((store) => (
-                    <option key={store.key} value={store.key}>
-                      {store.label}
-                      {store.relation === 'page' ? '' : ' (iframe)'}
-                      {store.partitioned ? ` · ${t('panel.storage.partitionedChip')}` : ''}
-                    </option>
-                  ))}
-                </select>
               )}
               {namedStore !== null && partitionedChip(namedStore)}
               <span className="dt-storage-scope-note">{scopeNote}</span>
@@ -950,7 +947,7 @@ export function StoragePanel({
                 </button>
               )}
               {section === 'quota' ? (
-                <ClearSiteDataControl quota={quota} excluded={clearExcluded} onHoverChange={setClearHovered} />
+                <ClearSiteDataControl usage={usage} excluded={clearExcluded} onHoverChange={setClearHovered} />
               ) : (
                 // Clear, then Add at the edge — Add holds its place as
                 // Clear comes and goes with the rows.
@@ -1033,7 +1030,8 @@ export function StoragePanel({
                   />
                 ) : (
                   <StorageQuotaCard
-                    quota={quota}
+                    usage={usage}
+                    single={stores.sole !== null}
                     excluded={clearExcluded}
                     onToggleType={toggleClearType}
                     highlightTargets={clearHovered}

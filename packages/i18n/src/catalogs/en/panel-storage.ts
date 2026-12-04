@@ -38,7 +38,6 @@ export const panelStorage = {
   'panel.storage.add.item': 'Add item',
   'panel.storage.refreshTitle': 'Refresh',
   'panel.storage.refreshAria': 'Refresh storage',
-  'panel.storage.originAria': 'Storage origin',
   'panel.storage.partitionedChip': 'partitioned',
   'panel.storage.partitionedTitle': "Partitioned storage — this origin's data here is keyed under {site}.",
   'panel.storage.partitionFallback': 'a partition',
@@ -233,16 +232,20 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'The API only exists in secure contexts (https) — or this frame can’t be read right now.',
   'panel.storage.quota.used': '{size} used',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), { one: 'by {count} origin', other: 'by {count} origins' }),
   'panel.storage.quota.ofTotal': 'of {size} ({percent}%)',
   'panel.storage.quota.type.serviceWorkers': 'Service workers',
   'panel.storage.quota.type.fileSystems': 'File systems',
   'panel.storage.quota.type.other': 'Other',
   'panel.storage.quota.noBreakdown': 'No per-type usage reported for this origin.',
   'panel.storage.quota.debugHint': 'Enable Debug mode to see the per-type breakdown.',
+  'panel.storage.quota.partitionedHint':
+    'The browser gives no breakdown and no simulated quota for partitioned storage.',
   'panel.storage.quota.sessionNote': 'Session storage is per-tab — this clears the inspected tab’s frame',
   'panel.storage.quota.targetsCaption': 'Clear everything targets',
   'panel.storage.quota.targetsTitle':
-    'Clear everything (top right) deletes exactly the checked data types for this origin',
+    'Clear everything (top right) deletes exactly the checked data types for the listed origins',
   'panel.storage.quota.simulateLabel': 'Simulate custom quota',
   'panel.storage.quota.simulateTitle':
     'Make the browser report and enforce a smaller quota for this origin — for testing how the page behaves when storage runs out',
@@ -253,8 +256,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': 'enter 0–{max} MB',
   'panel.storage.quota.simulateFailed': 'simulation failed',
   'panel.storage.quota.clearEverything': 'Clear everything',
-  'panel.storage.quota.clearArmedTitle': 'Deletes the checked data types for this origin',
-  'panel.storage.quota.clearTitle': 'Clear the checked data types for this origin',
+  'panel.storage.quota.clearArmedTitle': 'Deletes the checked data types for the listed origins',
+  'panel.storage.quota.clearTitle': 'Clear the checked data types for the listed origins',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': 'Example write',

@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 /**
- * Poll-loop stability of the section hooks with a drill-in or a single
- * store (IndexedDB, Cache Storage, Usage). Every re-list returns FRESH
+ * Poll-loop stability of the section hooks with a drill-in or a gesture
+ * of their own (IndexedDB, Cache Storage, Usage). Every re-list returns FRESH
  * objects from the RPC; a hook must compare them structurally and keep
  * the previous state object when nothing changed — adopting each one
  * would mint new callbacks, re-fire the reset and poll-restart effects,
  * and flash the view between its rows and "Loading…" forever.
  *
- * IndexedDB and Cache Storage read a SET of the page's stores: each
- * database and cache keeps its store, an opened object store or cache
- * is read through its store's frame, and a delete goes to the row's
- * store.
+ * All three read a SET of the page's stores: each database, cache and
+ * usage figure keeps its store, an opened object store or cache is read
+ * through its store's frame, a delete goes to the row's store, and
+ * Usage's clear goes to every listed store.
  */
 
 import type { HostNavigation } from '@openheaders/core/navigation';
@@ -19,7 +19,7 @@ import { __resetCookieJarCacheForTests } from '@openheaders/ui/panel/data/cookie
 import { storageStoreRoster } from '@openheaders/ui/panel/data/storage/storage-stores';
 import { useCacheBrowser } from '@openheaders/ui/panel/data/storage/use-cache-browser';
 import { useIdbBrowser } from '@openheaders/ui/panel/data/storage/use-idb-browser';
-import { useStorageQuota } from '@openheaders/ui/panel/data/storage/use-storage-quota';
+import { useStorageUsage } from '@openheaders/ui/panel/data/storage/use-storage-usage';
 import type {
   CacheEntriesPage,
   IdbDatabase,
@@ -113,8 +113,12 @@ function installHost() {
   const readCacheEntries = vi.fn(() => Promise.resolve(structuredClone(CACHE_PAGE)));
   const deleteCache = vi.fn(() => Promise.resolve(true));
   const deleteCacheEntry = vi.fn(() => Promise.resolve(true));
-  const readQuota = vi.fn((): Promise<StorageQuota | null> => Promise.resolve(structuredClone(QUOTA)));
-  const clearSiteData = vi.fn(() => Promise.resolve(true));
+  const readQuota = vi.fn(
+    (_tabId: number, _frameId: number): Promise<StorageQuota | null> => Promise.resolve(structuredClone(QUOTA)),
+  );
+  const clearSiteData = vi.fn((_tabId: number, _frameId: number, _types?: ReadonlyArray<string>) =>
+    Promise.resolve(true),
+  );
   const setQuotaOverride = vi.fn(() => Promise.resolve(true));
   const invalidationListeners = { indexeddb: new Set<() => void>(), cachestorage: new Set<() => void>() };
   const host: StorageInspectorHost = {
@@ -764,158 +768,208 @@ describe('useCacheBrowser poll stability', () => {
   });
 });
 
-describe('useStorageQuota poll stability', () => {
+/** What the nested store uses — apart from the page's, under one origin. */
+const NESTED_QUOTA: StorageQuota = { usage: 2297, quota: 10_737_420_537 };
+
+describe('useStorageUsage — the page’s stores as one set', () => {
   it('does nothing while inactive', async () => {
     const { readQuota } = installHost();
-    renderHook(() => useStorageQuota(false, 0));
+    renderHook(() => useStorageUsage(ROSTER, ROSTER, false));
 
     await flush(30_000);
     expect(readQuota).not.toHaveBeenCalled();
   });
 
-  it('keeps the snapshot identity across fresh-but-equal polls', async () => {
+  it('keeps the list identity across fresh-but-equal polls', async () => {
     const { readQuota } = installHost();
-    const { result } = renderHook(() => useStorageQuota(true, 0));
+    const { result } = renderHook(() => useStorageUsage(ROSTER, ROSTER, true));
 
+    expect(result.current.stores).toBeNull();
     await flush();
     await flush();
-    const snapshot = result.current.quota;
-    expect(snapshot).toEqual(QUOTA);
-    expect(result.current.loading).toBe(false);
+    const stores = result.current.stores;
+    expect(stores).toEqual([{ store: PAGE, quota: QUOTA }]);
 
     // Two poll ticks (10s each) return fresh-but-equal data — the
     // identity must hold and reads must be one per tick.
     const readsBefore = readQuota.mock.calls.length;
     await flush(20_000);
-    expect(result.current.quota).toBe(snapshot);
+    expect(result.current.stores).toBe(stores);
     expect(readQuota.mock.calls.length).toBe(readsBefore + 2);
   });
 
   it('adopts a poll whose only change is the override flag', async () => {
     const { readQuota } = installHost();
-    const { result } = renderHook(() => useStorageQuota(true, 0));
+    const { result } = renderHook(() => useStorageUsage(ROSTER, ROSTER, true));
 
     await flush();
     await flush();
-    const snapshot = result.current.quota;
-    expect(snapshot).not.toBeNull();
+    const stores = result.current.stores;
+    expect(stores).not.toBeNull();
 
     readQuota.mockImplementation(() => Promise.resolve({ ...structuredClone(QUOTA), overrideActive: true }));
     await flush(10_000);
-    expect(result.current.quota).not.toBe(snapshot);
-    expect(result.current.quota?.overrideActive).toBe(true);
+    expect(result.current.stores).not.toBe(stores);
+    expect(result.current.stores?.[0].quota.overrideActive).toBe(true);
   });
 
-  it('renders unreadable (null) as terminal once loading settles, keeping the last snapshot on later failures', async () => {
+  it('lists each listed store’s usage with its store, and counts every store of the roster', async () => {
     const { readQuota } = installHost();
-    readQuota.mockImplementation(() => Promise.resolve(null));
-    const { result } = renderHook(() => useStorageQuota(true, 0));
+    readQuota.mockImplementation((_tabId, frameId) =>
+      Promise.resolve(structuredClone(frameId === NESTED.scope.frameId ? NESTED_QUOTA : QUOTA)),
+    );
+    const { result, rerender } = renderHook(
+      ({ listed }: { listed: typeof TWO_STORES }) => useStorageUsage(TWO_STORES, listed, true),
+      { initialProps: { listed: TWO_STORES } },
+    );
 
     await flush();
     await flush();
-    expect(result.current.quota).toBeNull();
-    expect(result.current.loading).toBe(false);
+    expect(result.current.stores).toEqual([
+      { store: TWO_STORES[0], quota: QUOTA },
+      { store: NESTED, quota: NESTED_QUOTA },
+    ]);
+    expect([...result.current.counts]).toEqual([
+      [TWO_STORES[0].key, 4096],
+      [NESTED.key, 2297],
+    ]);
+
+    // A store unticked leaves the list; the menu still says what it uses.
+    rerender({ listed: PAGE_ALONE });
+    expect(result.current.stores).toEqual([{ store: TWO_STORES[0], quota: QUOTA }]);
+    expect(result.current.counts.get(NESTED.key)).toBe(2297);
+  });
+
+  it('leaves a store whose usage cannot be read out of the list, and says so when none can be', async () => {
+    const { readQuota } = installHost();
+    readQuota.mockImplementation((_tabId, frameId) =>
+      Promise.resolve(frameId === NESTED.scope.frameId ? null : structuredClone(QUOTA)),
+    );
+    const { result } = renderHook(() => useStorageUsage(TWO_STORES, TWO_STORES, true));
+
+    await flush();
+    await flush();
+    expect(result.current.stores).toEqual([{ store: TWO_STORES[0], quota: QUOTA }]);
+    expect(result.current.unreadable).toBe(false);
+
+    readQuota.mockImplementation(() => Promise.resolve(null));
+    await flush(10_000);
+    // A later failure keeps the last figure of a store that was read.
+    expect(result.current.stores).toEqual([{ store: TWO_STORES[0], quota: QUOTA }]);
+    expect(result.current.unreadable).toBe(false);
+  });
+
+  it('is unreadable when no listed store’s usage has ever been read', async () => {
+    const { readQuota } = installHost();
+    readQuota.mockImplementation(() => Promise.resolve(null));
+    const { result } = renderHook(() => useStorageUsage(TWO_STORES, TWO_STORES, true));
+
+    await flush();
+    await flush();
+    expect(result.current.stores).toEqual([]);
+    expect(result.current.unreadable).toBe(true);
 
     readQuota.mockImplementation(() => Promise.resolve(structuredClone(QUOTA)));
     await flush(10_000);
-    expect(result.current.quota).toEqual(QUOTA);
-
-    readQuota.mockImplementation(() => Promise.resolve(null));
-    await flush(10_000);
-    expect(result.current.quota).toEqual(QUOTA);
+    expect(result.current.stores).toHaveLength(2);
+    expect(result.current.unreadable).toBe(false);
   });
 
-  it('routes the clear through the host and refetches via the same read path', async () => {
+  it('clears every listed store through its own frame, then re-reads through the same read path', async () => {
     const { readQuota, clearSiteData } = installHost();
-    const { result } = renderHook(() => useStorageQuota(true, 0));
+    const { result, rerender } = renderHook(
+      ({ listed }: { listed: typeof TWO_STORES }) => useStorageUsage(TWO_STORES, listed, true),
+      { initialProps: { listed: TWO_STORES } },
+    );
 
     await flush();
     await flush();
-    expect(result.current.quota).toEqual(QUOTA);
-
     const readsBefore = readQuota.mock.calls.length;
     act(() => {
-      result.current.clearSiteData();
+      result.current.clearListed();
     });
     await flush();
-    expect(clearSiteData).toHaveBeenCalledWith(42, 0, undefined);
-    expect(readQuota.mock.calls.length).toBe(readsBefore + 1);
+    expect(clearSiteData.mock.calls).toEqual([
+      [42, 0, undefined],
+      [42, NESTED.scope.frameId, undefined],
+    ]);
+    expect(readQuota.mock.calls.length).toBe(readsBefore + TWO_STORES.length);
     expect(result.current.clearFailed).toBe(false);
     expect(result.current.clearSucceeded).toBe(true);
 
-    // A types subset threads through the seam untouched.
+    // A store that is not listed is not cleared; a types subset threads
+    // through the seam untouched.
+    clearSiteData.mockClear();
+    rerender({ listed: PAGE_ALONE });
     act(() => {
-      result.current.clearSiteData(['cacheStorage', 'cookies']);
+      result.current.clearListed(['cacheStorage', 'cookies']);
     });
     await flush();
-    expect(clearSiteData).toHaveBeenCalledWith(42, 0, ['cacheStorage', 'cookies']);
+    expect(clearSiteData.mock.calls).toEqual([[42, 0, ['cacheStorage', 'cookies']]]);
   });
 
-  it('flags a failed clear', async () => {
+  it('flags a failed clear when one listed store’s clear fails, and still clears the others', async () => {
     const { clearSiteData } = installHost();
-    clearSiteData.mockImplementation(() => Promise.resolve(false));
-    const { result } = renderHook(() => useStorageQuota(true, 0));
+    clearSiteData.mockImplementation((_tabId, frameId) => Promise.resolve(frameId !== 0));
+    const { result } = renderHook(() => useStorageUsage(TWO_STORES, TWO_STORES, true));
 
     await flush();
     act(() => {
-      result.current.clearSiteData();
+      result.current.clearListed();
     });
     await flush();
+    expect(clearSiteData).toHaveBeenCalledTimes(2);
     expect(result.current.clearFailed).toBe(true);
     expect(result.current.clearSucceeded).toBe(false);
   });
 
-  it('routes the quota override through the host and refetches via the same read path', async () => {
+  it('routes a quota override to the store it is for, and re-reads through the same read path', async () => {
     const { readQuota, setQuotaOverride } = installHost();
-    const { result } = renderHook(() => useStorageQuota(true, 0));
+    const { result } = renderHook(() => useStorageUsage(ROSTER, ROSTER, true));
 
     await flush();
     await flush();
     const readsBefore = readQuota.mock.calls.length;
     act(() => {
-      result.current.setQuotaOverride(20_000_000);
+      result.current.setQuotaOverride(PAGE, 20_000_000);
     });
     await flush();
     expect(setQuotaOverride).toHaveBeenCalledWith(42, 0, 20_000_000);
     expect(readQuota.mock.calls.length).toBe(readsBefore + 1);
-    expect(result.current.overrideFailed).toBe(false);
+    expect(result.current.overrideFailedStore).toBeNull();
 
     act(() => {
-      result.current.setQuotaOverride(null);
+      result.current.setQuotaOverride(PAGE, null);
     });
     await flush();
     expect(setQuotaOverride).toHaveBeenCalledWith(42, 0, null);
   });
 
-  it('flags a failed override (detached tabs have no simulation control)', async () => {
+  it('holds a failed override with its store, until that store’s next one succeeds', async () => {
     const { setQuotaOverride } = installHost();
     setQuotaOverride.mockImplementation(() => Promise.resolve(false));
-    const { result } = renderHook(() => useStorageQuota(true, 0));
+    const { result } = renderHook(() => useStorageUsage(TWO_STORES, TWO_STORES, true));
 
     await flush();
     act(() => {
-      result.current.setQuotaOverride(20_000_000);
+      result.current.setQuotaOverride(NESTED, 20_000_000);
     });
     await flush();
-    expect(result.current.overrideFailed).toBe(true);
-  });
+    expect(setQuotaOverride).toHaveBeenCalledWith(42, NESTED.scope.frameId, 20_000_000);
+    expect(result.current.overrideFailedStore).toBe(NESTED.key);
 
-  it('drops the old scope snapshot when the frame changes', async () => {
-    installHost();
-    const { result, rerender } = renderHook(({ frameId }: { frameId: number }) => useStorageQuota(true, frameId), {
-      initialProps: { frameId: 0 },
+    // Another store's success does not answer for it.
+    setQuotaOverride.mockImplementation(() => Promise.resolve(true));
+    act(() => {
+      result.current.setQuotaOverride(TWO_STORES[0], 20_000_000);
     });
+    await flush();
+    expect(result.current.overrideFailedStore).toBe(NESTED.key);
 
+    act(() => {
+      result.current.setQuotaOverride(NESTED, null);
+    });
     await flush();
-    await flush();
-    expect(result.current.quota).toEqual(QUOTA);
-
-    rerender({ frameId: 7 });
-    expect(result.current.quota).toBeNull();
-    expect(result.current.loading).toBe(true);
-
-    await flush();
-    await flush();
-    expect(result.current.quota).toEqual(QUOTA);
+    expect(result.current.overrideFailedStore).toBeNull();
   });
 });

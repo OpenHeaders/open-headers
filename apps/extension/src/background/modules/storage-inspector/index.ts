@@ -7,8 +7,9 @@
  * `standard-plane-idb.ts`; Cache Storage arbitrated in `caches.ts` over
  * the injected (`standard-plane-caches.ts`) and CDP
  * (`cdp-plane-caches.ts`) transports; quota arbitrated the same way in
- * `quota.ts`. CDP-backed storage-key stamping + invalidation tracking in
- * `cdp-tier.ts`.
+ * `quota.ts`; one store's clear-site-data in `site-data.ts` over the
+ * in-frame clear (`standard-plane-site-data.ts`). CDP-backed storage-key
+ * stamping + invalidation tracking in `cdp-tier.ts`.
  */
 
 export {
@@ -24,8 +25,9 @@ export {
   type StorageCdpAccess,
   subscribeStorageInvalidations,
 } from './cdp-tier';
-export { clearSiteData, getStorageQuota, setQuotaOverride } from './quota';
+export { getStorageQuota, setQuotaOverride } from './quota';
 export { listStorageScopes } from './scopes';
+export { clearSiteData } from './site-data';
 export {
   clearDomStorage,
   getDomStorageEntries,

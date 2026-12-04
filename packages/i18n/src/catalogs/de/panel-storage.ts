@@ -40,7 +40,6 @@ export const panelStorage = {
   'panel.storage.add.item': 'Eintrag hinzufügen',
   'panel.storage.refreshTitle': 'Aktualisieren',
   'panel.storage.refreshAria': 'Speicher aktualisieren',
-  'panel.storage.originAria': 'Speicher-Origin',
   'panel.storage.partitionedChip': 'partitioniert',
   'panel.storage.partitionedTitle':
     'Partitionierter Speicher — die Daten dieser Origin sind hier unter {site} geschlüsselt.',
@@ -241,16 +240,20 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'Die API existiert nur in sicheren Kontexten (https) — oder dieser Frame lässt sich gerade nicht lesen.',
   'panel.storage.quota.used': '{size} belegt',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), { one: 'von {count} Origin', other: 'von {count} Origins' }),
   'panel.storage.quota.ofTotal': 'von {size} ({percent} %)',
   'panel.storage.quota.type.serviceWorkers': 'Service Worker',
   'panel.storage.quota.type.fileSystems': 'Dateisysteme',
   'panel.storage.quota.type.other': 'Sonstiges',
   'panel.storage.quota.noBreakdown': 'Für diese Origin wird keine Nutzung pro Typ gemeldet.',
   'panel.storage.quota.debugHint': 'Aktiviere den Debug-Modus, um die Aufschlüsselung pro Typ zu sehen.',
+  'panel.storage.quota.partitionedHint':
+    'Für partitionierten Speicher liefert der Browser keine Aufschlüsselung und kein simuliertes Kontingent.',
   'panel.storage.quota.sessionNote': 'Sitzungsspeicher gilt pro Tab — das leert den Frame des inspizierten Tabs',
   'panel.storage.quota.targetsCaption': 'Ziele von Alles leeren',
   'panel.storage.quota.targetsTitle':
-    'Alles leeren (oben rechts) löscht genau die angehakten Datentypen für diese Origin',
+    'Alles leeren (oben rechts) löscht genau die angehakten Datentypen für die aufgelisteten Origins',
   'panel.storage.quota.simulateLabel': 'Benutzerdefiniertes Kontingent simulieren',
   'panel.storage.quota.simulateTitle':
     'Den Browser ein kleineres Kontingent für diese Origin melden und durchsetzen lassen — um zu testen, wie ' +
@@ -262,8 +265,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': 'gib 0–{max} MB ein',
   'panel.storage.quota.simulateFailed': 'Simulation fehlgeschlagen',
   'panel.storage.quota.clearEverything': 'Alles leeren',
-  'panel.storage.quota.clearArmedTitle': 'Löscht die angehakten Datentypen für diese Origin',
-  'panel.storage.quota.clearTitle': 'Die angehakten Datentypen für diese Origin leeren',
+  'panel.storage.quota.clearArmedTitle': 'Löscht die angehakten Datentypen für die aufgelisteten Origins',
+  'panel.storage.quota.clearTitle': 'Die angehakten Datentypen für die aufgelisteten Origins leeren',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': 'Beispiel-Schreibvorgang',

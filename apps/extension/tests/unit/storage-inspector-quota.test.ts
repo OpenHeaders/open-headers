@@ -7,22 +7,19 @@
  * `chrome.scripting`.
  */
 
-import type { SiteDataTypeWire } from '@openheaders/core/bridge';
 import { afterEach, beforeEach, describe, expect, it, type vi } from 'vitest';
 import {
   __resetStorageCdpAccessForTests,
   registerStorageCdpAccess,
   type StorageCdpAccess,
 } from '@/background/modules/storage-inspector/cdp-tier';
-import { clearSiteData, getStorageQuota, setQuotaOverride } from '@/background/modules/storage-inspector/quota';
+import { getStorageQuota, setQuotaOverride } from '@/background/modules/storage-inspector/quota';
 import { readStorageEstimateInPage } from '@/background/modules/storage-inspector/standard-plane-quota';
 
 const executeScriptSpy = (): ReturnType<typeof vi.fn> =>
   chrome.scripting.executeScript as unknown as ReturnType<typeof vi.fn>;
 const getFrameSpy = (): ReturnType<typeof vi.fn> =>
   chrome.webNavigation.getFrame as unknown as ReturnType<typeof vi.fn>;
-const browsingDataRemoveSpy = (): ReturnType<typeof vi.fn> =>
-  chrome.browsingData.remove as unknown as ReturnType<typeof vi.fn>;
 
 /** The next frame asked about is one embedded by another site. */
 function nextFrameIsEmbedded(): void {
@@ -47,8 +44,6 @@ beforeEach(() => {
   executeScriptSpy().mockReset();
   getFrameSpy().mockReset();
   getFrameSpy().mockResolvedValue(null);
-  browsingDataRemoveSpy().mockReset();
-  browsingDataRemoveSpy().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -89,75 +84,6 @@ describe('arbitrated RPC surface — injected transport (detached)', () => {
 
     executeScriptSpy().mockResolvedValue([{ result: null }]);
     expect((await getStorageQuota(1, 0)).quota).toBeNull();
-  });
-});
-
-describe('clearSiteData', () => {
-  it('clears the origin-scoped types through browsingData.remove plus the injected session-storage leg', async () => {
-    getFrameSpy().mockResolvedValue({ url: 'https://openheaders.io/app' });
-    executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
-    expect(await clearSiteData(1, 0)).toEqual({ ok: true });
-    expect(browsingDataRemoveSpy()).toHaveBeenCalledWith(
-      { origins: ['https://openheaders.io'] },
-      { cacheStorage: true, cookies: true, indexedDB: true, localStorage: true, serviceWorkers: true },
-    );
-    // Session storage rides the DOM-storage plane, not browsingData.
-    expect(executeScriptSpy()).toHaveBeenCalledTimes(1);
-    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['session']);
-  });
-
-  it('fails without touching the API when the origin cannot be derived', async () => {
-    expect(await clearSiteData(1, 0)).toEqual({ ok: false });
-    expect(browsingDataRemoveSpy()).not.toHaveBeenCalled();
-    expect(executeScriptSpy()).not.toHaveBeenCalled();
-  });
-
-  it('fails for a frame embedded by another site without touching the origin’s own data', async () => {
-    getFrameSpy().mockResolvedValue({ url: 'https://widgets.openheaders.dev/embed' });
-    nextFrameIsEmbedded();
-    expect(await clearSiteData(1, 5)).toEqual({ ok: false });
-    expect(browsingDataRemoveSpy()).not.toHaveBeenCalled();
-  });
-
-  it('surfaces a rejected remove as a failed clear', async () => {
-    getFrameSpy().mockResolvedValue({ url: 'https://openheaders.io/app' });
-    executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
-    browsingDataRemoveSpy().mockRejectedValue(new Error('policy denied'));
-    expect(await clearSiteData(1, 0)).toEqual({ ok: false });
-  });
-
-  it('clears a session-only selection through injection without touching browsingData', async () => {
-    executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
-    expect(await clearSiteData(1, 0, ['sessionStorage'])).toEqual({ ok: true });
-    expect(browsingDataRemoveSpy()).not.toHaveBeenCalled();
-    expect(executeScriptSpy()).toHaveBeenCalledTimes(1);
-  });
-
-  it('surfaces a failed session-storage leg as a failed clear', async () => {
-    getFrameSpy().mockResolvedValue({ url: 'https://openheaders.io/app' });
-    executeScriptSpy().mockRejectedValue(new Error('No frame with id'));
-    expect(await clearSiteData(1, 0, ['localStorage', 'sessionStorage'])).toEqual({ ok: false });
-    expect(browsingDataRemoveSpy()).toHaveBeenCalled();
-  });
-
-  it('narrows the clear to a provided types subset, dropping unknown entries', async () => {
-    getFrameSpy().mockResolvedValue({ url: 'https://openheaders.io/app' });
-    const withUnknown = ['cacheStorage', 'localStorage', 'passwords'] as ReadonlyArray<SiteDataTypeWire>;
-    expect(await clearSiteData(1, 0, withUnknown)).toEqual({ ok: true });
-    expect(browsingDataRemoveSpy()).toHaveBeenCalledWith(
-      { origins: ['https://openheaders.io'] },
-      { cacheStorage: true, localStorage: true },
-    );
-    expect(executeScriptSpy()).not.toHaveBeenCalled();
-  });
-
-  it('fails a provided-but-empty selection without touching the API', async () => {
-    getFrameSpy().mockResolvedValue({ url: 'https://openheaders.io/app' });
-    expect(await clearSiteData(1, 0, [])).toEqual({ ok: false });
-    const unknownOnly: ReadonlyArray<string> = ['passwords'];
-    expect(await clearSiteData(1, 0, unknownOnly as ReadonlyArray<SiteDataTypeWire>)).toEqual({ ok: false });
-    expect(browsingDataRemoveSpy()).not.toHaveBeenCalled();
-    expect(executeScriptSpy()).not.toHaveBeenCalled();
   });
 });
 

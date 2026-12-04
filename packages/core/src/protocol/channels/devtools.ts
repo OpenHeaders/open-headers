@@ -284,10 +284,11 @@ export interface StorageQuotaWire {
   overrideActive?: boolean;
 }
 
-/** The site-data types `clearSiteData` can remove. All but one are
- *  origin-scoped through the browser's site-data clear; `sessionStorage`
- *  is per-tab by nature, so its leg clears the INSPECTED tab's frame
- *  through the DOM-storage plane instead. */
+/** The site-data types `clearSiteData` can remove. All but `cookies`
+ *  live in a store and are cleared in the store's own frame;
+ *  `sessionStorage` is per-tab by nature, so its leg reaches the
+ *  INSPECTED tab alone. Cookies live with hosts: their leg clears the
+ *  frame's host. */
 export type SiteDataTypeWire =
   | 'cacheStorage'
   | 'cookies'
@@ -654,12 +655,13 @@ export interface DevToolsRpc {
   };
 
   /**
-   * Clear the scope's site data — cookies, DOM storage, IndexedDB,
-   * Cache Storage and service worker registrations for its origin. Rides
-   * the browser's own origin-scoped clearing API (a background-only
-   * surface), so it works in both inspection modes; `ok` is `false` when
-   * the origin can't be derived or the API is unavailable/denied.
-   * `types` narrows the clear to a subset; absent means all five.
+   * Clear one store's site data — DOM storage, IndexedDB, Cache Storage
+   * and service worker registrations, in the store's own frame, so no
+   * other store of the page is touched — and the cookies of the frame's
+   * host. Works in both inspection modes; `ok` is `false` when the frame
+   * can't be reached or a leg failed. A database the page holds open is
+   * emptied and goes once the page lets go. `types` narrows the clear
+   * to a subset; absent means all six.
    */
   clearSiteData: {
     req: { tabId: number; frameId: number; types?: ReadonlyArray<SiteDataTypeWire> };
@@ -670,8 +672,9 @@ export interface DevToolsRpc {
    * Simulate a custom storage quota for the scope's origin (CDP tier
    * only — the standard plane has no such control). `quotaBytes` sets
    * the override; omitting it clears the simulation. `ok` is `false`
-   * when the tab isn't attached, the origin can't be derived, or the
-   * value is malformed.
+   * when the tab isn't attached, the origin can't be derived, the store
+   * is embedded by another site (a simulation binds an origin's own
+   * store alone), or the value is malformed.
    */
   setStorageQuotaOverride: {
     req: { tabId: number; frameId: number; quotaBytes?: number };

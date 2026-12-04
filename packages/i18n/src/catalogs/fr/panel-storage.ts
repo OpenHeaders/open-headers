@@ -36,7 +36,6 @@ export const panelStorage = {
   'panel.storage.add.item': 'Ajouter un élément',
   'panel.storage.refreshTitle': 'Actualiser',
   'panel.storage.refreshAria': 'Actualiser le stockage',
-  'panel.storage.originAria': 'Origine du stockage',
   'panel.storage.partitionedChip': 'partitionné',
   'panel.storage.partitionedTitle':
     'Stockage partitionné — les données de cette origine sont ici indexées sous {site}.',
@@ -253,17 +252,25 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     "L'API n'existe que dans les contextes sécurisés (https) — ou ce cadre ne peut pas être lu pour le moment.",
   'panel.storage.quota.used': '{size} utilisés',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'par {count} origine',
+      many: 'par {count} origines',
+      other: 'par {count} origines',
+    }),
   'panel.storage.quota.ofTotal': 'sur {size} ({percent} %)',
   'panel.storage.quota.type.serviceWorkers': 'Service workers',
   'panel.storage.quota.type.fileSystems': 'Systèmes de fichiers',
   'panel.storage.quota.type.other': 'Autre',
   'panel.storage.quota.noBreakdown': 'Aucune utilisation par type signalée pour cette origine.',
   'panel.storage.quota.debugHint': 'Activez le mode débogage pour voir la répartition par type.',
+  'panel.storage.quota.partitionedHint':
+    'Le navigateur ne fournit ni répartition ni quota simulé pour le stockage partitionné.',
   'panel.storage.quota.sessionNote':
     "Le stockage de session est par onglet — ceci efface le cadre de l'onglet inspecté",
   'panel.storage.quota.targetsCaption': 'Cibles de « Tout effacer »',
   'panel.storage.quota.targetsTitle':
-    'Tout effacer (en haut à droite) supprime exactement les types de données cochés pour cette origine',
+    'Tout effacer (en haut à droite) supprime exactement les types de données cochés pour les origines listées',
   'panel.storage.quota.simulateLabel': 'Simuler un quota personnalisé',
   'panel.storage.quota.simulateTitle':
     'Faire signaler et appliquer au navigateur un quota plus petit pour cette origine — pour tester le ' +
@@ -275,8 +282,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': 'saisissez 0–{max} MB',
   'panel.storage.quota.simulateFailed': 'échec de la simulation',
   'panel.storage.quota.clearEverything': 'Tout effacer',
-  'panel.storage.quota.clearArmedTitle': 'Supprime les types de données cochés pour cette origine',
-  'panel.storage.quota.clearTitle': 'Effacer les types de données cochés pour cette origine',
+  'panel.storage.quota.clearArmedTitle': 'Supprime les types de données cochés pour les origines listées',
+  'panel.storage.quota.clearTitle': 'Effacer les types de données cochés pour les origines listées',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': "Exemple d'écriture",

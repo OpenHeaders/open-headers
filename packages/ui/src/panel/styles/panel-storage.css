@@ -894,8 +894,9 @@
   text-overflow: ellipsis;
 }
 
-/* Usage section — the scope's usage-vs-quota card with the per-type
- * breakdown rows (present only while the CDP tier answers). */
+/* Usage section — one store's usage-vs-quota card with the per-type
+ * breakdown rows (present only while the CDP tier answers); several
+ * stores are one total over a row a store. */
 .dt-storage-quota {
   padding: 10px 12px;
   font-size: 11px;
@@ -966,6 +967,86 @@
 .dt-storage-quota-hint {
   margin-top: 10px;
   color: var(--dt-text-muted);
+}
+
+/* Several stores — a row a store under the total: its origin, what it
+ * uses and its share of the total. A row opens in place to the store's
+ * own figures. The card is wider than one store's: a row holds an
+ * origin, its mark, a size and a bar. */
+.dt-storage-quota--stores {
+  max-width: 560px;
+}
+
+.dt-storage-quota-stores {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dt-storage-quota-store-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font: inherit;
+  color: var(--dt-text);
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dt-storage-quota-store-row:hover {
+  background: var(--dt-row-hover);
+}
+
+.dt-storage-quota-store-row .dt-storage-origin {
+  flex: 1 1 auto;
+  color: var(--dt-text);
+}
+
+.dt-storage-quota-store-row .dt-storage-quota-row-size {
+  flex: 0 0 auto;
+  min-width: 7ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-storage-quota-store-row .dt-storage-quota-row-bar {
+  flex: 0 0 24%;
+}
+
+.dt-storage-quota-store-caret {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 10px;
+  color: var(--dt-text-muted);
+}
+
+.dt-storage-quota-store-caret svg {
+  width: 7px;
+  height: 7px;
+  transition: transform 0.1s ease;
+}
+
+.dt-storage-quota-store-row[aria-expanded='true'] .dt-storage-quota-store-caret svg {
+  transform: rotate(90deg);
+}
+
+/* The opened store's figures sit under its origin, past the caret. */
+.dt-storage-quota-store-detail {
+  padding: 2px 0 8px 18px;
+}
+
+.dt-storage-quota-store-detail .dt-storage-quota-rows,
+.dt-storage-quota-store-detail .dt-storage-quota-hint,
+.dt-storage-quota-store-detail .dt-storage-quota-simulate {
+  margin-top: 6px;
 }
 
 /* Quota-simulation control — attached tabs only (rides the CDP tier
