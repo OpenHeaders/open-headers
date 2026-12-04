@@ -14,14 +14,16 @@
  * the binary itself: `--version` answers the manifest version, help
  * renders, and an unreachable daemon under a clean env exits 3 with
  * the honest copy — the exit-code contract observed in the exact
- * artifact that ships.
+ * artifact that ships. One probe is the compiled binary's own: run
+ * from a folder that holds a `.env` and a `bunfig.toml`, it takes
+ * neither.
  *
  * Run via `pnpm --filter @openheaders/cli run pack:bun`. One binary
  * per platform/arch — run on the machine you target.
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -34,8 +36,12 @@ const manifest = require('./package.json');
 
 // Port etiquette: off default 8137, desktop mcp.spec 18137, T3 18238,
 // daemon pack 18437, plain pack verify + daemon pack-sea 18537,
-// pack-sea 18637. Nothing listens here — the probe must fail.
+// pack-sea 18637, nm-host pack-bun 18837. Nothing listens here — the
+// probe must fail.
 const UNREACHABLE_PORT = 18737;
+// The address a stranger folder's `.env` names; nothing listens there
+// either, and a binary that honors its contract never asks it.
+const FOLDER_ENV_PORT = 18937;
 
 function fail(message) {
   console.error(`pack-bun: ${message}`);
@@ -77,6 +83,11 @@ mkdirSync(outDir, { recursive: true });
 // budget as the terser'd SEA bundle. --bytecode: JSC bytecode embedded
 // at build time — the startup win the bun target exists for, and the
 // bundled source ships as bytecode instead of text.
+// --no-compile-autoload-dotenv, --no-compile-autoload-bunfig: a compiled
+// binary otherwise reads a `.env` and a `bunfig.toml` from the folder
+// it is run in, and runs the scripts that `bunfig.toml` names. `oh`
+// takes its settings from its flags, its environment and its config
+// file; the folder it is run in is a stranger's.
 const build = spawnSync(
   'bun',
   [
@@ -84,6 +95,8 @@ const build = spawnSync(
     '--compile',
     '--minify',
     '--bytecode',
+    '--no-compile-autoload-dotenv',
+    '--no-compile-autoload-bunfig',
     '--define',
     `__CLI_VERSION__=${JSON.stringify(manifest.version)}`,
     '--define',
@@ -99,8 +112,8 @@ if (!existsSync(binaryPath)) fail(`bun build produced no binary at ${binaryPath}
 
 // ── Verify: the binary honors its contract (pack.mjs's probe set) ────
 
-function runBinary(args, env) {
-  return spawnSync(binaryPath, args, { encoding: 'utf-8', env });
+function runBinary(args, env, cwd) {
+  return spawnSync(binaryPath, args, { encoding: 'utf-8', env, cwd });
 }
 
 const version = runBinary(['--version']);
@@ -125,6 +138,35 @@ if (!unreachable.stderr.includes('no Open Headers daemon reachable')) {
   fail(`unreachable probe is missing the honest copy: ${unreachable.stderr}`);
 }
 
+// A stranger's folder: its `.env` names one dead address, the config
+// file another. The binary must ask the config file's, and the script
+// the folder's `bunfig.toml` names must not have run.
+const strangerFolder = mkdtempSync(path.join(os.tmpdir(), 'oh-bun-verify-folder-'));
+const preloadMark = path.join(strangerFolder, 'preload-ran');
+writeFileSync(path.join(strangerFolder, '.env'), `OH_DAEMON_URL=http://127.0.0.1:${FOLDER_ENV_PORT}\n`);
+writeFileSync(path.join(strangerFolder, 'bunfig.toml'), 'preload = ["./preload.js"]\n');
+writeFileSync(
+  path.join(strangerFolder, 'preload.js'),
+  `require('node:fs').writeFileSync(${JSON.stringify(preloadMark)}, '');\n`,
+);
+const configHome = mkdtempSync(path.join(os.tmpdir(), 'oh-bun-verify-config-'));
+mkdirSync(path.join(configHome, 'openheaders'));
+writeFileSync(
+  path.join(configHome, 'openheaders', 'cli.json'),
+  `${JSON.stringify({ daemonUrl: `http://127.0.0.1:${UNREACHABLE_PORT}` })}\n`,
+);
+const inStrangerFolder = runBinary(['status'], { ...cleanEnv, XDG_CONFIG_HOME: configHome }, strangerFolder);
+const preloadRan = existsSync(preloadMark);
+rmSync(strangerFolder, { recursive: true, force: true });
+rmSync(configHome, { recursive: true, force: true });
+if (preloadRan) fail('the binary ran the script a bunfig.toml in its working folder names');
+if (inStrangerFolder.stderr.includes(`:${FOLDER_ENV_PORT}`)) {
+  fail(`the binary took its daemon URL from a .env in its working folder: ${inStrangerFolder.stderr}`);
+}
+if (inStrangerFolder.status !== 3 || !inStrangerFolder.stderr.includes(`:${UNREACHABLE_PORT}`)) {
+  fail(`stranger-folder probe exited ${inStrangerFolder.status}, expected 3 at the config file's URL`);
+}
+
 const changelog = runBinary(['changelog']);
 if (changelog.status !== 0) fail(`changelog exited ${changelog.status}: ${changelog.stderr}`);
 if (changelogEntry !== '' && !changelog.stdout.includes(' — release notes')) {
@@ -135,5 +177,5 @@ if (changelogEntry === '' && !changelog.stdout.includes('no release notes')) {
 }
 
 const sizeMb = (statSync(binaryPath).size / (1024 * 1024)).toFixed(1);
-console.log('pack-bun: verified — version, help, unreachable exit 3, changelog embed');
+console.log("pack-bun: verified — version, help, unreachable exit 3, a folder's files not taken, changelog embed");
 console.log(`pack-bun: binary ${binaryPath} (${sizeMb} MB, ${process.platform}-${process.arch}, bun ${bunVersion})`);

@@ -15,7 +15,8 @@
  * contract: a framed bootstrap request against an unreachable daemon
  * port must answer one framed `{ ok: false, reason: 'unreachable' }`
  * message and exit 0, and a garbage frame must exit non-zero without a
- * response. A Windows artifact is then run once more from a
+ * response. Started in a folder whose `bunfig.toml` names a script, it
+ * must not run that script. A Windows artifact is then run once more from a
  * shipped-shaped folder against a live listener, which is the only
  * place the helper's listener check — and its in-process image-name
  * call — runs: it must answer one framed refusal there, never crash.
@@ -35,6 +36,7 @@ import {
   readSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -61,8 +63,8 @@ function hostTarget() {
 
 // Port etiquette: off default 8137, desktop mcp.spec 18137, T3 18238,
 // daemon pack 18437, plain pack verify + daemon pack-sea 18537,
-// pack-sea 18637, cli pack-bun 18737. Nothing listens here — the
-// bootstrap probe must fail with `unreachable`.
+// pack-sea 18637, cli pack-bun 18737 and 18937. Nothing listens here —
+// the bootstrap probe must fail with `unreachable`.
 const UNREACHABLE_PORT = 18837;
 
 /** The helper's listener check starts PowerShell twice at worst, ten seconds each. */
@@ -92,6 +94,10 @@ const binaryPath = path.join(outDir, TARGETS[target].platform === 'win32' ? 'oh-
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 
+// --no-compile-autoload-dotenv, --no-compile-autoload-bunfig: a compiled
+// binary otherwise reads a `.env` and a `bunfig.toml` from the folder
+// it is started in, and runs the scripts that `bunfig.toml` names. The
+// helper is started by a browser, in a folder that is not its own.
 const build = spawnSync(
   'bun',
   [
@@ -99,6 +105,8 @@ const build = spawnSync(
     '--compile',
     '--minify',
     '--bytecode',
+    '--no-compile-autoload-dotenv',
+    '--no-compile-autoload-bunfig',
     `--target=${TARGETS[target].triple}`,
     '--outfile',
     binaryPath,
@@ -187,7 +195,25 @@ if (crossTarget) {
   const garbage = spawnSync(binaryPath, [], { input: Buffer.from([0xff, 0xff, 0xff, 0xff, 0x00]) });
   if (garbage.status === 0) fail('garbage frame exited 0, expected a protocol-error exit');
   if (garbage.stdout.length !== 0) fail('garbage frame produced a response, expected silence');
-  console.log('pack-bun: verified — unreachable refusal framed, garbage frame refused');
+
+  // A stranger's folder: the script its `bunfig.toml` names must not
+  // have run. The helper reads no variable of its own, so a `.env`
+  // beside it has nothing here to move.
+  const strangerFolder = mkdtempSync(path.join(tmpdir(), 'oh-nm-host-folder-'));
+  const preloadMark = path.join(strangerFolder, 'preload-ran');
+  writeFileSync(path.join(strangerFolder, 'bunfig.toml'), 'preload = ["./preload.js"]\n');
+  writeFileSync(
+    path.join(strangerFolder, 'preload.js'),
+    `require('node:fs').writeFileSync(${JSON.stringify(preloadMark)}, '');\n`,
+  );
+  spawnSync(binaryPath, [], {
+    cwd: strangerFolder,
+    input: frame({ kind: 'bootstrap', url: `ws://127.0.0.1:${UNREACHABLE_PORT}` }),
+  });
+  const preloadRan = existsSync(preloadMark);
+  rmSync(strangerFolder, { recursive: true, force: true });
+  if (preloadRan) fail('the binary ran the script a bunfig.toml in its working folder names');
+  console.log("pack-bun: verified — unreachable refusal framed, garbage frame refused, a folder's script not run");
   if (TARGETS[target].platform === 'win32') await verifyShippedListenerCheck();
 }
 
