@@ -86,8 +86,8 @@ Options:
   --collection <uid>        vars set only: target that collection's variable scope
   --secret                  vars set only: store the value as a masked secret
   --env <name-or-uid>       request send / workflow run / run: resolve variables under it; workflow stop: its runs alone
-  --reporter <format>       run only: human (default), json, or junit
-  --output <file>           run only: write the report to a file (summary stays on stderr)
+  --reporter <format>       run / spec lint: human (default), json, or junit
+  --output <file>           run / spec lint: write the report to a file (summary stays on stderr)
   --bail                    run only: stop at the first failure; the rest report skipped
   --channel <stable|beta>   upgrade only: release line to install from (persists like oh channel)
   --no-color                tui only: disable color output (NO_COLOR is honored too)

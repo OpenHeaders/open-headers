@@ -26,20 +26,30 @@ import { ruledFormatOf, ruleProblems } from '@openheaders/spec-rules/rule-proble
 /** The built-in rules asked of a text that reads. */
 export type RulesAsk = (text: string, format: RuledFormat) => Promise<RulesProcessCheckOutcome>;
 
+/**
+ * How the rules stand to a check: not asked (a text that does not read,
+ * a format that has none), asked and answered, or asked and ended
+ * without an answer.
+ */
+export type RulesStanding = { kind: 'not-asked' } | { kind: 'ran' } | RulesProcessEnd;
+
 export interface SpecCheck {
   problems: SpecProblem[];
-  /** How the rules ended where they were asked and brought no answer; `null` otherwise. */
-  rulesEnd: RulesProcessEnd | null;
+  rules: RulesStanding;
+}
+
+export function rulesBroughtNoAnswer(rules: RulesStanding): rules is RulesProcessEnd {
+  return rules.kind === 'gave-up' || rules.kind === 'failed';
 }
 
 export async function checkSpecText(text: string, format: SpecFormat, askRules: RulesAsk): Promise<SpecCheck> {
   const read = readSpecProblems(text, format);
   const ruled = ruledFormatOf(format);
-  if (ruled === null || !specTextReads(read)) return { problems: read, rulesEnd: null };
+  if (ruled === null || !specTextReads(read)) return { problems: read, rules: { kind: 'not-asked' } };
 
   const outcome = await askRules(text, ruled);
   const own = withoutCollectionNotes(read);
   return outcome.kind === 'findings'
-    ? { problems: [...own, ...ruleProblems(text, outcome.findings)], rulesEnd: null }
-    : { problems: own, rulesEnd: outcome };
+    ? { problems: [...own, ...ruleProblems(text, outcome.findings)], rules: { kind: 'ran' } }
+    : { problems: own, rules: outcome };
 }

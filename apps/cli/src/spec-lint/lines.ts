@@ -12,12 +12,12 @@
 
 import {
   countSpecProblems,
-  lineStarts,
   type SpecProblem,
   type SpecProblemSeverity,
   specProblemRule,
 } from '@openheaders/core/spec-problems';
 import type { RulesProcessEnd } from '@openheaders/spec-rules/node/rules-process-client';
+import { type ProblemSpot, problemSpots } from './places';
 
 const GRADES: readonly { grade: SpecProblemSeverity; one: string; many: string }[] = [
   { grade: 'error', one: 'error', many: 'errors' },
@@ -26,35 +26,22 @@ const GRADES: readonly { grade: SpecProblemSeverity; one: string; many: string }
   { grade: 'hint', one: 'hint', many: 'hints' },
 ];
 
-function firstLine(sentence: string): string {
+export function firstLine(sentence: string): string {
   const end = sentence.indexOf('\n');
   return end === -1 ? sentence : sentence.slice(0, end);
 }
 
-/** The line an offset is on, counted from 0: the last line that starts at or before it. */
-function lineOf(starts: readonly number[], offset: number): number {
-  let low = 0;
-  let high = starts.length - 1;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (starts[middle] <= offset) low = middle;
-    else high = middle - 1;
-  }
-  return low;
-}
-
-function problemLine(file: string, starts: readonly number[], problem: SpecProblem): string {
+/** The line of one problem; `spot` is where it starts, `null` for a problem of the whole document. */
+export function specProblemLine(file: string, problem: SpecProblem, spot: ProblemSpot | null): string {
   const rule = specProblemRule(problem);
   const said = `${problem.severity}${rule === null ? '' : ` ${rule}`} ${firstLine(problem.message)}`;
-  if (problem.place === null) return `${file} ${said}`;
-  const line = lineOf(starts, problem.place.start);
-  return `${file}:${line + 1}:${problem.place.start - starts[line] + 1} ${said}`;
+  return spot === null ? `${file} ${said}` : `${file}:${spot.line}:${spot.column} ${said}`;
 }
 
 /** One line a problem, in the order given; `text` is the text the problems are of. */
 export function specProblemLines(file: string, text: string, problems: readonly SpecProblem[]): string[] {
-  const starts = lineStarts(text);
-  return problems.map((problem) => problemLine(file, starts, problem));
+  const spots = problemSpots(text, problems);
+  return problems.map((problem, at) => specProblemLine(file, problem, spots[at]));
 }
 
 /** The line that counts a check's problems by grade, gravest first. */

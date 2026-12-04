@@ -6,6 +6,8 @@
  * `json` reporter emits the payload verbatim and bypasses all of this.
  */
 
+import { xmlEscape } from './xml-escape';
+
 export interface RunReportItem {
   kind: string;
   uid: string;
@@ -96,15 +98,6 @@ export function formatRunSummary(report: RunReport): string {
     `${report.target.kind} "${report.target.name}" — ${totals.passed} passed · ` +
     `${totals.failed} failed${errors}${skipped} · ${seconds} s · workspace ${report.workspaceId}`
   );
-}
-
-function xmlEscape(raw: string): string {
-  return raw
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&apos;');
 }
 
 /**

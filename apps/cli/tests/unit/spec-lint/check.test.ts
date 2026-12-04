@@ -2,14 +2,15 @@
  * A spec's text checked as its tab checks it: the app's own readers
  * first; the rules asked only of a text that reads and of a format that
  * has rules; the problems in the tab's order, without the spots a
- * generated collection would not keep; and rules that brought no answer
- * said beside what the readers found.
+ * generated collection would not keep; and how the rules stand said
+ * beside what the readers found — not asked, answered, or ended with no
+ * answer.
  */
 
 import type { RuleFinding } from '@openheaders/spec-rules/finding';
 import type { RulesProcessCheckOutcome } from '@openheaders/spec-rules/node/rules-process-client';
 import { describe, expect, it, vi } from 'vitest';
-import { checkSpecText, type RulesAsk } from '../../../src/spec-lint/check';
+import { checkSpecText, type RulesAsk, rulesBroughtNoAnswer } from '../../../src/spec-lint/check';
 
 const NOTES = `openapi: 3.1.0
 info:
@@ -59,7 +60,7 @@ function found(findings: RuleFinding[]): RulesProcessCheckOutcome {
 describe('checkSpecText', () => {
   it('asks the rules of a text that reads, with the text and the rules its format has', async () => {
     const askRules = answering(found([]));
-    expect(await checkSpecText(NOTES, 'openapi-3.1', askRules)).toEqual({ problems: [], rulesEnd: null });
+    expect(await checkSpecText(NOTES, 'openapi-3.1', askRules)).toEqual({ problems: [], rules: { kind: 'ran' } });
     expect(askRules).toHaveBeenCalledExactlyOnceWith(NOTES, 'openapi');
 
     const askOfEvents = answering(found([]));
@@ -83,17 +84,21 @@ describe('checkSpecText', () => {
   it('does not ask the rules of a text its reader stopped on, and lists what the reader said', async () => {
     const askRules = answering(found([NO_CONTACT]));
     const stopped = await checkSpecText('openapi: 3.1.0\ninfo:\n  title: "Notes\n', 'openapi-3.1', askRules);
-    expect(stopped.rulesEnd).toBeNull();
+    expect(stopped.rules).toEqual({ kind: 'not-asked' });
     expect(stopped.problems).toEqual([expect.objectContaining({ severity: 'error', source: 'text' })]);
 
     const swagger = await checkSpecText('swagger: "2.0"\npaths: {}\n', 'openapi-3.1', askRules);
+    expect(swagger.rules).toEqual({ kind: 'not-asked' });
     expect(swagger.problems).toEqual([expect.objectContaining({ severity: 'error', source: 'document', place: null })]);
     expect(askRules).not.toHaveBeenCalled();
   });
 
   it('does not ask the rules of a format that has none', async () => {
     const askRules = answering(found([NO_CONTACT]));
-    expect(await checkSpecText('syntax = "proto3";\n', 'protobuf', askRules)).toEqual({ problems: [], rulesEnd: null });
+    expect(await checkSpecText('syntax = "proto3";\n', 'protobuf', askRules)).toEqual({
+      problems: [],
+      rules: { kind: 'not-asked' },
+    });
     expect(askRules).not.toHaveBeenCalled();
   });
 
@@ -111,10 +116,17 @@ describe('checkSpecText', () => {
   it("says how the rules ended where they brought no answer, beside the readers' problems", async () => {
     expect(await checkSpecText(OLD_EVENTS, 'asyncapi', answering({ kind: 'gave-up' }))).toEqual({
       problems: [expect.objectContaining({ source: 'document' })],
-      rulesEnd: { kind: 'gave-up' },
+      rules: { kind: 'gave-up' },
     });
     expect(
       await checkSpecText(NO_PATHS, 'openapi-3.1', answering({ kind: 'failed', error: 'The check was stopped.' })),
-    ).toEqual({ problems: [], rulesEnd: { kind: 'failed', error: 'The check was stopped.' } });
+    ).toEqual({ problems: [], rules: { kind: 'failed', error: 'The check was stopped.' } });
+  });
+
+  it('tells rules that brought no answer from rules that answered and rules that were not asked', () => {
+    expect(rulesBroughtNoAnswer({ kind: 'gave-up' })).toBe(true);
+    expect(rulesBroughtNoAnswer({ kind: 'failed', error: 'The check was stopped.' })).toBe(true);
+    expect(rulesBroughtNoAnswer({ kind: 'ran' })).toBe(false);
+    expect(rulesBroughtNoAnswer({ kind: 'not-asked' })).toBe(false);
   });
 });
