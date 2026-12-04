@@ -11,8 +11,16 @@
  *     (`../session-runs`). Another session's stop never reaches it;
  *   • a one-shot run has a thread to itself while it runs. A thread
  *     whose run was answered is free for the next one-shot, in a fresh
- *     room; one free thread is kept, and a run that finds none starts
- *     its own.
+ *     room, the latest freed taken first; a run that finds none starts
+ *     its own. A free thread that sat idle for {@link FREE_THREAD_IDLE_MS}
+ *     is ended.
+ *
+ * So many one-shot runs are on threads at the same moment as the host
+ * says, and no more: a run past that waits its turn behind the ones
+ * that wait already, and its time starts with its turn. The row holds
+ * {@link MOST_RUNS_WAITING}; a run that finds it full is not run, and
+ * says so. A session's hooks wait behind no other party: its thread is
+ * its own, and nothing here says how many sessions may be live.
  *
  * A run that may not enter a room takes no thread: it is turned away
  * here, on the host's own thread, before anything of it is copied to
@@ -31,8 +39,6 @@
  *     a session whose thread was ended is given no other, as a session
  *     whose room was stopped is given no other room. A session the
  *     host starts under an id it ended before is a new one.
- *
- * Nothing here says how many threads may run at once.
  */
 
 import type { HttpScriptExecution, ScriptExecutionResult, SessionScriptExecution } from '@openheaders/core/scripts';
@@ -40,7 +46,7 @@ import type { RoomOutcome } from '../engine/room';
 import { limitsOfRun, type RoomLimits } from '../limits';
 import { readAtTheDoor } from '../run-door';
 import { type RunHost, resultFor } from '../run-host';
-import { type RunReading, readRunOutcome, readSessionRunOutcome } from '../run-result';
+import { failed, type RunReading, readRunOutcome, readSessionRunOutcome } from '../run-result';
 import { type RoomThread, startRoomThread, type ThreadRunCame } from './room-thread';
 import type { ThreadStarter } from './thread-link';
 
@@ -58,6 +64,17 @@ export interface ThreadedRuns {
   close(): void;
 }
 
+/** How long a thread whose run was answered is kept free for the next one-shot run, before it is ended. */
+export const FREE_THREAD_IDLE_MS = 60_000;
+
+/** The most one-shot runs that wait their turn at a thread; one that finds the row full is not run. */
+export const MOST_RUNS_WAITING = 1000;
+
+/** What a one-shot run reads that found the row of waiting runs full. */
+export function tooManyRunsWaiting(most: number): string {
+  return `too many scripts are waiting to run on this host (${most}), and this one was not run`;
+}
+
 type ReadOutcome = (outcome: RoomOutcome, limits: RoomLimits) => RunReading;
 
 /** A run its thread did not answer, as the outcome of the room it had there. */
@@ -72,13 +89,17 @@ function outcomeOf(came: Exclude<ThreadRunCame, { came: 'result' }>): RoomOutcom
   }
 }
 
-/** `host`'s runs, on threads `start` starts. */
-export function threadedRuns(host: RunHost, start: ThreadStarter): ThreadedRuns {
+/** `host`'s runs, on threads `start` starts, `atOnce` one-shot runs at the same moment at the most. */
+export function threadedRuns(host: RunHost, start: ThreadStarter, atOnce: number): ThreadedRuns {
   let closed = false;
-  /** The one-shot thread kept for the next one-shot run. */
-  let free: RoomThread | undefined;
+  /** The one-shot threads kept for the next one-shot runs, the latest freed last, each with the timer of its idle end. */
+  const free: Array<{ thread: RoomThread; idleEnd: ReturnType<typeof setTimeout> }> = [];
   /** The one-shot threads that are under a run. */
   const taken = new Set<RoomThread>();
+  /** How many one-shot runs have their turn now. */
+  let running = 0;
+  /** The one-shot runs that wait their turn, the first to come first: each is told when its turn came. */
+  const row: Array<() => void> = [];
   /** Each live session's thread, from its first hook to its end. */
   const sessions = new Map<string, RoomThread>();
 
@@ -93,19 +114,50 @@ export function threadedRuns(host: RunHost, start: ThreadStarter): ThreadedRuns 
     return resultFor(host, request.executionId, read(outcomeOf(came), limits), durationMs);
   }
 
+  /** A run's turn at a thread: at once while fewer than the most have theirs, else behind the row. Whether it came. */
+  async function turnCame(): Promise<boolean> {
+    if (running < atOnce) {
+      running += 1;
+      return true;
+    }
+    if (row.length >= MOST_RUNS_WAITING) return false;
+    await new Promise<void>((came) => row.push(came));
+    return true;
+  }
+
+  /** A run's turn is over: the first of the row has it from this moment, or no one. */
+  function turnOver(): void {
+    const next = row.shift();
+    if (next === undefined) running -= 1;
+    else next();
+  }
+
+  /** The latest freed thread that is still there, no longer waiting for its idle end. */
+  function freeThread(): RoomThread | undefined {
+    for (let kept = free.pop(); kept !== undefined; kept = free.pop()) {
+      clearTimeout(kept.idleEnd);
+      if (!kept.thread.gone) return kept.thread;
+    }
+    return undefined;
+  }
+
   function takenThread(): RoomThread {
-    const kept = free;
-    free = undefined;
-    const thread = kept !== undefined && !kept.gone ? kept : startRoomThread(start, host);
+    const thread = freeThread() ?? startRoomThread(start, host);
     taken.add(thread);
     return thread;
+  }
+
+  /** A free thread sat idle for as long as one is kept: it is ended, and is free no more. */
+  function idledOut(thread: RoomThread): void {
+    const at = free.findIndex((kept) => kept.thread === thread);
+    if (at >= 0) free.splice(at, 1);
+    thread.end();
   }
 
   function handedBack(thread: RoomThread): void {
     taken.delete(thread);
     if (thread.gone) return;
-    if (free !== undefined && !free.gone) thread.end();
-    else free = thread;
+    free.push({ thread, idleEnd: setTimeout(() => idledOut(thread), FREE_THREAD_IDLE_MS) });
   }
 
   function threadOf(sessionId: string): RoomThread {
@@ -117,10 +169,15 @@ export function threadedRuns(host: RunHost, start: ThreadStarter): ThreadedRuns 
     return thread;
   }
 
-  async function ranAlone(request: HttpScriptExecution, timeMs: number): Promise<ThreadRunCame> {
+  /** One one-shot run on a thread of its own, in its turn. Nothing when the row it would wait in is full. */
+  async function ranAlone(request: HttpScriptExecution, timeMs: number): Promise<ThreadRunCame | undefined> {
+    if (!(await turnCame())) return undefined;
+    // The host closed its threads while the run waited: there is none for it.
+    if (closed) return { came: 'gone' };
     const thread = takenThread();
     const came = await thread.run({ kind: 'one-shot', request }, timeMs);
     handedBack(thread);
+    turnOver();
     return came;
   }
 
@@ -129,7 +186,10 @@ export function threadedRuns(host: RunHost, start: ThreadStarter): ThreadedRuns 
       const turnedAway = readAtTheDoor(request, host.limits);
       if (turnedAway !== undefined) return resultFor(host, request.executionId, turnedAway, 0);
       const limits = limitsOfRun(host.limits, request.timeoutMs);
-      const came: ThreadRunCame = closed ? { came: 'gone' } : await ranAlone(request, limits.timeMs);
+      const came: ThreadRunCame | undefined = closed ? { came: 'gone' } : await ranAlone(request, limits.timeMs);
+      if (came === undefined) {
+        return resultFor(host, request.executionId, { result: failed(tooManyRunsWaiting(MOST_RUNS_WAITING)) }, 0);
+      }
       return resultOf(request, limits, came, readRunOutcome);
     },
     async hook(request) {
@@ -147,10 +207,10 @@ export function threadedRuns(host: RunHost, start: ThreadStarter): ThreadedRuns 
     },
     close() {
       closed = true;
-      free?.end();
-      free = undefined;
+      for (let thread = freeThread(); thread !== undefined; thread = freeThread()) thread.end();
       for (const thread of [...taken, ...sessions.values()]) thread.end();
       sessions.clear();
+      for (const turn of row.splice(0)) turn();
     },
   };
 }

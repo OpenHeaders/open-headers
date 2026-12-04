@@ -16,7 +16,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ROOM_THREAD_STACK_MB, workerThreads } from '../../src/node/worker-threads';
+import { ROOM_THREAD_STACK_MB, runsAtOnce, workerThreads } from '../../src/node/worker-threads';
 import { type ThreadedRuns, threadedRuns } from '../../src/threads/threaded-runs';
 import { type BuiltEntry, buildThreadEntry } from '../node/built-entry';
 import { logged, makeOneShot, type NotingRunHost, notingRunHost } from '../runs';
@@ -112,7 +112,7 @@ describe("a script that goes too deep, run as a host runs it on a node host's ow
   beforeAll(async () => {
     entry = await buildThreadEntry();
     noting = notingRunHost(LIMITS);
-    runs = threadedRuns(noting.host, workerThreads({ file: entry.file }));
+    runs = threadedRuns(noting.host, workerThreads({ file: entry.file }), runsAtOnce());
   });
 
   afterAll(async () => {

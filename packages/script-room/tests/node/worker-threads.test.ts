@@ -5,6 +5,7 @@
  * do is here: a script the room's own deadline cannot stop.
  */
 
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
 import { build } from 'esbuild';
@@ -13,7 +14,7 @@ import { ENGINE_WASM_BASE64 } from '../../src/engine/built/engine-bytes';
 import { HOST_CALL_FAILED } from '../../src/engine/text-wall';
 import { INSIDE_RUNNER_TEXT } from '../../src/inside/built/runner-text';
 import type { RoomLimits } from '../../src/limits';
-import { type RoomThreadEntry, workerThreads } from '../../src/node/worker-threads';
+import { LEAST_RUNS_AT_ONCE, type RoomThreadEntry, runsAtOnce, workerThreads } from '../../src/node/worker-threads';
 import { ROOM_FAILED, SESSION_SCRIPTS_STOPPED } from '../../src/run-result';
 import { KILL_BEHIND_MS } from '../../src/threads/room-thread';
 import { type ThreadedRuns, threadedRuns } from '../../src/threads/threaded-runs';
@@ -52,9 +53,10 @@ function runsOf(
   from: RoomThreadEntry,
   narrowing: Partial<RoomLimits> = {},
   answer?: Parameters<typeof notingRunHost>[1],
+  atOnce = runsAtOnce(),
 ): { runs: ThreadedRuns; noting: NotingRunHost } {
   const noting = notingRunHost({ memoryBytes: 64 * MIB, ...narrowing }, answer);
-  const runs = threadedRuns(noting.host, workerThreads(from));
+  const runs = threadedRuns(noting.host, workerThreads(from), atOnce);
   opened.push(runs);
   return { runs, noting };
 }
@@ -137,6 +139,27 @@ describe('a script inside one long built-in, which no deadline of the room stops
     expect(logged(beside)).toEqual(['ran']);
     expect(performance.now() - began).toBeLessThan(TIME_MS + KILL_BEHIND_MS);
     expect((await stuck).error?.message).toBe(outlastedItsTime(TIME_MS));
+  });
+
+  it('waits its turn on a host that has one run on a thread at once, and is answered after the one before it', async () => {
+    const { runs } = runsOf({ file: entry.file }, { timeMs: TIME_MS }, undefined, 1);
+    const order: string[] = [];
+    const stuck = runs.oneShot(makeOneShot(STUCK)).then((result) => {
+      order.push('stuck');
+      return result;
+    });
+    const waited = await runs.oneShot(makeOneShot(`console.log('ran');`, { executionId: 'exec-8' }));
+    order.push('waited');
+    expect((await stuck).error?.message).toBe(outlastedItsTime(TIME_MS));
+    expect(logged(waited)).toEqual(['ran']);
+    expect(order).toEqual(['stuck', 'waited']);
+  });
+});
+
+describe('a node host', () => {
+  it('has one one-shot run a processor on threads at once, and four on a machine with fewer', () => {
+    expect(runsAtOnce()).toBe(Math.max(4, availableParallelism()));
+    expect(LEAST_RUNS_AT_ONCE).toBe(4);
   });
 });
 

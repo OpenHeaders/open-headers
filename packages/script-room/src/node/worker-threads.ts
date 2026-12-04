@@ -19,8 +19,14 @@
  *
  * A thread that is up keeps its process up: a host lets its threads go
  * when it shuts down (`ThreadedRuns.close`).
+ *
+ * How many one-shot runs a node host has on threads at the same moment
+ * is said here too ({@link runsAtOnce}): a script holds one processor
+ * while it runs, so one for each the machine has, and a few on a
+ * machine that has few, since a run that waits on its host holds none.
  */
 
+import { availableParallelism } from 'node:os';
 import { Worker, type WorkerOptions } from 'node:worker_threads';
 import { faultDetail } from '../fault-detail';
 import type { RoomLimits } from '../limits';
@@ -28,6 +34,14 @@ import type { FromThread, ThreadStarter } from '../threads/thread-link';
 
 /** The stack of the thread a node host runs a room on, in megabytes. */
 export const ROOM_THREAD_STACK_MB = 16;
+
+/** The fewest one-shot runs a node host has on threads at the same moment, however few processors it has. */
+export const LEAST_RUNS_AT_ONCE = 4;
+
+/** How many one-shot runs a node host has on threads at the same moment (`../threads/threaded-runs`). */
+export function runsAtOnce(): number {
+  return Math.max(LEAST_RUNS_AT_ONCE, availableParallelism());
+}
 
 /** The entry of a room's thread as its host built it: a file, or the text of one. */
 export type RoomThreadEntry = { file: URL } | { text: string };

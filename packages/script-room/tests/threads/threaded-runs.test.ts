@@ -1,7 +1,8 @@
 /**
- * Which thread a run gets, and what a run reads whose thread did not
- * answer it. The threads are held by the case's hand (`./hand-threads`),
- * and so is the clock: no engine runs here.
+ * Which thread a run gets, how many one-shot runs have one at the same
+ * moment, how long a free thread is kept, and what a run reads whose
+ * thread did not answer it. The threads are held by the case's hand
+ * (`./hand-threads`), and so is the clock: no engine runs here.
  */
 
 import { SCRIPT_ERROR_ASSERTION, type ScriptExecutionResult } from '@openheaders/core/scripts';
@@ -10,7 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { responseBodyTooLong } from '../../src/run-door';
 import { ROOM_FAILED, SESSION_SCRIPTS_STOPPED } from '../../src/run-result';
 import { KILL_BEHIND_MS } from '../../src/threads/room-thread';
-import { threadedRuns } from '../../src/threads/threaded-runs';
+import {
+  FREE_THREAD_IDLE_MS,
+  MOST_RUNS_WAITING,
+  threadedRuns,
+  tooManyRunsWaiting,
+} from '../../src/threads/threaded-runs';
 import { makeHook, makeOneShot, notingRunHost, RUN_ID, SESSION_ID } from '../runs';
 import { type HandThread, handThreads, resultOf } from './hand-threads';
 
@@ -18,6 +24,8 @@ import { type HandThread, handThreads, resultOf } from './hand-threads';
 const HOST_TIME_MS = 300;
 const PAST_ITS_TIME = HOST_TIME_MS + KILL_BEHIND_MS;
 const OTHER_SESSION = 'send-4';
+/** How many one-shot runs a case's host has on threads at once, unless the case says otherwise. */
+const AT_ONCE = 4;
 
 function passes(ms = 0): Promise<unknown> {
   return vi.advanceTimersByTimeAsync(ms);
@@ -49,10 +57,24 @@ function failedOn(message: string, durationMs = 0, executionId = RUN_ID): Script
   };
 }
 
-function setUp(ready: 'at once' | 'by hand' = 'at once') {
-  const threads = handThreads(ready);
+function setUp(atOnce = AT_ONCE) {
+  const threads = handThreads();
   const noting = notingRunHost({ timeMs: HOST_TIME_MS });
-  return { threads, noting, runs: threadedRuns(noting.host, threads.start) };
+  return { threads, noting, runs: threadedRuns(noting.host, threads.start, atOnce) };
+}
+
+/** A one-shot run under an id of its own. */
+function oneShotOf(number: number) {
+  return makeOneShot(`${number}`, { executionId: `exec-${number}` });
+}
+
+/** The thread at `position` answers the run it was last said. */
+function answers(threads: { started: HandThread[] }, position: number): void {
+  const said = at(threads, position).heard.at(-1);
+  if (said === undefined || (said.kind !== 'one-shot' && said.kind !== 'hook')) {
+    throw new Error(`the thread at position ${position} is under no run`);
+  }
+  at(threads, position).says({ kind: 'result', result: resultOf(said.request.executionId) });
 }
 
 beforeEach(() => {
@@ -93,7 +115,7 @@ describe('a one-shot run', () => {
     expect(at(threads, 0).ended).toBe(false);
   });
 
-  it('shares its thread with no run: two at once are on two threads, and one of the two is kept', async () => {
+  it('shares its thread with no run: two at once are on two threads, and both are kept free', async () => {
     const { threads, runs } = setUp();
     void runs.oneShot(makeOneShot('1'));
     void runs.oneShot(makeOneShot('2', { executionId: 'exec-8' }));
@@ -106,12 +128,14 @@ describe('a one-shot run', () => {
     at(threads, 1).says({ kind: 'result', result: resultOf('exec-8') });
     await passes();
     expect(at(threads, 0).ended).toBe(false);
-    expect(at(threads, 1).ended).toBe(true);
+    expect(at(threads, 1).ended).toBe(false);
 
     void runs.oneShot(makeOneShot('3', { executionId: 'exec-9' }));
+    void runs.oneShot(makeOneShot('4', { executionId: 'exec-10' }));
     await passes();
     expect(threads.started).toHaveLength(2);
     expect(at(threads, 0).heard).toHaveLength(2);
+    expect(at(threads, 1).heard).toHaveLength(2);
   });
 
   it("is never said to a session's thread", async () => {
@@ -132,7 +156,7 @@ describe('a one-shot run with a response body longer than a script may be handed
   it('takes no thread: it is turned away on the host’s own, in the one sentence', async () => {
     const threads = handThreads();
     const noting = notingRunHost({ timeMs: HOST_TIME_MS, responseBodyChars: 10 });
-    const runs = threadedRuns(noting.host, threads.start);
+    const runs = threadedRuns(noting.host, threads.start, AT_ONCE);
     const response = {
       status: 200,
       statusText: 'OK',
@@ -150,6 +174,184 @@ describe('a one-shot run with a response body longer than a script may be handed
     void runs.oneShot(makeOneShot('2', { kind: 'post-response', response: { ...response, body: 'x'.repeat(10) } }));
     await passes();
     expect(threads.started).toHaveLength(1);
+  });
+});
+
+describe('a thread whose one-shot run was answered', () => {
+  it('is ended once it sat idle for as long as a free thread is kept, and not before', async () => {
+    const { threads, runs } = setUp();
+    void runs.oneShot(oneShotOf(1));
+    await passes();
+    answers(threads, 0);
+    await passes(FREE_THREAD_IDLE_MS - 1);
+    expect(at(threads, 0).ended).toBe(false);
+
+    await passes(1);
+    expect(at(threads, 0).ended).toBe(true);
+
+    void runs.oneShot(oneShotOf(2));
+    await passes();
+    expect(threads.started).toHaveLength(2);
+    expect(at(threads, 0).heard).toHaveLength(1);
+  });
+
+  it('starts its idle time anew each time it is taken and answers', async () => {
+    const { threads, runs } = setUp();
+    void runs.oneShot(oneShotOf(1));
+    await passes();
+    answers(threads, 0);
+    await passes(FREE_THREAD_IDLE_MS - 1);
+
+    void runs.oneShot(oneShotOf(2));
+    await passes(1);
+    expect(at(threads, 0).ended).toBe(false);
+    answers(threads, 0);
+    await passes(FREE_THREAD_IDLE_MS - 1);
+    expect(at(threads, 0).ended).toBe(false);
+
+    await passes(1);
+    expect(at(threads, 0).ended).toBe(true);
+    expect(threads.started).toHaveLength(1);
+  });
+
+  it('is taken before one freed earlier, so the one idle the longest is the one that ends', async () => {
+    const { threads, runs } = setUp();
+    void runs.oneShot(oneShotOf(1));
+    void runs.oneShot(oneShotOf(2));
+    await passes();
+    answers(threads, 0);
+    await passes(1000);
+    answers(threads, 1);
+    await passes(FREE_THREAD_IDLE_MS - 2000);
+
+    void runs.oneShot(oneShotOf(3));
+    await passes();
+    expect(at(threads, 1).heard).toHaveLength(2);
+    expect(at(threads, 0).heard).toHaveLength(1);
+
+    await passes(1000);
+    expect(at(threads, 0).ended).toBe(true);
+    expect(at(threads, 1).ended).toBe(false);
+    expect(threads.started).toHaveLength(2);
+  });
+});
+
+describe('one-shot runs past the most a host has on threads at once', () => {
+  it('wait their turn and start no thread: the first to come is said to the first thread that is free', async () => {
+    const { threads, runs } = setUp(2);
+    const first = watched(runs.oneShot(oneShotOf(1)));
+    void runs.oneShot(oneShotOf(2));
+    const third = watched(runs.oneShot(oneShotOf(3)));
+    const fourth = watched(runs.oneShot(oneShotOf(4)));
+    await passes();
+    expect(threads.started).toHaveLength(2);
+    expect(at(threads, 0).heard).toEqual([{ kind: 'one-shot', request: oneShotOf(1) }]);
+    expect(at(threads, 1).heard).toEqual([{ kind: 'one-shot', request: oneShotOf(2) }]);
+
+    answers(threads, 0);
+    await passes();
+    expect(first.result).toEqual(resultOf('exec-1'));
+    expect(threads.started).toHaveLength(2);
+    expect(at(threads, 0).heard.at(-1)).toEqual({ kind: 'one-shot', request: oneShotOf(3) });
+    expect(fourth.result).toBeUndefined();
+
+    answers(threads, 0);
+    await passes();
+    expect(third.result).toEqual(resultOf('exec-3'));
+    expect(at(threads, 0).heard.at(-1)).toEqual({ kind: 'one-shot', request: oneShotOf(4) });
+    answers(threads, 0);
+    await passes();
+    expect(fourth.result).toEqual(resultOf('exec-4'));
+    expect(threads.started).toHaveLength(2);
+  });
+
+  it('are never more than the most at once, though a run comes in the moment another is answered', async () => {
+    const { threads, runs } = setUp(1);
+    void runs.oneShot(oneShotOf(1));
+    const waiting = watched(runs.oneShot(oneShotOf(2)));
+    await passes();
+    answers(threads, 0);
+    const late = watched(runs.oneShot(oneShotOf(3)));
+    await passes();
+    expect(threads.started).toHaveLength(1);
+    expect(at(threads, 0).heard.at(-1)).toEqual({ kind: 'one-shot', request: oneShotOf(2) });
+
+    answers(threads, 0);
+    await passes();
+    expect(waiting.result).toEqual(resultOf('exec-2'));
+    expect(at(threads, 0).heard.at(-1)).toEqual({ kind: 'one-shot', request: oneShotOf(3) });
+    answers(threads, 0);
+    await passes();
+    expect(late.result).toEqual(resultOf('exec-3'));
+  });
+
+  it('have their time counted from their turn, however long they waited for it', async () => {
+    const { threads, runs } = setUp(1);
+    void runs.oneShot(makeOneShot('1', { executionId: 'exec-1', timeoutMs: 20_000 }));
+    const waiting = watched(runs.oneShot(oneShotOf(2)));
+    await passes(HOST_TIME_MS + KILL_BEHIND_MS - 1);
+    expect(waiting.result).toBeUndefined();
+    await passes(1);
+    expect(at(threads, 0).ended).toBe(true);
+
+    await passes(PAST_ITS_TIME - 1);
+    expect(waiting.result).toBeUndefined();
+    await passes(1);
+    expect(waiting.result).toEqual(failedOn(outlastedItsTime(HOST_TIME_MS), PAST_ITS_TIME, 'exec-2'));
+    expect(threads.started).toHaveLength(2);
+  });
+
+  it('hold up no hook of a live session: its thread is its own', async () => {
+    const { threads, runs } = setUp(1);
+    void runs.oneShot(oneShotOf(1));
+    void runs.oneShot(oneShotOf(2));
+    await passes();
+    const hook = watched(runs.hook(makeHook('3', { executionId: 'exec-3' })));
+    await passes();
+    expect(threads.started).toHaveLength(2);
+    expect(at(threads, 1).heard).toEqual([{ kind: 'hook', request: makeHook('3', { executionId: 'exec-3' }) }]);
+    answers(threads, 1);
+    await passes();
+    expect(hook.result).toEqual(resultOf('exec-3'));
+  });
+
+  it('are not run when the row of waiting runs is full: one sentence at once, and no fault told', async () => {
+    const { threads, noting, runs } = setUp(1);
+    void runs.oneShot(oneShotOf(0));
+    for (let waiting = 1; waiting <= MOST_RUNS_WAITING; waiting += 1) void runs.oneShot(oneShotOf(waiting));
+    await passes();
+
+    expect(await runs.oneShot(oneShotOf(5000))).toEqual(
+      failedOn(tooManyRunsWaiting(MOST_RUNS_WAITING), 0, 'exec-5000'),
+    );
+    expect(tooManyRunsWaiting(MOST_RUNS_WAITING)).toBe(
+      'too many scripts are waiting to run on this host (1000), and this one was not run',
+    );
+    expect(threads.started).toHaveLength(1);
+    expect(noting.faults).toEqual([]);
+
+    answers(threads, 0);
+    await passes();
+    const taken = watched(runs.oneShot(oneShotOf(5001)));
+    await passes();
+    expect(taken.result).toBeUndefined();
+    expect(at(threads, 0).heard.at(-1)).toEqual({ kind: 'one-shot', request: oneShotOf(1) });
+  });
+
+  it('find no thread when the host closed its threads while they waited', async () => {
+    const { threads, noting, runs } = setUp(1);
+    void runs.oneShot(oneShotOf(1));
+    const waiting = watched(runs.oneShot(oneShotOf(2)));
+    await passes();
+
+    runs.close();
+    await passes();
+    expect(waiting.result).toEqual(failedOn(ROOM_FAILED, 0, 'exec-2'));
+    expect(threads.started).toHaveLength(1);
+    expect(noting.faults).toEqual([
+      'the run was handed to a room that had already stopped',
+      'the run was handed to a room that had already stopped',
+    ]);
   });
 });
 
