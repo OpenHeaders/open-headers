@@ -12,13 +12,16 @@
  * `sendRequest` through the
  * bridge's `executeRequest`, `session.send` into the page-local
  * active-session registry as a SCRIPT-origin write; the host answers
- * `null` where the manifest declares no sandbox page (Firefox).
+ * `null` where the manifest declares no sandbox page (Firefox). A
+ * refusal the host means is answered in its own words; anything else
+ * thrown under a call is let through as it was thrown.
  */
 
 import type { ScriptVariableScope } from '@openheaders/core/scripts';
 import type { ScriptBroker, ScriptBrokerDeps } from '@openheaders/core/scripts/broker';
 import type { Variable } from '@openheaders/core/types';
 import type { SessionScriptInput } from '@openheaders/oracle/live/request-exec/script-hooks';
+import { ScriptHostRefusal } from '@openheaders/oracle/live/script-host/refusal';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -321,7 +324,7 @@ describe('the oh.* host RPCs', () => {
     expect(typeof wire.properties.userProperties[0]?.uid).toBe('string');
   });
 
-  it('never throws — a scope-less call folds into an error reply', async () => {
+  it('answers a write with no workspace to write to in its own words', async () => {
     setPageScriptScope({
       workspaceId: null,
       resolveVariable: () => null,
@@ -331,6 +334,103 @@ describe('the oh.* host RPCs', () => {
     });
     const reply = await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'x', value: '1' });
     expect(reply).toMatchObject({ ok: false, error: 'oh.variables.set: no workspace to write to' });
+  });
+});
+
+describe('a refusal this host means, and an accident inside it', () => {
+  /** What a store that broke under a call throws: nothing a script may read. */
+  const ACCIDENT = new Error('the workspace database connection is closing');
+
+  /** A scope that reads nothing and takes any row. */
+  const quietScope: ScriptVariableScope = { readVariable: async () => null, takeWorkspaceVariable: () => {} };
+
+  const draft = {
+    method: 'GET' as const,
+    url: 'https://api.openheaders.io/v1/items',
+    headers: [],
+    params: [],
+    pathParams: [],
+    body: { type: 'none' as const },
+  };
+
+  it('answers an empty name in its own words, and writes nothing', async () => {
+    const reply = await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: ' \t', value: 'x' });
+    expect(reply).toEqual({ ...envelope, ok: false, error: 'oh.variables.set: empty variable name' });
+    expect(h.varSet).not.toHaveBeenCalled();
+  });
+
+  const accidents: Array<[string, () => Promise<unknown>]> = [
+    [
+      "a read whose scope's resolution throws",
+      () =>
+        handlePageScriptHostRequest(
+          { ...envelope, op: 'variables.get', name: 'region' },
+          { ...quietScope, readVariable: () => Promise.reject(ACCIDENT) },
+        ),
+    ],
+    [
+      'a vault read whose token store throws',
+      () => {
+        h.tokenBundle.mockRejectedValueOnce(ACCIDENT);
+        return handlePageScriptHostRequest({ ...envelope, op: 'vault.get', ref: 'github-oauth' });
+      },
+    ],
+    [
+      'a write whose write client throws',
+      () => {
+        h.varSet.mockRejectedValueOnce(ACCIDENT);
+        return handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'token', value: 'x' });
+      },
+    ],
+    [
+      'a write whose scope cannot take the row it wrote',
+      () =>
+        handlePageScriptHostRequest(
+          { ...envelope, op: 'variables.set', name: 'token', value: 'x' },
+          {
+            ...quietScope,
+            takeWorkspaceVariable: () => {
+              throw ACCIDENT;
+            },
+          },
+        ),
+    ],
+    [
+      'a send whose bridge throws',
+      () => {
+        h.bridgeCall.mockRejectedValueOnce(ACCIDENT);
+        return handlePageScriptHostRequest({ ...envelope, op: 'sendRequest', request: draft });
+      },
+    ],
+    [
+      'a write into a session whose plane throws',
+      () => {
+        h.sessionSend.mockRejectedValueOnce(ACCIDENT);
+        return handlePageScriptHostRequest({
+          ...envelope,
+          op: 'session.send',
+          sessionId: 'send-1',
+          messageText: 'pong',
+        });
+      },
+    ],
+  ];
+
+  it.each(accidents)('lets %s through as it was thrown, and answers nothing', async (_what, call) => {
+    await expect(call()).rejects.toBe(ACCIDENT);
+  });
+
+  it('lets a send the worker answered as not sent through as an accident: no refusal of this host', async () => {
+    h.bridgeCall.mockResolvedValueOnce({
+      success: false,
+      error: "Cannot read properties of undefined (reading 'url')",
+    });
+    const thrown: unknown = await handlePageScriptHostRequest({ ...envelope, op: 'sendRequest', request: draft }).catch(
+      (accident: unknown) => accident,
+    );
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown).not.toBeInstanceOf(ScriptHostRefusal);
+    expect(String(thrown)).toContain("Cannot read properties of undefined (reading 'url')");
   });
 });
 

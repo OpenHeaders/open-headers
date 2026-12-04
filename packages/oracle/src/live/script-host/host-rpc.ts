@@ -44,13 +44,13 @@
  *
  * A refusal the host MEANS — an empty name, a workspace with no sync
  * service, a write the sync plane rejected, a send the host's pipeline
- * did not run — is thrown in here as a {@link ScriptHostRefusal} and
- * answered in its own words, which the script reads. Anything else
- * thrown in here is an ACCIDENT inside the host and is let through as
- * it was thrown: what a script reads of it is the caller's rule. A
- * broker writes its message into a refusal; a host whose scripts run in
- * rooms notes it in its log and lets none of its words cross
- * (`./room-runs`).
+ * did not run — is thrown in here as a {@link ScriptHostRefusal}, the
+ * one class every host's servicing throws (`./refusal`), and answered
+ * in its own words, which the script reads. Anything else thrown in
+ * here is an ACCIDENT inside the host and is let through as it was
+ * thrown: what a script reads of it is the caller's rule. A broker
+ * writes its message into a refusal; a host whose scripts run in rooms
+ * notes it in its log and lets none of its words cross (`./room-runs`).
  */
 
 import { isExpired as isOAuthTokenExpired } from '@openheaders/core/oauth';
@@ -77,6 +77,7 @@ import { buildRefreshOAuthHook } from '../request-exec/oauth-refresh';
 import { activeWorkspaceScriptScope } from '../request-exec/script-scope';
 import type { RequestTransport } from '../request-exec/transport';
 import { sendActiveWsSessionMessage } from '../ws-exec/session-plane';
+import { ScriptHostRefusal } from './refusal';
 
 /** Activity-feed attribution for script-initiated writes. */
 const SCRIPT_HOST_SURFACE_ID = 'script-host';
@@ -87,9 +88,6 @@ export interface ScriptHostSendResult {
   snapshot?: ExecutedRequestSnapshot;
   error?: string;
 }
-
-/** A refusal the host means: its sentence is the script's to read. */
-class ScriptHostRefusal extends Error {}
 
 /** What a host contributes to the `oh.*` servicing — see the module doc. */
 export interface ScriptHostSeam {

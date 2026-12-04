@@ -71,6 +71,7 @@ import { buildSetWorkspaceVarBatch } from '@openheaders/core/sync-builders/mutat
 import { getWorkspaceVariables } from '@openheaders/oracle/entity/environment-store';
 import { getTokenBundle as getOAuthTokenBundle } from '@openheaders/oracle/entity/oauth-token-store';
 import { activeWorkspaceScriptScope } from '@openheaders/oracle/live/request-exec/script-scope';
+import { ScriptHostRefusal } from '@openheaders/oracle/live/script-host/refusal';
 import type { ScriptPackageCache } from '@openheaders/oracle/sync/caches/script-package-cache';
 import { SCRIPT_PACKAGE_REGISTRATION } from '@openheaders/oracle/sync/entity-registry';
 import {
@@ -371,9 +372,14 @@ async function sendExecuteToOffscreen(request: ScriptExecutionRequest): Promise<
 /**
  * Handle an incoming host-request from the offscreen doc. Wired by
  * `message-handler.ts` — messages with `{ target: 'background', type:
- * 'script.host-request' }` land here. Always resolves with a
- * `ScriptHostResponse` — never throws — so the broker can forward it
- * back to the sandbox without additional error handling.
+ * 'script.host-request' }` land here.
+ *
+ * A refusal this host MEANS — a call under an execution it is not
+ * running, a write or a send from a workflow's run, an empty name, no
+ * sync service, a write the oracle rejected, a session op — is answered
+ * in its own words, which the script reads. Anything else thrown under
+ * a call is an accident and is let through as it was thrown: what a
+ * script reads of it is the message door's rule.
  */
 export async function handleScriptHostRequest(request: ScriptHostRequest): Promise<ScriptHostResponse> {
   const admission = ledger.admit(request);
@@ -410,8 +416,8 @@ export async function handleScriptHostRequest(request: ScriptHostRequest): Promi
       }
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return errorReply(request.executionId, request.rpcId, message);
+    if (!(err instanceof ScriptHostRefusal)) throw err;
+    return errorReply(request.executionId, request.rpcId, err.message);
   }
 }
 
@@ -436,11 +442,11 @@ async function readScopedVariable(scope: ScriptVariableScope | null, name: strin
 /** Writes the workspace variable and answers the row as written. */
 async function writeWorkspaceVariable(name: string, value: string): Promise<Variable> {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error('oh.variables.set: empty variable name');
+  if (!trimmed) throw new ScriptHostRefusal('oh.variables.set: empty variable name');
   const oracle = getOracleForCurrentWorkspace();
   const ctx = nextSwMutatorContext({ surfaceId: 'sw-script-host' });
   if (!oracle || !ctx) {
-    throw new Error('oh.variables.set: sync service not initialized');
+    throw new ScriptHostRefusal('oh.variables.set: sync service not initialized');
   }
   const existing = getWorkspaceVariables().variables.find((v) => v.name === trimmed);
   const variable: Variable = {
@@ -452,7 +458,7 @@ async function writeWorkspaceVariable(name: string, value: string): Promise<Vari
   const { batch } = buildSetWorkspaceVarBatch({ variable }, ctx);
   const result = await oracle.apply(batch);
   if (!result.ok) {
-    throw new Error(
+    throw new ScriptHostRefusal(
       `oh.variables.set: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
     );
   }

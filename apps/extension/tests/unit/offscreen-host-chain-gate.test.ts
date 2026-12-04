@@ -57,6 +57,9 @@ import { handleScriptHostRequest, runScript } from '@/background/modules/offscre
 /** Replies collected by the fake sandbox while its script is running. */
 let midRunReplies: ScriptHostResponse[];
 
+/** What the host threw under a call the fake sandbox fired mid-run, in place of a reply. */
+let midRunAccidents: unknown[];
+
 /** Execution id the last script.execute ran under. */
 let lastExecutionId: string;
 
@@ -94,6 +97,7 @@ function hostRequest(executionId: string, op: ScriptHostRequest['op']): ScriptHo
 
 beforeEach(() => {
   midRunReplies = [];
+  midRunAccidents = [];
   midRunOps = [];
   vi.stubGlobal('chrome', {
     offscreen: {
@@ -109,7 +113,11 @@ beforeEach(() => {
         if (msg.type !== 'script.execute') throw new Error(`unexpected message ${msg.type}`);
         lastExecutionId = msg.request.executionId;
         for (const op of midRunOps) {
-          midRunReplies.push(await handleScriptHostRequest(hostRequest(msg.request.executionId, op)));
+          try {
+            midRunReplies.push(await handleScriptHostRequest(hostRequest(msg.request.executionId, op)));
+          } catch (accident) {
+            midRunAccidents.push(accident);
+          }
         }
         const result: ScriptExecutionResult = {
           executionId: msg.request.executionId,
@@ -163,13 +171,12 @@ describe('chain-context host-RPC gate', () => {
   it('does not gate interactive executions', async () => {
     midRunOps = ['sendRequest'];
     await runScript(scriptInput);
-    expect(midRunReplies).toHaveLength(1);
-    const reply = midRunReplies[0];
-    expect(reply.ok).toBe(false);
-    // The interactive path fails differently here (no executor wired in
-    // this harness) — asserting the message proves the chain gate did
-    // NOT fire for an interactive run.
-    if (!reply.ok) expect(reply.error).toMatch(/request executor not wired/);
+    // The gate refused nothing: the call went on to the servicing, which
+    // has no executor wired in this harness — an accident inside the
+    // host, thrown and not answered.
+    expect(midRunReplies).toEqual([]);
+    expect(midRunAccidents).toHaveLength(1);
+    expect(String(midRunAccidents[0])).toMatch(/request executor not wired/);
   });
 
   it("serves the read ops off the run's variable scope while it is in flight, and forgets it after", async () => {

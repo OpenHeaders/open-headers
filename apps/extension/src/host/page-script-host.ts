@@ -31,6 +31,17 @@
  * re-entering Before send / Before publish). `oh.require` reads the
  * workspace's Package Library off the same scope.
  *
+ * A refusal this host MEANS — no scope published, an empty name, no
+ * workspace to write to, a write the workspace rejected — is thrown in
+ * here as the servicings' one refusal (`ScriptHostRefusal`) and
+ * answered in its own words, which the script reads. Anything else
+ * thrown under a call is an accident and is let through as it was
+ * thrown: what a script reads of it is the rule of whoever stands
+ * behind this servicing. A send the worker answered as not sent is one
+ * of those here: that answer carries the worker's own failures in its
+ * words, so this host cannot tell a send that was refused from one
+ * that broke.
+ *
  * Firefox ships no sandbox page (no `sandbox` manifest key) and keeps
  * the HTTP posture: {@link getPageScriptHost} answers `null` there and
  * the session runs scriptless.
@@ -51,6 +62,7 @@ import { generateUid } from '@openheaders/core/utils';
 import { getTokenBundle } from '@openheaders/oracle/entity/oauth-token-store';
 import { publishActiveMqttMessage, scriptPublishToWire } from '@openheaders/oracle/live/mqtt-exec/session-plane';
 import type { SessionScriptHost } from '@openheaders/oracle/live/request-exec/script-hooks';
+import { ScriptHostRefusal } from '@openheaders/oracle/live/script-host/refusal';
 import { sendActiveWsSessionMessage } from '@openheaders/oracle/live/ws-exec/session-plane';
 import { createIframeSandboxTransport } from '@openheaders/oracle-host-browser/live/iframe-sandbox-transport';
 import { applyWorkspaceVarSet } from '@openheaders/ui/shared/sync/workspace-variables-write-client';
@@ -107,7 +119,9 @@ function errorReply(request: ScriptHostRequest, error: string): ScriptHostRespon
 }
 
 function requireScope(): PageScriptScope {
-  if (scope === null) throw new Error('the editor scope is not published — reopen the request and connect again');
+  if (scope === null) {
+    throw new ScriptHostRefusal('the editor scope is not published — reopen the request and connect again');
+  }
   return scope;
 }
 
@@ -119,9 +133,9 @@ function requireScope(): PageScriptScope {
  */
 async function writeWorkspaceVariable(name: string, value: string): Promise<Variable> {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error('oh.variables.set: empty variable name');
+  if (!trimmed) throw new ScriptHostRefusal('oh.variables.set: empty variable name');
   const current = requireScope();
-  if (current.workspaceId === null) throw new Error('oh.variables.set: no workspace to write to');
+  if (current.workspaceId === null) throw new ScriptHostRefusal('oh.variables.set: no workspace to write to');
   const existing = current.findWorkspaceVariable(trimmed);
   const variable: Variable = {
     uid: existing?.uid ?? generateUid(),
@@ -135,7 +149,7 @@ async function writeWorkspaceVariable(name: string, value: string): Promise<Vari
   );
   if (!result.ok) {
     const detail = result.reason === 'not-found' ? 'the workspace variables are not available' : result.message;
-    throw new Error(`oh.variables.set: ${detail ?? 'the write was rejected'}`);
+    throw new ScriptHostRefusal(`oh.variables.set: ${detail ?? 'the write was rejected'}`);
   }
   current.takeWorkspaceVariable(variable);
   return variable;
@@ -229,7 +243,8 @@ export async function handlePageScriptHostRequest(
       }
     }
   } catch (err) {
-    return errorReply(request, err instanceof Error ? err.message : String(err));
+    if (!(err instanceof ScriptHostRefusal)) throw err;
+    return errorReply(request, err.message);
   }
 }
 
