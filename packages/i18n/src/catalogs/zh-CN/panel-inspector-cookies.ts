@@ -215,7 +215,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.placeholder': '粘贴 Cookie 标头或代码',
   'panel.inspector.cookies.edit.paste.hint': '可选 — 自动填充下方字段',
   'panel.inspector.cookies.edit.paste.filledMark': '由粘贴内容填充',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': '已根据 Set-Cookie 标头填充',
+  'panel.inspector.cookies.edit.paste.filledWhole': '已填充整个 Cookie',
   'panel.inspector.cookies.edit.paste.filledPair': '已填充 Name 和 Value',
   'panel.inspector.cookies.edit.paste.ignored': '已忽略：{list}',
   'panel.inspector.cookies.edit.paste.unread': '未读取：{count}',

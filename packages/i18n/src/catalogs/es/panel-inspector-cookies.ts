@@ -217,7 +217,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.placeholder': 'Pegar un encabezado de cookie o código',
   'panel.inspector.cookies.edit.paste.hint': 'Opcional — rellena los campos de abajo',
   'panel.inspector.cookies.edit.paste.filledMark': 'Rellenado desde lo pegado',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Rellenado desde un encabezado Set-Cookie',
+  'panel.inspector.cookies.edit.paste.filledWhole': 'Cookie completa rellenada',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name y Value rellenados',
   'panel.inspector.cookies.edit.paste.ignored': 'ignorado: {list}',
   'panel.inspector.cookies.edit.paste.unread': 'sin leer: {count}',

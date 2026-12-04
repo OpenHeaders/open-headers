@@ -220,7 +220,7 @@ describe('paste row (add mode)', () => {
     expect(flag(/HttpOnly/)).toBe('true');
     expect(flag(/Secure/)).toBe('false');
     expect(flag(/Host-only/)).toBe('false');
-    expect(screen.getByText('Filled from a Set-Cookie header')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
     expect((screen.getByLabelText(PASTE_LABEL) as HTMLInputElement).value).toBe('');
 
     fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
@@ -262,7 +262,7 @@ describe('paste row (add mode)', () => {
     expect(nameInput().value).toBe('draft');
     expect(valueInput().value).toBe('');
     expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/');
-    expect(screen.queryByText('Filled from a Set-Cookie header')).toBeNull();
+    expect(screen.queryByText('Filled the whole cookie')).toBeNull();
   });
 
   it('Undo all keeps a field edited since the paste', async () => {
@@ -317,7 +317,7 @@ describe('paste row (add mode)', () => {
     expect(nameInput().value).toBe('draft');
     expect(valueInput().value).toBe('abc123');
     expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
-    expect(screen.getByText('Filled from a Set-Cookie header')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
     expect(screen.getAllByTitle(CHIP_TITLE)).toHaveLength(2);
   });
 
@@ -379,7 +379,7 @@ describe('paste row (add mode)', () => {
 
     paste('session=abc123; Max-Age=0; Priority=High');
 
-    expect(screen.getByText('Filled from a Set-Cookie header · ignored: Priority=High · already expired')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie · ignored: Priority=High · already expired')).toBeTruthy();
   });
 
   it('fills every field from pasted console code, as the browser would take it', async () => {
@@ -393,7 +393,7 @@ describe('paste row (add mode)', () => {
     expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
     expect(flag(/Secure/)).toBe('false');
     expect(flag(/Host-only/)).toBe('true');
-    expect(screen.getByText('Filled from a Set-Cookie header · ignored: theme=dark')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie · ignored: theme=dark')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -426,7 +426,7 @@ describe('paste row (add mode)', () => {
 
     expect(nameInput().value).toBe('session');
     expect(flag(/Secure/)).toBe('true');
-    expect(screen.getByText('Filled from a Set-Cookie header · not read: 1')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie · not read: 1')).toBeTruthy();
 
     paste('token=def456');
     expect(screen.getByText('Filled Name and Value')).toBeTruthy();
@@ -473,7 +473,7 @@ describe('paste row (add mode)', () => {
     expect(nameInput().value).toBe('session');
     expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
     expect(flag(/HttpOnly/)).toBe('true');
-    expect(screen.getByText('Filled from a Set-Cookie header')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
   });
 
   it('leaves the fields alone on a Cookie header of several cookies and says how many', async () => {
@@ -504,6 +504,70 @@ describe('paste row (add mode)', () => {
     fireEvent.keyDown(screen.getByLabelText(PASTE_LABEL), { key: 'Enter', code: 'Enter', keyCode: 13 });
     expect(nameInput().value).toBe('session');
     expect(valueInput().value).toBe('abc123');
+  });
+
+  describe('a refused paste of several lines', () => {
+    const TWO = 'Set-Cookie: a=1; Path=/\r\nSet-Cookie: b=2; Path=/account';
+    const SHOWN = 'Set-Cookie: a=1; Path=/↵Set-Cookie: b=2; Path=/account';
+
+    function pasteField(): HTMLInputElement {
+      return screen.getByLabelText(PASTE_LABEL) as HTMLInputElement;
+    }
+
+    function pressEnter(): void {
+      fireEvent.keyDown(pasteField(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+      fireEvent.keyUp(pasteField(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    }
+
+    it('stays in the one line with a mark where each line broke', async () => {
+      renderAddPopover();
+      await screen.findByText('Add cookie');
+
+      paste(TWO);
+
+      expect(screen.getByText('Several cookies in this text (2) — paste one at a time.')).toBeTruthy();
+      expect(pasteField().value).toBe(SHOWN);
+    });
+
+    it('is still its lines after an edit — Enter reads the same two cookies, not the lines run together', async () => {
+      renderAddPopover();
+      await screen.findByText('Add cookie');
+      paste(TWO);
+
+      fireEvent.change(pasteField(), { target: { value: SHOWN.replace('a=1', 'a=9') } });
+      expect(pasteField().value).toBe(SHOWN.replace('a=1', 'a=9'));
+      pressEnter();
+
+      expect(nameInput().value).toBe('');
+      expect(screen.getByText('Several cookies in this text (2) — paste one at a time.')).toBeTruthy();
+    });
+
+    it('reads the one line left once the other is cut away, as the cookie that line states', async () => {
+      renderAddPopover();
+      await screen.findByText('Add cookie');
+      paste(TWO);
+
+      fireEvent.change(pasteField(), { target: { value: SHOWN.slice(SHOWN.indexOf('↵') + 1) } });
+      pressEnter();
+
+      expect(nameInput().value).toBe('b');
+      expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
+      expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
+      expect(pasteField().value).toBe('');
+    });
+
+    it('joins two lines only when their mark is taken out by hand', async () => {
+      renderAddPopover();
+      await screen.findByText('Add cookie');
+      paste('user=john.doe\ntz=Europe%2FMadrid');
+      expect(pasteField().value).toBe('user=john.doe↵tz=Europe%2FMadrid');
+
+      fireEvent.change(pasteField(), { target: { value: 'user=john.doe; tz=Europe%2FMadrid' } });
+      pressEnter();
+
+      expect(screen.getByText('Several cookies in this text (2) — paste one at a time.')).toBeTruthy();
+      expect(pasteField().value).toBe('user=john.doe; tz=Europe%2FMadrid');
+    });
   });
 
   it('says it is optional and what it does before anything is pasted', async () => {

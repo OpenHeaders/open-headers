@@ -226,7 +226,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.placeholder': 'Cookie-Header oder Code einfügen',
   'panel.inspector.cookies.edit.paste.hint': 'Optional — füllt die Felder darunter aus',
   'panel.inspector.cookies.edit.paste.filledMark': 'Aus dem Eingefügten ausgefüllt',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Aus einem Set-Cookie-Header ausgefüllt',
+  'panel.inspector.cookies.edit.paste.filledWhole': 'Ganzes Cookie ausgefüllt',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name und Value ausgefüllt',
   'panel.inspector.cookies.edit.paste.ignored': 'ignoriert: {list}',
   'panel.inspector.cookies.edit.paste.unread': 'nicht gelesen: {count}',

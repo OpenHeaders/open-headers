@@ -212,7 +212,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.placeholder': 'Вставьте заголовок cookie или код',
   'panel.inspector.cookies.edit.paste.hint': 'Необязательно — заполняет поля ниже',
   'panel.inspector.cookies.edit.paste.filledMark': 'Заполнено из вставки',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Заполнено из заголовка Set-Cookie',
+  'panel.inspector.cookies.edit.paste.filledWhole': 'Заполнен весь cookie',
   'panel.inspector.cookies.edit.paste.filledPair': 'Заполнены Name и Value',
   'panel.inspector.cookies.edit.paste.ignored': 'пропущено: {list}',
   'panel.inspector.cookies.edit.paste.unread': 'не прочитано: {count}',

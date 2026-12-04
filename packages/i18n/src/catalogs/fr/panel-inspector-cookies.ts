@@ -214,7 +214,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.placeholder': 'Coller un en-tête de cookie ou du code',
   'panel.inspector.cookies.edit.paste.hint': 'Facultatif — remplit les champs ci-dessous',
   'panel.inspector.cookies.edit.paste.filledMark': 'Rempli depuis le collage',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Rempli depuis un en-tête Set-Cookie',
+  'panel.inspector.cookies.edit.paste.filledWhole': 'Cookie entier rempli',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name et Value remplis',
   'panel.inspector.cookies.edit.paste.ignored': 'ignoré : {list}',
   'panel.inspector.cookies.edit.paste.unread': 'non lu : {count}',

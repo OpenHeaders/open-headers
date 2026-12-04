@@ -221,7 +221,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.placeholder': '쿠키 헤더 또는 코드 붙여넣기',
   'panel.inspector.cookies.edit.paste.hint': '선택 사항 — 아래 필드를 채웁니다',
   'panel.inspector.cookies.edit.paste.filledMark': '붙여넣기로 채움',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Set-Cookie 헤더에서 채웠습니다',
+  'panel.inspector.cookies.edit.paste.filledWhole': '쿠키 전체를 채웠습니다',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name과 Value를 채웠습니다',
   'panel.inspector.cookies.edit.paste.ignored': '무시됨: {list}',
   'panel.inspector.cookies.edit.paste.unread': '읽지 못함: {count}',

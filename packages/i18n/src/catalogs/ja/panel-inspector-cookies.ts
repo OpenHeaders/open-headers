@@ -224,7 +224,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.placeholder': 'Cookie ヘッダーまたはコードを貼り付け',
   'panel.inspector.cookies.edit.paste.hint': '任意 — 下のフィールドを自動入力します',
   'panel.inspector.cookies.edit.paste.filledMark': '貼り付けから入力',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Set-Cookie ヘッダーから入力しました',
+  'panel.inspector.cookies.edit.paste.filledWhole': 'Cookie 全体を入力しました',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name と Value を入力しました',
   'panel.inspector.cookies.edit.paste.ignored': '無視: {list}',
   'panel.inspector.cookies.edit.paste.unread': '読み取れず: {count}',

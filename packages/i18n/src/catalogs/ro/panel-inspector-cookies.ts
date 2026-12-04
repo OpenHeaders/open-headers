@@ -219,7 +219,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.placeholder': 'Lipire antet de cookie sau cod',
   'panel.inspector.cookies.edit.paste.hint': 'Opțional — completează câmpurile de mai jos',
   'panel.inspector.cookies.edit.paste.filledMark': 'Completat din textul lipit',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Completat dintr-un antet Set-Cookie',
+  'panel.inspector.cookies.edit.paste.filledWhole': 'Cookie completat în întregime',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name și Value completate',
   'panel.inspector.cookies.edit.paste.ignored': 'ignorat: {list}',
   'panel.inspector.cookies.edit.paste.unread': 'necitit: {count}',
