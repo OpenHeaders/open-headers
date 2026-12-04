@@ -91,7 +91,7 @@ interface UseWorkspaceIntentRouterOptions {
   openMigrateModal: () => void;
 }
 
-/** `open-workspace`/`-docs`/`-settings`/`-manager`/`-vars`/`-vault`/`-export-modal`/`-import-picker`/`create-environment` */
+/** `open-workspace`/`-docs`/`-settings`/`-manager`/`-vars`/`-vault`/`-export-modal`/`-import-picker` */
 function isDataFreeIntent(intent: WorkspaceIntent): boolean {
   switch (intent.kind) {
     case 'open-workspace':
@@ -107,7 +107,6 @@ function isDataFreeIntent(intent: WorkspaceIntent): boolean {
     case 'open-export-modal':
     case 'open-import-modal':
     case 'open-migrate-modal':
-    case 'create-environment':
       return true;
     default:
       return false;

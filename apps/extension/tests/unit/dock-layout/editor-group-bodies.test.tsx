@@ -24,11 +24,13 @@ import {
   unsplitLeaf,
 } from '@openheaders/ui/workbench/editor-groups';
 import type { UseEditorGroupsApi } from '@openheaders/ui/workbench/hooks/useEditorGroups';
+import { createOffersOf } from '@openheaders/ui/workbench/offers/create-offers';
 import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { A_PERSON_WHO_HOLDS_EVERYTHING } from '../../helpers/held-acts';
 
 beforeAll(() => {
   // jsdom ships neither the observer the split panes size themselves
@@ -144,6 +146,8 @@ function tree(root: EditorNode, focusedLeafId: string, focusLeaf: (leafId: strin
         renderEmpty={() => null}
         onCreateRule={noop}
         onCreateRequest={noop}
+        createOffers={createOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING)}
+        offersRequestKind={() => true}
         onCloseTab={noop}
         onCloseOther={noop}
         onCloseAll={noop}

@@ -12,6 +12,7 @@ export function aPersonWhoHolds(acts: readonly WorkspaceAct[]): HeldActs {
   const holds = (act: WorkspaceAct): boolean => held.has(act);
   return {
     key: WORKSPACE_ACTS.filter(holds).join(' '),
+    known: true,
     holds,
     holdsEvery: (asked) => asked.every(holds),
   };

@@ -33,6 +33,8 @@ interface BuildTabContextMenuOptions {
   tabIndex: number;
   tabCount: number;
   onDuplicate?: (tabId: string) => void;
+  /** Whether a rule may be made — a rule tab's copy is a new rule's tab. */
+  mayDuplicateRule: boolean;
   onClose: (tabId: string) => void;
   onCloseOther: (tabId: string) => void;
   onCloseAll: () => void;
@@ -59,6 +61,7 @@ export function buildTabContextMenu(
     tabIndex,
     tabCount,
     onDuplicate,
+    mayDuplicateRule,
     onClose,
     onCloseOther,
     onCloseAll,
@@ -83,12 +86,12 @@ export function buildTabContextMenu(
   const splitDisabled = tabCount < 2;
   // "Duplicate Tab" only applies to Rules and Requests — the copy
   // lands as a scratch (never live, never a stored draft) regardless
-  // of whether the source was published or still drafting.
-  const isDuplicable =
-    tab.mode === 'edit' ||
-    tab.mode === 'rule-create' ||
-    tab.mode === 'request-edit' ||
-    tab.mode === 'request-create';
+  // of whether the source was published or still drafting. A request's
+  // copy is a draft anyone may send; a rule's is a new rule's tab, so
+  // it is there only where a rule may be made.
+  const isRuleTab = tab.mode === 'edit' || tab.mode === 'rule-create';
+  const isRequestTab = tab.mode === 'request-edit' || tab.mode === 'request-create';
+  const isDuplicable = isRequestTab || (isRuleTab && mayDuplicateRule);
   return {
     items: [
       ...(isDuplicable && onDuplicate

@@ -22,12 +22,15 @@ import type { UseTabOpenersApi } from './tab-openers/shared';
 interface UseAddSampleCollectionOptions {
   workspaceId: string | null;
   surfaceId: string;
+  /** Whether the person may add it. Where not, the press is quiet: nothing is written. */
+  offered: boolean;
   openRequestEditTab: UseTabOpenersApi['openRequestEditTab'];
 }
 
 export function useAddSampleCollection({
   workspaceId,
   surfaceId,
+  offered,
   openRequestEditTab,
 }: UseAddSampleCollectionOptions): () => Promise<void> {
   const t = useT();
@@ -36,6 +39,7 @@ export function useAddSampleCollection({
   const { variables: liveVariables } = useLiveVariables();
 
   return useCallback(async () => {
+    if (!offered) return;
     // A fresh profile's workspace arrives a moment after the first paint;
     // a press before it says so, as the section's own Create does.
     if (workspaceId === null) {
@@ -58,5 +62,5 @@ export function useAddSampleCollection({
       message.success(t('shared.sampleCollection.added', { name }));
     }
     if (added.signIn !== null) openRequestEditTab(added.signIn.uid, added.signIn.name, 'POST');
-  }, [workspaceId, surfaceId, collections, liveVariables, openRequestEditTab, message, t]);
+  }, [offered, workspaceId, surfaceId, collections, liveVariables, openRequestEditTab, message, t]);
 }

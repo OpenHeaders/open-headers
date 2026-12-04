@@ -6,6 +6,9 @@
  * kinds from a dropdown — plus the import hub. Icons mirror the
  * matching sidebar tool windows so the actions read as shortcuts into
  * those surfaces.
+ *
+ * A gesture that makes something is drawn only where the person may
+ * make it; one that opens a page (workspace variables, the vault) stays.
  */
 
 import {
@@ -23,6 +26,7 @@ import { Dropdown, type MenuProps, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { forwardRef, useState } from 'react';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
+import type { CreateOffers } from '../../offers/create-offers';
 import { type RequestKind, buildRequestKindMenuItems } from '../../request-kind-menu';
 import { buildRuleTypeMenuItemsWithTemplates, templatesBadge } from '../../rule-type-menu';
 import { useSettingValue } from '../../settings/hooks';
@@ -37,6 +41,10 @@ const { Text } = Typography;
 export type VariableCreateScope = 'environment' | 'workspace' | 'live' | 'vault';
 
 interface EmptyStateProps {
+  /** What the person may make in the shown workspace. */
+  createOffers: CreateOffers;
+  /** Whether a request of the kind may be started with no place named. */
+  offersRequestKind: (kind: RequestKind) => boolean;
   onCreateRule: (type: string) => void;
   onCreateRuleFromTemplate: (type: string, templateKey: string) => void;
   onBrowseTemplates: () => void;
@@ -57,30 +65,41 @@ interface EmptyStateProps {
 
 /** Variable-scope dropdown, mirroring the rule-type menu. Scope badges
  *  match the sidebar's Variables view; the collection entry is disabled
- *  with a tooltip since it can only be authored within a collection. */
+ *  with a tooltip since it can only be authored within a collection.
+ *  The environment and live entries make one, so each is there only
+ *  where offered; the workspace and vault entries open a page. */
 function buildVariableScopeMenuItems(
   onCreateVariable: (scope: VariableCreateScope) => void,
   t: Translate,
+  createOffers: CreateOffers,
 ): MenuProps['items'] {
   return [
-    {
-      key: 'environment',
-      icon: scopeBadge('environment'),
-      label: t('workbench.shell.empty.varEnvironment'),
-      onClick: () => onCreateVariable('environment'),
-    },
+    ...(createOffers.environment
+      ? [
+          {
+            key: 'environment',
+            icon: scopeBadge('environment'),
+            label: t('workbench.shell.empty.varEnvironment'),
+            onClick: () => onCreateVariable('environment'),
+          },
+        ]
+      : []),
     {
       key: 'workspace',
       icon: scopeBadge('workspace'),
       label: t('workbench.shell.empty.varWorkspace'),
       onClick: () => onCreateVariable('workspace'),
     },
-    {
-      key: 'live',
-      icon: scopeBadge('live'),
-      label: t('workbench.shell.empty.varLive'),
-      onClick: () => onCreateVariable('live'),
-    },
+    ...(createOffers.liveVariable
+      ? [
+          {
+            key: 'live',
+            icon: scopeBadge('live'),
+            label: t('workbench.shell.empty.varLive'),
+            onClick: () => onCreateVariable('live'),
+          },
+        ]
+      : []),
     {
       key: 'vault',
       icon: scopeBadge('vault'),
@@ -204,6 +223,8 @@ export const ZeroWorkspaceAdminEmptyState: React.FC<{ onOpenServerAdmin: () => v
 };
 
 const EmptyState: React.FC<EmptyStateProps> = ({
+  createOffers,
+  offersRequestKind,
   onCreateRule,
   onCreateRuleFromTemplate,
   onBrowseTemplates,
@@ -233,62 +254,66 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           breathing room above the actions. */}
       <div className="oh-empty-heading-spacer" aria-hidden="true" />
       <div className="oh-empty-actions">
-        <Dropdown
-          // Each templated rule type expands into Blank + its
-          // templates — the onboarding path into a working rule (the
-          // sidebar's template tree starts collapsed on a fresh
-          // profile). The sticky "Browse all templates…" footer hands
-          // off to the sidebar for exploration.
-          menu={{ items: buildRuleTypeMenuItemsWithTemplates(onCreateRule, onCreateRuleFromTemplate, t) }}
-          popupRender={(menu) => (
-            <CappedMenuPopup
-              menu={menu}
-              maxHeight={ruleMenuFit.maxHeight}
-              footer={
-                <MenuFooterRow
-                  icon={templatesBadge()}
-                  label={t('workbench.shell.empty.browseTemplates')}
-                  onClick={() => {
-                    setRuleMenuOpen(false);
-                    onBrowseTemplates();
-                  }}
-                />
-              }
+        {createOffers.rule && (
+          <Dropdown
+            // Each templated rule type expands into Blank + its
+            // templates — the onboarding path into a working rule (the
+            // sidebar's template tree starts collapsed on a fresh
+            // profile). The sticky "Browse all templates…" footer hands
+            // off to the sidebar for exploration.
+            menu={{ items: buildRuleTypeMenuItemsWithTemplates(onCreateRule, onCreateRuleFromTemplate, t) }}
+            popupRender={(menu) => (
+              <CappedMenuPopup
+                menu={menu}
+                maxHeight={ruleMenuFit.maxHeight}
+                footer={
+                  <MenuFooterRow
+                    icon={templatesBadge()}
+                    label={t('workbench.shell.empty.browseTemplates')}
+                    onClick={() => {
+                      setRuleMenuOpen(false);
+                      onBrowseTemplates();
+                    }}
+                  />
+                }
+              />
+            )}
+            trigger={['click']}
+            autoAdjustOverflow={false}
+            open={ruleMenuOpen}
+            onOpenChange={(open) => {
+              setRuleMenuOpen(open);
+              ruleMenuFit.onOpenChange(open);
+            }}
+          >
+            <ActionRow
+              ref={ruleMenuFit.triggerRef}
+              icon={<RequestRulesIcon />}
+              label={t('workbench.shell.empty.createRule')}
+              description={t('workbench.shell.empty.createRuleDesc')}
+              showDescription={showHints}
+              hasMenu
             />
-          )}
-          trigger={['click']}
-          autoAdjustOverflow={false}
-          open={ruleMenuOpen}
-          onOpenChange={(open) => {
-            setRuleMenuOpen(open);
-            ruleMenuFit.onOpenChange(open);
-          }}
-        >
-          <ActionRow
-            ref={ruleMenuFit.triggerRef}
-            icon={<RequestRulesIcon />}
-            label={t('workbench.shell.empty.createRule')}
-            description={t('workbench.shell.empty.createRuleDesc')}
-            showDescription={showHints}
-            hasMenu
-          />
-        </Dropdown>
+          </Dropdown>
+        )}
         <Dropdown
-          menu={{ items: buildRequestKindMenuItems(onCreateRequest, t) }}
+          menu={{ items: buildRequestKindMenuItems(onCreateRequest, t, offersRequestKind) }}
           popupRender={(menu) => (
             <CappedMenuPopup
               menu={menu}
               maxHeight={requestMenuFit.maxHeight}
               footer={
-                <MenuFooterRow
-                  icon={<FolderAddOutlined />}
-                  label={t('shared.sampleCollection.add')}
-                  testId="empty-add-sample-collection"
-                  onClick={() => {
-                    setRequestMenuOpen(false);
-                    onAddSampleCollection();
-                  }}
-                />
+                createOffers.sampleCollection ? (
+                  <MenuFooterRow
+                    icon={<FolderAddOutlined />}
+                    label={t('shared.sampleCollection.add')}
+                    testId="empty-add-sample-collection"
+                    onClick={() => {
+                      setRequestMenuOpen(false);
+                      onAddSampleCollection();
+                    }}
+                  />
+                ) : undefined
               }
             />
           )}
@@ -310,7 +335,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           />
         </Dropdown>
         <Dropdown
-          menu={{ items: buildVariableScopeMenuItems(onCreateVariable, t) }}
+          menu={{ items: buildVariableScopeMenuItems(onCreateVariable, t, createOffers) }}
           popupRender={(menu) => <CappedMenuPopup menu={menu} maxHeight={variableMenuFit.maxHeight} />}
           trigger={['click']}
           autoAdjustOverflow={false}
@@ -325,13 +350,15 @@ const EmptyState: React.FC<EmptyStateProps> = ({
             hasMenu
           />
         </Dropdown>
-        <ActionRow
-          icon={<SisternodeOutlined />}
-          label={t('workbench.shell.empty.createWorkflow')}
-          description={t('workbench.shell.empty.createWorkflowDesc')}
-          showDescription={showHints}
-          onClick={onCreateWorkflow}
-        />
+        {createOffers.workflow && (
+          <ActionRow
+            icon={<SisternodeOutlined />}
+            label={t('workbench.shell.empty.createWorkflow')}
+            description={t('workbench.shell.empty.createWorkflowDesc')}
+            showDescription={showHints}
+            onClick={onCreateWorkflow}
+          />
+        )}
         <ActionRow
           icon={<ImportOutlined />}
           label={t('workbench.shell.empty.import')}

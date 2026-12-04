@@ -10,33 +10,33 @@
  * that does is absent until the page knows.
  */
 
-import { type IdentitySnapshot, WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
-import { actStanding } from './standing';
+import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
+import { heldOnKnownGround, type StandingGround, standingKnown } from './standing';
 
 export interface HeldActs {
   /** The answers as one string: equal keys are equal answers. */
   readonly key: string;
+  /**
+   * Whether the page knows the answers. Until it does nothing reads as
+   * held, and an ask that can wait — one another surface sent — waits.
+   */
+  readonly known: boolean;
   holds(act: WorkspaceAct): boolean;
   /** Whether every one of `acts` is held — a press that asks several is offered only then. */
   holdsEvery(acts: readonly WorkspaceAct[]): boolean;
 }
 
-export interface HeldActsInput {
-  /** The page's identity mirror, `null` before its first fill. */
-  readonly snapshot: IdentitySnapshot | null;
-  /** Whether the page keeps a realm of its own, where the list reaches the mirror late. */
-  readonly ownRealm: boolean;
-  /** The workspace asked about, `null` while none is shown. */
-  readonly workspaceId: string | null;
-}
+export type HeldActsInput = StandingGround;
 
+const NOT_KNOWN = '';
 const HELD = '1';
 const NOT_HELD = '0';
 
-export function heldActsKey({ snapshot, ownRealm, workspaceId }: HeldActsInput): string {
+export function heldActsKey(input: HeldActsInput): string {
+  if (!standingKnown(input)) return NOT_KNOWN;
   let key = '';
   for (const act of WORKSPACE_ACTS) {
-    key += actStanding({ snapshot, ownRealm, act, workspaceId }) === 'held' ? HELD : NOT_HELD;
+    key += heldOnKnownGround(input, act) ? HELD : NOT_HELD;
   }
   return key;
 }
@@ -47,5 +47,5 @@ export function heldActsOfKey(key: string): HeldActs {
     if (key[index] === HELD) held.add(act);
   });
   const holds = (act: WorkspaceAct): boolean => held.has(act);
-  return { key, holds, holdsEvery: (acts) => acts.every(holds) };
+  return { key, known: key !== NOT_KNOWN, holds, holdsEvery: (acts) => acts.every(holds) };
 }

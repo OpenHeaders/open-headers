@@ -5,7 +5,8 @@
  * Pins:
  *   - nothing is held while the answer is not known: before the mirror
  *     is filled, while no workspace is shown, and on a page in a realm of
- *     its own until the workspace list reached the mirror;
+ *     its own until the workspace list reached the mirror — and the
+ *     answers say so, where a person the server told nothing is known;
  *   - a workspace its server spoke for holds what the server said and
  *     nothing else;
  *   - a workspace no back end speaks for holds every act but those a
@@ -61,19 +62,28 @@ afterEach(clearIdentitySnapshot);
 
 describe('nothing is held while the answer is not known', () => {
   it.each([true, false])('before the mirror is filled (own realm: %s)', (ownRealm) => {
-    expect(heldOf(answers({ snapshot: null, ownRealm, workspaceId: TEAM_WORKSPACE }))).toEqual([]);
+    const held = answers({ snapshot: null, ownRealm, workspaceId: TEAM_WORKSPACE });
+
+    expect(heldOf(held)).toEqual([]);
+    expect(held.known).toBe(false);
   });
 
   it.each([true, false])('while no workspace is shown (own realm: %s)', (ownRealm) => {
     const snapshot = withTheTeamsServerSaying(WORKSPACE_ACTS);
 
-    expect(heldOf(answers({ snapshot, ownRealm, workspaceId: null }))).toEqual([]);
+    const held = answers({ snapshot, ownRealm, workspaceId: null });
+
+    expect(heldOf(held)).toEqual([]);
+    expect(held.known).toBe(false);
   });
 
   it('on a page in a realm of its own until the workspace list reached the mirror', () => {
     const snapshot = withNoListHandedIn();
 
-    expect(heldOf(answers({ snapshot, ownRealm: true, workspaceId: TEAM_WORKSPACE }))).toEqual([]);
+    const held = answers({ snapshot, ownRealm: true, workspaceId: TEAM_WORKSPACE });
+
+    expect(heldOf(held)).toEqual([]);
+    expect(held.known).toBe(false);
   });
 });
 
@@ -92,6 +102,16 @@ describe('the answer known', () => {
     expect(heldOf(answers({ snapshot, ownRealm: true, workspaceId: OWN_WORKSPACE }))).toEqual(
       WORKSPACE_ACTS.filter((act) => !A_GRANT_ALONE_GIVES.includes(act)),
     );
+  });
+
+  it('is known where the server said the person holds nothing, and is not the answer of a page that does not know', () => {
+    const toldNothing = withTheTeamsServerSaying([]);
+
+    const held = answers({ snapshot: toldNothing, ownRealm: true, workspaceId: TEAM_WORKSPACE });
+
+    expect(heldOf(held)).toEqual([]);
+    expect(held.known).toBe(true);
+    expect(held.key).not.toBe(heldActsKey({ snapshot: null, ownRealm: true, workspaceId: TEAM_WORKSPACE }));
   });
 
   it('answers a press that asks several acts only where every one is held', () => {

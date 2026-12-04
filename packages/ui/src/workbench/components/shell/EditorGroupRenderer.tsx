@@ -36,6 +36,7 @@ import { type DragIntent, DragIntentContext } from '../../drag-intent';
 import { useFocusedRegion } from '../../stores/focus-region-store';
 import { allLeaves, type EditorLeaf, type EditorNode, findLeaf, findParentSplitLink } from '../../editor-groups';
 import type { UseEditorGroupsApi } from '../../hooks/useEditorGroups';
+import type { CreateOffers } from '../../offers/create-offers';
 import type { RequestKind } from '../../request-kind-menu';
 import type { ClosedTab, WorkbenchTab } from '../../types';
 import TabBar from '../tabbar/TabBar';
@@ -282,6 +283,10 @@ export interface EditorGroupRendererProps {
   /** "Create API Request" branch on each leaf's + create menu — the
    *  picked protocol decides which request family the new tab holds. */
   onCreateRequest: (kind: RequestKind) => void;
+  /** What the person may make, and which request kinds a + that names
+   *  no place holds — forwarded to each leaf's TabBar. */
+  createOffers: CreateOffers;
+  offersRequestKind: (kind: RequestKind) => boolean;
   createMenuOpen?: boolean;
   onCreateMenuOpenChange?: (open: boolean) => void;
   /** Hide every leaf's + create trigger (the zero-workspace admin
@@ -321,6 +326,8 @@ export const EditorGroupRenderer: React.FC<EditorGroupRendererProps> = ({
   getDisplayLabel,
   onCreateRule,
   onCreateRequest,
+  createOffers,
+  offersRequestKind,
   createMenuOpen,
   onCreateMenuOpenChange,
   showCreateAction,
@@ -570,6 +577,8 @@ export const EditorGroupRenderer: React.FC<EditorGroupRendererProps> = ({
           onDuplicate={onDuplicate}
           onCreateRule={onCreateRule}
           onCreateRequest={onCreateRequest}
+          createOffers={createOffers}
+          offersRequestKind={offersRequestKind}
           onCloseOther={onCloseOther}
           onCloseAll={onCloseAll}
           onCloseUnmodified={onCloseUnmodified}

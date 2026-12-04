@@ -127,7 +127,7 @@ import { useSaveRequestFlow } from './hooks/useSaveRequestFlow';
 import { useSaveRuleFlow } from './hooks/useSaveRuleFlow';
 import { useTabLifecycle } from './hooks/useTabLifecycle';
 import { useTabOpeners } from './hooks/useTabOpeners';
-import { createOffersOf } from './offers/create-offers';
+import { createOffersOf, offersRequestWithNoPlace } from './offers/create-offers';
 import { useTabSyncEffects } from './hooks/useTabSyncEffects';
 import { useWhatsNewAutoOpen } from './hooks/useWhatsNewAutoOpen';
 import { useWorkbenchActiveTab } from './hooks/useWorkbenchActiveTab';
@@ -394,6 +394,13 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // read, handed to every road that leads to a create.
   const heldActs = useHeldActs(editingScopeWorkspaceId);
   const createOffers = useMemo(() => createOffersOf(heldActs), [heldActs]);
+  // A request started from a "+" that names no place: which kinds that
+  // "+" holds, and what the shell's own create answers before it writes.
+  const hasRequestCollection = requestsApi.collections.length > 0;
+  const offersRequestKind = useCallback(
+    (kind: RequestKind) => offersRequestWithNoPlace(createOffers, kind, hasRequestCollection),
+    [createOffers, hasRequestCollection],
+  );
   // All examples in the editing-scope workspace — feeds the live tab
   // display-label lookup for response-example viewer tabs.
   const responseExamples = useAllResponseExamples(editingScopeWorkspaceId);
@@ -771,8 +778,11 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // Create-then-edit flow for the env selector. New envs are created
   // via the bridge RPC (which fires `environmentsChanged` → envApi
   // updates), then we open the editor in rename mode so the user can
-  // name it.
+  // name it. Quiet where an environment may not be made, whichever
+  // control or other surface's ask led here.
+  const mayCreateEnvironment = createOffers.environment;
   const handleCreateEnvironment = useCallback(async () => {
+    if (!mayCreateEnvironment) return;
     const baseName = t('shared.defaults.newEnvironment');
     const existingNames = new Set(envApi.environments.map((e) => e.name));
     let name = baseName;
@@ -784,7 +794,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       return;
     }
     openEnvironmentEdit(env.uid, env.name, true);
-  }, [envApi, openEnvironmentEdit, message, t]);
+  }, [mayCreateEnvironment, envApi, openEnvironmentEdit, message, t]);
 
   // Route the empty-state "Create variable" dropdown to each scope's
   // existing create/manage surface. Collection scope is disabled in the
@@ -1100,8 +1110,10 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     // Data-dependent intents also wait for the workspace mirror — a
     // create dispatched while the host is still booting would hit a
     // null workspaceId and surface an error toast instead of quietly
-    // running once hydration lands.
-    isStatusLoaded: isStatusLoaded && editingScopeWorkspaceId !== null,
+    // running once hydration lands. They wait for what the person may
+    // make too: an opener is quiet while that is not known, and an ask
+    // that reached it then would be lost.
+    isStatusLoaded: isStatusLoaded && editingScopeWorkspaceId !== null && heldActs.known,
     // An external surface routed the user here to look at something —
     // drop the settings modal so it doesn't cover the destination.
     // `open-settings` is the one intent whose destination IS the modal.
@@ -1341,6 +1353,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     onShowShortcuts: handleShowShortcuts,
     onOpenSettings: openSettings,
     zeroWorkspaces,
+    createOffers,
   });
 
   // The developer diagnostics section — dev-only by construction (see
@@ -1617,9 +1630,11 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // persisted, so they need a home up front — the workspace's first
   // request collection, minted on the spot when there isn't one yet.
   // The fresh collection's `path` is handed through directly because
-  // the openers' own collection list is still a render behind.
+  // the openers' own collection list is still a render behind. A kind
+  // the "+" does not hold is quiet here too: nothing is written.
   const handleCreateRequestOfKind = useCallback(
     (kind: RequestKind) => {
+      if (!offersRequestKind(kind)) return;
       if (kind === 'http') {
         openCreateRequestTab();
         return;
@@ -1640,6 +1655,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       });
     },
     [
+      offersRequestKind,
       openCreateRequestTab,
       openCreateGrpcRequestTab,
       openCreateWebSocketRequestTab,
@@ -1654,6 +1670,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   const handleAddSampleCollection = useAddSampleCollection({
     workspaceId: editingScopeWorkspaceId,
     surfaceId: 'workbench',
+    offered: createOffers.sampleCollection,
     openRequestEditTab,
   });
 
@@ -1663,6 +1680,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
         <ZeroWorkspaceAdminEmptyState onOpenServerAdmin={() => openServerAdmin('users')} />
       ) : (
       <EmptyState
+        createOffers={createOffers}
+        offersRequestKind={offersRequestKind}
         // Empty-state creates carry their own rule_created origin — the
         // zero-rules onboarding lever is measured from birth (S16).
         onCreateRule={(type) => openCreateTab(type, undefined, undefined, undefined, 'empty-state-nudge')}
@@ -1680,6 +1699,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       ),
     [
       zeroWorkspaces,
+      createOffers,
+      offersRequestKind,
       openServerAdmin,
       openCreateTab,
       handleBrowseTemplates,
@@ -2033,6 +2054,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
                 renderEmpty={renderEmpty}
                 onCreateRule={openCreateTab}
                 onCreateRequest={handleCreateRequestOfKind}
+                createOffers={createOffers}
+                offersRequestKind={offersRequestKind}
                 showCreateAction={!zeroWorkspaces}
                 createMenuOpen={createMenuOpen}
                 onCreateMenuOpenChange={setCreateMenuOpen}
