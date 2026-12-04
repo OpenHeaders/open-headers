@@ -109,6 +109,30 @@
   min-width: 0;
 }
 
+/* The Cookies section's hosts menu — a caption per relation group and
+ * each host's cookie count at the row's far edge. */
+.dt-cookie-hosts-group {
+  padding: 4px 12px 2px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dt-text-muted);
+}
+
+.dt-cookie-hosts-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-cookie-hosts-count {
+  flex: 0 0 auto;
+  color: var(--dt-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .dt-storage-partition-chip {
   flex: 0 0 auto;
   font-size: 10px;

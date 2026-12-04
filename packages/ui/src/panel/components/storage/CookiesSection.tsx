@@ -1,7 +1,7 @@
 /**
- * The Storage tool window's Cookies section — the selected scope's slice
- * of the browser jar (the jar fans domain cookies into the scope URL's
- * lookup), rendered as a grid of jar-only rows. Purely presentational:
+ * The Storage tool window's Cookies section — the listed hosts' slice
+ * of the browser jar as one grid of jar-only rows, each row carrying
+ * the host URL it was read through. Purely presentational:
  * the panel owns the data (sticky jar hook), filtering, and the write
  * plumbing it passes down.
  */
@@ -11,21 +11,21 @@ import type React from 'react';
 import { useMemo } from 'react';
 import { explainFilteredOut } from '../../data/cookies/cookie-enrich';
 import { type JarCookie, type JarCookieEdit, jarCookieRowKey, type SiteJarCookie } from '../../data/cookies/cookie-jar-cache';
+import type { ScopedJarCookie } from '../../data/cookies/site-jar-union';
 import { walkListSelection } from '../walk-list-selection';
 import { buildCookieRowLabels, CookieJarRow } from './CookieJarRow';
 import { JarCookieColumnInfo } from './JarCookieColumnInfo';
 import { StorageColumnHeaderCell } from './StorageColumnHeaderCell';
 
 interface CookiesSectionProps {
-  cookies: ReadonlyArray<SiteJarCookie>;
-  /** The inspected scope's URL — the not-sent badge explains a row
-   *  against it ("why doesn't this page receive this cookie?"). */
-  scopeUrl: string;
+  /** Each row's `scopeUrl` is the host its not-sent badge explains it
+   *  against ("why doesn't this host receive this cookie?"). */
+  cookies: ReadonlyArray<ScopedJarCookie>;
   writable: boolean;
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
   onDelete: (cookie: JarCookie) => void;
   /** Open one cookie as an editor-tab document (single-click gesture). */
-  onOpen?: (cookie: SiteJarCookie) => void;
+  onOpen?: (cookie: ScopedJarCookie) => void;
   /** Whether a cookie is the ACTIVE editor tab's document — exactly
    *  that row renders highlighted, tracking tab switches. */
   isActive?: (cookie: SiteJarCookie) => boolean;
@@ -43,7 +43,6 @@ function safeParseUrl(url: string): URL | null {
 
 export function CookiesSection({
   cookies,
-  scopeUrl,
   writable,
   onApplyEdit,
   onDelete,
@@ -54,7 +53,17 @@ export function CookiesSection({
   const t = useT();
   const rowLabels = useMemo(() => buildCookieRowLabels(t), [t]);
   const now = Date.now();
-  const parsedScope = safeParseUrl(scopeUrl);
+  // Parsed once per host, not once per row.
+  const parsedScopes = new Map<string, URL | null>();
+  const parsedScope = (url: string): URL | null => {
+    if (!parsedScopes.has(url)) parsedScopes.set(url, safeParseUrl(url));
+    return parsedScopes.get(url) ?? null;
+  };
+  const notSent = (cookie: ScopedJarCookie): { host: string; reason: string } | undefined => {
+    if (cookie.sendable) return undefined;
+    const scope = parsedScope(cookie.scopeUrl);
+    return scope === null ? undefined : { host: scope.hostname, reason: explainFilteredOut(cookie, scope, now) };
+  };
 
   // Keyboard row navigation — StorageGrid's selection model verbatim:
   // no grid-local selection state; an arrow move opens the cookie
@@ -123,10 +132,10 @@ export function CookiesSection({
           key={jarCookieRowKey(c)}
           cookie={c}
           entryIndex={i}
-          scopeUrl={scopeUrl}
+          scopeUrl={c.scopeUrl}
           writable={writable}
           now={now}
-          notSentReason={!c.sendable && parsedScope ? explainFilteredOut(c, parsedScope, now) : undefined}
+          notSent={notSent(c)}
           active={isActive?.(c)}
           highlighted={isHighlighted?.(c)}
           onOpen={onOpen ? () => onOpen(c) : undefined}

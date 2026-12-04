@@ -104,6 +104,7 @@ export const panelStorage = {
   'panel.storage.empty.cookiesUnavailableTitle': '여기서는 쿠키를 사용할 수 없습니다',
   'panel.storage.empty.cookiesUnavailableSub': '이 호스트는 브라우저 쿠키 저장소를 노출하지 않습니다.',
   'panel.storage.empty.noCookies': '{origin}의 쿠키가 없습니다.',
+  'panel.storage.empty.noCookiesHosts': '나열된 호스트에 쿠키가 없습니다.',
   'panel.storage.empty.noCookiesMatch': '필터와 일치하는 쿠키가 없습니다.',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
@@ -113,6 +114,14 @@ export const panelStorage = {
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': '강조 표시: {count}',
   'panel.storage.cookies.clearHighlight': '강조 표시 지우기',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': '쿠키를 나열할 호스트',
+  'panel.storage.cookies.hosts.all': '모든 호스트',
+  'panel.storage.cookies.hosts.some': '호스트: {count}',
+  'panel.storage.cookies.hosts.page': '이 페이지',
+  'panel.storage.cookies.hosts.frames': '프레임',
+  'panel.storage.cookies.hosts.site': '같은 사이트',
+  'panel.storage.cookies.hosts.other': '다른 사이트',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
@@ -140,8 +149,8 @@ export const panelStorage = {
   'panel.storage.save.label': '저장',
   'panel.storage.save.noChanges': '저장할 변경 사항이 없습니다',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': '이 페이지에는 전송되지 않습니다. {reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie {name} 항목은 이 페이지에 전송되지 않습니다: {reason}',
+  'panel.storage.cookieRow.notSentTitle': '{host}에는 전송되지 않습니다. {reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie {name} 항목은 {host}에 전송되지 않습니다: {reason}',
   'panel.storage.cookieRow.partitionedUnder': '{key} 아래에 분할됨',
   'panel.storage.cookieRow.editTitle': '브라우저 쿠키 저장소에서 이 쿠키 편집',
   'panel.storage.cookieRow.editAria': '쿠키 {name} 편집',

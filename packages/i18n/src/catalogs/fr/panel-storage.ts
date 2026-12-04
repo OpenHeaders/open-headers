@@ -123,6 +123,7 @@ export const panelStorage = {
   'panel.storage.empty.cookiesUnavailableTitle': 'Les cookies ne sont pas disponibles ici',
   'panel.storage.empty.cookiesUnavailableSub': "Cet hôte n'expose pas la réserve de cookies du navigateur.",
   'panel.storage.empty.noCookies': 'Aucun cookie pour {origin}.',
+  'panel.storage.empty.noCookiesHosts': 'Aucun cookie pour les hôtes listés.',
   'panel.storage.empty.noCookiesMatch': 'Aucun cookie ne correspond à votre filtre.',
   // Jar cookie grid column headers — parity-shaped headers stay raw.
   'panel.storage.cookies.col.name': 'Name',
@@ -131,6 +132,14 @@ export const panelStorage = {
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'En surbrillance : {count}',
   'panel.storage.cookies.clearHighlight': 'Retirer la surbrillance',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': 'Hôtes dont les cookies sont listés',
+  'panel.storage.cookies.hosts.all': 'Tous les hôtes',
+  'panel.storage.cookies.hosts.some': 'Hôtes : {count}',
+  'panel.storage.cookies.hosts.page': 'Cette page',
+  'panel.storage.cookies.hosts.frames': 'Cadres',
+  'panel.storage.cookies.hosts.site': 'Même site',
+  'panel.storage.cookies.hosts.other': 'Autres sites',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
@@ -159,8 +168,8 @@ export const panelStorage = {
   'panel.storage.save.label': 'Enregistrer',
   'panel.storage.save.noChanges': 'Aucune modification à enregistrer',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': 'Non envoyé à cette page — {reason}',
-  'panel.storage.cookieRow.notSentAria': "Le Cookie {name} n'est pas envoyé à cette page : {reason}",
+  'panel.storage.cookieRow.notSentTitle': 'Non envoyé à {host} — {reason}',
+  'panel.storage.cookieRow.notSentAria': "Le Cookie {name} n'est pas envoyé à {host} : {reason}",
   'panel.storage.cookieRow.partitionedUnder': 'Partitionné sous {key}',
   'panel.storage.cookieRow.editTitle': 'Modifier ce cookie dans la réserve du navigateur',
   'panel.storage.cookieRow.editAria': 'Modifier le cookie {name}',

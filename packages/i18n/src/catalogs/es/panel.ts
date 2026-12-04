@@ -84,6 +84,7 @@ export const panel = {
   'panel.moreFilters.hideDataUrls': 'Ocultar las URL data',
   'panel.moreFilters.hideExtensionUrls': 'Ocultar las URL de extensión',
   'panel.moreFilters.blockedRequests': 'Solicitudes bloqueadas',
+  'panel.moreFilters.subdomain': 'Solicitudes a subdominios',
   'panel.moreFilters.thirdParty': 'Solicitudes de terceros',
   'panel.moreFilters.swRequests': 'Solicitudes de service worker',
   'panel.moreFilters.sendsCookies': 'Solicitudes que envían cookies',
@@ -223,6 +224,9 @@ export const panel = {
   'panel.info.moreFilters.onlyHeading': 'Mostrar solo',
   'panel.info.moreFilters.blocked': 'Solicitudes bloqueadas',
   'panel.info.moreFilters.blockedDesc': 'Restringir la lista a las solicitudes que una regla bloqueó.',
+  'panel.info.moreFilters.subdomain': 'Solicitudes a subdominios',
+  'panel.info.moreFilters.subdomainDesc':
+    'Restringir a las solicitudes enviadas a otro host bajo el dominio de la página.',
   'panel.info.moreFilters.thirdParty': 'Solicitudes de terceros',
   'panel.info.moreFilters.thirdPartyDesc': 'Restringir a las solicitudes cuyo origen difiere del de la página.',
   'panel.info.moreFilters.swRequests': 'Solicitudes de service worker',

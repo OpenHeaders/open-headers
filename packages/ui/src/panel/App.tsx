@@ -144,6 +144,7 @@ import { useNavClearFloor } from './data/use-nav-clear-floor';
 import { useRecordingWindows } from './data/use-recording-windows';
 import { usePageClient } from './data/stores/use-page-client';
 import { usePanelData } from './data/use-panel-data';
+import { useRequestOrigins } from './data/cookies/use-request-origins';
 import { useResourceTimingClient } from './data/stores/use-resource-timing-client';
 import { type PanelViewState, usePanelEditingScopeViewState, usePanelToolLayout } from './data/use-panel-tool-layout';
 import { PanelResponsiveProvider, usePanelResponsive, useNarrowLayout } from './responsive';
@@ -398,6 +399,9 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
     // real rows resurfaces their cached entries as `(memory cache)` rows.
     clearFloorMs: ui.clearFloorMs,
   });
+  // The hosts the page's requests reached — the Storage window lists
+  // their cookies beside the page's own.
+  const requestOrigins = useRequestOrigins(data.rows);
 
   // Resolver passed down to detail panes — pure projection over the
   // panel-data lookup map, no traversal at render time.
@@ -1131,6 +1135,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               reveal={revealStorage}
               onRevealConsumed={handleRevealConsumed}
               activeStorageTabId={activeStorageTabId}
+              requestOrigins={requestOrigins}
             />
           );
         case 'rules':

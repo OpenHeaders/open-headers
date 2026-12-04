@@ -106,6 +106,7 @@ export const panelStorage = {
   'panel.storage.empty.cookiesUnavailableTitle': 'Cookies aren’t available here',
   'panel.storage.empty.cookiesUnavailableSub': 'This host doesn’t expose the browser cookie jar.',
   'panel.storage.empty.noCookies': 'No cookies for {origin}.',
+  'panel.storage.empty.noCookiesHosts': 'No cookies for the listed hosts.',
   'panel.storage.empty.noCookiesMatch': 'No cookies match your filter.',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
@@ -115,6 +116,14 @@ export const panelStorage = {
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Highlighted: {count}',
   'panel.storage.cookies.clearHighlight': 'Clear highlight',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': 'Hosts whose cookies are listed',
+  'panel.storage.cookies.hosts.all': 'All hosts',
+  'panel.storage.cookies.hosts.some': 'Hosts: {count}',
+  'panel.storage.cookies.hosts.page': 'This page',
+  'panel.storage.cookies.hosts.frames': 'Frames',
+  'panel.storage.cookies.hosts.site': 'Same site',
+  'panel.storage.cookies.hosts.other': 'Other sites',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
@@ -142,8 +151,8 @@ export const panelStorage = {
   'panel.storage.save.label': 'Save',
   'panel.storage.save.noChanges': 'No changes to save',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': 'Not sent to this page — {reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie {name} is not sent to this page: {reason}',
+  'panel.storage.cookieRow.notSentTitle': 'Not sent to {host} — {reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie {name} is not sent to {host}: {reason}',
   'panel.storage.cookieRow.partitionedUnder': 'Partitioned under {key}',
   'panel.storage.cookieRow.editTitle': 'Edit this cookie in the browser jar',
   'panel.storage.cookieRow.editAria': 'Edit cookie {name}',

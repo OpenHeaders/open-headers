@@ -8,17 +8,15 @@
  * skips ticks. Standard-plane reads have no change events to ride
  * (see the storage-panel plan §2.1), so polling is the live tier here.
  *
- * The Cookies section rides the same loop with the invalidation
- * discipline: a tick doesn't read anything, it invalidates the shipped
- * jar cache for the selected scope's URL and lets the section's
- * `useCookieJarSticky` refetch through the one jar path.
+ * The Cookies section is scoped by hosts, not by a frame: its jars and
+ * their own poll live in `use-cookie-scope`. This hook's frame scopes
+ * are one of that roster's two inputs.
  *
  * Every fetch is token-guarded: a response landing after selection or
  * navigation changed is dropped, never rendered.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { invalidateJarCache } from '../cookies/cookie-jar-cache';
 import { useInspectedTabId } from '../inspected-tab-context';
 import { notifyDomStorageWrite } from './dom-storage-write-notifier';
 import type { DomStorageArea, DomStorageFullValue, DomStorageSnapshot, StorageScope } from './storage-inspector-host';
@@ -152,17 +150,10 @@ export function useStorageInspector(section: StorageSection): StorageInspectorSt
   }, [readEntries]);
 
   // What one poll tick does for the active section: DOM sections read
-  // entries; Cookies invalidates the jar cache for the selected scope's
-  // URL — the section's sticky jar hook refetches through the one jar
-  // path (invalidation, not a second read plane). IndexedDB polls in its
-  // own hook. Keyed on the URL PRIMITIVE for the same reason as
-  // `selectedFrameId` above.
-  const selectedUrl = selectedScope?.url ?? null;
-  const cookiesActive = section === 'cookies';
+  // entries. Cookies, IndexedDB and the rest poll in their own hooks.
   const pollTick = useCallback(() => {
     if (domActive) void readEntries();
-    else if (cookiesActive && selectedUrl !== null) invalidateJarCache(selectedUrl);
-  }, [domActive, cookiesActive, readEntries, selectedUrl]);
+  }, [domActive, readEntries]);
 
   // Mount → scope discovery; then the poll loop (section tick every
   // tick, scopes every SCOPES_POLL_TICKS) while the window is visible.

@@ -1,6 +1,7 @@
 import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import { currentHarEntry, lifecycleTransferredBytes } from './inspector-row-projection';
 import { countRequestCookies, countSetCookies } from './network-columns';
+import { isSiblingHost, type PageSite, readPageSite } from './page-site';
 import { classifyRequestState } from './request-state';
 import { buildNeedleMatcher, type TextMatchConfig, type TextMatcher } from './text-match';
 
@@ -15,6 +16,8 @@ export interface FilterConfig extends TextMatchConfig {
   hideDataUrls: boolean;
   /** Hide `chrome-extension://` / `moz-extension://` / etc. URLs. */
   hideExtensionUrls: boolean;
+  /** Show ONLY requests to another host under `pageOrigin`'s registrable domain. */
+  onlySubdomain: boolean;
   /** Show ONLY requests to a different origin from `pageOrigin`. */
   onlyThirdParty: boolean;
   /** Show ONLY requests the host reported as blocked. */
@@ -27,7 +30,7 @@ export interface FilterConfig extends TextMatchConfig {
   onlySetsCookies: boolean;
   /** Show ONLY rows an Open Headers rule verifiably applied to. */
   onlyRuleApplied: boolean;
-  /** Inspected-window origin, used as the same-origin baseline for `onlyThirdParty`. */
+  /** Inspected-window origin — the baseline `onlySubdomain` and `onlyThirdParty` compare against. */
   pageOrigin: string | null;
 }
 
@@ -37,6 +40,7 @@ export const DEFAULT_FILTER_CONFIG: FilterConfig = {
   regexMode: false,
   hideDataUrls: false,
   hideExtensionUrls: false,
+  onlySubdomain: false,
   onlyThirdParty: false,
   onlyBlockedRequests: false,
   onlySwRequests: false,
@@ -258,6 +262,27 @@ function isFirstParty(url: string, pageOrigin: string): boolean {
 }
 
 /**
+ * A subdomain request — sent to another host that shares the page's
+ * registrable domain (`api.openheaders.com` from `app.openheaders.com`,
+ * the apex from a subdomain). The page's own host is not one, and an
+ * unparseable URL never is.
+ */
+function isSubdomainRequest(url: string, pageOrigin: string): boolean {
+  if (pageSite?.origin !== pageOrigin) pageSite = readPageSite(pageOrigin);
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false;
+  }
+  return isSiblingHost(host, pageSite);
+}
+
+/** The page's side of the subdomain check, kept for the last origin
+ *  asked about — the row filter asks once per row. */
+let pageSite: PageSite | undefined;
+
+/**
  * A service-worker exchange, from either side of the worker: a row the
  * worker itself issued (the ⚙ family — both capture planes stamp
  * `issuedByWorker` on their mints), or a page row whose response was
@@ -281,6 +306,7 @@ function isServiceWorkerExchange(lc: RequestLifecycle): boolean {
 export function passesRowFilters(lc: RequestLifecycle, config: FilterConfig): boolean {
   if (config.hideDataUrls && isDataOrBlobUrl(lc.url)) return false;
   if (config.hideExtensionUrls && isExtensionUrl(lc.url)) return false;
+  if (config.onlySubdomain && config.pageOrigin != null && !isSubdomainRequest(lc.url, config.pageOrigin)) return false;
   if (config.onlyThirdParty && config.pageOrigin != null && isFirstParty(lc.url, config.pageOrigin)) return false;
   if (config.onlyBlockedRequests) {
     const s = classifyRequestState(lc);

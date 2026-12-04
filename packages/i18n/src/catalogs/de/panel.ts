@@ -89,6 +89,7 @@ export const panel = {
   'panel.moreFilters.hideDataUrls': 'Data-URLs ausblenden',
   'panel.moreFilters.hideExtensionUrls': 'Erweiterungs-URLs ausblenden',
   'panel.moreFilters.blockedRequests': 'Blockierte Anfragen',
+  'panel.moreFilters.subdomain': 'Subdomain-Anfragen',
   'panel.moreFilters.thirdParty': 'Drittanbieter-Anfragen',
   'panel.moreFilters.swRequests': 'Service-Worker-Anfragen',
   'panel.moreFilters.sendsCookies': 'Anfragen, die Cookies senden',
@@ -229,6 +230,8 @@ export const panel = {
   'panel.info.moreFilters.onlyHeading': 'Nur anzeigen',
   'panel.info.moreFilters.blocked': 'Blockierte Anfragen',
   'panel.info.moreFilters.blockedDesc': 'Beschränkt die Liste auf Anfragen, die eine Regel blockiert hat.',
+  'panel.info.moreFilters.subdomain': 'Subdomain-Anfragen',
+  'panel.info.moreFilters.subdomainDesc': 'Auf Anfragen an einen anderen Host unter der Domain der Seite beschränken.',
   'panel.info.moreFilters.thirdParty': 'Drittanbieter-Anfragen',
   'panel.info.moreFilters.thirdPartyDesc':
     'Beschränkt auf Anfragen, deren Origin sich von der der Seite unterscheidet.',

@@ -99,6 +99,7 @@ export const panelStorage = {
   'panel.storage.empty.cookiesUnavailableTitle': '此处无法查看 Cookie',
   'panel.storage.empty.cookiesUnavailableSub': '此宿主不提供浏览器 Cookie 罐。',
   'panel.storage.empty.noCookies': '{origin} 没有 Cookie。',
+  'panel.storage.empty.noCookiesHosts': '所列主机没有 Cookie。',
   'panel.storage.empty.noCookiesMatch': '没有 Cookie 匹配你的筛选条件。',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
@@ -108,6 +109,14 @@ export const panelStorage = {
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': '已高亮：{count}',
   'panel.storage.cookies.clearHighlight': '清除高亮',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': '列出其 Cookie 的主机',
+  'panel.storage.cookies.hosts.all': '所有主机',
+  'panel.storage.cookies.hosts.some': '主机：{count}',
+  'panel.storage.cookies.hosts.page': '此页面',
+  'panel.storage.cookies.hosts.frames': '框架',
+  'panel.storage.cookies.hosts.site': '同一站点',
+  'panel.storage.cookies.hosts.other': '其他站点',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
@@ -135,8 +144,8 @@ export const panelStorage = {
   'panel.storage.save.label': '保存',
   'panel.storage.save.noChanges': '没有可保存的更改',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': '未发送给此页面——{reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie {name} 未发送给此页面：{reason}',
+  'panel.storage.cookieRow.notSentTitle': '未发送给 {host}——{reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie {name} 未发送给 {host}：{reason}',
   'panel.storage.cookieRow.partitionedUnder': '分区在 {key} 之下',
   'panel.storage.cookieRow.editTitle': '在浏览器 Cookie 罐中编辑此 Cookie',
   'panel.storage.cookieRow.editAria': '编辑 Cookie {name}',

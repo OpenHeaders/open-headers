@@ -96,6 +96,7 @@ export const panel = {
   'panel.moreFilters.hideDataUrls': 'Скрыть data-URL',
   'panel.moreFilters.hideExtensionUrls': 'Скрыть URL-адреса расширений',
   'panel.moreFilters.blockedRequests': 'Заблокированные запросы',
+  'panel.moreFilters.subdomain': 'Запросы к поддоменам',
   'panel.moreFilters.thirdParty': 'Сторонние запросы',
   'panel.moreFilters.swRequests': 'Запросы сервис-воркера',
   'panel.moreFilters.sendsCookies': 'Запросы, отправляющие cookie',
@@ -226,6 +227,8 @@ export const panel = {
   'panel.info.moreFilters.onlyHeading': 'Показывать только',
   'panel.info.moreFilters.blocked': 'Заблокированные запросы',
   'panel.info.moreFilters.blockedDesc': 'Оставить в списке только запросы, заблокированные правилом.',
+  'panel.info.moreFilters.subdomain': 'Запросы к поддоменам',
+  'panel.info.moreFilters.subdomainDesc': 'Ограничить запросами к другому хосту в домене страницы.',
   'panel.info.moreFilters.thirdParty': 'Сторонние запросы',
   'panel.info.moreFilters.thirdPartyDesc':
     'Оставить только запросы, источник которых отличается от источника страницы.',

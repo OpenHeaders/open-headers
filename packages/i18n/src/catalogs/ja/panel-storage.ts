@@ -107,6 +107,7 @@ export const panelStorage = {
   'panel.storage.empty.cookiesUnavailableTitle': 'ここでは Cookie を利用できません',
   'panel.storage.empty.cookiesUnavailableSub': 'このホストはブラウザーの Cookie ジャーを公開していません。',
   'panel.storage.empty.noCookies': '{origin} の Cookie はありません。',
+  'panel.storage.empty.noCookiesHosts': '一覧のホストに Cookie はありません。',
   'panel.storage.empty.noCookiesMatch': 'フィルターに一致する Cookie はありません。',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
@@ -116,6 +117,14 @@ export const panelStorage = {
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'ハイライト: {count}',
   'panel.storage.cookies.clearHighlight': 'ハイライトを解除',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': 'Cookie を一覧表示するホスト',
+  'panel.storage.cookies.hosts.all': 'すべてのホスト',
+  'panel.storage.cookies.hosts.some': 'ホスト: {count}',
+  'panel.storage.cookies.hosts.page': 'このページ',
+  'panel.storage.cookies.hosts.frames': 'フレーム',
+  'panel.storage.cookies.hosts.site': '同一サイト',
+  'panel.storage.cookies.hosts.other': '他のサイト',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
@@ -143,8 +152,8 @@ export const panelStorage = {
   'panel.storage.save.label': '保存',
   'panel.storage.save.noChanges': '保存する変更はありません',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': 'このページには送信されません。{reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie {name} はこのページに送信されません：{reason}',
+  'panel.storage.cookieRow.notSentTitle': '{host} には送信されません。{reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie {name} は {host} に送信されません：{reason}',
   'panel.storage.cookieRow.partitionedUnder': '{key} の下にパーティション化',
   'panel.storage.cookieRow.editTitle': 'ブラウザーの Cookie ジャーでこの Cookie を編集',
   'panel.storage.cookieRow.editAria': 'Cookie {name} を編集',

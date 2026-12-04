@@ -149,6 +149,7 @@ export const panelStorage = {
   'panel.storage.empty.cookiesUnavailableTitle': 'Cookie-urile nu sunt disponibile aici',
   'panel.storage.empty.cookiesUnavailableSub': 'Această gazdă nu expune depozitul de cookie-uri al browserului.',
   'panel.storage.empty.noCookies': 'Niciun cookie pentru {origin}.',
+  'panel.storage.empty.noCookiesHosts': 'Niciun cookie pentru gazdele listate.',
   'panel.storage.empty.noCookiesMatch': 'Niciun cookie nu corespunde filtrului dvs.',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
@@ -158,6 +159,14 @@ export const panelStorage = {
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Evidențiate: {count}',
   'panel.storage.cookies.clearHighlight': 'Eliminare evidențiere',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': 'Gazdele ale căror cookie-uri sunt listate',
+  'panel.storage.cookies.hosts.all': 'Toate gazdele',
+  'panel.storage.cookies.hosts.some': 'Gazde: {count}',
+  'panel.storage.cookies.hosts.page': 'Această pagină',
+  'panel.storage.cookies.hosts.frames': 'Cadre',
+  'panel.storage.cookies.hosts.site': 'Același site',
+  'panel.storage.cookies.hosts.other': 'Alte site-uri',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
@@ -185,8 +194,8 @@ export const panelStorage = {
   'panel.storage.save.label': 'Salvare',
   'panel.storage.save.noChanges': 'Nicio modificare de salvat',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': 'Nu se trimite acestei pagini — {reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie-ul {name} nu se trimite acestei pagini: {reason}',
+  'panel.storage.cookieRow.notSentTitle': 'Nu se trimite către {host} — {reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie-ul {name} nu se trimite către {host}: {reason}',
   'panel.storage.cookieRow.partitionedUnder': 'Partiționat sub {key}',
   'panel.storage.cookieRow.editTitle': 'Editare cookie în depozitul browserului',
   'panel.storage.cookieRow.editAria': 'Editare cookie {name}',

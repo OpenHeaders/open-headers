@@ -11,11 +11,7 @@
 
 import type { HostNavigation } from '@openheaders/core/navigation';
 import { setHostNavigation } from '@openheaders/core/navigation';
-import {
-  __resetCookieJarCacheForTests,
-  __seedCookieJarForTests,
-  getJarCookiesForUrl,
-} from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
+import { __resetCookieJarCacheForTests } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
 import { subscribeDomStorageWrites } from '@openheaders/ui/panel/data/storage/dom-storage-write-notifier';
 import { useCacheBrowser } from '@openheaders/ui/panel/data/storage/use-cache-browser';
 import { useIdbBrowser } from '@openheaders/ui/panel/data/storage/use-idb-browser';
@@ -231,17 +227,6 @@ describe('useStorageInspector poll stability', () => {
 });
 
 describe('useStorageInspector cookies section', () => {
-  const COOKIE = {
-    name: 'sid',
-    value: 'abc',
-    domain: 'openheaders.io',
-    path: '/',
-    hostOnly: true,
-    httpOnly: false,
-    secure: true,
-    session: true,
-  };
-
   it('parks the DOM plane — no entry reads while cookies is the active section', async () => {
     const { listScopes, readDomStorage } = installHost();
     renderHook(() => useStorageInspector('cookies'));
@@ -252,21 +237,6 @@ describe('useStorageInspector cookies section', () => {
 
     expect(listScopes).toHaveBeenCalled();
     expect(readDomStorage).not.toHaveBeenCalled();
-  });
-
-  it('invalidates the jar cache for the selected scope URL on each poll tick', async () => {
-    installHost();
-    renderHook(() => useStorageInspector('cookies'));
-
-    await flush();
-    await flush();
-    __seedCookieJarForTests(SCOPE.url, [COOKIE]);
-    expect(getJarCookiesForUrl(SCOPE.url)).toEqual([COOKIE]);
-
-    // One entry tick — the cookies section's tick clears the jar entry so
-    // the next lookup refetches (invalidation, not a data push).
-    await flush(2000);
-    expect(getJarCookiesForUrl(SCOPE.url)).toBeNull();
   });
 
   it('does not blank or storm when switching between DOM and cookies sections', async () => {

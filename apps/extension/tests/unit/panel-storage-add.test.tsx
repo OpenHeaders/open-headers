@@ -157,7 +157,7 @@ describe('Storage scope bar — Add', () => {
     await renderPanel();
     await openSection('Cookies');
 
-    expect(screen.getByText('No cookies for https://openheaders.io.')).toBeTruthy();
+    expect(screen.getByText('No cookies for openheaders.io.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add cookie' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Clear cookies' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add item' })).toBeNull();
@@ -168,7 +168,7 @@ describe('Storage scope bar — Add', () => {
     await renderPanel();
     await openSection('Cookies');
 
-    expect(screen.getByText('No cookies for https://openheaders.io.')).toBeTruthy();
+    expect(screen.getByText('No cookies for openheaders.io.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add cookie' })).toBeNull();
   });
 

@@ -209,6 +209,22 @@ describe('a header row shows its cookies', () => {
     expect(screen.queryByRole('button', { name: /Highlighted/ })).toBeNull();
   });
 
+  it('lists the request’s own host and marks every cookie it names, though the page has no frame there', async () => {
+    const apiOnly = makeCookie({ name: 'api_token', domain: 'api.openheaders.io' });
+    setCookieJarFetcher((url) =>
+      Promise.resolve(url.startsWith('https://api.openheaders.io') ? [apiOnly, THEME] : [SESSION, THEME, TZ]),
+    );
+    await renderReveal({
+      kind: 'cookies',
+      highlight: { rows: [jarCookieRowKey(apiOnly), jarCookieRowKey(THEME)], origin: 'https://api.openheaders.io' },
+    });
+
+    expect(rowOf('api_token').className).toContain('dt-storage-row--highlighted');
+    expect(rowOf('theme').className).toContain('dt-storage-row--highlighted');
+    expect(rowOf('session').className).not.toContain('dt-storage-row--highlighted');
+    expect(screen.getByRole('button', { name: /Highlighted: 2/ })).toBeTruthy();
+  });
+
   it('counts only the rows this scope holds', async () => {
     const elsewhere = jarCookieRowKey(makeCookie({ name: 'other', domain: 'docs.openheaders.io' }));
     await renderReveal({ kind: 'cookies', highlight: { rows: [jarCookieRowKey(THEME), elsewhere], origin: '' } });

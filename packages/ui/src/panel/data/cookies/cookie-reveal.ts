@@ -20,8 +20,8 @@ export type CookieHeaderDirection = 'request' | 'response';
 export interface CookieRevealTarget {
   /** Jar row keys ({@link jarCookieRowKey}) to highlight. */
   rows: readonly string[];
-  /** The request's origin — the Storage scope to show them under, when
-   *  the page has a frame on it. */
+  /** The request's origin — its host joins the hosts the Cookies
+   *  section lists, so every row named here is in the list. */
   origin: string;
 }
 

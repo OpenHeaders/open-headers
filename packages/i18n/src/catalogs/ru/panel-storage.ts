@@ -154,6 +154,7 @@ export const panelStorage = {
   'panel.storage.empty.cookiesUnavailableTitle': 'Файлы cookie здесь недоступны',
   'panel.storage.empty.cookiesUnavailableSub': 'Этот хост не открывает доступ к хранилищу cookie браузера.',
   'panel.storage.empty.noCookies': 'Нет cookie для {origin}.',
+  'panel.storage.empty.noCookiesHosts': 'Нет cookie для показанных хостов.',
   'panel.storage.empty.noCookiesMatch': 'Ни один cookie не подходит под ваш фильтр.',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
@@ -163,6 +164,14 @@ export const panelStorage = {
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Выделено: {count}',
   'panel.storage.cookies.clearHighlight': 'Снять выделение',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': 'Хосты, чьи cookie показаны',
+  'panel.storage.cookies.hosts.all': 'Все хосты',
+  'panel.storage.cookies.hosts.some': 'Хосты: {count}',
+  'panel.storage.cookies.hosts.page': 'Эта страница',
+  'panel.storage.cookies.hosts.frames': 'Фреймы',
+  'panel.storage.cookies.hosts.site': 'Тот же сайт',
+  'panel.storage.cookies.hosts.other': 'Другие сайты',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
@@ -190,8 +199,8 @@ export const panelStorage = {
   'panel.storage.save.label': 'Сохранить',
   'panel.storage.save.noChanges': 'Нет изменений для сохранения',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': 'Не отправляется этой странице — {reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie {name} не отправляется этой странице: {reason}',
+  'panel.storage.cookieRow.notSentTitle': 'Не отправляется на {host} — {reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie {name} не отправляется на {host}: {reason}',
   'panel.storage.cookieRow.partitionedUnder': 'Разделён по {key}',
   'panel.storage.cookieRow.editTitle': 'Изменить этот cookie в хранилище браузера',
   'panel.storage.cookieRow.editAria': 'Изменить cookie {name}',

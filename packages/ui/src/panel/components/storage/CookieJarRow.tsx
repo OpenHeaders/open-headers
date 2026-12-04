@@ -26,8 +26,9 @@ import { SecurityGlyphs } from '../detail/cookies/SecurityGlyphs';
 // as raw holes inside the keyed sentences.
 export function buildCookieRowLabels(t: Translate) {
   return {
-    notSentTitle: (reason: string) => t('panel.storage.cookieRow.notSentTitle', { reason }),
-    notSentAria: (name: string, reason: string) => t('panel.storage.cookieRow.notSentAria', { name, reason }),
+    notSentTitle: (host: string, reason: string) => t('panel.storage.cookieRow.notSentTitle', { host, reason }),
+    notSentAria: (name: string, host: string, reason: string) =>
+      t('panel.storage.cookieRow.notSentAria', { name, host, reason }),
     partitionedUnder: (key: string) => t('panel.storage.cookieRow.partitionedUnder', { key }),
     editTitle: t('panel.storage.cookieRow.editTitle'),
     editAria: (name: string) => t('panel.storage.cookieRow.editAria', { name }),
@@ -42,14 +43,15 @@ interface CookieJarRowProps {
   /** Position in the section's display order — the grid's keyboard
    *  reveal finds the row through it (`data-entry-index`). */
   entryIndex: number;
-  /** The inspected scope's URL — the edit popover's live jar sync
-   *  reads through it. */
+  /** The URL of the host the cookie was read through — the edit
+   *  popover's live jar sync reads through it. */
   scopeUrl: string;
   writable: boolean;
   now: number;
   /** Set on site-jar rows the browser would NOT attach to a request to
-   *  the inspected scope — renders the not-sent badge with this reason. */
-  notSentReason?: string;
+   *  the host they were read through — renders the not-sent badge
+   *  naming that host and this reason. */
+  notSent?: { host: string; reason: string };
   /** This cookie is the ACTIVE editor tab's document — the row renders
    *  highlighted. */
   active?: boolean;
@@ -69,7 +71,7 @@ export function CookieJarRow({
   scopeUrl,
   writable,
   now,
-  notSentReason,
+  notSent,
   active,
   highlighted,
   onOpen,
@@ -107,11 +109,11 @@ export function CookieJarRow({
         onClick={() => onOpen?.(cookie)}
       >
         <span className="dt-storage-key" role="gridcell" title={cookie.name}>
-          {notSentReason !== undefined && (
+          {notSent !== undefined && (
             <WarningOutlined
               className="dt-storage-cookie-warn"
-              title={labels.notSentTitle(notSentReason)}
-              aria-label={labels.notSentAria(cookie.name, notSentReason)}
+              title={labels.notSentTitle(notSent.host, notSent.reason)}
+              aria-label={labels.notSentAria(cookie.name, notSent.host, notSent.reason)}
             />
           )}
           {cookie.name}

@@ -935,6 +935,8 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
   const [storageHeight, setStorageHeight] = useState(() => lastPanelState.storageHeight);
   const [storageCollapsed, setStorageCollapsed] = useState(() => lastPanelState.storageCollapsed);
   const [storageReveal, setStorageReveal] = useState<StorageRevealRequest | null>(null);
+  // The watched tab's request hosts — the Storage plane lists their cookies.
+  const [tabRequestOrigins, setTabRequestOrigins] = useState<readonly string[]>([]);
 
   // ── Console pane (Phase 4) — third stacked pane, browser-tab sources
   // only (the wire has no console domain). View-only; capture posture
@@ -1415,6 +1417,7 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
                       onInspectRequest={inspectTabRequest}
                       highlightRequestId={tabHighlight}
                       wireJoin={tabWireJoin}
+                      onRequestOrigins={setTabRequestOrigins}
                       collapseToggle={() => setNetworkCollapsed(true)}
                       emptyHero={
                         <div className="dt-empty-hero">
@@ -1468,6 +1471,7 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
                             reveal={storageReveal}
                             onRevealConsumed={() => setStorageReveal(null)}
                             activeStorageTabId={activeStorageTabId}
+                            requestOrigins={tabRequestOrigins}
                           />
                         </div>
                       </InspectedTabContext.Provider>

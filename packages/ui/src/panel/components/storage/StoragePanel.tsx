@@ -33,7 +33,8 @@ import {
   writeJarCookies,
 } from '../../data/cookies/cookie-jar-cache';
 import type { CookieRevealTarget } from '../../data/cookies/cookie-reveal';
-import { useSiteCookieJarSticky } from '../../data/cookies/use-cookie-jar';
+import type { ScopedJarCookie } from '../../data/cookies/site-jar-union';
+import { useCookieScope } from '../../data/cookies/use-cookie-scope';
 import { cacheEntryTabId, cookieTabId, domStorageEntryTabId, idbRecordTabId } from '../../data/inspector-tab';
 import { buildStorageFooterStatus, type StorageFooterStatus } from '../../data/footer-status';
 import { setStorageFooterStatus } from '../../data/stores/footer-status-store';
@@ -61,6 +62,7 @@ import { CookieEditPopover } from '../detail/cookies/CookieEditPopover';
 import { type FilterHiddenHint, FilterHiddenNote } from '../FilterHiddenNote';
 import { FilterInput } from '../FilterInput';
 import { CacheStorageSection } from './CacheStorageSection';
+import { CookieHostsMenu } from './CookieHostsMenu';
 import { CookiesSection } from './CookiesSection';
 import { IndexedDbSection, type OpenIdbRecordRequest } from './IndexedDbSection';
 import { StorageGrid } from './StorageGrid';
@@ -91,7 +93,7 @@ export interface OpenDomStorageEntryRequest {
 }
 
 /** What an editor-tab open needs from a cookie row — the jar cookie
- *  plus the scope URL its site-jar lookup rode (the tab's re-fetch
+ *  plus the host URL its site-jar lookup rode (the tab's re-fetch
  *  scope). */
 export interface OpenCookieRequest {
   cookie: SiteJarCookie;
@@ -128,7 +130,13 @@ interface StoragePanelProps {
   /** Id of the ACTIVE storage-document editor tab (null when the active
    *  tab is another kind) — exactly that row renders highlighted. */
   activeStorageTabId?: string | null;
+  /** The origins the page's requests reached — hosts the Cookies section
+   *  lists beside the page's frames. A surface with no request list
+   *  passes none and lists the frames' hosts alone. */
+  requestOrigins?: readonly string[];
 }
+
+const NO_REQUEST_ORIGINS: readonly string[] = [];
 
 const SECTIONS: ReadonlyArray<{ value: StorageSection; labelKey: MessageKey; icon: React.ReactNode }> = [
   { value: 'local', labelKey: 'panel.storage.nav.local', icon: <TableIcon /> },
@@ -153,6 +161,7 @@ export function StoragePanel({
   reveal,
   onRevealConsumed,
   activeStorageTabId,
+  requestOrigins = NO_REQUEST_ORIGINS,
 }: StoragePanelProps) {
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide }), [onHide]);
@@ -188,6 +197,11 @@ export function StoragePanel({
 
   const filterPredicate = useMemo(() => buildTextPredicate(textFilter, filterConfig), [textFilter, filterConfig]);
   const filterActive = !filterPredicate.empty;
+
+  // The Cookies section is scoped by hosts, not by the frame the other
+  // sections read. While a filter is typed its data is wanted too — the
+  // nav rail's match counts.
+  const cookieScope = useCookieScope(inspector.scopes, requestOrigins, section === 'cookies' || filterActive);
 
   // "Revealed but filtered" note: a search jump opened a row's document
   // but the panel's filter hides that grid row. The filter is never
@@ -312,7 +326,7 @@ export function StoragePanel({
   }, [revealSection]);
   const selectIdbStore = idb.selectStore;
   const selectCache = cacheStorage.selectCache;
-  const { scopes, selectOrigin } = inspector;
+  const { includeOrigin: includeCookieOrigin, includePage: includeCookiePage } = cookieScope;
   useEffect(() => {
     if (!reveal || section !== revealSection) return;
     if (reveal.kind === 'idb') selectIdbStore(reveal.database, reveal.store);
@@ -321,12 +335,14 @@ export function StoragePanel({
       const { rows, origin } = reveal.highlight;
       setHighlightedCookies(new Set(rows));
       setPendingHighlight(true);
-      // Show them under the request's own origin when the page has a
-      // frame on it; any other request keeps the scope the user chose.
-      if (scopes.some((s) => s.origin === origin)) selectOrigin(origin);
+      // The request's own host joins the listed hosts — every cookie
+      // the header names is in its jar; the hosts the user chose stay.
+      includeCookieOrigin(origin);
     }
     const row = reveal.row;
     const hasRow = row !== undefined && row !== '';
+    // A search jump's cookie is one of the page's own.
+    if (reveal.kind === 'cookies' && hasRow) includeCookiePage();
     setPendingRow(hasRow ? { ...reveal, row } : null);
     // An editor tab's own "Reveal in Storage" names no row — its document
     // IS the active row, so the section alone isn't the answer: bring
@@ -340,8 +356,8 @@ export function StoragePanel({
     selectIdbStore,
     selectCache,
     onRevealConsumed,
-    scopes,
-    selectOrigin,
+    includeCookieOrigin,
+    includeCookiePage,
     revealActiveRow,
   ]);
 
@@ -393,25 +409,24 @@ export function StoragePanel({
   );
 
   // ── Cookies section data + write plumbing (jar plane reuse) ────────
-  const scopeUrl = selectedScope?.url ?? '';
   const openCookie = useCallback(
-    (cookie: SiteJarCookie) => {
-      onOpenCookie({ cookie, scopeUrl });
+    (cookie: ScopedJarCookie) => {
+      onOpenCookie({ cookie, scopeUrl: cookie.scopeUrl });
     },
-    [onOpenCookie, scopeUrl],
+    [onOpenCookie],
   );
   const isCookieActive = useCallback(
     (cookie: SiteJarCookie) => activeStorageTabId != null && activeStorageTabId === cookieTabId(jarCookieToKey(cookie)),
     [activeStorageTabId],
   );
-  const jar = useSiteCookieJarSticky(section === 'cookies' || filterActive ? scopeUrl : '');
-  const sortedCookies = useMemo<ReadonlyArray<SiteJarCookie> | null>(() => {
+  const jar = cookieScope.cookies;
+  const sortedCookies = useMemo<ReadonlyArray<ScopedJarCookie> | null>(() => {
     if (!jar) return jar;
     return [...jar].sort(
       (a, b) => a.name.localeCompare(b.name) || a.domain.localeCompare(b.domain) || a.path.localeCompare(b.path),
     );
   }, [jar]);
-  const filteredCookies = useMemo<ReadonlyArray<SiteJarCookie>>(() => {
+  const filteredCookies = useMemo<ReadonlyArray<ScopedJarCookie>>(() => {
     if (!sortedCookies) return [];
     if (filterPredicate.empty) return sortedCookies;
     return sortedCookies.filter((c) => cookieMatches(c, filterPredicate));
@@ -673,16 +688,17 @@ export function StoragePanel({
 
   // A pasted batch from the Add popover — the scope bar's "write failed"
   // note answers for the whole run; the popover lists the rows that failed.
+  const cookieWriteUrl = cookieScope.writeUrl;
   const addCookieBatch = useMemo(
     () => ({
-      scopeUrl,
+      scopeUrl: cookieWriteUrl,
       onSubmit: async (edits: readonly JarCookieEdit[]) => {
         const results = await writeJarCookies(edits);
         setCookieWriteFailed(results.some((result) => result.cookie === null));
         return results;
       },
     }),
-    [scopeUrl],
+    [cookieWriteUrl],
   );
 
   const deleteCookie = useCallback((cookie: JarCookie) => {
@@ -691,21 +707,24 @@ export function StoragePanel({
     });
   }, []);
 
+  // Clears what is listed: each selected host's jar, one after another.
+  const cookieClearUrls = cookieScope.selectedUrls;
   const clearCookies = useCallback(async (): Promise<boolean> => {
-    const ok = await clearSiteJarCookies(scopeUrl);
+    let ok = true;
+    for (const url of cookieClearUrls) ok = (await clearSiteJarCookies(url)) && ok;
     setCookieWriteFailed(!ok);
     return ok;
-  }, [scopeUrl]);
+  }, [cookieClearUrls]);
 
   const addCookieCanonical = useMemo(() => {
     let domain = '';
     try {
-      domain = new URL(scopeUrl).hostname;
+      domain = new URL(cookieWriteUrl).hostname;
     } catch {
       domain = '';
     }
-    return emptyEditForm({ domain, secure: scopeUrl.startsWith('https:') });
-  }, [scopeUrl]);
+    return emptyEditForm({ domain, secure: cookieWriteUrl.startsWith('https:') });
+  }, [cookieWriteUrl]);
 
   const canWrite = inspector.available && inspector.scopes.length > 0 && inspector.snapshot !== null;
 
@@ -785,6 +804,7 @@ export function StoragePanel({
               className="dt-toolbar-icon"
               onClick={() => {
                 inspector.refresh();
+                if (section === 'cookies') cookieScope.refresh();
                 if (section === 'indexeddb') idb.refresh();
                 if (section === 'cachestorage') cacheStorage.refresh();
                 if (section === 'quota') quota.refresh();
@@ -837,20 +857,30 @@ export function StoragePanel({
         <div className="dt-storage-main">
           {inspector.scopes.length > 0 && (
             <div className="dt-storage-scope-bar">
-              <select
-                className="dt-storage-scope-select"
-                value={inspector.selectedOrigin ?? ''}
-                onChange={(e) => inspector.selectOrigin(e.target.value)}
-                aria-label={t('panel.storage.originAria')}
-              >
-                {inspector.scopes.map((s) => (
-                  <option key={s.origin} value={s.origin}>
-                    {s.origin}
-                    {s.isMainFrame ? '' : ' (iframe)'}
-                  </option>
-                ))}
-              </select>
-              {partition?.partitioned && (
+              {section === 'cookies' ? (
+                <CookieHostsMenu
+                  roster={cookieScope.roster}
+                  selection={cookieScope.selection}
+                  counts={cookieScope.counts}
+                  onToggleHost={cookieScope.toggleHost}
+                  onToggleAll={cookieScope.toggleAll}
+                />
+              ) : (
+                <select
+                  className="dt-storage-scope-select"
+                  value={inspector.selectedOrigin ?? ''}
+                  onChange={(e) => inspector.selectOrigin(e.target.value)}
+                  aria-label={t('panel.storage.originAria')}
+                >
+                  {inspector.scopes.map((s) => (
+                    <option key={s.origin} value={s.origin}>
+                      {s.origin}
+                      {s.isMainFrame ? '' : ' (iframe)'}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {section !== 'cookies' && partition?.partitioned && (
                 <span
                   className="dt-storage-partition-chip"
                   title={t('panel.storage.partitionedTitle', {
@@ -930,7 +960,7 @@ export function StoragePanel({
                 inspector={inspector}
                 cookies={sortedCookies}
                 filteredCookies={filteredCookies}
-                scopeUrl={scopeUrl}
+                soleHost={cookieScope.soleHost}
                 writable={cookiesWritable}
                 onApplyEdit={applyCookieEdit}
                 onDelete={deleteCookie}
@@ -1128,13 +1158,14 @@ function StorageBody({
 interface CookiesBodyProps {
   inspector: StorageInspectorState;
   /** `null` while the first jar lookup for this scope is in flight. */
-  cookies: ReadonlyArray<SiteJarCookie> | null;
-  filteredCookies: ReadonlyArray<SiteJarCookie>;
-  scopeUrl: string;
+  cookies: ReadonlyArray<ScopedJarCookie> | null;
+  filteredCookies: ReadonlyArray<ScopedJarCookie>;
+  /** The one listed host, `null` when several (or none) are. */
+  soleHost: string | null;
   writable: boolean;
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
   onDelete: (cookie: JarCookie) => void;
-  onOpen: (cookie: SiteJarCookie) => void;
+  onOpen: (cookie: ScopedJarCookie) => void;
   isActive: (cookie: SiteJarCookie) => boolean;
   isHighlighted: (cookie: SiteJarCookie) => boolean;
 }
@@ -1143,7 +1174,7 @@ function CookiesBody({
   inspector,
   cookies,
   filteredCookies,
-  scopeUrl,
+  soleHost,
   writable,
   onApplyEdit,
   onDelete,
@@ -1175,7 +1206,11 @@ function CookiesBody({
   }
   if (cookies.length === 0) {
     return (
-      <div className="dt-empty">{t('panel.storage.empty.noCookies', { origin: inspector.selectedOrigin ?? '' })}</div>
+      <div className="dt-empty">
+        {soleHost === null
+          ? t('panel.storage.empty.noCookiesHosts')
+          : t('panel.storage.empty.noCookies', { origin: soleHost })}
+      </div>
     );
   }
   if (filteredCookies.length === 0) {
@@ -1184,7 +1219,6 @@ function CookiesBody({
   return (
     <CookiesSection
       cookies={filteredCookies}
-      scopeUrl={scopeUrl}
       writable={writable}
       onApplyEdit={onApplyEdit}
       onDelete={onDelete}

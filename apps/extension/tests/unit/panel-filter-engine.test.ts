@@ -69,6 +69,61 @@ describe('passesRowFilters', () => {
     expect(passesRowFilters(lifecycle('https://app.openheaders.io/v2/config'), cfg)).toBe(false);
   });
 
+  it('onlySubdomain is a no-op until pageOrigin is known', () => {
+    const cfg = { ...DEFAULT_FILTER_CONFIG, onlySubdomain: true, pageOrigin: null };
+    expect(passesRowFilters(lifecycle('https://third.example.com/x'), cfg)).toBe(true);
+    expect(passesRowFilters(lifecycle('https://app.openheaders.io/x'), cfg)).toBe(true);
+  });
+
+  it('onlySubdomain keeps another host under the page’s domain, drops the page’s own host and other sites', () => {
+    const cfg = { ...DEFAULT_FILTER_CONFIG, onlySubdomain: true, pageOrigin: 'https://app.openheaders.io' };
+    expect(passesRowFilters(lifecycle('https://api.openheaders.io/v2/config'), cfg)).toBe(true);
+    expect(passesRowFilters(lifecycle('https://eu.cdn.openheaders.io/app.js'), cfg)).toBe(true);
+    expect(passesRowFilters(lifecycle('https://openheaders.io/pricing'), cfg)).toBe(true);
+    expect(passesRowFilters(lifecycle('https://app.openheaders.io/v2/config'), cfg)).toBe(false);
+    expect(passesRowFilters(lifecycle('http://app.openheaders.io:8080/v2/config'), cfg)).toBe(false);
+    expect(passesRowFilters(lifecycle('https://analytics.example.com/t'), cfg)).toBe(false);
+    expect(passesRowFilters(lifecycle('https://notopenheaders.io/t'), cfg)).toBe(false);
+    expect(passesRowFilters(lifecycle('data:text/plain;base64,aGk='), cfg)).toBe(false);
+    expect(passesRowFilters(lifecycle('not a url'), cfg)).toBe(false);
+  });
+
+  it('onlySubdomain from the apex page keeps its subdomains, www included', () => {
+    const cfg = { ...DEFAULT_FILTER_CONFIG, onlySubdomain: true, pageOrigin: 'https://openheaders.io' };
+    expect(passesRowFilters(lifecycle('https://api.openheaders.io/x'), cfg)).toBe(true);
+    expect(passesRowFilters(lifecycle('https://www.openheaders.io/x'), cfg)).toBe(true);
+    expect(passesRowFilters(lifecycle('https://openheaders.io/x'), cfg)).toBe(false);
+  });
+
+  it('onlySubdomain reads a three-label domain whole and finds none under an address', () => {
+    const uk = { ...DEFAULT_FILTER_CONFIG, onlySubdomain: true, pageOrigin: 'https://app.openheaders.co.uk' };
+    expect(passesRowFilters(lifecycle('https://api.openheaders.co.uk/x'), uk)).toBe(true);
+    expect(passesRowFilters(lifecycle('https://other.co.uk/x'), uk)).toBe(false);
+    const local = { ...DEFAULT_FILTER_CONFIG, onlySubdomain: true, pageOrigin: 'http://127.0.0.1:3000' };
+    expect(passesRowFilters(lifecycle('http://127.0.0.1:3443/x'), local)).toBe(false);
+    expect(passesRowFilters(lifecycle('http://10.127.0.0.1.openheaders.io/x'), local)).toBe(false);
+  });
+
+  it('onlySubdomain follows the page when its origin changes', () => {
+    const first = { ...DEFAULT_FILTER_CONFIG, onlySubdomain: true, pageOrigin: 'https://app.openheaders.io' };
+    const second = { ...DEFAULT_FILTER_CONFIG, onlySubdomain: true, pageOrigin: 'https://app.openheaders.com' };
+    expect(passesRowFilters(lifecycle('https://api.openheaders.io/x'), first)).toBe(true);
+    expect(passesRowFilters(lifecycle('https://api.openheaders.io/x'), second)).toBe(false);
+    expect(passesRowFilters(lifecycle('https://api.openheaders.com/x'), second)).toBe(true);
+  });
+
+  it('onlySubdomain and onlyThirdParty together leave the subdomain rows', () => {
+    const cfg = {
+      ...DEFAULT_FILTER_CONFIG,
+      onlySubdomain: true,
+      onlyThirdParty: true,
+      pageOrigin: 'https://app.openheaders.io',
+    };
+    expect(passesRowFilters(lifecycle('https://api.openheaders.io/x'), cfg)).toBe(true);
+    expect(passesRowFilters(lifecycle('https://analytics.example.com/t'), cfg)).toBe(false);
+    expect(passesRowFilters(lifecycle('https://app.openheaders.io/x'), cfg)).toBe(false);
+  });
+
   it('onlyBlockedRequests restricts the list to blocked requests', () => {
     const cfg = { ...DEFAULT_FILTER_CONFIG, onlyBlockedRequests: true };
     const blocked = lifecycle('https://api.openheaders.io/x', {
