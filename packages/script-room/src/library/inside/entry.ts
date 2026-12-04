@@ -16,6 +16,8 @@ import { crypto } from './crypto';
 import { structuredClone } from './structured-clone';
 import { TextDecoder, TextEncoder } from './text-codecs';
 import { clearInterval, clearTimeout, runEnded, setInterval, setTimeout } from './timers';
+import { URL } from './url';
+import { URLSearchParams } from './url-search-params';
 
 declare const handOver: (library: Library) => void;
 
@@ -28,6 +30,8 @@ const values = {
   setInterval,
   clearInterval,
   crypto,
+  URL,
+  URLSearchParams,
 };
 
 for (const name of LIBRARY_NAMES) {

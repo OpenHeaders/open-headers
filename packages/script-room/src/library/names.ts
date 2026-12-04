@@ -25,6 +25,8 @@ export const LIBRARY_NAMES = [
   'setInterval',
   'clearInterval',
   'crypto',
+  'URL',
+  'URLSearchParams',
 ] as const;
 
 export type LibraryName = (typeof LIBRARY_NAMES)[number];
@@ -47,6 +49,9 @@ export const LIBRARY_WAKE_FUNCTION = 'libraryWake';
 
 /** The name the library finds its randomness under: the room's function that answers bytes of the platform's own (`./random`). */
 export const LIBRARY_RANDOM_FUNCTION = 'libraryRandom';
+
+/** The name the library finds its reading of addresses under: the room's function over the platform's own parser (`./address`). */
+export const LIBRARY_ADDRESS_FUNCTION = 'libraryAddress';
 
 /**
  * The name the library's text finds its receiver under. The text is

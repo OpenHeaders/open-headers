@@ -17,8 +17,14 @@
 
 import type { HostFunctions } from '../engine/text-wall';
 import type { RoomLimits } from '../limits';
+import { address } from './address';
 import { LIBRARY_TEXT } from './built/library-text';
-import { LIBRARY_RANDOM_FUNCTION, LIBRARY_TEXT_FUNCTION, LIBRARY_WAKE_FUNCTION } from './names';
+import {
+  LIBRARY_ADDRESS_FUNCTION,
+  LIBRARY_RANDOM_FUNCTION,
+  LIBRARY_TEXT_FUNCTION,
+  LIBRARY_WAKE_FUNCTION,
+} from './names';
 import { randomBytes } from './random';
 import { wake } from './wake';
 
@@ -37,6 +43,7 @@ export function libraryFunctions(limits: Pick<RoomLimits, 'timeMs'>): LibraryFun
       [LIBRARY_TEXT_FUNCTION]: () => LIBRARY_TEXT,
       [LIBRARY_WAKE_FUNCTION]: roomWake.ask,
       [LIBRARY_RANDOM_FUNCTION]: randomBytes,
+      [LIBRARY_ADDRESS_FUNCTION]: address,
     },
     runEnded: roomWake.settle,
   };
