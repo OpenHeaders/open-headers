@@ -139,6 +139,8 @@ const downloadsMock = {
 
 const cookiesMock = {
   getAll: vi.fn((_details, callback) => callback?.([])),
+  // No site named: a browser that does not say where a frame's stores are.
+  getPartitionKey: vi.fn(() => Promise.resolve({ partitionKey: {} })),
   // Echo the set details back as a Cookie-ish object so write tests can
   // assert the URL reconstruction / attribute mapping the SW performs.
   set: vi.fn((details: chrome.cookies.SetDetails, callback?: (cookie: chrome.cookies.Cookie | null) => void) => {

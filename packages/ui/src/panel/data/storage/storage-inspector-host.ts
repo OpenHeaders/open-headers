@@ -14,12 +14,24 @@
 
 export type DomStorageArea = 'local' | 'session';
 
-/** One inspectable origin of the inspected tab (main frame first). */
+/** Where the browser puts a frame's stores: the page's site, and
+ *  whether the frame — or a frame above it — is of another site. */
+export interface StoragePartition {
+  topLevelSite: string;
+  crossSite: boolean;
+}
+
+/** One store of the inspected tab (the page's own first): an origin,
+ *  and whether its frame is embedded by another site. `frameId` is the
+ *  frame the store is read through. */
 export interface StorageScope {
   frameId: number;
   origin: string;
   url: string;
   isMainFrame: boolean;
+  /** Absent on a host that does not say — frames of one origin then
+   *  count as one store. */
+  partition?: StoragePartition;
   /** Serialized storage key — present only while the host's CDP tier can
    *  observe it (attached tab). Display-only partition evidence. */
   storageKey?: string;

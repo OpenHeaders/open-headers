@@ -1,6 +1,8 @@
 /**
  * SW-side application-storage inspector for the DevTools panel's Storage
- * tool window. Scope discovery in `scopes.ts`; DOM storage reads and
+ * tool window. Scope discovery in `scopes.ts` (what makes two frames
+ * share a store in `frame-stores.ts`, the browser's word on a frame's
+ * partition in `frame-partition.ts`); DOM storage reads and
  * writes via injection in `standard-plane.ts`; IndexedDB paged reads in
  * `standard-plane-idb.ts`; Cache Storage arbitrated in `caches.ts` over
  * the injected (`standard-plane-caches.ts`) and CDP

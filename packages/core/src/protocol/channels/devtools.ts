@@ -71,20 +71,36 @@ export interface SiteJarCookieWire extends JarCookieWire {
 export type DomStorageAreaWire = 'local' | 'session';
 
 /**
- * One inspectable storage scope of the inspected tab — a frame whose
- * http(s) origin owns DOM storage. Same-origin frames collapse to one
- * scope (they share both storage areas within a tab); `frameId` is the
- * topmost frame carrying that origin, used as the injection target.
+ * Where the browser puts a frame's stores (`cookies.getPartitionKey`):
+ * the page's site, and whether the frame — or a frame above it — is of
+ * another site. A cross-site frame's stores are apart from the ones its
+ * origin holds anywhere else.
+ */
+export interface StoragePartitionWire {
+  topLevelSite: string;
+  crossSite: boolean;
+}
+
+/**
+ * One inspectable storage scope of the inspected tab — one store: an
+ * http(s) origin, and whether its frame is embedded by another site.
+ * Frames that share a store collapse to one scope; `frameId` is the
+ * frame it is read through (the main frame when it holds the store,
+ * else the lowest frame id).
  */
 export interface StorageScopeWire {
   frameId: number;
   origin: string;
   url: string;
   isMainFrame: boolean;
+  /** Absent on a browser that does not say where a frame's stores are —
+   *  frames of one origin then count as one store. */
+  partition?: StoragePartitionWire;
   /**
    * The scope's serialized storage key (`Storage.getStorageKey`), stamped
-   * only while the tab is CDP-attached — the standard plane can't observe
-   * partitioning. Display-only: reads and writes stay keyed by frame.
+   * only while the tab is CDP-attached and the frame is one the root
+   * session sees — a frame embedded by another site is not. Display-only:
+   * reads and writes stay keyed by frame.
    */
   storageKey?: string;
 }

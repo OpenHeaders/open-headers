@@ -24,6 +24,13 @@ const getFrameSpy = (): ReturnType<typeof vi.fn> =>
 const browsingDataRemoveSpy = (): ReturnType<typeof vi.fn> =>
   chrome.browsingData.remove as unknown as ReturnType<typeof vi.fn>;
 
+/** The next frame asked about is one embedded by another site. */
+function nextFrameIsEmbedded(): void {
+  (chrome.cookies.getPartitionKey as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+    partitionKey: { topLevelSite: 'https://openheaders.io', hasCrossSiteAncestor: true },
+  });
+}
+
 function installNavigatorStorage(estimate: (() => Promise<StorageEstimate>) | undefined): void {
   Object.defineProperty(globalThis, 'navigator', {
     value: estimate ? { storage: { estimate } } : {},
@@ -103,6 +110,13 @@ describe('clearSiteData', () => {
     expect(await clearSiteData(1, 0)).toEqual({ ok: false });
     expect(browsingDataRemoveSpy()).not.toHaveBeenCalled();
     expect(executeScriptSpy()).not.toHaveBeenCalled();
+  });
+
+  it('fails for a frame embedded by another site without touching the origin’s own data', async () => {
+    getFrameSpy().mockResolvedValue({ url: 'https://widgets.openheaders.dev/embed' });
+    nextFrameIsEmbedded();
+    expect(await clearSiteData(1, 5)).toEqual({ ok: false });
+    expect(browsingDataRemoveSpy()).not.toHaveBeenCalled();
   });
 
   it('surfaces a rejected remove as a failed clear', async () => {
@@ -231,7 +245,23 @@ describe('arbitrated RPC surface — CDP transport (attached)', () => {
     expect(executeScriptSpy()).toHaveBeenCalledTimes(1);
   });
 
+  it('reads a frame embedded by another site through injection — the origin’s own usage is another store’s', async () => {
+    nextFrameIsEmbedded();
+    installCdp(() => Promise.reject(new Error('must not be called')));
+    executeScriptSpy().mockResolvedValue([{ result: { usage: 2297, quota: 2 } }]);
+
+    expect((await getStorageQuota(1, 5)).quota).toEqual({ usage: 2297, quota: 2 });
+    expect(executeScriptSpy()).toHaveBeenCalledTimes(1);
+  });
+
   describe('setQuotaOverride (CDP-only, no injected leg)', () => {
+    it('fails for a frame embedded by another site without sending', async () => {
+      nextFrameIsEmbedded();
+      const calls = installCdp(() => Promise.resolve({}));
+      expect(await setQuotaOverride(1, 5, 20_000_000)).toEqual({ ok: false });
+      expect(calls).toEqual([]);
+    });
+
     it('sets the override through Storage.overrideQuotaForOrigin', async () => {
       const calls = installCdp(() => Promise.resolve({}));
       expect(await setQuotaOverride(1, 0, 20_000_000)).toEqual({ ok: true });

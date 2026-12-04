@@ -159,6 +159,9 @@ export async function stampStorageKeys(tabId: number, scopes: StorageScopeWire[]
 
   return Promise.all(
     scopes.map(async (scope) => {
+      // A frame embedded by another site lives outside the root session's
+      // frame tree; the frame the tree holds for its origin is another store's.
+      if (scope.partition?.crossSite) return scope;
       const frameId = byOrigin.get(scope.origin);
       if (!frameId) return scope;
       try {

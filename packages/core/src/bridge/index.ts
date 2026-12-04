@@ -85,6 +85,7 @@ export type {
   SiteDataTypeWire,
   SiteJarCookieWire,
   StorageInvalidationKind,
+  StoragePartitionWire,
   StorageQuotaBreakdownWire,
   StorageQuotaWire,
   StorageScopeWire,
