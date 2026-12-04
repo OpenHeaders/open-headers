@@ -120,7 +120,13 @@ describe("a script that goes too deep, run as a host runs it on a node host's ow
     await entry.remove();
   });
 
-  it.each(DEEP)('in %s fails as its own error, and the thread takes the next run', async (_name, source) => {
+  /** A shape only a run has: the room's own library is there for a script, not for a bare text. */
+  const DEEP_IN_A_RUN: [name: string, text: string][] = [
+    ...DEEP,
+    ['a nested value copied by the library', 'let o = 1; for (let i = 0; i < 200000; i++) o = [o]; structuredClone(o)'],
+  ];
+
+  it.each(DEEP_IN_A_RUN)('in %s fails as its own error, and the thread takes the next run', async (_name, source) => {
     const result = await runs.oneShot(makeOneShot(source));
     expect(result).toMatchObject({
       succeeded: false,

@@ -1,7 +1,8 @@
 /**
  * A room ready for runs — a fresh engine opened over the host's side of
- * a script's calls (`./host-calls`), with the app's own runner evaluated
- * in it as text (`./inside/built/runner-text`) before any script. From
+ * a script's calls (`./host-calls`) and the room's own functions
+ * (`./library/room-functions`), with the app's own runner evaluated in
+ * it as text (`./inside/built/runner-text`) before any script. From
  * then on a run is handed to that runner as text (`./run-call`), one at
  * a time.
  *
@@ -18,6 +19,7 @@ import { openRoom, type RoomOutcome } from './engine/room';
 import { faultDetail } from './fault-detail';
 import { type CallingRun, type HostAnswerer, hostCalls } from './host-calls';
 import { INSIDE_RUNNER_TEXT } from './inside/built/runner-text';
+import { LIBRARY_FUNCTIONS } from './library/room-functions';
 import type { RoomLimits } from './limits';
 import type { RoomRun } from './protocol';
 import { runCallText } from './run-call';
@@ -55,7 +57,7 @@ function notEvaluated(evaluated: RoomOutcome): RoomOutcome {
 
 async function opened(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedRoom> {
   const calls = hostCalls(answer, limits);
-  const room = await openRoom(limits, calls.functions);
+  const room = await openRoom(limits, { ...calls.functions, ...LIBRARY_FUNCTIONS });
   const evaluated = await room.run(INSIDE_RUNNER_TEXT);
   if (evaluated.outcome !== 'no-text') {
     room.close();

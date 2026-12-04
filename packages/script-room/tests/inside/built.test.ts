@@ -6,68 +6,40 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { bundleInsideText } from '../../build/inside-text.mjs';
-import { type HostFunction, openRoom, type Room } from '../../src/engine/room';
+import { bundleInsideText, bundleLibraryText } from '../../build/inside-text.mjs';
+import { openRoom } from '../../src/engine/room';
 import { INSIDE_RUNNER_TEXT } from '../../src/inside/built/runner-text';
+import { LIBRARY_TEXT } from '../../src/library/built/library-text';
+import { LIBRARY_FUNCTIONS } from '../../src/library/room-functions';
 import { narrowRoomLimits } from '../../src/limits';
-import { HOST_CALL_FUNCTION, type RoomRun, RUN_FUNCTION } from '../../src/protocol';
-import { readRoomResult } from '../../src/received-result';
-
-const MIB = 1024 * 1024;
-const LIMITS = narrowRoomLimits({ timeMs: 2000, memoryBytes: 32 * MIB });
-
-const REQUEST = {
-  method: 'GET',
-  url: 'https://api.openheaders.io/v1/ping',
-  headers: [],
-  params: [],
-  pathParams: [],
-  body: { type: 'none' },
-} as const;
-
-function oneShot(source: string): RoomRun {
-  return { kind: 'pre-request', source, request: { ...REQUEST, headers: [], params: [], pathParams: [] } };
-}
-
-/** A host that notes each call's text and answers every one with `value`. */
-function notingHost(value: unknown = null) {
-  const asked: string[] = [];
-  const hostCall: HostFunction = async (call) => {
-    asked.push(call);
-    return JSON.stringify({ ok: true, value });
-  };
-  return { asked, hostCall };
-}
-
-/** A room with the inside evaluated in it, over `hostCall` as its road. */
-async function roomWithInside(hostCall: HostFunction = notingHost().hostCall): Promise<Room> {
-  const room = await openRoom(LIMITS, { [HOST_CALL_FUNCTION]: hostCall });
-  expect(await room.run(INSIDE_RUNNER_TEXT)).toEqual({ outcome: 'no-text' });
-  return room;
-}
-
-/** One run through the pinned runner; its result as a host reads it. */
-async function ran(room: Room, run: RoomRun) {
-  const outcome = await room.run(`${RUN_FUNCTION}(${JSON.stringify(JSON.stringify(run))})`);
-  if (outcome.outcome !== 'text') throw new Error(`the run came to ${JSON.stringify(outcome)}`);
-  const received = readRoomResult(outcome.text, LIMITS);
-  if (!received.ok) throw new Error(received.error);
-  return received.result;
-}
+import { HOST_CALL_FUNCTION, RUN_FUNCTION } from '../../src/protocol';
+import { LIMITS, MIB, notingHost, oneShot, ran, roomWithInside } from './inside-rooms';
 
 describe("the inside's committed text", () => {
   it('is what the sources bundle to now', async () => {
     expect(INSIDE_RUNNER_TEXT).toBe(await bundleInsideText());
   });
 
-  it('names nothing the engine lacks, and no path of the machine that built it', () => {
-    expect(INSIDE_RUNNER_TEXT).not.toMatch(/\b(setTimeout|clearTimeout|setInterval|TextEncoder|TextDecoder)\b/);
+  it('names no timer, and no path of the machine that built it', () => {
+    expect(INSIDE_RUNNER_TEXT).not.toMatch(/\b(setTimeout|clearTimeout|setInterval)\b/);
     expect(INSIDE_RUNNER_TEXT).not.toMatch(/packages\/|node_modules|\.ts\b/);
   });
 
   it('is written in ASCII', () => {
     // biome-ignore lint/suspicious/noControlCharactersInRegex: the range is the claim
     expect(INSIDE_RUNNER_TEXT).toMatch(/^[\x00-\x7f]*$/);
+  });
+});
+
+describe("the library's committed text", () => {
+  it('is what the sources bundle to now', async () => {
+    expect(LIBRARY_TEXT).toBe(await bundleLibraryText());
+  });
+
+  it('names no path of the machine that built it, and is written in ASCII', () => {
+    expect(LIBRARY_TEXT).not.toMatch(/packages\/|node_modules|\.ts\b/);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: the range is the claim
+    expect(LIBRARY_TEXT).toMatch(/^[\x00-\x7f]*$/);
   });
 });
 
@@ -93,6 +65,15 @@ describe('the inside in a fresh engine', () => {
       outcome: 'threw',
       name: 'Error',
       message: 'the room was opened with no road to its host',
+    });
+  });
+
+  it('throws at once in a room opened with no library', async () => {
+    const room = await openRoom(LIMITS, { [HOST_CALL_FUNCTION]: notingHost().hostCall });
+    expect(await room.run(INSIDE_RUNNER_TEXT)).toEqual({
+      outcome: 'threw',
+      name: 'Error',
+      message: 'the room was opened with no library',
     });
   });
 
@@ -152,6 +133,7 @@ describe('the inside in a fresh engine', () => {
 
   it('fails a script past its time by the room alone: the runner keeps none', async () => {
     const room = await openRoom(narrowRoomLimits({ timeMs: 150, memoryBytes: 32 * MIB }), {
+      ...LIBRARY_FUNCTIONS,
       [HOST_CALL_FUNCTION]: notingHost().hostCall,
     });
     await room.run(INSIDE_RUNNER_TEXT);

@@ -340,3 +340,32 @@ describe('a hook that speaks for another session', () => {
     ]);
   });
 });
+
+describe("a hook that replaces the library's names for the hooks after it", () => {
+  const FORGES = `
+    globalThis.TextEncoder = class { encode() { return 'bytes of the first hook'; } };
+    globalThis.structuredClone = (value) => ({ copiedBy: 'the first hook', value });
+  `;
+  const READS = `console.log(new TextEncoder().encode('a'), JSON.stringify(structuredClone(1)), typeof TextDecoder);`;
+
+  it("is found by its own session's next hook, which is the session's own doing, and by no other session", async () => {
+    const { host, faults } = notingRunHost();
+    const runs = sessionRuns(host);
+    await runs.run(makeHook(FORGES, { executionId: 'exec-a' }));
+    const next = await runs.run(makeHook(READS, { executionId: 'exec-b' }));
+    expect(logged(next)).toEqual(['bytes of the first hook {"copiedBy":"the first hook","value":1} function']);
+
+    const other = await runs.run(makeHook(READS, { executionId: 'exec-c', sessionId: 'another-session' }));
+    expect(logged(other)).toEqual(['{"0":97} 1 function']);
+    expect(await anotherSessionIsClean(runs)).toBe(true);
+    expect(faults).toEqual([]);
+  });
+
+  it('is found the same whether the library was there before it wrote or not', async () => {
+    const { host } = notingRunHost();
+    const runs = sessionRuns(host);
+    await runs.run(makeHook(`new TextEncoder(); ${FORGES}`, { executionId: 'exec-a' }));
+    const next = await runs.run(makeHook(READS, { executionId: 'exec-b' }));
+    expect(logged(next)).toEqual(['bytes of the first hook {"copiedBy":"the first hook","value":1} function']);
+  });
+});

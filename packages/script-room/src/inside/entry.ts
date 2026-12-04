@@ -11,19 +11,34 @@
  * engine that lives as long as a session a hook cannot stand in for the
  * runner of the hooks after it.
  *
+ * The room's own library is stood in for here too, under the function
+ * of the room's that hands its text in (`./library-stand-ins`): held
+ * from this moment like the road.
+ *
  * This module is bundled to text by the unit's build
  * (`build/inside-text.mjs`) and is imported by no host.
  */
 
+import { LIBRARY_TEXT_FUNCTION } from '../library/names';
 import { HOST_CALL_FUNCTION, RUN_FUNCTION } from '../protocol';
+import { type LibraryTextSource, standInForLibrary } from './library-stand-ins';
 import { type HostRoad, runInside } from './run';
 
 function isRoad(value: unknown): value is HostRoad {
   return typeof value === 'function';
 }
 
+function isLibraryTextSource(value: unknown): value is LibraryTextSource {
+  return typeof value === 'function';
+}
+
 const road: unknown = Reflect.get(globalThis, HOST_CALL_FUNCTION);
 if (!isRoad(road)) throw new Error('the room was opened with no road to its host');
+
+const libraryText: unknown = Reflect.get(globalThis, LIBRARY_TEXT_FUNCTION);
+if (!isLibraryTextSource(libraryText)) throw new Error('the room was opened with no library');
+
+standInForLibrary(libraryText);
 
 Object.defineProperty(globalThis, RUN_FUNCTION, {
   value: (runText: string) => runInside(runText, road),

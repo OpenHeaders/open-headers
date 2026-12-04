@@ -112,6 +112,10 @@
       "import": "./src/scripts/run-deadline.ts",
       "default": "./dist/scripts/run-deadline.js"
     },
+    "./scripts/utf8-base64": {
+      "import": "./src/scripts/utf8-base64.ts",
+      "default": "./dist/scripts/utf8-base64.js"
+    },
     "./scripts/runtime": {
       "import": "./src/scripts/runtime.ts",
       "default": "./dist/scripts/runtime.js"

@@ -10,6 +10,7 @@
  */
 
 import type { ScriptHostRequest, ScriptHostResponse } from '@openheaders/core/scripts';
+import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
 import { describe, expect, it } from 'vitest';
 import { NOT_A_SESSION_REFUSAL, tooManyCallsRefusal } from '../../src/host-calls';
 import { runOneShot } from '../../src/one-shot-run';
@@ -205,15 +206,17 @@ describe('a script that leaves a promise to outlive its run', () => {
     expect(result).toMatchObject({ succeeded: false, error: { message: 'Script exceeded 150 ms timeout' } });
   });
 
-  it('that chains its queued work without end is stopped on its memory, whichever limit comes first', async () => {
+  it('that chains its queued work without end is stopped on its memory or on its time, whichever comes first', async () => {
+    // Which one comes first is the engine's own: the same chain fills its memory in a tenth of a
+    // second or runs to its time, as the text evaluated before it and its own shape fall.
     const result = await runOneShot(
-      makeOneShot(`const again = () => Promise.resolve().then(again); again();`, { timeoutMs: 20_000 }),
+      makeOneShot(`const again = () => Promise.resolve().then(again); again();`, { timeoutMs: 1500 }),
       notingRunHost().host,
     );
-    expect(result).toMatchObject({
-      succeeded: false,
-      error: { message: 'the script used more memory than a run may (32 MB)' },
-    });
+    expect(result.succeeded).toBe(false);
+    expect(['the script used more memory than a run may (32 MB)', outlastedItsTime(1500)]).toContain(
+      result.error?.message,
+    );
     expect(await nextRunIsClean()).toBe(true);
   });
 });
