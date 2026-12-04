@@ -44,7 +44,7 @@ describe('completionScript', () => {
         expect(script).toMatch(/"request send"\) .*--env/);
         expect(script).toMatch(/"workflow stop"\) .*--env/);
         expect(script).toMatch(/activity\) .*--limit/);
-        expect(script).toMatch(/"spec lint"\) .*--json --reporter --output/);
+        expect(script).toMatch(/"spec lint"\) .*--ruleset --json --reporter --output/);
       });
     });
   }

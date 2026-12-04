@@ -24,6 +24,6 @@ export function ownRulesRoom(stop: AbortSignal): RulesProcess {
   return { command, args, giveUpAfterMs: RULES_GIVE_UP_AFTER_MS, stop };
 }
 
-/** The built-in rules asked of a text in this `oh`'s own room; a workspace's rules file is no part of it yet. */
-export const askOwnRulesRoom: RulesAsk = (text, format) =>
-  stoppable((stop) => checkInRulesProcess(ownRulesRoom(stop), text, format, null));
+/** The rules asked of a text in this `oh`'s own room, with the rules file the check is made with as text, or none. */
+export const askOwnRulesRoom: RulesAsk = (text, format, rules) =>
+  stoppable((stop) => checkInRulesProcess(ownRulesRoom(stop), text, format, rules));

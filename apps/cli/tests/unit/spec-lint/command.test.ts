@@ -10,14 +10,22 @@
  * no end; a failing check's report is printed, or written by
  * `--output`, before the failure; `--output` leaves the output stream
  * empty and says the count and where the report went.
+ *
+ * Its rules file: the check is made with the one `--ruleset` names or
+ * the checked file's workspace has; every report says whose rules
+ * checked the file; a refused rules file fails the check with the
+ * built-in findings listed under its refusals; and a rules file that
+ * cannot be read is a usage error with nothing asked and no report.
  */
 
 import type { RuleFinding } from '@openheaders/spec-rules/finding';
 import type { RulesProcessCheckOutcome } from '@openheaders/spec-rules/node/rules-process-client';
+import type { RulesFileRefusal, RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
 import { describe, expect, it, vi } from 'vitest';
 import { exitCodeFor, OperationFailedError, UsageError } from '../../../src/exit-codes';
 import type { RulesAsk } from '../../../src/spec-lint/check';
-import { commandSpecLint } from '../../../src/spec-lint/command';
+import { commandSpecLint, type SpecLintDeps } from '../../../src/spec-lint/command';
+import type { CheckRulesFile } from '../../../src/spec-lint/rules-file';
 
 const NOTES = `openapi: 3.1.0
 info:
@@ -47,16 +55,36 @@ const BAD_STATUS: RuleFinding = {
   span: { start: { line: 8, character: 8 }, end: { line: 8, character: 13 } },
 };
 
+const HOUSE_TITLE: RuleFinding = {
+  rule: 'house-title',
+  grade: 'warning',
+  message: 'The title must end with Service',
+  span: { start: { line: 2, character: 9 }, end: { line: 2, character: 18 } },
+};
+
+const HOUSE_RULES: CheckRulesFile = { path: '.spectral.yaml', text: 'extends: spectral:oas\n' };
+
+const BANANA_KEY: RulesFileRefusal = { reason: 'unknown-key', about: 'banana', line: 1 };
+
 function answering(outcome: RulesProcessCheckOutcome) {
   return vi.fn<RulesAsk>(async () => outcome);
 }
 
-function found(findings: RuleFinding[]): RulesProcessCheckOutcome {
-  return { kind: 'findings', findings, leftOut: 0, rulesFile: { kind: 'none' } };
+function found(findings: RuleFinding[], rulesFile: RulesFileStanding = { kind: 'none' }): RulesProcessCheckOutcome {
+  return { kind: 'findings', findings, leftOut: 0, rulesFile };
 }
 
 function holding(text: string): (file: string) => Promise<string> {
   return async () => text;
+}
+
+/** A check of `text` made with `rulesFile` (none unless said), the rules answering `outcome`. */
+function checking(text: string, outcome: RulesProcessCheckOutcome, rulesFile: CheckRulesFile | null = null) {
+  return {
+    readText: vi.fn(holding(text)),
+    rulesFile: vi.fn<NonNullable<SpecLintDeps['rulesFile']>>(async () => rulesFile),
+    askRules: answering(outcome),
+  };
 }
 
 /** The failure a run of the command ends as. */
@@ -69,41 +97,35 @@ async function failureOf(run: Promise<string[]>): Promise<unknown> {
 
 describe('commandSpecLint', () => {
   it('says a file with no problem has none', async () => {
-    const askRules = answering(found([]));
-    expect(await commandSpecLint(['notes.yaml'], { readText: holding(NOTES), askRules })).toEqual([
-      'notes.yaml — no problems',
-    ]);
-    expect(askRules).toHaveBeenCalledExactlyOnceWith(NOTES, 'openapi');
+    const deps = checking(NOTES, found([]));
+    expect(await commandSpecLint(['notes.yaml'], deps)).toEqual(['notes.yaml — no problems · built-in rules']);
+    expect(deps.askRules).toHaveBeenCalledExactlyOnceWith(NOTES, 'openapi', null);
   });
 
   it('prints warnings and still ends well', async () => {
-    const deps = { readText: holding(NOTES), askRules: answering(found([NO_CONTACT])) };
-    expect(await commandSpecLint(['specs/notes.yaml'], deps)).toEqual([
+    expect(await commandSpecLint(['specs/notes.yaml'], checking(NOTES, found([NO_CONTACT])))).toEqual([
       'specs/notes.yaml:2:6 warning info-contact Info object must have "contact" object.',
-      'specs/notes.yaml — 1 warning',
+      'specs/notes.yaml — 1 warning · built-in rules',
     ]);
   });
 
   it('fails on an error-grade problem, its lines and its count printed first', async () => {
-    const deps = { readText: holding(NOTES), askRules: answering(found([BAD_STATUS, NO_CONTACT])) };
-    const failure = await failureOf(commandSpecLint(['notes.yaml'], deps));
+    const failure = await failureOf(commandSpecLint(['notes.yaml'], checking(NOTES, found([BAD_STATUS, NO_CONTACT]))));
     expect(failure).toBeInstanceOf(OperationFailedError);
     expect(failure).toMatchObject({
       message: '1 error in notes.yaml',
       stdout: [
         'notes.yaml:2:6 warning info-contact Info object must have "contact" object.',
         'notes.yaml:9:9 error oas3-schema Property "200" is not expected to be here.',
-        'notes.yaml — 1 error · 1 warning',
+        'notes.yaml — 1 error · 1 warning · built-in rules',
       ],
     });
     expect(exitCodeFor(failure)).toBe(1);
   });
 
   it("fails on a text its reader stopped on, with the reader's error and the rules not asked", async () => {
-    const askRules = answering(found([]));
-    const failure = await failureOf(
-      commandSpecLint(['old.yaml'], { readText: holding('swagger: "2.0"\npaths: {}\n'), askRules }),
-    );
+    const deps = checking('swagger: "2.0"\npaths: {}\n', found([]));
+    const failure = await failureOf(commandSpecLint(['old.yaml'], deps));
     expect(failure).toMatchObject({
       message: '1 error in old.yaml',
       stdout: [
@@ -111,20 +133,19 @@ describe('commandSpecLint', () => {
         'old.yaml — 1 error',
       ],
     });
-    expect(askRules).not.toHaveBeenCalled();
+    expect(deps.askRules).not.toHaveBeenCalled();
   });
 
   it('fails where the rules were given up, and counts nothing', async () => {
-    const deps = { readText: holding(NOTES), askRules: answering({ kind: 'gave-up' }) };
-    const failure = await failureOf(commandSpecLint(['notes.yaml'], deps));
+    const failure = await failureOf(commandSpecLint(['notes.yaml'], checking(NOTES, { kind: 'gave-up' })));
     expect(failure).toBeInstanceOf(OperationFailedError);
     expect(failure).toMatchObject({ message: 'the rules did not finish on this text in 60 s', stdout: [] });
     expect(exitCodeFor(failure)).toBe(1);
   });
 
   it('fails where the rules could not run, in the first line of why', async () => {
-    const askRules = answering({ kind: 'failed', error: "The rules' process did not start: spawn ENOENT\nmore" });
-    const failure = await failureOf(commandSpecLint(['notes.yaml'], { readText: holding(NOTES), askRules }));
+    const deps = checking(NOTES, { kind: 'failed', error: "The rules' process did not start: spawn ENOENT\nmore" });
+    const failure = await failureOf(commandSpecLint(['notes.yaml'], deps));
     expect(failure).toMatchObject({
       message: "the rules could not run: The rules' process did not start: spawn ENOENT",
       stdout: [],
@@ -133,39 +154,41 @@ describe('commandSpecLint', () => {
   });
 
   it('checks an AsyncAPI file against its own rules', async () => {
-    const askRules = answering(found([]));
-    await commandSpecLint(['events.yaml'], { readText: holding(EVENTS), askRules });
-    expect(askRules).toHaveBeenCalledExactlyOnceWith(EVENTS, 'asyncapi');
+    const deps = checking(EVENTS, found([]));
+    await commandSpecLint(['events.yaml'], deps);
+    expect(deps.askRules).toHaveBeenCalledExactlyOnceWith(EVENTS, 'asyncapi', null);
   });
 
   it('checks a file without the byte-order mark at its start, so a column is the one an editor shows', async () => {
-    const askRules = answering(found([NO_CONTACT]));
-    const lines = await commandSpecLint(['notes.yaml'], { readText: holding(`﻿${NOTES}`), askRules });
-    expect(askRules).toHaveBeenCalledExactlyOnceWith(NOTES, 'openapi');
+    const deps = checking(`﻿${NOTES}`, found([NO_CONTACT]));
+    const lines = await commandSpecLint(['notes.yaml'], deps);
+    expect(deps.askRules).toHaveBeenCalledExactlyOnceWith(NOTES, 'openapi', null);
     expect(lines[0]).toBe('notes.yaml:2:6 warning info-contact Info object must have "contact" object.');
   });
 
   it('takes a file that cannot be read as a usage error, and asks nothing', async () => {
-    const askRules = answering(found([]));
+    const deps = checking(NOTES, found([]));
     const readText = async (): Promise<string> => {
       throw new Error("ENOENT: no such file or directory, open 'missing.yaml'");
     };
-    const failure = await failureOf(commandSpecLint(['missing.yaml'], { readText, askRules }));
+    const failure = await failureOf(commandSpecLint(['missing.yaml'], { ...deps, readText }));
     expect(failure).toBeInstanceOf(UsageError);
     expect(failure).toMatchObject({
       message: "cannot read missing.yaml: ENOENT: no such file or directory, open 'missing.yaml'",
     });
     expect(exitCodeFor(failure)).toBe(2);
-    expect(askRules).not.toHaveBeenCalled();
+    expect(deps.rulesFile).not.toHaveBeenCalled();
+    expect(deps.askRules).not.toHaveBeenCalled();
   });
 
-  it("wants one file, and no flag but its report's", async () => {
-    const readText = vi.fn(holding(NOTES));
-    const deps = { readText, askRules: answering(found([])) };
+  it("wants one file, and no flag but its rules file's and its report's", async () => {
+    const deps = checking(NOTES, found([]));
     for (const argv of [
       [],
       ['a.yaml', 'b.yaml'],
       ['notes.yaml', '--bail'],
+      ['notes.yaml', '--ruleset'],
+      ['notes.yaml', '--ruleset', '--json'],
       ['notes.yaml', '--reporter'],
       ['notes.yaml', '--reporter', 'tap'],
       ['notes.yaml', '--output'],
@@ -176,12 +199,13 @@ describe('commandSpecLint', () => {
       expect(exitCodeFor(failure)).toBe(2);
     }
     expect(await failureOf(commandSpecLint([], deps))).toMatchObject({
-      message: 'usage: oh spec lint <file> [--reporter human|json|junit] [--output <file>]',
+      message: 'usage: oh spec lint <file> [--ruleset <file>] [--reporter human|json|junit] [--output <file>]',
     });
     expect(await failureOf(commandSpecLint(['notes.yaml', '--reporter', 'tap'], deps))).toMatchObject({
       message: "--reporter must be 'human', 'json', or 'junit'",
     });
-    expect(readText).not.toHaveBeenCalled();
+    expect(deps.readText).not.toHaveBeenCalled();
+    expect(deps.rulesFile).not.toHaveBeenCalled();
     expect(deps.askRules).not.toHaveBeenCalled();
   });
 });
@@ -231,8 +255,16 @@ function outputs() {
   };
 }
 
+interface End {
+  name: string;
+  outcome: RulesProcessCheckOutcome;
+  rulesFile?: CheckRulesFile;
+  exitCode: number;
+  verdict: string | null;
+}
+
 /** The checks a reporter must not change the end of: what the rules answer, and the exit code it ends with. */
-const ENDS: readonly { name: string; outcome: RulesProcessCheckOutcome; exitCode: number; verdict: string | null }[] = [
+const ENDS: readonly End[] = [
   { name: 'a clean file', outcome: found([]), exitCode: 0, verdict: null },
   { name: 'warnings alone', outcome: found([NO_CONTACT]), exitCode: 0, verdict: null },
   { name: 'an error', outcome: found([BAD_STATUS, NO_CONTACT]), exitCode: 1, verdict: '1 error in notes.yaml' },
@@ -248,17 +280,32 @@ const ENDS: readonly { name: string; outcome: RulesProcessCheckOutcome; exitCode
     exitCode: 1,
     verdict: 'the rules could not run: Out of memory',
   },
+  {
+    name: "warnings alone under a rules file's rules",
+    outcome: found([HOUSE_TITLE], { kind: 'read' }),
+    rulesFile: HOUSE_RULES,
+    exitCode: 0,
+    verdict: null,
+  },
+  {
+    name: 'a rules file refused, the built-in rules finding nothing',
+    outcome: found([], { kind: 'refused', refusals: [BANANA_KEY] }),
+    rulesFile: HOUSE_RULES,
+    exitCode: 1,
+    verdict: 'the rules file .spectral.yaml was refused (1 reason)',
+  },
 ];
 
 describe('commandSpecLint, its reporters', () => {
   it('prints the json report under --json and under --reporter json, the same text', async () => {
-    const deps = { readText: holding(NOTES), askRules: answering(found([NO_CONTACT])) };
+    const deps = checking(NOTES, found([NO_CONTACT]));
     const lines = await commandSpecLint(['notes.yaml', '--json'], deps);
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0])).toEqual({
       file: 'notes.yaml',
       ok: true,
       rules: 'ran',
+      rulesFile: null,
       counts: { error: 0, warning: 1, information: 0, hint: 0 },
       problems: [
         {
@@ -275,23 +322,23 @@ describe('commandSpecLint, its reporters', () => {
   });
 
   it('takes the named reporter over --json', async () => {
-    const deps = { readText: holding(NOTES), askRules: answering(found([NO_CONTACT])) };
+    const deps = checking(NOTES, found([NO_CONTACT]));
     const [xml] = await commandSpecLint(['notes.yaml', '--json', '--reporter', 'junit'], deps);
     expect(xml).toMatch(/^<\?xml /);
     expect(await commandSpecLint(['notes.yaml', '--json', '--reporter', 'human'], deps)).toEqual([
       'notes.yaml:2:6 warning info-contact Info object must have "contact" object.',
-      'notes.yaml — 1 warning',
+      'notes.yaml — 1 warning · built-in rules',
     ]);
   });
 
   it('prints the junit report with the time the check took', async () => {
-    const deps = { readText: holding(NOTES), askRules: answering(found([BAD_STATUS, NO_CONTACT])), now: clock() };
+    const deps = { ...checking(NOTES, found([BAD_STATUS, NO_CONTACT])), now: clock() };
     const failure = await failureOf(commandSpecLint(['notes.yaml', '--reporter', 'junit'], deps));
     expect(failure).toMatchObject({ message: '1 error in notes.yaml', stdout: [NOTES_JUNIT] });
   });
 
   it('fails a check with an error after its json report, which says so itself', async () => {
-    const deps = { readText: holding(NOTES), askRules: answering(found([BAD_STATUS, NO_CONTACT])) };
+    const deps = checking(NOTES, found([BAD_STATUS, NO_CONTACT]));
     const failure = await failureOf(commandSpecLint(['notes.yaml', '--json'], deps));
     expect(failure).toBeInstanceOf(OperationFailedError);
     expect(exitCodeFor(failure)).toBe(1);
@@ -304,7 +351,7 @@ describe('commandSpecLint, its reporters', () => {
 
   it('says in the report how the rules ended where they brought no answer, and fails after it', async () => {
     const events = 'asyncapi: 1.2.0\ninfo:\n  title: Notes events\n  version: 1.0.0\n';
-    const deps = { readText: holding(events), askRules: answering({ kind: 'gave-up' }), now: clock() };
+    const deps = { ...checking(events, { kind: 'gave-up' }), now: clock() };
 
     const json = await failureOf(commandSpecLint(['events.yaml', '--json'], deps));
     expect(json).toMatchObject({ message: 'the rules did not finish on this text in 60 s' });
@@ -322,7 +369,7 @@ describe('commandSpecLint, its reporters', () => {
   });
 
   it('says a text its reader stopped on with the rules not asked', async () => {
-    const deps = { readText: holding('swagger: "2.0"\npaths: {}\n'), askRules: answering(found([])) };
+    const deps = checking('swagger: "2.0"\npaths: {}\n', found([]));
     const failure = await failureOf(commandSpecLint(['old.yaml', '--json'], deps));
     expect(JSON.parse(printedBy(failure))).toMatchObject({
       ok: false,
@@ -332,11 +379,11 @@ describe('commandSpecLint, its reporters', () => {
     expect(deps.askRules).not.toHaveBeenCalled();
   });
 
-  describe.each(ENDS)('$name', ({ outcome, exitCode, verdict }) => {
+  describe.each(ENDS)('$name', ({ outcome, rulesFile, exitCode, verdict }) => {
     it.each(['human', 'json', 'junit'] as const)(
       'ends the same under the %s reporter, printed or written',
       async (reporter) => {
-        const deps = { readText: holding(NOTES), askRules: answering(outcome) };
+        const deps = checking(NOTES, outcome, rulesFile);
         for (const flags of [[], ['--output', 'report.out']]) {
           const run = commandSpecLint(['notes.yaml', '--reporter', reporter, ...flags], { ...deps, ...outputs() });
           const failure = await failureOf(run);
@@ -347,9 +394,9 @@ describe('commandSpecLint, its reporters', () => {
     );
 
     it('says ok in its json report exactly where it ends well', async () => {
-      const deps = { readText: holding(NOTES), askRules: answering(outcome) };
       const told = outputs();
-      await failureOf(commandSpecLint(['notes.yaml', '--json', '--output', 'report.json'], { ...deps, ...told }));
+      const deps = { ...checking(NOTES, outcome, rulesFile), ...told };
+      await failureOf(commandSpecLint(['notes.yaml', '--json', '--output', 'report.json'], deps));
       expect(JSON.parse(told.written.get('report.json') ?? '').ok).toBe(exitCode === 0);
     });
   });
@@ -360,43 +407,47 @@ describe('commandSpecLint, its reporters', () => {
 describe('commandSpecLint, --output', () => {
   it('writes the report to the file, prints nothing, and says the count and where the report went', async () => {
     const told = outputs();
-    const deps = { readText: holding(NOTES), askRules: answering(found([NO_CONTACT])), ...told };
+    const deps = { ...checking(NOTES, found([NO_CONTACT])), ...told };
     expect(await commandSpecLint(['notes.yaml', '--output', 'out/lint.txt'], deps)).toEqual([]);
     expect([...told.written]).toEqual([
       [
         'out/lint.txt',
-        'notes.yaml:2:6 warning info-contact Info object must have "contact" object.\nnotes.yaml — 1 warning\n',
+        'notes.yaml:2:6 warning info-contact Info object must have "contact" object.\n' +
+          'notes.yaml — 1 warning · built-in rules\n',
       ],
     ]);
-    expect(told.said).toEqual(['notes.yaml — 1 warning', 'human report written to out/lint.txt']);
+    expect(told.said).toEqual(['notes.yaml — 1 warning · built-in rules', 'human report written to out/lint.txt']);
   });
 
   it('writes the report of a failing check first, then fails with the verdict alone', async () => {
     const told = outputs();
-    const deps = { readText: holding(NOTES), askRules: answering(found([BAD_STATUS, NO_CONTACT])), now: clock() };
-    const run = commandSpecLint(['notes.yaml', '--reporter', 'junit', '--output', 'lint.xml'], { ...deps, ...told });
+    const deps = { ...checking(NOTES, found([BAD_STATUS, NO_CONTACT])), now: clock(), ...told };
+    const run = commandSpecLint(['notes.yaml', '--reporter', 'junit', '--output', 'lint.xml'], deps);
     const failure = await failureOf(run);
     expect(failure).toBeInstanceOf(OperationFailedError);
     expect(failure).toMatchObject({ message: '1 error in notes.yaml' });
     expect(failure).toHaveProperty('stdout', undefined);
     expect(exitCodeFor(failure)).toBe(1);
     expect([...told.written]).toEqual([['lint.xml', `${NOTES_JUNIT}\n`]]);
-    expect(told.said).toEqual(['notes.yaml — 1 error · 1 warning', 'junit report written to lint.xml']);
+    expect(told.said).toEqual([
+      'notes.yaml — 1 error · 1 warning · built-in rules',
+      'junit report written to lint.xml',
+    ]);
   });
 
   it('writes a json report that parses, with one line end after it', async () => {
     const told = outputs();
-    const deps = { readText: holding(NOTES), askRules: answering(found([])), ...told };
+    const deps = { ...checking(NOTES, found([])), ...told };
     expect(await commandSpecLint(['notes.yaml', '--json', '--output', 'lint.json'], deps)).toEqual([]);
     const text = told.written.get('lint.json') ?? '';
     expect(text.endsWith('}\n')).toBe(true);
     expect(JSON.parse(text)).toMatchObject({ file: 'notes.yaml', ok: true, problems: [] });
-    expect(told.said).toEqual(['notes.yaml — no problems', 'json report written to lint.json']);
+    expect(told.said).toEqual(['notes.yaml — no problems · built-in rules', 'json report written to lint.json']);
   });
 
   it('counts nothing on the error stream where the rules brought no answer, and still writes the report', async () => {
     const told = outputs();
-    const deps = { readText: holding(NOTES), askRules: answering({ kind: 'gave-up' }), ...told };
+    const deps = { ...checking(NOTES, { kind: 'gave-up' }), ...told };
     const failure = await failureOf(commandSpecLint(['notes.yaml', '--json', '--output', 'lint.json'], deps));
     expect(failure).toMatchObject({ message: 'the rules did not finish on this text in 60 s' });
     expect(JSON.parse(told.written.get('lint.json') ?? '')).toMatchObject({ ok: false, rules: 'gave-up' });
@@ -408,13 +459,8 @@ describe('commandSpecLint, --output', () => {
     const writeText = async (): Promise<void> => {
       throw new Error("EACCES: permission denied, open 'out/lint.json'");
     };
-    const deps = { readText: holding(NOTES), askRules: answering(found([BAD_STATUS])), writeText };
-    const failure = await failureOf(
-      commandSpecLint(['notes.yaml', '--json', '--output', 'out/lint.json'], {
-        ...deps,
-        say: (line) => said.push(line),
-      }),
-    );
+    const deps = { ...checking(NOTES, found([BAD_STATUS])), writeText, say: (line: string) => said.push(line) };
+    const failure = await failureOf(commandSpecLint(['notes.yaml', '--json', '--output', 'out/lint.json'], deps));
     expect(failure).toBeInstanceOf(UsageError);
     expect(failure).toMatchObject({
       message: "cannot write out/lint.json: EACCES: permission denied, open 'out/lint.json'",
@@ -428,10 +474,134 @@ describe('commandSpecLint, --output', () => {
     const readText = async (): Promise<string> => {
       throw new Error("ENOENT: no such file or directory, open 'missing.yaml'");
     };
-    const deps = { readText, askRules: answering(found([])), ...told };
+    const deps = { ...checking(NOTES, found([])), readText, ...told };
     const failure = await failureOf(commandSpecLint(['missing.yaml', '--json', '--output', 'lint.json'], deps));
     expect(exitCodeFor(failure)).toBe(2);
     expect(told.written.size).toBe(0);
     expect(told.said).toEqual([]);
+  });
+});
+
+// ── The rules file ──────────────────────────────────────────────────
+
+describe('commandSpecLint, its rules file', () => {
+  it('asks for the rules file of the checked file, with the one --ruleset names or none', async () => {
+    const deps = checking(NOTES, found([]));
+    await commandSpecLint(['specs/notes.yaml'], deps);
+    expect(deps.rulesFile).toHaveBeenLastCalledWith('specs/notes.yaml', undefined);
+    await commandSpecLint(['specs/notes.yaml', '--ruleset', 'house/rules.yaml'], deps);
+    expect(deps.rulesFile).toHaveBeenLastCalledWith('specs/notes.yaml', 'house/rules.yaml');
+    await commandSpecLint(['--ruleset=house/rules.yaml', 'specs/notes.yaml'], deps);
+    expect(deps.rulesFile).toHaveBeenLastCalledWith('specs/notes.yaml', 'house/rules.yaml');
+  });
+
+  it("hands the rules the rules file's text, and says its rules checked the file", async () => {
+    const deps = checking(NOTES, found([HOUSE_TITLE], { kind: 'read' }), HOUSE_RULES);
+    expect(await commandSpecLint(['notes.yaml'], deps)).toEqual([
+      'notes.yaml:3:10 warning house-title The title must end with Service',
+      'notes.yaml — 1 warning · rules file .spectral.yaml',
+    ]);
+    expect(deps.askRules).toHaveBeenCalledExactlyOnceWith(NOTES, 'openapi', 'extends: spectral:oas\n');
+  });
+
+  it("fails a check whose rules file was refused, its refusals first and the built-in rules' findings under them", async () => {
+    const calls: RulesFileRefusal = { reason: 'given', about: 'call', line: 4 };
+    const deps = checking(NOTES, found([NO_CONTACT], { kind: 'refused', refusals: [BANANA_KEY, calls] }), HOUSE_RULES);
+    const failure = await failureOf(commandSpecLint(['notes.yaml'], deps));
+    expect(failure).toBeInstanceOf(OperationFailedError);
+    expect(failure).toMatchObject({
+      message: 'the rules file .spectral.yaml was refused (2 reasons)',
+      stdout: [
+        '.spectral.yaml:2 refused "banana" is not a key a rules file may hold here',
+        '.spectral.yaml:5 refused A filter in this given calls something, which a rules file may not',
+        'notes.yaml:2:6 warning info-contact Info object must have "contact" object.',
+        'notes.yaml — 1 warning · built-in rules, rules file refused',
+      ],
+    });
+    expect(exitCodeFor(failure)).toBe(1);
+  });
+
+  it('says a refused rules file before the errors the built-in rules found', async () => {
+    const deps = checking(NOTES, found([BAD_STATUS], { kind: 'refused', refusals: [BANANA_KEY] }), HOUSE_RULES);
+    const failure = await failureOf(commandSpecLint(['notes.yaml'], deps));
+    expect(failure).toMatchObject({ message: 'the rules file .spectral.yaml was refused (1 reason)' });
+    expect(failure).toHaveProperty('stdout.2', 'notes.yaml — 1 error · built-in rules, rules file refused');
+  });
+
+  it('names the rules file in the json and the junit reports, a refused one with its refusals', async () => {
+    const read = checking(NOTES, found([HOUSE_TITLE], { kind: 'read' }), HOUSE_RULES);
+    const [json] = await commandSpecLint(['notes.yaml', '--json'], read);
+    expect(JSON.parse(json)).toMatchObject({
+      ok: true,
+      rules: 'ran',
+      rulesFile: { path: '.spectral.yaml', standing: 'read', refusals: [] },
+    });
+    const [xml] = await commandSpecLint(['notes.yaml', '--reporter', 'junit'], read);
+    expect(xml).toContain('<properties><property name="rulesFile" value=".spectral.yaml"/></properties>');
+
+    const refused = checking(NOTES, found([], { kind: 'refused', refusals: [BANANA_KEY] }), HOUSE_RULES);
+    const failedJson = await failureOf(commandSpecLint(['notes.yaml', '--json'], refused));
+    expect(JSON.parse(printedBy(failedJson))).toMatchObject({
+      ok: false,
+      rules: 'ran',
+      rulesFile: {
+        path: '.spectral.yaml',
+        standing: 'refused',
+        refusals: [{ line: 2, reason: 'unknown-key', message: '"banana" is not a key a rules file may hold here' }],
+      },
+    });
+    const failedXml = printedBy(await failureOf(commandSpecLint(['notes.yaml', '--reporter', 'junit'], refused)));
+    expect(failedXml).toContain('tests="1" failures="0" errors="1"');
+    expect(failedXml).toContain('<error message="the rules file .spectral.yaml was refused (1 reason)">');
+  });
+
+  it("writes a refused rules file's report first, and says the count with whose rules on the error stream", async () => {
+    const told = outputs();
+    const deps = {
+      ...checking(NOTES, found([NO_CONTACT], { kind: 'refused', refusals: [BANANA_KEY] }), HOUSE_RULES),
+      ...told,
+    };
+    const failure = await failureOf(commandSpecLint(['notes.yaml', '--output', 'lint.txt'], deps));
+    expect(failure).toMatchObject({ message: 'the rules file .spectral.yaml was refused (1 reason)' });
+    expect(told.written.get('lint.txt')).toBe(
+      '.spectral.yaml:2 refused "banana" is not a key a rules file may hold here\n' +
+        'notes.yaml:2:6 warning info-contact Info object must have "contact" object.\n' +
+        'notes.yaml — 1 warning · built-in rules, rules file refused\n',
+    );
+    expect(told.said).toEqual([
+      'notes.yaml — 1 warning · built-in rules, rules file refused',
+      'human report written to lint.txt',
+    ]);
+  });
+
+  it('takes a rules file that cannot be read as a usage error: nothing is asked and no report is made', async () => {
+    const told = outputs();
+    const deps = {
+      ...checking(NOTES, found([])),
+      rulesFile: async (): Promise<CheckRulesFile | null> => {
+        throw new UsageError('cannot read rules file house.yaml: ENOENT: no such file or directory');
+      },
+      ...told,
+    };
+    const run = commandSpecLint(['notes.yaml', '--ruleset', 'house.yaml', '--json', '--output', 'lint.json'], deps);
+    const failure = await failureOf(run);
+    expect(failure).toBeInstanceOf(UsageError);
+    expect(failure).toMatchObject({
+      message: 'cannot read rules file house.yaml: ENOENT: no such file or directory',
+    });
+    expect(exitCodeFor(failure)).toBe(2);
+    expect(deps.askRules).not.toHaveBeenCalled();
+    expect(told.written.size).toBe(0);
+    expect(told.said).toEqual([]);
+  });
+
+  it('names the rules file of a text its reader stopped on, with nothing said of it', async () => {
+    const deps = checking('swagger: "2.0"\npaths: {}\n', found([]), HOUSE_RULES);
+    const failure = await failureOf(commandSpecLint(['old.yaml', '--json'], deps));
+    expect(JSON.parse(printedBy(failure))).toMatchObject({
+      rules: 'not-asked',
+      rulesFile: { path: '.spectral.yaml', standing: 'not-asked', refusals: [] },
+    });
+    expect(deps.askRules).not.toHaveBeenCalled();
   });
 });

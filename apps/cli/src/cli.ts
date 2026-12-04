@@ -66,7 +66,7 @@ Commands:
   upgrade [--channel <line>]    Download and install the newest release of this binary
   autoupdate [on|off]           Show or set background self-update (binary installs only; default on)
   changelog                     Show this release's notes (embedded at build; works offline)
-  spec lint <file>              Check an OpenAPI or AsyncAPI file against the built-in rules (on this machine; no daemon)
+  spec lint <file>              Check an OpenAPI or AsyncAPI file against its workspace's rules file, else the built-in rules (on this machine; no daemon)
   completion bash|zsh           Print a shell completion script (source it from your profile)
   tui                           Open the terminal dashboard (early preview)
 ${readLines.join('\n')}
@@ -88,6 +88,7 @@ Options:
   --env <name-or-uid>       request send / workflow run / run: resolve variables under it; workflow stop: its runs alone
   --reporter <format>       run / spec lint: human (default), json, or junit
   --output <file>           run / spec lint: write the report to a file (summary stays on stderr)
+  --ruleset <file>          spec lint only: the rules file to check against (default: .spectral.yaml beside the nearest workspace.yaml above the file)
   --bail                    run only: stop at the first failure; the rest report skipped
   --channel <stable|beta>   upgrade only: release line to install from (persists like oh channel)
   --no-color                tui only: disable color output (NO_COLOR is honored too)

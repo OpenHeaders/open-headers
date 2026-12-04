@@ -60,6 +60,10 @@
       "import": "./src/workspace-tree/index.ts",
       "default": "./dist/workspace-tree/index.js"
     },
+    "./workspace-tree/layout": {
+      "import": "./src/workspace-tree/layout.ts",
+      "default": "./dist/workspace-tree/layout.js"
+    },
     "./workspace-intent": {
       "import": "./src/workspace-intent/index.ts",
       "default": "./dist/workspace-intent/index.js"

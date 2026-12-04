@@ -2,8 +2,8 @@
  * A check's lines: `file:line:column grade rule sentence` counted from
  * 1, the file alone for a problem of the whole document, no rule for a
  * problem of the app's own readers, the first line of a sentence that
- * runs over several; the line that counts them by grade; and the two
- * verdicts.
+ * runs over several; the line that counts them by grade and ends with
+ * whose rules checked the text; and the two verdicts.
  */
 
 import type { SpecProblem } from '@openheaders/core/spec-problems';
@@ -81,28 +81,34 @@ describe('specProblemLines', () => {
 });
 
 describe('specSummaryLine', () => {
+  const of = (severity: SpecProblem['severity']): SpecProblem => problem(severity, 'document', 'x', null);
+
   it('says a file with no problem has none', () => {
-    expect(specSummaryLine('notes.yaml', [])).toBe('notes.yaml — no problems');
+    expect(specSummaryLine('notes.yaml', [], null)).toBe('notes.yaml — no problems');
   });
 
   it('counts the problems by grade, gravest first, and names no grade that has none', () => {
-    const of = (severity: SpecProblem['severity']): SpecProblem => problem(severity, 'document', 'x', null);
     expect(
-      specSummaryLine('notes.yaml', [
-        of('hint'),
-        of('warning'),
-        of('error'),
-        of('hint'),
-        of('information'),
-        of('error'),
-        of('information'),
-      ]),
+      specSummaryLine(
+        'notes.yaml',
+        [of('hint'), of('warning'), of('error'), of('hint'), of('information'), of('error'), of('information')],
+        null,
+      ),
     ).toBe('notes.yaml — 2 errors · 1 warning · 2 information · 2 hints');
-    expect(specSummaryLine('notes.yaml', [of('warning'), of('warning'), of('hint')])).toBe(
+    expect(specSummaryLine('notes.yaml', [of('warning'), of('warning'), of('hint')], null)).toBe(
       'notes.yaml — 2 warnings · 1 hint',
     );
-    expect(specSummaryLine('notes.yaml', [of('error'), of('information')])).toBe(
+    expect(specSummaryLine('notes.yaml', [of('error'), of('information')], null)).toBe(
       'notes.yaml — 1 error · 1 information',
+    );
+  });
+
+  it('ends with whose rules checked the text, after the count and after no problems', () => {
+    expect(specSummaryLine('notes.yaml', [of('error'), of('warning')], 'built-in rules')).toBe(
+      'notes.yaml — 1 error · 1 warning · built-in rules',
+    );
+    expect(specSummaryLine('notes.yaml', [], 'rules file .spectral.yaml')).toBe(
+      'notes.yaml — no problems · rules file .spectral.yaml',
     );
   });
 });

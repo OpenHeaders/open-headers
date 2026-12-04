@@ -1,14 +1,27 @@
 /**
  * A check's report as JSON: a text that parses, its keys in one order
  * and always there, `ok` the command's own verdict, the rules' standing
- * as one word, the four counts, and every problem with the line and the
- * column of its start, its grade, its rule and its whole sentence.
+ * as one word, the rules file the check was made with (`null` for
+ * none; else its name, how the check stood to it and its refusals), the
+ * four counts, and every problem with the line and the column of its
+ * start, its grade, its rule and its whole sentence.
  */
 
 import { describe, expect, it } from 'vitest';
 import { type SpecLintJson, specLintJson } from '../../../src/spec-lint/json-report';
 import { specLintVerdict } from '../../../src/spec-lint/report';
-import { AT_TITLE, BAD_TITLE, makeProblem, makeReport, NO_CONTACT } from './report-fixture';
+import {
+  AT_TITLE,
+  BAD_TITLE,
+  BANANA_KEY,
+  CALLING_GIVEN,
+  makeProblem,
+  makeReport,
+  NO_CONTACT,
+  READ_RULES_FILE,
+  RULES_FILE,
+  refusedRulesFile,
+} from './report-fixture';
 
 function parsed(text: string): SpecLintJson {
   return JSON.parse(text);
@@ -21,6 +34,7 @@ describe('specLintJson', () => {
       file: 'notes.yaml',
       ok: false,
       rules: 'ran',
+      rulesFile: null,
       counts: { error: 1, warning: 1, information: 0, hint: 0 },
       problems: [
         {
@@ -33,7 +47,7 @@ describe('specLintJson', () => {
         { line: 3, column: 3, grade: 'error', rule: 'title-case', message: 'A title is written <In Title Case>.' },
       ],
     });
-    expect(Object.keys(json)).toEqual(['file', 'ok', 'rules', 'counts', 'problems']);
+    expect(Object.keys(json)).toEqual(['file', 'ok', 'rules', 'rulesFile', 'counts', 'problems']);
     expect(Object.keys(json.counts)).toEqual(['error', 'warning', 'information', 'hint']);
     expect(Object.keys(json.problems[0])).toEqual(['line', 'column', 'grade', 'rule', 'message']);
   });
@@ -45,6 +59,7 @@ describe('specLintJson', () => {
         '  "file": "notes.yaml",',
         '  "ok": true,',
         '  "rules": "ran",',
+        '  "rulesFile": null,',
         '  "counts": {',
         '    "error": 0,',
         '    "warning": 0,',
@@ -115,5 +130,52 @@ describe('specLintJson', () => {
     const json = parsed(specLintJson(makeReport({ problems: [NO_CONTACT], rules: { kind: 'gave-up' } })));
     expect(json.counts).toEqual({ error: 0, warning: 1, information: 0, hint: 0 });
     expect(json.problems).toHaveLength(1);
+  });
+});
+
+describe('specLintJson, the rules file', () => {
+  it('names a rules file whose rules checked the text, with no refusal', () => {
+    const json = parsed(specLintJson(makeReport({ problems: [NO_CONTACT], rulesFile: READ_RULES_FILE })));
+    expect(json.rulesFile).toEqual({ path: '.spectral.yaml', standing: 'read', refusals: [] });
+    expect(json.ok).toBe(true);
+  });
+
+  it('lists the refusals of a refused rules file, each with its line from 1, its reason and its sentence, and is not ok', () => {
+    const tooLarge = { reason: 'too-large', about: null, line: null } as const;
+    const json = parsed(specLintJson(makeReport({ rulesFile: refusedRulesFile(tooLarge, BANANA_KEY, CALLING_GIVEN) })));
+    expect(json.ok).toBe(false);
+    expect(json.rules).toBe('ran');
+    expect(json.rulesFile).toEqual({
+      path: '.spectral.yaml',
+      standing: 'refused',
+      refusals: [
+        { line: null, reason: 'too-large', message: 'The text is larger than a rules file may be' },
+        { line: 2, reason: 'unknown-key', message: '"banana" is not a key a rules file may hold here' },
+        {
+          line: 5,
+          reason: 'given',
+          message: 'A filter in this given calls something, which a rules file may not',
+        },
+      ],
+    });
+    expect(Object.keys(json.rulesFile ?? {})).toEqual(['path', 'standing', 'refusals']);
+    expect(Object.keys(json.rulesFile?.refusals[1] ?? {})).toEqual(['line', 'reason', 'message']);
+  });
+
+  it("keeps a parser's sentence whole", () => {
+    const about = 'Bad indentation of a mapping entry\n  rules:\n^';
+    const json = parsed(
+      specLintJson(makeReport({ rulesFile: refusedRulesFile({ reason: 'unreadable', about, line: 0 }) })),
+    );
+    expect(json.rulesFile?.refusals).toEqual([{ line: 1, reason: 'unreadable', message: about }]);
+  });
+
+  it('says nothing was said of the rules file where the rules were not asked or brought no answer', () => {
+    const unsaid = { path: RULES_FILE, standing: 'not-asked' } as const;
+    for (const rules of [{ kind: 'not-asked' }, { kind: 'gave-up' }] as const) {
+      const json = parsed(specLintJson(makeReport({ rules, rulesFile: unsaid })));
+      expect(json.rules).toBe(rules.kind);
+      expect(json.rulesFile).toEqual({ path: '.spectral.yaml', standing: 'not-asked', refusals: [] });
+    }
   });
 });

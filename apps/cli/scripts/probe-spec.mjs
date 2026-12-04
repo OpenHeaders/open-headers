@@ -35,3 +35,26 @@ paths:
               example:
                 id: 7
 `;
+
+/**
+ * A rules file with one rule of its own the spec above breaks: its
+ * title does not end with "Service". The rule's finding says the room
+ * read a rules file's text and made its rules inside the artifact.
+ */
+export const HOUSE_RULE = 'house-title-service';
+
+/** Where the title stands in the spec above: its line and column, counted from 1. */
+export const HOUSE_RULE_PLACE = '3:10';
+
+export const HOUSE_RULES_TEXT = `extends: spectral:oas
+rules:
+  house-title-service:
+    description: A title ends with Service
+    message: The title must end with Service
+    given: $.info.title
+    severity: error
+    then:
+      function: pattern
+      functionOptions:
+        match: "Service$"
+`;

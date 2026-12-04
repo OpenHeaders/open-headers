@@ -2,8 +2,9 @@
  * A check's lines as a terminal and a pipeline's log read them: one
  * line a problem — `file:line:column grade rule sentence`, the line and
  * the column counted from 1, the shape an editor jumps from — then one
- * line that counts them by grade. A problem of the whole document has
- * the file alone before its grade, and one the app's own readers found
+ * line that counts them by grade and ends with whose rules checked the
+ * text (`./rules-file-lines`). A problem of the whole document has the
+ * file alone before its grade, and one the app's own readers found
  * names no rule.
  *
  * A sentence that runs over lines keeps its first: a reader's error can
@@ -44,13 +45,18 @@ export function specProblemLines(file: string, text: string, problems: readonly 
   return problems.map((problem, at) => specProblemLine(file, problem, spots[at]));
 }
 
-/** The line that counts a check's problems by grade, gravest first. */
-export function specSummaryLine(file: string, problems: readonly SpecProblem[]): string {
+/**
+ * The line that counts a check's problems by grade, gravest first, and
+ * ends with whose rules checked the text; `whoseRules` is `null` where
+ * none did, and the line then ends with the count.
+ */
+export function specSummaryLine(file: string, problems: readonly SpecProblem[], whoseRules: string | null): string {
   const counted = GRADES.flatMap(({ grade, one, many }) => {
     const count = countSpecProblems(problems, grade);
     return count === 0 ? [] : [`${count} ${count === 1 ? one : many}`];
   });
-  return `${file} — ${counted.length === 0 ? 'no problems' : counted.join(' · ')}`;
+  const counts = counted.length === 0 ? 'no problems' : counted.join(' · ');
+  return `${file} — ${whoseRules === null ? counts : `${counts} · ${whoseRules}`}`;
 }
 
 /** The verdict of a check that found an error-grade problem. */

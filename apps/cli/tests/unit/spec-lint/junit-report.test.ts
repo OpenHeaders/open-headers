@@ -3,12 +3,25 @@
  * problem; an error-grade problem a failure and a lower grade a case
  * that passes with its line in its own output, so the suite's failures
  * are the errors; rules that brought no answer one `<error>` case; a
- * clean file a suite with no case; every text escaped.
+ * clean file a suite with no case; every text escaped. The rules file a
+ * check was made with is a suite property, and a refused one an
+ * `<error>` case of its own.
  */
 
 import { describe, expect, it } from 'vitest';
 import { specLintJUnit } from '../../../src/spec-lint/junit-report';
-import { AT_TITLE, BAD_TITLE, makeProblem, makeReport, NO_CONTACT } from './report-fixture';
+import {
+  AT_TITLE,
+  BAD_TITLE,
+  BANANA_KEY,
+  CALLING_GIVEN,
+  makeProblem,
+  makeReport,
+  NO_CONTACT,
+  READ_RULES_FILE,
+  RULES_FILE,
+  refusedRulesFile,
+} from './report-fixture';
 
 const HEAD = '<?xml version="1.0" encoding="UTF-8"?>';
 const WHEN = 'time="1.250" timestamp="2025-07-20T08:26:40.000Z"';
@@ -109,5 +122,57 @@ describe('specLintJUnit', () => {
   it("says the check's own time and when it began", () => {
     const xml = specLintJUnit(makeReport({ startedAt: Date.UTC(2026, 11, 4, 22, 0, 0), durationMs: 29_800 }));
     expect(xml).toContain('time="29.800" timestamp="2026-12-04T22:00:00.000Z"');
+  });
+});
+
+describe('specLintJUnit, the rules file', () => {
+  const PROPERTY = '    <properties><property name="rulesFile" value=".spectral.yaml"/></properties>';
+
+  it('names the rules file a check was made with in a suite property, before its cases', () => {
+    expect(specLintJUnit(makeReport({ problems: [NO_CONTACT], rulesFile: READ_RULES_FILE }))).toBe(
+      junit(`<testsuite name="notes.yaml" tests="1" failures="0" ${WHEN}>`, [PROPERTY, NO_CONTACT_CASE]),
+    );
+  });
+
+  it('carries no properties for a check made with no rules file', () => {
+    expect(specLintJUnit(makeReport({ problems: [NO_CONTACT] }))).not.toContain('<properties>');
+  });
+
+  it('writes a refused rules file as one error case, its refusals one line each, after the built-in findings', () => {
+    const refused = makeReport({ problems: [NO_CONTACT], rulesFile: refusedRulesFile(BANANA_KEY, CALLING_GIVEN) });
+    expect(specLintJUnit(refused)).toBe(
+      junit(`<testsuite name="notes.yaml" tests="2" failures="0" errors="1" ${WHEN}>`, [
+        PROPERTY,
+        NO_CONTACT_CASE,
+        `${CASE('rules file')}<error message="the rules file .spectral.yaml was refused (2 reasons)">` +
+          '.spectral.yaml:2 refused &quot;banana&quot; is not a key a rules file may hold here\n' +
+          '.spectral.yaml:5 refused A filter in this given calls something, which a rules file may not' +
+          '</error></testcase>',
+      ]),
+    );
+  });
+
+  it('writes one error case where the rules brought no answer, whatever rules file the check was made with', () => {
+    const xml = specLintJUnit(
+      makeReport({ rules: { kind: 'gave-up' }, rulesFile: { path: RULES_FILE, standing: 'not-asked' } }),
+    );
+    expect(xml).toContain('tests="1" failures="0" errors="1"');
+    expect(xml).toContain(PROPERTY);
+    expect(xml).not.toContain('name="rules file"');
+  });
+
+  it("escapes the rules file's name and a refusal's words", () => {
+    const xml = specLintJUnit(
+      makeReport({
+        rulesFile: {
+          path: 'rules/a&b <v1>.yaml',
+          standing: 'refused',
+          refusals: [{ reason: 'unknown-key', about: '<script>', line: 0 }],
+        },
+      }),
+    );
+    expect(xml).toContain('<property name="rulesFile" value="rules/a&amp;b &lt;v1&gt;.yaml"/>');
+    expect(xml).toContain('rules/a&amp;b &lt;v1&gt;.yaml:1 refused &quot;&lt;script&gt;&quot; is not a key');
+    expect(xml).not.toContain('<script>');
   });
 });
