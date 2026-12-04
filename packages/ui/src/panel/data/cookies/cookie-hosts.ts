@@ -14,16 +14,17 @@
 import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import type { StorageScope } from '../../host-storage-inspector';
 import { isSiblingHost, readPageSite } from '../page-site';
+import type { ScopeEntry } from '../scope-selection';
 
-/** How a host relates to the page: the page's own, one of its frames',
- *  another host of the page's site, or another site altogether. */
-export type CookieHostRelation = 'page' | 'frame' | 'site' | 'other';
-
-export interface CookieHost {
-  host: string;
+/** One host of the roster — its `key` and its `label` are both the host
+ *  name. */
+export interface CookieHost extends ScopeEntry {
   /** The URL the host's jar is read, explained and written through. */
   url: string;
-  relation: CookieHostRelation;
+}
+
+function cookieHost(host: string, url: string, relation: CookieHost['relation']): CookieHost {
+  return { key: host, label: host, url, relation };
 }
 
 type FrameScope = Pick<StorageScope, 'origin' | 'url' | 'isMainFrame'>;
@@ -71,7 +72,7 @@ function httpUrl(url: string): URL | null {
   }
 }
 
-const byHost = (a: CookieHost, b: CookieHost): number => a.host.localeCompare(b.host);
+const byHost = (a: CookieHost, b: CookieHost): number => a.key.localeCompare(b.key);
 
 /**
  * The page's cookie hosts: the page first, then its frames, then the
@@ -88,12 +89,12 @@ export function cookieHostRoster(frames: readonly FrameScope[], origins: readonl
   if (mainFrame === undefined || pageUrl === null) return [];
 
   const site = readPageSite(pageUrl.origin);
-  const page: CookieHost = { host: pageUrl.hostname, url: mainFrame.url, relation: 'page' };
-  const hosts = new Map<string, CookieHost>([[page.host, page]]);
+  const page = cookieHost(pageUrl.hostname, mainFrame.url, 'page');
+  const hosts = new Map<string, CookieHost>([[page.key, page]]);
 
   for (const frame of frames) {
     const host = httpUrl(frame.url)?.hostname;
-    if (host !== undefined && !hosts.has(host)) hosts.set(host, { host, url: frame.url, relation: 'frame' });
+    if (host !== undefined && !hosts.has(host)) hosts.set(host, cookieHost(host, frame.url, 'frame'));
   }
   for (const origin of origins) {
     const parsed = httpUrl(origin);
@@ -101,19 +102,19 @@ export function cookieHostRoster(frames: readonly FrameScope[], origins: readonl
     const held = hosts.get(parsed.hostname);
     if (held === undefined) {
       const relation = isSiblingHost(parsed.hostname, site) ? 'site' : 'other';
-      hosts.set(parsed.hostname, { host: parsed.hostname, url: `${parsed.origin}/`, relation });
+      hosts.set(parsed.hostname, cookieHost(parsed.hostname, `${parsed.origin}/`, relation));
     } else if (
       held.relation !== 'page' &&
       held.relation !== 'frame' &&
       held.url.startsWith('http:') &&
       parsed.protocol === 'https:'
     ) {
-      hosts.set(held.host, { ...held, url: `${parsed.origin}/` });
+      hosts.set(held.key, { ...held, url: `${parsed.origin}/` });
     }
   }
 
   const rest = [...hosts.values()].filter((entry) => entry !== page);
-  const group = (relation: CookieHostRelation): CookieHost[] =>
+  const group = (relation: CookieHost['relation']): CookieHost[] =>
     rest.filter((entry) => entry.relation === relation).sort(byHost);
   return [page, ...group('frame'), ...group('site'), ...group('other')];
 }

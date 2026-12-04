@@ -78,7 +78,7 @@ function hostsTrigger(): Locator {
 }
 
 function hostCheckbox(host: string): Locator {
-  return panelPage.locator('.dt-cookie-hosts-menu label').filter({ hasText: host }).getByRole('checkbox');
+  return panelPage.locator('.dt-scope-menu label').filter({ hasText: host }).getByRole('checkbox');
 }
 
 function jarRow(name: string): Locator {
@@ -215,16 +215,16 @@ test('Storage → Cookies lists every host the page reached, not the page’s al
   // The menu offers the hosts that hold cookies, by their relation to
   // the page; the other site sent none and is not a row to read past.
   await hostsTrigger().click();
-  const menu = panelPage.locator('.dt-cookie-hosts-menu');
-  await expect(menu.locator('.dt-cookie-hosts-group')).toHaveText(['This page', 'Same site']);
-  await expect(menu.locator('.dt-cookie-hosts-name')).toHaveText([`app.${SITE}`, `api.${SITE}`, `cdn.${SITE}`]);
-  await expect(menu.locator('.dt-cookie-hosts-count')).toHaveText(['4', '4', '4']);
+  const menu = panelPage.locator('.dt-scope-menu');
+  await expect(menu.locator('.dt-scope-menu-group')).toHaveText(['This page', 'Same site']);
+  await expect(menu.locator('.dt-scope-menu-name')).toHaveText([`app.${SITE}`, `api.${SITE}`, `cdn.${SITE}`]);
+  await expect(menu.locator('.dt-scope-menu-count')).toHaveText(['4', '4', '4']);
   await hostsTrigger().click();
 });
 
 test('the hosts menu narrows the list to the page, then to the hosts ticked by name', async () => {
   await hostsTrigger().click();
-  await panelPage.locator('.dt-cookie-hosts-menu').getByLabel('All hosts').setChecked(false);
+  await panelPage.locator('.dt-scope-menu').getByLabel('All hosts').setChecked(false);
   await expect(hostsTrigger()).toContainText(`app.${SITE}`);
   await expect(panelPage.locator('.dt-storage-row')).toHaveCount(4);
   await expect(jarRow('oh_host_api')).toHaveCount(0);
@@ -265,8 +265,8 @@ test('a redirect hop’s host is one of the page’s hosts, though the request e
   await expect(rows('landed')).toHaveCount(1);
 
   await hostsTrigger().click();
-  await expect(panelPage.locator('.dt-cookie-hosts-name').filter({ hasText: `sso.${SITE}` })).toBeVisible();
-  await panelPage.locator('.dt-cookie-hosts-menu').getByLabel('All hosts').setChecked(true);
+  await expect(panelPage.locator('.dt-scope-menu-name').filter({ hasText: `sso.${SITE}` })).toBeVisible();
+  await panelPage.locator('.dt-scope-menu').getByLabel('All hosts').setChecked(true);
   await hostsTrigger().click();
 
   await expect(hostsTrigger()).toContainText('All hosts');

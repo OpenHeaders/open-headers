@@ -41,7 +41,7 @@ export const panelStorage = {
   'panel.storage.originAria': '저장소 출처',
   'panel.storage.partitionedChip': '분할됨',
   'panel.storage.partitionedTitle':
-    '분할된 저장소입니다. 여기 있는 이 출처의 데이터는 {site} 아래에 키가 지정되어 있습니다.\n저장소 키: {raw}',
+    '분할된 저장소입니다. 여기 있는 이 출처의 데이터는 {site} 아래에 키가 지정되어 있습니다.',
   'panel.storage.partitionFallback': '어떤 파티션',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) => plural(locale, Number(count), { other: '항목 {count}개' }),
@@ -100,6 +100,7 @@ export const panelStorage = {
     '{origin}의 프레임을 지금은 읽을 수 없습니다. 다른 페이지로 이동했을 수 있습니다.',
   'panel.storage.thisOrigin': '이 출처',
   'panel.storage.empty.noItems': '{origin}의 {area}에 항목이 없습니다.',
+  'panel.storage.empty.noItemsOrigins': '나열된 출처의 {area}에 항목이 없습니다.',
   'panel.storage.empty.noItemsMatch': '필터와 일치하는 항목이 없습니다.',
   'panel.storage.empty.cookiesUnavailableTitle': '여기서는 쿠키를 사용할 수 없습니다',
   'panel.storage.empty.cookiesUnavailableSub': '이 호스트는 브라우저 쿠키 저장소를 노출하지 않습니다.',
@@ -118,13 +119,19 @@ export const panelStorage = {
   'panel.storage.cookies.hosts.title': '쿠키를 나열할 호스트',
   'panel.storage.cookies.hosts.all': '모든 호스트',
   'panel.storage.cookies.hosts.some': '호스트: {count}',
-  'panel.storage.cookies.hosts.page': '이 페이지',
-  'panel.storage.cookies.hosts.frames': '프레임',
-  'panel.storage.cookies.hosts.site': '같은 사이트',
-  'panel.storage.cookies.hosts.other': '다른 사이트',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': '저장소를 나열할 출처',
+  'panel.storage.origins.all': '모든 출처',
+  'panel.storage.origins.some': '출처: {count}',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': '이 페이지',
+  'panel.storage.scope.frames': '프레임',
+  'panel.storage.scope.site': '같은 사이트',
+  'panel.storage.scope.other': '다른 사이트',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': '출처',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': '저장소 항목',
@@ -135,6 +142,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': '{key} 삭제',
   'panel.storage.grid.newKeyAria': '새 항목 키',
   'panel.storage.grid.newValueAria': '새 항목 값',
+  'panel.storage.grid.newOriginAria': '새 항목의 출처',
   'panel.storage.grid.keyAria': '항목 키',
   'panel.storage.grid.valueAria': '항목 값',
   'panel.storage.grid.addSaveHint': '새 항목을 저장소에 씁니다',

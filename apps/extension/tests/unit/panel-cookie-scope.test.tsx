@@ -70,7 +70,7 @@ describe('useCookieScope', () => {
     expect(result.current.cookies).toBeNull();
     await flush();
 
-    expect(result.current.roster.map((entry) => entry.host)).toEqual([
+    expect(result.current.roster.map((entry) => entry.key)).toEqual([
       'app.openheaders.io',
       'api.openheaders.io',
       'cdn.openheaders.io',
@@ -125,7 +125,7 @@ describe('useCookieScope', () => {
     act(() => result.current.includeOrigin('https://sso.openheaders.io'));
     await flush();
 
-    expect(result.current.roster.map((entry) => entry.host)).toContain('sso.openheaders.io');
+    expect(result.current.roster.map((entry) => entry.key)).toContain('sso.openheaders.io');
     expect(names(result.current.cookies)).toEqual(['app_only', 'site', 'sso_only']);
 
     // The page's own cookies come back for a search jump.
@@ -183,6 +183,6 @@ describe('useCookieScope', () => {
     });
     await flush();
     expect(result.current.selection.kind).toBe('all');
-    expect(result.current.roster[0]).toMatchObject({ host: 'docs.openheaders.io', relation: 'page' });
+    expect(result.current.roster[0]).toMatchObject({ key: 'docs.openheaders.io', relation: 'page' });
   });
 });

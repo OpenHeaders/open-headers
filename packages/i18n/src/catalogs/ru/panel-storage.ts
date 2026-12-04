@@ -51,8 +51,7 @@ export const panelStorage = {
   'panel.storage.refreshAria': 'Обновить хранилище',
   'panel.storage.originAria': 'Источник хранилища',
   'panel.storage.partitionedChip': 'разделённое',
-  'panel.storage.partitionedTitle':
-    'Разделённое хранилище — данные этого источника здесь хранятся с ключом {site}.\nКлюч хранилища: {raw}',
+  'panel.storage.partitionedTitle': 'Разделённое хранилище — данные этого источника здесь хранятся с ключом {site}.',
   'panel.storage.partitionFallback': 'раздела',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) =>
@@ -150,6 +149,7 @@ export const panelStorage = {
     'Фрейм для {origin} сейчас не читается — возможно, он перешёл на другую страницу.',
   'panel.storage.thisOrigin': 'этого источника',
   'panel.storage.empty.noItems': 'Нет элементов в {area} для {origin}.',
+  'panel.storage.empty.noItemsOrigins': 'Нет элементов в {area} для показанных источников.',
   'panel.storage.empty.noItemsMatch': 'Ни один элемент не подходит под ваш фильтр.',
   'panel.storage.empty.cookiesUnavailableTitle': 'Файлы cookie здесь недоступны',
   'panel.storage.empty.cookiesUnavailableSub': 'Этот хост не открывает доступ к хранилищу cookie браузера.',
@@ -168,13 +168,19 @@ export const panelStorage = {
   'panel.storage.cookies.hosts.title': 'Хосты, чьи cookie показаны',
   'panel.storage.cookies.hosts.all': 'Все хосты',
   'panel.storage.cookies.hosts.some': 'Хосты: {count}',
-  'panel.storage.cookies.hosts.page': 'Эта страница',
-  'panel.storage.cookies.hosts.frames': 'Фреймы',
-  'panel.storage.cookies.hosts.site': 'Тот же сайт',
-  'panel.storage.cookies.hosts.other': 'Другие сайты',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': 'Источники, чьё хранилище показано',
+  'panel.storage.origins.all': 'Все источники',
+  'panel.storage.origins.some': 'Источники: {count}',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': 'Эта страница',
+  'panel.storage.scope.frames': 'Фреймы',
+  'panel.storage.scope.site': 'Тот же сайт',
+  'panel.storage.scope.other': 'Другие сайты',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': 'Источник',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': 'Записи хранилища',
@@ -185,6 +191,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': 'Удалить {key}',
   'panel.storage.grid.newKeyAria': 'Ключ новой записи',
   'panel.storage.grid.newValueAria': 'Значение новой записи',
+  'panel.storage.grid.newOriginAria': 'Источник новой записи',
   'panel.storage.grid.keyAria': 'Ключ записи',
   'panel.storage.grid.valueAria': 'Значение записи',
   'panel.storage.grid.addSaveHint': 'Записать новую запись в хранилище',

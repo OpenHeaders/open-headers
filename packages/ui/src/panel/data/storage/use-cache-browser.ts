@@ -1,7 +1,7 @@
 /**
  * State + fetch loop for the Storage tool window's Cache Storage
  * section: cache enumeration and paged entry reads over the host seam.
- * Mounted alongside `useStorageInspector` and gated by `active` (hooks
+ * Mounted alongside `useStorageScopes` and gated by `active` (hooks
  * can't be conditional); inactive means no fetches and no polling.
  *
  * The host arbitrates transports (CDP when attached, injection

@@ -1,7 +1,7 @@
 /**
  * State + fetch loop for the Storage tool window's Usage section: the
  * scope's usage/quota snapshot over the host seam. Mounted alongside
- * `useStorageInspector` and gated by `active` (hooks can't be
+ * `useStorageScopes` and gated by `active` (hooks can't be
  * conditional); inactive means no fetches and no polling.
  *
  * Quota moves slowly, so the poll is gentler than the data sections' —

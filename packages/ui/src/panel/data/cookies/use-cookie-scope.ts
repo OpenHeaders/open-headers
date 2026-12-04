@@ -10,16 +10,17 @@
  * known (a jump that opens the window) is the first page's.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import type { StorageScope } from '../../host-storage-inspector';
 import {
-  ALL_COOKIE_HOSTS,
-  type CookieHostSelection,
-  includeCookieHost,
-  selectedCookieHosts,
-  toggleAllCookieHosts,
-  toggleCookieHost,
-} from './cookie-host-selection';
+  ALL_SCOPES,
+  includeScope,
+  type ScopeSelection,
+  selectedScopes,
+  toggleAllScopes,
+  toggleScope,
+} from '../scope-selection';
+import { usePageBoundState } from '../storage/use-page-bound-state';
 import { type CookieHost, cookieHostRoster } from './cookie-hosts';
 import { loadSiteJars } from './cookie-jar-cache';
 import { type HostSiteJar, type ScopedJarCookie, unionSiteJars } from './site-jar-union';
@@ -31,7 +32,7 @@ const NO_ORIGINS: readonly string[] = [];
 
 export interface CookieScope {
   roster: readonly CookieHost[];
-  selection: CookieHostSelection;
+  selection: ScopeSelection;
   /** How many cookies each host's own jar holds; a host is absent until
    *  its jar has been read. */
   counts: ReadonlyMap<string, number>;
@@ -54,13 +55,12 @@ export interface CookieScope {
 }
 
 interface Choice {
-  pageHost: string;
-  selection: CookieHostSelection;
+  selection: ScopeSelection;
   /** Origins a jump named — hosts of the roster whatever the request list holds. */
   named: readonly string[];
 }
 
-const FRESH: Omit<Choice, 'pageHost'> = { selection: ALL_COOKIE_HOSTS, named: NO_ORIGINS };
+const FRESH: Choice = { selection: ALL_SCOPES, named: NO_ORIGINS };
 
 function hostOf(origin: string): string {
   try {
@@ -80,24 +80,18 @@ export function useCookieScope(
   requestOrigins: readonly string[],
   active: boolean,
 ): CookieScope {
-  const pageHost = useMemo(() => cookieHostRoster(frames, NO_ORIGINS)[0]?.host ?? '', [frames]);
-  const [stored, setStored] = useState<Choice>({ pageHost, ...FRESH });
-  let choice = stored;
-  if (pageHost !== '' && stored.pageHost !== pageHost) {
-    choice = stored.pageHost === '' ? { ...stored, pageHost } : { pageHost, ...FRESH };
-    setStored(choice);
-  }
-  const { selection, named } = choice;
+  const pageHost = useMemo(() => cookieHostRoster(frames, NO_ORIGINS)[0]?.key ?? '', [frames]);
+  const [{ selection, named }, change] = usePageBoundState(pageHost, FRESH);
 
   const roster = useMemo(
     () => cookieHostRoster(frames, named.length === 0 ? requestOrigins : [...requestOrigins, ...named]),
     [frames, requestOrigins, named],
   );
   const update = useCallback(
-    (change: (current: Choice, roster: readonly CookieHost[]) => Choice) => {
-      setStored((prev) => change(prev, roster));
+    (next: (current: Choice, roster: readonly CookieHost[]) => Choice) => {
+      change((current) => next(current, roster));
     },
-    [roster],
+    [change, roster],
   );
 
   // Every host's jar is read while the section is wanted, selected or
@@ -119,12 +113,12 @@ export function useCookieScope(
     if (urls.length === 0) return next;
     roster.forEach((entry, i) => {
       const jar = jars[i];
-      if (jar != null) next.set(entry.host, jar.length);
+      if (jar != null) next.set(entry.key, jar.length);
     });
     return next;
   }, [roster, urls, jars]);
 
-  const selected = useMemo(() => selectedCookieHosts(roster, selection), [roster, selection]);
+  const selected = useMemo(() => selectedScopes(roster, selection), [roster, selection]);
   const selectedUrls = useMemo(() => selected.map((entry) => entry.url), [selected]);
   const cookies = useMemo(() => {
     if (urls.length === 0) return null;
@@ -141,11 +135,11 @@ export function useCookieScope(
 
   const toggleHost = useCallback(
     (host: string) =>
-      update((current, hosts) => ({ ...current, selection: toggleCookieHost(current.selection, hosts, host) })),
+      update((current, hosts) => ({ ...current, selection: toggleScope(current.selection, hosts, host) })),
     [update],
   );
   const toggleAll = useCallback(
-    () => update((current, hosts) => ({ ...current, selection: toggleAllCookieHosts(current.selection, hosts) })),
+    () => update((current, hosts) => ({ ...current, selection: toggleAllScopes(current.selection, hosts) })),
     [update],
   );
   const includeOrigin = useCallback(
@@ -154,15 +148,15 @@ export function useCookieScope(
       if (host === '') return;
       update((current) => ({
         ...current,
-        selection: includeCookieHost(current.selection, host),
+        selection: includeScope(current.selection, host),
         named: current.named.includes(origin) ? current.named : [...current.named, origin],
       }));
     },
     [update],
   );
   const includePage = useCallback(
-    () => update((current) => ({ ...current, selection: includeCookieHost(current.selection, current.pageHost) })),
-    [update],
+    () => update((current) => ({ ...current, selection: includeScope(current.selection, pageHost) })),
+    [update, pageHost],
   );
 
   return {
@@ -171,7 +165,7 @@ export function useCookieScope(
     counts,
     cookies,
     selectedUrls,
-    soleHost: sole?.host ?? null,
+    soleHost: sole?.key ?? null,
     writeUrl,
     toggleHost,
     toggleAll,

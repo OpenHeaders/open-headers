@@ -1,21 +1,18 @@
 // @vitest-environment jsdom
 /**
- * useStorageInspector poll-loop stability. Every scope re-list returns a
- * FRESH array from the RPC; the hook must compare it structurally and
- * keep the previous state object when nothing changed. Regression guard
- * for the live bug where each re-list minted new scope identities, which
- * minted a new read callback, which re-fired the grid-reset and
- * poll-restart effects — an infinite "entries ↔ Loading…" flash with the
- * poll interval never reaching its scope tick.
+ * Poll-loop stability of the single-store section hooks (IndexedDB,
+ * Cache Storage, Usage). Every re-list returns FRESH objects from the
+ * RPC; a hook must compare them structurally and keep the previous
+ * state object when nothing changed — adopting each one would mint new
+ * callbacks, re-fire the reset and poll-restart effects, and flash the
+ * view between its rows and "Loading…" forever.
  */
 
 import type { HostNavigation } from '@openheaders/core/navigation';
 import { setHostNavigation } from '@openheaders/core/navigation';
 import { __resetCookieJarCacheForTests } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
-import { subscribeDomStorageWrites } from '@openheaders/ui/panel/data/storage/dom-storage-write-notifier';
 import { useCacheBrowser } from '@openheaders/ui/panel/data/storage/use-cache-browser';
 import { useIdbBrowser } from '@openheaders/ui/panel/data/storage/use-idb-browser';
-import { type StorageSection, useStorageInspector } from '@openheaders/ui/panel/data/storage/use-storage-inspector';
 import { useStorageQuota } from '@openheaders/ui/panel/data/storage/use-storage-quota';
 import type {
   CacheEntriesPage,
@@ -163,106 +160,6 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   __resetCookieJarCacheForTests();
-});
-
-describe('useStorageInspector poll stability', () => {
-  it('settles after mount instead of re-listing scopes in a loop', async () => {
-    const { listScopes } = installHost();
-    const { result } = renderHook(() => useStorageInspector('local'));
-
-    await flush();
-    await flush();
-    expect(result.current.snapshot).not.toBeNull();
-    expect(result.current.loading).toBe(false);
-
-    // Let effect/microtask cycles play out well past mount — an identity
-    // loop re-lists on every cycle; a settled hook re-lists exactly once
-    // more (the poll restarts when the first selection lands) and then
-    // waits for the interval.
-    await flush(500);
-    expect(listScopes).toHaveBeenCalledTimes(2);
-  });
-
-  it('keeps the snapshot rendered across an unchanged scope re-list', async () => {
-    const { listScopes, readDomStorage } = installHost();
-    const { result } = renderHook(() => useStorageInspector('local'));
-
-    await flush();
-    await flush();
-    const readsBefore = readDomStorage.mock.calls.length;
-
-    // Five entry ticks = one scope re-list tick (2s × 5), on top of the
-    // two settled mount calls.
-    await flush(10_000);
-
-    expect(listScopes).toHaveBeenCalledTimes(3);
-    // One read per tick — not the storm the reset loop produced.
-    expect(readDomStorage.mock.calls.length).toBe(readsBefore + 5);
-    expect(result.current.loading).toBe(false);
-    expect(result.current.snapshot?.entries).toEqual([{ key: 'theme', value: 'dark', valueLength: 4 }]);
-  });
-
-  it('taps the write notifier on every DOM write path so open documents catch up', async () => {
-    installHost();
-    const { result } = renderHook(() => useStorageInspector('local'));
-    await flush();
-    await flush();
-
-    const notified = vi.fn();
-    const unsubscribe = subscribeDomStorageWrites(notified);
-    await act(async () => {
-      await result.current.applyEdit(null, 'theme', 'light');
-    });
-    expect(notified).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      await result.current.removeEntry('theme');
-    });
-    expect(notified).toHaveBeenCalledTimes(2);
-    await act(async () => {
-      await result.current.clearArea();
-    });
-    expect(notified).toHaveBeenCalledTimes(3);
-    unsubscribe();
-  });
-});
-
-describe('useStorageInspector cookies section', () => {
-  it('parks the DOM plane — no entry reads while cookies is the active section', async () => {
-    const { listScopes, readDomStorage } = installHost();
-    renderHook(() => useStorageInspector('cookies'));
-
-    await flush();
-    await flush();
-    await flush(10_000);
-
-    expect(listScopes).toHaveBeenCalled();
-    expect(readDomStorage).not.toHaveBeenCalled();
-  });
-
-  it('does not blank or storm when switching between DOM and cookies sections', async () => {
-    const { readDomStorage } = installHost();
-    const { result, rerender } = renderHook(
-      ({ section }: { section: StorageSection }) => useStorageInspector(section),
-      {
-        initialProps: { section: 'local' as StorageSection },
-      },
-    );
-
-    await flush();
-    await flush();
-    expect(result.current.snapshot).not.toBeNull();
-    const readsBefore = readDomStorage.mock.calls.length;
-
-    rerender({ section: 'cookies' });
-    await flush(4000);
-    expect(readDomStorage.mock.calls.length).toBe(readsBefore);
-
-    rerender({ section: 'local' });
-    await flush();
-    await flush();
-    expect(result.current.snapshot?.entries).toEqual([{ key: 'theme', value: 'dark', valueLength: 4 }]);
-    expect(result.current.loading).toBe(false);
-  });
 });
 
 describe('useIdbBrowser poll stability', () => {

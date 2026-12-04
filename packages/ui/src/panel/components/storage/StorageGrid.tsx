@@ -12,13 +12,19 @@
  * A clipped entry's edit starts with the lazy full-value fetch — saving
  * the 16k preview back would corrupt the value — and blocks with a note
  * when the value is past the host's edit ceiling.
+ *
+ * The rows may come from several stores: each row keeps the store it
+ * was read from, an Origin column says which once there is more than
+ * one, and the add row asks which store the new item goes to.
  */
 
 import { CloseOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { isMac } from '@openheaders/ui/shared/platform';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { DomStorageArea, DomStorageEntry, DomStorageFullValue } from '../../data/storage/storage-inspector-host';
+import type { DomStorageArea, DomStorageFullValue } from '../../data/storage/storage-inspector-host';
+import type { StorageStore } from '../../data/storage/storage-stores';
+import { domEntryRowId, type StoredDomEntry } from '../../data/storage/use-dom-storage-set';
 import { walkListSelection } from '../walk-list-selection';
 import { DomStorageColumnInfo } from './DomStorageColumnInfo';
 import { StorageColumnHeaderCell } from './StorageColumnHeaderCell';
@@ -39,12 +45,17 @@ function buildGridRowLabels(t: Translate) {
     deleteTitle: t('panel.storage.grid.deleteTitle'),
     deleteAria: (key: string) => t('panel.storage.grid.deleteAria', { key }),
     clipped: (length: string) => t('panel.storage.grid.clipped', { length }),
+    partitioned: t('panel.storage.partitionedChip'),
+    partitionedTitle: (site: string) => t('panel.storage.partitionedTitle', { site }),
   };
 }
 
 type EditPhase = 'ready' | 'loading' | 'too-large' | 'fetch-failed';
 
 interface EditState {
+  /** The row being edited — its store and its key at the start. */
+  rowId: string;
+  store: StorageStore;
   originalKey: string;
   /** The base value the draft is diffed against for the dirty state —
    *  a clipped entry's base is the lazily fetched FULL value. */
@@ -65,23 +76,28 @@ interface StorageGridProps {
   /** Which DOM storage area the grid shows — the column popovers'
    *  example write names the matching global. */
   area: DomStorageArea;
-  entries: ReadonlyArray<DomStorageEntry>;
+  entries: ReadonlyArray<StoredDomEntry>;
+  /** The stores the list joins — a new item goes to one of them, the
+   *  first unless another is chosen. More than one adds the Origin
+   *  column. */
+  stores: ReadonlyArray<StorageStore>;
   /** Add-row visibility is owned by the panel (its Add item button opens it). */
   adding: boolean;
   onCloseAdd: () => void;
-  onCommit: (originalKey: string | null, key: string, value: string) => Promise<boolean>;
-  onRemove: (key: string) => Promise<boolean>;
-  fetchFullValue: (key: string) => Promise<DomStorageFullValue | null>;
+  onCommit: (store: StorageStore, originalKey: string | null, key: string, value: string) => Promise<boolean>;
+  onRemove: (store: StorageStore, key: string) => Promise<boolean>;
+  fetchFullValue: (store: StorageStore, key: string) => Promise<DomStorageFullValue | null>;
   /** Open one entry as an editor-tab document (single-click gesture). */
-  onOpenEntry?: (key: string) => void;
+  onOpenEntry?: (entry: StoredDomEntry) => void;
   /** Whether an entry is the ACTIVE editor tab's document — exactly
    *  that row renders highlighted, tracking tab switches. */
-  isEntryActive?: (key: string) => boolean;
+  isEntryActive?: (entry: StoredDomEntry) => boolean;
 }
 
 export function StorageGrid({
   area,
   entries,
+  stores,
   adding,
   onCloseAdd,
   onCommit,
@@ -95,6 +111,7 @@ export function StorageGrid({
   const [editing, setEditing] = useState<EditState | null>(null);
   const [saving, setSaving] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
+  const showOrigin = stores.length > 1;
 
   /** Closing an edit/add row unmounts the focused input — park focus
    *  back on the grid so the arrows keep working without a re-click. */
@@ -102,15 +119,16 @@ export function StorageGrid({
     gridRef.current?.focus({ preventScroll: true });
   };
 
-  const startEdit = (entry: DomStorageEntry): void => {
+  const startEdit = (entry: StoredDomEntry): void => {
+    const row = { rowId: domEntryRowId(entry), store: entry.store, originalKey: entry.key, key: entry.key };
     if (!entry.clipped) {
-      setEditing({ originalKey: entry.key, originalValue: entry.value, key: entry.key, value: entry.value, phase: 'ready' });
+      setEditing({ ...row, originalValue: entry.value, value: entry.value, phase: 'ready' });
       return;
     }
-    setEditing({ originalKey: entry.key, originalValue: '', key: entry.key, value: '', phase: 'loading' });
-    void fetchFullValue(entry.key).then((full) => {
+    setEditing({ ...row, originalValue: '', value: '', phase: 'loading' });
+    void fetchFullValue(entry.store, entry.key).then((full) => {
       setEditing((prev) => {
-        if (!prev || prev.originalKey !== entry.key || prev.phase !== 'loading') return prev;
+        if (!prev || prev.rowId !== row.rowId || prev.phase !== 'loading') return prev;
         if (full?.value != null) return { ...prev, originalValue: full.value, value: full.value, phase: 'ready' };
         return { ...prev, phase: full?.tooLarge ? 'too-large' : 'fetch-failed' };
       });
@@ -120,7 +138,7 @@ export function StorageGrid({
   const commitEdit = (): void => {
     if (!editing || editing.phase !== 'ready' || !editing.key || saving) return;
     setSaving(true);
-    void onCommit(editing.originalKey, editing.key, editing.value)
+    void onCommit(editing.store, editing.originalKey, editing.key, editing.value)
       .then((ok) => {
         if (ok) {
           setEditing(null);
@@ -156,7 +174,7 @@ export function StorageGrid({
     if (editing !== null || adding) return;
     if ((e.target as HTMLElement).closest('button, input, select, textarea') !== null) return;
     if (entries.length === 0) return;
-    const pos = isEntryActive ? entries.findIndex((en) => isEntryActive(en.key)) : -1;
+    const pos = isEntryActive ? entries.findIndex((en) => isEntryActive(en)) : -1;
     if (e.key === 'Enter') {
       if (pos >= 0) {
         e.preventDefault();
@@ -167,7 +185,7 @@ export function StorageGrid({
     const next = walkListSelection(entries.length, pos, e.key, null);
     if (next === null) return;
     e.preventDefault();
-    if (next !== pos) onOpenEntry?.(entries[next].key);
+    if (next !== pos) onOpenEntry?.(entries[next]);
     // Rows aren't windowed here — a plain nearest reveal suffices; the
     // rows' scroll-margin-top keeps the target clear of the sticky
     // column header.
@@ -185,7 +203,7 @@ export function StorageGrid({
     // active-row highlight is the focus affordance (traffic precedent),
     // no ring on the box.
     <div
-      className="dt-storage-grid"
+      className={`dt-storage-grid${showOrigin ? ' dt-storage-grid--origins' : ''}`}
       role="grid"
       aria-label={t('panel.storage.grid.aria')}
       ref={gridRef}
@@ -201,15 +219,17 @@ export function StorageGrid({
           label={t('panel.storage.grid.col.value')}
           info={<DomStorageColumnInfo infoKey="value" area={area} />}
         />
+        {showOrigin && <StorageColumnHeaderCell label={t('panel.storage.grid.col.origin')} info={null} />}
       </div>
-      {adding && (
+      {adding && stores.length > 0 && (
         <AddRow
+          stores={stores}
           onCancel={() => {
             onCloseAdd();
             focusGrid();
           }}
-          onCommit={(key, value) =>
-            void onCommit(null, key, value).then((ok) => {
+          onCommit={(store, key, value) =>
+            void onCommit(store, null, key, value).then((ok) => {
               if (ok) {
                 onCloseAdd();
                 focusGrid();
@@ -218,11 +238,14 @@ export function StorageGrid({
           }
         />
       )}
-      {entries.map((e, i) =>
-        editing && editing.originalKey === e.key ? (
+      {entries.map((e, i) => {
+        const rowId = domEntryRowId(e);
+        const active = isEntryActive?.(e) ?? false;
+        return editing && editing.rowId === rowId ? (
           <EditRow
-            key={e.key}
+            key={rowId}
             editing={editing}
+            showOrigin={showOrigin}
             saving={saving}
             onChange={setEditing}
             onCommit={commitEdit}
@@ -231,12 +254,12 @@ export function StorageGrid({
         ) : (
           // biome-ignore lint/a11y/noNoninteractiveElementInteractions: grid row doubles as the open affordance
           <div
-            className={`dt-storage-row${isEntryActive?.(e.key) ? ' dt-storage-row--active' : ''}`}
+            className={`dt-storage-row${active ? ' dt-storage-row--active' : ''}`}
             role="row"
-            aria-selected={isEntryActive?.(e.key) ?? false}
+            aria-selected={active}
             data-entry-index={i}
-            key={e.key}
-            onClick={() => onOpenEntry?.(e.key)}
+            key={rowId}
+            onClick={() => onOpenEntry?.(e)}
             onDoubleClick={() => startEdit(e)}
           >
             <span className="dt-storage-key" role="gridcell" title={e.key}>
@@ -248,6 +271,7 @@ export function StorageGrid({
                 <span className="dt-storage-clip-note"> … {rowLabels.clipped(formatLength(e.valueLength))}</span>
               )}
             </span>
+            {showOrigin && <OriginCell store={e.store} labels={rowLabels} />}
             <span className="dt-storage-row-actions">
               <button
                 type="button"
@@ -268,28 +292,49 @@ export function StorageGrid({
                 aria-label={rowLabels.deleteAria(e.key)}
                 onClick={(ev) => {
                   ev.stopPropagation();
-                  void onRemove(e.key);
+                  void onRemove(e.store, e.key);
                 }}
               >
                 <DeleteOutlined />
               </button>
             </span>
           </div>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }
 
-interface AddRowProps {
-  onCancel: () => void;
-  onCommit: (key: string, value: string) => void;
+/** Which store a row came from — its origin, marked when the browser
+ *  keeps that store apart from the origin's own. */
+function OriginCell({ store, labels }: { store: StorageStore; labels: ReturnType<typeof buildGridRowLabels> }) {
+  return (
+    <span className="dt-storage-origin" role="gridcell" title={store.label}>
+      <span className="dt-storage-origin-name">{store.label}</span>
+      {store.partitioned && (
+        <span
+          className="dt-storage-partition-chip"
+          title={labels.partitionedTitle(store.scope.partition?.topLevelSite ?? '')}
+        >
+          {labels.partitioned}
+        </span>
+      )}
+    </span>
+  );
 }
 
-function AddRow({ onCancel, onCommit }: AddRowProps) {
+interface AddRowProps {
+  stores: ReadonlyArray<StorageStore>;
+  onCancel: () => void;
+  onCommit: (store: StorageStore, key: string, value: string) => void;
+}
+
+function AddRow({ stores, onCancel, onCommit }: AddRowProps) {
   const t = useT();
   const [key, setKey] = useState('');
   const [value, setValue] = useState('');
+  const [storeKey, setStoreKey] = useState(stores[0].key);
+  const store = stores.find((entry) => entry.key === storeKey) ?? stores[0];
   const keyRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -299,7 +344,7 @@ function AddRow({ onCancel, onCommit }: AddRowProps) {
   const savable = key.length > 0;
   const dirty = key.length > 0 || value.length > 0;
   const commit = (): void => {
-    if (savable) onCommit(key, value);
+    if (savable) onCommit(store, key, value);
   };
   const onKeyDown = (e: React.KeyboardEvent): void => {
     if (e.key === 'Enter') commit();
@@ -328,6 +373,20 @@ function AddRow({ onCancel, onCommit }: AddRowProps) {
         onValueChange={setValue}
         onKeyDown={onKeyDown}
       />
+      {stores.length > 1 && (
+        <select
+          className="dt-storage-origin-select"
+          aria-label={t('panel.storage.grid.newOriginAria')}
+          value={store.key}
+          onChange={(e) => setStoreKey(e.target.value)}
+        >
+          {stores.map((entry) => (
+            <option key={entry.key} value={entry.key}>
+              {entry.partitioned ? `${entry.label} · ${t('panel.storage.partitionedChip')}` : entry.label}
+            </option>
+          ))}
+        </select>
+      )}
       <span className="dt-storage-row-actions dt-storage-row-actions--pinned">
         <StorageDocSaveButton
           savable={savable}
@@ -354,14 +413,17 @@ function AddRow({ onCancel, onCommit }: AddRowProps) {
 
 interface EditRowProps {
   editing: EditState;
+  /** The grid has an Origin column — the row keeps its cell. */
+  showOrigin: boolean;
   saving: boolean;
   onChange: (next: EditState) => void;
   onCommit: () => void;
   onCancel: () => void;
 }
 
-function EditRow({ editing, saving, onChange, onCommit, onCancel }: EditRowProps) {
+function EditRow({ editing, showOrigin, saving, onChange, onCommit, onCancel }: EditRowProps) {
   const t = useT();
+  const rowLabels = useMemo(() => buildGridRowLabels(t), [t]);
   // Focus the key input on mount (AddRow parity) — an edit opened from
   // the keyboard (Enter on the active row) must be typable immediately,
   // and Escape must land in the input to cancel.
@@ -417,6 +479,7 @@ function EditRow({ editing, saving, onChange, onCommit, onCancel }: EditRowProps
           onKeyDown={onKeyDown}
         />
       )}
+      {showOrigin && <OriginCell store={editing.store} labels={rowLabels} />}
       <span className="dt-storage-row-actions dt-storage-row-actions--pinned">
         <StorageDocSaveButton
           savable={savable && !saving}

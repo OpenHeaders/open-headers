@@ -111,7 +111,7 @@
 
 /* The Cookies section's hosts menu — a caption per relation group and
  * each host's cookie count at the row's far edge. */
-.dt-cookie-hosts-group {
+.dt-scope-menu-group {
   padding: 4px 12px 2px;
   font-size: 10px;
   letter-spacing: 0.04em;
@@ -119,7 +119,7 @@
   color: var(--dt-text-muted);
 }
 
-.dt-cookie-hosts-name {
+.dt-scope-menu-name {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -127,7 +127,7 @@
   white-space: nowrap;
 }
 
-.dt-cookie-hosts-count {
+.dt-scope-menu-count {
   flex: 0 0 auto;
   color: var(--dt-text-muted);
   font-variant-numeric: tabular-nums;
@@ -232,6 +232,44 @@
   padding: 2px 8px;
   border-bottom: 1px solid var(--dt-border);
   align-items: baseline;
+}
+
+/* A joined list — the rows of several stores — adds the Origin column. */
+.dt-storage-grid--origins .dt-storage-grid-header,
+.dt-storage-grid--origins .dt-storage-row {
+  grid-template-columns: minmax(110px, 24%) minmax(0, 1fr) minmax(170px, 34%);
+}
+
+/* The origin gives way before its mark does — the mark is one word. */
+.dt-storage-origin .dt-storage-partition-chip {
+  max-width: none;
+}
+
+.dt-storage-origin {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dt-text-muted);
+}
+
+.dt-storage-origin-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-storage-origin-select {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  font-size: 11px;
+  color: var(--dt-text);
+  background: var(--dt-input-bg);
+  border: 1px solid var(--dt-input-border);
+  border-radius: 4px;
+  padding: 1px 4px;
 }
 
 .dt-storage-row:hover {

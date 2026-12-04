@@ -7,7 +7,7 @@
 
 import type { ConsoleLevel } from '@openheaders/core/console-stream';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import type { StorageSection } from './storage/use-storage-inspector';
+import type { StorageSection } from './storage/storage-section';
 
 // ── Storage ──────────────────────────────────────────────────────────
 

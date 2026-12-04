@@ -53,8 +53,7 @@ export const panelStorage = {
   'panel.storage.refreshAria': 'Reîmprospătare stocare',
   'panel.storage.originAria': 'Originea stocării',
   'panel.storage.partitionedChip': 'partiționat',
-  'panel.storage.partitionedTitle':
-    'Stocare partiționată — datele acestei origini sunt indexate aici sub {site}.\nCheie de stocare: {raw}',
+  'panel.storage.partitionedTitle': 'Stocare partiționată — datele acestei origini sunt indexate aici sub {site}.',
   'panel.storage.partitionFallback': 'o partiție',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) =>
@@ -145,6 +144,7 @@ export const panelStorage = {
     'Cadrul pentru {origin} nu poate fi citit în acest moment — este posibil să fi navigat în altă parte.',
   'panel.storage.thisOrigin': 'această origine',
   'panel.storage.empty.noItems': 'Niciun element în {area} pentru {origin}.',
+  'panel.storage.empty.noItemsOrigins': 'Niciun element în {area} pentru originile listate.',
   'panel.storage.empty.noItemsMatch': 'Niciun element nu corespunde filtrului dvs.',
   'panel.storage.empty.cookiesUnavailableTitle': 'Cookie-urile nu sunt disponibile aici',
   'panel.storage.empty.cookiesUnavailableSub': 'Această gazdă nu expune depozitul de cookie-uri al browserului.',
@@ -163,13 +163,19 @@ export const panelStorage = {
   'panel.storage.cookies.hosts.title': 'Gazdele ale căror cookie-uri sunt listate',
   'panel.storage.cookies.hosts.all': 'Toate gazdele',
   'panel.storage.cookies.hosts.some': 'Gazde: {count}',
-  'panel.storage.cookies.hosts.page': 'Această pagină',
-  'panel.storage.cookies.hosts.frames': 'Cadre',
-  'panel.storage.cookies.hosts.site': 'Același site',
-  'panel.storage.cookies.hosts.other': 'Alte site-uri',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': 'Originile a căror stocare este listată',
+  'panel.storage.origins.all': 'Toate originile',
+  'panel.storage.origins.some': 'Origini: {count}',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': 'Această pagină',
+  'panel.storage.scope.frames': 'Cadre',
+  'panel.storage.scope.site': 'Același site',
+  'panel.storage.scope.other': 'Alte site-uri',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': 'Origine',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': 'Intrări de stocare',
@@ -180,6 +186,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': 'Ștergere {key}',
   'panel.storage.grid.newKeyAria': 'Cheia noii intrări',
   'panel.storage.grid.newValueAria': 'Valoarea noii intrări',
+  'panel.storage.grid.newOriginAria': 'Originea noii intrări',
   'panel.storage.grid.keyAria': 'Cheia intrării',
   'panel.storage.grid.valueAria': 'Valoarea intrării',
   'panel.storage.grid.addSaveHint': 'Scrie noua intrare în stocare',

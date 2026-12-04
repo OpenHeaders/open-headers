@@ -80,7 +80,7 @@ describe('cookieHostRoster', () => {
         'https://analytics.example.com',
       ],
     );
-    expect(roster.map((entry) => `${entry.relation}:${entry.host}`)).toEqual([
+    expect(roster.map((entry) => `${entry.relation}:${entry.key}`)).toEqual([
       'page:app.openheaders.io',
       'frame:pay.openheaders.com',
       'site:api.openheaders.io',
@@ -115,8 +115,18 @@ describe('cookieHostRoster', () => {
       ],
     );
     expect(roster).toEqual([
-      { host: 'app.openheaders.io', url: 'http://app.openheaders.io:3000/', relation: 'page' },
-      { host: 'api.openheaders.io', url: 'https://api.openheaders.io:3443/', relation: 'site' },
+      {
+        key: 'app.openheaders.io',
+        label: 'app.openheaders.io',
+        url: 'http://app.openheaders.io:3000/',
+        relation: 'page',
+      },
+      {
+        key: 'api.openheaders.io',
+        label: 'api.openheaders.io',
+        url: 'https://api.openheaders.io:3443/',
+        relation: 'site',
+      },
     ]);
   });
 
@@ -126,7 +136,8 @@ describe('cookieHostRoster', () => {
       ['https://api.openheaders.io'],
     );
     expect(roster[1]).toEqual({
-      host: 'api.openheaders.io',
+      key: 'api.openheaders.io',
+      label: 'api.openheaders.io',
       url: 'https://api.openheaders.io/embed',
       relation: 'frame',
     });
@@ -137,7 +148,7 @@ describe('cookieHostRoster', () => {
       cookieHostRoster(
         [frame('https://app.openheaders.io/', true), { url: 'about:srcdoc', origin: 'null', isMainFrame: false }],
         [],
-      ).map((entry) => entry.host),
+      ).map((entry) => entry.key),
     ).toEqual(['app.openheaders.io']);
     expect(
       cookieHostRoster(
@@ -153,7 +164,7 @@ describe('cookieHostRoster', () => {
       [frame('http://127.0.0.1:3000/', true)],
       ['http://10.0.0.1:8080', 'http://localhost:3000'],
     );
-    expect(roster.map((entry) => `${entry.relation}:${entry.host}`)).toEqual([
+    expect(roster.map((entry) => `${entry.relation}:${entry.key}`)).toEqual([
       'page:127.0.0.1',
       'other:10.0.0.1',
       'other:localhost',

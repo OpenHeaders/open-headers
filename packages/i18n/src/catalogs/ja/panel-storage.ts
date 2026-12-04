@@ -41,7 +41,7 @@ export const panelStorage = {
   'panel.storage.originAria': 'ストレージのオリジン',
   'panel.storage.partitionedChip': 'パーティション化',
   'panel.storage.partitionedTitle':
-    'パーティション化されたストレージ。ここにあるこのオリジンのデータは {site} をキーとして保存されています。\nストレージキー：{raw}',
+    'パーティション化されたストレージ。ここにあるこのオリジンのデータは {site} をキーとして保存されています。',
   'panel.storage.partitionFallback': 'あるパーティション',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) => plural(locale, Number(count), { other: '{count} 件のアイテム' }),
@@ -103,6 +103,7 @@ export const panelStorage = {
     '{origin} のフレームは今は読み取れません。別のページへ移動した可能性があります。',
   'panel.storage.thisOrigin': 'このオリジン',
   'panel.storage.empty.noItems': '{origin} の {area} にアイテムはありません。',
+  'panel.storage.empty.noItemsOrigins': '一覧のオリジンの {area} にアイテムはありません。',
   'panel.storage.empty.noItemsMatch': 'フィルターに一致するアイテムはありません。',
   'panel.storage.empty.cookiesUnavailableTitle': 'ここでは Cookie を利用できません',
   'panel.storage.empty.cookiesUnavailableSub': 'このホストはブラウザーの Cookie ジャーを公開していません。',
@@ -121,13 +122,19 @@ export const panelStorage = {
   'panel.storage.cookies.hosts.title': 'Cookie を一覧表示するホスト',
   'panel.storage.cookies.hosts.all': 'すべてのホスト',
   'panel.storage.cookies.hosts.some': 'ホスト: {count}',
-  'panel.storage.cookies.hosts.page': 'このページ',
-  'panel.storage.cookies.hosts.frames': 'フレーム',
-  'panel.storage.cookies.hosts.site': '同一サイト',
-  'panel.storage.cookies.hosts.other': '他のサイト',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': 'ストレージを一覧表示するオリジン',
+  'panel.storage.origins.all': 'すべてのオリジン',
+  'panel.storage.origins.some': 'オリジン: {count}',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': 'このページ',
+  'panel.storage.scope.frames': 'フレーム',
+  'panel.storage.scope.site': '同一サイト',
+  'panel.storage.scope.other': '他のサイト',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': 'オリジン',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': 'ストレージエントリ',
@@ -138,6 +145,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': '{key} を削除',
   'panel.storage.grid.newKeyAria': '新しいエントリのキー',
   'panel.storage.grid.newValueAria': '新しいエントリの値',
+  'panel.storage.grid.newOriginAria': '新しいエントリのオリジン',
   'panel.storage.grid.keyAria': 'エントリのキー',
   'panel.storage.grid.valueAria': 'エントリの値',
   'panel.storage.grid.addSaveHint': '新しいエントリをストレージに書き込む',

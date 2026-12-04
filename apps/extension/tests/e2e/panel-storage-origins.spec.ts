@@ -1,0 +1,297 @@
+/**
+ * Panel e2e for a page of several stores — a page whose frames sit on
+ * other origins, each holding its own Local and Session storage:
+ *
+ *   • the page (`app.`), a frame of its site (`auth.`), a frame of
+ *     another site (`127.0.0.1`), a frame of the page's own origin
+ *     INSIDE that other site's frame, and a sandboxed frame.
+ *
+ * Storage partitioning is on, as in a shipped browser: the two frames
+ * under the other site hold stores apart from their origins' own, and
+ * the sandboxed frame holds none.
+ *
+ *   1. Storage → Local storage lists every store's entries as one list,
+ *      each row saying its origin; the origins menu names the stores
+ *      and marks the two the browser keeps apart.
+ *   2. The menu narrows the list to the page, then to the stores ticked
+ *      by name; Session storage follows the same choice.
+ *   3. A row's edit, a new item and a delete each land in that row's
+ *      own store and in no other.
+ *   4. With the debugger attached, Cache Storage reads an embedded
+ *      store's own caches, not the ones its origin holds elsewhere.
+ *
+ * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
+ *
+ * The hosts are mapped to the playground in the browser alone
+ * (`--host-resolver-rules`). Panel recipe: `panel.html?ohInspectTabId=N`
+ * + the CDP tab pin — a real DevTools window is unreachable from
+ * Playwright.
+ */
+
+import path from 'node:path';
+import { type BrowserContext, expect, type Frame, type Locator, type Page, test } from '@playwright/test';
+import { launchExtensionContext } from './fixtures/launch-extension';
+import { STORAGE_PARTITIONING_ON } from './fixtures/storage-partitioning';
+import { WorkbenchPage } from './pages/workbench-page';
+
+const extensionPath = path.resolve(__dirname, '../../dist/chrome');
+
+const SITE = 'oh-e2e.test';
+const PORT = 3000;
+const FRAME_PATH = '/storage/frame';
+const APP = `http://app.${SITE}:${PORT}`;
+const AUTH = `http://auth.${SITE}:${PORT}`;
+const BOX = `http://box.${SITE}:${PORT}`;
+const OTHER = `http://127.0.0.1:${PORT}`;
+
+const NESTED_URL = `${APP}${FRAME_PATH}?mark=nested`;
+const CHILDREN = [
+  `${AUTH}${FRAME_PATH}`,
+  `${OTHER}${FRAME_PATH}?child=${encodeURIComponent(NESTED_URL)}`,
+  `${BOX}${FRAME_PATH}`,
+];
+const PAGE_URL = `${APP}${FRAME_PATH}?mark=top&sandbox=2&${CHILDREN.map((c) => `child=${encodeURIComponent(c)}`).join('&')}`;
+
+let context: BrowserContext;
+let workbench: WorkbenchPage;
+let sitePage: Page;
+let panelPage: Page;
+
+interface CdpSnapshotEntry {
+  context?: { tabs?: { tabId: number }[] };
+}
+
+/** The `cdp` Status entry via the production snapshot RPC. */
+async function cdpStatus(): Promise<CdpSnapshotEntry> {
+  const res = await workbench.rpc<{ snapshot?: { cdp?: CdpSnapshotEntry } }>('getStatusSnapshot');
+  return res.snapshot?.cdp ?? {};
+}
+
+/** The frame of the page whose address starts with `prefix`. */
+function frameAt(prefix: string): Frame {
+  const frame = sitePage.frames().find((f) => f.url().startsWith(prefix));
+  if (!frame) throw new Error(`no frame at ${prefix}`);
+  return frame;
+}
+
+function localItem(frame: Frame, key: string): Promise<string | null> {
+  return frame.evaluate((k: string) => localStorage.getItem(k), key);
+}
+
+/** The section's scope menu trigger — it reads the choice itself. */
+function scopeTrigger(): Locator {
+  return panelPage.locator('.dt-storage-scope-bar .dt-toolbar-dropdown');
+}
+
+function storeCheckbox(origin: string, nth = 0): Locator {
+  return panelPage
+    .locator('.dt-scope-menu label')
+    .filter({
+      has: panelPage.locator('.dt-scope-menu-name', { hasText: new RegExp(`^${origin.replace(/[.]/g, '\\.')}$`) }),
+    })
+    .nth(nth)
+    .getByRole('checkbox');
+}
+
+function storageRows(): Locator {
+  return panelPage.locator('.dt-storage-row');
+}
+
+/** The row of `key` that came from `origin` (the n-th, when two stores share an origin). */
+function row(key: string, origin: string, nth = 0): Locator {
+  return storageRows()
+    .filter({ has: panelPage.locator(`.dt-storage-key[title="${key}"]`) })
+    .filter({ has: panelPage.locator(`.dt-storage-origin[title="${origin}"]`) })
+    .nth(nth);
+}
+
+async function openSection(name: string): Promise<void> {
+  await panelPage.getByRole('navigation', { name: 'Storage type' }).getByText(name, { exact: true }).click();
+}
+
+test.beforeAll(async () => {
+  test.setTimeout(90_000);
+  context = await launchExtensionContext('', extensionPath, [
+    `--host-resolver-rules=MAP *.${SITE} 127.0.0.1`,
+    // Cache Storage needs a secure context; the mapped hosts are plain http.
+    `--unsafely-treat-insecure-origin-as-secure=${APP},${AUTH},${BOX}`,
+    STORAGE_PARTITIONING_ON,
+    // Suppress the debugging infobar so attach commits without layout shifts.
+    '--silent-debugger-extension-api',
+  ]);
+  const sw = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
+  const extensionId = sw.url().split('/')[2]!;
+
+  const workbenchPage = await context.newPage();
+  workbench = await WorkbenchPage.open(workbenchPage, extensionId);
+
+  // Seed flags from the PAGE context (shared extension-origin storage).
+  // `inspection.cdpEnabled` defaults OFF — the attach must be an explicit
+  // user choice — so the spec opts in through the persisted user-settings
+  // dict, the same write any settings surface makes.
+  await workbenchPage.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        chrome.storage.local.set(
+          {
+            onboardingCompleted: true,
+            panelOnboardingCompleted: true,
+            'oh.settings.user': { 'inspection.cdpEnabled': true },
+          },
+          () => resolve(),
+        );
+      }),
+  );
+
+  sitePage = await context.newPage();
+  await sitePage.goto(PAGE_URL);
+  // Every frame has seeded what it can before the panel reads.
+  await expect(async () => {
+    expect(sitePage.frames()).toHaveLength(5);
+    for (const frame of sitePage.frames()) {
+      await frame.evaluate(() => (window as unknown as { ohFrame: Promise<unknown> }).ohFrame);
+    }
+  }).toPass({ timeout: 10_000 });
+  const tabId = await workbench.tabIdForUrl(`${APP}${FRAME_PATH}?mark=top`);
+
+  // A pin sent while the background is still starting is dropped — pin
+  // until the tab shows in the attach roster, and only then open the panel.
+  await expect(async () => {
+    await workbench.rpc('setCdpTabPin', { tabId, pinned: true });
+    expect((await cdpStatus()).context?.tabs?.some((t) => t.tabId === tabId)).toBe(true);
+  }).toPass({ timeout: 20_000 });
+
+  panelPage = await context.newPage();
+  // A crashed panel fails every locator with a bare not-found — surface
+  // the page error itself.
+  panelPage.on('pageerror', (err) => console.error('[panel pageerror]', err.stack ?? err.message));
+  await panelPage.goto(`chrome-extension://${extensionId}/panel.html?ohInspectTabId=${tabId}`);
+  await panelPage.locator('.dt-panel-root').waitFor({ state: 'visible', timeout: 5_000 });
+
+  const storageTab = panelPage.locator('[data-tool-window="storage"]').first();
+  if ((await storageTab.getAttribute('aria-selected')) !== 'true') {
+    await storageTab.click();
+  }
+});
+
+test.afterAll(async () => {
+  await context.close();
+});
+
+test('the browser keeps the embedded frames’ stores apart, and the sandboxed frame has none', async () => {
+  expect(await localItem(frameAt(`${APP}${FRAME_PATH}?mark=top`), 'oh_frame_token')).toBe('app/top-token');
+  expect(await localItem(frameAt(NESTED_URL), 'oh_frame_token')).toBe('app/nested-token');
+  expect(await localItem(frameAt(`${AUTH}${FRAME_PATH}`), 'oh_frame_token')).toBe('auth-token');
+  expect(await localItem(frameAt(`${OTHER}${FRAME_PATH}`), 'oh_frame_token')).toBe('127-token');
+  expect(await frameAt(`${BOX}${FRAME_PATH}`).evaluate(() => self.origin)).toBe('null');
+});
+
+test('Storage → Local storage lists every store’s entries as one list, each row saying its origin', async () => {
+  await openSection('Local storage');
+
+  await expect(scopeTrigger()).toContainText('All origins');
+  // Two entries a store: the shared key and one named after the host.
+  await expect(storageRows()).toHaveCount(8);
+  await expect(panelPage.getByRole('columnheader', { name: 'Origin' })).toBeVisible();
+  await expect(row('oh_frame_token', APP, 0).locator('.dt-storage-value')).toContainText('app/top-token');
+  await expect(row('oh_frame_token', APP, 1).locator('.dt-storage-value')).toContainText('app/nested-token');
+  await expect(row('oh_frame_token', AUTH).locator('.dt-storage-value')).toContainText('auth-token');
+  await expect(row('oh_frame_token', OTHER).locator('.dt-storage-value')).toContainText('127-token');
+  // The page's own store is not marked; the nested frame's is.
+  await expect(row('oh_frame_token', APP, 0).locator('.dt-storage-partition-chip')).toHaveCount(0);
+  await expect(row('oh_frame_token', APP, 1).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  await expect(row('oh_frame_token', OTHER).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+
+  // The menu names the stores; the sandboxed frame is not one.
+  await scopeTrigger().click();
+  const menu = panelPage.locator('.dt-scope-menu');
+  await expect(menu.locator('.dt-scope-menu-group')).toHaveText(['This page', 'Frames']);
+  await expect(menu.locator('.dt-scope-menu-name')).toHaveText([APP, AUTH, OTHER, APP]);
+  await expect(menu.locator('.dt-scope-menu-count')).toHaveText(['2', '2', '2', '2']);
+  await expect(menu.locator('.dt-storage-partition-chip')).toHaveCount(2);
+  await scopeTrigger().click();
+});
+
+test('the origins menu narrows the list to the page, then to the stores ticked by name; Session storage follows', async () => {
+  await scopeTrigger().click();
+  await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(false);
+  await expect(scopeTrigger()).toContainText(APP);
+  await expect(storageRows()).toHaveCount(2);
+  // One store listed: no Origin column to read past.
+  await expect(panelPage.getByRole('columnheader', { name: 'Origin' })).toHaveCount(0);
+
+  await storeCheckbox(AUTH).setChecked(true);
+  await expect(scopeTrigger()).toContainText('Origins: 2');
+  await expect(storageRows()).toHaveCount(4);
+  await expect(row('oh_frame_auth', AUTH)).toHaveCount(1);
+  await expect(row('oh_frame_token', OTHER)).toHaveCount(0);
+  await scopeTrigger().click();
+
+  // The choice is the stores', not the section's.
+  await openSection('Session storage');
+  await expect(scopeTrigger()).toContainText('Origins: 2');
+  await expect(storageRows()).toHaveCount(2);
+  await expect(row('oh_frame_session', APP).locator('.dt-storage-value')).toContainText('app/top-session');
+  await expect(row('oh_frame_session', AUTH).locator('.dt-storage-value')).toContainText('auth-session');
+
+  await scopeTrigger().click();
+  await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(true);
+  await scopeTrigger().click();
+  await expect(storageRows()).toHaveCount(4);
+  await openSection('Local storage');
+  await expect(storageRows()).toHaveCount(8);
+});
+
+test('an edit, a new item and a delete each land in the row’s own store', async () => {
+  const top = frameAt(`${APP}${FRAME_PATH}?mark=top`);
+  const nested = frameAt(NESTED_URL);
+  const auth = frameAt(`${AUTH}${FRAME_PATH}`);
+
+  // Edit the nested frame's token — the page's own, under the same key, stays.
+  await row('oh_frame_token', APP, 1).dblclick();
+  const value = panelPage.getByLabel('Entry value');
+  await value.fill('rotated');
+  await value.press('Enter');
+  await expect.poll(() => localItem(nested, 'oh_frame_token')).toBe('rotated');
+  expect(await localItem(top, 'oh_frame_token')).toBe('app/top-token');
+  await expect(row('oh_frame_token', APP, 1).locator('.dt-storage-value')).toContainText('rotated');
+
+  // A new item asks which store it goes to.
+  await panelPage.getByRole('button', { name: 'Add item' }).click();
+  await panelPage.getByLabel('Origin of the new entry').selectOption({ label: AUTH });
+  await panelPage.getByLabel('New entry key').fill('oh_added');
+  await panelPage.getByLabel('New entry value').fill('by-panel');
+  await panelPage.getByLabel('New entry value').press('Enter');
+  await expect.poll(() => localItem(auth, 'oh_added')).toBe('by-panel');
+  expect(await localItem(top, 'oh_added')).toBeNull();
+  await expect(row('oh_added', AUTH)).toHaveCount(1);
+
+  // Delete it again from its row.
+  await row('oh_added', AUTH).hover();
+  await row('oh_added', AUTH).getByRole('button', { name: 'Delete oh_added' }).click();
+  await expect.poll(() => localItem(auth, 'oh_added')).toBeNull();
+  await expect(row('oh_added', AUTH)).toHaveCount(0);
+});
+
+test('with the debugger attached, Cache Storage reads an embedded store’s own caches', async () => {
+  await openSection('Cache Storage');
+  const picker = panelPage.getByLabel('Storage origin');
+  // The page's own store first: the cache its two frames wrote to.
+  await panelPage.locator('.dt-storage-cache-open', { hasText: 'oh-frame-cache' }).click();
+  await expect(storageRows().filter({ hasText: 'who=app%2Ftop' })).toHaveCount(1);
+  await expect(storageRows().filter({ hasText: 'who=app%2Fnested' })).toHaveCount(0);
+
+  // The page's origin again, inside the other site's frame — its own cache.
+  await picker.selectOption({ index: 3 });
+  await panelPage.locator('.dt-storage-cache-open', { hasText: 'oh-frame-cache' }).click();
+  await expect(storageRows().filter({ hasText: 'who=app%2Fnested' })).toHaveCount(1);
+  await expect(storageRows().filter({ hasText: 'who=app%2Ftop' })).toHaveCount(0);
+});
+
+test('hold the panel open for a look', async () => {
+  test.skip(process.env.OH_E2E_HOLD !== '1', 'set OH_E2E_HOLD=1 to keep the window open after the run');
+  test.setTimeout(0);
+  await openSection('Local storage');
+  console.log('[storage-origins] holding the panel open — stop the runner to tear down');
+  await new Promise(() => {});
+});

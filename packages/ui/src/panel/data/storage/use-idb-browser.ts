@@ -2,7 +2,7 @@
  * State + fetch loop for the Storage tool window's IndexedDB section:
  * database/store enumeration, cursor-paged record reads, and the delete
  * ops (record / store clear / database) over the host seam. Mounted
- * alongside `useStorageInspector` and gated by `active` (hooks can't be
+ * alongside `useStorageScopes` and gated by `active` (hooks can't be
  * conditional); inactive means no fetches and no polling.
  *
  * Standard-plane IDB has no change events, so this polls while active —

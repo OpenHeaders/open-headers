@@ -39,7 +39,7 @@ export const panelStorage = {
   'panel.storage.originAria': 'Origine du stockage',
   'panel.storage.partitionedChip': 'partitionné',
   'panel.storage.partitionedTitle':
-    'Stockage partitionné — les données de cette origine sont ici indexées sous {site}.\nClé de stockage : {raw}',
+    'Stockage partitionné — les données de cette origine sont ici indexées sous {site}.',
   'panel.storage.partitionFallback': 'une partition',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) =>
@@ -119,6 +119,7 @@ export const panelStorage = {
     'Le cadre pour {origin} ne peut pas être lu pour le moment — il a peut-être navigué ailleurs.',
   'panel.storage.thisOrigin': 'cette origine',
   'panel.storage.empty.noItems': 'Aucun élément dans {area} pour {origin}.',
+  'panel.storage.empty.noItemsOrigins': 'Aucun élément dans {area} pour les origines listées.',
   'panel.storage.empty.noItemsMatch': 'Aucun élément ne correspond à votre filtre.',
   'panel.storage.empty.cookiesUnavailableTitle': 'Les cookies ne sont pas disponibles ici',
   'panel.storage.empty.cookiesUnavailableSub': "Cet hôte n'expose pas la réserve de cookies du navigateur.",
@@ -136,13 +137,19 @@ export const panelStorage = {
   'panel.storage.cookies.hosts.title': 'Hôtes dont les cookies sont listés',
   'panel.storage.cookies.hosts.all': 'Tous les hôtes',
   'panel.storage.cookies.hosts.some': 'Hôtes : {count}',
-  'panel.storage.cookies.hosts.page': 'Cette page',
-  'panel.storage.cookies.hosts.frames': 'Cadres',
-  'panel.storage.cookies.hosts.site': 'Même site',
-  'panel.storage.cookies.hosts.other': 'Autres sites',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': 'Origines dont le stockage est listé',
+  'panel.storage.origins.all': 'Toutes les origines',
+  'panel.storage.origins.some': 'Origines : {count}',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': 'Cette page',
+  'panel.storage.scope.frames': 'Cadres',
+  'panel.storage.scope.site': 'Même site',
+  'panel.storage.scope.other': 'Autres sites',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': 'Origine',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': 'Entrées de stockage',
@@ -153,6 +160,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': 'Supprimer {key}',
   'panel.storage.grid.newKeyAria': 'Clé de la nouvelle entrée',
   'panel.storage.grid.newValueAria': 'Valeur de la nouvelle entrée',
+  'panel.storage.grid.newOriginAria': 'Origine de la nouvelle entrée',
   'panel.storage.grid.keyAria': "Clé de l'entrée",
   'panel.storage.grid.valueAria': "Valeur de l'entrée",
   'panel.storage.grid.addSaveHint': 'Écrire la nouvelle entrée dans le stockage',
