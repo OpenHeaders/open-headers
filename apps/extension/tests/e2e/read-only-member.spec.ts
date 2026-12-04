@@ -28,6 +28,20 @@ const SERVER_PORT = 18638;
 const JOHN = { name: 'John Doe', email: 'john.doe@openheaders.io', password: 'john-first-password' };
 const RULE_NAME = 'Team header rule';
 const READ_ONLY_LINE = 'You can only read this workspace. Changes here are not saved.';
+// Every rule type, as the tab strip's "+" names it.
+const RULE_TYPES = [
+  'Modify Headers',
+  'Modify API Request Body',
+  'Modify API Response',
+  'Modify Query Params',
+  'Inject Script/Stylesheet',
+  'Modify WebSocket Messages',
+  'Modify Server-Sent Events',
+  'Block Requests',
+  'Redirect Requests',
+  'Delay Requests',
+  'Answer Auth Challenge',
+];
 
 let server: TeamServer;
 let session: WorkbenchSession | undefined;
@@ -42,6 +56,16 @@ const saveButton = (): Locator => editorHeader().getByRole('button', { name: /Sa
 const readOnlyLine = (): Locator => page.getByRole('alert').filter({ hasText: READ_ONLY_LINE, visible: true });
 const ruleTab = (): Locator => page.getByRole('tab').filter({ hasText: RULE_NAME });
 const headerValue = (): Locator => page.locator('[data-placeholder="Header Value"]').filter({ visible: true });
+const newRuleTab = (): Locator => page.locator('[data-tab-id^="rule-create-"]');
+
+/** Open the tab strip's "+" on one of its families; returns the family's own list. */
+async function openCreateFamily(family: RegExp): Promise<Locator> {
+  await page.locator('.rules-tab-action-create').filter({ visible: true }).click();
+  await page.getByRole('menuitem', { name: family }).hover();
+  const kinds = page.locator('.ant-dropdown-menu-submenu-popup').filter({ visible: true });
+  await expect(kinds.getByRole('menuitem').first()).toBeVisible();
+  return kinds;
+}
 
 /** The header value the server holds for the team's rule. */
 async function valueAtTheServer(): Promise<string> {
@@ -156,4 +180,19 @@ test('made an owner while the tab is open: Save, no line, and the kept draft sav
 
   await expect(ruleTab().locator('.rules-tab-unsaved')).toHaveCount(0);
   await expect.poll(valueAtTheServer, { timeout: 10_000 }).toBe('one-two');
+});
+
+test("an owner's blank new rule closes with no prompt, whatever its type", async () => {
+  for (const type of RULE_TYPES) {
+    const types = await openCreateFamily(/Create Rule/);
+    await expect(types.getByRole('menuitem')).toHaveCount(RULE_TYPES.length);
+    await types.getByRole('menuitem').filter({ hasText: type }).click();
+    await expect(newRuleTab(), type).toHaveCount(1);
+    await expect(saveButton(), type).toBeVisible();
+
+    await newRuleTab().locator('.rules-tab-close').click();
+
+    // A prompt would hold the tab open.
+    await expect(newRuleTab(), type).toHaveCount(0);
+  }
 });

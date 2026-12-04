@@ -66,10 +66,12 @@ export function buildEmptyRule(type: RuleType, name: string): RuleSeed {
         action: { bodyType: 'static', requestBody: '', resourceType: 'rest' },
       };
     case 'inject':
+      // `bypassCSP` is said outright: the rule form always writes it, and a
+      // blank rule has to equal what that form opens with.
       return {
         ...base,
         type: 'inject',
-        action: { injectType: 'script', code: '', source: 'code', position: 'head' },
+        action: { injectType: 'script', code: '', source: 'code', position: 'head', bypassCSP: false },
       };
     case 'block':
       return {
