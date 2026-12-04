@@ -146,6 +146,11 @@ function refused(error: string): ReceivedRoomResult {
   return { ok: false, error };
 }
 
+/** What a result past the length a run may hand back is refused with, wherever it was measured. */
+export function resultTooLong(mostChars: number): string {
+  return `the script's result is longer than a run may hand back (${mostChars} characters)`;
+}
+
 /** One list of a raw result, cut to the most a host holds before any of it is read. */
 function cutList(data: object, key: 'assertions' | 'consoleLog', most: number): { data: object; leftOut: number } {
   const list: unknown = Reflect.get(data, key);
@@ -155,9 +160,7 @@ function cutList(data: object, key: 'assertions' | 'consoleLog', most: number): 
 
 /** The text one run handed back, read as its result. */
 export function readRoomResult(text: string, limits: Pick<RoomLimits, 'resultChars'>): ReceivedRoomResult {
-  if (text.length > limits.resultChars) {
-    return refused(`the script's result is longer than a run may hand back (${limits.resultChars} characters)`);
-  }
+  if (text.length > limits.resultChars) return refused(resultTooLong(limits.resultChars));
   let raw: unknown;
   try {
     raw = JSON.parse(text);

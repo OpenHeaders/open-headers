@@ -15,6 +15,10 @@
       "import": "./src/limits.ts",
       "default": "./dist/limits.js"
     },
+    "./one-shot-run": {
+      "import": "./src/one-shot-run.ts",
+      "default": "./dist/one-shot-run.js"
+    },
     "./protocol": {
       "import": "./src/protocol.ts",
       "default": "./dist/protocol.js"

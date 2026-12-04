@@ -95,7 +95,8 @@ function stackRanOut(name: string, message: string): boolean {
 /** What one text came to: a crossing of the wall, or a fault on the host's side of it. */
 type Crossed = Crossing | { came: 'fault'; detail: string };
 
-function faultDetail(fault: unknown): string {
+/** A fault on the host's side of the wall, as the host's own sentence about it. */
+export function faultDetail(fault: unknown): string {
   return plainText(fault instanceof Error ? `${fault.name}: ${fault.message}` : 'a fault', MAX_MESSAGE_LENGTH);
 }
 

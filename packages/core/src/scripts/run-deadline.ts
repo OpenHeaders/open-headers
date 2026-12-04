@@ -9,16 +9,24 @@
  *   • a runtime whose host stops the run from outside hands in a hold
  *     that holds nothing: the host's deadline is then the only one, and
  *     the runner names no timer at all.
+ *
+ * Whoever stops a run that outlasted its time, a person reads the one
+ * sentence of {@link outlastedItsTime}.
  */
 
 /** Settles as `run` does, or rejects once it outlasted `ms`. */
 export type HoldToTime = <T>(run: Promise<T>, ms: number) => Promise<T>;
 
+/** What a run that outlasted `ms` failed on, in one sentence. */
+export function outlastedItsTime(ms: number): string {
+  return `Script exceeded ${ms} ms timeout`;
+}
+
 /** Holds a run by a timer of the platform's. */
 export const holdByTimer: HoldToTime = (run, ms) =>
   new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error(`Script exceeded ${ms} ms timeout`));
+      reject(new Error(outlastedItsTime(ms)));
     }, ms);
     run.then(
       (value) => {

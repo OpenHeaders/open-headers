@@ -1,0 +1,101 @@
+/**
+ * What a run in a room came to, as the result every host already reads
+ * (`RoomResult`: a `ScriptExecutionResult` without the two facts the
+ * host states itself). No engine is named here: this is the reading of
+ * a room's outcome, and it is the same for a room of one run and for a
+ * room that lives as long as a session.
+ *
+ * A text the runner inside handed back is read as a stranger's
+ * (`./received-result`). Everything else is a run that failed, and a
+ * person reads why in one fixed sentence, carried the way a script's
+ * own failure is carried today: as the result's error and as the
+ * "script error" assertion beside whatever else a result shows.
+ *
+ *   • a run stopped on its time says what today's timer says
+ *     (`outlastedItsTime`), so the words are the same whoever stopped it;
+ *   • a run that came to no text at all — the runner inside threw, or
+ *     handed back another value — did so by the script's own doing, since
+ *     they share an engine: it is told that it handed back no result, and
+ *     nothing of what was thrown is repeated;
+ *   • a fault on the host's side of the wall is one sentence that names
+ *     nothing of the host. The host's own sentence about it is handed
+ *     back beside the result, for the host's log: a result may travel to
+ *     another host, and the fault's words may not.
+ */
+
+import { SCRIPT_ERROR_ASSERTION } from '@openheaders/core/scripts';
+import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
+import type { RoomOutcome, RoomStop } from './engine/room';
+import type { RoomLimits } from './limits';
+import type { RoomResult } from './protocol';
+import { readRoomResult, resultTooLong } from './received-result';
+
+const MIB = 1024 * 1024;
+
+export const NO_RESULT = "the script's run handed back no result";
+export const STACK_RAN_OUT = "the script's calls went deeper than a run may";
+export const NEVER_SETTLES = 'the script waits on a promise that nothing will settle';
+export const ROOM_FAILED = "the script's room failed on the host's side, and the run was given up";
+
+export function memoryRanOut(mostBytes: number): string {
+  return `the script used more memory than a run may (${Math.floor(mostBytes / MIB)} MB)`;
+}
+
+/** What a room's outcome is read as. */
+export interface RunReading {
+  result: RoomResult;
+  /** The host's own sentence about a fault on its side: for its log. No word of it is in the result. */
+  fault?: string;
+}
+
+function failed(message: string): RoomResult {
+  return {
+    succeeded: false,
+    error: { name: 'Error', message },
+    assertions: [{ name: SCRIPT_ERROR_ASSERTION, passed: false, message }],
+    consoleLog: [],
+  };
+}
+
+function stopSentence(reason: RoomStop, limits: RoomLimits): string {
+  switch (reason) {
+    case 'time':
+      return outlastedItsTime(limits.timeMs);
+    case 'memory':
+      return memoryRanOut(limits.memoryBytes);
+    case 'stack':
+      return STACK_RAN_OUT;
+    case 'too-long':
+      return resultTooLong(limits.resultChars);
+    case 'never-settles':
+      return NEVER_SETTLES;
+    case 'fault':
+    case 'spent':
+      return ROOM_FAILED;
+  }
+}
+
+/** The host's sentence about a stop that was its own side's, when the stop was one. */
+function faultOf(outcome: Extract<RoomOutcome, { outcome: 'stopped' }>): string | undefined {
+  if (outcome.reason === 'fault') return outcome.detail ?? 'a fault with no detail';
+  if (outcome.reason === 'spent') return 'the run was handed to a room that had already stopped';
+  return undefined;
+}
+
+/** What `outcome` is as a result, under the `limits` the run was held to. Never throws. */
+export function readRunOutcome(outcome: RoomOutcome, limits: RoomLimits): RunReading {
+  switch (outcome.outcome) {
+    case 'text': {
+      const received = readRoomResult(outcome.text, limits);
+      return { result: received.ok ? received.result : failed(received.error) };
+    }
+    case 'no-text':
+    case 'threw':
+      return { result: failed(NO_RESULT) };
+    case 'stopped': {
+      const result = failed(stopSentence(outcome.reason, limits));
+      const fault = faultOf(outcome);
+      return fault === undefined ? { result } : { result, fault };
+    }
+  }
+}

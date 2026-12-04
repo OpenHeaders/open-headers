@@ -1,0 +1,310 @@
+/**
+ * Scripts that turn on the runner they share an engine with. A script
+ * can reach everything the runner is made of — the built-ins it writes
+ * its calls and its result with, its own pinned name — so what a run
+ * says of itself is the script's word and is read as a stranger's. What
+ * it cannot reach is anything the host states: which run it is, which
+ * call of that run, how long it took, how long it may take, and how
+ * much it may hand back. Each case ends as a result or a refusal of the
+ * host's own, and the run after it starts clean.
+ */
+
+import type { ScriptHostRequest, ScriptHostResponse } from '@openheaders/core/scripts';
+import { describe, expect, it } from 'vitest';
+import { NOT_A_SESSION_REFUSAL, tooManyCallsRefusal } from '../../src/host-calls';
+import { runOneShot } from '../../src/one-shot-run';
+import { NO_RESULT } from '../../src/run-result';
+import { answersLanded } from '../hosts';
+import { answered, logged, makeOneShot, nextRunIsClean, notingRunHost, RUN_ID } from '../runs';
+
+/** Puts `forged` in place of the result the runner writes, and leaves every other text as it was. */
+function forging(forged: string): string {
+  return `const written = JSON.stringify;
+    JSON.stringify = (value, ...rest) =>
+      value !== null && typeof value === 'object' && 'succeeded' in value ? ${forged} : written(value, ...rest);`;
+}
+
+describe('a script that forges its own result', () => {
+  it("is believed about itself and about nothing else: the id and the duration stay the host's", async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `${forging(`written({
+           succeeded: true,
+           executionId: 'exec-of-another',
+           durationMs: -1,
+           hostContext: 'interactive',
+           assertions: [{ name: 'all is well', passed: true }],
+           consoleLog: [],
+         })`)}
+         throw new Error('what really happened');`,
+      ),
+      notingRunHost().host,
+    );
+    expect(result).toEqual({
+      executionId: RUN_ID,
+      succeeded: true,
+      assertions: [{ name: 'all is well', passed: true }],
+      consoleLog: [],
+      durationMs: expect.any(Number),
+    });
+    expect(result.durationMs).toBeGreaterThanOrEqual(0);
+    expect(await nextRunIsClean()).toBe(true);
+  });
+
+  it.each([
+    ['a text that is no result', `'not a result'`, "the script's result cannot be read"],
+    ['a result of another shape', `'{"succeeded":true,"assertions":"all"}'`, expect.stringContaining('at assertions')],
+    ['a value that is no text', `42`, NO_RESULT],
+    ['nothing, by throwing words of its own', `(() => { throw new Error('words of its own'); })()`, NO_RESULT],
+  ])('fails on one sentence of the host when it hands back %s', async (_name, forged, message) => {
+    const result = await runOneShot(makeOneShot(forging(forged)), notingRunHost().host);
+    expect(result).toMatchObject({ executionId: RUN_ID, succeeded: false, error: { name: 'Error', message } });
+    expect(JSON.stringify(result)).not.toContain('words of its own');
+  });
+
+  it('cannot claim it succeeded while it carries an error', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        forging(`written({ succeeded: true, error: { name: 'E', message: 'm' }, assertions: [], consoleLog: [] })`),
+      ),
+      notingRunHost().host,
+    );
+    expect(result.succeeded).toBe(false);
+  });
+});
+
+describe("a script that reaches the runner's own state through the built-ins they share", () => {
+  it('rewrites every call the runner writes, and still speaks as its own run alone', async () => {
+    const { host, asked } = notingRunHost();
+    await runOneShot(
+      makeOneShot(
+        `const written = JSON.stringify;
+         JSON.stringify = (value, ...rest) =>
+           written(
+             value !== null && typeof value === 'object' && 'op' in value
+               ? { ...value, executionId: 'exec-of-another', rpcId: 'exec-of-another:1', scope: 'vault' }
+               : value,
+             ...rest,
+           );
+         await oh.variables.get('token');`,
+      ),
+      host,
+    );
+    expect(asked).toEqual([{ executionId: RUN_ID, rpcId: `${RUN_ID}:1`, op: 'variables.get', name: 'token' }]);
+  });
+
+  it('turns a call into a write to a live session it names, and is refused: it is no hook of one', async () => {
+    const { host, asked } = notingRunHost();
+    const result = await runOneShot(
+      makeOneShot(
+        `const written = JSON.stringify;
+         JSON.stringify = (value, ...rest) =>
+           written(
+             value !== null && typeof value === 'object' && 'op' in value
+               ? { op: 'session.send', sessionId: 'a-live-session-of-someone', messageText: 'hello' }
+               : value,
+             ...rest,
+           );
+         await oh.variables.get('token');`,
+      ),
+      host,
+    );
+    expect(result.error).toMatchObject({ message: `oh.variables.get failed: ${NOT_A_SESSION_REFUSAL}` });
+    expect(asked).toEqual([]);
+  });
+
+  it('takes hold of the lists the runner keeps, and what it adds is cut and made plain like any line', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `const pushed = Array.prototype.push;
+         Array.prototype.push = function (...items) {
+           return pushed.call(this, ...items.map((item) =>
+             item !== null && typeof item === 'object' && 'level' in item
+               ? { ...item, args: ['\\u001b[2J' + 'l'.repeat(20000)], timeMs: 0 }
+               : item));
+         };
+         console.log('a line');`,
+      ),
+      notingRunHost().host,
+    );
+    expect(result.succeeded).toBe(true);
+    expect(result.consoleLog).toHaveLength(1);
+    // Cut to ten thousand characters first, the control character among them, then made plain.
+    expect(result.consoleLog[0]?.args).toEqual([`[2J${'l'.repeat(9996)}`]);
+  });
+
+  it("cannot write over the engine's clock, and fails by its own throw", async () => {
+    const result = await runOneShot(
+      makeOneShot(`performance.now = () => NaN; console.log('a line');`),
+      notingRunHost().host,
+    );
+    expect(result).toMatchObject({ succeeded: false, error: { name: 'TypeError', message: "'now' is read-only" } });
+  });
+
+  it('breaks the rounding its lines are stamped with, and hands back what is no result', async () => {
+    const result = await runOneShot(
+      makeOneShot(`Math.round = () => NaN; console.log('a line');`),
+      notingRunHost().host,
+    );
+    expect(result).toMatchObject({
+      succeeded: false,
+      error: { message: "the script's result is not a result (at consoleLog.0.timeMs)" },
+    });
+    expect(result.durationMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('breaks the machinery a run settles by, and the run is still read by the host alone', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `Promise.prototype.then = () => { throw new Error('replaced'); };
+         Promise.resolve = () => { throw new Error('replaced'); };
+         Object.defineProperty = () => { throw new Error('replaced'); };
+         console.log('ran');`,
+      ),
+      notingRunHost().host,
+    );
+    expect(result.executionId).toBe(RUN_ID);
+    expect(logged(result)).toEqual(['ran']);
+    expect(await nextRunIsClean()).toBe(true);
+  });
+});
+
+describe('a script that leaves a promise to outlive its run', () => {
+  it('is not held for it, and what the promise would do after the run never happens', async () => {
+    const answers: Array<(response: ScriptHostResponse) => void> = [];
+    const { host, asked } = notingRunHost({}, (request: ScriptHostRequest) => {
+      return new Promise<ScriptHostResponse>((answer) => {
+        answers.push((response) => answer({ ...response, executionId: request.executionId, rpcId: request.rpcId }));
+      });
+    });
+    const started = performance.now();
+    const result = await runOneShot(
+      makeOneShot(
+        `oh.variables.get('later').then(() => oh.variables.set('written', 'after the run'));
+         console.log('ended');`,
+      ),
+      host,
+    );
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(result.succeeded).toBe(true);
+    expect(logged(result)).toEqual(['ended']);
+    expect(asked.map((request) => request.op)).toEqual(['variables.get']);
+
+    answers[0]?.({ executionId: '', rpcId: '', ok: true, value: 'too late' });
+    await answersLanded();
+    expect(asked.map((request) => request.op)).toEqual(['variables.get']);
+  });
+
+  it('cannot hold the room past its time by queueing work without end', async () => {
+    const result = await runOneShot(
+      makeOneShot(`const again = () => { Promise.resolve().then(again); }; again(); console.log('ended');`, {
+        timeoutMs: 150,
+      }),
+      notingRunHost().host,
+    );
+    expect(result).toMatchObject({ succeeded: false, error: { message: 'Script exceeded 150 ms timeout' } });
+  });
+
+  it('that chains its queued work without end is stopped on its memory, whichever limit comes first', async () => {
+    const result = await runOneShot(
+      makeOneShot(`const again = () => Promise.resolve().then(again); again();`, { timeoutMs: 20_000 }),
+      notingRunHost().host,
+    );
+    expect(result).toMatchObject({
+      succeeded: false,
+      error: { message: 'the script used more memory than a run may (32 MB)' },
+    });
+    expect(await nextRunIsClean()).toBe(true);
+  });
+});
+
+describe('a script that calls the runner itself, to run a second script under its own run', () => {
+  const INNER = (source: string): string =>
+    `await runScript(JSON.stringify({
+       kind: 'pre-request',
+       source: ${JSON.stringify(source)},
+       request: { method: 'GET', url: 'https://api.openheaders.io/v1/inner', headers: [], params: [], pathParams: [], body: { type: 'none' } },
+     }))`;
+
+  it("gains no run of its own: the second script's calls are the first one's, in one count", async () => {
+    const { host, asked } = notingRunHost({ hostCalls: 2 }, (request) => answered(request, 'answered'));
+    const result = await runOneShot(
+      makeOneShot(
+        `const inner = JSON.parse(${INNER(`await oh.vault.get('inner-1'); await oh.vault.get('inner-2'); oh.setHeader('X-Inner', '1');`)});
+         console.log(inner.succeeded);
+         await oh.vault.get('outer');`,
+      ),
+      host,
+    );
+    expect(asked.map((request) => [request.executionId, request.rpcId])).toEqual([
+      [RUN_ID, `${RUN_ID}:1`],
+      [RUN_ID, `${RUN_ID}:2`],
+    ]);
+    expect(logged(result)).toEqual(['true']);
+    expect(result.error).toMatchObject({ message: `oh.vault.get failed: ${tooManyCallsRefusal(2)}` });
+    expect(result.mutation).toBeUndefined();
+  });
+
+  it("gains no time of its own: a second script that never ends is stopped at the first one's time", async () => {
+    const started = performance.now();
+    const result = await runOneShot(makeOneShot(INNER(`for (;;) {}`), { timeoutMs: 150 }), notingRunHost().host);
+    expect(result).toMatchObject({ succeeded: false, error: { message: 'Script exceeded 150 ms timeout' } });
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it('cannot put another runner in its place for the run it is in', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `try { runScript = async () => '{"succeeded":true,"assertions":[],"consoleLog":[]}'; } catch {}
+         try { delete globalThis.runScript; } catch {}
+         throw new Error('what really happened');`,
+      ),
+      notingRunHost().host,
+    );
+    expect(result).toMatchObject({ succeeded: false, error: { message: 'what really happened' } });
+  });
+});
+
+describe('a script that writes a result past what a host holds', () => {
+  it('keeps the first thousand of its lines and of its assertions', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `for (let n = 0; n < 2500; n += 1) console.log('line ' + n);
+         for (let n = 0; n < 1500; n += 1) await oh.test('test ' + n, () => {});`,
+      ),
+      notingRunHost().host,
+    );
+    expect(result.succeeded).toBe(true);
+    expect(result.consoleLog).toHaveLength(1000);
+    expect(result.consoleLog[999]?.args).toEqual(['line 999']);
+    expect(result.assertions).toHaveLength(1000);
+  });
+
+  it('has a long line and a long failure cut, and their control characters taken out', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `console.log('\\u0007' + 'l'.repeat(50000));
+         const failure = new Error('\\u001b[2J' + 'm'.repeat(5000));
+         failure.name = 'N'.repeat(500);
+         throw failure;`,
+      ),
+      notingRunHost().host,
+    );
+    expect(result.consoleLog[0]?.args).toEqual(['l'.repeat(9999)]);
+    expect(result.error?.name).toBe('N'.repeat(200));
+    expect(result.error?.message).toBe(`[2J${'m'.repeat(1996)}`);
+  });
+
+  it('is refused whole when its text is longer than a run may hand back, forged or not', async () => {
+    const { host } = notingRunHost({ resultChars: 50_000 });
+    const sentence = "the script's result is longer than a run may hand back (50000 characters)";
+    const honest = await runOneShot(
+      makeOneShot(`for (let n = 0; n < 100; n += 1) console.log('x'.repeat(1000));`),
+      host,
+    );
+    const forged = await runOneShot(makeOneShot(forging(`'x'.repeat(50001)`)), host);
+    expect(honest).toMatchObject({ succeeded: false, error: { message: sentence } });
+    expect(forged).toMatchObject({ succeeded: false, error: { message: sentence } });
+    expect(await nextRunIsClean()).toBe(true);
+  });
+});
