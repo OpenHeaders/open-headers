@@ -57,6 +57,7 @@ const ONE_ACT_BY_KIND: ReadonlyArray<readonly [kind: string, act: string]> = [
   ['live-fallback-priority', 'workflow:run'],
   ['oauth-bundle', 'request:run'],
   ['trusted-roots', 'certificate:update'],
+  ['spec-rules', 'spec:update'],
 ];
 
 const OUTSIDE_THE_TABLE = ['vault', 'layout-state', 'active-workspace', 'snapshot-watermark'];

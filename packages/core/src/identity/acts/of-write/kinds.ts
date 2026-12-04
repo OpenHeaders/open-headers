@@ -33,6 +33,7 @@ import { RULE_ENTITY_TYPE } from '../../../sync/mutators/rule/types';
 import { SCRIPT_PACKAGE_ENTITY_TYPE } from '../../../sync/mutators/script-package/types';
 import { SNAPSHOT_WATERMARK_ENTITY_TYPE } from '../../../sync/mutators/snapshot-watermark/types';
 import { SPEC_ENTITY_TYPE } from '../../../sync/mutators/spec/types';
+import { SPEC_RULES_ENTITY_TYPE } from '../../../sync/mutators/spec-rules/types';
 import { TEMPLATE_ENTITY_TYPE } from '../../../sync/mutators/template/types';
 import { TEMPLATE_COLLECTION_ENTITY_TYPE } from '../../../sync/mutators/template-collection/types';
 import { TEMPLATE_FOLDER_ENTITY_TYPE } from '../../../sync/mutators/template-folder/types';
@@ -115,6 +116,8 @@ const ROW_BY_KIND: ReadonlyMap<string, KindRow> = new Map<string, KindRow>([
 
   [MOCK_ENTITY_TYPE, a('mock')],
   [SPEC_ENTITY_TYPE, a('spec')],
+  // The rules every spec of the workspace is checked against.
+  [SPEC_RULES_ENTITY_TYPE, always('spec:update')],
   [SCRIPT_PACKAGE_ENTITY_TYPE, a('script')],
   [FILES_ENTITY_TYPE, { judged: 'by-member', thing: 'file', membersPath: FILES_REFS_PATH }],
   [TRUSTED_ROOTS_ENTITY_TYPE, always('certificate:update')],

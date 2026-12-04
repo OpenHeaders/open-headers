@@ -297,6 +297,7 @@ export {
   WEBSOCKET_AUTH_TYPES,
 } from './session-auth';
 export { SPEC_FORMATS, SpecFileNameSchema, SpecFileSchema, SpecFormatSchema, SpecSchema } from './spec';
+export { SPEC_RULES_TEXT_MAX_LENGTH, SpecRulesSchema } from './spec-rules';
 export {
   DESKTOP_SYSTEM_PROXY_MODES,
   isValidPacFilePath,

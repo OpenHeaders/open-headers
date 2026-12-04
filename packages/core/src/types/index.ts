@@ -394,6 +394,7 @@ export {
 export type { ShadowAttribution, ShadowKind } from './shadow';
 // ── Specs ──────────────────────────────────────────────────────────
 export type { Spec, SpecFile, SpecFormat } from './spec';
+export type { SpecRules } from './spec-rules';
 // ── Subsystem status snapshot ──────────────────────────────────────
 export type {
   BackendSyncStatus,

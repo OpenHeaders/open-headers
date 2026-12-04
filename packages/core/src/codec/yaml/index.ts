@@ -79,6 +79,7 @@ export type { ScriptFields, ScriptSiblingFile } from './script-siblings';
 export { scriptFieldsFromSiblings, scriptSiblingsFromFields } from './script-siblings';
 export type { SpecCodecContext, SpecSerializeOutput, SpecSiblingFile } from './spec';
 export { parseSpec, parseSpecInline, serializeSpec } from './spec';
+export { parseSpecRules, serializeSpecRules } from './spec-rules';
 export type { TemplateCodecContext } from './template';
 export { canonicalizeTemplate, parseTemplate, serializeTemplate } from './template';
 export { parseTrustedRoots, serializeTrustedRoots } from './trusted-roots';

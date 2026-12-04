@@ -492,6 +492,15 @@ export {
   type UnsetSpecFieldArgs,
   unsetSpecField,
 } from './spec';
+export {
+  removeSpecRules,
+  type SetSpecRulesTextArgs,
+  SPEC_RULES_ENTITY_TYPE,
+  SPEC_RULES_ID,
+  SPEC_RULES_MUTATOR_VERSION,
+  SPEC_RULES_TEXT_PATH,
+  setSpecRulesText,
+} from './spec-rules';
 export { type LiveOrderedItem, liveOrderedItemsAt, newEntityState, writeSetOrderIfNewer } from './state';
 export {
   type AddTemplateConditionArgs,
