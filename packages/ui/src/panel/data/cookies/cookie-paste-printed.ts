@@ -13,7 +13,7 @@
  */
 
 import { readCookieHeaderLines } from './cookie-paste-header';
-import { type Literal, type LiteralEntry, readLiteral, readString, skipBlank } from './cookie-paste-literal';
+import { type Literal, type LiteralEntry, readString, readWholeValue } from './cookie-paste-literal';
 import type { PastedCookie, PasteGroups } from './cookie-paste-model';
 import { isCookieObject, PLAIN_COOKIE_RULES, readCookieObject } from './cookie-paste-object';
 
@@ -29,17 +29,6 @@ function shownLines(text: string): string[] {
     .split(/\r?\n/)
     .map((line) => line.trim().replace(LINE_MARK, ''))
     .filter((line) => line !== '' && !ECHOED_READ.test(line));
-}
-
-/** The array or object the whole text is, when it is one as written. */
-function readWholeValue(text: string): Literal | null {
-  const at = ARRAY_COUNT.exec(text)?.[0].length ?? 0;
-  if (text[at] !== '[' && text[at] !== '{') return null;
-  const read = readLiteral(text, at);
-  if (read === null || read.value.kind === 'expression') return null;
-  const end = skipBlank(text, read.end);
-  const over = text[end] === ';' ? skipBlank(text, end + 1) : end;
-  return over === text.length ? read.value : null;
 }
 
 /** The cookies of an object of names to values — `null` unless every
@@ -94,7 +83,8 @@ function unquoteLine(line: string): string | null {
  */
 export function readPrintedCookies(text: string, now: number = Date.now()): PasteGroups | null {
   const lines = shownLines(text);
-  const value = readWholeValue(lines.join('\n'));
+  const shown = lines.join('\n');
+  const value = readWholeValue(shown, ARRAY_COUNT.exec(shown)?.[0].length);
   if (value !== null) return readValue(value, now);
 
   const unquoted = lines.map(unquoteLine);

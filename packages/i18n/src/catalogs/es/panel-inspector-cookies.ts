@@ -281,6 +281,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.pair': 'Un nombre y un valor — rellena solo Name y Value.',
   'panel.inspector.cookies.fieldInfo.paste.code': 'Código de consola o su resultado — se lee, nunca se ejecuta.',
   'panel.inspector.cookies.fieldInfo.paste.request': 'Una solicitud copiada — se leen sus cookies, no se envía nada.',
+  'panel.inspector.cookies.fieldInfo.paste.file':
+    'Una lista de cookies, un HAR o un cookies.txt — todas las cookies que contiene.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Acepta referencias {{variable}}, resueltas una vez al guardar — el tarro almacena el texto resuelto.',
   'panel.inspector.cookies.fieldInfo.name.summary':

@@ -36,6 +36,9 @@ interface Statement {
   read: (text: string, at: number, now: number) => Read<PastedCookie | null>;
 }
 
+/** What every statement that writes a cookie holds — a text without
+ *  it holds none, and is not walked to find that out. */
+const HOLDS_STATEMENT = /document\s*\.\s*cookie|cookieStore\s*\.\s*set|cookies\s*\.\s*set/;
 const WORD_CHAR = /[\w$]/;
 const LINE_BREAK = /[\r\n]/;
 
@@ -91,6 +94,7 @@ function statementAt(text: string, at: number): Read<Statement> | null {
  * this kind of text.
  */
 export function readCookieStatements(text: string, now: number = Date.now()): PasteGroups | null {
+  if (!HOLDS_STATEMENT.test(text)) return null;
   const groups: PastedCookie[][] = [];
   let unread = 0;
   let found = false;

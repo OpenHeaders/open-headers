@@ -279,6 +279,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.pair': '一组名称和值 — 仅填充 Name 和 Value。',
   'panel.inspector.cookies.fieldInfo.paste.code': '控制台代码或其输出 — 只读取，绝不执行。',
   'panel.inspector.cookies.fieldInfo.paste.request': '复制的请求 — 只读取其中的 Cookie，不会发送任何内容。',
+  'panel.inspector.cookies.fieldInfo.paste.file': 'Cookie 列表、HAR 或 cookies.txt — 其中的每个 Cookie。',
   'panel.inspector.cookies.fieldInfo.templateNote':
     '接受 {{variable}} 引用，在你保存时解析一次——罐中存储的是解析后的文本。',
   'panel.inspector.cookies.fieldInfo.name.summary':

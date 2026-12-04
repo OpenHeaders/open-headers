@@ -346,6 +346,21 @@ export function readLiteral(text: string, at: number): Read<Literal> | null {
   return unlessUnclosed(() => readValue(text, at, 0));
 }
 
+/**
+ * The array or object that runs from `at` to the end of the text —
+ * `null` when what stands there is not one such value written out, or
+ * anything but a closing `;` follows it.
+ */
+export function readWholeValue(text: string, at = 0): Literal | null {
+  const start = skipBlank(text, at);
+  if (text[start] !== '[' && text[start] !== '{') return null;
+  const read = readLiteral(text, start);
+  if (read === null || read.value.kind === 'expression') return null;
+  const end = skipBlank(text, read.end);
+  const over = text[end] === ';' ? skipBlank(text, end + 1) : end;
+  return over === text.length ? read.value : null;
+}
+
 /** The arguments of a call, read from just past its `(` — `null` when
  *  they are not values as written, or the call never closes. */
 export function readArguments(text: string, at: number): Read<Literal[]> | null {

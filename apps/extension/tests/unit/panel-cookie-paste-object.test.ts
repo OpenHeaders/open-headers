@@ -37,8 +37,19 @@ describe('isCookieObject', () => {
 });
 
 describe('readCookieObject — an object that states only what it holds', () => {
-  it('reads a name and a value and states nothing more', () => {
-    expect(plain("{ name: 'sid', value: 'abc==' }")).toEqual({ name: 'sid', value: 'abc==', stated: {}, ignored: [] });
+  it('reads a name and a value alone as just that — not a whole cookie at its defaults', () => {
+    expect(plain("{ name: 'sid', value: 'abc==' }")).toEqual({ name: 'sid', value: 'abc==', ignored: [] });
+    expect(plain('{"name":"sid","value":"abc","storeId":"0","partitioned":true}')).toEqual({
+      name: 'sid',
+      value: 'abc',
+      ignored: ['"partitioned":true'],
+    });
+  });
+
+  it('states the whole cookie as soon as it says anything of an attribute, even its default', () => {
+    expect(plain("{ name: 'sid', value: 'abc', session: true }")?.stated).toEqual({});
+    expect(plain("{ name: 'sid', value: 'abc', secure: false }")?.stated).toEqual({ secure: false });
+    expect(plain("{ name: 'sid', value: 'abc', expires: Date.now() }")?.stated).toEqual({});
   });
 
   it('carries every attribute it gives', () => {

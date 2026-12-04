@@ -285,6 +285,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.code': 'Cod din consolă sau rezultatul lui — citit, niciodată rulat.',
   'panel.inspector.cookies.fieldInfo.paste.request':
     'O cerere copiată — cookie-urile ei sunt citite, nimic nu se trimite.',
+  'panel.inspector.cookies.fieldInfo.paste.file':
+    'O listă de cookie-uri, un HAR sau un cookies.txt — toate cookie-urile din el.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Acceptă referințe {{variable}}, rezolvate o singură dată la salvare — depozitul stochează textul rezolvat.',
   'panel.inspector.cookies.fieldInfo.name.summary':

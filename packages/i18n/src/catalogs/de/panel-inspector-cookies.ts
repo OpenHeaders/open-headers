@@ -293,6 +293,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.code': 'Konsolencode oder dessen Ausgabe — wird gelesen, nie ausgeführt.',
   'panel.inspector.cookies.fieldInfo.paste.request':
     'Eine kopierte Anfrage — ihre Cookies werden gelesen, nichts wird gesendet.',
+  'panel.inspector.cookies.fieldInfo.paste.file':
+    'Eine Cookie-Liste, ein HAR oder eine cookies.txt — jedes enthaltene Cookie.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Akzeptiert {{variable}}-Referenzen, einmal beim Speichern aufgelöst — das Glas speichert den aufgelösten Text.',
   'panel.inspector.cookies.fieldInfo.name.summary':

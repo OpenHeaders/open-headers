@@ -18,6 +18,11 @@ import { readShellWords } from './cookie-paste-shell';
 
 /** The program's word: `curl`, by any path, with or without `.exe`. */
 const CURL = /(?:^|[\\/])curl(?:\.exe)?$/i;
+/** Where a `curl` command starts: at the head of a line or after what
+ *  chains two commands, past a prompt, the words that wrap a command
+ *  and the variables set for it — never in the middle of a sentence. */
+const CURL_START =
+  /(^|[\n;|&(])[ \t]*(?:[$%>#][ \t]+)?(?:(?:sudo|time|command|exec|env|[A-Za-z_]\w*=\S*)[ \t]+)*(?:[^\s'"]*[\\/])?curl(?:\.exe)?(?=\s|$)/i;
 const HEADER_FLAG = /^(?:--header|-H)$/;
 const COOKIE_FLAG = /^(?:--cookie|-b)$/;
 /** A short flag with its value written against it. */
@@ -122,7 +127,8 @@ function readCookieObjects(text: string): PasteGroups | null {
  */
 export function readCookieCommand(text: string, now: number = Date.now()): PasteGroups | null {
   const objects = readCookieObjects(text);
-  const curl = readCurl(readShellWords(text), now);
+  const start = CURL_START.exec(text);
+  const curl = start === null ? null : readCurl(readShellWords(text.slice(start.index + start[1].length)), now);
   if (objects === null || curl === null) return objects ?? curl;
   return { groups: [...curl.groups, ...objects.groups], unread: curl.unread + objects.unread };
 }

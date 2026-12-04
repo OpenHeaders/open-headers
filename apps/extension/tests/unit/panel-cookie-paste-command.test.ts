@@ -114,4 +114,15 @@ describe('readCookieCommand — text that is no command', () => {
     expect(readCookieCommand('tool=curl; sid=abc', NOW)).toBeNull();
     expect(readCookieCommand('document.cookie = "a=1"', NOW)).toBeNull();
   });
+
+  it('finds the program only where a command starts, never in the middle of a sentence', () => {
+    expect(readCookieCommand("please use curl -b 'sid=abc' for this", NOW)).toBeNull();
+    expect(pairs("echo start && curl 'https://openheaders.io/' -b 'sid=abc'")).toEqual([['sid=abc']]);
+    expect(pairs("cat body.json | curl 'https://openheaders.io/' -b 'sid=abc' -d @-")).toEqual([['sid=abc']]);
+    expect(pairs("# fetch it\n  % env TZ=UTC curl 'https://openheaders.io/' -b 'sid=abc'")).toEqual([['sid=abc']]);
+    expect(pairs("HTTPS_PROXY=http://127.0.0.1:8137 curl 'https://openheaders.io/' -b 'sid=abc'")).toEqual([
+      ['sid=abc'],
+    ]);
+    expect(pairs("# fetch it\n  % time curl 'https://openheaders.io/' -b 'sid=abc'")).toEqual([['sid=abc']]);
+  });
 });

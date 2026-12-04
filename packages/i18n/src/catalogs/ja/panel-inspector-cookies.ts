@@ -296,6 +296,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.code': 'コンソールのコードまたはその出力 — 読み取るだけで、実行はしません。',
   'panel.inspector.cookies.fieldInfo.paste.request':
     'コピーしたリクエスト — Cookie を読み取るだけで、何も送信しません。',
+  'panel.inspector.cookies.fieldInfo.paste.file': 'Cookie の一覧、HAR、cookies.txt — 含まれるすべての Cookie。',
   'panel.inspector.cookies.fieldInfo.templateNote':
     '{{variable}} 参照を受け付け、保存時に 1 回だけ解決されます。ジャーには解決後のテキストが保存されます。',
   'panel.inspector.cookies.fieldInfo.name.summary':

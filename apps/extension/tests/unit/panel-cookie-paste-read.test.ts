@@ -86,6 +86,37 @@ describe('readCookiePaste — one door for every kind of text', () => {
     expect(read('document.cookie = token\ndocument.cookie = "b=2"')).toEqual({ cookies: ['b=2'], unread: 1 });
   });
 
+  it('reads a cookie file', () => {
+    expect(read('# Netscape HTTP Cookie File\n.openheaders.io\tTRUE\t/\tTRUE\t1924992000\tsid\tabc123')).toEqual({
+      cookies: ['sid=abc123'],
+      unread: 0,
+    });
+  });
+
+  it('reads the cookies a saved document lists, over the headers beside them', () => {
+    const entry = {
+      request: {
+        headers: [{ name: 'cookie', value: 'sid=abc123; theme=dark' }],
+        cookies: [{ name: 'sid', value: 'abc123', path: '/account', httpOnly: true }],
+      },
+    };
+    const listed = readCookiePaste(JSON.stringify(entry), NOW);
+    expect(listed.cookies.map((cookie) => cookie.name)).toEqual(['sid']);
+    expect(listed.cookies[0].stated).toMatchObject({ path: '/account', httpOnly: true });
+
+    const emptied = JSON.stringify({ request: { ...entry.request, cookies: [] } });
+    expect(read(emptied)).toEqual({ cookies: ['sid=abc123', 'theme=dark'], unread: 0 });
+  });
+
+  it('never takes a document that only mentions a command for the command', () => {
+    const har = JSON.stringify({
+      log: {
+        entries: [{ response: { cookies: [], content: { text: 'run\n; curl -b "x=1" https://openheaders.io/' } } }],
+      },
+    });
+    expect(read(har)).toEqual({ cookies: [], unread: 1 });
+  });
+
   it('holds nothing for empty or wordy text', () => {
     expect(read('')).toEqual(NOTHING);
     expect(read('just some words')).toEqual(NOTHING);
@@ -150,6 +181,37 @@ describe('readCookiePaste — a name that is no name refuses its whole line', ()
       cookies: ['sid=abc'],
       unread: 1,
     });
+  });
+});
+
+describe('readCookiePaste — the same cookie stated twice is one cookie', () => {
+  it('drops a cookie that repeats in everything it states, and keeps one that differs in anything', () => {
+    const { cookies } = readCookiePaste(
+      'Set-Cookie: a=1; Path=/\nSet-Cookie: a=1; Path=/\nSet-Cookie: a=1; Path=/account',
+      NOW,
+    );
+    expect(cookies.map((cookie) => cookie.stated?.path)).toEqual(['/', '/account']);
+    expect(read('a=1\na=1\na=2')).toEqual({ cookies: ['a=1', 'a=2'], unread: 0 });
+  });
+
+  it('keeps a bare pair beside a whole cookie of the same name and value', () => {
+    const { cookies } = readCookiePaste('["a=1", "a=1; Path=/", "a=1"]', NOW);
+    expect(cookies.map((cookie) => cookie.stated?.path)).toEqual([undefined, '/']);
+  });
+
+  it('gives each cookie of a document that records many requests once', () => {
+    const request = {
+      cookies: [
+        { name: 'sid', value: 'abc123', path: '/' },
+        { name: 'theme', value: 'dark' },
+      ],
+    };
+    const har = JSON.stringify({
+      log: {
+        entries: [{ request }, { request }, { request: { cookies: [{ name: 'sid', value: 'rotated', path: '/' }] } }],
+      },
+    });
+    expect(read(har)).toEqual({ cookies: ['sid=abc123', 'theme=dark', 'sid=rotated'], unread: 0 });
   });
 });
 

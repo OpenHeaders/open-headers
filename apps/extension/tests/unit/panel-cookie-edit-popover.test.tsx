@@ -634,6 +634,48 @@ describe('paste checklist (add mode, several cookies)', () => {
     expect(screen.getByRole('checkbox', { name: 'user' })).toBeTruthy();
   });
 
+  it('lists the cookies of a saved state and writes each as it states itself', async () => {
+    const submit = renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      JSON.stringify({
+        cookies: [
+          {
+            name: 'user',
+            value: 'john.doe',
+            domain: '.openheaders.io',
+            path: '/account',
+            httpOnly: true,
+            secure: true,
+          },
+          { name: 'tz', value: 'Europe%2FMadrid' },
+        ],
+        origins: [{ origin: 'https://openheaders.io', localStorage: [{ name: 'token', value: 'x' }] }],
+      }),
+    );
+
+    expect(await screen.findByText('Cookies read: 2')).toBeTruthy();
+    expect(await screen.findAllByText('New')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /Save \(2\)$/ }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const [user, tz] = submit.mock.calls[0][0];
+    expect(user).toMatchObject({ name: 'user', path: '/account', hostOnly: false, httpOnly: true, secure: true });
+    expect(tz).toMatchObject({ name: 'tz', value: 'Europe%2FMadrid', path: '/', hostOnly: true, secure: true });
+  });
+
+  it('lists the cookies of a cookie file', async () => {
+    renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      '# Netscape HTTP Cookie File\n.openheaders.io\tTRUE\t/\tTRUE\t1924992000\tuser\tjohn.doe\n#HttpOnly_openheaders.io\tFALSE\t/\tFALSE\t0\ttz\tEurope%2FMadrid\nnot a cookie',
+    );
+
+    expect(await screen.findByText('Cookies read: 2 · not read: 1')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'tz' })).toBeTruthy();
+  });
+
   it('saves the batch — a held cookie keeps its own attributes, a new one takes the shared fields', async () => {
     const submit = renderBatchPopover();
     await screen.findByText('Add cookie');

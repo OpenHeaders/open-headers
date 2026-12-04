@@ -276,6 +276,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.paste.code': 'Код из консоли или его результат — читается, но не выполняется.',
   'panel.inspector.cookies.fieldInfo.paste.request':
     'Скопированный запрос — его cookie читаются, ничего не отправляется.',
+  'panel.inspector.cookies.fieldInfo.paste.file':
+    'Список cookie, HAR или cookies.txt — все cookie, которые в нём есть.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Принимает ссылки {{variable}}, разрешаемые один раз при сохранении — хранилище сохраняет разрешённый текст.',
   'panel.inspector.cookies.fieldInfo.name.summary':

@@ -49,6 +49,20 @@ const SAME_SITE = new Map<string, string | null>([
 ]);
 /** Keys that state something the form has no control for. */
 const UNAPPLIED_KEYS = ['partitionkey', 'priority'];
+/** Keys that state an attribute of the cookie. */
+const ATTRIBUTE_KEYS = [
+  'domain',
+  'hostonly',
+  'path',
+  'url',
+  'httponly',
+  'secure',
+  'samesite',
+  'session',
+  'maxage',
+  'expirationdate',
+  'expires',
+];
 
 type Fields = ReadonlyMap<string, LiteralEntry>;
 
@@ -111,6 +125,10 @@ function readExpiry(
  * The cookie an object states. `null` when it does not give a name and
  * a value as written — a cookie whose name or value is a variable is
  * not read at all.
+ *
+ * An object that says nothing of any attribute, under rules that add
+ * none, states a name and a value alone — as a bare `name=value` does
+ * — and not a whole cookie whose every attribute is at its default.
  */
 export function readCookieObject(
   entries: readonly LiteralEntry[],
@@ -174,5 +192,8 @@ export function readCookieObject(
   if (expiry.unread !== undefined) ignored.push(expiry.unread.source);
   else if (expiry.at != null) stated.expirationDate = expiry.at;
 
-  return { name, value, stated: { ...stated, ...rules.forced }, ignored };
+  const whole = { ...stated, ...rules.forced };
+  const statesAttributes =
+    Object.keys(whole).length > 0 || ATTRIBUTE_KEYS.some((key) => isSaid(fields.get(key)?.value));
+  return statesAttributes ? { name, value, stated: whole, ignored } : { name, value, ignored };
 }

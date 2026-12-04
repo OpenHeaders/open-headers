@@ -3,6 +3,7 @@ import {
   readArguments,
   readLiteral,
   readString,
+  readWholeValue,
   skipBlank,
   skipQuoted,
 } from '@openheaders/ui/panel/data/cookies/cookie-paste-literal';
@@ -186,6 +187,32 @@ describe('readLiteral — what is not written out is an expression, never looked
     expect(JSON.stringify(literal(deep))).toContain('expression');
     expect(readLiteral('['.repeat(200_000), 0)).toBeNull();
     expect(readLiteral('{a:'.repeat(100_000), 0)).toBeNull();
+  });
+});
+
+describe('readWholeValue — a text that is one value from its first character to its last', () => {
+  it('reads an array or an object that is the whole text, a closing semicolon and blank space aside', () => {
+    expect(readWholeValue('["a=1"]')).toEqual({ kind: 'array', items: [text('a=1')] });
+    expect(readWholeValue('  {"name": "sid"};\n')?.kind).toBe('object');
+    expect(readWholeValue('/* saved */ [1, 2] // end')?.kind).toBe('array');
+    expect(readWholeValue('(2) ["a", "b"]', 4)?.kind).toBe('array');
+  });
+
+  it('is null for a value that is not all of the text, or not all written out', () => {
+    expect(readWholeValue('')).toBeNull();
+    expect(readWholeValue('"a=1"')).toBeNull();
+    expect(readWholeValue('42')).toBeNull();
+    expect(readWholeValue('(2) ["a", "b"]')).toBeNull();
+    expect(readWholeValue('const state = {"a": 1}')).toBeNull();
+    expect(readWholeValue('{"a": 1} and more')).toBeNull();
+    expect(readWholeValue('{"a": 1}, {"b": 2}')).toBeNull();
+    expect(readWholeValue('{"a": 1')).toBeNull();
+    expect(readWholeValue('{ name, value }')).toBeNull();
+    expect(readWholeValue('[1, 2].length')).toBeNull();
+  });
+
+  it('keeps a value that is written out around a part that is not', () => {
+    expect(readWholeValue('[names, "a=1"]')).toEqual({ kind: 'array', items: [EXPRESSION, text('a=1')] });
   });
 });
 

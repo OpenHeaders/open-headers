@@ -27,6 +27,9 @@ import type { PastedCookie, PasteGroups } from './cookie-paste-model';
 
 /** The bare word a header can be written as, as an object's key. */
 const BARE_NAME = /cookie(?![\w$-])/iy;
+/** A text that never says the word names no cookie header, and is not
+ *  walked to find that out. */
+const HOLDS_NAME = /cookie/i;
 const WORD_CHAR = /[\w$]/;
 /** What can stand between a name and its value, by how the name is written. */
 const SEPARATORS = { quoted: ':=,', bare: ':' } as const;
@@ -99,6 +102,7 @@ function readHeaderAt(text: string, at: number, now: number): Found | null {
  * of text.
  */
 export function readCookieHeaderCode(text: string, now: number = Date.now()): PasteGroups | null {
+  if (!HOLDS_NAME.test(text)) return null;
   const groups: PastedCookie[][] = [];
   let unread = 0;
   let found = false;
