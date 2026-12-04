@@ -14,11 +14,12 @@
  * another host asks for, a suite and a workflow step find the same
  * room, and no other host is told anything.
  *
- * The threads are started from the one file this server's build writes
- * for them (`./room-thread-file`). A server that has none — a run from
- * sources, a broken install, the single-file build — registers NO room:
- * its scripts stay off and its log says so, as before. Never half a
- * room.
+ * The threads are started from the entry this server's build made for
+ * them (`./room-thread-entry`): a file beside a server run from Node,
+ * a text inside the single-file build. A server that has none — a run
+ * from sources, a broken install, a binary packed without it —
+ * registers NO room: its scripts stay off and its log says so. Never
+ * half a room.
  *
  * No thread is started here: the first script starts the first.
  */
@@ -30,9 +31,9 @@ import {
   setHostScriptCapabilities,
 } from '@openheaders/oracle-host-node/daemon';
 import { ROOM_LIMITS } from '@openheaders/script-room/limits';
-import { runsAtOnce, workerThreads } from '@openheaders/script-room/node/worker-threads';
+import { type RoomThreadEntry, runsAtOnce, workerThreads } from '@openheaders/script-room/node/worker-threads';
 import { threadedRuns } from '@openheaders/script-room/threaded-runs';
-import { locateRoomThread } from './room-thread-file';
+import { locateRoomThread } from './room-thread-entry';
 
 const SCOPE = 'script-runtime';
 
@@ -41,7 +42,9 @@ export interface ScriptRuntimeHandle {
   dispose(): void;
 }
 
-export function installScriptRuntime(roomThread: URL | null = locateRoomThread()): ScriptRuntimeHandle | null {
+export function installScriptRuntime(
+  roomThread: RoomThreadEntry | null = locateRoomThread(),
+): ScriptRuntimeHandle | null {
   if (roomThread === null) {
     logger.info(SCOPE, 'no script room in this build — scripts stay off');
     return null;
@@ -51,7 +54,7 @@ export function installScriptRuntime(roomThread: URL | null = locateRoomThread()
     openRuns: (answer) =>
       threadedRuns(
         { answer, limits: ROOM_LIMITS, noteFault: (detail) => logger.warn(SCOPE, detail) },
-        workerThreads({ file: roomThread }),
+        workerThreads(roomThread),
         atOnce,
       ),
     handleHostRequest: handleScriptHostRequest,

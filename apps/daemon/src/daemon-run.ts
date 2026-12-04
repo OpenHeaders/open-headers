@@ -305,7 +305,7 @@ export async function runDaemon(argv: readonly string[]): Promise<void> {
     });
 
     // A script room needs the spine's stores and executor — install
-    // after boot. A build with no file for the rooms' threads answers null.
+    // after boot. A build with no entry for the rooms' threads answers null.
     const scriptRuntime = installScriptRuntime();
 
     // Unattended auto-update — opt-in (`updates.autoUpdate`, default

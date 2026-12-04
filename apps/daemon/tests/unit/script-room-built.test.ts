@@ -15,11 +15,19 @@
  * unexpectedly is that one sentence; and the install itself runs a
  * workflow step's script on the file.
  *
- * Skips when the file has not been built
- * (`pnpm --filter @openheaders/daemon build` writes it).
+ * And on the BUILT text the single-file build embeds
+ * (`dist-sea/room-thread.cjs`), a thread started from the text as that
+ * binary starts it: a script with a round trip and a mutation, with
+ * none of the host's names; a session's hooks in one room; and the
+ * install itself over the text.
+ *
+ * Each half skips when its entry has not been built
+ * (`pnpm --filter @openheaders/daemon build` writes the file,
+ * `pnpm --filter @openheaders/daemon exec vite build --config
+ * vite.config.room-thread.ts --mode sea` the text).
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type HostLogger, setHostLogger } from '@openheaders/core/logger';
@@ -36,17 +44,20 @@ import { resolveScriptRunner, setHostScriptCapabilities } from '@openheaders/ora
 import { createScriptHostRequestHandler } from '@openheaders/oracle/live/script-host/host-rpc';
 import { createRoomScriptRuns, type RoomScriptRuns } from '@openheaders/oracle-host-node/daemon';
 import { ROOM_LIMITS } from '@openheaders/script-room/limits';
-import { runsAtOnce, workerThreads } from '@openheaders/script-room/node/worker-threads';
+import { type RoomThreadEntry, runsAtOnce, workerThreads } from '@openheaders/script-room/node/worker-threads';
 import { threadedRuns } from '@openheaders/script-room/threaded-runs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { installScriptRuntime, type ScriptRuntimeHandle } from '../../src/script-sandbox/install';
-import { ROOM_THREAD_FILE } from '../../src/script-sandbox/room-thread-file';
+import { ROOM_THREAD_FILE, ROOM_THREAD_TEXT } from '../../src/script-sandbox/room-thread-entry';
 
 const QUIET: HostLogger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
 
 setHostLogger(QUIET);
 
 const BUILT = path.resolve(__dirname, '../../dist', ROOM_THREAD_FILE);
+
+/** The entry as the single-file build's pass writes it: the text that binary carries. */
+const BUILT_TEXT = path.resolve(__dirname, '../../dist-sea', ROOM_THREAD_TEXT);
 
 /** What a script is told of a call its host could not answer: the wall's one sentence. */
 const HOST_CALL_FAILED = 'the host could not answer this call';
@@ -82,19 +93,21 @@ function answering(value: (request: ScriptHostRequest) => unknown): Servicing {
 const opened: RoomScriptRuns[] = [];
 let installed: ScriptRuntimeHandle | null = null;
 
-/** A server's scripts as the install wires them, the servicing the case's own. Every request it was asked is noted. */
-function scriptsOver(servicing: Servicing = answering(() => null)): {
+/**
+ * A server's scripts as the install wires them, the servicing the case's own, the threads started from
+ * `entry` (the built file, unless the case hands in another). Every request it was asked is noted.
+ */
+function scriptsOver(
+  servicing: Servicing = answering(() => null),
+  entry: RoomThreadEntry = { file: pathToFileURL(BUILT) },
+): {
   scripts: RoomScriptRuns;
   asked: ScriptHostRequest[];
 } {
   const asked: ScriptHostRequest[] = [];
   const scripts = createRoomScriptRuns({
     openRuns: (answer) =>
-      threadedRuns(
-        { answer, limits: ROOM_LIMITS, noteFault: () => {} },
-        workerThreads({ file: pathToFileURL(BUILT) }),
-        runsAtOnce(),
-      ),
+      threadedRuns({ answer, limits: ROOM_LIMITS, noteFault: () => {} }, workerThreads(entry), runsAtOnce()),
     handleHostRequest: (request) => {
       asked.push(request);
       return servicing(request);
@@ -380,7 +393,7 @@ describe.skipIf(!existsSync(BUILT))("a server's scripts on the built file of its
   }, 20_000);
 
   it("runs a workflow step's script through the install itself, and lets its threads go at the dispose", async () => {
-    installed = installScriptRuntime(pathToFileURL(BUILT));
+    installed = installScriptRuntime({ file: pathToFileURL(BUILT) });
     const resolved = await resolveScriptRunner({ workspaceId: 'ws-openheaders-io', hostContext: 'chain' });
     expect(resolved?.mode).toBe('safe');
     const result = await resolved?.runner({
@@ -396,3 +409,58 @@ describe.skipIf(!existsSync(BUILT))("a server's scripts on the built file of its
     expect(await resolveScriptRunner({ workspaceId: 'ws-openheaders-io', hostContext: 'chain' })).toBeNull();
   }, 20_000);
 });
+
+describe.skipIf(!existsSync(BUILT_TEXT))(
+  "a server's scripts on the built text of the single-file build's rooms' threads",
+  () => {
+    const embedded = (): RoomThreadEntry => ({ text: readFileSync(BUILT_TEXT, 'utf8') });
+
+    it("runs a script with a round trip to its host and a mutation, with none of the host's names", async () => {
+      const { scripts, asked } = scriptsOver(
+        answering((request) => (request.op === 'variables.get' ? 'live-token' : null)),
+        embedded(),
+      );
+      const result = await scripts.runScript({
+        kind: 'pre-request',
+        source: `
+          const token = await oh.variables.get('apiToken');
+          oh.setHeader('Authorization', 'Bearer ' + token);
+          console.log([typeof require, typeof process, typeof module, typeof __filename, typeof fetch].join(' '));
+        `,
+        request: snapshot,
+      });
+      expect(result.succeeded).toBe(true);
+      expect(result.mutation?.headers).toEqual([{ key: 'Authorization', value: 'Bearer live-token' }]);
+      expect(lines(result)).toEqual(['undefined undefined undefined undefined undefined']);
+      expect(asked.map((request) => request.op)).toEqual(['variables.get']);
+    }, 20_000);
+
+    it("runs a session's hooks in one room until its end", async () => {
+      const { scripts } = scriptsOver(undefined, embedded());
+      const count = `oh.session.count = (oh.session.count ?? 0) + 1; console.log(oh.session.count);`;
+      const hook = { kind: 'ws-on-message' as const, source: count, sessionId: 'send-1', hook: INBOUND };
+
+      expect(lines(await scripts.runScript(hook))).toEqual(['1']);
+      expect(lines(await scripts.runScript(hook))).toEqual(['2']);
+      scripts.endSession('send-1');
+      expect(lines(await scripts.runScript(hook))).toEqual(['1']);
+    }, 20_000);
+
+    it("runs a workflow step's script through the install itself, and lets its threads go at the dispose", async () => {
+      installed = installScriptRuntime(embedded());
+      const resolved = await resolveScriptRunner({ workspaceId: 'ws-openheaders-io', hostContext: 'chain' });
+      expect(resolved?.mode).toBe('safe');
+      const result = await resolved?.runner({
+        kind: 'pre-request',
+        source: `oh.setHeader('X-Step', String(typeof process));`,
+        request: snapshot,
+      });
+      expect(result?.succeeded).toBe(true);
+      expect(result?.mutation?.headers).toEqual([{ key: 'X-Step', value: 'undefined' }]);
+
+      installed?.dispose();
+      installed = null;
+      expect(await resolveScriptRunner({ workspaceId: 'ws-openheaders-io', hostContext: 'chain' })).toBeNull();
+    }, 20_000);
+  },
+);
