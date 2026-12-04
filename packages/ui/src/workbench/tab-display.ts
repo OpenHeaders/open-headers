@@ -202,6 +202,8 @@ export function tabDisplayLabel(tab: WorkbenchTab, lookups: TabDisplayLookups, t
       return t('workbench.shell.breadcrumbs.vault');
     case 'script-packages':
       return t('workbench.shell.breadcrumbs.packageLibrary');
+    case 'rules-file':
+      return t('workbench.sidebar.singleton.rulesFile');
     case 'live-vars':
       return t('workbench.shell.breadcrumbs.liveVariables');
     // Drafts (`*-create`) and one-off tabs keep their seed label —

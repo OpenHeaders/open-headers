@@ -218,6 +218,7 @@ describe('the command palette', () => {
         openWorkspaceVariables: noop,
         openVault: noop,
         openScriptPackages: noop,
+        openRulesFile: noop,
         openLiveVariables: noop,
         onOpenCreateMenu: noop,
         onTogglePanel: noop,

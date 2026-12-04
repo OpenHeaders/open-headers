@@ -123,6 +123,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': '신뢰된 인증서 열기',
   'workbench.shell.commandPalette.cmd.openLiveVariables': '라이브 변수 열기',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': '패키지 라이브러리 열기',
+  'workbench.shell.commandPalette.cmd.openRulesFile': '규칙 파일 열기',
   'workbench.shell.commandPalette.cmd.openEnvironment': '환경 열기: {name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────

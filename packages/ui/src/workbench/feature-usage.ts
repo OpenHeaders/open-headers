@@ -24,6 +24,7 @@ const TAB_MODE_FEATURES: Partial<Record<TabMode, TelemetryFeatureId>> = {
   'workspace-vars': 'variables',
   'env-edit': 'variables',
   'spec-edit': 'api-specs',
+  'rules-file': 'api-specs',
   'response-example': 'response-examples',
   'grpc-response-example': 'response-examples',
   'ws-response-example': 'response-examples',

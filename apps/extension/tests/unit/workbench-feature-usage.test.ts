@@ -86,6 +86,12 @@ describe('noteTabFeatureUsed', () => {
       { name: 'feature_used', feature: 'whats-new' },
     ]);
   });
+
+  it('counts the rules file’s tab as the specs feature a spec’s tab reports', () => {
+    noteTabFeatureUsed('rules-file');
+    noteTabFeatureUsed('spec-edit');
+    expect(events).toEqual([{ name: 'feature_used', feature: 'api-specs' }]);
+  });
 });
 
 describe('noteToolWindowFeatureUsed', () => {

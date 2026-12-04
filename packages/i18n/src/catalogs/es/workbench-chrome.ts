@@ -119,6 +119,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': 'Abrir los certificados de confianza',
   'workbench.shell.commandPalette.cmd.openLiveVariables': 'Abrir las variables Live',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': 'Abrir la biblioteca de paquetes',
+  'workbench.shell.commandPalette.cmd.openRulesFile': 'Abrir el archivo de reglas',
   'workbench.shell.commandPalette.cmd.openEnvironment': 'Abrir el entorno: {name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────

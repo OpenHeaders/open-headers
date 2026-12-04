@@ -45,6 +45,7 @@ const LiveNetworkRequestInspectTab = lazy(() => import('../panels/LiveNetworkReq
 const SessionReplayRequestInspectTab = lazy(() => import('../panels/SessionReplayRequestInspectTab'));
 const LiveStorageDocInspectTab = lazy(() => import('../panels/LiveStorageDocInspectTab'));
 import SpecEditorTab from '../specs/SpecEditorTab';
+import RulesFileTab from '../specs/rules-file/RulesFileTab';
 import TemplateEditor from '../template/TemplateEditor';
 import TemplateContainerEditor, {
   type TemplateContainerOverviewActions,
@@ -447,6 +448,15 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     return (
       <SpecEditorTab
         specUid={tab.specUid}
+        workspaceId={editingScopeWorkspaceId}
+        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+      />
+    );
+  }
+  if (tab.mode === 'rules-file') {
+    return (
+      <RulesFileTab
         workspaceId={editingScopeWorkspaceId}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}

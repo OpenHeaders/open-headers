@@ -145,6 +145,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': 'Deschidere certificate de încredere',
   'workbench.shell.commandPalette.cmd.openLiveVariables': 'Deschidere variabile Live',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': 'Deschidere Biblioteca de pachete',
+  'workbench.shell.commandPalette.cmd.openRulesFile': 'Deschidere Fișier de reguli',
   'workbench.shell.commandPalette.cmd.openEnvironment': 'Deschidere mediu: {name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────

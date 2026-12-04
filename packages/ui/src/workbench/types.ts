@@ -50,6 +50,7 @@ export type TabMode =
   | 'server-admin'
   | 'env-edit'
   | 'spec-edit'
+  | 'rules-file'
   | 'mock-edit'
   | 'workspace-vars'
   | 'vault'

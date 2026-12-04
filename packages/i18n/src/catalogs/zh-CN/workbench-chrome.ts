@@ -119,6 +119,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': '打开受信任的证书',
   'workbench.shell.commandPalette.cmd.openLiveVariables': '打开 Live 变量',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': '打开包库',
+  'workbench.shell.commandPalette.cmd.openRulesFile': '打开规则文件',
   'workbench.shell.commandPalette.cmd.openEnvironment': '打开环境：{name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────

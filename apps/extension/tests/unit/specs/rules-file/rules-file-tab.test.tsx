@@ -15,6 +15,8 @@
  *     typed-in text stays;
  *   - a text too long, and any other failed save, are each said in one
  *     sentence;
+ *   - another workspace shown is another body: its own rules file or its
+ *     empty state, never the text typed or started for the one before;
  *   - a person who may only read reads the line, gets no Save and no
  *     start button, and can still type;
  *   - where the host reads a rules file, the text is asked about at once
@@ -34,6 +36,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { installBackingStorage } from '../../../helpers/chrome-storage-backing';
 import {
   A_READERS,
+  OWN_WORKSPACE,
   seedBrowserJoinedToTheTeam,
   TEAM_WORKSPACE,
   theHostMirrors,
@@ -99,13 +102,13 @@ const testIdentity = resolveWorkbenchIdentity();
 const A_SPEC_EDITORS: readonly WorkspaceAct[] = ['workspace:read', 'spec:update'];
 const LINE = 'You can only read this workspace. Changes here are not saved.';
 
-function tree(onDirtyChange: (dirty: boolean) => void) {
+function tree(onDirtyChange: (dirty: boolean) => void, workspaceId: string) {
   return (
     <ConfigProvider theme={{ token: { motion: false } }}>
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <InAShownWorkspace workspaceId={TEAM_WORKSPACE}>
-            <RulesFileTab workspaceId={TEAM_WORKSPACE} onDirtyChange={onDirtyChange} />
+          <InAShownWorkspace workspaceId={workspaceId}>
+            <RulesFileTab workspaceId={workspaceId} onDirtyChange={onDirtyChange} />
           </InAShownWorkspace>
         </AwarenessIdentityProvider>
       </App>
@@ -113,16 +116,24 @@ function tree(onDirtyChange: (dirty: boolean) => void) {
   );
 }
 
-/** Mounts the tab; `shows` tells it a later state of the workspace's rules file. */
+/**
+ * Mounts the tab in the team's workspace; `shows` tells it a later state
+ * of that workspace's rules file, `showsWorkspace` another workspace with
+ * its own.
+ */
 function mountTab(initial: SpecRulesFile) {
   file = initial;
   const onDirtyChange = vi.fn<(dirty: boolean) => void>();
-  const view = render(tree(onDirtyChange));
+  const view = render(tree(onDirtyChange, TEAM_WORKSPACE));
   return {
     onDirtyChange,
     shows: (next: SpecRulesFile) => {
       file = next;
-      view.rerender(tree(onDirtyChange));
+      view.rerender(tree(onDirtyChange, TEAM_WORKSPACE));
+    },
+    showsWorkspace: (workspaceId: string, its: SpecRulesFile) => {
+      file = its;
+      view.rerender(tree(onDirtyChange, workspaceId));
     },
   };
 }
@@ -161,6 +172,11 @@ describe('the Rules file tab — a workspace with no rules file', () => {
     expect(screen.getByTestId('rules-file-header-name').textContent).toBe('Rules file');
     expect(screen.queryByTestId('rules-file-empty')).toBeNull();
     expect(screen.queryByTestId('code-editor')).toBeNull();
+  });
+
+  it('draws the rules file’s own mark beside its name', () => {
+    mountTab(NOT_KNOWN);
+    expect(screen.getByTestId('rules-file-tab').querySelector('.anticon-file-done')).not.toBeNull();
   });
 
   it('shows one sentence and the button that starts a rules file', () => {
@@ -261,6 +277,28 @@ describe('the Rules file tab — a workspace with a rules file', () => {
     types(TEAMMATES);
     await act(async () => headerSave('Save')?.click());
     expect(await screen.findByText('Could not save the rules file.')).toBeTruthy();
+  });
+});
+
+describe('the Rules file tab — another workspace shown', () => {
+  it('shows that workspace’s rules file, never the text typed for the one before', () => {
+    const { showsWorkspace, onDirtyChange } = mountTab(saved(HOUSE));
+    types('rules: {}\n');
+    expect(holdsWork(onDirtyChange)).toBe(true);
+
+    showsWorkspace(OWN_WORKSPACE, saved(TEAMMATES));
+    expect(editor().value).toBe(TEAMMATES);
+    expect(holdsWork(onDirtyChange)).toBe(false);
+  });
+
+  it('shows the empty state of a workspace with no rules file after a started one', () => {
+    const { showsWorkspace } = mountTab(saved(null));
+    fireEvent.click(screen.getByTestId('rules-file-start'));
+    expect(editor().value).toBe(RULES_FILE_STARTER);
+
+    showsWorkspace(OWN_WORKSPACE, saved(null));
+    expect(screen.getByTestId('rules-file-empty')).toBeTruthy();
+    expect(screen.queryByTestId('code-editor')).toBeNull();
   });
 });
 

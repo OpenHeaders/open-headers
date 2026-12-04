@@ -14,6 +14,7 @@ import type { CommandPaletteGroup, CommandPaletteItem, CommandPaletteSection } f
 import { buildRuleIcon } from '../components/shared/rule-icon';
 import { scopeBadge } from '../components/shared/scope-colors';
 import { renderTwoToneIcon } from '../components/shared/TwoToneIconPicker';
+import { RulesFileIcon } from '../components/specs/rules-file/rules-file-icon';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useShortcutLabel } from '../hooks/useWorkspaceShortcuts';
 import type { CreateOffers } from '../offers/create-offers';
@@ -38,6 +39,7 @@ interface UseCommandPaletteDataOptions {
   openWorkspaceVariables: () => void;
   openVault: () => void;
   openScriptPackages: () => void;
+  openRulesFile: () => void;
   openLiveVariables: () => void;
   onOpenCreateMenu: () => void;
   onTogglePanel: (panel: 'sidebar' | 'bottomPanel' | 'inspector') => void;
@@ -76,6 +78,7 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
     openWorkspaceVariables,
     openVault,
     openScriptPackages,
+    openRulesFile,
     openLiveVariables,
     onOpenCreateMenu,
     onTogglePanel,
@@ -395,6 +398,12 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
         label: t('workbench.shell.commandPalette.cmd.openPackageLibrary'),
         onSelect: openScriptPackages,
       },
+      {
+        id: 'cmd-open-rules-file',
+        icon: <RulesFileIcon />,
+        label: t('workbench.shell.commandPalette.cmd.openRulesFile'),
+        onSelect: openRulesFile,
+      },
       ...environments.map((env) => ({
         id: `cmd-open-env-${env.uid}`,
         icon: scopeBadge('environment'),
@@ -434,6 +443,7 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
     openWorkspaceVariables,
     openVault,
     openScriptPackages,
+    openRulesFile,
     openLiveVariables,
   ]);
 

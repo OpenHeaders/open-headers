@@ -18,6 +18,7 @@ export type WorkspaceOpeners = Pick<
   | 'openServerAdmin'
   | 'openEnvironmentEdit'
   | 'openSpecEdit'
+  | 'openRulesFile'
   | 'openMockEdit'
   | 'openWorkspaceVariables'
   | 'openVault'
@@ -148,6 +149,21 @@ export function useWorkspaceOpeners({
     [allTabs, addTab, switchTab, setPendingRenameTabId],
   );
 
+  const openRulesFile = useCallback(() => {
+    const id = 'rules-file';
+    if (allTabs.some((t) => t.id === id)) {
+      switchTab(id);
+      return;
+    }
+    addTab({
+      id,
+      label: t('workbench.sidebar.singleton.rulesFile'),
+      ruleType: '',
+      dirty: false,
+      mode: 'rules-file',
+    });
+  }, [allTabs, addTab, switchTab, t]);
+
   const openMockEdit = useCallback(
     (uid: string, name: string, autoRename = false, routeUid?: string) => {
       const id = `mock-${uid}`;
@@ -223,6 +239,7 @@ export function useWorkspaceOpeners({
     openServerAdmin,
     openEnvironmentEdit,
     openSpecEdit,
+    openRulesFile,
     openMockEdit,
     openWorkspaceVariables,
     openVault,

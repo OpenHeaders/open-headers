@@ -94,6 +94,8 @@ export interface UseTabOpenersApi {
   openEnvironmentEdit: (uid: string, name: string, autoRename?: boolean) => void;
   /** Open a spec document's editor tab (Specs sidebar section). */
   openSpecEdit: (uid: string, name: string, autoRename?: boolean) => void;
+  /** Open the workspace's rules file (singleton tab). */
+  openRulesFile: () => void;
   /** Open a mock's tab (Mocks sidebar section) — on the route named, where one is. */
   openMockEdit: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
   openWorkspaceVariables: () => void;

@@ -14,7 +14,6 @@
 
 import {
   AppstoreOutlined,
-  FileDoneOutlined,
   FileTextOutlined,
   FolderOpenOutlined,
   FolderOutlined,
@@ -48,6 +47,7 @@ import {
   mqttTag,
   websocketTag,
 } from '../../sidebar/icons';
+import { RulesFileIcon } from '../../specs/rules-file/rules-file-icon';
 import { baseName } from './commit/commit-tree-nav';
 import { FileTypeIcon } from './commit/FileTypeIcon';
 
@@ -245,7 +245,7 @@ export function useWorkspaceFileFace(): WorkspaceFileFace {
           case 'trusted-roots':
             return iconEl(SafetyCertificateOutlined, QUIET);
           case 'spec-rules':
-            return iconEl(FileDoneOutlined, QUIET);
+            return iconEl(RulesFileIcon, QUIET);
         }
       },
     };

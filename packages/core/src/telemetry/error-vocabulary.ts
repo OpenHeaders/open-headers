@@ -98,6 +98,7 @@ export const ErrorReportSurfaceSchema = v.picklist([
   'server-admin',
   'env-edit',
   'spec-edit',
+  'rules-file',
   'mock-edit',
   'workspace-vars',
   'vault',

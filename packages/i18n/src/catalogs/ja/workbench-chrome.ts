@@ -120,6 +120,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': '信頼された証明書を開く',
   'workbench.shell.commandPalette.cmd.openLiveVariables': 'ライブ変数を開く',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': 'パッケージライブラリを開く',
+  'workbench.shell.commandPalette.cmd.openRulesFile': 'ルールファイルを開く',
   'workbench.shell.commandPalette.cmd.openEnvironment': '環境を開く：{name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────

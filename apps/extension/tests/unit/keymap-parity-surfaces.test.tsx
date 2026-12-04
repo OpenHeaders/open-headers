@@ -88,6 +88,7 @@ const PaletteProbe: React.FC = () => {
     openWorkspaceVariables: noop,
     openVault: noop,
     openScriptPackages: noop,
+    openRulesFile: noop,
     openLiveVariables: noop,
     onOpenCreateMenu: noop,
     onTogglePanel: noop,
