@@ -53,6 +53,9 @@ export const LIBRARY_RANDOM_FUNCTION = 'libraryRandom';
 /** The name the library finds its reading of addresses under: the room's function over the platform's own parser (`./address`). */
 export const LIBRARY_ADDRESS_FUNCTION = 'libraryAddress';
 
+/** The name the library finds its digests under: the room's function that has the platform hash, and sign with a key (`./digest`). */
+export const LIBRARY_DIGEST_FUNCTION = 'libraryDigest';
+
 /**
  * The name the library's text finds its receiver under. The text is
  * evaluated as the body of a function with this one parameter, so the

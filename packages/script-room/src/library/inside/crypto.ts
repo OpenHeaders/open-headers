@@ -1,20 +1,17 @@
 /**
  * `crypto` for an engine that has none, as the script editor declares
- * it: random values and a random identifier. The randomness is the
- * platform's own, asked of the room (`../random`) — nothing inside an
- * engine can make it — and it crosses as base64, at once.
+ * it: random values, a random identifier, and `subtle` (`./subtle`).
+ * The randomness is the platform's own, asked of the room
+ * (`./room-random`).
  *
  * A script is held to what a platform holds it to, under the platform's
  * own names for the two failures: only a view of whole numbers is
  * filled, and no more than 65,536 bytes in one call.
  */
 
-import { base64ToBytes } from '../base64-bytes';
-import { LIBRARY_RANDOM_FUNCTION } from '../names';
 import { MOST_RANDOM_BYTES } from '../random-limit';
-import { roomFunction } from './room-function';
-
-const random = roomFunction(LIBRARY_RANDOM_FUNCTION);
+import { randomBytes } from './room-random';
+import { subtle } from './subtle';
 
 /** The views a platform fills with random values: the ones of whole numbers. */
 const WHOLE_NUMBER_VIEWS = [
@@ -28,12 +25,6 @@ const WHOLE_NUMBER_VIEWS = [
   BigInt64Array,
   BigUint64Array,
 ] as const;
-
-function randomBytes(count: number): Uint8Array {
-  const answer = random(`${count}`);
-  if (typeof answer !== 'string') throw new Error('the room answered no random bytes');
-  return base64ToBytes(answer);
-}
 
 function getRandomValues<T extends ArrayBufferView>(view: T): T {
   if (!WHOLE_NUMBER_VIEWS.some((Kind) => view instanceof Kind)) {
@@ -65,4 +56,4 @@ function randomUUID(): string {
   return written;
 }
 
-export const crypto = { getRandomValues, randomUUID };
+export const crypto = { getRandomValues, randomUUID, subtle };

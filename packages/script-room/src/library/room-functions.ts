@@ -5,10 +5,12 @@
  * unit's own code, the same on every host: a host's answerer never sees
  * a call to one, and none counts among a run's calls to its host.
  *
- * They are made for each room, since one of them holds something of the
- * host's while a run waits on it (`./wake`). What a run left out is
- * ended with the run: whoever runs the room says when a run's turn is
- * over, whatever it came to.
+ * They are made for each room, since two of them keep something for
+ * the room they are of: one holds a timer of the host's while a run
+ * waits on it (`./wake`), one knows whether an ask of its room is out
+ * (`./digest`). A timer a run left held is let go with the run: whoever
+ * runs the room says when a run's turn is over, whatever it came to. A
+ * digest a run left out is the platform's to finish, one and no more.
  *
  * The library's text itself is the first of them: it is handed in when
  * a script first touches a library name, so a room whose scripts touch
@@ -19,8 +21,10 @@ import type { HostFunctions } from '../engine/text-wall';
 import type { RoomLimits } from '../limits';
 import { address } from './address';
 import { LIBRARY_TEXT } from './built/library-text';
+import { digests } from './digest';
 import {
   LIBRARY_ADDRESS_FUNCTION,
+  LIBRARY_DIGEST_FUNCTION,
   LIBRARY_RANDOM_FUNCTION,
   LIBRARY_TEXT_FUNCTION,
   LIBRARY_WAKE_FUNCTION,
@@ -44,6 +48,7 @@ export function libraryFunctions(limits: Pick<RoomLimits, 'timeMs'>): LibraryFun
       [LIBRARY_WAKE_FUNCTION]: roomWake.ask,
       [LIBRARY_RANDOM_FUNCTION]: randomBytes,
       [LIBRARY_ADDRESS_FUNCTION]: address,
+      [LIBRARY_DIGEST_FUNCTION]: digests(),
     },
     runEnded: roomWake.settle,
   };
