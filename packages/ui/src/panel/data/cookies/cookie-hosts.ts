@@ -72,6 +72,12 @@ function httpUrl(url: string): URL | null {
   }
 }
 
+/** The origin of the URL a host's jar is read through — how a jump
+ *  into the Cookies section names that host. */
+export function jarUrlOrigin(url: string): string | null {
+  return httpUrl(url)?.origin ?? null;
+}
+
 const byHost = (a: CookieHost, b: CookieHost): number => a.key.localeCompare(b.key);
 
 /**

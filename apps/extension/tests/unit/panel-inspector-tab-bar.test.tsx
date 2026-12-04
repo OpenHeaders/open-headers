@@ -52,6 +52,7 @@ const REQUEST_TAB = buildInspectorTab({
 // The wire embeds quotes and backslash escapes — exactly the ids that
 // blew up the attribute selector.
 const IDB_TAB = buildIdbRecordTab({
+  storeKey: 'https://openheaders.io',
   frameId: 0,
   database: 'offline_cache::john-doe',
   store: 'queries',
@@ -61,6 +62,7 @@ const IDB_TAB = buildIdbRecordTab({
 });
 
 const DOM_TAB = buildDomStorageEntryTab({
+  storeKey: 'https://openheaders.io',
   frameId: 0,
   area: 'session',
   entryKey: 'oh-session-state',
@@ -159,6 +161,7 @@ describe('InspectorTabBar tab kinds', () => {
 
   it('renders the cache-entry pill with its CS chip and URL-tail label, never a dirty dot', () => {
     const cacheTab = buildCacheEntryTab({
+      storeKey: 'https://openheaders.io',
       frameId: 0,
       cache: 'oh-assets-v1',
       url: 'https://openheaders.io/assets/logo.gif',

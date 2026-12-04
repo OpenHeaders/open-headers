@@ -26,12 +26,13 @@ export type SearchSourceKind = 'network' | 'storage' | 'console';
 export const ALL_SEARCH_SOURCES: ReadonlyArray<SearchSourceKind> = ['network', 'storage', 'console'];
 
 /** Storage-section jump a storage match resolves to — mirrors the
- *  Storage panel's reveal vocabulary. */
+ *  Storage panel's reveal vocabulary. `storeKey` names the store of the
+ *  page the doc was read from: the jump lands in that one. */
 export type StorageSearchReveal =
-  | { kind: 'dom'; area: DomStorageArea }
+  | { kind: 'dom'; area: DomStorageArea; storeKey: string }
   | { kind: 'cookies' }
-  | { kind: 'idb'; database: string; store: string }
-  | { kind: 'cache'; cache: string };
+  | { kind: 'idb'; database: string; store: string; storeKey: string }
+  | { kind: 'cache'; cache: string; storeKey: string };
 
 export type SearchTarget =
   | { kind: 'request'; requestId: string }
@@ -47,6 +48,12 @@ export type SearchTarget =
        * wire key) — the click falls back to the section reveal.
        */
       rowKeys: ReadonlyArray<string>;
+      /**
+       * Cookies only: the origin of the host each line's cookie was read
+       * through (`rowOrigins[i]` beside `rowKeys[i]`) — the Cookies doc
+       * is one list over several hosts, and a jump lists its row's host.
+       */
+      rowOrigins?: ReadonlyArray<string>;
     }
   | { kind: 'console' };
 
@@ -85,7 +92,13 @@ export interface SearchDoc extends SearchDocCore {
   /** Network row number; `null` for non-network documents. */
   displayId: number | null;
   filename: string;
+  /** Where the document's subject lives — a request's host and path, a
+   *  store's origin; empty for a document that spans several places
+   *  (the cookies of several hosts, the console). */
   origin: string;
+  /** A storage document of a store the browser keeps apart from its
+   *  origin's own: the site the store's frame sits under. */
+  partitionSite?: string;
   /** Wall-clock ms the document's subject started/was captured at. */
   timestamp: number;
 }

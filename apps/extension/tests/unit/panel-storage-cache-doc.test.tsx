@@ -86,6 +86,7 @@ function installHost(
 }
 
 const TAB = buildCacheEntryTab({
+  storeKey: 'https://openheaders.io',
   frameId: 0,
   cache: 'oh-api-v2',
   url: 'https://openheaders.io/api/data',

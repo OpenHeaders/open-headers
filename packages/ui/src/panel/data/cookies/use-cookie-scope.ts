@@ -49,8 +49,12 @@ export interface CookieScope {
   /** List an origin's cookies too — a jump into the section names the
    *  request it came from, which the request list may no longer hold. */
   includeOrigin: (origin: string) => void;
-  /** List the page's own cookies too — a search jump lands on one. */
+  /** List the page's own cookies too — a jump that names no host lands
+   *  on one of them. */
   includePage: () => void;
+  /** Whether an origin's host has had its jar read — a jump waits for
+   *  the cookies of the host it named. */
+  hasRead: (origin: string) => boolean;
   refresh: () => void;
 }
 
@@ -159,6 +163,8 @@ export function useCookieScope(
     [update, pageHost],
   );
 
+  const hasRead = useCallback((origin: string) => counts.has(hostOf(origin)), [counts]);
+
   return {
     roster,
     selection,
@@ -171,6 +177,7 @@ export function useCookieScope(
     toggleAll,
     includeOrigin,
     includePage,
+    hasRead,
     refresh,
   };
 }

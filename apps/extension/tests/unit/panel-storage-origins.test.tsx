@@ -65,6 +65,8 @@ const APP = 'https://app.openheaders.io';
 const AUTH = 'https://auth.openheaders.io';
 const SAME_SITE = { topLevelSite: 'https://openheaders.io', crossSite: false };
 const EMBEDDED = { topLevelSite: 'https://openheaders.io', crossSite: true };
+/** The key of the store the nested frame holds: the page's origin, kept apart. */
+const NESTED_KEY = `${APP} ^https://openheaders.io`;
 
 const PAGE_SCOPE: StorageScope = { frameId: 0, origin: APP, url: `${APP}/`, isMainFrame: true, partition: SAME_SITE };
 const AUTH_SCOPE: StorageScope = {
@@ -108,8 +110,17 @@ const RECORD = { keyPreview: '"who"', primaryKeyPreview: '"who"', valuePreview: 
 
 function installHost(scopes: StorageScope[]) {
   const listIndexedDb = vi.fn((_tabId: number, _frameId: number) => Promise.resolve([structuredClone(DATABASE)]));
-  const readIndexedDbRecords = vi.fn(() => Promise.resolve({ records: [{ ...RECORD }], truncated: false }));
+  const readIndexedDbRecords = vi.fn((_tabId: number, _frameId: number, ..._rest: unknown[]) =>
+    Promise.resolve({ records: [{ ...RECORD }], truncated: false }),
+  );
   const deleteCache = vi.fn(() => Promise.resolve(true));
+  /** Every cache holds one entry, addressed on its own frame's origin. */
+  const readCacheEntries = vi.fn((_tabId: number, frameId: number, _cache: string, _page: number, _pageSize: number) =>
+    Promise.resolve({
+      entries: [{ url: `${scopes.find((scope) => scope.frameId === frameId)?.origin}/logo.svg`, method: 'GET' }],
+      truncated: false,
+    }),
+  );
   const readQuota = vi.fn((_tabId: number, frameId: number) =>
     Promise.resolve({ usage: USAGE[frameId] ?? 0, quota: 120_000_000 }),
   );
@@ -135,7 +146,7 @@ function installHost(scopes: StorageScope[]) {
     clearIndexedDbStore: vi.fn(() => Promise.resolve(true)),
     deleteIndexedDbDatabase: vi.fn(() => Promise.resolve(true)),
     listCaches: vi.fn(() => Promise.resolve([{ name: 'oh-assets' }])),
-    readCacheEntries: vi.fn(() => Promise.resolve({ entries: [], truncated: false })),
+    readCacheEntries,
     readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
     readQuota,
     clearSiteData,
@@ -145,7 +156,15 @@ function installHost(scopes: StorageScope[]) {
     subscribeStorageInvalidations: () => () => {},
   };
   setStorageInspectorHost(host);
-  return { listIndexedDb, readIndexedDbRecords, deleteCache, readQuota, clearSiteData, clearDomStorage };
+  return {
+    listIndexedDb,
+    readIndexedDbRecords,
+    readCacheEntries,
+    deleteCache,
+    readQuota,
+    clearSiteData,
+    clearDomStorage,
+  };
 }
 
 async function flush(ms = 1): Promise<void> {
@@ -156,6 +175,7 @@ async function flush(ms = 1): Promise<void> {
 
 const onOpenDomEntry = vi.fn();
 const onOpenIdbRecord = vi.fn();
+const onOpenCacheEntry = vi.fn();
 
 /** The panel shell's half of the reveal seam: handed down once, dropped
  *  when the panel reports it consumed. */
@@ -172,7 +192,7 @@ function Harness({ jump }: { jump: StorageRevealRequest | null }) {
       onOpenIdbRecord={onOpenIdbRecord}
       onOpenDomEntry={onOpenDomEntry}
       onOpenCookie={vi.fn()}
-      onOpenCacheEntry={vi.fn()}
+      onOpenCacheEntry={onOpenCacheEntry}
       reveal={reveal}
       onRevealConsumed={() => setReveal(null)}
     />
@@ -210,6 +230,7 @@ beforeEach(() => {
   __resetCookieJarCacheForTests();
   onOpenDomEntry.mockClear();
   onOpenIdbRecord.mockClear();
+  onOpenCacheEntry.mockClear();
 });
 
 afterEach(() => {
@@ -277,9 +298,14 @@ describe('Storage window — a page of several stores', () => {
 
     const rows = [...document.querySelectorAll('.dt-storage-row')];
     fireEvent.click(rows[3]);
-    expect(onOpenDomEntry).toHaveBeenLastCalledWith({ area: 'local', entryKey: 'token', frameId: 8 });
+    expect(onOpenDomEntry).toHaveBeenLastCalledWith({
+      area: 'local',
+      entryKey: 'token',
+      storeKey: NESTED_KEY,
+      frameId: 8,
+    });
     fireEvent.click(rows[1]);
-    expect(onOpenDomEntry).toHaveBeenLastCalledWith({ area: 'local', entryKey: 'token', frameId: 0 });
+    expect(onOpenDomEntry).toHaveBeenLastCalledWith({ area: 'local', entryKey: 'token', storeKey: APP, frameId: 0 });
   });
 
   it('counts a typed filter’s matches over every listed store', async () => {
@@ -308,7 +334,7 @@ describe('Storage window — a page of several stores', () => {
     ]);
   });
 
-  it('a search jump lists the page’s store and opens its entry through the page’s frame', async () => {
+  it('a jump that names no store lists the page’s and opens its entry through the page’s frame', async () => {
     installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
     const view = await renderPanel();
     // The list is narrowed to another store when the jump lands.
@@ -322,7 +348,63 @@ describe('Storage window — a page of several stores', () => {
 
     view.rerender(<Harness jump={{ kind: 'dom', area: 'local', row: 'theme' }} />);
     for (let i = 0; i < 4; i++) await flush();
-    expect(onOpenDomEntry).toHaveBeenLastCalledWith({ area: 'local', entryKey: 'theme', frameId: 0 });
+    expect(onOpenDomEntry).toHaveBeenLastCalledWith({ area: 'local', entryKey: 'theme', storeKey: APP, frameId: 0 });
+    expect(rowTexts()).toEqual([`theme | dark | ${APP}`, `token | app-token | ${APP}`, `token | auth-token | ${AUTH}`]);
+  });
+
+  it('a search jump lands in the store it names: that store joins the listed ones and its entry opens through its frame', async () => {
+    installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
+    const view = await renderPanel();
+    // The page's store alone is listed when the jump lands.
+    await openMenu();
+    fireEvent.click(screen.getByLabelText('All origins'));
+    await flush();
+    expect(rowTexts()).toEqual(['theme | dark | -', 'token | app-token | -']);
+
+    // The same key in the page's own store is not the one asked for.
+    view.rerender(<Harness jump={{ kind: 'dom', area: 'local', storeKey: NESTED_KEY, row: 'token' }} />);
+    for (let i = 0; i < 4; i++) await flush();
+    expect(onOpenDomEntry).toHaveBeenCalledTimes(1);
+    expect(onOpenDomEntry).toHaveBeenLastCalledWith({
+      area: 'local',
+      entryKey: 'token',
+      storeKey: NESTED_KEY,
+      frameId: 8,
+    });
+    expect(scopeTrigger().textContent).toContain('Origins: 2');
+    expect(rowTexts()).toEqual([
+      `theme | dark | ${APP}`,
+      `token | app-token | ${APP}`,
+      `token | nested-token | ${APP}`,
+    ]);
+  });
+
+  it('a jump whose store has left the page lands on the section alone: nothing opens, the list stays', async () => {
+    installHost([PAGE_SCOPE, AUTH_SCOPE]);
+    const view = await renderPanel();
+    await openMenu();
+    fireEvent.click(screen.getByLabelText('All origins'));
+    await flush();
+
+    view.rerender(<Harness jump={{ kind: 'dom', area: 'session', storeKey: NESTED_KEY, row: 'token' }} />);
+    for (let i = 0; i < 4; i++) await flush();
+    expect(screen.getByRole('button', { name: /Session storage/ }).getAttribute('data-active')).toBe('true');
+    expect(onOpenDomEntry).not.toHaveBeenCalled();
+    expect(scopeTrigger().textContent).toContain(APP);
+  });
+
+  it('an editor tab’s reveal lists its entry’s store, whatever the menu was narrowed to', async () => {
+    installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
+    const view = await renderPanel();
+    await openMenu();
+    fireEvent.click(screen.getByLabelText('All origins'));
+    await flush();
+    expect(rowTexts()).toHaveLength(2);
+
+    // No row named: the tab's document is the active row, and no document opens.
+    view.rerender(<Harness jump={{ kind: 'dom', area: 'local', storeKey: AUTH }} />);
+    for (let i = 0; i < 4; i++) await flush();
+    expect(onOpenDomEntry).not.toHaveBeenCalled();
     expect(rowTexts()).toEqual([`theme | dark | ${APP}`, `token | app-token | ${APP}`, `token | auth-token | ${AUTH}`]);
   });
 
@@ -355,11 +437,12 @@ describe('Storage window — a page of several stores', () => {
       store: 'kv',
       primaryKeyWire: '{"s":"who"}',
       keyPreview: '"who"',
+      storeKey: NESTED_KEY,
       frameId: 8,
     });
   });
 
-  it('a reveal of an object store opens it in the page’s store, which joins the listed ones', async () => {
+  it('a reveal of an object store that names no store opens it in the page’s, which joins the listed ones', async () => {
     const { readIndexedDbRecords } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
     const view = await renderPanel();
     // The list is narrowed to another store when the reveal lands.
@@ -379,7 +462,57 @@ describe('Storage window — a page of several stores', () => {
       store: 'kv',
       primaryKeyWire: '{"s":"who"}',
       keyPreview: '"who"',
+      storeKey: APP,
       frameId: 0,
+    });
+  });
+
+  it('a search jump on a record opens the object store of the store it names, not the page’s of the same names', async () => {
+    const { readIndexedDbRecords } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
+    const view = await renderPanel();
+    // The page's store alone is listed when the jump lands.
+    await openMenu();
+    fireEvent.click(screen.getByLabelText('All origins'));
+    await flush();
+
+    view.rerender(
+      <Harness jump={{ kind: 'idb', database: 'oh-app', store: 'kv', storeKey: NESTED_KEY, row: '{"s":"who"}' }} />,
+    );
+    for (let i = 0; i < 6; i++) await flush();
+    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined);
+    expect(readIndexedDbRecords.mock.calls.some(([, frameId]) => frameId === 0)).toBe(false);
+    expect(scopeTrigger().textContent).toContain('Origins: 2');
+    const crumb = document.querySelector('.dt-storage-crumb');
+    expect(crumb?.querySelector('.dt-storage-partition-chip')).not.toBeNull();
+    expect(onOpenIdbRecord).toHaveBeenCalledTimes(1);
+    expect(onOpenIdbRecord).toHaveBeenLastCalledWith({
+      database: 'oh-app',
+      store: 'kv',
+      primaryKeyWire: '{"s":"who"}',
+      keyPreview: '"who"',
+      storeKey: NESTED_KEY,
+      frameId: 8,
+    });
+  });
+
+  it('a jump on a cache entry opens the cache of the store it names', async () => {
+    const { readCacheEntries } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
+    const view = await renderPanel();
+    await openMenu();
+    fireEvent.click(screen.getByLabelText('All origins'));
+    await flush();
+
+    view.rerender(
+      <Harness jump={{ kind: 'cache', cache: 'oh-assets', storeKey: AUTH, row: `GET ${AUTH}/logo.svg` }} />,
+    );
+    for (let i = 0; i < 6; i++) await flush();
+    expect(readCacheEntries).toHaveBeenLastCalledWith(42, 4, 'oh-assets', 0, 50);
+    expect(onOpenCacheEntry).toHaveBeenLastCalledWith({
+      cache: 'oh-assets',
+      url: `${AUTH}/logo.svg`,
+      method: 'GET',
+      storeKey: AUTH,
+      frameId: 4,
     });
   });
 

@@ -44,7 +44,7 @@ import { buildStorageFooterStatus, type StorageFooterStatus } from '../../data/f
 import { setStorageFooterStatus } from '../../data/stores/footer-status-store';
 import type { DomStorageArea, SiteDataType } from '../../data/storage/storage-inspector-host';
 import type { StorageSection } from '../../data/storage/storage-section';
-import type { StorageStore } from '../../data/storage/storage-stores';
+import { jumpStore, type StorageStore, type StoreAddress, storeAddress } from '../../data/storage/storage-stores';
 import {
   cacheEntryMatches,
   cacheMatches,
@@ -81,19 +81,24 @@ import { useActiveRowScroll } from './use-active-row-scroll';
  *  (`dom`), the jar cookie row key (`cookies`), the record's wire key
  *  (`idb`), or `method + ' ' + url` (`cache`). A cookies `highlight`
  *  (a header row's "Show in Storage") marks its rows instead — no
- *  document opens, no row turns active. */
+ *  document opens, no row turns active.
+ *
+ *  A jump names the place it lands in, which joins the listed ones: the
+ *  store of the page (`storeKey`), or for a cookie the origin of the
+ *  host it was read through (`origin`). One that names none means the
+ *  page's own. */
 export type StorageRevealRequest =
-  | { kind: 'idb'; database: string; store: string; row?: string }
-  | { kind: 'dom'; area: DomStorageArea; row?: string }
-  | { kind: 'cookies'; row?: string; highlight?: CookieRevealTarget }
-  | { kind: 'cache'; cache: string; row?: string };
+  | { kind: 'idb'; database: string; store: string; storeKey?: string; row?: string }
+  | { kind: 'dom'; area: DomStorageArea; storeKey?: string; row?: string }
+  | { kind: 'cookies'; origin?: string; row?: string; highlight?: CookieRevealTarget }
+  | { kind: 'cache'; cache: string; storeKey?: string; row?: string };
 
 /** The reveals that open a drill-in — an object store's records, a
  *  cache's entries. */
 type StorageDrillReveal = Extract<StorageRevealRequest, { kind: 'idb' | 'cache' }>;
 
-/** What an editor-tab open needs from a DOM storage row (plus the
- *  scope's frame, which the panel shell adds). */
+/** What an editor-tab open needs from a DOM storage row (plus its
+ *  store's address, which the Storage window adds). */
 export interface OpenDomStorageEntryRequest {
   area: DomStorageArea;
   entryKey: string;
@@ -108,7 +113,7 @@ export interface OpenCookieRequest {
 }
 
 /** What an editor-tab open needs from a Cache Storage entry row (plus
- *  the scope's frame, which the panel shell adds). */
+ *  its store's address, which the Storage window adds). */
 export interface OpenCacheEntryRequest {
   cache: string;
   url: string;
@@ -121,14 +126,14 @@ interface StoragePanelProps {
    *  caret collapses the plane to its strip row; the host CSS drops the
    *  − cluster. */
   collapseToggle?: () => void;
-  /** Open one IndexedDB record as an editor tab (scope frame attached). */
-  onOpenIdbRecord: (request: OpenIdbRecordRequest & { frameId: number }) => void;
+  /** Open one IndexedDB record as an editor tab (its store's address attached). */
+  onOpenIdbRecord: (request: OpenIdbRecordRequest & StoreAddress) => void;
   /** Open one localStorage/sessionStorage entry as an editor tab. */
-  onOpenDomEntry: (request: OpenDomStorageEntryRequest & { frameId: number }) => void;
+  onOpenDomEntry: (request: OpenDomStorageEntryRequest & StoreAddress) => void;
   /** Open one jar cookie as an editor tab. */
   onOpenCookie: (request: OpenCookieRequest) => void;
   /** Open one Cache Storage entry's stored response as an editor tab. */
-  onOpenCacheEntry: (request: OpenCacheEntryRequest & { frameId: number }) => void;
+  onOpenCacheEntry: (request: OpenCacheEntryRequest & StoreAddress) => void;
   /** Pending editor-tab jump back into a storage section — consumed
    *  exactly once via `onRevealConsumed` (a re-mount or section
    *  round-trip must not replay it). */
@@ -184,8 +189,8 @@ export function StoragePanel({
   // per-kind effects below resolve it to a document open (which makes
   // the grid row active) and bring the row into view.
   const [pendingRow, setPendingRow] = useState<(StorageRevealRequest & { row: string }) | null>(null);
-  // A reveal's object store or cache, parked until the page's own store
-  // is known — a reveal names no store, and its drill-in opens there.
+  // A reveal's object store or cache, parked until the page's stores
+  // are known — its drill-in opens in the store the reveal lands in.
   const [pendingDrill, setPendingDrill] = useState<StorageDrillReveal | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const revealActiveRow = useActiveRowScroll(rootRef);
@@ -332,33 +337,46 @@ export function StoragePanel({
   }, [revealSection]);
   const selectIdbStore = idb.selectStore;
   const selectCache = cacheStorage.selectCache;
+  const pageStore = stores.page;
+  const storeRoster = stores.roster;
+  const includeStore = stores.includeStore;
   const { includeOrigin: includeCookieOrigin, includePage: includeCookiePage } = cookieScope;
   useEffect(() => {
     if (!reveal || section !== revealSection) return;
     setPendingDrill(reveal.kind === 'idb' || reveal.kind === 'cache' ? reveal : null);
-    if (reveal.kind === 'cookies' && reveal.highlight !== undefined) {
-      const { rows, origin } = reveal.highlight;
-      setHighlightedCookies(new Set(rows));
-      setPendingHighlight(true);
-      // The request's own host joins the listed hosts — every cookie
-      // the header names is in its jar; the hosts the user chose stay.
-      includeCookieOrigin(origin);
-    }
     const row = reveal.row;
     const hasRow = row !== undefined && row !== '';
-    // A search jump's cookie is one of the page's own.
-    if (reveal.kind === 'cookies' && hasRow) includeCookiePage();
+    if (reveal.kind === 'cookies') {
+      if (reveal.highlight !== undefined) {
+        const { rows, origin } = reveal.highlight;
+        setHighlightedCookies(new Set(rows));
+        setPendingHighlight(true);
+        // The request's own host joins the listed hosts — every cookie
+        // the header names is in its jar; the hosts the user chose stay.
+        includeCookieOrigin(origin);
+      }
+      // A jump's cookie was read through one host, which joins the
+      // listed ones; a row with no host named is one of the page's own.
+      if (reveal.origin !== undefined) includeCookieOrigin(reveal.origin);
+      else if (hasRow) includeCookiePage();
+    }
     setPendingRow(hasRow ? { ...reveal, row } : null);
     // An editor tab's own "Reveal in Storage" names no row — its document
     // IS the active row, so the section alone isn't the answer: bring
     // that row into view (the scroll waits for the section's data).
-    if (!hasRow && !(reveal.kind === 'cookies' && reveal.highlight !== undefined)) revealActiveRow();
+    if (!hasRow && !(reveal.kind === 'cookies' && reveal.highlight !== undefined)) {
+      // The entry's store joins the listed ones, or its row is not there
+      // to bring into view (a drill-in lists its store as it opens).
+      if (reveal.kind === 'dom' && reveal.storeKey !== undefined) includeStore(reveal.storeKey);
+      revealActiveRow();
+    }
     onRevealConsumed();
   }, [
     reveal,
     revealSection,
     section,
     onRevealConsumed,
+    includeStore,
     includeCookieOrigin,
     includeCookiePage,
     revealActiveRow,
@@ -366,13 +384,14 @@ export function StoragePanel({
 
   // A record's and a cache entry's document is its store's: it opens
   // through the frame of the store the drill-in was opened in.
-  const idbFrameId = idb.selection?.store.scope.frameId ?? null;
+  const idbStore = idb.selection?.store ?? null;
+  const idbFrameId = idbStore?.scope.frameId ?? null;
   const openIdbRecord = useCallback(
     (request: OpenIdbRecordRequest) => {
-      if (idbFrameId === null) return;
-      onOpenIdbRecord({ ...request, frameId: idbFrameId });
+      if (idbStore === null) return;
+      onOpenIdbRecord({ ...request, ...storeAddress(idbStore) });
     },
-    [onOpenIdbRecord, idbFrameId],
+    [onOpenIdbRecord, idbStore],
   );
   const isIdbRecordActive = useCallback(
     (database: string, store: string, primaryKeyWire: string) =>
@@ -381,14 +400,15 @@ export function StoragePanel({
       activeStorageTabId === idbRecordTabId(idbFrameId, database, store, primaryKeyWire),
     [activeStorageTabId, idbFrameId],
   );
-  const cacheFrameId = cacheStorage.selection?.store.scope.frameId ?? null;
+  const cacheStore = cacheStorage.selection?.store ?? null;
+  const cacheFrameId = cacheStore?.scope.frameId ?? null;
   const selectedCacheName = cacheStorage.selection?.cache ?? null;
   const openCacheEntry = useCallback(
     (url: string, method: string) => {
-      if (cacheFrameId === null || selectedCacheName === null) return;
-      onOpenCacheEntry({ cache: selectedCacheName, url, method, frameId: cacheFrameId });
+      if (cacheStore === null || selectedCacheName === null) return;
+      onOpenCacheEntry({ cache: selectedCacheName, url, method, ...storeAddress(cacheStore) });
     },
-    [onOpenCacheEntry, cacheFrameId, selectedCacheName],
+    [onOpenCacheEntry, cacheStore, selectedCacheName],
   );
   const isCacheEntryActive = useCallback(
     (url: string, method: string) =>
@@ -402,7 +422,7 @@ export function StoragePanel({
   // was read through.
   const openDomEntry = useCallback(
     (entry: StoredDomEntry) => {
-      onOpenDomEntry({ area: domArea, entryKey: entry.key, frameId: entry.store.scope.frameId });
+      onOpenDomEntry({ area: domArea, entryKey: entry.key, ...storeAddress(entry.store) });
     },
     [onOpenDomEntry, domArea],
   );
@@ -442,27 +462,34 @@ export function StoragePanel({
   // opening the row's document is what makes the grid row active (the
   // grids' single-click semantics), and the reveal scroll brings it
   // into view. A row that no longer exists resolves to the plain
-  // section reveal — live storage may have moved since the search ran.
-  const pageStore = stores.page;
-  const includeStore = stores.includeStore;
+  // section reveal — live storage may have moved since the search ran,
+  // and so may the page's stores: a jump whose store has left the page
+  // resolves the same way. The page's own store is the sign the roster
+  // is in.
   const pendingAreaEntries = pendingRow?.kind === 'dom' ? (pendingRow.area === 'session' ? session : local).entries : null;
   useEffect(() => {
     if (pendingRow?.kind !== 'dom' || pageStore === null) return;
-    // A search jump's entry is one of the page's own: its store joins
-    // the listed ones and the entry opens through the page's frame.
-    includeStore(pageStore.key);
-    onOpenDomEntry({ area: pendingRow.area, entryKey: pendingRow.row, frameId: pageStore.scope.frameId });
+    const landing = jumpStore(storeRoster, pendingRow.storeKey);
+    if (landing === null) {
+      setPendingRow(null);
+      return;
+    }
+    // The jump's store joins the listed ones and its entry opens
+    // through that store's frame.
+    includeStore(landing.key);
+    onOpenDomEntry({ area: pendingRow.area, entryKey: pendingRow.row, ...storeAddress(landing) });
     revealActiveRow();
     if (filterActive) {
       // Best-effort: the dom open doesn't wait for the read; when it's
       // already in, note a row the filter hides.
-      const entry = pendingAreaEntries?.find((e) => e.store.key === pageStore.key && e.key === pendingRow.row);
+      const entry = pendingAreaEntries?.find((e) => e.store.key === landing.key && e.key === pendingRow.row);
       if (entry !== undefined && !domEntryMatches(entry, filterPredicate)) noteRowHiddenByFilter();
     }
     setPendingRow(null);
   }, [
     pendingRow,
     pageStore,
+    storeRoster,
     includeStore,
     onOpenDomEntry,
     revealActiveRow,
@@ -472,16 +499,29 @@ export function StoragePanel({
     noteRowHiddenByFilter,
   ]);
 
+  const cookieJarRead = cookieScope.hasRead;
   useEffect(() => {
     if (pendingRow?.kind !== 'cookies' || sortedCookies === null) return;
     const cookie = sortedCookies.find((c) => jarCookieRowKey(c) === pendingRow.row);
+    // The host the jump named may still be reading: its cookie joins the
+    // list with that jar.
+    if (cookie === undefined && pendingRow.origin !== undefined && !cookieJarRead(pendingRow.origin)) return;
     if (cookie !== undefined) {
       openCookie(cookie);
       revealActiveRow();
       if (filterActive && !cookieMatches(cookie, filterPredicate)) noteRowHiddenByFilter();
     }
     setPendingRow(null);
-  }, [pendingRow, sortedCookies, openCookie, revealActiveRow, filterActive, filterPredicate, noteRowHiddenByFilter]);
+  }, [
+    pendingRow,
+    sortedCookies,
+    cookieJarRead,
+    openCookie,
+    revealActiveRow,
+    filterActive,
+    filterPredicate,
+    noteRowHiddenByFilter,
+  ]);
 
   // A highlight reveal scrolls to its first row once the jar is in; the
   // filter is never auto-cleared — a highlighted row it hides gets the
@@ -517,18 +557,29 @@ export function StoragePanel({
     [highlightedCookies, sortedCookies],
   );
 
-  // A reveal's drill-in opens in the page's own store, which joins the
-  // listed ones — as a search jump's entry does.
+  // A reveal's drill-in opens in the store the reveal lands in, which
+  // joins the listed ones — as a jump's entry does. With that store
+  // gone from the page there is nothing to open, nor a row to wait for.
   useEffect(() => {
     if (pendingDrill === null || pageStore === null) return;
-    includeStore(pageStore.key);
-    if (pendingDrill.kind === 'idb') selectIdbStore(pageStore.key, pendingDrill.database, pendingDrill.store);
-    else selectCache(pageStore.key, pendingDrill.cache);
+    const landing = jumpStore(storeRoster, pendingDrill.storeKey);
     setPendingDrill(null);
-  }, [pendingDrill, pageStore, includeStore, selectIdbStore, selectCache]);
+    if (landing === null) {
+      setPendingRow(null);
+      return;
+    }
+    includeStore(landing.key);
+    if (pendingDrill.kind === 'idb') selectIdbStore(landing.key, pendingDrill.database, pendingDrill.store);
+    else selectCache(landing.key, pendingDrill.cache);
+  }, [pendingDrill, pageStore, storeRoster, includeStore, selectIdbStore, selectCache]);
 
+  // A parked record or entry waits for the drill-in of ITS store: an
+  // object store or cache of the same names may be open in another.
+  const pendingDrillRowStore =
+    pendingRow?.kind === 'idb' || pendingRow?.kind === 'cache' ? jumpStore(storeRoster, pendingRow.storeKey) : null;
   useEffect(() => {
     if (pendingRow?.kind !== 'idb' || pendingDrill !== null) return;
+    if (idb.selection?.store.key !== pendingDrillRowStore?.key) return;
     if (idb.selection?.database !== pendingRow.database || idb.selection.objectStore !== pendingRow.store) return;
     if (idb.recordsPage === null) return;
     const record = idb.recordsPage.records.find((r) => r.primaryKeyWire === pendingRow.row);
@@ -546,6 +597,7 @@ export function StoragePanel({
   }, [
     pendingRow,
     pendingDrill,
+    pendingDrillRowStore,
     idb.selection,
     idb.recordsPage,
     openIdbRecord,
@@ -557,6 +609,7 @@ export function StoragePanel({
 
   useEffect(() => {
     if (pendingRow?.kind !== 'cache' || pendingDrill !== null) return;
+    if (cacheStore?.key !== pendingDrillRowStore?.key) return;
     if (selectedCacheName !== pendingRow.cache || cacheStorage.entriesPage === null) return;
     // The row key is `method + ' ' + url` — methods are space-free tokens.
     const sep = pendingRow.row.indexOf(' ');
@@ -572,6 +625,8 @@ export function StoragePanel({
   }, [
     pendingRow,
     pendingDrill,
+    pendingDrillRowStore,
+    cacheStore,
     selectedCacheName,
     cacheStorage.entriesPage,
     openCacheEntry,

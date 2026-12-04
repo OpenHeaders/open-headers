@@ -121,6 +121,7 @@ import {
   useRegisterValueDocumentOpener,
   ValueDocumentIntentProvider,
 } from './data/value-document-intent';
+import { jarUrlOrigin } from './data/cookies/cookie-hosts';
 import type { CookieRevealTarget } from './data/cookies/cookie-reveal';
 import { StorageRevealIntentProvider, useRegisterCookieRevealer } from './data/storage-reveal-intent';
 import { useRegisterValueViewOpener, ValueViewIntentProvider } from './data/value-view-intent';
@@ -130,6 +131,7 @@ import { ValueViewDocumentTab } from './components/value-view/ValueViewDocumentT
 import { jarCookieToKey } from './data/cookies/cookie-edit';
 import type { JarCookieKey } from './data/cookies/cookie-jar-cache';
 import type { DomStorageArea } from './data/storage/storage-inspector-host';
+import type { StoreAddress } from './data/storage/storage-stores';
 import { tabBadge } from './components/method-color';
 import { TabToolIcon } from './components/TabToolIcon';
 import { useParityDebugHook } from './data/parity-debug-hook';
@@ -519,13 +521,16 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // we don't want that to discard the user's query and results.
   // Providers for the non-network sources: Console reads the live
   // buffer through a ref (identity-stable provider object, fresh data
-  // at run time); Storage enumerates over the host RPCs on demand.
+  // at run time); Storage enumerates over the host RPCs on demand — the
+  // page's stores, and the cookies of the hosts its requests reached.
   const consoleEntriesRef = useRef(consoleClient.snapshot.entries);
   consoleEntriesRef.current = consoleClient.snapshot.entries;
+  const requestOriginsRef = useRef(requestOrigins);
+  requestOriginsRef.current = requestOrigins;
   const searchProviders = useMemo<SearchDocProviders>(
     () => ({
       console: () => consoleDocInputs(consoleEntriesRef.current),
-      storage: enumerateStorageDocs,
+      storage: () => enumerateStorageDocs(requestOriginsRef.current),
     }),
     [],
   );
@@ -670,13 +675,13 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   const [revealConsole, setRevealConsole] = useState<ConsoleRevealRequest | null>(null);
   const handleConsoleRevealConsumed = useCallback(() => setRevealConsole(null), []);
   const openIdbRecord = useCallback(
-    (request: OpenIdbRecordRequest & { frameId: number }) => {
+    (request: OpenIdbRecordRequest & StoreAddress) => {
       groups.addTab(buildIdbRecordTab({ ...request, timestamp: Date.now() }));
     },
     [groups],
   );
   const openDomStorageEntry = useCallback(
-    (request: OpenDomStorageEntryRequest & { frameId: number }) => {
+    (request: OpenDomStorageEntryRequest & StoreAddress) => {
       groups.addTab(buildDomStorageEntryTab({ ...request, timestamp: Date.now() }));
     },
     [groups],
@@ -702,7 +707,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
     [groups],
   );
   const openCacheEntry = useCallback(
-    (request: OpenCacheEntryRequest & { frameId: number }) => {
+    (request: OpenCacheEntryRequest & StoreAddress) => {
       groups.addTab(buildCacheEntryTab({ ...request, timestamp: Date.now() }));
     },
     [groups],
@@ -774,24 +779,31 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
     if (tl.state.hidden.includes('storage')) tl.restoreWindow('storage');
     tl.activateWindow('storage');
   }, [tl]);
+  // An editor tab's "Reveal in Storage" names the place its document
+  // lives in — its store of the page, a cookie's host — so the section
+  // lists it whatever the scope menu was narrowed to.
   const revealInStorage = useCallback(
-    (database: string, store: string) => {
+    (storeKey: string, database: string, store: string) => {
       showStorageWindow();
-      setRevealStorage({ kind: 'idb', database, store });
+      setRevealStorage({ kind: 'idb', database, store, storeKey });
     },
     [showStorageWindow],
   );
   const revealDomInStorage = useCallback(
-    (area: DomStorageArea) => {
+    (storeKey: string, area: DomStorageArea) => {
       showStorageWindow();
-      setRevealStorage({ kind: 'dom', area });
+      setRevealStorage({ kind: 'dom', area, storeKey });
     },
     [showStorageWindow],
   );
-  const revealCookiesInStorage = useCallback(() => {
-    showStorageWindow();
-    setRevealStorage({ kind: 'cookies' });
-  }, [showStorageWindow]);
+  const revealCookiesInStorage = useCallback(
+    (scopeUrl: string) => {
+      showStorageWindow();
+      const origin = jarUrlOrigin(scopeUrl);
+      setRevealStorage(origin === null ? { kind: 'cookies' } : { kind: 'cookies', origin });
+    },
+    [showStorageWindow],
+  );
   // A Cookie / Set-Cookie header row's "Show in Storage": the Cookies
   // section with that header's jar rows highlighted, none opened.
   const revealCookieRowsInStorage = useCallback(
@@ -803,9 +815,9 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   );
   useRegisterCookieRevealer(revealCookieRowsInStorage);
   const revealCacheInStorage = useCallback(
-    (cache: string) => {
+    (storeKey: string, cache: string) => {
       showStorageWindow();
-      setRevealStorage({ kind: 'cache', cache });
+      setRevealStorage({ kind: 'cache', cache, storeKey });
     },
     [showStorageWindow],
   );
@@ -815,7 +827,8 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // match opens the request tab (highlight plumbing included), a
   // storage match rides the same reveal seam the editor tabs use —
   // with the matched line's row key attached, so the section opens the
-  // exact row's document — and a console match focuses the Console
+  // exact row's document in the store (or the cookie's host) the match
+  // was read from — and a console match focuses the Console
   // tool window and scrolls to the matched message (the doc's line
   // number IS the buffer position).
   const handleSearchTarget = useCallback(
@@ -833,7 +846,12 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       if (target.kind === 'storage') {
         showStorageWindow();
         const row = target.rowKeys[lineNumber - 1];
-        setRevealStorage(row !== undefined && row !== '' ? { ...target.reveal, row } : target.reveal);
+        const origin = target.rowOrigins?.[lineNumber - 1];
+        const reveal: StorageRevealRequest =
+          target.reveal.kind === 'cookies' && origin !== undefined && origin !== ''
+            ? { ...target.reveal, origin }
+            : target.reveal;
+        setRevealStorage(row !== undefined && row !== '' ? { ...reveal, row } : reveal);
         return;
       }
       if (tl.state.hidden.includes('console')) tl.restoreWindow('console');
@@ -850,7 +868,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         return (
           <IdbRecordEditorTab
             tab={tab}
-            onRevealInStorage={revealInStorage}
+            onRevealInStorage={(database, store) => revealInStorage(tab.storeKey, database, store)}
             isActiveDocument={tab.id === groups.activeTabId}
             onDirtyChange={(dirty) => groups.updateTab(tab.id, { dirty })}
             registerSave={(save) => {
@@ -864,7 +882,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         return (
           <DomStorageEntryEditorTab
             tab={tab}
-            onRevealInStorage={revealDomInStorage}
+            onRevealInStorage={(area) => revealDomInStorage(tab.storeKey, area)}
             isActiveDocument={tab.id === groups.activeTabId}
             onDirtyChange={(dirty) => groups.updateTab(tab.id, { dirty })}
             // A committed rename moved the entry — re-key the tab so its
@@ -878,7 +896,9 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         );
       }
       if (tab.kind === 'cache-entry') {
-        return <CacheEntryEditorTab tab={tab} onRevealInStorage={revealCacheInStorage} />;
+        return (
+          <CacheEntryEditorTab tab={tab} onRevealInStorage={(cache) => revealCacheInStorage(tab.storeKey, cache)} />
+        );
       }
       if (tab.kind === 'value-view') {
         return <ValueViewDocumentTab tab={tab} />;
@@ -916,7 +936,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         return (
           <CookieEditorTab
             tab={tab}
-            onRevealInStorage={revealCookiesInStorage}
+            onRevealInStorage={() => revealCookiesInStorage(tab.scopeUrl)}
             isActiveDocument={tab.id === groups.activeTabId}
             onDirtyChange={(dirty) => groups.updateTab(tab.id, { dirty })}
             // A committed identity change moved the cookie — re-key the

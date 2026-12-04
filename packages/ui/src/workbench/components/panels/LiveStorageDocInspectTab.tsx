@@ -9,7 +9,9 @@
  * rail selection sits elsewhere.
  *
  * "Reveal in Storage" posts a reveal intent the workbench shell answers
- * by activating the Traffic Monitor; the mounted panel consumes it.
+ * by activating the Traffic Monitor; the mounted panel consumes it. The
+ * intent names the place the document lives in — its store of the page,
+ * a cookie's host — so the pane lands on this document's own row.
  */
 
 import type React from 'react';
@@ -18,6 +20,7 @@ import { CacheEntryEditorTab } from '../../../panel/components/storage/CacheEntr
 import { CookieEditorTab } from '../../../panel/components/storage/CookieEditorTab';
 import { DomStorageEntryEditorTab } from '../../../panel/components/storage/DomStorageEntryEditorTab';
 import { IdbRecordEditorTab } from '../../../panel/components/storage/IdbRecordEditorTab';
+import { jarUrlOrigin } from '../../../panel/data/cookies/cookie-hosts';
 import { InspectedTabContext } from '../../../panel/data/inspected-tab-context';
 import {
   buildCacheEntryTab,
@@ -62,7 +65,14 @@ const LiveStorageDocInspectTab: React.FC<LiveStorageDocInspectTabProps> = ({
         return (
           <CookieEditorTab
             tab={buildCookieTab({ cookieKey: doc.cookieKey, scopeUrl: doc.scopeUrl, timestamp: openedAt })}
-            onRevealInStorage={() => postTrafficStorageReveal({ nodeId, tabId, reveal: { kind: 'cookies' } })}
+            onRevealInStorage={() => {
+              const origin = jarUrlOrigin(doc.scopeUrl);
+              postTrafficStorageReveal({
+                nodeId,
+                tabId,
+                reveal: origin === null ? { kind: 'cookies' } : { kind: 'cookies', origin },
+              });
+            }}
             onDirtyChange={onDirtyChange}
             registerSave={registerSave}
             isActiveDocument
@@ -72,13 +82,18 @@ const LiveStorageDocInspectTab: React.FC<LiveStorageDocInspectTabProps> = ({
         return (
           <DomStorageEntryEditorTab
             tab={buildDomStorageEntryTab({
+              storeKey: doc.storeKey,
               frameId: doc.frameId,
               area: doc.area,
               entryKey: doc.entryKey,
               timestamp: openedAt,
             })}
             onRevealInStorage={(area) =>
-              postTrafficStorageReveal({ nodeId, tabId, reveal: { kind: 'dom', area, row: doc.entryKey } })
+              postTrafficStorageReveal({
+                nodeId,
+                tabId,
+                reveal: { kind: 'dom', area, storeKey: doc.storeKey, row: doc.entryKey },
+              })
             }
             onDirtyChange={onDirtyChange}
             registerSave={registerSave}
@@ -89,6 +104,7 @@ const LiveStorageDocInspectTab: React.FC<LiveStorageDocInspectTabProps> = ({
         return (
           <IdbRecordEditorTab
             tab={buildIdbRecordTab({
+              storeKey: doc.storeKey,
               frameId: doc.frameId,
               database: doc.database,
               store: doc.store,
@@ -100,7 +116,7 @@ const LiveStorageDocInspectTab: React.FC<LiveStorageDocInspectTabProps> = ({
               postTrafficStorageReveal({
                 nodeId,
                 tabId,
-                reveal: { kind: 'idb', database, store, row: doc.primaryKeyWire },
+                reveal: { kind: 'idb', database, store, storeKey: doc.storeKey, row: doc.primaryKeyWire },
               })
             }
             onDirtyChange={onDirtyChange}
@@ -112,6 +128,7 @@ const LiveStorageDocInspectTab: React.FC<LiveStorageDocInspectTabProps> = ({
         return (
           <CacheEntryEditorTab
             tab={buildCacheEntryTab({
+              storeKey: doc.storeKey,
               frameId: doc.frameId,
               cache: doc.cache,
               url: doc.url,
@@ -122,7 +139,7 @@ const LiveStorageDocInspectTab: React.FC<LiveStorageDocInspectTabProps> = ({
               postTrafficStorageReveal({
                 nodeId,
                 tabId,
-                reveal: { kind: 'cache', cache, row: `${doc.method} ${doc.url}` },
+                reveal: { kind: 'cache', cache, storeKey: doc.storeKey, row: `${doc.method} ${doc.url}` },
               })
             }
           />

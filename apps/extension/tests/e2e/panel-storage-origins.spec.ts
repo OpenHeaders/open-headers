@@ -26,7 +26,14 @@
  *      what that store alone uses; the page's row is open on its
  *      breakdown, an embedded store's row says the browser gives it
  *      none; the menu counts what each store uses.
- *   7. Clear everything, with one embedded store listed, empties that
+ *   7. Search reads every store: one key held by four stores is four
+ *      results, each saying its store as a Storage row does; a result's
+ *      jump lands on its own store's row.
+ *   8. A record's result opens the object store of its own store, not
+ *      the page's of the same names; the record's editor tab reveals
+ *      back into that store with the list narrowed away from it, and
+ *      the store joins the listed ones.
+ *   9. Clear everything, with one embedded store listed, empties that
  *      store in its own frame — and no other store of the page, not
  *      even the one its origin holds as the page.
  *
@@ -117,6 +124,34 @@ function row(key: string, origin: string, nth = 0): Locator {
 
 async function openSection(name: string): Promise<void> {
   await panelPage.getByRole('navigation', { name: 'Storage type' }).getByText(name, { exact: true }).click();
+}
+
+/** Storage and Search share one dock: showing one hides the other, and
+ *  the Storage window comes back listing every origin. */
+function toolWindowTab(id: 'storage' | 'search'): Locator {
+  return panelPage.locator(`[data-tool-window="${id}"]`).first();
+}
+
+async function showToolWindow(id: 'storage' | 'search'): Promise<void> {
+  if ((await toolWindowTab(id).getAttribute('aria-selected')) !== 'true') await toolWindowTab(id).click();
+}
+
+/** Run a search and answer its Storage results, one group a store's section. */
+async function searchStorage(query: string): Promise<Locator> {
+  await showToolWindow('search');
+  const input = panelPage.getByLabel('Search captured data');
+  await input.fill(query);
+  await input.press('Enter');
+  return panelPage
+    .locator('.dt-search-group')
+    .filter({ has: panelPage.locator('.dt-search-group-source', { hasText: 'Storage' }) });
+}
+
+/** The scope menu's choice: every store, or the page's alone. */
+async function listAllOrigins(all: boolean): Promise<void> {
+  await scopeTrigger().click();
+  await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(all);
+  await scopeTrigger().click();
 }
 
 test.beforeAll(async () => {
@@ -400,7 +435,73 @@ test('Usage lists every store under one total, each row saying what its own stor
   await scopeTrigger().click();
 });
 
+test('Search finds one key in four stores, each result saying its store; a jump lands on its own store’s row', async () => {
+  const results = await searchStorage('oh_frame_token');
+  await expect(results).toHaveCount(4);
+  await expect(results.locator('.dt-search-group-file')).toHaveText(Array(4).fill('Local storage'));
+  await expect(results.locator('.dt-search-group-origin')).toHaveText([APP, AUTH, OTHER, APP]);
+  // The page's own store is not marked; the two under the other site are.
+  await expect(results.nth(0).locator('.dt-storage-partition-chip')).toHaveCount(0);
+  await expect(results.nth(1).locator('.dt-storage-partition-chip')).toHaveCount(0);
+  await expect(results.nth(2).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  await expect(results.nth(3).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  // The nested store's token was rotated by the edit leg; the page's own was not.
+  await expect(results.nth(3).locator('.dt-search-match-text')).toHaveText('oh_frame_token: rotated');
+  await expect(results.nth(0).locator('.dt-search-match-text')).toHaveText('oh_frame_token: app/top-token');
+
+  // The nested store's result: its own row is the open document, not the page's of the same key.
+  await results.nth(3).locator('.dt-search-match').click();
+  await expect(toolWindowTab('storage')).toHaveAttribute('aria-selected', 'true');
+  await expect(storageRows()).toHaveCount(8);
+  await expect(row('oh_frame_token', APP, 1)).toHaveClass(/dt-storage-row--active/);
+  await expect(row('oh_frame_token', APP, 1).locator('.dt-storage-value')).toContainText('rotated');
+  await expect(row('oh_frame_token', APP, 0)).not.toHaveClass(/dt-storage-row--active/);
+
+  // The results are still there: the other site's, then the page's own of the same key.
+  await showToolWindow('search');
+  await results.nth(2).locator('.dt-search-match').click();
+  await expect(row('oh_frame_token', OTHER)).toHaveClass(/dt-storage-row--active/);
+  await showToolWindow('search');
+  await results.nth(0).locator('.dt-search-match').click();
+  await expect(row('oh_frame_token', APP, 0)).toHaveClass(/dt-storage-row--active/);
+  await expect(row('oh_frame_token', APP, 1)).not.toHaveClass(/dt-storage-row--active/);
+  await expect(scopeTrigger()).toContainText('All origins');
+});
+
+test('a record’s result opens the object store of its own store, and its editor tab reveals back into it', async () => {
+  // The nested frame's record alone says who it is.
+  const results = await searchStorage('app/nested');
+  const record = results.filter({ has: panelPage.locator('.dt-search-group-file', { hasText: 'oh-frame-db › kv' }) });
+  await expect(record).toHaveCount(1);
+  await expect(record.locator('.dt-search-group-origin')).toHaveText(APP);
+  await expect(record.locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+
+  await record.locator('.dt-search-match').click();
+  await expect(toolWindowTab('storage')).toHaveAttribute('aria-selected', 'true');
+  const crumb = panelPage.locator('.dt-storage-crumb');
+  await expect(crumb.locator('.dt-storage-origin-name')).toHaveText(APP);
+  await expect(crumb.locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  await expect(storageRows().filter({ hasText: 'app/nested' })).toHaveClass(/dt-storage-row--active/);
+  await expect(storageRows().filter({ hasText: 'app/top' })).toHaveCount(0);
+
+  // Narrowed to the page alone, the opened object store's store leaves the list and its view closes…
+  await listAllOrigins(false);
+  await expect(crumb).toHaveCount(0);
+  await expect(panelPage.locator('.dt-storage-idb-db')).toHaveCount(1);
+
+  // …and the record's own editor tab brings it back: its store, not the page's of the same names.
+  await panelPage.locator('.dt-storagedoc-reveal').locator('visible=true').click();
+  await expect(scopeTrigger()).toContainText('Origins: 2');
+  await expect(crumb.locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  await expect(storageRows().filter({ hasText: 'app/nested' })).toHaveClass(/dt-storage-row--active/);
+
+  await panelPage.getByRole('button', { name: 'Back to databases' }).click();
+  await listAllOrigins(true);
+  await expect(panelPage.locator('.dt-storage-idb-db')).toHaveCount(4);
+});
+
 test('Clear everything empties the one embedded store listed, in its own frame, and no other', async () => {
+  await openSection('Usage');
   const top = frameAt(`${APP}${FRAME_PATH}?mark=top`);
   const nested = frameAt(NESTED_URL);
   const other = frameAt(`${OTHER}${FRAME_PATH}`);

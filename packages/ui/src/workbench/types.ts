@@ -14,9 +14,17 @@ import type { DomStorageArea } from '../panel/host-storage-inspector';
  */
 export type LiveStorageDocRef =
   | { kind: 'cookie'; cookieKey: JarCookieKey; scopeUrl: string }
-  | { kind: 'dom'; frameId: number; area: DomStorageArea; entryKey: string }
-  | { kind: 'idb'; frameId: number; database: string; store: string; primaryKeyWire: string; keyPreview: string }
-  | { kind: 'cache'; frameId: number; cache: string; url: string; method: string };
+  | { kind: 'dom'; storeKey: string; frameId: number; area: DomStorageArea; entryKey: string }
+  | {
+      kind: 'idb';
+      storeKey: string;
+      frameId: number;
+      database: string;
+      store: string;
+      primaryKeyWire: string;
+      keyPreview: string;
+    }
+  | { kind: 'cache'; storeKey: string; frameId: number; cache: string; url: string; method: string };
 
 /**
  * One pending workflow step handed to the Live Workflow editor by a

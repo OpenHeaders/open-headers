@@ -21,6 +21,16 @@ export function buildStoreOriginLabels(t: Translate): StoreOriginLabels {
   };
 }
 
+/** The mark itself — for a surface that says a store without a
+ *  `StorageStore` in hand (a search result's group). */
+export function PartitionMark({ site, labels }: { site: string; labels: StoreOriginLabels }) {
+  return (
+    <span className="dt-storage-partition-chip" title={labels.partitionedTitle(site)}>
+      {labels.partitioned}
+    </span>
+  );
+}
+
 interface StoreOriginProps {
   store: StorageStore;
   labels: StoreOriginLabels;
@@ -32,14 +42,7 @@ export function StoreOrigin({ store, labels, role }: StoreOriginProps) {
   return (
     <span className="dt-storage-origin" role={role} title={store.label}>
       <span className="dt-storage-origin-name">{store.label}</span>
-      {store.partitioned && (
-        <span
-          className="dt-storage-partition-chip"
-          title={labels.partitionedTitle(store.scope.partition?.topLevelSite ?? '')}
-        >
-          {labels.partitioned}
-        </span>
-      )}
+      {store.partitioned && <PartitionMark site={store.scope.partition?.topLevelSite ?? ''} labels={labels} />}
     </span>
   );
 }

@@ -142,6 +142,7 @@ function installHost(
 }
 
 const TAB = buildIdbRecordTab({
+  storeKey: 'https://openheaders.io',
   frameId: 0,
   database: 'oh-store-app',
   store: 'orders',

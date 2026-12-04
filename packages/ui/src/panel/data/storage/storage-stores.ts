@@ -19,6 +19,17 @@ export interface StorageStore extends ScopeEntry {
   partitioned: boolean;
 }
 
+/** Where a document of a store lives: the store's key, and the frame
+ *  the store is read and written through. */
+export interface StoreAddress {
+  storeKey: string;
+  frameId: number;
+}
+
+export function storeAddress(store: StorageStore): StoreAddress {
+  return { storeKey: store.key, frameId: store.scope.frameId };
+}
+
 /** What two scopes share exactly when they name one store. */
 export function storageStoreKey(scope: Pick<StorageScope, 'origin' | 'partition'>): string {
   return scope.partition?.crossSite ? `${scope.origin} ^${scope.partition.topLevelSite}` : scope.origin;
@@ -34,4 +45,11 @@ export function storageStoreRoster(scopes: readonly StorageScope[]): StorageStor
     scope,
     partitioned: scope.partition?.crossSite === true,
   }));
+}
+
+/** The store a jump into a section lands in: the one it names, else the
+ *  page's own. `null` when the page holds no such store — it left since
+ *  the jump's source was read, or the roster is not in yet. */
+export function jumpStore(roster: readonly StorageStore[], storeKey: string | undefined): StorageStore | null {
+  return roster.find((store) => (storeKey === undefined ? store.relation === 'page' : store.key === storeKey)) ?? null;
 }

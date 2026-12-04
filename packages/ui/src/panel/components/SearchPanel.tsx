@@ -12,6 +12,7 @@ import {
 import type { SearchSession } from '../data/search/use-search-session';
 import type { TextMatchConfig } from '../data/text-match';
 import { FilterInput } from './FilterInput';
+import { buildStoreOriginLabels, PartitionMark, type StoreOriginLabels } from './storage/StoreOrigin';
 
 interface SearchPanelProps {
   /** Persistent search session — owned by a stable parent so the
@@ -47,6 +48,8 @@ interface SearchResultLabels {
   lineCol: (line: number, col: number) => string;
   line: (line: number) => string;
   matchesOnLine: (count: number) => string;
+  /** A storage group says its store as a Storage row does. */
+  store: StoreOriginLabels;
 }
 
 /** Length of the hidden span used to measure the monospace char width. */
@@ -194,7 +197,8 @@ const ResultGroup = memo(function ResultGroup({
           {group.displayId != null ? `#${group.displayId} ` : ''}
           {group.filename}
         </span>
-        <span className="dt-search-group-origin">{group.origin}</span>
+        {group.origin !== '' && <span className="dt-search-group-origin">{group.origin}</span>}
+        {group.partitionSite !== undefined && <PartitionMark site={group.partitionSite} labels={labels.store} />}
         <span
           className="dt-search-group-count"
           title={
@@ -268,6 +272,7 @@ export function SearchPanel({ session, onClose, onResultClick, docsActive, onTog
       lineCol: (line: number, col: number) => t('panel.search.row.lineCol', { line, col }),
       line: (line: number) => t('panel.search.row.line', { line }),
       matchesOnLine: (count: number) => t('panel.search.row.matchesOnLine', { count }),
+      store: buildStoreOriginLabels(t),
     }),
     [t],
   );

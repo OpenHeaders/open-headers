@@ -27,6 +27,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 const DOM_TAB = buildDomStorageEntryTab({
+  storeKey: 'https://openheaders.io',
   frameId: 0,
   area: 'local',
   entryKey: 'oh-theme',
@@ -113,6 +114,7 @@ describe('updateTabInLeaf over the tab union', () => {
 });
 
 const CACHE_TAB = buildCacheEntryTab({
+  storeKey: 'https://openheaders.io',
   frameId: 0,
   cache: 'oh-assets-v1',
   url: 'https://openheaders.io/assets/logo.gif',
@@ -124,6 +126,7 @@ describe('cache-entry tab union arm', () => {
   it('derives identity from frame + cache + method + url, so re-opens dedupe', () => {
     expect(CACHE_TAB.id).toBe(cacheEntryTabId(0, 'oh-assets-v1', 'https://openheaders.io/assets/logo.gif', 'GET'));
     const again = buildCacheEntryTab({
+      storeKey: 'https://openheaders.io',
       frameId: 0,
       cache: 'oh-assets-v1',
       url: 'https://openheaders.io/assets/logo.gif',

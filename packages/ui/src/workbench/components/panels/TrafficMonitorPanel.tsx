@@ -66,6 +66,7 @@ import {
 import type { OpenIdbRecordRequest } from '../../../panel/components/storage/IndexedDbSection';
 import { extractName } from '../../../panel/components/traffic/formatters';
 import { cacheEntryLabel } from '../../../panel/data/inspector-tab';
+import type { StoreAddress } from '../../../panel/data/storage/storage-stores';
 import { jarCookieToKey } from '../../../panel/data/cookies/cookie-edit';
 import { InspectedTabContext } from '../../../panel/data/inspected-tab-context';
 import type { InspectorRowWithFires } from '../../../panel/data/inspector-row-projection';
@@ -980,10 +981,11 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
     [tabSelection, onOpenStorageDoc],
   );
   const openIdbRecord = useCallback(
-    (r: OpenIdbRecordRequest & { frameId: number }) =>
+    (r: OpenIdbRecordRequest & StoreAddress) =>
       openStorageDoc(
         {
           kind: 'idb',
+          storeKey: r.storeKey,
           frameId: r.frameId,
           database: r.database,
           store: r.store,
@@ -995,8 +997,11 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
     [openStorageDoc],
   );
   const openDomEntry = useCallback(
-    (r: OpenDomStorageEntryRequest & { frameId: number }) =>
-      openStorageDoc({ kind: 'dom', frameId: r.frameId, area: r.area, entryKey: r.entryKey }, r.entryKey),
+    (r: OpenDomStorageEntryRequest & StoreAddress) =>
+      openStorageDoc(
+        { kind: 'dom', storeKey: r.storeKey, frameId: r.frameId, area: r.area, entryKey: r.entryKey },
+        r.entryKey,
+      ),
     [openStorageDoc],
   );
   const openCookie = useCallback(
@@ -1005,9 +1010,9 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
     [openStorageDoc],
   );
   const openCacheEntry = useCallback(
-    (r: OpenCacheEntryRequest & { frameId: number }) =>
+    (r: OpenCacheEntryRequest & StoreAddress) =>
       openStorageDoc(
-        { kind: 'cache', frameId: r.frameId, cache: r.cache, url: r.url, method: r.method },
+        { kind: 'cache', storeKey: r.storeKey, frameId: r.frameId, cache: r.cache, url: r.url, method: r.method },
         cacheEntryLabel(r.url),
       ),
     [openStorageDoc],

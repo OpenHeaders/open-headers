@@ -58,6 +58,10 @@ export interface IdbRecordInspectorTab {
   kind: 'idb-record';
   id: string;
   label: string;
+  /** The store of the page the record lives in — what "Reveal in
+   *  Storage" names. */
+  storeKey: string;
+  /** The frame that store is read and written through. */
   frameId: number;
   database: string;
   store: string;
@@ -76,6 +80,10 @@ export interface DomStorageEntryInspectorTab {
   kind: 'dom-storage-entry';
   id: string;
   label: string;
+  /** The store of the page the entry lives in — what "Reveal in
+   *  Storage" names. */
+  storeKey: string;
+  /** The frame that store is read and written through. */
   frameId: number;
   area: DomStorageArea;
   /** The entry's storage key — the fetch identity. A committed rename
@@ -113,6 +121,10 @@ export interface CacheEntryInspectorTab {
   kind: 'cache-entry';
   id: string;
   label: string;
+  /** The store of the page the cache lives in — what "Reveal in
+   *  Storage" names. */
+  storeKey: string;
+  /** The frame that store is read through. */
   frameId: number;
   /** The entry's fetch identity: cache name + request URL + method. */
   cache: string;
@@ -281,6 +293,7 @@ export function buildInspectorTab(input: BuildInspectorTabInput, source: TabSour
 }
 
 export interface BuildIdbRecordTabInput {
+  storeKey: string;
   frameId: number;
   database: string;
   store: string;
@@ -302,6 +315,7 @@ export function buildIdbRecordTab(input: BuildIdbRecordTabInput): IdbRecordInspe
     // spawning a duplicate.
     id: idbRecordTabId(input.frameId, input.database, input.store, input.primaryKeyWire),
     label: input.keyPreview,
+    storeKey: input.storeKey,
     frameId: input.frameId,
     database: input.database,
     store: input.store,
@@ -312,6 +326,7 @@ export function buildIdbRecordTab(input: BuildIdbRecordTabInput): IdbRecordInspe
 }
 
 export interface BuildDomStorageEntryTabInput {
+  storeKey: string;
   frameId: number;
   area: DomStorageArea;
   entryKey: string;
@@ -331,6 +346,7 @@ export function buildDomStorageEntryTab(input: BuildDomStorageEntryTabInput): Do
     // spawning a duplicate.
     id: domStorageEntryTabId(input.frameId, input.area, input.entryKey),
     label: input.entryKey,
+    storeKey: input.storeKey,
     frameId: input.frameId,
     area: input.area,
     entryKey: input.entryKey,
@@ -364,6 +380,7 @@ export function buildCookieTab(input: BuildCookieTabInput): CookieInspectorTab {
 }
 
 export interface BuildCacheEntryTabInput {
+  storeKey: string;
   frameId: number;
   cache: string;
   url: string;
@@ -397,6 +414,7 @@ export function buildCacheEntryTab(input: BuildCacheEntryTabInput): CacheEntryIn
     // spawning a duplicate.
     id: cacheEntryTabId(input.frameId, input.cache, input.url, input.method),
     label: cacheEntryLabel(input.url),
+    storeKey: input.storeKey,
     frameId: input.frameId,
     cache: input.cache,
     url: input.url,
