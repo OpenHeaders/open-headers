@@ -5,7 +5,9 @@
  * The host those runs have is this thread's starter: a call is said to
  * it under a number of this thread's, and waits for the answer that
  * carries the number back; a fault on this side of a room's wall is
- * said to it in the host's own sentence.
+ * said to it in the host's own sentence. A thread whose platform has
+ * no hashing of its own is handed one for its rooms
+ * (`../platform-digest`).
  *
  * Which runs a thread is given is its starter's rule (`./threaded-runs`),
  * and so is its end: nothing here ends a thread or lets a room go.
@@ -14,6 +16,7 @@
 import type { ScriptHostResponse } from '@openheaders/core/scripts';
 import type { RoomLimits } from '../limits';
 import { runOneShot } from '../one-shot-run';
+import type { PlatformDigest } from '../platform-digest';
 import type { RunHost } from '../run-host';
 import { sessionRuns } from '../session-runs';
 import type { StarterLink } from './thread-link';
@@ -24,8 +27,12 @@ interface CallOut {
   notAnswered(): void;
 }
 
-/** Serves `starter`'s runs on this thread, each held to `limits`, and says when it is ready for the first. */
-export function serveRuns(starter: StarterLink, limits: RoomLimits): void {
+/**
+ * Serves `starter`'s runs on this thread, each held to `limits`, and
+ * says when it is ready for the first. Their rooms' digests are
+ * `digest`'s, or this thread's own platform's when none is handed in.
+ */
+export function serveRuns(starter: StarterLink, limits: RoomLimits, digest?: PlatformDigest): void {
   const out = new Map<number, CallOut>();
   let calls = 0;
 
@@ -42,6 +49,7 @@ export function serveRuns(starter: StarterLink, limits: RoomLimits): void {
     noteFault(detail) {
       starter.say({ kind: 'fault', detail });
     },
+    digest,
   };
   const sessions = sessionRuns(host);
 

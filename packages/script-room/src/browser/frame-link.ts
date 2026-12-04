@@ -7,7 +7,8 @@
  * may start one that compiles the engine. So the threads of a page's
  * rooms are workers INSIDE its sandboxed frame, and the frame's own
  * thread runs no script and no engine: it starts a worker, passes on
- * what is said to it and from it, and ends it (`./thread-relay`). A
+ * what is said to it and from it, and ends it (`./thread-relay`); a
+ * digest its worker needs it computes itself (`./worker-digests`). A
  * script inside one long built-in holds its worker and nothing else, so
  * the frame still hears the page say "end".
  *

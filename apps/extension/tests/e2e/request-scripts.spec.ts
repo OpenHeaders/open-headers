@@ -217,6 +217,30 @@ test.describe('Request executor — pre-request scripts', () => {
     expect(entry!.args).toEqual(['hello', '42', '{"a":1}']);
   });
 
+  test('hashes and signs: a digest and an HMAC signature read their published values', async () => {
+    // A room's worker has no hashing of its own in a browser: the
+    // sandbox page computes for it, which only a built extension shows.
+    const { snapshot } = await execScripted(
+      draft({
+        preRequestScript: `
+const hex = (bytes) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
+const text = (value) => new TextEncoder().encode(value);
+console.log(hex(await crypto.subtle.digest('SHA-256', text('abc'))));
+const key = await crypto.subtle.importKey('raw', text('Jefe'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+const signature = await crypto.subtle.sign('HMAC', key, text('what do ya want for nothing?'));
+console.log(hex(signature));
+console.log(await crypto.subtle.verify('HMAC', key, signature, text('what do ya want for nothing?')));`,
+      }),
+    );
+    const pre = snapshot.scripts!.preRequest!;
+    expect(pre.error ?? null).toBeNull();
+    expect(pre.consoleLog.map((entry) => entry.args)).toEqual([
+      ['ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+      ['5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843'],
+      ['true'],
+    ]);
+  });
+
   test('oh.variables.set then get round-trips through the host', async () => {
     const { snapshot, echo } = await execScripted(
       draft({

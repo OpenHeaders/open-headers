@@ -4,7 +4,8 @@
  * script. The library's `crypto.subtle` (`./inside/subtle`) asks here
  * with a hash's name and the bytes themselves (`./digest-ask`), and is
  * answered the digest's bytes, later: a platform computes one off its
- * caller's thread.
+ * caller's thread. Where the platform's hashing is reached from is the
+ * thread's to say (`../platform-digest`): its own, unless it has none.
  *
  * Only bytes cross. A key is the bytes a script holds and is signed
  * with as they are: no written form of a key is read by the platform
@@ -22,17 +23,9 @@
  */
 
 import type { HostFunction } from '../engine/text-wall';
+import { digestOnThisThread, type PlatformDigest, type PlatformDigestAsk } from '../platform-digest';
 import { base64ToBytes, bytesToBase64 } from './base64-bytes';
 import { ASK_PARTS_BY, DIGEST_HASHES, type DigestHash, MOST_DIGEST_BYTES } from './digest-ask';
-
-type Bytes = Uint8Array<ArrayBuffer>;
-
-interface DigestAsk {
-  hash: DigestHash;
-  /** The key to sign with. An ask without one is for a plain digest. */
-  key?: Bytes;
-  data: Bytes;
-}
 
 /** How many parts the longest ask has: a hash's name, a key and what it signs. */
 const MOST_PARTS = 3;
@@ -42,13 +35,13 @@ function isDigestHash(name: string | undefined): name is DigestHash {
 }
 
 /** The ask `text` writes. Throws on one that cannot be read, and on one that carries more than an ask may. */
-function askOf(text: string): DigestAsk {
+function askOf(text: string): PlatformDigestAsk {
   // Cut one part past the longest ask and no further: a text of marks alone is never laid out part by part.
   const [hash, first, second, ...more] = text.split(ASK_PARTS_BY, MOST_PARTS + 1);
   if (!isDigestHash(hash) || first === undefined || more.length > 0) {
     throw new Error('an ask for a digest that cannot be read');
   }
-  const ask: DigestAsk =
+  const ask: PlatformDigestAsk =
     second === undefined
       ? { hash, data: base64ToBytes(first) }
       : { hash, key: base64ToBytes(first), data: base64ToBytes(second) };
@@ -58,20 +51,14 @@ function askOf(text: string): DigestAsk {
   return ask;
 }
 
-async function digestOf({ hash, key, data }: DigestAsk): Promise<ArrayBuffer> {
-  if (key === undefined) return crypto.subtle.digest(hash, data);
-  const signing = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash }, false, ['sign']);
-  return crypto.subtle.sign('HMAC', signing, data);
-}
-
-/** The digests of one room: its function, which takes one ask at a time. */
-export function digests(): HostFunction {
+/** The digests of one room, computed by `platform`: its function, which takes one ask at a time. */
+export function digests(platform: PlatformDigest = digestOnThisThread): HostFunction {
   let out = false;
   return (text) => {
     if (out) throw new Error('a digest was asked for while another is out');
     const ask = askOf(text);
     out = true;
-    return digestOf(ask)
+    return platform(ask)
       .then((digest) => bytesToBase64(new Uint8Array(digest)))
       .finally(() => {
         out = false;

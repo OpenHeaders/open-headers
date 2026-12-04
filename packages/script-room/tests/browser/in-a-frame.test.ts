@@ -5,12 +5,15 @@
  * (`./hand-links`). The worker is the case's own thread, so what only a
  * real worker has is not here: an end under a script that never comes
  * back. That end is the thread's starter's, held to in `../threads/`.
+ * What a worker says is heard as a frame hears it, so a digest a script
+ * needs is computed on the frame's side and never reaches the page.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { frameThreads } from '../../src/browser/frame-threads';
 import { serveRunsOnceStarted, type ToRoomWorker } from '../../src/browser/started-runs';
 import { relayThreads } from '../../src/browser/thread-relay';
+import { heardFromWorker } from '../../src/browser/worker-digests';
 import { HOST_CALL_FAILED } from '../../src/engine/text-wall';
 import type { RoomLimits } from '../../src/limits';
 import { ROOM_FAILED } from '../../src/run-result';
@@ -30,7 +33,7 @@ interface HandWorkers {
   ended: boolean[];
 }
 
-/** Workers that serve their runs on the case's own thread, said their limits first as a real one is. */
+/** Workers that serve their runs on the case's own thread, said their limits first as a real one is, and heard as a frame hears one. */
 function workersOnThisThread(): HandWorkers {
   const ended: boolean[] = [];
   return {
@@ -38,21 +41,21 @@ function workersOnThisThread(): HandWorkers {
     start(limits, events) {
       const at = ended.push(false) - 1;
       let workerHears = (_message: ToRoomWorker): void => {};
+      const say = (message: ToRoomWorker): void => {
+        delivered(message, (copy) => {
+          if (!ended[at]) workerHears(copy);
+        });
+      };
       serveRunsOnceStarted({
         say(message) {
           delivered(message, (copy) => {
-            if (!ended[at]) events.said(copy);
+            if (!ended[at]) heardFromWorker(copy, say, events.said);
           });
         },
         hear(listener) {
           workerHears = listener;
         },
       });
-      const say = (message: ToRoomWorker): void => {
-        delivered(message, (copy) => {
-          if (!ended[at]) workerHears(copy);
-        });
-      };
       say({ kind: 'start', limits });
       return {
         say,
@@ -108,6 +111,27 @@ describe("a one-shot run through a page's frame", () => {
     const next = await runs.oneShot(makeOneShot(CLEAN, { executionId: 'exec-8' }));
     expect(logged(next)).toEqual([CLEAN_LINE]);
     expect(workers.ended).toEqual([false]);
+  });
+
+  it('hashes and signs by the frame, and the host on the page hears nothing of it', async () => {
+    const { runs, noting } = setUp();
+    const result = await runs.oneShot(
+      makeOneShot(`
+const hex = (bytes) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
+const text = (value) => new TextEncoder().encode(value);
+console.log(hex(await crypto.subtle.digest('SHA-256', text('abc'))));
+const key = await crypto.subtle.importKey('raw', text('Jefe'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+const signature = await crypto.subtle.sign('HMAC', key, text('what do ya want for nothing?'));
+console.log(hex(signature));
+console.log(await crypto.subtle.verify('HMAC', key, signature, text('what do ya want for nothing?')));`),
+    );
+    expect(logged(result)).toEqual([
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843',
+      'true',
+    ]);
+    expect(noting.asked).toEqual([]);
+    expect(noting.faults).toEqual([]);
   });
 
   it("is held to the host's limits on the worker", async () => {

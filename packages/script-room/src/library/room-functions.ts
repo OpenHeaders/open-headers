@@ -11,6 +11,8 @@
  * (`./digest`). A timer a run left held is let go with the run: whoever
  * runs the room says when a run's turn is over, whatever it came to. A
  * digest a run left out is the platform's to finish, one and no more.
+ * The platform's hashing is the thread's own unless the thread hands
+ * another in (`../platform-digest`).
  *
  * The library's own text is the first of them (`./library-text`): a
  * group of it is handed in when a script first touches one of the
@@ -19,6 +21,7 @@
 
 import type { HostFunctions } from '../engine/text-wall';
 import type { RoomLimits } from '../limits';
+import type { PlatformDigest } from '../platform-digest';
 import { address } from './address';
 import { digests } from './digest';
 import { libraryText } from './library-text';
@@ -39,8 +42,8 @@ export interface LibraryFunctions {
   runEnded(): void;
 }
 
-/** The functions of one room, whose runs take `limits.timeMs` at the most. */
-export function libraryFunctions(limits: Pick<RoomLimits, 'timeMs'>): LibraryFunctions {
+/** The functions of one room, whose runs take `limits.timeMs` at the most and whose digests `digest` computes. */
+export function libraryFunctions(limits: Pick<RoomLimits, 'timeMs'>, digest?: PlatformDigest): LibraryFunctions {
   const roomWake = wake(limits.timeMs);
   return {
     functions: {
@@ -48,7 +51,7 @@ export function libraryFunctions(limits: Pick<RoomLimits, 'timeMs'>): LibraryFun
       [LIBRARY_WAKE_FUNCTION]: roomWake.ask,
       [LIBRARY_RANDOM_FUNCTION]: randomBytes,
       [LIBRARY_ADDRESS_FUNCTION]: address,
-      [LIBRARY_DIGEST_FUNCTION]: digests(),
+      [LIBRARY_DIGEST_FUNCTION]: digests(digest),
     },
     runEnded: roomWake.settle,
   };

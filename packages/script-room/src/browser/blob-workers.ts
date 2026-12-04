@@ -11,12 +11,18 @@
  * goes too deep there runs the worker's own stack out before the
  * engine's, and the room reads that as the stop it is (`../engine/room`).
  *
+ * A browser gives such a worker no hashing either. A digest one of its
+ * rooms needs is asked of this frame's page, which computes it and
+ * answers the worker (`./worker-digests`): that ask is not handed on to
+ * the worker's starter.
+ *
  * A worker that threw is ended here: nothing of it is trusted after
  * that, and a browser ends none by itself.
  */
 
-import type { FromThread, ThreadStarter } from '../threads/thread-link';
+import type { ThreadStarter } from '../threads/thread-link';
 import type { ToRoomWorker } from './started-runs';
+import { type FromRoomWorker, heardFromWorker } from './worker-digests';
 
 /** A frame's threads, each a worker started from `text`. */
 export function blobWorkers(text: string): ThreadStarter {
@@ -28,7 +34,9 @@ export function blobWorkers(text: string): ThreadStarter {
     const worker = new Worker(address);
     const say = (message: ToRoomWorker): void => worker.postMessage(message);
 
-    worker.addEventListener('message', (event: MessageEvent<FromThread>) => events.said(event.data));
+    worker.addEventListener('message', (event: MessageEvent<FromRoomWorker>) =>
+      heardFromWorker(event.data, say, events.said),
+    );
     worker.addEventListener('error', (event) => {
       worker.terminate();
       events.ended(`the room's worker failed: ${event.message || 'the browser gave no reason'}`);

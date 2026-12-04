@@ -24,6 +24,7 @@ import { type CallingRun, type HostAnswerer, hostCalls } from './host-calls';
 import { INSIDE_RUNNER_TEXT } from './inside/built/runner-text';
 import { libraryFunctions } from './library/room-functions';
 import type { RoomLimits } from './limits';
+import type { PlatformDigest } from './platform-digest';
 import type { RoomRun } from './protocol';
 import { runCallText } from './run-call';
 import { type KeptOfRun, nothingKept, runKeeper } from './run-keeper';
@@ -65,9 +66,9 @@ function notEvaluated(evaluated: RoomOutcome): RoomOutcome {
     : { outcome: 'stopped', reason: 'fault', detail: "the room's own runner could not be evaluated" };
 }
 
-async function opened(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedRoom> {
+async function opened(limits: RoomLimits, answer: HostAnswerer, digest?: PlatformDigest): Promise<OpenedRoom> {
   const calls = hostCalls(answer, limits);
-  const library = libraryFunctions(limits);
+  const library = libraryFunctions(limits, digest);
   const keeper = runKeeper();
   const room = await openRoom(limits, { ...calls.functions, ...library.functions }, keeper.handBacks);
   const evaluated = await room.run(INSIDE_RUNNER_TEXT);
@@ -109,9 +110,13 @@ async function opened(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedR
 }
 
 /**
- * Opens a room under `limits` whose calls `answer` answers, and makes
- * it ready. Never rejects: a room that could not be made is an outcome.
+ * Opens a room under `limits` whose calls `answer` answers and whose
+ * digests `digest` computes (the thread's own platform when left out),
+ * and makes it ready. Never rejects: a room that could not be made is an
+ * outcome.
  */
-export function openReadyRoom(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedRoom> {
-  return opened(limits, answer).catch((failure: unknown): OpenedRoom => ({ ready: false, outcome: faultOf(failure) }));
+export function openReadyRoom(limits: RoomLimits, answer: HostAnswerer, digest?: PlatformDigest): Promise<OpenedRoom> {
+  return opened(limits, answer, digest).catch(
+    (failure: unknown): OpenedRoom => ({ ready: false, outcome: faultOf(failure) }),
+  );
 }

@@ -50,7 +50,7 @@ export async function runOneShot(request: HttpScriptExecution, host: RunHost): P
   if (turnedAway !== undefined) return resultFor(host, executionId, turnedAway, 0);
   const limits = limitsOfRun(host.limits, timeoutMs);
 
-  const opened = await openReadyRoom(limits, host.answer);
+  const opened = await openReadyRoom(limits, host.answer, host.digest);
   const came: RunCame = opened.ready
     ? await ranAlone(opened.room, run, executionId, limits.timeMs)
     : neverBegan(opened.outcome);

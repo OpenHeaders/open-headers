@@ -2,7 +2,9 @@
  * The frame's own end — what a host's sandboxed page runs, and all it
  * runs: the relay of its page's threads (`./thread-relay`) over workers
  * started from the text the host's build handed in (`./blob-workers`).
- * No script and no engine runs on this thread.
+ * No script and no engine runs on this thread; it hashes for its
+ * workers, which a browser gives no hashing of their own
+ * (`./worker-digests`).
  *
  * The frame takes a message from its parent's window and from no other.
  * Any window that holds a reference to this frame can post into it — a

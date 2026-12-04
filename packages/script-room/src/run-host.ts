@@ -13,6 +13,7 @@
 import type { ScriptExecutionResult } from '@openheaders/core/scripts';
 import type { HostAnswerer } from './host-calls';
 import type { RoomLimits } from './limits';
+import type { PlatformDigest } from './platform-digest';
 import type { RunReading } from './run-result';
 
 /** What a host hands in with a run. */
@@ -27,6 +28,12 @@ export interface RunHost {
   limits: RoomLimits;
   /** Takes the host's own sentence about a fault on its side of the wall, for its log. */
   noteFault(detail: string): void;
+  /**
+   * The platform's hashing for the rooms of these runs, where the thread
+   * they run on has none of its own (`./platform-digest`). Left out, the
+   * thread's own computes.
+   */
+  digest?: PlatformDigest;
 }
 
 /** The result `host` is answered for the run it started as `executionId`, read as `reading`. */

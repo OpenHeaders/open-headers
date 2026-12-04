@@ -45,7 +45,7 @@ export function sessionRuns(host: RunHost): SessionRuns {
   function roomOf(sessionId: string): Promise<OpenedRoom> {
     let room = rooms.get(sessionId);
     if (room === undefined) {
-      room = openReadyRoom(host.limits, host.answer);
+      room = openReadyRoom(host.limits, host.answer, host.digest);
       rooms.set(sessionId, room);
     }
     return room;
