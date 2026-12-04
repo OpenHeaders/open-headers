@@ -27,6 +27,10 @@
       "import": "./src/received-findings.ts",
       "default": "./dist/received-findings.js"
     },
+    "./received-rules-file-result": {
+      "import": "./src/received-rules-file-result.ts",
+      "default": "./dist/received-rules-file-result.js"
+    },
     "./engine/*": {
       "import": "./src/engine/*.ts",
       "default": "./dist/engine/*.js"

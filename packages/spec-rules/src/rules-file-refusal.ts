@@ -54,3 +54,6 @@ export interface RulesFileRefusal {
  *   the built-in rules checked the text in its place.
  */
 export type RulesFileStanding = { kind: 'none' } | { kind: 'read' } | { kind: 'refused'; refusals: RulesFileRefusal[] };
+
+/** How a rules file stands when it is asked about by itself: there is one, so it is read or refused. */
+export type GivenRulesFileStanding = Exclude<RulesFileStanding, { kind: 'none' }>;

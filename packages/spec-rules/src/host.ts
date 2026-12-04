@@ -14,15 +14,23 @@
  * rules until a person asks); or that a newer text took this one's
  * place before its turn came.
  *
- * A check names its asker — a tab that shows one spec. A host runs one
- * check at a time and holds one waiting text an asker: a newer text
- * takes the place of the same asker's waiting one and of no other's, so
- * a tab that types on is never queued behind its own older texts and
- * never loses its turn to another tab.
+ * The rules file is asked about by itself through a door of its own,
+ * with its text and no spec's: it answers that the file reads, or that
+ * it is refused with every refusal, or one of the same three ends — a
+ * failure, given up, a newer text in its place.
+ *
+ * An ask names its asker — a tab that shows one spec, or the rules
+ * file's own. A host runs one ask at a time and holds one waiting text
+ * an asker: a newer text takes the place of the same asker's waiting
+ * one and of no other's, so a tab that types on is never queued behind
+ * its own older texts and never loses its turn to another tab.
  */
 
 import type { RuledFormat, RuleFinding } from './finding';
-import type { RulesFileStanding } from './rules-file-refusal';
+import type { GivenRulesFileStanding, RulesFileStanding } from './rules-file-refusal';
+
+/** How an ask ends when the rules brought no answer to it. */
+export type RulesRunEnd = { kind: 'failed'; error: string } | { kind: 'gave-up' } | { kind: 'superseded' };
 
 export type RulesCheckOutcome =
   | {
@@ -32,14 +40,19 @@ export type RulesCheckOutcome =
       leftOut: number;
       rulesFile: RulesFileStanding;
     }
-  | { kind: 'failed'; error: string }
-  | { kind: 'gave-up' }
-  | { kind: 'superseded' };
+  | RulesRunEnd;
+
+/** What an ask about the rules file alone answers: how the file stands, or how the ask ended. */
+export type RulesFileCheckOutcome = GivenRulesFileStanding | RulesRunEnd;
 
 export interface SpecRulesHost {
   check(asker: string, text: string, format: RuledFormat, rules: string | null): Promise<RulesCheckOutcome>;
   /** A person asked: check a text again though the rules were given up on it. */
   checkAgain(asker: string, text: string, format: RuledFormat, rules: string | null): Promise<RulesCheckOutcome>;
+  /** How a rules file stands by itself, with no spec's text to check. */
+  checkRulesFile(asker: string, rules: string): Promise<RulesFileCheckOutcome>;
+  /** A person asked: read a rules file again though the rules were given up on it. */
+  checkRulesFileAgain(asker: string, rules: string): Promise<RulesFileCheckOutcome>;
 }
 
 let installed: SpecRulesHost | null = null;

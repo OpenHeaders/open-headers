@@ -13,6 +13,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const client: SpecRulesHost = {
   check: async () => ({ kind: 'findings', findings: [], leftOut: 0, rulesFile: { kind: 'none' } }),
   checkAgain: async () => ({ kind: 'findings', findings: [], leftOut: 0, rulesFile: { kind: 'none' } }),
+  checkRulesFile: async () => ({ kind: 'read' }),
+  checkRulesFileAgain: async () => ({ kind: 'read' }),
 };
 
 const h = vi.hoisted(() => {

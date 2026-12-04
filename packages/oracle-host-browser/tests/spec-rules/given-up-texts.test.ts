@@ -1,15 +1,26 @@
 /**
  * The texts the rules were given up on — a text is remembered with its
- * format and the rules it was checked against, forgotten when asked,
- * and only the last few are kept.
+ * format and the rules it was checked against, a rules file asked about
+ * by itself as that ask and no other, each forgotten when asked, and
+ * only the last few are kept.
  */
 
 import { describe, expect, it } from 'vitest';
-import { createGivenUpTexts, MAX_GIVEN_UP_TEXTS, type RulesAsk } from '../../src/spec-rules/given-up-texts';
+import {
+  createGivenUpTexts,
+  MAX_GIVEN_UP_TEXTS,
+  type RulesFileAsk,
+  type SpecTextAsk,
+} from '../../src/spec-rules/given-up-texts';
 
 /** A text asked of the OpenAPI rules in a workspace with no rules file. */
-function ask(text: string, over: Partial<RulesAsk> = {}): RulesAsk {
-  return { text, format: 'openapi', rules: null, ...over };
+function ask(text: string, over: Partial<SpecTextAsk> = {}): SpecTextAsk {
+  return { kind: 'spec-text', text, format: 'openapi', rules: null, ...over };
+}
+
+/** A rules file asked about by itself. */
+function rulesFile(rules: string): RulesFileAsk {
+  return { kind: 'rules-file', rules };
 }
 
 describe('createGivenUpTexts', () => {
@@ -37,6 +48,21 @@ describe('createGivenUpTexts', () => {
     run.text = 'two';
     expect(texts.has(ask('one'))).toBe(true);
     expect(texts.has(ask('two'))).toBe(false);
+  });
+
+  it('remembers a rules file asked about by itself as that ask, and no text checked under it', () => {
+    const texts = createGivenUpTexts();
+    const rules = 'extends: spectral:oas\n';
+    texts.add(rulesFile(rules));
+    expect(texts.has(rulesFile(rules))).toBe(true);
+    expect(texts.has(rulesFile(`${rules}rules: {}\n`))).toBe(false);
+    expect(texts.has(ask('openapi: 3.1.0\n', { rules }))).toBe(false);
+    expect(texts.has(ask(rules))).toBe(false);
+
+    texts.add(ask('openapi: 3.1.0\n', { rules }));
+    texts.forget(rulesFile(rules));
+    expect(texts.has(rulesFile(rules))).toBe(false);
+    expect(texts.has(ask('openapi: 3.1.0\n', { rules }))).toBe(true);
   });
 
   it('forgets a text when asked, and no other', () => {

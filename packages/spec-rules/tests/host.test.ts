@@ -10,6 +10,8 @@ function makeHost(): SpecRulesHost {
   return {
     check: async () => ({ kind: 'findings', findings: [], leftOut: 0, rulesFile: { kind: 'none' } }),
     checkAgain: async () => ({ kind: 'gave-up' }),
+    checkRulesFile: async () => ({ kind: 'read' }),
+    checkRulesFileAgain: async () => ({ kind: 'gave-up' }),
   };
 }
 

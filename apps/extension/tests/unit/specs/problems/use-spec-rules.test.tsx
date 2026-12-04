@@ -50,6 +50,10 @@ interface Ask {
   answer(outcome: RulesCheckOutcome): Promise<void>;
 }
 
+/** A spec's tab asks about its own text, never about the rules file by itself. */
+const notASpecTabsAsk: SpecRulesHost['checkRulesFile'] = () =>
+  Promise.reject(new Error("a spec's tab asked about the rules file by itself"));
+
 /** A host whose checks stay out until the case answers them. */
 function installFakeHost(): Ask[] {
   const asks: Ask[] = [];
@@ -68,7 +72,12 @@ function installFakeHost(): Ask[] {
           },
         });
       });
-  installSpecRulesHost({ check: door('check'), checkAgain: door('checkAgain') });
+  installSpecRulesHost({
+    check: door('check'),
+    checkAgain: door('checkAgain'),
+    checkRulesFile: notASpecTabsAsk,
+    checkRulesFileAgain: notASpecTabsAsk,
+  });
   return asks;
 }
 
