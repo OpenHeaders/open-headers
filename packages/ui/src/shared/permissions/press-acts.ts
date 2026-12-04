@@ -95,6 +95,7 @@ export const PRESS_ACTS = {
   'live-variable.rename': ['workflow:update'],
   'live-variable.delete': ['workflow:delete'],
 
+  'script-package.create': ['script:create'],
   'script-package.delete': ['script:delete'],
 
   'trusted-certificate.add': ['certificate:update'],

@@ -30,6 +30,8 @@ export interface CreateOffers {
   readonly environment: boolean;
   readonly workflow: boolean;
   readonly liveVariable: boolean;
+  /** A script package: the Package Library's New opens the page's own draft, which its Save writes. */
+  readonly scriptPackage: boolean;
 }
 
 export function createOffersOf(held: HeldActs): CreateOffers {
@@ -46,6 +48,7 @@ export function createOffersOf(held: HeldActs): CreateOffers {
     environment: offered('environment.create'),
     workflow: offered('workflow.create'),
     liveVariable: offered('live-variable.create'),
+    scriptPackage: offered('script-package.create'),
   };
 }
 

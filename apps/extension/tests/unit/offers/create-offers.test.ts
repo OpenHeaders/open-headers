@@ -36,6 +36,7 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'mock:create': ['mock'],
   'mock:update': ['mock'],
   'environment:create': ['environment'],
+  'script:create': ['scriptPackage'],
   'workflow:create': ['liveVariable', 'sampleCollection', 'workflow'],
   'workflow:update': ['sampleCollection', 'workflow'],
 };

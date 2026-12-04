@@ -65,6 +65,7 @@ import type { CreateOffers } from '../../offers/create-offers';
 import type { EditorOffers } from '../../offers/editor-offers';
 import { SettingsTab } from '../../settings/ui';
 import type { RequestContainerSection, WorkbenchTab } from '../../types';
+import { liveVariablesPageActions } from './live-variables-page-actions';
 import { requestOverviewActions, ruleOverviewActions } from './overview-actions';
 
 interface WorkbenchTabBodyProps {
@@ -121,7 +122,7 @@ interface WorkbenchTabBodyProps {
   openRequestFolderScripts: UseTabOpenersApi['openRequestFolderScripts'];
   /** Runs an opener and stands the tab it shows beside this one. */
   openBeside: OpenBeside;
-  /** What the person may make in the shown workspace — a container's Overview offers its Add by it. */
+  /** What the person may make in the shown workspace — a page offers its own Add or New by it. */
   createOffers: CreateOffers;
   /** What a tab carries beyond its Save for the person: the controls of an editor that write at once. */
   editorOffers: EditorOffers;
@@ -499,6 +500,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         workspaceId={editingScopeWorkspaceId}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+        mayCreate={createOffers.scriptPackage}
         mayDelete={editorOffers.packageLibrary.delete}
       />
     );
@@ -506,9 +508,10 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   if (tab.mode === 'live-vars') {
     return (
       <LiveVariablesEditor
-        onOpenWorkflow={openLiveWorkflowEdit}
-        onEditBinding={openLiveVariableEdit}
-        onCreateLiveVariable={openCreateLiveVariable}
+        {...liveVariablesPageActions(
+          { openLiveWorkflowEdit, openLiveVariableEdit, openCreateLiveVariable },
+          createOffers,
+        )}
         mayDelete={editorOffers.liveVariables.delete}
       />
     );

@@ -61,6 +61,8 @@ interface PackageLibraryProps {
   /** Registers the tab's save for the keyboard and the close prompt;
    *  what it hands back withdraws it. */
   registerSaveRef?: (save: () => void) => ReturnType<EffectCallback>;
+  /** New is drawn only for who may make a package: its draft would have no Save otherwise. */
+  mayCreate: boolean;
   /** Delete is drawn only for who may delete a package. */
   mayDelete: boolean;
 }
@@ -71,6 +73,7 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({
   workspaceId,
   onDirtyChange,
   registerSaveRef,
+  mayCreate,
   mayDelete,
 }) => {
   const t = useT();
@@ -296,14 +299,16 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text strong>{t('workbench.scriptPackages.title')}</Text>
-          <Button
-            size="small"
-            type="text"
-            icon={<PlusOutlined />}
-            onClick={() => select({ kind: 'create' }, EMPTY_DRAFT)}
-          >
-            {t('workbench.scriptPackages.new')}
-          </Button>
+          {mayCreate && (
+            <Button
+              size="small"
+              type="text"
+              icon={<PlusOutlined />}
+              onClick={() => select({ kind: 'create' }, EMPTY_DRAFT)}
+            >
+              {t('workbench.scriptPackages.new')}
+            </Button>
+          )}
         </div>
         <Input
           size="small"

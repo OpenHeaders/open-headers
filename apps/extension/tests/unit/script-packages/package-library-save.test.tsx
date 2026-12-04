@@ -1,10 +1,11 @@
 /**
  * The Package Library's Save — a draft outside the shared header, on a
- * mounted tab — and its Delete, which writes at once.
+ * mounted tab — its Delete, which writes at once, and its New, the one
+ * road to a new draft.
  *
  * A draft is the person's own; only its Save needs an act: the
  * package's create for a new one, its update for one that exists.
- * Delete is drawn where the tab is handed the answer for it.
+ * Delete and New are each drawn where the tab is handed the answer.
  *
  * Pins:
  *   - a person who holds the save gets Save and the keyboard save, and
@@ -18,7 +19,10 @@
  *     save, the draft kept;
  *   - Delete is beside an open package for who may delete, asks before
  *     it deletes, is absent for who may not, and goes when the answer
- *     is lost.
+ *     is lost;
+ *   - New is over the list for who may make a package and opens an
+ *     empty draft, is absent for who may not, and goes when the answer
+ *     is lost — a new draft already open staying.
  */
 
 // The Delete's question measures itself as it opens.
@@ -72,14 +76,25 @@ const A_PACKAGE_AUTHORS: readonly WorkspaceAct[] = ['workspace:read', 'script:cr
 const withdraw = vi.fn();
 const register = vi.fn((_save: () => void) => withdraw);
 
-const library = (mayDelete: boolean) => (
+/** The answers the tab hands the page; each is held unless a case takes it. */
+interface Handed {
+  mayCreate?: boolean;
+  mayDelete?: boolean;
+}
+
+const library = ({ mayCreate = true, mayDelete = true }: Handed = {}) => (
   <App>
-    <PackageLibrary workspaceId={TEAM_WORKSPACE} registerSaveRef={register} mayDelete={mayDelete} />
+    <PackageLibrary
+      workspaceId={TEAM_WORKSPACE}
+      registerSaveRef={register}
+      mayCreate={mayCreate}
+      mayDelete={mayDelete}
+    />
   </App>
 );
 
-function mountLibrary(mayDelete = true) {
-  return render(library(mayDelete));
+function mountLibrary(handed?: Handed) {
+  return render(library(handed));
 }
 
 /** Save by its label — the button's accessible name carries its icon's too. */
@@ -88,8 +103,13 @@ const save = (): HTMLElement | null =>
 const remove = (): HTMLElement | null =>
   screen.queryAllByRole('button').find((each) => each.textContent === 'Delete') ?? null;
 const line = (): HTMLElement | null => screen.queryByText(LINE);
-const opensHelpers = () => fireEvent.click(screen.getByRole('button', { name: 'helpers' }));
+const helpersRow = (): HTMLElement => screen.getByRole('button', { name: 'helpers' });
+const opensHelpers = () => fireEvent.click(helpersRow());
+/** New by its label, as Save is found. */
+const startNew = (): HTMLElement | null =>
+  screen.queryAllByRole('button').find((each) => each.textContent === 'New') ?? null;
 const startsANewOne = () => fireEvent.click(screen.getByRole('button', { name: /New/ }));
+const packageName = (): HTMLInputElement => screen.getByLabelText('Package name') as HTMLInputElement;
 const description = (): HTMLInputElement => screen.getByLabelText('Package description') as HTMLInputElement;
 
 beforeEach(async () => {
@@ -165,7 +185,7 @@ describe("the Package Library's Save", () => {
 describe("the Package Library's Delete", () => {
   it('is beside an open package for who may delete, and asks before it deletes', async () => {
     await theHostMirrors(A_PACKAGE_EDITORS);
-    mountLibrary(true);
+    mountLibrary({ mayDelete: true });
     opensHelpers();
 
     const button = remove();
@@ -178,7 +198,7 @@ describe("the Package Library's Delete", () => {
 
   it('is absent for who may not, beside the package they opened', async () => {
     await theHostMirrors(A_READERS);
-    mountLibrary(false);
+    mountLibrary({ mayDelete: false });
     opensHelpers();
 
     expect(description().value).toBe('Shared helpers');
@@ -187,13 +207,52 @@ describe("the Package Library's Delete", () => {
 
   it('goes when the answer is lost, the open package staying', async () => {
     await theHostMirrors(A_PACKAGE_EDITORS);
-    const { rerender } = mountLibrary(true);
+    const { rerender } = mountLibrary({ mayDelete: true });
     opensHelpers();
     expect(remove()).toBeTruthy();
 
-    rerender(library(false));
+    rerender(library({ mayDelete: false }));
 
     expect(description().value).toBe('Shared helpers');
     expect(remove()).toBeNull();
+  });
+});
+
+describe("the Package Library's New", () => {
+  it('is over the list for who may make a package, and opens an empty draft', async () => {
+    await theHostMirrors(A_PACKAGE_AUTHORS);
+    mountLibrary({ mayCreate: true });
+
+    const button = startNew();
+    expect(button).toBeTruthy();
+    if (button) fireEvent.click(button);
+
+    expect(packageName().value).toBe('');
+    expect(save()).toBeTruthy();
+  });
+
+  it('is absent for who may not, over the list of packages they can still open', async () => {
+    await theHostMirrors(A_READERS);
+    mountLibrary({ mayCreate: false });
+
+    expect(helpersRow()).toBeTruthy();
+    expect(startNew()).toBeNull();
+
+    opensHelpers();
+    expect(description().value).toBe('Shared helpers');
+  });
+
+  it('goes when the answer is lost, a new draft already open staying', async () => {
+    await theHostMirrors(A_PACKAGE_AUTHORS);
+    const { rerender } = mountLibrary({ mayCreate: true });
+    startsANewOne();
+    fireEvent.change(packageName(), { target: { value: 'sums' } });
+    expect(startNew()).toBeTruthy();
+
+    rerender(library({ mayCreate: false }));
+
+    expect(helpersRow()).toBeTruthy();
+    expect(startNew()).toBeNull();
+    expect(packageName().value).toBe('sums');
   });
 });

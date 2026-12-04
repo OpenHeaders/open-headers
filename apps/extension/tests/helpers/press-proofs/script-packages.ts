@@ -10,6 +10,11 @@ import {
 import { landed, type ProofSlice } from './proof';
 
 export const SCRIPT_PACKAGE_PROOFS = {
+  'script-package.create': async (page) => () =>
+    applyScriptPackageCreate(
+      { scriptPackage: { name: 'sums', source: 'module.exports = {};\n' } },
+      page.writeOptions(),
+    ),
   'script-package.delete': async (page) => {
     const created = await applyScriptPackageCreate(
       { scriptPackage: { name: 'sums', source: 'module.exports = {};\n' } },

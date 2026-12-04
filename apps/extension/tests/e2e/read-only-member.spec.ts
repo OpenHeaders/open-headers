@@ -31,7 +31,9 @@
  * with a generated collection; a reader again, the package has no
  * Delete and the spec's Collections list keeps its collection and its
  * mark with no Update and no Generate Collection. An Update or a
- * Generate window open when the role is taken closes.
+ * Generate window open when the role is taken closes. Neither page
+ * offers its own New to who may not make the thing: no New live
+ * variable, no New in the Package Library — an owner has both.
  *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
@@ -157,6 +159,10 @@ const savedButton = (): Locator => editorHeader().getByRole('button', { name: /S
 /** One of the live variable's row controls, named by its verb and the variable. */
 const liveVariableControl = (verb: 'Refresh' | 'Edit' | 'Delete'): Locator =>
   page.getByRole('button', { name: `${verb} ${LIVE_VARIABLE_NAME}`, exact: true }).filter({ visible: true });
+const newLiveVariable = (): Locator =>
+  page.getByRole('button', { name: /New live variable$/ }).filter({ visible: true });
+const newPackage = (): Locator => page.getByRole('button', { name: /New$/ }).filter({ visible: true });
+const findPackages = (): Locator => page.getByPlaceholder('Find packages...').filter({ visible: true });
 const packageName = (): Locator => page.getByLabel('Package name').filter({ visible: true });
 const packageDelete = (): Locator => page.getByRole('button', { name: /Delete$/ }).filter({ visible: true });
 // Before a spec has a collection the button is in its header; after, at the foot of its Collections list.
@@ -540,7 +546,7 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
   await expect(headerValue()).toHaveText('one-two');
 });
 
-test("the Live Variables page holds no Delete: the live variable's row keeps its workflow, its Refresh and its Edit", async () => {
+test("the Live Variables page holds no Delete and no New live variable: the live variable's row keeps its workflow, its Refresh and its Edit; the Package Library holds no New", async () => {
   await environmentList().click();
   await openMenus().getByText('Live', { exact: true }).click();
   await expect(tabNamed(LIVE_VARIABLES)).toHaveCount(1);
@@ -550,6 +556,12 @@ test("the Live Variables page holds no Delete: the live variable's row keeps its
   await expect(liveVariableControl('Refresh')).toBeVisible();
   await expect(liveVariableControl('Edit')).toBeVisible();
   await expect(liveVariableControl('Delete')).toHaveCount(0);
+  await expect(newLiveVariable()).toHaveCount(0);
+
+  await page.locator('[data-item-id="script-packages-row"]').click();
+  await expect(tabNamed(PACKAGE_LIBRARY)).toHaveCount(1);
+  await expect(findPackages()).toBeVisible();
+  await expect(newPackage()).toHaveCount(0);
 
   // Back on the team's rule, its draft as it was left.
   await ruleTab().click();
@@ -653,12 +665,13 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   await closeList();
 });
 
-test("made an owner, three pages' controls are back: Delete on the live variable's row and on a new package, Generate Collection on a new spec, Update on the collection it makes", async () => {
+test("made an owner, three pages' controls are back: New live variable and Delete on the live variable's row, New in the Package Library and Delete on the package it makes, Generate Collection on a new spec, Update on the collection it makes", async () => {
   await tabNamed(LIVE_VARIABLES).click();
   await expect(liveVariableControl('Delete')).toBeVisible();
+  await expect(newLiveVariable()).toBeVisible();
 
   await page.locator('[data-item-id="script-packages-row"]').click();
-  await page.getByRole('button', { name: /New$/ }).filter({ visible: true }).click();
+  await newPackage().click();
   await packageName().fill(PACKAGE_NAME);
   await fillCode('module.exports = { one: 1 };');
   await page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }).click();
@@ -769,7 +782,7 @@ test('a reader again, the requests hold no import and no convert, and what stood
   await closeMenu();
 });
 
-test("a reader again, three pages hold nothing that writes at once: the spec's Collections list keeps its collection and its mark with no Update and no Generate Collection, the package has no Delete, the live variable's row no Delete", async () => {
+test("a reader again, three pages hold nothing that writes at once or makes a thing: the spec's Collections list keeps its collection and its mark with no Update and no Generate Collection, the package has no Delete and its page no New, the live variable's row no Delete and its page no New live variable", async () => {
   await tabNamed(SPEC_NAME).click();
   await expect(collectionsButton()).toHaveText('Collections (1)');
   await expect(generateCollection()).toHaveCount(0);
@@ -783,11 +796,13 @@ test("a reader again, three pages hold nothing that writes at once: the spec's C
   await tabNamed(PACKAGE_LIBRARY).click();
   await expect(packageName()).toHaveValue(PACKAGE_NAME);
   await expect(packageDelete()).toHaveCount(0);
+  await expect(newPackage()).toHaveCount(0);
 
   await tabNamed(LIVE_VARIABLES).click();
   await expect(liveVariableControl('Refresh')).toBeVisible();
   await expect(liveVariableControl('Edit')).toBeVisible();
   await expect(liveVariableControl('Delete')).toHaveCount(0);
+  await expect(newLiveVariable()).toHaveCount(0);
 });
 
 test('a window open when the role is taken closes, and nothing is made: Update, then Generate Collection', async () => {
