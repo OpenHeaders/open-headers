@@ -47,6 +47,28 @@ describe('a one-shot run in a room of its own', () => {
     expect(Number.isInteger(result.durationMs) && result.durationMs >= 0).toBe(true);
   });
 
+  it('says how many console lines and test results it did not keep, and fails for the ones among them that had', async () => {
+    const result = await runOneShot(
+      makeOneShot(
+        `for (let line = 0; line < 1003; line += 1) console.log(line);
+         for (let test = 0; test < 1002; test += 1) await oh.test('t' + test, () => oh.expect(test === 1001).toBeFalsy());
+         await oh.test('the last one', () => { throw new Error('not kept, and failed'); });`,
+      ),
+      notingRunHost().host,
+    );
+    expect(result.succeeded).toBe(true);
+    expect(result.consoleLog).toHaveLength(1001);
+    expect(logged(result).slice(-2)).toEqual(['999', '3 more console lines were not kept: a run keeps 1000']);
+    expect(result.assertions).toHaveLength(1001);
+    expect(result.assertions.filter((assertion) => !assertion.passed)).toEqual([
+      {
+        name: '3 more test results were not kept: a run keeps 1000',
+        passed: false,
+        message: '2 of the test results that were not kept had failed',
+      },
+    ]);
+  });
+
   it("makes every call under the run's own id, each numbered by the host", async () => {
     const { host, asked } = notingRunHost();
     const result = await runOneShot(

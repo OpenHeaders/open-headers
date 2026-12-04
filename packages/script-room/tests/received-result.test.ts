@@ -13,6 +13,7 @@ import {
 } from '../src/received-result';
 
 const PLAIN: RoomResult = { succeeded: true, assertions: [], consoleLog: [] };
+const NOTHING_LEFT_OUT = { assertions: 0, failedAssertions: 0, consoleLines: 0 };
 
 function read(value: unknown): ReceivedRoomResult {
   return readRoomResult(JSON.stringify(value), ROOM_LIMITS);
@@ -42,7 +43,7 @@ describe('a result that is one', () => {
         { level: 'error', args: ['oh no'], timeMs: 3 },
       ],
     };
-    expect(read(result)).toEqual({ ok: true, result, leftOut: { assertions: 0, consoleLines: 0 } });
+    expect(read(result)).toEqual({ ok: true, result, leftOut: NOTHING_LEFT_OUT });
   });
 
   it("reads a request's mutation", () => {
@@ -120,7 +121,7 @@ describe('a result that is one', () => {
       '{"succeeded":true,"assertions":[],"consoleLog":[],"__proto__":{"polluted":true}}',
       ROOM_LIMITS,
     );
-    expect(received).toEqual({ ok: true, result: PLAIN, leftOut: { assertions: 0, consoleLines: 0 } });
+    expect(received).toEqual({ ok: true, result: PLAIN, leftOut: NOTHING_LEFT_OUT });
     expect(Object.getPrototypeOf(received.ok ? received.result : null)).toBe(Object.prototype);
     expect(Reflect.get({}, 'polluted')).toBeUndefined();
   });
@@ -131,7 +132,22 @@ describe('what a result carries is bounded', () => {
     const assertions = Array.from({ length: MAX_ASSERTIONS + 3 }, (_, i) => ({ name: `a${i}`, passed: true }));
     const received = read({ ...PLAIN, assertions });
     expect(received.ok && received.result.assertions).toHaveLength(MAX_ASSERTIONS);
-    expect(received.ok && received.leftOut).toEqual({ assertions: 3, consoleLines: 0 });
+    expect(received.ok && received.leftOut).toEqual({ assertions: 3, failedAssertions: 0, consoleLines: 0 });
+  });
+
+  it('counts how many of the assertions it did not keep had not passed, a value of no shape among them', () => {
+    const kept = Array.from({ length: MAX_ASSERTIONS }, (_, i) => ({ name: `a${i}`, passed: i !== 4 }));
+    const notKept = [
+      { name: 'passed', passed: true },
+      { name: 'failed', passed: false, message: 'expected 1 to be 2' },
+      { name: 'says yes', passed: 'yes' },
+      'no assertion at all',
+      null,
+      { name: 'passed too', passed: true },
+    ];
+    const received = read({ ...PLAIN, assertions: [...kept, ...notKept] });
+    expect(received.ok && received.result.assertions).toHaveLength(MAX_ASSERTIONS);
+    expect(received.ok && received.leftOut).toEqual({ assertions: 6, failedAssertions: 4, consoleLines: 0 });
   });
 
   it('keeps the most console lines a host holds and counts the rest', () => {
@@ -142,7 +158,7 @@ describe('what a result carries is bounded', () => {
     }));
     const received = read({ ...PLAIN, consoleLog });
     expect(received.ok && received.result.consoleLog).toHaveLength(MAX_CONSOLE_LINES);
-    expect(received.ok && received.leftOut).toEqual({ assertions: 0, consoleLines: 2 });
+    expect(received.ok && received.leftOut).toEqual({ assertions: 0, failedAssertions: 0, consoleLines: 2 });
   });
 
   it('cuts a console line to its most arguments and each to its length', () => {

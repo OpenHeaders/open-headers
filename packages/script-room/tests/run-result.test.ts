@@ -48,6 +48,27 @@ describe('a text the runner handed back', () => {
     });
   });
 
+  it('says what it held past the most a host keeps, in the result itself', () => {
+    const text = JSON.stringify({
+      succeeded: true,
+      assertions: Array.from({ length: 1002 }, (_, at) => ({ name: `t${at}`, passed: at !== 1001 })),
+      consoleLog: Array.from({ length: 1001 }, (_, at) => ({ level: 'log', args: [`${at}`], timeMs: at })),
+    });
+    const { result } = readRunOutcome({ outcome: 'text', text }, narrowRoomLimits({}));
+    expect(result.assertions).toHaveLength(1001);
+    expect(result.assertions.at(-1)).toEqual({
+      name: '2 more test results were not kept: a run keeps 1000',
+      passed: false,
+      message: '1 test result that was not kept had failed',
+    });
+    expect(result.consoleLog).toHaveLength(1001);
+    expect(result.consoleLog.at(-1)).toEqual({
+      level: 'warn',
+      args: ['1 more console line was not kept: a run keeps 1000'],
+      timeMs: 999,
+    });
+  });
+
   it.each([
     ['is no data at all', 'not a result', "the script's result cannot be read"],
     ['is data of another shape', '{"succeeded":"yes"}', "the script's result is not a result (at succeeded)"],

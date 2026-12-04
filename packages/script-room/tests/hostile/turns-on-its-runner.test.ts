@@ -269,7 +269,7 @@ describe('a script that calls the runner itself, to run a second script under it
 });
 
 describe('a script that writes a result past what a host holds', () => {
-  it('keeps the first thousand of its lines and of its assertions', async () => {
+  it('keeps the first thousand of its lines and of its assertions, and one more of each that says how many it did not keep', async () => {
     const result = await runOneShot(
       makeOneShot(
         `for (let n = 0; n < 2500; n += 1) console.log('line ' + n);
@@ -278,9 +278,15 @@ describe('a script that writes a result past what a host holds', () => {
       notingRunHost().host,
     );
     expect(result.succeeded).toBe(true);
-    expect(result.consoleLog).toHaveLength(1000);
+    expect(result.consoleLog).toHaveLength(1001);
     expect(result.consoleLog[999]?.args).toEqual(['line 999']);
-    expect(result.assertions).toHaveLength(1000);
+    expect(result.consoleLog[1000]?.args).toEqual(['1500 more console lines were not kept: a run keeps 1000']);
+    expect(result.assertions).toHaveLength(1001);
+    expect(result.assertions[999]).toMatchObject({ name: 'test 999', passed: true });
+    expect(result.assertions[1000]).toEqual({
+      name: '500 more test results were not kept: a run keeps 1000',
+      passed: true,
+    });
   });
 
   it('has a long line and a long failure cut, and their control characters taken out', async () => {

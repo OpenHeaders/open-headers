@@ -7,7 +7,10 @@
  * then read through one schema — a value of another shape is no result
  * — and what it carries is bounded before a host holds it: so many
  * assertions, so many console lines, so long a name or a sentence, and
- * no control character a surface that prints it would act on.
+ * no control character a surface that prints it would act on. What is
+ * past the most of a list is counted and not kept, and how many of the
+ * test results among it had not passed is counted too: the count is the
+ * reader's to say (`./left-out`).
  *
  * The schema reads SHAPE, not meaning: a mutation's method is a text
  * here, and whether it is a method a host will send stays the rule of
@@ -21,6 +24,7 @@
 
 import { RequestBodySchema } from '@openheaders/core/schemas';
 import * as v from 'valibot';
+import type { LeftOut, MostKept } from './left-out';
 import type { RoomLimits } from './limits';
 import type { RoomResult } from './protocol';
 import {
@@ -37,6 +41,7 @@ import { plainText } from './stranger-text';
 /** The most assertions and console lines one result brings to a host; the rest are counted, not kept. */
 export const MAX_ASSERTIONS = 1000;
 export const MAX_CONSOLE_LINES = 1000;
+export const MOST_KEPT: MostKept = { assertions: MAX_ASSERTIONS, consoleLines: MAX_CONSOLE_LINES };
 /** The most arguments one console line keeps, and the longest one. */
 export const MAX_CONSOLE_ARGS = 32;
 export const MAX_CONSOLE_ARG_LENGTH = 10_000;
@@ -138,7 +143,7 @@ export type ReceivedRoomResult =
       ok: true;
       result: RoomResult;
       /** Assertions and console lines past the most a host holds, counted and not kept. */
-      leftOut: { assertions: number; consoleLines: number };
+      leftOut: LeftOut;
     }
   | { ok: false; error: string };
 
@@ -152,10 +157,15 @@ export function resultTooLong(mostChars: number): string {
 }
 
 /** One list of a raw result, cut to the most a host holds before any of it is read. */
-function cutList(data: object, key: 'assertions' | 'consoleLog', most: number): { data: object; leftOut: number } {
+function cutList(data: object, key: 'assertions' | 'consoleLog', most: number): { data: object; leftOut: unknown[] } {
   const list: unknown = Reflect.get(data, key);
-  if (!Array.isArray(list) || list.length <= most) return { data, leftOut: 0 };
-  return { data: { ...data, [key]: list.slice(0, most) }, leftOut: list.length - most };
+  if (!Array.isArray(list) || list.length <= most) return { data, leftOut: [] };
+  return { data: { ...data, [key]: list.slice(0, most) }, leftOut: list.slice(most) };
+}
+
+/** Whether a test result that was not kept, and so was read by no schema, says it passed. Anything else did not. */
+function saysItPassed(assertion: unknown): boolean {
+  return typeof assertion === 'object' && assertion !== null && Reflect.get(assertion, 'passed') === true;
 }
 
 /** The text one run handed back, read as its result. */
@@ -201,5 +211,13 @@ export function readRoomResult(text: string, limits: Pick<RoomLimits, 'resultCha
       timeMs: line.timeMs,
     })),
   };
-  return { ok: true, result, leftOut: { assertions: assertions.leftOut, consoleLines: consoleLines.leftOut } };
+  return {
+    ok: true,
+    result,
+    leftOut: {
+      assertions: assertions.leftOut.length,
+      failedAssertions: assertions.leftOut.filter((assertion) => !saysItPassed(assertion)).length,
+      consoleLines: consoleLines.leftOut.length,
+    },
+  };
 }

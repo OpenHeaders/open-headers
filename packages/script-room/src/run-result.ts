@@ -8,7 +8,8 @@
  * ({@link readSessionRunOutcome}).
  *
  * A text the runner inside handed back is read as a stranger's
- * (`./received-result`). Everything else is a run that failed, and a
+ * (`./received-result`), and what it held past the most a host keeps is
+ * said in it (`./left-out`). Everything else is a run that failed, and a
  * person reads why in one fixed sentence, carried the way a script's
  * own failure is carried today: as the result's error and as the
  * "script error" assertion beside whatever else a result shows.
@@ -28,9 +29,10 @@
 import { SCRIPT_ERROR_ASSERTION } from '@openheaders/core/scripts';
 import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
 import type { RoomOutcome, RoomStop } from './engine/room';
+import { withLeftOutSaid } from './left-out';
 import type { RoomLimits } from './limits';
 import type { RoomResult } from './protocol';
-import { readRoomResult, resultTooLong } from './received-result';
+import { MOST_KEPT, readRoomResult, resultTooLong } from './received-result';
 
 const MIB = 1024 * 1024;
 
@@ -92,7 +94,9 @@ export function readRunOutcome(outcome: RoomOutcome, limits: RoomLimits): RunRea
   switch (outcome.outcome) {
     case 'text': {
       const received = readRoomResult(outcome.text, limits);
-      return { result: received.ok ? received.result : failed(received.error) };
+      return {
+        result: received.ok ? withLeftOutSaid(received.result, received.leftOut, MOST_KEPT) : failed(received.error),
+      };
     }
     case 'no-text':
     case 'threw':
