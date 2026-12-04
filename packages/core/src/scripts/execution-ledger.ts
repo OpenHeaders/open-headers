@@ -16,8 +16,9 @@
  * `oh.variables.set` are refused — a scheduled background refresh must
  * not send unmetered extra requests or write workspace state.
  *
- * Every script host keeps one: the shared broker (`./broker`) and the
- * extension worker's offscreen host.
+ * Every script host keeps one: the shared broker (`./broker`), the
+ * extension worker's offscreen host, and a host whose scripts run in
+ * rooms.
  */
 
 import type { ScriptHostRequest, ScriptHostResponse, ScriptVariableScope } from './index';

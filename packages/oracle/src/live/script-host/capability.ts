@@ -4,10 +4,11 @@
  * scripts and the live sessions' hooks. ONE registry for every host
  * that runs scripts in its own context: the desktop app registers its
  * two brokers at boot (Safe over the hidden sandboxed renderer,
- * Developer over the full-Node worker), the standalone daemon its Safe
- * fork, the served web tab its Safe sandbox iframe; a host that
- * registers nothing (the SEA single binary) keeps every send and chain
- * step scriptless — the honest "scripts don't run here" posture.
+ * Developer over the full-Node worker), a server run from Node its
+ * Safe rooms (`./room-runs`), the served web tab its Safe sandbox
+ * iframe; a host that registers nothing (the SEA single binary) keeps
+ * every send and chain step scriptless — the honest "scripts don't run
+ * here" posture.
  *
  * The capability speaks the same contract as the extension's offscreen
  * host: `runScript` never throws for the callers wired here (the

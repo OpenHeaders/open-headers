@@ -4,9 +4,9 @@
  * host runs, with the one mirror-side read filled in — the active
  * workspace's script packages for `oh.require`, off the in-memory sync
  * cache. The desktop wires two of these (the hidden sandboxed renderer
- * and the full-Node `utilityProcess` worker), the standalone daemon
- * one over its permission-restricted fork, the served web tab one over
- * its sandbox iframe.
+ * and the full-Node `utilityProcess` worker), the served web tab one
+ * over its sandbox iframe. A host whose scripts run in rooms composes
+ * none (`./room-runs`).
  */
 
 import type { ScriptPackageModule } from '@openheaders/core/scripts';

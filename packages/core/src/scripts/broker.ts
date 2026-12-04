@@ -3,9 +3,8 @@
  * {@link SandboxTransport}, and the host side of every `oh.*` RPC the
  * scripts it runs make. Every host composes one (or more) of these over
  * its own transport: the desktop's hidden sandboxed renderer and its
- * full-Node `utilityProcess` worker, the standalone daemon's
- * permission-restricted fork, the extension workbench page's sandbox
- * iframe. The runtime side of the protocol is `./runtime`.
+ * full-Node `utilityProcess` worker, the extension workbench page's
+ * sandbox iframe. The runtime side of the protocol is `./runtime`.
  *
  * Lifecycle:
  *   • The runtime spawns on the first `runScript(...)` through the

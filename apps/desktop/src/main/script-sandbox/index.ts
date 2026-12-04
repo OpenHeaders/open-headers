@@ -9,9 +9,8 @@
  * (`execute-request-rpc`) and the chain runner inject script runners
  * on this host. Which runtime a local interactive send rides is the
  * per-workspace, host-local `OH.scriptExecutionModes` slot's call —
- * resolved in the spine, not here. The standalone daemon has its own
- * composition root over the same lifted broker (Safe only, a
- * permission-restricted fork).
+ * resolved in the spine, not here. A server has its own composition
+ * root, Safe only, over the engine's rooms and no broker.
  *
  * The Developer broker keeps the chain read-only tier too: chains
  * never resolve the Developer runtime, but the tier gate is defense in

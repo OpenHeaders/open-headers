@@ -401,8 +401,8 @@ export type ScriptHostResponse =
 
 /**
  * The messages a broker and a script runtime exchange, whatever the
- * transport (an offscreen iframe, a hidden window, a utility process,
- * a permission fork). Tagging them explicitly stops mis-routing when
+ * transport (an offscreen iframe, a hidden window, a utility
+ * process). Tagging them explicitly stops mis-routing when
  * multiple scripts run concurrently. Down (broker → runtime):
  * `script.execute`, `script.host-response`, `script.session-end`. Up
  * (runtime → broker): `sandbox.ready`, `script.result`,

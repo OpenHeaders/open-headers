@@ -39,6 +39,13 @@ export {
   setHostScriptCapabilities,
 } from './script-capability';
 export { handleScriptHostRequest } from './script-host-rpc';
+export {
+  createRoomScriptRuns,
+  type RoomAnswerer,
+  type RoomRuns,
+  type RoomScriptRuns,
+  type RoomScriptRunsDeps,
+} from './script-room-runs';
 export type { SpineStatusReport, SpineStatusReporter, SpineStatusStore } from './status-seam';
 export {
   DEFAULT_NODE_SYSTEM_PROXY_SETTINGS,

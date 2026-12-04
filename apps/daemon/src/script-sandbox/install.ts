@@ -1,30 +1,73 @@
 /**
  * A server's script room — composition root.
  *
- * A server registers NO script room, on every distribution. The room a
- * server run from Node had — a fork under Node's permission switch —
- * kept a script off the disk and off new processes and off nothing
- * else: Node itself, the network the server sits in and the server's
- * own process stayed within its reach, and a weaker room must not ship
- * under the Safe label. So a send, a suite and a workflow step on a
- * server run without their scripts and the host says so, as the
- * single-file build and the Docker image always have.
+ * A server run from Node runs a script in the engine's room
+ * (`@openheaders/script-room`): a fresh engine for a send's script, one
+ * engine for a live session's hooks, each on a worker thread of its
+ * own, with text alone across the room's wall and the limits this
+ * process owns. The server's own thread runs no script: it hands a run
+ * over and answers its `oh.*` calls, behind the ledger
+ * (`createRoomScriptRuns`).
  *
- * The fork (`fork-transport.ts`) and its runner bundle stay in the
- * tree, wired to nothing. The room that takes their place registers
- * here, and this function's answer is what the server disposes at
- * shutdown.
+ * Safe is the one mode a server has. It is registered in the one
+ * registry every gate asks (`setHostScriptCapabilities`), so a send
+ * another host asks for, a suite and a workflow step find the same
+ * room, and no other host is told anything.
+ *
+ * The threads are started from the one file this server's build writes
+ * for them (`./room-thread-file`). A server that has none — a run from
+ * sources, a broken install, the single-file build — registers NO room:
+ * its scripts stay off and its log says so, as before. Never half a
+ * room.
+ *
+ * No thread is started here: the first script starts the first.
  */
 
 import { hostLogger as logger } from '@openheaders/core/logger';
+import {
+  createRoomScriptRuns,
+  handleScriptHostRequest,
+  setHostScriptCapabilities,
+} from '@openheaders/oracle-host-node/daemon';
+import { ROOM_LIMITS } from '@openheaders/script-room/limits';
+import { runsAtOnce, workerThreads } from '@openheaders/script-room/node/worker-threads';
+import { threadedRuns } from '@openheaders/script-room/threaded-runs';
+import { locateRoomThread } from './room-thread-file';
 
 const SCOPE = 'script-runtime';
 
 export interface ScriptRuntimeHandle {
+  /** Clears the registration and ends every thread. */
   dispose(): void;
 }
 
-export function installScriptRuntime(): ScriptRuntimeHandle | null {
-  logger.info(SCOPE, 'no script room on a server — scripts stay off');
-  return null;
+export function installScriptRuntime(roomThread: URL | null = locateRoomThread()): ScriptRuntimeHandle | null {
+  if (roomThread === null) {
+    logger.info(SCOPE, 'no script room in this build — scripts stay off');
+    return null;
+  }
+  const atOnce = runsAtOnce();
+  const scripts = createRoomScriptRuns({
+    openRuns: (answer) =>
+      threadedRuns(
+        { answer, limits: ROOM_LIMITS, noteFault: (detail) => logger.warn(SCOPE, detail) },
+        workerThreads({ file: roomThread }),
+        atOnce,
+      ),
+    handleHostRequest: handleScriptHostRequest,
+  });
+  setHostScriptCapabilities({
+    safe: {
+      mode: 'safe',
+      runScript: (opts) => scripts.runScript(opts),
+      endSession: (sessionId) => scripts.endSession(sessionId),
+    },
+  });
+  logger.info(SCOPE, `scripts run in rooms, Safe only — ${atOnce} at the same moment at the most`);
+  return {
+    dispose(): void {
+      setHostScriptCapabilities(null);
+      scripts.dispose();
+    },
+  };
 }

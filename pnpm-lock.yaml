@@ -87,6 +87,9 @@ importers:
       '@openheaders/oracle-host-node':
         specifier: workspace:*
         version: link:../../packages/oracle-host-node
+      '@openheaders/script-room':
+        specifier: workspace:*
+        version: link:../../packages/script-room
       better-sqlite3:
         specifier: ^12.10.0
         version: 12.11.1

@@ -11,8 +11,7 @@
  *   • the extension's sandbox iframe posts to its parent document;
  *   • the desktop's Safe-mode page posts on its own window (the preload
  *     bridges to IPC);
- *   • the desktop's Developer worker rides `process.parentPort`;
- *   • the daemon's permission fork rides the fork IPC channel.
+ *   • the desktop's Developer worker rides `process.parentPort`.
  *
  * Each runtime file is then a few lines: mint the loop with its `post`,
  * wire its transport's inbound messages to {@link ScriptRuntime.handleMessage},
