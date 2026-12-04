@@ -104,6 +104,17 @@ describe('a one-shot run in a room of its own', () => {
     );
     expect(logged(next)).toEqual(['undefined undefined {"a":1}']);
   });
+
+  it('logs a value that has no JSON as the language writes it, and its result is still one a host reads', async () => {
+    const noting = notingRunHost();
+    const result = await runOneShot(
+      makeOneShot(`console.log(undefined, () => 1, Symbol('mark'), ({}).missing); console.log('after');`),
+      noting.host,
+    );
+    expect(noting.faults).toEqual([]);
+    expect(result.succeeded).toBe(true);
+    expect(logged(result)).toEqual(['undefined () => 1 Symbol(mark) undefined', 'after']);
+  });
 });
 
 describe("a run's text is data", () => {

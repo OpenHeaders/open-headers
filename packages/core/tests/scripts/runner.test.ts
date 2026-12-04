@@ -89,6 +89,25 @@ describe('executeScript — one-shot executions', () => {
     const result = await run(`console.log(typeof marker);`);
     expect(logged(result)).toEqual(['undefined']);
   });
+
+  it('writes a console value that has no JSON as the language writes it, so every argument is a text', async () => {
+    const result = await run(
+      `console.log(undefined, () => 1, Symbol('mark'), null, 7, 'text', { a: undefined }, [undefined]);
+       console.warn(oh.session);`,
+    );
+    expect(result.succeeded).toBe(true);
+    expect(result.consoleLog.map((entry) => entry.args)).toEqual([
+      ['undefined', '() => 1', 'Symbol(mark)', 'null', '7', 'text', '{}', '[null]'],
+      ['undefined'],
+    ]);
+  });
+
+  it('names such a value in a failed expectation', async () => {
+    const result = await run(`await oh.test('compares', () => { oh.expect(() => 1).toBe(Symbol('mark')); });`);
+    expect(result.assertions).toMatchObject([
+      { name: 'compares', passed: false, message: 'expected () => 1 to be Symbol(mark)' },
+    ]);
+  });
 });
 
 describe('executeScript — session context', () => {

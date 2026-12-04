@@ -1169,7 +1169,8 @@ function buildConsole(log: ScriptConsoleEntry[], stamp: () => number): ScriptCon
 function stringify(v: unknown): string {
   try {
     if (typeof v === 'string') return v;
-    return JSON.stringify(v);
+    // `undefined`, a function and a symbol have no JSON: each is written as the language writes it.
+    return JSON.stringify(v) ?? String(v);
   } catch {
     return String(v);
   }
