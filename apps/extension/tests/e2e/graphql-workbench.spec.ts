@@ -142,6 +142,14 @@
  *       within the watchdog's time and never calls the text clean; Try
  *       again asks again and says so; a text that reads is then checked
  *       in a room mounted afresh, and a request's script still runs.
+ *   E30 the workspace's rules file: its row is the first of Specs, with
+ *       no menu while there is no file; the row opens the tab and is the
+ *       selected one, and the tab offers the start; a text that names a
+ *       function the rules do not have is counted, underlined and listed
+ *       behind its count; a house rule saved gives the row its menu and
+ *       is found in the spec's tab, whose sentence opens the rules file;
+ *       Delete on the row, behind the sidebar's confirm, takes the file,
+ *       the row stays and the spec is checked by the built-in rules again.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1795,4 +1803,91 @@ test('E29 — a text that hangs the rules is said within the watchdog’s time; 
   await workbench.send();
   const echo = await workbench.responseEcho<{ headers: Record<string, string | string[] | undefined> }>();
   expect(echo.headers['x-after-rules']).toBe('ran');
+});
+
+// ── E30: the workspace's rules file ─────────────────────────────────
+
+// A house rule a spec's info must keep, and the same rule naming a function the rules do not have.
+const HOUSE_RULES_TEXT =
+  '{"extends":["spectral:oas"],"rules":{"house-owner":{"given":"$.info","severity":"error","then":{"field":"x-owner","function":"truthy"}}}}';
+const REFUSED_RULES_TEXT = HOUSE_RULES_TEXT.replace('"truthy"', '"checkOwner"');
+
+test('E30 — the Rules file row opens its tab; a refused text is counted and listed; a house rule saved is found in a spec’s tab, whose sentence opens the rules file; Delete on the row takes the file and the row stays', async () => {
+  const rulesRow = page.locator('[data-item-id="rules-file"]').filter({ visible: true });
+  const rulesRowMenu = rulesRow.locator('.rules-sidebar-item-menu');
+  const rulesTab = page.getByTestId('rules-file-tab').filter({ visible: true });
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  const errors = page.getByTestId('spec-problems-errors').filter({ visible: true });
+  const clean = page.getByTestId('spec-problems-clean').filter({ visible: true });
+  const sentence = page.getByTestId('spec-rules-sentence').filter({ visible: true });
+  const problemRow = page.getByTestId('spec-problems-list').filter({ visible: true }).getByTestId('spec-problem-row');
+  const SELECTED = /(^|\s)selected(\s|$)/;
+
+  // The row is the first of Specs, above every spec; with no rules file it has no menu.
+  await expect(page.locator('[data-item-id="rules-file"], [data-item-id^="spec-"]').first()).toHaveAttribute(
+    'data-item-id',
+    'rules-file',
+  );
+  await rulesRow.hover();
+  await expect(rulesRowMenu).toHaveCount(0);
+
+  // The row opens the tab and is the selected one; the tab says there is no rules file and offers the start.
+  await rulesRow.click();
+  await expect(rulesTab.getByTestId('rules-file-header-name')).toHaveText('Rules file');
+  await expect(rulesRow).toHaveClass(SELECTED);
+  await expect(rulesTab.getByTestId('rules-file-empty').locator('.ant-empty-description')).toHaveText(
+    'This workspace has no rules file.',
+  );
+  await rulesTab.getByTestId('rules-file-start').click();
+  await expect(clean).toHaveText('The rules file reads');
+
+  // A function the rules do not have: the text is refused, underlined, and its refusal listed behind the count.
+  await workbench.fillMonaco(0, REFUSED_RULES_TEXT);
+  await expect(errors).toHaveText('1 error');
+  await expect(page.locator('.monaco-editor .squiggly-error').filter({ visible: true })).toHaveCount(1);
+  await expect(problemRow).toHaveCount(0);
+  await errors.click();
+  await expect(problemRow).toContainText('“checkOwner” is not one of the rules’ functions');
+  await expect(problemRow.getByTestId('spec-problem-line')).toHaveText('Line 1');
+
+  // A house rule reads; saved, the workspace has a rules file and the row its menu.
+  await workbench.fillMonaco(0, HOUSE_RULES_TEXT);
+  await expect(clean).toHaveText('The rules file reads');
+  await saveAndAwaitClean();
+  await rulesRow.hover();
+  await expect(rulesRowMenu).toHaveCount(1);
+
+  // The spec's text of leg E29 names no owner: its tab lists the house rule's finding, and the strip's
+  // sentence names the rules file and opens its tab.
+  await specRow.click();
+  await expect(page.getByTestId('spec-toolbar').filter({ visible: true }).first()).toBeVisible();
+  await expect(errors).toHaveText('1 error');
+  await expect(sentence).toHaveText('OpenAPI rules, from the rules file');
+  await errors.click();
+  await expect(problemRow.getByTestId('spec-problem-rule')).toHaveText('house-owner');
+  await sentence.click();
+  await expect(rulesTab).toBeVisible();
+  await expect(rulesRow).toHaveClass(SELECTED);
+
+  // Delete is the row's whole menu, behind the sidebar's confirm: the file goes, the row stays with no
+  // menu, the spec is checked by the built-in rules again and the tab is back at its start.
+  await specRow.click();
+  await expect(sentence).toHaveText('OpenAPI rules, from the rules file');
+  await rulesRow.hover();
+  await rulesRowMenu.click();
+  const menuItems = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item');
+  await expect(menuItems).toHaveText(['Delete']);
+  await menuItems.first().click();
+  await page.locator('.ant-modal-confirm .ant-btn-dangerous').click();
+  await expect(sentence).toHaveText('OpenAPI rules, built in');
+  await expect(clean).toHaveText('No problems found');
+  await expect(rulesRow).toHaveCount(1);
+  await rulesRow.hover();
+  await expect(rulesRowMenu).toHaveCount(0);
+  await rulesRow.click();
+  await expect(rulesTab.getByTestId('rules-file-empty')).toBeVisible();
 });
