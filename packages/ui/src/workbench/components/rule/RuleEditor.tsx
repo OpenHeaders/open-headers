@@ -660,10 +660,13 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
       />
     </>
   );
+  // The switch writes at once, so it can be flipped only while there is
+  // a rule to flip: not in a new rule's tab, not once the rule is gone.
   const headerActions = (
     <Switch
       size="small"
       checked={isEnabled}
+      disabled={liveRule === undefined}
       onChange={handleToggleEnabled}
       checkedChildren={t('workbench.editors.rule.enabled')}
       unCheckedChildren={t('workbench.editors.rule.disabled')}
