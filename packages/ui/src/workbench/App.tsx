@@ -1089,7 +1089,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     handleSaved,
     registerSaveRef,
     unregisterSaveRef,
-    registerSaveAsTemplateRef,
     registerRuleDuplicateRef,
     registerRequestDuplicateRef,
     handleDuplicateTab,
@@ -1483,7 +1482,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           handleSaved={handleSaved}
           handleDirtyChange={handleDirtyChange}
           registerSaveRef={registerSaveRef}
-          registerSaveAsTemplateRef={registerSaveAsTemplateRef}
           registerRuleDuplicateRef={registerRuleDuplicateRef}
           registerRequestDuplicateRef={registerRequestDuplicateRef}
           openEditTab={openEditTab}
@@ -1545,7 +1543,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       handleSaved,
       handleDirtyChange,
       registerSaveRef,
-      registerSaveAsTemplateRef,
       registerRuleDuplicateRef,
       registerRequestDuplicateRef,
       openEditTab,

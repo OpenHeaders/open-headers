@@ -73,7 +73,6 @@ interface WorkbenchTabBodyProps {
   handleSaved: EditorRegistrations['handleSaved'];
   handleDirtyChange: EditorRegistrations['handleDirtyChange'];
   registerSaveRef: EditorRegistrations['registerSaveRef'];
-  registerSaveAsTemplateRef: EditorRegistrations['registerSaveAsTemplateRef'];
   registerRuleDuplicateRef: EditorRegistrations['registerRuleDuplicateRef'];
   registerRequestDuplicateRef: EditorRegistrations['registerRequestDuplicateRef'];
 
@@ -148,7 +147,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   handleSaved,
   handleDirtyChange,
   registerSaveRef,
-  registerSaveAsTemplateRef,
   registerRuleDuplicateRef,
   registerRequestDuplicateRef,
   openEditTab,
@@ -256,7 +254,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onSaved={(uid) => handleSaved(tab.id, uid)}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-        registerSaveAsTemplateRef={(fn) => registerSaveAsTemplateRef(tab.id, fn)}
         registerDuplicateRef={(fn) => registerRuleDuplicateRef(tab.id, fn)}
       />
     );
@@ -603,7 +600,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         preferredFolderPath={tab.preferredFolderPath}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-        registerSaveAsTemplateRef={(fn) => registerSaveAsTemplateRef(tab.id, fn)}
         registerDuplicateRef={(fn) => registerRuleDuplicateRef(tab.id, fn)}
         onSaveDraft={(d) => onRuleSaveDraft(tab.id, d)}
       />

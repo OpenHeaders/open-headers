@@ -47,7 +47,6 @@ export interface EditorRegistrations {
    * which registers again.
    */
   unregisterSaveRef: (tabId: string) => void;
-  registerSaveAsTemplateRef: (tabId: string, fn: () => void) => void;
   registerRuleDuplicateRef: (tabId: string, fn: () => Omit<Rule, 'uid' | 'path'> | null) => void;
   registerRequestDuplicateRef: (
     tabId: string,
@@ -90,11 +89,6 @@ export function useEditorRegistrations({
     },
     [saveRefMap],
   );
-
-  const saveAsTemplateRefMap = useRef<Map<string, () => void>>(new Map());
-  const registerSaveAsTemplateRef = useCallback((tabId: string, fn: () => void) => {
-    saveAsTemplateRefMap.current.set(tabId, fn);
-  }, []);
 
   // ── Duplicate snapshot refs ────────────────────────────────────
   // Each mounted rule/request editor publishes a fn that projects its
@@ -147,7 +141,6 @@ export function useEditorRegistrations({
     handleSaved,
     registerSaveRef,
     unregisterSaveRef,
-    registerSaveAsTemplateRef,
     registerRuleDuplicateRef,
     registerRequestDuplicateRef,
     handleDuplicateTab,

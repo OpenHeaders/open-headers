@@ -113,7 +113,6 @@ interface RuleEditorProps {
   onSaved?: (uid: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (saveFn: () => void) => void;
-  registerSaveAsTemplateRef?: (fn: () => void) => void;
   /** Publishes a snapshot fn that projects the live form into content-
    *  only rule data (minus identity) — read by "Duplicate Tab" to seed
    *  a fresh scratch. Works in both edit and create modes. */
@@ -135,7 +134,6 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
   onSaved,
   onDirtyChange,
   registerSaveRef,
-  registerSaveAsTemplateRef,
   registerDuplicateRef,
 }) => {
   const isCreateMode = mode === 'rule-create';
@@ -539,9 +537,6 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
   }, [activeWorkspaceId, localCollections, message, onSaved, t]);
 
   const openSaveAsTemplate = useCallback(() => setSaveAsTemplateOpen(true), []);
-  useEffect(() => {
-    registerSaveAsTemplateRef?.(openSaveAsTemplate);
-  }, [registerSaveAsTemplateRef, openSaveAsTemplate]);
 
   // Collection the rule belongs to — the fields' suggestion context, so
   // collection-scoped `{{collection.X}}` references resolve correctly.
