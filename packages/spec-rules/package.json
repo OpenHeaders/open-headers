@@ -38,6 +38,14 @@
     "./realm/*": {
       "import": "./src/realm/*.ts",
       "default": "./dist/realm/*.js"
+    },
+    "./node/*": {
+      "import": "./src/node/*.ts",
+      "default": "./dist/node/*.js"
+    },
+    "./node-engine": {
+      "types": "./build/rules-engine.d.mts",
+      "default": "./dist/node-engine/rules-engine.mjs"
     }
   },
   "scripts": {
