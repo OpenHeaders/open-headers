@@ -62,6 +62,47 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': 'Die Regeln konnten nicht ausgeführt werden: {reason}',
   'workbench.editors.spec.rules.checking': 'Regeln werden geprüft…',
   'workbench.editors.spec.rules.again': 'Erneut versuchen',
+  'workbench.editors.spec.rulesFile.empty': 'Dieser Arbeitsbereich hat keine Regeldatei.',
+  'workbench.editors.spec.rulesFile.start': 'Regeldatei anlegen',
+  'workbench.editors.spec.rulesFile.reads': 'Die Regeldatei ist gültig',
+  'workbench.editors.spec.rulesFile.elsewhere': 'Eine Regeldatei wird in Chrome und Edge geprüft',
+  'workbench.editors.spec.rulesFile.tooLong': 'Die Regeldatei ist zu lang zum Speichern: höchstens {max} Zeichen.',
+  'workbench.editors.spec.rulesFile.saveFailed': 'Regeldatei konnte nicht gespeichert werden.',
+  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'Der Text ist größer, als eine Regeldatei sein darf',
+  'workbench.editors.spec.rulesFile.refusal.unreadable': 'Der Text lässt sich weder als YAML noch als JSON lesen',
+  'workbench.editors.spec.rulesFile.refusal.notARulesFile':
+    'Das ist keine Regeldatei: Sie enthält weder rules noch extends',
+  'workbench.editors.spec.rulesFile.refusal.unknownKey':
+    '„{name}“ ist hier kein Schlüssel, den eine Regeldatei enthalten darf',
+  'workbench.editors.spec.rulesFile.refusal.unknownSet': '„{name}“ ist kein integrierter Regelsatz',
+  'workbench.editors.spec.rulesFile.refusal.unknownSetUnnamed': 'Das ist nicht der Name eines integrierten Regelsatzes',
+  'workbench.editors.spec.rulesFile.refusal.ruleName': '„{name}“ ist kein Name, den eine Regel haben darf',
+  'workbench.editors.spec.rulesFile.refusal.unknownRule':
+    'Kein Regelsatz, den diese Datei erweitert, enthält eine Regel namens „{name}“',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunction': '„{name}“ ist keine der Funktionen der Regeln',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunctionUnnamed': 'Diese Regel nennt keine Funktion',
+  'workbench.editors.spec.rulesFile.refusal.evaluatedText': 'Eine Regeldatei darf {mark} in keinem Text enthalten',
+  'workbench.editors.spec.rulesFile.refusal.fieldAsPath': 'field ist hier ein Name, kein Pfad, der mit $ beginnt',
+  'workbench.editors.spec.rulesFile.refusal.given.other': 'Dieses given darf eine Regeldatei so nicht schreiben',
+  'workbench.editors.spec.rulesFile.refusal.given.noRoot': 'Ein given beginnt an der Wurzel des Dokuments, $',
+  'workbench.editors.spec.rulesFile.refusal.given.tooLong': 'Dieses given ist länger, als ein given sein darf',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownStep':
+    'Dieses given geht einen Schritt, den eine Regeldatei nicht schreiben darf',
+  'workbench.editors.spec.rulesFile.refusal.given.openName':
+    'Ein Name in Anführungszeichen in diesem given ist nicht geschlossen oder enthält einen Backslash oder einen Zeilenumbruch',
+  'workbench.editors.spec.rulesFile.refusal.given.unclosed':
+    'Ein Filter in diesem given ist nicht geschlossen, oder nach dem Ende des Pfads folgt Text',
+  'workbench.editors.spec.rulesFile.refusal.given.call':
+    'Ein Filter in diesem given ruft etwas auf, was eine Regeldatei nicht darf',
+  'workbench.editors.spec.rulesFile.refusal.given.computedMember':
+    'Ein Filter in diesem given greift auf ein Element anders als über einen Namen oder einen Index zu',
+  'workbench.editors.spec.rulesFile.refusal.given.refusedName':
+    'Dieses given verwendet einen Namen, den eine Regeldatei nicht verwenden darf',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownWord':
+    'Ein Filter in diesem given enthält ein Wort oder ein Zeichen, das eine Regeldatei nicht kennt',
+  'workbench.editors.spec.rulesFile.refusal.given.tooDeep': 'Die Filter in diesem given sind zu tief verschachtelt',
+  'workbench.editors.spec.rulesFile.refusal.engine': 'Die Regel-Engine hat diese Datei abgelehnt',
+  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Das darf eine Regeldatei nicht enthalten',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Als Root-Datei markieren',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

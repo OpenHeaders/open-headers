@@ -80,6 +80,47 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': 'Не удалось выполнить правила: {reason}',
   'workbench.editors.spec.rules.checking': 'Проверка правил…',
   'workbench.editors.spec.rules.again': 'Повторить',
+  'workbench.editors.spec.rulesFile.empty': 'В этом рабочем пространстве нет файла правил.',
+  'workbench.editors.spec.rulesFile.start': 'Начать файл правил',
+  'workbench.editors.spec.rulesFile.reads': 'Файл правил корректен',
+  'workbench.editors.spec.rulesFile.elsewhere': 'Файл правил проверяется в Chrome и Edge',
+  'workbench.editors.spec.rulesFile.tooLong': 'Файл правил слишком длинный для сохранения: не более {max} символов.',
+  'workbench.editors.spec.rulesFile.saveFailed': 'Не удалось сохранить файл правил.',
+  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'Текст больше, чем допускается для файла правил',
+  'workbench.editors.spec.rulesFile.refusal.unreadable': 'Текст не читается ни как YAML, ни как JSON',
+  'workbench.editors.spec.rulesFile.refusal.notARulesFile':
+    'Это не файл правил: в нём нет ни ключа rules, ни ключа extends',
+  'workbench.editors.spec.rulesFile.refusal.unknownKey': 'Ключ «{name}» не может находиться здесь в файле правил',
+  'workbench.editors.spec.rulesFile.refusal.unknownSet': 'Набор «{name}» не является встроенным',
+  'workbench.editors.spec.rulesFile.refusal.unknownSetUnnamed': 'Это не имя встроенного набора',
+  'workbench.editors.spec.rulesFile.refusal.ruleName': 'Имя «{name}» не подходит для правила',
+  'workbench.editors.spec.rulesFile.refusal.unknownRule':
+    'Ни один набор, который расширяет этот файл, не содержит правила с именем «{name}»',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunction': 'Функция «{name}» не входит в функции правил',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunctionUnnamed': 'Это правило не называет функцию',
+  'workbench.editors.spec.rulesFile.refusal.evaluatedText': 'Файл правил не может содержать метку {mark} в тексте',
+  'workbench.editors.spec.rulesFile.refusal.fieldAsPath':
+    'Здесь ключ field задаёт имя, а не путь, начинающийся с символа $',
+  'workbench.editors.spec.rulesFile.refusal.given.other': 'Такой путь given нельзя записать в файле правил',
+  'workbench.editors.spec.rulesFile.refusal.given.noRoot': 'Путь given начинается с корня документа, символа $',
+  'workbench.editors.spec.rulesFile.refusal.given.tooLong': 'Этот путь given длиннее допустимого',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownStep':
+    'В этом пути given есть шаг, который нельзя записать в файле правил',
+  'workbench.editors.spec.rulesFile.refusal.given.openName':
+    'Имя в кавычках в этом пути given не закрыто либо содержит обратную косую черту или перевод строки',
+  'workbench.editors.spec.rulesFile.refusal.given.unclosed':
+    'Фильтр в этом пути given не закрыт, либо после конца пути идёт текст',
+  'workbench.editors.spec.rulesFile.refusal.given.call':
+    'Фильтр в этом пути given что-то вызывает, а в файле правил это запрещено',
+  'workbench.editors.spec.rulesFile.refusal.given.computedMember':
+    'Фильтр в этом пути given обращается к элементу не по имени и не по индексу',
+  'workbench.editors.spec.rulesFile.refusal.given.refusedName':
+    'Этот путь given использует имя, недопустимое в файле правил',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownWord':
+    'Фильтр в этом пути given содержит слово или знак, неизвестный файлу правил',
+  'workbench.editors.spec.rulesFile.refusal.given.tooDeep': 'Фильтры в этом пути given вложены слишком глубоко',
+  'workbench.editors.spec.rulesFile.refusal.engine': 'Движок правил отклонил этот файл',
+  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Файл правил не может этого содержать',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Пометить как файл Root',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

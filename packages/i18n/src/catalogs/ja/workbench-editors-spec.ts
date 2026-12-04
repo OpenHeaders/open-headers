@@ -57,6 +57,47 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': 'ルールを実行できませんでした: {reason}',
   'workbench.editors.spec.rules.checking': 'ルールを確認中…',
   'workbench.editors.spec.rules.again': '再試行',
+  'workbench.editors.spec.rulesFile.empty': 'このワークスペースにはルールファイルがありません。',
+  'workbench.editors.spec.rulesFile.start': 'ルールファイルを書き始める',
+  'workbench.editors.spec.rulesFile.reads': 'ルールファイルは有効です',
+  'workbench.editors.spec.rulesFile.elsewhere': 'ルールファイルは Chrome と Edge で確認されます',
+  'workbench.editors.spec.rulesFile.tooLong': 'ルールファイルが長すぎるため保存できません。最大 {max} 文字です。',
+  'workbench.editors.spec.rulesFile.saveFailed': 'ルールファイルを保存できませんでした。',
+  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'テキストがルールファイルに許される大きさを超えています',
+  'workbench.editors.spec.rulesFile.refusal.unreadable': 'テキストを YAML または JSON として読み取れません',
+  'workbench.editors.spec.rulesFile.refusal.notARulesFile':
+    'これはルールファイルではありません：rules も extends もありません',
+  'workbench.editors.spec.rulesFile.refusal.unknownKey': 'ルールファイルのこの位置にキー「{name}」は置けません',
+  'workbench.editors.spec.rulesFile.refusal.unknownSet': '「{name}」は組み込みのルールセットではありません',
+  'workbench.editors.spec.rulesFile.refusal.unknownSetUnnamed': 'これは組み込みのルールセットの名前ではありません',
+  'workbench.editors.spec.rulesFile.refusal.ruleName': '「{name}」はルールの名前として使えません',
+  'workbench.editors.spec.rulesFile.refusal.unknownRule':
+    'このファイルが拡張するルールセットに「{name}」というルールはありません',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunction': '「{name}」はルールで使える関数ではありません',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunctionUnnamed': 'このルールには関数が指定されていません',
+  'workbench.editors.spec.rulesFile.refusal.evaluatedText':
+    'ルールファイルのテキストに {mark} を含めることはできません',
+  'workbench.editors.spec.rulesFile.refusal.fieldAsPath': 'ここでの field は名前です。$ で始まるパスは使えません',
+  'workbench.editors.spec.rulesFile.refusal.given.other': 'この given はルールファイルに書けません',
+  'workbench.editors.spec.rulesFile.refusal.given.noRoot': 'given はドキュメントのルート $ から始めます',
+  'workbench.editors.spec.rulesFile.refusal.given.tooLong': 'この given は許される長さを超えています',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownStep':
+    'この given にはルールファイルに書けないステップがあります',
+  'workbench.editors.spec.rulesFile.refusal.given.openName':
+    'この given の引用符付きの名前が閉じられていないか、バックスラッシュまたは改行を含んでいます',
+  'workbench.editors.spec.rulesFile.refusal.given.unclosed':
+    'この given のフィルターが閉じられていないか、パスの終わりの後にテキストが続いています',
+  'workbench.editors.spec.rulesFile.refusal.given.call':
+    'この given のフィルターが何かを呼び出しています。ルールファイルではできません',
+  'workbench.editors.spec.rulesFile.refusal.given.computedMember':
+    'この given のフィルターが名前またはインデックス以外でメンバーにアクセスしています',
+  'workbench.editors.spec.rulesFile.refusal.given.refusedName':
+    'この given はルールファイルで使えない名前を使っています',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownWord':
+    'この given のフィルターにルールファイルが認識しない語または記号があります',
+  'workbench.editors.spec.rulesFile.refusal.given.tooDeep': 'この given のフィルターのネストが深すぎます',
+  'workbench.editors.spec.rulesFile.refusal.engine': 'ルールエンジンがこのファイルを拒否しました',
+  'workbench.editors.spec.rulesFile.refusal.unnamed': 'ルールファイルにこれを含めることはできません',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Root ファイルに指定',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

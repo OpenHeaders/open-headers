@@ -9,9 +9,10 @@
 
 import type { RuledFormat } from '@openheaders/spec-rules/finding';
 import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
-import { Button } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import RulesLine from './RulesLine';
+import { offersAskAgain, rulesRunSentence } from './rules-run-end';
 import type { SpecRulesStanding } from './spec-rules-standing';
 
 /** A format's own name rides raw in every language. */
@@ -29,12 +30,6 @@ interface SpecRulesLineProps {
   onCheckAgain: () => void;
 }
 
-/** A failure's sentence can run over lines; the strip keeps the first. */
-function firstLine(text: string): string {
-  const end = text.indexOf('\n');
-  return end === -1 ? text : text.slice(0, end);
-}
-
 const SpecRulesLine: React.FC<SpecRulesLineProps> = ({ standing, onCheckAgain }) => {
   const t = useT();
   if (standing.kind === 'none' || standing.kind === 'pending') return null;
@@ -48,37 +43,20 @@ const SpecRulesLine: React.FC<SpecRulesLineProps> = ({ standing, onCheckAgain })
       sentence = t('workbench.editors.spec.rules.elsewhere', { format: RULED_FORMAT_NAMES[standing.format] });
       break;
     case 'gave-up':
-      sentence = t('workbench.editors.spec.rules.gaveUp');
-      break;
     case 'failed':
-      sentence = t('workbench.editors.spec.rules.failed', { reason: firstLine(standing.error) });
-      break;
     case 'asked-again':
-      sentence = t('workbench.editors.spec.rules.checking');
+      sentence = rulesRunSentence(t, standing);
       break;
   }
-  const canAskAgain = standing.kind === 'gave-up' || standing.kind === 'failed';
 
   return (
-    <span className="oh-spec-rules-line" data-testid="spec-rules-line">
-      <span data-testid="spec-rules-sentence">{sentence}</span>
+    <RulesLine sentence={sentence} onCheckAgain={offersAskAgain(standing.kind) ? onCheckAgain : null}>
       {standing.kind === 'ran' && standing.leftOut > 0 && (
         <span data-testid="spec-rules-left-out">
           {t('workbench.editors.spec.rules.leftOut', { count: standing.leftOut })}
         </span>
       )}
-      {canAskAgain && (
-        <Button
-          type="link"
-          size="small"
-          className="oh-spec-rules-again"
-          onClick={onCheckAgain}
-          data-testid="spec-rules-again"
-        >
-          {t('workbench.editors.spec.rules.again')}
-        </Button>
-      )}
-    </span>
+    </RulesLine>
   );
 };
 

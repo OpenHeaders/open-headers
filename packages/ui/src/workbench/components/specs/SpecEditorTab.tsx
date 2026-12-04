@@ -50,7 +50,6 @@ import { useSpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRu
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { applySpecSetFile } from '@openheaders/ui/shared/sync/spec-write-client';
 import type { Monaco } from '@monaco-editor/react';
-import { useSettingValue } from '../../settings/hooks';
 import CodeEditor from '../shared/CodeEditor';
 import type { CodeEditorActionsTarget } from '../shared/CodeEditorActions';
 import EditorHeader from '../shell/EditorHeader';
@@ -59,9 +58,8 @@ import GenerateGraphqlCollectionModal from './GenerateGraphqlCollectionModal';
 import GenerateProtoCollectionModal from './GenerateProtoCollectionModal';
 import GenerateWsCollectionModal from './GenerateWsCollectionModal';
 import SpecProblemsStrip from './problems/SpecProblemsStrip';
-import type { SpecProblemPlace } from './problems/spec-problem';
-import { clearSpecProblemMarkers, showSpecProblemMarkers } from './problems/spec-problem-markers';
 import { shownSpecProblems, specTextReads } from './problems/spec-rules-standing';
+import { useProblemsInText } from './problems/use-problems-in-text';
 import { useSpecRules } from './problems/use-spec-rules';
 import { subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';
 import { attachSpecEditorServices } from './spec-editor-services';
@@ -84,6 +82,7 @@ import {
 import { specFileLanguage, specFileSyntaxLabel, useSpecAnalysis } from './spec-validation';
 import UpdateCollectionModal from './UpdateCollectionModal';
 import { useSpecSourceHash } from './use-spec-drift';
+import { useTextWrap } from './use-text-wrap';
 import { buildWsCollectionPlan } from './ws-collection-plan';
 
 const SURFACE_ID = 'workbench';
@@ -192,10 +191,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   // follows the global `editor.wordWrap` until the Editor menu toggles
   // it for this tab.
   const actionsRef = useRef<CodeEditorActionsTarget | null>(null);
-  const globalWordWrap = useSettingValue('editor.wordWrap');
-  const [wrapOverride, setWrapOverride] = useState<boolean | null>(null);
-  const wrap = wrapOverride ?? globalWordWrap !== 'off';
-  const wordWrapOverride = wrapOverride === null ? undefined : wrapOverride ? 'on' : 'off';
+  const { wrap, setWrap, wordWrapOverride } = useTextWrap();
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const getText = useCallback(() => draftRef.current, []);
@@ -210,16 +206,23 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
   specFormatRef.current = spec?.format;
   const editorServicesRef = useRef<monaco.IDisposable | null>(null);
   const [editorMounted, setEditorMounted] = useState(false);
-  const handleEditorMount = useCallback((editor: monaco.editor.IStandaloneCodeEditor, monacoApi: Monaco) => {
-    editorRef.current = editor;
-    monacoRef.current = monacoApi;
-    setEditorMounted(true);
-    navHighlightRef.current = editor.createDecorationsCollection();
-    editorServicesRef.current?.dispose();
-    if (specFormatRef.current !== undefined) {
-      editorServicesRef.current = attachSpecEditorServices(editor, monacoApi, specFormatRef.current);
-    }
-  }, []);
+  // The text underlines the problems the last read and the rules found;
+  // a problem's row moves the caret to its place.
+  const { attach: attachProblems, reveal: handleRevealProblem } = useProblemsInText(problems);
+  const handleEditorMount = useCallback(
+    (editor: monaco.editor.IStandaloneCodeEditor, monacoApi: Monaco) => {
+      editorRef.current = editor;
+      monacoRef.current = monacoApi;
+      setEditorMounted(true);
+      attachProblems(editor, monacoApi);
+      navHighlightRef.current = editor.createDecorationsCollection();
+      editorServicesRef.current?.dispose();
+      if (specFormatRef.current !== undefined) {
+        editorServicesRef.current = attachSpecEditorServices(editor, monacoApi, specFormatRef.current);
+      }
+    },
+    [attachProblems],
+  );
   useEffect(
     () => () => {
       editorServicesRef.current?.dispose();
@@ -259,26 +262,6 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
     editor.revealPositionInCenterIfOutsideViewport(position);
     editor.focus();
   }, []);
-
-  // A problem's row → the caret on its place.
-  const handleRevealProblem = useCallback((place: SpecProblemPlace) => {
-    const editor = editorRef.current;
-    const model = editor?.getModel();
-    if (!editor || !model) return;
-    const position = model.getPositionAt(place.start);
-    editor.setPosition(position);
-    editor.revealPositionInCenterIfOutsideViewport(position);
-    editor.focus();
-  }, []);
-
-  // The text underlines the problems the last read and the rules found.
-  useEffect(() => {
-    const monacoApi = monacoRef.current;
-    const model = editorRef.current?.getModel();
-    if (!editorMounted || !monacoApi || !model || problems === null) return;
-    showSpecProblemMarkers(monacoApi, model, problems);
-    return () => clearSpecProblemMarkers(monacoApi, model);
-  }, [editorMounted, problems]);
 
   // Go to symbol: the engine's own list over the text, fed this spec's
   // parts by the tab's language services.
@@ -592,7 +575,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({ specUid, workspaceId, onD
             language={language}
             actionsTarget={actionsRef}
             wrap={wrap}
-            onWrapChange={setWrapOverride}
+            onWrapChange={setWrap}
             getText={getText}
             onGoToSymbol={handleGoToSymbol}
           />

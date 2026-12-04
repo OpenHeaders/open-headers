@@ -69,6 +69,50 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': 'Regulile nu au putut rula: {reason}',
   'workbench.editors.spec.rules.checking': 'Se verifică regulile…',
   'workbench.editors.spec.rules.again': 'Reîncercare',
+  'workbench.editors.spec.rulesFile.empty': 'Acest spațiu de lucru nu are fișier de reguli.',
+  'workbench.editors.spec.rulesFile.start': 'Începere fișier de reguli',
+  'workbench.editors.spec.rulesFile.reads': 'Fișierul de reguli este valid',
+  'workbench.editors.spec.rulesFile.elsewhere': 'Un fișier de reguli este verificat în Chrome și Edge',
+  'workbench.editors.spec.rulesFile.tooLong':
+    'Fișierul de reguli este prea lung pentru a fi salvat: cel mult {max} de caractere.',
+  'workbench.editors.spec.rulesFile.saveFailed': 'Fișierul de reguli nu a putut fi salvat.',
+  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'Textul este mai mare decât poate fi un fișier de reguli',
+  'workbench.editors.spec.rulesFile.refusal.unreadable': 'Textul nu poate fi citit nici ca YAML, nici ca JSON',
+  'workbench.editors.spec.rulesFile.refusal.notARulesFile':
+    'Acesta nu este un fișier de reguli: nu conține nici cheia rules, nici cheia extends',
+  'workbench.editors.spec.rulesFile.refusal.unknownKey': 'Cheia „{name}” nu poate sta aici într-un fișier de reguli',
+  'workbench.editors.spec.rulesFile.refusal.unknownSet': 'Setul „{name}” nu este un set inclus',
+  'workbench.editors.spec.rulesFile.refusal.unknownSetUnnamed': 'Acesta nu este numele unui set inclus',
+  'workbench.editors.spec.rulesFile.refusal.ruleName': 'Numele „{name}” nu poate fi al unei reguli',
+  'workbench.editors.spec.rulesFile.refusal.unknownRule':
+    'Niciun set extins de acest fișier nu conține o regulă numită „{name}”',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunction': 'Funcția „{name}” nu este una dintre funcțiile regulilor',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunctionUnnamed': 'Această regulă nu numește nicio funcție',
+  'workbench.editors.spec.rulesFile.refusal.evaluatedText':
+    'Un fișier de reguli nu poate conține marcajul {mark} într-un text',
+  'workbench.editors.spec.rulesFile.refusal.fieldAsPath':
+    'Aici cheia field este un nume, nu o cale care începe cu simbolul $',
+  'workbench.editors.spec.rulesFile.refusal.given.other':
+    'Această cale given nu poate fi scrisă într-un fișier de reguli',
+  'workbench.editors.spec.rulesFile.refusal.given.noRoot': 'O cale given începe la rădăcina documentului, simbolul $',
+  'workbench.editors.spec.rulesFile.refusal.given.tooLong': 'Această cale given este mai lungă decât se permite',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownStep':
+    'Această cale given are un pas care nu poate fi scris într-un fișier de reguli',
+  'workbench.editors.spec.rulesFile.refusal.given.openName':
+    'Un nume între ghilimele din această cale given nu este închis sau conține o bară oblică inversă ori un sfârșit de linie',
+  'workbench.editors.spec.rulesFile.refusal.given.unclosed':
+    'Un filtru din această cale given nu este închis sau urmează text după sfârșitul căii',
+  'workbench.editors.spec.rulesFile.refusal.given.call':
+    'Un filtru din această cale given apelează ceva, iar un fișier de reguli nu are voie',
+  'workbench.editors.spec.rulesFile.refusal.given.computedMember':
+    'Un filtru din această cale given ajunge la un membru altfel decât printr-un nume sau un index',
+  'workbench.editors.spec.rulesFile.refusal.given.refusedName':
+    'Această cale given folosește un nume nepermis într-un fișier de reguli',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownWord':
+    'Un filtru din această cale given conține un cuvânt sau un semn necunoscut unui fișier de reguli',
+  'workbench.editors.spec.rulesFile.refusal.given.tooDeep': 'Filtrele din această cale given sunt imbricate prea adânc',
+  'workbench.editors.spec.rulesFile.refusal.engine': 'Motorul de reguli a respins acest fișier',
+  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Un fișier de reguli nu poate conține așa ceva',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Marcare ca fișier Root',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

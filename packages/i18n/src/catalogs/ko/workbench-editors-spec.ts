@@ -56,6 +56,46 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': '규칙을 실행할 수 없습니다: {reason}',
   'workbench.editors.spec.rules.checking': '규칙 확인 중…',
   'workbench.editors.spec.rules.again': '다시 시도',
+  'workbench.editors.spec.rulesFile.empty': '이 워크스페이스에는 규칙 파일이 없습니다.',
+  'workbench.editors.spec.rulesFile.start': '규칙 파일 시작',
+  'workbench.editors.spec.rulesFile.reads': '규칙 파일이 유효합니다',
+  'workbench.editors.spec.rulesFile.elsewhere': '규칙 파일은 Chrome 및 Edge 브라우저에서 확인됩니다',
+  'workbench.editors.spec.rulesFile.tooLong': '규칙 파일이 너무 길어 저장할 수 없습니다. 최대 {max}자입니다.',
+  'workbench.editors.spec.rulesFile.saveFailed': '규칙 파일을 저장할 수 없습니다.',
+  'workbench.editors.spec.rulesFile.refusal.tooLarge': '텍스트가 규칙 파일에 허용되는 크기를 넘습니다',
+  'workbench.editors.spec.rulesFile.refusal.unreadable': '텍스트를 YAML 또는 JSON 형식으로 읽을 수 없습니다',
+  'workbench.editors.spec.rulesFile.refusal.notARulesFile': '규칙 파일이 아닙니다: rules 키도 extends 키도 없습니다',
+  'workbench.editors.spec.rulesFile.refusal.unknownKey': '"{name}" 키는 규칙 파일의 이 위치에 둘 수 없습니다',
+  'workbench.editors.spec.rulesFile.refusal.unknownSet': '"{name}" 이름의 기본 제공 규칙 집합은 없습니다',
+  'workbench.editors.spec.rulesFile.refusal.unknownSetUnnamed': '기본 제공 규칙 집합의 이름이 아닙니다',
+  'workbench.editors.spec.rulesFile.refusal.ruleName': '"{name}" 이름은 규칙 이름으로 쓸 수 없습니다',
+  'workbench.editors.spec.rulesFile.refusal.unknownRule':
+    '이 파일이 확장하는 규칙 집합에 "{name}" 이름의 규칙이 없습니다',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunction': '"{name}" 함수는 규칙에서 쓸 수 있는 함수가 아닙니다',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunctionUnnamed': '이 규칙에는 함수가 지정되어 있지 않습니다',
+  'workbench.editors.spec.rulesFile.refusal.evaluatedText': '규칙 파일의 텍스트에는 {mark} 표시를 넣을 수 없습니다',
+  'workbench.editors.spec.rulesFile.refusal.fieldAsPath':
+    '여기서 field 값은 이름이어야 하며 $ 기호로 시작하는 경로일 수 없습니다',
+  'workbench.editors.spec.rulesFile.refusal.given.other': '이 given 경로는 규칙 파일에 쓸 수 없습니다',
+  'workbench.editors.spec.rulesFile.refusal.given.noRoot': 'given 경로는 문서 루트인 $ 기호에서 시작해야 합니다',
+  'workbench.editors.spec.rulesFile.refusal.given.tooLong': '이 given 경로는 허용되는 길이를 넘습니다',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownStep':
+    '이 given 경로에 규칙 파일에 쓸 수 없는 단계가 있습니다',
+  'workbench.editors.spec.rulesFile.refusal.given.openName':
+    '이 given 경로의 따옴표로 묶인 이름이 닫히지 않았거나 백슬래시 또는 줄바꿈을 포함합니다',
+  'workbench.editors.spec.rulesFile.refusal.given.unclosed':
+    '이 given 경로의 필터가 닫히지 않았거나 경로 끝 뒤에 텍스트가 이어집니다',
+  'workbench.editors.spec.rulesFile.refusal.given.call':
+    '이 given 경로의 필터가 무언가를 호출합니다. 규칙 파일에서는 허용되지 않습니다',
+  'workbench.editors.spec.rulesFile.refusal.given.computedMember':
+    '이 given 경로의 필터가 이름이나 인덱스가 아닌 방법으로 멤버에 접근합니다',
+  'workbench.editors.spec.rulesFile.refusal.given.refusedName':
+    '이 given 경로는 규칙 파일에서 쓸 수 없는 이름을 사용합니다',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownWord':
+    '이 given 경로의 필터에 규칙 파일이 알지 못하는 단어나 기호가 있습니다',
+  'workbench.editors.spec.rulesFile.refusal.given.tooDeep': '이 given 경로의 필터가 너무 깊이 중첩되어 있습니다',
+  'workbench.editors.spec.rulesFile.refusal.engine': '규칙 엔진이 이 파일을 거부했습니다',
+  'workbench.editors.spec.rulesFile.refusal.unnamed': '규칙 파일에 넣을 수 없는 내용입니다',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Root 파일로 지정',
   'workbench.editors.spec.outline.groups.servers': 'Servers',

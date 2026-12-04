@@ -33,6 +33,7 @@ import {
   specFormatHasTextSyntax,
   specTextSyntax,
 } from './spec-text-syntax';
+import { TEXT_PAUSE_MS } from './text-pause';
 
 /** Monaco language for a spec source file, from its extension. */
 export function specFileLanguage(fileName: string): LanguageId {
@@ -57,9 +58,6 @@ export function buildSpecOutlineGroups(content: string, format: SpecFormat): Spe
   const outline = buildSpecOutline(content);
   return outline === null ? null : specOutlineGroups(outline);
 }
-
-/** Idle delay before the buffer re-parses. */
-const PARSE_IDLE_MS = 500;
 
 export interface SpecAnalysis {
   /** The problems of the latest text read, null until the first parse lands. */
@@ -145,7 +143,7 @@ export function useSpecAnalysis(content: string | null, format: SpecFormat, name
       run();
       return;
     }
-    const timer = setTimeout(run, PARSE_IDLE_MS);
+    const timer = setTimeout(run, TEXT_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [content, format]);
   return analysis;
