@@ -124,6 +124,8 @@ export interface GrpcRequestEditorProps {
   onOpenPackageLibrary?: () => void;
   /** Whether the person may make a spec — a .proto file is imported as one. */
   mayImportSpec: boolean;
+  /** Whether the person may save a response as an example — the result pane's Save Response. */
+  maySaveResponse: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -139,6 +141,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   onOpenContainerSettings,
   onOpenPackageLibrary,
   mayImportSpec,
+  maySaveResponse,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -289,6 +292,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     selectedOption,
     sendInvalidMessage,
     onOpenGrpcResponseExample,
+    maySaveResponse,
     preference: resolveExecutionPlacePreference(place.own, globalPlace),
   });
 

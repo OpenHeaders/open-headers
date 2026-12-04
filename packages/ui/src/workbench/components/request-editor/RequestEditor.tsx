@@ -165,6 +165,8 @@ interface RequestEditorProps {
   mayConvertToGraphql: boolean;
   /** Whether the person may make a workflow — the response's Create new workflow. */
   mayCreateWorkflow: boolean;
+  /** Whether the person may save a response as an example — the response's Save Response. */
+  maySaveResponse: boolean;
 }
 
 /** Payload the request editor hands the extract action. */
@@ -197,6 +199,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   onOpenContainerSettings,
   mayConvertToGraphql,
   mayCreateWorkflow,
+  maySaveResponse,
 }) => {
   const { token } = theme.useToken();
   const { message } = App.useApp();
@@ -615,8 +618,10 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // this request. Captures the AUTHORED request shape (draft rows as
   // edited, variable refs unresolved) plus the executed response
   // snapshot; auth and scripts are deliberately excluded (see the
-  // ResponseExample schema).
+  // ResponseExample schema). The panel is handed it only where the
+  // person may save one.
   const handleSaveResponse = useCallback(async () => {
+    if (!maySaveResponse) return;
     if (!summary || !requestUid || !editingScopeWorkspaceId || !response || response.error !== null) return;
     const mirror = getResponseExampleSyncMirrorForWorkspace(editingScopeWorkspaceId);
     await mirror.hydrated;
@@ -651,7 +656,17 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
           : t('workbench.editors.request.toast.saveExampleFailed'),
       );
     }
-  }, [summary, requestUid, editingScopeWorkspaceId, response, draft, message, onOpenResponseExample, t]);
+  }, [
+    maySaveResponse,
+    summary,
+    requestUid,
+    editingScopeWorkspaceId,
+    response,
+    draft,
+    message,
+    onOpenResponseExample,
+    t,
+  ]);
 
   // The full-fidelity Request the executor channels consume, built from
   // the LIVE draft — shared by Send (test-fire without persisting) and
@@ -1145,7 +1160,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
                       : undefined
                   }
                   onSaveResponse={
-                    mode === 'request-edit' && summary ? () => void handleSaveResponse() : undefined
+                    maySaveResponse && mode === 'request-edit' && summary ? () => void handleSaveResponse() : undefined
                   }
                   extractRequiresSave={isCreateMode}
                   mayCreateWorkflow={mayCreateWorkflow}

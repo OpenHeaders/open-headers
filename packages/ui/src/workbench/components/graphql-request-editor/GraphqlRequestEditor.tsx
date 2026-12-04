@@ -153,6 +153,8 @@ export interface GraphqlRequestEditorProps {
   onOpenPackageLibrary?: () => void;
   /** Whether the person may make a spec — a schema file is imported as one. */
   mayImportSpec: boolean;
+  /** Whether the person may save a response as an example — the response pane's Save Response. */
+  maySaveResponse: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -195,6 +197,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   onOpenContainerSettings,
   onOpenPackageLibrary,
   mayImportSpec,
+  maySaveResponse,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -493,9 +496,10 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   // (POST, the envelope body, variable refs unresolved) plus the
   // executed response, marked `requestKind: 'graphql'` so the readers
   // know the parent kind. Auth and scripts stay excluded (the
-  // ResponseExample schema's law).
+  // ResponseExample schema's law). The pane is handed it only where
+  // the person may save one.
   const handleSaveResponse = useCallback(async () => {
-    if (!editingScopeWorkspaceId || !response || response.error !== null) return;
+    if (!maySaveResponse || !editingScopeWorkspaceId || !response || response.error !== null) return;
     const mirror = getResponseExampleSyncMirrorForWorkspace(editingScopeWorkspaceId);
     await mirror.hydrated;
     const name = nextExampleName(mirror, entity.uid, entity.name);
@@ -530,7 +534,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
           : t('workbench.editors.request.toast.saveExampleFailed'),
       );
     }
-  }, [entity, editingScopeWorkspaceId, response, draft, toast, onOpenResponseExample, t]);
+  }, [maySaveResponse, entity, editingScopeWorkspaceId, response, draft, toast, onOpenResponseExample, t]);
 
   // Header: the endpoint in the title slot beside the operation select
   // (no method select — every GraphQL operation is one POST), Query in
@@ -948,7 +952,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                     layout={layout}
                     onLayoutChange={setLayout}
                     onClear={() => setResponse(null)}
-                    onSaveResponse={() => void handleSaveResponse()}
+                    onSaveResponse={maySaveResponse ? () => void handleSaveResponse() : undefined}
                     onResend={() => void handleQuery()}
                     graphql={graphqlFacts}
                   />

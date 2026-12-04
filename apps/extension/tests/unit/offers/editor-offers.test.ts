@@ -8,7 +8,8 @@
  *   - act by act, exactly the controls a person loses without it: a
  *     rule's switch and a container's Pause go together, Save as Template
  *     goes with either of the two acts a template's create asks, a
- *     request's convert with any of the three its press asks, a spec
+ *     request's convert with any of the three its press asks and its
+ *     Save Response with either of the two a saved example asks, a spec
  *     tab's Generate Collection with either of the two a request's
  *     create asks and its Update with those or a request's delete, the
  *     Live Variables page's Delete with a workflow's delete, the Package
@@ -28,12 +29,18 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'rule:pause': ['rule.switchOnOff', 'ruleContainer.pause'],
   'template:create': ['rule.saveAsTemplate'],
   'template:update': ['rename.collection.template', 'rename.folder.template', 'rule.saveAsTemplate'],
-  'request:create': ['request.convertToGraphql', 'spec.generateCollection', 'spec.updateCollection'],
+  'request:create': [
+    'request.convertToGraphql',
+    'request.saveResponse',
+    'spec.generateCollection',
+    'spec.updateCollection',
+  ],
   'request:update': [
     'rename.collection.request',
     'rename.folder.request',
     'rename.request',
     'request.convertToGraphql',
+    'request.saveResponse',
     'spec.generateCollection',
     'spec.updateCollection',
   ],

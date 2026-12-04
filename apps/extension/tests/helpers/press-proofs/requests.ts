@@ -240,6 +240,39 @@ async function aSavedExampleOfEveryKind(parentPath: string, opts: WriteOptions):
   ];
 }
 
+/** A request of every kind, with the save its response's Save Response makes. */
+async function aSaveResponseOfEveryKind(
+  parentPath: string,
+  opts: WriteOptions,
+): Promise<Array<(opts: WriteOptions) => Write>> {
+  const http = mint(parentPath, 'HTTP');
+  landed(await applyRequestCreate(buildEmptyRequest(http), opts));
+  const graphql = mint(parentPath, 'GraphQL');
+  landed(await applyGraphqlRequestCreate(buildEmptyGraphqlRequest(graphql), opts));
+  const grpc = mint(parentPath, 'gRPC');
+  landed(await applyGrpcRequestCreate(buildEmptyGrpcRequest(grpc), opts));
+  const webSocket = mint(parentPath, 'WebSocket');
+  landed(await applyWebSocketRequestCreate(buildEmptyWebSocketRequest({ ...webSocket, flavor: 'raw' }), opts));
+  const mqtt = mint(parentPath, 'MQTT');
+  landed(await applyMqttRequestCreate(buildEmptyMqttRequest(mqtt), opts));
+
+  return [
+    (o) => applyResponseExampleCreate({ requestPath: http.path, example: savedHttpExample(http.uid) }, o),
+    (o) =>
+      applyResponseExampleCreate(
+        { requestPath: graphql.path, example: { ...savedHttpExample(graphql.uid), requestKind: 'graphql' } },
+        o,
+      ),
+    (o) => applyGrpcResponseExampleCreate({ grpcRequestPath: grpc.path, example: savedGrpcExample(grpc.uid) }, o),
+    (o) =>
+      applyWsResponseExampleCreate(
+        { websocketRequestPath: webSocket.path, example: savedWebSocketExample(webSocket.uid) },
+        o,
+      ),
+    (o) => applyMqttResponseExampleCreate({ mqttRequestPath: mqtt.path, example: savedMqttExample(mqtt.uid) }, o),
+  ];
+}
+
 const A_VARIABLE: Variable = {
   uid: generateUid(),
   name: 'baseUrl',
@@ -353,6 +386,13 @@ export const REQUEST_PROOFS = {
       ),
     );
     return () => applyConvertRequestToGraphql(identity.uid, page.writeOptions());
+  },
+  'request-example.create': async (page) => {
+    const collection = await aCollection(page.writeOptions());
+    const saves = await aSaveResponseOfEveryKind(collection.path, page.writeOptions());
+    return async () => {
+      for (const save of saves) await save(page.writeOptions());
+    };
   },
   'request-example.rename': async (page) => {
     const collection = await aCollection(page.writeOptions());

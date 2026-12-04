@@ -39,6 +39,8 @@ export interface RuleContainerEditorOffers {
 export interface RequestEditorOffers {
   /** The "⋯" menu's Convert to GraphQL request, on an HTTP request. */
   readonly convertToGraphql: boolean;
+  /** Save Response, in the response's menu, on a request of any kind. */
+  readonly saveResponse: boolean;
 }
 
 /** A spec's tab: the collections made from it. */
@@ -93,7 +95,10 @@ export function editorOffersOf(held: HeldActs): EditorOffers {
       restore: offered('rule.restore'),
     },
     ruleContainer: { pause: offered('rule-tree.pause') },
-    request: { convertToGraphql: offered('request.convert-to-graphql') },
+    request: {
+      convertToGraphql: offered('request.convert-to-graphql'),
+      saveResponse: offered('request-example.create'),
+    },
     spec: {
       generateCollection: offered('spec.generate-collection'),
       updateCollection: offered('spec.update-collection'),

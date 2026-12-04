@@ -125,6 +125,8 @@ export interface MqttRequestEditorProps {
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
   /** Open the Package Library tab (the Scripts tab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
+  /** Whether the person may save a response as an example — the session pane's Save Response. */
+  maySaveResponse: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -137,6 +139,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   onOpenContainerScripts,
   onOpenContainerSettings,
   onOpenPackageLibrary,
+  maySaveResponse,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -306,6 +309,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
     workspaceId,
     v5,
     onOpenMqttResponseExample,
+    maySaveResponse,
   });
   const onExampleApplied = useCallback(() => setActiveTab('message'), []);
   const aids = useMqttComposeAids({ specLink: draft.specLink, workspaceId, setDraft, onApplied: onExampleApplied });

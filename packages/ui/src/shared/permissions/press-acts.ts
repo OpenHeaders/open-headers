@@ -56,6 +56,7 @@ export const PRESS_ACTS = {
   'request.rename': ['request:update'],
   'request.delete': ['request:delete', 'request:update'],
   'request.convert-to-graphql': ['request:create', 'request:update', 'request:delete'],
+  'request-example.create': ['request:create', 'request:update'],
   'request-example.rename': ['request:update'],
   'request-example.duplicate': ['request:create', 'request:update'],
   'request-example.delete': ['request:delete', 'request:update'],

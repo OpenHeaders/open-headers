@@ -158,7 +158,12 @@ describe("a GraphQL request's Import a GraphQL schema", () => {
         <AwarenessIdentityProvider value={testIdentity}>
           <DocsNavProvider>
             <InAShownWorkspace>
-              <GraphqlRequestEditor entity={ORDERS} workspaceId="ws-shown" mayImportSpec={mayImportSpec} />
+              <GraphqlRequestEditor
+                entity={ORDERS}
+                workspaceId="ws-shown"
+                mayImportSpec={mayImportSpec}
+                maySaveResponse
+              />
             </InAShownWorkspace>
           </DocsNavProvider>
         </AwarenessIdentityProvider>

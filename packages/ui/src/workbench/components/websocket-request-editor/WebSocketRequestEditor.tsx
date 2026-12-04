@@ -117,6 +117,8 @@ export interface WebSocketRequestEditorProps {
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
   /** Open the Package Library tab (the Scripts tab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
+  /** Whether the person may save a response as an example — the session pane's Save Response. */
+  maySaveResponse: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -129,6 +131,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   onOpenContainerScripts,
   onOpenContainerSettings,
   onOpenPackageLibrary,
+  maySaveResponse,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -253,6 +256,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     inherited: inheritedSettings,
     workspaceId,
     onOpenWsResponseExample,
+    maySaveResponse,
   });
   const onExampleApplied = useCallback(() => setActiveTab('message'), []);
   const aids = useWsComposeAids({

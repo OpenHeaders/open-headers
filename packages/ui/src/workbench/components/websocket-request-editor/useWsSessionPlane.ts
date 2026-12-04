@@ -56,6 +56,8 @@ interface UseWsSessionPlaneInput {
   workspaceId: string | null;
   /** "Save Response" landed — open the minted example's viewer tab. */
   onOpenWsResponseExample?: ((uid: string, name: string, websocketRequestUid: string) => void) | undefined;
+  /** Whether the person may save a response as an example. */
+  maySaveResponse: boolean;
   /** The resolved execution place preference (the per-send pick over
    *  the settings layers); absent = Auto. */
   preference?: ExecutionPlacePreference;
@@ -102,6 +104,7 @@ export function useWsSessionPlane({
   inherited,
   workspaceId,
   onOpenWsResponseExample,
+  maySaveResponse,
   preference,
 }: UseWsSessionPlaneInput): WsSessionPlane {
   const { message: toast } = App.useApp();
@@ -308,7 +311,7 @@ export function useWsSessionPlane({
   // facts; only a session that opened can be captured (the gRPC
   // example's law).
   const handleSaveResponse = useCallback(async () => {
-    if (!entity || !workspaceId || !snapshot || snapshot.outcome.kind !== 'connected') return;
+    if (!maySaveResponse || !entity || !workspaceId || !snapshot || snapshot.outcome.kind !== 'connected') return;
     const mirror = getWsResponseExampleSyncMirrorForWorkspace(workspaceId);
     await mirror.hydrated;
     const name = nextWsExampleName(mirror, entity.uid, entity.name);
@@ -340,9 +343,10 @@ export function useWsSessionPlane({
           : t('workbench.editors.websocket.toast.saveExampleFailed'),
       );
     }
-  }, [entity, workspaceId, snapshot, draft, sslVerification, toast, onOpenWsResponseExample, t]);
+  }, [maySaveResponse, entity, workspaceId, snapshot, draft, sslVerification, toast, onOpenWsResponseExample, t]);
 
-  const canSaveResponse = workspaceId !== null && snapshot !== null && snapshot.outcome.kind === 'connected';
+  const canSaveResponse =
+    maySaveResponse && workspaceId !== null && snapshot !== null && snapshot.outcome.kind === 'connected';
 
   const reconnecting = inFlight && liveSession.live !== null && reconnectingAt(liveSession.live.lifecycle);
   const sessionOpen = inFlight && liveSession.live !== null && liveSession.live.open !== null && !reconnecting;

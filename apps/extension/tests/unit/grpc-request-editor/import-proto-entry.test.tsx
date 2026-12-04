@@ -153,7 +153,12 @@ describe("a gRPC request's Import a .proto file…", () => {
         <AwarenessIdentityProvider value={testIdentity}>
           <DocsNavProvider>
             <InAShownWorkspace>
-              <GrpcRequestEditor entity={SAY_HELLO} workspaceId="ws-shown" mayImportSpec={mayImportSpec} />
+              <GrpcRequestEditor
+                entity={SAY_HELLO}
+                workspaceId="ws-shown"
+                mayImportSpec={mayImportSpec}
+                maySaveResponse
+              />
             </InAShownWorkspace>
           </DocsNavProvider>
         </AwarenessIdentityProvider>

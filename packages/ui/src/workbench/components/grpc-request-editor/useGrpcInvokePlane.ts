@@ -63,6 +63,8 @@ interface UseGrpcInvokePlaneInput {
   sendInvalidMessage: boolean;
   /** Open a saved example's viewer tab (after "Save Response"). */
   onOpenGrpcResponseExample?: ((uid: string, name: string, grpcRequestUid: string) => void) | undefined;
+  /** Whether the person may save a response as an example. */
+  maySaveResponse: boolean;
   /** The resolved role from the settings layers or the per-send pick; absent = Auto. */
   preference?: ExecutionPlacePreference;
 }
@@ -107,6 +109,7 @@ export function useGrpcInvokePlane({
   selectedOption,
   sendInvalidMessage,
   onOpenGrpcResponseExample,
+  maySaveResponse,
   preference,
 }: UseGrpcInvokePlaneInput): GrpcInvokePlane {
   const { message: toast } = App.useApp();
@@ -235,9 +238,9 @@ export function useGrpcInvokePlane({
 
   // Save Response — gRPC requests are context-create-only (always
   // persisted), so there is no needs-save gate: the button shows
-  // whenever a non-error result is on screen.
+  // whenever a non-error result is on screen, to who may save one.
   const handleSaveResponse = useCallback(async () => {
-    if (!entity || !workspaceId || !response || response.error !== null) return;
+    if (!maySaveResponse || !entity || !workspaceId || !response || response.error !== null) return;
     const mirror = getGrpcResponseExampleSyncMirrorForWorkspace(workspaceId);
     await mirror.hydrated;
     const name = nextGrpcExampleName(mirror, entity.uid, entity.name);
@@ -265,9 +268,9 @@ export function useGrpcInvokePlane({
           : t('workbench.editors.grpc.toast.saveExampleFailed'),
       );
     }
-  }, [entity, workspaceId, response, draft, sslVerification, toast, onOpenGrpcResponseExample, t]);
+  }, [maySaveResponse, entity, workspaceId, response, draft, sslVerification, toast, onOpenGrpcResponseExample, t]);
 
-  const canSaveResponse = workspaceId !== null && response !== null && response.error === null;
+  const canSaveResponse = maySaveResponse && workspaceId !== null && response !== null && response.error === null;
 
   const invokeDisabledReason =
     executionPlace.state !== 'ready'
