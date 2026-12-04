@@ -136,6 +136,15 @@ describe('the built engine runs', () => {
     expect(held).toBe('');
   });
 
+  it('has a base64 of bytes of its own, to write and to read', async () => {
+    const { engine } = await freshEngine();
+    expect(evaluated(engine, 'typeof Uint8Array.prototype.toBase64 + " " + typeof Uint8Array.fromBase64')).toBe(
+      'function function',
+    );
+    expect(evaluated(engine, 'new Uint8Array([0, 1, 2, 251]).toBase64()')).toBe('AAEC+w==');
+    expect(evaluated(engine, 'Uint8Array.fromBase64("AAEC+w==").join()')).toBe('0,1,2,251');
+  });
+
   it('reads no text as a module unless the host says it is one', async () => {
     const { engine } = await freshEngine();
     const runtime = engine.newRuntime();

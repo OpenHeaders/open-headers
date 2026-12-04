@@ -5,8 +5,9 @@
  * and one number, and nothing that reads or computes.
  *
  * An ask is one text with nothing written around it, since the bytes
- * are nearly all of it and are a text already (`./base64-bytes`): the
- * hash's name, then the bytes to digest; or, for a signature, the
+ * are nearly all of it and are a text already (`./base64-bytes` outside
+ * the engine, `./inside/engine-base64` inside it): the hash's name,
+ * then the bytes to digest; or, for a signature, the
  * hash's name, the key's bytes, then the bytes to sign. One
  * {@link ASK_PARTS_BY} stands between two parts. The answer is the
  * digest's bytes, or the signature's, as base64.

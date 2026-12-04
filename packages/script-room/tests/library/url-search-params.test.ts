@@ -1,21 +1,40 @@
 /**
- * The library's `URLSearchParams`, outside the engine and against the
- * platform's own: each snippet runs once with either class and must say
- * the same — how a list is made, how it reads and writes the text of a
- * form, and what each method does to it.
+ * The library's `URLSearchParams` as a script finds it, against the
+ * platform's own: each snippet runs once in a room a host would open,
+ * in the built engine, and once on the platform, and must say the same
+ * — how a list is made, how it reads and writes the text of a form, and
+ * what each method does to it. The list writes a text's bytes with the
+ * library's encoder, which runs in the engine alone.
  */
 
 import { describe, expect, it } from 'vitest';
-import { URLSearchParams as LibraryParams } from '../../src/library/inside/url-search-params';
+import { runOneShot } from '../../src/one-shot-run';
+import { logged, makeOneShot, notingRunHost } from '../runs';
 
-/** What a snippet says with `Params` as its class: a line for every value it logged, and for what it threw. */
-function said(Params: unknown, body: string): string[] {
+/** What a snippet says in a room: a line for every `log`, and for what it threw. */
+async function saidInARoom(body: string): Promise<string[]> {
+  const noting = notingRunHost();
+  const result = await runOneShot(
+    makeOneShot(
+      `const log = (...values) => console.log(JSON.stringify(values));
+       try { ${body} } catch (failure) { console.log('threw ' + (failure instanceof Error ? failure.name : typeof failure)); }`,
+    ),
+    noting.host,
+  );
+  expect(noting.faults).toEqual([]);
+  expect(noting.asked).toEqual([]);
+  expect(result.succeeded).toBe(true);
+  return logged(result);
+}
+
+/** What the same snippet says on the platform. */
+function saidOnThePlatform(body: string): string[] {
   const lines: string[] = [];
   const log = (...values: unknown[]): void => {
     lines.push(JSON.stringify(values));
   };
   try {
-    Reflect.apply(new Function('URLSearchParams', 'log', body), undefined, [Params, log]);
+    Reflect.apply(new Function('log', body), undefined, [log]);
   } catch (failure) {
     lines.push(`threw ${failure instanceof Error ? failure.name : typeof failure}`);
   }
@@ -80,16 +99,13 @@ const SNIPPETS: Array<[name: string, body: string]> = [
   ],
   ['asked to go through itself with no function', `${LIST} params.forEach('no function');`],
   ['written as a text by any road', `${LIST} log(String(params), params + '', JSON.stringify({ params }));`],
+  ['asked to work for what is no list of its own', `URLSearchParams.prototype.get.call({}, 'a');`],
 ];
 
 describe("the library's URLSearchParams", () => {
-  it.each(SNIPPETS)('says what the platform says when it is %s', (_name, body) => {
-    const platform = said(URLSearchParams, body);
+  it.each(SNIPPETS)('says what the platform says when it is %s', async (_name, body) => {
+    const platform = saidOnThePlatform(body);
     expect(platform.length).toBeGreaterThan(0);
-    expect(said(LibraryParams, body)).toEqual(platform);
-  });
-
-  it('refuses to work for what is no list of its own', () => {
-    expect(() => LibraryParams.prototype.get.call({}, 'a')).toThrow(TypeError);
+    expect(await saidInARoom(body)).toEqual(platform);
   });
 });

@@ -8,6 +8,7 @@
  */
 
 import { handOverGroup } from '../hand-over';
-import { TextDecoder, TextEncoder } from '../text-codecs';
+import { TextDecoder } from '../text-decoder';
+import { TextEncoder } from '../text-encoder';
 
 handOverGroup<'codecs'>({ TextEncoder, TextDecoder });

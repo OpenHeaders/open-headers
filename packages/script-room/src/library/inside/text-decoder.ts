@@ -1,19 +1,14 @@
 /**
- * `TextEncoder` and `TextDecoder` for an engine that has neither, as
- * the script editor declares them. UTF-8 and no other encoding: a
- * decoder asked for another one says so in one sentence, where a
- * platform would carry a table for each.
+ * `TextDecoder` for an engine that has none, as the script editor
+ * declares it. UTF-8 and no other encoding: a decoder asked for another
+ * one says so in one sentence, where a platform would carry a table for
+ * each.
  *
- * Encoding is the core's one rule (`utf8ToBase64`, written for the
- * runner's own need); its bytes are read back out of the base64 as any
- * bytes that crossed the wall are (`../base64-bytes`).
  * Decoding is the standard's decoder: a byte that cannot go on the
  * sequence before it ends that sequence as U+FFFD and starts its own,
- * so a broken text comes out as long as every platform writes it.
+ * so a broken text comes out as long as every platform writes it. It is
+ * plain script and rests on nothing of the engine's or the room's.
  */
-
-import { utf8ToBase64 } from '@openheaders/core/scripts/utf8-base64';
-import { base64ToBytes } from '../base64-bytes';
 
 const REPLACEMENT = 0xfffd;
 
@@ -29,16 +24,6 @@ const UTF8_LABELS: ReadonlySet<string> = new Set([
 
 /** How many code units are made into a text at once: few enough for the engine's own stack. */
 const UNITS_AT_ONCE = 1024;
-
-export class TextEncoder {
-  get encoding(): 'utf-8' {
-    return 'utf-8';
-  }
-
-  encode(input = ''): Uint8Array {
-    return base64ToBytes(utf8ToBase64(`${input}`));
-  }
-}
 
 type Bytes = ArrayBufferView | ArrayBuffer | SharedArrayBuffer;
 

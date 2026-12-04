@@ -12,7 +12,8 @@
  * query changes.
  */
 
-import { TextDecoder, TextEncoder } from './text-codecs';
+import { TextDecoder } from './text-decoder';
+import { TextEncoder } from './text-encoder';
 
 type Pair = [name: string, value: string];
 

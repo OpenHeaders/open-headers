@@ -66,6 +66,10 @@ describe("the library's committed texts", () => {
     },
   );
 
+  it('read no bytes out of base64 by hand: none names `atob`, the engine’s own built-in reads them', () => {
+    for (const text of Object.values(LIBRARY_TEXTS)) expect(text).not.toMatch(/\batob\b/);
+  });
+
   it('name no path of the machine that built them, and are written in ASCII', () => {
     for (const text of Object.values(LIBRARY_TEXTS)) {
       expect(text).not.toMatch(/packages\/|node_modules|\.ts\b/);

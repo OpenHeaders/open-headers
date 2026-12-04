@@ -15,9 +15,9 @@
  * waits behind it.
  */
 
-import { base64ToBytes, bytesToBase64 } from '../base64-bytes';
 import { ASK_PARTS_BY, type DigestHash, MOST_DIGEST_BYTES } from '../digest-ask';
 import { LIBRARY_DIGEST_FUNCTION } from '../names';
+import { base64ToBytes, bytesToBase64 } from './engine-base64';
 import { roomFunction } from './room-function';
 
 const ask = roomFunction(LIBRARY_DIGEST_FUNCTION);

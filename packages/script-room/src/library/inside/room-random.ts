@@ -4,8 +4,8 @@
  * answered at once as base64.
  */
 
-import { base64ToBytes } from '../base64-bytes';
 import { LIBRARY_RANDOM_FUNCTION } from '../names';
+import { base64ToBytes } from './engine-base64';
 import { roomFunction } from './room-function';
 
 const random = roomFunction(LIBRARY_RANDOM_FUNCTION);

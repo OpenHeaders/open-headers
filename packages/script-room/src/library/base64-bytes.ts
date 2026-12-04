@@ -1,12 +1,13 @@
 /**
- * Bytes as base64, and back — how bytes cross the room's wall, where
- * only a text may. Both sides of the wall use this one module: the
- * room's own functions outside the engine, and the library inside it.
- * It rests on `btoa` and `atob` alone, which the engine and every host
- * have.
+ * Bytes as base64, and back, on the host's side of the room's wall,
+ * where only a text may cross — what the room's own functions outside
+ * the engine write their bytes with and read a script's with. It rests
+ * on `btoa` and `atob` alone, which every host has. The library inside
+ * the engine has a built-in of the engine's own for the same text
+ * (`./inside/engine-base64`).
  */
 
-/** How many bytes are made into a text at once: few enough for the engine's own stack. */
+/** How many bytes are made into a text at once: few enough to be handed to one call. */
 const BYTES_AT_ONCE = 1024;
 
 export function bytesToBase64(bytes: Uint8Array): string {
