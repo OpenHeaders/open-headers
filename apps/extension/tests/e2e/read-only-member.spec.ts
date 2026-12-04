@@ -26,6 +26,13 @@
  * holding its import; a reader again, the imports are gone and what
  * stood beside them stays.
  *
+ * Three pages more: the Live Variables page's row has no Delete and
+ * keeps its Refresh and its Edit; an owner makes a package and a spec
+ * with a generated collection; a reader again, the package has no
+ * Delete and the spec's Collections list keeps its collection and its
+ * mark with no Update and no Generate Collection. An Update or a
+ * Generate window open when the role is taken closes.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -61,6 +68,17 @@ const CONVERT_TO_GRAPHQL = 'Convert to GraphQL request';
 const CREATE_NEW_WORKFLOW = 'Create new workflow';
 const ATTACH_TO_WORKFLOW = 'Attach to existing workflow';
 const IMPORT_PROTO = 'Import a .proto file…';
+const LIVE_VARIABLE_NAME = 'teamUsers';
+const LIVE_VARIABLES = 'Live Variables';
+const PACKAGE_LIBRARY = 'Package Library';
+const PACKAGE_NAME = 'team-helpers';
+const SPEC_NAME = 'Team memo spec';
+// The collection a spec makes is named by the spec's own title.
+const GENERATED_COLLECTION_NAME = 'Memo API';
+const SPEC_TEXT =
+  '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"tags":["memos"],"summary":"List memos"}}}}';
+const SPEC_TEXT_CHANGED =
+  '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"tags":["memos"],"summary":"List memos"}},"/memos/{memoId}":{"get":{"tags":["memos"],"summary":"Read a memo"}}}}';
 // Every rule type, as the tab strip's "+" names it.
 const RULE_TYPES = [
   'Modify Headers',
@@ -135,6 +153,21 @@ const emptyExplorer = (): Locator => page.getByTestId('graphql-explorer-empty').
 const schemaPane = (): Locator => page.getByTestId('graphql-schema-tab').filter({ visible: true });
 // antd keeps closed lists in the DOM, hidden.
 const openLists = (): Locator => page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
+const savedButton = (): Locator => editorHeader().getByRole('button', { name: /Saved$/ });
+/** One of the live variable's row controls, named by its verb and the variable. */
+const liveVariableControl = (verb: 'Refresh' | 'Edit' | 'Delete'): Locator =>
+  page.getByRole('button', { name: `${verb} ${LIVE_VARIABLE_NAME}`, exact: true }).filter({ visible: true });
+const packageName = (): Locator => page.getByLabel('Package name').filter({ visible: true });
+const packageDelete = (): Locator => page.getByRole('button', { name: /Delete$/ }).filter({ visible: true });
+// Before a spec has a collection the button is in its header; after, at the foot of its Collections list.
+const generateCollection = (): Locator => page.getByTestId('spec-generate-collection').filter({ visible: true });
+const collectionsButton = (): Locator => page.getByTestId('spec-collections-popover').filter({ visible: true });
+const collectionsList = (): Locator => page.locator('.ant-popover').filter({ hasText: 'Generated collections' });
+const collectionUpdate = (): Locator => collectionsList().locator('[data-testid^="spec-link-update-"]');
+const collectionInSync = (): Locator => collectionsList().locator('[data-testid^="spec-link-in-sync-"]');
+const collectionChanged = (): Locator => collectionsList().locator('[data-testid^="spec-link-drifted-"]');
+const generateWindow = (): Locator => page.getByRole('dialog').filter({ hasText: 'GENERATE COLLECTION' });
+const updateWindow = (): Locator => page.getByRole('dialog').filter({ hasText: 'UPDATE COLLECTION' });
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -191,7 +224,11 @@ async function addRequest(kind: string, name: string): Promise<void> {
     .filter({ visible: true })
     .getByRole('menuitem', { name: new RegExp(`${kind}$`) })
     .click();
-  // The new request's name arrives in a focused field, selected.
+  await nameAsMade(new RegExp(`^New ${kind} Request$`), name);
+}
+
+/** A new thing's name arrives in a focused field, selected: type over it. */
+async function nameAsMade(arrives: RegExp, name: string): Promise<void> {
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -199,10 +236,38 @@ async function addRequest(kind: string, name: string): Promise<void> {
         return focused instanceof HTMLInputElement ? focused.value : '';
       }),
     )
-    .toBe(`New ${kind} Request`);
+    .toMatch(arrives);
   await page.keyboard.type(name);
   await page.keyboard.press('Enter');
   await expect(tabNamed(name)).toHaveCount(1);
+}
+
+/** Replace the shown code editor's text, in one insert so no bracket is closed for it. */
+async function fillCode(text: string): Promise<void> {
+  await page.locator('.monaco-editor').filter({ visible: true }).first().click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.insertText(text);
+  // The insert opens the editor's suggestions.
+  await page.keyboard.press('Escape');
+}
+
+/** Save the shown spec and wait until its header says so. */
+async function saveSpec(): Promise<void> {
+  await saveButton().click();
+  await expect(savedButton()).toBeVisible();
+}
+
+/** Open the shown spec's Collections list; returns the list. */
+async function openCollections(): Promise<Locator> {
+  if (!(await collectionsList().isVisible())) await collectionsButton().click();
+  await expect(collectionsList()).toBeVisible();
+  return collectionsList();
+}
+
+async function closeCollections(): Promise<void> {
+  if (await collectionsList().isVisible()) await collectionsButton().click();
+  await expect(collectionsList()).toBeHidden();
 }
 
 /** Open the tab strip's "+" on one of its families; returns the family's own list. */
@@ -265,7 +330,8 @@ test.beforeAll(async () => {
   ruleUid = listed.rules.find((rule) => rule.name === RULE_NAME)?.uid ?? '';
   draftRuleUid = listed.rules.find((rule) => rule.name === DRAFT_RULE_NAME)?.uid ?? '';
 
-  // A request whose body is GraphQL, so its menu can offer the convert; a workflow, so one can be attached to.
+  // A request whose body is GraphQL, so its menu can offer the convert; a workflow, so one can be attached to,
+  // whose one capture is a live variable, so the Live Variables page has a row.
   const saved = (await server.callTool('requests_save', {
     request: {
       name: TEAM_REQUEST_NAME,
@@ -276,7 +342,11 @@ test.beforeAll(async () => {
   })) as { request: { uid: string } };
   requestUid = saved.request.uid;
   await server.callTool('workflows_save', {
-    workflow: { name: WORKFLOW_NAME, steps: [{ id: 'users', requestUid, captures: [] }] },
+    workflow: {
+      name: WORKFLOW_NAME,
+      steps: [{ id: 'users', requestUid, captures: [{ name: 'body', extractor: { kind: 'whole-body' } }] }],
+    },
+    exposes: [{ name: LIVE_VARIABLE_NAME, stepId: 'users', captureName: 'body' }],
   });
 
   const [created] = await server.adminOverWire([
@@ -470,6 +540,22 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
   await expect(headerValue()).toHaveText('one-two');
 });
 
+test("the Live Variables page holds no Delete: the live variable's row keeps its workflow, its Refresh and its Edit", async () => {
+  await environmentList().click();
+  await openMenus().getByText('Live', { exact: true }).click();
+  await expect(tabNamed(LIVE_VARIABLES)).toHaveCount(1);
+
+  // The accessible name is "link Team sign-in workflow" — the icon's own label, then the button's.
+  await expect(page.getByRole('button', { name: new RegExp(`${WORKFLOW_NAME}$`) })).toBeVisible();
+  await expect(liveVariableControl('Refresh')).toBeVisible();
+  await expect(liveVariableControl('Edit')).toBeVisible();
+  await expect(liveVariableControl('Delete')).toHaveCount(0);
+
+  // Back on the team's rule, its draft as it was left.
+  await ruleTab().click();
+  await expect(headerValue()).toHaveText('one-two');
+});
+
 test('made an owner while the tab is open: Save, no line, and the kept draft saves', async () => {
   // The shortcut pressed some legs ago has had its time: the server still holds what it held.
   expect(await valueAtTheServer()).toBe('one');
@@ -567,6 +653,47 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   await closeList();
 });
 
+test("made an owner, three pages' controls are back: Delete on the live variable's row and on a new package, Generate Collection on a new spec, Update on the collection it makes", async () => {
+  await tabNamed(LIVE_VARIABLES).click();
+  await expect(liveVariableControl('Delete')).toBeVisible();
+
+  await page.locator('[data-item-id="script-packages-row"]').click();
+  await page.getByRole('button', { name: /New$/ }).filter({ visible: true }).click();
+  await packageName().fill(PACKAGE_NAME);
+  await fillCode('module.exports = { one: 1 };');
+  await page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }).click();
+  await expect(packageDelete()).toBeVisible();
+
+  await page.getByTestId('sidebar-create-spec').click();
+  await openMenus()
+    .getByRole('menuitem', { name: /OpenAPI 3\.1$/ })
+    .click();
+  await nameAsMade(/^New Specification/, SPEC_NAME);
+  await fillCode(SPEC_TEXT);
+  await saveSpec();
+
+  await generateCollection().click();
+  await expect(page.getByTestId('spec-generate-name')).toHaveValue(GENERATED_COLLECTION_NAME);
+  await page.getByTestId('spec-generate-confirm').click();
+  await expect(collectionsButton()).toHaveText('Collections (1)');
+
+  // In step with its spec, the collection's Update is there and greyed.
+  const list = await openCollections();
+  await expect(list).toContainText(GENERATED_COLLECTION_NAME);
+  await expect(collectionInSync()).toBeVisible();
+  await expect(collectionUpdate()).toBeDisabled();
+  await expect(generateCollection()).toBeVisible();
+  await closeCollections();
+
+  // The spec changed: the collection's mark turns, and Update can be pressed.
+  await fillCode(SPEC_TEXT_CHANGED);
+  await saveSpec();
+  await openCollections();
+  await expect(collectionChanged()).toBeVisible();
+  await expect(collectionUpdate()).toBeEnabled();
+  await closeCollections();
+});
+
 test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {
   await sidebarRule(draftRuleUid).click();
   await expect(draftRuleTab()).toHaveCount(1);
@@ -640,4 +767,53 @@ test('a reader again, the requests hold no import and no convert, and what stood
   await expect(await openCreateWorkflow()).toHaveText([ATTACH_TO_WORKFLOW]);
   await expect(listEntry(ATTACH_TO_WORKFLOW)).toBeEnabled();
   await closeMenu();
+});
+
+test("a reader again, three pages hold nothing that writes at once: the spec's Collections list keeps its collection and its mark with no Update and no Generate Collection, the package has no Delete, the live variable's row no Delete", async () => {
+  await tabNamed(SPEC_NAME).click();
+  await expect(collectionsButton()).toHaveText('Collections (1)');
+  await expect(generateCollection()).toHaveCount(0);
+  const list = await openCollections();
+  await expect(list).toContainText(GENERATED_COLLECTION_NAME);
+  await expect(collectionChanged()).toBeVisible();
+  await expect(collectionUpdate()).toHaveCount(0);
+  await expect(generateCollection()).toHaveCount(0);
+  await closeCollections();
+
+  await tabNamed(PACKAGE_LIBRARY).click();
+  await expect(packageName()).toHaveValue(PACKAGE_NAME);
+  await expect(packageDelete()).toHaveCount(0);
+
+  await tabNamed(LIVE_VARIABLES).click();
+  await expect(liveVariableControl('Refresh')).toBeVisible();
+  await expect(liveVariableControl('Edit')).toBeVisible();
+  await expect(liveVariableControl('Delete')).toHaveCount(0);
+});
+
+test('a window open when the role is taken closes, and nothing is made: Update, then Generate Collection', async () => {
+  await tabNamed(SPEC_NAME).click();
+  await makeJohn('owner');
+  await expect(savedButton()).toBeVisible({ timeout: 10_000 });
+  await openCollections();
+  await collectionUpdate().click();
+  await expect(updateWindow()).toBeVisible();
+
+  await makeJohn('viewer');
+
+  await expect(updateWindow()).toBeHidden({ timeout: 10_000 });
+  await openCollections();
+  await expect(collectionChanged()).toBeVisible();
+  await expect(collectionUpdate()).toHaveCount(0);
+  await closeCollections();
+
+  await makeJohn('owner');
+  await expect(savedButton()).toBeVisible({ timeout: 10_000 });
+  await openCollections();
+  await generateCollection().click();
+  await expect(generateWindow()).toBeVisible();
+
+  await makeJohn('viewer');
+
+  await expect(generateWindow()).toBeHidden({ timeout: 10_000 });
+  await expect(collectionsButton()).toHaveText('Collections (1)');
 });
