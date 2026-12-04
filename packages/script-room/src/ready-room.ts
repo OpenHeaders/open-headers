@@ -14,7 +14,8 @@
  * (`./one-shot-run`), or a live session (`./session-runs`).
  */
 
-import { faultDetail, openRoom, type RoomOutcome } from './engine/room';
+import { openRoom, type RoomOutcome } from './engine/room';
+import { faultDetail } from './fault-detail';
 import { type CallingRun, type HostAnswerer, hostCalls } from './host-calls';
 import { INSIDE_RUNNER_TEXT } from './inside/built/runner-text';
 import type { RoomLimits } from './limits';

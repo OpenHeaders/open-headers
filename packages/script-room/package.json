@@ -15,6 +15,14 @@
       "import": "./src/limits.ts",
       "default": "./dist/limits.js"
     },
+    "./node/room-thread-entry": {
+      "import": "./src/node/room-thread-entry.ts",
+      "default": "./dist/node/room-thread-entry.js"
+    },
+    "./node/worker-threads": {
+      "import": "./src/node/worker-threads.ts",
+      "default": "./dist/node/worker-threads.js"
+    },
     "./one-shot-run": {
       "import": "./src/one-shot-run.ts",
       "default": "./dist/one-shot-run.js"
@@ -34,6 +42,10 @@
     "./session-runs": {
       "import": "./src/session-runs.ts",
       "default": "./dist/session-runs.js"
+    },
+    "./threaded-runs": {
+      "import": "./src/threads/threaded-runs.ts",
+      "default": "./dist/threads/threaded-runs.js"
     }
   },
   "scripts": {

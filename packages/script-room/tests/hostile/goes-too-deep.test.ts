@@ -9,14 +9,20 @@
  * small stack the host's stack runs out first for most of them: the
  * room answers that as a fault, and the thread goes on. The second half
  * is why the large stack is pinned and not hoped for.
+ *
+ * The last half is the same scripts on the thread a node host really
+ * starts (`src/node/worker-threads`), run as a host runs a script: each
+ * fails as the script's own error, and the host is told of no fault.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ROOM_THREAD_STACK_MB, workerThreads } from '../../src/node/worker-threads';
+import { type ThreadedRuns, threadedRuns } from '../../src/threads/threaded-runs';
+import { type BuiltEntry, buildThreadEntry } from '../node/built-entry';
+import { logged, makeOneShot, type NotingRunHost, notingRunHost } from '../runs';
 import { CLEAN_ANSWER, CLEAN_PROBE, MIB } from './rooms';
 import { bundleRoomThreads, type RoomThread, type RoomThreads } from './thread/room-thread';
 
-/** The stack of the thread a node host runs a room on. */
-const PINNED_STACK_MB = 16;
 const SMALL_STACK_MB = 1;
 
 const LIMITS = { timeMs: 5000, memoryBytes: 64 * MIB };
@@ -65,7 +71,7 @@ describe('a script that goes too deep, on a thread with the pinned stack', () =>
   let thread: RoomThread;
 
   beforeAll(() => {
-    thread = threads.start(PINNED_STACK_MB);
+    thread = threads.start(ROOM_THREAD_STACK_MB);
   });
 
   it.each(DEEP)("in %s runs out of the engine's stack, never the host's", async (_name, text) => {
@@ -95,5 +101,34 @@ describe('a script that goes too deep, on a thread with a small stack', () => {
       detail: 'RangeError: Maximum call stack size exceeded',
     });
     expect(await thread.ran(CLEAN_PROBE)).toEqual(CLEAN_ANSWER);
+  });
+});
+
+describe("a script that goes too deep, run as a host runs it on a node host's own thread", () => {
+  let entry: BuiltEntry;
+  let runs: ThreadedRuns;
+  let noting: NotingRunHost;
+
+  beforeAll(async () => {
+    entry = await buildThreadEntry();
+    noting = notingRunHost(LIMITS);
+    runs = threadedRuns(noting.host, workerThreads({ file: entry.file }));
+  });
+
+  afterAll(async () => {
+    runs.close();
+    await entry.remove();
+  });
+
+  it.each(DEEP)('in %s fails as its own error, and the thread takes the next run', async (_name, source) => {
+    const result = await runs.oneShot(makeOneShot(source));
+    expect(result).toMatchObject({
+      succeeded: false,
+      error: { name: 'RangeError', message: 'Maximum call stack size exceeded' },
+    });
+
+    const next = await runs.oneShot(makeOneShot(`console.log(typeof leftBehind, [1, 2].push(3));`));
+    expect(logged(next)).toEqual(['undefined 3']);
+    expect(noting.faults).toEqual([]);
   });
 });
