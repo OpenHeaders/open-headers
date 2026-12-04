@@ -5,31 +5,18 @@
  * built-in and keeps its own way (`../base64-bytes`); the two write one
  * text and read the same bytes out of it.
  *
- * The built-in's two functions are taken off their holders once, when
- * the text of a group that needs them is evaluated, as a function of
- * the room's own is (`./room-function`): what a script puts under their
- * names later changes nothing here.
+ * The built-in's two functions are held as the engine made them
+ * (`./engine-own`): what a script puts under their names later changes
+ * nothing here.
  */
+
+import { engineOwn } from './engine-own';
 
 type WritesBase64 = (this: Uint8Array) => string;
 type ReadsBase64 = (text: string) => Uint8Array<ArrayBuffer>;
 
-function isWriter(held: unknown): held is WritesBase64 {
-  return typeof held === 'function';
-}
-
-function isReader(held: unknown): held is ReadsBase64 {
-  return typeof held === 'function';
-}
-
-function engineOwn<Held>(holder: object, name: string, is: (held: unknown) => held is Held): Held {
-  const held: unknown = Reflect.get(holder, name);
-  if (!is(held)) throw new Error(`the engine has no ${name} of its own`);
-  return held;
-}
-
-const write = engineOwn(Uint8Array.prototype, 'toBase64', isWriter);
-const read = engineOwn(Uint8Array, 'fromBase64', isReader);
+const write = engineOwn<WritesBase64>(Uint8Array.prototype, 'toBase64');
+const read = engineOwn<ReadsBase64>(Uint8Array, 'fromBase64');
 
 export function bytesToBase64(bytes: Uint8Array): string {
   return write.call(bytes);

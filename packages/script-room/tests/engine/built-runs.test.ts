@@ -145,6 +145,19 @@ describe('the built engine runs', () => {
     expect(evaluated(engine, 'Uint8Array.fromBase64("AAEC+w==").join()')).toBe('0,1,2,251');
   });
 
+  it('has the four built-ins a text is written as UTF-8 bytes by, and they write them', async () => {
+    const { engine } = await freshEngine();
+    expect(
+      evaluated(
+        engine,
+        '[String.prototype.toWellFormed, encodeURIComponent, unescape, btoa].map((held) => typeof held).join()',
+      ),
+    ).toBe('function,function,function,function');
+    expect(evaluated(engine, 'btoa(unescape(encodeURIComponent("a\\u00e9\\u2713\\ud83d".toWellFormed())))')).toBe(
+      Buffer.from('aé✓�', 'utf8').toString('base64'),
+    );
+  });
+
   it('reads no text as a module unless the host says it is one', async () => {
     const { engine } = await freshEngine();
     const runtime = engine.newRuntime();
