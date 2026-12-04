@@ -26,6 +26,11 @@
  * holding its import; a reader again, the imports are gone and what
  * stood beside them stays.
  *
+ * A request they send answers, and its response's menu has no Save
+ * Response. An owner saves that response as an example; a reader again,
+ * the entry is gone, the response is still shown and the example stays
+ * listed.
+ *
  * Three pages more: the Live Variables page's row has no Delete and
  * keeps its Refresh and its Edit; an owner makes a package and a spec
  * with a generated collection; a reader again, the package has no
@@ -70,6 +75,11 @@ const CONVERT_TO_GRAPHQL = 'Convert to GraphQL request';
 const CREATE_NEW_WORKFLOW = 'Create new workflow';
 const ATTACH_TO_WORKFLOW = 'Attach to existing workflow';
 const IMPORT_PROTO = 'Import a .proto file…';
+const ECHO_REQUEST_NAME = 'Team echo request';
+// The playground's echo: a send the device itself makes.
+const ECHO_URL = 'http://127.0.0.1:3000/api/echo';
+const SAVE_RESPONSE = 'Save Response';
+const COPY_BODY = 'Copy body';
 const LIVE_VARIABLE_NAME = 'teamUsers';
 const LIVE_VARIABLES = 'Live Variables';
 const PACKAGE_LIBRARY = 'Package Library';
@@ -103,6 +113,7 @@ let teamWorkspaceId: string;
 let ruleUid: string;
 let draftRuleUid: string;
 let requestUid: string;
+let echoRequestUid: string;
 let johnId: string;
 
 const editorHeader = (): Locator => page.locator('.rules-editor-header').filter({ visible: true });
@@ -174,6 +185,21 @@ const collectionInSync = (): Locator => collectionsList().locator('[data-testid^
 const collectionChanged = (): Locator => collectionsList().locator('[data-testid^="spec-link-drifted-"]');
 const generateWindow = (): Locator => page.getByRole('dialog').filter({ hasText: 'GENERATE COLLECTION' });
 const updateWindow = (): Locator => page.getByRole('dialog').filter({ hasText: 'UPDATE COLLECTION' });
+const sidebarEchoRequest = (): Locator => page.locator(`[data-item-id="request-${echoRequestUid}"]`);
+// By its id: the example saved from it opens a tab that holds the request's name too.
+const echoRequestTab = (): Locator => page.locator(`[data-tab-id="request-${echoRequestUid}"]`);
+const sendButton = (): Locator => page.getByRole('button', { name: /Send$/ }).filter({ visible: true });
+const responseStatus = (): Locator => page.getByTestId('oh-response-status').filter({ visible: true });
+const responseMenu = (): Locator =>
+  page.getByRole('button', { name: 'More response actions' }).filter({ visible: true });
+/** An entry of the open menu, by its label: its whole text leads with its icon's ("e.g.Save Response"). */
+const menuLabel = (label: string): Locator =>
+  openMenus()
+    .last()
+    .locator('.ant-dropdown-menu-title-content')
+    .filter({ hasText: new RegExp(`^${label}$`) });
+const savedExample = (): Locator => page.locator('[data-item-id^="resp-example-"]');
+const savedExampleTab = (): Locator => page.locator('[data-tab-id^="resp-example-"]');
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -354,6 +380,11 @@ test.beforeAll(async () => {
     },
     exposes: [{ name: LIVE_VARIABLE_NAME, stepId: 'users', captureName: 'body' }],
   });
+  // A request that can be sent and answered, so its response has a menu.
+  const echo = (await server.callTool('requests_save', {
+    request: { name: ECHO_REQUEST_NAME, method: 'GET', url: ECHO_URL },
+  })) as { request: { uid: string } };
+  echoRequestUid = echo.request.uid;
 
   const [created] = await server.adminOverWire([
     {
@@ -527,7 +558,7 @@ test("an open tab holds nothing that writes at once: the rule's switch greyed, n
   await expect(headerValue()).toHaveText('one-two');
 });
 
-test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, and Create workflow attaches alone", async () => {
+test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, Create workflow attaches alone, and the response of a request they send has no Save Response", async () => {
   if (!(await sidebarRequest().isVisible())) await requestCollection().click();
   await sidebarRequest().click();
   await expect(createWorkflow()).toBeVisible();
@@ -539,6 +570,16 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
 
   await expect(await openCreateWorkflow()).toHaveText([ATTACH_TO_WORKFLOW]);
   await expect(listEntry(ATTACH_TO_WORKFLOW)).toBeEnabled();
+  await closeMenu();
+
+  // The send is the device's own: it answers, and the response's menu saves nothing.
+  await sidebarEchoRequest().click();
+  await expect(readOnlyLine()).toHaveCount(1);
+  await sendButton().click();
+  await expect(responseStatus()).toContainText('200', { timeout: 15_000 });
+  await responseMenu().click();
+  await expect(menuLabel(COPY_BODY)).toBeVisible();
+  await expect(menuLabel(SAVE_RESPONSE)).toHaveCount(0);
   await closeMenu();
 
   // Back on the team's rule, its draft as it was left.
@@ -640,13 +681,22 @@ test("made an owner, an open tab's controls are back: Pause on the collection, a
   await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(true);
 });
 
-test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, and an import in every list of a new GraphQL and a new gRPC request", async () => {
+test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, Save Response on the response they sent as a reader, and an import in every list of a new GraphQL and a new gRPC request", async () => {
   await tabNamed(TEAM_REQUEST_NAME).click();
   await expect(createWorkflow()).toBeVisible();
   await expect(readOnlyLine()).toHaveCount(0);
   expect(await moreActions()).toContain(CONVERT_TO_GRAPHQL);
   await expect(await openCreateWorkflow()).toHaveText([CREATE_NEW_WORKFLOW, ATTACH_TO_WORKFLOW]);
   await closeMenu();
+
+  // The response sent as a reader is still shown: saved, it is listed under its request and opens in a tab.
+  await echoRequestTab().click();
+  await expect(responseStatus()).toContainText('200');
+  await responseMenu().click();
+  await expect(menuLabel(COPY_BODY)).toBeVisible();
+  await menuLabel(SAVE_RESPONSE).click();
+  await expect(savedExample()).toHaveCount(1);
+  await expect(savedExampleTab()).toHaveCount(1);
 
   await addRequest('GraphQL', GRAPHQL_REQUEST_NAME);
   await expect(emptyExplorer().getByTestId('graphql-explorer-spec')).toBeVisible();
@@ -750,7 +800,7 @@ test('made a reader again with the collection paused: Resume goes at once, and t
   await expect(editableName()).toHaveCount(0);
 });
 
-test('a reader again, the requests hold no import and no convert, and what stood beside each stays', async () => {
+test('a reader again, the requests hold no import, no convert and no Save Response, and what stood beside each stays', async () => {
   await tabNamed(GRAPHQL_REQUEST_NAME).click();
   await editorPane('Query').click();
   await expect(emptyExplorer().getByTestId('graphql-explorer-spec')).toBeVisible();
@@ -780,6 +830,15 @@ test('a reader again, the requests hold no import and no convert, and what stood
   await expect(await openCreateWorkflow()).toHaveText([ATTACH_TO_WORKFLOW]);
   await expect(listEntry(ATTACH_TO_WORKFLOW)).toBeEnabled();
   await closeMenu();
+
+  // The response is still shown and the example still listed; the menu saves no other.
+  await echoRequestTab().click();
+  await expect(responseStatus()).toContainText('200');
+  await responseMenu().click();
+  await expect(menuLabel(COPY_BODY)).toBeVisible();
+  await expect(menuLabel(SAVE_RESPONSE)).toHaveCount(0);
+  await closeMenu();
+  await expect(savedExample()).toHaveCount(1);
 });
 
 test("a reader again, three pages hold nothing that writes at once or makes a thing: the spec's Collections list keeps its collection and its mark with no Update and no Generate Collection, the package has no Delete and its page no New, the live variable's row no Delete and its page no New live variable", async () => {
