@@ -23,15 +23,18 @@
  *     is not open is refused, and so is a write or a send from a
  *     workflow's run; the script reads why;
  *   • what answers: an admitted call goes to the host's `oh.*`
- *     servicing as it is. Nothing here catches what the servicing
- *     throws: a call the host failed to answer is the room's to word,
- *     in its one fixed sentence, and none of the host's words cross;
+ *     servicing as it is. A refusal the servicing means is its answer,
+ *     in its own words. What it throws is an accident inside the host:
+ *     it is noted in the host's log and let through as it was thrown,
+ *     never made an answer here, so the call is the room's to word, in
+ *     its one fixed sentence, and none of the host's words cross;
  *   • what `oh.require` resolves: the active workspace's script
  *     packages, read when the run starts.
  *
  * A room rejects no run: whatever happened in one is a result.
  */
 
+import { hostLogger as logger } from '@openheaders/core/logger';
 import type {
   HttpScriptExecution,
   ScriptExecutionResult,
@@ -44,6 +47,8 @@ import type { ScriptHostRequestHandler } from '@openheaders/core/scripts/broker'
 import { createExecutionLedger } from '@openheaders/core/scripts/execution-ledger';
 import { listActiveScriptPackages } from './active-script-packages';
 import type { HostScriptRunOptions } from './capability';
+
+const SCOPE = 'script-host';
 
 /** Answers one `oh.*` request of a run in a room. A throw is a call the host could not answer. */
 export type RoomAnswerer = (request: ScriptHostRequest) => Promise<ScriptHostResponse>;
@@ -78,6 +83,11 @@ export interface RoomScriptRuns {
   dispose(): void;
 }
 
+/** What the host's log is told of an accident: where it was thrown, when it says. */
+function detailOf(accident: unknown): string {
+  return accident instanceof Error ? (accident.stack ?? accident.message) : String(accident);
+}
+
 export function createRoomScriptRuns(deps: RoomScriptRunsDeps): RoomScriptRuns {
   const ledger = createExecutionLedger();
   const listScriptPackages = deps.listScriptPackages ?? listActiveScriptPackages;
@@ -85,7 +95,13 @@ export function createRoomScriptRuns(deps: RoomScriptRunsDeps): RoomScriptRuns {
 
   const runs = deps.openRuns(async (request) => {
     const admission = ledger.admit(request);
-    return admission.admitted ? deps.handleHostRequest(request, admission.scope) : admission.response;
+    if (!admission.admitted) return admission.response;
+    try {
+      return await deps.handleHostRequest(request, admission.scope);
+    } catch (accident) {
+      logger.error(SCOPE, `${request.op} of run ${request.executionId} failed inside the host: ${detailOf(accident)}`);
+      throw accident;
+    }
   });
 
   function nextExecutionId(): string {

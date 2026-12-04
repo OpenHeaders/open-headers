@@ -101,9 +101,10 @@ export interface RunSessionScriptOptions extends RunScriptBase {
 export type RunScriptOptions = RunHttpScriptOptions | RunSessionScriptOptions;
 
 /** Answers one `oh.*` host request under the execution's variable
- *  scope (`null` for a run dispatched without one). Must resolve
- *  (never throw) — the broker forwards whatever comes back straight
- *  into the runtime. */
+ *  scope (`null` for a run dispatched without one). A refusal the host
+ *  means is an answer too, and the broker forwards whatever comes back
+ *  straight into the runtime. A throw is an accident inside the host:
+ *  this broker writes its message into a refusal. */
 export type ScriptHostRequestHandler = (
   request: ScriptHostRequest,
   scope: ScriptVariableScope | null,

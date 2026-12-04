@@ -5,11 +5,14 @@
  * over until it is answered, with its tier and its variable scope, and
  * a call under any other run is refused without reaching the
  * servicing; what the servicing throws is let through, never worded
- * here; no script is no run; the workspace's packages ride each run;
+ * here, and noted in the host's log with the call's verb and its run,
+ * nothing of what the call carried; no script is no run; the
+ * workspace's packages ride each run;
  * a session's hook goes to its session's room and its end lets the
  * room go; the dispose lets every room go.
  */
 
+import { setHostLogger } from '@openheaders/core/logger';
 import type {
   HttpScriptExecution,
   ScriptExecutionRequest,
@@ -21,7 +24,23 @@ import type {
   SessionScriptExecution,
 } from '@openheaders/core/scripts';
 import { EXECUTION_ENDED_MESSAGE } from '@openheaders/core/scripts/execution-ledger';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** Every error the host's log was told, as one line each. */
+const noted: string[] = [];
+
+setHostLogger({
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: (scope, ...args) => {
+    noted.push([scope, ...args].join(' '));
+  },
+});
+
+beforeEach(() => {
+  noted.length = 0;
+});
 
 const cachedPackages = vi.fn(() => [{ name: 'cached', source: 'module.exports = { fromCache: true };' }]);
 
@@ -321,6 +340,49 @@ describe("a host's scripts in rooms — the calls", () => {
     await expect(rig.call({ ...ids(executionId), op: 'variables.get', name: 'n' })).rejects.toThrow(
       'the store at /var/lib/openheaders/oracle.db is locked',
     );
+  });
+
+  it("notes what the servicing threw in the host's log, with the call's verb and its run and nothing the call carried", async () => {
+    const rig = makeRig({
+      handleHostRequest: async () => {
+        throw new Error('the store at /var/lib/openheaders/oracle.db is locked');
+      },
+    });
+    void rig.scripts.runScript({ kind: 'pre-request', source: 'x;', request: snapshot });
+    const executionId = rig.out[0]?.request.executionId ?? '';
+    await expect(
+      rig.call({ ...ids(executionId), op: 'variables.set', name: 'apiToken', value: 'sk-live-1' }),
+    ).rejects.toThrow();
+
+    expect(noted).toHaveLength(1);
+    expect(noted[0]).toContain(`script-host variables.set of run ${executionId} failed inside the host: `);
+    expect(noted[0]).toContain('the store at /var/lib/openheaders/oracle.db is locked');
+    expect(noted[0]).not.toContain('apiToken');
+    expect(noted[0]).not.toContain('sk-live-1');
+  });
+
+  it('notes nothing for an answer, for a refusal the servicing means, or for a call the ledger refused', async () => {
+    const rig = makeRig({
+      handleHostRequest: async (request) =>
+        request.op === 'variables.set'
+          ? { ...ids(request.executionId), ok: false, error: 'oh.variables.set: empty variable name' }
+          : { ...ids(request.executionId), ok: true, value: 'eu' },
+    });
+    void rig.scripts.runScript({ kind: 'pre-request', source: 'x;', request: snapshot });
+    const executionId = rig.out[0]?.request.executionId ?? '';
+
+    await expect(rig.call({ ...ids(executionId), op: 'variables.get', name: 'region' })).resolves.toMatchObject({
+      ok: true,
+    });
+    await expect(rig.call({ ...ids(executionId), op: 'variables.set', name: ' ', value: 'v' })).resolves.toEqual({
+      ...ids(executionId),
+      ok: false,
+      error: 'oh.variables.set: empty variable name',
+    });
+    await expect(rig.call({ ...ids('exec-forged-1'), op: 'vault.get', ref: 'api_key' })).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(noted).toEqual([]);
   });
 });
 

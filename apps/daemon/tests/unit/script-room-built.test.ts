@@ -8,8 +8,11 @@
  * ended behind its time; a session's hooks share one room until its
  * end; a hook writes into the session the host started it for, whatever
  * its script wrote on the call; a workflow's run is read-only; what the
- * servicing throws reaches a script as one fixed sentence; and the
- * install itself runs a workflow step's script on the file.
+ * servicing throws reaches a script as one fixed sentence; over the
+ * real servicing a refusal it means reaches a script in its own words
+ * and an accident inside it as that one sentence, the server's log told
+ * the detail; and the install itself runs a workflow step's script on
+ * the file.
  *
  * Skips when the file has not been built
  * (`pnpm --filter @openheaders/daemon build` writes it).
@@ -18,7 +21,7 @@
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { setHostLogger } from '@openheaders/core/logger';
+import { type HostLogger, setHostLogger } from '@openheaders/core/logger';
 import type {
   ScriptExecutionResult,
   ScriptHostRequest,
@@ -27,6 +30,7 @@ import type {
 } from '@openheaders/core/scripts';
 import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
 import { resolveScriptRunner, setHostScriptCapabilities } from '@openheaders/oracle/live/script-host/capability';
+import { createScriptHostRequestHandler } from '@openheaders/oracle/live/script-host/host-rpc';
 import { createRoomScriptRuns, type RoomScriptRuns } from '@openheaders/oracle-host-node/daemon';
 import { ROOM_LIMITS } from '@openheaders/script-room/limits';
 import { runsAtOnce, workerThreads } from '@openheaders/script-room/node/worker-threads';
@@ -35,7 +39,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { installScriptRuntime, type ScriptRuntimeHandle } from '../../src/script-sandbox/install';
 import { ROOM_THREAD_FILE } from '../../src/script-sandbox/room-thread-file';
 
-setHostLogger({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
+const QUIET: HostLogger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
+
+setHostLogger(QUIET);
 
 const BUILT = path.resolve(__dirname, '../../dist', ROOM_THREAD_FILE);
 
@@ -105,6 +111,7 @@ afterEach(() => {
   installed?.dispose();
   installed = null;
   setHostScriptCapabilities(null);
+  setHostLogger(QUIET);
 });
 
 describe.skipIf(!existsSync(BUILT))("a server's scripts on the built file of its rooms' threads", () => {
@@ -273,6 +280,54 @@ describe.skipIf(!existsSync(BUILT))("a server's scripts on the built file of its
     expect(result.succeeded).toBe(true);
     expect(lines(result)).toEqual([expect.stringContaining(HOST_CALL_FAILED), 'the run went on']);
     expect(JSON.stringify(result)).not.toContain('oracle.db');
+  }, 20_000);
+
+  it("over the real servicing, tells a script a refused send's own words and one fixed sentence of an accident, and the log its detail", async () => {
+    const noted: string[] = [];
+    setHostLogger({
+      ...QUIET,
+      error: (scope, ...args) => {
+        noted.push([scope, ...args].join(' '));
+      },
+    });
+    let sends = 0;
+    const { scripts } = scriptsOver(
+      createScriptHostRequestHandler({
+        refreshTransport: {
+          send: async () => {
+            throw new Error('no refresh leg in this case');
+          },
+        },
+        sendRequest: async () => {
+          sends += 1;
+          if (sends === 1) return { success: false, error: 'No active workspace' };
+          throw new Error('the store at /var/lib/openheaders/oracle.db is locked');
+        },
+      }),
+    );
+    const result = await scripts.runScript({
+      kind: 'pre-request',
+      source: `
+        for (const path of ['refused', 'accident']) {
+          try {
+            await oh.sendRequest({ method: 'GET', url: 'https://api.openheaders.io/' + path });
+            console.log('SENT');
+          } catch (e) {
+            console.log(e.message);
+          }
+        }
+      `,
+      request: snapshot,
+    });
+    expect(result.succeeded).toBe(true);
+    expect(lines(result)).toEqual([
+      expect.stringContaining('No active workspace'),
+      expect.stringContaining(HOST_CALL_FAILED),
+    ]);
+    expect(JSON.stringify(result)).not.toContain('oracle.db');
+    expect(noted).toHaveLength(1);
+    expect(noted[0]).toContain(`script-host sendRequest of run ${result.executionId} failed inside the host: `);
+    expect(noted[0]).toContain('the store at /var/lib/openheaders/oracle.db is locked');
   }, 20_000);
 
   it("runs a workflow step's script through the install itself, and lets its threads go at the dispose", async () => {

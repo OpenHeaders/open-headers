@@ -40,10 +40,17 @@
  * The host contributes only its seam ({@link ScriptHostSeam}): the
  * request transport the vault-ref OAuth refresh leg rides (the same
  * seam every send rides, so the host's proxy and trust planes cover
- * it) and the Send pipeline an ad-hoc request goes through. The
- * handler always resolves with a `ScriptHostResponse` — never throws
- * — so the broker forwards it back to the runtime without extra
- * handling.
+ * it) and the Send pipeline an ad-hoc request goes through.
+ *
+ * A refusal the host MEANS — an empty name, a workspace with no sync
+ * service, a write the sync plane rejected, a send the host's pipeline
+ * did not run — is thrown in here as a {@link ScriptHostRefusal} and
+ * answered in its own words, which the script reads. Anything else
+ * thrown in here is an ACCIDENT inside the host and is let through as
+ * it was thrown: what a script reads of it is the caller's rule. A
+ * broker writes its message into a refusal; a host whose scripts run in
+ * rooms notes it in its log and lets none of its words cross
+ * (`./room-runs`).
  */
 
 import { isExpired as isOAuthTokenExpired } from '@openheaders/core/oauth';
@@ -80,6 +87,9 @@ export interface ScriptHostSendResult {
   snapshot?: ExecutedRequestSnapshot;
   error?: string;
 }
+
+/** A refusal the host means: its sentence is the script's to read. */
+class ScriptHostRefusal extends Error {}
 
 /** What a host contributes to the `oh.*` servicing — see the module doc. */
 export interface ScriptHostSeam {
@@ -143,8 +153,8 @@ async function handleScriptHostRequest(
       }
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return errorReply(request.executionId, request.rpcId, message);
+    if (!(err instanceof ScriptHostRefusal)) throw err;
+    return errorReply(request.executionId, request.rpcId, err.message);
   }
 }
 
@@ -169,10 +179,10 @@ async function readScopedVariable(scope: ScriptVariableScope | null, name: strin
 /** Writes the workspace variable and answers the row as written. */
 async function writeWorkspaceVariable(name: string, value: string): Promise<Variable> {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error('oh.variables.set: empty variable name');
+  if (!trimmed) throw new ScriptHostRefusal('oh.variables.set: empty variable name');
   const ctx = nextSwMutatorContext({ surfaceId: SCRIPT_HOST_SURFACE_ID });
   if (!ctx) {
-    throw new Error('oh.variables.set: sync service not initialized');
+    throw new ScriptHostRefusal('oh.variables.set: sync service not initialized');
   }
   const existing = getWorkspaceVariables().variables.find((v) => v.name === trimmed);
   const variable: Variable = {
@@ -195,7 +205,7 @@ async function writeWorkspaceVariable(name: string, value: string): Promise<Vari
   }
   const response = await applySyncRequest({ type: 'oh.sync.apply', batch });
   if (!response.ok) {
-    throw new Error(
+    throw new ScriptHostRefusal(
       `oh.variables.set: apply rejected (${response.failure?.status} — ${response.failure?.detail ?? 'no detail'})`,
     );
   }
@@ -244,7 +254,7 @@ async function dispatchAdHocRequest(snapshot: RequestSnapshot, seam: ScriptHostS
   };
   const result = await seam.sendRequest(request);
   if (!result.success || !result.snapshot) {
-    throw new Error(result.error ?? 'oh.sendRequest failed');
+    throw new ScriptHostRefusal(result.error ?? 'oh.sendRequest failed');
   }
   // A wire failure comes back as an error snapshot (status 0) — passed
   // through as-is, matching the extension's ad-hoc dispatch: scripts
