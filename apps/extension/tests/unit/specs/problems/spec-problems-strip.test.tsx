@@ -14,9 +14,9 @@
  * there, and plain text where none does.
  */
 
+import type { SpecProblem } from '@openheaders/core/spec-problems';
 import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
 import SpecProblemsStrip from '@openheaders/ui/workbench/components/specs/problems/SpecProblemsStrip';
-import type { SpecProblem } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
 import {
   NO_RULES_STANDING,
   type SpecRulesStanding,

@@ -6,11 +6,11 @@
  * say of the text (`SpecRulesLine`).
  */
 
+import type { SpecProblem, SpecProblemPlace } from '@openheaders/core/spec-problems';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import ProblemsStrip from './ProblemsStrip';
 import SpecRulesLine from './SpecRulesLine';
-import type { SpecProblem, SpecProblemPlace } from './spec-problem';
 import { rulesLeaveNothingOpen, type SpecRulesStanding } from './spec-rules-standing';
 
 interface SpecProblemsStripProps {

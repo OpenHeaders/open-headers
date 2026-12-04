@@ -18,12 +18,12 @@ import type { ExecutionPlaceTarget } from '@openheaders/core/bridge';
 import {
   type GraphqlSchema,
   INTROSPECTION_QUERY,
+  readGraphqlSchemaSource,
   type SchemaResult,
   schemaFromIntrospection,
 } from '@openheaders/core/graphql';
 import type { ExecutedRequestSnapshot, GraphqlRequest, Spec } from '@openheaders/core/types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { readGraphqlSchemaSource } from '../specs/graphql-schema-source';
 import { draftEntity, type GraphqlDraft } from './draft';
 import {
   type GraphqlIntrospectionCacheEntry,

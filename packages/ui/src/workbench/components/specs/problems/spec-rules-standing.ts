@@ -18,11 +18,11 @@
  * - `asked-again` — a person asked again and no answer has come yet.
  */
 
+import type { SpecProblem } from '@openheaders/core/spec-problems';
 import type { RuledFormat } from '@openheaders/spec-rules/finding';
 import type { RulesCheckOutcome } from '@openheaders/spec-rules/host';
+import { ruleProblems } from '@openheaders/spec-rules/rule-problems';
 import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
-import { ruleProblems } from './rule-problems';
-import type { SpecProblem } from './spec-problem';
 
 export type SpecRulesStanding =
   | { kind: 'none' }

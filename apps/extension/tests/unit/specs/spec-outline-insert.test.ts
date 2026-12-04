@@ -9,7 +9,7 @@
  * invariant the whole feature stands on.
  */
 
-import { readSpecProblems } from '@openheaders/ui/workbench/components/specs/problems/read-spec-problems';
+import { readSpecProblems } from '@openheaders/core/spec-problems';
 import { buildSpecOutline } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import {
   planSpecInsertion,

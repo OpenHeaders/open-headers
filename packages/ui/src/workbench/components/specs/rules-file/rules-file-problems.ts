@@ -8,8 +8,8 @@
  * refusal is of a text that reads and is no sound rules file.
  */
 
+import type { SpecProblem } from '@openheaders/core/spec-problems';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import type { SpecProblem } from '../problems/spec-problem';
 import type { RulesFileRefusalRow } from './rules-file-refusal-rows';
 import { rulesFileRefusalSentence } from './rules-file-refusal-sentence';
 

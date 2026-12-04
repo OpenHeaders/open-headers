@@ -8,13 +8,13 @@
  * only a Save writes it.
  */
 
+import type { SpecProblem } from '@openheaders/core/spec-problems';
 import type React from 'react';
 import { useCallback, useMemo, useRef } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { LanguageId } from '../../../languages/registry';
 import CodeEditor from '../../shared/CodeEditor';
 import type { CodeEditorActionsTarget } from '../../shared/CodeEditorActions';
-import type { SpecProblem } from '../problems/spec-problem';
 import { useProblemsInText } from '../problems/use-problems-in-text';
 import TextToolbarButtons from '../TextToolbarButtons';
 import { useTextWrap } from '../use-text-wrap';

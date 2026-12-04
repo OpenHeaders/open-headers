@@ -8,8 +8,8 @@
  * rule's name as the marker's code.
  */
 
-import type { SpecProblem } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
-import { specProblemPlace } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
+import type { SpecProblem } from '@openheaders/core/spec-problems';
+import { specProblemPlace } from '@openheaders/core/spec-problems';
 import {
   clearSpecProblemMarkers,
   SPEC_PROBLEM_MARKER_OWNER,

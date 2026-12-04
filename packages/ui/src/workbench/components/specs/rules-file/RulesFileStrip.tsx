@@ -10,12 +10,12 @@
  * draws no strip. Nothing is said while the first answer is out.
  */
 
+import type { SpecProblem, SpecProblemPlace } from '@openheaders/core/spec-problems';
 import type React from 'react';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import ProblemsStrip from '../problems/ProblemsStrip';
 import RulesLine from '../problems/RulesLine';
 import { offersAskAgain, rulesRunSentence } from '../problems/rules-run-end';
-import type { SpecProblem, SpecProblemPlace } from '../problems/spec-problem';
 import type { RulesFileCheckStanding } from './rules-file-check-standing';
 
 const NO_PROBLEMS: readonly SpecProblem[] = [];

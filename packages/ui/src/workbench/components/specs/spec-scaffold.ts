@@ -26,15 +26,15 @@
  * multi-file shape is exercised by future phases.
  */
 
-import type { Spec, SpecFormat } from '@openheaders/core/types';
-import { generateUid } from '@openheaders/core/utils';
-import type { RequestKind } from '../../request-kind-menu';
 import {
   GRAPHQL_INTROSPECTION_ROOT_FILE_NAME,
   GRAPHQL_SDL_ROOT_FILE_NAME,
   graphqlSchemaSourceKind,
   isGraphqlSchemaFileName,
-} from './graphql-schema-source';
+} from '@openheaders/core/graphql';
+import type { Spec, SpecFormat } from '@openheaders/core/types';
+import { generateUid } from '@openheaders/core/utils';
+import type { RequestKind } from '../../request-kind-menu';
 
 export const SPEC_ROOT_FILE_NAME = 'index.yaml';
 export const JSON_SPEC_ROOT_FILE_NAME = 'index.json';

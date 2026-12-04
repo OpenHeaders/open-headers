@@ -9,7 +9,7 @@
  * reads a capture of that step.
  */
 
-import { parseDocument, validateDocument } from '@openheaders/core/graphql';
+import { parseDocument, readGraphqlSchemaSource, validateDocument } from '@openheaders/core/graphql';
 import {
   GraphqlRequestSchema,
   GrpcRequestSchema,
@@ -23,7 +23,6 @@ import {
 import type { Spec } from '@openheaders/core/types';
 import { getTranslator } from '@openheaders/i18n';
 import { deriveGrpcMethods } from '@openheaders/ui/workbench/components/grpc-request-editor/method-selector';
-import { readGraphqlSchemaSource } from '@openheaders/ui/workbench/components/specs/graphql-schema-source';
 import { createBlankSpecSeed, GRAPHQL_SDL_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import {
   buildSampleCollectionPlan,

@@ -9,8 +9,7 @@
  * it: the text's own reader, the format's, or the conversion.
  */
 
-import { readSpecProblems } from '@openheaders/ui/workbench/components/specs/problems/read-spec-problems';
-import { countSpecProblems } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
+import { countSpecProblems, readSpecProblems } from '@openheaders/core/spec-problems';
 import {
   ASYNCAPI_30_MQTT_SCAFFOLD,
   ASYNCAPI_30_WEBSOCKET_SCAFFOLD,

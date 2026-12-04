@@ -23,9 +23,14 @@
  * rule spoke.
  */
 
+import {
+  type SpecProblem,
+  type SpecProblemPlace,
+  type SpecProblemSeverity,
+  specProblemRule,
+} from '@openheaders/core/spec-problems';
 import type * as monaco from 'monaco-editor';
 import { JSON_LANGUAGE_ID } from '../../monaco/json-diagnostics';
-import { type SpecProblem, type SpecProblemPlace, type SpecProblemSeverity, specProblemRule } from './spec-problem';
 
 export const SPEC_PROBLEM_MARKER_OWNER = 'openheaders-spec';
 

@@ -3,7 +3,7 @@
  * its line break, or at the text's end for the last.
  */
 
-import { lineEnd, lineStarts } from '@openheaders/ui/workbench/components/specs/problems/text-lines';
+import { lineEnd, lineStarts } from '@openheaders/core/spec-problems';
 import { describe, expect, it } from 'vitest';
 
 describe('lineStarts and lineEnd', () => {

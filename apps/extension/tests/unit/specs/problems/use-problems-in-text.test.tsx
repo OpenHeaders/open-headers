@@ -7,8 +7,8 @@
  * and gives the text the focus.
  */
 
-import type { SpecProblem } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
-import { specProblemPlace } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
+import type { SpecProblem } from '@openheaders/core/spec-problems';
+import { specProblemPlace } from '@openheaders/core/spec-problems';
 import {
   SPEC_PROBLEM_MARKER_OWNER,
   type SpecProblemMarkerHost,

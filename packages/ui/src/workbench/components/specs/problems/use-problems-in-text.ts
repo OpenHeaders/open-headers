@@ -5,8 +5,8 @@
  * the list's rows to `reveal`.
  */
 
+import type { SpecProblem, SpecProblemPlace } from '@openheaders/core/spec-problems';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SpecProblem, SpecProblemPlace } from './spec-problem';
 import {
   clearSpecProblemMarkers,
   type SpecProblemMarkerHost,

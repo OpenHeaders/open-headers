@@ -3,7 +3,7 @@
  *
  * `useSpecAnalysis` debounces the pure reads behind an idle delay so
  * typing never parses per keystroke (performance law); each idle tick
- * produces the text's problems (`problems/read-spec-problems`) AND the
+ * produces the text's problems (`@openheaders/core/spec-problems`) AND the
  * derived outline groups in one pass. The last problems stay on screen
  * while the next parse is pending; the outline keeps the last GOOD
  * tree when the buffer stops parsing (a half-typed edit shouldn't
@@ -16,14 +16,13 @@
  * told with the same idle tick.
  */
 
+import { isGraphqlSdlFileName } from '@openheaders/core/graphql';
+import { readSpecProblems, type SpecProblem } from '@openheaders/core/spec-problems';
 import type { SpecFormat } from '@openheaders/core/types';
 import { useEffect, useRef, useState } from 'react';
 import type { LanguageId } from '../../languages/registry';
 import { buildAsyncApiOutline } from './asyncapi-outline';
 import { buildGraphqlOutline } from './graphql-outline';
-import { isGraphqlSdlFileName } from './graphql-schema-source';
-import { readSpecProblems } from './problems/read-spec-problems';
-import type { SpecProblem } from './problems/spec-problem';
 import { buildProtoOutline } from './proto-outline';
 import { buildSpecOutline, type SpecOutlineNode, specOutlineGroups } from './spec-outline';
 import {

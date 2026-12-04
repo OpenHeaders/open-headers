@@ -19,6 +19,10 @@
       "import": "./src/protocol.ts",
       "default": "./dist/protocol.js"
     },
+    "./rule-problems": {
+      "import": "./src/rule-problems.ts",
+      "default": "./dist/rule-problems.js"
+    },
     "./rules-file-refusal": {
       "import": "./src/rules-file-refusal.ts",
       "default": "./dist/rules-file-refusal.js"
@@ -56,6 +60,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@openheaders/core": "workspace:*",
     "@stoplight/json-ref-resolver": "3.1.6",
     "@stoplight/spectral-core": "1.24.1",
     "@stoplight/spectral-functions": "1.11.1",

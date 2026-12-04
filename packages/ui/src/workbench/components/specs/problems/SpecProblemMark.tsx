@@ -5,9 +5,9 @@
  */
 
 import { BulbOutlined, CloseCircleOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
+import type { SpecProblemSeverity } from '@openheaders/core/spec-problems';
 import { theme } from 'antd';
 import type React from 'react';
-import type { SpecProblemSeverity } from './spec-problem';
 
 const SpecProblemMark: React.FC<{ severity: SpecProblemSeverity }> = ({ severity }) => {
   const { token } = theme.useToken();

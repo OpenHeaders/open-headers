@@ -16,11 +16,11 @@
  * only: no network, no external linters.
  */
 
-import { type AsyncApiIssue, AsyncApiParseError, parseAsyncApi } from '@openheaders/core/asyncapi';
-import { OpenApiParseError, parseOpenApi, SCHEMA_ONLY_RESPONSES_DROP_PATH } from '@openheaders/core/import';
-import { ProtoParseError, parseProto } from '@openheaders/core/proto';
-import type { SpecFormat } from '@openheaders/core/types';
-import { readGraphqlSchemaSource } from '../graphql-schema-source';
+import { type AsyncApiIssue, AsyncApiParseError, parseAsyncApi } from '../asyncapi';
+import { readGraphqlSchemaSource } from '../graphql';
+import { OpenApiParseError, parseOpenApi, SCHEMA_ONLY_RESPONSES_DROP_PATH } from '../import';
+import { ProtoParseError, parseProto } from '../proto';
+import type { SpecFormat } from '../types';
 import { type SpecProblem, specProblemPlace } from './spec-problem';
 
 function errorMessage(err: unknown): string {

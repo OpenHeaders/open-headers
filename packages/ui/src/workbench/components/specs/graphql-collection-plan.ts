@@ -20,10 +20,14 @@
  * thrown — what resolved still generates.
  */
 
-import { type GraphqlSchema, rootTypeName, synthesizeOperation } from '@openheaders/core/graphql';
+import {
+  type GraphqlSchema,
+  readGraphqlSchemaSource,
+  rootTypeName,
+  synthesizeOperation,
+} from '@openheaders/core/graphql';
 import type { GraphqlRequest, Spec } from '@openheaders/core/types';
 import { type PlannedCollectionTree, plannedGroupsTree } from '../import/planned-collection-tree';
-import { readGraphqlSchemaSource } from './graphql-schema-source';
 
 export interface GraphqlRequestPlan {
   /** Request name — the root field's own name (`createNote`). */

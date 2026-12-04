@@ -6,11 +6,11 @@
  * problems; a problem of the app's own readers leaves its cell empty.
  */
 
+import { type SpecProblem, type SpecProblemPlace, specProblemRule } from '@openheaders/core/spec-problems';
 import { theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import SpecProblemMark from './SpecProblemMark';
-import { type SpecProblem, type SpecProblemPlace, specProblemRule } from './spec-problem';
 
 interface SpecProblemsListProps {
   problems: readonly SpecProblem[];

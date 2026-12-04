@@ -1,7 +1,7 @@
 /**
  * The GraphQL schema plane's pure modules:
  *
- *   - `graphql-schema-source.ts` — the root text sniffs as SDL or an
+ *   - the shared core's `graphql/schema-source.ts` — the root text sniffs as SDL or an
  *     introspection result and reads into the model either way.
  *   - `use-graphql-schema.ts` — the introspection answer read off the
  *     HTTP snapshot the compile produced: a schema on a 200 envelope,
@@ -14,7 +14,14 @@
  *   - `graphql-editor-services.ts` — the hover markdown per symbol.
  */
 
-import { parseDocument, parseValue, schemaFromSdl, symbolAt } from '@openheaders/core/graphql';
+import {
+  graphqlSchemaSourceKind,
+  parseDocument,
+  parseValue,
+  readGraphqlSchemaSource,
+  schemaFromSdl,
+  symbolAt,
+} from '@openheaders/core/graphql';
 import type { ExecutedRequestSnapshot } from '@openheaders/core/types';
 import { fieldInsertionText } from '@openheaders/ui/workbench/components/graphql-request-editor/GraphqlExplorer';
 import {
@@ -27,10 +34,6 @@ import {
   failureMessage,
   readIntrospectionSnapshot,
 } from '@openheaders/ui/workbench/components/graphql-request-editor/use-graphql-schema';
-import {
-  graphqlSchemaSourceKind,
-  readGraphqlSchemaSource,
-} from '@openheaders/ui/workbench/components/specs/graphql-schema-source';
 import { GRAPHQL_SDL_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { describe, expect, it } from 'vitest';
 

@@ -27,9 +27,9 @@ import { hasCapability } from '@openheaders/core/capabilities';
 import type { SpecFormat } from '@openheaders/core/types';
 import type { RuledFormat } from '@openheaders/spec-rules/finding';
 import { getSpecRulesHost, type RulesCheckOutcome } from '@openheaders/spec-rules/host';
+import { ruledFormatOf } from '@openheaders/spec-rules/rule-problems';
 import type { SpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ruledFormatOf } from './rule-problems';
 import { NO_RULES_STANDING, type SpecRulesStanding, standingAfter } from './spec-rules-standing';
 
 const PENDING: SpecRulesStanding = { kind: 'pending' };

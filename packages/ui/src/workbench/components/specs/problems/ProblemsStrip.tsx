@@ -11,12 +11,12 @@
  */
 
 import { CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
+import { countSpecProblems, type SpecProblem, type SpecProblemPlace } from '@openheaders/core/spec-problems';
 import { theme } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import SpecProblemsList from './SpecProblemsList';
-import { countSpecProblems, type SpecProblem, type SpecProblemPlace } from './spec-problem';
 
 interface ProblemsStripProps {
   /** Null until the text has been read once. */

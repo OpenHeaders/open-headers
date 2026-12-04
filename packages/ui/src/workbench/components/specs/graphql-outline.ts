@@ -23,9 +23,9 @@ import {
   parseDocument,
   printNode,
   printTypeRef,
+  readGraphqlSchemaSource,
   rootTypeName,
 } from '@openheaders/core/graphql';
-import { readGraphqlSchemaSource } from './graphql-schema-source';
 import type { SpecOutlineKind, SpecOutlineNode } from './spec-outline';
 
 /** The named-type kinds the SDL walk keys its entries by. */

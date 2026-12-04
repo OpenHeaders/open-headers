@@ -10,10 +10,9 @@
  * Only an OpenAPI or AsyncAPI text has rules.
  */
 
+import { lineEnd, lineStarts, type SpecProblem } from '@openheaders/core/spec-problems';
 import type { SpecFormat } from '@openheaders/core/types';
-import type { RuledFormat, RuleFinding, TextSpot } from '@openheaders/spec-rules/finding';
-import type { SpecProblem } from './spec-problem';
-import { lineEnd, lineStarts } from './text-lines';
+import type { RuledFormat, RuleFinding, TextSpot } from './finding';
 
 /** The rules a spec of this format is checked against; `null` for a format with none. */
 export function ruledFormatOf(format: SpecFormat): RuledFormat | null {

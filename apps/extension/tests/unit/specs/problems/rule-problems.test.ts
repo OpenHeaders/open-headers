@@ -7,9 +7,9 @@
  * or AsyncAPI text has rules.
  */
 
+import { specProblemRule } from '@openheaders/core/spec-problems';
 import type { RuleFinding } from '@openheaders/spec-rules/finding';
-import { ruledFormatOf, ruleProblems } from '@openheaders/ui/workbench/components/specs/problems/rule-problems';
-import { specProblemRule } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
+import { ruledFormatOf, ruleProblems } from '@openheaders/spec-rules/rule-problems';
 import { describe, expect, it } from 'vitest';
 
 const TEXT = 'openapi: 3.1.0\ninfo:\n  title: Notes API\npaths: {}\n';

@@ -9,7 +9,7 @@
  * disagree on what a spec means.
  */
 
-import { type SchemaResult, schemaFromIntrospection, schemaFromSdl } from '@openheaders/core/graphql';
+import { type SchemaResult, schemaFromIntrospection, schemaFromSdl } from './schema';
 
 export type GraphqlSchemaSourceKind = 'sdl' | 'introspection';
 

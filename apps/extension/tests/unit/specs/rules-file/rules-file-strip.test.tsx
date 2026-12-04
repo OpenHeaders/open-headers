@@ -10,7 +10,7 @@
  * person's ask is out.
  */
 
-import type { SpecProblem } from '@openheaders/ui/workbench/components/specs/problems/spec-problem';
+import type { SpecProblem } from '@openheaders/core/spec-problems';
 import RulesFileStrip from '@openheaders/ui/workbench/components/specs/rules-file/RulesFileStrip';
 import type { RulesFileCheckStanding } from '@openheaders/ui/workbench/components/specs/rules-file/rules-file-check-standing';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';

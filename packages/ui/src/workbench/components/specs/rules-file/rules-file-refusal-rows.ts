@@ -14,9 +14,8 @@
  * language where it draws the row.
  */
 
+import { lineEnd, lineStarts, type SpecProblemPlace } from '@openheaders/core/spec-problems';
 import type { RulesFileRefusal, RulesFileRefusalReason } from '@openheaders/spec-rules/rules-file-refusal';
-import type { SpecProblemPlace } from '../problems/spec-problem';
-import { lineEnd, lineStarts } from '../problems/text-lines';
 
 export interface RulesFileRefusalRow {
   reason: RulesFileRefusalReason;

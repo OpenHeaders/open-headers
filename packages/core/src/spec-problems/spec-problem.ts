@@ -8,7 +8,7 @@
  * points nowhere.
  */
 
-import { positionAt } from '@openheaders/core/graphql';
+import { positionAt } from '../graphql';
 
 /** Gravest first. The app's own readers say the first two; a rule may say any of the four. */
 export type SpecProblemSeverity = 'error' | 'warning' | 'information' | 'hint';

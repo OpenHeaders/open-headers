@@ -252,6 +252,10 @@
       "import": "./src/graphql/index.ts",
       "default": "./dist/graphql/index.js"
     },
+    "./spec-problems": {
+      "import": "./src/spec-problems/index.ts",
+      "default": "./dist/spec-problems/index.js"
+    },
     "./cli-config": {
       "import": "./src/cli-config/index.ts",
       "default": "./dist/cli-config/index.js"
