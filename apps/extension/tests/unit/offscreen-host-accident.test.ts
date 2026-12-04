@@ -4,8 +4,8 @@
  * write the oracle rejected — is answered in its own words. Whatever
  * else is thrown under a call — by the execution's scope, the token
  * store, the oracle, an executor that is not wired — is let through as
- * it was thrown, the very value: what a script reads of it is the rule
- * of the door the call came through.
+ * it was thrown, the very value: what a script reads of it is the
+ * rooms' rule, their one fixed sentence.
  */
 
 import type {
@@ -49,7 +49,7 @@ vi.mock('@openheaders/oracle/sync/service/accessors', () => ({
 }));
 vi.mock('@/background/modules/observability-log', () => ({ recordLog: vi.fn() }));
 
-import { handleScriptHostRequest, runScript } from '@/background/modules/offscreen-host';
+import { answerRoomCall, runScript } from '@/background/modules/offscreen-host';
 
 /** What a store that broke under a call throws: nothing a script may read. */
 const ACCIDENT = new Error('the workspace database connection is closing');
@@ -59,7 +59,7 @@ const quietScope: ScriptVariableScope = { readVariable: async () => null, takeWo
 
 type Call = (executionId: string) => ScriptHostRequest;
 
-/** What the host made of the call the fake sandbox fired mid-run: its reply, or what it threw. */
+/** What the host made of the call the fake document fired mid-run: its reply, or what it threw. */
 type Came = { reply: ScriptHostResponse } | { thrown: unknown };
 
 let midRun: Call;
@@ -87,7 +87,7 @@ async function madeOf(call: Call, scope: ScriptVariableScope = quietScope): Prom
   midRun = call;
   came = undefined;
   await runScript({ ...scriptInput, scope });
-  if (came === undefined) throw new Error('the fake sandbox made no call');
+  if (came === undefined) throw new Error('the fake document made no call');
   return came;
 }
 
@@ -104,11 +104,11 @@ beforeEach(() => {
       hasDocument: vi.fn(async () => true),
     },
     runtime: {
-      // The fake sandbox makes its one call mid-run, under the run's own id.
+      // The fake document makes its one call mid-run, under the run's own id.
       sendMessage: vi.fn(async (msg: { type: string; request: { executionId: string } }) => {
-        if (msg.type !== 'script.execute') throw new Error(`unexpected message ${msg.type}`);
+        if (msg.type !== 'script.run') throw new Error(`unexpected message ${msg.type}`);
         try {
-          came = { reply: await handleScriptHostRequest(midRun(msg.request.executionId)) };
+          came = { reply: await answerRoomCall(midRun(msg.request.executionId)) };
         } catch (thrown) {
           came = { thrown };
         }

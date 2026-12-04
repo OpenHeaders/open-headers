@@ -1,135 +1,84 @@
 /**
- * Offscreen document broker — bridges the SW ⇄ sandboxed iframe.
+ * Offscreen document — where the service worker's sends run their
+ * scripts, and their certificate-exception retries.
  *
- * The SW cannot spawn an iframe, so we hoist one into an offscreen
- * document and broker `chrome.runtime` messages into the iframe via
- * `window.postMessage`. The iframe itself is declared in
- * `manifest.sandbox.pages` so it runs under a unique opaque origin
- * with `'unsafe-eval'` permitted — that's what lets user-provided
- * pre-request / test scripts compile via `new Function(...)`.
+ * The SW can mount no frame and start no worker that compiles the
+ * engine a script runs in, so the rooms of a send's scripts are held
+ * here: this document mounts the sandbox page (declared in
+ * `manifest.sandbox.pages`, a unique opaque origin) as a hidden frame,
+ * and every run gets a worker of its own inside it
+ * (`@openheaders/script-room`). Which thread a run gets, and the end
+ * that stands behind every run's deadline, are decided on this side of
+ * the frame; the frame does as it is told.
  *
- * Lifecycle:
- *   • Offscreen doc is created on demand by `offscreen-host.ts` in
- *     the SW and torn down after an idle timer.
- *   • Inside this doc we hold the sandbox iframe for our whole
- *     lifetime — spawning once is enough because scripts run in
- *     fresh `new Function` scopes each time.
+ * Nothing of a workspace is here. Each `oh.*` call of a run is asked of
+ * the SW, which answers behind its ledger; a call it could not answer
+ * is no answer at all, and the script reads the room's one sentence. A
+ * fault on the host's side of a room's wall is told to the SW, for its
+ * log.
  *
- * Message tags on the `chrome.runtime` boundary:
- *   • `{ target: 'offscreen', type: 'script.execute', ... }` —
+ * Lifecycle: created on demand by `offscreen-host.ts` in the SW and
+ * closed after an idle timer, which ends every worker with it.
+ *
+ * Message tags on the `chrome.runtime` boundary (`@/shared/script-rooms-wire`):
+ *   • `{ target: 'offscreen', type: 'script.run', ... }` —
  *     SW asks us to run a script.
  *   • `{ target: 'offscreen', type: 'wire.fetch', ... }` —
  *     SW asks us to run a wire fetch in this document context (the
  *     certificate-exception retry — see shared/wire-fetch).
  *   • `{ target: 'background', type: 'script.host-request', ... }` —
- *     sandbox asked for an `oh.*` operation we must bounce to the SW.
+ *     a run asked for an `oh.*` operation the SW answers.
+ *   • `{ target: 'background', type: 'script.fault', ... }` —
+ *     a fault on the host's side of a room's wall, for the SW's log.
  *
  * The `target` field is the discriminator so the SW's general message
- * handler can ignore our host-request traffic (and vice versa).
+ * handler can ignore our traffic (and vice versa).
  */
 
-import type {
-  ScriptExecutionRequest,
-  ScriptExecutionResult,
-  ScriptHostRequest,
-  ScriptHostResponse,
-} from '@openheaders/core/scripts';
+import type { HttpScriptExecution, ScriptHostRequest, ScriptHostResponse } from '@openheaders/core/scripts';
+import { roomFrameLink } from '@openheaders/oracle-host-browser/live/room-frame-link';
+import { frameThreads, runsAtOnce } from '@openheaders/script-room/browser/frame-threads';
+import { ROOM_LIMITS } from '@openheaders/script-room/limits';
+import { threadedRuns } from '@openheaders/script-room/threaded-runs';
+import { isAnsweredCall, type RoomCallMessage, type RoomFaultMessage } from '@/shared/script-rooms-wire';
 import { executeWirePlan } from '@/shared/wire-fetch/execute-plan';
 import type { WirePlan } from '@/shared/wire-fetch/plan';
+import { SCRIPT_SANDBOX_PAGE } from './script-sandbox-page';
 
-type PendingExec = (result: ScriptExecutionResult) => void;
-const pendingExecs = new Map<string, PendingExec>();
-let iframeReady: Promise<void>;
-let iframeReadyResolve: (() => void) | null = null;
-
-// Find the sandbox iframe by its src path instead of by id so the
-// broker keeps working if the id attribute is renamed.
-const iframe = document.querySelector<HTMLIFrameElement>('iframe[src$="sandbox.html"]');
-if (!iframe) {
-  // The HTML never shipped its iframe — hard fail; the SW's runScript
-  // caller will time out on a missing reply.
-  throw new Error('offscreen: sandbox iframe element not found');
+/** One `oh.*` call of a run, asked of the SW. A call it gave no answer throws, and none of its words cross. */
+async function askWorker(request: ScriptHostRequest): Promise<ScriptHostResponse> {
+  const call: RoomCallMessage = { target: 'background', type: 'script.host-request', request };
+  const answer: unknown = await chrome.runtime.sendMessage(call);
+  if (!isAnsweredCall(answer)) throw new Error('the service worker gave the call no answer');
+  return answer.response;
 }
 
-iframeReady = new Promise<void>((resolve) => {
-  iframeReadyResolve = resolve;
-});
+function tellWorkerOfFault(detail: string): void {
+  const fault: RoomFaultMessage = { target: 'background', type: 'script.fault', detail };
+  // Nothing answers it, and a worker that is not there has no log to tell.
+  chrome.runtime.sendMessage(fault).catch(() => {});
+}
 
-// Sandbox → offscreen messages (results + oh.* host requests).
-window.addEventListener('message', (ev) => {
-  if (ev.source !== iframe.contentWindow) return;
-  const data = ev.data as
-    | { type: 'sandbox.ready' }
-    | { type: 'script.result'; result: ScriptExecutionResult }
-    | { type: 'script.host-request'; request: ScriptHostRequest }
-    | undefined;
-  if (!data || typeof data !== 'object') return;
+const runs = threadedRuns(
+  { answer: askWorker, limits: ROOM_LIMITS, noteFault: tellWorkerOfFault },
+  frameThreads(roomFrameLink({ src: chrome.runtime.getURL(SCRIPT_SANDBOX_PAGE) })),
+  runsAtOnce(),
+);
 
-  if (data.type === 'sandbox.ready') {
-    iframeReadyResolve?.();
-    iframeReadyResolve = null;
-    return;
-  }
-
-  if (data.type === 'script.result') {
-    const resolver = pendingExecs.get(data.result.executionId);
-    if (resolver) {
-      pendingExecs.delete(data.result.executionId);
-      resolver(data.result);
-    }
-    return;
-  }
-
-  if (data.type === 'script.host-request') {
-    // Forward to SW — it handles oh.variables / oh.vault / oh.sendRequest.
-    chrome.runtime
-      .sendMessage({
-        target: 'background',
-        type: 'script.host-request',
-        request: data.request,
-      })
-      .then((response: ScriptHostResponse) => {
-        iframe.contentWindow?.postMessage({ type: 'script.host-response', response }, '*');
-      })
-      .catch((err: Error) => {
-        const failure: ScriptHostResponse = {
-          executionId: data.request.executionId,
-          rpcId: data.request.rpcId,
-          ok: false,
-          error: `host RPC transport failed: ${err.message}`,
-        };
-        iframe.contentWindow?.postMessage({ type: 'script.host-response', response: failure }, '*');
-      });
-  }
-});
-
-// SW → offscreen messages (execute + teardown).
+// SW → offscreen messages.
 chrome.runtime.onMessage.addListener(
   (message: unknown, _sender: chrome.runtime.MessageSender, sendResponse: (response?: unknown) => void) => {
     const msg = message as {
       target?: string;
       type?: string;
-      request?: ScriptExecutionRequest;
+      request?: HttpScriptExecution;
       plan?: WirePlan;
     } | null;
     if (!msg || msg.target !== 'offscreen') return;
 
-    if (msg.type === 'script.execute' && msg.request) {
-      const request = msg.request;
-      void (async () => {
-        try {
-          await iframeReady;
-        } catch {
-          sendResponse(timeoutResult(request, 'iframe never reported ready'));
-          return;
-        }
-        const resultPromise = new Promise<ScriptExecutionResult>((resolve) => {
-          pendingExecs.set(request.executionId, resolve);
-        });
-        iframe.contentWindow?.postMessage({ type: 'script.execute', request }, '*');
-        const result = await resultPromise;
-        sendResponse(result);
-      })();
+    if (msg.type === 'script.run' && msg.request) {
+      // A room rejects no run: whatever happened in one is a result.
+      void runs.oneShot(msg.request).then(sendResponse);
       return true; // async reply
     }
 
@@ -143,22 +92,6 @@ chrome.runtime.onMessage.addListener(
       return true; // async reply
     }
 
-    if (msg.type === 'script.ping') {
-      sendResponse({ ok: true });
-      return false;
-    }
-
     return undefined;
   },
 );
-
-function timeoutResult(req: ScriptExecutionRequest, reason: string): ScriptExecutionResult {
-  return {
-    executionId: req.executionId,
-    succeeded: false,
-    error: { name: 'SandboxInitError', message: reason },
-    assertions: [],
-    consoleLog: [],
-    durationMs: 0,
-  };
-}

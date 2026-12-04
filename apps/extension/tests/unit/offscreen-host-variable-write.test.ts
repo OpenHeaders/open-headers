@@ -52,11 +52,11 @@ vi.mock('@openheaders/oracle/sync/service/accessors', () => ({
 vi.mock('@/background/modules/observability-log', () => ({ recordLog: vi.fn() }));
 
 import { scriptScopeOverResolver } from '@openheaders/oracle/live/request-exec/script-scope';
-import { handleScriptHostRequest, runScript } from '@/background/modules/offscreen-host';
+import { answerRoomCall, runScript } from '@/background/modules/offscreen-host';
 
 const vault: Vault = { schemaVersion: 5, secrets: [] };
 
-/** The host calls the fake sandbox makes mid-run, in order, under the run's own id. */
+/** The host calls the fake document makes mid-run, in order, under the run's own id. */
 let midRun: Array<(executionId: string) => ScriptHostRequest>;
 let replies: ScriptHostResponse[];
 
@@ -115,8 +115,8 @@ beforeEach(() => {
     },
     runtime: {
       sendMessage: vi.fn(async (msg: { type: string; request: { executionId: string } }) => {
-        if (msg.type !== 'script.execute') throw new Error(`unexpected message ${msg.type}`);
-        for (const call of midRun) replies.push(await handleScriptHostRequest(call(msg.request.executionId)));
+        if (msg.type !== 'script.run') throw new Error(`unexpected message ${msg.type}`);
+        for (const call of midRun) replies.push(await answerRoomCall(call(msg.request.executionId)));
         const result: ScriptExecutionResult = {
           executionId: msg.request.executionId,
           succeeded: true,

@@ -2,7 +2,7 @@
 /**
  * The workbench page's script host — the session hooks' `oh.*`
  * servicing off the renderer scope the editor publishes: variables
- * and vault entries through the execution's variable scope the broker
+ * and vault entries through the execution's variable scope the ledger
  * hands in (the published scope's resolver for a hook without one),
  * `variables.set` through the workspace write client under the page
  * host's surface id — the written row then taken by the published
@@ -18,10 +18,11 @@
  */
 
 import type { ScriptVariableScope } from '@openheaders/core/scripts';
-import type { ScriptBroker, ScriptBrokerDeps } from '@openheaders/core/scripts/broker';
 import type { Variable } from '@openheaders/core/types';
 import type { SessionScriptInput } from '@openheaders/oracle/live/request-exec/script-hooks';
 import { ScriptHostRefusal } from '@openheaders/oracle/live/script-host/refusal';
+import type { RoomScriptRuns, RoomScriptRunsDeps } from '@openheaders/oracle/live/script-host/room-runs';
+import { ROOM_FRAME_TEST_ID } from '@openheaders/oracle-host-browser/live/room-frame-link';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -30,7 +31,7 @@ const h = vi.hoisted(() => ({
   sessionSend: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ success: true })),
   sessionPublish: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ success: true })),
   tokenBundle: vi.fn(async (..._args: unknown[]): Promise<unknown> => null),
-  brokerRun: vi.fn((..._args: unknown[]): void => undefined),
+  roomRun: vi.fn((..._args: unknown[]): void => undefined),
   manifest: { sandbox: { pages: ['sandbox.html'] } } as { sandbox?: { pages?: string[] } },
 }));
 
@@ -53,18 +54,18 @@ vi.mock('@openheaders/oracle/live/mqtt-exec/session-plane', async (importOrigina
     publishActiveMqttMessage: (...args: unknown[]) => h.sessionPublish(...args),
   };
 });
-// The real broker, with what each host asks of it recorded.
-vi.mock('@openheaders/core/scripts/broker', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@openheaders/core/scripts/broker')>();
+// The real runs in rooms, with what each host asks of them recorded.
+vi.mock('@openheaders/oracle/live/script-host/room-runs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@openheaders/oracle/live/script-host/room-runs')>();
   return {
     ...actual,
-    createScriptBroker: (deps: ScriptBrokerDeps): ScriptBroker => {
-      const broker = actual.createScriptBroker(deps);
+    createRoomScriptRuns: (deps: RoomScriptRunsDeps): RoomScriptRuns => {
+      const runs = actual.createRoomScriptRuns(deps);
       return {
-        ...broker,
+        ...runs,
         runScript: (opts) => {
-          h.brokerRun(opts);
-          return broker.runScript(opts);
+          h.roomRun(opts);
+          return runs.runScript(opts);
         },
       };
     },
@@ -434,12 +435,12 @@ describe('a refusal this host means, and an accident inside it', () => {
   });
 });
 
-describe('the sandbox iframe transport', () => {
+describe("the rooms' frame", () => {
   it('mounts the manifest sandbox page hidden in the document on the first hook run', async () => {
-    // jsdom stamps no `source` on a posted message, so the transport's
-    // own-frame check (the offscreen document's law) cannot pass here;
-    // the broker ⇄ runtime round trip is the core broker's and the
-    // sandbox runtime's pinned contract — this pin stops at the mount.
+    // No frame loads in jsdom, so the rooms' frame never says it
+    // listens; a run through a frame and its worker is the room unit's
+    // pinned contract, and the built extension's — this pin stops at
+    // the mount.
     const host = getPageScriptHost();
     if (host === null) throw new Error('host unavailable');
     void host.run({
@@ -452,13 +453,14 @@ describe('the sandbox iframe transport', () => {
       },
     });
     const iframe = await vi.waitFor(() => {
-      const el = document.querySelector<HTMLIFrameElement>('iframe[data-testid="oh-page-script-sandbox"]');
+      const el = document.querySelector<HTMLIFrameElement>(`iframe[data-testid="${ROOM_FRAME_TEST_ID}"]`);
       if (el === null) throw new Error('iframe not mounted yet');
       return el;
     });
     expect(iframe.src).toBe('chrome-extension://x/sandbox.html');
     expect(iframe.hidden).toBe(true);
-    expect(document.querySelectorAll('iframe[data-testid="oh-page-script-sandbox"]')).toHaveLength(1);
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(document.querySelectorAll(`iframe[data-testid="${ROOM_FRAME_TEST_ID}"]`)).toHaveLength(1);
     host.endSession('send-iframe');
   });
 });
@@ -476,14 +478,14 @@ describe("a workflow run's script host", () => {
     scope,
   };
 
-  it("asks the broker for the run's tier and hands each hook its session's scope; an editor's host asks for neither", () => {
+  it("asks the rooms for the run's tier and hands each hook its session's scope; an editor's host asks for neither", () => {
     const run = getPageRunScriptHost();
     const editor = getPageScriptHost();
     if (run === null || editor === null) throw new Error('host unavailable');
     expect(run.mode).toBe('safe');
 
     void run.run(input);
-    expect(h.brokerRun).toHaveBeenLastCalledWith({
+    expect(h.roomRun).toHaveBeenLastCalledWith({
       kind: input.kind,
       source: input.source,
       sessionId: 'run-1',
@@ -493,7 +495,7 @@ describe("a workflow run's script host", () => {
     });
 
     void editor.run({ ...input, sessionId: 'send-1' });
-    expect(h.brokerRun).toHaveBeenLastCalledWith({
+    expect(h.roomRun).toHaveBeenLastCalledWith({
       kind: input.kind,
       source: input.source,
       sessionId: 'send-1',

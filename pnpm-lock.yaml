@@ -333,6 +333,9 @@ importers:
       '@openheaders/rule-engine':
         specifier: workspace:*
         version: link:../../packages/rule-engine
+      '@openheaders/script-room':
+        specifier: workspace:*
+        version: link:../../packages/script-room
       '@openheaders/spec-rules':
         specifier: workspace:*
         version: link:../../packages/spec-rules

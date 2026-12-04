@@ -52,18 +52,18 @@ vi.mock('@/background/modules/observability-log', () => ({
   recordLog: vi.fn(),
 }));
 
-import { handleScriptHostRequest, runScript } from '@/background/modules/offscreen-host';
+import { answerRoomCall, runScript } from '@/background/modules/offscreen-host';
 
-/** Replies collected by the fake sandbox while its script is running. */
+/** Replies collected by the fake document while its script is running. */
 let midRunReplies: ScriptHostResponse[];
 
-/** What the host threw under a call the fake sandbox fired mid-run, in place of a reply. */
+/** What the host threw under a call the fake document fired mid-run, in place of a reply. */
 let midRunAccidents: unknown[];
 
-/** Execution id the last script.execute ran under. */
+/** Execution id the last script.run ran under. */
 let lastExecutionId: string;
 
-/** Host ops the fake sandbox fires mid-run, echoing the execution id. */
+/** Host ops the fake document fires mid-run, echoing the execution id. */
 let midRunOps: Array<ScriptHostRequest['op']>;
 
 function hostRequest(executionId: string, op: ScriptHostRequest['op']): ScriptHostRequest {
@@ -106,15 +106,15 @@ beforeEach(() => {
       hasDocument: vi.fn(async () => true),
     },
     runtime: {
-      // Fake sandbox: on script.execute, fire the configured host RPCs
-      // with the request's own execution id (exactly what the real
-      // sandbox does mid-script), then reply with a success result.
+      // Fake document: on script.run, fire the configured host RPCs
+      // with the request's own execution id (exactly what a run in a
+      // room does mid-script), then reply with a success result.
       sendMessage: vi.fn(async (msg: { type: string; request: { executionId: string } }) => {
-        if (msg.type !== 'script.execute') throw new Error(`unexpected message ${msg.type}`);
+        if (msg.type !== 'script.run') throw new Error(`unexpected message ${msg.type}`);
         lastExecutionId = msg.request.executionId;
         for (const op of midRunOps) {
           try {
-            midRunReplies.push(await handleScriptHostRequest(hostRequest(msg.request.executionId, op)));
+            midRunReplies.push(await answerRoomCall(hostRequest(msg.request.executionId, op)));
           } catch (accident) {
             midRunAccidents.push(accident);
           }
@@ -188,7 +188,7 @@ describe('chain-context host-RPC gate', () => {
     };
     await runScript({ ...scriptInput, hostContext: 'chain', scope });
     expect(midRunReplies.map((reply) => (reply.ok ? reply.value : reply.error))).toEqual(['scoped-x', 'scoped-vault']);
-    const after = await handleScriptHostRequest(hostRequest(lastExecutionId, 'variables.get'));
+    const after = await answerRoomCall(hostRequest(lastExecutionId, 'variables.get'));
     expect(after).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
   });
 
@@ -198,13 +198,13 @@ describe('chain-context host-RPC gate', () => {
     // A call made after the run is not served outside the run's tier:
     // the same id that was read-only mid-run is answered nothing at all.
     for (const op of ['sendRequest', 'variables.set', 'vault.get'] as const) {
-      const reply = await handleScriptHostRequest(hostRequest(lastExecutionId, op));
+      const reply = await answerRoomCall(hostRequest(lastExecutionId, op));
       expect(reply).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
     }
   });
 
   it('answers nothing under an id this host never started', async () => {
-    const reply = await handleScriptHostRequest(hostRequest('forged-by-sibling', 'vault.get'));
+    const reply = await answerRoomCall(hostRequest('forged-by-sibling', 'vault.get'));
     expect(reply).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
   });
 });

@@ -5,19 +5,27 @@
     <title>Open Headers — script sandbox</title>
     <!--
       This page is declared in manifest.json under `sandbox.pages`, which
-      (a) serves it with a unique opaque origin so it cannot touch the
-      extension's chrome.* APIs or other extension pages, and (b) relaxes
-      the default script-src to allow `'unsafe-eval'` so user-provided
-      pre-request / test scripts can be compiled via `new Function(...)`.
+      serves it with a unique opaque origin so it cannot touch the
+      extension's chrome.* APIs or other extension pages.
+
+      A pre-request / test script runs in a JavaScript engine compiled to
+      WebAssembly, on a worker this page starts from code it shipped with.
+      The page's own policy below allows exactly that and nothing more:
+      `'wasm-unsafe-eval'` compiles the engine, `worker-src blob:` starts
+      a worker from the bundled text, and run-time code (`eval`,
+      `new Function`) is refused on this page and in its workers, though
+      the manifest's sandbox policy, which another sandboxed page shares,
+      allows it.
 
       The sandbox CSP also sets `default-src 'none'` and `connect-src
-      'none'`: a user script cannot open its own fetch / XHR / WebSocket,
-      and no image, font, media or any other load leaves the page either.
-      All network from a script must go through `oh.sendRequest`, which
-      posts to the SW and runs the fetch there (with host permissions, no
-      CORS gating) — so the only outbound path is the mediated,
-      workspace-scoped one.
+      'none'`: nothing here can open a fetch / XHR / WebSocket, and no
+      image, font, media or any other load leaves the page. A script has
+      none of those to begin with: the engine gives it the language and
+      `oh`. All network from a script goes through `oh.sendRequest`, which
+      the extension runs on its behalf, so the only outbound path is the
+      mediated, workspace-scoped one.
     -->
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'; worker-src blob:">
 </head>
 <body>
     <script type="module" src="./src/offscreen/sandbox.ts"></script>
