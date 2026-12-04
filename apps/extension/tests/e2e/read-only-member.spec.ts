@@ -9,9 +9,10 @@
  * Around the tab they get no control that writes: a sidebar whose one
  * "+" is API Requests' (an HTTP request's draft is everyone's to keep), a
  * row's menu that only exports, keys and a drag that do nothing, a tab
- * strip "+" with the HTTP request alone, and an unpublished rule's tab
- * that closes as a saved rule's does. Made an owner, the controls come
- * back with no reload.
+ * strip "+" with the HTTP request alone, an unpublished rule's tab that
+ * closes as a saved rule's does, a collection's Overview with no Add
+ * Rule, and an environment list and a Variables window that make no
+ * environment. Made an owner, the controls come back with no reload.
  *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
@@ -83,6 +84,15 @@ const renameField = (): Locator => page.locator('.rules-sidebar-rename-input');
 const deletePrompt = (): Locator => page.getByRole('dialog').filter({ hasText: 'Delete item?' });
 // antd keeps closed menus in the DOM, hidden.
 const openMenus = (): Locator => page.locator('.ant-dropdown:not(.ant-dropdown-hidden)');
+const collectionTab = (): Locator => page.locator('[data-tab-id^="col-"]');
+const overview = (): Locator => page.locator('.oh-overview').filter({ visible: true });
+const addRule = (): Locator => overview().getByRole('button', { name: /Add Rule$/ });
+// The workspace holds no environment, so the top bar's list reads as none picked.
+const environmentList = (): Locator =>
+  page.locator('.rules-topbar-right').getByRole('button', { name: /^No environment selected/ });
+const listEntry = (text: string): Locator => openMenus().getByRole('menuitem').filter({ hasText: text });
+const variablesWindow = (): Locator => page.locator('.rules-right-panel--variables');
+const variablesWindowCreate = (): Locator => variablesWindow().getByText('Create', { exact: true });
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -280,6 +290,25 @@ test("an unpublished rule's tab closes as a saved rule's does: no prompt, nothin
   await expect(headerValue()).toHaveText('one-two');
 });
 
+test("nothing is offered to make: no Add Rule on the collection's Overview, no new environment in the top bar's list or the Variables window", async () => {
+  await collectionTab().click();
+  await expect(overview().getByRole('option')).toHaveCount(2);
+  await expect(addRule()).toHaveCount(0);
+
+  await environmentList().click();
+  await expect(listEntry('Vault')).toBeVisible();
+  await expect(listEntry('Create new environment')).toHaveCount(0);
+  await closeMenu();
+
+  if (!(await variablesWindow().isVisible())) await page.getByRole('tab', { name: 'Variable Scope' }).click();
+  await expect(variablesWindow()).toContainText('No environment');
+  await expect(variablesWindowCreate()).toHaveCount(0);
+
+  // Back on the team's rule, its draft as it was left.
+  await ruleTab().click();
+  await expect(headerValue()).toHaveText('one-two');
+});
+
 test('made an owner while the tab is open: Save, no line, and the kept draft saves', async () => {
   // The shortcut pressed two legs ago has had its time: the server still holds what it held.
   expect(await valueAtTheServer()).toBe('one');
@@ -324,6 +353,20 @@ test('made an owner, the controls are back: a "+" in the Rules section, Rename a
   await deletePrompt().getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(deletePrompt()).toHaveCount(0);
   await expect(sidebarRule(ruleUid)).toHaveCount(1);
+});
+
+test("made an owner, what makes a thing is back: Add Rule on the collection's Overview, a new environment in the top bar's list and the Variables window", async () => {
+  await collectionTab().click();
+  await expect(overview().getByRole('option')).toHaveCount(2);
+  await expect(addRule()).toBeVisible();
+
+  await environmentList().click();
+  await expect(listEntry('Vault')).toBeVisible();
+  await expect(listEntry('Create new environment')).toBeVisible();
+  await closeMenu();
+
+  await expect(variablesWindow()).toContainText('No environment');
+  await expect(variablesWindowCreate()).toBeVisible();
 });
 
 test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {

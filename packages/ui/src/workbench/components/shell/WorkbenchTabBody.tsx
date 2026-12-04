@@ -36,7 +36,7 @@ import WsResponseExampleView from '../ws-response-example/WsResponseExampleView'
 import MqttResponseExampleView from '../mqtt-response-example/MqttResponseExampleView';
 import ResponseExampleView from '../response-example/ResponseExampleView';
 import RuleEditor from '../rule/RuleEditor';
-import RuleContainerEditor, { type RuleContainerOverviewActions } from '../rule-container/RuleContainerEditor';
+import RuleContainerEditor from '../rule-container/RuleContainerEditor';
 // Lazy: pulls the panel-package network detail — browser workbenches
 // that never register `proxyCapture` don't fetch the chunk (mirrors
 // `WorkbenchToolWindow`'s ProxyCapturePanel).
@@ -61,8 +61,10 @@ import type { UseEditorGroupsApi } from '../../hooks/useEditorGroups';
 import type { SaveRequestFlowApi } from '../../hooks/useSaveRequestFlow';
 import type { SaveRuleFlowApi } from '../../hooks/useSaveRuleFlow';
 import type { UseTabOpenersApi } from '../../hooks/useTabOpeners';
+import type { CreateOffers } from '../../offers/create-offers';
 import { SettingsTab } from '../../settings/ui';
 import type { RequestContainerSection, WorkbenchTab } from '../../types';
+import { requestOverviewActions, ruleOverviewActions } from './overview-actions';
 
 interface WorkbenchTabBodyProps {
   tab: WorkbenchTab;
@@ -119,6 +121,8 @@ interface WorkbenchTabBodyProps {
   openRequestFolderScripts: UseTabOpenersApi['openRequestFolderScripts'];
   /** Runs an opener and stands the tab it shows beside this one. */
   openBeside: OpenBeside;
+  /** What the person may make in the shown workspace — a container's Overview offers its Add by it. */
+  createOffers: CreateOffers;
 
   // Shell-local handlers and slices.
   handleSwitchWorkspace: (targetId: string, opts?: { makeActive?: boolean }) => void;
@@ -183,6 +187,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   openRequestCollectionScripts,
   openRequestFolderScripts,
   openBeside,
+  createOffers,
   handleSwitchWorkspace,
   onRuleSaveDraft,
   onRequestSaveDraft,
@@ -217,12 +222,25 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     graphql: (uid, name) => openBeside(tab.id, () => openGraphqlRequestEditTab(uid, name)),
     mqtt: (uid, name) => openBeside(tab.id, () => openMqttRequestEditTab(uid, name)),
   };
-  // A rule container's Overview — what its rows and its Add Rule open.
-  const ruleOverview: RuleContainerOverviewActions = {
-    onSelectRule: openEditTab,
-    onCreateRule: openCreateTab,
-    onOpenFolderOverview: openFolderOverview,
-  };
+  // A rule container's Overview — what its rows open, and its Add Rule where a rule may be made.
+  const ruleOverview = ruleOverviewActions({ openEditTab, openCreateTab, openFolderOverview }, createOffers);
+  // A request container's Overview — its rows, and its Add Request by the same rule.
+  const requestOverview = requestOverviewActions(
+    {
+      openRequestEditTab,
+      openGrpcRequestEditTab,
+      openWebSocketRequestEditTab,
+      openMqttRequestEditTab,
+      openGraphqlRequestEditTab,
+      openCreateRequestTab,
+      openCreateGrpcRequestTab,
+      openCreateWebSocketRequestTab,
+      openCreateMqttRequestTab,
+      openCreateGraphqlRequestTab,
+      openRequestFolderOverview,
+    },
+    createOffers,
+  );
   // A template container's Overview — what its rows open.
   const templateOverview: TemplateContainerOverviewActions = {
     onSelectTemplate: openTemplateEditTab,
@@ -254,19 +272,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           entityUid={tab.entityId}
           section={tab.containerSection}
           onSectionChange={(section) => setContainerSection(tab.id, section)}
-          overview={{
-            onSelectRequest: openRequestEditTab,
-            onSelectGrpcRequest: openGrpcRequestEditTab,
-            onSelectWebSocketRequest: openWebSocketRequestEditTab,
-            onSelectMqttRequest: openMqttRequestEditTab,
-            onSelectGraphqlRequest: openGraphqlRequestEditTab,
-            onCreateRequest: openCreateRequestTab,
-            onCreateGrpcRequest: openCreateGrpcRequestTab,
-            onCreateWebSocketRequest: openCreateWebSocketRequestTab,
-            onCreateMqttRequest: openCreateMqttRequestTab,
-            onCreateGraphqlRequest: openCreateGraphqlRequestTab,
-            onOpenFolderOverview: openRequestFolderOverview,
-          }}
+          overview={requestOverview}
           onOpenPackageLibrary={openScriptPackages}
           onScriptsViewed={onRequestScriptsViewed}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
@@ -321,19 +327,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           entityUid={tab.entityId}
           section={tab.containerSection}
           onSectionChange={(section) => setContainerSection(tab.id, section)}
-          overview={{
-            onSelectRequest: openRequestEditTab,
-            onSelectGrpcRequest: openGrpcRequestEditTab,
-            onSelectWebSocketRequest: openWebSocketRequestEditTab,
-            onSelectMqttRequest: openMqttRequestEditTab,
-            onSelectGraphqlRequest: openGraphqlRequestEditTab,
-            onCreateRequest: openCreateRequestTab,
-            onCreateGrpcRequest: openCreateGrpcRequestTab,
-            onCreateWebSocketRequest: openCreateWebSocketRequestTab,
-            onCreateMqttRequest: openCreateMqttRequestTab,
-            onCreateGraphqlRequest: openCreateGraphqlRequestTab,
-            onOpenFolderOverview: openRequestFolderOverview,
-          }}
+          overview={requestOverview}
           onOpenPackageLibrary={openScriptPackages}
           onScriptsViewed={onRequestScriptsViewed}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}

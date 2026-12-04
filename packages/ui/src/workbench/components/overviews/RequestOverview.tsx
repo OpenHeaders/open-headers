@@ -76,7 +76,8 @@ export interface RequestOverviewProps {
   onSelectWebSocketRequest: (uid: string, name: string, flavor?: 'raw' | 'socketio') => void;
   onSelectMqttRequest: (uid: string, name: string) => void;
   onSelectGraphqlRequest: (uid: string, name: string) => void;
-  onCreateRequest: (context: CreateContext) => void;
+  /** Handed in where a request may be made here; without it the Overview draws no Add Request. */
+  onCreateRequest?: (context: CreateContext) => void;
   /** Sibling protocol creates — wired by hosts that author them, so
    *  "Add request" offers the kinds the sidebar's `+` does. */
   onCreateGrpcRequest?: (context: CreateContext) => void;
@@ -329,7 +330,7 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
 
   // "Add request" opens the protocol picker rather than acting — the kinds the container's row offers on its `+`.
   const addMenuItems = useMemo(() => {
-    if (container === null) return [];
+    if (container === null || onCreateRequest === undefined) return [];
     const context = container.create;
     return requestKindAddMenuItems(
       {
@@ -368,13 +369,14 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
     );
   }
 
-  const addButton = (
-    <Dropdown menu={{ items: addMenuItems }} trigger={['click']}>
-      <Button size="small" icon={<PlusOutlined />}>
-        {t('workbench.overview.action.addRequest')}
-      </Button>
-    </Dropdown>
-  );
+  const addButton =
+    onCreateRequest === undefined ? null : (
+      <Dropdown menu={{ items: addMenuItems }} trigger={['click']}>
+        <Button size="small" icon={<PlusOutlined />}>
+          {t('workbench.overview.action.addRequest')}
+        </Button>
+      </Dropdown>
+    );
 
   if (model.level.length === 0) {
     return (

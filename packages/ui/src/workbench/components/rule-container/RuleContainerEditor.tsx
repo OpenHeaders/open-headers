@@ -40,7 +40,8 @@ import { useCollectionVariablesDraft } from '../variables/use-collection-variabl
 /** The Overview's navigation — what its rows and its Add Rule open, threaded from the tab body. */
 export interface RuleContainerOverviewActions {
   onSelectRule: (uid: string) => void;
-  onCreateRule: (type: string, context: { collectionId: string; folderPath?: string }) => void;
+  /** Handed in where a rule may be made in the container. */
+  onCreateRule?: (type: string, context: { collectionId: string; folderPath?: string }) => void;
   onOpenFolderOverview: (uid: string, name: string) => void;
 }
 

@@ -10,6 +10,8 @@
  *     brings the level back;
  *   - the arrows walk the rows from the search field and Enter opens
  *     the one they stand on;
+ *   - Add Request is drawn only where a create is handed in: without
+ *     one the list reads on and an empty collection offers nothing;
  *   - the search reads what a request holds too: those rows stand after
  *     the name hits and say where they matched, an authorization by its
  *     type alone; "nothing matches" is said once the content was read.
@@ -179,7 +181,12 @@ function makeRequestsValue(overrides: Partial<RequestsContextValue> = {}): Reque
   };
 }
 
-function renderOverview(kind: 'collection' | 'folder', uid: string, overrides: Partial<RequestsContextValue> = {}) {
+function renderOverview(
+  kind: 'collection' | 'folder',
+  uid: string,
+  overrides: Partial<RequestsContextValue> = {},
+  create: 'handed in' | 'withheld' = 'handed in',
+) {
   const opened = {
     onSelectRequest: vi.fn(),
     onSelectGrpcRequest: vi.fn(),
@@ -195,7 +202,7 @@ function renderOverview(kind: 'collection' | 'folder', uid: string, overrides: P
         onSelectWebSocketRequest={vi.fn()}
         onSelectMqttRequest={vi.fn()}
         onSelectGraphqlRequest={vi.fn()}
-        onCreateRequest={vi.fn()}
+        onCreateRequest={create === 'withheld' ? undefined : vi.fn()}
         onOpenFolderOverview={opened.onOpenFolderOverview}
       />
     </RequestsContext.Provider>,
@@ -406,6 +413,26 @@ describe('RequestOverview — a collection', () => {
     expect(screen.getByText('No requests yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Add Request/ })).toBeTruthy();
     expect(screen.queryByTestId('oh-overview-search')).toBeNull();
+  });
+
+  it('a collection that holds requests offers Add Request beside its count', () => {
+    renderOverview('collection', 'col00001');
+    expect(screen.getByRole('button', { name: /Add Request/ })).toBeTruthy();
+  });
+
+  it('with no create handed in the bar draws no Add Request — the rows and the search read on', () => {
+    const opened = renderOverview('collection', 'col00001', {}, 'withheld');
+    expect(screen.queryByRole('button', { name: /Add Request/ })).toBeNull();
+    expect(rowNames()).toEqual(['Library', 'Ping', 'GetBook']);
+    expect(search()).toBeTruthy();
+    fireEvent.click(screen.getByText('GetBook'));
+    expect(opened.onSelectGrpcRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('a collection that holds nothing, with no create handed in, says so and offers nothing', () => {
+    renderOverview('collection', 'col00002', {}, 'withheld');
+    expect(screen.getByText('No requests yet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Add Request/ })).toBeNull();
   });
 });
 

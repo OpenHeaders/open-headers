@@ -338,7 +338,8 @@ interface EnvironmentSelectorProps {
   activeCollectionPinnedEnvIds: string[];
   activeCollectionDefaultEnvId: string | null;
   onSwitch: (uid: string | null) => void;
-  onCreateEnvironment: () => void;
+  /** Handed in where an environment may be made; without it the list draws no New environment. */
+  onCreateEnvironment?: () => void;
   onOpenEnvironment: (uid: string) => void;
   onOpenWorkspaceVariables: () => void;
   onOpenCollectionVariables: () => void;
@@ -680,19 +681,23 @@ const EnvironmentSelector: React.FC<EnvironmentSelectorProps> = ({
         }}
       />
 
-      <Divider style={{ margin: '4px 0' }} />
-      <div
-        role="menuitem"
-        className="oh-env-row"
-        style={{ ...rowStyle, color: token.colorTextSecondary }}
-        onClick={() => {
-          onCreateEnvironment();
-          handleClose();
-        }}
-      >
-        <PlusOutlined style={{ fontSize: 12 }} />
-        <Text style={{ fontSize: 13 }}>{t('workbench.shell.envSelector.createNew')}</Text>
-      </div>
+      {onCreateEnvironment !== undefined && (
+        <>
+          <Divider style={{ margin: '4px 0' }} />
+          <div
+            role="menuitem"
+            className="oh-env-row"
+            style={{ ...rowStyle, color: token.colorTextSecondary }}
+            onClick={() => {
+              onCreateEnvironment();
+              handleClose();
+            }}
+          >
+            <PlusOutlined style={{ fontSize: 12 }} />
+            <Text style={{ fontSize: 13 }}>{t('workbench.shell.envSelector.createNew')}</Text>
+          </div>
+        </>
+      )}
 
       {hasPinnedSection ? (
         <>

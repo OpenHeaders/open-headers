@@ -1522,6 +1522,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openRequestCollectionScripts={openRequestCollectionScripts}
           openRequestFolderScripts={openRequestFolderScripts}
           openBeside={openBeside}
+          createOffers={createOffers}
           handleSwitchWorkspace={handleSwitchWorkspace}
           onRuleSaveDraft={ruleSaveFlow.handleSaveDraft}
           onRequestSaveDraft={requestSaveFlow.handleSaveDraft}
@@ -1575,6 +1576,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openRequestCollectionScripts,
       openRequestFolderScripts,
       openBeside,
+      createOffers,
       liveWorkflowsApi.workflows,
       replaceTab,
       editingScopeWorkspaceId,
@@ -1804,9 +1806,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openSpecEdit={openSpecEdit}
           openRulesFile={openRulesFile}
           openMockEdit={openMockEdit}
-          openCreateEnvironment={() => {
-          void handleCreateEnvironment();
-          }}
+          openCreateEnvironment={mayCreateEnvironment ? () => void handleCreateEnvironment() : undefined}
           openWorkspaceVariables={openWorkspaceVariables}
           openVault={openVault}
           openScriptPackages={openScriptPackages}
@@ -1975,7 +1975,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
             onImportWorkspace={() => importExportRef.current?.openImportSource()}
             environments={envApi.environments}
             activeEnvironmentId={envApi.activeEnvironmentId}
-            onCreateEnvironment={() => void handleCreateEnvironment()}
+            onCreateEnvironment={mayCreateEnvironment ? () => void handleCreateEnvironment() : undefined}
             onOpenEnvironment={(uid) => {
               const env = envApi.environments.find((e) => e.uid === uid);
               openEnvironmentEdit(uid, env?.name ?? t('workbench.shell.fallback.environment'));

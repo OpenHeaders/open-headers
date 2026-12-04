@@ -90,7 +90,8 @@ interface WorkbenchToolWindowProps {
   openSpecEdit: UseTabOpenersApi['openSpecEdit'];
   openRulesFile: UseTabOpenersApi['openRulesFile'];
   openMockEdit: UseTabOpenersApi['openMockEdit'];
-  openCreateEnvironment: () => void;
+  /** Handed in where an environment may be made in the shown workspace. */
+  openCreateEnvironment?: () => void;
   openWorkspaceVariables: UseTabOpenersApi['openWorkspaceVariables'];
   openVault: UseTabOpenersApi['openVault'];
   openScriptPackages: UseTabOpenersApi['openScriptPackages'];

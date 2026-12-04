@@ -95,7 +95,8 @@ export interface RequestContainerOverviewActions {
   onSelectWebSocketRequest: (uid: string, name: string, flavor?: 'raw' | 'socketio') => void;
   onSelectMqttRequest: (uid: string, name: string) => void;
   onSelectGraphqlRequest: (uid: string, name: string) => void;
-  onCreateRequest: (context: { collectionId: string; folderPath?: string }) => void;
+  /** Handed in, with its sibling kinds, where a request may be made in the container. */
+  onCreateRequest?: (context: { collectionId: string; folderPath?: string }) => void;
   onCreateGrpcRequest?: (context: { collectionId: string; folderPath?: string }) => void;
   onCreateWebSocketRequest?: (context: {
     collectionId: string;

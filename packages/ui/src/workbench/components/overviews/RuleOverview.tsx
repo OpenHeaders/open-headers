@@ -69,7 +69,8 @@ export interface RuleOverviewProps {
   /** Rules naming a variable that resolves to nothing — the shell's set, the sidebar's too. */
   unresolvableRuleUids: ReadonlySet<string>;
   onSelectRule: (uid: string) => void;
-  onCreateRule: (type: string, context: CreateContext) => void;
+  /** Handed in where a rule may be made here; without it the bar draws no Add Rule. */
+  onCreateRule?: (type: string, context: CreateContext) => void;
   onOpenFolderOverview: (uid: string, name: string) => void;
 }
 
@@ -330,7 +331,10 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
   }, [model, types, states]);
 
   const addMenuItems = useMemo(
-    () => (container === null ? [] : buildRuleTypeMenuItems((type) => onCreateRule(type, container.create), t)),
+    () =>
+      container === null || onCreateRule === undefined
+        ? []
+        : buildRuleTypeMenuItems((type) => onCreateRule(type, container.create), t),
     [container, onCreateRule, t],
   );
 
@@ -347,13 +351,14 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
   }
 
   const total = model.rules.length;
-  const addButton = (
-    <Dropdown menu={{ items: addMenuItems }} trigger={['click']}>
-      <Button size="small" icon={<PlusOutlined />}>
-        {t('workbench.overview.action.addRule')}
-      </Button>
-    </Dropdown>
-  );
+  const addButton =
+    onCreateRule === undefined ? null : (
+      <Dropdown menu={{ items: addMenuItems }} trigger={['click']}>
+        <Button size="small" icon={<PlusOutlined />}>
+          {t('workbench.overview.action.addRule')}
+        </Button>
+      </Dropdown>
+    );
 
   return (
     <div className="oh-overview" onKeyDown={overviewRows.handleKeys}>
