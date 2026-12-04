@@ -9,13 +9,15 @@ import { describe, expect, it } from 'vitest';
 import type { HostFunctions } from '../../src/engine/room';
 import { HOST_CALL_FAILED } from '../../src/engine/text-wall';
 import { LIBRARY_TEXT } from '../../src/library/built/library-text';
-import { LIBRARY_NAMES, LIBRARY_TEXT_FUNCTION } from '../../src/library/names';
-import { lines, notingHost, oneShot, ran, roomWithInside } from './inside-rooms';
+import { LIBRARY_NAMES, LIBRARY_TEXT_FUNCTION, LIBRARY_WAKE_FUNCTION } from '../../src/library/names';
+import { libraryFunctions } from '../../src/library/room-functions';
+import { LIMITS, lines, notingHost, oneShot, ran, roomWithInside } from './inside-rooms';
 
 /** The room's own functions, with every ask for the library's text counted. */
 function countingLibrary(text: () => string = () => LIBRARY_TEXT) {
   const counted = { asks: 0 };
   const own: HostFunctions = {
+    ...libraryFunctions(LIMITS).functions,
     [LIBRARY_TEXT_FUNCTION]: () => {
       counted.asks += 1;
       return text();
@@ -61,6 +63,21 @@ describe("the library's text", () => {
       ),
     );
     expect(lines(result)).toEqual([LIBRARY_NAMES.join(' '), 'function true true false']);
+  });
+
+  it('is evaluated once: a stand-in a script kept and calls again finds the library that is there', async () => {
+    const { counted, own } = countingLibrary();
+    const room = await roomWithInside(undefined, own);
+    const result = await ran(
+      room,
+      oneShot(
+        `const kept = Object.getOwnPropertyDescriptor(globalThis, 'TextEncoder').get;
+         const first = kept();
+         console.log(first === kept(), first === TextEncoder);`,
+      ),
+    );
+    expect(lines(result)).toEqual(['true true']);
+    expect(counted.asks).toBe(1);
   });
 
   it('is not listed among the global object’s own names before or after', async () => {
@@ -176,6 +193,20 @@ describe('a room whose library does not arrive', () => {
     const second = await ran(room, oneShot(`console.log(new TextEncoder().encode('abc').length);`));
     expect(lines(second)).toEqual(['3']);
     expect(counted.asks).toBe(2);
+  });
+
+  it('fails every touch in one sentence when the room was opened without a function its library needs', async () => {
+    const room = await roomWithInside(undefined, { [LIBRARY_TEXT_FUNCTION]: () => LIBRARY_TEXT });
+    const result = await ran(
+      room,
+      oneShot(
+        `for (const touch of [() => new TextEncoder(), () => setTimeout(() => {}, 0)]) {
+           try { touch(); } catch (error) { console.log(error.name, error.message); }
+         }`,
+      ),
+    );
+    const sentence = `Error the room was opened without its ${LIBRARY_WAKE_FUNCTION}`;
+    expect(lines(result)).toEqual([sentence, sentence]);
   });
 
   it('fails the touch as the script’s own error when the text is no script, with no stand-in lost', async () => {

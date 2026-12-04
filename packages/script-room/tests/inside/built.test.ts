@@ -10,7 +10,7 @@ import { bundleInsideText, bundleLibraryText } from '../../build/inside-text.mjs
 import { openRoom } from '../../src/engine/room';
 import { INSIDE_RUNNER_TEXT } from '../../src/inside/built/runner-text';
 import { LIBRARY_TEXT } from '../../src/library/built/library-text';
-import { LIBRARY_FUNCTIONS } from '../../src/library/room-functions';
+import { libraryFunctions } from '../../src/library/room-functions';
 import { narrowRoomLimits } from '../../src/limits';
 import { HOST_CALL_FUNCTION, RUN_FUNCTION } from '../../src/protocol';
 import { LIMITS, MIB, notingHost, oneShot, ran, roomWithInside } from './inside-rooms';
@@ -20,8 +20,8 @@ describe("the inside's committed text", () => {
     expect(INSIDE_RUNNER_TEXT).toBe(await bundleInsideText());
   });
 
-  it('names no timer, and no path of the machine that built it', () => {
-    expect(INSIDE_RUNNER_TEXT).not.toMatch(/\b(setTimeout|clearTimeout|setInterval)\b/);
+  it('calls no timer, and names no path of the machine that built it', () => {
+    expect(INSIDE_RUNNER_TEXT).not.toMatch(/\b(setTimeout|clearTimeout|setInterval|clearInterval)\s*\(/);
     expect(INSIDE_RUNNER_TEXT).not.toMatch(/packages\/|node_modules|\.ts\b/);
   });
 
@@ -132,8 +132,9 @@ describe('the inside in a fresh engine', () => {
   });
 
   it('fails a script past its time by the room alone: the runner keeps none', async () => {
-    const room = await openRoom(narrowRoomLimits({ timeMs: 150, memoryBytes: 32 * MIB }), {
-      ...LIBRARY_FUNCTIONS,
+    const limits = narrowRoomLimits({ timeMs: 150, memoryBytes: 32 * MIB });
+    const room = await openRoom(limits, {
+      ...libraryFunctions(limits).functions,
       [HOST_CALL_FUNCTION]: notingHost().hostCall,
     });
     await room.run(INSIDE_RUNNER_TEXT);

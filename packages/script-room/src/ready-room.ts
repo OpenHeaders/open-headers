@@ -9,7 +9,8 @@
  * What the host states about a run is stated at the run's turn, since a
  * room queues its runs: whose calls are made from now on, counted from
  * none, and the moment its own time is counted from. A run still
- * waiting its turn has begun nothing.
+ * waiting its turn has begun nothing. When its turn is over the room's
+ * own functions are told, so nothing a run asked of them outlasts it.
  *
  * How long a ready room lives is its caller's: one run
  * (`./one-shot-run`), or a live session (`./session-runs`).
@@ -19,7 +20,7 @@ import { openRoom, type RoomOutcome } from './engine/room';
 import { faultDetail } from './fault-detail';
 import { type CallingRun, type HostAnswerer, hostCalls } from './host-calls';
 import { INSIDE_RUNNER_TEXT } from './inside/built/runner-text';
-import { LIBRARY_FUNCTIONS } from './library/room-functions';
+import { libraryFunctions } from './library/room-functions';
 import type { RoomLimits } from './limits';
 import type { RoomRun } from './protocol';
 import { runCallText } from './run-call';
@@ -57,7 +58,8 @@ function notEvaluated(evaluated: RoomOutcome): RoomOutcome {
 
 async function opened(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedRoom> {
   const calls = hostCalls(answer, limits);
-  const room = await openRoom(limits, { ...calls.functions, ...LIBRARY_FUNCTIONS });
+  const library = libraryFunctions(limits);
+  const room = await openRoom(limits, { ...calls.functions, ...library.functions });
   const evaluated = await room.run(INSIDE_RUNNER_TEXT);
   if (evaluated.outcome !== 'no-text') {
     room.close();
@@ -66,14 +68,19 @@ async function opened(limits: RoomLimits, answer: HostAnswerer): Promise<OpenedR
 
   async function ran(run: RoomRun, caller: CallingRun, timeMs: number): Promise<RunCame> {
     let beganAt: number | undefined;
-    const outcome = await room.run(runCallText(run), {
-      timeMs,
-      begins() {
-        calls.runBegins(caller);
-        beganAt = performance.now();
-      },
-    });
-    return { outcome, durationMs: beganAt === undefined ? 0 : Math.round(performance.now() - beganAt) };
+    try {
+      const outcome = await room.run(runCallText(run), {
+        timeMs,
+        begins() {
+          calls.runBegins(caller);
+          beganAt = performance.now();
+        },
+      });
+      return { outcome, durationMs: beganAt === undefined ? 0 : Math.round(performance.now() - beganAt) };
+    } finally {
+      // Whatever the run came to, and a stop above all: the room's own functions hold nothing for it any longer.
+      library.runEnded();
+    }
   }
 
   return {

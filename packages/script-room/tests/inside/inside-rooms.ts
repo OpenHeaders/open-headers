@@ -8,7 +8,7 @@
 import { expect } from 'vitest';
 import { type HostFunction, type HostFunctions, openRoom, type Room } from '../../src/engine/room';
 import { INSIDE_RUNNER_TEXT } from '../../src/inside/built/runner-text';
-import { LIBRARY_FUNCTIONS } from '../../src/library/room-functions';
+import { libraryFunctions } from '../../src/library/room-functions';
 import { narrowRoomLimits } from '../../src/limits';
 import { HOST_CALL_FUNCTION, type RoomRun, RUN_FUNCTION } from '../../src/protocol';
 import { readRoomResult } from '../../src/received-result';
@@ -42,7 +42,7 @@ export function notingHost(value: unknown = null) {
 /** A room with the inside evaluated in it, over `hostCall` as its road and `own` as the room's own functions. */
 export async function roomWithInside(
   hostCall: HostFunction = notingHost().hostCall,
-  own: HostFunctions = LIBRARY_FUNCTIONS,
+  own: HostFunctions = libraryFunctions(LIMITS).functions,
 ): Promise<Room> {
   const room = await openRoom(LIMITS, { ...own, [HOST_CALL_FUNCTION]: hostCall });
   expect(await room.run(INSIDE_RUNNER_TEXT)).toEqual({ outcome: 'no-text' });

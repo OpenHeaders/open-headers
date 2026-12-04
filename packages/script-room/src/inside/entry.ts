@@ -13,7 +13,9 @@
  *
  * The room's own library is stood in for here too, under the function
  * of the room's that hands its text in (`./library-stand-ins`): held
- * from this moment like the road.
+ * from this moment like the road. A run ends here, where its result is
+ * handed back, and the library is told so: what a run left waiting in
+ * it — a timer — ends with the run.
  *
  * This module is bundled to text by the unit's build
  * (`build/inside-text.mjs`) and is imported by no host.
@@ -38,10 +40,18 @@ if (!isRoad(road)) throw new Error('the room was opened with no road to its host
 const libraryText: unknown = Reflect.get(globalThis, LIBRARY_TEXT_FUNCTION);
 if (!isLibraryTextSource(libraryText)) throw new Error('the room was opened with no library');
 
-standInForLibrary(libraryText);
+const library = standInForLibrary(libraryText);
+
+async function ranToItsEnd(runText: string, road: HostRoad): Promise<string> {
+  try {
+    return await runInside(runText, road);
+  } finally {
+    library.runEnded();
+  }
+}
 
 Object.defineProperty(globalThis, RUN_FUNCTION, {
-  value: (runText: string) => runInside(runText, road),
+  value: (runText: string) => ranToItsEnd(runText, road),
   writable: false,
   configurable: false,
   enumerable: false,

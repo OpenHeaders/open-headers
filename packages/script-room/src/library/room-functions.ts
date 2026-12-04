@@ -5,15 +5,37 @@
  * unit's own code, the same on every host: a host's answerer never sees
  * a call to one, and none counts among a run's calls to its host.
  *
+ * They are made for each room, since one of them holds something of the
+ * host's while a run waits on it (`./wake`). What a run left out is
+ * ended with the run: whoever runs the room says when a run's turn is
+ * over, whatever it came to.
+ *
  * The library's text itself is the first of them: it is handed in when
  * a script first touches a library name, so a room whose scripts touch
  * none never evaluates it.
  */
 
 import type { HostFunctions } from '../engine/text-wall';
+import type { RoomLimits } from '../limits';
 import { LIBRARY_TEXT } from './built/library-text';
-import { LIBRARY_TEXT_FUNCTION } from './names';
+import { LIBRARY_TEXT_FUNCTION, LIBRARY_WAKE_FUNCTION } from './names';
+import { wake } from './wake';
 
-export const LIBRARY_FUNCTIONS: HostFunctions = {
-  [LIBRARY_TEXT_FUNCTION]: () => LIBRARY_TEXT,
-};
+export interface LibraryFunctions {
+  /** What a room is opened with, beside its road to the host. */
+  functions: HostFunctions;
+  /** A run's turn in the room is over: nothing it asked for stays out. */
+  runEnded(): void;
+}
+
+/** The functions of one room, whose runs take `limits.timeMs` at the most. */
+export function libraryFunctions(limits: Pick<RoomLimits, 'timeMs'>): LibraryFunctions {
+  const roomWake = wake(limits.timeMs);
+  return {
+    functions: {
+      [LIBRARY_TEXT_FUNCTION]: () => LIBRARY_TEXT,
+      [LIBRARY_WAKE_FUNCTION]: roomWake.ask,
+    },
+    runEnded: roomWake.settle,
+  };
+}
