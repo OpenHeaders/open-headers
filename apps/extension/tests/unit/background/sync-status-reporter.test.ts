@@ -166,6 +166,7 @@ describe('installHandshakeStatusReporter', () => {
         workspaceVariables: [],
         vault: [],
         trustedRoots: [],
+        specRules: [],
         folders: [],
         requests: [],
         requestCollections: [],

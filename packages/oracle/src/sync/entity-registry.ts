@@ -105,6 +105,7 @@ import {
   SCRIPT_PACKAGE_ENTITY_TYPE,
   SPEC_ENTITY_TYPE,
   SPEC_FILES_PATH,
+  SPEC_RULES_ENTITY_TYPE,
   TEMPLATE_COLLECTION_ENTITY_TYPE,
   TEMPLATE_COLLECTION_VARS_PATH,
   TEMPLATE_CONDITIONS_PATH,
@@ -156,6 +157,7 @@ import { createResponseExampleCache } from './caches/response-example-cache';
 import { createRuleCache } from './caches/rule-cache';
 import { createScriptPackageCache } from './caches/script-package-cache';
 import { createSpecCache } from './caches/spec-cache';
+import { createSpecRulesCache } from './caches/spec-rules-cache';
 import { createTemplateCache } from './caches/template-cache';
 import { createTemplateCollectionCache } from './caches/template-collection-cache';
 import { createTemplateFolderCache } from './caches/template-folder-cache';
@@ -207,6 +209,7 @@ import { projectResponseExampleByUid, projectResponseExamplePostState } from './
 import { projectRuleByUid, projectRulePostState } from './post-state/rule-post-state';
 import { projectScriptPackageByUid, projectScriptPackagePostState } from './post-state/script-package-post-state';
 import { projectSpecByUid, projectSpecPostState } from './post-state/spec-post-state';
+import { projectSpecRulesPostState, projectSpecRulesSingleton } from './post-state/spec-rules-post-state';
 import {
   projectTemplateCollectionByUid,
   projectTemplateCollectionPostState,
@@ -480,6 +483,18 @@ export const TRUSTED_ROOTS_REGISTRATION = singletonEntity({
   projectPostState: projectTrustedRootsPostState,
   projectSingleton: projectTrustedRootsSingleton,
   setPaths: [TRUSTED_ROOTS_PATH],
+  localWriteSchema: null,
+});
+
+// The workspace's rules file: one scalar, its text. Singleton —
+// observable without a create, so a first save is the one write a
+// later save is.
+export const SPEC_RULES_REGISTRATION = singletonEntity({
+  entityType: SPEC_RULES_ENTITY_TYPE,
+  createCache: createSpecRulesCache,
+  postStateKey: 'specRulesPostState',
+  projectPostState: projectSpecRulesPostState,
+  projectSingleton: projectSpecRulesSingleton,
   localWriteSchema: null,
 });
 
@@ -797,6 +812,7 @@ export const WORKSPACE_REGISTRY: EntityRegistration[] = [
   WORKSPACE_VARIABLES_REGISTRATION,
   VAULT_REGISTRATION,
   TRUSTED_ROOTS_REGISTRATION,
+  SPEC_RULES_REGISTRATION,
   WORKSPACE_ROOTS_REGISTRATION,
   REQUEST_REGISTRATION,
   GRPC_REQUEST_REGISTRATION,

@@ -29,6 +29,7 @@ import type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -66,6 +67,7 @@ import {
   RULE_REGISTRATION,
   SCRIPT_PACKAGE_REGISTRATION,
   SPEC_REGISTRATION,
+  SPEC_RULES_REGISTRATION,
   singletonSnapshot,
   TEMPLATE_COLLECTION_REGISTRATION,
   TEMPLATE_FOLDER_REGISTRATION,
@@ -132,6 +134,11 @@ export function snapshotVaultPostStates(workspaceId?: string): SyncVaultPostStat
 export function snapshotTrustedRootsPostStates(workspaceId?: string): SyncTrustedRootsPostState[] {
   const o = oracleForWorkspace(workspaceId);
   return o ? singletonSnapshot(o, TRUSTED_ROOTS_REGISTRATION) : [];
+}
+
+export function snapshotSpecRulesPostStates(workspaceId?: string): SyncSpecRulesPostState[] {
+  const o = oracleForWorkspace(workspaceId);
+  return o ? singletonSnapshot(o, SPEC_RULES_REGISTRATION) : [];
 }
 
 export function snapshotWorkspaceRootsPostStates(workspaceId?: string): SyncWorkspaceRootsPostState[] {

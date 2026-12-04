@@ -18,6 +18,7 @@ import {
   ENTITY_MANIFEST_FILES,
   ENVIRONMENTS_DIR,
   SECRET_TEMPLATE_FILE_SUFFIX,
+  SPEC_RULES_FILE,
   TRUSTED_ROOTS_FILE,
   VAULT_FILE,
   WORKSPACE_MANIFEST_FILE,
@@ -29,6 +30,7 @@ const ROOT_DOCUMENT_FILES: ReadonlySet<string> = new Set([
   WORKSPACE_VARS_FILE,
   VAULT_FILE,
   TRUSTED_ROOTS_FILE,
+  SPEC_RULES_FILE,
 ]);
 
 const split = (path: string): { dir: string; base: string } => {

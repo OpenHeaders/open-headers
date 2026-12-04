@@ -228,6 +228,7 @@ export type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,

@@ -101,6 +101,7 @@ function perWorkspaceDataKeys(workspaceId: string): StorageKey<unknown>[] {
     k.templateFolders,
     k.pauseMarkers,
     k.trustedRoots,
+    k.specRules,
     k.tabSession,
     k.panelLayout,
     k.settingsWorkspaceTaste,

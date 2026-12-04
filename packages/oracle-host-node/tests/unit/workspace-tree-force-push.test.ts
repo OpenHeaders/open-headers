@@ -104,6 +104,7 @@ function baseState(): WorkspaceTreeState {
     workspaceVariables: null,
     vault: null,
     trustedRoots: null,
+    specRules: null,
     specs: [],
     mocks: [],
     liveWorkflows: [],

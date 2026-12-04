@@ -69,6 +69,7 @@ function emptyPlan(overrides: Partial<ImportPlan> = {}): ImportPlan {
     workspaceVars: { action: 'skip', variables: [] },
     vault: { action: 'skip', secrets: [] },
     trustedRoots: { action: 'skip', roots: [] },
+    specRules: { action: 'skip' },
     uidRemap: {},
     ...overrides,
   };
@@ -582,6 +583,48 @@ describe('synthesizeImportEmission — environments + singletons', () => {
       const members = store.liveOrderedSetItems('trusted-roots', 'trusted-roots', 'roots');
       expect(members.map((m) => m.itemId)).toEqual(['root0001', 'root0002']);
     }
+  });
+
+  it('a rules file is set whole in one write, removed in one, and left alone by a skip or the same text', () => {
+    const house = { text: 'rules:\n  house-owner: warn\n' };
+    const deps = { nextCtx, liveSetEntries: () => [] };
+    const bodiesOf = (batches: EmissionBatch[]) => batches.map((b) => [b.label, b.batch.mutations.map((m) => m.body)]);
+
+    const set = synthesizeImportEmission(
+      slicesFor(emptyPlan({ specRules: { action: 'replace', text: house.text } })),
+      emptyPrev(),
+      deps,
+    );
+    expect(bodiesOf(set)).toEqual([
+      [
+        'spec-rules (set)',
+        [{ kind: 'setField', type: 'spec-rules', id: 'spec-rules', path: 'text', value: house.text }],
+      ],
+    ]);
+
+    const removed = synthesizeImportEmission(
+      slicesFor(emptyPlan({ specRules: { action: 'replace', text: null } })),
+      emptyPrev({ specRules: house }),
+      deps,
+    );
+    expect(bodiesOf(removed)).toEqual([
+      ['spec-rules (remove)', [{ kind: 'unsetField', type: 'spec-rules', id: 'spec-rules', path: 'text' }]],
+    ]);
+
+    const untouched = [
+      synthesizeImportEmission(slicesFor(emptyPlan()), emptyPrev({ specRules: house }), deps),
+      synthesizeImportEmission(
+        slicesFor(emptyPlan({ specRules: { action: 'replace', text: house.text } })),
+        emptyPrev({ specRules: house }),
+        deps,
+      ),
+      synthesizeImportEmission(
+        slicesFor(emptyPlan({ specRules: { action: 'replace', text: null } })),
+        emptyPrev(),
+        deps,
+      ),
+    ];
+    expect(untouched).toEqual([[], [], []]);
   });
 
   it('a skipped vault emits nothing', () => {

@@ -70,6 +70,7 @@ import type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -101,6 +102,8 @@ export interface WorkspaceSnapshot {
   vault: SyncVaultPostState[];
   /** Workspace trust list. Not sensitive — rides every transport. */
   trustedRoots: SyncTrustedRootsPostState[];
+  /** The workspace's rules file. Not sensitive — rides every transport. */
+  specRules: SyncSpecRulesPostState[];
   /** Collection order of the three trees. Not sensitive — rides every transport. */
   workspaceRoots: SyncWorkspaceRootsPostState[];
   /** Who the workspace's work is by. Not sensitive; the server's alone to write. */
@@ -172,6 +175,7 @@ export const WorkspaceSnapshotSchema = v.object({
   specs: v.optional(v.array(v.unknown()), []),
   mocks: v.optional(v.array(v.unknown()), []),
   trustedRoots: v.optional(v.array(v.unknown()), []),
+  specRules: v.optional(v.array(v.unknown()), []),
   workspaceRoots: v.optional(v.array(v.unknown()), []),
   people: v.optional(v.array(v.unknown()), []),
   templates: v.array(v.unknown()),

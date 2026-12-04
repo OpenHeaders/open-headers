@@ -91,6 +91,13 @@ export interface PlanTrustedRoots {
   roots: TrustedRoot[];
 }
 
+/**
+ * What a plan does to the workspace's rules file: leaves it as it
+ * stands, or sets it — `text` null is a workspace with no rules file.
+ * A text has no merge: it is taken whole or not at all.
+ */
+export type PlanSpecRules = { action: 'skip' } | { action: 'replace'; text: string | null };
+
 export interface ImportPlan {
   collections: PlanEntry<Collection>[];
   folders: PlanEntry<LocalFolder>[];
@@ -105,6 +112,7 @@ export interface ImportPlan {
   workspaceVars: PlanWorkspaceVariables;
   vault: PlanVault;
   trustedRoots: PlanTrustedRoots;
+  specRules: PlanSpecRules;
   /**
    * Flat old-uid → new-uid map across every `new-uid` write. Exposed so
    * the orchestrator can rebind cross-entity references that this
@@ -596,6 +604,8 @@ export function buildImportPlan(
     workspaceVars,
     vault,
     trustedRoots,
+    // An export carries no rules file: an import leaves the workspace's own as it stands.
+    specRules: { action: 'skip' },
     uidRemap,
   };
 }

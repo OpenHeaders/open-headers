@@ -29,6 +29,7 @@ import type {
   SyncRequestFolderPostState,
   SyncRequestPostState,
   SyncRulePostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -82,6 +83,7 @@ export interface OracleSyncBroadcastEvent {
   oauthBundlePostState?: SyncOAuthBundlePostState;
   pauseMarkersPostState?: SyncPauseMarkersPostState;
   trustedRootsPostState?: SyncTrustedRootsPostState;
+  specRulesPostState?: SyncSpecRulesPostState;
   workspaceRootsPostState?: SyncWorkspaceRootsPostState;
   layoutStatePostState?: SyncLayoutStatePostState;
   filesPostState?: SyncFilesPostState;

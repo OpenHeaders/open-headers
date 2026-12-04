@@ -62,6 +62,7 @@ export type EntityPostState = Partial<
     | 'pauseMarkersPostState'
     | 'peoplePostState'
     | 'trustedRootsPostState'
+    | 'specRulesPostState'
     | 'workspaceRootsPostState'
     | 'layoutStatePostState'
     | 'filesPostState'

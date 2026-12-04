@@ -61,6 +61,7 @@ import {
   type SyncRulePostState,
   type SyncScriptPackagePostState,
   type SyncSpecPostState,
+  type SyncSpecRulesPostState,
   type SyncTemplateCollectionPostState,
   type SyncTemplateFolderPostState,
   type SyncTemplatePostState,
@@ -127,6 +128,7 @@ import { seedResponseExample } from '@openheaders/core/sync-builders/projections
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
 import { seedScriptPackage } from '@openheaders/core/sync-builders/projections/script-package-projection';
 import { seedSpec } from '@openheaders/core/sync-builders/projections/spec-projection';
+import { seedSpecRules } from '@openheaders/core/sync-builders/projections/spec-rules-projection';
 import { seedTemplateCollection } from '@openheaders/core/sync-builders/projections/template-collection-projection';
 import { seedTemplateFolder } from '@openheaders/core/sync-builders/projections/template-folder-projection';
 import { seedTemplate } from '@openheaders/core/sync-builders/projections/template-projection';
@@ -150,6 +152,11 @@ export interface ApplySnapshotOptions {
    */
   makeContext: () => MutatorContext;
 }
+
+/** A spec-rules row that carries a text. One that says the workspace has no rules file has nothing to seed. */
+type HeldSpecRulesPostState = SyncSpecRulesPostState & { specRules: NonNullable<SyncSpecRulesPostState['specRules']> };
+
+const holdsRulesText = (row: SyncSpecRulesPostState): row is HeldSpecRulesPostState => row.specRules !== null;
 
 export interface ApplySnapshotResult {
   entitiesApplied: number;
@@ -276,6 +283,9 @@ export async function applyWorkspaceSnapshot(
   await seedEach<SyncVaultPostState>('vault', snapshot.vault, (p, ctx) => seedVault(p.vault, ctx));
   await seedEach<SyncTrustedRootsPostState>('trustedRoots', snapshot.trustedRoots, (p, ctx) =>
     seedTrustedRoots(p.trustedRoots, ctx),
+  );
+  await seedEach<HeldSpecRulesPostState>('specRules', snapshot.specRules.filter(holdsRulesText), (p, ctx) =>
+    seedSpecRules(p.specRules, ctx),
   );
   await seedEach<SyncWorkspaceRootsPostState>('workspaceRoots', snapshot.workspaceRoots, (p, ctx) =>
     seedWorkspaceRoots(p.workspaceRoots, ctx),

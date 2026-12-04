@@ -18,6 +18,7 @@ import type { MqttRequest } from '../types/mqtt-request';
 import type { Request } from '../types/request';
 import type { Rule } from '../types/rule';
 import type { Spec } from '../types/spec';
+import type { SpecRules } from '../types/spec-rules';
 import type { Template } from '../types/template';
 import type { TrustedRoots } from '../types/trusted-roots';
 import type { Environment, Vault, WorkspaceVariables } from '../types/variable';
@@ -79,6 +80,8 @@ export interface WorkspaceTreeState {
   workspaceVariables: WorkspaceVariables | null;
   vault: Vault | null;
   trustedRoots: TrustedRoots | null;
+  /** The workspace's rules file — null where the workspace has none. */
+  specRules: SpecRules | null;
   specs: Spec[];
   mocks: Mock[];
   liveWorkflows: LiveWorkflow[];

@@ -89,6 +89,7 @@ export {
   snapshotRulePostStates,
   snapshotScriptPackagePostStates,
   snapshotSpecPostStates,
+  snapshotSpecRulesPostStates,
   snapshotTemplateCollectionPostStates,
   snapshotTemplateFolderPostStates,
   snapshotTemplatePostStates,

@@ -33,6 +33,7 @@ import type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -120,6 +121,15 @@ export interface SyncEngineRpc {
   'oh.sync.snapshotTrustedRoots': {
     req: { workspaceId?: string };
     res: { entries: SyncTrustedRootsPostState[] } | SyncRpcNotReadyResponse;
+  };
+  /**
+   * Snapshot the workspace's singleton spec-rules oracle state — its
+   * rules file. Singleton `entries` carries 0 or 1 element, whose text
+   * is null where the file was removed.
+   */
+  'oh.sync.snapshotSpecRules': {
+    req: { workspaceId?: string };
+    res: { entries: SyncSpecRulesPostState[] } | SyncRpcNotReadyResponse;
   };
   /**
    * Snapshot the workspace's singleton workspace-roots oracle state —

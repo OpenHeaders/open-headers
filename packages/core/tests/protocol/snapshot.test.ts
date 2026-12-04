@@ -30,6 +30,7 @@ function makeSnapshot(overrides: Partial<WorkspaceSnapshot> = {}): WorkspaceSnap
     workspaceVariables: [],
     vault: [],
     trustedRoots: [],
+    specRules: [],
     workspaceRoots: [],
     people: [],
     folders: [],
@@ -111,11 +112,13 @@ describe('WorkspaceSnapshotSchema', () => {
       'specs',
       'mocks',
       'people',
+      'specRules',
     ] as const) {
       delete (snap as Partial<WorkspaceSnapshot>)[key];
     }
     const parsed = v.parse(WorkspaceSnapshotSchema, snap);
     expect(parsed.people).toEqual([]);
+    expect(parsed.specRules).toEqual([]);
     expect(parsed.grpcRequests).toEqual([]);
     expect(parsed.specs).toEqual([]);
     expect(parsed.websocketRequests).toEqual([]);

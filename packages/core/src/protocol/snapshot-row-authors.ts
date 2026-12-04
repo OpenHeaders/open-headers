@@ -39,6 +39,7 @@ export function redactSnapshotRowAuthors(snapshot: WorkspaceSnapshot): Workspace
     workspaceVariables: withoutAuthors(snapshot.workspaceVariables),
     vault: withoutAuthors(snapshot.vault),
     trustedRoots: withoutAuthors(snapshot.trustedRoots),
+    specRules: withoutAuthors(snapshot.specRules),
     workspaceRoots: withoutAuthors(snapshot.workspaceRoots),
     people: withoutAuthors(snapshot.people),
     folders: withoutAuthors(snapshot.folders),

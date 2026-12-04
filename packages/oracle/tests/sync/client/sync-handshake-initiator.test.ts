@@ -42,6 +42,7 @@ function emptySnapshot(workspaceId: string): WorkspaceSnapshot {
     workspaceVariables: [],
     vault: [],
     trustedRoots: [],
+    specRules: [],
     workspaceRoots: [],
     people: [],
     folders: [],

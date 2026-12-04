@@ -63,6 +63,7 @@ export type {
   PlanAction,
   PlanEntry,
   PlanSingletonAction,
+  PlanSpecRules,
   PlanTrustedRoots,
   PlanVault,
   PlanWorkspaceVariables,

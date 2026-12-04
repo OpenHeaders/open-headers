@@ -107,6 +107,7 @@ async function seedRuleByHand(): Promise<string> {
       workspaceVariables: null,
       vault: null,
       trustedRoots: null,
+      specRules: null,
       specs: [],
       mocks: [],
       liveWorkflows: [],

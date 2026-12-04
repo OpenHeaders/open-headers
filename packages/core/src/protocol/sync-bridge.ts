@@ -33,6 +33,7 @@ import type {
   Rule,
   ScriptPackage,
   Spec,
+  SpecRules,
   Template,
   TrustedRoots,
   Vault,
@@ -225,6 +226,18 @@ export interface SyncTrustedRootsPostState extends SyncAuthoredPostState {
   rootUids: string[];
   /** Live `(itemId, orderKey)` pairs at the roots set (§23.5). */
   setOrderKeys: Record<string, Array<{ itemId: string; orderKey: string }>>;
+}
+
+/**
+ * Post-commit projection for a spec-rules envelope. Singleton entity
+ * per workspace — the workspace's rules file, its text as written.
+ * `specRules` is null where the workspace has none: a removal is said
+ * here, so every reader of the last text learns it is gone.
+ *
+ * Not a secret — broadcast and every sync transport carry it.
+ */
+export interface SyncSpecRulesPostState extends SyncAuthoredPostState {
+  specRules: SpecRules | null;
 }
 
 /**
@@ -759,6 +772,11 @@ export interface SyncBroadcastEvent {
    * a production gesture) and rolled-back batches leave it `undefined`.
    */
   trustedRootsPostState?: SyncTrustedRootsPostState;
+  /**
+   * Populated for spec-rules envelopes — a save of the rules file's
+   * text, and its removal (the text then null).
+   */
+  specRulesPostState?: SyncSpecRulesPostState;
   /**
    * Populated for workspace-roots envelopes — every collection create,
    * delete and reorder touches one of the roots' collection sets.

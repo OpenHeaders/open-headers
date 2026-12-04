@@ -31,6 +31,7 @@ import {
   serializeRequest,
   serializeRule,
   serializeSpec,
+  serializeSpecRules,
   serializeTemplate,
   serializeTrustedRoots,
   serializeVault,
@@ -56,6 +57,7 @@ import {
   REQUEST_MANIFEST_FILE,
   RULE_MANIFEST_FILE,
   SPEC_MANIFEST_FILE,
+  SPEC_RULES_FILE,
   TEMPLATE_MANIFEST_FILE,
   TRUSTED_ROOTS_DOC_KEY,
   TRUSTED_ROOTS_FILE,
@@ -167,6 +169,12 @@ export function planWorkspaceDocuments(state: WorkspaceTreeState, unknowns: Tree
       path: TRUSTED_ROOTS_FILE,
       content: serializeTrustedRoots(toWrite(state.trustedRoots, unknowns[TRUSTED_ROOTS_DOC_KEY])),
     });
+  }
+  // The rules file is written as its text and nothing else, an empty
+  // text as an empty file: a file a person left empty is still theirs,
+  // and a workspace with no rules file is the record absent, not empty.
+  if (state.specRules !== null) {
+    document({ path: SPEC_RULES_FILE, content: serializeSpecRules(state.specRules) });
   }
 
   for (const collection of [...state.collections, ...state.requestCollections, ...state.templateCollections]) {

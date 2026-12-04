@@ -20,6 +20,8 @@ import {
   REQUEST_COLLECTION_ENTITY_TYPE,
   REQUEST_ENTITY_TYPE,
   REQUEST_EXAMPLES_PATH,
+  removeSpecRules,
+  setSpecRulesText,
   WORKSPACE_ROOTS_REF,
 } from '@openheaders/core/sync';
 import { seedCollection } from '@openheaders/core/sync-builders/projections/collection-projection';
@@ -260,6 +262,36 @@ describe('snapshot build → apply round-trip', () => {
     const reSnap = await buildSnapshotForWorkspace(wsId);
     if (reSnap === null) throw new Error('expected snapshot for authorized workspace');
     expect(reSnap.mocks.map((entry) => entry.mock)).toEqual([mock]);
+  });
+
+  it('carries the rules file as written, and a workspace that removed its own seeds none', async () => {
+    const text = '# house rules\r\nrules:\n  house-owner: warn # by John Doe';
+    await applySyncRequest({ type: 'oh.sync.apply', batch: setSpecRulesText(ctx('source'), { text }).batch });
+
+    const snap = await buildSnapshotForWorkspace(wsId);
+    if (snap === null) throw new Error('expected snapshot for authorized workspace');
+    expect(snap.specRules.map((entry) => entry.specRules)).toEqual([{ text }]);
+
+    disposeSyncService();
+    __initSyncServiceForTests(wsId);
+    const result = await applyWorkspaceSnapshot(snap, { makeContext: () => ctx() });
+    expect(result.byType).toEqual({ specRules: 1 });
+    const reSnap = await buildSnapshotForWorkspace(wsId);
+    if (reSnap === null) throw new Error('expected snapshot for authorized workspace');
+    expect(reSnap.specRules.map((entry) => entry.specRules)).toEqual([{ text }]);
+
+    await applySyncRequest({ type: 'oh.sync.apply', batch: removeSpecRules(ctx('source')).batch });
+    const removed = await buildSnapshotForWorkspace(wsId);
+    if (removed === null) throw new Error('expected snapshot for authorized workspace');
+    expect(removed.specRules.map((entry) => entry.specRules)).toEqual([null]);
+
+    disposeSyncService();
+    __initSyncServiceForTests(wsId);
+    const none = await applyWorkspaceSnapshot(removed, { makeContext: () => ctx() });
+    expect(none.byType).toEqual({});
+    const after = await buildSnapshotForWorkspace(wsId);
+    if (after === null) throw new Error('expected snapshot for authorized workspace');
+    expect(after.specRules).toEqual([]);
   });
 
   it('bootstrapped rules drive the DNR recompile: the applier commits seeds the oracle derives intents from', async () => {

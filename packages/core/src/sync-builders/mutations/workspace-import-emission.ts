@@ -65,10 +65,12 @@ import {
   REQUEST_FOLDER_ITEMS_PATH,
   REQUEST_FOLDER_TREE_KINDS,
   RULE_ENTITY_TYPE,
+  removeSpecRules,
   resolveTreeParent,
   type SideEffectIntent,
   SPEC_ENTITY_TYPE,
   SPEC_FILES_PATH,
+  setSpecRulesText,
   TEMPLATE_COLLECTION_ENTITY_TYPE,
   TEMPLATE_COLLECTION_VARS_PATH,
   TEMPLATE_ENTITY_TYPE,
@@ -103,6 +105,7 @@ import type {
   Request,
   Rule,
   Spec,
+  SpecRules,
   Template,
   TrustedRoot,
   TrustedRoots,
@@ -112,7 +115,7 @@ import type {
   WorkspaceVariables,
 } from '@openheaders/core/types';
 import { lastPathSegment, parentPathOf } from '@openheaders/core/utils';
-import type { ImportPlan, LocalFolder, PlanEntry } from '@openheaders/core/workspace-export';
+import type { ImportPlan, LocalFolder, PlanEntry, PlanSpecRules } from '@openheaders/core/workspace-export';
 import { seedCollection } from '../projections/collection-projection';
 import { seedEnvironment } from '../projections/env-projection';
 import { seedMock } from '../projections/mock-projection';
@@ -191,6 +194,7 @@ export interface ImportEmissionPrev {
   workspaceVars?: WorkspaceVariables;
   vault?: Vault;
   trustedRoots?: TrustedRoots;
+  specRules?: SpecRules;
 }
 
 /** The plan's collection/folder arrays, demuxed per tree by the caller. */
@@ -388,6 +392,7 @@ export function synthesizeImportEmission(
     prev.trustedRoots,
     deps,
   );
+  emitSpecRulesSingleton(out, plan.specRules, prev.specRules, deps);
 
   for (const reorder of slotOrder?.reorders ?? []) {
     out.push(bodiesBatch(`${reorder.parent.type}:${reorder.parent.uid} (reorder)`, reorder.bodies, deps.nextCtx()));
@@ -1011,4 +1016,23 @@ function emitTrustedRootsSingleton(
     newItems: finalRoots,
   });
   if (bodies.length > 0) out.push(bodiesBatch('trusted-roots (update)', bodies, deps.nextCtx()));
+}
+
+/**
+ * The rules file is one text, set whole or removed — the two writes its
+ * own catalog has. A singleton needs no create before either.
+ */
+function emitSpecRulesSingleton(
+  out: EmissionBatch[],
+  plan: PlanSpecRules,
+  prevSingleton: SpecRules | undefined,
+  deps: ImportEmissionDeps,
+): void {
+  if (plan.action === 'skip') return;
+  if (plan.text === null) {
+    if (prevSingleton) out.push(intentBatch('spec-rules (remove)', removeSpecRules(deps.nextCtx())));
+    return;
+  }
+  if (prevSingleton?.text === plan.text) return;
+  out.push(intentBatch('spec-rules (set)', setSpecRulesText(deps.nextCtx(), { text: plan.text })));
 }

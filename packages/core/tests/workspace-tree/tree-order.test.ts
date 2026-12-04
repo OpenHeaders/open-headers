@@ -100,6 +100,7 @@ function state(overrides: Partial<WorkspaceTreeState> = {}): WorkspaceTreeState 
     workspaceVariables: null,
     vault: null,
     trustedRoots: null,
+    specRules: null,
     specs: [],
     mocks: [],
     liveWorkflows: [],

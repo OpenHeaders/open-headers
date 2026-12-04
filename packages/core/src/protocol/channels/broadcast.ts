@@ -50,6 +50,7 @@ import type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -534,6 +535,11 @@ export interface BridgeBroadcastContract {
      * entity. Trust material, not a secret — rides every transport.
      */
     trustedRootsPostState?: SyncTrustedRootsPostState;
+    /**
+     * Post-commit projection for spec-rules envelopes — the workspace's
+     * rules file, or that it has none. Singleton entity.
+     */
+    specRulesPostState?: SyncSpecRulesPostState;
     /**
      * Post-commit projection for workspace-roots envelopes — the three
      * trees' collection order. Singleton entity.

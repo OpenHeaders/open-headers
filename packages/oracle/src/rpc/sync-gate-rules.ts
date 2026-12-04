@@ -108,6 +108,7 @@ const SNAPSHOT_READ_CHANNELS = [
   'oh.sync.snapshotPauseMarkers',
   'oh.sync.snapshotPeople',
   'oh.sync.snapshotTrustedRoots',
+  'oh.sync.snapshotSpecRules',
   'oh.sync.snapshotWorkspaceRoots',
   'oh.sync.snapshotLayoutState',
   'oh.sync.snapshotFallbackPriority',

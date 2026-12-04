@@ -59,6 +59,7 @@ import type {
   ScriptPackage,
   SecretManagerConnections,
   Spec,
+  SpecRules,
   SyntheticIdentityRecord,
   SystemProxySettings,
   Template,
@@ -701,6 +702,8 @@ export interface WorkspaceKeys {
   workspaceVars: StorageKey<WorkspaceVariables>;
   vault: StorageKey<Vault>;
   trustedRoots: StorageKey<TrustedRoots>;
+  /** The workspace's rules file — the spec-rules singleton's projection; absent where the workspace has none. */
+  specRules: StorageKey<SpecRules>;
   /** Who the workspace's work is by — the people singleton's projection. */
   people: StorageKey<People>;
   /** Collection order of the three trees — the workspace-roots singleton's projection. */
@@ -913,6 +916,7 @@ export function wsKeys(workspaceId: string): WorkspaceKeys {
     workspaceVars: storageKey<WorkspaceVariables>(`${p}.workspaceVars`),
     vault: storageKey<Vault>(`${p}.vault`, { sensitive: true }),
     trustedRoots: storageKey<TrustedRoots>(`${p}.trustedRoots`),
+    specRules: storageKey<SpecRules>(`${p}.specRules`),
     people: storageKey<People>(`${p}.people`),
     workspaceRoots: storageKey<WorkspaceRoots>(`${p}.workspaceRoots`),
     treeOrder: storageKey<TreeOrderRecord>(`${p}.treeOrder`),
