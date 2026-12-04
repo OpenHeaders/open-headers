@@ -73,6 +73,7 @@ export const PRESS_ACTS = {
   'spec-file.rename': ['spec:update'],
   'spec-file.make-root': ['spec:update'],
   'spec-file.delete': ['spec:update'],
+  'spec-rules.delete': ['spec:update'],
 
   'mock.create': ['mock:create', 'mock:update'],
   'mock.rename': ['mock:update'],

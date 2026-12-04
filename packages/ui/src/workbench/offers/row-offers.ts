@@ -76,6 +76,8 @@ export interface RowOffers {
   readonly specs: {
     readonly spec: { readonly rename: boolean; readonly remove: boolean };
     readonly file: { readonly rename: boolean; readonly makeRoot: boolean; readonly remove: boolean };
+    /** The workspace's rules file: the one row that is always there. */
+    readonly rulesFile: { readonly remove: boolean };
   };
   readonly mocks: { readonly rename: boolean; readonly duplicate: boolean; readonly remove: boolean };
   readonly environments: { readonly rename: boolean; readonly remove: boolean };
@@ -156,6 +158,7 @@ export function rowOffersOf(held: HeldActs): RowOffers {
         makeRoot: offered('spec-file.make-root'),
         remove: offered('spec-file.delete'),
       },
+      rulesFile: { remove: offered('spec-rules.delete') },
     },
     mocks: {
       rename: offered('mock.rename'),

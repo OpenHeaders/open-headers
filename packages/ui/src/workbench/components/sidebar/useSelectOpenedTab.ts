@@ -161,6 +161,15 @@ export function useSelectOpenedTab({
         containerRef.current?.querySelector(`[data-item-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
       }, 50);
       return true;
+    } else if (activeTabId === 'rules-file') {
+      // The rules file's row carries its tab's id and sits first in Specs.
+      if (!shouldAutoExpandSection('specs', view)) return false;
+      setSectionsExpanded((prev) => ({ ...prev, specs: true }));
+      setFocusedId(activeTabId);
+      setTimeout(() => {
+        containerRef.current?.querySelector(`[data-item-id="${activeTabId}"]`)?.scrollIntoView({ block: 'nearest' });
+      }, 50);
+      return true;
     } else if (activeTabId.startsWith('mock-')) {
       nodeId = activeTabId;
       if (shouldAutoExpandSection('mocks', view)) {

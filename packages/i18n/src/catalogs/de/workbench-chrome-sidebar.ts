@@ -189,6 +189,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Spezifikation konnte nicht erstellt werden',
   'workbench.sidebar.toast.renameSpecFailed': 'Spezifikation konnte nicht umbenannt werden',
   'workbench.sidebar.toast.deleteSpecFailed': 'Spezifikation konnte nicht gelöscht werden',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Regeldatei konnte nicht gelöscht werden',
   'workbench.sidebar.toast.createMockFailed': 'Mock konnte nicht erstellt werden',
   'workbench.sidebar.toast.renameMockFailed': 'Mock konnte nicht umbenannt werden',
   'workbench.sidebar.toast.duplicateMockFailed': 'Mock konnte nicht dupliziert werden',

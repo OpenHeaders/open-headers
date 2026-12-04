@@ -107,6 +107,7 @@ import {
   useWorkbenchEditingScopeWorkspaceId,
 } from './hooks/EditingScopeWorkspaceContext';
 import { ImportTextProvider } from './hooks/ImportTextContext';
+import { OpenRulesFileProvider } from './hooks/OpenRulesFileContext';
 import { OpenServerAdminProvider } from './hooks/OpenServerAdminContext';
 import { OpenSettingsProvider } from './hooks/OpenSettingsContext';
 import { OpenVaultProvider } from './hooks/OpenVaultContext';
@@ -1801,6 +1802,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openTemplateFolderOverview={openTemplateFolderOverview}
           openEnvironmentEdit={openEnvironmentEdit}
           openSpecEdit={openSpecEdit}
+          openRulesFile={openRulesFile}
           openMockEdit={openMockEdit}
           openCreateEnvironment={() => {
           void handleCreateEnvironment();
@@ -1919,6 +1921,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       <OpenSettingsProvider openSettings={openSettings}>
       <OpenServerAdminProvider openServerAdmin={openServerAdminFromAnywhere}>
       <OpenVaultProvider openVault={openVaultFromAnywhere}>
+      <OpenRulesFileProvider openRulesFile={openRulesFile}>
       <ImportTextProvider importText={importText}>
       <SwitchWorkspaceProvider switchWorkspace={handleSwitchWorkspace}>
       <WorkflowOpenersProvider openers={workflowOpeners}>
@@ -2207,6 +2210,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       </WorkflowOpenersProvider>
       </SwitchWorkspaceProvider>
       </ImportTextProvider>
+      </OpenRulesFileProvider>
       </OpenVaultProvider>
       </OpenServerAdminProvider>
       </OpenSettingsProvider>

@@ -88,6 +88,7 @@ interface WorkbenchToolWindowProps {
   openTemplateFolderOverview: UseTabOpenersApi['openTemplateFolderOverview'];
   openEnvironmentEdit: UseTabOpenersApi['openEnvironmentEdit'];
   openSpecEdit: UseTabOpenersApi['openSpecEdit'];
+  openRulesFile: UseTabOpenersApi['openRulesFile'];
   openMockEdit: UseTabOpenersApi['openMockEdit'];
   openCreateEnvironment: () => void;
   openWorkspaceVariables: UseTabOpenersApi['openWorkspaceVariables'];
@@ -168,6 +169,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   openTemplateFolderOverview,
   openEnvironmentEdit,
   openSpecEdit,
+  openRulesFile,
   openMockEdit,
   openCreateEnvironment,
   openWorkspaceVariables,
@@ -237,6 +239,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
     openEnvironmentEdit,
     openWorkspaceVariables,
     openVault,
+    openRulesFile,
     openCollectionOverview,
     openRequestCollectionOverview,
     openTemplateCollectionOverview,
@@ -290,6 +293,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
           onOpenTemplateFolderOverview={openTemplateFolderOverview}
           onSelectEnvironment={openEnvironmentEdit}
           onSelectSpec={openSpecEdit}
+          onOpenRulesFile={openRulesFile}
           onSelectMock={openMockEdit}
           onOpenWorkspaceVariables={openWorkspaceVariables}
           onOpenVault={openVault}

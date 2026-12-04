@@ -42,6 +42,14 @@ describe('classifyTreePath', () => {
     expect(classifyTreePath('workspace-vars.secret.yaml')).toMatchObject({ candidate: { kind: 'vault' } });
   });
 
+  it('the rules file at the root is a page of the workspace; the same name deeper is nobody’s', () => {
+    expect(classifyTreePath('.spectral.yaml')).toEqual({
+      kind: 'manifest',
+      candidate: { kind: 'spec-rules', tree: null, manifestPath: '.spectral.yaml' },
+    });
+    expect(classifyTreePath('docs/.spectral.yaml')).toEqual({ kind: 'none' });
+  });
+
   it('a sibling file lists every manifest its directory could carry', () => {
     const sibling = classifyTreePath('requests/probes-c1/health-r1/body.json');
     if (sibling.kind !== 'sibling') throw new Error(`expected sibling, got ${sibling.kind}`);
@@ -123,5 +131,12 @@ describe('entityRefOfManifest', () => {
       uid: '',
       name: '',
     });
+  });
+
+  it('the rules file is its one page whatever its text holds, a text no YAML reader takes too', () => {
+    const rulesFile = { kind: 'spec-rules' as const, tree: null, manifestPath: '.spectral.yaml' };
+    const page = { kind: 'spec-rules', tree: null, uid: '', name: '' };
+    expect(entityRefOfManifest(rulesFile, 'extends: [[oas, recommended]]\n')).toEqual(page);
+    expect(entityRefOfManifest(rulesFile, 'rules: [unclosed\n')).toEqual(page);
   });
 });

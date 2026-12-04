@@ -211,6 +211,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Не удалось создать спецификацию',
   'workbench.sidebar.toast.renameSpecFailed': 'Не удалось переименовать спецификацию',
   'workbench.sidebar.toast.deleteSpecFailed': 'Не удалось удалить спецификацию',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Не удалось удалить файл правил',
   'workbench.sidebar.toast.createMockFailed': 'Не удалось создать мок',
   'workbench.sidebar.toast.renameMockFailed': 'Не удалось переименовать мок',
   'workbench.sidebar.toast.duplicateMockFailed': 'Не удалось дублировать мок',

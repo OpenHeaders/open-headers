@@ -185,6 +185,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '仕様の作成に失敗しました',
   'workbench.sidebar.toast.renameSpecFailed': '仕様の名前変更に失敗しました',
   'workbench.sidebar.toast.deleteSpecFailed': '仕様の削除に失敗しました',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'ルールファイルの削除に失敗しました',
   'workbench.sidebar.toast.createMockFailed': 'モックの作成に失敗しました',
   'workbench.sidebar.toast.renameMockFailed': 'モックの名前変更に失敗しました',
   'workbench.sidebar.toast.duplicateMockFailed': 'モックの複製に失敗しました',

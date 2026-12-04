@@ -9,7 +9,9 @@
  * last problem and stays closed. At its right the strip says how the
  * text stands to the rules (which rules checked it: the built-in ones,
  * the rules file's, or the built-in ones because the rules file was not
- * used), and offers the press that asks again.
+ * used), and offers the press that asks again. A sentence that names the
+ * rules file is the press that opens its tab where a shell hands the way
+ * there, and plain text where none does.
  */
 
 import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
@@ -19,6 +21,7 @@ import {
   NO_RULES_STANDING,
   type SpecRulesStanding,
 } from '@openheaders/ui/workbench/components/specs/problems/spec-rules-standing';
+import { OpenRulesFileProvider } from '@openheaders/ui/workbench/hooks/OpenRulesFileContext';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -188,6 +191,42 @@ describe('SpecProblemsStrip — what the rules say', () => {
     );
     expect(screen.getByTestId('spec-problems-warnings').textContent).toBe('1 warning');
     expect(screen.queryByTestId('spec-rules-again')).toBeNull();
+  });
+
+  it('makes a sentence that names the rules file the press that opens its tab, where a shell hands the way there', () => {
+    const openRulesFile = vi.fn();
+    const drawn = (rulesFile: RulesFileStanding) =>
+      render(
+        <OpenRulesFileProvider openRulesFile={openRulesFile}>
+          <SpecProblemsStrip problems={[]} rules={ran(0, rulesFile)} onCheckAgain={vi.fn()} onReveal={vi.fn()} />
+        </OpenRulesFileProvider>,
+      );
+
+    const read = drawn({ kind: 'read' });
+    expect(screen.getByTestId('spec-rules-sentence').tagName).toBe('BUTTON');
+    expect(screen.getByTestId('spec-rules-sentence').textContent).toBe('OpenAPI rules, from the rules file');
+    fireEvent.click(screen.getByTestId('spec-rules-sentence'));
+    expect(openRulesFile).toHaveBeenCalledTimes(1);
+    read.unmount();
+
+    const refused = drawn({ kind: 'refused', refusals: [{ reason: 'unknown-key', about: 'functions', line: 0 }] });
+    expect(screen.getByTestId('spec-rules-sentence').textContent).toBe(
+      'OpenAPI rules, built in: the rules file was not used',
+    );
+    fireEvent.click(screen.getByTestId('spec-rules-sentence'));
+    expect(openRulesFile).toHaveBeenCalledTimes(2);
+    refused.unmount();
+
+    // The built-in rules name no rules file: their sentence opens nothing.
+    drawn({ kind: 'none' });
+    expect(screen.getByTestId('spec-rules-sentence').tagName).toBe('SPAN');
+    fireEvent.click(screen.getByTestId('spec-rules-sentence'));
+    expect(openRulesFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the same sentence as plain text where no shell hands the way', () => {
+    strip([], ran(0, { kind: 'read' }));
+    expect(screen.getByTestId('spec-rules-sentence').tagName).toBe('SPAN');
   });
 
   it('says how many findings are not listed', () => {

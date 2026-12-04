@@ -190,6 +190,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Impossible de créer la spécification',
   'workbench.sidebar.toast.renameSpecFailed': 'Impossible de renommer la spécification',
   'workbench.sidebar.toast.deleteSpecFailed': 'Impossible de supprimer la spécification',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Impossible de supprimer le fichier de règles',
   'workbench.sidebar.toast.createMockFailed': 'Impossible de créer le mock',
   'workbench.sidebar.toast.renameMockFailed': 'Impossible de renommer le mock',
   'workbench.sidebar.toast.duplicateMockFailed': 'Impossible de dupliquer le mock',

@@ -4,13 +4,16 @@
  * the workspace's rules file's, or the built-in ones because the rules
  * file was not used), that they run on another browser, that they did
  * not finish or could not run (with the press that asks again), or that
- * a person's ask is out. Nothing where there is nothing to say.
+ * a person's ask is out. Nothing where there is nothing to say. A
+ * sentence that names the rules file opens its tab, where a shell
+ * provides the way there.
  */
 
 import type { RuledFormat } from '@openheaders/spec-rules/finding';
 import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useOpenRulesFile } from '../../../hooks/OpenRulesFileContext';
 import RulesLine from './RulesLine';
 import { offersAskAgain, rulesRunSentence } from './rules-run-end';
 import type { SpecRulesStanding } from './spec-rules-standing';
@@ -32,6 +35,7 @@ interface SpecRulesLineProps {
 
 const SpecRulesLine: React.FC<SpecRulesLineProps> = ({ standing, onCheckAgain }) => {
   const t = useT();
+  const openRulesFile = useOpenRulesFile();
   if (standing.kind === 'none' || standing.kind === 'pending') return null;
 
   let sentence: string;
@@ -49,8 +53,14 @@ const SpecRulesLine: React.FC<SpecRulesLineProps> = ({ standing, onCheckAgain })
       break;
   }
 
+  const namesRulesFile = standing.kind === 'ran' && standing.rulesFile.kind !== 'none';
+
   return (
-    <RulesLine sentence={sentence} onCheckAgain={offersAskAgain(standing.kind) ? onCheckAgain : null}>
+    <RulesLine
+      sentence={sentence}
+      onPressSentence={namesRulesFile ? openRulesFile : null}
+      onCheckAgain={offersAskAgain(standing.kind) ? onCheckAgain : null}
+    >
       {standing.kind === 'ran' && standing.leftOut > 0 && (
         <span data-testid="spec-rules-left-out">
           {t('workbench.editors.spec.rules.leftOut', { count: standing.leftOut })}

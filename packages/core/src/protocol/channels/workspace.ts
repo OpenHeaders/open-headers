@@ -1488,7 +1488,8 @@ export type WorkspaceTreeEntityKindWire =
   | 'folder'
   | 'environment'
   | 'workspace-variables'
-  | 'vault';
+  | 'vault'
+  | 'spec-rules';
 
 /** The entity a tree path belongs to — what Jump to Source opens. */
 export interface WorkspaceTreeEntityRefWire {

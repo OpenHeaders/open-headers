@@ -26,6 +26,7 @@ export interface GitEntityOpeners {
   openEnvironmentEdit: (uid: string, name: string) => void;
   openWorkspaceVariables: () => void;
   openVault: () => void;
+  openRulesFile: () => void;
   openCollectionOverview: (uid: string, name: string) => void;
   openRequestCollectionOverview: (uid: string, name: string) => void;
   openTemplateCollectionOverview: (uid: string, name: string) => void;
@@ -93,6 +94,9 @@ export function openGitEntity(openers: GitEntityOpeners, entity: WorkspaceTreeEn
       return true;
     case 'vault':
       openers.openVault();
+      return true;
+    case 'spec-rules':
+      openers.openRulesFile();
       return true;
     case 'collection':
       if (entity.tree === 'rules') openers.openCollectionOverview(entity.uid, entity.name);

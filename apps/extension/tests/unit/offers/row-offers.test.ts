@@ -83,7 +83,13 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
     'requests.request.remove',
   ],
 
-  'spec:update': ['specs.file.makeRoot', 'specs.file.remove', 'specs.file.rename', 'specs.spec.rename'],
+  'spec:update': [
+    'specs.file.makeRoot',
+    'specs.file.remove',
+    'specs.file.rename',
+    'specs.rulesFile.remove',
+    'specs.spec.rename',
+  ],
   'spec:delete': ['specs.spec.remove'],
 
   'mock:create': ['mocks.duplicate'],

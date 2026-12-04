@@ -205,6 +205,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Crearea specificației a eșuat',
   'workbench.sidebar.toast.renameSpecFailed': 'Redenumirea specificației a eșuat',
   'workbench.sidebar.toast.deleteSpecFailed': 'Ștergerea specificației a eșuat',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Ștergerea fișierului de reguli a eșuat',
   'workbench.sidebar.toast.createMockFailed': 'Crearea mockului a eșuat',
   'workbench.sidebar.toast.renameMockFailed': 'Redenumirea mockului a eșuat',
   'workbench.sidebar.toast.duplicateMockFailed': 'Duplicarea mockului a eșuat',

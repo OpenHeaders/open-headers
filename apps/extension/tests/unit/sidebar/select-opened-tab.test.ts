@@ -106,6 +106,21 @@ describe('select opened tab — api requests containers', () => {
     expect(select('req-col-notes', 'http-rules').found).toBe(false);
   });
 
+  it('reveals the rules file’s tab by unfolding Specs, where its row is the first; another view leaves it alone', () => {
+    expect(select('rules-file')).toEqual({
+      found: true,
+      expandedKeys: [],
+      sectionsExpanded: { specs: true },
+      focusedId: 'rules-file',
+    });
+    expect(select('rules-file', 'http-rules')).toEqual({
+      found: false,
+      expandedKeys: [],
+      sectionsExpanded: {},
+      focusedId: null,
+    });
+  });
+
   it('still reveals a request under nested folders', () => {
     expect(select('graphql-request-viewer')).toEqual({
       found: true,

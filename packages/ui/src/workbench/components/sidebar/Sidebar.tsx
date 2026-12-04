@@ -27,8 +27,10 @@ import { useMqttResponseExamplesByRequest } from '@openheaders/ui/shared/hooks/r
 import { useMocks } from '@openheaders/ui/shared/hooks/readers/useMocks';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
+import { useSpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
 import { useDriftedSpecUids } from '../specs/use-spec-drift';
 import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
+import { useSpecRulesMutator } from '@openheaders/ui/shared/hooks/mutators/useSpecRulesMutator';
 import {
   applyGrpcResponseExampleDelete,
   applyGrpcResponseExampleDuplicate,
@@ -100,6 +102,7 @@ import { useEnvironmentNodes } from './useEnvironmentNodes';
 import { useRunningMocks } from '../mock/use-running-mocks';
 import { useMockNodes } from './useMockNodes';
 import { useRequestTreeNodes } from './useRequestTreeNodes';
+import { useRulesFileNode } from './useRulesFileNode';
 import { useRulesTreeNodes } from './useRulesTreeNodes';
 import { useGuideHover } from './useGuideHover';
 import { useSidebarCreateActions } from './useSidebarCreateActions';
@@ -153,6 +156,8 @@ interface SidebarProps {
   onSelectEnvironment?: (uid: string, name: string, autoRename?: boolean) => void;
   /** Open a spec's editor tab (Specs section row / create reveal). */
   onSelectSpec?: (uid: string, name: string, autoRename?: boolean) => void;
+  /** Open the workspace's rules file tab (the Specs section's first row). */
+  onOpenRulesFile?: () => void;
   /** Open a mock's tab (Mocks section row / create reveal). */
   onSelectMock?: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
   onOpenWorkspaceVariables?: () => void;
@@ -253,6 +258,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenTemplateFolderOverview,
   onSelectEnvironment,
   onSelectSpec,
+  onOpenRulesFile,
   onSelectMock,
   onOpenWorkspaceVariables,
   onOpenVault,
@@ -769,6 +775,15 @@ const Sidebar: React.FC<SidebarProps> = ({
     [activeWorkspaceId, message, t],
   );
 
+  // ── The workspace's rules file (the Specs section's first row) ────
+  const rulesFile = useSpecRulesFile(activeWorkspaceId);
+  const { remove: removeSpecRules } = useSpecRulesMutator({ workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
+  const removeRulesFile = useCallback(() => {
+    void removeSpecRules().then((result) => {
+      if (!result.ok) void message.error(t('workbench.sidebar.toast.deleteRulesFileFailed'));
+    });
+  }, [removeSpecRules, message, t]);
+
   // ── Mocks (an address a request can dial, answered by its routes) ──
   const mocks = useMocks(activeWorkspaceId);
   const createMockEntity = useCallback(
@@ -994,6 +1009,15 @@ const Sidebar: React.FC<SidebarProps> = ({
     deleteSpecFile,
     onSelectSpec,
   });
+  const rulesFileNode = useRulesFileNode({
+    offers: offers.rows.specs.rulesFile,
+    workspaceShown: activeWorkspaceId !== null,
+    fileExists: rulesFile.known && rulesFile.text !== null,
+    filterText,
+    confirmDelete,
+    removeRulesFile,
+    onOpenRulesFile,
+  });
 
   const { mocks: runningMocks } = useRunningMocks(activeWorkspaceId);
   const mockNodes = useMockNodes({
@@ -1080,7 +1104,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       if (sectionsExpanded.environments) items.push(...environmentNodes);
     } else if (view === 'api-requests') {
       if (sectionsExpanded['api-requests']) items.push(...requestNodes);
-      if (sectionsExpanded.specs) items.push(...specNodes);
+      if (sectionsExpanded.specs) items.push(...(rulesFileNode ? [rulesFileNode] : []), ...specNodes);
       if (sectionsExpanded.mocks) items.push(...mockNodes);
       if (sectionsExpanded.environments) items.push(...environmentNodes);
     } else if (view === 'workflows') {
@@ -1098,6 +1122,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     environmentNodes,
     workflowNodes,
     requestNodes,
+    rulesFileNode,
     specNodes,
     mockNodes,
   ]);
@@ -1313,7 +1338,9 @@ const Sidebar: React.FC<SidebarProps> = ({
               sectionsExpanded={sectionsExpanded}
               toggleSection={toggleSection}
               createNewSpec={createNewSpec}
+              rulesFileNode={rulesFileNode}
               specNodes={specNodes}
+              renderTreeNodeRow={renderTreeNodeRow}
               renderNodes={renderNodes}
             />
             <MocksSection

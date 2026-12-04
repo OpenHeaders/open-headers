@@ -31,6 +31,7 @@ import {
 } from '@openheaders/ui/shared/sync/mock-write-client';
 import { applyRequestCollectionCreate } from '@openheaders/ui/shared/sync/request-collection-write-client';
 import { applyRequestCreate } from '@openheaders/ui/shared/sync/request-write-client';
+import { applySpecRulesRemove, applySpecRulesSet } from '@openheaders/ui/shared/sync/spec-rules-write-client';
 import {
   applySpecCreate,
   applySpecDelete,
@@ -105,6 +106,10 @@ export const LIST_PROOFS = {
   'spec-file.delete': async (page) => {
     const { spec, file } = await aSpecOfTwoFiles(page.writeOptions());
     return () => applySpecRemoveFile(spec.uid, file.uid, page.writeOptions());
+  },
+  'spec-rules.delete': async (page) => {
+    landed(await applySpecRulesSet({ text: 'extends: [[oas, recommended]]\n' }, page.writeOptions()));
+    return () => applySpecRulesRemove(page.writeOptions());
   },
 
   'mock.create': async (page) => () => applyMockCreate({ name: 'A mock' }, page.writeOptions()),

@@ -24,11 +24,18 @@
   overflow-wrap: anywhere;
 }
 
-.ant-btn.oh-spec-rules-again {
+.ant-btn.oh-spec-rules-again,
+.ant-btn.oh-spec-rules-open {
   height: auto;
   padding: 0;
   font-size: inherit;
   line-height: inherit;
+}
+
+// A sentence that is a press still wraps as a sentence does.
+.ant-btn.oh-spec-rules-open {
+  white-space: normal;
+  text-align: start;
 }
 
 .oh-spec-problems-count {

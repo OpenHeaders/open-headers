@@ -184,6 +184,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '사양을 만들지 못했습니다',
   'workbench.sidebar.toast.renameSpecFailed': '사양 이름을 바꾸지 못했습니다',
   'workbench.sidebar.toast.deleteSpecFailed': '사양을 삭제하지 못했습니다',
+  'workbench.sidebar.toast.deleteRulesFileFailed': '규칙 파일을 삭제하지 못했습니다',
   'workbench.sidebar.toast.createMockFailed': 'Mock을 만들지 못했습니다',
   'workbench.sidebar.toast.renameMockFailed': 'Mock 이름을 바꾸지 못했습니다',
   'workbench.sidebar.toast.duplicateMockFailed': 'Mock을 복제하지 못했습니다',
