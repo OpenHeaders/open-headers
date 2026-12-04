@@ -27,7 +27,8 @@ import {
   type JarCookieEdit,
   type SiteJarCookie,
 } from '../../../data/cookies/cookie-jar-cache';
-import { type PastedCookie, planPastedCookies } from '../../../data/cookies/cookie-paste';
+import { planPastedCookies } from '../../../data/cookies/cookie-paste';
+import type { PastedCookie } from '../../../data/cookies/cookie-paste-model';
 
 /** What a host gives the Add popover to take a batch: the scope whose
  *  jar the rows are planned against, and the write for the checked ones

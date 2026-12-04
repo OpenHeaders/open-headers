@@ -165,7 +165,7 @@ describe('Open in new tab link', () => {
 });
 
 describe('paste row (add mode)', () => {
-  const PASTE_LABEL = 'Paste a cookie header';
+  const PASTE_LABEL = 'Paste a cookie header or code';
 
   function renderAddPopover(onSubmit = vi.fn().mockResolvedValue(true)) {
     render(
@@ -382,6 +382,73 @@ describe('paste row (add mode)', () => {
     expect(screen.getByText('Filled from a Set-Cookie header · ignored: Priority=High · already expired')).toBeTruthy();
   });
 
+  it('fills every field from pasted console code, as the browser would take it', async () => {
+    const onSubmit = renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste('document.cookie = "session=abc123; path=/account; SameSite=Strict; theme=dark";');
+
+    expect(nameInput().value).toBe('session');
+    expect(valueInput().value).toBe('abc123');
+    expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
+    expect(flag(/Secure/)).toBe('false');
+    expect(flag(/Host-only/)).toBe('true');
+    expect(screen.getByText('Filled from a Set-Cookie header · ignored: theme=dark')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'session',
+      value: 'abc123',
+      domain: 'openheaders.io',
+      path: '/account',
+      hostOnly: true,
+      sameSite: 'strict',
+    });
+  });
+
+  it('fills from the string a console printed, its quotes off', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste("document.cookie\n'session=abc123'");
+
+    expect(nameInput().value).toBe('session');
+    expect(valueInput().value).toBe('abc123');
+    expect(screen.getByText('Filled Name and Value')).toBeTruthy();
+  });
+
+  it('fills what it read of a paste and says how much it did not', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste('document.cookie = "sid=" + token;\ncookieStore.set("session", "abc123");');
+
+    expect(nameInput().value).toBe('session');
+    expect(flag(/Secure/)).toBe('true');
+    expect(screen.getByText('Filled from a Set-Cookie header · not read: 1')).toBeTruthy();
+
+    paste('token=def456');
+    expect(screen.getByText('Filled Name and Value')).toBeTruthy();
+  });
+
+  it('leaves the fields alone on code it cannot read, and never fills them with the code', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    for (const code of [
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: pasted code that interpolates, read as text
+      'document.cookie = `sid=${token}; path=/`',
+      "curl 'https://openheaders.io/' -H 'Cookie: sid=abc123'",
+      'if (document.cookie == "a=1") {}',
+    ]) {
+      paste(code);
+      expect(nameInput().value).toBe('');
+      expect(valueInput().value).toBe('');
+      expect(screen.getByText('No cookie could be read from this text.')).toBeTruthy();
+    }
+  });
+
   it('leaves the fields alone on a Cookie header of several cookies and says how many', async () => {
     renderAddPopover();
     await screen.findByText('Add cookie');
@@ -457,7 +524,7 @@ describe('paste row (add mode)', () => {
 });
 
 describe('paste checklist (add mode, several cookies)', () => {
-  const PASTE_LABEL = 'Paste a cookie header';
+  const PASTE_LABEL = 'Paste a cookie header or code';
   type BatchSubmit = CookiePasteBatchHost['onSubmit'];
 
   const saveAll: BatchSubmit = async (edits) => edits.map((edit) => ({ cookie: makeJarCookie({ name: edit.name }) }));
@@ -497,6 +564,34 @@ describe('paste checklist (add mode, several cookies)', () => {
     expect(screen.queryByLabelText('cookie name')).toBeNull();
     expect(screen.queryByLabelText('value or {{variable}}')).toBeNull();
     expect(screen.getByRole('button', { name: /Save \(3\)$/ })).toBeTruthy();
+  });
+
+  it('lists the cookies of pasted code and says how many statements it did not read', async () => {
+    const submit = renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      'document.cookie = "user=john.doe; path=/account";\ndocument.cookie = token;\ncookieStore.set("tz", "Europe%2FMadrid");',
+    );
+
+    expect(await screen.findByText('Cookies read: 2 · not read: 1')).toBeTruthy();
+    expect(await screen.findAllByText('New')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: /Save \(2\)$/ }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const [user, tz] = submit.mock.calls[0][0];
+    expect(user).toMatchObject({ name: 'user', value: 'john.doe', path: '/account', secure: false, hostOnly: true });
+    expect(tz).toMatchObject({ name: 'tz', value: 'Europe%2FMadrid', path: '/', secure: true, sameSite: 'strict' });
+  });
+
+  it('lists the cookies a console printed as a list', async () => {
+    renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste("(3) ['sid=rotated', 'user=john.doe', 'tz=Europe%2FMadrid']");
+
+    expect(await screen.findByText('Replaces')).toBeTruthy();
+    expect(screen.getByText('Cookies read: 3')).toBeTruthy();
   });
 
   it('saves the batch — a held cookie keeps its own attributes, a new one takes the shared fields', async () => {

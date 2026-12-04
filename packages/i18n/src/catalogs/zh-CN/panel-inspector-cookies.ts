@@ -212,12 +212,13 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.field.hostOnly': 'Host-only',
   'panel.inspector.cookies.edit.namePlaceholder': 'Cookie 名称',
   'panel.inspector.cookies.edit.valuePlaceholder': '值或 {{variable}}',
-  'panel.inspector.cookies.edit.paste.placeholder': '粘贴 Cookie 标头',
+  'panel.inspector.cookies.edit.paste.placeholder': '粘贴 Cookie 标头或代码',
   'panel.inspector.cookies.edit.paste.hint': '可选 — 自动填充下方字段',
   'panel.inspector.cookies.edit.paste.filledMark': '由粘贴内容填充',
   'panel.inspector.cookies.edit.paste.filledSetCookie': '已根据 Set-Cookie 标头填充',
   'panel.inspector.cookies.edit.paste.filledPair': '已填充 Name 和 Value',
   'panel.inspector.cookies.edit.paste.ignored': '已忽略：{list}',
+  'panel.inspector.cookies.edit.paste.unread': '未读取：{count}',
   'panel.inspector.cookies.edit.paste.expired': '已过期',
   'panel.inspector.cookies.edit.paste.undo': '撤销',
   'panel.inspector.cookies.edit.paste.undoAll': '全部撤销',
@@ -271,11 +272,12 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.flagKicker': 'Cookie 标志',
   'panel.inspector.cookies.fieldInfo.paste.title': '粘贴 Cookie',
   'panel.inspector.cookies.fieldInfo.paste.summary':
-    '粘贴复制的标头，表单会自动填充。保存之前不会向浏览器写入任何内容。',
+    '粘贴复制的标头或控制台代码，表单会自动填充。保存之前不会向浏览器写入任何内容。',
   'panel.inspector.cookies.fieldInfo.paste.heading': '可以粘贴的内容',
   'panel.inspector.cookies.fieldInfo.paste.setCookie': '一个带属性的 Cookie — 填充所有字段。',
   'panel.inspector.cookies.fieldInfo.paste.cookie': '多个名称和值 — 变成一份一起保存的清单。',
   'panel.inspector.cookies.fieldInfo.paste.pair': '一组名称和值 — 仅填充 Name 和 Value。',
+  'panel.inspector.cookies.fieldInfo.paste.code': '控制台代码或其输出 — 只读取，绝不执行。',
   'panel.inspector.cookies.fieldInfo.templateNote':
     '接受 {{variable}} 引用，在你保存时解析一次——罐中存储的是解析后的文本。',
   'panel.inspector.cookies.fieldInfo.name.summary':

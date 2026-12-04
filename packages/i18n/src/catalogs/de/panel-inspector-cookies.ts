@@ -223,12 +223,13 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.field.hostOnly': 'Host-only',
   'panel.inspector.cookies.edit.namePlaceholder': 'Cookie-Name',
   'panel.inspector.cookies.edit.valuePlaceholder': 'Wert oder {{variable}}',
-  'panel.inspector.cookies.edit.paste.placeholder': 'Cookie-Header einfügen',
+  'panel.inspector.cookies.edit.paste.placeholder': 'Cookie-Header oder Code einfügen',
   'panel.inspector.cookies.edit.paste.hint': 'Optional — füllt die Felder darunter aus',
   'panel.inspector.cookies.edit.paste.filledMark': 'Aus dem Eingefügten ausgefüllt',
   'panel.inspector.cookies.edit.paste.filledSetCookie': 'Aus einem Set-Cookie-Header ausgefüllt',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name und Value ausgefüllt',
   'panel.inspector.cookies.edit.paste.ignored': 'ignoriert: {list}',
+  'panel.inspector.cookies.edit.paste.unread': 'nicht gelesen: {count}',
   'panel.inspector.cookies.edit.paste.expired': 'bereits abgelaufen',
   'panel.inspector.cookies.edit.paste.undo': 'Rückgängig',
   'panel.inspector.cookies.edit.paste.undoAll': 'Alles rückgängig',
@@ -283,12 +284,13 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.flagKicker': 'Cookie-Flag',
   'panel.inspector.cookies.fieldInfo.paste.title': 'Cookie einfügen',
   'panel.inspector.cookies.fieldInfo.paste.summary':
-    'Einen kopierten Header einfügen, und das Formular füllt sich selbst aus. Bis zum Speichern erreicht nichts den Browser.',
+    'Einen kopierten Header oder Konsolencode einfügen, und das Formular füllt sich selbst aus. Bis zum Speichern erreicht nichts den Browser.',
   'panel.inspector.cookies.fieldInfo.paste.heading': 'Was sich einfügen lässt',
   'panel.inspector.cookies.fieldInfo.paste.setCookie': 'Ein Cookie mit seinen Attributen — füllt jedes Feld aus.',
   'panel.inspector.cookies.fieldInfo.paste.cookie':
     'Mehrere Namen und Werte — werden zu einer Checkliste, die zusammen gespeichert wird.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'Ein Name und ein Wert — füllt nur Name und Value aus.',
+  'panel.inspector.cookies.fieldInfo.paste.code': 'Konsolencode oder dessen Ausgabe — wird gelesen, nie ausgeführt.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Akzeptiert {{variable}}-Referenzen, einmal beim Speichern aufgelöst — das Glas speichert den aufgelösten Text.',
   'panel.inspector.cookies.fieldInfo.name.summary':

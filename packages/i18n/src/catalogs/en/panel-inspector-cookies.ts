@@ -216,12 +216,13 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.field.hostOnly': 'Host-only',
   'panel.inspector.cookies.edit.namePlaceholder': 'cookie name',
   'panel.inspector.cookies.edit.valuePlaceholder': 'value or {{variable}}',
-  'panel.inspector.cookies.edit.paste.placeholder': 'Paste a cookie header',
+  'panel.inspector.cookies.edit.paste.placeholder': 'Paste a cookie header or code',
   'panel.inspector.cookies.edit.paste.hint': 'Optional — fills the fields below',
   'panel.inspector.cookies.edit.paste.filledMark': 'Filled from the paste',
   'panel.inspector.cookies.edit.paste.filledSetCookie': 'Filled from a Set-Cookie header',
   'panel.inspector.cookies.edit.paste.filledPair': 'Filled Name and Value',
   'panel.inspector.cookies.edit.paste.ignored': 'ignored: {list}',
+  'panel.inspector.cookies.edit.paste.unread': 'not read: {count}',
   'panel.inspector.cookies.edit.paste.expired': 'already expired',
   'panel.inspector.cookies.edit.paste.undo': 'Undo',
   'panel.inspector.cookies.edit.paste.undoAll': 'Undo all',
@@ -276,11 +277,12 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.flagKicker': 'Cookie flag',
   'panel.inspector.cookies.fieldInfo.paste.title': 'Paste a cookie',
   'panel.inspector.cookies.fieldInfo.paste.summary':
-    'Paste a copied header and the form fills itself. Nothing reaches the browser until Save.',
+    'Paste a copied header or console code and the form fills itself. Nothing reaches the browser until Save.',
   'panel.inspector.cookies.fieldInfo.paste.heading': 'What you can paste',
   'panel.inspector.cookies.fieldInfo.paste.setCookie': 'One cookie with its attributes — fills every field.',
   'panel.inspector.cookies.fieldInfo.paste.cookie': 'Several names and values — become a checklist saved together.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'One name and value — fills Name and Value only.',
+  'panel.inspector.cookies.fieldInfo.paste.code': 'Console code or its printed result — read, never run.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Accepts {{variable}} references, resolved once when you save — the jar stores the resolved text.',
   'panel.inspector.cookies.fieldInfo.name.summary':

@@ -13,7 +13,7 @@
 
 import { parseSetCookieLine, responseJarCandidates } from './cookie-enrich';
 import { jarCookieRowKey, type SiteJarCookie } from './cookie-jar-cache';
-import { readCookiePaste } from './cookie-paste';
+import { readCookieHeaders } from './cookie-paste-header';
 
 export type CookieHeaderDirection = 'request' | 'response';
 
@@ -48,6 +48,6 @@ export function cookieRevealTarget(
     const row = parseSetCookieLine(value);
     return { rows: row === null ? [] : responseJarCandidates(siteJar, row).map(jarCookieRowKey), origin };
   }
-  const names = new Set(readCookiePaste(`Cookie: ${value}`).map((cookie) => cookie.name));
+  const names = new Set(readCookieHeaders(`Cookie: ${value}`).map((cookie) => cookie.name));
   return { rows: siteJar.filter((c) => c.sendable && names.has(c.name)).map(jarCookieRowKey), origin };
 }

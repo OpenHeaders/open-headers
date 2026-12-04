@@ -191,7 +191,7 @@ function cookieEditFieldInfo(t: Translate, key: CookieEditFieldKey): InfoPopover
 const EVERY_TOKEN = Object.keys(EX) as CookieExampleToken[];
 
 /** The paste row's `(i)` — the whole example lit, since a pasted line
- *  carries all of it — and the three shapes the row reads. */
+ *  carries all of it — and the shapes the row reads. */
 function cookiePasteInfo(t: Translate): InfoPopoverContent {
   return {
     diagram: <CookieExampleCard highlight={EVERY_TOKEN} />,
@@ -204,6 +204,7 @@ function cookiePasteInfo(t: Translate): InfoPopoverContent {
           { label: 'Set-Cookie', desc: t('panel.inspector.cookies.fieldInfo.paste.setCookie') },
           { label: 'Cookie', desc: t('panel.inspector.cookies.fieldInfo.paste.cookie') },
           { label: 'name=value', desc: t('panel.inspector.cookies.fieldInfo.paste.pair') },
+          { label: 'document.cookie', desc: t('panel.inspector.cookies.fieldInfo.paste.code') },
         ],
       },
     ],
