@@ -6,6 +6,13 @@
  * under the editor's header; made an owner while the tab is open, they
  * get Save and the line goes — the draft kept all along.
  *
+ * Around the tab they get no control that writes: a sidebar whose one
+ * "+" is API Requests' (an HTTP request's draft is everyone's to keep), a
+ * row's menu that only exports, keys and a drag that do nothing, a tab
+ * strip "+" with the HTTP request alone, and an unpublished rule's tab
+ * that closes as a saved rule's does. Made an owner, the controls come
+ * back with no reload.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -27,6 +34,8 @@ const SERVER_PORT = 18638;
 
 const JOHN = { name: 'John Doe', email: 'john.doe@openheaders.io', password: 'john-first-password' };
 const RULE_NAME = 'Team header rule';
+const DRAFT_RULE_NAME = 'Team draft rule';
+const REQUEST_URL = 'https://api.openheaders.io/users';
 const READ_ONLY_LINE = 'You can only read this workspace. Changes here are not saved.';
 // Every rule type, as the tab strip's "+" names it.
 const RULE_TYPES = [
@@ -48,6 +57,7 @@ let session: WorkbenchSession | undefined;
 let page: Page;
 let teamWorkspaceId: string;
 let ruleUid: string;
+let draftRuleUid: string;
 let johnId: string;
 
 const editorHeader = (): Locator => page.locator('.rules-editor-header').filter({ visible: true });
@@ -55,8 +65,38 @@ const editorHeader = (): Locator => page.locator('.rules-editor-header').filter(
 const saveButton = (): Locator => editorHeader().getByRole('button', { name: /Save$/ });
 const readOnlyLine = (): Locator => page.getByRole('alert').filter({ hasText: READ_ONLY_LINE, visible: true });
 const ruleTab = (): Locator => page.getByRole('tab').filter({ hasText: RULE_NAME });
+const draftRuleTab = (): Locator => page.getByRole('tab').filter({ hasText: DRAFT_RULE_NAME });
 const headerValue = (): Locator => page.locator('[data-placeholder="Header Value"]').filter({ visible: true });
 const newRuleTab = (): Locator => page.locator('[data-tab-id^="rule-create-"]');
+const newRequestTab = (): Locator => page.locator('[data-tab-id^="req-create-"]');
+const requestUrl = (): Locator =>
+  page.locator('[data-placeholder="Enter URL or paste text"]').filter({ visible: true });
+const sidebarRule = (uid: string): Locator => page.locator(`[data-item-id="rule-${uid}"]`);
+/** The rule's row where the sidebar lets it be dragged: the row itself, or a wrapper of it. */
+const draggableRule = (uid: string): Locator =>
+  page.locator(
+    `[aria-roledescription="sortable"][data-item-id="rule-${uid}"], [aria-roledescription="sortable"] [data-item-id="rule-${uid}"]`,
+  );
+const sectionAdds = (): Locator => page.locator('.rules-sidebar-section .anticon-plus').filter({ visible: true });
+const emptySectionCreates = (): Locator => page.locator('.rules-sidebar-create-btn').filter({ visible: true });
+const renameField = (): Locator => page.locator('.rules-sidebar-rename-input');
+const deletePrompt = (): Locator => page.getByRole('dialog').filter({ hasText: 'Delete item?' });
+// antd keeps closed menus in the DOM, hidden.
+const openMenus = (): Locator => page.locator('.ant-dropdown:not(.ant-dropdown-hidden)');
+
+/** Open a rule row's "⋯" menu; returns the menu. */
+async function openRowMenu(uid: string): Promise<Locator> {
+  await sidebarRule(uid).hover();
+  await sidebarRule(uid).locator('.rules-sidebar-item-menu').click();
+  const menu = openMenus().last();
+  await expect(menu.getByRole('menuitem').first()).toBeVisible();
+  return menu;
+}
+
+async function closeMenu(): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(openMenus()).toHaveCount(0);
+}
 
 /** Open the tab strip's "+" on one of its families; returns the family's own list. */
 async function openCreateFamily(family: RegExp): Promise<Locator> {
@@ -79,22 +119,31 @@ test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
   server = await startTeamServer({ port: SERVER_PORT, label: 'read-only' });
-  await server.callTool('rules_create', {
-    rule: {
-      name: RULE_NAME,
-      type: 'header',
-      enabled: true,
-      published: true,
-      conditions: [{ type: 'url-filter', values: ['https://api.openheaders.io/*'] }],
-      action: {
-        requestHeaders: [{ operation: 'override', headerName: 'X-Team', value: 'one' }],
-        responseHeaders: [],
+  for (const [name, published] of [
+    [RULE_NAME, true],
+    [DRAFT_RULE_NAME, false],
+  ] as const) {
+    await server.callTool('rules_create', {
+      rule: {
+        name,
+        type: 'header',
+        enabled: true,
+        published,
+        conditions: [{ type: 'url-filter', values: ['https://api.openheaders.io/*'] }],
+        action: {
+          requestHeaders: [{ operation: 'override', headerName: 'X-Team', value: 'one' }],
+          responseHeaders: [],
+        },
       },
-    },
-  });
-  const listed = (await server.callTool('rules_list', {})) as { workspaceId: string; rules: Array<{ uid: string }> };
+    });
+  }
+  const listed = (await server.callTool('rules_list', {})) as {
+    workspaceId: string;
+    rules: Array<{ uid: string; name: string }>;
+  };
   teamWorkspaceId = listed.workspaceId;
-  ruleUid = listed.rules[0].uid;
+  ruleUid = listed.rules.find((rule) => rule.name === RULE_NAME)?.uid ?? '';
+  draftRuleUid = listed.rules.find((rule) => rule.name === DRAFT_RULE_NAME)?.uid ?? '';
 
   const [created] = await server.adminOverWire([
     {
@@ -161,6 +210,76 @@ test('closing the changed tab asks whether to close, and names no Save', async (
   await expect(headerValue()).toHaveText('one-two');
 });
 
+test('the sidebar holds no control that writes: one "+", a menu that only exports, keys and a drag that do nothing', async () => {
+  // Every section unfolded, so an empty one shows what it offers.
+  const folded = page.locator('.rules-sidebar-section[aria-expanded="false"]').filter({ visible: true });
+  for (let left = await folded.count(); left > 0; left -= 1) await folded.first().click();
+
+  await expect(sectionAdds()).toHaveCount(1);
+  await expect(page.getByTestId('sidebar-create-request')).toBeVisible();
+  await expect(emptySectionCreates()).toHaveCount(0);
+  await expect(draggableRule(ruleUid)).toHaveCount(0);
+
+  await sidebarRule(ruleUid).click();
+  await page.keyboard.press('F2');
+  await page.keyboard.press('Delete');
+
+  const menu = await openRowMenu(ruleUid);
+  await expect(menu.getByRole('menuitem', { name: /Export…$/ })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /Rename$/ })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: /Delete$/ })).toHaveCount(0);
+  await closeMenu();
+
+  // The two keys pressed above have had their time.
+  await expect(renameField()).toHaveCount(0);
+  await expect(deletePrompt()).toHaveCount(0);
+  await expect(sidebarRule(ruleUid)).toHaveCount(1);
+});
+
+test('the tab strip\'s "+" offers the HTTP request alone: its new tab closes untouched with no prompt, and asks once typed in', async () => {
+  let kinds = await openCreateFamily(/Create API Request/);
+  await expect(page.getByRole('menuitem', { name: /Create Rule/ })).toHaveCount(0);
+  await expect(kinds.getByRole('menuitem')).toHaveText(/HTTP/);
+  await kinds.getByRole('menuitem').click();
+  await expect(newRequestTab()).toHaveCount(1);
+  await expect(requestUrl()).toBeVisible();
+
+  await newRequestTab().locator('.rules-tab-close').click();
+
+  // A prompt would hold the tab open.
+  await expect(newRequestTab()).toHaveCount(0);
+
+  kinds = await openCreateFamily(/Create API Request/);
+  await kinds.getByRole('menuitem').click();
+  await requestUrl().click();
+  await page.keyboard.insertText(REQUEST_URL);
+  await expect(requestUrl()).toHaveText(REQUEST_URL);
+
+  await newRequestTab().locator('.rules-tab-close').click();
+
+  const prompt = page.getByRole('dialog').filter({ hasText: 'Close this tab?' });
+  await expect(prompt).toContainText('New Request has changes that are not saved.');
+  await expect(prompt.getByRole('button', { name: /Save/ })).toHaveCount(0);
+  await prompt.getByRole('button', { name: 'Close tab', exact: true }).click();
+  await expect(newRequestTab()).toHaveCount(0);
+});
+
+test("an unpublished rule's tab closes as a saved rule's does: no prompt, nothing to discard", async () => {
+  await sidebarRule(draftRuleUid).click();
+  await expect(draftRuleTab()).toHaveCount(1);
+  await expect(readOnlyLine()).toHaveCount(1);
+
+  await draftRuleTab().locator('.rules-tab-close').click();
+
+  // A prompt would hold the tab open.
+  await expect(draftRuleTab()).toHaveCount(0);
+  await expect(sidebarRule(draftRuleUid)).toHaveCount(1);
+
+  // Back on the team's rule, its draft as it was left.
+  await ruleTab().click();
+  await expect(headerValue()).toHaveText('one-two');
+});
+
 test('made an owner while the tab is open: Save, no line, and the kept draft saves', async () => {
   // The shortcut pressed two legs ago has had its time: the server still holds what it held.
   expect(await valueAtTheServer()).toBe('one');
@@ -180,6 +299,46 @@ test('made an owner while the tab is open: Save, no line, and the kept draft sav
 
   await expect(ruleTab().locator('.rules-tab-unsaved')).toHaveCount(0);
   await expect.poll(valueAtTheServer, { timeout: 10_000 }).toBe('one-two');
+});
+
+test('made an owner, the controls are back: a "+" in the Rules section, Rename and Delete in the menu and on the keys, a row that drags', async () => {
+  const rulesSection = page.locator('.rules-sidebar-section').filter({ hasText: /RULES$/ });
+  await expect(rulesSection.locator('.anticon-plus')).toHaveCount(1);
+  await expect(emptySectionCreates().first()).toBeVisible();
+  await expect(draggableRule(ruleUid)).toHaveCount(1);
+
+  const menu = await openRowMenu(ruleUid);
+  await expect(menu.getByRole('menuitem', { name: /Rename$/ })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /Delete$/ })).toBeVisible();
+  await closeMenu();
+
+  await sidebarRule(ruleUid).click();
+  await page.keyboard.press('F2');
+  await expect(renameField()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(renameField()).toHaveCount(0);
+
+  await sidebarRule(ruleUid).click();
+  await page.keyboard.press('Delete');
+  await expect(deletePrompt()).toBeVisible();
+  await deletePrompt().getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(deletePrompt()).toHaveCount(0);
+  await expect(sidebarRule(ruleUid)).toHaveCount(1);
+});
+
+test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {
+  await sidebarRule(draftRuleUid).click();
+  await expect(draftRuleTab()).toHaveCount(1);
+  // The unpublished rule's own value: the team's rule now holds "one-two".
+  await expect(headerValue()).toHaveText('one');
+
+  await draftRuleTab().locator('.rules-tab-close').click();
+
+  const prompt = page.getByRole('dialog').filter({ hasText: 'Discard draft?' });
+  await expect(prompt.getByRole('button', { name: 'Discard', exact: true })).toBeVisible();
+  await prompt.getByRole('button', { name: 'Keep as draft', exact: true }).click();
+  await expect(draftRuleTab()).toHaveCount(0);
+  await expect(sidebarRule(draftRuleUid)).toHaveCount(1);
 });
 
 test("an owner's blank new rule closes with no prompt, whatever its type", async () => {
