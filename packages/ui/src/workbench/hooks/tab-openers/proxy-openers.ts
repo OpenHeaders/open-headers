@@ -5,7 +5,7 @@
  */
 
 import { useCallback } from 'react';
-import { storageDocInnerId } from '../../data/storage-doc-ref';
+import { storageDocFrame, storageDocInnerId } from '../../data/storage-doc-ref';
 import type { LiveStorageDocRef } from '../../types';
 import type { TabOpenerContext, UseTabOpenersApi } from './shared';
 
@@ -17,7 +17,7 @@ export type ProxyOpeners = Pick<
   | 'openSessionReplayRequestInspect'
 >;
 
-export function useProxyOpeners({ allTabs, addTab, switchTab }: TabOpenerContext): ProxyOpeners {
+export function useProxyOpeners({ allTabs, addTab, switchTab, updateTab }: TabOpenerContext): ProxyOpeners {
   const openProxyRequestInspect = useCallback(
     (requestId: string, label: string) => {
       const id = `proxy-req-${requestId}`;
@@ -61,7 +61,14 @@ export function useProxyOpeners({ allTabs, addTab, switchTab }: TabOpenerContext
   const openLiveStorageDocInspect = useCallback(
     (nodeId: string, tabId: number, doc: LiveStorageDocRef, label: string) => {
       const id = `live-storage-${tabId}@${nodeId}-${storageDocInnerId(doc)}`;
-      if (allTabs.some((t) => t.id === id)) {
+      const open = allTabs.find((t) => t.id === id);
+      if (open !== undefined) {
+        // The tab is its store's document, not a frame's: opened again
+        // from its row, it reads through the frame the row was just
+        // read through — the page may have made the frame again.
+        if (open.liveStorageDoc !== undefined && storageDocFrame(open.liveStorageDoc) !== storageDocFrame(doc)) {
+          updateTab(id, { liveStorageDoc: doc });
+        }
         switchTab(id);
         return;
       }
@@ -76,7 +83,7 @@ export function useProxyOpeners({ allTabs, addTab, switchTab }: TabOpenerContext
         liveStorageDoc: doc,
       });
     },
-    [allTabs, addTab, switchTab],
+    [allTabs, addTab, switchTab, updateTab],
   );
 
   const openSessionReplayRequestInspect = useCallback(

@@ -13,10 +13,16 @@ export function storageDocInnerId(doc: LiveStorageDocRef): string {
     case 'cookie':
       return cookieTabId(doc.cookieKey);
     case 'dom':
-      return domStorageEntryTabId(doc.frameId, doc.area, doc.entryKey);
+      return domStorageEntryTabId(doc.storeKey, doc.area, doc.entryKey);
     case 'idb':
-      return idbRecordTabId(doc.frameId, doc.database, doc.store, doc.primaryKeyWire);
+      return idbRecordTabId(doc.storeKey, doc.database, doc.store, doc.primaryKeyWire);
     case 'cache':
-      return cacheEntryTabId(doc.frameId, doc.cache, doc.url, doc.method);
+      return cacheEntryTabId(doc.storeKey, doc.cache, doc.url, doc.method);
   }
+}
+
+/** The frame a document's store is read through — the address of the
+ *  moment, apart from the document's identity; a cookie has none. */
+export function storageDocFrame(doc: LiveStorageDocRef): number | null {
+  return doc.kind === 'cookie' ? null : doc.frameId;
 }

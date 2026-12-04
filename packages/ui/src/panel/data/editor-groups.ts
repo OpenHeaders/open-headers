@@ -162,7 +162,7 @@ export function updateTabInLeaf(
         ...(updates.dirty !== undefined ? { dirty: updates.dirty } : {}),
         entryKey: updates.entryKey,
         label: updates.entryKey,
-        id: domStorageEntryTabId(tab.frameId, tab.area, updates.entryKey),
+        id: domStorageEntryTabId(tab.storeKey, tab.area, updates.entryKey),
       };
       const renamedTabs = leaf.tabs.slice();
       renamedTabs[idx] = nextTab;
@@ -243,6 +243,23 @@ export function reorderTabInLeaf(root: EditorNode, leafId: string, fromId: strin
     const [moved] = next.splice(fromIdx, 1);
     next.splice(toIdx, 0, moved);
     return { ...leaf, tabs: next };
+  });
+}
+
+/**
+ * Hand an open storage document the frame its store is read through
+ * now. The tab is its store's, not a frame's: the page can make the
+ * frame again under a new id, and the document re-opened from its row
+ * must read through the one the row was just read through.
+ */
+export function adoptTabFrame(root: EditorNode, leafId: string, tabId: string, frameId: number): EditorNode {
+  return mapLeaf(root, leafId, (leaf) => {
+    const idx = leaf.tabs.findIndex((t) => t.id === tabId);
+    const tab = leaf.tabs[idx];
+    if (tab === undefined || !('frameId' in tab) || tab.frameId === frameId) return leaf;
+    const nextTabs = leaf.tabs.slice();
+    nextTabs[idx] = { ...tab, frameId };
+    return { ...leaf, tabs: nextTabs };
   });
 }
 

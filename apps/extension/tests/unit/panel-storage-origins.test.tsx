@@ -10,6 +10,7 @@ import type { HostNavigation } from '@openheaders/core/navigation';
 import { setHostNavigation } from '@openheaders/core/navigation';
 import { StoragePanel, type StorageRevealRequest } from '@openheaders/ui/panel/components/storage/StoragePanel';
 import { __resetCookieJarCacheForTests } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
+import { domStorageEntryTabId } from '@openheaders/ui/panel/data/inspector-tab';
 import type {
   DomStorageArea,
   DomStorageSnapshot,
@@ -95,6 +96,8 @@ const LOCAL: Record<number, DomStorageSnapshot> = {
   0: snapshot({ theme: 'dark', token: 'app-token' }),
   4: snapshot({ token: 'auth-token' }),
   8: snapshot({ token: 'nested-token' }),
+  // The nested frame again, after the page made it anew.
+  19: snapshot({ token: 'nested-token' }),
 };
 
 /** What each store uses, by the frame it is read through. */
@@ -179,7 +182,7 @@ const onOpenCacheEntry = vi.fn();
 
 /** The panel shell's half of the reveal seam: handed down once, dropped
  *  when the panel reports it consumed. */
-function Harness({ jump }: { jump: StorageRevealRequest | null }) {
+function Harness({ jump, activeTabId = null }: { jump: StorageRevealRequest | null; activeTabId?: string | null }) {
   const [reveal, setReveal] = useState(jump);
   const [seen, setSeen] = useState(jump);
   if (jump !== seen) {
@@ -195,12 +198,13 @@ function Harness({ jump }: { jump: StorageRevealRequest | null }) {
       onOpenCacheEntry={onOpenCacheEntry}
       reveal={reveal}
       onRevealConsumed={() => setReveal(null)}
+      activeStorageTabId={activeTabId}
     />
   );
 }
 
-async function renderPanel(jump: StorageRevealRequest | null = null) {
-  const view = render(<Harness jump={jump} />);
+async function renderPanel(jump: StorageRevealRequest | null = null, activeTabId: string | null = null) {
+  const view = render(<Harness jump={jump} activeTabId={activeTabId} />);
   for (let i = 0; i < 4; i++) await flush();
   return view;
 }
@@ -306,6 +310,31 @@ describe('Storage window — a page of several stores', () => {
     });
     fireEvent.click(rows[1]);
     expect(onOpenDomEntry).toHaveBeenLastCalledWith({ area: 'local', entryKey: 'token', storeKey: APP, frameId: 0 });
+  });
+
+  it('an open document’s row lights by its store, and still does once the page has made the store’s frame again', async () => {
+    const scopes = [PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE];
+    installHost(scopes);
+    // The nested store's `token` is the open document — not the page's of the same key.
+    await renderPanel(null, domStorageEntryTabId(NESTED_KEY, 'local', 'token'));
+    const active = (): boolean[] =>
+      [...document.querySelectorAll('.dt-storage-row')].map((row) => row.classList.contains('dt-storage-row--active'));
+    expect(active()).toEqual([false, false, false, true]);
+
+    // A reload: the same store, read through a frame of another id.
+    scopes[2] = { ...NESTED_SCOPE, frameId: 19 };
+    await flush(10_000);
+    for (let i = 0; i < 3; i++) await flush();
+    expect(active()).toEqual([false, false, false, true]);
+
+    // Opened again from its row, the document is handed the frame the row was read through.
+    fireEvent.click(document.querySelectorAll('.dt-storage-row')[3]);
+    expect(onOpenDomEntry).toHaveBeenLastCalledWith({
+      area: 'local',
+      entryKey: 'token',
+      storeKey: NESTED_KEY,
+      frameId: 19,
+    });
   });
 
   it('counts a typed filter’s matches over every listed store', async () => {

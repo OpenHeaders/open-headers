@@ -33,7 +33,11 @@
  *      the page's of the same names; the record's editor tab reveals
  *      back into that store with the list narrowed away from it, and
  *      the store joins the listed ones.
- *   9. Clear everything, with one embedded store listed, empties that
+ *   9. An open document is its store's, not a frame's: after the page
+ *      reloads — every frame made again under a new id — the document's
+ *      row is still the lit one, and opened from that row again the
+ *      same tab reads through the new frame.
+ *  10. Clear everything, with one embedded store listed, empties that
  *      store in its own frame — and no other store of the page, not
  *      even the one its origin holds as the page.
  *
@@ -71,6 +75,7 @@ const PAGE_URL = `${APP}${FRAME_PATH}?mark=top&sandbox=2&${CHILDREN.map((c) => `
 
 let context: BrowserContext;
 let workbench: WorkbenchPage;
+let workbenchPage: Page;
 let sitePage: Page;
 let panelPage: Page;
 
@@ -89,6 +94,18 @@ function frameAt(prefix: string): Frame {
   const frame = sitePage.frames().find((f) => f.url().startsWith(prefix));
   if (!frame) throw new Error(`no frame at ${prefix}`);
   return frame;
+}
+
+/** The browser's own id of the page's frame at `url` — what a store is read through. */
+async function browserFrameId(url: string): Promise<number | null> {
+  const tabId = await workbench.tabIdForUrl(`${APP}${FRAME_PATH}?mark=top`);
+  return workbenchPage.evaluate(
+    async ({ tab, frameUrl }: { tab: number; frameUrl: string }) => {
+      const frames = (await chrome.webNavigation.getAllFrames({ tabId: tab })) ?? [];
+      return frames.find((frame) => frame.url === frameUrl)?.frameId ?? null;
+    },
+    { tab: tabId, frameUrl: url },
+  );
 }
 
 function localItem(frame: Frame, key: string): Promise<string | null> {
@@ -167,7 +184,7 @@ test.beforeAll(async () => {
   const sw = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
   const extensionId = sw.url().split('/')[2]!;
 
-  const workbenchPage = await context.newPage();
+  workbenchPage = await context.newPage();
   workbench = await WorkbenchPage.open(workbenchPage, extensionId);
 
   // Seed flags from the PAGE context (shared extension-origin storage).
@@ -498,6 +515,54 @@ test('a record’s result opens the object store of its own store, and its edito
   await panelPage.getByRole('button', { name: 'Back to databases' }).click();
   await listAllOrigins(true);
   await expect(panelPage.locator('.dt-storage-idb-db')).toHaveCount(4);
+});
+
+test('an open document outlives its frame: after a reload its row is still lit, and the same tab reads the new frame', async () => {
+  await openSection('Local storage');
+  // The nested store's token is the open document (its tab is from the search leg).
+  await row('oh_frame_token', APP, 1).click();
+  await expect(row('oh_frame_token', APP, 1)).toHaveClass(/dt-storage-row--active/);
+  const tabs = panelPage.locator('.dt-editor-tab');
+  const openTabs = await tabs.count();
+  const frameBefore = await browserFrameId(NESTED_URL);
+  expect(frameBefore).not.toBeNull();
+
+  // Every frame of the page is made again; each seeds its store anew.
+  await sitePage.reload();
+  await expect(async () => {
+    expect(sitePage.frames()).toHaveLength(5);
+    for (const frame of sitePage.frames()) {
+      await frame.evaluate(() => (window as unknown as { ohFrame: Promise<unknown> }).ohFrame);
+    }
+  }).toPass({ timeout: 10_000 });
+  const frameAfter = await browserFrameId(NESTED_URL);
+  expect(frameAfter).not.toBeNull();
+  expect(frameAfter).not.toBe(frameBefore);
+
+  // The row of the open document is the nested store's still — and only it.
+  await expect(async () => {
+    await panelPage.getByRole('button', { name: 'Refresh storage' }).click();
+    await expect(row('oh_frame_token', APP, 1).locator('.dt-storage-value')).toContainText('app/nested-token', {
+      timeout: 1_000,
+    });
+  }).toPass({ timeout: 15_000 });
+  await expect(storageRows()).toHaveCount(8);
+  await expect(row('oh_frame_token', APP, 1)).toHaveClass(/dt-storage-row--active/);
+  await expect(row('oh_frame_token', APP, 0)).not.toHaveClass(/dt-storage-row--active/);
+
+  // Opened again from its row: the same tab, now reading through the new frame — what it shows
+  // follows a write to that frame's store.
+  await row('oh_frame_token', APP, 1).click();
+  await expect(tabs).toHaveCount(openTabs);
+  const editor = panelPage.locator('.dt-storagedoc').locator('visible=true').first();
+  await expect(editor).toContainText('app/nested-token');
+  await row('oh_frame_token', APP, 1).dblclick();
+  const value = panelPage.getByLabel('Entry value');
+  await value.fill('after-reload');
+  await value.press('Enter');
+  await expect.poll(() => localItem(frameAt(NESTED_URL), 'oh_frame_token')).toBe('after-reload');
+  await expect(editor).toContainText('after-reload');
+  expect(await localItem(frameAt(`${APP}${FRAME_PATH}?mark=top`), 'oh_frame_token')).toBe('app/top-token');
 });
 
 test('Clear everything empties the one embedded store listed, in its own frame, and no other', async () => {

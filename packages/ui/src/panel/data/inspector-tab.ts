@@ -58,10 +58,12 @@ export interface IdbRecordInspectorTab {
   kind: 'idb-record';
   id: string;
   label: string;
-  /** The store of the page the record lives in — what "Reveal in
-   *  Storage" names. */
+  /** The store of the page the record lives in — the tab's identity
+   *  with the record's own, and what "Reveal in Storage" names. */
   storeKey: string;
-  /** The frame that store is read and written through. */
+  /** The frame that store is read and written through — the address
+   *  of the moment: a frame the page makes again has a new id, and a
+   *  re-open from the row hands the tab the current one. */
   frameId: number;
   database: string;
   store: string;
@@ -80,10 +82,11 @@ export interface DomStorageEntryInspectorTab {
   kind: 'dom-storage-entry';
   id: string;
   label: string;
-  /** The store of the page the entry lives in — what "Reveal in
-   *  Storage" names. */
+  /** The store of the page the entry lives in — the tab's identity
+   *  with the entry's own, and what "Reveal in Storage" names. */
   storeKey: string;
-  /** The frame that store is read and written through. */
+  /** The frame that store is read and written through — the address
+   *  of the moment (see `IdbRecordInspectorTab.frameId`). */
   frameId: number;
   area: DomStorageArea;
   /** The entry's storage key — the fetch identity. A committed rename
@@ -121,10 +124,11 @@ export interface CacheEntryInspectorTab {
   kind: 'cache-entry';
   id: string;
   label: string;
-  /** The store of the page the cache lives in — what "Reveal in
-   *  Storage" names. */
+  /** The store of the page the cache lives in — the tab's identity
+   *  with the entry's own, and what "Reveal in Storage" names. */
   storeKey: string;
-  /** The frame that store is read through. */
+  /** The frame that store is read through — the address of the moment
+   *  (see `IdbRecordInspectorTab.frameId`). */
   frameId: number;
   /** The entry's fetch identity: cache name + request URL + method. */
   cache: string;
@@ -303,9 +307,11 @@ export interface BuildIdbRecordTabInput {
 }
 
 /** Record identity IS the tab identity — shared with the Storage window
- *  so an open record's row can light up in the store's record list. */
-export function idbRecordTabId(frameId: number, database: string, store: string, primaryKeyWire: string): string {
-  return `idb:${frameId}:${database}:${store}:${primaryKeyWire}`;
+ *  so an open record's row can light up in the store's record list. A
+ *  record is its store's: the store's key names it, never the frame the
+ *  store happens to be read through. */
+export function idbRecordTabId(storeKey: string, database: string, store: string, primaryKeyWire: string): string {
+  return `idb:${storeKey}:${database}:${store}:${primaryKeyWire}`;
 }
 
 export function buildIdbRecordTab(input: BuildIdbRecordTabInput): IdbRecordInspectorTab {
@@ -313,7 +319,7 @@ export function buildIdbRecordTab(input: BuildIdbRecordTabInput): IdbRecordInspe
     kind: 'idb-record',
     // Re-opening the same record activates the existing tab instead of
     // spawning a duplicate.
-    id: idbRecordTabId(input.frameId, input.database, input.store, input.primaryKeyWire),
+    id: idbRecordTabId(input.storeKey, input.database, input.store, input.primaryKeyWire),
     label: input.keyPreview,
     storeKey: input.storeKey,
     frameId: input.frameId,
@@ -335,8 +341,8 @@ export interface BuildDomStorageEntryTabInput {
 
 /** Entry identity IS the tab identity — shared with the Storage window
  *  so an open entry's row can light up in the grid. */
-export function domStorageEntryTabId(frameId: number, area: DomStorageArea, entryKey: string): string {
-  return `dom:${frameId}:${area}:${entryKey}`;
+export function domStorageEntryTabId(storeKey: string, area: DomStorageArea, entryKey: string): string {
+  return `dom:${storeKey}:${area}:${entryKey}`;
 }
 
 export function buildDomStorageEntryTab(input: BuildDomStorageEntryTabInput): DomStorageEntryInspectorTab {
@@ -344,7 +350,7 @@ export function buildDomStorageEntryTab(input: BuildDomStorageEntryTabInput): Do
     kind: 'dom-storage-entry',
     // Re-opening the same entry activates the existing tab instead of
     // spawning a duplicate.
-    id: domStorageEntryTabId(input.frameId, input.area, input.entryKey),
+    id: domStorageEntryTabId(input.storeKey, input.area, input.entryKey),
     label: input.entryKey,
     storeKey: input.storeKey,
     frameId: input.frameId,
@@ -390,8 +396,8 @@ export interface BuildCacheEntryTabInput {
 
 /** Entry identity IS the tab identity — shared with the Storage window
  *  so an open entry's row can light up in the cache's entry grid. */
-export function cacheEntryTabId(frameId: number, cache: string, url: string, method: string): string {
-  return `cacheentry:${frameId}:${cache}:${method}:${url}`;
+export function cacheEntryTabId(storeKey: string, cache: string, url: string, method: string): string {
+  return `cacheentry:${storeKey}:${cache}:${method}:${url}`;
 }
 
 /** The pill label for a cache entry — the URL's last path segment,
@@ -412,7 +418,7 @@ export function buildCacheEntryTab(input: BuildCacheEntryTabInput): CacheEntryIn
     kind: 'cache-entry',
     // Re-opening the same entry activates the existing tab instead of
     // spawning a duplicate.
-    id: cacheEntryTabId(input.frameId, input.cache, input.url, input.method),
+    id: cacheEntryTabId(input.storeKey, input.cache, input.url, input.method),
     label: cacheEntryLabel(input.url),
     storeKey: input.storeKey,
     frameId: input.frameId,

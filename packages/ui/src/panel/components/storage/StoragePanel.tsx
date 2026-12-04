@@ -383,9 +383,10 @@ export function StoragePanel({
   ]);
 
   // A record's and a cache entry's document is its store's: it opens
-  // through the frame of the store the drill-in was opened in.
+  // through the frame of the store the drill-in was opened in, and its
+  // row lights by the store's key — whatever frame the store is read
+  // through by now.
   const idbStore = idb.selection?.store ?? null;
-  const idbFrameId = idbStore?.scope.frameId ?? null;
   const openIdbRecord = useCallback(
     (request: OpenIdbRecordRequest) => {
       if (idbStore === null) return;
@@ -395,13 +396,12 @@ export function StoragePanel({
   );
   const isIdbRecordActive = useCallback(
     (database: string, store: string, primaryKeyWire: string) =>
-      idbFrameId !== null &&
+      idbStore !== null &&
       activeStorageTabId != null &&
-      activeStorageTabId === idbRecordTabId(idbFrameId, database, store, primaryKeyWire),
-    [activeStorageTabId, idbFrameId],
+      activeStorageTabId === idbRecordTabId(idbStore.key, database, store, primaryKeyWire),
+    [activeStorageTabId, idbStore],
   );
   const cacheStore = cacheStorage.selection?.store ?? null;
-  const cacheFrameId = cacheStore?.scope.frameId ?? null;
   const selectedCacheName = cacheStorage.selection?.cache ?? null;
   const openCacheEntry = useCallback(
     (url: string, method: string) => {
@@ -412,11 +412,11 @@ export function StoragePanel({
   );
   const isCacheEntryActive = useCallback(
     (url: string, method: string) =>
-      cacheFrameId !== null &&
+      cacheStore !== null &&
       selectedCacheName !== null &&
       activeStorageTabId != null &&
-      activeStorageTabId === cacheEntryTabId(cacheFrameId, selectedCacheName, url, method),
-    [activeStorageTabId, cacheFrameId, selectedCacheName],
+      activeStorageTabId === cacheEntryTabId(cacheStore.key, selectedCacheName, url, method),
+    [activeStorageTabId, cacheStore, selectedCacheName],
   );
   // A row's document is its store's: it opens through the frame the row
   // was read through.
@@ -429,7 +429,7 @@ export function StoragePanel({
   const isDomEntryActive = useCallback(
     (entry: StoredDomEntry) =>
       activeStorageTabId != null &&
-      activeStorageTabId === domStorageEntryTabId(entry.store.scope.frameId, domArea, entry.key),
+      activeStorageTabId === domStorageEntryTabId(entry.store.key, domArea, entry.key),
     [activeStorageTabId, domArea],
   );
 
