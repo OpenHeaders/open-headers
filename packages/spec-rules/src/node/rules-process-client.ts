@@ -64,13 +64,19 @@ export interface RulesProcess {
   stop?: AbortSignal;
 }
 
+/** How an ask of a process ends without an answer: one ask a process, so no newer text takes its place. */
+export type RulesProcessEnd = Exclude<RulesRunEnd, { kind: 'superseded' }>;
+
+/** What a check in a process answers: the findings, or how it ended without them. */
+export type RulesProcessCheckOutcome = Exclude<RulesCheckOutcome, { kind: 'superseded' }>;
+
 /** One ask a process, so one name is enough. */
 const RUN_ID = 'run-1';
 
-const NO_ANSWER: RulesRunEnd = { kind: 'failed', error: RULES_PROCESS_NO_ANSWER_MESSAGE };
+const NO_ANSWER: RulesProcessEnd = { kind: 'failed', error: RULES_PROCESS_NO_ANSWER_MESSAGE };
 
 /** The room's whole output as text, or how the host ended the ask without one. */
-function askRoom(room: RulesProcess, ask: RulesLintMessage | RulesFileAskMessage): Promise<string | RulesRunEnd> {
+function askRoom(room: RulesProcess, ask: RulesLintMessage | RulesFileAskMessage): Promise<string | RulesProcessEnd> {
   if (room.stop?.aborted) return Promise.resolve({ kind: 'failed', error: RULES_PROCESS_STOPPED_MESSAGE });
   return new Promise((settle) => {
     const child = spawn(room.command, [...room.args], {
@@ -80,10 +86,10 @@ function askRoom(room: RulesProcess, ask: RulesLintMessage | RulesFileAskMessage
     });
     const taken: Buffer[] = [];
     let takenBytes = 0;
-    let endedByHost: RulesRunEnd | null = null;
+    let endedByHost: RulesProcessEnd | null = null;
     let settled = false;
 
-    const end = (how: RulesRunEnd): void => {
+    const end = (how: RulesProcessEnd): void => {
       endedByHost ??= how;
       child.kill('SIGKILL');
     };
@@ -95,7 +101,7 @@ function askRoom(room: RulesProcess, ask: RulesLintMessage | RulesFileAskMessage
     room.stop?.addEventListener('abort', onStop, { once: true });
     process.once('exit', onHostExit);
 
-    const finish = (how: string | RulesRunEnd): void => {
+    const finish = (how: string | RulesProcessEnd): void => {
       if (settled) return;
       settled = true;
       clearTimeout(giveUp);
@@ -123,9 +129,9 @@ function askRoom(room: RulesProcess, ask: RulesLintMessage | RulesFileAskMessage
 
 /** What a room said, read by its kind's reader; anything that is no answer to this run is no answer. */
 function readAnswer<Outcome>(
-  said: string | RulesRunEnd,
+  said: string | RulesProcessEnd,
   read: (data: unknown) => { runId: string; outcome: Outcome } | null,
-): Outcome | RulesRunEnd {
+): Outcome | RulesProcessEnd {
   if (typeof said !== 'string') return said;
   let data: unknown;
   try {
@@ -143,9 +149,9 @@ export async function checkInRulesProcess(
   text: string,
   format: RuledFormat,
   rules: string | null,
-): Promise<RulesCheckOutcome> {
+): Promise<RulesProcessCheckOutcome> {
   const said = await askRoom(room, { type: RULES_LINT, runId: RUN_ID, format, text, rules });
-  return readAnswer<RulesCheckOutcome>(said, (data) => {
+  return readAnswer<RulesProcessCheckOutcome>(said, (data) => {
     const result = readRulesResult(data, Number.POSITIVE_INFINITY);
     if (result === null) return null;
     const { runId, outcome } = result;

@@ -18,7 +18,7 @@
  * - `asked-again` — a person asked again and no answer has come yet.
  */
 
-import type { SpecProblem } from '@openheaders/core/spec-problems';
+import { type SpecProblem, withoutCollectionNotes } from '@openheaders/core/spec-problems';
 import type { RuledFormat } from '@openheaders/spec-rules/finding';
 import type { RulesCheckOutcome } from '@openheaders/spec-rules/host';
 import { ruleProblems } from '@openheaders/spec-rules/rule-problems';
@@ -67,11 +67,6 @@ export function standingAfter(text: string, format: RuledFormat, outcome: RulesC
   }
 }
 
-/** Whether a text reads as a document of its format: none of the app's own readers stopped on it. */
-export function specTextReads(read: readonly SpecProblem[]): boolean {
-  return read.every((problem) => problem.severity !== 'error');
-}
-
 /**
  * The problems the strip counts and the list holds: what the app's own
  * readers found, then the rules' findings. Where the host runs the
@@ -84,6 +79,6 @@ export function shownSpecProblems(
   standing: SpecRulesStanding,
 ): SpecProblem[] | null {
   if (read === null) return null;
-  const own = rulesRunHere ? read.filter((problem) => problem.source !== 'conversion') : [...read];
+  const own = rulesRunHere ? withoutCollectionNotes(read) : [...read];
   return standing.kind === 'ran' ? [...own, ...standing.problems] : own;
 }

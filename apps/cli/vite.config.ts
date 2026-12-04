@@ -4,7 +4,8 @@
  * included): no CDN, no runtime fetch, no remote code — the enterprise
  * packing constraint applies to every distribution. What the entry
  * loads on demand lands beside it under `dist/assets/`: the rules'
- * room and the rules engine it alone loads.
+ * room with the rules engine it alone loads, and `oh spec lint` with a
+ * spec's readers.
  */
 
 import { readFileSync } from 'node:fs';

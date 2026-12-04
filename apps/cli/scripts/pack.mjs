@@ -15,7 +15,9 @@
  * artifact that ships. The staged file is also run as the rules' room
  * (`./rules-room-probe.mjs`): the one guard that the stage holds the
  * rules engine, which the bundle keeps in a file of its own under
- * `dist/assets/`. A verified stage is packed into the tarball, which a
+ * `dist/assets/`; then `oh spec lint` is run in it
+ * (`./spec-lint-probe.mjs`): the one guard that the stage starts itself
+ * as that room. A verified stage is packed into the tarball, which a
  * leak gate restricts to the curated file set.
  *
  * Run via `pnpm --filter @openheaders/cli run pack` (builds first —
@@ -30,6 +32,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { probeRulesRoom } from './rules-room-probe.mjs';
+import { probeSpecLint } from './spec-lint-probe.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(packageRoot, '..', '..');
@@ -112,8 +115,10 @@ if (!unreachable.stderr.includes('no Open Headers daemon reachable')) {
 
 const roomFault = probeRulesRoom(process.execPath, [path.join(stageDir, 'dist', 'cli.js')]);
 if (roomFault !== null) fail(roomFault);
+const lintFault = probeSpecLint(process.execPath, [path.join(stageDir, 'dist', 'cli.js')]);
+if (lintFault !== null) fail(lintFault);
 
-console.log(`pack: verified — version, help, unreachable exit 3, the rules' room (node ${process.version})`);
+console.log(`pack: verified — version, help, unreachable exit 3, the rules' room, spec lint (node ${process.version})`);
 
 // ── Tarball: the npm-publishable artifact (verified stage only) ──────
 // `npm pack` honors `files` — dist + README/LICENSE/NOTICE/package.json

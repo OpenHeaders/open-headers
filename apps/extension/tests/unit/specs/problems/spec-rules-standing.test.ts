@@ -8,14 +8,13 @@
  * would not keep leave the list only where the host runs the rules.
  */
 
-import type { SpecProblem } from '@openheaders/core/spec-problems';
+import { type SpecProblem, specTextReads } from '@openheaders/core/spec-problems';
 import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
 import {
   NO_RULES_STANDING,
   rulesLeaveNothingOpen,
   type SpecRulesStanding,
   shownSpecProblems,
-  specTextReads,
   standingAfter,
 } from '@openheaders/ui/workbench/components/specs/problems/spec-rules-standing';
 import { describe, expect, it } from 'vitest';

@@ -66,6 +66,7 @@ Commands:
   upgrade [--channel <line>]    Download and install the newest release of this binary
   autoupdate [on|off]           Show or set background self-update (binary installs only; default on)
   changelog                     Show this release's notes (embedded at build; works offline)
+  spec lint <file>              Check an OpenAPI or AsyncAPI file against the built-in rules (on this machine; no daemon)
   completion bash|zsh           Print a shell completion script (source it from your profile)
   tui                           Open the terminal dashboard (early preview)
 ${readLines.join('\n')}
@@ -94,6 +95,7 @@ Options:
 
 Exit codes: 0 ok · 1 operation failed · 2 usage · 3 daemon unreachable or MCP disabled · 4 auth/tier denied
             130 interrupted (Ctrl-C while a command waits on the daemon; a going workflow run is stopped there)
+            143 terminated · 129 hung up (spec lint only: its check is ended with the command, as at 130)
 `;
 }
 
@@ -126,6 +128,16 @@ async function main(): Promise<void> {
   if (first === RULES_ROOM_WORD) {
     const { answerAsRulesRoom } = await import('./rules-room');
     await answerAsRulesRoom();
+    return;
+  }
+  // The word anywhere else is a room started wrongly: a build whose
+  // constant is wrong hands the word after a path (`./self-start`). It
+  // is no room, and it does not go on as an ordinary `oh` either — a
+  // room's environment was emptied, so a person's switches are not in
+  // it. Refused here, above the boots, like the room.
+  if (argv.includes(RULES_ROOM_WORD)) {
+    console.error(`oh: ${RULES_ROOM_WORD} is oh's own first word`);
+    process.exitCode = EXIT_USAGE;
     return;
   }
 
@@ -199,6 +211,10 @@ async function runCommand(argv: string[], first: string | undefined, telemetry: 
     lines = await commandAutoUpdate(argv.slice(1));
   } else if (first === 'changelog') {
     lines = commandChangelog(argv.slice(1));
+  } else if (first === 'spec' && argv[1] === 'lint') {
+    // Loaded on demand: a spec's readers and the rules' process are this command's alone.
+    const { commandSpecLint } = await import('./spec-lint/command');
+    lines = await commandSpecLint(argv.slice(2));
   } else if (first === 'upgrade') {
     lines = await commandUpgrade(argv.slice(1));
   } else if (first === 'request' && argv[1] === 'authorize') {

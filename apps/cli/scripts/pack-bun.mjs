@@ -18,7 +18,8 @@
  * from a folder that holds a `.env` and a `bunfig.toml`, it takes
  * neither. And the binary is run as the rules' room
  * (`./rules-room-probe.mjs`): the one guard that it holds the rules
- * engine.
+ * engine; then `oh spec lint` is run in it (`./spec-lint-probe.mjs`):
+ * the one guard that it starts itself as that room.
  *
  * Run via `pnpm --filter @openheaders/cli run pack:bun` (builds the
  * rules engine's file first). One binary per platform/arch — run on the
@@ -32,6 +33,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { probeRulesRoom } from './rules-room-probe.mjs';
+import { probeSpecLint } from './spec-lint-probe.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(packageRoot, 'dist-bun');
@@ -185,9 +187,11 @@ if (changelogEntry === '' && !changelog.stdout.includes('no release notes')) {
 
 const roomFault = probeRulesRoom(binaryPath, []);
 if (roomFault !== null) fail(roomFault);
+const lintFault = probeSpecLint(binaryPath, []);
+if (lintFault !== null) fail(lintFault);
 
 const sizeMb = (statSync(binaryPath).size / (1024 * 1024)).toFixed(1);
 console.log(
-  "pack-bun: verified — version, help, unreachable exit 3, a folder's files not taken, changelog embed, the rules' room",
+  "pack-bun: verified — version, help, unreachable exit 3, a folder's files not taken, changelog embed, the rules' room, spec lint",
 );
 console.log(`pack-bun: binary ${binaryPath} (${sizeMb} MB, ${process.platform}-${process.arch}, bun ${bunVersion})`);

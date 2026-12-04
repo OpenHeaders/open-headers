@@ -36,6 +36,7 @@
  */
 
 import { CheckCircleOutlined, FileTextOutlined, FolderOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
+import { specTextReads } from '@openheaders/core/spec-problems';
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Collection, SpecFile } from '@openheaders/core/types';
 import { App, Badge, Button, Empty, Popover, Tooltip, Typography, theme } from 'antd';
@@ -58,7 +59,7 @@ import GenerateGraphqlCollectionModal from './GenerateGraphqlCollectionModal';
 import GenerateProtoCollectionModal from './GenerateProtoCollectionModal';
 import GenerateWsCollectionModal from './GenerateWsCollectionModal';
 import SpecProblemsStrip from './problems/SpecProblemsStrip';
-import { shownSpecProblems, specTextReads } from './problems/spec-rules-standing';
+import { shownSpecProblems } from './problems/spec-rules-standing';
 import { useProblemsInText } from './problems/use-problems-in-text';
 import { useSpecRules } from './problems/use-spec-rules';
 import { subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';

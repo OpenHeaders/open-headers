@@ -40,6 +40,8 @@ function buildTree(): CommandTree {
   flags.set('autoupdate', ['--json']);
   flags.set('upgrade', ['--channel', '--json']);
   flags.set('changelog', ['--json']);
+  // Local command with a verb and no flag: the file is the person's to type.
+  verbs.set('spec', ['lint']);
 
   for (const spec of READ_COMMANDS) {
     const key = spec.verb === '' ? spec.group : `${spec.group} ${spec.verb}`;

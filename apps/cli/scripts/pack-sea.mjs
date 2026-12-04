@@ -14,7 +14,8 @@
  * copy — the exit-code contract observed in the exact artifact that
  * ships. The binary is also run as the rules' room
  * (`./rules-room-probe.mjs`): the one guard that it holds the rules
- * engine.
+ * engine; then `oh spec lint` is run in it (`./spec-lint-probe.mjs`):
+ * the one guard that it starts itself as that room.
  *
  * The engine costs this build at every command: the blob resolves no
  * sibling file, so the bundle inlines the engine, and an inlined module
@@ -33,6 +34,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { probeRulesRoom } from './rules-room-probe.mjs';
+import { probeSpecLint } from './spec-lint-probe.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(packageRoot, '..', '..');
@@ -129,7 +131,9 @@ if (!unreachable.stderr.includes('no Open Headers daemon reachable')) {
 
 const roomFault = probeRulesRoom(binaryPath, []);
 if (roomFault !== null) fail(roomFault);
+const lintFault = probeSpecLint(binaryPath, []);
+if (lintFault !== null) fail(lintFault);
 
 const sizeMb = (statSync(binaryPath).size / (1024 * 1024)).toFixed(1);
-console.log("pack-sea: verified — version, help, unreachable exit 3, the rules' room");
+console.log("pack-sea: verified — version, help, unreachable exit 3, the rules' room, spec lint");
 console.log(`pack-sea: binary ${binaryPath} (${sizeMb} MB, ${process.platform}-${process.arch}, node ${process.version})`);
