@@ -297,8 +297,12 @@ async function openCollections(): Promise<Locator> {
   return collectionsList();
 }
 
+/**
+ * Close the Collections list a caller has just opened. Nothing is asked of the list first: while it opens
+ * it has a moment with no size, and reads as not shown.
+ */
 async function closeCollections(): Promise<void> {
-  if (await collectionsList().isVisible()) await collectionsButton().click();
+  await collectionsButton().click();
   await expect(collectionsList()).toBeHidden();
 }
 
