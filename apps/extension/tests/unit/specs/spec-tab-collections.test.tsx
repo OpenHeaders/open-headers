@@ -13,7 +13,8 @@
  *   - an open window closes when its answer is lost, and does not come
  *     back with the answer;
  *   - Lint leads the header's actions, for everyone, and its panel is
- *     handed this tab's format and this host's answer.
+ *     handed this tab's format, this host's answer, and the spec's own
+ *     folder with its root file's saved name.
  */
 
 import '../../helpers/monaco-page';
@@ -41,7 +42,7 @@ const SPEC: Spec = {
   files: [
     {
       uid: 'fil00001',
-      fileName: 'index.yaml',
+      fileName: 'openapi.yaml',
       content: "openapi: '3.1.0'\ninfo:\n  title: OpenHeaders API\n  version: '1.0.0'\npaths: {}\n",
     },
   ],
@@ -221,6 +222,17 @@ describe("a spec tab's Lint button", () => {
 
     expect(screen.getByTestId('spec-lint-not-checked-here').textContent).toBe(
       'The OpenAPI rules did not check this text here; the command oh spec lint does.',
+    );
+  });
+
+  it("prints the command for this spec's own folder and its root file's saved name", () => {
+    render(tab(NOTHING));
+
+    fireEvent.click(screen.getByTestId('spec-lint'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Command' }));
+
+    expect(screen.getByTestId('spec-lint-command-line').textContent).toBe(
+      'oh spec lint specs/openheaders-api-spc00001/openapi.yaml',
     );
   });
 });

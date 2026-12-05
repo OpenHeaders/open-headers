@@ -10,7 +10,11 @@
  *     the rules did not check the text here with the command that does,
  *     that a format has no rules, that the workspace has no rules file;
  *   - the way to the rules file is drawn only where a shell hands one,
- *     once, and a press on it closes the panel.
+ *     once, and a press on it closes the panel;
+ *   - "Command" says where to run the line, prints it for the spec's own
+ *     file and copies it as printed, the Copy answering with a check; a
+ *     path held back prints the command's word for a file with one
+ *     sentence, and Copy never carries the path.
  */
 
 // The panel's tabs measure themselves.
@@ -18,7 +22,7 @@ import '../../../helpers/resize-observer';
 
 import type { SpecProblem } from '@openheaders/core/spec-problems';
 import SpecLintButton from '@openheaders/ui/workbench/components/specs/lint/SpecLintButton';
-import type { SpecLintHereProps } from '@openheaders/ui/workbench/components/specs/lint/SpecLintHere';
+import type { SpecLintTabsProps } from '@openheaders/ui/workbench/components/specs/lint/SpecLintPanel';
 import {
   NO_RULES_STANDING,
   type SpecRulesStanding,
@@ -47,15 +51,17 @@ const RAN: SpecRulesStanding = {
 const RAN_FROM_THE_FILE: SpecRulesStanding = { ...RAN, rulesFile: { kind: 'read' } };
 
 /** A spec of a format with rules, on a host that ran them and found nothing. */
-const CHECKED_HERE: Omit<SpecLintHereProps, 'onCheckAgain'> = {
+const CHECKED_HERE: Omit<SpecLintTabsProps, 'onCheckAgain'> = {
   problems: [],
   standing: RAN,
   runHere: true,
   format: 'openapi-3.1',
   rulesFile: { known: false },
+  specPath: 'specs/notes-api-x7k2abcd',
+  rootFileName: 'index.yaml',
 };
 
-function lint(props: Partial<SpecLintHereProps> = {}, openRulesFile?: () => void) {
+function lint(props: Partial<SpecLintTabsProps> = {}, openRulesFile?: () => void) {
   const onCheckAgain = vi.fn();
   const button = <SpecLintButton {...CHECKED_HERE} onCheckAgain={onCheckAgain} {...props} />;
   // A test page never ends a motion, and the panel takes focus once its own has ended.
@@ -87,7 +93,8 @@ describe('the Lint button', () => {
     const panel = screen.getByTestId('spec-lint-panel');
     expect(panel.getAttribute('role')).toBe('dialog');
     expect(panel.getAttribute('aria-label')).toBe('Lint');
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['In this editor']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['In this editor', 'Command']);
+    expect(screen.queryByTestId('spec-lint-command')).toBeNull();
 
     press();
     expect(saysOpen()).toBe('false');
@@ -241,5 +248,54 @@ describe('the Lint panel — the way to the rules file', () => {
 
     expect(openRulesFile).toHaveBeenCalledTimes(1);
     expect(saysOpen()).toBe('false');
+  });
+});
+
+describe('the Lint panel — Command', () => {
+  const writeText = vi.fn();
+  const command = (props: Partial<SpecLintTabsProps> = {}) => {
+    writeText.mockReset().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    lint(props);
+    press();
+    fireEvent.click(screen.getByRole('tab', { name: 'Command' }));
+  };
+  const copy = (): HTMLElement => screen.getByTestId('spec-lint-command-copy');
+
+  it('says where to run the line and prints it for the spec’s own file', () => {
+    command();
+    expect(text('spec-lint-command-how')).toBe('Run from the workspace folder’s root to check the saved file.');
+    expect(text('spec-lint-command-line')).toBe('oh spec lint specs/notes-api-x7k2abcd/index.yaml');
+    expect(text('spec-lint-command-held')).toBeNull();
+  });
+
+  it('prints the root file under the name it is saved with', () => {
+    command({ rootFileName: 'openapi.v3.json' });
+    expect(text('spec-lint-command-line')).toBe('oh spec lint specs/notes-api-x7k2abcd/openapi.v3.json');
+  });
+
+  it('copies the line as printed, and its Copy answers with a check', async () => {
+    command();
+    expect(copy().textContent).toBe('Copy');
+    expect(copy().querySelector('.anticon-copy')).not.toBeNull();
+
+    fireEvent.click(copy());
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith('oh spec lint specs/notes-api-x7k2abcd/index.yaml');
+    await waitFor(() => expect(copy().querySelector('.anticon-check')).not.toBeNull());
+    expect(copy().querySelector('.anticon-copy')).toBeNull();
+  });
+
+  it('prints the command’s word for a file where the path is held back, with one sentence, and copies no path', () => {
+    command({ rootFileName: '$(touch PWNED).yaml' });
+    expect(text('spec-lint-command-line')).toBe('oh spec lint <file>');
+    expect(text('spec-lint-command-held')).toBe(
+      'This spec’s path has characters a shell reads its own way: type it in place of <file>.',
+    );
+
+    fireEvent.click(copy());
+
+    expect(writeText).toHaveBeenCalledWith('oh spec lint <file>');
   });
 });

@@ -59,10 +59,15 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.again': '再試行',
   'workbench.editors.spec.lint.button': 'Lint',
   'workbench.editors.spec.lint.tab.here': 'このエディター',
+  'workbench.editors.spec.lint.tab.command': 'コマンド',
   'workbench.editors.spec.lint.notCheckedHere':
     'ここでは {format} ルールでこのテキストを確認していません。コマンド {command} で確認できます。',
   'workbench.editors.spec.lint.formatHasNoRules':
     'この形式にはルールがありません。テキストが解析できるかどうかだけを確認します。',
+  'workbench.editors.spec.lint.command.how':
+    'ワークスペースフォルダーのルートで実行すると、保存済みのファイルを確認します。',
+  'workbench.editors.spec.lint.command.pathHeld':
+    'この仕様のパスには、シェルが独自に解釈する文字が含まれています。{placeholder} の代わりにパスを入力してください。',
   'workbench.editors.spec.rulesFile.empty': 'このワークスペースにはルールファイルがありません。',
   'workbench.editors.spec.rulesFile.start': 'ルールファイルを書き始める',
   'workbench.editors.spec.rulesFile.reads': 'ルールファイルは有効です',

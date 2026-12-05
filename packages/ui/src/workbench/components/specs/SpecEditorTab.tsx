@@ -602,6 +602,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         format={spec.format}
         rulesFile={rulesFile}
         onCheckAgain={rules.checkAgain}
+        specPath={spec.path}
+        rootFileName={rootFile.fileName}
       />
       {(!isAsyncApi || asyncApiGeneratable) && generateAction}
     </>

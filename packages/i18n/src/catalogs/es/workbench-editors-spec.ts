@@ -69,10 +69,15 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.again': 'Reintentar',
   'workbench.editors.spec.lint.button': 'Lint',
   'workbench.editors.spec.lint.tab.here': 'En este editor',
+  'workbench.editors.spec.lint.tab.command': 'Comando',
   'workbench.editors.spec.lint.notCheckedHere':
     'Las reglas de {format} no comprobaron este texto aquí; el comando {command} sí lo hace.',
   'workbench.editors.spec.lint.formatHasNoRules':
     'Este formato no tiene reglas: solo se comprueba que el texto se pueda analizar.',
+  'workbench.editors.spec.lint.command.how':
+    'Ejecútalo desde la raíz de la carpeta del espacio de trabajo para comprobar el archivo guardado.',
+  'workbench.editors.spec.lint.command.pathHeld':
+    'La ruta de esta especificación tiene caracteres que un shell lee a su manera: escríbela en lugar de {placeholder}.',
   'workbench.editors.spec.rulesFile.empty': 'Este espacio de trabajo no tiene archivo de reglas.',
   'workbench.editors.spec.rulesFile.start': 'Empezar un archivo de reglas',
   'workbench.editors.spec.rulesFile.reads': 'El archivo de reglas es válido',

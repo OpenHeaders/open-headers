@@ -154,7 +154,9 @@
  *       holds focus; In this editor says the strip's own facts and that
  *       the workspace has no rules file; the keyboard's next step is
  *       inside the panel, Escape closes it and the button holds focus
- *       again; the panel's press closes it and opens the rules file.
+ *       again; Command prints the line for the spec's own saved file and
+ *       its Copy hands that line over; the panel's press closes it and
+ *       opens the rules file.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1923,7 +1925,7 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
   await expect(lint).toHaveAttribute('aria-expanded', 'true');
 
   // In this editor: what the strip says, and that the workspace has no rules file.
-  await expect(panel.getByRole('tab')).toHaveText(['In this editor']);
+  await expect(panel.getByRole('tab')).toHaveText(['In this editor', 'Command']);
   await expect(panel.getByTestId('spec-lint-counts')).toHaveText('No problems found');
   await expect(panel.getByTestId('spec-rules-sentence')).toHaveText('OpenAPI rules, built in');
   await expect(panel.getByTestId('spec-lint-not-checked-here')).toHaveCount(0);
@@ -1939,8 +1941,26 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
   await expect.poll(focused).toBe('spec-lint');
   await expect(lint).toHaveAttribute('aria-expanded', 'false');
 
-  // The panel's press closes it and opens the rules file's tab.
+  // Command: the line for this spec's own saved file, and a Copy that hands the line over as printed.
   await lint.click();
+  await panel.getByRole('tab', { name: 'Command' }).click();
+  await expect(panel.getByTestId('spec-lint-command-how')).toHaveText(
+    'Run from the workspace folder’s root to check the saved file.',
+  );
+  const line = panel.getByTestId('spec-lint-command-line');
+  // The folder keeps the name the spec was made with; the whole line is in view, none of it scrolled away.
+  await expect(line).toHaveText(/^oh spec lint specs\/new-specification-[a-z0-9]{8}\/index\.(yaml|json)$/);
+  expect(await line.evaluate((block) => block.scrollWidth <= block.clientWidth)).toBe(true);
+  await expect(panel.getByTestId('spec-lint-command-held')).toHaveCount(0);
+  const copy = panel.getByTestId('spec-lint-command-copy');
+  await copy.click();
+  await expect(copy.locator('.anticon-check')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '')).toBe(
+    await line.textContent(),
+  );
+
+  // The panel's press closes it and opens the rules file's tab.
+  await panel.getByRole('tab', { name: 'In this editor' }).click();
   await panel.getByTestId('spec-lint-open-rules-file').click();
   await expect(panel).toHaveCount(0);
   await expect(

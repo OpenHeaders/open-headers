@@ -14,12 +14,11 @@ import { Button, Popover } from 'antd';
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { OpenRulesFileProvider, useOpenRulesFile } from '../../../hooks/OpenRulesFileContext';
-import type { SpecLintHereProps } from './SpecLintHere';
-import SpecLintPanel from './SpecLintPanel';
+import SpecLintPanel, { type SpecLintTabsProps } from './SpecLintPanel';
 
 const TITLE_STYLE: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: 0.5 };
 
-const SpecLintButton: React.FC<SpecLintHereProps> = (here) => {
+const SpecLintButton: React.FC<SpecLintTabsProps> = (tabs) => {
   const t = useT();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -38,7 +37,7 @@ const SpecLintButton: React.FC<SpecLintHereProps> = (here) => {
     openRulesFile?.();
   }, [openRulesFile]);
 
-  const panel = <SpecLintPanel panelRef={panelRef} {...here} />;
+  const panel = <SpecLintPanel panelRef={panelRef} {...tabs} />;
   const label = t('workbench.editors.spec.lint.button');
 
   return (

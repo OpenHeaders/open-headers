@@ -58,10 +58,14 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.again': '다시 시도',
   'workbench.editors.spec.lint.button': 'Lint',
   'workbench.editors.spec.lint.tab.here': '이 편집기에서',
+  'workbench.editors.spec.lint.tab.command': '명령',
   'workbench.editors.spec.lint.notCheckedHere':
     '여기서는 {format} 규칙으로 이 텍스트를 확인하지 않았습니다. {command} 명령으로 확인할 수 있습니다.',
   'workbench.editors.spec.lint.formatHasNoRules':
     '이 형식에는 규칙이 없습니다. 텍스트를 구문 분석할 수 있는지만 확인합니다.',
+  'workbench.editors.spec.lint.command.how': '워크스페이스 폴더의 루트에서 실행하면 저장된 파일을 확인합니다.',
+  'workbench.editors.spec.lint.command.pathHeld':
+    '이 사양의 경로에는 셸이 자체 방식으로 해석하는 문자가 있습니다. {placeholder} 자리에 경로를 입력하세요.',
   'workbench.editors.spec.rulesFile.empty': '이 워크스페이스에는 규칙 파일이 없습니다.',
   'workbench.editors.spec.rulesFile.start': '규칙 파일 시작',
   'workbench.editors.spec.rulesFile.reads': '규칙 파일이 유효합니다',
