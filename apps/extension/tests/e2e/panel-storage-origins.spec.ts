@@ -1052,7 +1052,14 @@ test('a request’s Cookies tab shows the sent cookie kept under the page’s si
     expect(box?.width ?? 0).toBeGreaterThan(0);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((cellBox?.x ?? 0) + (cellBox?.width ?? 0) + 1);
   }
-  await expect(nameCell.locator('.dt-cookie-chip', { hasText: '3rd-party' })).toHaveAttribute('title', '3rd-party');
+  const thirdParty = nameCell.locator('.dt-cookie-chip', { hasText: '3rd-party' });
+  await expect(thirdParty).toHaveAttribute('title', '3rd-party');
+  // The chip has a colour of its own in each theme — never the plain text colour.
+  await panelPage.emulateMedia({ colorScheme: 'light' });
+  await expect(thirdParty).toHaveCSS('color', 'rgb(133, 91, 0)');
+  await panelPage.emulateMedia({ colorScheme: 'dark' });
+  await expect(thirdParty).toHaveCSS('color', 'rgb(227, 179, 65)');
+  await panelPage.emulateMedia({ colorScheme: null });
 });
 
 test('a Set-Cookie row whose name the jar holds both ways keeps its Edit, which writes the cookie its line names', async () => {
