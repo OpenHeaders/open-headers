@@ -1,6 +1,7 @@
 /**
  * Workbench DocsPanel — thin wrapper that passes the workbench's own
- * `DOC_GROUPS` registry to the shared `DocsPanel` component.
+ * pages to the shared `DocsPanel` component: the `DOC_GROUPS` registry,
+ * with the pages this host adds to it (`hostDocGroups`).
  *
  * The shared implementation lives at
  * `@openheaders/ui/shared/docs/DocsPanel` and is registry-agnostic;
@@ -8,9 +9,10 @@
  */
 
 import type React from 'react';
+import { useMemo } from 'react';
 import SharedDocsPanel from '@openheaders/ui/shared/docs/DocsPanel';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { DEFAULT_SECTION_ID, DOC_GROUPS } from '../docs/registry';
+import { DEFAULT_SECTION_ID, hostDocGroups } from '../docs/registry';
 
 interface DocsPanelProps {
   /** Title-bar `(i)` popover copy. */
@@ -18,8 +20,9 @@ interface DocsPanelProps {
   onClose: () => void;
 }
 
-const DocsPanel: React.FC<DocsPanelProps> = ({ info, onClose }) => (
-  <SharedDocsPanel groups={DOC_GROUPS} defaultSectionId={DEFAULT_SECTION_ID} info={info} onClose={onClose} />
-);
+const DocsPanel: React.FC<DocsPanelProps> = ({ info, onClose }) => {
+  const groups = useMemo(() => hostDocGroups(), []);
+  return <SharedDocsPanel groups={groups} defaultSectionId={DEFAULT_SECTION_ID} info={info} onClose={onClose} />;
+};
 
 export default DocsPanel;

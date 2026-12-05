@@ -35,6 +35,8 @@ import {
   ThunderboltOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
+import { hasCapability } from '@openheaders/core/capabilities';
+import { filterSyntaxSection } from '@openheaders/ui/panel/components/docs/registry';
 import { KeyboardIcon } from '@openheaders/ui/shared/icons';
 import {
   buildSectionIndex,
@@ -283,6 +285,31 @@ export const DOC_GROUPS: DocGroup[] = [
     ],
   },
 ];
+
+/**
+ * Whether this host's Docs window holds the Filter Syntax page. The
+ * page is the read behind the filter box's `(i)`, and the workbench
+ * draws that box in the Traffic Monitor and the tabs it opens — so the
+ * page rides with the capability the Traffic Monitor does. A host's
+ * capability is there once its entry has run: read this from a
+ * component, never as a module loads.
+ */
+export function hostHasFilterSyntaxPage(): boolean {
+  return hasCapability('liveNetwork');
+}
+
+const FILTER_SYNTAX_GROUP_ID = 'reference';
+
+/** The pages this host's Docs window holds: every host's own, and
+ *  Filter Syntax closing the Reference group where the host has it. */
+export function hostDocGroups(): readonly DocGroup[] {
+  if (!hostHasFilterSyntaxPage()) return DOC_GROUPS;
+  return DOC_GROUPS.map((group) =>
+    group.id === FILTER_SYNTAX_GROUP_ID
+      ? { ...group, sections: [...group.sections, filterSyntaxSection(FILTER_SYNTAX_GROUP_ID)] }
+      : group,
+  );
+}
 
 const SECTION_BY_ID = buildSectionIndex(DOC_GROUPS);
 

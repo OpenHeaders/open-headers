@@ -10,25 +10,29 @@
  */
 
 import { FilterOutlined } from '@ant-design/icons';
-import type { DocGroup } from '@openheaders/ui/shared/docs/registry';
+import type { DocGroup, DocSection } from '@openheaders/ui/shared/docs/registry';
 import { FilterSyntaxSection } from './sections/filter-syntax';
 
 /** The Filter Syntax page — the read behind every filter box's `(i)`. */
 export const FILTER_SYNTAX_SECTION_ID = 'filter-syntax';
 
+/** The page as a section of `group` — every host whose surfaces draw
+ *  the filter box lists it in its own Docs window, under its own group. */
+export function filterSyntaxSection(group: string): DocSection {
+  return {
+    id: FILTER_SYNTAX_SECTION_ID,
+    titleKey: 'panel.docs.nav.filterSyntax.title',
+    summaryKey: 'panel.docs.nav.filterSyntax.summary',
+    group,
+    icon: <FilterOutlined />,
+    Component: FilterSyntaxSection,
+  };
+}
+
 const FILTER_SYNTAX_GROUP: DocGroup = {
   id: 'panel-filter',
   labelKey: 'panel.docs.nav.group.panel',
-  sections: [
-    {
-      id: FILTER_SYNTAX_SECTION_ID,
-      titleKey: 'panel.docs.nav.filterSyntax.title',
-      summaryKey: 'panel.docs.nav.filterSyntax.summary',
-      group: 'panel-filter',
-      icon: <FilterOutlined />,
-      Component: FilterSyntaxSection,
-    },
-  ],
+  sections: [filterSyntaxSection('panel-filter')],
 };
 
 export const PANEL_DOC_GROUPS: readonly DocGroup[] = [FILTER_SYNTAX_GROUP];
