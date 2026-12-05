@@ -19,12 +19,16 @@
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { RefreshIcon } from '@openheaders/ui/shared/icons';
-import { useAskedRead, useAskedWrite, WorkingLine } from '@openheaders/ui/shared/working-line';
+import { leaveWriteLanding, useAskedRead, useAskedWrite, WorkingLine } from '@openheaders/ui/shared/working-line';
 import ConflictDiffChip from '@openheaders/ui/shared/awareness/ConflictDiffChip';
 import { App } from 'antd';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInspectedTabId } from '../../data/inspected-tab-context';
-import { type DomStorageEntryInspectorTab, domStorageAreaName } from '../../data/inspector-tab';
+import {
+  type DomStorageEntryInspectorTab,
+  domStorageAreaName,
+  domStorageEntryTabId,
+} from '../../data/inspector-tab';
 import { clipConflictValue, useStorageDocConflicts } from '../../data/storage/doc-conflicts';
 import { notifyDomStorageWrite, subscribeDomStorageWrites } from '../../data/storage/dom-storage-write-notifier';
 import type { DomStorageArea, DomStorageRenameFailure } from '../../data/storage/storage-inspector-host';
@@ -102,7 +106,7 @@ export function DomStorageEntryEditorTab({
   const [saveError, setSaveError] = useState<SaveFailure | null>(null);
   const fetchTokenRef = useRef(0);
 
-  const { frameId, area, entryKey } = tab;
+  const { frameId, area, entryKey, storeKey } = tab;
 
   const doc = typeof slot === 'object' ? slot : null;
   const sourceText = valueDraft ?? doc?.value ?? '';
@@ -162,8 +166,10 @@ export function DomStorageEntryEditorTab({
   // The toolbar's re-read, pressed: answered with the document's working
   // line while it is out. The mount's read and a save's own say nothing.
   const reread = useAskedRead(fetchDocument);
-  // A Save, pressed: the same line, landing on how the write went.
-  const saved = useAskedWrite();
+  // A Save, pressed: the same line, landing on how the write went. A
+  // rename re-keys the tab — the document mounted under the new key
+  // lands the line this one left.
+  const saved = useAskedWrite(domStorageEntryTabId(storeKey, area, entryKey));
 
   const keyText = keyDraft ?? entryKey;
   const dirty =
@@ -256,9 +262,10 @@ export function DomStorageEntryEditorTab({
     notifyDomStorageWrite();
     // The entry identity moved — re-keying the tab remounts this editor
     // under the new key, which re-fetches through the read path.
+    leaveWriteLanding(domStorageEntryTabId(storeKey, area, nextKey), 'success');
     onRenamed?.(nextKey);
     return true;
-  }, [doc, savable, keyDraft, valueDraft, frameId, area, entryKey, fetchDocument, onRenamed, inspectedTabId]);
+  }, [doc, savable, keyDraft, valueDraft, frameId, area, entryKey, storeKey, fetchDocument, onRenamed, inspectedTabId]);
 
   useEffect(() => {
     registerSave?.(handleSave);

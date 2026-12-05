@@ -28,7 +28,7 @@
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { RefreshIcon } from '@openheaders/ui/shared/icons';
-import { useAskedRead, useAskedWrite, WorkingLine } from '@openheaders/ui/shared/working-line';
+import { leaveWriteLanding, useAskedRead, useAskedWrite, WorkingLine } from '@openheaders/ui/shared/working-line';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type CookieEditFormValues,
@@ -52,7 +52,7 @@ import {
   subscribeCookieJar,
   writeJarCookie,
 } from '../../data/cookies/cookie-jar-cache';
-import type { CookieInspectorTab } from '../../data/inspector-tab';
+import { type CookieInspectorTab, cookieTabId } from '../../data/inspector-tab';
 import { useDocumentSync } from '../../data/storage/use-document-sync';
 import { CookieEditFields, useCookieFieldResolution } from '../detail/cookies/CookieEditFields';
 import { useCookieConflictTier } from '../detail/cookies/useCookieConflictTier';
@@ -167,8 +167,10 @@ export function CookieEditorTab({
   // The toolbar's re-read, pressed: answered with the document's working
   // line while it is out. The mount's read and a save's own say nothing.
   const reread = useAskedRead(fetchDocument);
-  // A Save, pressed: the same line, landing on how the write went.
-  const saved = useAskedWrite();
+  // A Save, pressed: the same line, landing on how the write went. A
+  // Save that gives the cookie a new identity re-keys the tab — the
+  // document mounted under that identity lands the line this one left.
+  const saved = useAskedWrite(cookieKey === null ? undefined : cookieTabId(cookieKey));
 
   const { fields, anyUnresolved, resolvedForm } = useCookieFieldResolution(values);
   // A draft is unsaved for as long as it is a draft.
@@ -278,6 +280,7 @@ export function CookieEditorTab({
     if (oldKey === null) {
       // The draft is a cookie now — the tab becomes its document.
       setSaving(false);
+      leaveWriteLanding(cookieTabId(newKey), 'success');
       onRekeyed?.(newKey);
       return true;
     }
@@ -296,6 +299,7 @@ export function CookieEditorTab({
     }
     // The cookie's identity moved — re-keying the tab remounts this
     // editor under the new key, which re-fetches through the read path.
+    leaveWriteLanding(cookieTabId(newKey), 'success');
     onRekeyed?.(newKey);
     return true;
   }, [doc, savable, resolvedForm, scopeUrl, handOff, fetchDocument, onRekeyed]);

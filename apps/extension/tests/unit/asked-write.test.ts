@@ -3,12 +3,13 @@
  * press until it answers, and then lands: on success when it went in,
  * on error when it did not. Writes out together land as one. The next
  * write out clears the landing, so one that ends as the last did lands
- * anew.
+ * anew. A document that replaces the one whose write re-keyed it takes
+ * the landing left under its identity, once, and only a fresh one.
  */
 
-import { useAskedWrite } from '@openheaders/ui/shared/working-line';
+import { leaveWriteLanding, takeWriteLanding, useAskedWrite } from '@openheaders/ui/shared/working-line';
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 function held(): { write: () => Promise<boolean>; answer: (ok: boolean) => void } {
   let answer: (ok: boolean) => void = () => undefined;
@@ -99,5 +100,38 @@ describe('useAskedWrite', () => {
       await asking;
     });
     expect(hook.result.current.landing).toBe('success');
+  });
+});
+
+describe('a landing left for the document that replaces the one that asked', () => {
+  it('is taken by the document that mounts under its identity, which lands on it', () => {
+    leaveWriteLanding('cookie:renamed', 'success');
+    const hook = renderHook(() => useAskedWrite('cookie:renamed'));
+    expect(hook.result.current.asked).toBe(false);
+    expect(hook.result.current.landing).toBe('success');
+  });
+
+  it('is taken once: a second document of that identity lands on nothing', () => {
+    leaveWriteLanding('cookie:once', 'success');
+    renderHook(() => useAskedWrite('cookie:once'));
+    expect(renderHook(() => useAskedWrite('cookie:once')).result.current.landing).toBeNull();
+  });
+
+  it('is not another identity’s, nor a document’s that names none', () => {
+    leaveWriteLanding('cookie:mine', 'success');
+    expect(renderHook(() => useAskedWrite('cookie:other')).result.current.landing).toBeNull();
+    expect(renderHook(() => useAskedWrite()).result.current.landing).toBeNull();
+    expect(takeWriteLanding('cookie:mine')).toBe('success');
+  });
+
+  it('waits a moment only: a document opened later finds none', () => {
+    vi.useFakeTimers();
+    try {
+      leaveWriteLanding('cookie:late', 'success');
+      vi.advanceTimersByTime(5000);
+      expect(renderHook(() => useAskedWrite('cookie:late')).result.current.landing).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

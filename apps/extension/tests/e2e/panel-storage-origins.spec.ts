@@ -106,7 +106,8 @@
  *  28. A write the person pressed for plays the working line Refresh
  *      plays, and lands on it — a line in the success tone that fades:
  *      an added cookie and a row’s bin on the Storage window’s line, a
- *      document’s Save on its own, a section’s Clear on the window’s.
+ *      document’s Save on its own, a section’s Clear on the window’s —
+ *      and a draft tab’s first Save on the document the tab becomes.
  *  29. A filter box ends in the app’s (i): its card explains the three
  *      match toggles, the Network filter’s adds its own line, and "More
  *      information" opens the Docs window on Filter Syntax. No button
@@ -1681,6 +1682,16 @@ test('a write the person pressed for plays the working line and lands on it — 
   await clearAndConfirm('Clear cookies');
   await landsOn(windowLine);
   await expect.poll(() => twinCookies(OTHER_HOST)).toEqual([]);
+
+  // A draft tab's first Save makes the tab that cookie's document: the line lands on the document it became.
+  const DRAFT = 'oh_line_draft';
+  await panelPage.getByRole('button', { name: 'Add cookie' }).last().click();
+  await retypeCookieField(form, 'Name', DRAFT);
+  await form.getByRole('button', { name: 'Open in new tab →' }).click();
+  await shownDocument().locator('.dt-storagedoc-save').click();
+  await landsOn(shownDocument().getByTestId('oh-send-pulse'));
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(DRAFT);
+  expect(await twinCookies(APP_HOST, DRAFT)).toHaveLength(1);
 });
 
 test('a filter box’s (i) opens a card on its three toggles — Storage’s and the Network filter’s, whose "More information" opens Filter Syntax', async () => {
@@ -1697,10 +1708,7 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   await expect(card.locator('.oh-info-popover-section-item-desc').first()).toContainText(altChord('C'));
   await expect(card.locator('.oh-info-popover-description')).toHaveCount(0);
   await panelPage.keyboard.press('Escape');
-  await panelPage
-    .getByText(/^\d+ of \d+ (items|cookies)$/)
-    .first()
-    .click();
+  await panelPage.locator('.dt-storage-scope-note:visible').click();
   await expect(card).toHaveCount(0);
 
   // The Network filter's card says what else that filter takes; the old button beside the box is gone.
