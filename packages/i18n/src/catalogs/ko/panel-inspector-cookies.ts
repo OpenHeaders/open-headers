@@ -406,8 +406,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': '색',
   'panel.inspector.cookies.columnInfo.sec.green': '초록',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': '켜짐 / strict 값. 단단히 잠겨 있습니다.',
+  'panel.inspector.cookies.columnInfo.sec.plain': '기본',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax 값: 최상위 교차 사이트 GET 요청에서 전송됩니다.',
   'panel.inspector.cookies.columnInfo.sec.yellow': '노랑',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax 값: 최상위 교차 사이트 GET 요청에서 전송됩니다.',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None 값: 모든 교차 사이트 요청에서 전송됩니다.',
   'panel.inspector.cookies.columnInfo.sec.red': '빨강',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     '필요한 곳에 없습니다 (Secure 플래그 없는 SameSite=None 값, Secure 플래그 없는 __Host- 접두사 등). 브라우저가 거부합니다.',

@@ -383,8 +383,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': '颜色',
   'panel.inspector.cookies.columnInfo.sec.green': '绿色',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': '开启 / 严格——已锁定。',
+  'panel.inspector.cookies.columnInfo.sec.plain': '无色',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax——在顶级跨站 GET 上发送。',
   'panel.inspector.cookies.columnInfo.sec.yellow': '黄色',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax——在顶级跨站 GET 上发送。',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None——在所有跨站请求上发送。',
   'panel.inspector.cookies.columnInfo.sec.red': '红色',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     '在必需处缺失（SameSite=None 没有 Secure、__Host- 没有 Secure 等）——浏览器将拒绝。',

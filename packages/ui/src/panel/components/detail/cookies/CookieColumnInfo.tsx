@@ -15,6 +15,7 @@
 import { useT, type Translate } from '@openheaders/ui/context/LocaleContext';
 import { InfoTrigger, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { useMemo } from 'react';
+import { securityLegendSections } from './SecurityGlyphs';
 
 export type CookieColumnInfoKey = 'name' | 'value' | 'scope' | 'expires' | 'size' | 'sec';
 
@@ -160,37 +161,7 @@ function cookieColumnInfo(t: Translate, key: CookieColumnInfoKey): InfoPopoverCo
         title: t('panel.inspector.cookies.columnInfo.sec.title'),
         kicker,
         summary: t('panel.inspector.cookies.columnInfo.sec.summary'),
-        sections: [
-          {
-            heading: t('panel.inspector.cookies.columnInfo.sec.glyphsHeading'),
-            items: [
-              { label: 'S', desc: t('panel.inspector.cookies.columnInfo.sec.sDesc') },
-              { label: 'H', desc: t('panel.inspector.cookies.columnInfo.sec.hDesc') },
-              { label: 'L', desc: t('panel.inspector.cookies.columnInfo.sec.lDesc') },
-            ],
-          },
-          {
-            heading: t('panel.inspector.cookies.columnInfo.sec.colorHeading'),
-            items: [
-              {
-                label: t('panel.inspector.cookies.columnInfo.sec.green'),
-                desc: t('panel.inspector.cookies.columnInfo.sec.greenDesc'),
-              },
-              {
-                label: t('panel.inspector.cookies.columnInfo.sec.yellow'),
-                desc: t('panel.inspector.cookies.columnInfo.sec.yellowDesc'),
-              },
-              {
-                label: t('panel.inspector.cookies.columnInfo.sec.red'),
-                desc: t('panel.inspector.cookies.columnInfo.sec.redDesc'),
-              },
-              {
-                label: t('panel.inspector.cookies.columnInfo.sec.gray'),
-                desc: t('panel.inspector.cookies.columnInfo.sec.grayDesc'),
-              },
-            ],
-          },
-        ],
+        sections: securityLegendSections(t),
       };
   }
 }

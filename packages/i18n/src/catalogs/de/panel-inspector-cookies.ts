@@ -436,8 +436,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': 'Farbe',
   'panel.inspector.cookies.columnInfo.sec.green': 'grün',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': 'Ein / strikt — abgeriegelt.',
+  'panel.inspector.cookies.columnInfo.sec.plain': 'neutral',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax — bei websiteübergreifenden Top-Level-GETs gesendet.',
   'panel.inspector.cookies.columnInfo.sec.yellow': 'gelb',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax — bei websiteübergreifenden Top-Level-GETs gesendet.',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None — bei jeder websiteübergreifenden Anfrage gesendet.',
   'panel.inspector.cookies.columnInfo.sec.red': 'rot',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     'Fehlt, wo es verlangt wird (SameSite=None ohne Secure, __Host- ohne Secure, …) — der Browser wird es ' +

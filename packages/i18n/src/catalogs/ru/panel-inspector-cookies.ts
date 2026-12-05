@@ -391,8 +391,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': 'Цвет',
   'panel.inspector.cookies.columnInfo.sec.green': 'зелёный',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': 'Включено / strict — надёжно защищён.',
+  'panel.inspector.cookies.columnInfo.sec.plain': 'обычный',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax — отправляется при межсайтовых GET верхнего уровня.',
   'panel.inspector.cookies.columnInfo.sec.yellow': 'жёлтый',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax — отправляется при межсайтовых GET верхнего уровня.',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None — отправляется с каждым межсайтовым запросом.',
   'panel.inspector.cookies.columnInfo.sec.red': 'красный',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     'Отсутствует там, где требуется (SameSite=None без Secure, __Host- без Secure, …) — браузер отклонит.',

@@ -402,8 +402,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': 'Culoare',
   'panel.inspector.cookies.columnInfo.sec.green': 'verde',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': 'Activat / strict — bine securizat.',
+  'panel.inspector.cookies.columnInfo.sec.plain': 'simplu',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax — trimis la cererile GET cross-site de nivel superior.',
   'panel.inspector.cookies.columnInfo.sec.yellow': 'galben',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax — trimis la cererile GET cross-site de nivel superior.',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None — trimis la fiecare cerere cross-site.',
   'panel.inspector.cookies.columnInfo.sec.red': 'roșu',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     'Lipsește acolo unde este obligatoriu (SameSite=None fără Secure, __Host- fără Secure, …) — browserul va respinge.',

@@ -425,8 +425,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': 'Color',
   'panel.inspector.cookies.columnInfo.sec.green': 'verde',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': 'Activado / estricto — blindado.',
+  'panel.inspector.cookies.columnInfo.sec.plain': 'neutro',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax — enviada en los GET cross-site de nivel superior.',
   'panel.inspector.cookies.columnInfo.sec.yellow': 'amarillo',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax — enviada en los GET cross-site de nivel superior.',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None — enviada en todas las solicitudes cross-site.',
   'panel.inspector.cookies.columnInfo.sec.red': 'rojo',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     'Falta donde se exige (SameSite=None sin Secure, __Host- sin Secure, …) — el navegador la rechazará.',

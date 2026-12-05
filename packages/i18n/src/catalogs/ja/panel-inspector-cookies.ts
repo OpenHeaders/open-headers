@@ -415,8 +415,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': '色',
   'panel.inspector.cookies.columnInfo.sec.green': '緑',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': 'オン / strict。固く守られています。',
+  'panel.inspector.cookies.columnInfo.sec.plain': '無色',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax：トップレベルのクロスサイト GET で送信されます。',
   'panel.inspector.cookies.columnInfo.sec.yellow': '黄',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax：トップレベルのクロスサイト GET で送信されます。',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None：すべてのクロスサイトリクエストで送信されます。',
   'panel.inspector.cookies.columnInfo.sec.red': '赤',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     '必要な場所で欠けています（Secure のない SameSite=None、Secure のない __Host- など）。ブラウザーは拒否します。',
