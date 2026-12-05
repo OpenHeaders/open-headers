@@ -261,8 +261,9 @@ const addTo = (): Locator => variableCard().getByRole('button', { name: /Add to:
 /** The script editor's own menu, and an entry of it by its label. */
 const scriptMenu = (): Locator => page.locator('.monaco-menu').first();
 const scriptMenuEntry = (label: string): Locator => scriptMenu().getByText(label, { exact: true });
-/** What the page answers a write with, at its top. */
-const notice = (text: string): Locator => page.locator('.ant-message-notice').filter({ hasText: text });
+/** What the page answers a write with, at its top: it stays some seconds, over the tab strip. */
+const notices = (): Locator => page.locator('.ant-message-notice');
+const notice = (text: string): Locator => notices().filter({ hasText: text });
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -897,6 +898,8 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   await expect
     .poll(async () => (await workbench.monacoText(0)).replace(/\s+/g, ' ').trim())
     .toBe(`${SCRIPT_LINE} ${SCRIPT_LINE}`);
+  // Both answers gone before the leg goes on: a press under one waits, and lands as it leaves.
+  await expect(notices()).toHaveCount(0, { timeout: 10_000 });
 
   // The response sent as a reader is still shown: saved, it is listed under its request and opens in a tab.
   await echoRequestTab().click();
