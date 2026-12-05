@@ -72,6 +72,7 @@ import { StorageGrid } from './StorageGrid';
 import { CookieIcon, DatabaseIcon, TableIcon, UsagePieIcon } from './StorageNavIcons';
 import { ClearSiteDataControl, StorageQuotaCard } from './StorageQuotaCard';
 import { useActiveRowScroll } from './use-active-row-scroll';
+import { StorageGridWidthsProvider } from './use-storage-grid-columns';
 
 /** An editor-tab "Reveal in Storage" jump target — back to the record's
  *  IndexedDB store, the entry's DOM storage area, the Cookies section,
@@ -164,7 +165,17 @@ function areaName(section: StorageSection): string {
   return section === 'session' ? 'sessionStorage' : 'localStorage';
 }
 
-export function StoragePanel({
+/** The Storage tool window. The grids' dragged column widths are held
+ *  here, above the sections — a section unmounts when another is shown. */
+export function StoragePanel(props: StoragePanelProps) {
+  return (
+    <StorageGridWidthsProvider>
+      <StoragePanelWindow {...props} />
+    </StorageGridWidthsProvider>
+  );
+}
+
+function StoragePanelWindow({
   onHide,
   collapseToggle,
   onOpenIdbRecord,

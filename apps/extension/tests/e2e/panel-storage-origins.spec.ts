@@ -64,6 +64,10 @@
  *      under the page’s site as such in its Cookies tab.
  *  19. A `Set-Cookie` row whose name the jar holds both ways keeps its
  *      Edit, which writes the cookie its line names.
+ *  20. A grid’s header dividers drag: the dragged one follows the
+ *      pointer whichever side of the Value column it is on, the Value
+ *      column has no grip of its own, the widths are still there after
+ *      another section was shown, and a double-click puts a column back.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1000,6 +1004,71 @@ test('a Set-Cookie row whose name the jar holds both ways keeps its Edit, which 
       ]),
     );
   expect(await twinCookies(OTHER_HOST, LINE)).toHaveLength(2);
+});
+
+test('a grid’s dividers drag — the dragged one follows the pointer, and the widths outlive a section switch', async () => {
+  await seedTwinCookies();
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  await expect(twinRows(OTHER_HOST)).toHaveCount(2);
+
+  // The Storage grid's own grips — the Network table above has a Name column too.
+  const grip = (column: string): Locator =>
+    panelPage.locator('.dt-storage-grid-header').getByRole('button', { name: `Resize ${column} column` });
+  /** A column's header cell: where it starts and how wide it is. */
+  const cell = async (column: string): Promise<{ x: number; width: number }> => {
+    const box = await grip(column).locator('xpath=..').boundingBox();
+    if (!box) throw new Error(`no header cell for ${column}`);
+    return { x: box.x, width: box.width };
+  };
+  const drag = async (column: string, dx: number): Promise<void> => {
+    const box = await grip(column).boundingBox();
+    if (!box) throw new Error(`no grip for ${column}`);
+    const y = box.y + box.height / 2;
+    await panelPage.mouse.move(box.x + box.width / 2, y);
+    await panelPage.mouse.down();
+    await panelPage.mouse.move(box.x + box.width / 2 + dx, y, { steps: 4 });
+    await panelPage.mouse.up();
+  };
+  const near = (actual: number, expected: number): void => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(2);
+
+  // The column that takes the spare room has no grip of its own.
+  await expect(grip('Value')).toHaveCount(0);
+
+  // After the Value column: the divider BEFORE Domain · Path is the one dragged, and it follows the pointer.
+  const scope = await cell('Domain · Path');
+  await drag('Domain · Path', -60);
+  const wider = await cell('Domain · Path');
+  near(wider.width, scope.width + 60);
+  near(wider.x, scope.x - 60);
+  // The kept cookie's domain is whole beside its mark.
+  const domain = twinRows(OTHER_HOST).filter({ hasText: 'kept' }).locator('.dt-storage-cookie-scope-text');
+  expect(await domain.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  // Before the Value column: the divider AFTER Name is the one dragged.
+  const name = await cell('Name');
+  await drag('Name', 40);
+  const longer = await cell('Name');
+  near(longer.width, name.width + 40);
+  near(longer.x, name.x);
+
+  // Another section shown and back: the columns are as they were left.
+  await openSection('Local storage');
+  await expect(grip('Origin')).toBeVisible();
+  const origin = await cell('Origin');
+  await drag('Origin', -30);
+  near((await cell('Origin')).width, origin.width + 30);
+  await grip('Origin').dblclick();
+  near((await cell('Origin')).width, origin.width);
+  await openSection('Cookies');
+  near((await cell('Domain · Path')).width, scope.width + 60);
+  near((await cell('Name')).width, name.width + 40);
+
+  // A double-click puts a column back.
+  await grip('Domain · Path').dblclick();
+  await grip('Name').dblclick();
+  near((await cell('Domain · Path')).width, scope.width);
+  near((await cell('Name')).width, name.width);
 });
 
 test('hold the panel open for a look', async () => {

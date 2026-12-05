@@ -29,6 +29,8 @@ import { walkListSelection } from '../walk-list-selection';
 import { ArmedIconButton } from './ArmedIconButton';
 import { CacheEntryColumnInfo } from './CacheEntryColumnInfo';
 import { StorageColumnHeaderCell } from './StorageColumnHeaderCell';
+import { CACHES_GRID } from './storage-grid-columns';
+import { useStorageGridColumns } from './use-storage-grid-columns';
 import { buildStoreOriginLabels, StoreOrigin } from './StoreOrigin';
 
 interface CacheStorageSectionProps {
@@ -126,6 +128,12 @@ export function CacheStorageSection({ cache, stores, filter, onOpenEntry, isEntr
 function EntriesView({ cache, stores, filter, onOpenEntry, isEntryActive }: CacheStorageSectionProps) {
   const t = useT();
   const rowLabels = useMemo(() => buildCacheRowLabels(t), [t]);
+  const columns = useStorageGridColumns(CACHES_GRID);
+  const head = {
+    method: t('panel.storage.cache.col.method'),
+    size: t('panel.storage.cache.col.size'),
+    time: t('panel.storage.cache.col.time'),
+  };
   const selection = cache.selection;
   if (selection === null) return null;
   const name = selection.cache;
@@ -220,6 +228,7 @@ function EntriesView({ cache, stores, filter, onOpenEntry, isEntryActive }: Cach
           className="dt-storage-grid dt-storage-grid--caches"
           role="grid"
           aria-label={t('panel.storage.cache.gridAria')}
+          style={columns.gridStyle}
           tabIndex={0}
           onKeyDown={handleGridKeyDown}
         >
@@ -229,16 +238,19 @@ function EntriesView({ cache, stores, filter, onOpenEntry, isEntryActive }: Cach
               info={<CacheEntryColumnInfo infoKey="request" />}
             />
             <StorageColumnHeaderCell
-              label={t('panel.storage.cache.col.method')}
+              label={head.method}
               info={<CacheEntryColumnInfo infoKey="method" />}
+              resize={columns.resizeFor('method', head.method)}
             />
             <StorageColumnHeaderCell
-              label={t('panel.storage.cache.col.size')}
+              label={head.size}
               info={<CacheEntryColumnInfo infoKey="size" />}
+              resize={columns.resizeFor('size', head.size)}
             />
             <StorageColumnHeaderCell
-              label={t('panel.storage.cache.col.time')}
+              label={head.time}
               info={<CacheEntryColumnInfo infoKey="time" />}
+              resize={columns.resizeFor('time', head.time)}
             />
           </div>
           {entries.map((e, i) => (

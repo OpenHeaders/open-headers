@@ -16,6 +16,8 @@ import { walkListSelection } from '../walk-list-selection';
 import { buildCookieRowLabels, CookieJarRow } from './CookieJarRow';
 import { JarCookieColumnInfo } from './JarCookieColumnInfo';
 import { StorageColumnHeaderCell } from './StorageColumnHeaderCell';
+import { COOKIES_GRID } from './storage-grid-columns';
+import { useStorageGridColumns } from './use-storage-grid-columns';
 
 interface CookiesSectionProps {
   /** Each row's `scopeUrl` is the host its not-sent badge explains it
@@ -52,6 +54,12 @@ export function CookiesSection({
 }: CookiesSectionProps) {
   const t = useT();
   const rowLabels = useMemo(() => buildCookieRowLabels(t), [t]);
+  const columns = useStorageGridColumns(COOKIES_GRID);
+  const head = {
+    name: t('panel.storage.cookies.col.name'),
+    scope: t('panel.storage.cookies.col.scope'),
+    sec: t('panel.storage.cookies.col.sec'),
+  };
   const now = Date.now();
   // Parsed once per host, not once per row.
   const parsedScopes = new Map<string, URL | null>();
@@ -105,26 +113,34 @@ export function CookiesSection({
       className="dt-storage-grid dt-storage-grid--cookies"
       role="grid"
       aria-label={t('panel.storage.nav.cookies')}
+      style={columns.gridStyle}
       tabIndex={0}
       onKeyDown={handleGridKeyDown}
     >
       <div className="dt-storage-grid-header" role="row">
         <StorageColumnHeaderCell
-          label={t('panel.storage.cookies.col.name')}
+          label={head.name}
           info={<JarCookieColumnInfo infoKey="name" />}
+          resize={columns.resizeFor('name', head.name)}
         />
         <StorageColumnHeaderCell
           label={t('panel.storage.cookies.col.value')}
           info={<JarCookieColumnInfo infoKey="value" />}
         />
         <StorageColumnHeaderCell
-          label={t('panel.storage.cookies.col.scope')}
+          label={head.scope}
           info={<JarCookieColumnInfo infoKey="scope" />}
+          resize={columns.resizeFor('scope', head.scope)}
         />
-        <StorageColumnHeaderCell label="Expires" info={<JarCookieColumnInfo infoKey="expires" />} />
         <StorageColumnHeaderCell
-          label={t('panel.storage.cookies.col.sec')}
+          label="Expires"
+          info={<JarCookieColumnInfo infoKey="expires" />}
+          resize={columns.resizeFor('expires', 'Expires')}
+        />
+        <StorageColumnHeaderCell
+          label={head.sec}
           info={<JarCookieColumnInfo infoKey="sec" />}
+          resize={columns.resizeFor('sec', head.sec)}
         />
       </div>
       {cookies.map((c, i) => (

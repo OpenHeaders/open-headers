@@ -29,8 +29,10 @@ import { walkListSelection } from '../walk-list-selection';
 import { DomStorageColumnInfo } from './DomStorageColumnInfo';
 import { StorageColumnHeaderCell } from './StorageColumnHeaderCell';
 import { StorageDocSaveButton } from './StorageDocSaveButton';
+import { DOM_GRID, DOM_ORIGINS_GRID } from './storage-grid-columns';
 import { buildStoreOriginLabels, StoreOrigin } from './StoreOrigin';
 import { UndoableCellInput } from './UndoableCellInput';
+import { useStorageGridColumns } from './use-storage-grid-columns';
 
 function formatLength(chars: number): string {
   if (chars < 1024) return `${chars} chars`;
@@ -112,6 +114,8 @@ export function StorageGrid({
   const [saving, setSaving] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
   const showOrigin = stores.length > 1;
+  const columns = useStorageGridColumns(showOrigin ? DOM_ORIGINS_GRID : DOM_GRID);
+  const head = { key: t('panel.storage.grid.col.key'), origin: t('panel.storage.grid.col.origin') };
 
   /** Closing an edit/add row unmounts the focused input — park focus
    *  back on the grid so the arrows keep working without a re-click. */
@@ -206,14 +210,16 @@ export function StorageGrid({
       className={`dt-storage-grid${showOrigin ? ' dt-storage-grid--origins' : ''}`}
       role="grid"
       aria-label={t('panel.storage.grid.aria')}
+      style={columns.gridStyle}
       ref={gridRef}
       tabIndex={0}
       onKeyDown={handleGridKeyDown}
     >
       <div className="dt-storage-grid-header" role="row">
         <StorageColumnHeaderCell
-          label={t('panel.storage.grid.col.key')}
+          label={head.key}
           info={<DomStorageColumnInfo infoKey="key" area={area} />}
+          resize={columns.resizeFor('key', head.key)}
         />
         <StorageColumnHeaderCell
           label={t('panel.storage.grid.col.value')}
@@ -221,8 +227,9 @@ export function StorageGrid({
         />
         {showOrigin && (
           <StorageColumnHeaderCell
-            label={t('panel.storage.grid.col.origin')}
+            label={head.origin}
             info={<DomStorageColumnInfo infoKey="origin" area={area} />}
+            resize={columns.resizeFor('origin', head.origin)}
           />
         )}
       </div>

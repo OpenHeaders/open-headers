@@ -197,7 +197,11 @@
   scroll-margin-top: 22px;
 }
 
-/* Column header row — the network table's header look (`.dt-table-header`):
+/* The header and every row of a grid share one template, which the
+ * grid's column model writes to `--dt-storage-cols` on the grid — a
+ * person's dragged widths included (`storage-grid-columns.ts`).
+ *
+ * Column header row — the network table's header look (`.dt-table-header`):
  * smooth background, fine bottom border, bold labels, 22px band. The
  * cells inside are the shared `.dt-col-header-cell` vocabulary (fine
  * vertical dividers + hover-revealed (i) info trigger); the grid
@@ -207,7 +211,7 @@
   top: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(120px, 30%) 1fr;
+  grid-template-columns: var(--dt-storage-cols, minmax(120px, 30%) 1fr);
   gap: 8px;
   padding: 0 8px;
   height: 22px;
@@ -224,20 +228,21 @@
   align-self: stretch;
 }
 
+/* A grip on a column's start edge sits on the divider before it — the
+ * previous cell's border, one 8px gap back. */
+.dt-storage-grid-header .dt-col-resizer--start {
+  right: auto;
+  left: -12px;
+}
+
 .dt-storage-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(120px, 30%) 1fr;
+  grid-template-columns: var(--dt-storage-cols, minmax(120px, 30%) 1fr);
   gap: 8px;
   padding: 2px 8px;
   border-bottom: 1px solid var(--dt-border);
   align-items: baseline;
-}
-
-/* A joined list — the rows of several stores — adds the Origin column. */
-.dt-storage-grid--origins .dt-storage-grid-header,
-.dt-storage-grid--origins .dt-storage-row {
-  grid-template-columns: minmax(110px, 24%) minmax(0, 1fr) minmax(170px, 34%);
 }
 
 /* The origin gives way before its mark does — the mark is one word. */
@@ -332,20 +337,6 @@
 .dt-storage-clip-note {
   color: var(--dt-text-muted);
   font-style: italic;
-}
-
-/* Cache Storage entries — same grid family, four columns:
- * Request URL (wide) · Method · Size · Time. */
-.dt-storage-grid--caches .dt-storage-grid-header,
-.dt-storage-grid--caches .dt-storage-row {
-  grid-template-columns: minmax(0, 1fr) 76px 64px minmax(120px, auto);
-}
-
-/* Cookies section — same grid family, five columns:
- * Name · Value · Domain·Path · Expires · Sec. */
-.dt-storage-grid--cookies .dt-storage-grid-header,
-.dt-storage-grid--cookies .dt-storage-row {
-  grid-template-columns: minmax(90px, 18%) minmax(0, 1fr) minmax(90px, 18%) minmax(52px, auto) 52px;
 }
 
 .dt-storage-cookie-scope {

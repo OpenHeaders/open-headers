@@ -1,12 +1,32 @@
-import { type PointerEvent as ReactPointerEvent, useCallback, useRef, useState } from 'react';
+import {
+  type Dispatch,
+  type PointerEvent as ReactPointerEvent,
+  type SetStateAction,
+  useCallback,
+  useRef,
+  useState,
+} from 'react';
+
+/** Which edge of its column a grip sits on. A grip on the `start` edge
+ *  grows the column as the pointer moves back — for a column that lies
+ *  after the one that takes the grid's spare room, so the dragged
+ *  divider is the one that follows the pointer. */
+export type ColumnResizeEdge = 'start' | 'end';
+
+export type ColumnWidths<K extends string> = Partial<Record<K, number>>;
+
+/** Where the overrides are kept — a grid that outlives its own mount
+ *  hands in a state held above it. */
+export type ColumnWidthsState<K extends string> = readonly [ColumnWidths<K>, Dispatch<SetStateAction<ColumnWidths<K>>>];
 
 export interface ColumnResizeApi<K extends string> {
   /** Per-column user-override widths (px). Absent → the column's track default. */
-  columnWidths: Partial<Record<K, number>>;
+  columnWidths: ColumnWidths<K>;
   /** Ref callback for a header cell, used as the resize measurement anchor. */
   registerCellRef: (key: K) => (el: HTMLDivElement | null) => void;
-  /** Begin a pointer-drag resize for a column. */
-  beginResize: (e: ReactPointerEvent<HTMLElement>, columnKey: K) => void;
+  /** Begin a pointer-drag resize for a column, from the grip on its
+   *  `end` edge unless told otherwise. */
+  beginResize: (e: ReactPointerEvent<HTMLElement>, columnKey: K, edge?: ColumnResizeEdge) => void;
   /** Drop one column's override, restoring its default track. */
   resetColumnWidth: (columnKey: K) => void;
   /** Drop every override. */
@@ -19,10 +39,15 @@ export interface ColumnResizeApi<K extends string> {
  * pointer-drag interaction (live drag, Escape to cancel, double-click to
  * reset). Header cells register a ref so a drag can measure the starting
  * width from the live element; `minWidthFor` supplies each column's
- * resize floor from the caller's own column model.
+ * resize floor from the caller's own column model. The overrides live
+ * in the hook unless `held` hands in a state kept elsewhere.
  */
-export function useColumnResize<K extends string>(minWidthFor: (key: K) => number): ColumnResizeApi<K> {
-  const [columnWidths, setColumnWidths] = useState<Partial<Record<K, number>>>({});
+export function useColumnResize<K extends string>(
+  minWidthFor: (key: K) => number,
+  held?: ColumnWidthsState<K>,
+): ColumnResizeApi<K> {
+  const own = useState<ColumnWidths<K>>({});
+  const [columnWidths, setColumnWidths] = held ?? own;
   const cellRefs = useRef<Map<K, HTMLDivElement>>(new Map());
 
   const registerCellRef = useCallback(
@@ -34,7 +59,7 @@ export function useColumnResize<K extends string>(minWidthFor: (key: K) => numbe
   );
 
   const beginResize = useCallback(
-    (e: ReactPointerEvent<HTMLElement>, columnKey: K) => {
+    (e: ReactPointerEvent<HTMLElement>, columnKey: K, edge: ColumnResizeEdge = 'end') => {
       e.preventDefault();
       e.stopPropagation();
       const cellEl = cellRefs.current.get(columnKey);
@@ -44,7 +69,7 @@ export function useColumnResize<K extends string>(minWidthFor: (key: K) => numbe
       const colMin = minWidthFor(columnKey);
 
       const onMove = (ev: PointerEvent) => {
-        const delta = ev.clientX - startX;
+        const delta = edge === 'start' ? startX - ev.clientX : ev.clientX - startX;
         const next = Math.max(Math.round(startWidth + delta), colMin);
         setColumnWidths((prev) => (prev[columnKey] === next ? prev : { ...prev, [columnKey]: next }));
       };
@@ -69,19 +94,22 @@ export function useColumnResize<K extends string>(minWidthFor: (key: K) => numbe
       window.addEventListener('keydown', onKey);
       document.body.classList.add('dt-resizing-col');
     },
-    [minWidthFor],
+    [minWidthFor, setColumnWidths],
   );
 
-  const resetColumnWidth = useCallback((columnKey: K) => {
-    setColumnWidths((prev) => {
-      if (!(columnKey in prev)) return prev;
-      const next = { ...prev };
-      delete next[columnKey];
-      return next;
-    });
-  }, []);
+  const resetColumnWidth = useCallback(
+    (columnKey: K) => {
+      setColumnWidths((prev) => {
+        if (!(columnKey in prev)) return prev;
+        const next = { ...prev };
+        delete next[columnKey];
+        return next;
+      });
+    },
+    [setColumnWidths],
+  );
 
-  const resetAllWidths = useCallback(() => setColumnWidths({}), []);
+  const resetAllWidths = useCallback(() => setColumnWidths({}), [setColumnWidths]);
 
   return { columnWidths, registerCellRef, beginResize, resetColumnWidth, resetAllWidths };
 }

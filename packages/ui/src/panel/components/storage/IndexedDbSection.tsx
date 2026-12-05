@@ -27,6 +27,8 @@ import { walkListSelection } from '../walk-list-selection';
 import { ArmedIconButton } from './ArmedIconButton';
 import { IdbRecordColumnInfo } from './IdbRecordColumnInfo';
 import { StorageColumnHeaderCell } from './StorageColumnHeaderCell';
+import { IDB_GRID } from './storage-grid-columns';
+import { useStorageGridColumns } from './use-storage-grid-columns';
 import { DatabaseIcon, TableIcon } from './StorageNavIcons';
 import { buildStoreOriginLabels, StoreOrigin } from './StoreOrigin';
 
@@ -190,6 +192,8 @@ export function IndexedDbSection({ idb, stores, filter, onOpenRecord, isRecordAc
 function RecordsView({ idb, stores, filter, onOpenRecord, isRecordActive }: IndexedDbSectionProps) {
   const t = useT();
   const rowLabels = useMemo(() => buildIdbRowLabels(t), [t]);
+  const columns = useStorageGridColumns(IDB_GRID);
+  const keyHead = t('panel.storage.idb.col.key');
   const selection = idb.selection;
   if (!selection) return null;
   const storeShape = idb.databases
@@ -319,11 +323,16 @@ function RecordsView({ idb, stores, filter, onOpenRecord, isRecordActive }: Inde
           className="dt-storage-grid dt-storage-grid--idb"
           role="grid"
           aria-label={t('panel.storage.idb.gridAria')}
+          style={columns.gridStyle}
           tabIndex={0}
           onKeyDown={handleGridKeyDown}
         >
           <div className="dt-storage-grid-header" role="row">
-            <StorageColumnHeaderCell label={t('panel.storage.idb.col.key')} info={<IdbRecordColumnInfo infoKey="key" />} />
+            <StorageColumnHeaderCell
+              label={keyHead}
+              info={<IdbRecordColumnInfo infoKey="key" />}
+              resize={columns.resizeFor('key', keyHead)}
+            />
             <StorageColumnHeaderCell
               label={t('panel.storage.idb.col.value')}
               info={<IdbRecordColumnInfo infoKey="value" />}
