@@ -29,6 +29,7 @@ import type { CookieRole } from '../../../data/cookies/cookie-role';
 import { introspectionDetected, introspectionHint, type ValueIntrospection } from '../../../data/value-introspect';
 import { useOpenValueViewDocument } from '../../../data/value-view-intent';
 import { CookieChips } from './CookieChips';
+import { CookieDeleteConfirm } from './CookieDeleteConfirm';
 import { CookieEditPopover } from './CookieEditPopover';
 import { CookieValueExpander } from './CookieValueExpander';
 import { SecurityGlyphs } from './SecurityGlyphs';
@@ -71,6 +72,7 @@ interface Props {
   onOpenDocument?: (cookieKey: JarCookieKey) => void;
   /** Persists an edit from the row's popover; resolves `true` on success. */
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
+  /** Runs once the bin's own question is answered. */
   onDelete: () => void;
 }
 
@@ -287,18 +289,16 @@ export function CookieRow({
                     <EditOutlined />
                   </button>
                 </CookieEditPopover>
-                <button
-                  type="button"
-                  className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
-                  title={t('panel.inspector.cookies.row.deleteCookieTitle')}
-                  aria-label={t('panel.inspector.cookies.row.deleteCookieAria')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete();
-                  }}
-                >
-                  <DeleteOutlined />
-                </button>
+                <CookieDeleteConfirm name={row.name} onConfirm={onDelete}>
+                  <button
+                    type="button"
+                    className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
+                    title={t('panel.inspector.cookies.row.deleteCookieTitle')}
+                    aria-label={t('panel.inspector.cookies.row.deleteCookieAria')}
+                  >
+                    <DeleteOutlined />
+                  </button>
+                </CookieDeleteConfirm>
               </>
             )}
           </span>

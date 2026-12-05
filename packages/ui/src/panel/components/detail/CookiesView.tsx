@@ -171,7 +171,7 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
   const jar = useCookieJar(lc.url);
 
   // ── Cookie write handlers ──────────────────────────────────────
-  const { modal, message } = App.useApp();
+  const { message } = App.useApp();
   const writable = isCookieJarWritable();
 
   const seedDomain = useMemo(() => {
@@ -223,19 +223,12 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
 
   const onDeleteCookie = useCallback(
     (cookie: CookieRowModel) => {
-      modal.confirm({
-        title: t('panel.inspector.cookies.confirmDelete.title', { name: cookie.name }),
-        content: t('panel.inspector.cookies.confirmDelete.content'),
-        okText: t('panel.inspector.cookies.confirmDelete.ok'),
-        okButtonProps: { danger: true },
-        onOk: () =>
-          removeJarCookie(deleteKeyForRow(cookie)).then((ok) => {
-            if (ok) message.success(t('panel.inspector.cookies.toast.deleted', { name: cookie.name }));
-            else message.error(t('panel.inspector.cookies.toast.deleteFailed', { name: cookie.name }));
-          }),
+      void removeJarCookie(deleteKeyForRow(cookie)).then((ok) => {
+        if (ok) message.success(t('panel.inspector.cookies.toast.deleted', { name: cookie.name }));
+        else message.error(t('panel.inspector.cookies.toast.deleteFailed', { name: cookie.name }));
       });
     },
-    [modal, message, t],
+    [message, t],
   );
 
   // ── Enrichment ─────────────────────────────────────────────────

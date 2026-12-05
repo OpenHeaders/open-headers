@@ -53,8 +53,9 @@
  *      in its Partition cell, whose (i) says what a partition is.
  *  14. Clear everything on that frame's store empties both of them and
  *      leaves the page's own cookie of the same name.
- *  15. That partitioned cookie’s own Delete removes it alone: the
- *      unpartitioned cookie of the same name is still in the jar.
+ *  15. That partitioned cookie’s own Delete asks first, then removes it
+ *      alone: the unpartitioned cookie of the same name is still in
+ *      the jar.
  *  16. An edit from that cookie’s row writes it alone, under the key it
  *      had: the jar still holds two of the name, one of them changed.
  *  17. Its editor tab does the same and stays the one tab; a rename
@@ -75,6 +76,9 @@
  *      more than down to its floor and the table ends where it did, the
  *      widths are the same in another tab of the request and in another
  *      request’s Cookies tab, and a double-click puts a column back.
+ *  22. In a request’s Cookies tab a cookie’s bin asks in a small popover
+ *      at the bin, with no dialog over the panel: Cancel leaves the
+ *      cookie, Delete removes that cookie alone.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -899,6 +903,14 @@ test('a partitioned cookie’s own Delete removes that cookie alone, the unparti
   await expect(kept).toHaveCount(1);
   await kept.hover();
   await kept.getByRole('button', { name: `Delete cookie ${TWIN}` }).click();
+  // The bin asks first, in a popover of its own; the press alone removed nothing.
+  const ask = panelPage.locator('.dt-cookie-delete-confirm:visible');
+  await expect(ask).toContainText(`Delete cookie “${TWIN}”?`);
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+  // A press inside the question takes the hover and the focus off the row: the bin it hangs from stays.
+  await ask.getByText(`Delete cookie “${TWIN}”?`).click();
+  await expect(kept.getByRole('button', { name: `Delete cookie ${TWIN}` })).toBeVisible();
+  await ask.getByRole('button', { name: 'Delete' }).click();
 
   await expect(twinRows(OTHER_HOST)).toHaveCount(1);
   expect(await twinCookies(OTHER_HOST)).toEqual([{ value: 'plain', site: null }]);
@@ -1219,6 +1231,42 @@ test('a request’s two Cookies tables drag as one, hold the Value column’s fl
   await requestCookieRows('cols-a', 'request', LINE);
   near((await both('name')).width, name.width);
   near((await both('scope')).width, scope.width);
+});
+
+test('a request row’s bin asks in a small popover at the bin: Cancel leaves the cookie, Delete removes it alone', async () => {
+  await seedTwinCookies(LINE);
+  await readOtherSite('/storage/site-cookies', 'bin');
+  const sent = await requestCookieRows('bin', 'request', LINE);
+  await expect(sent).toHaveCount(2);
+  const kept = sent.filter({ has: panelPage.locator('.dt-cookie-value-text', { hasText: /^kept$/ }) });
+  const bin = kept.getByRole('button', { name: 'Delete cookie', exact: true });
+  const ask = panelPage.locator('.dt-cookie-delete-confirm:visible');
+
+  await kept.hover();
+  await bin.click();
+  await expect(ask).toContainText(`Delete cookie “${LINE}”?`);
+  await expect(panelPage.locator('.ant-modal-root')).toHaveCount(0);
+  // Small, and hung from the bin: under it, their right edges together.
+  const binBox = await bin.boundingBox();
+  const askBox = await ask.boundingBox();
+  if (!binBox || !askBox) throw new Error('no bin or no question');
+  expect(askBox.width).toBeLessThanOrEqual(300);
+  expect(askBox.y).toBeGreaterThanOrEqual(binBox.y + binBox.height - 1);
+  expect(askBox.y - (binBox.y + binBox.height)).toBeLessThanOrEqual(16);
+  expect(Math.abs(askBox.x + askBox.width - (binBox.x + binBox.width))).toBeLessThanOrEqual(16);
+  // A press inside the question takes the hover and the focus off the row: its actions stay under it.
+  await ask.getByText(`Delete cookie “${LINE}”?`).click();
+  await expect(kept.locator('.dt-cookie-row-actions')).toHaveCSS('opacity', '1');
+
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toHaveCount(0);
+  expect(await twinCookies(OTHER_HOST, LINE)).toHaveLength(2);
+
+  await kept.hover();
+  await bin.click();
+  await ask.getByRole('button', { name: 'Delete' }).click();
+  await expect.poll(() => twinCookies(OTHER_HOST, LINE)).toEqual([{ value: 'plain', site: null }]);
+  expect(await twinCookies(APP_HOST, LINE)).toEqual([{ value: 'page', site: null }]);
 });
 
 test('hold the panel open for a look', async () => {

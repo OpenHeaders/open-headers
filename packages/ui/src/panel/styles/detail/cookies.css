@@ -490,6 +490,22 @@
   line-height: 1;
 }
 
+/* The bin's question — a long cookie name wraps instead of widening it. */
+.dt-cookie-delete-confirm {
+  max-width: 300px;
+  overflow-wrap: anywhere;
+}
+/* The bin's wrapper. While its question is open the row keeps the
+ * actions the bin sits in — a press inside the question takes the hover
+ * and the focus off the row. */
+.dt-cookie-delete-trigger {
+  display: inline-flex;
+}
+.dt-cookie-row:has(.dt-cookie-delete-trigger[data-open]) .dt-cookie-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 /* Value-expander row — second-row panel under an expanded row. */
 .dt-cookie-expand-row > .dt-cookie-expand-cell {
   background: var(--dt-row-hover);

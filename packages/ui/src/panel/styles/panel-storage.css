@@ -1158,8 +1158,11 @@
   background: var(--dt-row-hover);
 }
 
+/* A cookie's bin holds the lane while its question is open (see
+ * `.dt-cookie-delete-trigger`). */
 .dt-storage-row:hover .dt-storage-row-actions,
 .dt-storage-row:focus-within .dt-storage-row-actions,
+.dt-storage-row:has(.dt-cookie-delete-trigger[data-open]) .dt-storage-row-actions,
 .dt-storage-row-actions--pinned {
   display: inline-flex;
 }

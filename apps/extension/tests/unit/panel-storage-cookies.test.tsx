@@ -130,7 +130,7 @@ describe('CookiesSection rows', () => {
     expect(screen.queryByLabelText('Delete cookie sid')).toBeNull();
   });
 
-  it('shows the edit/delete lane when writable and deletes with the row cookie', () => {
+  it('shows the edit/delete lane when writable and deletes with the row cookie once its bin’s question is answered', async () => {
     const onDelete = vi.fn();
     const cookie = makeCookie();
     render(
@@ -143,10 +143,12 @@ describe('CookiesSection rows', () => {
     );
     expect(screen.getByLabelText('Edit cookie sid')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Delete cookie sid'));
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText('Delete'));
     expect(onDelete).toHaveBeenCalledWith(cookie);
   });
 
-  it('names a partitioned cookie’s site in its Partition cell, and lists two that differ in the second fact alone', () => {
+  it('names a partitioned cookie’s site in its Partition cell, and lists two that differ in the second fact alone', async () => {
     const site = 'https://openheaders.io';
     const sameSite = makeCookie({ value: 'under-own-site', partitionKey: site, partitionCrossSite: false });
     const crossSite = makeCookie({ value: 'under-other-site', partitionKey: site, partitionCrossSite: true });
@@ -171,6 +173,8 @@ describe('CookiesSection rows', () => {
     expect(rows[0].querySelector('.dt-storage-cookie-partition')?.hasAttribute('title')).toBe(false);
     expect(screen.getByRole('columnheader', { name: /Partition/ })).toBeTruthy();
     fireEvent.click(screen.getAllByLabelText('Delete cookie sid')[2]);
+    fireEvent.click(await screen.findByText('Delete'));
+    expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onDelete).toHaveBeenCalledWith(crossSite);
   });
 });

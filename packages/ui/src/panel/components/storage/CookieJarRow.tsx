@@ -19,6 +19,7 @@ import { formatAbsoluteExpiry, formatRelativeExpiry } from '../../data/cookies/c
 import type { JarCookie, JarCookieEdit } from '../../data/cookies/cookie-jar-cache';
 import { introspectionDetected, introspectionHint } from '../../data/value-introspect';
 import { useOpenValueViewDocument } from '../../data/value-view-intent';
+import { CookieDeleteConfirm } from '../detail/cookies/CookieDeleteConfirm';
 import { CookieEditPopover } from '../detail/cookies/CookieEditPopover';
 import { SecurityGlyphs } from '../detail/cookies/SecurityGlyphs';
 
@@ -62,6 +63,7 @@ interface CookieJarRowProps {
   /** Open the cookie as an editor-tab document (single-click gesture). */
   onOpen?: (cookie: JarCookie) => void;
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
+  /** Runs once the bin's own question is answered. */
   onDelete: (cookie: JarCookie) => void;
   labels: CookieRowLabels;
 }
@@ -178,15 +180,16 @@ export function CookieJarRow({
                     <EditOutlined />
                   </button>
                 </CookieEditPopover>
-                <button
-                  type="button"
-                  className="dt-storage-action"
-                  title={labels.deleteTitle}
-                  aria-label={labels.deleteAria(cookie.name)}
-                  onClick={() => onDelete(cookie)}
-                >
-                  <DeleteOutlined />
-                </button>
+                <CookieDeleteConfirm name={cookie.name} onConfirm={() => onDelete(cookie)}>
+                  <button
+                    type="button"
+                    className="dt-storage-action"
+                    title={labels.deleteTitle}
+                    aria-label={labels.deleteAria(cookie.name)}
+                  >
+                    <DeleteOutlined />
+                  </button>
+                </CookieDeleteConfirm>
               </>
             )}
           </span>
