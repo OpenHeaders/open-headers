@@ -77,9 +77,6 @@ const LISTED: readonly string[] = [
   'hooks/useResponsiveLayout.ts',
   'hooks/useSaveRuleFlow.ts',
   'services/env-switcher.tsx',
-  'settings/components/offline-fallback-order-row.tsx',
-  'settings/components/trusted-roots-row.tsx',
-  'settings/fields/FilesBrowserField.tsx',
 ];
 
 function sourceFiles(dir: string): string[] {

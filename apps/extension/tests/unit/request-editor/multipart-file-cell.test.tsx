@@ -47,10 +47,11 @@ const LISTED: FileRef = {
 };
 const BIN = `Delete ${LISTED.filename} from workspace`;
 
-const BOTH: FileOffers = { upload: true, delete: true };
-const UPLOAD_ALONE: FileOffers = { upload: true, delete: false };
-const DELETE_ALONE: FileOffers = { upload: false, delete: true };
-const NEITHER: FileOffers = { upload: false, delete: false };
+// The cell has no rename: its answer is left out of every shape here.
+const BOTH: FileOffers = { upload: true, rename: false, delete: true };
+const UPLOAD_ALONE: FileOffers = { upload: true, rename: false, delete: false };
+const DELETE_ALONE: FileOffers = { upload: false, rename: false, delete: true };
+const NEITHER: FileOffers = { upload: false, rename: false, delete: false };
 
 const uploadFile = vi.fn<FilesContextValue['uploadFile']>(() => Promise.resolve(null));
 const deleteFile = vi.fn<FilesContextValue['deleteFile']>(() => Promise.resolve(true));

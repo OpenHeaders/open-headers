@@ -11,6 +11,8 @@
  */
 
 import {
+  actsOfBatch,
+  type BatchJudgement,
   clearIdentitySnapshot,
   ensureSyntheticIdentity,
   installIdentitySnapshot,
@@ -20,6 +22,7 @@ import { advanceHlc, initialHlc, type MutationBatch, type MutatorContext } from 
 import type { SyntheticIdentityRecord } from '@openheaders/core/types';
 import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
 import { setOracleHostHooks } from '@openheaders/oracle/sync';
+import { priorHeldHere } from '@openheaders/oracle/sync/prior-of-write';
 import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
 import type { RendererContextHandle } from '@openheaders/ui/context';
 import { installBackingStorage } from './chrome-storage-backing';
@@ -30,9 +33,13 @@ export interface PageBridge {
   subscribers: Map<string, Array<(payload: unknown) => void>>;
 }
 
-/** One batch the page sent, with the engine's answer: whether it was applied, and the answer whole. */
+/**
+ * One batch the page sent: what core's mapping says it asks, judged on what the engine held as it arrived,
+ * and the engine's answer — whether it was applied, and the answer whole.
+ */
 export interface SentBatch {
   batch: MutationBatch;
+  asks: BatchJudgement;
   applied: boolean;
   response: unknown;
 }
@@ -97,8 +104,11 @@ export async function connectPageToEngine(bridge: PageBridge, workspaceId: strin
   __initSyncServiceForTests(workspaceId);
 
   bridge.route = async (type, payload) => {
+    const batch = type === 'oh.sync.apply' && isApply(payload) ? payload.batch : null;
+    // Read before the engine takes the batch: a member the batch adds is not held yet, one it rewrites is.
+    const asks = batch === null ? null : actsOfBatch(batch.mutations, priorHeldHere());
     const note = (applied: boolean, response: unknown): void => {
-      if (type === 'oh.sync.apply' && isApply(payload)) sent.push({ batch: payload.batch, applied, response });
+      if (batch !== null && asks !== null) sent.push({ batch, asks, applied, response });
     };
     // A refusal may be thrown at the dispatch itself or by the promise it hands back.
     try {

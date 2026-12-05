@@ -18,7 +18,7 @@
  * asking no act.
  */
 
-import { actsOfBatch, type PriorOfWrite, WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
+import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { bridge } = vi.hoisted(() => ({
@@ -53,6 +53,7 @@ vi.mock('@utils/logger', () => ({
 import { PRESS_ACTS, type Press } from '@openheaders/ui/shared/permissions/press-acts';
 import { connectPageToEngine, type PageOverEngine } from '../../helpers/page-over-engine';
 import { CERTIFICATE_PROOFS } from '../../helpers/press-proofs/certificates';
+import { FALLBACK_ORDER_PROOFS } from '../../helpers/press-proofs/fallback-order';
 import { FILE_PROOFS } from '../../helpers/press-proofs/files';
 import { LIST_PROOFS, SPEC_IMPORT_ROADS } from '../../helpers/press-proofs/lists';
 import type { OtherRoad, Proof } from '../../helpers/press-proofs/proof';
@@ -71,6 +72,7 @@ const PROOFS: Record<Press, Proof> = {
   ...SCRIPT_PACKAGE_PROOFS,
   ...CERTIFICATE_PROOFS,
   ...FILE_PROOFS,
+  ...FALLBACK_ORDER_PROOFS,
   ...VARIABLE_PROOFS,
 };
 
@@ -78,9 +80,6 @@ const OTHER_ROADS: readonly OtherRoad[] = SPEC_IMPORT_ROADS;
 
 let page: PageOverEngine;
 let workspaces = 0;
-
-/** The gate judged every batch before it landed: no set member is held ahead of the write that names it. */
-const NOTHING_HELD_BEFORE: PriorOfWrite = { setMember: () => undefined };
 
 const READ: WorkspaceAct = 'workspace:read';
 
@@ -102,16 +101,17 @@ async function pressAs(proof: Proof, acts: readonly WorkspaceAct[]): Promise<voi
   await pressIt();
 }
 
-/** The acts core's mapping says the batches just sent ask, each once, in order. */
+/**
+ * The acts core's mapping says the batches just sent ask, each once, in order — each batch judged on what
+ * the engine held as it arrived, so a member rewritten is not taken for one made.
+ */
 function askedOfWhatWasSent() {
   expect(page.sent.length).toBeGreaterThan(0);
-  const asked = actsOfBatch(
-    page.sent.flatMap((sent) => sent.batch.mutations),
-    NOTHING_HELD_BEFORE,
-  );
-  expect(asked.operatorAlone).toBe(false);
-  expect(asked.serverAlone).toBe(false);
-  return [...new Set(asked.asked.map((ask) => ask.act))].sort();
+  for (const { asks } of page.sent) {
+    expect(asks.operatorAlone).toBe(false);
+    expect(asks.serverAlone).toBe(false);
+  }
+  return [...new Set(page.sent.flatMap((sent) => sent.asks.asked.map((ask) => ask.act)))].sort();
 }
 
 /** The answers of the engine's gate that turned a batch just sent away. */

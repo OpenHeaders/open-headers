@@ -9,6 +9,11 @@
  * client, a self-signed leaf accepted), the read-only posture on a
  * browser host, and that the navigator's variables view no longer
  * offers the retired singleton row — trust is not a variable.
+ *
+ * The workspace list's three writes follow what the person holds on
+ * the workspace the row edits: a read-only member keeps the list with
+ * no Add, no rename and no Remove, and an Add panel open when the act
+ * is taken closes.
  */
 
 import '@openheaders/ui/workbench/settings/categories';
@@ -31,6 +36,9 @@ import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testin
 import { App } from 'antd';
 import type React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS, aPersonWhoHolds } from '../helpers/held-acts';
+
+const { mockHeldActs } = vi.hoisted(() => ({ mockHeldActs: vi.fn() }));
 
 const { mockUseTrustedRoots, mockAddRoot, mockRemoveRoot, mockReplaceRoots, mockDevice } = vi.hoisted(() => ({
   mockUseTrustedRoots: vi.fn(),
@@ -47,6 +55,10 @@ const { mockUseTrustedRoots, mockAddRoot, mockRemoveRoot, mockReplaceRoots, mock
     remove: vi.fn(),
     setSystemTrust: vi.fn(),
   },
+}));
+
+vi.mock('@openheaders/ui/shared/permissions/useHeldActs', () => ({
+  useHeldActs: (workspaceId: string | null) => mockHeldActs(workspaceId),
 }));
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useTrustedRoots', () => ({
@@ -111,6 +123,8 @@ beforeEach(async () => {
   liveRoots = [];
   livePins = [];
   liveSystemTrust = { supported: true, enabled: false, count: 0 };
+  mockHeldActs.mockReset();
+  mockHeldActs.mockReturnValue(A_PERSON_WHO_HOLDS_EVERYTHING);
   mockUseTrustedRoots.mockReset();
   mockUseTrustedRoots.mockImplementation(() => liveRoots);
   mockAddRoot.mockReset();
@@ -223,6 +237,57 @@ describe('workspace certificates block', () => {
     expect(screen.getByTestId('trusted-root-add').hasAttribute('disabled')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
     expect(screen.getByText(/verifies with its own trust store/)).toBeTruthy();
+  });
+});
+
+describe('workspace certificates block, by what the person holds', () => {
+  const block = (): React.ReactElement => (
+    <App>
+      <EditingScopeWorkspaceProvider workspaceId="ws-team">
+        <TrustedRootsRow def={requireDef('requests.trustedRoots')} />
+      </EditingScopeWorkspaceProvider>
+    </App>
+  );
+
+  beforeEach(() => {
+    registerCapability('requestRuntime', () => 'node');
+    liveRoots = [makeRoot('r1'), makeRoot('r2')];
+  });
+
+  it('asks what is held on the workspace the row edits', () => {
+    render(block());
+    expect(mockHeldActs).toHaveBeenCalledWith('ws-team');
+  });
+
+  it('a read-only member keeps the list, with no Add, no rename and no Remove', () => {
+    mockHeldActs.mockReturnValue(A_PERSON_WHO_ONLY_READS);
+    render(block());
+    expect(screen.getAllByTestId('trusted-root-row')).toHaveLength(2);
+    expect(screen.getByText('Root r1')).toBeTruthy();
+    expect(screen.getByText('CERTIFICATES (2)')).toBeTruthy();
+    expect(screen.queryByTestId('trusted-root-add')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+
+  it('who holds the one act the three presses ask has all three', () => {
+    mockHeldActs.mockReturnValue(aPersonWhoHolds(['workspace:read', 'certificate:update']));
+    render(block());
+    expect(screen.getByTestId('trusted-root-add')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Rename' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
+  });
+
+  it('an Add panel open when the act is taken closes', () => {
+    const view = render(block());
+    fireEvent.click(screen.getByTestId('trusted-root-add'));
+    expect(screen.getByTestId('trusted-root-add-panel')).toBeTruthy();
+
+    mockHeldActs.mockReturnValue(A_PERSON_WHO_ONLY_READS);
+    view.rerender(block());
+
+    expect(screen.queryByTestId('trusted-root-add-panel')).toBeNull();
+    expect(screen.queryByTestId('trusted-root-add')).toBeNull();
   });
 });
 
