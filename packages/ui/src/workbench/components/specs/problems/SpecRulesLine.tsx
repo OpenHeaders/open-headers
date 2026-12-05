@@ -9,17 +9,14 @@
  * provides the way there.
  */
 
-import type { RuledFormat } from '@openheaders/spec-rules/finding';
 import type { RulesFileStanding } from '@openheaders/spec-rules/rules-file-refusal';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useOpenRulesFile } from '../../../hooks/OpenRulesFileContext';
 import RulesLine from './RulesLine';
+import { RULED_FORMAT_NAMES } from './ruled-format-names';
 import { offersAskAgain, rulesRunSentence } from './rules-run-end';
 import type { SpecRulesStanding } from './spec-rules-standing';
-
-/** A format's own name rides raw in every language. */
-const RULED_FORMAT_NAMES: Record<RuledFormat, string> = { openapi: 'OpenAPI', asyncapi: 'AsyncAPI' };
 
 /** Which rules checked a text, by how the check stood to the workspace's rules file. */
 const RAN_SENTENCE_KEYS = {

@@ -150,6 +150,11 @@
  *       is found in the spec's tab, whose sentence opens the rules file;
  *       Delete on the row, behind the sidebar's confirm, takes the file,
  *       the row stays and the spec is checked by the built-in rules again.
+ *   E31 a spec tab's Lint button: Enter opens its panel and the panel
+ *       holds focus; In this editor says the strip's own facts and that
+ *       the workspace has no rules file; the keyboard's next step is
+ *       inside the panel, Escape closes it and the button holds focus
+ *       again; the panel's press closes it and opens the rules file.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1890,4 +1895,55 @@ test('E30 — the Rules file row opens its tab; a refused text is counted and li
   await expect(rulesRowMenu).toHaveCount(0);
   await rulesRow.click();
   await expect(rulesTab.getByTestId('rules-file-empty')).toBeVisible();
+});
+
+// ── E31: the Lint button ────────────────────────────────────────────
+
+test('E31 — Lint opens by the keyboard and its panel holds focus; In this editor says the strip’s own facts; Escape gives the button focus back; the panel’s press opens the rules file', async () => {
+  const lint = page.getByTestId('spec-lint').filter({ visible: true });
+  const panel = page.getByTestId('spec-lint-panel').filter({ visible: true });
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null);
+
+  // Leg E30 ended on the rules file's tab: the spec's row brings its tab back, its text clean under the
+  // built-in rules.
+  await page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page.getByTestId('spec-rules-sentence').filter({ visible: true })).toHaveText('OpenAPI rules, built in');
+  await expect(lint).toHaveAttribute('aria-expanded', 'false');
+
+  // Enter on the button opens the panel, and the panel holds focus.
+  await lint.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveCount(1);
+  await expect.poll(focused).toBe('spec-lint-panel');
+  await expect(lint).toHaveAttribute('aria-expanded', 'true');
+
+  // In this editor: what the strip says, and that the workspace has no rules file.
+  await expect(panel.getByRole('tab')).toHaveText(['In this editor']);
+  await expect(panel.getByTestId('spec-lint-counts')).toHaveText('No problems found');
+  await expect(panel.getByTestId('spec-rules-sentence')).toHaveText('OpenAPI rules, built in');
+  await expect(panel.getByTestId('spec-lint-not-checked-here')).toHaveCount(0);
+  await expect(panel.getByTestId('spec-lint-no-rules-file')).toHaveText('This workspace has no rules file.');
+
+  // The keyboard's next step is inside the panel; Escape closes it and the button holds focus again.
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="spec-lint-panel"]') !== null)).toBe(
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect.poll(focused).toBe('spec-lint');
+  await expect(lint).toHaveAttribute('aria-expanded', 'false');
+
+  // The panel's press closes it and opens the rules file's tab.
+  await lint.click();
+  await panel.getByTestId('spec-lint-open-rules-file').click();
+  await expect(panel).toHaveCount(0);
+  await expect(
+    page.getByTestId('rules-file-tab').filter({ visible: true }).getByTestId('rules-file-empty'),
+  ).toBeVisible();
 });

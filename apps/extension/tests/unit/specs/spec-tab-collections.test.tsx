@@ -11,7 +11,9 @@
  *   - the list itself, each collection's name and its mark are everyone's;
  *   - the two answers stand apart;
  *   - an open window closes when its answer is lost, and does not come
- *     back with the answer.
+ *     back with the answer;
+ *   - Lint leads the header's actions, for everyone, and its panel is
+ *     handed this tab's format and this host's answer.
  */
 
 import '../../helpers/monaco-page';
@@ -196,5 +198,29 @@ describe("a spec tab's Collections list, once a collection was made", () => {
     expect(screen.queryByTestId('update-window')).toBeNull();
     expect(update()).toBeNull();
     expect(screen.getByTestId(`spec-link-drifted-${GENERATED.uid}`)).toBeTruthy();
+  });
+});
+
+describe("a spec tab's Lint button", () => {
+  it('leads the header, before Generate Collection, and stands for who may generate nothing too', () => {
+    const { rerender } = render(tab(EVERYTHING));
+    const lint = screen.getByTestId('spec-lint');
+    const made = screen.getByTestId('spec-generate-collection');
+    expect(lint.compareDocumentPosition(made) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    rerender(tab(NOTHING));
+
+    expect(screen.getByTestId('spec-lint')).toBeTruthy();
+    expect(generate()).toBeNull();
+  });
+
+  it("opens its panel on this tab's own text: an OpenAPI text no rules checked on a host that runs none", () => {
+    render(tab(NOTHING));
+
+    fireEvent.click(screen.getByTestId('spec-lint'));
+
+    expect(screen.getByTestId('spec-lint-not-checked-here').textContent).toBe(
+      'The OpenAPI rules did not check this text here; the command oh spec lint does.',
+    );
   });
 });

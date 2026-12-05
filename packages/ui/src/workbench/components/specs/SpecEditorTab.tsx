@@ -15,7 +15,8 @@
  * to them after each idle read and their findings join the problems;
  * the strip says how the text stands to them.
  *
- * The header names the spec; the row under it holds the format and
+ * The header names the spec and leads its actions with Lint, the panel
+ * that says what was checked here; the row under it holds the format and
  * syntax marks and, outside the text, the shared Find / Replace /
  * Format cluster, the Editor menu and Copy.
  *
@@ -58,6 +59,7 @@ import GenerateCollectionModal from './GenerateCollectionModal';
 import GenerateGraphqlCollectionModal from './GenerateGraphqlCollectionModal';
 import GenerateProtoCollectionModal from './GenerateProtoCollectionModal';
 import GenerateWsCollectionModal from './GenerateWsCollectionModal';
+import SpecLintButton from './lint/SpecLintButton';
 import SpecProblemsStrip from './problems/SpecProblemsStrip';
 import { shownSpecProblems } from './problems/spec-rules-standing';
 import { useProblemsInText } from './problems/use-problems-in-text';
@@ -589,7 +591,21 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       </Popover>
     );
 
-  const headerActions = (!isAsyncApi || asyncApiGeneratable) && generateAction;
+  // Lint leads the header's actions on every spec: what was checked
+  // here is everyone's to read.
+  const headerActions = (
+    <>
+      <SpecLintButton
+        problems={problems}
+        standing={rules.standing}
+        runHere={rules.runHere}
+        format={spec.format}
+        rulesFile={rulesFile}
+        onCheckAgain={rules.checkAgain}
+      />
+      {(!isAsyncApi || asyncApiGeneratable) && generateAction}
+    </>
+  );
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>

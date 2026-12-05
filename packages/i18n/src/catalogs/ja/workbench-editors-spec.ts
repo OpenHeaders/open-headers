@@ -57,6 +57,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': 'ルールを実行できませんでした: {reason}',
   'workbench.editors.spec.rules.checking': 'ルールを確認中…',
   'workbench.editors.spec.rules.again': '再試行',
+  'workbench.editors.spec.lint.button': 'Lint',
+  'workbench.editors.spec.lint.tab.here': 'このエディター',
+  'workbench.editors.spec.lint.notCheckedHere':
+    'ここでは {format} ルールでこのテキストを確認していません。コマンド {command} で確認できます。',
+  'workbench.editors.spec.lint.formatHasNoRules':
+    'この形式にはルールがありません。テキストが解析できるかどうかだけを確認します。',
   'workbench.editors.spec.rulesFile.empty': 'このワークスペースにはルールファイルがありません。',
   'workbench.editors.spec.rulesFile.start': 'ルールファイルを書き始める',
   'workbench.editors.spec.rulesFile.reads': 'ルールファイルは有効です',

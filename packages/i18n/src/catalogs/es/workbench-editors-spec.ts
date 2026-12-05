@@ -67,6 +67,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': 'No se pudieron ejecutar las reglas: {reason}',
   'workbench.editors.spec.rules.checking': 'Comprobando las reglas…',
   'workbench.editors.spec.rules.again': 'Reintentar',
+  'workbench.editors.spec.lint.button': 'Lint',
+  'workbench.editors.spec.lint.tab.here': 'En este editor',
+  'workbench.editors.spec.lint.notCheckedHere':
+    'Las reglas de {format} no comprobaron este texto aquí; el comando {command} sí lo hace.',
+  'workbench.editors.spec.lint.formatHasNoRules':
+    'Este formato no tiene reglas: solo se comprueba que el texto se pueda analizar.',
   'workbench.editors.spec.rulesFile.empty': 'Este espacio de trabajo no tiene archivo de reglas.',
   'workbench.editors.spec.rulesFile.start': 'Empezar un archivo de reglas',
   'workbench.editors.spec.rulesFile.reads': 'El archivo de reglas es válido',

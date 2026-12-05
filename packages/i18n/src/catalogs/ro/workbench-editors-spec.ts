@@ -69,6 +69,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': 'Regulile nu au putut rula: {reason}',
   'workbench.editors.spec.rules.checking': 'Se verifică regulile…',
   'workbench.editors.spec.rules.again': 'Reîncercare',
+  'workbench.editors.spec.lint.button': 'Lint',
+  'workbench.editors.spec.lint.tab.here': 'În acest editor',
+  'workbench.editors.spec.lint.notCheckedHere':
+    'Regulile {format} nu au verificat acest text aici; comanda {command} o face.',
+  'workbench.editors.spec.lint.formatHasNoRules':
+    'Acest format nu are reguli: se verifică doar dacă textul poate fi analizat.',
   'workbench.editors.spec.rulesFile.empty': 'Acest spațiu de lucru nu are fișier de reguli.',
   'workbench.editors.spec.rulesFile.start': 'Începere fișier de reguli',
   'workbench.editors.spec.rulesFile.reads': 'Fișierul de reguli este valid',

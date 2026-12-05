@@ -80,6 +80,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': 'Не удалось выполнить правила: {reason}',
   'workbench.editors.spec.rules.checking': 'Проверка правил…',
   'workbench.editors.spec.rules.again': 'Повторить',
+  'workbench.editors.spec.lint.button': 'Lint',
+  'workbench.editors.spec.lint.tab.here': 'В этом редакторе',
+  'workbench.editors.spec.lint.notCheckedHere':
+    'Правила {format} не проверяли этот текст здесь; это делает команда {command}.',
+  'workbench.editors.spec.lint.formatHasNoRules':
+    'У этого формата нет правил: проверяется только, разбирается ли текст.',
   'workbench.editors.spec.rulesFile.empty': 'В этом рабочем пространстве нет файла правил.',
   'workbench.editors.spec.rulesFile.start': 'Начать файл правил',
   'workbench.editors.spec.rulesFile.reads': 'Файл правил корректен',

@@ -48,6 +48,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rules.failed': 'The rules could not run: {reason}',
   'workbench.editors.spec.rules.checking': 'Checking the rules…',
   'workbench.editors.spec.rules.again': 'Try again',
+  'workbench.editors.spec.lint.button': 'Lint',
+  'workbench.editors.spec.lint.tab.here': 'In this editor',
+  'workbench.editors.spec.lint.notCheckedHere':
+    'The {format} rules did not check this text here; the command {command} does.',
+  'workbench.editors.spec.lint.formatHasNoRules':
+    'This format has no rules: the text is only checked for whether it parses.',
   'workbench.editors.spec.rulesFile.empty': 'This workspace has no rules file.',
   'workbench.editors.spec.rulesFile.start': 'Start a rules file',
   'workbench.editors.spec.rulesFile.reads': 'The rules file reads',
