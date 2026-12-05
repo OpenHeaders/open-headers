@@ -19,12 +19,16 @@
  *     touching the filesystem.
  *
  * The handler never lists directories and serves only regular files
- * resolved strictly under the configured root.
+ * resolved strictly under the configured root. Every file it serves
+ * carries the bundle's page policy, when the bundle has one
+ * (`./page-policy-headers`): the document, and each script a worker
+ * starts from, which takes the policy of its own response.
  */
 
 import * as fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as path from 'node:path';
+import { pagePolicyHeaders } from './page-policy-headers';
 
 /** Same composition contract as the healthz/pairing/MCP handlers: `true` = response owned. */
 export type StaticWebHttpHandler = (req: IncomingMessage, res: ServerResponse) => boolean;
@@ -91,6 +95,7 @@ function respondNotFound(res: ServerResponse): void {
 export function createStaticWebHandler(options: StaticWebOptions): StaticWebHttpHandler {
   const rootDir = path.resolve(options.rootDir);
   const indexPath = path.join(rootDir, 'index.html');
+  const policyHeaders = pagePolicyHeaders(rootDir);
 
   function serveFile(req: IncomingMessage, res: ServerResponse, filePath: string, cacheControl: string): void {
     let stat: fs.Stats;
@@ -110,6 +115,7 @@ export function createStaticWebHandler(options: StaticWebOptions): StaticWebHttp
       'content-length': stat.size,
       'cache-control': cacheControl,
       'x-content-type-options': 'nosniff',
+      ...policyHeaders(),
     });
     if (req.method === 'HEAD') {
       res.end();

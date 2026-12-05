@@ -23,12 +23,13 @@ export default defineConfig({
         browserName: 'chromium',
       },
     },
-    // A tab opens in any browser, and what a script's room is there is
-    // the browser's: the spec of the tab's script rooms runs in a second
-    // engine as well. The other specs launch their own browser.
+    // A tab opens in any browser, and what a script's room and a page's
+    // policy are there is the browser's: the specs of the tab's script
+    // rooms and of its page policy run in a second engine as well. The
+    // other specs launch their own browser.
     {
       name: 'webkit',
-      testMatch: /script-rooms-web\.spec\.ts/,
+      testMatch: /(script-rooms|page-policy)-web\.spec\.ts/,
       use: {
         browserName: 'webkit',
       },

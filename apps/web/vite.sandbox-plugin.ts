@@ -17,15 +17,23 @@
  * The document is large (the engine is in it), so the tab asks for the
  * module by a dynamic import at its first script: it is a chunk of its
  * own, precached with every other.
+ *
+ * The frame is an inline document, so the tab's own page policy holds it
+ * too, and names its script by a hash only this plugin can know. A build
+ * therefore writes the page's policy as well, as one file at the
+ * bundle's root that a server sends with every file of the bundle
+ * (core's `page-policy`). A dev session writes none and has no policy.
  */
 
+import { createHash } from 'node:crypto';
 import * as path from 'node:path';
 import { type BuildOptions, type Plugin, build as viteBuild } from 'vite';
 // Relative paths on purpose: Vite bundles the config's relative imports
 // itself, while a bare workspace specifier would be left to plain Node,
 // which cannot load a package's TypeScript source. The room unit's
 // build modules are no export of its package either.
-import { scriptSandboxDocument } from '../../packages/core/src/scripts/sandbox-document';
+import { SERVED_PAGE_POLICY_FILE, servedPagePolicy } from '../../packages/core/src/scripts/page-policy';
+import { scriptSandboxDocument, scriptSandboxInlineScript } from '../../packages/core/src/scripts/sandbox-document';
 import { scriptRoomWallPlugin } from '../../packages/script-room/build/room-wall-plugin';
 import { roomWorkerTextPlugin } from '../../packages/script-room/build/room-worker-text';
 
@@ -66,9 +74,15 @@ async function bundleFrameScript(root: string, minify: BuildOptions['minify']): 
   return frame.code;
 }
 
-export function sandboxDocumentPlugin(): Plugin {
+export interface SandboxDocumentPluginOptions {
+  /** The origins other than its own that the tab's page reads from: the page policy's to name. */
+  readonly pageReadsFrom: readonly string[];
+}
+
+export function sandboxDocumentPlugin(options: SandboxDocumentPluginOptions): Plugin {
   let root = '';
   let minify: BuildOptions['minify'] = false;
+  let frameScript: string | undefined;
   return {
     name: 'openheaders:sandbox-document',
     configResolved(config) {
@@ -80,8 +94,21 @@ export function sandboxDocumentPlugin(): Plugin {
     },
     async load(id) {
       if (id !== RESOLVED_ID) return null;
-      const script = await bundleFrameScript(root, minify);
-      return `export default ${JSON.stringify(scriptSandboxDocument(script))};`;
+      frameScript = await bundleFrameScript(root, minify);
+      return `export default ${JSON.stringify(scriptSandboxDocument(frameScript))};`;
+    },
+    generateBundle() {
+      if (frameScript === undefined) {
+        throw new Error("The page policy names the script rooms' frame by its script; this build bundled none.");
+      }
+      const frameScriptSha256 = createHash('sha256')
+        .update(scriptSandboxInlineScript(frameScript), 'utf8')
+        .digest('base64');
+      this.emitFile({
+        type: 'asset',
+        fileName: SERVED_PAGE_POLICY_FILE,
+        source: servedPagePolicy({ frameScriptSha256, readsFrom: options.pageReadsFrom }),
+      });
     },
   };
 }

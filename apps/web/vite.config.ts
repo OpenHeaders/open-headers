@@ -7,6 +7,9 @@ import { defineConfig } from 'vite';
 // By its path on purpose: the room unit's build modules are no export of
 // its package, and Vite bundles a config's relative imports itself.
 import { scriptRoomWallPlugin } from '../../packages/script-room/build/room-wall-plugin';
+// By its path too: the one origin the tab's page reads from other than
+// its own, for the page policy to name.
+import { UPDATE_FEED_ORIGIN } from '../../packages/ui/src/shared/desktop-teaser/update-feed';
 import { SANDBOX_ENTRY, sandboxDocumentPlugin } from './vite.sandbox-plugin';
 import { serviceWorkerPlugin } from './vite.sw-plugin';
 
@@ -33,7 +36,7 @@ const buildInfo = {
 export default defineConfig({
   plugins: [
     react(),
-    sandboxDocumentPlugin(),
+    sandboxDocumentPlugin({ pageReadsFrom: [UPDATE_FEED_ORIGIN] }),
     // The wall of the script rooms over the tab's own files: the engine a
     // script runs in is on a room's worker, inside the sandbox document,
     // and in no chunk the tab's page loads.

@@ -23,11 +23,23 @@
 export const SCRIPT_SANDBOX_DOCUMENT_CSP =
   "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'";
 
+/**
+ * The frame's script as the document carries it. A page under a policy
+ * of its own names the frame by the hash of this text (`./page-policy`):
+ * an inline frame is held by its page's policy too.
+ */
+export function scriptSandboxInlineScript(script: string): string {
+  // An inline script must never contain the closing tag; the frame's
+  // source carries none, but the escape costs nothing. And a browser
+  // reads every line ending of a document as a line feed, which is all a
+  // script's own line ending means: written so here, the text hashed is
+  // the text a browser checks.
+  return script.replace(/<\/script/gi, '<\\/script').replace(/\r\n?/g, '\n');
+}
+
 /** The document around one inline script. */
 export function scriptSandboxDocument(inlineScript: string): string {
-  // An inline script must never contain the closing tag; the frame's
-  // source carries none, but the escape costs nothing.
-  const inline = inlineScript.replace(/<\/script/gi, '<\\/script');
+  const inline = scriptSandboxInlineScript(inlineScript);
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',

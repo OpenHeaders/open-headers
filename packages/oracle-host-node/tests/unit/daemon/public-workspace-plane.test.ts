@@ -21,6 +21,7 @@ import {
 import { setHostLogger } from '@openheaders/core/logger';
 import { PublicWorkspacePublicationSchema } from '@openheaders/core/protocol';
 import { parseEntityArray } from '@openheaders/core/schemas';
+import { SERVED_PAGE_POLICY_FILE } from '@openheaders/core/scripts/page-policy';
 import { hostStorage, OH, setHostStorage } from '@openheaders/core/storage';
 import { setWorkspaceOrgResolver } from '@openheaders/core/sync';
 import type { DaemonUserRecord, ExtensionWorkspace } from '@openheaders/core/types';
@@ -282,6 +283,20 @@ describe('anonymous public HTTP route', () => {
     const page = run(handler, 'GET', `/public/${WS_PUB}`);
     expect(page.res.statusCode).toBe(200);
     expect(page.res.body).toContain('viewer');
+  });
+
+  it('sends the viewer page under the bundle’s page policy, as the tab’s own document is', () => {
+    const handler = createPublicWorkspaceHttpHandler({ store, enabled: true, webRootDir: webRoot });
+    expect(run(handler, 'GET', `/public/${WS_PUB}`).res.headers['content-security-policy']).toBeUndefined();
+
+    const policy = "default-src 'none'; script-src 'self' 'sha256-of-the-frame' 'wasm-unsafe-eval'";
+    fs.writeFileSync(path.join(webRoot, SERVED_PAGE_POLICY_FILE), policy);
+    expect(run(handler, 'GET', `/public/${WS_PUB}`).res.headers['content-security-policy']).toBe(policy);
+    expect(run(handler, 'HEAD', `/public/${WS_PUB}`).res.headers['content-security-policy']).toBe(policy);
+    // The payload is data a page reads, no document: it carries none.
+    expect(
+      run(handler, 'GET', `/public/${WS_PUB}/snapshot.json`).res.headers['content-security-policy'],
+    ).toBeUndefined();
   });
 
   it('answers 404 for unknown ids, malformed paths, and when the switch is off', () => {

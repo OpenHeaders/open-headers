@@ -132,6 +132,10 @@
       "import": "./src/scripts/execution-ledger.ts",
       "default": "./dist/scripts/execution-ledger.js"
     },
+    "./scripts/page-policy": {
+      "import": "./src/scripts/page-policy.ts",
+      "default": "./dist/scripts/page-policy.js"
+    },
     "./totp": {
       "import": "./src/totp/index.ts",
       "default": "./dist/totp/index.js"
