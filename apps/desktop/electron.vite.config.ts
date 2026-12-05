@@ -328,9 +328,9 @@ export default defineConfig({
       chunkSizeWarningLimit: 8000,
       rollupOptions: {
         treeshake: { moduleSideEffects: moduleHasSideEffects },
-        // `sandbox.html` is the hidden script-sandbox page — a second,
-        // React-free entry whose CSP allows `new Function` for user
-        // scripts. It ships beside index.html in the renderer bundle.
+        // `sandbox.html` is the hidden script rooms' page — a second,
+        // React-free entry whose own script carries the rooms' worker
+        // as a text. It ships beside index.html in the renderer bundle.
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
           sandbox: SAFE_PAGE,

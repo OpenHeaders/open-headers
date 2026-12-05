@@ -44,6 +44,9 @@ describe('isOnRoomThreadAlone — what a page holds to hand a run over and read 
     `${REPO}/packages/spec-rules/src/engine/lint.ts`,
     `${REPO}/apps/extension/src/offscreen/sandbox.ts`,
     `${REPO}/apps/web/src/sandbox/sandbox.ts`,
+    `${REPO}/apps/desktop/src/renderer/sandbox/room-page.ts`,
+    `${REPO}/apps/desktop/src/main/script-sandbox/room-window-link.ts`,
+    `${REPO}/apps/desktop/src/preload/sandbox.ts`,
     `${REPO}/node_modules/.pnpm/valibot@1.4.2/node_modules/valibot/dist/index.js`,
     `\0${ROOM_WORKER_TEXT}`,
   ])('%s', (moduleId) => {

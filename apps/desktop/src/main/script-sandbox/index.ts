@@ -1,16 +1,19 @@
 /**
- * Script runtimes — the desktop's composition root. Wires one broker
- * per runtime (Safe: the hidden sandboxed-renderer transport;
- * Developer: the full-Node `utilityProcess` worker transport) over the
- * SAME `oh.*` host-RPC servicing — broker and servicing live
- * host-neutral in `@openheaders/oracle-host-node/daemon`; only the two
- * Electron transports are desktop-owned — and registers both as the
- * spine's {@link HostScriptCapabilities}, so the node executor
- * (`execute-request-rpc`) and the chain runner inject script runners
- * on this host. Which runtime a local interactive send rides is the
- * per-workspace, host-local `OH.scriptExecutionModes` slot's call —
- * resolved in the spine, not here. A server has its own composition
- * root, Safe only, over the engine's rooms and no broker.
+ * Script runtimes — the desktop's composition root. Two runtimes over
+ * the SAME `oh.*` host-RPC servicing, registered as the spine's
+ * {@link HostScriptCapabilities}, so the node executor
+ * (`execute-request-rpc`) and the chain runner inject script runners on
+ * this host:
+ *
+ *   • Safe: a script runs in the engine's room, on a worker inside one
+ *     hidden sandboxed window (`./safe-room-runs`), behind the ledger
+ *     every host's rooms stand behind (`createRoomScriptRuns`);
+ *   • Developer: the full-Node `utilityProcess` worker, behind the
+ *     host-neutral broker over its transport (`./worker-transport`).
+ *
+ * Which runtime a local interactive send rides is the per-workspace,
+ * host-local `OH.scriptExecutionModes` slot's call — resolved in the
+ * spine, not here.
  *
  * The Developer broker keeps the chain read-only tier too: chains
  * never resolve the Developer runtime, but the tier gate is defense in
@@ -18,11 +21,13 @@
  */
 
 import {
+  createRoomScriptRuns,
   createScriptBroker,
   handleScriptHostRequest,
   setHostScriptCapabilities,
 } from '@openheaders/oracle-host-node/daemon';
-import { createSandboxWindowTransport } from './sandbox-window';
+import { safeRoomRuns } from './safe-room-runs';
+import { openRoomWindow } from './sandbox-window';
 import { createScriptWorkerTransport } from './worker-transport';
 
 export interface ScriptSandboxHandle {
@@ -30,8 +35,8 @@ export interface ScriptSandboxHandle {
 }
 
 export function installScriptSandbox(): ScriptSandboxHandle {
-  const safeBroker = createScriptBroker({
-    createTransport: createSandboxWindowTransport,
+  const safeRuns = createRoomScriptRuns({
+    openRuns: (answer) => safeRoomRuns(answer, openRoomWindow),
     handleHostRequest: handleScriptHostRequest,
   });
   const developerBroker = createScriptBroker({
@@ -41,8 +46,8 @@ export function installScriptSandbox(): ScriptSandboxHandle {
   setHostScriptCapabilities({
     safe: {
       mode: 'safe',
-      runScript: (opts) => safeBroker.runScript(opts),
-      endSession: (sessionId) => safeBroker.endSession(sessionId),
+      runScript: (opts) => safeRuns.runScript(opts),
+      endSession: (sessionId) => safeRuns.endSession(sessionId),
     },
     developer: {
       mode: 'developer',
@@ -53,7 +58,7 @@ export function installScriptSandbox(): ScriptSandboxHandle {
   return {
     dispose(): void {
       setHostScriptCapabilities(null);
-      safeBroker.dispose();
+      safeRuns.dispose();
       developerBroker.dispose();
     },
   };

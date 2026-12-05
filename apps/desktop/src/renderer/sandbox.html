@@ -2,19 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- 'unsafe-eval' is the point of this page: user pre-request /
-         post-response scripts compile via `new Function(...)` here and
-         nowhere else. Everything else is locked down — no network, no
-         styles, no frames; the page only ever speaks postMessage to its
-         own preload bridge. No worker either: one started from a file
-         would live under no policy of this page's. -->
+    <!-- The script rooms' page. A request's script runs in an engine
+         compiled to WebAssembly, on a worker this page starts from its
+         own text: so WebAssembly may compile, a worker may start from a
+         blob and from nothing else (one started from a file would live
+         under no policy of this page's), and no code is built at run
+         time. Everything else is locked down — no network, no styles,
+         no frames; the page only ever speaks postMessage to its own
+         preload bridge. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' 'unsafe-eval'; worker-src 'none'"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:"
     />
     <title>Script sandbox</title>
   </head>
   <body>
-    <script type="module" src="./sandbox/sandbox-runner.ts"></script>
+    <script type="module" src="./sandbox/room-page.ts"></script>
   </body>
 </html>

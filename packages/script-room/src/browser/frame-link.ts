@@ -70,3 +70,16 @@ export function saidOfThread(heard: unknown): heard is FromFrame {
   if (heard.kind === 'ended') return 'detail' in heard && typeof heard.detail === 'string';
   return heard.kind === 'said' && 'message' in heard && typeof heard.message === 'object' && heard.message !== null;
 }
+
+/**
+ * Whether what a frame heard is something a page says to it of a
+ * thread. A frame whose page posts on the frame's own window hears what
+ * it said itself as well, and takes nothing else.
+ */
+export function saidToFrame(heard: unknown): heard is ToFrame {
+  if (typeof heard !== 'object' || heard === null || !('thread' in heard) || !('kind' in heard)) return false;
+  if (typeof heard.thread !== 'number') return false;
+  if (heard.kind === 'end') return true;
+  if (heard.kind === 'start') return 'limits' in heard && typeof heard.limits === 'object' && heard.limits !== null;
+  return heard.kind === 'say' && 'message' in heard && typeof heard.message === 'object' && heard.message !== null;
+}
