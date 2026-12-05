@@ -15,6 +15,7 @@ import {
   KNOWN_ACTS,
   keptActsAfter,
   refreshIdentitySnapshotFromHostStorage,
+  type ServerAct,
   type WorkspaceAct,
   wholeActsMessage,
 } from '@openheaders/core/identity';
@@ -56,18 +57,22 @@ export async function seedBrowserJoinedToTheTeam(): Promise<SyntheticIdentityRec
   return record;
 }
 
-function keptAs(acts: readonly WorkspaceAct[]): KeptActs {
+function keptAs(acts: readonly WorkspaceAct[], ofItsServer: readonly ServerAct[]): KeptActs {
   const kept = keptActsAfter(
     null,
-    wholeActsMessage({ known: KNOWN_ACTS, server: [], lists: [acts], workspaces: { [TEAM_WORKSPACE]: 0 } }),
+    wholeActsMessage({ known: KNOWN_ACTS, server: ofItsServer, lists: [acts], workspaces: { [TEAM_WORKSPACE]: 0 } }),
   );
   if (kept === null) throw new Error('a whole message always leaves a record');
   return kept;
 }
 
-/** The worker's write of the kept word: the team's server said `acts` of its workspace. */
-export function theWorkerKeeps(acts: readonly WorkspaceAct[]): Promise<void> {
-  return hostStorage.set(OH.backendActs, { [TEAM_SERVER.id]: keptAs(acts) });
+/**
+ * The worker's write of the kept word: the team's server said `acts` of
+ * its workspace and `ofItsServer` of itself — none, unless a case names
+ * some.
+ */
+export function theWorkerKeeps(acts: readonly WorkspaceAct[], ofItsServer: readonly ServerAct[] = []): Promise<void> {
+  return hostStorage.set(OH.backendActs, { [TEAM_SERVER.id]: keptAs(acts, ofItsServer) });
 }
 
 /** The workspaces a host hands the registry, each with its Org: the team's, and one of the device's own. */

@@ -12,6 +12,7 @@
 import type { DaemonAdmin, Org, OrgMembership, Principal, User, WorkspaceRoleAssignment } from '../types';
 import { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from './acts/functional-roles';
 import { type Act, isServerAct, type ServerAct, type WorkspaceAct } from './acts/names';
+import type { ServerActEntries } from './acts/server-entries';
 import {
   isHeldByGrantAlone,
   serverActsOfDirectoryRole,
@@ -87,6 +88,14 @@ export interface IdentitySnapshot {
    * where no host handed the registry its workspaces.
    */
   saidActsByWorkspaceId?: WorkspaceActEntries;
+  /**
+   * Org-id → the acts of its server the back end bound to the Org said
+   * the person holds: the acts that name no workspace. An entry is the
+   * whole standing on that server. An Org with no entry is one the host
+   * itself speaks for; the field is absent wherever
+   * `saidActsByWorkspaceId` is.
+   */
+  saidServerActsByOrgId?: ServerActEntries;
   /**
    * The acting principal's resolved kind (`user` | `service`, plus any
    * future value verbatim). Stamped by the daemon peer-snapshot builder;
@@ -224,7 +233,7 @@ export function hasAct(snapshot: IdentitySnapshot | null, act: Act, ctx: Capabil
     if (holdsServerAct(snapshot, act)) {
       return { allow: true };
     }
-    return { allow: false, reason: act === 'workspace:create' ? 'workspace-create-not-granted' : 'not-daemon-admin' };
+    return { allow: false, reason: reasonAServerActIsNotHeld(act) };
   }
 
   const { workspaceId } = ctx;
@@ -246,6 +255,25 @@ export function hasAct(snapshot: IdentitySnapshot | null, act: Act, ctx: Capabil
   return workspaceActsOfRole(standing.grant.role).has(act)
     ? { allow: true }
     : { allow: false, reason: 'insufficient-workspace-role' };
+}
+
+/**
+ * Does this snapshot hold one of the server's acts on the server that
+ * speaks for an Org — what a host asks before it hands that server a
+ * thing only it grants, a new workspace first. Where a back end is bound
+ * to the Org its word is the whole standing; an Org no back end speaks
+ * for is the host's own, judged as {@link hasAct} judges it.
+ */
+export function hasActOnServerOf(snapshot: IdentitySnapshot | null, act: ServerAct, orgId: string): CapabilityDecision {
+  const said = snapshot?.saidServerActsByOrgId?.get(orgId);
+  if (said === undefined) {
+    return hasAct(snapshot, act);
+  }
+  return said.has(act) ? { allow: true } : { allow: false, reason: reasonAServerActIsNotHeld(act) };
+}
+
+function reasonAServerActIsNotHeld(act: ServerAct): CapabilityDenyReason {
+  return act === 'workspace:create' ? 'workspace-create-not-granted' : 'not-daemon-admin';
 }
 
 /**

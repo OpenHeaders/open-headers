@@ -2,13 +2,13 @@
  * A kept word read against this build's acts: a name is held as said, a
  * name this build does not know is left aside, an act the server does
  * not know goes by its fallback, and a workspace the word does not name
- * is absent.
+ * is absent. The server's own acts are read the same way.
  */
 
 import { describe, expect, it } from 'vitest';
 import { KNOWN_ACTS } from '../../../src/identity/acts/fact';
 import type { KeptActs } from '../../../src/identity/acts/kept';
-import { wordHolds, workspaceActsOfKeptWord } from '../../../src/identity/acts/kept-reading';
+import { serverActsOfKeptWord, wordHolds, workspaceActsOfKeptWord } from '../../../src/identity/acts/kept-reading';
 import { WORKSPACE_ACTS } from '../../../src/identity/acts/names';
 import { WORKSPACE_ACTS_BY_ROLE } from '../../../src/identity/acts/table';
 
@@ -135,5 +135,32 @@ describe('a kept word read against this build', () => {
     });
 
     expect(heldOn(word, 'ws-api')).toEqual(['workspace:read', 'workspace:update']);
+  });
+});
+
+describe("a kept word's acts of the server itself", () => {
+  it('holds the acts the server named, in the order this build declares them', () => {
+    const word = kept({ server: ['workspace:create', 'user:read'] });
+
+    expect([...serverActsOfKeptWord(word)]).toEqual(['user:read', 'workspace:create']);
+  });
+
+  it('holds none where the server named none', () => {
+    expect([...serverActsOfKeptWord(kept())]).toEqual([]);
+  });
+
+  it("leaves aside a name this build does not know and a workspace's act named there", () => {
+    const word = kept({
+      known: [...KNOWN_ACTS, 'server:restart'],
+      server: ['workspace:create', 'server:restart', 'rule:update'],
+    });
+
+    expect([...serverActsOfKeptWord(word)]).toEqual(['workspace:create']);
+  });
+
+  it('does not hold an act of the first list that the server neither names nor lists', () => {
+    const word = kept({ known: ['workspace:read', 'user:read'], server: ['user:read'] });
+
+    expect([...serverActsOfKeptWord(word)]).toEqual(['user:read']);
   });
 });

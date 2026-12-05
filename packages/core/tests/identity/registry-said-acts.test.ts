@@ -1,7 +1,8 @@
 /**
  * The record through the registry's own refresh: a host that handed in
  * its workspaces has each one a back end speaks for judged by that back
- * end's kept word; a host that handed in nothing folds no entry and
+ * end's kept word, and each Org a back end is bound to judged by what it
+ * said of its server; a host that handed in nothing folds no entry and
  * reads nothing more.
  */
 
@@ -11,12 +12,15 @@ import {
   clearIdentitySnapshot,
   ensureSyntheticIdentity,
   hasAct,
+  hasActOnServerOf,
   hasCapability,
   type IdentitySnapshot,
   isOperator,
   KNOWN_ACTS,
   recordJoinedOrg,
   refreshIdentitySnapshotFromHostStorage,
+  SERVER_ACTS,
+  type ServerAct,
   setWorkspaceOrgsProvider,
   WORKSPACE_ACTS,
   type WorkspaceAct,
@@ -92,6 +96,16 @@ function theServerSays(acts: readonly WorkspaceAct[], workspaceId: string = TEAM
   );
 }
 
+/** The team's server tells this host what its person holds on the server itself, as a whole message. */
+function theServerSaysOfItself(server: readonly ServerAct[]): Promise<void> {
+  return applyBackendActsMessage(
+    TEAM_SERVER,
+    wholeActsMessage({ known: KNOWN_ACTS, server, lists: [A_VIEWERS], workspaces: { [TEAM_WORKSPACE]: 0 } }),
+  );
+}
+
+const NO_NEW_WORKSPACE = { allow: false, reason: 'workspace-create-not-granted' };
+
 async function refreshed(): Promise<IdentitySnapshot> {
   const snapshot = await refreshIdentitySnapshotFromHostStorage();
   if (snapshot === null) throw new Error('no identity was installed');
@@ -111,10 +125,63 @@ describe('a host that handed in no workspaces', () => {
     expect(slotsRead).not.toContain(OH.backendActs.key);
     expect(hasAct(snapshot, 'rule:update', ON_THE_TEAMS)).toEqual({ allow: true });
   });
+
+  it("folds no entry of a server either: the team's is asked as the host's own", async () => {
+    await theServerSaysOfItself([]);
+
+    const snapshot = await refreshed();
+
+    expect('saidServerActsByOrgId' in snapshot).toBe(false);
+    expect(hasActOnServerOf(snapshot, 'workspace:create', TEAM_ORG.id)).toEqual({ allow: true });
+  });
 });
 
 describe('a host that handed in its workspaces', () => {
   beforeEach(handInTheWorkspaces);
+
+  it("refuses its own person a new workspace on the team's server where the server did not say it", async () => {
+    await theServerSaysOfItself(['user:read']);
+
+    const snapshot = await refreshed();
+
+    expect(isOperator(snapshot)).toBe(true);
+    expect(hasActOnServerOf(snapshot, 'workspace:create', TEAM_ORG.id)).toEqual(NO_NEW_WORKSPACE);
+    expect(hasActOnServerOf(snapshot, 'user:read', TEAM_ORG.id)).toEqual({ allow: true });
+    expect(hasAct(snapshot, 'workspace:create')).toEqual({ allow: true });
+  });
+
+  it("leaves the server of the host's own Org to the host", async () => {
+    await theServerSaysOfItself([]);
+
+    const snapshot = await refreshed();
+
+    expect(snapshot.saidServerActsByOrgId?.has(homeOrgId)).toBe(false);
+    expect(hasActOnServerOf(snapshot, 'workspace:create', homeOrgId)).toEqual({ allow: true });
+  });
+
+  it('reads a server that never told as every act of a server', async () => {
+    const snapshot = await refreshed();
+
+    expect([...(snapshot.saidServerActsByOrgId?.get(TEAM_ORG.id) ?? [])]).toEqual([...SERVER_ACTS]);
+  });
+
+  it('follows the word when the server says otherwise of itself', async () => {
+    await theServerSaysOfItself([]);
+    expect(hasActOnServerOf(await refreshed(), 'workspace:create', TEAM_ORG.id)).toEqual(NO_NEW_WORKSPACE);
+
+    await theServerSaysOfItself(['workspace:create']);
+    expect(hasActOnServerOf(await refreshed(), 'workspace:create', TEAM_ORG.id)).toEqual({ allow: true });
+  });
+
+  it("gives no entry of a server once the back end's record is gone — the host speaks again", async () => {
+    await theServerSaysOfItself([]);
+    await hostStorage.set(OH.backends, []);
+
+    const snapshot = await refreshed();
+
+    expect(snapshot.saidServerActsByOrgId?.size).toBe(0);
+    expect(hasActOnServerOf(snapshot, 'workspace:create', TEAM_ORG.id)).toEqual({ allow: true });
+  });
 
   it("refuses its own person what the workspace's server did not say, the operator's mark still on", async () => {
     await theServerSays(A_VIEWERS);

@@ -1,7 +1,8 @@
 /**
  * A kept word read against this build's own acts (the Permissions plan,
  * section 2, the skew rules) — what one backend's server said the person
- * may do on each workspace it names, as acts this build knows.
+ * may do on each workspace it names and on the server itself, as acts
+ * this build knows.
  *
  * A name this build does not know is left aside. An act the word does
  * not name is not held where the server knows it, and goes by its
@@ -9,9 +10,9 @@
  * not name is absent: what its silence means is the reader's rule.
  */
 
-import { fallbackOfWorkspaceAct } from './fallbacks';
+import { fallbackOfServerAct, fallbackOfWorkspaceAct } from './fallbacks';
 import type { KeptActs } from './kept';
-import { WORKSPACE_ACTS, type WorkspaceAct } from './names';
+import { SERVER_ACTS, type ServerAct, WORKSPACE_ACTS, type WorkspaceAct } from './names';
 
 /**
  * Whether a server's word holds an act: as said where the word names it,
@@ -52,4 +53,11 @@ export function workspaceActsOfKeptWord(kept: KeptActs): ReadonlyMap<string, Rea
     heldByWorkspace.set(workspaceId, heldByList[place]);
   }
   return heldByWorkspace;
+}
+
+/** The server's own acts of this build the word holds — the acts that name no workspace. */
+export function serverActsOfKeptWord(kept: KeptActs): ReadonlySet<ServerAct> {
+  const said = new Set(kept.server);
+  const known = new Set(kept.known);
+  return new Set(SERVER_ACTS.filter((act) => wordHolds(act, said, known, fallbackOfServerAct)));
 }

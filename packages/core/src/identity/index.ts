@@ -251,6 +251,7 @@ export {
   type CapabilityDenyReason,
   consumedOrgIds,
   hasAct,
+  hasActOnServerOf,
   hasCapability,
   type IdentitySnapshot,
   isOperator,

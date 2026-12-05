@@ -3,7 +3,8 @@
  * (`OH.syntheticIdentity`), their grants (`OH.workspaceRoleAssignments`),
  * the Orgs joined whose back end is still held (`OH.joinedOrgs` against
  * `OH.backends`) and, where a host handed in its workspaces, what each
- * back end said (`OH.backendActs`). The resolver reads from here
+ * back end said of them and of its own server (`OH.backendActs`). The
+ * resolver reads from here
  * synchronously; the host's boot path keeps it warm by calling
  * `refreshIdentitySnapshotFromHostStorage` after each
  * `ensureSyntheticIdentity` / `ensureWorkspaceRoleAssignments` cycle.
@@ -17,6 +18,7 @@ import { type JoinedOrgRecord, OH } from '../storage/keys';
 import type { Org, SyntheticIdentityRecord, WorkspaceRoleAssignment } from '../types';
 import { createMutex } from '../utils/mutex';
 import { type OrgLogoRejectReason, validateOrgLogoDataUri } from '../utils/org-logo';
+import { type ServerActEntries, serverEntriesOf } from './acts/server-entries';
 import { type WorkspaceActEntries, workspaceEntriesOf } from './acts/workspace-entries';
 import type { IdentitySnapshot } from './resolver';
 import { readWorkspaceOrgs, setWorkspaceOrgsProvider } from './workspace-orgs-provider';
@@ -102,6 +104,11 @@ export interface InstallIdentitySnapshotInput {
    * registry its workspaces.
    */
   saidActsByWorkspaceId?: WorkspaceActEntries;
+  /**
+   * What the back end bound to an Org said the person holds on its
+   * server, an Org an entry. Absent wherever `saidActsByWorkspaceId` is.
+   */
+  saidServerActsByOrgId?: ServerActEntries;
 }
 
 /** Replace the in-memory snapshot. Called by the host after each ensure-*. */
@@ -132,6 +139,7 @@ export function installIdentitySnapshot(input: InstallIdentitySnapshotInput): Id
     wraByWorkspaceId,
     orgs,
     ...(input.saidActsByWorkspaceId ? { saidActsByWorkspaceId: input.saidActsByWorkspaceId } : {}),
+    ...(input.saidServerActsByOrgId ? { saidServerActsByOrgId: input.saidServerActsByOrgId } : {}),
   };
   replaceCurrent(installed);
   return installed;
@@ -180,16 +188,23 @@ export async function readOrgBackendBindingsFromHostStorage(): Promise<ReadonlyM
   return bindingsOf(await readFoldedJoinedOrgRows());
 }
 
+/** What the host's back ends said, as the snapshot carries it: an entry a workspace, and one a server's Org. */
+type SaidActs = Required<Pick<InstallIdentitySnapshotInput, 'saidActsByWorkspaceId' | 'saidServerActsByOrgId'>>;
+
 /**
- * Each workspace's entry of acts, folded from what the host's back ends
- * said. Only a host that handed in its workspaces folds any: without
- * the list nothing is read and the snapshot carries no entry.
+ * Each workspace's entry of acts and each bound Org's entry of its
+ * server's, folded from what the host's back ends said. Only a host
+ * that handed in its workspaces folds any: without the list nothing is
+ * read and the snapshot carries no entry.
  */
-async function foldSaidActs(backendOfOrg: ReadonlyMap<string, string>): Promise<WorkspaceActEntries | undefined> {
+async function foldSaidActs(backendOfOrg: ReadonlyMap<string, string>): Promise<SaidActs | undefined> {
   const orgOfWorkspace = readWorkspaceOrgs();
   if (orgOfWorkspace === null) return undefined;
   const keptByBackend = (await hostStorage.get(OH.backendActs)) ?? {};
-  return workspaceEntriesOf({ orgOfWorkspace, backendOfOrg, keptByBackend });
+  return {
+    saidActsByWorkspaceId: workspaceEntriesOf({ orgOfWorkspace, backendOfOrg, keptByBackend }),
+    saidServerActsByOrgId: serverEntriesOf({ backendOfOrg, keptByBackend }),
+  };
 }
 
 /**
@@ -223,12 +238,12 @@ export function refreshIdentitySnapshotFromHostStorage(): Promise<IdentitySnapsh
     const wras = (await hostStorage.get(OH.workspaceRoleAssignments)) ?? [];
     const foldedRows = await readFoldedJoinedOrgRows();
     orgBackendBindings = bindingsOf(foldedRows);
-    const saidActsByWorkspaceId = await foldSaidActs(orgBackendBindings);
+    const said = await foldSaidActs(orgBackendBindings);
     return installIdentitySnapshot({
       record,
       wras,
       joinedOrgs: foldedRows.map((row) => row.org),
-      ...(saidActsByWorkspaceId ? { saidActsByWorkspaceId } : {}),
+      ...said,
     });
   });
 }
