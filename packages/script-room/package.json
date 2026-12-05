@@ -7,6 +7,10 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./browser/blob-workers": {
+      "import": "./src/browser/blob-workers.ts",
+      "default": "./dist/browser/blob-workers.js"
+    },
     "./browser/frame-link": {
       "import": "./src/browser/frame-link.ts",
       "default": "./dist/browser/frame-link.js"
@@ -22,6 +26,10 @@
     "./browser/sandbox-page": {
       "import": "./src/browser/sandbox-page.ts",
       "default": "./dist/browser/sandbox-page.js"
+    },
+    "./browser/thread-relay": {
+      "import": "./src/browser/thread-relay.ts",
+      "default": "./dist/browser/thread-relay.js"
     },
     "./host-calls": {
       "import": "./src/host-calls.ts",

@@ -218,6 +218,9 @@ importers:
       '@openheaders/oracle-host-node':
         specifier: workspace:*
         version: link:../../packages/oracle-host-node
+      '@openheaders/script-room':
+        specifier: workspace:*
+        version: link:../../packages/script-room
       '@openheaders/ui':
         specifier: workspace:*
         version: link:../../packages/ui
