@@ -40,6 +40,15 @@
  * offers its own New to who may not make the thing: no New live
  * variable, no New in the Package Library — an owner has both.
  *
+ * The card on a `{{reference}}` writes only where the variable's place
+ * is held: a reader finds the workspace's value greyed with no Save, and
+ * for a new variable — from an undefined name's card or from "Set as
+ * variable" — the Vault alone. An owner types over the workspace's value
+ * and an environment's and saves each, is offered every place, and
+ * overrides a live variable's value by hand; a reader again, both values
+ * are greyed as the owner left them and the override is shown masked,
+ * with nothing to clear.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -79,6 +88,24 @@ const ECHO_REQUEST_NAME = 'Team echo request';
 // The playground's echo: a send the device itself makes.
 const ECHO_URL = 'http://127.0.0.1:3000/api/echo';
 const SAVE_RESPONSE = 'Save Response';
+// A request that is never sent: its Params table holds one reference a row, and one plain word.
+const VARIABLES_REQUEST_NAME = 'Team variables request';
+const WORKSPACE_VARIABLE = 'teamRegion';
+const ENVIRONMENT_VARIABLE = 'teamHost';
+const UNDEFINED_VARIABLE = 'teamTrace';
+const LIVE_REFERENCE = 'live.teamEcho';
+const PLAIN_WORD = 'plainword';
+const VARIABLES_REQUEST_URL = [
+  `https://api.openheaders.io/users?region={{${WORKSPACE_VARIABLE}}}`,
+  `host={{${ENVIRONMENT_VARIABLE}}}`,
+  `trace={{${UNDEFINED_VARIABLE}}}`,
+  `echo={{${LIVE_REFERENCE}}}`,
+  `plain=${PLAIN_WORD}`,
+].join('&');
+const ENVIRONMENT_NAME = 'Team staging';
+const ECHO_WORKFLOW_NAME = 'Team echo workflow';
+const OVERRIDDEN_LINE = 'Overridden by hand. The workflow’s value is not used.';
+const MASKED = '••••••••';
 const COPY_BODY = 'Copy body';
 const LIVE_VARIABLE_NAME = 'teamUsers';
 const LIVE_VARIABLES = 'Live Variables';
@@ -114,6 +141,7 @@ let ruleUid: string;
 let draftRuleUid: string;
 let requestUid: string;
 let echoRequestUid: string;
+let variablesRequestUid: string;
 let johnId: string;
 
 const editorHeader = (): Locator => page.locator('.rules-editor-header').filter({ visible: true });
@@ -200,6 +228,23 @@ const menuLabel = (label: string): Locator =>
     .filter({ hasText: new RegExp(`^${label}$`) });
 const savedExample = (): Locator => page.locator('[data-item-id^="resp-example-"]');
 const savedExampleTab = (): Locator => page.locator('[data-tab-id^="resp-example-"]');
+const sidebarVariablesRequest = (): Locator => page.locator(`[data-item-id="request-${variablesRequestUid}"]`);
+const variablesRequestTab = (): Locator => page.locator(`[data-tab-id="request-${variablesRequestUid}"]`);
+/** A `{{reference}}` in the shown request's Params table: the URL field cuts a long line short. */
+const reference = (name: string): Locator =>
+  page.locator(`.editable-grid-cell [data-ref="${name}"]`).filter({ visible: true });
+const plainWord = (): Locator =>
+  page.locator('.editable-grid-cell .oh-template-input-editable').filter({ hasText: PLAIN_WORD, visible: true });
+const variableCard = (): Locator => page.locator('[data-variable-popover-root]').filter({ visible: true });
+const liveCard = (): Locator => page.getByTestId('oh-live-reference-popover');
+/** The card's value where it can be typed over. */
+const cardField = (): Locator => variableCard().getByRole('combobox');
+/** The card's value where it cannot: the greyed field. */
+const cardValue = (): Locator => variableCard().getByRole('textbox', { disabled: true });
+// The accessible name is "save Save" — the icon's own label, then the button's.
+const cardSave = (): Locator => variableCard().getByRole('button', { name: /Save$/ });
+// The accessible name leads with the place's badge letter ("V Add to: Vault ▾").
+const addTo = (): Locator => variableCard().getByRole('button', { name: /Add to: / });
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -329,6 +374,68 @@ async function enabledAtTheServer(): Promise<boolean> {
   return rule.enabled;
 }
 
+/** Hover one of the shown request's references until its card is shown. */
+async function openCard(name: string): Promise<void> {
+  await reference(name).hover();
+  await expect(name.startsWith('live.') ? liveCard() : variableCard()).toBeVisible();
+}
+
+/** Close the shown card, the pointer taken off its reference so the next hover is a new one. */
+async function closeCard(): Promise<void> {
+  await page.keyboard.press('Escape');
+  await page.mouse.move(0, 0);
+  await expect(variableCard()).toHaveCount(0);
+  await expect(liveCard()).toHaveCount(0);
+}
+
+/** The places the shown card's "Add to" lists, read and closed again with the card. */
+async function placesOffered(): Promise<string[]> {
+  await addTo().click();
+  const places = openMenus().last().getByRole('menuitem');
+  await expect(places.first()).toBeVisible();
+  // A place's text leads with its badge letter ("VVault"): the label after it.
+  const labels = (await places.allTextContents()).map((text) => text.slice(1));
+  await closeMenu();
+  await closeCard();
+  return labels;
+}
+
+/** Select the plain word in the Params table and open "Set as variable" on it. */
+async function setAsVariable(): Promise<void> {
+  await plainWord().click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await plainWord().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Set as variable', exact: true }).filter({ visible: true }).click();
+  await expect(variableCard()).toContainText('Set as new variable');
+}
+
+/** Type at the end of the shown card's value and save it. */
+async function typeAndSave(text: string): Promise<void> {
+  await cardField().click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(text);
+  await cardSave().click();
+  await expect(variableCard()).toHaveCount(0);
+}
+
+/** The value the server holds for the workspace's variable. */
+async function workspaceValueAtTheServer(): Promise<string | undefined> {
+  const { workspace } = (await server.callTool('variables_list', {})) as {
+    workspace: Array<{ name: string; value: string }>;
+  };
+  return workspace.find((variable) => variable.name === WORKSPACE_VARIABLE)?.value;
+}
+
+/** The value the server holds for the environment's variable. */
+async function environmentValueAtTheServer(): Promise<string | undefined> {
+  const { environments } = (await server.callTool('variables_list', {})) as {
+    environments: Array<{ variables: Array<{ name: string; value: string }> }>;
+  };
+  return environments
+    .flatMap((environment) => environment.variables)
+    .find((variable) => variable.name === ENVIRONMENT_VARIABLE)?.value;
+}
+
 async function makeJohn(role: 'viewer' | 'owner'): Promise<void> {
   const [granted] = await server.adminOverWire([
     { type: 'oh.daemon.users.grant', userId: johnId, workspaceId: teamWorkspaceId, role },
@@ -389,6 +496,23 @@ test.beforeAll(async () => {
     request: { name: ECHO_REQUEST_NAME, method: 'GET', url: ECHO_URL },
   })) as { request: { uid: string } };
   echoRequestUid = echo.request.uid;
+  // A variable the workspace keeps, a published workflow whose run answers so its live variable can hold a
+  // value, and a request that names both beside a name nobody has defined.
+  await server.callTool('variables_set', { name: WORKSPACE_VARIABLE, value: 'eu' });
+  await server.callTool('workflows_save', {
+    workflow: {
+      name: ECHO_WORKFLOW_NAME,
+      published: true,
+      steps: [
+        { id: 'echo', requestUid: echoRequestUid, captures: [{ name: 'body', extractor: { kind: 'whole-body' } }] },
+      ],
+    },
+    exposes: [{ name: 'teamEcho', stepId: 'echo', captureName: 'body' }],
+  });
+  const variablesRequest = (await server.callTool('requests_save', {
+    request: { name: VARIABLES_REQUEST_NAME, method: 'GET', url: VARIABLES_REQUEST_URL },
+  })) as { request: { uid: string } };
+  variablesRequestUid = variablesRequest.request.uid;
 
   const [created] = await server.adminOverWire([
     {
@@ -562,7 +686,7 @@ test("an open tab holds nothing that writes at once: the rule's switch greyed, n
   await expect(headerValue()).toHaveText('one-two');
 });
 
-test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, Create workflow attaches alone, and the response of a request they send has no Save Response", async () => {
+test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, Create workflow attaches alone, the response of a request they send has no Save Response, and a variable's card saves nothing the team keeps", async () => {
   if (!(await sidebarRequest().isVisible())) await requestCollection().click();
   await sidebarRequest().click();
   await expect(createWorkflow()).toBeVisible();
@@ -585,6 +709,22 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
   await expect(menuLabel(COPY_BODY)).toBeVisible();
   await expect(menuLabel(SAVE_RESPONSE)).toHaveCount(0);
   await closeMenu();
+
+  // The workspace's variable is shown, greyed, with no Save; a new variable goes to the Vault alone, from
+  // an undefined name's card and from "Set as variable".
+  await sidebarVariablesRequest().click();
+  await expect(readOnlyLine()).toHaveCount(1);
+  await openCard(WORKSPACE_VARIABLE);
+  await expect(variableCard()).toContainText('Workspace');
+  await expect(cardValue()).toHaveValue('eu');
+  await expect(cardSave()).toHaveCount(0);
+  await closeCard();
+  await openCard(UNDEFINED_VARIABLE);
+  await expect(addTo()).toHaveText(/Add to: Vault/);
+  expect(await placesOffered()).toEqual(['Vault']);
+  await setAsVariable();
+  await expect(addTo()).toHaveText(/Add to: Vault/);
+  expect(await placesOffered()).toEqual(['Vault']);
 
   // Back on the team's rule, its draft as it was left.
   await ruleTab().click();
@@ -685,7 +825,7 @@ test("made an owner, an open tab's controls are back: Pause on the collection, a
   await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(true);
 });
 
-test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, Save Response on the response they sent as a reader, and an import in every list of a new GraphQL and a new gRPC request", async () => {
+test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, Save Response on the response they sent as a reader, an import in every list of a new GraphQL and a new gRPC request, and a variable's card that saves the workspace's value and an environment's, lists every place and overrides a live variable", async () => {
   await tabNamed(TEAM_REQUEST_NAME).click();
   await expect(createWorkflow()).toBeVisible();
   await expect(readOnlyLine()).toHaveCount(0);
@@ -717,6 +857,49 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   list = await openList('grpc-spec-select');
   await expect(list.locator('.ant-select-item-option')).toHaveText([IMPORT_PROTO]);
   await closeList();
+
+  // The workspace's value is typed over and saved, by the Save a reader's card did not have.
+  await variablesRequestTab().click();
+  await openCard(WORKSPACE_VARIABLE);
+  await expect(cardField()).toHaveText('eu');
+  await typeAndSave('-west');
+  await expect.poll(workspaceValueAtTheServer, { timeout: 10_000 }).toBe('eu-west');
+
+  // The team gains an environment: picked, its variable's card saves too.
+  const made = (await server.callTool('environments_create', {
+    name: ENVIRONMENT_NAME,
+    variables: [{ name: ENVIRONMENT_VARIABLE, value: 'api.openheaders.io' }],
+  })) as { environment: { uid: string } };
+  await expect(page.locator(`[data-item-id="env-${made.environment.uid}"]`).first()).toBeVisible({
+    timeout: 10_000,
+  });
+  await environmentList().click();
+  await listEntry(ENVIRONMENT_NAME).click();
+  await openCard(ENVIRONMENT_VARIABLE);
+  await expect(variableCard()).toContainText(`Environment · ${ENVIRONMENT_NAME}`);
+  await expect(cardField()).toHaveText('api.openheaders.io');
+  await typeAndSave('.test');
+  await expect.poll(environmentValueAtTheServer, { timeout: 10_000 }).toBe('api.openheaders.io.test');
+
+  // A new variable may go to every place, from an undefined name's card and from "Set as variable".
+  await openCard(UNDEFINED_VARIABLE);
+  expect(await placesOffered()).toEqual(['Environment', 'Collection', 'Workspace', 'Vault']);
+  await setAsVariable();
+  expect(await placesOffered()).toEqual(['Environment', 'Collection', 'Workspace', 'Vault']);
+
+  // The live variable's workflow runs, and its value is typed over by hand.
+  await openCard(LIVE_REFERENCE);
+  await liveCard().getByTestId('oh-live-reference-run').click();
+  await expect(liveCard().getByTestId('oh-live-reference-value')).toHaveText(MASKED, { timeout: 15_000 });
+  await liveCard().getByTestId('oh-live-reference-override').click();
+  await expect(liveCard().locator('[contenteditable="true"]')).toBeFocused();
+  await page.keyboard.insertText('held-by-hand');
+  await liveCard().getByTestId('oh-live-reference-save').click();
+  await expect(liveCard()).toHaveCount(0);
+  await openCard(LIVE_REFERENCE);
+  await expect(liveCard().getByTestId('oh-live-reference-line')).toHaveText(OVERRIDDEN_LINE);
+  await expect(liveCard().getByTestId('oh-live-reference-clear-override')).toBeVisible();
+  await closeCard();
 });
 
 test("made an owner, three pages' controls are back: New live variable and Delete on the live variable's row, New in the Package Library and Delete on the package it makes, Generate Collection on a new spec, Update on the collection it makes", async () => {
@@ -804,7 +987,7 @@ test('made a reader again with the collection paused: Resume goes at once, and t
   await expect(editableName()).toHaveCount(0);
 });
 
-test('a reader again, the requests hold no import, no convert and no Save Response, and what stood beside each stays', async () => {
+test("a reader again, the requests hold no import, no convert and no Save Response, what stood beside each stays, and a variable's card shows what the owner left with nothing to save or clear", async () => {
   await tabNamed(GRAPHQL_REQUEST_NAME).click();
   await editorPane('Query').click();
   await expect(emptyExplorer().getByTestId('graphql-explorer-spec')).toBeVisible();
@@ -843,6 +1026,28 @@ test('a reader again, the requests hold no import, no convert and no Save Respon
   await expect(menuLabel(SAVE_RESPONSE)).toHaveCount(0);
   await closeMenu();
   await expect(savedExample()).toHaveCount(1);
+
+  // Both values as the owner left them, greyed, with no Save; a new variable goes to the Vault alone.
+  await variablesRequestTab().click();
+  await openCard(WORKSPACE_VARIABLE);
+  await expect(cardValue()).toHaveValue('eu-west');
+  await expect(cardSave()).toHaveCount(0);
+  await closeCard();
+  await openCard(ENVIRONMENT_VARIABLE);
+  await expect(variableCard()).toContainText(`Environment · ${ENVIRONMENT_NAME}`);
+  await expect(cardValue()).toHaveValue('api.openheaders.io.test');
+  await expect(cardSave()).toHaveCount(0);
+  await closeCard();
+  await openCard(UNDEFINED_VARIABLE);
+  expect(await placesOffered()).toEqual(['Vault']);
+
+  // The override is said and shown masked as any value is, with no field to type in and nothing to clear.
+  await openCard(LIVE_REFERENCE);
+  await expect(liveCard().getByTestId('oh-live-reference-line')).toHaveText(OVERRIDDEN_LINE);
+  await expect(liveCard().getByTestId('oh-live-reference-value')).toHaveText(MASKED);
+  await expect(liveCard().locator('[contenteditable="true"]')).toHaveCount(0);
+  await expect(liveCard().getByTestId('oh-live-reference-clear-override')).toHaveCount(0);
+  await closeCard();
 });
 
 test("a reader again, three pages hold nothing that writes at once or makes a thing: the spec's Collections list keeps its collection and its mark with no Update and no Generate Collection, the package has no Delete and its page no New, the live variable's row no Delete and its page no New live variable", async () => {
