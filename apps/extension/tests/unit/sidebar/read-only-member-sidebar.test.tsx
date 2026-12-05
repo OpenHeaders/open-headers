@@ -146,7 +146,7 @@ const { subscribers, shown } = vi.hoisted(() => {
           uid: 'spec0001',
           path: 'specs/billing-spec0001',
           name: 'Billing spec',
-          format: 'openapi',
+          format: 'openapi-3.1',
           rootFileUid: 'file0001',
           files: [{ uid: 'file0001', fileName: 'openapi.yaml', content: 'openapi: 3.1.0\n' }],
         },
