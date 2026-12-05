@@ -4,6 +4,10 @@ import * as path from 'node:path';
 import { FIREFOX_BETA_EXTENSION_ID } from '@openheaders/core/protocol/constants';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, build as viteBuild } from 'vite';
+// By their paths on purpose: the room unit's build modules are no export
+// of its package, and Vite bundles a config's relative imports itself.
+import { scriptRoomWallPlugin } from '../../packages/script-room/build/room-wall-plugin';
+import { roomWorkerTextPlugin } from '../../packages/script-room/build/room-worker-text';
 import {
   type RoomSources,
   roomSourceFile,
@@ -11,12 +15,6 @@ import {
   type SourceStamp,
 } from './src/bundling/rules-room-sources';
 import { belongsInRulesRoom, holdsRulesEngine } from './src/bundling/rules-room-walls';
-import {
-  isOnRoomThreadAlone,
-  isRoomWorkerText,
-  ROOM_WORKER_ENTRY,
-  ROOM_WORKER_TEXT,
-} from './src/bundling/script-room-walls';
 import { manifestNamesScriptSandbox, SCRIPT_SANDBOX_PAGE } from './src/offscreen/script-sandbox-page';
 import { manifestNamesRulesRoom, RULES_ROOM_PAGE } from './src/spec-rules/rules-room-page';
 
@@ -486,110 +484,6 @@ function rulesEngineWallPlugin(): Plugin {
 }
 
 /**
- * The script rooms' worker as one text (`src/bundling/script-room-walls`).
- * A request's script runs in an engine on a worker inside the sandbox
- * page, and that page's origin is opaque: no file of the extension can
- * be a worker's address there. So the worker — the room unit's entry
- * with the engine, the runner and the library behind it — is bundled
- * here, in a pass of its own, into one self-contained script, and
- * handed to the sandbox page's script as the text of a module of this
- * build. The page starts its workers from a blob of it; nothing is
- * fetched and nothing is written beside the page's own script.
- *
- * The pass runs when the sandbox page's script asks for the text, so
- * only in a build whose manifest serves that page. A watch session
- * builds it again after a save of a file it was built from.
- */
-function roomWorkerTextPlugin(): Plugin {
-  const resolvedId = `\0${ROOM_WORKER_TEXT}`;
-  // The text is a classic worker's script, which has no `import.meta`
-  // and no document: where a module of it asks for its own address (the
-  // engine's loader does, as it loads), that is the worker's own.
-  const workerScriptAddress: Plugin = {
-    name: 'room-worker-script-address',
-    enforce: 'pre',
-    resolveImportMeta: (property) => (property === 'url' ? 'self.location.href' : null),
-  };
-  return {
-    name: 'room-worker-text',
-    resolveId(id) {
-      return id === ROOM_WORKER_TEXT ? resolvedId : undefined;
-    },
-    async load(id) {
-      if (id !== resolvedId) return undefined;
-      const built = await viteBuild({
-        configFile: false,
-        root: __dirname,
-        publicDir: false,
-        logLevel: 'warn',
-        plugins: [workerScriptAddress],
-        build: {
-          write: false,
-          // A worker's script and no page: the page pipeline would write
-          // the file the engine's loader names beside it, which nothing
-          // reads (the engine's bytes are in the text).
-          ssr: true,
-          target: 'es2022',
-          minify: isDev ? false : 'terser',
-          ...(productionTerserOptions !== undefined && { terserOptions: productionTerserOptions }),
-          sourcemap: false,
-          rollupOptions: {
-            input: ROOM_WORKER_ENTRY,
-            output: { format: 'iife', inlineDynamicImports: true },
-          },
-        },
-        ssr: {
-          target: 'webworker',
-          noExternal: true,
-        },
-        define: {
-          globalThis: 'globalThis',
-        },
-      });
-      const files = (Array.isArray(built) ? built : [built]).flatMap((one) => ('output' in one ? one.output : []));
-      const [worker] = files;
-      if (files.length !== 1 || worker.type !== 'chunk') {
-        this.error(
-          `The script rooms' worker is one self-contained script; its build wrote ${files.map((file) => file.fileName).join(', ') || 'nothing'}.`,
-        );
-      }
-      for (const moduleId of worker.moduleIds) {
-        if (path.isAbsolute(moduleId)) this.addWatchFile(moduleId);
-      }
-      return `export default ${JSON.stringify(worker.code)};`;
-    },
-  };
-}
-
-/**
- * The wall of the script rooms (`src/bundling/script-room-walls`): the
- * engine a script runs in is on a room's worker and nowhere else. A
- * chunk of this build that holds a module of a room's thread, and any
- * file but the sandbox page's own script that holds the worker's text,
- * fails the build and names what it found.
- */
-function scriptRoomWallPlugin(): Plugin {
-  const sandboxPage = path.resolve(__dirname, SCRIPT_SANDBOX_PAGE);
-  return {
-    name: 'script-room-wall',
-    generateBundle(_options, bundle) {
-      for (const chunk of Object.values(bundle)) {
-        if (chunk.type !== 'chunk') continue;
-        const inside = chunk.moduleIds.find(isOnRoomThreadAlone);
-        if (inside !== undefined) {
-          this.error(`A script's engine may be loaded by a room's worker alone; ${chunk.fileName} holds ${inside}.`);
-        }
-        if (chunk.facadeModuleId !== sandboxPage && chunk.moduleIds.some(isRoomWorkerText)) {
-          this.error(
-            `The script rooms' worker may ride in the sandbox page's own script alone; ${chunk.fileName} holds it.`,
-          );
-        }
-      }
-    },
-  };
-}
-
-/**
  * Build the rules' room (`spec-rules.html`, the sandboxed page a spec's
  * text is checked in) as a build of its own, so it shares no file with
  * any other page: the room, the rules unit and the engine in files only
@@ -701,8 +595,16 @@ export default defineConfig({
     buildPerfObserverPlugin(),
     rulesEngineWallPlugin(),
     buildRulesRoomPlugin(),
-    roomWorkerTextPlugin(),
-    scriptRoomWallPlugin(),
+    // The script rooms' worker as one text, and the wall that keeps the
+    // engine on that worker alone: the room unit's own build modules.
+    // The pass runs when the sandbox page's script asks for the text, so
+    // only in a build whose manifest serves that page.
+    roomWorkerTextPlugin({
+      root: __dirname,
+      minify: isDev ? false : 'terser',
+      terserOptions: productionTerserOptions,
+    }),
+    scriptRoomWallPlugin(path.resolve(__dirname, SCRIPT_SANDBOX_PAGE)),
   ],
 
   resolve: {
