@@ -53,8 +53,17 @@
  *      carrying the "partitioned" mark.
  *  14. Clear everything on that frame's store empties both of them and
  *      leaves the page's own cookie of the same name.
- *  15. That partitioned cookie's own Delete removes it alone: the
+ *  15. That partitioned cookie’s own Delete removes it alone: the
  *      unpartitioned cookie of the same name is still in the jar.
+ *  16. An edit from that cookie’s row writes it alone, under the key it
+ *      had: the jar still holds two of the name, one of them changed.
+ *  17. Its editor tab does the same and stays the one tab; a rename
+ *      from the tab moves that cookie alone, still kept under the
+ *      page’s site, and the tab follows it.
+ *  18. A request that sent both cookies of the name shows the one kept
+ *      under the page’s site as such in its Cookies tab.
+ *  19. A `Set-Cookie` row whose name the jar holds both ways keeps its
+ *      Edit, which writes the cookie its line names.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -181,6 +190,9 @@ async function searchStorage(query: string): Promise<Locator> {
 }
 
 const TWIN = 'oh_twin_cookie';
+const MOVED = 'oh_twin_moved';
+/** The name the playground's `/api/set-cookie` answers, with no `Partitioned`. */
+const LINE = 'oh_cred';
 const OTHER_HOST = new URL(OTHER).hostname;
 const APP_HOST = new URL(APP).hostname;
 
@@ -192,7 +204,7 @@ const APP_HOST = new URL(APP).hostname;
  * set a partitioned cookie from a frame. Answers the page's site, the
  * browser's own word.
  */
-async function seedTwinCookies(): Promise<string> {
+async function seedTwinCookies(cookieName = TWIN): Promise<string> {
   const tabId = await workbench.tabIdForUrl(`${APP}${FRAME_PATH}?mark=top`);
   return workbenchPage.evaluate(
     async ({ tab, name, otherHost, appHost }: { tab: number; name: string; otherHost: string; appHost: string }) => {
@@ -215,27 +227,68 @@ async function seedTwinCookies(): Promise<string> {
       await chrome.cookies.set({ url: `http://${appHost}/`, name, value: 'page', expirationDate });
       return site;
     },
-    { tab: tabId, name: TWIN, otherHost: OTHER_HOST, appHost: APP_HOST },
+    { tab: tabId, name: cookieName, otherHost: OTHER_HOST, appHost: APP_HOST },
   );
 }
 
 /** The jar's cookies of the shared name at `host`, partitioned or not —
  *  the browser's own answer: each one's value and the site it is kept under. */
-function twinCookies(host: string): Promise<{ value: string; site: string | null }[]> {
+function twinCookies(host: string, cookieName = TWIN): Promise<{ value: string; site: string | null }[]> {
   return workbenchPage.evaluate(
     async ({ domain, name }: { domain: string; name: string }) => {
       const cookies = await chrome.cookies.getAll({ domain, name, partitionKey: {} });
       return cookies.map((c) => ({ value: c.value, site: c.partitionKey?.topLevelSite ?? null }));
     },
-    { domain: host, name: TWIN },
+    { domain: host, name: cookieName },
   );
 }
 
 /** The Cookies rows of the shared name held by `host`. */
-function twinRows(host: string): Locator {
+function twinRows(host: string, cookieName = TWIN): Locator {
   return storageRows()
-    .filter({ has: panelPage.locator(`.dt-storage-key[title="${TWIN}"]`) })
+    .filter({ has: panelPage.locator(`.dt-storage-key[title="${cookieName}"]`) })
     .filter({ has: panelPage.locator(`.dt-storage-cookie-scope[title^="${host}/"]`) });
+}
+
+/** Retype one text field of a cookie's edit form — the row's popover and
+ *  the editor tab draw the same grid. The field is a contenteditable:
+ *  select all and type, a fill does not reach its caret handling. */
+async function retypeCookieField(form: Locator, label: 'Name' | 'Value', text: string): Promise<void> {
+  const field = form
+    .locator('.dt-cookie-edit-field')
+    .filter({ has: panelPage.locator('.dt-cookie-edit-label', { hasText: label }) })
+    .locator('.oh-template-input-editable');
+  await field.click();
+  await field.press('ControlOrMeta+a');
+  await field.pressSequentially(text);
+}
+
+/** The shown editor tab's document — an opened tab stays mounted, hidden. */
+function shownDocument(): Locator {
+  return panelPage.locator('.dt-storagedoc').locator('visible=true').first();
+}
+
+/** A credentialed read of the other site's host from the page; `leg`
+ *  names its row in the request list. Answers the response's text. */
+function readOtherSite(path: string, leg: string): Promise<string> {
+  return sitePage.evaluate(
+    (url: string) => fetch(url, { credentials: 'include' }).then((r) => r.text()),
+    `${OTHER}${path}?leg=${leg}`,
+  );
+}
+
+/** Open the Cookies tab of the request `leg` names and answer one
+ *  direction's rows of `cookieName` — the shown request's own. */
+async function requestCookieRows(leg: string, direction: 'request' | 'response', cookieName: string): Promise<Locator> {
+  await panelPage
+    .locator('.dt-row')
+    .filter({ hasText: `leg=${leg}` })
+    .last()
+    .click();
+  await panelPage.getByRole('tab', { name: 'Cookies', exact: true }).click();
+  return panelPage
+    .locator(`.dt-cookie-section[data-direction="${direction}"]:visible tr.dt-cookie-row`)
+    .filter({ has: panelPage.locator('.dt-cookie-name-text', { hasText: new RegExp(`^${cookieName}$`) }) });
 }
 
 /** The scope menu's choice: every store, or the page's alone. */
@@ -824,6 +877,129 @@ test('a partitioned cookie’s own Delete removes that cookie alone, the unparti
   expect(await twinCookies(OTHER_HOST)).toEqual([{ value: 'plain', site: null }]);
   await expect(twinRows(OTHER_HOST).filter({ hasText: 'plain' })).toHaveCount(1);
   expect(await twinCookies(APP_HOST)).toEqual([{ value: 'page', site: null }]);
+});
+
+test('an edit from a partitioned cookie’s row writes that cookie alone, under the key it had', async () => {
+  const site = await seedTwinCookies();
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+
+  await openSection('Cookies');
+  const kept = twinRows(OTHER_HOST).filter({ hasText: 'kept' });
+  await expect(kept).toHaveCount(1);
+  await kept.hover();
+  await kept.getByRole('button', { name: `Edit cookie ${TWIN}` }).click();
+  const form = panelPage.locator('.dt-cookie-edit-popover');
+  await retypeCookieField(form, 'Value', 'kept-by-row');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toHaveCount(0);
+
+  // Two of the name still — a write under another key would leave a third.
+  await expect
+    .poll(() => twinCookies(OTHER_HOST))
+    .toEqual(
+      expect.arrayContaining([
+        { value: 'plain', site: null },
+        { value: 'kept-by-row', site },
+      ]),
+    );
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+  expect(await twinCookies(APP_HOST)).toEqual([{ value: 'page', site: null }]);
+  await expect(twinRows(OTHER_HOST).filter({ hasText: 'kept-by-row' })).toHaveCount(1);
+  await expect(twinRows(OTHER_HOST).filter({ hasText: 'plain' })).toHaveCount(1);
+});
+
+test('a partitioned cookie’s editor tab writes it alone and stays the one tab; a rename moves that cookie alone', async () => {
+  const site = await seedTwinCookies();
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+
+  await openSection('Cookies');
+  const kept = twinRows(OTHER_HOST).filter({ hasText: 'kept' });
+  const plain = twinRows(OTHER_HOST).filter({ hasText: 'plain' });
+  await kept.locator('.dt-storage-key').click();
+  await expect(kept).toHaveClass(/dt-storage-row--active/);
+  await expect(plain).not.toHaveClass(/dt-storage-row--active/);
+  const tabs = panelPage.locator('.dt-editor-tab');
+  const openTabs = await tabs.count();
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(TWIN);
+
+  // A new value, saved from the tab: the same cookie, the same tab.
+  const save = shownDocument().locator('.dt-storagedoc-save');
+  await retypeCookieField(shownDocument(), 'Value', 'kept-by-tab');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect
+    .poll(() => twinCookies(OTHER_HOST))
+    .toEqual(
+      expect.arrayContaining([
+        { value: 'plain', site: null },
+        { value: 'kept-by-tab', site },
+      ]),
+    );
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+  await expect(save).toBeDisabled();
+  await expect(tabs).toHaveCount(openTabs);
+  await expect(kept).toHaveClass(/dt-storage-row--active/);
+
+  // A new name: that cookie alone moves, still kept under the page's site, and the tab follows it.
+  await retypeCookieField(shownDocument(), 'Name', MOVED);
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => twinCookies(OTHER_HOST, MOVED)).toEqual([{ value: 'kept-by-tab', site }]);
+  await expect.poll(() => twinCookies(OTHER_HOST)).toEqual([{ value: 'plain', site: null }]);
+  expect(await twinCookies(APP_HOST)).toEqual([{ value: 'page', site: null }]);
+  await expect(tabs).toHaveCount(openTabs);
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(MOVED);
+  await expect(twinRows(OTHER_HOST, MOVED)).toHaveClass(/dt-storage-row--active/);
+  await expect(twinRows(OTHER_HOST, MOVED).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  await expect(twinRows(OTHER_HOST)).toHaveCount(1);
+  await expect(plain).not.toHaveClass(/dt-storage-row--active/);
+});
+
+test('a request’s Cookies tab shows the sent cookie kept under the page’s site as such', async () => {
+  const site = await seedTwinCookies();
+  // The page reads the other site: the browser sends both cookies of the name.
+  const answer = JSON.parse(await readOtherSite('/storage/site-cookies', 'twin')) as { cookie: string };
+  expect(answer.cookie).toContain(`${TWIN}=plain`);
+  expect(answer.cookie).toContain(`${TWIN}=kept`);
+
+  const sent = await requestCookieRows('twin', 'request', TWIN);
+  await expect(sent).toHaveCount(2);
+  // Both carry the jar's facts, not a bare name and value.
+  await expect(sent.locator('.dt-cookie-scope')).toHaveText([`${OTHER_HOST} /`, `${OTHER_HOST} /`]);
+  const valued = (value: string): Locator =>
+    sent.filter({ has: panelPage.locator('.dt-cookie-value-text', { hasText: new RegExp(`^${value}$`) }) });
+  await expect(valued('kept').locator('.dt-cookie-chip', { hasText: 'partitioned' })).toHaveAttribute(
+    'title',
+    `Isolated to top-level site: ${site}`,
+  );
+  await expect(valued('plain')).toHaveCount(1);
+  await expect(valued('plain').locator('.dt-cookie-chip', { hasText: 'partitioned' })).toHaveCount(0);
+});
+
+test('a Set-Cookie row whose name the jar holds both ways keeps its Edit, which writes the cookie its line names', async () => {
+  const site = await seedTwinCookies(LINE);
+  await readOtherSite('/api/set-cookie', 'line');
+  expect(await twinCookies(OTHER_HOST, LINE)).toHaveLength(2);
+
+  const set = await requestCookieRows('line', 'response', LINE);
+  await expect(set).toHaveCount(1);
+  await set.hover();
+  await set.getByRole('button', { name: 'Edit cookie', exact: true }).click();
+  const form = panelPage.locator('.dt-cookie-edit-popover');
+  await retypeCookieField(form, 'Value', 'by-line');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toHaveCount(0);
+
+  // The line says no `Partitioned`: the unpartitioned cookie is the one written.
+  await expect
+    .poll(() => twinCookies(OTHER_HOST, LINE))
+    .toEqual(
+      expect.arrayContaining([
+        { value: 'by-line', site: null },
+        { value: 'kept', site },
+      ]),
+    );
+  expect(await twinCookies(OTHER_HOST, LINE)).toHaveLength(2);
 });
 
 test('hold the panel open for a look', async () => {
