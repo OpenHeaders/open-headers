@@ -165,4 +165,13 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Всплывающее окно — Открыть экскурсию',
   'workbench.settings.def.keyboard.popup.openTourGuide.description':
     'Повторить приветственную экскурсию с любой вкладки всплывающего окна.',
+  'workbench.settings.def.keyboard.filter.matchCase.label': 'Учитывать регистр',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'Переключает этот переключатель совпадения, пока поле фильтра в фокусе.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': 'Только слово целиком',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'Переключает этот переключатель совпадения, пока поле фильтра в фокусе.',
+  'workbench.settings.def.keyboard.filter.regex.label': 'Регулярное выражение',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'Переключает этот переключатель совпадения, пока поле фильтра в фокусе.',
 } as const satisfies Catalog;

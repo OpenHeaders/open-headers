@@ -14,6 +14,13 @@ import { FilterInput } from '@openheaders/ui/panel/components/FilterInput';
 import { FilterSyntaxDocsProvider } from '@openheaders/ui/panel/components/filter-syntax-docs';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '@openheaders/ui/panel/data/text-match';
 import { HoverNames } from '@openheaders/ui/shared/hover-name';
+import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
+import {
+  __resetStoreForTests,
+  configureSettingsStorage,
+  initSettingsStore,
+  set as storeSet,
+} from '@openheaders/ui/workbench/settings/store';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +44,22 @@ class ResizeObserverStub implements ResizeObserver {
 
 /** Longer than the rest the pointer takes before a name shows. */
 const RESTED = 200;
+
+class MemoryDictStorage implements DictStorage {
+  state = new Map<SettingScope, Record<string, unknown>>();
+
+  async load(scope: SettingScope): Promise<Record<string, unknown>> {
+    return { ...(this.state.get(scope) ?? {}) };
+  }
+
+  async save(scope: SettingScope, values: Record<string, unknown>): Promise<void> {
+    this.state.set(scope, { ...values });
+  }
+
+  subscribe(): () => void {
+    return () => {};
+  }
+}
 
 const NAMES = ['Match Case (Alt+C)', 'Match Whole Word (Alt+W)', 'Use Regular Expression (Alt+R)'];
 
@@ -83,6 +106,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  __resetStoreForTests();
 });
 
 describe('FilterInput — the inner buttons’ names', () => {
@@ -166,6 +190,34 @@ describe('FilterInput — the toggles’ chords', () => {
     expect(fireEvent.keyDown(box, { altKey: true, shiftKey: true, key: 'C', code: 'KeyC' })).toBe(true);
     expect(fireEvent.keyDown(box, { altKey: true, metaKey: true, key: 'c', code: 'KeyC' })).toBe(true);
     expect(onConfigChange).not.toHaveBeenCalled();
+  });
+
+  it('follows a rebind in the keymap at once: the name says the new chord, which flips the toggle, and the old one does not', async () => {
+    vi.useRealTimers();
+    configureSettingsStorage(new MemoryDictStorage());
+    await initSettingsStore();
+    render(<Surface />);
+    act(() => storeSet('keyboard.filter.matchCase', 'alt+k'));
+    const toggle = screen.getByRole('button', { name: 'Match Case (Alt+K)' });
+    expect(toggle.getAttribute('data-hover-name')).toBe('Match Case (Alt+K)');
+    const box = screen.getByRole('textbox');
+    fireEvent.keyDown(box, { altKey: true, key: 'c', code: 'KeyC' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.keyDown(box, { altKey: true, key: 'k', code: 'KeyK' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('says a toggle left unbound by its name alone, and no press flips it', async () => {
+    vi.useRealTimers();
+    configureSettingsStorage(new MemoryDictStorage());
+    await initSettingsStore();
+    render(<Surface />);
+    act(() => storeSet('keyboard.filter.regex', ''));
+    const toggle = screen.getByRole('button', { name: 'Use Regular Expression' });
+    fireEvent.keyDown(screen.getByRole('textbox'), { altKey: true, key: 'r', code: 'KeyR' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
   });
 });
 

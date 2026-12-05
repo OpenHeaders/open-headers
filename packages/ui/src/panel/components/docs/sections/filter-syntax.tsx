@@ -12,7 +12,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Anchor, DiagramFrame, DocHeading, DocParagraph, OnThisPage } from '@openheaders/ui/shared/docs/shared';
 import { TEXT_MATCH_GLYPHS } from '@openheaders/ui/shared/search';
 import { FilterExample } from '../filter-example';
-import { filterToggleShortcut } from '../../filter-toggle-shortcuts';
+import { useFilterToggleShortcuts } from '../../filter-toggle-shortcuts';
 
 const FILTER_ANCHORS: { id: string; titleKey: MessageKey }[] = [
   { id: 'filter-text', titleKey: 'panel.docs.filterSyntax.textTitle' },
@@ -35,6 +35,7 @@ const CARD_STYLE = { marginBottom: 8 } as const;
 
 export function FilterSyntaxSection() {
   const t = useT();
+  const shortcuts = useFilterToggleShortcuts();
   return (
     <div>
       <DocParagraph>
@@ -47,8 +48,8 @@ export function FilterSyntaxSection() {
         {t('panel.docs.filterSyntax.intro2WholeWord')}, <code>{TEXT_MATCH_GLYPHS.regexMode}</code>{' '}
         {t('panel.docs.filterSyntax.intro2Regex')}) {t('panel.docs.filterSyntax.intro2Middle')} <code>×</code>{' '}
         {t('panel.docs.filterSyntax.intro2Suffix')} {t('panel.docs.filterSyntax.intro2Kbd')}{' '}
-        <code>{filterToggleShortcut('matchCase')}</code> / <code>{filterToggleShortcut('wholeWord')}</code> /{' '}
-        <code>{filterToggleShortcut('regexMode')}</code> {t('panel.docs.filterSyntax.intro2KbdSuffix')}
+        <code>{shortcuts.matchCase}</code> / <code>{shortcuts.wholeWord}</code> / <code>{shortcuts.regexMode}</code>{' '}
+        {t('panel.docs.filterSyntax.intro2KbdSuffix')}
       </DocParagraph>
       <OnThisPage entries={FILTER_ANCHORS.map((a) => ({ id: a.id, title: t(a.titleKey) }))} />
 
@@ -305,7 +306,7 @@ export function FilterSyntaxSection() {
           extra={
             <Tag>
               <code>
-                {TEXT_MATCH_GLYPHS.matchCase} · {filterToggleShortcut('matchCase')}
+                {TEXT_MATCH_GLYPHS.matchCase} · {shortcuts.matchCase}
               </code>
             </Tag>
           }
@@ -336,7 +337,7 @@ export function FilterSyntaxSection() {
           extra={
             <Tag>
               <code>
-                {TEXT_MATCH_GLYPHS.wholeWord} · {filterToggleShortcut('wholeWord')}
+                {TEXT_MATCH_GLYPHS.wholeWord} · {shortcuts.wholeWord}
               </code>
             </Tag>
           }
@@ -366,7 +367,7 @@ export function FilterSyntaxSection() {
           extra={
             <Tag color="purple">
               <code>
-                {TEXT_MATCH_GLYPHS.regexMode} · {filterToggleShortcut('regexMode')}
+                {TEXT_MATCH_GLYPHS.regexMode} · {shortcuts.regexMode}
               </code>
             </Tag>
           }

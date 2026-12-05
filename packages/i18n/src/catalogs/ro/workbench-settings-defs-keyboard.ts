@@ -169,4 +169,13 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Fereastra popup — Deschidere tur ghidat',
   'workbench.settings.def.keyboard.popup.openTourGuide.description':
     'Reia turul de bun venit din orice filă a ferestrei popup.',
+  'workbench.settings.def.keyboard.filter.matchCase.label': 'Potrivire majuscule/minuscule',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'Comută această opțiune de potrivire cât timp un câmp de filtrare are focalizarea.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': 'Potrivire cuvânt întreg',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'Comută această opțiune de potrivire cât timp un câmp de filtrare are focalizarea.',
+  'workbench.settings.def.keyboard.filter.regex.label': 'Utilizare expresie regulată',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'Comută această opțiune de potrivire cât timp un câmp de filtrare are focalizarea.',
 } as const satisfies Catalog;

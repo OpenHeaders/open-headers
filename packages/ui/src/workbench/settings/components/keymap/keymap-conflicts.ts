@@ -6,8 +6,10 @@
  * on screen, so `keyboard.save` and `keyboard.popup.editRow` may share
  * a chord without colliding. Cross-surface bindings (subcategory
  * `global`, e.g. the Debug mode toggle) dispatch on every surface and
- * therefore count in BOTH scopes. An empty chord is unbound and never
- * conflicts.
+ * therefore count in BOTH scopes. A filter box's chords
+ * (`keyboard.filter.*`) are a scope of their own: the focused box takes
+ * the press, so they collide with each other alone. An empty chord is
+ * unbound and never conflicts.
  *
  * Kept free of React and the settings store — callers supply the live
  * values — so the index is unit-testable as data in, data out.
@@ -15,13 +17,18 @@
 
 import type { SettingDef, SettingKey } from '../../types';
 
-export type KeymapScope = 'workbench' | 'popup';
+export type KeymapScope = 'workbench' | 'popup' | 'filter';
 
-const SCOPES: readonly KeymapScope[] = ['workbench', 'popup'];
+const SCOPES: readonly KeymapScope[] = ['workbench', 'popup', 'filter'];
+
+/** The scopes a cross-surface (`global`) binding dispatches in — every
+ *  surface's own; a focused filter box takes its chords before them. */
+const SURFACE_SCOPES: readonly KeymapScope[] = ['workbench', 'popup'];
 
 /** The conflict scope(s) a binding dispatches in. */
 export function scopesOf(def: SettingDef): readonly KeymapScope[] {
-  if (def.subcategory === 'global') return SCOPES;
+  if (def.subcategory === 'global') return SURFACE_SCOPES;
+  if (def.key.startsWith('keyboard.filter.')) return ['filter'];
   return def.key.startsWith('keyboard.popup.') ? ['popup'] : ['workbench'];
 }
 
@@ -54,7 +61,11 @@ export function buildKeymapConflicts(
   defs: readonly SettingDef[],
   getValue: ChordValueReader,
 ): ReadonlyMap<string, readonly SettingDef[]> {
-  const byScope: Record<KeymapScope, Map<string, SettingDef[]>> = { workbench: new Map(), popup: new Map() };
+  const byScope: Record<KeymapScope, Map<string, SettingDef[]>> = {
+    workbench: new Map(),
+    popup: new Map(),
+    filter: new Map(),
+  };
   for (const def of defs) {
     const chord = chordOf(def, getValue);
     if (chord.length === 0) continue;

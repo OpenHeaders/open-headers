@@ -139,4 +139,13 @@ export const workbenchSettingsDefsKeyboard = {
     'Switch between popup and side panel layouts from the popup header.',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Popup — Open Tour Guide',
   'workbench.settings.def.keyboard.popup.openTourGuide.description': 'Replay the welcome tour from any popup tab.',
+  'workbench.settings.def.keyboard.filter.matchCase.label': 'Match Case',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'Switches this match toggle on or off while a filter box has focus.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': 'Match Whole Word',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'Switches this match toggle on or off while a filter box has focus.',
+  'workbench.settings.def.keyboard.filter.regex.label': 'Use Regular Expression',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'Switches this match toggle on or off while a filter box has focus.',
 } as const satisfies Catalog;

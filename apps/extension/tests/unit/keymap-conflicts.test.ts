@@ -10,6 +10,7 @@
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
+import '@openheaders/ui/workbench/settings/schema/keyboard-filter';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import {
   buildKeymapConflicts,
@@ -41,6 +42,32 @@ describe('scopesOf', () => {
 
   it('counts global-subcategory bindings in both scopes', () => {
     expect(scopesOf(def('keyboard.toggleDebugMode'))).toEqual(['workbench', 'popup']);
+  });
+
+  it('gives a filter box’s chords a scope of their own', () => {
+    expect(scopesOf(def('keyboard.filter.wholeWord'))).toEqual(['filter']);
+  });
+});
+
+describe('a filter box’s chords', () => {
+  it('share a chord with a workbench or a popup binding without colliding: the focused box takes the press', () => {
+    const defs = [def('keyboard.closeTab'), def('keyboard.popup.editRow'), def('keyboard.filter.wholeWord')];
+    const values = {
+      'keyboard.closeTab': 'alt+w',
+      'keyboard.popup.editRow': 'alt+w',
+      'keyboard.filter.wholeWord': 'alt+w',
+    };
+    expect(buildKeymapConflicts(defs, reader(values)).size).toBe(0);
+    expect(findChordOwners(defs, def('keyboard.filter.wholeWord'), 'alt+w', reader(values))).toEqual([]);
+  });
+
+  it('collide with each other', () => {
+    const defs = [def('keyboard.filter.matchCase'), def('keyboard.filter.wholeWord')];
+    const values = { 'keyboard.filter.matchCase': 'alt+w', 'keyboard.filter.wholeWord': 'alt+w' };
+    expect([...buildKeymapConflicts(defs, reader(values)).keys()].sort()).toEqual([
+      'keyboard.filter.matchCase',
+      'keyboard.filter.wholeWord',
+    ]);
   });
 });
 

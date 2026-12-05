@@ -42,7 +42,8 @@ vi.mock('@openheaders/ui/panel/data/initiator/use-resolved-frames', async (impor
   return { ...real, useResolvedFrames: () => resolvedFramesMock.map };
 });
 
-vi.mock('@openheaders/ui/workbench/settings/hooks', () => ({
+vi.mock('@openheaders/ui/workbench/settings/hooks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@openheaders/ui/workbench/settings/hooks')>()),
   useSetting: () => [false, setCdpEnabledSpy],
 }));
 

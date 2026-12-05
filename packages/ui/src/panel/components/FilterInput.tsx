@@ -5,7 +5,7 @@ import { TEXT_MATCH_GLYPHS } from '@openheaders/ui/shared/search';
 import type { TextMatchConfig } from '../data/text-match';
 import { getFilterInputInfo } from './filter-input-info';
 import { useFilterSyntaxDocs } from './filter-syntax-docs';
-import { filterToggleForKey, filterToggleShortcut } from './filter-toggle-shortcuts';
+import { filterToggleForKey, useFilterToggleShortcuts } from './filter-toggle-shortcuts';
 
 /**
  * The one filter input every panel surface renders — text field with
@@ -16,10 +16,11 @@ import { filterToggleForKey, filterToggleShortcut } from './filter-toggle-shortc
  *
  * The inner buttons are glyphs: each says its name in the surface's
  * quick tooltip (`data-hover-name`), never the browser's slow hover
- * text — a toggle's with its chord, as the platform writes it. The
- * `(i)` that closes them opens the app's info card on what the toggles
- * change, with a link to the host's Filter Syntax page where it has
- * one.
+ * text — a toggle's with its chord, as the platform writes it and as
+ * Settings → Keymap binds it (a toggle left unbound says its name
+ * alone). The `(i)` that closes them opens the app's info card on what
+ * the toggles change, with a link to the host's Filter Syntax page
+ * where it has one.
  */
 
 interface FilterInputProps<C extends TextMatchConfig> {
@@ -51,9 +52,16 @@ export function FilterInput<C extends TextMatchConfig>({
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const openSyntaxDocs = useFilterSyntaxDocs();
+  const shortcuts = useFilterToggleShortcuts();
+  const { matchCase: caseChord, wholeWord: wordChord, regexMode: regexChord } = shortcuts;
   const info = useMemo(
-    () => getFilterInputInfo(t, { note: syntaxNote, onMore: openSyntaxDocs }),
-    [t, syntaxNote, openSyntaxDocs],
+    () =>
+      getFilterInputInfo(t, {
+        note: syntaxNote,
+        onMore: openSyntaxDocs,
+        shortcuts: { matchCase: caseChord, wholeWord: wordChord, regexMode: regexChord },
+      }),
+    [t, syntaxNote, openSyntaxDocs, caseChord, wordChord, regexChord],
   );
 
   const toggle = (key: keyof TextMatchConfig) => {
@@ -75,10 +83,18 @@ export function FilterInput<C extends TextMatchConfig>({
     onKeyDown?.(e);
   };
 
+  // A toggle's name carries its chord; left unbound it is the name the
+  // Keymap lists it under.
   const names = {
-    matchCase: t('panel.filter.matchCase', { shortcut: filterToggleShortcut('matchCase') }),
-    wholeWord: t('panel.filter.wholeWord', { shortcut: filterToggleShortcut('wholeWord') }),
-    regexMode: t('panel.filter.regex', { shortcut: filterToggleShortcut('regexMode') }),
+    matchCase: caseChord
+      ? t('panel.filter.matchCase', { shortcut: caseChord })
+      : t('workbench.settings.def.keyboard.filter.matchCase.label'),
+    wholeWord: wordChord
+      ? t('panel.filter.wholeWord', { shortcut: wordChord })
+      : t('workbench.settings.def.keyboard.filter.wholeWord.label'),
+    regexMode: regexChord
+      ? t('panel.filter.regex', { shortcut: regexChord })
+      : t('workbench.settings.def.keyboard.filter.regex.label'),
   };
 
   return (

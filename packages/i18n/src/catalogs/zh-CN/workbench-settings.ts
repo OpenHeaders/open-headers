@@ -202,6 +202,7 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-tabs': '工作区编辑器 · 标签页',
   'workbench.settings.category.keyboard.sub.workbench-focus': '工作区编辑器 · 焦点',
   'workbench.settings.category.keyboard.sub.workbench-editor': '工作区编辑器 · 编辑器',
+  'workbench.settings.category.keyboard.sub.filter-box': '筛选输入框',
   'workbench.settings.category.keyboard.sub.popup-general': '弹窗和侧边栏',
   'workbench.settings.category.keyboard.sub.popup-navigation': '弹窗和侧边栏 · 导航',
   'workbench.settings.category.keyboard.sub.popup-rows': '弹窗和侧边栏 · 行操作',

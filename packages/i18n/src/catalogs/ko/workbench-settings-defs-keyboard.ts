@@ -148,4 +148,13 @@ export const workbenchSettingsDefsKeyboard = {
     '팝업 헤더에서 팝업과 사이드 패널 레이아웃을 전환합니다.',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': '팝업: 투어 가이드 열기',
   'workbench.settings.def.keyboard.popup.openTourGuide.description': '어느 팝업 탭에서든 환영 투어를 다시 재생합니다.',
+  'workbench.settings.def.keyboard.filter.matchCase.label': '대소문자 구분',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    '필터 입력에 포커스가 있는 동안 이 일치 토글을 전환합니다.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': '단어 단위 일치',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    '필터 입력에 포커스가 있는 동안 이 일치 토글을 전환합니다.',
+  'workbench.settings.def.keyboard.filter.regex.label': '정규식 사용',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    '필터 입력에 포커스가 있는 동안 이 일치 토글을 전환합니다.',
 } as const satisfies Catalog;

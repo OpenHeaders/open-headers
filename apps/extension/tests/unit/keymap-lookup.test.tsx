@@ -8,6 +8,7 @@
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
+import '@openheaders/ui/workbench/settings/schema/keyboard-filter';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import KeymapPane from '@openheaders/ui/workbench/settings/components/keymap/KeymapPane';
@@ -49,6 +50,7 @@ const keyboardCategory: CategoryDef = {
     { id: 'workbench-layout', label: 'Workbench · Layout', order: 20 },
     { id: 'workbench-tabs', label: 'Workbench · Tabs', order: 30 },
     { id: 'workbench-focus', label: 'Workbench · Focus', order: 40 },
+    { id: 'filter-box', label: 'Filter Box', order: 60 },
     { id: 'popup-general', label: 'Popup', order: 110 },
     { id: 'popup-navigation', label: 'Popup · Navigation', order: 120 },
     { id: 'popup-rows', label: 'Popup · Rows', order: 130 },
@@ -80,6 +82,26 @@ afterEach(() => {
   cleanup();
   setCurrentHost('extension');
   __resetStoreForTests();
+});
+
+describe('KeymapPane — a filter box’s chords', () => {
+  it('lists the three match toggles as rows a person can rebind', async () => {
+    const { container } = await setup();
+    for (const key of ['keyboard.filter.matchCase', 'keyboard.filter.wholeWord', 'keyboard.filter.regex']) {
+      expect(container.querySelector(`[data-setting-key="${key}"]`)).not.toBeNull();
+    }
+    expect(container.querySelector('[data-setting-key="keyboard.filter.wholeWord"]')?.textContent).toContain(
+      'Match Whole Word',
+    );
+  });
+
+  it('answers a pressed Alt+W with the box’s toggle among the actions bound to it', async () => {
+    const { container } = await setup();
+    armLookup();
+    act(() => press({ key: 'w', code: 'KeyW', altKey: true }));
+    expect(container.querySelector('[data-setting-key="keyboard.filter.wholeWord"]')).not.toBeNull();
+    expect(container.querySelector('[data-setting-key="keyboard.filter.matchCase"]')).toBeNull();
+  });
 });
 
 describe('KeymapPane reverse lookup', () => {

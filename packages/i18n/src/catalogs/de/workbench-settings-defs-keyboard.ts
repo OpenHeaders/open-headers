@@ -167,4 +167,13 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Popup — Tour öffnen',
   'workbench.settings.def.keyboard.popup.openTourGuide.description':
     'Die Willkommens-Tour aus jedem Popup-Tab erneut abspielen.',
+  'workbench.settings.def.keyboard.filter.matchCase.label': 'Groß-/Kleinschreibung beachten',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'Schaltet diesen Vergleichsschalter um, während ein Filterfeld den Fokus hat.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': 'Nur ganze Wörter',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'Schaltet diesen Vergleichsschalter um, während ein Filterfeld den Fokus hat.',
+  'workbench.settings.def.keyboard.filter.regex.label': 'Regulären Ausdruck verwenden',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'Schaltet diesen Vergleichsschalter um, während ein Filterfeld den Fokus hat.',
 } as const satisfies Catalog;

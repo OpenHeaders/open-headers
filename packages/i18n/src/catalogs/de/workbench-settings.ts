@@ -227,6 +227,7 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-tabs': 'Arbeitsbereich-Editor · Tabs',
   'workbench.settings.category.keyboard.sub.workbench-focus': 'Arbeitsbereich-Editor · Fokus',
   'workbench.settings.category.keyboard.sub.workbench-editor': 'Arbeitsbereich-Editor · Editor',
+  'workbench.settings.category.keyboard.sub.filter-box': 'Filterfeld',
   'workbench.settings.category.keyboard.sub.popup-general': 'Popup & Seitenpanel',
   'workbench.settings.category.keyboard.sub.popup-navigation': 'Popup & Seitenpanel · Navigation',
   'workbench.settings.category.keyboard.sub.popup-rows': 'Popup & Seitenpanel · Zeilenaktionen',

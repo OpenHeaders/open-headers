@@ -164,4 +164,13 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Popup — Ouvrir la visite guidée',
   'workbench.settings.def.keyboard.popup.openTourGuide.description':
     "Rejouer la visite de bienvenue depuis n'importe quel onglet du popup.",
+  'workbench.settings.def.keyboard.filter.matchCase.label': 'Respecter la casse',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'Actionne cette bascule de correspondance quand un champ de filtre a le focus.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': 'Mot entier',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'Actionne cette bascule de correspondance quand un champ de filtre a le focus.',
+  'workbench.settings.def.keyboard.filter.regex.label': 'Utiliser une expression régulière',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'Actionne cette bascule de correspondance quand un champ de filtre a le focus.',
 } as const satisfies Catalog;

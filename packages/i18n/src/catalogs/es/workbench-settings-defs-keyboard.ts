@@ -168,4 +168,13 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Popup — Abrir la visita guiada',
   'workbench.settings.def.keyboard.popup.openTourGuide.description':
     'Repetir la visita de bienvenida desde cualquier pestaña del popup.',
+  'workbench.settings.def.keyboard.filter.matchCase.label': 'Distinguir mayúsculas y minúsculas',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'Activa o desactiva este conmutador de coincidencia mientras un campo de filtro tiene el foco.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': 'Palabra completa',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'Activa o desactiva este conmutador de coincidencia mientras un campo de filtro tiene el foco.',
+  'workbench.settings.def.keyboard.filter.regex.label': 'Usar expresión regular',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'Activa o desactiva este conmutador de coincidencia mientras un campo de filtro tiene el foco.',
 } as const satisfies Catalog;
