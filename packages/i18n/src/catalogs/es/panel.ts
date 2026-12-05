@@ -73,6 +73,14 @@ export const panel = {
   'panel.filter.matchCase': 'Distinguir mayúsculas y minúsculas (Alt+C)',
   'panel.filter.wholeWord': 'Palabra completa (Alt+W)',
   'panel.filter.regex': 'Usar expresión regular (Alt+R)',
+  'panel.filter.info.title': 'Coincidencia de texto',
+  'panel.filter.info.summary':
+    'El texto escrito coincide en cualquier posición, sin distinguir mayúsculas de minúsculas. Tres conmutadores lo cambian.',
+  'panel.filter.info.matchCase':
+    'Distinguir mayúsculas y minúsculas: las mayúsculas y las minúsculas deben ser iguales. Alt+C',
+  'panel.filter.info.wholeWord': 'Palabra completa: el texto no puede estar dentro de una palabra más larga. Alt+W',
+  'panel.filter.info.regex': 'Expresión regular: el texto se lee como un patrón. Alt+R',
+  'panel.filter.info.aria': 'Acerca de la coincidencia de texto',
   'panel.filter.more': 'Más',
   'panel.filter.hiddenClearFilter': 'Borrar el filtro',
   'panel.filter.hiddenDismiss': 'Descartar',
@@ -388,7 +396,6 @@ export const panel = {
   // ── Search tool window (station: search family) ─────────────────────
   'panel.search.placeholder': 'Buscar (pulsa Intro)',
   'panel.search.inputAria': 'Buscar en los datos capturados',
-  'panel.search.syntaxHelp': 'Ayuda de sintaxis de búsqueda',
   'panel.search.run': 'Buscar',
   'panel.search.runTitle': 'Ejecutar la búsqueda (Intro)',
   'panel.search.cancel': 'Cancelar',

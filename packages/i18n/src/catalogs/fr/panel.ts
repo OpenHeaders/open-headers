@@ -65,6 +65,13 @@ export const panel = {
   'panel.filter.matchCase': 'Respecter la casse (Alt+C)',
   'panel.filter.wholeWord': 'Mot entier (Alt+W)',
   'panel.filter.regex': 'Utiliser une expression régulière (Alt+R)',
+  'panel.filter.info.title': 'Correspondance du texte',
+  'panel.filter.info.summary':
+    'Le texte saisi correspond n’importe où, sans tenir compte de la casse. Trois bascules changent cela.',
+  'panel.filter.info.matchCase': 'Respecter la casse : majuscules et minuscules doivent être identiques. Alt+C',
+  'panel.filter.info.wholeWord': 'Mot entier : le texte ne doit pas se trouver dans un mot plus long. Alt+W',
+  'panel.filter.info.regex': 'Expression régulière : le texte est lu comme un motif. Alt+R',
+  'panel.filter.info.aria': 'À propos de la correspondance du texte',
   'panel.filter.more': 'Plus',
   'panel.filter.hiddenClearFilter': 'Effacer le filtre',
   'panel.filter.hiddenDismiss': 'Ignorer',
@@ -372,7 +379,6 @@ export const panel = {
   // ── Search tool window (station: search family) ─────────────────────
   'panel.search.placeholder': 'Rechercher (appuyez sur Entrée)',
   'panel.search.inputAria': 'Rechercher dans les données capturées',
-  'panel.search.syntaxHelp': 'Aide sur la syntaxe de recherche',
   'panel.search.run': 'Rechercher',
   'panel.search.runTitle': 'Lancer la recherche (Entrée)',
   'panel.search.cancel': 'Annuler',

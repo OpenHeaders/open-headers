@@ -3,10 +3,13 @@
  * FilterInput — the one filter box every panel surface draws. Its inner
  * buttons are glyphs (× Aa ab .*): each says its name in the surface's
  * quick tooltip, none in the browser's slow hover text, and each is
- * named for a reader that sees no glyph.
+ * named for a reader that sees no glyph. The (i) that closes them opens
+ * the app's info card on the three toggles, with a surface's own line
+ * and — where the host has a Filter Syntax page — a link to it.
  */
 
 import { FilterInput } from '@openheaders/ui/panel/components/FilterInput';
+import { FilterSyntaxDocsProvider } from '@openheaders/ui/panel/components/filter-syntax-docs';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '@openheaders/ui/panel/data/text-match';
 import { HoverNames } from '@openheaders/ui/shared/hover-name';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -35,16 +38,34 @@ const RESTED = 200;
 
 const NAMES = ['Match Case (Alt+C)', 'Match Whole Word (Alt+W)', 'Use Regular Expression (Alt+R)'];
 
-function Surface({ text = '' }: { text?: string }) {
+function Surface({ text = '', syntaxNote }: { text?: string; syntaxNote?: string }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [value, setValue] = useState(text);
   const [config, setConfig] = useState<TextMatchConfig>(DEFAULT_TEXT_MATCH_CONFIG);
   return (
     <div ref={rootRef}>
-      <FilterInput value={value} onChange={setValue} config={config} onConfigChange={setConfig} hasError={false} />
+      <FilterInput
+        value={value}
+        onChange={setValue}
+        config={config}
+        onConfigChange={setConfig}
+        hasError={false}
+        syntaxNote={syntaxNote}
+      />
       <HoverNames rootRef={rootRef} />
     </div>
   );
+}
+
+/** Press the box's (i) and answer its card. */
+function openCard(): HTMLElement {
+  fireEvent.click(screen.getByRole('button', { name: 'About text matching' }));
+  act(() => {
+    vi.advanceTimersByTime(RESTED);
+  });
+  const card = document.querySelector<HTMLElement>('.oh-info-popover');
+  if (card === null) throw new Error('the (i) opened no card');
+  return card;
 }
 
 function shownNames(): string[] {
@@ -95,5 +116,59 @@ describe('FilterInput — the inner buttons’ names', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('FilterInput — the (i) card', () => {
+  it('explains the three toggles, each row led by its glyph', () => {
+    render(<Surface />);
+    const card = openCard();
+    expect(card.querySelector('.oh-info-popover-title')?.textContent).toBe('Text matching');
+    const rows = [...card.querySelectorAll('.oh-info-popover-section-item')].map((row) => [
+      row.querySelector('.oh-info-popover-section-item-label')?.textContent,
+      row.querySelector('.oh-info-popover-section-item-desc')?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ['Aa', 'Match case: capital and small letters must be the same. Alt+C'],
+      ['ab', 'Whole word: the text must not sit inside a longer word. Alt+W'],
+      ['.*', 'Regular expression: the text is read as a pattern. Alt+R'],
+    ]);
+  });
+
+  it('has no link where the host has no Filter Syntax page', () => {
+    render(<Surface />);
+    expect(openCard().querySelector('.oh-info-popover-header-link')).toBeNull();
+  });
+
+  it('links to the host’s Filter Syntax page where it has one', () => {
+    const openDocs = vi.fn();
+    render(
+      <FilterSyntaxDocsProvider value={openDocs}>
+        <Surface />
+      </FilterSyntaxDocsProvider>,
+    );
+    const link = openCard().querySelector<HTMLButtonElement>('.oh-info-popover-header-link');
+    expect(link?.textContent).toBe('More information');
+    if (link) fireEvent.click(link);
+    expect(openDocs).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a surface’s own line under the summary, and nothing there without one', () => {
+    const view = render(<Surface syntaxNote="This filter also takes key:value terms, such as status-code:404." />);
+    expect(openCard().querySelector('.oh-info-popover-description')?.textContent).toBe(
+      'This filter also takes key:value terms, such as status-code:404.',
+    );
+    view.unmount();
+    render(<Surface />);
+    expect(openCard().querySelector('.oh-info-popover-description')).toBeNull();
+  });
+
+  it('does not toggle anything, nor take the typed text, when pressed', () => {
+    render(<Surface text="token" />);
+    openCard();
+    for (const name of NAMES) {
+      expect(screen.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('false');
+    }
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('token');
   });
 });

@@ -83,6 +83,13 @@ export const panel = {
   'panel.filter.matchCase': 'Учитывать регистр (Alt+C)',
   'panel.filter.wholeWord': 'Только слово целиком (Alt+W)',
   'panel.filter.regex': 'Регулярное выражение (Alt+R)',
+  'panel.filter.info.title': 'Сопоставление текста',
+  'panel.filter.info.summary':
+    'Введённый текст ищется в любом месте, без учёта регистра. Три переключателя меняют это.',
+  'panel.filter.info.matchCase': 'Учитывать регистр: прописные и строчные буквы должны совпадать. Alt+C',
+  'panel.filter.info.wholeWord': 'Только слово целиком: текст не должен быть частью более длинного слова. Alt+W',
+  'panel.filter.info.regex': 'Регулярное выражение: текст читается как шаблон. Alt+R',
+  'panel.filter.info.aria': 'О сопоставлении текста',
   'panel.filter.more': 'Ещё',
   'panel.filter.hiddenClearFilter': 'Очистить фильтр',
   'panel.filter.hiddenDismiss': 'Скрыть',
@@ -396,7 +403,6 @@ export const panel = {
   // source chips and group badges reuse the tool-window label keys.
   'panel.search.placeholder': 'Поиск (нажмите Enter)',
   'panel.search.inputAria': 'Поиск по захваченным данным',
-  'panel.search.syntaxHelp': 'Справка по синтаксису поиска',
   'panel.search.run': 'Искать',
   'panel.search.runTitle': 'Выполнить поиск (Enter)',
   'panel.search.cancel': 'Отмена',

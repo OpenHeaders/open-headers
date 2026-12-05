@@ -30,7 +30,7 @@ export const panelNetwork = {
   // metric names (Start time / Response time / End time / Total duration
   // / Latency) plus their header tags (ST / RT / ET / TD / L). The menu
   // chrome AROUND them localizes; the vocabulary itself does not.
-  'panel.network.filterSyntaxHelp': '필터 구문 도움말',
+  'panel.network.filterInfo.properties': '이 필터는 status-code:404 같은 key:value 조건도 받습니다.',
   'panel.network.aboutTypeFilters': '요청 유형 필터 정보',
   'panel.network.aboutSorting': '정렬 정보',
 

@@ -76,6 +76,14 @@ export const panel = {
   'panel.filter.matchCase': 'Groß-/Kleinschreibung beachten (Alt+C)',
   'panel.filter.wholeWord': 'Nur ganze Wörter (Alt+W)',
   'panel.filter.regex': 'Regulären Ausdruck verwenden (Alt+R)',
+  'panel.filter.info.title': 'Textabgleich',
+  'panel.filter.info.summary':
+    'Der eingegebene Text passt an jeder Stelle, ohne Rücksicht auf Groß- und Kleinschreibung. Drei Schalter ändern das.',
+  'panel.filter.info.matchCase':
+    'Groß-/Kleinschreibung beachten: Groß- und Kleinbuchstaben müssen übereinstimmen. Alt+C',
+  'panel.filter.info.wholeWord': 'Nur ganze Wörter: Der Text darf nicht in einem längeren Wort stehen. Alt+W',
+  'panel.filter.info.regex': 'Regulärer Ausdruck: Der Text wird als Muster gelesen. Alt+R',
+  'panel.filter.info.aria': 'Über den Textabgleich',
   'panel.filter.more': 'Mehr',
   'panel.filter.hiddenClearFilter': 'Filter leeren',
   'panel.filter.hiddenDismiss': 'Ausblenden',
@@ -390,7 +398,6 @@ export const panel = {
   // source chips and group badges reuse the tool-window label keys.
   'panel.search.placeholder': 'Suchen (Eingabetaste drücken)',
   'panel.search.inputAria': 'Erfasste Daten durchsuchen',
-  'panel.search.syntaxHelp': 'Hilfe zur Suchsyntax',
   'panel.search.run': 'Suchen',
   'panel.search.runTitle': 'Suche ausführen (Eingabetaste)',
   'panel.search.cancel': 'Abbrechen',

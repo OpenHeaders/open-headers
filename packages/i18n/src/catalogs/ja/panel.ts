@@ -75,6 +75,13 @@ export const panel = {
   'panel.filter.matchCase': '大文字と小文字を区別（Alt+C）',
   'panel.filter.wholeWord': '単語単位で一致（Alt+W）',
   'panel.filter.regex': '正規表現を使用（Alt+R）',
+  'panel.filter.info.title': 'テキストの一致',
+  'panel.filter.info.summary':
+    '入力したテキストは、大文字と小文字を区別せず、どの位置でも一致します。3 つのトグルでこれを変更できます。',
+  'panel.filter.info.matchCase': '大文字と小文字を区別：大文字と小文字が同じである必要があります。Alt+C',
+  'panel.filter.info.wholeWord': '単語単位で一致：より長い単語の一部には一致しません。Alt+W',
+  'panel.filter.info.regex': '正規表現：テキストをパターンとして読み取ります。Alt+R',
+  'panel.filter.info.aria': 'テキストの一致について',
   'panel.filter.more': 'その他',
   'panel.filter.hiddenClearFilter': 'フィルターをクリア',
   'panel.filter.hiddenDismiss': '閉じる',
@@ -351,7 +358,6 @@ export const panel = {
   // source chips and group badges reuse the tool-window label keys.
   'panel.search.placeholder': '検索（Enter を押す）',
   'panel.search.inputAria': 'キャプチャしたデータを検索',
-  'panel.search.syntaxHelp': '検索構文のヘルプ',
   'panel.search.run': '検索',
   'panel.search.runTitle': '検索を実行（Enter）',
   'panel.search.cancel': 'キャンセル',

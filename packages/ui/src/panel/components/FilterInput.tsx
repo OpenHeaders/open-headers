@@ -1,6 +1,10 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import type { TextMatchConfig } from '../data/text-match';
+import { getFilterInputInfo } from './filter-input-info';
+import { useFilterSyntaxDocs } from './filter-syntax-docs';
+import { TOGGLE_GLYPHS } from './filter-toggle-glyphs';
 
 /**
  * The one filter input every panel surface renders — text field with
@@ -11,11 +15,10 @@ import type { TextMatchConfig } from '../data/text-match';
  *
  * The inner buttons are glyphs: each says its name in the surface's
  * quick tooltip (`data-hover-name`), never the browser's slow hover
- * text.
+ * text. The `(i)` that closes them opens the app's info card on what
+ * the toggles change, with a link to the host's Filter Syntax page
+ * where it has one.
  */
-/** The three standard match-toggle glyphs — letterform icons, not
- *  prose; the Filter Syntax docs' mock input renders the same set. */
-export const TOGGLE_GLYPHS = { matchCase: 'Aa', wholeWord: 'ab', regexMode: '.*' } as const;
 
 interface FilterInputProps<C extends TextMatchConfig> {
   value: string;
@@ -25,6 +28,9 @@ interface FilterInputProps<C extends TextMatchConfig> {
   hasError: boolean;
   placeholder?: string;
   ariaLabel?: string;
+  /** One more line for the `(i)` card — what this surface's filter
+   *  takes beyond plain text. */
+  syntaxNote?: string;
   /** Optional additional keydown handler — runs after the Alt+C/W/R bindings. */
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
 }
@@ -37,10 +43,16 @@ export function FilterInput<C extends TextMatchConfig>({
   hasError,
   placeholder,
   ariaLabel,
+  syntaxNote,
   onKeyDown,
 }: FilterInputProps<C>) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
+  const openSyntaxDocs = useFilterSyntaxDocs();
+  const info = useMemo(
+    () => getFilterInputInfo(t, { note: syntaxNote, onMore: openSyntaxDocs }),
+    [t, syntaxNote, openSyntaxDocs],
+  );
 
   const toggle = (key: keyof TextMatchConfig) => {
     onConfigChange({ ...config, [key]: !config[key] });
@@ -130,6 +142,7 @@ export function FilterInput<C extends TextMatchConfig>({
         >
           {TOGGLE_GLYPHS.regexMode}
         </button>
+        <InfoTrigger content={info} className="dt-filter-info" ariaLabel={t('panel.filter.info.aria')} />
       </div>
     </div>
   );

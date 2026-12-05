@@ -13,12 +13,15 @@ import { FilterOutlined } from '@ant-design/icons';
 import type { DocGroup } from '@openheaders/ui/shared/docs/registry';
 import { FilterSyntaxSection } from './sections/filter-syntax';
 
+/** The Filter Syntax page — the read behind every filter box's `(i)`. */
+export const FILTER_SYNTAX_SECTION_ID = 'filter-syntax';
+
 const FILTER_SYNTAX_GROUP: DocGroup = {
   id: 'panel-filter',
   labelKey: 'panel.docs.nav.group.panel',
   sections: [
     {
-      id: 'filter-syntax',
+      id: FILTER_SYNTAX_SECTION_ID,
       titleKey: 'panel.docs.nav.filterSyntax.title',
       summaryKey: 'panel.docs.nav.filterSyntax.summary',
       group: 'panel-filter',
@@ -31,4 +34,4 @@ const FILTER_SYNTAX_GROUP: DocGroup = {
 export const PANEL_DOC_GROUPS: readonly DocGroup[] = [FILTER_SYNTAX_GROUP];
 
 /** Section opened on first mount when no deep-link is pending. */
-export const PANEL_DEFAULT_SECTION_ID = 'filter-syntax';
+export const PANEL_DEFAULT_SECTION_ID = FILTER_SYNTAX_SECTION_ID;

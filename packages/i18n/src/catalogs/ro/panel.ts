@@ -89,6 +89,14 @@ export const panel = {
   'panel.filter.matchCase': 'Potrivire majuscule/minuscule (Alt+C)',
   'panel.filter.wholeWord': 'Potrivire cuvânt întreg (Alt+W)',
   'panel.filter.regex': 'Utilizare expresie regulată (Alt+R)',
+  'panel.filter.info.title': 'Potrivirea textului',
+  'panel.filter.info.summary':
+    'Textul tastat se potrivește oriunde, indiferent de majuscule sau minuscule. Trei comutatoare schimbă asta.',
+  'panel.filter.info.matchCase':
+    'Potrivire majuscule/minuscule: majusculele și minusculele trebuie să fie identice. Alt+C',
+  'panel.filter.info.wholeWord': 'Cuvânt întreg: textul nu trebuie să se afle într-un cuvânt mai lung. Alt+W',
+  'panel.filter.info.regex': 'Expresie regulată: textul este citit ca un tipar. Alt+R',
+  'panel.filter.info.aria': 'Despre potrivirea textului',
   'panel.filter.more': 'Mai multe',
   'panel.filter.hiddenClearFilter': 'Golire filtru',
   'panel.filter.hiddenDismiss': 'Respingere',
@@ -396,7 +404,6 @@ export const panel = {
   // source chips and group badges reuse the tool-window label keys.
   'panel.search.placeholder': 'Căutare (apăsați Enter)',
   'panel.search.inputAria': 'Căutare în datele capturate',
-  'panel.search.syntaxHelp': 'Ajutor pentru sintaxa de căutare',
   'panel.search.run': 'Căutare',
   'panel.search.runTitle': 'Rulare căutare (Enter)',
   'panel.search.cancel': 'Anulare',

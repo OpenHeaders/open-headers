@@ -29,7 +29,7 @@ import type { Catalog } from '../../types';
 
 export const panelNetwork = {
   // ── Network tool window — header chrome + menus ──────────────────────
-  'panel.network.filterSyntaxHelp': 'Ajutor pentru sintaxa filtrului',
+  'panel.network.filterInfo.properties': 'Acest filtru acceptă și termeni key:value, precum status-code:404.',
   'panel.network.aboutTypeFilters': 'Despre filtrele de tip de cerere',
   'panel.network.aboutSorting': 'Despre sortare',
 

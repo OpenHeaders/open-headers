@@ -190,8 +190,6 @@ export function NetworkCaptureView({
       urlFilter={urlFilter}
       onUrlFilterChange={setUrlFilter}
       filterError={filterError}
-      onToggleDocs={NOOP}
-      docsActive={false}
       showFilter
       recording
       onStartRecording={NOOP}

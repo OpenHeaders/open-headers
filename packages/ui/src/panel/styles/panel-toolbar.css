@@ -661,7 +661,7 @@
 
 .dt-header-filter-row .dt-filter-input-wrap {
   flex: 1 1 0%;
-  min-width: 80px;
+  min-width: 98px;
 }
 
 /* Hosting the filter row in the title slot: the shared title CSS
@@ -722,18 +722,18 @@
 .dt-filter-input-wrap {
   position: relative;
   flex: 1;
-  min-width: 80px;
+  min-width: 98px;
   display: flex;
   align-items: center;
 }
 
 .dt-filter-input-wrap .dt-filter-input {
   width: 100%;
-  padding-right: 58px;
+  padding-right: 76px;
 }
 
 .dt-filter-input-wrap--clearable .dt-filter-input {
-  padding-right: 76px;
+  padding-right: 94px;
 }
 
 .dt-filter-clear {
@@ -791,6 +791,11 @@
   color: var(--dt-pill-active-text);
   background: var(--dt-pill-active-bg);
   border-color: var(--dt-pill-active-text);
+}
+
+/* The (i) that closes the toggles — the app's info glyph, in the box. */
+.dt-filter-input-toggles .dt-filter-info {
+  margin: 0 2px 0 3px;
 }
 
 .dt-filter-input::placeholder {

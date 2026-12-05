@@ -10,7 +10,7 @@
 
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { TOGGLE_GLYPHS } from '../FilterInput';
+import { TOGGLE_GLYPHS } from '../filter-toggle-glyphs';
 
 export interface ExampleRequest {
   id: 'users' | 'login' | 'app' | 'font' | 'pixel';

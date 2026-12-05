@@ -65,7 +65,8 @@ import { EnvSwitcherProvider, useEnvSwitcher } from '@openheaders/ui/workbench/s
 import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ConsoleRevealRequest, ConsoleView } from './components/ConsoleView';
-import { PANEL_DEFAULT_SECTION_ID, PANEL_DOC_GROUPS } from './components/docs/registry';
+import { FILTER_SYNTAX_SECTION_ID, PANEL_DEFAULT_SECTION_ID, PANEL_DOC_GROUPS } from './components/docs/registry';
+import { FilterSyntaxDocsProvider } from './components/filter-syntax-docs';
 import { ColumnWidthsProvider } from './components/held-column-widths';
 import { InspectorDetailContent } from './components/InspectorDetailContent';
 import { InspectorEditorGroupRenderer } from './components/InspectorEditorGroupRenderer';
@@ -482,7 +483,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // Make `openDocs(sectionId)` from anywhere in the panel tree open the
   // docs tool-window. Effect runs on every `tl` identity change so the
   // ref always points at the current controller.
-  const { onOpenDocs: onOpenDocsRef } = useDocsNav();
+  const { onOpenDocs: onOpenDocsRef, openDocs } = useDocsNav();
   useEffect(() => {
     onOpenDocsRef.current = () => {
       if (tl.state.hidden.includes('docs')) tl.restoreWindow('docs');
@@ -492,6 +493,9 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       onOpenDocsRef.current = null;
     };
   }, [tl, onOpenDocsRef]);
+  // This host's Docs window holds the Filter Syntax page: every filter
+  // box's `(i)` card links to it.
+  const openFilterSyntaxDocs = useCallback(() => openDocs(FILTER_SYNTAX_SECTION_ID), [openDocs]);
   // Footprint chip → Matched Rules tool window. Same restore-then-
   // activate shape as `openDocs` above: never a toggle, so clicking the
   // chip with the window already open just focuses it.
@@ -1139,8 +1143,6 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               urlFilter={urlFilter}
               onUrlFilterChange={setUrlFilter}
               filterError={filterError}
-              onToggleDocs={() => tl.toggleWindow('docs')}
-              docsActive={iconState('docs') !== undefined}
               showFilter={showFilter}
               recording={ui.recording}
               onStartRecording={() => ui.setRecording(true)}
@@ -1203,8 +1205,6 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               session={searchSession}
               onClose={() => tl.toggleWindow('search')}
               onResultClick={handleSearchTarget}
-              docsActive={iconState('docs') !== undefined}
-              onToggleDocs={() => tl.toggleWindow('docs')}
             />
           );
         case 'notifications':
@@ -1331,83 +1331,85 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // ── Layout ─────────────────────────────────────────────────
 
   return (
-    <div className="dt-panel-root" ref={shellRef}>
-      <PanelToolbar
-        recording={ui.recording}
-        onToggleRecording={() => ui.setRecording(!ui.recording)}
-        onClear={clear}
-        showFilter={showFilter}
-        onToggleFilter={() => setShowFilter(!showFilter)}
-        searchActive={iconState('search') !== undefined}
-        onToggleSearch={() => tl.toggleWindow('search')}
-        preserveLog={ui.preserveLog}
-        onPreserveLogChange={ui.setPreserveLog}
-        rulesVisible={rulesVisible}
-        filterConfig={filterConfig}
-        onFilterConfigChange={setFilterConfig}
-        onExportHar={handleSaveAllAsHar}
-        onCopyAllHar={handleCopyAllAsHar}
-        canExport={data.rows.length > 0}
-        cacheBypassEnabled={cacheBypass.enabled}
-        onToggleCacheBypass={cacheBypass.toggle}
-        showToolWindowLabels={activityLabels}
-        tl={tl}
-        perTab={perTab}
-        environments={envApi.environments}
-        activeEnvironmentId={envApi.activeEnvironmentId}
-        onSwitchEnvironment={handlePanelSwitchEnv}
-        onOpenTour={handleOpenTour}
-      />
+    <FilterSyntaxDocsProvider value={openFilterSyntaxDocs}>
+      <div className="dt-panel-root" ref={shellRef}>
+        <PanelToolbar
+          recording={ui.recording}
+          onToggleRecording={() => ui.setRecording(!ui.recording)}
+          onClear={clear}
+          showFilter={showFilter}
+          onToggleFilter={() => setShowFilter(!showFilter)}
+          searchActive={iconState('search') !== undefined}
+          onToggleSearch={() => tl.toggleWindow('search')}
+          preserveLog={ui.preserveLog}
+          onPreserveLogChange={ui.setPreserveLog}
+          rulesVisible={rulesVisible}
+          filterConfig={filterConfig}
+          onFilterConfigChange={setFilterConfig}
+          onExportHar={handleSaveAllAsHar}
+          onCopyAllHar={handleCopyAllAsHar}
+          canExport={data.rows.length > 0}
+          cacheBypassEnabled={cacheBypass.enabled}
+          onToggleCacheBypass={cacheBypass.toggle}
+          showToolWindowLabels={activityLabels}
+          tl={tl}
+          perTab={perTab}
+          environments={envApi.environments}
+          activeEnvironmentId={envApi.activeEnvironmentId}
+          onSwitchEnvironment={handlePanelSwitchEnv}
+          onOpenTour={handleOpenTour}
+        />
 
-      <ShellLayout<PanelToolWindowId>
-        tl={tl}
-        windowMap={PANEL_TOOL_WINDOW_MAP}
-        renderToolWindow={renderToolWindow}
-        renderEditor={renderEditor}
-        onHorizontalResize={handleHorizontalResize}
-        onVerticalResize={handleVerticalResize}
-        renderEditorTabDragPreview={renderEditorTabDragPreview}
-        bottomPanelAlignment={bottomPanelAlignment as BottomPanelAlignment}
-        bottomPanelSplit={bottomPanelSplit as BottomPanelSplit}
-        showToolWindowLabels={activityLabels}
-        sidebarLayout={sidebarLayout as SidebarLayoutVariant}
-        onToggleLabels={toggleLabels}
-        activityBarWidths={{ left: barWidthLeft, right: barWidthRight }}
-        onActivityBarResize={handleBarResize}
-        sizes={panelSizes}
-        collisionDetection={editorTabCollisionDetection}
-        focusStore={focusStore}
-        // The panel's container flips geometry on every DevTools
-        // re-dock (right ↔ bottom ↔ undocked), so its horizontal
-        // splits are fraction-stable: a 50/50 split is 50/50 in every
-        // dock, and drags carry over as shares of the grid.
-        proportionalHorizontal
-        singleSurface={narrowApi.surface}
-      />
+        <ShellLayout<PanelToolWindowId>
+          tl={tl}
+          windowMap={PANEL_TOOL_WINDOW_MAP}
+          renderToolWindow={renderToolWindow}
+          renderEditor={renderEditor}
+          onHorizontalResize={handleHorizontalResize}
+          onVerticalResize={handleVerticalResize}
+          renderEditorTabDragPreview={renderEditorTabDragPreview}
+          bottomPanelAlignment={bottomPanelAlignment as BottomPanelAlignment}
+          bottomPanelSplit={bottomPanelSplit as BottomPanelSplit}
+          showToolWindowLabels={activityLabels}
+          sidebarLayout={sidebarLayout as SidebarLayoutVariant}
+          onToggleLabels={toggleLabels}
+          activityBarWidths={{ left: barWidthLeft, right: barWidthRight }}
+          onActivityBarResize={handleBarResize}
+          sizes={panelSizes}
+          collisionDetection={editorTabCollisionDetection}
+          focusStore={focusStore}
+          // The panel's container flips geometry on every DevTools
+          // re-dock (right ↔ bottom ↔ undocked), so its horizontal
+          // splits are fraction-stable: a 50/50 split is 50/50 in every
+          // dock, and drags carry over as shares of the grid.
+          proportionalHorizontal
+          singleSurface={narrowApi.surface}
+        />
 
-      <PanelStatusBar
-        requestCount={data.rows.length}
-        transferredSize={footer.transferredSize}
-        resourceSize={footer.resourceSize}
-        subset={footer.footerSubset}
-        finishTime={footer.finishTime}
-        dclMs={footer.footerDclMs}
-        loadMs={footer.footerLoadMs}
-        tabCount={groups.allTabs.length}
-        modifiedCount={data.modifiedCount}
-        failedCount={data.failedCount}
-        cachedCount={data.cachedCount}
-        pageCount={data.pageCount}
-        pageOrigin={data.navTiming?.pageOrigin}
-        hasRealizableDebugRule={hasRealizableDebugRule}
-        tl={tl}
-        searchStatus={searchFooterStatus}
-      />
+        <PanelStatusBar
+          requestCount={data.rows.length}
+          transferredSize={footer.transferredSize}
+          resourceSize={footer.resourceSize}
+          subset={footer.footerSubset}
+          finishTime={footer.finishTime}
+          dclMs={footer.footerDclMs}
+          loadMs={footer.footerLoadMs}
+          tabCount={groups.allTabs.length}
+          modifiedCount={data.modifiedCount}
+          failedCount={data.failedCount}
+          cachedCount={data.cachedCount}
+          pageCount={data.pageCount}
+          pageOrigin={data.navTiming?.pageOrigin}
+          hasRealizableDebugRule={hasRealizableDebugRule}
+          tl={tl}
+          searchStatus={searchFooterStatus}
+        />
 
-      <PanelOnboardingTour open={tourOpen} onClose={handleTourClose} />
-      <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
-      <ReportIssueDialog />
-      <HoverNames rootRef={shellRef} />
-    </div>
+        <PanelOnboardingTour open={tourOpen} onClose={handleTourClose} />
+        <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
+        <ReportIssueDialog />
+        <HoverNames rootRef={shellRef} />
+      </div>
+    </FilterSyntaxDocsProvider>
   );
 }

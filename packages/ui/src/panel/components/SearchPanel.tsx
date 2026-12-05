@@ -27,8 +27,6 @@ interface SearchPanelProps {
     lineNumber: number,
     matchIndex: number,
   ) => void;
-  docsActive: boolean;
-  onToggleDocs: () => void;
 }
 
 // Chips and group badges name their source tool windows — they reuse the
@@ -253,7 +251,7 @@ const ResultGroup = memo(function ResultGroup({
   );
 });
 
-export function SearchPanel({ session, onClose, onResultClick, docsActive, onToggleDocs }: SearchPanelProps) {
+export function SearchPanel({ session, onClose, onResultClick }: SearchPanelProps) {
   const t = useT();
   const headerWiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
 
@@ -429,28 +427,6 @@ export function SearchPanel({ session, onClose, onResultClick, docsActive, onTog
               onKeyDown={handleInputKeyDown}
               ariaLabel={t('panel.search.inputAria')}
             />
-            <button
-              type="button"
-              className="dt-toolbar-icon"
-              data-active={docsActive}
-              onClick={onToggleDocs}
-              title={t('panel.search.syntaxHelp')}
-            >
-              <svg viewBox="0 0 16 16" role="img" aria-hidden="true">
-                <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                <text
-                  x="8"
-                  y="12"
-                  textAnchor="middle"
-                  fill="currentColor"
-                  fontSize="10"
-                  fontFamily="serif"
-                  fontStyle="italic"
-                >
-                  i
-                </text>
-              </svg>
-            </button>
             <div className="dt-filter-separator" />
             {/* Source chips — at least one stays selected: clicking the
                 last active chip is a no-op (the session enforces it). */}

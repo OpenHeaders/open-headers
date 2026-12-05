@@ -106,6 +106,10 @@
  *      plays, and lands on it — a line in the success tone that fades:
  *      an added cookie and a row’s bin on the Storage window’s line, a
  *      document’s Save on its own, a section’s Clear on the window’s.
+ *  29. A filter box ends in the app’s (i): its card explains the three
+ *      match toggles, the Network filter’s adds its own line, and "More
+ *      information" opens the Docs window on Filter Syntax. No button
+ *      beside a box toggles Docs any more.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1643,6 +1647,46 @@ test('a write the person pressed for plays the working line and lands on it — 
   await clearAndConfirm('Clear cookies');
   await landsOn(windowLine);
   await expect.poll(() => twinCookies(OTHER_HOST)).toEqual([]);
+});
+
+test('a filter box’s (i) opens a card on its three toggles — Storage’s and the Network filter’s, whose "More information" opens Filter Syntax', async () => {
+  await showToolWindow('storage');
+  const card = panelPage.locator('.oh-info-popover:visible');
+  const about = { name: 'About text matching' };
+  const docs = panelPage.locator('.rules-right-panel--docs');
+
+  // Storage's box: the (i) sits inside it, after the toggles.
+  const storageFilter = panelPage.locator('.dt-panel:has([aria-label="Refresh storage"]) .dt-filter-input-wrap');
+  await storageFilter.getByRole('button', about).click();
+  await expect(card.locator('.oh-info-popover-title')).toHaveText('Text matching');
+  await expect(card.locator('.oh-info-popover-section-item-label')).toHaveText(['Aa', 'ab', '.*']);
+  await expect(card.locator('.oh-info-popover-section-item-desc').first()).toContainText('Alt+C');
+  await expect(card.locator('.oh-info-popover-description')).toHaveCount(0);
+  await panelPage.keyboard.press('Escape');
+  await panelPage
+    .getByText(/^\d+ of \d+ (items|cookies)$/)
+    .first()
+    .click();
+  await expect(card).toHaveCount(0);
+
+  // The Network filter's card says what else that filter takes; the old button beside the box is gone.
+  const networkFilter = panelPage.locator('.dt-header-filter-row:has(.dt-debug-control) .dt-filter-input-wrap');
+  await expect(panelPage.getByTitle('Filter syntax help')).toHaveCount(0);
+  await networkFilter.getByRole('button', about).click();
+  await expect(card.locator('.oh-info-popover-description')).toHaveText(
+    'This filter also takes key:value terms, such as status-code:404.',
+  );
+
+  // "More information" opens the Docs window on the Filter Syntax page —
+  // the dock keeps a window it has shown mounted, so the sign is that it shows.
+  await expect(docs).toBeHidden();
+  await card.getByRole('button', { name: 'More information' }).click();
+  await expect(docs).toBeVisible();
+  await expect(docs).toContainText('Filter Syntax');
+  await expect(docs).toContainText('Match toggles');
+  // Docs is put away again, as the legs found the panel.
+  await docs.getByRole('button', { name: 'Hide panel' }).click();
+  await expect(docs).toBeHidden();
 });
 
 test('hold the panel open for a look', async () => {

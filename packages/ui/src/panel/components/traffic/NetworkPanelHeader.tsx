@@ -14,8 +14,6 @@ interface NetworkPanelHeaderProps {
   filterConfig: FilterConfig;
   onFilterConfigChange: (cfg: FilterConfig) => void;
   filterError: boolean;
-  docsActive: boolean;
-  onToggleDocs: () => void;
   filter: ReadonlySet<string>;
   onFilterChange: (next: Set<string>) => void;
   showFilter: boolean;
@@ -33,8 +31,6 @@ export function NetworkPanelHeader({
   filterConfig,
   onFilterConfigChange,
   filterError,
-  docsActive,
-  onToggleDocs,
   filter,
   onFilterChange,
   showFilter,
@@ -78,29 +74,8 @@ export function NetworkPanelHeader({
             onConfigChange={onFilterConfigChange}
             hasError={filterError}
             placeholder={t('panel.filter.placeholder')}
+            syntaxNote={t('panel.network.filterInfo.properties')}
           />
-          <button
-            type="button"
-            className="dt-toolbar-icon"
-            data-active={docsActive}
-            onClick={onToggleDocs}
-            title={t('panel.network.filterSyntaxHelp')}
-          >
-            <svg viewBox="0 0 16 16" role="img" aria-hidden="true">
-              <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              <text
-                x="8"
-                y="12"
-                textAnchor="middle"
-                fill="currentColor"
-                fontSize="10"
-                fontFamily="serif"
-                fontStyle="italic"
-              >
-                i
-              </text>
-            </svg>
-          </button>
           <div className="dt-filter-separator" />
           <span className="dt-debug-control">
             <ResourceFilter value={filter} onChange={onFilterChange} compact />
