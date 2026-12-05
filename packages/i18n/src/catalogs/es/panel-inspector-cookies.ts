@@ -206,6 +206,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Guarda o cancela tus cambios primero — el documento se abre desde el tarro del navegador',
   'panel.inspector.cookies.edit.openTitle': 'Abrir esta cookie como pestaña de documento',
+  'panel.inspector.cookies.edit.discard': 'Descartar',
   'panel.inspector.cookies.edit.save': 'Guardar',
   'panel.inspector.cookies.edit.unresolved': 'No se resuelve — crea la variable o corrige la referencia.',
   'panel.inspector.cookies.edit.writes': 'Escribe: {value}',

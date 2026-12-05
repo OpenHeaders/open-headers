@@ -213,6 +213,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     '先に編集を保存またはキャンセルしてください。ドキュメントはブラウザーの Cookie ジャーから開きます',
   'panel.inspector.cookies.edit.openTitle': 'この Cookie をドキュメントタブとして開く',
+  'panel.inspector.cookies.edit.discard': '破棄',
   'panel.inspector.cookies.edit.save': '保存',
   'panel.inspector.cookies.edit.unresolved': '解決できません。変数を作成するか、参照を修正してください。',
   'panel.inspector.cookies.edit.writes': '書き込む値：{value}',

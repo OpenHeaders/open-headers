@@ -208,6 +208,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Save or cancel your edits first — the document opens from the browser jar',
   'panel.inspector.cookies.edit.openTitle': 'Open this cookie as a document tab',
+  'panel.inspector.cookies.edit.discard': 'Discard',
   'panel.inspector.cookies.edit.save': 'Save',
   'panel.inspector.cookies.edit.unresolved': 'Doesn’t resolve — create the variable or fix the reference.',
   'panel.inspector.cookies.edit.writes': 'Writes: {value}',

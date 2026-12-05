@@ -8,6 +8,10 @@
  * underneath (Save writes it back), and escalates to the full
  * editor-tab document via the footer's "Open in new tab" link —
  * disabled while dirty so drafts are never silently lost.
+ *
+ * A form that holds changes is kept when its popover closes: it is as
+ * it was left when opened again, ends with its Save or the footer's
+ * Discard, and claims the save chord only while it is shown.
  */
 
 import {
@@ -940,5 +944,92 @@ describe('live jar sync', () => {
     invalidateJarCache();
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(valueInput().value).toBe('abc');
+  });
+});
+
+describe('a form that holds changes', () => {
+  function renderAdd(onSubmit = vi.fn().mockResolvedValue(true)) {
+    render(
+      <AntApp>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+          onSubmit={onSubmit}
+        >
+          <button type="button">Add</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    return onSubmit;
+  }
+
+  function nameInput(): HTMLInputElement {
+    return screen.getByLabelText('cookie name') as HTMLInputElement;
+  }
+
+  async function closed(): Promise<void> {
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
+  }
+
+  it('offers Discard only while it holds changes, and Discard puts an edit’s fields back', async () => {
+    renderEditPopover(bindingFor());
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+
+    fireEvent.change(valueInput(), { target: { value: 'draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+  });
+
+  it('is as it was left when a new cookie’s popover is opened again, and empty after Discard', async () => {
+    renderAdd();
+    await screen.findByText('Add cookie');
+    fireEvent.change(nameInput(), { target: { value: 'session' } });
+    fireEvent.change(valueInput(), { target: { value: 'abc123' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await closed();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(nameInput().value).toBe('session');
+    expect(valueInput().value).toBe('abc123');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(nameInput().value).toBe(''));
+    expect(valueInput().value).toBe('');
+  });
+
+  it('ends with its Save — the next new cookie starts from an empty form', async () => {
+    const onSubmit = renderAdd();
+    await screen.findByText('Add cookie');
+    fireEvent.change(nameInput(), { target: { value: 'session' } });
+    fireEvent.change(valueInput(), { target: { value: 'abc123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await closed();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(nameInput().value).toBe(''));
+    expect(valueInput().value).toBe('');
+  });
+
+  it('claims the save chord only while it is shown', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    renderEditPopover(bindingFor(), onSubmit);
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(valueInput(), { target: { value: 'rotated' } });
+
+    // Closed with its changes kept: the chord is not this form's.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await closed();
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(valueInput().value).toBe('rotated');
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ name: 'sid', value: 'rotated' });
   });
 });

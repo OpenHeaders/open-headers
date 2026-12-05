@@ -83,6 +83,10 @@
  *      request’s cookie row, a header row, a Storage row: the next
  *      button answers in the same tooltip, and a button that renames
  *      itself on a press says its new word.
+ *  24. A cookie form keeps what was typed through a click outside — a
+ *      new cookie’s and a row’s edit alike — until Discard; nothing is
+ *      written by it, and a form with nothing of its own is gone once
+ *      closed.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -313,6 +317,17 @@ async function requestCookieRows(leg: string, direction: 'request' | 'response',
   return panelPage
     .locator(`.dt-cookie-section[data-direction="${direction}"]:visible tr.dt-cookie-row`)
     .filter({ has: panelPage.locator('.dt-cookie-name-text', { hasText: new RegExp(`^${cookieName}$`) }) });
+}
+
+/** Press a button of a row's hover actions. They are drawn only while
+ *  the pointer is on the row, and a list that gains a row above it moves
+ *  the row from under a resting pointer — so the hover and the press are
+ *  one retried step. */
+async function pressRowAction(rowLocator: Locator, button: Locator): Promise<void> {
+  await expect(async () => {
+    await rowLocator.hover();
+    await button.click({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** The scope menu's choice: every store, or the page's alone. */
@@ -905,8 +920,7 @@ test('a partitioned cookie’s own Delete removes that cookie alone, the unparti
   await openSection('Cookies');
   const kept = twinRows(OTHER_HOST).filter({ hasText: 'kept' });
   await expect(kept).toHaveCount(1);
-  await kept.hover();
-  await kept.getByRole('button', { name: `Delete cookie ${TWIN}` }).click();
+  await pressRowAction(kept, kept.getByRole('button', { name: `Delete cookie ${TWIN}` }));
   // The bin asks first, in a popover of its own; the press alone removed nothing.
   const ask = panelPage.locator('.dt-cookie-delete-confirm:visible');
   await expect(ask).toContainText(`Delete cookie “${TWIN}”?`);
@@ -1246,8 +1260,7 @@ test('a request row’s bin asks in a small popover at the bin: Cancel leaves th
   const bin = kept.getByRole('button', { name: 'Delete cookie', exact: true });
   const ask = panelPage.locator('.dt-cookie-delete-confirm:visible');
 
-  await kept.hover();
-  await bin.click();
+  await pressRowAction(kept, bin);
   await expect(ask).toContainText(`Delete cookie “${LINE}”?`);
   await expect(panelPage.locator('.ant-modal-root')).toHaveCount(0);
   // Small, and hung from the bin: under it, their right edges together.
@@ -1266,8 +1279,7 @@ test('a request row’s bin asks in a small popover at the bin: Cancel leaves th
   await expect(ask).toHaveCount(0);
   expect(await twinCookies(OTHER_HOST, LINE)).toHaveLength(2);
 
-  await kept.hover();
-  await bin.click();
+  await pressRowAction(kept, bin);
   await ask.getByRole('button', { name: 'Delete' }).click();
   await expect.poll(() => twinCookies(OTHER_HOST, LINE)).toEqual([{ value: 'plain', site: null }]);
   expect(await twinCookies(APP_HOST, LINE)).toEqual([{ value: 'page', site: null }]);
@@ -1303,7 +1315,10 @@ test('a row’s hover buttons say their names in one quick tooltip — a cookie 
 
   // A header row: the arrow says where it leads.
   await panelPage.getByRole('tab', { name: 'Headers', exact: true }).click();
-  const cookieHeader = panelPage.locator('.dt-kv-row:visible').filter({ hasText: `${LINE}=kept` }).first();
+  const cookieHeader = panelPage
+    .locator('.dt-kv-row:visible')
+    .filter({ hasText: `${LINE}=kept` })
+    .first();
   await cookieHeader.hover();
   await cookieHeader.getByRole('button', { name: 'Show in Storage' }).hover();
   await expect(tip).toHaveText('Show in Storage');
@@ -1316,6 +1331,52 @@ test('a row’s hover buttons say their names in one quick tooltip — a cookie 
   await stored.getByRole('button', { name: `Delete cookie ${LINE}` }).hover();
   await expect(tip).toHaveText('Delete this cookie from the browser jar');
   await expect(tip).toHaveCount(1);
+});
+
+test('a cookie form keeps what was typed through a click outside, until Discard — a clean one is gone on close', async () => {
+  await seedTwinCookies();
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const field = (label: 'Name' | 'Value'): Locator =>
+    form
+      .locator('.dt-cookie-edit-field')
+      .filter({ has: panelPage.locator('.dt-cookie-edit-label', { hasText: label }) })
+      .locator('.oh-template-input-editable');
+  const outside = panelPage.getByText(/^\d+ of \d+ cookies$/);
+  const add = panelPage.getByRole('button', { name: 'Add cookie' }).last();
+
+  // A new cookie, half filled, then a click somewhere else: the popover closes, the fields are kept.
+  await add.click();
+  await retypeCookieField(form, 'Name', 'oh_half_typed');
+  await retypeCookieField(form, 'Value', 'not-lost');
+  await outside.click();
+  await expect(form).toHaveCount(0);
+  await add.click();
+  await expect(field('Name')).toHaveText('oh_half_typed');
+  await expect(field('Value')).toHaveText('not-lost');
+  // Nothing was written by any of it.
+  expect(await twinCookies(APP_HOST, 'oh_half_typed')).toEqual([]);
+
+  // Discard empties it; a form with nothing of its own is gone once closed.
+  await form.getByRole('button', { name: 'Discard' }).click();
+  await expect(field('Name')).toHaveText('');
+  await expect(form.getByRole('button', { name: 'Discard' })).toHaveCount(0);
+  await outside.click();
+  await expect(panelPage.locator('.dt-cookie-edit-popover')).toHaveCount(0);
+
+  // A row's edit: the changed value outlives the click outside, and Discard puts the jar's back.
+  const kept = twinRows(OTHER_HOST).filter({ hasText: 'kept' });
+  await pressRowAction(kept, kept.getByRole('button', { name: `Edit cookie ${TWIN}` }));
+  await retypeCookieField(form, 'Value', 'kept-as-draft');
+  await outside.click();
+  await expect(form).toHaveCount(0);
+  await pressRowAction(kept, kept.getByRole('button', { name: `Edit cookie ${TWIN}` }));
+  await expect(field('Value')).toHaveText('kept-as-draft');
+  await form.getByRole('button', { name: 'Discard' }).click();
+  await expect(field('Value')).toHaveText('kept');
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+  await outside.click();
 });
 
 test('hold the panel open for a look', async () => {

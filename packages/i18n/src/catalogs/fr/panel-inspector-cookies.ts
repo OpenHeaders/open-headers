@@ -203,6 +203,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     "Enregistrez ou annulez d'abord vos modifications — le document s'ouvre depuis la réserve du navigateur",
   'panel.inspector.cookies.edit.openTitle': 'Ouvrir ce cookie comme onglet de document',
+  'panel.inspector.cookies.edit.discard': 'Abandonner',
   'panel.inspector.cookies.edit.save': 'Enregistrer',
   'panel.inspector.cookies.edit.unresolved': 'Ne se résout pas — créez la variable ou corrigez la référence.',
   'panel.inspector.cookies.edit.writes': 'Écrit : {value}',

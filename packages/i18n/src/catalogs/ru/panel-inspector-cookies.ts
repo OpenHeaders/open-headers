@@ -201,6 +201,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Сначала сохраните или отмените правки — документ открывается из хранилища браузера',
   'panel.inspector.cookies.edit.openTitle': 'Открыть этот cookie как вкладку документа',
+  'panel.inspector.cookies.edit.discard': 'Отменить',
   'panel.inspector.cookies.edit.save': 'Сохранить',
   'panel.inspector.cookies.edit.unresolved': 'Не разрешается — создайте переменную или исправьте ссылку.',
   'panel.inspector.cookies.edit.writes': 'Запишет: {value}',

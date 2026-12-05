@@ -208,6 +208,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Salvați sau anulați mai întâi editările — documentul se deschide din depozitul browserului',
   'panel.inspector.cookies.edit.openTitle': 'Deschideți acest cookie ca filă de document',
+  'panel.inspector.cookies.edit.discard': 'Renunțare',
   'panel.inspector.cookies.edit.save': 'Salvare',
   'panel.inspector.cookies.edit.unresolved': 'Nu se rezolvă — creați variabila sau corectați referința.',
   'panel.inspector.cookies.edit.writes': 'Scrie: {value}',

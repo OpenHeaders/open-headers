@@ -210,6 +210,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     '먼저 편집을 저장하거나 취소하세요. 문서는 브라우저 쿠키 저장소에서 열립니다',
   'panel.inspector.cookies.edit.openTitle': '이 쿠키를 문서 탭으로 열기',
+  'panel.inspector.cookies.edit.discard': '버리기',
   'panel.inspector.cookies.edit.save': '저장',
   'panel.inspector.cookies.edit.unresolved': '확인되지 않습니다. 변수를 만들거나 참조를 고치세요.',
   'panel.inspector.cookies.edit.writes': '쓸 값: {value}',

@@ -215,6 +215,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Speichere oder verwirf deine Änderungen zuerst — das Dokument öffnet sich aus dem Cookie-Glas des Browsers',
   'panel.inspector.cookies.edit.openTitle': 'Dieses Cookie als Dokument-Tab öffnen',
+  'panel.inspector.cookies.edit.discard': 'Verwerfen',
   'panel.inspector.cookies.edit.save': 'Speichern',
   'panel.inspector.cookies.edit.unresolved': 'Löst sich nicht auf — lege die Variable an oder korrigiere die Referenz.',
   'panel.inspector.cookies.edit.writes': 'Schreibt: {value}',

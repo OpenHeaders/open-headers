@@ -204,6 +204,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openInTab': '在新标签页中打开',
   'panel.inspector.cookies.edit.openDirtyTitle': '请先保存或取消你的编辑——文档将从浏览器 Cookie 罐打开',
   'panel.inspector.cookies.edit.openTitle': '把此 Cookie 作为文档标签页打开',
+  'panel.inspector.cookies.edit.discard': '丢弃',
   'panel.inspector.cookies.edit.save': '保存',
   'panel.inspector.cookies.edit.unresolved': '无法解析——请创建该变量或修正引用。',
   'panel.inspector.cookies.edit.writes': '写入：{value}',
