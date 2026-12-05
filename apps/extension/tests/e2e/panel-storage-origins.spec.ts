@@ -61,7 +61,8 @@
  *      from the tab moves that cookie alone, still kept under the
  *      page’s site, and the tab follows it.
  *  18. A request that sent both cookies of the name shows the one kept
- *      under the page’s site as such in its Cookies tab.
+ *      under the page’s site as such in its Cookies tab, its name whole
+ *      beside chips that shorten.
  *  19. A `Set-Cookie` row whose name the jar holds both ways keeps its
  *      Edit, which writes the cookie its line names.
  *  20. A grid’s header dividers drag: the dragged one follows the
@@ -977,6 +978,14 @@ test('a partitioned cookie’s editor tab writes it alone and stays the one tab;
 });
 
 test('a request’s Cookies tab shows the sent cookie kept under the page’s site as such', async () => {
+  // The panel says "3rd-party" once it has seen the page's own document: load it under the panel.
+  await sitePage.reload();
+  await expect(async () => {
+    expect(sitePage.frames()).toHaveLength(5);
+    for (const frame of sitePage.frames()) {
+      await frame.evaluate(() => (window as unknown as { ohFrame: Promise<unknown> }).ohFrame);
+    }
+  }).toPass({ timeout: 10_000 });
   const site = await seedTwinCookies();
   // The page reads the other site: the browser sends both cookies of the name.
   const answer = JSON.parse(await readOtherSite('/storage/site-cookies', 'twin')) as { cookie: string };
@@ -995,6 +1004,20 @@ test('a request’s Cookies tab shows the sent cookie kept under the page’s si
   );
   await expect(valued('plain')).toHaveCount(1);
   await expect(valued('plain').locator('.dt-cookie-chip', { hasText: 'partitioned' })).toHaveCount(0);
+
+  // The name keeps its room: the chips beside it shorten instead, each still drawn inside the cell
+  // and answering a hover.
+  const nameCell = valued('kept').locator('.dt-cookie-name');
+  expect(await nameCell.locator('.dt-cookie-name-text').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const cellBox = await nameCell.boundingBox();
+  const chips = await nameCell.locator('.dt-cookie-chip').all();
+  expect(chips).toHaveLength(2);
+  for (const chip of chips) {
+    const box = await chip.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThan(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((cellBox?.x ?? 0) + (cellBox?.width ?? 0) + 1);
+  }
+  await expect(nameCell.locator('.dt-cookie-chip', { hasText: '3rd-party' })).toHaveAttribute('title', '3rd-party');
 });
 
 test('a Set-Cookie row whose name the jar holds both ways keeps its Edit, which writes the cookie its line names', async () => {

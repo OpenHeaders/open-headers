@@ -169,25 +169,40 @@
   cursor: pointer;
 }
 
-/* Name cell — name on the left, chips pushed to the right edge of
- * the cell via `margin-left: auto`. Chips stay visible at all times
- * because the Override action lives in the Value cell, not here. */
+/* Name cell — the name keeps its room: its track takes what the name
+ * needs before the chips get any, and the chips share what is left of
+ * the cell, at its right edge, each shortened with an ellipsis. Chips
+ * stay visible at all times because the Override action lives in the
+ * Value cell, not here. */
 .dt-cookie-name {
   font-weight: 600;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  column-gap: 6px;
   white-space: nowrap;
   overflow: hidden;
   min-width: 0;
 }
 .dt-cookie-name-text {
-  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .dt-cookie-name .dt-cookie-chips {
+  display: flex;
+}
+.dt-cookie-name .dt-cookie-chips > :first-child {
   margin-left: auto;
+}
+.dt-cookie-name .dt-cookie-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dt-cookie-name .dt-cookie-chip--glyph {
+  flex-shrink: 0;
 }
 /* Value cell — width governed by the colgroup. No positioning context
  * here: the hover action overlay anchors to the row (`.dt-cookie-row`),
@@ -260,7 +275,7 @@
   color: var(--dt-text);
 }
 
-/* Per-row chips — single line, clipped at the right edge. */
+/* Per-row chips — single line. */
 .dt-cookie-chips {
   display: inline-flex;
   flex-wrap: nowrap;
