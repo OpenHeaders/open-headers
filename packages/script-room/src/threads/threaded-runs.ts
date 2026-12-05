@@ -61,6 +61,7 @@ import { type RoomThread, startRoomThread, type ThreadRunCame } from './room-thr
 import type { ThreadStarter } from './thread-link';
 
 export type { RunHost } from '../run-host';
+export { KILL_BEHIND_MS } from './room-thread';
 export type { ThreadStarter } from './thread-link';
 
 export interface ThreadedRuns {

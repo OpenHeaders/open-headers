@@ -21,7 +21,10 @@
  */
 
 import path from 'node:path';
+import { DEFAULT_SCRIPT_TIMEOUT_MS } from '@openheaders/core/scripts';
+import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
 import { ROOM_LIMITS } from '@openheaders/script-room/limits';
+import { KILL_BEHIND_MS } from '@openheaders/script-room/threaded-runs';
 import { type BrowserContext, expect, type Frame, type Page, test } from '@playwright/test';
 import { API_ECHO_URL, OAUTH2_SEED_AUTH } from '../../../../playground/scripts/api-client-matrix';
 import { launchExtensionContext } from './fixtures/launch-extension';
@@ -115,6 +118,7 @@ interface ExecSnapshot {
       succeeded: boolean;
       error?: { name: string; message: string };
       consoleLog: ScriptConsoleEntry[];
+      durationMs: number;
       mutation?: RequestMutation;
     };
     postResponse?: {
@@ -308,6 +312,46 @@ console.log(await crypto.subtle.verify('HMAC', key, signature, text('what do ya 
     const pre = snapshot.scripts!.preRequest!;
     expect(pre.succeeded).toBe(false);
     expect(pre.error!.message).toMatch(/timeout/i);
+  });
+
+  test('a script inside a built-in nothing can stop is ended a second behind its time, the sends beside and after it running', async () => {
+    // A room ends a script at its time between the engine's steps. Inside
+    // one long built-in there is no step, so the room's worker is ended
+    // under the script instead, a second later. Left alone this search
+    // takes minutes: an answer at all is the worker's end.
+    const WELL_BEFORE_THE_SEARCH_ENDS_BY_ITSELF_MS = 30_000;
+    let stuckAnswered = false;
+    const stuck = execScripted(
+      draft({
+        preRequestScript: `
+          await oh.variables.set('e2e_went_into_the_search', 'yes');
+          'x'.repeat(2 ** 24).indexOf('x'.repeat(2 ** 12) + 'y');
+        `,
+      }),
+    ).finally(() => {
+      stuckAnswered = true;
+    });
+
+    // A send beside it runs meanwhile: its script reads what the stuck
+    // one wrote on its way in.
+    await expect
+      .poll(async () => {
+        const beside = await execScripted(
+          draft({ preRequestScript: `console.log(await oh.variables.get('e2e_went_into_the_search'));` }),
+        );
+        return beside.snapshot.scripts!.preRequest!.consoleLog.map((entry) => entry.args);
+      })
+      .toEqual([['yes']]);
+    expect(stuckAnswered).toBe(false);
+
+    const pre = (await stuck).snapshot.scripts!.preRequest!;
+    expect(pre.succeeded).toBe(false);
+    expect(pre.error!.message).toBe(outlastedItsTime(DEFAULT_SCRIPT_TIMEOUT_MS));
+    expect(pre.durationMs).toBeGreaterThanOrEqual(DEFAULT_SCRIPT_TIMEOUT_MS + KILL_BEHIND_MS);
+    expect(pre.durationMs).toBeLessThan(WELL_BEFORE_THE_SEARCH_ENDS_BY_ITSELF_MS);
+
+    const next = await execScripted(draft({ preRequestScript: `console.log('after the worker ended');` }));
+    expect(next.snapshot.scripts!.preRequest!.succeeded).toBe(true);
   });
 
   test('reads the request query params off the snapshot', async () => {
