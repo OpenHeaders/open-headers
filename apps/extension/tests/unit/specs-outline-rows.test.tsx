@@ -163,6 +163,24 @@ describe('a spec and its outline rows', () => {
     ]);
   });
 
+  it('a spec leads with its format’s word and version, named whole at a hover; GraphQL with its word alone', () => {
+    const marks = (['openapi-3.1', 'openapi-3.0', 'protobuf', 'asyncapi', 'graphql'] as const).map((format) => {
+      const { nodes } = nodesOf([makeSpec({ format })]);
+      const { container, unmount } = render(<span>{nodes[0].icon}</span>);
+      const tag = container.querySelector('[data-testid="spec-format-tag"]');
+      const read = [[...(tag?.children ?? [])].map((part) => part.textContent), tag?.getAttribute('title')];
+      unmount();
+      return read;
+    });
+    expect(marks).toEqual([
+      [['OAS', '3.1'], 'OpenAPI 3.1'],
+      [['OAS', '3.0'], 'OpenAPI 3.0'],
+      [['PROTO', '3'], 'Protobuf 3'],
+      [['ASYNC', '3.0'], 'AsyncAPI 3.0'],
+      [['GQL'], 'GraphQL'],
+    ]);
+  });
+
   it('no group ends with a count of what it holds, Files neither, and every group leads with a glyph', () => {
     const { nodes } = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('components')] });
     expect(nodes.slice(1).map((node) => [node.label, node.badge])).toEqual([

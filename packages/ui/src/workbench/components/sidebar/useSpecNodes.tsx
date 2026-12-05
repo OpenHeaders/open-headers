@@ -1,12 +1,12 @@
-import { FileTextOutlined } from '@ant-design/icons';
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Spec, SpecFile } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useMemo, useSyncExternalStore } from 'react';
 import { postSpecEditorCommand } from '../specs/spec-editor-commands';
+import { SPEC_FORMAT_LABELS, SPEC_FORMAT_MARKS } from '../specs/spec-format-labels';
 import { getSpecLiveOutlines, subscribeSpecLiveOutlines } from '../specs/spec-live-outline';
 import type { RowOffers } from '../../offers/row-offers';
-import { composeBadge, iconEl } from './icons';
+import { composeBadge, specFormatTag } from './icons';
 import { offeredRowWrites } from './offered-row';
 import { buildSpecOutlineRows, specNodeId, specOutlineMatches } from './spec-outline-rows';
 import type { TreeNode } from './types';
@@ -35,7 +35,8 @@ interface UseSpecNodesParams {
 }
 
 /**
- * A row a spec, and under it the spec's outline (`spec-outline-rows`).
+ * A row a spec, led by its format's word and version, and under it the
+ * spec's outline (`spec-outline-rows`).
  * Opening a spec's row opens its tab and toggles its outline — the idiom
  * of a mock and its routes. The filter keeps a spec by its name with
  * every row, or by a part's name with that part alone.
@@ -60,7 +61,11 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
         label: spec.name,
         depth: 0,
         expandable,
-        icon: iconEl(FileTextOutlined, 'var(--ant-color-text-tertiary, #999)'),
+        icon: specFormatTag(
+          SPEC_FORMAT_MARKS[spec.format].word,
+          SPEC_FORMAT_MARKS[spec.format].version,
+          SPEC_FORMAT_LABELS[spec.format],
+        ),
         badge: p.driftedSpecUids.has(spec.uid)
           ? composeBadge(
               {

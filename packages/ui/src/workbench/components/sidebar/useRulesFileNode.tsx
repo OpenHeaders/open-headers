@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { RowOffers } from '../../offers/row-offers';
 import { RulesFileIcon } from '../specs/rules-file/rules-file-icon';
-import { iconEl } from './icons';
+import { iconEl, specMarkSlot } from './icons';
 import type { TreeNode } from './types';
 
 /** The row's id is its tab's, so the row is the selected one while its tab is in front. */
@@ -43,7 +43,8 @@ export function useRulesFileNode(p: UseRulesFileNodeParams): TreeNode | null {
       label,
       depth: 0,
       expandable: false,
-      icon: iconEl(RulesFileIcon, 'var(--ant-color-text-tertiary, #999)'),
+      // In the specs' own mark column, so its name lines up with theirs.
+      icon: specMarkSlot(iconEl(RulesFileIcon, 'var(--ant-color-text-tertiary, #999)')),
       canRename: false,
       canDelete: mayRemove,
       canAddChild: false,

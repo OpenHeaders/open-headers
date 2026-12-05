@@ -10,13 +10,15 @@
  *     row's name, then removes;
  *   - for who may not, and where there is no file, the row has no menu
  *     and nothing for the Delete key to reach;
- *   - a filter keeps it by its name, and no workspace shown is no row.
+ *   - a filter keeps it by its name, and no workspace shown is no row;
+ *   - its mark sits in the column a spec's format tag takes.
  * Pins, the section (`SpecsSection`):
  *   - the row first, then the specs;
  *   - the row alone where the workspace has no spec, with no empty state;
  *   - without the row the section is as it was: its empty state and Create.
  */
 
+import { specFormatTag } from '@openheaders/ui/workbench/components/sidebar/icons';
 import SpecsSection from '@openheaders/ui/workbench/components/sidebar/SpecsSection';
 import { TreeNodeRow } from '@openheaders/ui/workbench/components/sidebar/TreeNodeRow';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
@@ -93,6 +95,18 @@ describe('the rules file’s row', () => {
       shown(node).onOpen?.();
       expect(onOpenRulesFile).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('draws its mark in the column a spec’s format tag takes, so its name lines up with the specs’', () => {
+    const widthOf = (icon: React.ReactNode): string => {
+      const { container, unmount } = render(<span>{icon}</span>);
+      const width = container.querySelector<HTMLElement>('span > span')?.style.minWidth ?? '';
+      unmount();
+      return width;
+    };
+    const mark = widthOf(shown(rowFor().node).icon);
+    expect(mark).toMatch(/^\d+px$/);
+    expect(mark).toBe(widthOf(specFormatTag('ASYNC', '3.0', 'AsyncAPI 3.0')));
   });
 
   it('holds Delete alone in its menu; the press asks the confirm by the row’s name, then removes', async () => {

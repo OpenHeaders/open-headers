@@ -13,7 +13,8 @@
 import type React from 'react';
 import { createElement } from 'react';
 
-const NEUTRAL_FILL = {
+/** The badge's hue-less fill — also a tree tag's, where the tag stands for a document and not a request. */
+export const NEUTRAL_FILL = {
   backgroundImage: 'linear-gradient(180deg, var(--rule-code-from, #6b7689), var(--rule-code-to, #3d4456))',
   WebkitBackgroundClip: 'text',
   backgroundClip: 'text',

@@ -3,6 +3,7 @@ import type React from 'react';
 import { createElement } from 'react';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type { RequestKind } from '../../request-kind-menu';
+import { NEUTRAL_FILL } from '../shared/code-badge';
 import { ExampleChip } from '../shared/ExampleChip';
 
 /** Every tree prefix tag is at most {@link TAG_CHARS} characters, so
@@ -292,6 +293,57 @@ export function folderTag(Icon: typeof StopOutlined): React.ReactNode {
       },
     },
     iconEl(Icon, 'var(--ant-color-text-tertiary, #999)'),
+  );
+}
+
+/** The widest spec mark, `ASYNC 3.0`, at the tree tag's size in the code font. */
+const SPEC_MARK_WIDTH = 47;
+
+/**
+ * A spec's mark, the leaf "icon" of its row: its format's word in the
+ * create menus' hue-less fill — a request's tag is coloured, a
+ * document's is not — and the format's version quiet beside it.
+ * Right-aligned in a column of its own width so the specs' names line
+ * up whatever each is written in. `title` is the format's full name.
+ */
+export function specFormatTag(word: string, version: string | null, title: string): React.ReactNode {
+  const text = { fontSize: 9, fontFamily: "'SF Mono', monospace" };
+  return createElement(
+    'span',
+    {
+      key: 'spec-format',
+      title,
+      'data-testid': 'spec-format-tag',
+      style: {
+        display: 'inline-flex',
+        minWidth: SPEC_MARK_WIDTH,
+        justifyContent: 'flex-end',
+        alignItems: 'baseline',
+        gap: 3,
+        flexShrink: 0,
+      },
+    },
+    createElement('span', { key: 'word', style: { ...text, ...NEUTRAL_FILL, fontWeight: 700 } }, word),
+    version === null
+      ? null
+      : createElement(
+          'span',
+          { key: 'version', style: { ...text, color: 'var(--ant-color-text-tertiary, #999)' } },
+          version,
+        ),
+  );
+}
+
+/** A glyph right-aligned inside the {@link specFormatTag} footprint, so
+ *  a row with no format of its own lines up with the specs under it. */
+export function specMarkSlot(icon: React.ReactNode): React.ReactNode {
+  return createElement(
+    'span',
+    {
+      key: 'spec-mark',
+      style: { display: 'inline-flex', minWidth: SPEC_MARK_WIDTH, justifyContent: 'flex-end', flexShrink: 0 },
+    },
+    icon,
   );
 }
 
