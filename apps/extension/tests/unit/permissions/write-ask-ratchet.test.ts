@@ -16,22 +16,31 @@
  * Per file and at text level: a file that asks for one press passes for
  * all of them, and Save through the shared editor shell is not the
  * editor asking.
+ *
+ * Two rows stand beside the list, for a file that fires a write and
+ * rightly asks nobody. `SAVES_ALONE`: its every write sits inside its
+ * Save, whose standing the editor shell reads. `ASKS_NO_ROLE`: it
+ * writes only what no role is asked for. Each row is held by a parse
+ * of where the file names its writes.
  */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { type WriteReference, writeReferences } from '../../helpers/write-references';
 
 const UI_SRC_ROOT = path.resolve(__dirname, '../../../../../packages/ui/src');
 const WORKBENCH_ROOT = path.join(UI_SRC_ROOT, 'workbench');
 const PROVIDERS_ROOT = path.join(UI_SRC_ROOT, 'context');
 
+const ENVIRONMENT_HOOKS: readonly string[] = ['useEnvironments', 'useEnvironmentContext'];
+
 /** A provider's value type, and the hooks that return the whole of it. */
 const PROVIDER_HOOKS: Readonly<Record<string, readonly string[]>> = {
   RuleContextValue: ['useRules'],
   RequestsContextValue: ['useRequests', 'useRequestsContext'],
-  EnvironmentContextValue: ['useEnvironments', 'useEnvironmentContext'],
+  EnvironmentContextValue: ENVIRONMENT_HOOKS,
   LiveVariablesContextValue: ['useLiveVariables', 'useLiveVariablesContext'],
   LiveWorkflowsContextValue: ['useLiveWorkflows', 'useLiveWorkflowsContext'],
   FilesContextValue: ['useFiles', 'useFilesContext'],
@@ -47,7 +56,9 @@ const PROVIDERS_WITH_NO_WRITE: ReadonlySet<string> = new Set(['ThemeContextValue
 /** The functions a provider hands out that only read. */
 const READS: ReadonlySet<string> = new Set(['getRequest', 'readFile', 'refreshRules']);
 
-const WRITE_IMPORTS: readonly RegExp[] = [/-write-client$/, /\/hooks\/mutators\//];
+const WRITE_CLIENT = /-write-client$/;
+const MUTATOR_HOOK = /\/hooks\/mutators\//;
+const WRITE_IMPORTS: readonly RegExp[] = [WRITE_CLIENT, MUTATOR_HOOK];
 
 const ASK_IMPORT = /\/shared\/permissions\/|\/offers\/|useSidebarOffers|offered-row/;
 
@@ -56,27 +67,47 @@ const ASK_INPUT = /\bmay[A-Z]\w*/;
 const LISTED: readonly string[] = [
   'add-sample-collection.ts',
   'components/graphql-request-editor/useGraphqlSubscriptionPlane.ts',
-  'components/grpc-response-example/GrpcResponseExampleView.tsx',
   'components/live/LiveVariableCreateMode.tsx',
   'components/live/LiveVariableEditor.tsx',
   'components/live/LiveWorkflowEditor.tsx',
   'components/live/WorkflowStatusPanel.tsx',
   'components/live/use-schedule-pause.ts',
-  'components/mock/MockEditorTab.tsx',
-  'components/mqtt-response-example/MqttResponseExampleView.tsx',
-  'components/request-container/RequestContainerEditor.tsx',
   'components/request-editor/OAuth2AuthEditor.tsx',
-  'components/response-example/ResponseExampleView.tsx',
-  'components/template/TemplateEditor.tsx',
-  'components/variables/EnvironmentEditor.tsx',
-  'components/variables/VaultEditor.tsx',
-  'components/variables/WorkspaceVariablesEditor.tsx',
-  'components/variables/use-collection-variables-draft.ts',
-  'components/ws-response-example/WsResponseExampleView.tsx',
-  'hooks/useResponsiveLayout.ts',
-  'hooks/useSaveRuleFlow.ts',
-  'services/env-switcher.tsx',
 ];
+
+/** A file that writes through its Save alone, and the function that is its Save. */
+const SAVES_ALONE: Readonly<Record<string, string>> = {
+  'components/grpc-response-example/GrpcResponseExampleView.tsx': 'handleSave',
+  'components/mock/MockEditorTab.tsx': 'handleSave',
+  'components/mqtt-response-example/MqttResponseExampleView.tsx': 'handleSave',
+  'components/request-container/RequestContainerEditor.tsx': 'handleSave',
+  'components/response-example/ResponseExampleView.tsx': 'handleSave',
+  'components/template/TemplateEditor.tsx': 'handleSave',
+  'components/variables/EnvironmentEditor.tsx': 'handleSave',
+  'components/variables/VaultEditor.tsx': 'handleSave',
+  'components/variables/WorkspaceVariablesEditor.tsx': 'handleSave',
+  'components/variables/use-collection-variables-draft.ts': 'save',
+  'components/ws-response-example/WsResponseExampleView.tsx': 'handleSave',
+  'hooks/useSaveRuleFlow.ts': 'persist',
+};
+
+/** A file that writes nothing a role is asked for. */
+const ASKS_NO_ROLE: readonly string[] = ['hooks/useResponsiveLayout.ts', 'services/env-switcher.tsx'];
+
+/** The write client of a record outside the table: the panels' layout. */
+const OUTSIDE_THE_TABLE = /\/layout-state-write-client$/;
+
+/** The environments provider's pointers, kept in the device's own storage. */
+const DEVICE_KEPT: ReadonlySet<string> = new Set([
+  'setActiveEnvironment',
+  'setDefaultEnvironment',
+  'setManualEnv',
+  'setCollectionEnvOverride',
+]);
+
+function asksNoRole({ name, from }: WriteReference): boolean {
+  return OUTSIDE_THE_TABLE.test(from) || (ENVIRONMENT_HOOKS.includes(from) && DEVICE_KEPT.has(name));
+}
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -160,27 +191,76 @@ describe('workbench files that fire a write', () => {
     expect(missing).toEqual([]);
     const handedOut = new Set([...declared.values()].flat());
     expect([...READS].filter((name) => !handedOut.has(name))).toEqual([]);
+    const environments = declared.get('EnvironmentContextValue') ?? [];
+    expect([...DEVICE_KEPT].filter((name) => !environments.includes(name))).toEqual([]);
   });
 
+  const named = [...LISTED, ...Object.keys(SAVES_ALONE), ...ASKS_NO_ROLE];
+
+  const references = (file: string): WriteReference[] =>
+    writeReferences(path.join(WORKBENCH_ROOT, file), {
+      clients: WRITE_CLIENT,
+      mutators: MUTATOR_HOOK,
+      byProviderHook: byHook,
+    });
+
   it('ask first, in every file not listed', () => {
-    const listed = new Set(LISTED);
+    const exempt = new Set(named);
     const unasked = [...standings]
-      .filter(([file, { fires, asks }]) => fires && !asks && !listed.has(file))
+      .filter(([file, { fires, asks }]) => fires && !asks && !exempt.has(file))
       .map(
         ([file]) =>
           `packages/ui/src/workbench/${file} fires a write and asks nobody whether the person may. ` +
           'Offer the control only where its acts are held: `pressOffered` over `useHeldActs` ' +
           '(packages/ui/src/shared/permissions/), or the offers in packages/ui/src/workbench/offers/, ' +
-          'or an answer the caller read, handed in as a `may…` input. Do not add the file to this list.',
+          'or an answer the caller read, handed in as a `may…` input. Do not add the file to this list; ' +
+          'a file whose every write sits inside its Save is named in `SAVES_ALONE`, with that Save.',
       );
     expect(unasked).toEqual([]);
   });
 
   it('leave no entry for a file that asks, or that fires none', () => {
-    const stale = LISTED.filter((file) => {
-      const standing = standings.get(file);
-      return standing === undefined || !standing.fires || standing.asks;
-    }).map((file) => `packages/ui/src/workbench/${file} asks, or fires no write: remove its entry.`);
+    const stale = named
+      .filter((file) => {
+        const standing = standings.get(file);
+        return standing === undefined || !standing.fires || standing.asks;
+      })
+      .map((file) => `packages/ui/src/workbench/${file} asks, or fires no write: remove its entry.`);
     expect(stale).toEqual([]);
+  });
+
+  it('are named once, in the list or in one row', () => {
+    expect(named.filter((file, at) => named.indexOf(file) !== at)).toEqual([]);
+  });
+
+  it('write through Save alone, in every file of that row', () => {
+    const outside = Object.entries(SAVES_ALONE).flatMap(([file, save]) => {
+      const writes = references(file).filter((each) => !asksNoRole(each));
+      if (writes.length === 0) return [`packages/ui/src/workbench/${file}: the parse finds no write of a role's.`];
+      return writes
+        .filter(({ within }) => !within.includes(save))
+        .map(
+          ({ name, line }) =>
+            `packages/ui/src/workbench/${file}:${line} names \`${name}\` outside \`${save}\`, its Save: ` +
+            'the file no longer writes through Save alone. Offer the new control where its acts are held, ' +
+            'and remove the file from `SAVES_ALONE`.',
+        );
+    });
+    expect(outside).toEqual([]);
+  });
+
+  it('write nothing a role is asked for, in every file of that row', () => {
+    const asked = ASKS_NO_ROLE.flatMap((file) => {
+      const writes = references(file);
+      if (writes.length === 0) return [`packages/ui/src/workbench/${file}: the parse finds no write.`];
+      return writes
+        .filter((each) => !asksNoRole(each))
+        .map(
+          ({ name, line }) =>
+            `packages/ui/src/workbench/${file}:${line} names \`${name}\`, a write a role is asked for. ` +
+            'Offer its control where its acts are held, and remove the file from `ASKS_NO_ROLE`.',
+        );
+    });
+    expect(asked).toEqual([]);
   });
 });
