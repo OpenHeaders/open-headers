@@ -72,7 +72,6 @@ const LISTED: readonly string[] = [
   'components/variables/VaultEditor.tsx',
   'components/variables/WorkspaceVariablesEditor.tsx',
   'components/variables/use-collection-variables-draft.ts',
-  'components/workspace-export/ImportExportModals.tsx',
   'components/ws-response-example/WsResponseExampleView.tsx',
   'hooks/useResponsiveLayout.ts',
   'hooks/useSaveRuleFlow.ts',

@@ -55,6 +55,7 @@ import { connectPageToEngine, type PageOverEngine } from '../../helpers/page-ove
 import { CERTIFICATE_PROOFS } from '../../helpers/press-proofs/certificates';
 import { FALLBACK_ORDER_PROOFS } from '../../helpers/press-proofs/fallback-order';
 import { FILE_PROOFS } from '../../helpers/press-proofs/files';
+import { IMPORT_PROOFS } from '../../helpers/press-proofs/imports';
 import { LIST_PROOFS, SPEC_IMPORT_ROADS } from '../../helpers/press-proofs/lists';
 import type { OtherRoad, Proof } from '../../helpers/press-proofs/proof';
 import { REQUEST_PROOFS } from '../../helpers/press-proofs/requests';
@@ -74,6 +75,7 @@ const PROOFS: Record<Press, Proof> = {
   ...FILE_PROOFS,
   ...FALLBACK_ORDER_PROOFS,
   ...VARIABLE_PROOFS,
+  ...IMPORT_PROOFS,
 };
 
 const OTHER_ROADS: readonly OtherRoad[] = SPEC_IMPORT_ROADS;

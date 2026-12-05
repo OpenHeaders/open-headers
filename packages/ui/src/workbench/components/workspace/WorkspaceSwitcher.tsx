@@ -35,7 +35,7 @@ interface WorkspaceSwitcherProps {
   /** Open the back-end Settings category (the reach-nudge footer target). */
   onOpenBackendSettings: () => void;
   onExport: () => void;
-  onImport: () => void;
+  onImport?: () => void;
   /** Promote a workspace id to ACTIVE (popup/sidepanel/devpanel follow). */
   setActiveWorkspace: (id: string) => Promise<boolean>;
 }

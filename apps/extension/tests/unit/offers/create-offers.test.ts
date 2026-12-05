@@ -7,13 +7,17 @@
  *   - a read-only member may make none — and is still offered an HTTP
  *     request's new tab, which writes nothing;
  *   - act by act, exactly the kinds a person loses without it: the
- *     sample collection goes with any one of the six it asks;
+ *     sample collection goes with any one of the six it asks, an
+ *     import's door with any one of the fifteen a workspace file asks;
+ *   - the door asks a workspace file's press alone, which holds: the
+ *     page's own landing asks no act a workspace file's does not;
  *   - a request of a kind with no new tab, started from a "+" that names
  *     no place, also asks a collection's create where the workspace has
  *     none.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
+import { PRESS_ACTS } from '@openheaders/ui/shared/permissions/press-acts';
 import {
   type CreateOffers,
   createOffersOf,
@@ -25,20 +29,22 @@ import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS } from '../../he
 import { everyPlace, lostWithout, offered } from '../../helpers/offered-answers';
 
 const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
-  'rule:create': ['rule', 'ruleCollection'],
-  'rule:update': ['rule', 'ruleCollection'],
-  'template:create': ['templateCollection'],
-  'template:update': ['templateCollection'],
-  'request:create': ['request', 'requestCollection', 'sampleCollection'],
-  'request:update': ['request', 'requestCollection', 'sampleCollection'],
-  'spec:create': ['sampleCollection', 'spec'],
-  'spec:update': ['sampleCollection', 'spec'],
-  'mock:create': ['mock'],
-  'mock:update': ['mock'],
-  'environment:create': ['environment'],
+  'rule:create': ['importDoor', 'rule', 'ruleCollection'],
+  'rule:update': ['importDoor', 'rule', 'ruleCollection'],
+  'template:create': ['importDoor', 'templateCollection'],
+  'template:update': ['importDoor', 'templateCollection'],
+  'request:create': ['importDoor', 'request', 'requestCollection', 'sampleCollection'],
+  'request:update': ['importDoor', 'request', 'requestCollection', 'sampleCollection'],
+  'spec:create': ['importDoor', 'sampleCollection', 'spec'],
+  'spec:update': ['importDoor', 'sampleCollection', 'spec'],
+  'mock:create': ['importDoor', 'mock'],
+  'mock:update': ['importDoor', 'mock'],
+  'environment:create': ['environment', 'importDoor'],
+  'environment:update': ['importDoor'],
+  'certificate:update': ['importDoor'],
   'script:create': ['scriptPackage'],
-  'workflow:create': ['liveVariable', 'sampleCollection', 'workflow'],
-  'workflow:update': ['sampleCollection', 'workflow'],
+  'workflow:create': ['importDoor', 'liveVariable', 'sampleCollection', 'workflow'],
+  'workflow:update': ['importDoor', 'sampleCollection', 'workflow'],
 };
 
 const KINDS: readonly RequestKind[] = ALL_REQUEST_KINDS.map((kind) => kind.key);
@@ -59,6 +65,14 @@ describe('what may be made', () => {
 
   it.each(WORKSPACE_ACTS.map((act) => [act]))('without %s a person loses exactly its kinds', (act) => {
     expect(lostWithout(act, createOffersOf)).toEqual([...(LOST_WITHOUT[act] ?? [])].sort());
+  });
+});
+
+describe("an import's door", () => {
+  it("leads to no landing that asks an act a workspace file's does not", () => {
+    const ofAWorkspaceFile: readonly WorkspaceAct[] = PRESS_ACTS['import.workspace-file'];
+
+    expect(PRESS_ACTS['import.source'].filter((act) => !ofAWorkspaceFile.includes(act))).toEqual([]);
   });
 });
 

@@ -1244,7 +1244,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       onCreateRequestOfKind,
       offersRequestKind: (kind) => offersRequestWithNoPlace(offers.creates, kind, hasRequestCollection),
       ...(addSampleCollection ? { onAddSampleCollection: addSampleCollection } : {}),
-      onImport,
+      ...(onImport && offers.creates.importDoor ? { onImport } : {}),
     },
     t,
   );

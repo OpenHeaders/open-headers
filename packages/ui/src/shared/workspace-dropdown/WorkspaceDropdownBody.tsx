@@ -74,7 +74,8 @@ export interface WorkspaceDropdownBodyProps {
   /** Promote the given workspace to ACTIVE. */
   onPromoteActive: (id: string) => void;
   onExport: () => void;
-  onImport: () => void;
+  /** Opens the import hub. Absent where an import may not land in the shown workspace: no entry is drawn. */
+  onImport?: () => void;
   onOpenManager: () => void;
   onClose: () => void;
   /**
@@ -629,8 +630,12 @@ export const WorkspaceDropdownBody: React.FC<WorkspaceDropdownBodyProps> = ({
           t('shared.workspaceDropdown.manage'),
           onOpenManager,
         )}
-        <Divider orientation="vertical" style={{ height: 'auto', margin: '4px 0', alignSelf: 'stretch' }} />
-        {footerSegment(<ImportOutlined style={{ fontSize: 12 }} />, t('shared.workspaceDropdown.import'), onImport)}
+        {onImport && (
+          <>
+            <Divider orientation="vertical" style={{ height: 'auto', margin: '4px 0', alignSelf: 'stretch' }} />
+            {footerSegment(<ImportOutlined style={{ fontSize: 12 }} />, t('shared.workspaceDropdown.import'), onImport)}
+          </>
+        )}
       </div>
     </div>
   );

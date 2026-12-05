@@ -6,8 +6,9 @@
  * URL bar hijack a pasted curl command into the curl import flow.
  *
  * Mounted by the workbench shell. Consumers receive `null` when no
- * shell provides the action (other surfaces, tests) and should let the
- * paste proceed as plain text instead.
+ * shell provides the action (other surfaces, tests), or where an import
+ * may not land in the shown workspace, and should let the paste proceed
+ * as plain text instead.
  */
 
 import { createContext, useContext } from 'react';
@@ -18,7 +19,7 @@ export type ImportText = (text: string) => void;
 const ImportTextContext = createContext<ImportText | null>(null);
 
 export const ImportTextProvider: React.FC<{
-  importText: ImportText;
+  importText: ImportText | null;
   children: React.ReactNode;
 }> = ({ importText, children }) => <ImportTextContext.Provider value={importText}>{children}</ImportTextContext.Provider>;
 

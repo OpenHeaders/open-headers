@@ -116,6 +116,34 @@ export const PRESS_ACTS = {
 
   'fallback-order.move': ['workflow:run'],
   'fallback-order.remove': ['workflow:run'],
+
+  'import.source': [
+    'request:create',
+    'request:update',
+    'spec:create',
+    'spec:update',
+    'environment:create',
+    'environment:update',
+    'rule:create',
+    'rule:update',
+  ],
+  'import.workspace-file': [
+    'rule:create',
+    'rule:update',
+    'request:create',
+    'request:update',
+    'template:create',
+    'template:update',
+    'environment:create',
+    'environment:update',
+    'workflow:create',
+    'workflow:update',
+    'mock:create',
+    'mock:update',
+    'spec:create',
+    'spec:update',
+    'certificate:update',
+  ],
 } as const satisfies Record<string, readonly WorkspaceAct[]>;
 
 export type Press = keyof typeof PRESS_ACTS;

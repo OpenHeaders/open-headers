@@ -32,6 +32,12 @@ export interface CreateOffers {
   readonly liveVariable: boolean;
   /** A script package: the Package Library's New opens the page's own draft, which its Save writes. */
   readonly scriptPackage: boolean;
+  /**
+   * An import's door. It leads to either landing — the page's own or a
+   * workspace file's — and a workspace file's asks every act the page's
+   * own does, so its press is the one asked.
+   */
+  readonly importDoor: boolean;
 }
 
 export function createOffersOf(held: HeldActs): CreateOffers {
@@ -49,6 +55,7 @@ export function createOffersOf(held: HeldActs): CreateOffers {
     workflow: offered('workflow.create'),
     liveVariable: offered('live-variable.create'),
     scriptPackage: offered('script-package.create'),
+    importDoor: offered('import.workspace-file'),
   };
 }
 

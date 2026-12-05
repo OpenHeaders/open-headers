@@ -359,14 +359,16 @@ const EmptyState: React.FC<EmptyStateProps> = ({
             onClick={onCreateWorkflow}
           />
         )}
-        <ActionRow
-          icon={<ImportOutlined />}
-          label={t('workbench.shell.empty.import')}
-          description={t('workbench.shell.empty.importDesc')}
-          showDescription={showHints}
-          onClick={onImport}
-        />
-        {onMigrate && (
+        {createOffers.importDoor && (
+          <ActionRow
+            icon={<ImportOutlined />}
+            label={t('workbench.shell.empty.import')}
+            description={t('workbench.shell.empty.importDesc')}
+            showDescription={showHints}
+            onClick={onImport}
+          />
+        )}
+        {createOffers.importDoor && onMigrate && (
           <ActionRow
             icon={<SwapOutlined />}
             label={t('workbench.shell.empty.migrate')}

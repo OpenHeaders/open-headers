@@ -16,7 +16,7 @@
  *   - a row's menu holds Export and neither Rename nor Delete; F2 opens
  *     no name field and Delete removes nothing;
  *   - no row can be dragged;
- *   - the API Requests "+" keeps the new request and Import, and loses
+ *   - the API Requests "+" keeps the new request, and loses Import,
  *     New Collection and the sample collection; API specs and mocks have
  *     no "+";
  *   - Workflows has no "+".
@@ -524,7 +524,7 @@ describe('the HTTP Rules view', () => {
 });
 
 describe('the API Requests view', () => {
-  it('keeps the "+" that starts a request and imports, and no other, for a read-only member', async () => {
+  it('keeps the "+" that starts a request, and no other, for a read-only member', async () => {
     const container = mountSidebar('api-requests');
     act(theListArrives);
     await reached();
@@ -538,7 +538,7 @@ describe('the API Requests view', () => {
 
     fireEvent.click(screen.getByTestId('sidebar-create-request'));
     await waitFor(() => expect(screen.getByText(t('workbench.sidebar.menu.newRequest'))).toBeTruthy());
-    expect(screen.getByText(t('workbench.sidebar.menu.import'))).toBeTruthy();
+    expect(screen.queryByText(t('workbench.sidebar.menu.import'))).toBeNull();
     expect(screen.queryByText(t('workbench.sidebar.menu.newCollection'))).toBeNull();
     expect(screen.queryByText(t('shared.sampleCollection.menu'))).toBeNull();
   });
@@ -554,6 +554,7 @@ describe('the API Requests view', () => {
     fireEvent.click(screen.getByTestId('sidebar-create-request'));
     await waitFor(() => expect(screen.getByText(t('workbench.sidebar.menu.newCollection'))).toBeTruthy());
     expect(screen.getByText(t('shared.sampleCollection.menu'))).toBeTruthy();
+    expect(screen.getByText(t('workbench.sidebar.menu.import'))).toBeTruthy();
   });
 
   it("holds Export and neither Rename nor Delete in a request's menu for a read-only member", async () => {

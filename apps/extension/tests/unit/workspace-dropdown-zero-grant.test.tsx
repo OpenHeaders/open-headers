@@ -6,12 +6,16 @@
  *     on (the backend record's address as an http origin, through
  *     `openExternalUrl`, the dropdown closing with the click);
  *   - a search hides the empty group — it matches no workspace.
+ *
+ * The footer's Import: drawn where the surface hands in the way to an
+ * import, and not drawn where it hands in none.
  */
 
 import { refreshBackendsFromHostStorage } from '@openheaders/core/backends';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { describeOrg, getIdentitySnapshot, orgCatalogue } from '@openheaders/core/identity';
 import type { ExtensionWorkspace, Org } from '@openheaders/core/types';
+import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { WorkspaceDropdownBody } from '@openheaders/ui/shared/workspace-dropdown/WorkspaceDropdownBody';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -46,7 +50,7 @@ function homeWorkspace(): ExtensionWorkspace {
   };
 }
 
-function renderBody(onClose = vi.fn()) {
+function renderBody({ onClose = vi.fn(), withImport = true } = {}) {
   const snapshot = getIdentitySnapshot();
   render(
     <AntApp>
@@ -58,7 +62,7 @@ function renderBody(onClose = vi.fn()) {
         onSwitch={() => undefined}
         onPromoteActive={() => undefined}
         onExport={() => undefined}
-        onImport={() => undefined}
+        {...(withImport ? { onImport: () => undefined } : {})}
         onOpenManager={() => undefined}
         onClose={onClose}
         orgGrouping={{ catalogue: orgCatalogue(snapshot), describe: (orgId) => describeOrg(snapshot, orgId) }}
@@ -106,5 +110,24 @@ describe('WorkspaceDropdownBody over a zero-grant Org', () => {
     renderBody();
     fireEvent.change(screen.getByPlaceholderText(/Search workspaces/), { target: { value: 'zzz' } });
     expect(screen.queryByTestId(`workspace-dropdown-no-access-${RIG.id}`)).toBeNull();
+  });
+});
+
+describe("WorkspaceDropdownBody's footer", () => {
+  const t = getTranslator(DEFAULT_LOCALE);
+
+  it('draws Import where the surface hands in the way to one', () => {
+    renderBody();
+
+    expect(screen.queryByText(t('shared.workspaceDropdown.import'))).not.toBeNull();
+    expect(screen.queryByText(t('shared.workspaceDropdown.export'))).not.toBeNull();
+  });
+
+  it('draws no Import where it hands in none, and keeps the rest', () => {
+    renderBody({ withImport: false });
+
+    expect(screen.queryByText(t('shared.workspaceDropdown.import'))).toBeNull();
+    expect(screen.queryByText(t('shared.workspaceDropdown.export'))).not.toBeNull();
+    expect(screen.queryByText(t('shared.workspaceDropdown.manage'))).not.toBeNull();
   });
 });

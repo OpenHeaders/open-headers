@@ -5,9 +5,10 @@
  * Pins, for a person who only reads against one who holds every act:
  *   - the "+" holds the HTTP request alone, and no rules;
  *   - a rule tab's menu has no Duplicate Tab, a request tab's keeps it;
- *   - the empty editor draws no rule row and no workflow row; its
- *     request menu holds the HTTP request and no sample collection, its
- *     variable menu the two entries that open a page;
+ *   - the empty editor draws no rule row, no workflow row, no Import
+ *     and no Migrate; its request menu holds the HTTP request and no
+ *     sample collection, its variable menu the two entries that open a
+ *     page;
  *   - the palette lists no command that makes a rule and no system
  *     template.
  */
@@ -145,6 +146,7 @@ describe('the empty editor', () => {
         onCreateWorkflow={noop}
         onCreateVariable={noop}
         onImport={noop}
+        onMigrate={noop}
       />,
     );
   }
@@ -155,14 +157,15 @@ describe('the empty editor', () => {
     return entries.map((entry) => entry.getAttribute('data-menu-id')?.split('-').pop() ?? '');
   }
 
-  it('draws no rule row and no workflow row for a person who only reads', () => {
+  it('draws no rule row, no workflow row, no Import and no Migrate for a person who only reads', () => {
     emptyEditorFor(A_PERSON_WHO_ONLY_READS);
 
     expect(screen.queryByText('Create rule')).toBeNull();
     expect(screen.queryByText('Create workflow')).toBeNull();
     expect(screen.queryByText('Create API request')).not.toBeNull();
     expect(screen.queryByText('Create variable')).not.toBeNull();
-    expect(screen.queryByText('Import')).not.toBeNull();
+    expect(screen.queryByText(translate()('workbench.shell.empty.import'))).toBeNull();
+    expect(screen.queryByText(translate()('workbench.shell.empty.migrate'))).toBeNull();
   });
 
   it('offers a person who only reads the HTTP request and no sample collection', async () => {
@@ -183,6 +186,8 @@ describe('the empty editor', () => {
 
     expect(screen.queryByText('Create rule')).not.toBeNull();
     expect(screen.queryByText('Create workflow')).not.toBeNull();
+    expect(screen.queryByText(translate()('workbench.shell.empty.import'))).not.toBeNull();
+    expect(screen.queryByText(translate()('workbench.shell.empty.migrate'))).not.toBeNull();
   });
 
   it('offers a person who holds every act each request kind and the sample collection', async () => {

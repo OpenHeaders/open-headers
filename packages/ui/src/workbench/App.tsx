@@ -453,6 +453,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // Text-import routing for deep components (ImportTextContext) — e.g.
   // the URL bar hands a pasted curl command to the curl import modal.
   const importText = useCallback((text: string) => importExportRef.current?.openImportText(text), []);
+  const mayImport = createOffers.importDoor;
 
   const focus = useFocusRegion({
     shellRef,
@@ -1460,7 +1461,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openServerAdmin={openServerAdminFromAnywhere}
       openVault={openVaultFromAnywhere}
       openRulesFile={openRulesFile}
-      importText={importText}
+      importText={mayImport ? importText : null}
       switchWorkspace={handleSwitchWorkspace}
       workflowOpeners={workflowOpeners}
       variableOffers={variableOffers}
@@ -1513,7 +1514,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
             onOpenWorkspaceManager={openWorkspaceManager}
             onOpenBackendSettings={() => openSettings({ categoryId: 'backendConnections' })}
             onExportWorkspace={() => importExportRef.current?.openExportModal({ kind: 'workspace' })}
-            onImportWorkspace={() => importExportRef.current?.openImportSource()}
+            onImportWorkspace={mayImport ? () => importExportRef.current?.openImportSource() : undefined}
             environments={envApi.environments}
             activeEnvironmentId={envApi.activeEnvironmentId}
             onCreateEnvironment={mayCreateEnvironment ? () => void handleCreateEnvironment() : undefined}
@@ -1701,6 +1702,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
 
           <ImportExportModals
             ref={importExportRef}
+            mayImport={mayImport}
             onSwitchWorkspace={handleSwitchWorkspace}
             onOpenRequest={openRequestEditTab}
             dropTargetRef={shellRef}
