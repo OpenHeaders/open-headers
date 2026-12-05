@@ -38,6 +38,7 @@ import { enrichCookies } from '../../data/cookies/cookie-enrich';
 import { hasCookieQueryError, parseCookieQuery, type CookieFilterToken } from '../../data/cookies/cookie-filter';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
 import { FilterInput } from '../FilterInput';
+import { useColumnWidthsFor } from '../held-column-widths';
 import { cookieHeaderRuleTouched } from '../../data/cookies/cookie-indicators';
 import {
   getEditedCookieKeys,
@@ -65,6 +66,7 @@ import { CookieEditPopover } from './cookies/CookieEditPopover';
 import { CookieInsightCard } from './cookies/CookieInsightCard';
 import { COOKIE_VIEW_MENU_KEYS, CookieMoreFiltersMenu, CookieViewMenu } from './cookies/CookieMenus';
 import { CookieSection } from './cookies/CookieSection';
+import { REQUEST_COOKIES_TABLE } from './cookies/cookie-table-columns';
 
 export interface CookiesViewProps {
   row: InspectorRowWithFires;
@@ -331,6 +333,10 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
     [onOpenCookieDocument, lc.url],
   );
 
+  // ── Column widths — one set for both tables, the panel's where it
+  //    holds them above the request tabs ───────────────────────────
+  const columnWidths = useColumnWidthsFor(REQUEST_COOKIES_TABLE.id);
+
   // ── Measured sticky offsets ────────────────────────────────────
   const paneRef = useRef<HTMLDivElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -436,6 +442,7 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
         showChips={showChips}
         groupByRole={groupByRole}
         now={now}
+        columnWidths={columnWidths}
         summaryRef={firstSummaryRef}
         onMakeRule={onMakeRule}
         writable={writable}
@@ -460,6 +467,7 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
         showChips={showChips}
         groupByRole={groupByRole}
         now={now}
+        columnWidths={columnWidths}
         onMakeRule={onMakeRule}
         writable={writable}
         ruleTouched={requestRuleTouched}

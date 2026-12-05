@@ -8,26 +8,15 @@
  * slot carries the grid's per-column info popover.
  */
 
-import type { PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react';
-import type { ColumnResizeEdge } from '../use-column-resize';
-
-/** A header cell's grip, as the grid's column hook hands it out. */
-export interface StorageColumnResize {
-  /** The edge of the cell the grip sits on — the divider it moves. */
-  edge: ColumnResizeEdge;
-  ariaLabel: string;
-  /** The drag measures the column's starting width from the cell. */
-  cellRef: (el: HTMLDivElement | null) => void;
-  onPointerDown: (e: ReactPointerEvent<HTMLElement>) => void;
-  onDoubleClick: () => void;
-}
+import type { ReactNode, Ref } from 'react';
+import type { ColumnGrip } from '../use-pane-grid-columns';
 
 interface StorageColumnHeaderCellProps {
   label: string;
   /** The column's `(i)` info trigger element. */
   info: ReactNode;
   /** The column's grip — absent on the column that takes the spare room. */
-  resize?: StorageColumnResize;
+  resize?: ColumnGrip;
   /** The cell itself, for the column that takes the spare room. */
   cellRef?: Ref<HTMLDivElement>;
 }

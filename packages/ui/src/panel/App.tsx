@@ -65,6 +65,7 @@ import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ConsoleRevealRequest, ConsoleView } from './components/ConsoleView';
 import { PANEL_DEFAULT_SECTION_ID, PANEL_DOC_GROUPS } from './components/docs/registry';
+import { ColumnWidthsProvider } from './components/held-column-widths';
 import { InspectorDetailContent } from './components/InspectorDetailContent';
 import { InspectorEditorGroupRenderer } from './components/InspectorEditorGroupRenderer';
 import { MatchedRulesPanel } from './components/MatchedRulesPanel';
@@ -285,7 +286,11 @@ export default function App({ resolveIdentity }: AppProps) {
                                                 <StorageRevealIntentProvider>
                                                   <RulePopoverProvider>
                                                     <BodyCaptureControlContext.Provider value={OWN_DEBUG_MODE_SWITCH}>
-                                                      <PanelContent />
+                                                      {/* Above the request tabs: a column dragged in one
+                                                          request's tab is as wide in every other's. */}
+                                                      <ColumnWidthsProvider>
+                                                        <PanelContent />
+                                                      </ColumnWidthsProvider>
                                                     </BodyCaptureControlContext.Provider>
                                                   </RulePopoverProvider>
                                                 </StorageRevealIntentProvider>

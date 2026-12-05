@@ -54,34 +54,54 @@
 
 /* Table. */
 .dt-cookie-table-wrap {
-  /* No overflow scroll context here — `table-layout: fixed` keeps the
-   * table inside the parent width, and a scroll context here would
-   * trap the sticky `<th>` row (it would dock against this wrap, not
-   * the outer pane, and visually float in the middle of the rows). */
+  /* No overflow scroll context here — the table's tracks give way down
+   * to their floors inside the parent width, and a scroll context here
+   * would trap the sticky head row (it would dock against this wrap,
+   * not the outer pane, and visually float in the middle of the rows). */
   padding: 0 12px;
 }
+/* The elements are a table's; the layout is a grid. The head and every
+ * row of both tables (Response, Request — each in its own <details>)
+ * share ONE template, which the column model writes to
+ * `--dt-cookie-cols` on each table (`cookie-table-columns.ts`), a
+ * person's dragged widths included — so the two line up, a column
+ * holds its floor in a narrow pane, and a drag moves both. */
 .dt-cookie-table {
+  display: grid;
+  grid-template-columns: var(--dt-cookie-cols);
   width: 100%;
-  border-collapse: collapse;
   font-size: 11px;
   font-family: monospace;
-  /* `fixed` so the Request / Response tables (each in its own
-   * <details>) compute identical column widths from the shared
-   * <colgroup> — without this, each table sizes columns from its own
-   * content and the two stack visually mis-aligned. */
-  table-layout: fixed;
 }
-/* Shared column widths — applied to both tables via the <colgroup>
- * in CookieSection.tsx so Response Cookies and Request Cookies line
- * up vertically. */
-.dt-cookie-col--status { width: 22px; }
-.dt-cookie-col--name { width: 26%; }
-.dt-cookie-col--value { width: auto; }
-.dt-cookie-col--scope { width: 180px; }
-.dt-cookie-col--expires { width: 90px; }
-.dt-cookie-col--size { width: 56px; }
-.dt-cookie-col--sec { width: 56px; }
+.dt-cookie-table thead,
+.dt-cookie-table tbody,
+.dt-cookie-table tr {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+.dt-cookie-table th,
+.dt-cookie-table td {
+  min-width: 0;
+}
+/* Sticky column-head row, docked below the section summary. The
+ * summary sticks at `--dt-section-sticky-top` (≈ toolbar height); the
+ * head row sticks at `--oh-cookies-sticky-offset` (toolbar + summary).
+ * Each <details> contains its own table, so the browser exits the
+ * sticky state for one section's head as the table scrolls past and
+ * docks the next section's head in turn. The row, not its cells: a
+ * cell could stick no further than the row that holds it.
+ *
+ * No `-1px` overlap — `useMeasuredCssHeights` publishes subpixel-
+ * precise values via getBoundingClientRect, so the join is flush. */
+.dt-cookie-table thead {
+  position: sticky;
+  top: var(--oh-cookies-sticky-offset, 54px);
+  z-index: 2;
+}
 .dt-cookie-table th {
+  /* Positioning context of the column's grip. */
+  position: relative;
   text-align: left;
   font-weight: 600;
   padding: 3px 6px;
@@ -94,36 +114,46 @@
   color: var(--dt-text-muted);
   font-size: 10px;
   background: var(--dt-bg);
-  /* Sticky column-header row, docked below the section summary.
-   * The summary sticks at `--dt-section-sticky-top` (≈ toolbar height);
-   * the thead sticks at `--oh-cookies-sticky-offset` (toolbar +
-   * summary). Each <details> contains its own table, so the browser
-   * exits the sticky state for one section's thead as the table
-   * scrolls past and docks the next section's thead in turn.
-   *
-   * No `-1px` overlap — `useMeasuredCssHeights` publishes subpixel-
-   * precise values via getBoundingClientRect, so the join is flush. */
-  position: sticky;
-  top: var(--oh-cookies-sticky-offset, 54px);
-  z-index: 2;
 }
 .dt-cookie-table th:last-child {
   border-right: none;
 }
+/* A grip is centred on the divider it moves: its own head's right
+ * border, or — on a column's start edge — the previous head's. */
+.dt-cookie-table th .dt-col-resizer {
+  right: -4px;
+}
+.dt-cookie-table th .dt-col-resizer--start {
+  right: auto;
+  left: -4px;
+}
 /* Column head — label + always-visible `(i)` trigger sit on one line.
  * Override the Headers tab's hover-reveal pattern (.dt-header-info-trigger
  * is `opacity: 0` until hover) because column headers are the user's
- * first scan point and the (i) needs to be discoverable. */
+ * first scan point and the (i) needs to be discoverable. A label longer
+ * than its column gives way; the (i) stays. */
 .dt-cookie-col-head {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
 }
 .dt-cookie-col-head--right {
   justify-content: flex-end;
 }
 .dt-cookie-col-head--center {
   justify-content: center;
+}
+.dt-cookie-col-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The head's own gap spaces the (i); its trailing margin would only
+ * take room from the label. */
+.dt-cookie-col-head .dt-cookie-col-info-trigger {
+  flex: none;
+  margin-right: 0;
 }
 .dt-cookie-table th .dt-cookie-col-info-trigger.dt-header-info-trigger {
   opacity: 0.55;
@@ -135,19 +165,24 @@
 }
 .dt-cookie-table td {
   padding: 2px 6px;
-  border-bottom: 1px solid color-mix(in srgb, var(--dt-border) 50%, transparent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: middle;
+}
+/* A cell that spans the table — a role group's heading, an opened value. */
+.dt-cookie-role-heading > td,
+.dt-cookie-expand-cell {
+  grid-column: 1 / -1;
 }
 
 /* Row state. */
 .dt-cookie-row {
   /* Positioning context for the absolutely-placed hover-action overlay
-   * (Override / Remove). `<tr>` accepts `position: relative` in every
-   * Chromium-based browser we ship to. */
+   * (Override / Remove). */
   position: relative;
+  /* Each cell sits at the row's middle, the row's line under them all. */
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--dt-border) 50%, transparent);
 }
 .dt-cookie-row[data-problem='true'] {
   background: color-mix(in srgb, var(--dt-status-red) 8%, transparent);
@@ -204,7 +239,7 @@
 .dt-cookie-name .dt-cookie-chip--glyph {
   flex-shrink: 0;
 }
-/* Value cell — width governed by the colgroup. No positioning context
+/* Value cell — width governed by the table's template. No positioning context
  * here: the hover action overlay anchors to the row (`.dt-cookie-row`),
  * so the buttons sit at the row's right edge (like the Headers tab)
  * rather than mid-row over the value's tail. */
@@ -254,7 +289,6 @@
 /* Scope cell. */
 .dt-cookie-scope {
   color: var(--dt-text);
-  max-width: 220px;
 }
 
 /* Expires colour-coding by urgency. */
@@ -362,19 +396,14 @@
  * Sticky stack on this surface, top to bottom:
  *   1. filter toolbar          (`top: 0`)
  *   2. section summary         (`top: --dt-section-sticky-top`)
- *   3. column-header `<th>`    (`top: --oh-cookies-sticky-offset - 1px`)
+ *   3. column-head row         (`top: --oh-cookies-sticky-offset`)
  *   4. role group heading      (this rule)
  *
- * The 1px overlap trick (same as the thead row) absorbs the sub-pixel
- * rounding from integer `offsetHeight`. `--oh-cookies-thead-h`
- * defaults to the rendered thead height — overridable from JS later
- * if it ever drifts (kept as a CSS var so the dock-resize doesn't
- * desync the offset). */
+ * `--oh-cookies-thead-h` is the rendered head row's height, measured
+ * (kept as a CSS var so the dock-resize doesn't desync the offset). A
+ * heading sticks for as long as its own group is in view. */
 .dt-cookie-role-heading {
-  /* `<tr>` accepts position:sticky in every Chromium browser we ship
-   * to; otherwise the `<td>` inside would have to carry sticky.
-   *
-   * The `-1px` is NOT a measurement workaround — `--oh-cookies-thead-h`
+  /* The `-1px` is NOT a measurement workaround — `--oh-cookies-thead-h`
    * is already subpixel-precise via getBoundingClientRect. It's the
    * standard absorber for the browser's physical-pixel rounding:
    * sticky elements are positioned to integer Y values when painted,
@@ -497,9 +526,11 @@
 }
 /* Rail-style header: a dimmed square (no label fits a 22px column) with
  * a hover info popover, matching the Network rails' header idiom. */
-.dt-cookie-status-head-cell {
+.dt-cookie-table .dt-cookie-status-head-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
-  text-align: center;
 }
 .dt-cookie-status-head {
   display: inline-flex;

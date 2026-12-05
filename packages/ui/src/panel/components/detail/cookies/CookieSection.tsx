@@ -2,14 +2,16 @@
  * One cookies section (Request / Response). Filters, sorts, optionally
  * groups by role, and renders the table.
  *
- * Column layout is fixed (7 slots: Name · Value · Scope · Expires ·
- * Size · Sec · Actions) — the per-column visibility toggles that the
- * Chrome tab carries don't apply here because Security collapses three
- * columns into one glyph cell.
+ * The columns are a fixed set (Status · Name · Value · Scope · Expires ·
+ * Size · Sec) — the per-column visibility toggles that the Chrome tab
+ * carries don't apply here because Security collapses three columns
+ * into one glyph cell. Their widths come from the column model
+ * (`cookie-table-columns.ts`) under the widths the Cookies tab hands
+ * in, the same for both of its tables.
  */
 
 import { useT, type Translate } from '@openheaders/ui/context/LocaleContext';
-import { useMemo, useRef, type RefObject } from 'react';
+import { useMemo, useRef, type CSSProperties, type RefObject } from 'react';
 import { useMeasuredCssHeights } from '@openheaders/ui/shared/hooks/dom/useMeasuredStickyOffset';
 import { InfoPopover, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { isJarEditableRow } from '../../../data/cookies/cookie-edit';
@@ -22,10 +24,13 @@ import { introspectWithAuthScheme } from '../../../data/auth-scheme';
 import { isOtherSiteCookieDomain, type PageSite, readPageSite } from '../../../data/page-site';
 import type { ValueIntrospection } from '../../../data/value-introspect';
 import type { DevpanelCookiesSortSetting } from '../../../../workbench/settings/schema/devpanel-cookies';
-import { CookieColumnInfo } from './CookieColumnInfo';
+import type { ColumnWidthsState } from '../../use-column-resize';
+import { usePaneGridColumns } from '../../use-pane-grid-columns';
+import { CookieColumnHead } from './CookieColumnHead';
 import { CookieRow } from './CookieRow';
+import { REQUEST_COOKIES_TABLE } from './cookie-table-columns';
 
-const COLUMN_SPAN = 7;
+const COLUMN_SPAN = REQUEST_COOKIES_TABLE.columns.length;
 
 function statusRailInfo(t: Translate): InfoPopoverContent {
   return {
@@ -64,6 +69,8 @@ interface Props {
   showChips: boolean;
   groupByRole: boolean;
   now: number;
+  /** The dragged column widths, held by the Cookies tab for both of its tables. */
+  columnWidths: ColumnWidthsState<string>;
   summaryRef?: RefObject<HTMLElement | null>;
   /** Row Override button — anchorEl is the clicked button, for the
    *  in-panel create popover. */
@@ -151,6 +158,7 @@ export function CookieSection({
   showChips,
   groupByRole,
   now,
+  columnWidths,
   summaryRef,
   onMakeRule,
   writable,
@@ -162,6 +170,15 @@ export function CookieSection({
 }: Props) {
   const t = useT();
   const statusInfo = useMemo(() => statusRailInfo(t), [t]);
+  const columns = usePaneGridColumns<HTMLTableCellElement>(REQUEST_COOKIES_TABLE, columnWidths);
+  const tableStyle = useMemo(() => ({ '--dt-cookie-cols': columns.template }) as CSSProperties, [columns.template]);
+  const head = {
+    name: t('panel.inspector.cookies.col.name'),
+    value: t('panel.inspector.cookies.col.value'),
+    scope: t('panel.inspector.cookies.col.scope'),
+    size: t('panel.inspector.cookies.col.size'),
+    sec: t('panel.inspector.cookies.col.sec'),
+  };
   // `label` stays the raw section identifier; only the display form
   // localizes, mapped here at the render site.
   const displayLabel =
@@ -277,16 +294,7 @@ export function CookieSection({
         </span>
       </summary>
       <div className="dt-cookie-table-wrap">
-        <table className="dt-cookie-table">
-          <colgroup>
-            <col className="dt-cookie-col--status" />
-            <col className="dt-cookie-col--name" />
-            <col className="dt-cookie-col--value" />
-            <col className="dt-cookie-col--scope" />
-            <col className="dt-cookie-col--expires" />
-            <col className="dt-cookie-col--size" />
-            <col className="dt-cookie-col--sec" />
-          </colgroup>
+        <table className="dt-cookie-table" style={tableStyle}>
           <thead ref={theadRef}>
             <tr>
               <th className="dt-cookie-status-head-cell">
@@ -296,42 +304,18 @@ export function CookieSection({
                   </span>
                 </InfoPopover>
               </th>
-              <th>
-                <span className="dt-cookie-col-head">
-                  {t('panel.inspector.cookies.col.name')}
-                  <CookieColumnInfo infoKey="name" />
-                </span>
-              </th>
-              <th>
-                <span className="dt-cookie-col-head">
-                  {t('panel.inspector.cookies.col.value')}
-                  <CookieColumnInfo infoKey="value" />
-                </span>
-              </th>
-              <th>
-                <span className="dt-cookie-col-head">
-                  {t('panel.inspector.cookies.col.scope')}
-                  <CookieColumnInfo infoKey="scope" />
-                </span>
-              </th>
-              <th>
-                <span className="dt-cookie-col-head">
-                  Expires
-                  <CookieColumnInfo infoKey="expires" />
-                </span>
-              </th>
-              <th className="dt-col-right">
-                <span className="dt-cookie-col-head dt-cookie-col-head--right">
-                  {t('panel.inspector.cookies.col.size')}
-                  <CookieColumnInfo infoKey="size" />
-                </span>
-              </th>
-              <th className="dt-col-center">
-                <span className="dt-cookie-col-head dt-cookie-col-head--center">
-                  {t('panel.inspector.cookies.col.sec')}
-                  <CookieColumnInfo infoKey="sec" />
-                </span>
-              </th>
+              <CookieColumnHead label={head.name} infoKey="name" grip={columns.gripFor('name', head.name)} />
+              <CookieColumnHead label={head.value} infoKey="value" cellRef={columns.stretchRef} />
+              <CookieColumnHead label={head.scope} infoKey="scope" grip={columns.gripFor('scope', head.scope)} />
+              <CookieColumnHead label="Expires" infoKey="expires" grip={columns.gripFor('expires', 'Expires')} />
+              <CookieColumnHead
+                label={head.size}
+                infoKey="size"
+                align="right"
+                grip={columns.gripFor('size', head.size)}
+              />
+              <CookieColumnHead label={head.sec} infoKey="sec" align="center" grip={columns.gripFor('sec', head.sec)} />
+
             </tr>
           </thead>
           {bodyRows}

@@ -23,7 +23,7 @@ export interface ColumnResizeApi<K extends string> {
   /** Per-column user-override widths (px). Absent → the column's track default. */
   columnWidths: ColumnWidths<K>;
   /** Ref callback for a header cell, used as the resize measurement anchor. */
-  registerCellRef: (key: K) => (el: HTMLDivElement | null) => void;
+  registerCellRef: (key: K) => (el: HTMLElement | null) => void;
   /** Begin a pointer-drag resize for a column, from the grip on its
    *  `end` edge unless told otherwise. `room` is the most the column may
    *  grow by (px) — for a grid that takes the growth from a neighbour
@@ -50,10 +50,10 @@ export function useColumnResize<K extends string>(
 ): ColumnResizeApi<K> {
   const own = useState<ColumnWidths<K>>({});
   const [columnWidths, setColumnWidths] = held ?? own;
-  const cellRefs = useRef<Map<K, HTMLDivElement>>(new Map());
+  const cellRefs = useRef<Map<K, HTMLElement>>(new Map());
 
   const registerCellRef = useCallback(
-    (key: K) => (el: HTMLDivElement | null) => {
+    (key: K) => (el: HTMLElement | null) => {
       if (el) cellRefs.current.set(key, el);
       else cellRefs.current.delete(key);
     },

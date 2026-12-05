@@ -70,6 +70,11 @@
  *      column has no grip of its own and gives no more than down to its
  *      floor, the widths are still there after another section was
  *      shown, and a double-click puts a column back.
+ *  21. A request’s two Cookies tables drag as one: a divider dragged in
+ *      either follows the pointer in both, the Value column gives no
+ *      more than down to its floor and the table ends where it did, the
+ *      widths are the same in another tab of the request and in another
+ *      request’s Cookies tab, and a double-click puts a column back.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1127,6 +1132,93 @@ test('a grid’s dividers drag — the dragged one follows the pointer, and the 
   await grip('Name').dblclick();
   near((await cell('Domain · Path')).width, scope.width);
   near((await cell('Name')).width, name.width);
+});
+
+test('a request’s two Cookies tables drag as one, hold the Value column’s floor, and every request’s tab keeps the widths', async () => {
+  await seedTwinCookies(LINE);
+  // A request that both sends cookies and sets one: its tab draws the two tables.
+  await readOtherSite('/api/set-cookie', 'cols-a');
+  await expect(await requestCookieRows('cols-a', 'request', LINE)).toHaveCount(2);
+
+  type Direction = 'request' | 'response';
+  const table = (direction: Direction): Locator =>
+    panelPage.locator(`.dt-cookie-section[data-direction="${direction}"]:visible table`);
+  const grip = (direction: Direction, column: string): Locator =>
+    table(direction).getByRole('button', { name: `Resize ${column} column` });
+  // Status · Name · Value · Scope · Expires · Size · Sec.
+  const HEADS = { name: 1, value: 2, scope: 3, sec: 6 } as const;
+  /** A column's head cell: where it starts and how wide it is. */
+  const head = async (direction: Direction, column: keyof typeof HEADS): Promise<{ x: number; width: number }> => {
+    const box = await table(direction).locator('thead th').nth(HEADS[column]).boundingBox();
+    if (!box) throw new Error(`no ${column} head in the ${direction} table`);
+    return { x: box.x, width: box.width };
+  };
+  const drag = async (handle: Locator, dx: number): Promise<void> => {
+    const box = await handle.boundingBox();
+    if (!box) throw new Error('no grip');
+    const y = box.y + box.height / 2;
+    await panelPage.mouse.move(box.x + box.width / 2, y);
+    await panelPage.mouse.down();
+    await panelPage.mouse.move(box.x + box.width / 2 + dx, y, { steps: 4 });
+    await panelPage.mouse.up();
+  };
+  const near = (actual: number, expected: number): void => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(2);
+  /** One column's head reads the same in both tables. */
+  const both = async (column: keyof typeof HEADS): Promise<{ x: number; width: number }> => {
+    const response = await head('response', column);
+    const request = await head('request', column);
+    near(response.x, request.x);
+    near(response.width, request.width);
+    return request;
+  };
+
+  // The status rail and the column that takes the spare room have no grip.
+  await expect(table('response')).toBeVisible();
+  for (const direction of ['response', 'request'] as const) {
+    await expect(table(direction).getByRole('button', { name: /^Resize .* column$/ })).toHaveCount(5);
+    await expect(grip(direction, 'Value')).toHaveCount(0);
+  }
+  const name = await both('name');
+  const scope = await both('scope');
+  const sec = await both('sec');
+
+  // Before the Value column, from the Request table: the divider AFTER Name follows the pointer — in both tables.
+  await drag(grip('request', 'Name'), -40);
+  const shorter = await both('name');
+  near(shorter.width, name.width - 40);
+  near(shorter.x, name.x);
+  near((await both('value')).x, name.x + name.width - 40);
+
+  // After it, from the Response table: the divider BEFORE Scope follows the pointer — in both tables.
+  await drag(grip('response', 'Scope'), -30);
+  const wider = await both('scope');
+  near(wider.width, scope.width + 30);
+  near(wider.x, scope.x - 30);
+
+  // A column grows only as far as the Value column can give: the table still ends where it did.
+  await drag(grip('request', 'Name'), 2000);
+  near((await both('value')).width, 64);
+  near((await both('sec')).x, sec.x);
+  near((await both('scope')).width, scope.width + 30);
+  const grown = await both('name');
+
+  // Another tab of the request and back, then another request's Cookies tab: the columns are as they were left.
+  await panelPage.getByRole('tab', { name: 'Headers', exact: true }).click();
+  await panelPage.getByRole('tab', { name: 'Cookies', exact: true }).click();
+  near((await both('name')).width, grown.width);
+  await readOtherSite('/storage/site-cookies', 'cols-b');
+  await expect(await requestCookieRows('cols-b', 'request', LINE)).toHaveCount(2);
+  near((await head('request', 'name')).width, grown.width);
+  near((await head('request', 'scope')).width, scope.width + 30);
+
+  // A double-click puts a column back — here, and in the first request's tab.
+  await grip('request', 'Name').dblclick();
+  await grip('request', 'Scope').dblclick();
+  near((await head('request', 'name')).width, name.width);
+  near((await head('request', 'scope')).width, scope.width);
+  await requestCookieRows('cols-a', 'request', LINE);
+  near((await both('name')).width, name.width);
+  near((await both('scope')).width, scope.width);
 });
 
 test('hold the panel open for a look', async () => {
