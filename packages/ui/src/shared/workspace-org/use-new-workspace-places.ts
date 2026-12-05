@@ -17,15 +17,17 @@ export interface NewWorkspacePlaces {
   readonly places: OrgDescriptor[];
   /** The place a new workspace lands in by default; `null` where no place takes one. */
   readonly defaultOrgId: string | null;
+  /** Whether the person's stored preference has been read; until then the default is that of no preference. */
+  readonly isReady: boolean;
 }
 
 export function useNewWorkspacePlaces(): NewWorkspacePlaces {
   const snapshot = useIdentitySnapshot();
   const held = useHeldServerActs();
-  const { prefs } = useOrgBindingPrefs();
+  const { prefs, isReady } = useOrgBindingPrefs();
   return useMemo(() => {
     const places = placesForANewWorkspace(orgCatalogue(snapshot), held);
     const resolved = resolveNewWorkspaceOrgId(snapshot, prefs.defaultNewWorkspaceOrgId);
-    return { places, defaultOrgId: defaultPlaceForANewWorkspace(places, resolved) };
-  }, [snapshot, held, prefs.defaultNewWorkspaceOrgId]);
+    return { places, defaultOrgId: defaultPlaceForANewWorkspace(places, resolved), isReady };
+  }, [snapshot, held, prefs.defaultNewWorkspaceOrgId, isReady]);
 }
