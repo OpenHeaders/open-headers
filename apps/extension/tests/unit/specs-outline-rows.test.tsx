@@ -49,6 +49,7 @@ import {
 } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import { specAcceptsInserts } from '@openheaders/ui/workbench/components/specs/spec-outline-insert';
 import {
+  ASYNCAPI_30_MQTT_SCAFFOLD,
   ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
   GRAPHQL_SDL_SCAFFOLD,
   OPENAPI_31_SCAFFOLD,
@@ -79,7 +80,10 @@ function makeSpec(overrides: Partial<Spec> = {}): Spec {
 const SPEC_ID = specNodeId('spc00001');
 const rowId = (outlineKey: string) => specOutlineNodeId('spc00001', outlineKey);
 
-function nodesOf(specs: Spec[], options: { expanded?: string[]; filterText?: string; drifted?: string[] } = {}) {
+function nodesOf(
+  specs: Spec[],
+  options: { expanded?: string[]; filterText?: string; drifted?: string[]; sectionOpen?: boolean } = {},
+) {
   const calls = {
     toggleExpand: vi.fn(),
     setRenamingId: vi.fn(),
@@ -97,6 +101,7 @@ function nodesOf(specs: Spec[], options: { expanded?: string[]; filterText?: str
     useSpecNodes({
       offers: EVERY_ROW_CONTROL.specs,
       specs,
+      sectionOpen: options.sectionOpen ?? true,
       outlineOf: useSpecOutlines(specs),
       driftedSpecUids: drifted,
       filterText: options.filterText ?? '',
@@ -504,6 +509,103 @@ describe('a spec and its outline rows', () => {
     const id = specOutlineNodeId('spc00001', 'tag:say "hi" \\ 100%');
     expect(id).toBe('spec-spc00001:tag:say %22hi%22 %5c 100%25');
     expect(() => document.querySelector(`[data-item-id="${id}"]`)).not.toThrow();
+  });
+});
+
+describe('what a spec feeds, at its row’s end', () => {
+  const asyncapi = (content: string) => makeSpec({ format: 'asyncapi', files: [{ ...ROOT, content }] });
+  /** The words at the end of the first spec's row, each with the name it carries at a hover. */
+  const endOf = (specs: Spec[], options: Parameters<typeof nodesOf>[1] = {}): Array<[string | null, string | null]> => {
+    const { container, unmount } = render(<span>{nodesOf(specs, options).nodes[0].badge}</span>);
+    const read = [...container.querySelectorAll('.rules-sidebar-item-badge > span')].map(
+      (part): [string | null, string | null] => [part.textContent, part.getAttribute('title')],
+    );
+    unmount();
+    return read;
+  };
+
+  it('an OpenAPI, Protobuf or GraphQL spec says its one kind by its format, and its text is not read for it', () => {
+    const build = vi.spyOn(specValidation, 'buildSpecOutlineGroups');
+    expect(endOf([makeSpec()])).toEqual([['HTTP', 'HTTP']]);
+    expect(endOf([makeSpec({ format: 'openapi-3.0' })])).toEqual([['HTTP', 'HTTP']]);
+    expect(endOf([makeSpec({ format: 'protobuf', files: [{ ...ROOT, content: PROTO3_SCAFFOLD }] })])).toEqual([
+      ['gRPC', 'gRPC'],
+    ]);
+    expect(endOf([makeSpec({ format: 'graphql', files: [{ ...ROOT, content: GRAPHQL_SDL_SCAFFOLD }] })])).toEqual([
+      ['GQL', 'GraphQL'],
+    ]);
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it('an AsyncAPI spec says what its servers speak: WebSocket, MQTT, both, or nothing', () => {
+    expect(endOf([asyncapi(ASYNCAPI_30_WEBSOCKET_SCAFFOLD)])).toEqual([['WS', 'WebSocket']]);
+    expect(endOf([asyncapi(ASYNCAPI_30_MQTT_SCAFFOLD)])).toEqual([['MQTT', 'MQTT']]);
+    const both = ASYNCAPI_30_WEBSOCKET_SCAFFOLD.replace('protocol: ws\n', 'protocol: secure-mqtt\n');
+    expect(endOf([asyncapi(both)])).toEqual([
+      ['WS', 'WebSocket'],
+      ['MQTT', 'MQTT'],
+    ]);
+    const kafka = ASYNCAPI_30_WEBSOCKET_SCAFFOLD.replace('protocol: wss', 'protocol: kafka').replace(
+      'protocol: ws\n',
+      'protocol: kafka-secure\n',
+    );
+    expect(endOf([asyncapi(kafka)])).toEqual([]);
+    expect(endOf([asyncapi('asyncapi: 3.0.0\ninfo:\n  title: No servers\n')])).toEqual([]);
+    expect(endOf([asyncapi('asyncapi: [3.0.0')])).toEqual([]);
+    // A 2.x document names its servers' protocols the same way.
+    const older =
+      "asyncapi: '2.6.0'\ninfo:\n  title: Older\nservers:\n  main:\n    url: ws.openheaders.io\n    protocol: wss\n";
+    expect(endOf([asyncapi(older)])).toEqual([['WS', 'WebSocket']]);
+  });
+
+  it('a folded AsyncAPI spec is read once per text for it, and not at all while the Specs section is folded', () => {
+    const build = vi.spyOn(specValidation, 'buildSpecOutlineGroups');
+    const spec = asyncapi(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
+    const closed = nodesOf([spec], { sectionOpen: false }).nodes;
+    expect(closed.map((node) => [node.label, node.badge])).toEqual([['Notes API', undefined]]);
+    expect(build).not.toHaveBeenCalled();
+
+    const { result, rerender } = renderHook(
+      ({ specs }) =>
+        useSpecNodes({
+          offers: EVERY_ROW_CONTROL.specs,
+          specs,
+          sectionOpen: true,
+          outlineOf: useSpecOutlines(specs),
+          driftedSpecUids: new Set(),
+          filterText: '',
+          isExpandedKey: () => false,
+          toggleExpand: vi.fn(),
+          setRenamingId: vi.fn(),
+          confirmDelete: vi.fn(),
+          renameSpec: vi.fn(),
+          deleteSpec: vi.fn(),
+          renameSpecFile: vi.fn(),
+          makeSpecRootFile: vi.fn(),
+          deleteSpecFile: vi.fn(),
+        }),
+      { initialProps: { specs: [spec] } },
+    );
+    expect(textOf(result.current[0].badge)).toBe('WS');
+    expect(build).toHaveBeenCalledTimes(1);
+    // The same text under a new list is not read again.
+    rerender({ specs: [{ ...spec, name: 'Renamed' }] });
+    expect(textOf(result.current[0].badge)).toBe('WS');
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it('an open tab’s text says it before the saved one', () => {
+    const spec = asyncapi(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
+    const groups = specValidation.buildSpecOutlineGroups(ASYNCAPI_30_MQTT_SCAFFOLD, 'asyncapi') ?? [];
+    publishSpecLiveOutline('spc00001', { ...liveOutline(groups, 'yaml'), format: 'asyncapi' });
+    expect(endOf([spec])).toEqual([['MQTT', 'MQTT']]);
+  });
+
+  it('a spec whose collection has moved on says so first, then what it feeds', () => {
+    expect(endOf([makeSpec()], { drifted: ['spc00001'] })).toEqual([
+      ['changed', null],
+      ['HTTP', 'HTTP'],
+    ]);
   });
 });
 

@@ -995,6 +995,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const specNodes = useSpecNodes({
     offers: offers.rows.specs,
     specs,
+    sectionOpen: sectionsExpanded.specs,
     outlineOf: specOutlineOf,
     driftedSpecUids,
     filterText,

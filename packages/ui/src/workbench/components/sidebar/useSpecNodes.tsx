@@ -5,7 +5,9 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { postSpecEditorCommand } from '../specs/spec-editor-commands';
 import { SPEC_FORMAT_LABELS, SPEC_FORMAT_MARKS } from '../specs/spec-format-labels';
 import { getSpecLiveOutlines, subscribeSpecLiveOutlines } from '../specs/spec-live-outline';
+import { specRequestKinds } from '../specs/spec-request-kinds';
 import type { RowOffers } from '../../offers/row-offers';
+import { requestKindMeta } from '../../request-kind-menu';
 import { composeBadge, specFormatTag } from './icons';
 import { offeredRowWrites } from './offered-row';
 import { buildSpecOutlineRows, specNodeId, specOutlineMatches } from './spec-outline-rows';
@@ -16,7 +18,12 @@ interface UseSpecNodesParams {
   /** What the person may do to a spec's row and to a row of its files. */
   offers: RowOffers['specs'];
   specs: readonly Spec[];
-  /** A spec's outline groups — asked only for a spec whose rows show. */
+  /** Whether the Specs section is open. A spec's row says what its text
+   *  feeds, which for some formats means reading the text: with the
+   *  section folded no row is drawn and no text is read. */
+  sectionOpen: boolean;
+  /** A spec's outline groups — asked for a spec whose rows show, and for
+   *  one whose row's end is read off its text. */
   outlineOf: SpecOutlineReader;
   /** Specs with ≥1 drifted linked collection — drives the row badge
    *  (drift is derived at read time, never cached; Phase F). */
@@ -34,9 +41,12 @@ interface UseSpecNodesParams {
   onSelectSpec?: (uid: string, name: string, autoRename?: boolean) => void;
 }
 
+const QUIET = 'var(--ant-color-text-tertiary, #999)';
+
 /**
- * A row a spec, led by its format's word and version, and under it the
- * spec's outline (`spec-outline-rows`).
+ * A row a spec, led by its format's word and version and ended, in the
+ * quiet text of a row's own facts, by the request kinds it feeds; under
+ * it the spec's outline (`spec-outline-rows`).
  * Opening a spec's row opens its tab and toggles its outline — the idiom
  * of a mock and its routes. The filter keeps a spec by its name with
  * every row, or by a part's name with that part alone.
@@ -55,6 +65,7 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
       const id = specNodeId(spec.uid);
       const expandable = spec.files.length > 0;
       const openSpec = () => p.onSelectSpec?.(spec.uid, spec.name);
+      const kinds = p.sectionOpen ? specRequestKinds(spec.format, () => p.outlineOf(spec)).map(requestKindMeta) : [];
       items.push({
         id,
         kind: 'leaf',
@@ -66,17 +77,14 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
           SPEC_FORMAT_MARKS[spec.format].version,
           SPEC_FORMAT_LABELS[spec.format],
         ),
-        badge: p.driftedSpecUids.has(spec.uid)
-          ? composeBadge(
-              {
-                label: t('workbench.sidebar.badge.specDrift'),
-                color: 'var(--ant-color-warning, #faad14)',
-              },
-              null,
-              undefined,
-              t,
-            )
-          : undefined,
+        badge: composeBadge(
+          p.driftedSpecUids.has(spec.uid)
+            ? { label: t('workbench.sidebar.badge.specDrift'), color: 'var(--ant-color-warning, #faad14)' }
+            : null,
+          null,
+          kinds.map((kind) => ({ label: kind.code, color: QUIET, title: t(kind.labelKey) })),
+          t,
+        ),
         canAddChild: false,
         onOpen: () => {
           if (expandable) p.toggleExpand(id);
@@ -132,6 +140,7 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
   }, [
     p.offers,
     p.specs,
+    p.sectionOpen,
     p.outlineOf,
     live,
     p.driftedSpecUids,

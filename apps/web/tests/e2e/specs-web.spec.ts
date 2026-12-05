@@ -178,7 +178,9 @@ test('T1 — Specs with no spec holds the Rules file row alone; a spec from the 
   await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
   await expect(page.getByTestId('spec-rules-sentence').filter({ visible: true })).toHaveCount(0);
 
-  // The outline stands under the spec's row, a row a group that ends with no count.
+  // The spec's own row ends with the request kind it feeds; the outline stands under it, a row a group that ends
+  // with no count.
+  await expect(specRow().locator('.rules-sidebar-item-badge')).toHaveText('HTTP');
   const specRowId = await specRow().getAttribute('data-item-id');
   await expect(page.locator(`[data-item-id^="${specRowId}:"]`).filter({ visible: true })).toHaveText([
     /^Servers$/,
@@ -401,6 +403,8 @@ async function createSpec(menuRow: RegExp, name: string) {
   const row = (outlineKey: string) =>
     page.locator(`[data-item-id="${specRowId}:${outlineKey}"]`).filter({ visible: true });
   const plus = (outlineKey: string) => row(outlineKey).locator('.rules-sidebar-action-icon.anticon-plus');
+  /** The end of the spec's own row: the request kinds it feeds. */
+  const feeds = page.locator(`[data-item-id="${specRowId}"] .rules-sidebar-item-badge`);
   /** The row's `+` pressed and its one-item menu picked. */
   const add = async (outlineKey: string, label: string) => {
     await row(outlineKey).hover();
@@ -408,13 +412,15 @@ async function createSpec(menuRow: RegExp, name: string) {
     await expect(addItems()).toHaveText([label]);
     await addItems().first().click();
   };
-  return { row, plus, add };
+  return { row, plus, add, feeds };
 }
 
 test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writes it into the text with its name selected, and one undo takes it back', async () => {
   const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
   // The first AsyncAPI row of the create menu is the WebSocket starter.
-  const { row, plus, add } = await createSpec(/AsyncAPI 3\.0$/, 'Note Events');
+  const { row, plus, add, feeds } = await createSpec(/AsyncAPI 3\.0$/, 'Note Events');
+  // The row ends with the kind its servers speak, which its format's word does not say.
+  await expect(feeds).toHaveText('WS');
 
   // Servers, Channels and Operations take a part; Components, a group of groups, and Files do not.
   for (const outlineKey of ['servers', 'channels', 'operations']) await expect(plus(outlineKey)).toHaveCount(1);
@@ -447,7 +453,8 @@ test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writ
 });
 
 test('T5 — a GraphQL schema’s groups offer theirs: Query a field, written before its type’s closing brace, and Scalars a scalar at the text’s end', async () => {
-  const { row, plus, add } = await createSpec(/GraphQL$/, 'Notes Schema');
+  const { row, plus, add, feeds } = await createSpec(/GraphQL$/, 'Notes Schema');
+  await expect(feeds).toHaveText('GQL');
 
   // Every group of a schema written in SDL takes a part; Files does not.
   const groups = ['query', 'mutation', 'subscription', 'types', 'interfaces', 'unions', 'enums', 'inputs', 'scalars'];
@@ -475,7 +482,8 @@ test('T5 — a GraphQL schema’s groups offer theirs: Query a field, written be
 });
 
 test('T6 — a Protobuf document’s groups offer theirs, and a service’s own row an rpc, written before the service’s closing brace', async () => {
-  const { row, plus, add } = await createSpec(/Protobuf 3$/, 'Notes Proto');
+  const { row, plus, add, feeds } = await createSpec(/Protobuf 3$/, 'Notes Proto');
+  await expect(feeds).toHaveText('gRPC');
   const service = 'service:sample.notes.v1.NotesService';
   const rpcRow = (name: string) => row(`rpc:sample.notes.v1.NotesService.${name}`);
 
