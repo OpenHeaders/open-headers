@@ -67,6 +67,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.button': 'Lint',
   'workbench.editors.spec.lint.tab.here': 'Dans cet éditeur',
   'workbench.editors.spec.lint.tab.command': 'Commande',
+  'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.notCheckedHere':
     'Les règles {format} n’ont pas vérifié ce texte ici ; la commande {command} le fait.',
   'workbench.editors.spec.lint.formatHasNoRules':

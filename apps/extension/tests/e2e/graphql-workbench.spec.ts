@@ -155,8 +155,11 @@
  *       the workspace has no rules file; the keyboard's next step is
  *       inside the panel, Escape closes it and the button holds focus
  *       again; Command prints the line for the spec's own saved file and
- *       its Copy hands that line over; the panel's press closes it and
- *       opens the rules file.
+ *       its Copy hands that line over; CI shows the first provider's file
+ *       around that line, a pick from its list leaves the panel open and
+ *       shows that provider's file wrapped inside its block, and its Copy
+ *       hands the file over; the panel's press closes it and opens the
+ *       rules file.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1925,7 +1928,7 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
   await expect(lint).toHaveAttribute('aria-expanded', 'true');
 
   // In this editor: what the strip says, and that the workspace has no rules file.
-  await expect(panel.getByRole('tab')).toHaveText(['In this editor', 'Command']);
+  await expect(panel.getByRole('tab')).toHaveText(['In this editor', 'Command', 'CI']);
   await expect(panel.getByTestId('spec-lint-counts')).toHaveText('No problems found');
   await expect(panel.getByTestId('spec-rules-sentence')).toHaveText('OpenAPI rules, built in');
   await expect(panel.getByTestId('spec-lint-not-checked-here')).toHaveCount(0);
@@ -1957,6 +1960,45 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
   await expect(copy.locator('.anticon-check')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '')).toBe(
     await line.textContent(),
+  );
+
+  // CI: the first provider's file around the same line; a pick from the list leaves the panel open with focus
+  // on the picker and shows that provider's file, its long lines wrapped inside the block, and Copy hands the
+  // whole file over.
+  const lintLine = (await line.textContent()) ?? '';
+  await panel.getByRole('tab', { name: 'CI' }).click();
+  const provider = panel.getByTestId('spec-lint-ci-provider');
+  const file = panel.getByTestId('spec-lint-ci-file');
+  await expect(provider).toHaveText('GitHub Actions');
+  await expect(file).toContainText('- uses: OpenHeaders/setup-oh@v1');
+  await expect(file).toContainText(`- run: ${lintLine}`);
+  // The list by the keyboard: Enter opens it, Tab steps into it, an arrow moves, Enter picks; the list then
+  // stays closed and the picker holds focus. The list moves its focus a frame after the arrow, so the leg
+  // waits for the row it means before the Enter.
+  const listed = page.getByRole('menuitem').filter({ visible: true });
+  await provider.focus();
+  await page.keyboard.press('Enter');
+  await expect(listed).toHaveCount(8);
+  await page.keyboard.press('Tab');
+  await expect(listed.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(listed.nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(provider).toHaveText('Jenkins');
+  await expect(listed).toHaveCount(0);
+  await expect(panel).toHaveCount(1);
+  await expect.poll(focused).toBe('spec-lint-ci-provider');
+  await expect(file).toContainText('curl -fsSL https://updates.openheaders.com/install.sh | sh');
+  await expect(file).toContainText(lintLine);
+  expect(await file.evaluate((block) => block.scrollWidth <= block.clientWidth)).toBe(true);
+  // A long file scrolls inside its block: the panel does not grow with it.
+  expect(await file.evaluate((block) => block.scrollHeight > block.clientHeight)).toBe(true);
+  await expect(panel.getByTestId('spec-lint-ci-held')).toHaveCount(0);
+  const copyFile = panel.getByTestId('spec-lint-ci-copy');
+  await copyFile.click();
+  await expect(copyFile.locator('.anticon-check')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '')).toBe(
+    await file.textContent(),
   );
 
   // The panel's press closes it and opens the rules file's tab.

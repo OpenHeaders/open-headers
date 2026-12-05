@@ -14,7 +14,12 @@
  *   - "Command" says where to run the line, prints it for the spec's own
  *     file and copies it as printed, the Copy answering with a check; a
  *     path held back prints the command's word for a file with one
- *     sentence, and Copy never carries the path.
+ *     sentence, and Copy never carries the path;
+ *   - "CI" shows the first provider's file around that line, offers
+ *     every provider by name and shows the file of the one picked,
+ *     copies the file as shown, carries a held path as the command's
+ *     word with the same sentence, keeps focus inside the panel after a
+ *     pick, and keeps the provider picked while the panel is closed.
  */
 
 // The panel's tabs measure themselves.
@@ -23,6 +28,10 @@ import '../../../helpers/resize-observer';
 import type { SpecProblem } from '@openheaders/core/spec-problems';
 import SpecLintButton from '@openheaders/ui/workbench/components/specs/lint/SpecLintButton';
 import type { SpecLintTabsProps } from '@openheaders/ui/workbench/components/specs/lint/SpecLintPanel';
+import {
+  SPEC_LINT_CI_PROVIDERS,
+  specLintCiSnippet,
+} from '@openheaders/ui/workbench/components/specs/lint/spec-lint-ci';
 import {
   NO_RULES_STANDING,
   type SpecRulesStanding,
@@ -93,8 +102,9 @@ describe('the Lint button', () => {
     const panel = screen.getByTestId('spec-lint-panel');
     expect(panel.getAttribute('role')).toBe('dialog');
     expect(panel.getAttribute('aria-label')).toBe('Lint');
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['In this editor', 'Command']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['In this editor', 'Command', 'CI']);
     expect(screen.queryByTestId('spec-lint-command')).toBeNull();
+    expect(screen.queryByTestId('spec-lint-ci')).toBeNull();
 
     press();
     expect(saysOpen()).toBe('false');
@@ -297,5 +307,96 @@ describe('the Lint panel — Command', () => {
     fireEvent.click(copy());
 
     expect(writeText).toHaveBeenCalledWith('oh spec lint <file>');
+  });
+});
+
+describe('the Lint panel — CI', () => {
+  const LINE = 'oh spec lint specs/notes-api-x7k2abcd/index.yaml';
+  const [FIRST, SECOND] = SPEC_LINT_CI_PROVIDERS;
+  const writeText = vi.fn();
+  const ci = (props: Partial<SpecLintTabsProps> = {}) => {
+    writeText.mockReset().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    lint(props);
+    press();
+    fireEvent.click(screen.getByRole('tab', { name: 'CI' }));
+  };
+  const pick = async (name: string) => {
+    fireEvent.click(screen.getByTestId('spec-lint-ci-provider'));
+    fireEvent.click(await screen.findByRole('menuitem', { name }));
+  };
+  const copy = (): HTMLElement => screen.getByTestId('spec-lint-ci-copy');
+
+  it('shows the first provider’s file around the line for the spec’s own file', () => {
+    ci();
+    expect(text('spec-lint-ci-provider-label')).toBe(FIRST.name);
+    expect(text('spec-lint-ci-file')).toBe(specLintCiSnippet(FIRST.id, LINE));
+    expect(text('spec-lint-ci-file')).toContain(LINE);
+    expect(text('spec-lint-ci-held')).toBeNull();
+  });
+
+  it('offers every provider by its name, and shows the file of the one picked', async () => {
+    ci();
+    fireEvent.click(screen.getByTestId('spec-lint-ci-provider'));
+    const offered = await screen.findAllByRole('menuitem');
+    expect(offered.map((item) => item.textContent)).toEqual(SPEC_LINT_CI_PROVIDERS.map((provider) => provider.name));
+
+    fireEvent.click(screen.getByRole('menuitem', { name: SECOND.name }));
+
+    expect(text('spec-lint-ci-provider-label')).toBe(SECOND.name);
+    expect(text('spec-lint-ci-file')).toBe(specLintCiSnippet(SECOND.id, LINE));
+    expect(text('spec-lint-ci-file')).not.toBe(specLintCiSnippet(FIRST.id, LINE));
+  });
+
+  it('prints the root file under the name it is saved with', () => {
+    ci({ rootFileName: 'openapi.v3.json' });
+    expect(text('spec-lint-ci-file')).toContain('oh spec lint specs/notes-api-x7k2abcd/openapi.v3.json');
+  });
+
+  it('copies the file as shown, and its Copy answers with a check', async () => {
+    ci();
+    await pick(SECOND.name);
+
+    fireEvent.click(copy());
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith(specLintCiSnippet(SECOND.id, LINE));
+    await waitFor(() => expect(copy().querySelector('.anticon-check')).not.toBeNull());
+    expect(copy().querySelector('.anticon-copy')).toBeNull();
+  });
+
+  it('carries the command’s word for a file where the path is held back, with the sentence, and copies no path', () => {
+    ci({ rootFileName: '$(touch PWNED).yaml' });
+    expect(text('spec-lint-ci-file')).toBe(specLintCiSnippet(FIRST.id, 'oh spec lint <file>'));
+    expect(text('spec-lint-ci-held')).toBe(
+      'This spec’s path has characters a shell reads its own way: type it in place of <file>.',
+    );
+
+    fireEvent.click(copy());
+
+    expect(writeText).toHaveBeenCalledWith(specLintCiSnippet(FIRST.id, 'oh spec lint <file>'));
+  });
+
+  it('keeps focus inside the panel after a pick, so the button takes it back at the close', async () => {
+    ci();
+    await pick(SECOND.name);
+    expect(document.activeElement).toBe(screen.getByTestId('spec-lint-ci-provider'));
+
+    press();
+
+    expect(saysOpen()).toBe('false');
+    expect(document.activeElement).toBe(button());
+  });
+
+  it('keeps the provider picked while the panel is closed', async () => {
+    ci();
+    await pick(SECOND.name);
+
+    press();
+    expect(saysOpen()).toBe('false');
+    press();
+
+    expect(text('spec-lint-ci-provider-label')).toBe(SECOND.name);
+    expect(text('spec-lint-ci-file')).toBe(specLintCiSnippet(SECOND.id, LINE));
   });
 });

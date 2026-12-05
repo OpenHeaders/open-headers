@@ -23,6 +23,7 @@ import { useOpenSettings } from '../../../hooks/OpenSettingsContext';
 import { useSettingValue } from '../../../settings/hooks';
 import { enableMcp, mcpEndpointInfo } from '../../../settings/mcp-consent';
 import { useIsDockFocused } from '../../../stores/focus-region-store';
+import { OH_INSTALL_COMMAND_POSIX, OH_INSTALL_COMMAND_WINDOWS } from '../../shared/oh-install-command';
 import { type InfoPopoverContent, InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import { getWorkbenchTerminalTabs, type WorkbenchTerminal } from './terminal-instance';
 import { getWorkbenchTerminalPanes } from './terminal-panes';
@@ -280,10 +281,7 @@ const TerminalPanel: React.FC<TerminalPanelProps> = ({ info, dockSlot, active, o
         // the HOST (where the pty spawns), so it keys off hostPlatform,
         // not this realm's navigator.
         if (!status.binaryInstalled) {
-          const command =
-            status.hostPlatform === 'win32'
-              ? 'powershell -c "irm https://updates.openheaders.com/install.ps1 | iex"'
-              : 'curl -fsSL https://updates.openheaders.com/install.sh | sh';
+          const command = status.hostPlatform === 'win32' ? OH_INSTALL_COMMAND_WINDOWS : OH_INSTALL_COMMAND_POSIX;
           modal.info({
             okCancel: true,
             title: <span style={{ fontSize: 13, fontWeight: 600 }}>{t('workbench.terminal.cliGate.installTitle')}</span>,

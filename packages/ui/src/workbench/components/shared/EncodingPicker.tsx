@@ -14,16 +14,18 @@
 import { DownOutlined } from '@ant-design/icons';
 import { Button, ConfigProvider, Dropdown, type MenuProps, theme } from 'antd';
 import type React from 'react';
+import { useRef } from 'react';
 import { ViewPickerIcon } from '../request-editor/response/ViewPickerIcons';
 
 export interface EncodingPickerOption<V extends string> {
   value: V;
   label: string;
-  /** A `ViewPickerIcons` mark id. */
-  icon: string;
+  /** A `ViewPickerIcons` mark id; an option with none is its label alone. */
+  icon?: string;
 }
 
-function PickerLabel({ icon, text }: { icon: string; text: string }) {
+function PickerLabel({ icon, text }: { icon?: string; text: string }) {
+  if (icon === undefined) return text;
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
       <ViewPickerIcon id={icon} size={16} />
@@ -53,17 +55,29 @@ export function EncodingPicker<V extends string>({
       ? [{ type: 'divider' as const }]
       : []),
   ]);
-  const onClick: MenuProps['onClick'] = ({ key }) => {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // The picked row leaves the page with its menu: the button takes focus, so the keyboard stays where it
+  // was. A pick by Enter takes the key with it, or the key's press would land on the button and open the
+  // menu again.
+  const onClick: MenuProps['onClick'] = ({ key, domEvent }) => {
     const picked = options.find((option) => option.value === key);
     if (picked !== undefined) onChange(picked.value);
+    domEvent.preventDefault();
+    buttonRef.current?.focus();
   };
   const active = options.find((option) => option.value === value) ?? options[0];
   return (
     <ConfigProvider theme={{ token: { fontSize: 12 }, components: { Dropdown: { paddingBlock: 3 } } }}>
       <Dropdown menu={{ items, onClick, selectable: true, selectedKeys: [value] }} trigger={['click']}>
-        <Button size="small" type="text" data-testid={testId} style={{ background: token.colorBgTextActive }}>
+        <Button
+          ref={buttonRef}
+          size="small"
+          type="text"
+          data-testid={testId}
+          style={{ background: token.colorBgTextActive }}
+        >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <ViewPickerIcon id={active.icon} size={14} />
+            {active.icon !== undefined && <ViewPickerIcon id={active.icon} size={14} />}
             <span data-testid={`${testId}-label`}>{active.label}</span>
             <DownOutlined style={{ fontSize: 9, opacity: 0.65 }} />
           </span>

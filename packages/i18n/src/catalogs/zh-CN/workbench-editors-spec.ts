@@ -57,6 +57,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.button': 'Lint',
   'workbench.editors.spec.lint.tab.here': '在此编辑器中',
   'workbench.editors.spec.lint.tab.command': '命令',
+  'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.notCheckedHere': '{format} 规则未在此处检查此文本；命令 {command} 会检查。',
   'workbench.editors.spec.lint.formatHasNoRules': '此格式没有规则：仅检查文本能否解析。',
   'workbench.editors.spec.lint.command.how': '在工作区文件夹的根目录下运行，以检查已保存的文件。',
