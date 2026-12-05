@@ -165,6 +165,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.input': '入力型を追加',
   'workbench.editors.spec.outline.add.scalar': 'スカラーを追加',
   'workbench.editors.spec.outline.add.directive': 'ディレクティブを追加',
+  'workbench.editors.spec.outline.add.service': 'サービスを追加',
+  'workbench.editors.spec.outline.add.rpc': 'RPC を追加',
   'workbench.editors.spec.preview.empty': '仕様を開くと、カーソルがある部分をここで読めます。',
   'workbench.editors.spec.preview.unread': 'このテキストは解析できないため、表示できる部分がありません。',
   'workbench.editors.spec.preview.button': 'プレビュー',

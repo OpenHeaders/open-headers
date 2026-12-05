@@ -166,6 +166,12 @@ describe('parseProto', () => {
     expect(genre.values[1].offset).toBe(BOOK_SERVICE.indexOf('FICTION'));
   });
 
+  it('a service carries where the brace that closes its block sits, past an rpc’s own block', () => {
+    expect(parseProto(BOOK_SERVICE).services[0].closeOffset).toBe(BOOK_SERVICE.indexOf('}\n\nmessage Book'));
+    const empty = 'service Empty {}';
+    expect(parseProto(empty).services[0].closeOffset).toBe(empty.indexOf('}'));
+  });
+
   it('tolerates a proto2 document with required labels, groups, and extend', () => {
     const census = parseProto(`syntax = "proto2";
 package openheaders.legacy;

@@ -335,14 +335,32 @@ describe('a spec and its outline rows', () => {
     expect(rows.some((node) => node.canAddChild)).toBe(false);
   });
 
-  it('a Protobuf document offers no part', () => {
+  it('a Protobuf document offers a service, a message and an enum on their groups and an rpc on a service’s row', () => {
     const proto = makeSpec({
       format: 'protobuf',
       files: [{ ...ROOT, fileName: 'index.proto', content: PROTO3_SCAFFOLD }],
     });
-    const rows = nodesOf([proto], { expanded: [SPEC_ID] }).nodes;
-    expect(rows.map((node) => node.label)).toContain('Services');
-    expect(rows.some((node) => node.canAddChild)).toBe(false);
+    const { nodes, calls } = nodesOf([proto], { expanded: [SPEC_ID, rowId('services'), rowId('messages')] });
+    const reads = nodes
+      .filter((node) => node.canAddChild)
+      .map((node) => {
+        const add = node.addMenuItems?.[0];
+        return [node.label, add && 'label' in add ? add.label : null];
+      });
+    expect(reads).toEqual([
+      ['Services', 'Add service'],
+      ['NotesService', 'Add rpc'],
+      ['Messages', 'Add message'],
+      ['Enums', 'Add enum'],
+    ]);
+
+    const add = byId(nodes, rowId('service:sample.notes.v1.NotesService')).addMenuItems?.[0];
+    if (add && 'onClick' in add) add.onClick?.({} as never);
+    expect(takeSpecEditorCommand('spc00001')).toEqual({
+      kind: 'insert',
+      target: { kind: 'protoRpc', serviceName: 'sample.notes.v1.NotesService' },
+    });
+    expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
   });
 
   it('an AsyncAPI 3 document’s groups offer their part on +, a channel’s row and Components none', () => {

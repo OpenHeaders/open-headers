@@ -150,6 +150,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.input': '添加输入类型',
   'workbench.editors.spec.outline.add.scalar': '添加标量',
   'workbench.editors.spec.outline.add.directive': '添加指令',
+  'workbench.editors.spec.outline.add.service': '添加服务',
+  'workbench.editors.spec.outline.add.rpc': '添加 rpc',
   'workbench.editors.spec.preview.empty': '打开一个规范，即可在此阅读光标所在的部分。',
   'workbench.editors.spec.preview.unread': '此文本无法解析，因此没有可阅读的部分。',
   'workbench.editors.spec.preview.button': '预览',

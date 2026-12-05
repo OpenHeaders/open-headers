@@ -151,6 +151,11 @@ class Parser {
     return token;
   }
 
+  /** The token just consumed — the brace a block's loop ended on. */
+  private previous(): Token {
+    return this.tokens[this.pos - 1];
+  }
+
   private expectSymbol(text: string): Token {
     const token = this.next();
     if (token.kind !== 'symbol' || token.text !== text) {
@@ -471,7 +476,7 @@ class Parser {
       if (token.text !== 'rpc') this.fail(`Expected \`rpc\` but found \`${token.text}\``, token.offset);
       rpcs.push(this.rpc(token.offset));
     }
-    return { name: name.text, fullName, rpcs, offset };
+    return { name: name.text, fullName, rpcs, offset, closeOffset: this.previous().offset };
   }
 
   private rpc(offset: number): ProtoRpc {

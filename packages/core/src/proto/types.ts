@@ -80,6 +80,8 @@ export interface ProtoService {
   fullName: string;
   rpcs: ProtoRpc[];
   offset: number;
+  /** Offset of the `}` that closes the service's block — a new rpc goes in before it. */
+  closeOffset: number;
 }
 
 export interface ProtoImport {

@@ -89,6 +89,21 @@ describe('buildProtoOutline', () => {
     expect(groups[0].offset).toBeNull();
   });
 
+  it('Services, Messages and Enums say what they take, a service an rpc by its full name; the rest take nothing', () => {
+    const groups = buildProtoOutline(PROTO3_SCAFFOLD) ?? [];
+    expect(groups.map((group) => [group.key, group.insert?.kind])).toEqual([
+      ['package', undefined],
+      ['imports', undefined],
+      ['services', 'protoService'],
+      ['messages', 'protoMessage'],
+      ['enums', 'protoEnum'],
+    ]);
+    expect(groups[2].children[0].insert).toEqual({ kind: 'protoRpc', serviceName: 'sample.notes.v1.NotesService' });
+    // A message's row takes none: its fields are written by hand.
+    expect(groups[3].children[0].insert).toBeUndefined();
+    expect(groups[2].children[0].children[0].insert).toBeUndefined();
+  });
+
   it('returns null when the buffer does not parse', () => {
     expect(buildProtoOutline('message {')).toBeNull();
     expect(buildProtoOutline('service S { rpc }')).toBeNull();

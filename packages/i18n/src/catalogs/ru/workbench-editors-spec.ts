@@ -188,6 +188,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.input': 'Добавить входной тип',
   'workbench.editors.spec.outline.add.scalar': 'Добавить скаляр',
   'workbench.editors.spec.outline.add.directive': 'Добавить директиву',
+  'workbench.editors.spec.outline.add.service': 'Добавить сервис',
+  'workbench.editors.spec.outline.add.rpc': 'Добавить rpc',
   'workbench.editors.spec.preview.empty': 'Откройте спецификацию, чтобы прочитать здесь часть под курсором.',
   'workbench.editors.spec.preview.unread': 'Этот текст не разбирается, поэтому читать нечего.',
   'workbench.editors.spec.preview.button': 'Просмотр',

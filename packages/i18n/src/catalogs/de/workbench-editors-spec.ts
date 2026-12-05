@@ -172,6 +172,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.input': 'Input hinzufügen',
   'workbench.editors.spec.outline.add.scalar': 'Skalar hinzufügen',
   'workbench.editors.spec.outline.add.directive': 'Direktive hinzufügen',
+  'workbench.editors.spec.outline.add.service': 'Service hinzufügen',
+  'workbench.editors.spec.outline.add.rpc': 'RPC hinzufügen',
   'workbench.editors.spec.preview.empty': 'Eine Spezifikation öffnen, um hier den Teil unter dem Cursor zu lesen.',
   'workbench.editors.spec.preview.unread': 'Dieser Text lässt sich nicht parsen, daher gibt es keinen Teil zu lesen.',
   'workbench.editors.spec.preview.button': 'Vorschau',

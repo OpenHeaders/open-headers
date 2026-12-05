@@ -162,6 +162,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.input': '입력 타입 추가',
   'workbench.editors.spec.outline.add.scalar': '스칼라 추가',
   'workbench.editors.spec.outline.add.directive': '디렉티브 추가',
+  'workbench.editors.spec.outline.add.service': '서비스 추가',
+  'workbench.editors.spec.outline.add.rpc': 'RPC 추가',
   'workbench.editors.spec.preview.empty': '사양을 열면 커서가 있는 부분을 여기에서 읽을 수 있습니다.',
   'workbench.editors.spec.preview.unread': '이 텍스트는 구문 분석할 수 없어 읽을 부분이 없습니다.',
   'workbench.editors.spec.preview.button': '미리보기',

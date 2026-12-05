@@ -26,6 +26,9 @@
  *   T5  a GraphQL schema's groups offer theirs: Add field on Query
  *       writes it into the type and its row joins the fields; Add
  *       scalar writes a definition at the text's end.
+ *   T6  a Protobuf document's Services, Messages and Enums offer
+ *       theirs and a service's own row an rpc, written before the
+ *       service's closing brace.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -468,5 +471,33 @@ test('T5 — a GraphQL schema’s groups offer theirs: Query a field, written be
   await expect(row('type:NewScalar')).toHaveCount(1);
   await page.keyboard.insertText('Cursor');
   await expect(row('type:Cursor')).toHaveText('Cursor');
+  await expect(cleanStrip()).toHaveText('No problems found');
+});
+
+test('T6 — a Protobuf document’s groups offer theirs, and a service’s own row an rpc, written before the service’s closing brace', async () => {
+  const { row, plus, add } = await createSpec(/Protobuf 3$/, 'Notes Proto');
+  const service = 'service:sample.notes.v1.NotesService';
+  const rpcRow = (name: string) => row(`rpc:sample.notes.v1.NotesService.${name}`);
+
+  // Services, Messages and Enums take a part; Package, Imports and Files do not.
+  for (const outlineKey of ['services', 'messages', 'enums']) await expect(plus(outlineKey)).toHaveCount(1);
+  for (const outlineKey of ['package', 'imports', 'files']) await expect(plus(outlineKey)).toHaveCount(0);
+
+  // The service's row, opened to its four rpcs, takes a fifth; the next text renames it.
+  await row('services').click();
+  await row(service).click();
+  await expect(rpcRow('SyncNotes')).toHaveCount(1);
+  await add(service, 'Add rpc');
+  await expect(rpcRow('NewMethod')).toContainText('NewMethod');
+  await page.keyboard.insertText('PinNote');
+  await expect(rpcRow('PinNote')).toContainText('PinNote');
+  await expect(rpcRow('NewMethod')).toHaveCount(0);
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A block goes to the text's end, which the editor brings into view.
+  await row('enums').click();
+  await add('enums', 'Add enum');
+  await expect.poll(() => editorText(page), { timeout: 5_000 }).toContain('NEW_ENUM_UNSPECIFIED = 0;');
+  await expect(row('enum:sample.notes.v1.NewEnum')).toHaveText('NewEnum');
   await expect(cleanStrip()).toHaveText('No problems found');
 });

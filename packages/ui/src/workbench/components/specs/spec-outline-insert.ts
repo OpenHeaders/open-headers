@@ -3,7 +3,8 @@
  *
  * `planSpecInsertion` answers WHERE a scaffolded part lands and WHAT
  * text to insert. Each format owns its parts and their text
- * (`openapi-insert`, `asyncapi-insert`, `graphql-insert`); where text
+ * (`openapi-insert`, `asyncapi-insert`, `graphql-insert`,
+ * `proto-insert`); where text
  * lands is `yaml-insert`'s in a YAML document and `block-insert`'s in a
  * text of brace-delimited blocks; this module hands a target to the
  * format it belongs to. Which part of a text takes an Add is the
@@ -25,6 +26,7 @@ import type { YAMLMap } from 'yaml';
 import { type AsyncApiInsertTarget, asyncApiInsertPlan } from './asyncapi-insert';
 import { type GraphqlInsertTarget, planGraphqlInsertion } from './graphql-insert';
 import { type OpenApiInsertTarget, openApiInsertPlan } from './openapi-insert';
+import { type ProtoInsertTarget, planProtoInsertion } from './proto-insert';
 import type { SpecInsertion } from './spec-insertion';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { parseYamlRoot, placeYamlSnippet, type YamlInsertPlan } from './yaml-insert';
@@ -33,7 +35,7 @@ export type { SpecInsertion } from './spec-insertion';
 
 type YamlInsertTarget = OpenApiInsertTarget | AsyncApiInsertTarget;
 
-export type SpecInsertTarget = YamlInsertTarget | GraphqlInsertTarget;
+export type SpecInsertTarget = YamlInsertTarget | GraphqlInsertTarget | ProtoInsertTarget;
 
 /**
  * Whether a spec's text is written in a syntax its parts come in. A
@@ -77,6 +79,11 @@ export function planSpecInsertion(content: string, target: SpecInsertTarget): Sp
     case 'graphqlScalar':
     case 'graphqlDirective':
       return planGraphqlInsertion(content, target);
+    case 'protoService':
+    case 'protoMessage':
+    case 'protoEnum':
+    case 'protoRpc':
+      return planProtoInsertion(content, target);
     default:
       return planYamlInsertion(content, target);
   }

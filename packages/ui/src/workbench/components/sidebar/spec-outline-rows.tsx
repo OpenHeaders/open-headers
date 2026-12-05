@@ -180,6 +180,10 @@ const INSERT_LABEL_KEYS: Record<SpecInsertTarget['kind'], MessageKey> = {
   graphqlInput: 'workbench.editors.spec.outline.add.input',
   graphqlScalar: 'workbench.editors.spec.outline.add.scalar',
   graphqlDirective: 'workbench.editors.spec.outline.add.directive',
+  protoService: 'workbench.editors.spec.outline.add.service',
+  protoMessage: 'workbench.editors.spec.outline.add.message',
+  protoEnum: 'workbench.editors.spec.outline.add.enum',
+  protoRpc: 'workbench.editors.spec.outline.add.rpc',
 };
 
 /** Call-shape glyph per streaming shape (rpc rows). */

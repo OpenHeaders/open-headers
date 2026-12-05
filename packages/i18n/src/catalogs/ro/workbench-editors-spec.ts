@@ -180,6 +180,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.input': 'Adăugare input',
   'workbench.editors.spec.outline.add.scalar': 'Adăugare scalar',
   'workbench.editors.spec.outline.add.directive': 'Adăugare directivă',
+  'workbench.editors.spec.outline.add.service': 'Adăugare serviciu',
+  'workbench.editors.spec.outline.add.rpc': 'Adăugare rpc',
   'workbench.editors.spec.preview.empty': 'Deschideți o specificație pentru a citi aici partea de sub cursor.',
   'workbench.editors.spec.preview.unread': 'Acest text nu poate fi analizat, deci nu există nicio parte de citit.',
   'workbench.editors.spec.preview.button': 'Previzualizare',
