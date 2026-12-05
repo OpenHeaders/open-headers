@@ -6,10 +6,11 @@
          post-response scripts compile via `new Function(...)` here and
          nowhere else. Everything else is locked down — no network, no
          styles, no frames; the page only ever speaks postMessage to its
-         own preload bridge. -->
+         own preload bridge. No worker either: one started from a file
+         would live under no policy of this page's. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' 'unsafe-eval'"
+      content="default-src 'none'; script-src 'self' 'unsafe-eval'; worker-src 'none'"
     />
     <title>Script sandbox</title>
   </head>

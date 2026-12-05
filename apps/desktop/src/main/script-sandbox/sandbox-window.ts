@@ -87,6 +87,8 @@ export function createSandboxWindowTransport(onUp: (message: unknown) => void): 
       },
     });
     attachWindowSecurity(created, NOWHERE);
+    // A peer connection's datagrams are held by no page policy.
+    created.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
     win = created;
     liveSandboxWindow = created;
 
