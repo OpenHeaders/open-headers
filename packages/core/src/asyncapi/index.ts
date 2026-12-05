@@ -5,7 +5,7 @@
  * `@openheaders/core/asyncapi`.
  */
 
-export { parseAsyncApi } from './parse';
+export { asyncApiMajorVersion, parseAsyncApi } from './parse';
 export { type SynthesizedPayload, synthesizeExamplePayload } from './synthesize';
 export {
   type AsyncApiCensus,

@@ -7,14 +7,15 @@
  * ends with nothing but what its own part says: a field's type, a
  * server's protocol, the root file's mark. Files is the last group — the spec's
  * own files, the root one marked. A row's click puts the caret of the
- * spec's tab on the part (opening the tab where it is closed); a group
- * that takes a new part offers it on `+`. The other way round, the row
+ * spec's tab on the part (opening the tab where it is closed); a part
+ * that takes a new one offers it on `+`. The other way round, the row
  * of the part the tab's caret is in reads as the selected one.
  *
  * Pure over the outline it is handed: the groups come from the open
- * tab's text or the saved text, decided by the caller. Whether a group
- * takes a part is read the same way: by what the text is written in,
- * the open tab's word before the saved text's.
+ * tab's text or the saved text, decided by the caller. Which part takes
+ * a new one is the outline's word; whether the text takes any is read
+ * the same way as the groups: by what the text is written in, the open
+ * tab's word before the saved text's.
  */
 
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
@@ -157,20 +158,20 @@ const GROUP_GLYPHS: Record<string, React.FC<GlyphIconProps>> = {
   [FILES_GROUP_KEY]: FilesIcon,
 };
 
-/** The groups that take a new part, with what their `+` reads. Components holds groups; Files is entity data. */
-const GROUP_INSERTS: Record<string, { target: SpecInsertTarget; label: MessageKey }> = {
-  servers: { target: { kind: 'server' }, label: 'workbench.editors.spec.outline.add.server' },
-  tags: { target: { kind: 'tag' }, label: 'workbench.editors.spec.outline.add.tag' },
-  paths: { target: { kind: 'path' }, label: 'workbench.editors.spec.outline.add.path' },
-  'components:schemas': { target: { kind: 'schema' }, label: 'workbench.editors.spec.outline.add.schema' },
-  'components:securitySchemes': {
-    target: { kind: 'securityScheme' },
-    label: 'workbench.editors.spec.outline.add.securityScheme',
-  },
-  security: {
-    target: { kind: 'securityRequirement' },
-    label: 'workbench.editors.spec.outline.add.securityRequirement',
-  },
+/** What a part's `+` reads, by what it adds — which part takes what is the outline's to say. */
+const INSERT_LABEL_KEYS: Record<SpecInsertTarget['kind'], MessageKey> = {
+  server: 'workbench.editors.spec.outline.add.server',
+  tag: 'workbench.editors.spec.outline.add.tag',
+  path: 'workbench.editors.spec.outline.add.path',
+  operation: 'workbench.editors.spec.outline.add.operation',
+  schema: 'workbench.editors.spec.outline.add.schema',
+  securityScheme: 'workbench.editors.spec.outline.add.securityScheme',
+  securityRequirement: 'workbench.editors.spec.outline.add.securityRequirement',
+  asyncServer: 'workbench.editors.spec.outline.add.server',
+  asyncChannel: 'workbench.editors.spec.outline.add.channel',
+  asyncOperation: 'workbench.editors.spec.outline.add.operation',
+  asyncSchema: 'workbench.editors.spec.outline.add.schema',
+  asyncMessage: 'workbench.editors.spec.outline.add.message',
 };
 
 /** Call-shape glyph per streaming shape (rpc rows). */
@@ -318,9 +319,16 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
   const acceptsInserts =
     rootFile !== null && specAcceptsInserts(p.spec.format, p.liveSyntax ?? specFileSyntax(rootFile));
 
-  const addMenu = (label: MessageKey, target: SpecInsertTarget): Pick<TreeNode, 'canAddChild' | 'addMenuItems'> => ({
+  const addMenu = (target: SpecInsertTarget): Pick<TreeNode, 'canAddChild' | 'addMenuItems'> => ({
     canAddChild: true,
-    addMenuItems: [{ key: 'add', icon: <PlusOutlined />, label: p.t(label), onClick: () => p.onInsert(target) }],
+    addMenuItems: [
+      {
+        key: 'add',
+        icon: <PlusOutlined />,
+        label: p.t(INSERT_LABEL_KEYS[target.kind]),
+        onClick: () => p.onInsert(target),
+      },
+    ],
   });
 
   const walk = (node: SpecOutlineNode, depth: number, parentId: string, parentLabel: string, cut: boolean): void => {
@@ -331,16 +339,7 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
     const id = specOutlineNodeId(p.spec.uid, node.key);
     const isGroup = node.kind === 'group';
     const expandable = children.length > 0;
-    const insert = !acceptsInserts
-      ? undefined
-      : isGroup
-        ? GROUP_INSERTS[node.key]
-        : node.kind === 'path'
-          ? {
-              target: { kind: 'operation' as const, pathKey: node.label },
-              label: 'workbench.editors.spec.outline.add.operation' as const,
-            }
-          : undefined;
+    const insert = acceptsInserts ? node.insert : undefined;
     const label = isGroup
       ? (specOutlineGroupLabel(node.key, p.t) ?? node.label)
       : // An operation with no summary reads as the request it would generate: its method and path.
@@ -365,7 +364,7 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
       canRename: false,
       canDelete: false,
       canAddChild: false,
-      ...(insert !== undefined ? addMenu(insert.label, insert.target) : {}),
+      ...(insert !== undefined ? addMenu(insert) : {}),
       onOpen: () => {
         if (expandable) p.toggleExpand(id);
         if (node.offset !== null) p.onReveal(node.key);

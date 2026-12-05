@@ -94,6 +94,25 @@ describe('buildAsyncApiOutline', () => {
     expect(groups[0].offset).toBeNull();
   });
 
+  it('a group of an AsyncAPI 3 document says what it takes, Components nothing; a 2.x document’s take nothing', () => {
+    const takes = (content: string) => {
+      const groups = buildAsyncApiOutline(content) ?? [];
+      return [...groups, ...groups[3].children].map((group) => [group.key, group.insert?.kind]);
+    };
+    expect(takes('asyncapi: 3.0.0\ninfo:\n  title: Empty\n')).toEqual([
+      ['servers', 'asyncServer'],
+      ['channels', 'asyncChannel'],
+      ['operations', 'asyncOperation'],
+      ['components', undefined],
+      ['components:schemas', 'asyncSchema'],
+      ['components:messages', 'asyncMessage'],
+    ]);
+    expect(takes('asyncapi: 2.6.0\ninfo:\n  title: Older\n').map(([, kind]) => kind)).toEqual(Array(6).fill(undefined));
+    // A part under a group takes none: a channel's messages are written by hand.
+    const channel = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD)?.[1].children[0];
+    expect(channel?.insert).toBeUndefined();
+  });
+
   it('returns null when the buffer does not parse as AsyncAPI', () => {
     expect(buildAsyncApiOutline('asyncapi: [3.0.0\n')).toBeNull();
     expect(buildAsyncApiOutline('openapi: 3.1.0\n')).toBeNull();

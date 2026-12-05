@@ -48,6 +48,7 @@ import {
 } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import { specAcceptsInserts } from '@openheaders/ui/workbench/components/specs/spec-outline-insert';
 import {
+  ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
   GRAPHQL_SDL_SCAFFOLD,
   OPENAPI_31_SCAFFOLD,
   PROTO3_SCAFFOLD,
@@ -281,15 +282,46 @@ describe('a spec and its outline rows', () => {
     expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
   });
 
-  it('only an OpenAPI document written in YAML takes a part', () => {
+  it('only an OpenAPI or AsyncAPI document written in YAML takes a part', () => {
     expect(specAcceptsInserts('openapi-3.1', 'yaml')).toBe(true);
     expect(specAcceptsInserts('openapi-3.1', 'json')).toBe(false);
-    expect(specAcceptsInserts('asyncapi', 'yaml')).toBe(false);
+    expect(specAcceptsInserts('asyncapi', 'yaml')).toBe(true);
+    expect(specAcceptsInserts('asyncapi', 'json')).toBe(false);
     expect(specAcceptsInserts('protobuf', 'yaml')).toBe(false);
     expect(specAcceptsInserts('graphql', 'yaml')).toBe(false);
 
     const json = makeSpec({ files: [{ ...ROOT, fileName: 'index.json', content: '{"openapi":"3.1.0","paths":{}}' }] });
     expect(nodesOf([json], { expanded: [SPEC_ID] }).nodes.some((node) => node.canAddChild)).toBe(false);
+  });
+
+  it('an AsyncAPI 3 document’s groups offer their part on +, a channel’s row and Components none', () => {
+    const asyncapi = (content: string) => makeSpec({ format: 'asyncapi', files: [{ ...ROOT, content }] });
+    const expanded = [SPEC_ID, rowId('channels'), rowId('components')];
+    const { nodes, calls } = nodesOf([asyncapi(ASYNCAPI_30_WEBSOCKET_SCAFFOLD)], { expanded });
+    const reads = nodes
+      .filter((node) => node.canAddChild)
+      .map((node) => {
+        const add = node.addMenuItems?.[0];
+        return [node.label, add && 'label' in add ? add.label : null];
+      });
+    expect(reads).toEqual([
+      ['Servers', 'Add server'],
+      ['Channels', 'Add channel'],
+      ['Operations', 'Add operation'],
+      ['Schemas', 'Add schema'],
+      ['Messages', 'Add message'],
+    ]);
+
+    const add = byId(nodes, rowId('channels')).addMenuItems?.[0];
+    if (add && 'onClick' in add) add.onClick?.({} as never);
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'insert', target: { kind: 'asyncChannel' } });
+    expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
+
+    const offers = (content: string) =>
+      nodesOf([asyncapi(content)], { expanded }).nodes.some((node) => node.canAddChild);
+    // Written in JSON, or in the 2.x form of servers, channels and operations: no part is offered.
+    expect(offers('{"asyncapi":"3.0.0","info":{"title":"T","version":"1"},"channels":{}}')).toBe(false);
+    expect(offers(ASYNCAPI_30_WEBSOCKET_SCAFFOLD.replace('asyncapi: 3.0.0', 'asyncapi: 2.6.0'))).toBe(false);
   });
 
   it('a closed spec takes a part by what its saved text is written in, not by its file’s name', () => {

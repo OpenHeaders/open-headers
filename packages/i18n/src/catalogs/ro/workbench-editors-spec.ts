@@ -170,6 +170,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': 'Adăugare schemă',
   'workbench.editors.spec.outline.add.securityScheme': 'Adăugare schemă de securitate',
   'workbench.editors.spec.outline.add.securityRequirement': 'Adăugare cerință de securitate',
+  'workbench.editors.spec.outline.add.channel': 'Adăugare canal',
+  'workbench.editors.spec.outline.add.message': 'Adăugare mesaj',
   'workbench.editors.spec.preview.empty': 'Deschideți o specificație pentru a citi aici partea de sub cursor.',
   'workbench.editors.spec.preview.unread': 'Acest text nu poate fi analizat, deci nu există nicio parte de citit.',
   'workbench.editors.spec.preview.button': 'Previzualizare',

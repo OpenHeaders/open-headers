@@ -162,6 +162,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': 'Schema hinzufügen',
   'workbench.editors.spec.outline.add.securityScheme': 'Sicherheitsschema hinzufügen',
   'workbench.editors.spec.outline.add.securityRequirement': 'Sicherheitsanforderung hinzufügen',
+  'workbench.editors.spec.outline.add.channel': 'Kanal hinzufügen',
+  'workbench.editors.spec.outline.add.message': 'Nachricht hinzufügen',
   'workbench.editors.spec.preview.empty': 'Eine Spezifikation öffnen, um hier den Teil unter dem Cursor zu lesen.',
   'workbench.editors.spec.preview.unread': 'Dieser Text lässt sich nicht parsen, daher gibt es keinen Teil zu lesen.',
   'workbench.editors.spec.preview.button': 'Vorschau',

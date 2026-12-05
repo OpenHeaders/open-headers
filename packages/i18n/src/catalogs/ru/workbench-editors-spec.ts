@@ -178,6 +178,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': 'Добавить схему',
   'workbench.editors.spec.outline.add.securityScheme': 'Добавить схему безопасности',
   'workbench.editors.spec.outline.add.securityRequirement': 'Добавить требование безопасности',
+  'workbench.editors.spec.outline.add.channel': 'Добавить канал',
+  'workbench.editors.spec.outline.add.message': 'Добавить сообщение',
   'workbench.editors.spec.preview.empty': 'Откройте спецификацию, чтобы прочитать здесь часть под курсором.',
   'workbench.editors.spec.preview.unread': 'Этот текст не разбирается, поэтому читать нечего.',
   'workbench.editors.spec.preview.button': 'Просмотр',

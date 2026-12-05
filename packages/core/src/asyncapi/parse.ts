@@ -321,6 +321,15 @@ function liftLegacyOperation(
 }
 
 /**
+ * The major of an `asyncapi` version declaration — `3.0.0` is `3`. A
+ * 2.x document writes its servers, channels and operations another
+ * way, so what reads or writes one asks here which it is.
+ */
+export function asyncApiMajorVersion(version: string): string {
+  return version.trim().split('.')[0];
+}
+
+/**
  * Parse one AsyncAPI document (YAML or JSON) into its structural
  * census. Throws `AsyncApiParseError` only when the document is not an
  * AsyncAPI mapping at all; everything else lands on `census.issues`.
@@ -341,7 +350,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
   }
 
   const builder = new CensusBuilder(root);
-  const major = version.trim().split('.')[0];
+  const major = asyncApiMajorVersion(version);
   const legacy = major === '2';
   if (major !== '3' && major !== '2') {
     builder.issues.push({ kind: 'unsupported-version', reference: version, scope: 'asyncapi' });

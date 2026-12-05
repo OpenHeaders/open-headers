@@ -140,6 +140,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': '添加模式',
   'workbench.editors.spec.outline.add.securityScheme': '添加安全方案',
   'workbench.editors.spec.outline.add.securityRequirement': '添加安全要求',
+  'workbench.editors.spec.outline.add.channel': '添加通道',
+  'workbench.editors.spec.outline.add.message': '添加消息',
   'workbench.editors.spec.preview.empty': '打开一个规范，即可在此阅读光标所在的部分。',
   'workbench.editors.spec.preview.unread': '此文本无法解析，因此没有可阅读的部分。',
   'workbench.editors.spec.preview.button': '预览',

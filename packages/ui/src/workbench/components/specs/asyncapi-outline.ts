@@ -7,21 +7,37 @@
  * Channels (nesting their messages) / Operations (send/receive
  * glyphs) / Components with Schemas and Messages subgroups, with
  * declaration offsets for editor navigation.
+ *
+ * A group of an AsyncAPI 3 document takes a new part; a 2.x document's
+ * takes none — the parts an Add writes are 3's.
  */
 
-import { type AsyncApiCensus, parseAsyncApi } from '@openheaders/core/asyncapi';
+import { type AsyncApiCensus, asyncApiMajorVersion, parseAsyncApi } from '@openheaders/core/asyncapi';
 import type { SpecOutlineNode } from './spec-outline';
+import type { SpecInsertTarget } from './spec-outline-insert';
 
 function endOf(end: number | null): { end?: number } {
   return end !== null ? { end } : {};
 }
 
-function group(key: string, offset: number | null, children: SpecOutlineNode[]): SpecOutlineNode {
-  return { key, label: key, kind: 'group', offset, children };
-}
-
 /** Census → outline groups, in document-anatomy order. */
 export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[] {
+  const takesParts = asyncApiMajorVersion(census.version) === '3';
+  const group = (
+    key: string,
+    label: string,
+    offset: number | null,
+    children: SpecOutlineNode[],
+    insert?: SpecInsertTarget,
+  ): SpecOutlineNode => ({
+    key,
+    label,
+    kind: 'group',
+    offset,
+    ...(takesParts && insert !== undefined ? { insert } : {}),
+    children,
+  });
+
   const servers = census.servers.map(
     (server): SpecOutlineNode => ({
       key: `server:${server.name}`,
@@ -83,26 +99,15 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
       children: [],
     }),
   );
-  const componentsOffset = census.componentSchemas[0]?.offset ?? census.componentMessages[0]?.offset ?? null;
+  const schemasOffset = census.componentSchemas[0]?.offset ?? null;
+  const messagesOffset = census.componentMessages[0]?.offset ?? null;
   return [
-    group('servers', census.servers[0]?.offset ?? null, servers),
-    group('channels', census.channels[0]?.offset ?? null, channels),
-    group('operations', census.operations[0]?.offset ?? null, operations),
-    group('components', componentsOffset, [
-      {
-        key: 'components:schemas',
-        label: 'schemas',
-        kind: 'group',
-        offset: census.componentSchemas[0]?.offset ?? null,
-        children: schemas,
-      },
-      {
-        key: 'components:messages',
-        label: 'messages',
-        kind: 'group',
-        offset: census.componentMessages[0]?.offset ?? null,
-        children: messages,
-      },
+    group('servers', 'servers', census.servers[0]?.offset ?? null, servers, { kind: 'asyncServer' }),
+    group('channels', 'channels', census.channels[0]?.offset ?? null, channels, { kind: 'asyncChannel' }),
+    group('operations', 'operations', census.operations[0]?.offset ?? null, operations, { kind: 'asyncOperation' }),
+    group('components', 'components', schemasOffset ?? messagesOffset, [
+      group('components:schemas', 'schemas', schemasOffset, schemas, { kind: 'asyncSchema' }),
+      group('components:messages', 'messages', messagesOffset, messages, { kind: 'asyncMessage' }),
     ]),
   ];
 }

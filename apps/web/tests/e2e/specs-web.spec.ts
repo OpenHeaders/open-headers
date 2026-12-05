@@ -19,6 +19,10 @@
  *       menu is Delete alone, behind the sidebar's confirm, and the row
  *       stays. Preview in a spec's header brings the Spec Preview window
  *       forward.
+ *   T4  an AsyncAPI spec's groups offer their part on `+`; Add channel
+ *       writes the entry into the text and its row joins the outline,
+ *       one undo takes it back, and what is typed next replaces the
+ *       new name — it arrives selected.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -351,4 +355,75 @@ test('T3 — the Rules file row is the first of Specs; its tab starts and saves 
   await expect(preview).toHaveCount(1);
   await expect(preview.getByTestId('spec-preview-empty')).toHaveCount(0);
   await expect(preview.getByTestId('spec-preview-unread')).toHaveCount(0);
+});
+
+// ── T4: a part added from an outline row ────────────────────────────
+
+test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writes it into the text with its name selected, and one undo takes it back', async () => {
+  const eventsName = 'Note Events';
+  const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
+
+  // The first AsyncAPI row of the create menu is the WebSocket starter.
+  await page.getByTestId('sidebar-create-spec').filter({ visible: true }).first().click();
+  await page
+    .locator('.ant-dropdown')
+    .filter({ visible: true })
+    .getByRole('menuitem', { name: /AsyncAPI 3\.0$/ })
+    .first()
+    .click();
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const el = document.activeElement;
+          return el instanceof HTMLInputElement ? el.value : '';
+        }),
+      { timeout: 5_000 },
+    )
+    .toMatch(/^New Specification/);
+  await page.keyboard.type(eventsName);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText(eventsName);
+  await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
+
+  const eventsRow = page.locator('[data-item-id^="spec-"]').filter({ hasText: eventsName }).filter({ visible: true });
+  const specRowId = await eventsRow.first().getAttribute('data-item-id');
+  const row = (outlineKey: string) =>
+    page.locator(`[data-item-id="${specRowId}:${outlineKey}"]`).filter({ visible: true });
+  const plus = (outlineKey: string) => row(outlineKey).locator('.rules-sidebar-action-icon.anticon-plus');
+  const addItems = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item');
+
+  // Servers, Channels and Operations take a part; Components, a group of groups, and Files do not.
+  for (const outlineKey of ['servers', 'channels', 'operations']) await expect(plus(outlineKey)).toHaveCount(1);
+  for (const outlineKey of ['components', 'files']) await expect(plus(outlineKey)).toHaveCount(0);
+
+  // Channels opened: the starter's two. Its `+` is a menu of the one part it takes.
+  await row('channels').click();
+  await expect(row('channel:noteEvents')).toHaveCount(1);
+  await expect(row('channel:presence')).toHaveCount(1);
+  await row('channels').hover();
+  await plus('channels').click();
+  await expect(addItems).toHaveText(['Add channel']);
+  await addItems.first().click();
+
+  // The entry is in the text, written as its siblings are, and its row joins the outline with its message.
+  await expect.poll(() => editorText(page), { timeout: 5_000 }).toContain('newChannel:');
+  await expect(row('channel:newChannel')).toHaveText('/new-channel');
+  await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
+
+  // One undo in the editor, which holds focus, takes the whole entry back.
+  await page.keyboard.press(undo);
+  await expect(row('channel:newChannel')).toHaveCount(0);
+  await expect(row('channel:presence')).toHaveCount(1);
+
+  // Added again, the new name is what the next text replaces — one insert, as a burst of keys with no gap
+  // between them loses letters to the editor's suggestions.
+  await row('channels').hover();
+  await plus('channels').click();
+  await addItems.first().click();
+  await expect(row('channel:newChannel')).toHaveCount(1);
+  await page.keyboard.insertText('alerts');
+  await expect(row('channel:alerts')).toHaveText('/new-channel');
+  await expect(row('channel:newChannel')).toHaveCount(0);
+  await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
 });

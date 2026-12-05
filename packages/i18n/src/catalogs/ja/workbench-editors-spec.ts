@@ -155,6 +155,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': 'スキーマを追加',
   'workbench.editors.spec.outline.add.securityScheme': 'セキュリティスキームを追加',
   'workbench.editors.spec.outline.add.securityRequirement': 'セキュリティ要件を追加',
+  'workbench.editors.spec.outline.add.channel': 'チャンネルを追加',
+  'workbench.editors.spec.outline.add.message': 'メッセージを追加',
   'workbench.editors.spec.preview.empty': '仕様を開くと、カーソルがある部分をここで読めます。',
   'workbench.editors.spec.preview.unread': 'このテキストは解析できないため、表示できる部分がありません。',
   'workbench.editors.spec.preview.button': 'プレビュー',
