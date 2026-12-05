@@ -59,9 +59,17 @@
       "import": "./src/engine/room.ts",
       "default": "./dist/engine/room.js"
     },
+    "./run-result": {
+      "import": "./src/run-result.ts",
+      "default": "./dist/run-result.js"
+    },
     "./session-runs": {
       "import": "./src/session-runs.ts",
       "default": "./dist/session-runs.js"
+    },
+    "./stack-ran-out": {
+      "import": "./src/engine/stack-ran-out.ts",
+      "default": "./dist/engine/stack-ran-out.js"
     },
     "./threaded-runs": {
       "import": "./src/threads/threaded-runs.ts",

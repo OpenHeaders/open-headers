@@ -9,6 +9,7 @@ import '@/host/install-navigation-host';
 import '@/host/install-assets-host';
 import '@/host/install-capabilities';
 import '@/host/install-script-sandbox';
+import '@/host/install-script-engine-room';
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';
 import { eagerInitRendererMirrors, LocaleProvider, ThemeProvider } from '@openheaders/ui/context';
 import { installErrorFunnel } from '@openheaders/ui/shared/error-funnel';

@@ -7,6 +7,14 @@ declare module 'virtual:openheaders-script-sandbox' {
   export default document;
 }
 
+/** The script rooms' worker, bundled with the engine into one text by
+ *  the room unit's build module inside that plugin's pass. The sandbox
+ *  frame's script (`src/sandbox/sandbox.ts`) is its one importer. */
+declare module 'virtual:room-worker-text' {
+  const text: string;
+  export default text;
+}
+
 /** Build-time constant injected by Vite from package.json version. */
 declare const __APP_VERSION__: string;
 

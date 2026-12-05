@@ -24,6 +24,7 @@
     "@openheaders/i18n": "workspace:*",
     "@openheaders/oracle": "workspace:*",
     "@openheaders/oracle-host-browser": "workspace:*",
+    "@openheaders/script-room": "workspace:*",
     "@openheaders/ui": "workspace:*",
     "antd": "^6.3.5",
     "react": "^19.1.0",

@@ -569,10 +569,10 @@ test("a scripted Send runs in the tab's Safe sandbox, the socket opens on the se
   expect(snapshot?.executedOn?.kind).toBe('backend');
   expect(snapshot?.executedOn?.name).toBe(SERVER_NAME);
 
-  // The scripts ran in the tab: the shared iframe transport mounted the
-  // bundled sandbox document INLINE — sandboxed by the frame, reached
+  // The scripts ran in the tab: its script rooms' frame is the bundled
+  // sandbox document mounted INLINE — sandboxed by the frame, reached
   // by no URL, needing no network (an offline tab runs it the same).
-  const sandbox = page.getByTestId('oh-page-script-sandbox');
+  const sandbox = page.getByTestId('oh-script-rooms-frame');
   await expect(sandbox).toHaveCount(1);
   await expect(sandbox).toHaveAttribute('sandbox', 'allow-scripts');
   expect(await sandbox.getAttribute('src')).toBeNull();

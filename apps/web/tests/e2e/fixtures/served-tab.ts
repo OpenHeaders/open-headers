@@ -34,6 +34,42 @@ export async function signInOnNewDevice(browser: Browser, origin: string, person
   return page;
 }
 
+/** One call through the tab's own RPC dispatch, by its `window.oh.invoke` handle; what the channel answered. */
+export async function invokeTab<T>(page: Page, message: Record<string, unknown>): Promise<T> {
+  return (await page.evaluate(async (sent) => {
+    const bridge = (window as unknown as { oh: { invoke(m: Record<string, unknown>): Promise<unknown> } }).oh;
+    return await bridge.invoke(sent);
+  }, message)) as T;
+}
+
+/** Open the API Requests tool window, state-driven: the strip's tab, then its section. */
+export async function showRequestsView(page: Page): Promise<void> {
+  const viewTab = page.locator('[data-tool-window="api-requests"]').first();
+  if ((await viewTab.getAttribute('aria-selected')) !== 'true') await viewTab.click();
+  const sectionHeader = page
+    .getByRole('button', { name: /REQUESTS/ })
+    .filter({ visible: true })
+    .first();
+  await sectionHeader.waitFor({ state: 'visible', timeout: 10_000 });
+  if ((await sectionHeader.getAttribute('aria-expanded')) !== 'true') await sectionHeader.click();
+}
+
+/** Open a saved request's editor by its row, once it has replicated down — its collection expanded first if the row is hidden. */
+export async function openRequest(page: Page, uid: string): Promise<void> {
+  const row = page.locator(`[data-item-id="request-${uid}"]`);
+  const collections = page.locator('[data-item-id^="req-col-"]').filter({ visible: true });
+  await row.or(collections.first()).first().waitFor({ state: 'visible', timeout: 15_000 });
+  const count = await collections.count();
+  for (let index = 0; index < count; index += 1) {
+    if (await row.isVisible().catch(() => false)) break;
+    await collections.nth(index).click();
+    await row.waitFor({ state: 'visible', timeout: 1_000 }).catch(() => {});
+  }
+  await row.waitFor({ state: 'visible', timeout: 3_000 });
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+}
+
 /** Open the Workflows tool window, state-driven: the strip's tab, then its section. */
 export async function showWorkflowsView(page: Page): Promise<void> {
   const viewTab = page.locator('[data-tool-window="workflows"][role="tab"]').first();

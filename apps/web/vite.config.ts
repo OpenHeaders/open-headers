@@ -3,7 +3,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { sandboxDocumentPlugin } from './vite.sandbox-plugin';
+// By its path on purpose: the room unit's build modules are no export of
+// its package, and Vite bundles a config's relative imports itself.
+import { scriptRoomWallPlugin } from '../../packages/script-room/build/room-wall-plugin';
+import { SANDBOX_ENTRY, sandboxDocumentPlugin } from './vite.sandbox-plugin';
 import { serviceWorkerPlugin } from './vite.sw-plugin';
 
 const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string };
@@ -30,6 +33,10 @@ export default defineConfig({
   plugins: [
     react(),
     sandboxDocumentPlugin(),
+    // The wall of the script rooms over the tab's own files: the engine a
+    // script runs in is on a room's worker, inside the sandbox document,
+    // and in no chunk the tab's page loads.
+    scriptRoomWallPlugin(path.resolve(__dirname, SANDBOX_ENTRY)),
     serviceWorkerPlugin({ cacheKey: `oh-web-${buildInfo.version}-${buildInfo.commit}` }),
   ],
 

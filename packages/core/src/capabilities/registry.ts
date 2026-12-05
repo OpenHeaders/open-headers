@@ -862,7 +862,8 @@ export interface Capabilities {
    * offers `crypto.subtle` as the room gives it (hashing and HMAC
    * signing), reads `TextDecoder` as UTF-8 alone, and underlines `Intl`,
    * which a room has not. Registered by the extension's workbench where
-   * its manifest serves the script sandbox. A host whose own room is not
+   * its manifest serves the script sandbox, and by a served tab that
+   * runs scripts. A host whose own room is not
    * the engine's leaves it absent, and its editor declares the surface
    * every runtime shares, as before.
    */

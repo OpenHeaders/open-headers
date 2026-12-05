@@ -1,6 +1,6 @@
 /**
  * A hidden sandboxed frame of a page — the one lifecycle every room a
- * page mounts stands on: the script sandbox (`iframe-sandbox-transport`)
+ * page mounts stands on: the script rooms' frame (`room-frame-link`)
  * and the rules' room (`../spec-rules/rules-frame-client`).
  *
  * `ensureReady` mounts the frame on the first call, hidden and with
