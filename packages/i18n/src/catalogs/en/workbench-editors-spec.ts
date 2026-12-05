@@ -144,6 +144,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.securityRequirement': 'Add security requirement',
   'workbench.editors.spec.preview.empty': 'Open a spec to read the part under its caret here.',
   'workbench.editors.spec.preview.unread': 'This text does not parse, so there is no part to read.',
+  'workbench.editors.spec.preview.button': 'Preview',
   'workbench.editors.spec.preview.behind': 'This text does not parse. The card is of the last text that did.',
   'workbench.editors.spec.preview.external': 'A reference to another file is named as written; it is not read.',
   'workbench.editors.spec.preview.required': 'Required',

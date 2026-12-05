@@ -14,11 +14,12 @@
  *   S3  the Rules file row is the first of Specs; its tab starts a rules
  *       file and saves it, with no strip where no rules run; the row's
  *       menu is Delete alone, behind the sidebar's confirm, and the row
- *       stays.
+ *       stays. Preview in a spec's header brings the Spec Preview window
+ *       forward.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
- * refused rules file, the Spec Preview window, Generate Collection.
+ * refused rules file, the Spec Preview window's cards, Generate Collection.
  *
  * Nothing is seeded and nothing is sent. Requires
  * `pnpm turbo build --filter=@openheaders/desktop`.
@@ -335,4 +336,13 @@ test('S3 — the Rules file row is the first of Specs; its tab starts and saves 
   await expect(rulesRowMenu).toHaveCount(0);
   await rulesRow.click();
   await expect(rulesTab.getByTestId('rules-file-empty')).toBeVisible();
+
+  // Preview in the spec's header brings the Spec Preview window forward, on the card of this spec's text.
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await specRow().click();
+  await expect(preview).toHaveCount(0);
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview).toHaveCount(1);
+  await expect(preview.getByTestId('spec-preview-empty')).toHaveCount(0);
+  await expect(preview.getByTestId('spec-preview-unread')).toHaveCount(0);
 });

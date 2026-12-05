@@ -14,7 +14,9 @@
  *     back with the answer;
  *   - Lint leads the header's actions, for everyone, and its panel is
  *     handed this tab's format, this host's answer, and the spec's own
- *     folder with its root file's saved name.
+ *     folder with its root file's saved name;
+ *   - Preview stands between the two, for everyone, and a press asks the
+ *     shell for the Spec Preview window.
  */
 
 import '../../helpers/monaco-page';
@@ -26,6 +28,7 @@ import type { Collection, Spec } from '@openheaders/core/types';
 import { AwarenessIdentityProvider } from '@openheaders/ui/shared/awareness';
 import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
 import SpecEditorTab from '@openheaders/ui/workbench/components/specs/SpecEditorTab';
+import { subscribeSpecPreviewReveal } from '@openheaders/ui/workbench/data/spec-preview-reveal';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -234,5 +237,28 @@ describe("a spec tab's Lint button", () => {
     expect(screen.getByTestId('spec-lint-command-line').textContent).toBe(
       'oh spec lint specs/openheaders-api-spc00001/openapi.yaml',
     );
+  });
+});
+
+describe("a spec tab's Preview button", () => {
+  it('sits between Lint and Generate Collection, for everyone, and each press asks the shell for the Spec Preview window', () => {
+    const asked = vi.fn();
+    const stop = subscribeSpecPreviewReveal(asked);
+    const { rerender } = render(tab(EVERYTHING));
+    const preview = screen.getByTestId('spec-preview-open');
+    expect(preview.textContent).toBe('Preview');
+    const follows = (first: Element, second: Element) =>
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(screen.getByTestId('spec-lint'), preview)).toBe(true);
+    expect(follows(preview, screen.getByTestId('spec-generate-collection'))).toBe(true);
+
+    fireEvent.click(preview);
+    fireEvent.click(preview);
+    expect(asked).toHaveBeenCalledTimes(2);
+
+    rerender(tab(NOTHING));
+    fireEvent.click(screen.getByTestId('spec-preview-open'));
+    expect(asked).toHaveBeenCalledTimes(3);
+    stop();
   });
 });

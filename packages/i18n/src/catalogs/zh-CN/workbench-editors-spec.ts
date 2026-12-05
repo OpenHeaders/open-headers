@@ -142,6 +142,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.securityRequirement': '添加安全要求',
   'workbench.editors.spec.preview.empty': '打开一个规范，即可在此阅读光标所在的部分。',
   'workbench.editors.spec.preview.unread': '此文本无法解析，因此没有可阅读的部分。',
+  'workbench.editors.spec.preview.button': '预览',
   'workbench.editors.spec.preview.behind': '此文本无法解析。卡片来自上一次可解析的文本。',
   'workbench.editors.spec.preview.external': '对其他文件的引用按原样显示，不会被读取。',
   'workbench.editors.spec.preview.required': '必填',

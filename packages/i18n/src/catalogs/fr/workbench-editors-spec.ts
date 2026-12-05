@@ -169,6 +169,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.securityRequirement': 'Ajouter une exigence de sécurité',
   'workbench.editors.spec.preview.empty': 'Ouvrez une spécification pour lire ici la partie sous son curseur.',
   'workbench.editors.spec.preview.unread': "Ce texte ne peut pas être analysé : il n'y a aucune partie à lire.",
+  'workbench.editors.spec.preview.button': 'Aperçu',
   'workbench.editors.spec.preview.behind':
     'Ce texte ne peut pas être analysé. La fiche est celle du dernier texte qui a pu être analysé.',
   'workbench.editors.spec.preview.external':

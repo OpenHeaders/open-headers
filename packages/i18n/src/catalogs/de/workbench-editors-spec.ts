@@ -164,6 +164,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.securityRequirement': 'Sicherheitsanforderung hinzufügen',
   'workbench.editors.spec.preview.empty': 'Eine Spezifikation öffnen, um hier den Teil unter dem Cursor zu lesen.',
   'workbench.editors.spec.preview.unread': 'Dieser Text lässt sich nicht parsen, daher gibt es keinen Teil zu lesen.',
+  'workbench.editors.spec.preview.button': 'Vorschau',
   'workbench.editors.spec.preview.behind':
     'Dieser Text lässt sich nicht parsen. Die Karte zeigt den letzten Text, der sich parsen ließ.',
   'workbench.editors.spec.preview.external':

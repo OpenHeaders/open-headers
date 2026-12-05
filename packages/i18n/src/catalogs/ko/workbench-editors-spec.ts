@@ -154,6 +154,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.securityRequirement': '보안 요구 사항 추가',
   'workbench.editors.spec.preview.empty': '사양을 열면 커서가 있는 부분을 여기에서 읽을 수 있습니다.',
   'workbench.editors.spec.preview.unread': '이 텍스트는 구문 분석할 수 없어 읽을 부분이 없습니다.',
+  'workbench.editors.spec.preview.button': '미리보기',
   'workbench.editors.spec.preview.behind':
     '이 텍스트는 구문 분석할 수 없습니다. 카드는 마지막으로 구문 분석된 텍스트의 것입니다.',
   'workbench.editors.spec.preview.external': '다른 파일에 대한 참조는 적힌 그대로 표시되며 읽지 않습니다.',

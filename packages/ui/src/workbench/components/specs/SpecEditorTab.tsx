@@ -52,6 +52,7 @@ import { useSpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRu
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { applySpecSetFile } from '@openheaders/ui/shared/sync/spec-write-client';
 import type { Monaco } from '@monaco-editor/react';
+import { postSpecPreviewReveal } from '../../data/spec-preview-reveal';
 import CodeEditor from '../shared/CodeEditor';
 import type { CodeEditorActionsTarget } from '../shared/CodeEditorActions';
 import EditorHeader from '../shell/EditorHeader';
@@ -592,7 +593,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     );
 
   // Lint leads the header's actions on every spec: what was checked
-  // here is everyone's to read.
+  // here is everyone's to read. Preview fronts the Spec Preview window,
+  // which otherwise opens from the rail alone.
   const headerActions = (
     <>
       <SpecLintButton
@@ -606,6 +608,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         rootFileName={rootFile.fileName}
         workspaceId={workspaceId}
       />
+      <Button size="small" onClick={postSpecPreviewReveal} style={{ fontSize: 11 }} data-testid="spec-preview-open">
+        {t('workbench.editors.spec.preview.button')}
+      </Button>
       {(!isAsyncApi || asyncApiGeneratable) && generateAction}
     </>
   );

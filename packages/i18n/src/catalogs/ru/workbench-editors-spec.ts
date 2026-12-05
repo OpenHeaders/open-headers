@@ -180,6 +180,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.securityRequirement': 'Добавить требование безопасности',
   'workbench.editors.spec.preview.empty': 'Откройте спецификацию, чтобы прочитать здесь часть под курсором.',
   'workbench.editors.spec.preview.unread': 'Этот текст не разбирается, поэтому читать нечего.',
+  'workbench.editors.spec.preview.button': 'Просмотр',
   'workbench.editors.spec.preview.behind':
     'Этот текст не разбирается. Карточка — по последнему тексту, который разобрался.',
   'workbench.editors.spec.preview.external': 'Ссылка на другой файл приводится как написана; она не читается.',

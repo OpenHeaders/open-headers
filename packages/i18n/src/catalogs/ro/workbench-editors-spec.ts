@@ -172,6 +172,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.securityRequirement': 'Adăugare cerință de securitate',
   'workbench.editors.spec.preview.empty': 'Deschideți o specificație pentru a citi aici partea de sub cursor.',
   'workbench.editors.spec.preview.unread': 'Acest text nu poate fi analizat, deci nu există nicio parte de citit.',
+  'workbench.editors.spec.preview.button': 'Previzualizare',
   'workbench.editors.spec.preview.behind':
     'Acest text nu poate fi analizat. Fișa este a ultimului text care a putut fi analizat.',
   'workbench.editors.spec.preview.external':

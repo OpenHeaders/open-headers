@@ -157,6 +157,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.securityRequirement': 'セキュリティ要件を追加',
   'workbench.editors.spec.preview.empty': '仕様を開くと、カーソルがある部分をここで読めます。',
   'workbench.editors.spec.preview.unread': 'このテキストは解析できないため、表示できる部分がありません。',
+  'workbench.editors.spec.preview.button': 'プレビュー',
   'workbench.editors.spec.preview.behind': 'このテキストは解析できません。カードは最後に解析できたテキストのものです。',
   'workbench.editors.spec.preview.external': '別のファイルへの参照は書かれたとおりに表示され、読み込まれません。',
   'workbench.editors.spec.preview.required': '必須',

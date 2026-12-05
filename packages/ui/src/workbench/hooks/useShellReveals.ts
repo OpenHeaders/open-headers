@@ -10,6 +10,7 @@ import { subscribeGitPanelReveal } from '../data/git-panel-reveal';
 import { takeServerAdminLanding } from '../data/server-admin-landing';
 import { subscribeServerAdminReveal } from '../data/server-admin-reveal';
 import { subscribeSettingsReveal } from '../data/settings-reveal';
+import { subscribeSpecPreviewReveal } from '../data/spec-preview-reveal';
 import { subscribeSpecsSectionReveal } from '../data/specs-section-reveal';
 import { subscribeTerminalReveal } from '../data/terminal-reveal';
 import { subscribeTrafficStorageReveal } from '../data/traffic-storage-reveal';
@@ -55,6 +56,17 @@ export function useShellReveals({ tl, sidebarState, openSettings, openServerAdmi
       subscribeTerminalReveal(() => {
         if (tl.state.hidden.includes('terminal')) tl.restoreWindow('terminal');
         tl.activateWindow('terminal');
+      }),
+    [tl],
+  );
+
+  // A spec tab's Preview: front the Spec Preview window — a hidden one
+  // is restored first; the window follows the focused spec tab itself.
+  useEffect(
+    () =>
+      subscribeSpecPreviewReveal(() => {
+        if (tl.state.hidden.includes('spec-preview')) tl.restoreWindow('spec-preview');
+        tl.activateWindow('spec-preview');
       }),
     [tl],
   );

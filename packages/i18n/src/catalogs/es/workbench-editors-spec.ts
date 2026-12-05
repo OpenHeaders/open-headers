@@ -171,6 +171,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.securityRequirement': 'Añadir requisito de seguridad',
   'workbench.editors.spec.preview.empty': 'Abre una especificación para leer aquí la parte bajo su cursor.',
   'workbench.editors.spec.preview.unread': 'Este texto no se puede analizar, así que no hay ninguna parte que leer.',
+  'workbench.editors.spec.preview.button': 'Vista previa',
   'workbench.editors.spec.preview.behind':
     'Este texto no se puede analizar. La tarjeta es del último texto que sí se pudo analizar.',
   'workbench.editors.spec.preview.external':
