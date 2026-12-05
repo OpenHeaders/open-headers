@@ -16,7 +16,8 @@
 import { asyncApiMajorVersion } from '@openheaders/core/asyncapi';
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar } from 'yaml';
-import { findPair, keysAt, mapAt, uniqueName, type YamlInsertPlan, type YamlSnippet, yamlScalar } from './yaml-insert';
+import { type SpecSnippet, uniqueName } from './spec-insertion';
+import { findPair, keysAt, mapAt, type YamlInsertPlan, yamlScalar } from './yaml-insert';
 
 export type AsyncApiInsertTarget =
   | { kind: 'asyncServer' }
@@ -54,7 +55,7 @@ function lastEntryProp(root: YAMLMap, section: string[], prop: string): string |
   return last !== undefined && isMap(last.value) ? scalarString(last.value, prop) : null;
 }
 
-function serverSnippet(root: YAMLMap): YamlSnippet {
+function serverSnippet(root: YAMLMap): SpecSnippet {
   const token = uniqueName('newServer', keysAt(root, SECTIONS.asyncServer), '');
   const protocol = lastEntryProp(root, SECTIONS.asyncServer, 'protocol') ?? DEFAULT_PROTOCOL;
   return {
@@ -68,7 +69,7 @@ function serverSnippet(root: YAMLMap): YamlSnippet {
   };
 }
 
-function channelSnippet(root: YAMLMap): YamlSnippet {
+function channelSnippet(root: YAMLMap): SpecSnippet {
   const token = uniqueName(PLACEHOLDER_CHANNEL, keysAt(root, SECTIONS.asyncChannel), '');
   const asPath = lastEntryProp(root, SECTIONS.asyncChannel, 'address')?.startsWith('/') === true;
   return {
@@ -89,7 +90,7 @@ function channelPointer(name: string): string {
   return `#/channels/${name.replace(/~/g, '~0').replace(/\//g, '~1')}`;
 }
 
-function operationSnippet(root: YAMLMap): YamlSnippet {
+function operationSnippet(root: YAMLMap): SpecSnippet {
   const token = uniqueName('newOperation', keysAt(root, SECTIONS.asyncOperation), '');
   // With no channel yet the reference names the one an Add would write,
   // and the strip under the text says the channel is not there.
@@ -106,17 +107,17 @@ function operationSnippet(root: YAMLMap): YamlSnippet {
   };
 }
 
-function schemaSnippet(root: YAMLMap): YamlSnippet {
+function schemaSnippet(root: YAMLMap): SpecSnippet {
   const token = uniqueName('NewSchema', keysAt(root, SECTIONS.asyncSchema), '');
   return { lines: [`${token}:`, '  type: object'], token };
 }
 
-function messageSnippet(root: YAMLMap): YamlSnippet {
+function messageSnippet(root: YAMLMap): SpecSnippet {
   const token = uniqueName('NewMessage', keysAt(root, SECTIONS.asyncMessage), '');
   return { lines: [`${token}:`, '  payload:', '    type: object'], token };
 }
 
-const SNIPPETS: Record<AsyncApiInsertTarget['kind'], (root: YAMLMap) => YamlSnippet> = {
+const SNIPPETS: Record<AsyncApiInsertTarget['kind'], (root: YAMLMap) => SpecSnippet> = {
   asyncServer: serverSnippet,
   asyncChannel: channelSnippet,
   asyncOperation: operationSnippet,

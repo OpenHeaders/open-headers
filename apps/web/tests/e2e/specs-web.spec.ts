@@ -23,6 +23,9 @@
  *       writes the entry into the text and its row joins the outline,
  *       one undo takes it back, and what is typed next replaces the
  *       new name — it arrives selected.
+ *   T5  a GraphQL schema's groups offer theirs: Add field on Query
+ *       writes it into the type and its row joins the fields; Add
+ *       scalar writes a definition at the text's end.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -357,18 +360,18 @@ test('T3 — the Rules file row is the first of Specs; its tab starts and saves 
   await expect(preview.getByTestId('spec-preview-unread')).toHaveCount(0);
 });
 
-// ── T4: a part added from an outline row ────────────────────────────
+// ── T4, T5: a part added from an outline row ────────────────────────
 
-test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writes it into the text with its name selected, and one undo takes it back', async () => {
-  const eventsName = 'Note Events';
-  const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
+const cleanStrip = () => page.getByTestId('spec-problems-clean').filter({ visible: true });
+const addItems = () => page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item');
 
-  // The first AsyncAPI row of the create menu is the WebSocket starter.
+/** A spec made from the create menu's row and named; answers with its outline's rows and their `+`. */
+async function createSpec(menuRow: RegExp, name: string) {
   await page.getByTestId('sidebar-create-spec').filter({ visible: true }).first().click();
   await page
     .locator('.ant-dropdown')
     .filter({ visible: true })
-    .getByRole('menuitem', { name: /AsyncAPI 3\.0$/ })
+    .getByRole('menuitem', { name: menuRow })
     .first()
     .click();
   await expect
@@ -381,17 +384,34 @@ test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writ
       { timeout: 5_000 },
     )
     .toMatch(/^New Specification/);
-  await page.keyboard.type(eventsName);
+  await page.keyboard.type(name);
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText(eventsName);
-  await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
+  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText(name);
+  await expect(cleanStrip()).toHaveText('No problems found');
 
-  const eventsRow = page.locator('[data-item-id^="spec-"]').filter({ hasText: eventsName }).filter({ visible: true });
-  const specRowId = await eventsRow.first().getAttribute('data-item-id');
+  const specRowId = await page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: name })
+    .filter({ visible: true })
+    .first()
+    .getAttribute('data-item-id');
   const row = (outlineKey: string) =>
     page.locator(`[data-item-id="${specRowId}:${outlineKey}"]`).filter({ visible: true });
   const plus = (outlineKey: string) => row(outlineKey).locator('.rules-sidebar-action-icon.anticon-plus');
-  const addItems = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item');
+  /** The row's `+` pressed and its one-item menu picked. */
+  const add = async (outlineKey: string, label: string) => {
+    await row(outlineKey).hover();
+    await plus(outlineKey).click();
+    await expect(addItems()).toHaveText([label]);
+    await addItems().first().click();
+  };
+  return { row, plus, add };
+}
+
+test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writes it into the text with its name selected, and one undo takes it back', async () => {
+  const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
+  // The first AsyncAPI row of the create menu is the WebSocket starter.
+  const { row, plus, add } = await createSpec(/AsyncAPI 3\.0$/, 'Note Events');
 
   // Servers, Channels and Operations take a part; Components, a group of groups, and Files do not.
   for (const outlineKey of ['servers', 'channels', 'operations']) await expect(plus(outlineKey)).toHaveCount(1);
@@ -401,15 +421,12 @@ test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writ
   await row('channels').click();
   await expect(row('channel:noteEvents')).toHaveCount(1);
   await expect(row('channel:presence')).toHaveCount(1);
-  await row('channels').hover();
-  await plus('channels').click();
-  await expect(addItems).toHaveText(['Add channel']);
-  await addItems.first().click();
+  await add('channels', 'Add channel');
 
   // The entry is in the text, written as its siblings are, and its row joins the outline with its message.
   await expect.poll(() => editorText(page), { timeout: 5_000 }).toContain('newChannel:');
   await expect(row('channel:newChannel')).toHaveText('/new-channel');
-  await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
+  await expect(cleanStrip()).toHaveText('No problems found');
 
   // One undo in the editor, which holds focus, takes the whole entry back.
   await page.keyboard.press(undo);
@@ -418,12 +435,38 @@ test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writ
 
   // Added again, the new name is what the next text replaces — one insert, as a burst of keys with no gap
   // between them loses letters to the editor's suggestions.
-  await row('channels').hover();
-  await plus('channels').click();
-  await addItems.first().click();
+  await add('channels', 'Add channel');
   await expect(row('channel:newChannel')).toHaveCount(1);
   await page.keyboard.insertText('alerts');
   await expect(row('channel:alerts')).toHaveText('/new-channel');
   await expect(row('channel:newChannel')).toHaveCount(0);
-  await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
+  await expect(cleanStrip()).toHaveText('No problems found');
+});
+
+test('T5 — a GraphQL schema’s groups offer theirs: Query a field, written before its type’s closing brace, and Scalars a scalar at the text’s end', async () => {
+  const { row, plus, add } = await createSpec(/GraphQL$/, 'Notes Schema');
+
+  // Every group of a schema written in SDL takes a part; Files does not.
+  const groups = ['query', 'mutation', 'subscription', 'types', 'interfaces', 'unions', 'enums', 'inputs', 'scalars'];
+  for (const outlineKey of [...groups, 'directives']) await expect(plus(outlineKey)).toHaveCount(1);
+  await expect(plus('files')).toHaveCount(0);
+
+  // Query opened: the starter's three fields. A field added joins them, and the next text renames it.
+  await row('query').click();
+  await expect(row('field:Query.search')).toHaveCount(1);
+  await add('query', 'Add field');
+  await expect(row('field:Query.newField')).toContainText('newField');
+  await page.keyboard.insertText('pinned');
+  await expect(row('field:Query.pinned')).toContainText('String');
+  await expect(row('field:Query.newField')).toHaveCount(0);
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A definition goes to the text's end, which the editor brings into view.
+  await row('scalars').click();
+  await add('scalars', 'Add scalar');
+  await expect.poll(() => editorText(page), { timeout: 5_000 }).toContain('scalar NewScalar');
+  await expect(row('type:NewScalar')).toHaveCount(1);
+  await page.keyboard.insertText('Cursor');
+  await expect(row('type:Cursor')).toHaveText('Cursor');
+  await expect(cleanStrip()).toHaveText('No problems found');
 });

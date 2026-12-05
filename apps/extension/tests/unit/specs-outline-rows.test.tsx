@@ -11,6 +11,7 @@
  * part an open tab's caret is in, selected in the spec's own row's place.
  */
 
+import { schemaFromSdl, schemaToIntrospection } from '@openheaders/core/graphql';
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Spec, SpecFile } from '@openheaders/core/types';
 import { replaceOwnedKeys } from '@openheaders/ui/workbench/components/sidebar/expanded-key-ownership';
@@ -282,16 +283,66 @@ describe('a spec and its outline rows', () => {
     expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
   });
 
-  it('only an OpenAPI or AsyncAPI document written in YAML takes a part', () => {
+  it('an OpenAPI or AsyncAPI document takes a part only when written in YAML; a format with a syntax of its own is not asked', () => {
     expect(specAcceptsInserts('openapi-3.1', 'yaml')).toBe(true);
     expect(specAcceptsInserts('openapi-3.1', 'json')).toBe(false);
     expect(specAcceptsInserts('asyncapi', 'yaml')).toBe(true);
     expect(specAcceptsInserts('asyncapi', 'json')).toBe(false);
-    expect(specAcceptsInserts('protobuf', 'yaml')).toBe(false);
-    expect(specAcceptsInserts('graphql', 'yaml')).toBe(false);
+    // The held syntax of such a format is its file name's and says nothing of its text.
+    expect(specAcceptsInserts('graphql', 'json')).toBe(true);
+    expect(specAcceptsInserts('protobuf', 'yaml')).toBe(true);
 
     const json = makeSpec({ files: [{ ...ROOT, fileName: 'index.json', content: '{"openapi":"3.1.0","paths":{}}' }] });
     expect(nodesOf([json], { expanded: [SPEC_ID] }).nodes.some((node) => node.canAddChild)).toBe(false);
+  });
+
+  it('a GraphQL schema in SDL offers a field on a root operation and a definition on every other group; an introspection result offers none', () => {
+    const graphql = (fileName: string, content: string) =>
+      makeSpec({ format: 'graphql', files: [{ ...ROOT, fileName, content }] });
+    const { nodes, calls } = nodesOf([graphql('index.graphql', GRAPHQL_SDL_SCAFFOLD)], { expanded: [SPEC_ID] });
+    const reads = nodes
+      .filter((node) => node.canAddChild)
+      .map((node) => {
+        const add = node.addMenuItems?.[0];
+        return [node.label, add && 'label' in add ? add.label : null];
+      });
+    expect(reads).toEqual([
+      ['Query', 'Add field'],
+      ['Mutation', 'Add field'],
+      ['Subscription', 'Add field'],
+      ['Types', 'Add type'],
+      ['Interfaces', 'Add interface'],
+      ['Unions', 'Add union'],
+      ['Enums', 'Add enum'],
+      ['Inputs', 'Add input'],
+      ['Scalars', 'Add scalar'],
+      ['Directives', 'Add directive'],
+    ]);
+
+    const add = byId(nodes, rowId('mutation')).addMenuItems?.[0];
+    if (add && 'onClick' in add) add.onClick?.({} as never);
+    expect(takeSpecEditorCommand('spc00001')).toEqual({
+      kind: 'insert',
+      target: { kind: 'graphqlField', typeName: 'Mutation' },
+    });
+    expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
+
+    const built = schemaFromSdl(GRAPHQL_SDL_SCAFFOLD).schema;
+    if (built === null) throw new Error('the scaffold builds');
+    const introspection = graphql('index.json', JSON.stringify({ data: schemaToIntrospection(built) }));
+    const rows = nodesOf([introspection], { expanded: [SPEC_ID] }).nodes;
+    expect(rows.map((node) => node.label)).toContain('Query');
+    expect(rows.some((node) => node.canAddChild)).toBe(false);
+  });
+
+  it('a Protobuf document offers no part', () => {
+    const proto = makeSpec({
+      format: 'protobuf',
+      files: [{ ...ROOT, fileName: 'index.proto', content: PROTO3_SCAFFOLD }],
+    });
+    const rows = nodesOf([proto], { expanded: [SPEC_ID] }).nodes;
+    expect(rows.map((node) => node.label)).toContain('Services');
+    expect(rows.some((node) => node.canAddChild)).toBe(false);
   });
 
   it('an AsyncAPI 3 document’s groups offer their part on +, a channel’s row and Components none', () => {

@@ -1,8 +1,17 @@
 /**
- * What an outline row's Add writes into a spec's text — the one shape
- * every format's planner answers with, and the one the spec's tab
- * applies as a single undoable edit.
+ * What an outline row's Add writes into a spec's text — the shapes
+ * every format's planner shares: the text of a part as its format
+ * words it (`SpecSnippet`), and the one answer the spec's tab applies
+ * as a single undoable edit (`SpecInsertion`).
  */
+
+/** The text of a part — its lines at a 2-space relative indent. */
+export interface SpecSnippet {
+  lines: string[];
+  /** The editable token — its first appearance in the lines is what ends up selected. */
+  token: string;
+}
+
 export interface SpecInsertion {
   /** Character offset the text inserts at. */
   offset: number;
@@ -11,4 +20,13 @@ export interface SpecInsertion {
    *  selects it so the user can type the real name straight away. */
   selectionStart: number;
   selectionEnd: number;
+}
+
+/** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
+export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) {
+    const candidate = `${base}${separator}${i}`;
+    if (!taken.has(candidate)) return candidate;
+  }
 }

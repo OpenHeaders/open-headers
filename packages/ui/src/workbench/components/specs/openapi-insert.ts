@@ -11,16 +11,8 @@
 
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
-import {
-  findPair,
-  keysAt,
-  mapAt,
-  mapKeys,
-  uniqueName,
-  type YamlInsertPlan,
-  type YamlSection,
-  type YamlSnippet,
-} from './yaml-insert';
+import { type SpecSnippet, uniqueName } from './spec-insertion';
+import { findPair, keysAt, mapAt, mapKeys, type YamlInsertPlan, type YamlSection } from './yaml-insert';
 
 export type OpenApiInsertTarget =
   | { kind: 'server' }
@@ -42,7 +34,7 @@ const SECTIONS: Record<Exclude<OpenApiInsertTarget['kind'], 'operation'>, YamlSe
   securityRequirement: { path: ['security'], seq: true },
 };
 
-function serverSnippet(): YamlSnippet {
+function serverSnippet(): SpecSnippet {
   const token = 'https://api.openheaders.com';
   return { lines: [`url: '${token}'`, `description: 'Server description'`], token };
 }
@@ -60,7 +52,7 @@ function existingTagNames(root: YAMLMap): Set<string> {
   return names;
 }
 
-function tagSnippet(root: YAMLMap): YamlSnippet {
+function tagSnippet(root: YAMLMap): SpecSnippet {
   const token = uniqueName('new-tag', existingTagNames(root), '-');
   return { lines: [`name: '${token}'`, `description: 'Tag description'`], token };
 }
@@ -69,12 +61,12 @@ function operationLines(verb: string): string[] {
   return [`${verb}:`, `  summary: 'New operation'`, '  responses:', `    '200':`, `      description: 'OK'`];
 }
 
-function pathSnippet(root: YAMLMap): YamlSnippet {
+function pathSnippet(root: YAMLMap): SpecSnippet {
   const token = uniqueName('/new-path', keysAt(root, SECTIONS.path.path), '-');
   return { lines: [`${token}:`, ...operationLines('get').map((line) => `  ${line}`)], token };
 }
 
-function operationSnippet(root: YAMLMap, pathKey: string): YamlSnippet | null {
+function operationSnippet(root: YAMLMap, pathKey: string): SpecSnippet | null {
   const paths = mapAt(root, SECTIONS.path.path);
   const pathPair = paths ? findPair(paths, pathKey) : null;
   if (!pathPair) return null;
@@ -83,17 +75,17 @@ function operationSnippet(root: YAMLMap, pathKey: string): YamlSnippet | null {
   return verb === undefined ? null : { lines: operationLines(verb), token: 'New operation' };
 }
 
-function schemaSnippet(root: YAMLMap): YamlSnippet {
+function schemaSnippet(root: YAMLMap): SpecSnippet {
   const token = uniqueName('NewSchema', keysAt(root, SECTIONS.schema.path), '');
   return { lines: [`${token}:`, '  type: object'], token };
 }
 
-function securitySchemeSnippet(root: YAMLMap): YamlSnippet {
+function securitySchemeSnippet(root: YAMLMap): SpecSnippet {
   const token = uniqueName('NewSecurityScheme', keysAt(root, SECTIONS.securityScheme.path), '');
   return { lines: [`${token}:`, '  type: apiKey', '  in: header', `  name: 'X-Api-Key'`], token };
 }
 
-function securityRequirementSnippet(root: YAMLMap): YamlSnippet {
+function securityRequirementSnippet(root: YAMLMap): SpecSnippet {
   // Reference the first declared scheme so the inserted requirement is
   // immediately valid; the placeholder name otherwise.
   const declared = [...keysAt(root, SECTIONS.securityScheme.path)];

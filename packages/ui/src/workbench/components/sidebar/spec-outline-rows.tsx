@@ -172,6 +172,14 @@ const INSERT_LABEL_KEYS: Record<SpecInsertTarget['kind'], MessageKey> = {
   asyncOperation: 'workbench.editors.spec.outline.add.operation',
   asyncSchema: 'workbench.editors.spec.outline.add.schema',
   asyncMessage: 'workbench.editors.spec.outline.add.message',
+  graphqlField: 'workbench.editors.spec.outline.add.field',
+  graphqlType: 'workbench.editors.spec.outline.add.type',
+  graphqlInterface: 'workbench.editors.spec.outline.add.interface',
+  graphqlUnion: 'workbench.editors.spec.outline.add.union',
+  graphqlEnum: 'workbench.editors.spec.outline.add.enum',
+  graphqlInput: 'workbench.editors.spec.outline.add.input',
+  graphqlScalar: 'workbench.editors.spec.outline.add.scalar',
+  graphqlDirective: 'workbench.editors.spec.outline.add.directive',
 };
 
 /** Call-shape glyph per streaming shape (rpc rows). */

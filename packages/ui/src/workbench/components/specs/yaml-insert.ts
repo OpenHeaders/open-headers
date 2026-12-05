@@ -18,14 +18,7 @@
 
 import type { Pair, YAMLMap, YAMLSeq } from 'yaml';
 import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml';
-import type { SpecInsertion } from './spec-insertion';
-
-/** The text of a part — 2-space relative indent. */
-export interface YamlSnippet {
-  lines: string[];
-  /** The editable token — its first appearance in the lines is what ends up selected. */
-  token: string;
-}
+import type { SpecInsertion, SpecSnippet } from './spec-insertion';
 
 /** The section a part lands in: its key path from the root, and whether its entries are `- ` items. */
 export interface YamlSection {
@@ -34,7 +27,7 @@ export interface YamlSection {
 }
 
 export interface YamlInsertPlan {
-  snippet: YamlSnippet;
+  snippet: SpecSnippet;
   section: YamlSection;
 }
 
@@ -73,15 +66,6 @@ export function mapAt(root: YAMLMap, keyPath: string[]): YAMLMap | null {
 export function keysAt(root: YAMLMap, keyPath: string[]): Set<string> {
   const map = mapAt(root, keyPath);
   return map ? mapKeys(map) : new Set();
-}
-
-/** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a key. */
-export function uniqueName(base: string, taken: Set<string>, separator: string): string {
-  if (!taken.has(base)) return base;
-  for (let i = 2; ; i++) {
-    const candidate = `${base}${separator}${i}`;
-    if (!taken.has(candidate)) return candidate;
-  }
 }
 
 /** A string as one YAML scalar on its line, quoted only where the text needs it. */

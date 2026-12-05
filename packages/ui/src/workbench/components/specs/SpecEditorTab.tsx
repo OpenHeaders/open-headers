@@ -301,9 +301,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // editable token ends up selected for immediate renaming. Planned
   // off the LIVE model text (not the parse-on-idle draft) so the spot
   // never trails a just-typed edit; a non-parsing buffer plans null —
-  // the strip under the text is already explaining why. The snippets are
-  // YAML: a text that has turned JSON since its row offered the `+`
-  // takes none.
+  // the strip under the text is already explaining why. A text that has
+  // turned JSON since its row offered the `+` takes none.
   const syntaxRef = useRef(syntax);
   syntaxRef.current = syntax;
   const handleInsert = useCallback((target: SpecInsertTarget) => {

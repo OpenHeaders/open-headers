@@ -7,7 +7,9 @@
  * every row carries the declaration's source span (extensions fold
  * their fields into the type they extend). An introspection root has
  * no positions — the rows list, they do not jump. Field rows carry
- * their declared type and their deprecation for the pane's chips.
+ * their declared type and their deprecation for the pane's chips. A
+ * group of an SDL root takes a new part: a root operation a field, the
+ * others a definition.
  */
 
 import {
@@ -27,6 +29,7 @@ import {
   rootTypeName,
 } from '@openheaders/core/graphql';
 import type { SpecOutlineKind, SpecOutlineNode } from './spec-outline';
+import type { SpecInsertTarget } from './spec-outline-insert';
 
 /** The named-type kinds the SDL walk keys its entries by. */
 type TypeKind = GraphqlNamedType['kind'];
@@ -45,8 +48,15 @@ interface TypeEntry {
   readonly node: SpecOutlineNode;
 }
 
-function group(key: string, children: SpecOutlineNode[]): SpecOutlineNode {
-  return { key, label: key, kind: 'group', offset: children[0]?.offset ?? null, children };
+function group(key: string, children: SpecOutlineNode[], insert?: SpecInsertTarget): SpecOutlineNode {
+  return {
+    key,
+    label: key,
+    kind: 'group',
+    offset: children[0]?.offset ?? null,
+    ...(insert !== undefined ? { insert } : {}),
+    children,
+  };
 }
 
 function hasDeprecation(directives: readonly { name: { value: string } }[]): boolean {
@@ -243,36 +253,60 @@ function modelTypeEntries(schema: GraphqlSchema): { entries: Map<string, TypeEnt
 
 const ROOT_GROUPS = ['query', 'mutation', 'subscription'] as const;
 
+type RootOperation = (typeof ROOT_GROUPS)[number];
+
+/** The type a root operation's fields live in where the schema definition does not name one. */
+const CONVENTIONAL_ROOTS: Record<RootOperation, string> = {
+  query: 'Query',
+  mutation: 'Mutation',
+  subscription: 'Subscription',
+};
+
+/**
+ * What a group's `+` writes. A schema written in SDL takes a part in
+ * every group; an introspection result — JSON, with no place for a new
+ * part — is handed none. `rootHome` names the type a root operation's
+ * field goes into, null where the text gives that name to another kind
+ * of type.
+ */
+interface GroupInserts {
+  rootHome: (operation: RootOperation) => string | null;
+}
+
 function assemble(
   entries: Map<string, TypeEntry>,
   directives: SpecOutlineNode[],
-  rootOf: (operation: (typeof ROOT_GROUPS)[number]) => string | null,
+  rootOf: (operation: RootOperation) => string | null,
+  inserts: GroupInserts | null,
 ): SpecOutlineNode[] {
   const rootNames = new Set<string>();
-  const rootGroups = ROOT_GROUPS.map((operation) => {
+  const rootGroups = ROOT_GROUPS.map((operation): SpecOutlineNode => {
     const name = rootOf(operation);
     const entry = name === null ? undefined : entries.get(name);
     if (name !== null && entry !== undefined && entry.kind === 'OBJECT') rootNames.add(name);
+    const home = inserts?.rootHome(operation) ?? null;
     return {
       key: operation,
       label: operation,
-      kind: 'group' as const,
+      kind: 'group',
       offset: entry?.node.offset ?? null,
       ...(entry?.node.end !== undefined ? { end: entry.node.end } : {}),
+      ...(home !== null ? { insert: { kind: 'graphqlField', typeName: home } } : {}),
       children: entry === undefined || entry.kind !== 'OBJECT' ? [] : entry.node.children,
     };
   });
   const byKind = (kind: TypeKind): SpecOutlineNode[] =>
     [...entries.values()].filter((entry) => entry.kind === kind && !rootNames.has(entry.node.label)).map((e) => e.node);
+  const takes = (target: SpecInsertTarget): SpecInsertTarget | undefined => (inserts === null ? undefined : target);
   return [
     ...rootGroups,
-    group('types', byKind('OBJECT')),
-    group('interfaces', byKind('INTERFACE')),
-    group('unions', byKind('UNION')),
-    group('enums', byKind('ENUM')),
-    group('inputs', byKind('INPUT_OBJECT')),
-    group('scalars', byKind('SCALAR')),
-    group('directives', directives),
+    group('types', byKind('OBJECT'), takes({ kind: 'graphqlType' })),
+    group('interfaces', byKind('INTERFACE'), takes({ kind: 'graphqlInterface' })),
+    group('unions', byKind('UNION'), takes({ kind: 'graphqlUnion' })),
+    group('enums', byKind('ENUM'), takes({ kind: 'graphqlEnum' })),
+    group('inputs', byKind('INPUT_OBJECT'), takes({ kind: 'graphqlInput' })),
+    group('scalars', byKind('SCALAR'), takes({ kind: 'graphqlScalar' })),
+    group('directives', directives, takes({ kind: 'graphqlDirective' })),
   ];
 }
 
@@ -286,19 +320,25 @@ export function buildGraphqlOutline(content: string): SpecOutlineNode[] | null {
     const parsed = parseDocument(content);
     if (parsed.document === null) return null;
     const { entries, directives, roots } = sdlTypeEntries(parsed.document.definitions);
-    const conventional: Record<(typeof ROOT_GROUPS)[number], string> = {
-      query: 'Query',
-      mutation: 'Mutation',
-      subscription: 'Subscription',
-    };
-    return assemble(entries, directives, (operation) => {
-      const declared = roots[operation];
-      if (declared !== undefined) return declared;
-      return entries.get(conventional[operation])?.kind === 'OBJECT' ? conventional[operation] : null;
-    });
+    return assemble(
+      entries,
+      directives,
+      (operation) => {
+        const declared = roots[operation];
+        if (declared !== undefined) return declared;
+        return entries.get(CONVENTIONAL_ROOTS[operation])?.kind === 'OBJECT' ? CONVENTIONAL_ROOTS[operation] : null;
+      },
+      {
+        rootHome: (operation) => {
+          const name = roots[operation] ?? CONVENTIONAL_ROOTS[operation];
+          const held = entries.get(name)?.kind;
+          return held === undefined || held === 'OBJECT' ? name : null;
+        },
+      },
+    );
   }
   const schema = source.result.schema;
   if (schema === null) return null;
   const { entries, directives } = modelTypeEntries(schema);
-  return assemble(entries, directives, (operation) => rootTypeName(schema, operation));
+  return assemble(entries, directives, (operation) => rootTypeName(schema, operation), null);
 }
