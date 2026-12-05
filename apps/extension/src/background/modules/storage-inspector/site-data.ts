@@ -6,13 +6,15 @@
  * Storage, service workers) is cleared in the store's own frame
  * (`standard-plane-site-data.ts`). Cookies live with hosts, not stores:
  * their leg clears the frame's host through the jar clear the Cookies
- * section rides. The frame's address is derived SW-side — never trusted
- * from the panel.
+ * section rides — its unpartitioned cookies and the partitioned ones
+ * kept under the page's site. The frame's address and the page's site
+ * are derived SW-side — never trusted from the panel.
  */
 
 import type { SiteDataTypeWire } from '@openheaders/core/bridge';
 import { clearCookiesForSite } from '../net/fetch-cookie-jar';
 import { frameHttpUrl } from './frame-origin';
+import { tabPartitionSite } from './frame-partition';
 import { clearFrameStore, type StoreDataKind } from './standard-plane-site-data';
 
 /** The site-data types one clear can remove (plan §5 row 6). */
@@ -39,7 +41,7 @@ export async function clearSiteData(
   if (storeKinds.length > 0) ok = (await clearFrameStore(tabId, frameId, storeKinds)).ok;
   if (selected.includes('cookies')) {
     const url = await frameHttpUrl(tabId, frameId);
-    const cookieLeg = url === null ? { ok: false } : await clearCookiesForSite(url.href);
+    const cookieLeg = url === null ? { ok: false } : await clearCookiesForSite(url.href, await tabPartitionSite(tabId));
     ok = ok && cookieLeg.ok;
   }
   return { ok };

@@ -9,6 +9,11 @@
  * fields the four supported MV3 cookie APIs report. Mirrors the panel's
  * `JarCookie` so non-Chromium hosts can implement the same contract
  * without a type-only dependency on the chrome namespace.
+ *
+ * A partitioned cookie's key is two facts: the site it is kept under
+ * (`partitionKey`) and whether it is kept for a frame under another site
+ * (`partitionCrossSite`). The second is absent where the browser — or a
+ * peer of an earlier version — says the site alone.
  */
 export interface JarCookieWire {
   name: string;
@@ -22,6 +27,7 @@ export interface JarCookieWire {
   sameSite?: string;
   session: boolean;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -42,16 +48,20 @@ export interface JarCookieEditWire {
   secure: boolean;
   sameSite?: string;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
-/** Identity fields the writer needs to delete a single jar cookie. */
+/** Identity fields the writer needs to delete a single jar cookie. With
+ *  both partition facts the delete removes exactly that cookie; with the
+ *  site alone the browser picks which. */
 export interface JarCookieKeyWire {
   name: string;
   domain: string;
   path: string;
   secure: boolean;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -378,9 +388,14 @@ export interface DevToolsRpc {
    * `cookies` is `null` when the lookup fails (permission denied,
    * extension context torn down) so the renderer can fall back to
    * the HAR-only view silently.
+   *
+   * `tabId` names the inspected tab: the partitioned cookies kept under
+   * its page's site are answered too, where the browser says what that
+   * site is. A call that names no tab answers the unpartitioned cookies
+   * alone. The same holds for the site lookup and the clear below.
    */
   fetchCookieJarForUrl: {
-    req: { url: string };
+    req: { url: string; tabId?: number };
     res: { cookies: ReadonlyArray<JarCookieWire> | null };
   };
 
@@ -407,7 +422,9 @@ export interface DevToolsRpc {
   /**
    * Delete a cookie from the browser jar by identity. The SW
    * reconstructs the URL the same way and calls `chrome.cookies.remove`;
-   * `ok` is `false` when no matching cookie was removed.
+   * `ok` is `false` when no matching cookie was removed. A partitioned
+   * cookie named by its whole key is removed alone, and `ok` is what the
+   * jar holds afterwards.
    */
   removeCookieForUrl: {
     req: JarCookieKeyWire;
@@ -424,7 +441,7 @@ export interface DevToolsRpc {
    * and badge them. `cookies` is `null` on lookup failure.
    */
   fetchCookieJarForSite: {
-    req: { url: string };
+    req: { url: string; tabId?: number };
     res: { cookies: ReadonlyArray<SiteJarCookieWire> | null };
   };
 
@@ -435,7 +452,7 @@ export interface DevToolsRpc {
    * panel can surface a partial clear.
    */
   clearCookiesForSite: {
-    req: { url: string };
+    req: { url: string; tabId?: number };
     res: { ok: boolean };
   };
 

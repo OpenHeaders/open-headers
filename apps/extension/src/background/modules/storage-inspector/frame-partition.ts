@@ -17,3 +17,9 @@ export async function framePartition(tabId: number, frameId: number): Promise<St
     return undefined;
   }
 }
+
+/** The site a tab's page is of — the one every partitioned cookie of the
+ *  page is kept under, whichever frame holds it. */
+export async function tabPartitionSite(tabId: number): Promise<string | undefined> {
+  return (await framePartition(tabId, 0))?.topLevelSite;
+}

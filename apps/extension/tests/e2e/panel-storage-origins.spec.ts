@@ -47,6 +47,11 @@
  *  12. Clear everything, with one embedded store listed, empties that
  *      store in its own frame — and no other store of the page, not
  *      even the one its origin holds as the page.
+ *  13. Cookies lists a cookie the browser keeps under the page's site
+ *      for the other site's frame, beside the unpartitioned cookie of
+ *      the same name — two rows, one saying where it is kept.
+ *  14. Clear everything on that frame's store empties both of them and
+ *      leaves the page's own cookie of the same name.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -170,6 +175,64 @@ async function searchStorage(query: string): Promise<Locator> {
   return panelPage
     .locator('.dt-search-group')
     .filter({ has: panelPage.locator('.dt-search-group-source', { hasText: 'Storage' }) });
+}
+
+const TWIN = 'oh_twin_cookie';
+const OTHER_HOST = new URL(OTHER).hostname;
+const APP_HOST = new URL(APP).hostname;
+
+/**
+ * One cookie name held three ways: by the other site's host with no
+ * partition, by that host under the page's site (as its frame in the
+ * page would hold it), and by the page's own host. Written through the
+ * browser's own call with the whole key — a mapped `http` host cannot
+ * set a partitioned cookie from a frame. Answers the page's site, the
+ * browser's own word.
+ */
+async function seedTwinCookies(): Promise<string> {
+  const tabId = await workbench.tabIdForUrl(`${APP}${FRAME_PATH}?mark=top`);
+  return workbenchPage.evaluate(
+    async ({ tab, name, otherHost, appHost }: { tab: number; name: string; otherHost: string; appHost: string }) => {
+      const { partitionKey } = await chrome.cookies.getPartitionKey({ tabId: tab, frameId: 0 });
+      const site = partitionKey.topLevelSite ?? '';
+      const expirationDate = Math.floor(Date.now() / 1000) + 3600;
+      const kept = {
+        url: `https://${otherHost}/`,
+        name,
+        secure: true,
+        sameSite: 'no_restriction' as const,
+        expirationDate,
+      };
+      await chrome.cookies.set({ ...kept, value: 'plain' });
+      await chrome.cookies.set({
+        ...kept,
+        value: 'kept',
+        partitionKey: { topLevelSite: site, hasCrossSiteAncestor: true },
+      });
+      await chrome.cookies.set({ url: `http://${appHost}/`, name, value: 'page', expirationDate });
+      return site;
+    },
+    { tab: tabId, name: TWIN, otherHost: OTHER_HOST, appHost: APP_HOST },
+  );
+}
+
+/** The jar's cookies of the shared name at `host`, partitioned or not —
+ *  the browser's own answer: each one's value and the site it is kept under. */
+function twinCookies(host: string): Promise<{ value: string; site: string | null }[]> {
+  return workbenchPage.evaluate(
+    async ({ domain, name }: { domain: string; name: string }) => {
+      const cookies = await chrome.cookies.getAll({ domain, name, partitionKey: {} });
+      return cookies.map((c) => ({ value: c.value, site: c.partitionKey?.topLevelSite ?? null }));
+    },
+    { domain: host, name: TWIN },
+  );
+}
+
+/** The Cookies rows of the shared name held by `host`. */
+function twinRows(host: string): Locator {
+  return storageRows()
+    .filter({ has: panelPage.locator(`.dt-storage-key[title="${TWIN}"]`) })
+    .filter({ has: panelPage.locator(`.dt-storage-cookie-scope[title^="${host}/"]`) });
 }
 
 /** The scope menu's choice: every store, or the page's alone. */
@@ -685,6 +748,58 @@ test('Clear everything empties the one embedded store listed, in its own frame, 
   await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(true);
   await scopeTrigger().click();
   await expect(panelPage.locator('.dt-storage-quota-store-row')).toHaveCount(4);
+});
+
+test('Cookies lists a cookie kept under the page’s site beside the unpartitioned one of its name', async () => {
+  const site = await seedTwinCookies();
+  expect(site).not.toBe('');
+  expect(await twinCookies(OTHER_HOST)).toEqual(
+    expect.arrayContaining([
+      { value: 'plain', site: null },
+      { value: 'kept', site },
+    ]),
+  );
+
+  await openSection('Cookies');
+  await expect(twinRows(OTHER_HOST)).toHaveCount(2);
+  await expect(twinRows(OTHER_HOST).filter({ hasText: 'plain' })).toHaveCount(1);
+  await expect(twinRows(OTHER_HOST).filter({ hasText: 'kept' })).toHaveCount(1);
+  // One of the two says where the browser keeps it.
+  await expect(twinRows(OTHER_HOST).locator('.dt-storage-cookie-scope[title*="Partitioned under"]')).toHaveAttribute(
+    'title',
+    `${OTHER_HOST}/\nPartitioned under ${site}`,
+  );
+  await expect(twinRows(APP_HOST)).toHaveCount(1);
+});
+
+test('Clear everything on the other site’s store empties its cookies, the partitioned one too', async () => {
+  await seedTwinCookies();
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+
+  await openSection('Usage');
+  await scopeTrigger().click();
+  await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(false);
+  await storeCheckbox(OTHER).setChecked(true);
+  await storeCheckbox(APP, 0).setChecked(false);
+  await scopeTrigger().click();
+  await expect(scopeTrigger()).toContainText(OTHER);
+
+  await panelPage.getByRole('button', { name: 'Clear everything' }).click();
+  await panelPage.getByRole('button', { name: 'Confirm clear?' }).click();
+  await expect(panelPage.locator('.dt-storage-quota-clear-done')).toHaveText('✓ cleared');
+
+  expect(await twinCookies(OTHER_HOST)).toEqual([]);
+  // The page's own host was not the one cleared.
+  expect(await twinCookies(APP_HOST)).toEqual([{ value: 'page', site: null }]);
+
+  await openSection('Cookies');
+  await expect(twinRows(OTHER_HOST)).toHaveCount(0);
+  await expect(twinRows(APP_HOST)).toHaveCount(1);
+
+  await openSection('Usage');
+  await scopeTrigger().click();
+  await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(true);
+  await scopeTrigger().click();
 });
 
 test('hold the panel open for a look', async () => {

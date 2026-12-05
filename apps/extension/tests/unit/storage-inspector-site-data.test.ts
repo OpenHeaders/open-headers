@@ -212,6 +212,22 @@ describe('clearSiteData', () => {
     expect(cookiesGetAllSpy()).toHaveBeenCalled();
   });
 
+  it('reads the cookies it clears under the page’s site too, where the browser says it', async () => {
+    (chrome.cookies.getPartitionKey as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      partitionKey: { topLevelSite: 'https://openheaders.io', hasCrossSiteAncestor: false },
+    });
+    expect(await clearSiteData(1, 5, ['cookies'])).toEqual({ ok: true });
+
+    expect(chrome.cookies.getPartitionKey).toHaveBeenLastCalledWith({ tabId: 1, frameId: 0 });
+    const keyed = { partitionKey: { topLevelSite: 'https://openheaders.io' } };
+    expect(cookiesGetAllSpy().mock.calls.map(([details]) => details)).toEqual([
+      { domain: 'app.openheaders.io' },
+      { domain: 'app.openheaders.io', ...keyed },
+      { url: 'https://app.openheaders.io/dashboard' },
+      { url: 'https://app.openheaders.io/dashboard', ...keyed },
+    ]);
+  });
+
   it('leaves the cookies alone when they are not asked for', async () => {
     expect(await clearSiteData(1, 0, ['sessionStorage'])).toEqual({ ok: true });
     expect(executeScriptSpy().mock.calls[0][0].args).toEqual([['sessionStorage']]);
