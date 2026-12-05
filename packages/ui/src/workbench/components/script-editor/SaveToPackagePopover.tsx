@@ -7,6 +7,10 @@
  *   - New Package → names a fresh package whose source IS the
  *     selection.
  *
+ * Each path is drawn only where the person may take it: the Scripts tab
+ * hands in one answer a path, and mounts the popover where at least one
+ * is yes.
+ *
  * Writes go through the script-package write client with the explicit
  * editing-scope workspaceId. Dismissal (outside click / Esc) is owned
  * here — the popover is mounted directly by the Scripts tab, not by a
@@ -30,12 +34,24 @@ const { Text } = Typography;
 
 const POPOVER_WIDTH = 280;
 const SURFACE_ID = 'workbench';
+const PACKAGE_LIST_STYLE: React.CSSProperties = {
+  maxHeight: 180,
+  overflowY: 'auto',
+  overscrollBehavior: 'none',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2,
+};
 
 export interface SaveToPackagePopoverProps {
   anchorEl: HTMLElement;
   workspaceId: string | null;
   /** The selected script text to save. */
   selectionText: string;
+  /** "New Package" is drawn: the person may make a package. */
+  mayCreate: boolean;
+  /** The packages' rows are drawn: the person may add to a package's source. */
+  mayAppend: boolean;
   onClose: () => void;
 }
 
@@ -43,6 +59,8 @@ const SaveToPackagePopover: React.FC<SaveToPackagePopoverProps> = ({
   anchorEl,
   workspaceId,
   selectionText,
+  mayCreate,
+  mayAppend,
   onClose,
 }) => {
   const { token } = theme.useToken();
@@ -84,7 +102,7 @@ const SaveToPackagePopover: React.FC<SaveToPackagePopoverProps> = ({
   );
 
   const appendToExisting = async (pkg: ScriptPackage) => {
-    if (!workspaceId || saving) return;
+    if (!mayAppend || !workspaceId || saving) return;
     setSaving(true);
     try {
       const source = pkg.source.trim() ? `${pkg.source.replace(/\n+$/, '')}\n\n${selectionText}` : selectionText;
@@ -106,7 +124,7 @@ const SaveToPackagePopover: React.FC<SaveToPackagePopoverProps> = ({
 
   const createNew = async () => {
     const name = newName.trim();
-    if (!workspaceId || !name || saving) return;
+    if (!mayCreate || !workspaceId || !name || saving) return;
     setSaving(true);
     try {
       const result = await applyScriptPackageCreate(
@@ -150,7 +168,7 @@ const SaveToPackagePopover: React.FC<SaveToPackagePopoverProps> = ({
       <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
         {t('workbench.editors.scriptEditor.saveToPackage')}
       </div>
-      {creating ? (
+      {creating && mayCreate ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Input
             autoFocus
@@ -177,52 +195,58 @@ const SaveToPackagePopover: React.FC<SaveToPackagePopoverProps> = ({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <Button size="small" onClick={() => setCreating(true)} style={{ alignSelf: 'flex-start' }}>
-            {t('workbench.editors.scriptEditor.newPackage')}
-          </Button>
-          <Text type="secondary" style={{ fontSize: 11, marginTop: 4 }}>
-            {t('workbench.editors.scriptEditor.orAppend')}
-          </Text>
-          <div style={{ maxHeight: 180, overflowY: 'auto', overscrollBehavior: 'none', display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {packages.length === 0 && (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={t('workbench.editors.scriptEditor.noPackagesYet')}
-                style={{ margin: '8px 0' }}
-              />
-            )}
-            {packages.map((pkg) => (
-              <button
-                key={pkg.uid}
-                type="button"
-                onClick={() => void appendToExisting(pkg)}
-                style={{
-                  display: 'block',
-                  width: '100%',
-                  padding: '5px 8px',
-                  background: 'transparent',
-                  border: 'none',
-                  borderRadius: 4,
-                  cursor: 'pointer',
-                  color: token.colorText,
-                  fontSize: 12,
-                  textAlign: 'left',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-                title={pkg.description || pkg.name}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = token.colorFillTertiary;
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'transparent';
-                }}
-              >
-                {pkg.name}
-              </button>
-            ))}
-          </div>
+          {mayCreate && (
+            <Button size="small" onClick={() => setCreating(true)} style={{ alignSelf: 'flex-start' }}>
+              {t('workbench.editors.scriptEditor.newPackage')}
+            </Button>
+          )}
+          {mayCreate && mayAppend && (
+            <Text type="secondary" style={{ fontSize: 11, marginTop: 4 }}>
+              {t('workbench.editors.scriptEditor.orAppend')}
+            </Text>
+          )}
+          {mayAppend && (
+            <div style={PACKAGE_LIST_STYLE}>
+              {packages.length === 0 && (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={t('workbench.editors.scriptEditor.noPackagesYet')}
+                  style={{ margin: '8px 0' }}
+                />
+              )}
+              {packages.map((pkg) => (
+                <button
+                  key={pkg.uid}
+                  type="button"
+                  onClick={() => void appendToExisting(pkg)}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    padding: '5px 8px',
+                    background: 'transparent',
+                    border: 'none',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    color: token.colorText,
+                    fontSize: 12,
+                    textAlign: 'left',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                  title={pkg.description || pkg.name}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = token.colorFillTertiary;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent';
+                  }}
+                >
+                  {pkg.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>,

@@ -103,6 +103,7 @@ export const PRESS_ACTS = {
   'live-variable.override': ['workflow:update'],
 
   'script-package.create': ['script:create'],
+  'script-package.append': ['script:update'],
   'script-package.delete': ['script:delete'],
 
   'trusted-certificate.add': ['certificate:update'],

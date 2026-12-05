@@ -16,6 +16,11 @@
  * Packages and Snippets menus (ready-made `oh.*` examples, inserted
  * at the cursor).
  *
+ * The editor's own menu carries "Save to Package Library" only where
+ * the person holds one of its two acts (`useSaveToPackageOffers`): the
+ * entry's precondition reads a key of the editor, off until the page
+ * knows the answer.
+ *
  * A request inside a collection reads its ancestor chain in the
  * toolbar row (`AncestorScriptsLine`) for the active slot — the levels
  * the executor composes ahead of it. Silent on the container editor's
@@ -30,6 +35,8 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useSaveToPackageOffers } from '../../offers/SaveToPackageOffersContext';
+import { offersSaveToPackage } from '../../offers/save-to-package-offers';
 import type { RequestKind } from '../../request-kind-menu';
 import { setScriptAmbientKind } from '../monaco/script-ambient';
 import type { AncestorScriptLevels } from '../request-container/ancestry';
@@ -84,6 +91,9 @@ interface ScriptsTabProps {
   onOpenContainerScripts?: OpenContainerScripts;
 }
 
+/** The editor's key the "Save to Package Library" entry is drawn by. */
+const MAY_SAVE_TO_PACKAGE_KEY = 'ohMaySaveToPackage';
+
 const ScriptsTab: React.FC<ScriptsTabProps> = ({
   scope,
   requestKind,
@@ -133,6 +143,12 @@ const ScriptsTab: React.FC<ScriptsTabProps> = ({
     setAnchorPoint(null);
     setAnchorNode(null);
   };
+  const saveToPackageOffers = useSaveToPackageOffers();
+  const maySaveToPackage = offersSaveToPackage(saveToPackageOffers);
+  const [maySaveToPackageKey, setMaySaveToPackageKey] = useState<monaco.editor.IContextKey<boolean> | null>(null);
+  useEffect(() => {
+    maySaveToPackageKey?.set(maySaveToPackage);
+  }, [maySaveToPackageKey, maySaveToPackage]);
 
   const value = scripts[active];
   const onChange = (v: string) => onScriptChange(active, v);
@@ -213,6 +229,7 @@ const ScriptsTab: React.FC<ScriptsTabProps> = ({
               onEditorMount={(editor) => {
                 editorRef.current = editor;
                 installMenuIconInjector(editor, t('workbench.editors.scriptEditor.saveToPackage'));
+                setMaySaveToPackageKey(editor.createContextKey<boolean>(MAY_SAVE_TO_PACKAGE_KEY, false));
                 const container = editor.getContainerDomNode();
                 const selectedText = (): string => {
                   const model = editor.getModel();
@@ -262,7 +279,7 @@ const ScriptsTab: React.FC<ScriptsTabProps> = ({
                   label: t('workbench.editors.scriptEditor.saveToPackage'),
                   contextMenuGroupId: '9_oh_actions',
                   contextMenuOrder: 2,
-                  precondition: 'editorHasSelection',
+                  precondition: `editorHasSelection && ${MAY_SAVE_TO_PACKAGE_KEY}`,
                   run: () => {
                     const text = selectedText();
                     if (!text) return;
@@ -329,11 +346,13 @@ const ScriptsTab: React.FC<ScriptsTabProps> = ({
               </DismissLayer>,
               document.body,
             )}
-          {pkgPopover && anchorNode && (
+          {pkgPopover && anchorNode && maySaveToPackage && (
             <SaveToPackagePopover
               anchorEl={anchorNode}
               workspaceId={workspaceId}
               selectionText={pkgPopover.text}
+              mayCreate={saveToPackageOffers.newPackage}
+              mayAppend={saveToPackageOffers.append}
               onClose={closeSelectionPopovers}
             />
           )}

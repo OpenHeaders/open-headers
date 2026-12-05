@@ -68,7 +68,6 @@ const LISTED: readonly string[] = [
   'components/request-editor/MultipartEditor.tsx',
   'components/request-editor/OAuth2AuthEditor.tsx',
   'components/response-example/ResponseExampleView.tsx',
-  'components/script-editor/SaveToPackagePopover.tsx',
   'components/template/TemplateEditor.tsx',
   'components/variables/EnvironmentEditor.tsx',
   'components/variables/VaultEditor.tsx',

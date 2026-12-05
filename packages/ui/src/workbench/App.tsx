@@ -314,10 +314,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   const editingScopeWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
   // What the person may do in the shown workspace — the shell's one
   // read, handed to every road that leads to a create and to every tab.
-  const { heldActs, createOffers, editorOffers, variableOffers, offersRequestKind } = useWorkbenchOffers(
-    editingScopeWorkspaceId,
-    requestsApi.collections.length > 0,
-  );
+  const { heldActs, createOffers, editorOffers, variableOffers, saveToPackageOffers, offersRequestKind } =
+    useWorkbenchOffers(editingScopeWorkspaceId, requestsApi.collections.length > 0);
   // All examples in the editing-scope workspace — feeds the live tab
   // display-label lookup for response-example viewer tabs.
   const responseExamples = useAllResponseExamples(editingScopeWorkspaceId);
@@ -1466,6 +1464,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       switchWorkspace={handleSwitchWorkspace}
       workflowOpeners={workflowOpeners}
       variableOffers={variableOffers}
+      saveToPackageOffers={saveToPackageOffers}
     >
         {/* The root fault probe: a developer command arms it and the
             root boundary above the providers shows its fallback. */}
