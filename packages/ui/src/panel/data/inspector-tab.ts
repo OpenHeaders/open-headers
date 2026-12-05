@@ -3,6 +3,7 @@ import type { ResponseRuleDraft, RuleCondition } from '@openheaders/core/types';
 import type { HeaderDirection } from '@openheaders/core/utils';
 import type { DetectedValue } from '@openheaders/ui/shared/value-detection';
 import type { JarCookieKey } from './cookies/cookie-jar-cache';
+import { cookiePartitionIdentity } from './cookies/cookie-partition';
 import type { DomStorageArea } from './storage/storage-inspector-host';
 import { storeKeyParts } from './storage/storage-stores';
 
@@ -370,7 +371,7 @@ export interface BuildCookieTabInput {
 /** Cookie identity IS the tab identity — shared with the Storage window
  *  so an open cookie's row can light up in the Cookies section. */
 export function cookieTabId(key: JarCookieKey): string {
-  return `cookie:${key.name}:${key.domain}:${key.path}:${key.partitionKey ?? ''}`;
+  return `cookie:${key.name}:${key.domain}:${key.path}:${cookiePartitionIdentity(key)}`;
 }
 
 export function buildCookieTab(input: BuildCookieTabInput): CookieInspectorTab {

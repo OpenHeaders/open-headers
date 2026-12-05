@@ -145,6 +145,30 @@ describe('CookiesSection rows', () => {
     fireEvent.click(screen.getByLabelText('Delete cookie sid'));
     expect(onDelete).toHaveBeenCalledWith(cookie);
   });
+
+  it('marks a partitioned cookie in its Domain·Path cell, and lists two that differ in the second fact alone', () => {
+    const site = 'https://openheaders.io';
+    const sameSite = makeCookie({ value: 'under-own-site', partitionKey: site, partitionCrossSite: false });
+    const crossSite = makeCookie({ value: 'under-other-site', partitionKey: site, partitionCrossSite: true });
+    const onDelete = vi.fn();
+    render(
+      <CookiesSection
+        cookies={[makeCookie(), sameSite, crossSite]}
+        writable={true}
+        onApplyEdit={vi.fn().mockResolvedValue(true)}
+        onDelete={onDelete}
+      />,
+    );
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(3);
+    expect(
+      rows.map((row) => row.querySelector('.dt-storage-cookie-scope .dt-storage-partition-chip')?.textContent),
+    ).toEqual([undefined, 'partitioned', 'partitioned']);
+    expect(rows[1].querySelector('.dt-storage-cookie-scope-text')?.textContent).toBe('openheaders.io');
+    expect(rows[1].querySelector('.dt-storage-partition-chip')?.getAttribute('title')).toContain(site);
+    fireEvent.click(screen.getAllByLabelText('Delete cookie sid')[2]);
+    expect(onDelete).toHaveBeenCalledWith(crossSite);
+  });
 });
 
 describe('CookiesSection value affordance', () => {

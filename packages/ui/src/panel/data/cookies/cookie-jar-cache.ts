@@ -29,6 +29,8 @@
  * the sparse HAR data).
  */
 
+import { cookiePartitionIdentity } from './cookie-partition';
+
 /**
  * Cross-browser jar cookie shape — a superset of the fields the four
  * supported MV3 APIs report. Stays decoupled from `chrome.cookies.Cookie`
@@ -50,6 +52,8 @@ export interface JarCookie {
   session: boolean;
   /** Top-level site for partitioned cookies (CHIPS). */
   partitionKey?: string;
+  /** The partition key's second fact — see `cookie-partition`. */
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -85,6 +89,7 @@ export interface JarCookieEdit {
   secure: boolean;
   sameSite?: string;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -95,6 +100,7 @@ export interface JarCookieKey {
   path: string;
   secure: boolean;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -140,9 +146,10 @@ export function cookieEditKey(name: string, domain: string, path: string): strin
 }
 
 /** Full row identity of a jar cookie — the edit key plus the partition,
- *  since one name+domain+path can exist unpartitioned AND partitioned. */
+ *  since one name+domain+path can exist unpartitioned AND under each
+ *  partition key. */
 export function jarCookieRowKey(c: JarCookie): string {
-  return `${cookieEditKey(c.name, c.domain, c.path)}|${c.partitionKey ?? ''}`;
+  return `${cookieEditKey(c.name, c.domain, c.path)}|${cookiePartitionIdentity(c)}`;
 }
 
 export function markCookieEdited(name: string, domain: string, path: string): void {

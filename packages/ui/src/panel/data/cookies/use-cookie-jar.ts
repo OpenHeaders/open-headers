@@ -40,6 +40,7 @@ function jarCookiesEqual(a: readonly JarCookie[], b: readonly JarCookie[]): bool
       c.sameSite === o.sameSite &&
       c.session === o.session &&
       c.partitionKey === o.partitionKey &&
+      c.partitionCrossSite === o.partitionCrossSite &&
       c.storeId === o.storeId
     );
   });

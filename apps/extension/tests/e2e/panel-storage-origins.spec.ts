@@ -49,9 +49,12 @@
  *      even the one its origin holds as the page.
  *  13. Cookies lists a cookie the browser keeps under the page's site
  *      for the other site's frame, beside the unpartitioned cookie of
- *      the same name — two rows, one saying where it is kept.
+ *      the same name — two rows, one saying where it is kept and
+ *      carrying the "partitioned" mark.
  *  14. Clear everything on that frame's store empties both of them and
  *      leaves the page's own cookie of the same name.
+ *  15. That partitioned cookie's own Delete removes it alone: the
+ *      unpartitioned cookie of the same name is still in the jar.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -769,6 +772,11 @@ test('Cookies lists a cookie kept under the page’s site beside the unpartition
     'title',
     `${OTHER_HOST}/\nPartitioned under ${site}`,
   );
+  // And carries the mark every other Storage row of a partitioned store carries.
+  await expect(twinRows(OTHER_HOST).filter({ hasText: 'kept' }).locator('.dt-storage-partition-chip')).toHaveText(
+    'partitioned',
+  );
+  await expect(twinRows(OTHER_HOST).filter({ hasText: 'plain' }).locator('.dt-storage-partition-chip')).toHaveCount(0);
   await expect(twinRows(APP_HOST)).toHaveCount(1);
 });
 
@@ -800,6 +808,22 @@ test('Clear everything on the other site’s store empties its cookies, the part
   await scopeTrigger().click();
   await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(true);
   await scopeTrigger().click();
+});
+
+test('a partitioned cookie’s own Delete removes that cookie alone, the unpartitioned one of its name stays', async () => {
+  await seedTwinCookies();
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+
+  await openSection('Cookies');
+  const kept = twinRows(OTHER_HOST).filter({ hasText: 'kept' });
+  await expect(kept).toHaveCount(1);
+  await kept.hover();
+  await kept.getByRole('button', { name: `Delete cookie ${TWIN}` }).click();
+
+  await expect(twinRows(OTHER_HOST)).toHaveCount(1);
+  expect(await twinCookies(OTHER_HOST)).toEqual([{ value: 'plain', site: null }]);
+  await expect(twinRows(OTHER_HOST).filter({ hasText: 'plain' })).toHaveCount(1);
+  expect(await twinCookies(APP_HOST)).toEqual([{ value: 'page', site: null }]);
 });
 
 test('hold the panel open for a look', async () => {

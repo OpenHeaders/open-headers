@@ -11,6 +11,7 @@
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type { JarCookie, JarCookieEdit, JarCookieKey } from './cookie-jar-cache';
 import { type CookieRow, jarToRow } from './cookie-model';
+import { cookiePartitionIdentity, cookiePartitionOf } from './cookie-partition';
 
 export type CookieSameSiteValue = 'unspecified' | 'no_restriction' | 'lax' | 'strict';
 
@@ -48,8 +49,9 @@ export interface CookieEditFormValues {
   /** Unix seconds; meaningful only when `session` is false. */
   expirationDate?: number;
   /** Carried through unchanged so editing a partitioned cookie keeps its
-   *  partition; not surfaced as an input in v1. */
+   *  partition — both facts of its key; not surfaced as an input in v1. */
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -96,7 +98,7 @@ export function rowToEditForm(row: CookieRow): CookieEditFormValues {
     sameSite: normalizeSameSite(row.sameSite ? String(row.sameSite) : undefined),
     session: row.expirationDate == null,
     ...(row.expirationDate != null ? { expirationDate: row.expirationDate } : {}),
-    ...(row.partitionKey ? { partitionKey: row.partitionKey } : {}),
+    ...cookiePartitionOf(row),
     ...(row.storeId ? { storeId: row.storeId } : {}),
   };
 }
@@ -116,7 +118,7 @@ export function jarCookieToEditForm(c: JarCookie): CookieEditFormValues {
     sameSite: normalizeSameSite(c.sameSite),
     session: c.expirationDate == null,
     ...(c.expirationDate != null ? { expirationDate: c.expirationDate } : {}),
-    ...(c.partitionKey ? { partitionKey: c.partitionKey } : {}),
+    ...cookiePartitionOf(c),
     ...(c.storeId ? { storeId: c.storeId } : {}),
   };
 }
@@ -128,7 +130,7 @@ export function jarCookieToKey(c: JarCookie): JarCookieKey {
     domain: c.domain,
     path: c.path || '/',
     secure: c.secure,
-    ...(c.partitionKey ? { partitionKey: c.partitionKey } : {}),
+    ...cookiePartitionOf(c),
     ...(c.storeId ? { storeId: c.storeId } : {}),
   };
 }
@@ -161,7 +163,7 @@ export function formToEdit(v: CookieEditFormValues): JarCookieEdit {
     secure: v.secure,
     ...(v.sameSite !== 'unspecified' ? { sameSite: v.sameSite } : {}),
     ...(!v.session && v.expirationDate != null ? { expirationDate: v.expirationDate } : {}),
-    ...(v.partitionKey ? { partitionKey: v.partitionKey } : {}),
+    ...cookiePartitionOf(v),
     ...(v.storeId ? { storeId: v.storeId } : {}),
   };
 }
@@ -180,7 +182,7 @@ export function predictedJarKey(v: CookieEditFormValues): JarCookieKey {
     domain: stored,
     path: v.path.trim() || '/',
     secure: v.secure,
-    ...(v.partitionKey ? { partitionKey: v.partitionKey } : {}),
+    ...cookiePartitionOf(v),
     ...(v.storeId ? { storeId: v.storeId } : {}),
   };
 }
@@ -193,7 +195,7 @@ export function jarKeysSameCookie(a: JarCookieKey, b: JarCookieKey): boolean {
     a.name === b.name &&
     a.domain === b.domain &&
     a.path === b.path &&
-    (a.partitionKey ?? '') === (b.partitionKey ?? '') &&
+    cookiePartitionIdentity(a) === cookiePartitionIdentity(b) &&
     (a.storeId ?? '') === (b.storeId ?? '')
   );
 }
@@ -205,7 +207,7 @@ export function rowToKey(row: CookieRow): JarCookieKey {
     domain: row.domain ?? '',
     path: row.path || '/',
     secure: !!row.secure,
-    ...(row.partitionKey ? { partitionKey: row.partitionKey } : {}),
+    ...cookiePartitionOf(row),
     ...(row.storeId ? { storeId: row.storeId } : {}),
   };
 }
@@ -225,6 +227,7 @@ export function editFormsEqual(a: CookieEditFormValues, b: CookieEditFormValues)
     a.session === b.session &&
     (a.session ? true : a.expirationDate === b.expirationDate) &&
     a.partitionKey === b.partitionKey &&
+    a.partitionCrossSite === b.partitionCrossSite &&
     a.storeId === b.storeId
   );
 }
@@ -241,6 +244,7 @@ const EDIT_FORM_FIELDS: ReadonlyArray<keyof CookieEditFormValues> = [
   'session',
   'expirationDate',
   'partitionKey',
+  'partitionCrossSite',
   'storeId',
 ];
 

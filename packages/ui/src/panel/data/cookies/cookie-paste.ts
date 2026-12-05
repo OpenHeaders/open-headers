@@ -15,6 +15,7 @@ import {
   predictedJarKey,
 } from './cookie-edit';
 import type { SiteJarCookie } from './cookie-jar-cache';
+import { cookiePartitionIdentity } from './cookie-partition';
 import type { PastedCookie, StatedCookie } from './cookie-paste-model';
 
 /** The domain a paste names, as the form writes one — empty when it
@@ -204,7 +205,7 @@ export function planPastedCookies(
         c.name === key.name &&
         c.domain === key.domain &&
         (c.path || '/') === key.path &&
-        (c.partitionKey ?? '') === (key.partitionKey ?? ''),
+        cookiePartitionIdentity(c) === cookiePartitionIdentity(key),
     );
     return { pasted, form, replaces };
   });

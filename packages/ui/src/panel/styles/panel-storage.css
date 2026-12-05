@@ -241,7 +241,8 @@
 }
 
 /* The origin gives way before its mark does — the mark is one word. */
-.dt-storage-origin .dt-storage-partition-chip {
+.dt-storage-origin .dt-storage-partition-chip,
+.dt-storage-cookie-scope .dt-storage-partition-chip {
   max-width: none;
 }
 
@@ -348,10 +349,18 @@
 }
 
 .dt-storage-cookie-scope {
-  white-space: nowrap;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dt-text);
+}
+
+.dt-storage-cookie-scope-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--dt-text);
+  white-space: nowrap;
 }
 
 .dt-storage-cookie-exp {
