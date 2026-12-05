@@ -118,11 +118,11 @@ export const panelStorage = {
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': '쿠키를 나열할 호스트',
   'panel.storage.cookies.hosts.all': '모든 호스트',
-  'panel.storage.cookies.hosts.some': '호스트: {count}',
+  'panel.storage.cookies.hosts.some': '호스트',
   // The store sections' origins menu — which of the page's stores are listed.
   'panel.storage.origins.title': '저장소를 나열할 출처',
   'panel.storage.origins.all': '모든 출처',
-  'panel.storage.origins.some': '출처: {count}',
+  'panel.storage.origins.some': '출처',
   // Both menus' groups — a place by its relation to the page.
   'panel.storage.scope.page': '이 페이지',
   'panel.storage.scope.frames': '프레임',

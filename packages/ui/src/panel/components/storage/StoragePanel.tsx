@@ -903,7 +903,7 @@ function StoragePanelWindow({
     () => ({
       title: t('panel.storage.cookies.hosts.title'),
       all: t('panel.storage.cookies.hosts.all'),
-      some: (count) => t('panel.storage.cookies.hosts.some', { count }),
+      some: t('panel.storage.cookies.hosts.some'),
     }),
     [t],
   );
@@ -911,7 +911,7 @@ function StoragePanelWindow({
     () => ({
       title: t('panel.storage.origins.title'),
       all: t('panel.storage.origins.all'),
-      some: (count) => t('panel.storage.origins.some', { count }),
+      some: t('panel.storage.origins.some'),
     }),
     [t],
   );
@@ -952,7 +952,7 @@ function StoragePanelWindow({
               type="button"
               className="dt-toolbar-icon"
               onClick={refreshAsked.ask}
-              title={t('panel.storage.refreshTitle')}
+              data-hover-name={t('panel.storage.refreshTitle')}
               aria-label={t('panel.storage.refreshAria')}
             >
               <RefreshIcon />

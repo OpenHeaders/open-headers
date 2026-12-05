@@ -241,6 +241,12 @@ function scopeTrigger(): HTMLElement {
   return document.querySelector('.dt-storage-scope-bar .dt-toolbar-dropdown') as HTMLElement;
 }
 
+/** Several places listed: the trigger says their noun, and their number
+ *  in its badge. */
+function listedCount(): string | null {
+  return scopeTrigger().querySelector('.dt-toolbar-dropdown-count')?.textContent ?? null;
+}
+
 async function openMenu(): Promise<void> {
   fireEvent.click(scopeTrigger());
   await flush();
@@ -310,7 +316,8 @@ describe('Storage window — a page of several stores', () => {
       ?.querySelector('input') as HTMLInputElement;
     fireEvent.click(authBox);
     await flush();
-    expect(scopeTrigger().textContent).toContain('Origins: 2');
+    expect(scopeTrigger().textContent).toContain('Origins');
+    expect(listedCount()).toBe('2');
     expect(rowTexts()).toEqual([`theme | dark | ${APP}`, `token | app-token | ${APP}`, `token | auth-token | ${AUTH}`]);
   });
 
@@ -417,7 +424,8 @@ describe('Storage window — a page of several stores', () => {
       storeKey: NESTED_KEY,
       frameId: 8,
     });
-    expect(scopeTrigger().textContent).toContain('Origins: 2');
+    expect(scopeTrigger().textContent).toContain('Origins');
+    expect(listedCount()).toBe('2');
     expect(rowTexts()).toEqual([
       `theme | dark | ${APP}`,
       `token | app-token | ${APP}`,
@@ -502,7 +510,8 @@ describe('Storage window — a page of several stores', () => {
     view.rerender(<Harness jump={{ kind: 'idb', database: 'oh-app', store: 'kv', row: '{"s":"who"}' }} />);
     for (let i = 0; i < 6; i++) await flush();
     expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 0, 'oh-app', 'kv', 0, 50, undefined);
-    expect(scopeTrigger().textContent).toContain('Origins: 2');
+    expect(scopeTrigger().textContent).toContain('Origins');
+    expect(listedCount()).toBe('2');
     expect(onOpenIdbRecord).toHaveBeenLastCalledWith({
       database: 'oh-app',
       store: 'kv',
@@ -527,7 +536,8 @@ describe('Storage window — a page of several stores', () => {
     for (let i = 0; i < 6; i++) await flush();
     expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined);
     expect(readIndexedDbRecords.mock.calls.some(([, frameId]) => frameId === 0)).toBe(false);
-    expect(scopeTrigger().textContent).toContain('Origins: 2');
+    expect(scopeTrigger().textContent).toContain('Origins');
+    expect(listedCount()).toBe('2');
     const crumb = document.querySelector('.dt-storage-crumb');
     expect(crumb?.querySelector('.dt-storage-partition-chip')).not.toBeNull();
     expect(onOpenIdbRecord).toHaveBeenCalledTimes(1);

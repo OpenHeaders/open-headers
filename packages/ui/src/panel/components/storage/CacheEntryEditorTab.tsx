@@ -210,7 +210,7 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
         <button
           type="button"
           className="dt-storage-action"
-          title={t('panel.storage.doc.cache.refreshTitle')}
+          data-hover-name={t('panel.storage.doc.cache.refreshTitle')}
           aria-label={t('panel.storage.doc.cache.refreshAria')}
           onClick={reread.ask}
         >

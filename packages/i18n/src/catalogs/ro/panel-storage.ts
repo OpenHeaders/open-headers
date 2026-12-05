@@ -162,11 +162,11 @@ export const panelStorage = {
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': 'Gazdele ale căror cookie-uri sunt listate',
   'panel.storage.cookies.hosts.all': 'Toate gazdele',
-  'panel.storage.cookies.hosts.some': 'Gazde: {count}',
+  'panel.storage.cookies.hosts.some': 'Gazde',
   // The store sections' origins menu — which of the page's stores are listed.
   'panel.storage.origins.title': 'Originile a căror stocare este listată',
   'panel.storage.origins.all': 'Toate originile',
-  'panel.storage.origins.some': 'Origini: {count}',
+  'panel.storage.origins.some': 'Origini',
   // Both menus' groups — a place by its relation to the page.
   'panel.storage.scope.page': 'Această pagină',
   'panel.storage.scope.frames': 'Cadre',

@@ -321,7 +321,7 @@ export function IdbRecordEditorTab({
           <button
             type="button"
             className="dt-storage-action"
-            title={t('panel.storage.doc.idb.refreshTitle')}
+            data-hover-name={t('panel.storage.doc.idb.refreshTitle')}
             aria-label={t('panel.storage.doc.idb.refreshAria')}
             onClick={reread.ask}
           >

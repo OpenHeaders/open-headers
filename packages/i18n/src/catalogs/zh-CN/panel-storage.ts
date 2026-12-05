@@ -113,11 +113,11 @@ export const panelStorage = {
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': '列出其 Cookie 的主机',
   'panel.storage.cookies.hosts.all': '所有主机',
-  'panel.storage.cookies.hosts.some': '主机：{count}',
+  'panel.storage.cookies.hosts.some': '主机',
   // The store sections' origins menu — which of the page's stores are listed.
   'panel.storage.origins.title': '列出其存储的源',
   'panel.storage.origins.all': '所有源',
-  'panel.storage.origins.some': '源：{count}',
+  'panel.storage.origins.some': '源',
   // Both menus' groups — a place by its relation to the page.
   'panel.storage.scope.page': '此页面',
   'panel.storage.scope.frames': '框架',

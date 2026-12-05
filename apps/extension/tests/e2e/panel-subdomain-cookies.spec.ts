@@ -232,7 +232,8 @@ test('the hosts menu narrows the list to the page, then to the hosts ticked by n
   await expect(jarRow('oh_host_api')).toHaveCount(0);
 
   await hostCheckbox(`api.${SITE}`).setChecked(true);
-  await expect(hostsTrigger()).toContainText('Hosts: 2');
+  await expect(hostsTrigger()).toContainText('Hosts');
+  await expect(hostsTrigger().locator('.dt-toolbar-dropdown-count')).toHaveText('2');
   await expect(panelPage.locator('.dt-storage-row')).toHaveCount(6);
   await expect(jarRow('oh_host_api')).toHaveCount(1);
   await expect(jarRow('oh_host_cdn')).toHaveCount(0);
@@ -250,7 +251,8 @@ test('Show in Storage from a sibling’s request lists that host and marks every
   await cookieHeader.getByRole('button', { name: 'Show in Storage' }).click();
 
   // The page stays listed; the request's host joins it.
-  await expect(hostsTrigger()).toContainText('Hosts: 2');
+  await expect(hostsTrigger()).toContainText('Hosts');
+  await expect(hostsTrigger().locator('.dt-toolbar-dropdown-count')).toHaveText('2');
   await expect(panelPage.getByRole('button', { name: /Highlighted: 4/ })).toBeVisible();
   for (const name of ['oh_site', 'oh_site_http', 'oh_host_cdn', 'oh_host_http_cdn']) {
     await expect(jarRow(name)).toHaveClass(/dt-storage-row--highlighted/);

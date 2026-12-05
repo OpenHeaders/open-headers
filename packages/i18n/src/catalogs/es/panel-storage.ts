@@ -143,11 +143,11 @@ export const panelStorage = {
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': 'Hosts cuyas cookies se muestran',
   'panel.storage.cookies.hosts.all': 'Todos los hosts',
-  'panel.storage.cookies.hosts.some': 'Hosts: {count}',
+  'panel.storage.cookies.hosts.some': 'Hosts',
   // The store sections' origins menu — which of the page's stores are listed.
   'panel.storage.origins.title': 'Orígenes cuyo almacenamiento se muestra',
   'panel.storage.origins.all': 'Todos los orígenes',
-  'panel.storage.origins.some': 'Orígenes: {count}',
+  'panel.storage.origins.some': 'Orígenes',
   // Both menus' groups — a place by its relation to the page.
   'panel.storage.scope.page': 'Esta página',
   'panel.storage.scope.frames': 'Marcos',

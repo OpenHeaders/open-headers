@@ -368,7 +368,7 @@ export function DomStorageEntryEditorTab({
           <button
             type="button"
             className="dt-storage-action"
-            title={t('panel.storage.doc.dom.refreshTitle')}
+            data-hover-name={t('panel.storage.doc.dom.refreshTitle')}
             aria-label={t('panel.storage.doc.dom.refreshAria')}
             onClick={reread.ask}
           >

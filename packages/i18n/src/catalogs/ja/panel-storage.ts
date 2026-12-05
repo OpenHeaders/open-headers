@@ -121,11 +121,11 @@ export const panelStorage = {
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': 'Cookie を一覧表示するホスト',
   'panel.storage.cookies.hosts.all': 'すべてのホスト',
-  'panel.storage.cookies.hosts.some': 'ホスト: {count}',
+  'panel.storage.cookies.hosts.some': 'ホスト',
   // The store sections' origins menu — which of the page's stores are listed.
   'panel.storage.origins.title': 'ストレージを一覧表示するオリジン',
   'panel.storage.origins.all': 'すべてのオリジン',
-  'panel.storage.origins.some': 'オリジン: {count}',
+  'panel.storage.origins.some': 'オリジン',
   // Both menus' groups — a place by its relation to the page.
   'panel.storage.scope.page': 'このページ',
   'panel.storage.scope.frames': 'フレーム',

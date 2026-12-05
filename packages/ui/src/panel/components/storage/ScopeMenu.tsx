@@ -3,8 +3,10 @@
  * listed: the hosts of the Cookies section, the stores of the others. A
  * checkbox menu in the toolbar menus' own idiom: "All" on top, then the
  * places by their relation to the page, each with the number of rows it
- * holds. The trigger reads the choice itself. Presentational: a scope
- * hook owns the roster and the choice.
+ * holds. The trigger reads the choice itself, drawn as the toolbar's
+ * own menus are: all of them by name, one by its own name, several as
+ * the places' noun with their number in the trigger's badge.
+ * Presentational: a scope hook owns the roster and the choice.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -24,7 +26,9 @@ import { ToolbarMenuPopover } from '../ToolbarMenuPopover';
 export interface ScopeMenuLabels {
   title: string;
   all: string;
-  some: (count: number) => string;
+  /** The places' noun — the trigger's word when several are listed,
+   *  their number beside it in the badge. */
+  some: string;
 }
 
 interface ScopeMenuProps<T extends ScopeEntry> {
@@ -61,8 +65,8 @@ export function ScopeMenu<T extends ScopeEntry>({
 }: ScopeMenuProps<T>) {
   const t = useT();
   const selected = selectedScopes(roster, selection);
-  const label =
-    selection.kind === 'all' ? labels.all : selected.length === 1 ? selected[0].label : labels.some(selected.length);
+  const several = selection.kind === 'only' && selected.length !== 1;
+  const label = selection.kind === 'all' ? labels.all : several ? labels.some : selected[0].label;
   const offered = offeredScopes(roster, selection, counts);
   const countText = (key: string): string => {
     const count = counts.get(key);
@@ -72,7 +76,7 @@ export function ScopeMenu<T extends ScopeEntry>({
   return (
     <ToolbarMenuPopover
       label={label}
-      activeCount={0}
+      activeCount={several ? selected.length : 0}
       active={selection.kind === 'only'}
       title={labels.title}
       placement="bottomLeft"

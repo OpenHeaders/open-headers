@@ -89,8 +89,9 @@
  *      closed.
  *  25. The "Highlighted" chip is drawn as the rows it counts — their
  *      wash and their bar, in both themes. Storage’s Refresh and a
- *      cookie document’s re-read draw the app’s refresh icon, and a
- *      press plays the working line once under the toolbar it sits in.
+ *      cookie document’s re-read draw the app’s refresh icon, say
+ *      their names in the quick tooltip, and a press plays the working
+ *      line once under the toolbar it sits in.
  *  26. A section’s Clear asks in the panel’s small question, hung from
  *      the button, which keeps its word: Cancel leaves the cookies, the
  *      question’s own button clears them. The question — a cookie’s
@@ -175,6 +176,12 @@ function localItem(frame: Frame, key: string): Promise<string | null> {
 /** The section's scope menu trigger — it reads the choice itself. */
 function scopeTrigger(): Locator {
   return panelPage.locator('.dt-storage-scope-bar .dt-toolbar-dropdown');
+}
+
+/** Several places listed: the trigger says their noun, and their number
+ *  in its badge. */
+function listedCount(): Locator {
+  return scopeTrigger().locator('.dt-toolbar-dropdown-count');
 }
 
 function storeCheckbox(origin: string, nth = 0): Locator {
@@ -478,8 +485,14 @@ test('the origins menu narrows the list to the page, then to the stores ticked b
   // One store listed: no Origin column to read past.
   await expect(panelPage.getByRole('columnheader', { name: 'Origin' })).toHaveCount(0);
 
+  // One listed is named, with no badge; the trigger is a bordered picker, as the toolbar's menus are.
+  await expect(listedCount()).toHaveCount(0);
+  await expect(scopeTrigger()).toHaveCSS('border-top-style', 'solid');
+  await expect(scopeTrigger()).toHaveCSS('border-top-width', '1px');
+
   await storeCheckbox(AUTH).setChecked(true);
-  await expect(scopeTrigger()).toContainText('Origins: 2');
+  await expect(scopeTrigger()).toContainText('Origins');
+  await expect(listedCount()).toHaveText('2');
   await expect(storageRows()).toHaveCount(4);
   await expect(row('oh_frame_auth', AUTH)).toHaveCount(1);
   await expect(row('oh_frame_token', OTHER)).toHaveCount(0);
@@ -487,7 +500,8 @@ test('the origins menu narrows the list to the page, then to the stores ticked b
 
   // The choice is the stores', not the section's.
   await openSection('Session storage');
-  await expect(scopeTrigger()).toContainText('Origins: 2');
+  await expect(scopeTrigger()).toContainText('Origins');
+  await expect(listedCount()).toHaveText('2');
   await expect(storageRows()).toHaveCount(2);
   await expect(row('oh_frame_session', APP).locator('.dt-storage-value')).toContainText('app/top-session');
   await expect(row('oh_frame_session', AUTH).locator('.dt-storage-value')).toContainText('auth-session');
@@ -704,7 +718,8 @@ test('a record’s result opens the object store of its own store, and its edito
 
   // …and the record's own editor tab brings it back: its store, not the page's of the same names.
   await panelPage.locator('.dt-storagedoc-reveal').locator('visible=true').click();
-  await expect(scopeTrigger()).toContainText('Origins: 2');
+  await expect(scopeTrigger()).toContainText('Origins');
+  await expect(listedCount()).toHaveText('2');
   await expect(crumb.locator('.dt-storage-partition-chip')).toHaveText('partitioned');
   await expect(storageRows().filter({ hasText: 'app/nested' })).toHaveClass(/dt-storage-row--active/);
 
@@ -780,7 +795,8 @@ test('the origins choice stays while Search is shown, a jump’s store joins it,
   await expect(results).toHaveCount(4);
   await results.nth(1).locator('.dt-search-match').click();
   await expect(toolWindowTab('storage')).toHaveAttribute('aria-selected', 'true');
-  await expect(scopeTrigger()).toContainText('Origins: 2');
+  await expect(scopeTrigger()).toContainText('Origins');
+  await expect(listedCount()).toHaveText('2');
   await expect(storageRows()).toHaveCount(4);
   await expect(row('oh_frame_token', AUTH)).toHaveClass(/dt-storage-row--active/);
 
@@ -1448,6 +1464,10 @@ test('the Highlighted chip is drawn as its rows; Refresh and a document’s re-r
   const refresh = panelPage.getByRole('button', { name: 'Refresh storage' });
   const line = panelPage.locator('.dt-panel:has([aria-label="Refresh storage"]) [data-testid="oh-send-pulse"]');
   await expect(refresh.locator('svg[viewBox="0 0 16 16"]')).toHaveCount(1);
+  // It says its name in the app's quick tooltip, not the browser's slow hover text.
+  expect(await refresh.getAttribute('title')).toBeNull();
+  await refresh.hover();
+  await expect(panelPage.locator('.ant-tooltip:visible')).toHaveText('Refresh');
   await expect(line).toHaveCount(0);
   await refresh.click();
   await expect(line).toHaveAttribute('data-phase', 'inflight');
@@ -1460,6 +1480,9 @@ test('the Highlighted chip is drawn as its rows; Refresh and a document’s re-r
   const reread = shownDocument().getByRole('button', { name: 'Refresh cookie' });
   const documentLine = shownDocument().getByTestId('oh-send-pulse');
   await expect(reread.locator('svg[viewBox="0 0 16 16"]')).toHaveCount(1);
+  expect(await reread.getAttribute('title')).toBeNull();
+  await reread.hover();
+  await expect(panelPage.locator('.ant-tooltip:visible')).toHaveText('Re-read the cookie');
   await expect(documentLine).toHaveCount(0);
   await reread.click();
   await expect(documentLine).toHaveAttribute('data-phase', 'inflight');
