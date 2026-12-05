@@ -482,6 +482,7 @@ export const REQUEST_PROOFS = {
       plan: buildSampleCollectionPlan(getTranslator('en')),
       name: 'Sample',
       withWorkflow: true,
+      mayAdd: true,
       workspaceId: page.workspaceId,
       surfaceId: page.writeOptions().surfaceId,
     }),

@@ -49,7 +49,7 @@ export function useAddSampleCollection({
     const plan = buildSampleCollectionPlan(t);
     const name = uniqueName(plan.name, new Set(collections.map((collection) => collection.name)));
     const withWorkflow = !liveVariables.some((variable) => variable.name === plan.liveVariable.name);
-    const added = await addSampleCollection({ plan, name, withWorkflow, workspaceId, surfaceId });
+    const added = await addSampleCollection({ plan, name, withWorkflow, mayAdd: offered, workspaceId, surfaceId });
     if (added === null) {
       message.error(t('shared.sampleCollection.failed'));
       return;

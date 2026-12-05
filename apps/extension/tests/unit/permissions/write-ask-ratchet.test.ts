@@ -65,7 +65,6 @@ const ASK_IMPORT = /\/shared\/permissions\/|\/offers\/|useSidebarOffers|offered-
 const ASK_INPUT = /\bmay[A-Z]\w*/;
 
 const LISTED: readonly string[] = [
-  'add-sample-collection.ts',
   'components/graphql-request-editor/useGraphqlSubscriptionPlane.ts',
   'components/live/LiveVariableCreateMode.tsx',
   'components/live/LiveVariableEditor.tsx',

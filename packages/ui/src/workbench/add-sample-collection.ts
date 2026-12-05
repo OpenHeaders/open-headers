@@ -45,6 +45,8 @@ export interface AddSampleCollectionInput {
   /** Off when the workspace already holds a live variable of the plan's
    *  name — the copy's requests then read that one. */
   withWorkflow: boolean;
+  /** The caller's answer that the person may add it. Only a yes is taken: a caller asks before it writes. */
+  mayAdd: true;
   workspaceId: string;
   surfaceId: string;
 }
