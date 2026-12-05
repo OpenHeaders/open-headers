@@ -159,15 +159,15 @@ test('S1 — Specs with no spec holds the Rules file row alone; a spec from the 
   await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
   await expect(page.getByTestId('spec-rules-sentence').filter({ visible: true })).toHaveCount(0);
 
-  // The outline stands under the spec's row, a row a group with its count at the row's end.
+  // The outline stands under the spec's row, a row a group that ends with no count.
   const specRowId = await specRow().getAttribute('data-item-id');
   await expect(page.locator(`[data-item-id^="${specRowId}:"]`).filter({ visible: true })).toHaveText([
-    /^Servers\s*1$/,
-    /^Tags\s*1$/,
-    /^Paths\s*2$/,
+    /^Servers$/,
+    /^Tags$/,
+    /^Paths$/,
     /^Components$/,
-    /^Security\s*1$/,
-    /^Files\s*1$/,
+    /^Security$/,
+    /^Files$/,
   ]);
   // A group's row puts the caret of the spec's tab on its part — the section bar marks it.
   await expect(page.locator('.oh-spec-nav-section')).toHaveCount(0);

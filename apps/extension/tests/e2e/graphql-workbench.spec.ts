@@ -525,7 +525,7 @@ test('E9 — a GraphQL spec from the SPECS menu outlines its SDL, and the reques
     .first()
     .click();
   await commitAutoRename(/^New Specification/, SPEC_NAME);
-  // The new spec's row is open in the sidebar: a row a group, its count at the row's end.
+  // The new spec's row is open in the sidebar: a row a group, and no count at a row's end.
   const specRow = page
     .locator('[data-item-id^="spec-"]')
     .filter({ hasText: SPEC_NAME })
@@ -536,7 +536,7 @@ test('E9 — a GraphQL spec from the SPECS menu outlines its SDL, and the reques
   const outlineRow = (key: string) =>
     page.locator(`[data-item-id="${specRowId}:${key}"]`).filter({ visible: true }).first();
   for (const group of ['Query', 'Mutation', 'Subscription', 'Types', 'Directives']) {
-    await expect(outlineRow(group.toLowerCase())).toHaveText(new RegExp(`^${group}\\s*\\d+$`));
+    await expect(outlineRow(group.toLowerCase())).toHaveText(group);
   }
   await expect(page.getByText('No problems found').filter({ visible: true }).first()).toBeVisible();
 

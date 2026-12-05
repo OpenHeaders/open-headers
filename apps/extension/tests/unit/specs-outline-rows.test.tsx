@@ -2,7 +2,7 @@
 /**
  * A spec's outline under its row in the sidebar: a row a spec, opened
  * into a row a group and a row a part; the request tree's method tag on
- * an operation, a count at a group's end, the root file marked; a row's
+ * an operation, no count at any row's end, the root file marked; a row's
  * click as a command to the spec's tab, by outline key; `+` on a group
  * that takes a part, on OpenAPI alone and by what the text is written
  * in, whatever its file is named; the filter by a spec's name
@@ -163,19 +163,18 @@ describe('a spec and its outline rows', () => {
     ]);
   });
 
-  it('a group ends with how many parts it holds — a group of groups with none — and every group leads with a glyph', () => {
+  it('no group ends with a count of what it holds, Files neither, and every group leads with a glyph', () => {
     const { nodes } = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('components')] });
-    const ends = Object.fromEntries(nodes.slice(1).map((node) => [node.label, textOf(node.badge)]));
-    expect(ends).toEqual({
-      Servers: '1',
-      Tags: '1',
-      Paths: '2',
-      Components: '',
-      Schemas: '4',
-      'Security Schemes': '1',
-      Security: '1',
-      Files: '1',
-    });
+    expect(nodes.slice(1).map((node) => [node.label, node.badge])).toEqual([
+      ['Servers', undefined],
+      ['Tags', undefined],
+      ['Paths', undefined],
+      ['Components', undefined],
+      ['Schemas', undefined],
+      ['Security Schemes', undefined],
+      ['Security', undefined],
+      ['Files', undefined],
+    ]);
     for (const node of nodes.slice(1)) {
       const { container, unmount } = render(<span>{node.icon}</span>);
       expect(container.querySelector('svg'), node.label).not.toBeNull();
@@ -196,7 +195,8 @@ describe('a spec and its outline rows', () => {
       ['GET', 'Read a note', 3],
       ['DEL', 'Delete a note', 3],
     ]);
-    expect(textOf(byId(nodes, rowId('path:/notes')).badge)).toBe('2');
+    // A path does not count its operations either.
+    expect(byId(nodes, rowId('path:/notes')).badge).toBeUndefined();
   });
 
   it('an operation with no summary reads as its method and its path', () => {

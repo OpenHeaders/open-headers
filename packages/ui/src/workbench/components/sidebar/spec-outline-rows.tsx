@@ -2,9 +2,10 @@
  * A spec's outline as sidebar rows — the rows under a spec's own row.
  *
  * One row a part: a group (Servers, Paths, Components …) leads with its
- * glyph and ends with how many parts it holds; an operation leads with
- * the request tree's method tag; a plain name leads with nothing, so it
- * sits under its group's label. Files is the last group — the spec's
+ * glyph; an operation leads with the request tree's method tag; a plain
+ * name leads with nothing, so it sits under its group's label. A row
+ * ends with nothing but what its own part says: a field's type, a
+ * server's protocol, the root file's mark. Files is the last group — the spec's
  * own files, the root one marked. A row's click puts the caret of the
  * spec's tab on the part (opening the tab where it is closed); a group
  * that takes a new part offers it on `+`. The other way round, the row
@@ -340,8 +341,6 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
               label: 'workbench.editors.spec.outline.add.operation' as const,
             }
           : undefined;
-    // A group of groups (Components) shows no count — its groups carry the numbers.
-    const count = node.children.length > 0 && !node.children.some((child) => child.kind === 'group');
     const label = isGroup
       ? (specOutlineGroupLabel(node.key, p.t) ?? node.label)
       : // An operation with no summary reads as the request it would generate: its method and path.
@@ -356,9 +355,8 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
       expandable,
       parentId,
       icon: isGroup ? groupGlyph(node.key) : entryIcon(node, p.t),
-      badge: count
-        ? composeBadge({ label: String(node.children.length), color: QUIET }, null, undefined, p.t)
-        : node.typeText !== undefined
+      badge:
+        node.typeText !== undefined
           ? endText(node.typeText)
           : node.protocol !== undefined
             ? composeBadge({ label: node.protocol.toUpperCase(), color: QUIET }, null, undefined, p.t)
@@ -392,7 +390,6 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
     expandable: true,
     parentId: specId,
     icon: groupGlyph(FILES_GROUP_KEY),
-    badge: composeBadge({ label: String(p.spec.files.length), color: QUIET }, null, undefined, p.t),
     canRename: false,
     canDelete: false,
     canAddChild: false,
