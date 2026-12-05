@@ -22,6 +22,12 @@
  * line and column beside the built-in one, and the counting line saying
  * the rules file's rules checked the file.
  *
+ * Then a Protobuf text that does not read and a GraphQL schema that
+ * defines a type twice are checked: those formats have no rules, and the
+ * app's own readers check them inside the artifact. Each passes with
+ * the reader's error at its line and column, exit 1, and a counting
+ * line that names no rules.
+ *
  * A red here stays offline: a room started wrongly is refused above the
  * command line's boots (`./rules-room-probe.mjs` holds that, and each
  * pack script runs it first), and the run's folder is a fresh one, so a
@@ -32,14 +38,27 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { HOUSE_RULE, HOUSE_RULE_PLACE, HOUSE_RULES_TEXT, SCHEMA_RULE, SCHEMA_RULE_PLACE, SPEC_TEXT } from './probe-spec.mjs';
+import {
+  GRAPHQL_ERROR_PLACE,
+  GRAPHQL_TEXT,
+  HOUSE_RULE,
+  HOUSE_RULE_PLACE,
+  HOUSE_RULES_TEXT,
+  PROTO_ERROR_PLACE,
+  PROTO_TEXT,
+  SCHEMA_RULE,
+  SCHEMA_RULE_PLACE,
+  SPEC_TEXT,
+} from './probe-spec.mjs';
 
 const SPEC_FILE = 'notes.yaml';
 const RULES_FILE = 'house.yaml';
+const PROTO_FILE = 'notes.proto';
+const GRAPHQL_FILE = 'notes.graphql';
 
-/** One run of `spec lint` in the probe's folder: its exit code, its lines and what it said on the error stream. */
-function lintIn(folder, configHome, command, args, flags) {
-  const lint = spawnSync(command, [...args, 'spec', 'lint', SPEC_FILE, ...flags], {
+/** One run of `spec lint` on `file` in the probe's folder: its exit code, its lines and what it said on the error stream. */
+function lintIn(folder, configHome, command, args, file, flags) {
+  const lint = spawnSync(command, [...args, 'spec', 'lint', file, ...flags], {
     cwd: folder,
     encoding: 'utf-8',
     env: { OH_TELEMETRY: '0', OH_NO_UPDATE_CHECK: '1', XDG_CONFIG_HOME: configHome },
@@ -88,21 +107,49 @@ function rulesFileFault({ fault, status, verdict, lines }) {
   return null;
 }
 
+/** What is wrong with a run on a text of a format that has no rules, whose own reader stops at `place`. */
+function ownReaderFault({ fault, status, verdict, lines }, file, place) {
+  if (fault) return fault;
+  if (!lines.some((line) => line.startsWith(`${file}:${place} error `))) {
+    return (
+      `oh spec lint ${file} (exit ${status}) did not list its reader's error at ${place} — ` +
+      `the build did not check the file with the reader its name picks: ${lines[0] ?? 'no line'}`
+    );
+  }
+  if (status !== 1) return `oh spec lint ${file} exited ${status} on a text with an error, expected 1: ${verdict}`;
+  const last = lines.at(-1) ?? '';
+  if (last !== `${file} — 1 error`) {
+    return `oh spec lint ${file} did not end its lines with the count alone, no rules named: ${last}`;
+  }
+  if (verdict !== `oh: 1 error in ${file}`) return `oh spec lint ${file} said another verdict on its error stream: ${verdict}`;
+  return null;
+}
+
 /**
- * Runs `command` with `args` and `spec lint` on the probes' spec after
- * them, with the built-in rules and then with a rules file, and answers
- * what is wrong with the command as one sentence, or `null`.
+ * Runs `command` with `args` and `spec lint` after them: on the probes'
+ * spec with the built-in rules and then with a rules file, then on a
+ * Protobuf and a GraphQL text, and answers what is wrong with the
+ * command as one sentence, or `null`.
  */
 export function probeSpecLint(command, args) {
   const folder = mkdtempSync(path.join(os.tmpdir(), 'oh-lint-verify-folder-'));
   writeFileSync(path.join(folder, SPEC_FILE), SPEC_TEXT);
   writeFileSync(path.join(folder, RULES_FILE), HOUSE_RULES_TEXT);
+  writeFileSync(path.join(folder, PROTO_FILE), PROTO_TEXT);
+  writeFileSync(path.join(folder, GRAPHQL_FILE), GRAPHQL_TEXT);
   const configHome = mkdtempSync(path.join(os.tmpdir(), 'oh-lint-verify-config-'));
 
-  const builtIn = lintIn(folder, configHome, command, args, []);
-  const withRulesFile = lintIn(folder, configHome, command, args, ['--ruleset', RULES_FILE]);
+  const builtIn = lintIn(folder, configHome, command, args, SPEC_FILE, []);
+  const withRulesFile = lintIn(folder, configHome, command, args, SPEC_FILE, ['--ruleset', RULES_FILE]);
+  const protobuf = lintIn(folder, configHome, command, args, PROTO_FILE, []);
+  const graphql = lintIn(folder, configHome, command, args, GRAPHQL_FILE, []);
   rmSync(folder, { recursive: true, force: true });
   rmSync(configHome, { recursive: true, force: true });
 
-  return builtInRulesFault(builtIn) ?? rulesFileFault(withRulesFile);
+  return (
+    builtInRulesFault(builtIn) ??
+    rulesFileFault(withRulesFile) ??
+    ownReaderFault(protobuf, PROTO_FILE, PROTO_ERROR_PLACE) ??
+    ownReaderFault(graphql, GRAPHQL_FILE, GRAPHQL_ERROR_PLACE)
+  );
 }

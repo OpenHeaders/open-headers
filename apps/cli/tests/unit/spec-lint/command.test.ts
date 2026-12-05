@@ -16,6 +16,11 @@
  * checked the file; a refused rules file fails the check with the
  * built-in findings listed under its refusals; and a rules file that
  * cannot be read is a usage error with nothing asked and no report.
+ *
+ * A Protobuf or GraphQL file: told by the file's name, or by the text
+ * of an introspection result, and checked by its own reader alone — the
+ * one file, no import followed, no rules asked; its workspace's rules
+ * file is not looked for, and a named one is read and said nothing of.
  */
 
 import type { RuleFinding } from '@openheaders/spec-rules/finding';
@@ -603,5 +608,171 @@ describe('commandSpecLint, its rules file', () => {
       rulesFile: { path: '.spectral.yaml', standing: 'not-asked', refusals: [] },
     });
     expect(deps.askRules).not.toHaveBeenCalled();
+  });
+});
+
+// ── A Protobuf or GraphQL file ──────────────────────────────────────
+
+const NOTES_PROTO = 'syntax = "proto3";\n\nmessage Note {\n  string id = 1;\n}\n';
+
+const BROKEN_PROTO = 'syntax = "proto3";\n\nmessage Note {\n  string id = 1\n  string title = 2;\n}\n';
+
+const IMPORTING_PROTO = `syntax = "proto3";
+
+package notes.v1;
+
+import "common/paging.proto";
+
+message ListNotesRequest {
+  common.Paging paging = 1;
+}
+`;
+
+const NOTES_SDL = 'type Query {\n  notes: [String!]!\n}\n';
+
+const TWICE_SDL = `type Note {
+  id: ID!
+}
+
+type Note {
+  title: String!
+}
+
+extend type Ghost {
+  id: ID!
+}
+
+type Query {
+  notes: [Note!]!
+}
+`;
+
+const INTROSPECTION = '{\n  "__schema": { "types": [] }\n}\n';
+
+const INTROSPECTION_NO_TYPES = '{\n  "data": { "__schema": { "types": "none" } }\n}\n';
+
+describe('commandSpecLint, a Protobuf or GraphQL file', () => {
+  it("checks a Protobuf file with its own reader, told by the file's name, and asks no rules", async () => {
+    const clean = checking(NOTES_PROTO, found([]));
+    expect(await commandSpecLint(['notes.proto'], clean)).toEqual(['notes.proto — no problems']);
+    expect(clean.askRules).not.toHaveBeenCalled();
+
+    const broken = checking(BROKEN_PROTO, found([]));
+    const failure = await failureOf(commandSpecLint(['specs/NOTES.PROTO'], broken));
+    expect(failure).toBeInstanceOf(OperationFailedError);
+    expect(failure).toMatchObject({
+      message: '1 error in specs/NOTES.PROTO',
+      stdout: [
+        'specs/NOTES.PROTO:5:3 error Expected `;` but found `string` at line 5, column 3.',
+        'specs/NOTES.PROTO — 1 error',
+      ],
+    });
+    expect(exitCodeFor(failure)).toBe(1);
+    expect(broken.askRules).not.toHaveBeenCalled();
+  });
+
+  it('follows no import of a Protobuf file: the one file is read, and reads', async () => {
+    const deps = checking(IMPORTING_PROTO, found([]));
+    expect(await commandSpecLint(['notes.proto'], deps)).toEqual(['notes.proto — no problems']);
+    expect(deps.readText).toHaveBeenCalledExactlyOnceWith('notes.proto');
+  });
+
+  it('checks a GraphQL schema with its own reader, every problem at its place', async () => {
+    const clean = checking(NOTES_SDL, found([]));
+    expect(await commandSpecLint(['schema.graphql'], clean)).toEqual(['schema.graphql — no problems']);
+
+    const twice = checking(TWICE_SDL, found([]));
+    const failure = await failureOf(commandSpecLint(['schema.gql'], twice));
+    expect(failure).toMatchObject({
+      message: '2 errors in schema.gql',
+      stdout: [
+        'schema.gql:5:6 error Type `Note` is defined more than once.',
+        'schema.gql:9:13 error Cannot extend type `Ghost` — it is not defined.',
+        'schema.gql — 2 errors',
+      ],
+    });
+    expect(exitCodeFor(failure)).toBe(1);
+    expect(twice.askRules).not.toHaveBeenCalled();
+  });
+
+  it('checks a GraphQL introspection result, told by its text under any name', async () => {
+    const clean = checking(INTROSPECTION, found([]));
+    expect(await commandSpecLint(['specs/shop/index.json'], clean)).toEqual(['specs/shop/index.json — no problems']);
+    expect(clean.askRules).not.toHaveBeenCalled();
+
+    const failure = await failureOf(commandSpecLint(['index.json'], checking(INTROSPECTION_NO_TYPES, found([]))));
+    expect(failure).toMatchObject({
+      message: '1 error in index.json',
+      stdout: ['index.json error Introspection: `__schema.types` is not a list.', 'index.json — 1 error'],
+    });
+  });
+
+  it("takes the file's name over its text: the reader the name picks says what the text is not", async () => {
+    const deps = checking(NOTES, found([NO_CONTACT]));
+    const failure = await failureOf(commandSpecLint(['notes.proto'], deps));
+    expect(failure).toMatchObject({
+      message: '1 error in notes.proto',
+      stdout: ['notes.proto:1:1 error Unknown declaration `openapi` at line 1, column 1.', 'notes.proto — 1 error'],
+    });
+    expect(deps.askRules).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['notes.proto', NOTES_PROTO],
+    ['schema.graphql', NOTES_SDL],
+    ['index.json', INTROSPECTION],
+  ])("does not look for the workspace's rules file of %s, which has no rules", async (file, text) => {
+    const deps = checking(text, found([]), HOUSE_RULES);
+    const [json] = await commandSpecLint([file, '--json'], deps);
+    expect(deps.rulesFile).not.toHaveBeenCalled();
+    expect(JSON.parse(json)).toEqual({
+      file,
+      ok: true,
+      rules: 'not-asked',
+      rulesFile: null,
+      counts: { error: 0, warning: 0, information: 0, hint: 0 },
+      problems: [],
+    });
+  });
+
+  it('still reads a rules file that is named, and says nothing was asked of it', async () => {
+    const named: CheckRulesFile = { path: 'house.yaml', text: 'extends: spectral:oas\n' };
+    const deps = checking(NOTES_PROTO, found([]), named);
+    const [json] = await commandSpecLint(['notes.proto', '--ruleset', 'house.yaml', '--json'], deps);
+    expect(deps.rulesFile).toHaveBeenCalledExactlyOnceWith('notes.proto', 'house.yaml');
+    expect(JSON.parse(json)).toMatchObject({
+      ok: true,
+      rules: 'not-asked',
+      rulesFile: { path: 'house.yaml', standing: 'not-asked', refusals: [] },
+    });
+    expect(deps.askRules).not.toHaveBeenCalled();
+
+    const schema = checking(NOTES_SDL, found([]), named);
+    expect(await commandSpecLint(['schema.graphql', '--ruleset=house.yaml'], schema)).toEqual([
+      'schema.graphql — no problems',
+    ]);
+    expect(schema.rulesFile).toHaveBeenCalledExactlyOnceWith('schema.graphql', 'house.yaml');
+  });
+
+  it('takes a named rules file that cannot be read as a usage error for such a file too', async () => {
+    const deps = {
+      ...checking(NOTES_PROTO, found([])),
+      rulesFile: async (): Promise<CheckRulesFile | null> => {
+        throw new UsageError('cannot read rules file house.yaml: ENOENT: no such file or directory');
+      },
+    };
+    const failure = await failureOf(commandSpecLint(['notes.proto', '--ruleset', 'house.yaml'], deps));
+    expect(failure).toBeInstanceOf(UsageError);
+    expect(exitCodeFor(failure)).toBe(2);
+  });
+
+  it("still looks for the workspace's rules file of an AsyncAPI file, and of an OpenAPI text that does not read", async () => {
+    const events = checking(EVENTS, found([]));
+    await commandSpecLint(['events.yaml'], events);
+    expect(events.rulesFile).toHaveBeenCalledExactlyOnceWith('events.yaml', undefined);
+
+    const stopped = checking('openapi: 3.1.0\ninfo:\n  title: "Notes\n', found([]));
+    await failureOf(commandSpecLint(['notes.yaml'], stopped));
+    expect(stopped.rulesFile).toHaveBeenCalledExactlyOnceWith('notes.yaml', undefined);
   });
 });

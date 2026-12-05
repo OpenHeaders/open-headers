@@ -1,15 +1,22 @@
 /**
- * `oh spec lint <file>` — an OpenAPI or AsyncAPI file checked on this
- * machine, with no server: what the file's tab lists in the app
- * (`./check`), said in the format asked for (`./reporters`). The file is
- * read as UTF-8, and a byte-order mark at its start is no part of its
- * text: an editor counts no column for one, and a place counted with it
- * lands one short.
+ * `oh spec lint <file>` — an OpenAPI, AsyncAPI, Protobuf or GraphQL file
+ * checked on this machine, with no server: what the file's tab lists in
+ * the app (`./check`), said in the format asked for (`./reporters`). The
+ * file is read as UTF-8, and a byte-order mark at its start is no part
+ * of its text: an editor counts no column for one, and a place counted
+ * with it lands one short. What the file is, is told from its name and
+ * its text (`./told-format`).
  *
  * The check is made with a rules file where there is one
  * (`./rules-file`): `--ruleset <file>` names it, else it is the rules
  * file of the workspace the checked file is in, else the built-in rules
  * check the file alone. A report says whose rules checked the file.
+ *
+ * A Protobuf or GraphQL file has no rules: the app's own reader checks
+ * it alone, the one file as its tab reads it, with no import followed.
+ * Its workspace's rules file is not looked for, so one that cannot be
+ * read ends no check that would not have used it; a named one is read as
+ * for any file, and a report says nothing was asked of it.
  *
  * `--reporter human|json|junit` picks the format (`--json` is the json
  * reporter), as on `oh run`; `--output <file>` writes the report to a
@@ -27,6 +34,7 @@
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
+import { ruledFormatOf } from '@openheaders/spec-rules/rule-problems';
 import { OperationFailedError, UsageError } from '../exit-codes';
 import { type Reporter, reporterFor } from '../reporter-choice';
 import { checkSpecText, type RulesAsk, rulesBroughtNoAnswer } from './check';
@@ -112,11 +120,13 @@ export async function commandSpecLint(argv: readonly string[], deps: SpecLintDep
     throw new UsageError(`cannot read ${file}: ${why(err)}`);
   }
   const text = fileText.charCodeAt(0) === BYTE_ORDER_MARK ? fileText.slice(1) : fileText;
-  const rulesFile = await (deps.rulesFile ?? rulesFileOfCheck)(file, ruleset);
+  const format = toldSpecFormat(file, text);
+  const rulesFileLookedFor = ruleset !== undefined || ruledFormatOf(format) !== null;
+  const rulesFile = rulesFileLookedFor ? await (deps.rulesFile ?? rulesFileOfCheck)(file, ruleset) : null;
 
   const now = deps.now ?? Date.now;
   const startedAt = now();
-  const check = await checkSpecText(text, toldSpecFormat(text), rulesFile, deps.askRules ?? askOwnRulesRoom);
+  const check = await checkSpecText(text, format, rulesFile, deps.askRules ?? askOwnRulesRoom);
   const report: SpecLintReport = {
     file,
     text,

@@ -58,3 +58,39 @@ rules:
       functionOptions:
         match: "Service$"
 `;
+
+/**
+ * A Protobuf text that does not read: a field with no `;` after it. Its
+ * error says the artifact told the file by its name and holds the app's
+ * own Protobuf reader.
+ */
+export const PROTO_TEXT = `syntax = "proto3";
+
+message Note {
+  string id = 1
+  string title = 2;
+}
+`;
+
+/** Where the reader stops in the text above: its line and column, counted from 1. */
+export const PROTO_ERROR_PLACE = '5:3';
+
+/**
+ * A GraphQL schema that defines a type twice. Its error says the
+ * artifact holds the app's own GraphQL reader and builds a schema in it.
+ */
+export const GRAPHQL_TEXT = `type Note {
+  id: ID!
+}
+
+type Note {
+  title: String!
+}
+
+type Query {
+  notes: [Note!]!
+}
+`;
+
+/** Where the second definition's name stands in the text above: its line and column, counted from 1. */
+export const GRAPHQL_ERROR_PLACE = '5:6';
