@@ -33,6 +33,7 @@ import {
   applyScriptPackageDelete,
   applyScriptPackageUpdate,
 } from '../../../shared/sync/script-package-write-client';
+import { useScriptEngineRoom } from '../script-editor/use-script-engine-room';
 import CodeEditor from '../shared/CodeEditor';
 
 const { Text } = Typography;
@@ -80,6 +81,7 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({
   const { token } = theme.useToken();
   const { message, modal } = App.useApp();
   const packages = useScriptPackages(workspaceId);
+  const scriptEngineRoom = useScriptEngineRoom(workspaceId);
 
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
   const [draft, setDraft] = useState<PackageDraft>(EMPTY_DRAFT);
@@ -280,7 +282,7 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({
           minHeight={320}
           placeholder={t('workbench.scriptPackages.sourcePlaceholder')}
           variableAutoComplete={false}
-          scriptBuffer
+          scriptEngineRoom={scriptEngineRoom}
         />
       </div>
     </div>

@@ -1,9 +1,9 @@
 /**
  * useRoomAbsentName — a script buffer underlines each use of the name
  * the engine's room has not (`./room-absent-name`), with one sentence
- * that says so. Only on a host whose scripts run in that room (the
- * `scriptEngineRoom` capability): elsewhere the name works and nothing
- * is marked.
+ * that says so. Only for a script that runs in that room
+ * (`./use-script-engine-room`): elsewhere the name works and nothing is
+ * marked, and marks set before a workspace left the room go with it.
  *
  * The marks are the editor's own, under an owner of their own, beside
  * whatever the language service marks: neither clears the other's. They
@@ -13,7 +13,6 @@
  * dropped.
  */
 
-import { getCapability } from '@openheaders/core/capabilities';
 import type * as monaco from 'monaco-editor';
 import { useEffect } from 'react';
 import { askScriptDeclarations } from '../monaco/script-declarations';
@@ -29,7 +28,7 @@ const CHECK_AFTER_MS = 250;
 type MarksApi = Pick<typeof monaco, 'MarkerSeverity'> & { editor: Pick<typeof monaco.editor, 'setModelMarkers'> };
 
 export interface RoomAbsentNameOptions {
-  /** The buffer holds a script that runs in a script room. */
+  /** The buffer holds a script that runs in the engine's room. */
   enabled: boolean;
   /** The sentence a mark says. */
   message: string;
@@ -42,7 +41,6 @@ export function useRoomAbsentName(
 ): void {
   useEffect(() => {
     if (!editor || !monacoApi || !enabled) return;
-    if (getCapability('scriptEngineRoom')?.() !== true) return;
 
     let checks = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;

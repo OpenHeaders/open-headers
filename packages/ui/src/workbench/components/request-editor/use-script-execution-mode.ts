@@ -60,6 +60,8 @@ export function useScriptExecutionMode(workspaceId: string | null): ScriptExecut
       setResolvedWorkspaceId(workspaceId);
       return;
     }
+    // Only a choice of modes reads a workspace's entry: a host with none asks nothing.
+    if (!available) return;
     const probe = getCapability('getActiveWorkspaceId');
     if (!probe) return;
     let cancelled = false;
@@ -73,7 +75,7 @@ export function useScriptExecutionMode(workspaceId: string | null): ScriptExecut
     return () => {
       cancelled = true;
     };
-  }, [workspaceId]);
+  }, [workspaceId, available]);
 
   useEffect(() => {
     if (!available) return;

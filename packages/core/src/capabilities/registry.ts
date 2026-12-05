@@ -856,16 +856,18 @@ export interface Capabilities {
 
   /**
    * Declares that the scripts this surface edits run, on this host, in
-   * the engine's room: an engine of their own with the room's own
-   * library beside `oh`, and nothing of the browser's or the node
-   * runtime's. The script editor then says what that room has: it
-   * offers `crypto.subtle` as the room gives it (hashing and HMAC
-   * signing), reads `TextDecoder` as UTF-8 alone, and underlines `Intl`,
-   * which a room has not. Registered by the extension's workbench where
-   * its manifest serves the script sandbox, and by a served tab that
-   * runs scripts. A host whose own room is not
-   * the engine's leaves it absent, and its editor declares the surface
-   * every runtime shares, as before.
+   * the engine's room when they ride Safe mode: an engine of their own
+   * with the room's own library beside `oh`, and nothing of the
+   * browser's or the node runtime's. The script editor then says what
+   * that room has: it offers `crypto.subtle` as the room gives it
+   * (hashing and HMAC signing), reads `TextDecoder` as UTF-8 alone, and
+   * underlines `Intl`, which a room has not. Registered by the
+   * extension's workbench where its manifest serves the script sandbox,
+   * by a served tab that runs scripts, and by the desktop app, where a
+   * workspace in Developer mode runs its scripts elsewhere and its
+   * editor reads as before. A host whose own room is not the engine's
+   * leaves it absent, and its editor declares the surface every runtime
+   * shares, as before.
    */
   scriptEngineRoom?: () => boolean;
 

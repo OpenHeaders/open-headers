@@ -44,7 +44,7 @@ import { ensureEditorFontReadiness } from '../monaco/editor-font-readiness';
 import { ensureEditorKeybindingSync } from '../monaco/editor-keybindings';
 import { applyExternalValue } from '../monaco/external-value-sync';
 import { ensureEditorFormatCommand, registerEditorFormatHandler } from '../monaco/format-command';
-import { ensureScriptGlobals } from '../monaco/script-globals';
+import { declareScriptGlobals } from '../monaco/script-globals';
 import { detectStructuredLanguage } from '../monaco/structured-text-detection';
 import { useRoomAbsentName } from '../script-editor/use-room-absent-name';
 import {
@@ -81,12 +81,13 @@ interface CodeEditorProps {
    *  lookup grammar, so the plane dresses only what the runtime
    *  resolves. */
   refGrammar?: MonacoRefGrammar;
-  /** When true, the buffer holds a script that runs in a script room —
-   *  a request's or a container's script, a package's source. On a host
-   *  whose rooms are the engine's the editor underlines what such a
-   *  room has not. Off by default: a rule's code and a raw body run
-   *  elsewhere. */
-  scriptBuffer?: boolean;
+  /** Set for a buffer that holds a script a script room runs — a
+   *  request's or a container's script, a package's source: whether
+   *  that room is the engine's (`useScriptEngineRoom`). The editor
+   *  declares the globals that room has and, where it is the engine's,
+   *  underlines what it has not. Absent for every other buffer: a
+   *  rule's code and a raw body run elsewhere. */
+  scriptEngineRoom?: boolean;
   /** Hands the mounted Monaco instance to the host — for surfaces that
    *  add their own actions (e.g. the Docs tab's markdown toolbar +
    *  formatting shortcuts). */
@@ -142,7 +143,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   fill = false,
   variableAutoComplete = true,
   refGrammar = TEMPLATE_REF_GRAMMAR,
-  scriptBuffer = false,
+  scriptEngineRoom,
   onEditorMount,
   wordWrapOverride,
   valueDetection = false,
@@ -177,9 +178,15 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   });
   useMonacoJsonShadow(mountedEditor, mountedMonaco, { enabled: variableAutoComplete && !readOnly });
   useRoomAbsentName(mountedEditor, mountedMonaco, {
-    enabled: scriptBuffer,
+    enabled: scriptEngineRoom === true,
     message: t('workbench.editors.scriptEditor.noIntl'),
   });
+  // Which globals a script is offered follows the room it runs in, as
+  // its workspace's mode is switched too (page-global: every script
+  // buffer a page shows is of the workspace it shows).
+  useEffect(() => {
+    if (scriptEngineRoom !== undefined) declareScriptGlobals(scriptEngineRoom);
+  }, [scriptEngineRoom]);
   // Runtime monaco namespace, captured at mount — the module import is
   // type-only (the loader owns the runtime), but the EOL decorations
   // need its enums.
@@ -509,10 +516,6 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
           // Keyboard rebinds change the actual key, not just the hint.
           ensureEditorKeybindingSync(monacoApi);
           ensureEditorFormatCommand(monacoApi);
-          // Which globals a script is offered follows the host's own
-          // room — read at a mount, when the host has declared it
-          // (page-global, once).
-          ensureScriptGlobals();
           if (valueDetection) attachJwtDetection(ed, monacoApi);
           onEditorMount?.(ed, monacoApi);
         }}

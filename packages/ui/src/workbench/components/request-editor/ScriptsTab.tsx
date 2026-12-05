@@ -47,6 +47,7 @@ import ScriptPackagesMenu from '../script-editor/ScriptPackagesMenu';
 import ScriptRail from '../script-editor/ScriptRail';
 import { OH_API_REF_GRAMMAR } from '../script-editor/script-ref-grammar';
 import ScriptSnippetsMenu from '../script-editor/ScriptSnippetsMenu';
+import { useScriptEngineRoom } from '../script-editor/use-script-engine-room';
 import {
   DEFAULT_SCRIPT_SLOT,
   SCRIPT_SLOT_BY_KIND,
@@ -108,6 +109,7 @@ const ScriptsTab: React.FC<ScriptsTabProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const scriptEngineRoom = useScriptEngineRoom(workspaceId);
   const groups = useMemo(
     () => (requestKind === undefined ? SCRIPT_SLOT_GROUPS : scriptSlotGroupsFor(requestKind)),
     [requestKind],
@@ -221,7 +223,7 @@ const ScriptsTab: React.FC<ScriptsTabProps> = ({
               // a script hands `oh.variables.get` / `oh.vault.get` is
               // what the runtime resolves.
               refGrammar={OH_API_REF_GRAMMAR}
-              scriptBuffer
+              scriptEngineRoom={scriptEngineRoom}
               actions="external"
               actionsRef={editorActionsRef}
               wordWrapOverride={wrapScript ? 'on' : 'off'}

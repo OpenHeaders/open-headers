@@ -47,13 +47,19 @@ registerCapability('delegatedGrpcDispatch', () => placeMarkers.delegatedGrpcDisp
 // copy. No place is honoured for a mock from this app.
 registerCapability('mockRunner', () => true);
 
-// Pre/post request scripts run on this host — Safe mode's hidden
-// sandboxed renderer by default, or the Developer-mode utilityProcess
-// worker where a workspace opted in. This registration is the
-// availability gate (+ the secure default); the live per-workspace
-// mode rides the host-local `OH.scriptExecutionModes` slot behind the
-// Settings tab's Script execution chooser.
+// Pre/post request scripts run on this host — in Safe mode's rooms by
+// default (an engine on a worker inside a hidden sandboxed window), or
+// the Developer-mode utilityProcess worker where a workspace opted in.
+// This registration is the availability gate (+ the secure default);
+// the live per-workspace mode rides the host-local
+// `OH.scriptExecutionModes` slot behind the Settings tab's Script
+// execution chooser.
 registerCapability('scriptRuntime', () => ['safe', 'developer']);
+
+// Safe mode's rooms are the engine's: the script editor of a workspace
+// whose scripts ride Safe says what that room has. A workspace in
+// Developer mode reads as before.
+registerCapability('scriptEngineRoom', () => true);
 
 // Desktop opens external URLs in the OS default browser via the
 // main-process `shell.openExternal` allowlist (http(s) + mailto). The
