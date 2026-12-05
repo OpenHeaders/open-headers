@@ -19,7 +19,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { MessageKey } from '@openheaders/i18n';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import { RefreshIcon } from '@openheaders/ui/shared/icons';
-import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
+import { useAskedRead, useAskedWrite, WorkingLine } from '@openheaders/ui/shared/working-line';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmPopover } from '../ConfirmPopover';
@@ -75,6 +75,12 @@ import { StorageGrid } from './StorageGrid';
 import { CookieIcon, DatabaseIcon, TableIcon, UsagePieIcon } from './StorageNavIcons';
 import { ClearSiteDataControl, StorageQuotaCard } from './StorageQuotaCard';
 import { useActiveRowScroll } from './use-active-row-scroll';
+import {
+  useAskedCacheWrites,
+  useAskedDomWrites,
+  useAskedIdbWrites,
+  useAskedUsageWrites,
+} from './use-asked-storage-writes';
 
 /** An editor-tab "Reveal in Storage" jump target — back to the record's
  *  IndexedDB store, the entry's DOM storage area, the Cookies section,
@@ -306,6 +312,14 @@ function StoragePanelWindow({
     ]);
   }, [section, domShown, refreshScopes, refreshDom, refreshCookies, refreshIdb, refreshCaches, refreshUsage]);
   const refreshAsked = useAskedRead(readShownAgain);
+
+  // A write the person pressed for — an add, an edit, a delete, a Clear
+  // — plays the same line and lands on it: it went in, or it failed.
+  const { ask: askWrite, asked: writeAsked, landing: writeLanding } = useAskedWrite();
+  const domAsked = useAskedDomWrites(dom, askWrite);
+  const idbAsked = useAskedIdbWrites(idb, askWrite);
+  const cacheAsked = useAskedCacheWrites(cacheStorage, askWrite);
+  const usageAsked = useAskedUsageWrites(usage, askWrite);
 
   // Per-section clear outcome — the button hides the moment the confirm
   // lands (no disarmed-label flash while the refetch drains the rows)
@@ -801,11 +815,15 @@ function StoragePanelWindow({
   }, [footerStatus]);
   useEffect(() => () => setStorageFooterStatus(null), []);
 
-  const applyCookieEdit = useCallback(async (edit: JarCookieEdit): Promise<boolean> => {
-    const { cookie } = await writeJarCookie(edit);
-    setCookieWriteFailed(cookie === null);
-    return cookie !== null;
-  }, []);
+  const applyCookieEdit = useCallback(
+    (edit: JarCookieEdit): Promise<boolean> =>
+      askWrite(async () => {
+        const { cookie } = await writeJarCookie(edit);
+        setCookieWriteFailed(cookie === null);
+        return cookie !== null;
+      }),
+    [askWrite],
+  );
 
   // A pasted batch from the Add popover — the scope bar's "write failed"
   // note answers for the whole run; the popover lists the rows that failed.
@@ -814,19 +832,26 @@ function StoragePanelWindow({
     () => ({
       scopeUrl: cookieWriteUrl,
       onSubmit: async (edits: readonly JarCookieEdit[]) => {
-        const results = await writeJarCookies(edits);
+        const writing = writeJarCookies(edits);
+        void askWrite(async () => (await writing).every((result) => result.cookie !== null));
+        const results = await writing;
         setCookieWriteFailed(results.some((result) => result.cookie === null));
         return results;
       },
     }),
-    [cookieWriteUrl],
+    [cookieWriteUrl, askWrite],
   );
 
-  const deleteCookie = useCallback((cookie: JarCookie) => {
-    void removeJarCookie(jarCookieToKey(cookie)).then((ok) => {
-      setCookieWriteFailed(!ok);
-    });
-  }, []);
+  const deleteCookie = useCallback(
+    (cookie: JarCookie) => {
+      void askWrite(async () => {
+        const ok = await removeJarCookie(jarCookieToKey(cookie));
+        setCookieWriteFailed(!ok);
+        return ok;
+      });
+    },
+    [askWrite],
+  );
 
   // Clears what is listed: each selected host's jar, one after another.
   const cookieClearUrls = cookieScope.selectedUrls;
@@ -960,7 +985,7 @@ function StoragePanelWindow({
           </div>
         }
       />
-      <WorkingLine active={refreshAsked.asked} />
+      <WorkingLine active={refreshAsked.asked || writeAsked} landing={writeLanding} />
       <FilterHiddenNote
         hint={filterHint}
         message={t('panel.storage.revealedHidden')}
@@ -1046,7 +1071,7 @@ function StoragePanelWindow({
                 </button>
               )}
               {section === 'quota' ? (
-                <ClearSiteDataControl usage={usage} excluded={clearExcluded} onHoverChange={setClearHovered} />
+                <ClearSiteDataControl usage={usageAsked} excluded={clearExcluded} onHoverChange={setClearHovered} />
               ) : (
                 // Clear, then Add at the edge — Add holds its place as
                 // Clear comes and goes with the rows.
@@ -1063,7 +1088,10 @@ function StoragePanelWindow({
                       {sectionClear !== null &&
                         sectionClearOutcome !== 'pending' &&
                         sectionClearOutcome !== 'ok' && (
-                          <ClearAllButton section={section} onClear={() => runSectionClear(sectionClear)} />
+                          <ClearAllButton
+                            section={section}
+                            onClear={() => askWrite(() => runSectionClear(sectionClear))}
+                          />
                         )}
                     </span>
                   )}
@@ -1117,7 +1145,7 @@ function StoragePanelWindow({
               available && hasScopes ? (
                 section === 'indexeddb' ? (
                   <IndexedDbSection
-                    idb={idb}
+                    idb={idbAsked}
                     stores={stores.selected}
                     filter={filterPredicate}
                     onOpenRecord={openIdbRecord}
@@ -1125,7 +1153,7 @@ function StoragePanelWindow({
                   />
                 ) : section === 'cachestorage' ? (
                   <CacheStorageSection
-                    cache={cacheStorage}
+                    cache={cacheAsked}
                     stores={stores.selected}
                     filter={filterPredicate}
                     onOpenEntry={openCacheEntry}
@@ -1133,7 +1161,7 @@ function StoragePanelWindow({
                   />
                 ) : (
                   <StorageQuotaCard
-                    usage={usage}
+                    usage={usageAsked}
                     single={stores.sole !== null}
                     excluded={clearExcluded}
                     onToggleType={toggleClearType}
@@ -1150,7 +1178,7 @@ function StoragePanelWindow({
               <StorageBody
                 available={available}
                 hasScopes={hasScopes}
-                dom={dom}
+                dom={domAsked}
                 stores={stores.selected}
                 section={section}
                 entries={filtered}

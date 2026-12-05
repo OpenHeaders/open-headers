@@ -57,14 +57,15 @@ export interface StorageUsageState {
    *  section's only visible outcome since nothing disappears on it. */
   clearSucceeded: boolean;
   /** Clears what is listed: every listed store's site data (optionally
-   *  a subset of the types), then re-reads the usage. */
-  clearListed: (types?: ReadonlyArray<SiteDataType>) => void;
+   *  a subset of the types), then re-reads the usage. Answers whether
+   *  every store was cleared. */
+  clearListed: (types?: ReadonlyArray<SiteDataType>) => Promise<boolean>;
   /** Key of the store whose last quota-override commit failed — cleared
    *  by the next successful one. */
   overrideFailedStore: string | null;
   /** Simulate a custom quota for one store's origin (`null` clears the
-   *  simulation), then re-read the usage. */
-  setQuotaOverride: (store: StorageStore, quotaBytes: number | null) => void;
+   *  simulation), then re-read the usage. Answers whether it was set. */
+  setQuotaOverride: (store: StorageStore, quotaBytes: number | null) => Promise<boolean>;
 }
 
 /**
@@ -119,28 +120,27 @@ export function useStorageUsage(
   // shows what the next read observed. The other sections' hooks refetch
   // on their own next activation/poll.
   const clearListed = useCallback(
-    (types?: ReadonlyArray<SiteDataType>) => {
-      if (!host || tabId === null || listed.length === 0) return;
-      void (async () => {
-        let ok = true;
-        for (const store of listed) ok = (await host.clearSiteData(tabId, store.scope.frameId, types)) && ok;
-        setClearFailed(!ok);
-        setClearSucceeded(ok);
-        if (successNoteTimer.current !== null) clearTimeout(successNoteTimer.current);
-        if (ok) successNoteTimer.current = setTimeout(() => setClearSucceeded(false), CLEAR_SUCCESS_NOTE_MS);
-        void readAll();
-      })();
+    async (types?: ReadonlyArray<SiteDataType>): Promise<boolean> => {
+      if (!host || tabId === null || listed.length === 0) return false;
+      let ok = true;
+      for (const store of listed) ok = (await host.clearSiteData(tabId, store.scope.frameId, types)) && ok;
+      setClearFailed(!ok);
+      setClearSucceeded(ok);
+      if (successNoteTimer.current !== null) clearTimeout(successNoteTimer.current);
+      if (ok) successNoteTimer.current = setTimeout(() => setClearSucceeded(false), CLEAR_SUCCESS_NOTE_MS);
+      void readAll();
+      return ok;
     },
     [host, tabId, listed, readAll],
   );
 
   const setQuotaOverride = useCallback(
-    (store: StorageStore, quotaBytes: number | null) => {
-      if (!host || tabId === null) return;
-      void host.setQuotaOverride(tabId, store.scope.frameId, quotaBytes).then((ok) => {
-        setOverrideFailedStore((failed) => (ok ? (failed === store.key ? null : failed) : store.key));
-        void readAll();
-      });
+    async (store: StorageStore, quotaBytes: number | null): Promise<boolean> => {
+      if (!host || tabId === null) return false;
+      const ok = await host.setQuotaOverride(tabId, store.scope.frameId, quotaBytes);
+      setOverrideFailedStore((failed) => (ok ? (failed === store.key ? null : failed) : store.key));
+      void readAll();
+      return ok;
     },
     [host, tabId, readAll],
   );

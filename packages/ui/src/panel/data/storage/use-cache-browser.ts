@@ -103,9 +103,10 @@ export interface CacheBrowserState {
   refresh: () => Promise<void>;
   /** Last delete failed — cleared by the next successful one. */
   mutationFailed: boolean;
-  deleteCache: (cache: StoredCache) => void;
+  /** Each delete answers whether it went in. */
+  deleteCache: (cache: StoredCache) => Promise<boolean>;
   /** Delete one entry of the OPENED cache by its request URL + method. */
-  deleteEntry: (url: string, method: string) => void;
+  deleteEntry: (url: string, method: string) => Promise<boolean>;
   /** Clears what is listed: every listed store's caches. */
   clearListed: () => Promise<boolean>;
 }
@@ -240,25 +241,25 @@ export function useCacheBrowser(
   // Mutations refetch through the same read path (invalidation
   // discipline) — the grid never trusts a delete's local outcome.
   const deleteCache = useCallback(
-    (target: StoredCache) => {
-      if (!host || tabId === null) return;
-      void host.deleteCache(tabId, target.store.scope.frameId, target.name).then((ok) => {
-        setMutationFailed(!ok);
-        // The stale-selection effect closes an entries view inside the
-        // deleted cache once the re-list lands.
-        void readAll();
-      });
+    async (target: StoredCache): Promise<boolean> => {
+      if (!host || tabId === null) return false;
+      const ok = await host.deleteCache(tabId, target.store.scope.frameId, target.name);
+      setMutationFailed(!ok);
+      // The stale-selection effect closes an entries view inside the
+      // deleted cache once the re-list lands.
+      void readAll();
+      return ok;
     },
     [host, tabId, readAll],
   );
 
   const deleteEntry = useCallback(
-    (url: string, method: string) => {
-      if (!host || tabId === null || frameId === null || cache === null) return;
-      void host.deleteCacheEntry(tabId, frameId, cache, url, method).then((ok) => {
-        setMutationFailed(!ok);
-        void readEntries();
-      });
+    async (url: string, method: string): Promise<boolean> => {
+      if (!host || tabId === null || frameId === null || cache === null) return false;
+      const ok = await host.deleteCacheEntry(tabId, frameId, cache, url, method);
+      setMutationFailed(!ok);
+      void readEntries();
+      return ok;
     },
     [host, tabId, frameId, cache, readEntries],
   );

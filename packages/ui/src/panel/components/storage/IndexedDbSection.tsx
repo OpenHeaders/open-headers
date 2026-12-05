@@ -372,7 +372,7 @@ function RecordsView({ idb, stores, filter, onOpenRecord, isRecordActive }: Inde
                       aria-label={rowLabels.deleteRecordAria(r.primaryKeyPreview)}
                       onClick={(e) => {
                         e.stopPropagation();
-                        idb.deleteRecord(wireKey);
+                        void idb.deleteRecord(wireKey);
                       }}
                     >
                       <DeleteOutlined />

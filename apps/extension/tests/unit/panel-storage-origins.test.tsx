@@ -22,6 +22,13 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// React registers onAnimationIteration under a vendor-prefixed name when
+// the window lacks AnimationEvent, as jsdom's does.
+vi.hoisted(() => {
+  const scope = globalThis as unknown as { AnimationEvent?: typeof Event };
+  if (typeof scope.AnimationEvent === 'undefined') scope.AnimationEvent = Event;
+});
+
 beforeAll(() => {
   class ResizeObserverStub implements ResizeObserver {
     observe(): void {}
@@ -131,6 +138,8 @@ function installHost(scopes: StorageScope[]) {
     Promise.resolve(true),
   );
   const clearDomStorage = vi.fn(() => Promise.resolve(true));
+  const removeDomStorage = vi.fn(() => Promise.resolve(true));
+  const deleteIndexedDbDatabase = vi.fn(() => Promise.resolve(true));
   const host: StorageInspectorHost = {
     listScopes: vi.fn(() => Promise.resolve(scopes.map((scope) => ({ ...scope })))),
     readDomStorage: vi.fn((_tabId: number, frameId: number, area: DomStorageArea) =>
@@ -139,7 +148,7 @@ function installHost(scopes: StorageScope[]) {
     readDomStorageValue: vi.fn(() => Promise.resolve(null)),
     writeDomStorage: vi.fn(() => Promise.resolve(true)),
     renameDomStorage: vi.fn(() => Promise.resolve({ ok: true })),
-    removeDomStorage: vi.fn(() => Promise.resolve(true)),
+    removeDomStorage,
     clearDomStorage,
     listIndexedDb,
     readIndexedDbRecords,
@@ -147,7 +156,7 @@ function installHost(scopes: StorageScope[]) {
     writeIndexedDbRecord: vi.fn(() => Promise.resolve({ ok: true })),
     deleteIndexedDbRecord: vi.fn(() => Promise.resolve(true)),
     clearIndexedDbStore: vi.fn(() => Promise.resolve(true)),
-    deleteIndexedDbDatabase: vi.fn(() => Promise.resolve(true)),
+    deleteIndexedDbDatabase,
     listCaches: vi.fn(() => Promise.resolve([{ name: 'oh-assets' }])),
     readCacheEntries,
     readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
@@ -167,6 +176,8 @@ function installHost(scopes: StorageScope[]) {
     readQuota,
     clearSiteData,
     clearDomStorage,
+    removeDomStorage,
+    deleteIndexedDbDatabase,
   };
 }
 
@@ -652,5 +663,86 @@ describe('Storage window — a page of several stores', () => {
     } finally {
       unregisterCapability('originDataClearing');
     }
+  });
+});
+
+describe('Storage window — a write the person pressed for', () => {
+  /** The window's working line: its phase and the tone it landed on. */
+  const line = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-testid="oh-send-pulse"]');
+  const landed = (): string => `${line()?.getAttribute('data-phase')} ${line()?.getAttribute('data-tone')}`;
+  const rowDelete = (row: number): HTMLButtonElement =>
+    document
+      .querySelectorAll('.dt-storage-row')
+      [row].querySelectorAll<HTMLButtonElement>('button.dt-storage-action')[1];
+
+  it('a row’s delete plays the window’s line, which lands on success', async () => {
+    const { removeDomStorage } = installHost([PAGE_SCOPE]);
+    await renderPanel();
+    expect(line()).toBeNull();
+
+    fireEvent.click(rowDelete(0));
+    expect(line()?.getAttribute('data-phase')).toBe('inflight');
+    for (let i = 0; i < 3; i++) await flush();
+    expect(removeDomStorage).toHaveBeenCalledWith(42, 0, 'local', 'theme');
+    expect(landed()).toBe('settled success');
+  });
+
+  it('a delete that did not go in lands on error, and the next one that does lands on success', async () => {
+    const { removeDomStorage } = installHost([PAGE_SCOPE]);
+    removeDomStorage.mockImplementationOnce(() => Promise.resolve(false));
+    await renderPanel();
+
+    fireEvent.click(rowDelete(0));
+    for (let i = 0; i < 3; i++) await flush();
+    expect(landed()).toBe('settled error');
+
+    fireEvent.click(rowDelete(0));
+    for (let i = 0; i < 3; i++) await flush();
+    expect(landed()).toBe('settled success');
+  });
+
+  it('a section’s Clear lands on the line too', async () => {
+    const { clearDomStorage } = installHost([PAGE_SCOPE]);
+    await renderPanel();
+
+    await clearAndConfirm();
+    for (let i = 0; i < 3; i++) await flush();
+    expect(clearDomStorage).toHaveBeenCalledTimes(1);
+    expect(landed()).toBe('settled success');
+  });
+
+  it('a database’s delete, armed and pressed, lands on the line', async () => {
+    const { deleteIndexedDbDatabase } = installHost([PAGE_SCOPE]);
+    await renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'IndexedDB' }));
+    for (let i = 0; i < 3; i++) await flush();
+
+    const bin = document.querySelector<HTMLButtonElement>('.dt-storage-idb-db-header button.dt-storage-action');
+    if (bin === null) throw new Error('no database is listed');
+    fireEvent.click(bin);
+    expect(line()).toBeNull();
+    fireEvent.click(bin);
+    for (let i = 0; i < 3; i++) await flush();
+    expect(deleteIndexedDbDatabase).toHaveBeenCalledWith(42, 0, 'oh-app');
+    expect(landed()).toBe('settled success');
+  });
+
+  it('Refresh after a write plays its sweep and no line: a read lands on nothing', async () => {
+    installHost([PAGE_SCOPE]);
+    await renderPanel();
+    fireEvent.click(rowDelete(0));
+    for (let i = 0; i < 3; i++) await flush();
+    const settled = line();
+    if (settled === null) throw new Error('the write played no line');
+    fireEvent.animationEnd(settled);
+    expect(line()).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh storage' }));
+    expect(line()?.getAttribute('data-phase')).toBe('inflight');
+    for (let i = 0; i < 3; i++) await flush();
+    const sweep = line();
+    if (sweep === null) throw new Error('the read played no sweep');
+    fireEvent.animationIteration(sweep);
+    expect(line()).toBeNull();
   });
 });

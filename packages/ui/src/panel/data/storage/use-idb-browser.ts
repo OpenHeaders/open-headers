@@ -117,10 +117,11 @@ export interface IdbBrowserState {
   refresh: () => Promise<void>;
   /** Last delete/clear failed — cleared by the next successful one. */
   mutationFailed: boolean;
-  /** Delete one record of the SELECTED object store by its opaque wire key. */
-  deleteRecord: (primaryKeyWire: string) => void;
-  clearStore: (database: StoredIdbDatabase, objectStore: string) => void;
-  deleteDatabase: (database: StoredIdbDatabase) => void;
+  /** Delete one record of the SELECTED object store by its opaque wire
+   *  key. Each delete answers whether it went in. */
+  deleteRecord: (primaryKeyWire: string) => Promise<boolean>;
+  clearStore: (database: StoredIdbDatabase, objectStore: string) => Promise<boolean>;
+  deleteDatabase: (database: StoredIdbDatabase) => Promise<boolean>;
   /** Clears what is listed: every listed store's databases. */
   clearListed: () => Promise<boolean>;
 }
@@ -300,36 +301,36 @@ export function useIdbBrowser(
   // Every mutation refetches through the same read path (invalidation
   // discipline) — the grid never trusts a delete's local outcome.
   const deleteRecord = useCallback(
-    (primaryKeyWire: string) => {
-      if (!host || tabId === null || frameId === null || database === null || objectStore === null) return;
-      void host.deleteIndexedDbRecord(tabId, frameId, database, objectStore, primaryKeyWire).then((ok) => {
-        setMutationFailed(!ok);
-        void readRecords();
-      });
+    async (primaryKeyWire: string): Promise<boolean> => {
+      if (!host || tabId === null || frameId === null || database === null || objectStore === null) return false;
+      const ok = await host.deleteIndexedDbRecord(tabId, frameId, database, objectStore, primaryKeyWire);
+      setMutationFailed(!ok);
+      void readRecords();
+      return ok;
     },
     [host, tabId, frameId, database, objectStore, readRecords],
   );
 
   const clearStore = useCallback(
-    (db: StoredIdbDatabase, objectStoreName: string) => {
-      if (!host || tabId === null) return;
-      void host.clearIndexedDbStore(tabId, db.store.scope.frameId, db.name, objectStoreName).then((ok) => {
-        setMutationFailed(!ok);
-        void readRecords();
-      });
+    async (db: StoredIdbDatabase, objectStoreName: string): Promise<boolean> => {
+      if (!host || tabId === null) return false;
+      const ok = await host.clearIndexedDbStore(tabId, db.store.scope.frameId, db.name, objectStoreName);
+      setMutationFailed(!ok);
+      void readRecords();
+      return ok;
     },
     [host, tabId, readRecords],
   );
 
   const deleteDatabase = useCallback(
-    (db: StoredIdbDatabase) => {
-      if (!host || tabId === null) return;
-      void host.deleteIndexedDbDatabase(tabId, db.store.scope.frameId, db.name).then((ok) => {
-        setMutationFailed(!ok);
-        // The stale-selection effect prunes a selection inside the
-        // deleted database once the re-list lands.
-        void readAll();
-      });
+    async (db: StoredIdbDatabase): Promise<boolean> => {
+      if (!host || tabId === null) return false;
+      const ok = await host.deleteIndexedDbDatabase(tabId, db.store.scope.frameId, db.name);
+      setMutationFailed(!ok);
+      // The stale-selection effect prunes a selection inside the
+      // deleted database once the re-list lands.
+      void readAll();
+      return ok;
     },
     [host, tabId, readAll],
   );

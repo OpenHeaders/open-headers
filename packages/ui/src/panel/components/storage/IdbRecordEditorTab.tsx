@@ -19,7 +19,7 @@
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { RefreshIcon } from '@openheaders/ui/shared/icons';
-import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
+import { useAskedRead, useAskedWrite, WorkingLine } from '@openheaders/ui/shared/working-line';
 import ConflictDiffChip from '@openheaders/ui/shared/awareness/ConflictDiffChip';
 import { App } from 'antd';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -134,8 +134,10 @@ export function IdbRecordEditorTab({
   }, [fetchDocument]);
 
   // The toolbar's re-read, pressed: answered with the document's working
-  // line while it is out. The mount's read and a save's say nothing.
+  // line while it is out. The mount's read and a save's own say nothing.
   const reread = useAskedRead(fetchDocument);
+  // A Save, pressed: the same line, landing on how the write went.
+  const saved = useAskedWrite();
   const dirty = doc?.editable === true && draftText !== null && draftText !== doc.text;
 
   useEffect(() => {
@@ -306,7 +308,7 @@ export function IdbRecordEditorTab({
             dirty={dirty}
             saveHint={t('panel.storage.doc.idb.saveHint')}
             isActiveDocument={isActiveDocument}
-            onSave={() => void handleSave()}
+            onSave={() => void saved.ask(handleSave)}
           />
         )}
         {dirty ? (
@@ -337,7 +339,7 @@ export function IdbRecordEditorTab({
           {t('panel.storage.doc.reveal')}
         </button>
       </div>
-      <WorkingLine active={reread.asked} />
+      <WorkingLine active={reread.asked || saved.asked} landing={saved.landing} />
       {note !== null && <div className="dt-storagedoc-note">{note}</div>}
       {textConflict !== null && (
         <div className="dt-storagedoc-note dt-storagedoc-note--conflict">

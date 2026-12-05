@@ -101,6 +101,10 @@
  *      its Save and is then that cookie’s document; a row’s edit rides
  *      into the cookie’s tab with the changed field, the jar untouched
  *      until the tab’s Save.
+ *  28. A write the person pressed for plays the working line Refresh
+ *      plays, and lands on it — a line in the success tone that fades:
+ *      an added cookie and a row’s bin on the Storage window’s line, a
+ *      document’s Save on its own, a section’s Clear on the window’s.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1584,6 +1588,50 @@ test('“Open in new tab” moves a cookie form into a tab — a new cookie’s 
   await expect.poll(() => twinCookies(APP_HOST)).toEqual([{ value: 'mid-edit', site: null }]);
   await expect(save()).toBeDisabled();
   await expect(documentField('Value')).toHaveText('mid-edit');
+});
+
+test('a write the person pressed for plays the working line and lands on it — an added cookie, a document’s Save, a bin, a Clear', async () => {
+  const NEW = 'oh_line_cookie';
+  await seedTwinCookies();
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const windowLine = panelPage.locator('.dt-panel:has([aria-label="Refresh storage"]) [data-testid="oh-send-pulse"]');
+  // The sweep ends in a line of the success tone, which fades to nothing.
+  const landsOn = async (line: Locator): Promise<void> => {
+    await expect(line).toHaveAttribute('data-tone', 'success');
+    await expect(line).toHaveAttribute('data-phase', 'settled');
+    await expect(line).toHaveCount(0);
+  };
+  await expect(windowLine).toHaveCount(0);
+
+  // Add: the popover's Save.
+  await panelPage.getByRole('button', { name: 'Add cookie' }).last().click();
+  await retypeCookieField(form, 'Name', NEW);
+  await retypeCookieField(form, 'Value', 'added');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await landsOn(windowLine);
+  expect(await twinCookies(APP_HOST, NEW)).toEqual([{ value: 'added', site: null }]);
+
+  // The cookie's document: its Save lands on the document's own line.
+  await twinRows(APP_HOST, NEW).locator('.dt-storage-key').click();
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(NEW);
+  await retypeCookieField(shownDocument(), 'Value', 'saved');
+  await shownDocument().locator('.dt-storagedoc-save').click();
+  await landsOn(shownDocument().getByTestId('oh-send-pulse'));
+  expect(await twinCookies(APP_HOST, NEW)).toEqual([{ value: 'saved', site: null }]);
+
+  // A row's bin, answered.
+  const added = twinRows(APP_HOST, NEW);
+  await pressRowAction(added, added.getByRole('button', { name: `Delete cookie ${NEW}` }));
+  await panelPage.locator('.dt-cookie-delete-confirm:visible').getByRole('button', { name: 'Delete' }).click();
+  await landsOn(windowLine);
+  expect(await twinCookies(APP_HOST, NEW)).toEqual([]);
+
+  // The section's Clear.
+  await clearAndConfirm('Clear cookies');
+  await landsOn(windowLine);
+  await expect.poll(() => twinCookies(OTHER_HOST)).toEqual([]);
 });
 
 test('hold the panel open for a look', async () => {

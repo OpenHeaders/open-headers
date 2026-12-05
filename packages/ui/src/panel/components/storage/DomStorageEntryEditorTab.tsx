@@ -19,7 +19,7 @@
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { RefreshIcon } from '@openheaders/ui/shared/icons';
-import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
+import { useAskedRead, useAskedWrite, WorkingLine } from '@openheaders/ui/shared/working-line';
 import ConflictDiffChip from '@openheaders/ui/shared/awareness/ConflictDiffChip';
 import { App } from 'antd';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -160,8 +160,10 @@ export function DomStorageEntryEditorTab({
   }, [fetchDocument]);
 
   // The toolbar's re-read, pressed: answered with the document's working
-  // line while it is out. The mount's read and a save's say nothing.
+  // line while it is out. The mount's read and a save's own say nothing.
   const reread = useAskedRead(fetchDocument);
+  // A Save, pressed: the same line, landing on how the write went.
+  const saved = useAskedWrite();
 
   const keyText = keyDraft ?? entryKey;
   const dirty =
@@ -353,7 +355,7 @@ export function DomStorageEntryEditorTab({
             saveHint={t('panel.storage.doc.dom.saveHint')}
             blockedHint={t('panel.storage.doc.dom.blockedHint')}
             isActiveDocument={isActiveDocument}
-            onSave={() => void handleSave()}
+            onSave={() => void saved.ask(handleSave)}
           />
         )}
         {dirty ? (
@@ -384,7 +386,7 @@ export function DomStorageEntryEditorTab({
           {t('panel.storage.doc.reveal')}
         </button>
       </div>
-      <WorkingLine active={reread.asked} />
+      <WorkingLine active={reread.asked || saved.asked} landing={saved.landing} />
       {doc !== null && (
         <div className="dt-storagedoc-key-row">
           <span className="dt-storagedoc-key-label">{t('panel.storage.doc.dom.keyLabel')}</span>
