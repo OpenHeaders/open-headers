@@ -13,6 +13,8 @@
  *      narrows the list to the page or to the hosts ticked by name.
  *   4. A request's "Show in Storage" adds its own host to the list and
  *      marks every cookie the request sent.
+ *   5. In a request's Cookies tab a sibling host's cookies are the
+ *      site's own; a cookie of another site says "3rd-party".
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -272,6 +274,44 @@ test('a redirect hop’s host is one of the page’s hosts, though the request e
   await expect(hostsTrigger()).toContainText('All hosts');
   await expect(jarRow('oh_host_sso')).toHaveCount(1);
   await expect(jarRow('oh_host_http_sso')).toHaveCount(1);
+});
+
+test('a sibling’s cookies are the site’s own in a request’s Cookies tab; another site’s say "3rd-party"', async () => {
+  // A cookie the other site holds, sent to it across sites.
+  await workbench.rpc('setCookieForUrl', {
+    cookie: {
+      name: 'oh_third',
+      value: 'other-site',
+      domain: '127.0.0.1',
+      path: '/',
+      hostOnly: true,
+      httpOnly: false,
+      secure: true,
+      sameSite: 'no_restriction',
+    },
+  });
+  expect((await siteCookies(OTHER_SITE_ORIGIN, 'third')).cookie).toContain('oh_third=other-site');
+  await expect(rows('third')).toHaveCount(1);
+
+  // The shown request's own rows: an opened request's tab stays mounted, hidden.
+  const sentCookie = (name: string): Locator =>
+    panelPage
+      .locator('.dt-cookie-section[data-direction="request"]:visible tr.dt-cookie-row')
+      .filter({ has: panelPage.locator('.dt-cookie-name-text', { hasText: new RegExp(`^${name}$`) }) });
+  const thirdPartyChip = (name: string): Locator =>
+    sentCookie(name).locator('.dt-cookie-chip', { hasText: '3rd-party' });
+
+  await rows('third').last().click();
+  await panelPage.getByRole('tab', { name: 'Cookies', exact: true }).click();
+  await expect(sentCookie('oh_third')).toHaveCount(1);
+  await expect(thirdPartyChip('oh_third')).toHaveCount(1);
+
+  await rows('api').last().click();
+  await panelPage.getByRole('tab', { name: 'Cookies', exact: true }).click();
+  for (const name of ['oh_host_api', 'oh_host_http_api', 'oh_site', 'oh_site_http']) {
+    await expect(sentCookie(name)).toHaveCount(1);
+    await expect(thirdPartyChip(name)).toHaveCount(0);
+  }
 });
 
 test('hold the panel open for a look', async () => {

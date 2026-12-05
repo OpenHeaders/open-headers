@@ -8,6 +8,7 @@
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import { isOtherSiteCookieDomain, readPageSite } from '../page-site';
 import type { CookieRow } from './cookie-model';
 
 export type InsightSeverity = 'info' | 'warn' | 'err';
@@ -57,18 +58,6 @@ function originOf(url: string): string | null {
     return `${u.protocol}//${u.host}`;
   } catch {
     return null;
-  }
-}
-
-function isCrossSite(cookieDomain: string | undefined, pageOrigin: string | null): boolean {
-  if (!cookieDomain || !pageOrigin) return false;
-  try {
-    const top = new URL(pageOrigin).hostname.replace(/^www\./, '');
-    const dom = cookieDomain.replace(/^\./, '').replace(/^www\./, '');
-    if (!top || !dom) return false;
-    return dom !== top && !top.endsWith(`.${dom}`) && !dom.endsWith(`.${top}`);
-  } catch {
-    return false;
   }
 }
 
@@ -186,7 +175,8 @@ export function computeCookieInsights(t: Translate, input: CookieInsightInputs):
 
   // ── Third-party cookies set ────────────────────────────────────
   if (input.pageOrigin && input.response.length > 0) {
-    const tp = input.response.filter((c) => isCrossSite(c.domain, input.pageOrigin));
+    const pageSite = readPageSite(input.pageOrigin);
+    const tp = input.response.filter((c) => c.domain !== undefined && isOtherSiteCookieDomain(c.domain, pageSite));
     if (tp.length > 0) {
       const reqOrigin = originOf(input.url);
       out.push({

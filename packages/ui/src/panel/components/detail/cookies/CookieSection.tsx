@@ -19,6 +19,7 @@ import type { CookieFilterToken, CookieRowMeta } from '../../../data/cookies/coo
 import { matchesCookieQuery } from '../../../data/cookies/cookie-filter';
 import { classifyCookie, roleSectionLabel, roleSortOrder, type CookieRole } from '../../../data/cookies/cookie-role';
 import { introspectWithAuthScheme } from '../../../data/auth-scheme';
+import { isOtherSiteCookieDomain, type PageSite, readPageSite } from '../../../data/page-site';
 import type { ValueIntrospection } from '../../../data/value-introspect';
 import type { DevpanelCookiesSortSetting } from '../../../../workbench/settings/schema/devpanel-cookies';
 import { CookieColumnInfo } from './CookieColumnInfo';
@@ -89,19 +90,7 @@ function isSecurePrefix(name: string): boolean {
   return name.startsWith('__Secure-');
 }
 
-function isCrossSite(cookieDomain: string | undefined, pageOrigin: string | null): boolean {
-  if (!cookieDomain || !pageOrigin) return false;
-  try {
-    const top = new URL(pageOrigin).hostname.replace(/^www\./, '');
-    const dom = cookieDomain.replace(/^\./, '').replace(/^www\./, '');
-    if (!top || !dom) return false;
-    return dom !== top && !top.endsWith(`.${dom}`) && !dom.endsWith(`.${top}`);
-  } catch {
-    return false;
-  }
-}
-
-function metaFor(row: CookieRowModel, problemNames: ReadonlySet<string>, pageOrigin: string | null, now: number): CookieRowMeta {
+function metaFor(row: CookieRowModel, problemNames: ReadonlySet<string>, pageSite: PageSite | null, now: number): CookieRowMeta {
   const expired = row.expirationDate != null && row.expirationDate * 1000 < now;
   return {
     name: row.name,
@@ -116,7 +105,7 @@ function metaFor(row: CookieRowModel, problemNames: ReadonlySet<string>, pageOri
     partitioned: !!row.partitionKey,
     hostPrefix: isHostPrefix(row.name),
     securePrefix: isSecurePrefix(row.name),
-    thirdParty: isCrossSite(row.domain, pageOrigin),
+    thirdParty: pageSite !== null && row.domain !== undefined && isOtherSiteCookieDomain(row.domain, pageSite),
     isSet: row.attribution === 'response-set',
     isSent: row.attribution !== 'filtered-out' && row.direction === 'request',
     isFilteredOut: row.attribution === 'filtered-out',
@@ -191,9 +180,10 @@ export function CookieSection({
     { ref: theadRef as RefObject<HTMLElement | null>, cssVar: '--oh-cookies-thead-h' },
   ]);
 
+  const pageSite = useMemo(() => (pageOrigin === null ? null : readPageSite(pageOrigin)), [pageOrigin]);
   const prepared = useMemo<readonly PreparedRow[]>(() => {
     return rows.map((row) => {
-      const meta = metaFor(row, problemNames, pageOrigin, now);
+      const meta = metaFor(row, problemNames, pageSite, now);
       const classification = classifyCookie({
         name: row.name,
         value: row.value,
@@ -204,7 +194,7 @@ export function CookieSection({
       const introspection = introspectWithAuthScheme(row.value);
       return { row, role: classification.role, vendor: classification.vendor, meta, introspection };
     });
-  }, [rows, problemNames, pageOrigin, now]);
+  }, [rows, problemNames, pageSite, now]);
 
   const filtered = useMemo(() => {
     if (compiledQuery.length === 0) return prepared;
