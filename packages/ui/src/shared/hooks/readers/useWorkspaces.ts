@@ -5,7 +5,7 @@
  * mirror (`extension-workspace-sync-mirror.ts`), which subscribes to
  * `oh.sync.snapshotExtensionWorkspaces` + the `extensionWorkspace`
  * post-state broadcast. Writes (create / update / rename / delete /
- * setActive / reorder) go straight to the global oracle via the
+ * setActive / move) go straight to the global oracle via the
  * renderer write client; only `duplicateWorkspace` stays on the bridge
  * because the SW runs the snapshot-pipeline replay against per-workspace
  * services the renderer cannot reach.
@@ -19,10 +19,11 @@ import { hostBridge } from '@openheaders/core/bridge';
 import type { ExtensionWorkspace } from '@openheaders/core/types';
 import { getActiveExtensionWorkspaceSyncMirror } from '@openheaders/ui/context';
 import {
+  type ApplyMoveWorkspaceInput,
   applyCreateWorkspace,
   applyDeleteWorkspace,
+  applyMoveWorkspace,
   applyRenameWorkspace,
-  applyReorderWorkspaces,
   applySetActiveWorkspace,
   applyUpdateWorkspace,
 } from '@openheaders/ui/shared/sync/extension-workspace-write-client';
@@ -49,6 +50,8 @@ export interface UseWorkspacesApi {
     description?: string;
     color?: string;
     icon?: string;
+    /** The place it is made in — one of the places that take a new workspace. */
+    orgId: string;
   }) => Promise<ExtensionWorkspace | null>;
   renameWorkspace: (id: string, name: string) => Promise<boolean>;
   /**
@@ -72,7 +75,8 @@ export interface UseWorkspacesApi {
     options?: { name?: string; targetOrgId?: string; includeSecrets?: boolean },
   ) => Promise<ExtensionWorkspace | null>;
   setActiveWorkspace: (id: string) => Promise<boolean>;
-  reorderWorkspaces: (idOrder: string[]) => Promise<boolean>;
+  /** Move one workspace between two listed neighbours; only its own place in the list is written. */
+  moveWorkspace: (move: ApplyMoveWorkspaceInput) => Promise<boolean>;
 }
 
 export interface UseWorkspacesOptions {
@@ -167,9 +171,9 @@ export function useWorkspaces(options: UseWorkspacesOptions = {}): UseWorkspaces
     [surfaceId],
   );
 
-  const reorderWorkspaces = useCallback(
-    async (idOrder: string[]) => {
-      const result = await applyReorderWorkspaces({ idOrder }, { surfaceId });
+  const moveWorkspace = useCallback<UseWorkspacesApi['moveWorkspace']>(
+    async (move) => {
+      const result = await applyMoveWorkspace(move, { surfaceId });
       return result.ok;
     },
     [surfaceId],
@@ -192,7 +196,7 @@ export function useWorkspaces(options: UseWorkspacesOptions = {}): UseWorkspaces
       deleteWorkspace,
       duplicateWorkspace,
       setActiveWorkspace,
-      reorderWorkspaces,
+      moveWorkspace,
     }),
     [
       workspaces,
@@ -205,7 +209,7 @@ export function useWorkspaces(options: UseWorkspacesOptions = {}): UseWorkspaces
       deleteWorkspace,
       duplicateWorkspace,
       setActiveWorkspace,
-      reorderWorkspaces,
+      moveWorkspace,
     ],
   );
 }

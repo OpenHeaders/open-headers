@@ -14,18 +14,16 @@
  * `duplicateWorkspace` stays on the bridge: it copies per-workspace
  * data across SW-owned stores (rule / template / files / etc.) which
  * the renderer can't touch. The other six write paths (create / update
- * / delete / setActive / reorder / rename) are renderer-direct here
+ * / delete / setActive / move / rename) are renderer-direct here
  * and are the authoritative path used by `useWorkspaces.ts`.
  */
 
-import { getIdentitySnapshot, isLastWorkspaceInOrg } from '@openheaders/core/identity';
-import { getHostStorage, OH } from '@openheaders/core/storage';
+import { isLastWorkspaceInOrg } from '@openheaders/core/identity';
 import {
   type ExtensionWorkspaceSlot,
   keyBetween,
   type MutationBatch,
   type MutatorContext,
-  PRE_BOOTSTRAP_ORG_ID,
   seedKey,
   tickHlc,
 } from '@openheaders/core/sync';
@@ -42,7 +40,6 @@ import {
   getActiveExtensionWorkspaceSyncMirror,
 } from '../../context/mirrors/extension-workspace-sync-mirror';
 import { ensureGlobalRendererContext, type RendererContextHandle } from '../../context/renderer-mutator-context';
-import { resolveNewWorkspaceOrgId } from '../workspace-org/org-choice';
 import { applySyncPayload, type SyncMutationPayload, type SyncSimpleResult } from './apply-payload';
 
 export type ExtensionWorkspaceSimpleResult = SyncSimpleResult;
@@ -88,6 +85,13 @@ export interface ApplyCreateWorkspaceInput {
   color?: string;
   icon?: string;
   kind?: ExtensionWorkspaceKind;
+  /**
+   * The place the workspace is made in. The surface that offers the
+   * create names it, from the places that take a new workspace
+   * (`useNewWorkspacePlaces`): a create is never sent to a place the
+   * person was not offered.
+   */
+  orgId: string;
 }
 
 export type ApplyCreateWorkspaceResult =
@@ -107,15 +111,7 @@ export async function applyCreateWorkspace(
   opts: ExtensionWorkspaceWriteOptions,
 ): Promise<ApplyCreateWorkspaceResult> {
   const mirror = opts.mirror ?? getActiveExtensionWorkspaceSyncMirror();
-  // Org binding for the new workspace (the unified-oracle model §6.2):
-  // the user's stored "default for new workspaces" preference when it
-  // still names an authorized Org, else the home-org — with the joined
-  // web host's server-Orgs-only clamp applied (org-choice.ts). Falls
-  // back to the `PRE_BOOTSTRAP_ORG_ID` sentinel when the identity
-  // snapshot isn't installed yet (boot race / test harness) — same
-  // convention the audit emitter and envelope mint helpers use.
-  const storedDefaultOrgId = (await getHostStorage()?.get(OH.orgBindingPrefs))?.defaultNewWorkspaceOrgId ?? null;
-  const orgId = resolveNewWorkspaceOrgId(getIdentitySnapshot(), storedDefaultOrgId) ?? PRE_BOOTSTRAP_ORG_ID;
+  const { orgId } = input;
   const ctx = resolveContext(opts).next(opts.batchId ? { batchId: opts.batchId } : undefined);
   const now = new Date().toISOString();
   const id = generateWorkspaceId();
@@ -170,9 +166,9 @@ export interface ApplyUpdateWorkspaceInput {
    * target Org rather than re-homing the existing one.
    *
    * `visibility` (the access-foundation plan §8 F5) rides the same
-   * whole-slot write; on a serving backend the flip is OWNER-gated at
-   * the inbound global-scope gate on top of the slot's ordinary
-   * `workspace.write`, so the UI offers the control to owners only.
+   * whole-slot write; a flip asks `workspace:visibility` on top of the
+   * slot's ordinary `workspace:update`, so the UI offers the control
+   * only where both are held.
    */
   updates: {
     name?: string;
@@ -349,62 +345,42 @@ export async function applySetActiveWorkspace(
   return { ok: true };
 }
 
-// ── reorder ─────────────────────────────────────────────────────────
+// ── move ────────────────────────────────────────────────────────────
 
-export interface ApplyReorderWorkspacesInput {
-  /** Desired id sequence. Ids absent from the input are appended at the
-   *  tail in their current sort order. Unknown ids are ignored. */
-  idOrder: readonly string[];
+export interface ApplyMoveWorkspaceInput {
+  /** The workspace that moves. */
+  id: string;
+  /** The listed workspace it lands after; `null` where it lands first. */
+  afterId: string | null;
+  /** The listed workspace it lands before; `null` where it lands last. */
+  beforeId: string | null;
 }
 
+const LIST_CHANGED: ExtensionWorkspaceSimpleResult = { ok: false, reason: 'not-found' };
+
 /**
- * Re-sequence the workspace list. The renderer mints a fresh strictly-
- * increasing sequence of fractional-indexing keys for the final
- * positions; concurrent reorders converge by per-(setPath, itemId) LWW
- * at the oracle. Empty diff is short-circuited.
+ * Move one workspace to a place between two listed neighbours. Only the
+ * moved workspace's key is written, so the move asks its update alone,
+ * whatever the person holds on the workspaces around it. Where the list
+ * changed under the gesture — the workspace or a neighbour gone, the
+ * neighbours no longer in order — nothing is written.
  */
-export async function applyReorderWorkspaces(
-  input: ApplyReorderWorkspacesInput,
+export async function applyMoveWorkspace(
+  input: ApplyMoveWorkspaceInput,
   opts: ExtensionWorkspaceWriteOptions,
 ): Promise<ExtensionWorkspaceSimpleResult> {
   const mirror = opts.mirror ?? getActiveExtensionWorkspaceSyncMirror();
-  const list = mirror.liveWorkspaces();
-  const byId = new Map(list.map((w) => [w.id, w] as const));
-  const seen = new Set<string>();
-  const finalOrder: string[] = [];
-  for (const id of input.idOrder) {
-    if (!byId.has(id) || seen.has(id)) continue;
-    seen.add(id);
-    finalOrder.push(id);
-  }
-  for (const ws of list) {
-    if (seen.has(ws.id)) continue;
-    finalOrder.push(ws.id);
-  }
-  if (finalOrder.length === 0) return { ok: true };
+  if (!mirror.liveWorkspaces().some((w) => w.id === input.id)) return LIST_CHANGED;
+  if (input.afterId === null && input.beforeId === null) return { ok: true };
 
-  const newKeys: string[] = [];
-  let prev: string | null = null;
-  for (let i = 0; i < finalOrder.length; i++) {
-    const k: string = i === 0 ? seedKey() : keyBetween(prev, null);
-    newKeys.push(k);
-    prev = k;
-  }
+  const low = input.afterId === null ? null : mirror.liveOrderKey(input.afterId);
+  const high = input.beforeId === null ? null : mirror.liveOrderKey(input.beforeId);
+  if (low === undefined || high === undefined) return LIST_CHANGED;
+  if (low !== null && high !== null && low >= high) return LIST_CHANGED;
 
-  const handle = resolveContext(opts);
-  const baseCtx = handle.next(opts.batchId ? { batchId: opts.batchId } : undefined);
-  let combined: MutationBatch | null = null;
-  for (let i = 0; i < finalOrder.length; i++) {
-    const ctx: MutatorContext = combined === null ? baseCtx : { ...baseCtx, batchId: combined.batchId };
-    const intent = buildMoveExtensionWorkspaceBeforeBatch({ id: finalOrder[i], orderKey: newKeys[i] }, ctx);
-    if (combined === null) {
-      combined = intent.batch;
-    } else {
-      combined.mutations.push(...intent.batch.mutations);
-    }
-  }
-  if (!combined || combined.mutations.length === 0) return { ok: true };
-  const result = await applySyncPayload({ batch: combined });
+  const ctx = resolveContext(opts).next(opts.batchId ? { batchId: opts.batchId } : undefined);
+  const payload = buildMoveExtensionWorkspaceBeforeBatch({ id: input.id, orderKey: keyBetween(low, high) }, ctx);
+  const result = await applySyncPayload(payload);
   if (!result.ok)
     return { ok: false, reason: 'other', message: result.reason === 'other' ? result.message : undefined };
   return { ok: true };

@@ -7,25 +7,33 @@
  *   - List every workspace with name, color, created timestamp
  *   - Create / rename / delete / duplicate (via the bridge RPCs
  *     exposed on `UseWorkspacesApi`)
- *   - Drag-to-reorder via @dnd-kit — writes `sortIndex` back through
- *     `reorderWorkspaces`
+ *   - Drag-to-reorder via @dnd-kit — the one workspace dropped is
+ *     moved through `moveWorkspace`
  *   - Color picker per workspace (neutral + 8 presets)
  *
  * Business logic lives in the hook; this component renders + delegates.
  * Delete of the last remaining workspace is disabled at the UI level in
  * addition to being rejected by the orchestrator.
+ *
+ * Each row asks its OWN workspace what the person may do to it, never
+ * the workspace the tab is in: a control that writes a workspace is
+ * drawn only on a row whose press is held. What makes a new workspace —
+ * New workspace, Duplicate, Publish — is offered where some place takes
+ * one, and lists only those places.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
 import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { getCapability } from '@openheaders/core/capabilities';
 import { isLastWorkspaceInOrg, type OrgDescriptor, orgCatalogue } from '@openheaders/core/identity';
 import type { ExtensionWorkspace } from '@openheaders/core/types';
 import { usePublishTargets } from '@openheaders/ui/shared/backend';
 import { useIdentitySnapshot } from '@openheaders/ui/shared/hooks/useIdentitySnapshot';
 import type { UseWorkspacesApi } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
-import { orgChoiceCatalogue } from '@openheaders/ui/shared/workspace-org/org-choice';
+import { useHeldActsByWorkspace } from '@openheaders/ui/shared/permissions/useHeldActsByWorkspace';
+import { useNewWorkspacePlaces } from '@openheaders/ui/shared/workspace-org/use-new-workspace-places';
+import { workspaceRowOffers } from '@openheaders/ui/workbench/offers/workspace-offers';
 import { App as AntApp, Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
@@ -37,6 +45,7 @@ import PublishWorkspaceModal from './PublishWorkspaceModal';
 import WorkspaceFormModal from './WorkspaceFormModal';
 import WorkspaceMembersModal from './WorkspaceMembersModal';
 import WorkspaceRow from './WorkspaceRow';
+import { dropOnTheList } from './workspace-drop';
 import { renderWorkspacePrefix } from './workspace-prefix';
 
 const { Title, Text } = Typography;
@@ -71,20 +80,27 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
 
   const snapshot = useIdentitySnapshot();
   const catalogue = useMemo(() => orgCatalogue(snapshot), [snapshot]);
-  // Org-choice surfaces (Duplicate-into; the new-workspace placement
-  // row lives on Backup and Sync › Sync) offer the clamped set — server
-  // Orgs only on the joined web host; the grouped LIST below keeps the
-  // full catalogue, since a workspace that exists still needs its Org
-  // section rendered.
-  const orgChoices = useMemo(() => orgChoiceCatalogue(catalogue), [catalogue]);
+  // Where a new workspace can be made (Duplicate-into's picker; the
+  // new-workspace placement row lives on Backup and Sync › Sync). The
+  // grouped LIST below keeps the full catalogue, since a workspace that
+  // exists still needs its Org section rendered.
+  const { places, defaultOrgId, isReady: placesReady } = useNewWorkspacePlaces();
+  // Where New workspace lands; `null` while the person's preference is
+  // not read yet and where no place takes one.
+  const newWorkspaceOrgId = placesReady ? defaultOrgId : null;
+
+  const workspaceIds = useMemo(() => api.workspaces.map((w) => w.id), [api.workspaces]);
+  const heldByWorkspace = useHeldActsByWorkspace(workspaceIds);
 
   // Publish = Duplicate-into pointed at a joined Org. A workspace's own
   // Org is not a target (that's plain Duplicate); with no joined Orgs
-  // there is no publish surface at all.
+  // there is no publish surface at all. A joined Org that takes no new
+  // workspace from the person is no target either.
   const publishTargets = usePublishTargets();
   const publishTargetsFor = useCallback(
-    (workspace: ExtensionWorkspace) => publishTargets.filter((t) => t.orgId !== workspace.orgId),
-    [publishTargets],
+    (workspace: ExtensionWorkspace) =>
+      publishTargets.filter((t) => t.orgId !== workspace.orgId && places.some((place) => place.id === t.orgId)),
+    [publishTargets, places],
   );
 
   // Org is the top-level container — group the workspace list by Org so a
@@ -109,22 +125,22 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
     return ordered;
   }, [catalogue, api.workspaces]);
 
-  // The SortableContext id order must match render order.
-  const orderedIds = useMemo(
-    () => (groups ? groups.flatMap((g) => g.items.map((w) => w.id)) : api.workspaces.map((w) => w.id)),
+  // The ids as drawn, a group a place. The SortableContext id order
+  // must match render order.
+  const drawnIds = useMemo(
+    () => (groups ? groups.map((g) => g.items.map((w) => w.id)) : [api.workspaces.map((w) => w.id)]),
     [groups, api.workspaces],
   );
+  const orderedIds = useMemo(() => drawnIds.flat(), [drawnIds]);
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event;
-      if (!over || active.id === over.id) return;
-      const oldIndex = orderedIds.indexOf(String(active.id));
-      const newIndex = orderedIds.indexOf(String(over.id));
-      if (oldIndex < 0 || newIndex < 0) return;
-      void api.reorderWorkspaces(arrayMove(orderedIds, oldIndex, newIndex));
+      if (!over) return;
+      const drop = dropOnTheList(drawnIds, String(active.id), String(over.id));
+      if (drop) void api.moveWorkspace(drop);
     },
-    [api, orderedIds],
+    [api, drawnIds],
   );
 
   const handleDelete = useCallback(
@@ -176,29 +192,37 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
     [leaveWorkspace, modal, message, t],
   );
 
-  const renderRow = (w: ExtensionWorkspace): React.ReactNode => (
-    <WorkspaceRow
-      key={w.id}
-      workspace={w}
-      isActive={w.id === activeWorkspaceId}
-      canDelete={!isLastWorkspaceInOrg(api.workspaces, w.id)}
-      onEdit={() => setEditTarget(w)}
-      onDelete={() => handleDelete(w)}
-      onDuplicate={() => handleDuplicate(w)}
-      onPublish={publishTargetsFor(w).length > 0 ? () => setPublishSource(w) : null}
-      onMembers={workspaceMembers ? () => setMembersTarget(w) : null}
-      onLeave={leaveWorkspace ? () => handleLeave(w) : null}
-      onSwitch={() => onSwitch(w.id)}
-      onIdentityChange={(identity) => {
-        // Coerce undefined icon → null so the backend's "clear" path
-        // runs instead of "leave unchanged".
-        void api.updateWorkspace(w.id, { color: identity.color, icon: identity.icon ?? null });
-      }}
-      tokenColorBorder={token.colorBorderSecondary}
-      tokenColorBg={token.colorBgContainer}
-      tokenColorPrimary={token.colorPrimary}
-    />
-  );
+  const renderRow = (w: ExtensionWorkspace): React.ReactNode => {
+    const offers = workspaceRowOffers(heldByWorkspace.of(w.id));
+    return (
+      <WorkspaceRow
+        key={w.id}
+        workspace={w}
+        isActive={w.id === activeWorkspaceId}
+        mayMove={offers.move}
+        canDelete={!isLastWorkspaceInOrg(api.workspaces, w.id)}
+        onEdit={offers.edit ? () => setEditTarget(w) : null}
+        onDelete={offers.remove ? () => handleDelete(w) : null}
+        onDuplicate={places.length > 0 ? () => handleDuplicate(w) : null}
+        onPublish={publishTargetsFor(w).length > 0 ? () => setPublishSource(w) : null}
+        onMembers={workspaceMembers ? () => setMembersTarget(w) : null}
+        onLeave={leaveWorkspace ? () => handleLeave(w) : null}
+        onSwitch={() => onSwitch(w.id)}
+        onIdentityChange={
+          offers.colorAndIcon
+            ? (identity) => {
+                // Coerce undefined icon → null so the backend's "clear" path
+                // runs instead of "leave unchanged".
+                void api.updateWorkspace(w.id, { color: identity.color, icon: identity.icon ?? null });
+              }
+            : null
+        }
+        tokenColorBorder={token.colorBorderSecondary}
+        tokenColorBg={token.colorBgContainer}
+        tokenColorPrimary={token.colorPrimary}
+      />
+    );
+  };
 
   return (
     <div style={{ padding: 24, maxWidth: 920, margin: '0 auto', height: '100%', overflow: 'auto' }}>
@@ -206,9 +230,11 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
         <Title level={4} style={{ margin: 0 }}>
           {t('workbench.workspace.title')}
         </Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
-          {t('workbench.workspace.newWorkspace')}
-        </Button>
+        {newWorkspaceOrgId !== null && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+            {t('workbench.workspace.newWorkspace')}
+          </Button>
+        )}
       </div>
 
       <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
@@ -240,7 +266,8 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
         okText={t('workbench.workspace.createOk')}
         onCancel={() => setCreateOpen(false)}
         onSubmit={async (values) => {
-          const ws = await api.createWorkspace(values);
+          if (newWorkspaceOrgId === null) return false;
+          const ws = await api.createWorkspace({ ...values, orgId: newWorkspaceOrgId });
           if (!ws) {
             message.error(t('workbench.workspace.createFailed'));
             return false;
@@ -258,7 +285,7 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
 
       <DuplicateWorkspaceModal
         source={duplicateTarget}
-        catalogue={orgChoices}
+        places={places}
         onCancel={() => setDuplicateTarget(null)}
         onSubmit={async (values) => {
           if (!duplicateTarget) return false;

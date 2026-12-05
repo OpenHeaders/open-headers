@@ -5,9 +5,10 @@
  * `workspaceMembers` capability (the served web tab).
  *
  * Any granted user sees the member list (the `workspace.read` floor —
- * you may see who else can see what you see); mutation affordances
- * render only when the server says the caller is an OWNER, and only on
- * rows the plane can touch: owner rows, the operator's row, managed
+ * you may see who else can see what you see); each control that changes
+ * something renders only where the person holds its act on this
+ * workspace (`workspaceMembersOffers`), and a member's only on rows the
+ * plane can touch: owner rows, the operator's row, managed
  * (`origin`-stamped) rows, and unknown future roles all render as
  * plain immutable tags (the forward-tolerant decode law — verbatim,
  * never a refusal). The server re-gates every call regardless; a
@@ -36,6 +37,8 @@ import {
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
+import { workspaceMembersOffers } from '@openheaders/ui/workbench/offers/workspace-offers';
 import PublicShareSection from './PublicShareSection';
 
 const { Text } = Typography;
@@ -60,9 +63,9 @@ interface WorkspaceMembersModalProps {
   onClose: () => void;
   /**
    * Write the workspace's visibility (the access-foundation plan §8
-   * F5). Absent = no access section renders. The server owner-gates
-   * the flip regardless; the control renders mutable only when the
-   * members list says the caller is an owner. `public` is offered only
+   * F5). Absent = no access section renders. The server gates the
+   * flip regardless; the control renders mutable only where the person
+   * holds the flip's acts on the workspace. `public` is offered only
    * on hosts that register the `workspacePublicShare` capability
    * (F5b) — elsewhere the value renders as a verbatim immutable tag.
    */
@@ -72,12 +75,11 @@ interface WorkspaceMembersModalProps {
 interface MembersState {
   loading: boolean;
   error: string | null;
-  callerRole: string | null;
   members: readonly WorkspaceMemberRow[];
   candidates: readonly WorkspaceMemberCandidate[];
 }
 
-const EMPTY_STATE: MembersState = { loading: true, error: null, callerRole: null, members: [], candidates: [] };
+const EMPTY_STATE: MembersState = { loading: true, error: null, members: [], candidates: [] };
 
 const WorkspaceMembersModal: React.FC<WorkspaceMembersModalProps> = ({ workspace, onClose, onVisibilityChange }) => {
   const t = useT();
@@ -106,7 +108,6 @@ const WorkspaceMembersModal: React.FC<WorkspaceMembersModalProps> = ({ workspace
       setState({
         loading: false,
         error: result?.error ?? t('workbench.workspace.members.loadFailed'),
-        callerRole: null,
         members: [],
         candidates: [],
       });
@@ -115,7 +116,6 @@ const WorkspaceMembersModal: React.FC<WorkspaceMembersModalProps> = ({ workspace
     setState({
       loading: false,
       error: null,
-      callerRole: result.callerRole ?? null,
       members: result.members ?? [],
       candidates: result.candidates ?? [],
     });
@@ -129,7 +129,8 @@ const WorkspaceMembersModal: React.FC<WorkspaceMembersModalProps> = ({ workspace
     void load();
   }, [workspaceId, load]);
 
-  const isOwner = state.callerRole === 'owner';
+  const held = useHeldActs(workspaceId);
+  const offers = useMemo(() => workspaceMembersOffers(held), [held]);
 
   const runMutation = useCallback(
     async (mutate: () => Promise<{ ok: boolean; error?: string }>, successText: string): Promise<boolean> => {
@@ -155,9 +156,9 @@ const WorkspaceMembersModal: React.FC<WorkspaceMembersModalProps> = ({ workspace
 
   // Access section (F5/F5b). The stored value is a plain string (the
   // forward-tolerant decode law): the known authoring values get the
-  // owner Segmented — `public` counts as known only where the host
-  // registers the share plane — and anything else renders verbatim as
-  // an immutable tag, never coerced.
+  // Segmented where the flip is held — `public` counts as known only
+  // where the host registers the share plane — and anything else
+  // renders verbatim as an immutable tag, never coerced.
   const rawVisibility = workspace?.visibility;
   // Absent defaults per `resolveWorkspaceVisibility`'s law: private.
   const knownVisibility: 'private' | 'internal' | 'public' | null =
@@ -193,7 +194,7 @@ const WorkspaceMembersModal: React.FC<WorkspaceMembersModalProps> = ({ workspace
         <Text strong style={{ fontSize: 13 }}>
           {t('workbench.workspace.members.visibilityLabel')}
         </Text>
-        {isOwner && knownVisibility !== null ? (
+        {offers.visibility && knownVisibility !== null ? (
           <Segmented
             size="small"
             value={knownVisibility}
@@ -227,7 +228,7 @@ const WorkspaceMembersModal: React.FC<WorkspaceMembersModalProps> = ({ workspace
     // The plane touches only manual editor/viewer rows of directory
     // principals — everything else renders as an immutable tag.
     const mutable =
-      isOwner &&
+      offers.members &&
       !member.operator &&
       member.origin === undefined &&
       isAssignableRole(member.role) &&
@@ -328,11 +329,11 @@ const WorkspaceMembersModal: React.FC<WorkspaceMembersModalProps> = ({ workspace
       ) : (
         <>
           {renderVisibilitySection()}
-          {publicShare !== undefined && isOwner && knownVisibility === 'public' && workspace !== null && (
+          {publicShare !== undefined && offers.publicLink && knownVisibility === 'public' && workspace !== null && (
             <PublicShareSection api={publicShare} workspaceId={workspace.id} workspaceName={workspace.name} />
           )}
           <div>{state.members.map(renderMember)}</div>
-          {isOwner ? (
+          {offers.members ? (
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
               {state.candidates.length > 0 ? (
                 <>

@@ -63,6 +63,7 @@ import { RULE_PROOFS } from '../../helpers/press-proofs/rules';
 import { SCRIPT_PACKAGE_PROOFS } from '../../helpers/press-proofs/script-packages';
 import { TEMPLATE_PROOFS } from '../../helpers/press-proofs/templates';
 import { VARIABLE_PROOFS, VAULT_SECRET_SAVE } from '../../helpers/press-proofs/variables';
+import { WORKSPACE_PROOFS, WORKSPACE_ROADS } from '../../helpers/press-proofs/workspaces';
 
 /** Every row of the table has its proof: a row added without one does not compile. */
 const PROOFS: Record<Press, Proof> = {
@@ -74,11 +75,12 @@ const PROOFS: Record<Press, Proof> = {
   ...CERTIFICATE_PROOFS,
   ...FILE_PROOFS,
   ...FALLBACK_ORDER_PROOFS,
+  ...WORKSPACE_PROOFS,
   ...VARIABLE_PROOFS,
   ...IMPORT_PROOFS,
 };
 
-const OTHER_ROADS: readonly OtherRoad[] = SPEC_IMPORT_ROADS;
+const OTHER_ROADS: readonly OtherRoad[] = [...SPEC_IMPORT_ROADS, ...WORKSPACE_ROADS];
 
 let page: PageOverEngine;
 let workspaces = 0;

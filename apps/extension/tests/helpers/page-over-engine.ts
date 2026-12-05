@@ -8,6 +8,11 @@
  * then connects it here. The person is seated by what they hold on the
  * one workspace: the engine's gate and the page's read judge the same
  * snapshot, as on a page that shares its host's realm.
+ *
+ * The workspace list sits above the one workspace, in an engine of its
+ * own that the page follows through its own mirror. A press on a row of
+ * the list names its workspace; the person is then seated there too, and
+ * only reads every other listed workspace.
  */
 
 import {
@@ -18,13 +23,24 @@ import {
   installIdentitySnapshot,
   type WorkspaceAct,
 } from '@openheaders/core/identity';
-import { advanceHlc, initialHlc, type MutationBatch, type MutatorContext } from '@openheaders/core/sync';
+import {
+  advanceHlc,
+  EXTENSION_WORKSPACE_GLOBAL_SCOPE,
+  initialHlc,
+  type MutationBatch,
+  type MutatorContext,
+} from '@openheaders/core/sync';
 import type { SyntheticIdentityRecord } from '@openheaders/core/types';
 import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
 import { setOracleHostHooks } from '@openheaders/oracle/sync';
+import { __initGlobalSyncServiceForTests, disposeGlobal } from '@openheaders/oracle/sync/global-service';
 import { priorHeldHere } from '@openheaders/oracle/sync/prior-of-write';
 import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
-import type { RendererContextHandle } from '@openheaders/ui/context';
+import {
+  createExtensionWorkspaceSyncMirror,
+  type ExtensionWorkspaceSyncMirror,
+  type RendererContextHandle,
+} from '@openheaders/ui/context';
 import { installBackingStorage } from './chrome-storage-backing';
 
 /** What a suite hoists and mocks the bridge module over. */
@@ -44,12 +60,26 @@ export interface SentBatch {
   response: unknown;
 }
 
+/** The workspace list above the one workspace, as the page holds it. */
+export interface ListOverEngine {
+  /** The page's own mirror of the list: the engine's snapshot, then each of its broadcasts. */
+  mirror: ExtensionWorkspaceSyncMirror;
+  /** What the list's write client is handed: the surface, a clock of the list's scope, the mirror. */
+  writeOptions(): { surfaceId: string; context: RendererContextHandle; mirror: ExtensionWorkspaceSyncMirror };
+  /** Name the listed workspace a press is made on: who is seated next holds their acts there too. */
+  pressOn(workspaceId: string): void;
+}
+
 export interface PageOverEngine {
   workspaceId: string;
+  list: ListOverEngine;
   /** Every batch the page sent since the last `forget`, in order. */
   sent: SentBatch[];
   forget(): void;
-  /** Seat the person as one who holds exactly `acts` on the workspace. */
+  /**
+   * Seat the person as one who holds exactly `acts` on the workspace — and, once a press names a listed
+   * workspace, on that one too, with only the read of every other listed workspace.
+   */
   seat(acts: readonly WorkspaceAct[]): void;
   /** What a write client is handed: the workspace, the surface, a clock of its own. */
   writeOptions(): { workspaceId: string; surfaceId: string; context: RendererContextHandle };
@@ -58,6 +88,7 @@ export interface PageOverEngine {
 
 const SEATED_AT = '2026-12-02T00:00:00.000Z';
 const SURFACE = 'workbench';
+const ONLY_THE_READ: ReadonlySet<WorkspaceAct> = new Set(['workspace:read']);
 
 function clockFor(workspaceId: string): RendererContextHandle {
   const nodeId = `${SURFACE}-test`;
@@ -102,6 +133,9 @@ export async function connectPageToEngine(bridge: PageBridge, workspaceId: strin
     },
   });
   __initSyncServiceForTests(workspaceId);
+  __initGlobalSyncServiceForTests();
+  const listContext = clockFor(EXTENSION_WORKSPACE_GLOBAL_SCOPE);
+  let pressedOn: string | null = null;
 
   bridge.route = async (type, payload) => {
     const batch = type === 'oh.sync.apply' && isApply(payload) ? payload.batch : null;
@@ -123,22 +157,38 @@ export async function connectPageToEngine(bridge: PageBridge, workspaceId: strin
     }
   };
 
+  // After the route: the mirror asks the engine for its snapshot as it is made.
+  const listMirror = createExtensionWorkspaceSyncMirror();
+  await listMirror.hydrated;
+
   return {
     workspaceId,
+    list: {
+      mirror: listMirror,
+      writeOptions: () => ({ surfaceId: SURFACE, context: listContext, mirror: listMirror }),
+      pressOn: (listedId) => {
+        pressedOn = listedId;
+      },
+    },
     sent,
     forget: () => {
       sent.length = 0;
     },
     seat: (acts) => {
-      installIdentitySnapshot({
-        record,
-        wras: [],
-        saidActsByWorkspaceId: new Map([[workspaceId, new Set(acts)]]),
-      });
+      const held: ReadonlySet<WorkspaceAct> = new Set(acts);
+      const said = new Map([[workspaceId, held]]);
+      if (pressedOn !== null) {
+        for (const listed of listMirror.liveWorkspaces()) {
+          said.set(listed.id, listed.id === pressedOn ? held : ONLY_THE_READ);
+        }
+      }
+      installIdentitySnapshot({ record, wras: [], saidActsByWorkspaceId: said });
     },
     writeOptions: () => ({ workspaceId, surfaceId: SURFACE, context }),
     disconnect: () => {
       bridge.route = () => Promise.reject(new Error('no engine is connected'));
+      listMirror.dispose();
+      disposeGlobal();
       disposeSyncService();
       setOracleHostHooks({});
       clearIdentitySnapshot();

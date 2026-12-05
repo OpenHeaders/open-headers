@@ -117,6 +117,12 @@ export const PRESS_ACTS = {
   'fallback-order.move': ['workflow:run'],
   'fallback-order.remove': ['workflow:run'],
 
+  'workspace.move': ['workspace:update'],
+  'workspace.color-and-icon': ['workspace:update'],
+  'workspace.edit': ['workspace:update'],
+  'workspace.delete': ['workspace:delete'],
+  'workspace.visibility': ['workspace:update', 'workspace:visibility'],
+
   'import.source': [
     'request:create',
     'request:update',

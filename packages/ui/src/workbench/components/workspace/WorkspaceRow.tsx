@@ -1,6 +1,11 @@
 /**
  * WorkspaceRow — one workspace of the Workspace Manager's list: the grip
  * that orders it, its colour and icon, its name, and its buttons.
+ *
+ * A control that writes the workspace is drawn only where the page hands
+ * the row its press: with no grip no drag starts from the row, though
+ * another row can still be dropped beside it, and a colour and icon that
+ * cannot be picked are shown plain.
  */
 
 import {
@@ -22,13 +27,21 @@ import WorkspaceIdentityPicker, { type WorkspaceIdentity } from './WorkspaceIden
 
 const { Text } = Typography;
 
+const GRIP_WIDTH = 14;
+
 interface WorkspaceRowProps {
   workspace: ExtensionWorkspace;
   isActive: boolean;
+  /** Whether a drag can start from the row. */
+  mayMove: boolean;
+  /** False for the last workspace of its place: the button is greyed and says why. */
   canDelete: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
-  onDuplicate: () => void;
+  /** Null where the workspace cannot be edited — the button doesn't render. */
+  onEdit: (() => void) | null;
+  /** Null where the workspace cannot be deleted — the button doesn't render. */
+  onDelete: (() => void) | null;
+  /** Null where no place takes a new workspace — the button doesn't render. */
+  onDuplicate: (() => void) | null;
   /** Null when no publishable target exists — the button doesn't render. */
   onPublish: (() => void) | null;
   /** Null when the host has no members plane — the button doesn't render. */
@@ -36,7 +49,8 @@ interface WorkspaceRowProps {
   /** Null when the host has no leave verb — the button doesn't render. */
   onLeave: (() => void) | null;
   onSwitch: () => void;
-  onIdentityChange: (next: WorkspaceIdentity) => void;
+  /** Null where the colour and icon cannot be changed — they are shown, not picked. */
+  onIdentityChange: ((next: WorkspaceIdentity) => void) | null;
   tokenColorBorder: string;
   tokenColorBg: string;
   tokenColorPrimary: string;
@@ -45,6 +59,7 @@ interface WorkspaceRowProps {
 const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
   workspace,
   isActive,
+  mayMove,
   canDelete,
   onEdit,
   onDelete,
@@ -60,7 +75,10 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: workspace.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: workspace.id,
+    disabled: { draggable: !mayMove },
+  });
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -70,6 +88,7 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
   return (
     <div
       ref={setNodeRef}
+      data-testid={`workspace-row-${workspace.id}`}
       style={{
         ...style,
         display: 'flex',
@@ -81,30 +100,36 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
         borderRadius: 6,
       }}
     >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        aria-label={t('workbench.workspace.dragToReorder')}
-        style={{
-          cursor: 'grab',
-          color: token.colorTextTertiary,
-          display: 'inline-flex',
-          alignItems: 'center',
-          background: 'transparent',
-          border: 'none',
-          padding: 0,
-        }}
-      >
-        <HolderOutlined />
-      </button>
+      {mayMove ? (
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label={t('workbench.workspace.dragToReorder')}
+          style={{
+            cursor: 'grab',
+            color: token.colorTextTertiary,
+            display: 'inline-flex',
+            alignItems: 'center',
+            background: 'transparent',
+            border: 'none',
+            padding: 0,
+          }}
+        >
+          <HolderOutlined />
+        </button>
+      ) : (
+        // The grip's room, so the rows of one list stay in line.
+        <span aria-hidden style={{ display: 'inline-flex', width: GRIP_WIDTH }} />
+      )}
 
       {/* Combined identity picker — clicking the icon opens the same
           popover as the create/edit modal, letting the user change
           icon + color inline. */}
       <WorkspaceIdentityPicker
         value={{ icon: workspace.icon, color: workspace.color ?? 'neutral' }}
-        onChange={onIdentityChange}
+        onChange={onIdentityChange ?? undefined}
+        readOnly={onIdentityChange === null}
         size={28}
       />
 
@@ -145,22 +170,26 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
             {t('workbench.workspace.switch')}
           </Button>
         )}
-        <Tooltip title={t('workbench.workspace.renameAria')}>
-          <Button
-            size="small"
-            icon={<EditOutlined />}
-            onClick={onEdit}
-            aria-label={t('workbench.workspace.renameAria')}
-          />
-        </Tooltip>
-        <Tooltip title={t('workbench.workspace.duplicateAria')}>
-          <Button
-            size="small"
-            icon={<CopyOutlined />}
-            onClick={onDuplicate}
-            aria-label={t('workbench.workspace.duplicateAria')}
-          />
-        </Tooltip>
+        {onEdit && (
+          <Tooltip title={t('workbench.workspace.renameAria')}>
+            <Button
+              size="small"
+              icon={<EditOutlined />}
+              onClick={onEdit}
+              aria-label={t('workbench.workspace.renameAria')}
+            />
+          </Tooltip>
+        )}
+        {onDuplicate && (
+          <Tooltip title={t('workbench.workspace.duplicateAria')}>
+            <Button
+              size="small"
+              icon={<CopyOutlined />}
+              onClick={onDuplicate}
+              aria-label={t('workbench.workspace.duplicateAria')}
+            />
+          </Tooltip>
+        )}
         {onPublish && (
           <Tooltip title={t('workbench.workspace.publishAria')}>
             <Button
@@ -195,18 +224,20 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
         )}
         {/* A disabled button fires no pointer events, so the tooltip hangs
             off a wrapper to still explain the grey state. */}
-        <Tooltip title={t(canDelete ? 'workbench.workspace.deleteAria' : 'workbench.workspace.deleteLastInPlace')}>
-          <span style={{ display: 'inline-flex' }}>
-            <Button
-              size="small"
-              icon={<DeleteOutlined />}
-              danger
-              onClick={onDelete}
-              disabled={!canDelete}
-              aria-label={t('workbench.workspace.deleteAria')}
-            />
-          </span>
-        </Tooltip>
+        {onDelete && (
+          <Tooltip title={t(canDelete ? 'workbench.workspace.deleteAria' : 'workbench.workspace.deleteLastInPlace')}>
+            <span style={{ display: 'inline-flex' }}>
+              <Button
+                size="small"
+                icon={<DeleteOutlined />}
+                danger
+                onClick={onDelete}
+                disabled={!canDelete}
+                aria-label={t('workbench.workspace.deleteAria')}
+              />
+            </span>
+          </Tooltip>
+        )}
       </Space>
     </div>
   );

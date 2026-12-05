@@ -5,7 +5,8 @@
  * `ensureGlobalRendererContext` and resolves the active extension-
  * workspace mirror for orderKey + active-pointer lookups. We verify:
  *   - create emits one addToSet envelope at the workspaces set path,
- *     with a generated id and a tail order key, and trims the name
+ *     with a generated id and a tail order key, trims the name, and
+ *     lands in the place it is handed
  *   - update / rename short-circuit to `not-found` when the id is
  *     absent in the mirror
  *   - delete refuses last-workspace deletion (the list cannot shrink
@@ -13,7 +14,9 @@
  *     setActive(neighbour) in the same batchId when the active id is
  *     the deletion target
  *   - setActive short-circuits to ok when the id is already active
- *   - reorder is a no-op when no ids match the live list
+ *   - a move writes the moved workspace's key alone, between the keys
+ *     of the two neighbours it is handed, and writes nothing where the
+ *     list changed under the gesture
  */
 
 import type { MutationBatch, MutatorContext } from '@openheaders/core/sync';
@@ -51,8 +54,8 @@ import type { ExtensionWorkspaceSyncMirror, RendererContextHandle } from '@openh
 import {
   applyCreateWorkspace,
   applyDeleteWorkspace,
+  applyMoveWorkspace,
   applyRenameWorkspace,
-  applyReorderWorkspaces,
   applySetActiveWorkspace,
   applyUpdateWorkspace,
 } from '@openheaders/ui/shared/sync/extension-workspace-write-client';
@@ -128,7 +131,7 @@ describe('applyCreateWorkspace', () => {
     mockCall.mockResolvedValue({ ok: true, outcomes: [] });
     const mirror = makeMirror([makeWorkspace('ws-existing', 0)], 'ws-existing');
     const result = await applyCreateWorkspace(
-      { name: '  New Workspace  ', color: 'blue' },
+      { name: '  New Workspace  ', color: 'blue', orgId: 'org-test' },
       { surfaceId: 'popup', mirror, context: makeContextHandle('popup') },
     );
     expect(result.ok).toBe(true);
@@ -158,13 +161,25 @@ describe('applyCreateWorkspace', () => {
     mockCall.mockResolvedValue({ ok: true, outcomes: [] });
     const mirror = makeMirror([], null);
     const result = await applyCreateWorkspace(
-      { name: '   ' },
+      { name: '   ', orgId: 'org-test' },
       { surfaceId: 'popup', mirror, context: makeContextHandle('popup') },
     );
     expect(result.ok).toBe(true);
     const body = (mockCall.mock.calls[0][1] as { batch: MutationBatch }).batch.mutations[0].body;
     const slot = (body as { item: { name: string } }).item;
     expect(slot.name).toBe('Untitled Workspace');
+  });
+
+  it('lands in the place it is handed, on the slot and on the workspace it answers with', async () => {
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    const mirror = makeMirror([makeWorkspace('ws-existing', 0)], 'ws-existing');
+    const result = await applyCreateWorkspace(
+      { name: 'Billing API', orgId: 'org-team' },
+      { surfaceId: 'workbench', mirror, context: makeContextHandle('workbench') },
+    );
+    const body = (mockCall.mock.calls[0][1] as { batch: MutationBatch }).batch.mutations[0].body;
+    expect((body as { item: { orgId: string } }).item.orgId).toBe('org-team');
+    expect(result.ok && result.workspace.orgId).toBe('org-team');
   });
 });
 
@@ -386,32 +401,76 @@ describe('applySetActiveWorkspace', () => {
   });
 });
 
-describe('applyReorderWorkspaces', () => {
-  it('is a no-op when the input list contains no live ids', async () => {
-    const mirror = makeMirror([], null);
-    const result = await applyReorderWorkspaces(
-      { idOrder: ['missing-1', 'missing-2'] },
-      { surfaceId: 'workbench', mirror, context: makeContextHandle('workbench') },
-    );
+describe('applyMoveWorkspace', () => {
+  const THREE = [makeWorkspace('ws-a', 0), makeWorkspace('ws-b', 1), makeWorkspace('ws-c', 2)];
+  const KEYS = { 'ws-a': 'm00', 'ws-b': 'm01', 'ws-c': 'm02' };
+  const opts = () => ({
+    surfaceId: 'workbench',
+    mirror: makeMirror(THREE, 'ws-a', KEYS),
+    context: makeContextHandle('workbench'),
+  });
+
+  /** The one write a move sent: the workspace it names and the key it gave it. */
+  function theMoveSent(): { itemId: string; orderKey: string } {
+    expect(mockCall).toHaveBeenCalledTimes(1);
+    const batch = (mockCall.mock.calls[0][1] as { batch: MutationBatch }).batch;
+    expect(batch.mutations).toHaveLength(1);
+    const body = batch.mutations[0].body;
+    expect(body).toMatchObject({
+      kind: 'moveBefore',
+      type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+      path: EXTENSION_WORKSPACES_SET_PATH,
+    });
+    return body as { itemId: string; orderKey: string };
+  }
+
+  it('writes the moved workspace alone, at a key between its two neighbours', async () => {
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    const result = await applyMoveWorkspace({ id: 'ws-c', afterId: 'ws-a', beforeId: 'ws-b' }, opts());
+    expect(result).toEqual({ ok: true });
+    const sent = theMoveSent();
+    expect(sent.itemId).toBe('ws-c');
+    expect(sent.orderKey > KEYS['ws-a']).toBe(true);
+    expect(sent.orderKey < KEYS['ws-b']).toBe(true);
+  });
+
+  it('lands first at a key below the first neighbour', async () => {
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    await applyMoveWorkspace({ id: 'ws-c', afterId: null, beforeId: 'ws-a' }, opts());
+    const sent = theMoveSent();
+    expect(sent.itemId).toBe('ws-c');
+    expect(sent.orderKey < KEYS['ws-a']).toBe(true);
+  });
+
+  it('lands last at a key above the last neighbour', async () => {
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    await applyMoveWorkspace({ id: 'ws-a', afterId: 'ws-c', beforeId: null }, opts());
+    const sent = theMoveSent();
+    expect(sent.itemId).toBe('ws-a');
+    expect(sent.orderKey > KEYS['ws-c']).toBe(true);
+  });
+
+  it('writes nothing for a workspace with no neighbour to land beside', async () => {
+    const result = await applyMoveWorkspace({ id: 'ws-a', afterId: null, beforeId: null }, opts());
     expect(result).toEqual({ ok: true });
     expect(mockCall).not.toHaveBeenCalled();
   });
 
-  it('emits a moveBefore per workspace in the resolved final order (desired first, then missing appended)', async () => {
-    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
-    const mirror = makeMirror([makeWorkspace('ws-a', 0), makeWorkspace('ws-b', 1), makeWorkspace('ws-c', 2)], 'ws-a');
-    const result = await applyReorderWorkspaces(
-      // Caller asked for c,a — b should land at the tail.
-      { idOrder: ['ws-c', 'ws-a'] },
-      { surfaceId: 'workbench', mirror, context: makeContextHandle('workbench') },
-    );
-    expect(result).toEqual({ ok: true });
-    const batch = (mockCall.mock.calls[0][1] as { batch: MutationBatch }).batch;
-    expect(batch.mutations).toHaveLength(3);
-    const itemIds = batch.mutations.map((m) => (m.body as { itemId: string }).itemId);
-    expect(itemIds).toEqual(['ws-c', 'ws-a', 'ws-b']);
-    for (const env of batch.mutations) {
-      expect(env.body.kind).toBe('moveBefore');
-    }
+  it('writes nothing where the moved workspace is no longer listed', async () => {
+    const result = await applyMoveWorkspace({ id: 'missing', afterId: 'ws-a', beforeId: 'ws-b' }, opts());
+    expect(result).toEqual({ ok: false, reason: 'not-found' });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing where a neighbour is no longer listed', async () => {
+    const result = await applyMoveWorkspace({ id: 'ws-c', afterId: 'missing', beforeId: 'ws-b' }, opts());
+    expect(result).toEqual({ ok: false, reason: 'not-found' });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing where the two neighbours are no longer in order', async () => {
+    const result = await applyMoveWorkspace({ id: 'ws-c', afterId: 'ws-b', beforeId: 'ws-a' }, opts());
+    expect(result).toEqual({ ok: false, reason: 'not-found' });
+    expect(mockCall).not.toHaveBeenCalled();
   });
 });

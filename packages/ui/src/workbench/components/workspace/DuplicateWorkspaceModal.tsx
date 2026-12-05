@@ -3,8 +3,9 @@
  *
  * Always-open dialog from the row's Duplicate button. Three controls:
  * Name (pre-filled `Copy of {source}`), target Org (Select over the
- * snapshot's catalogue; default = source's Org), and Include-vault
- * checkbox (off by default — secrets re-entered in the duplicate).
+ * places that take a new workspace; default = source's Org where it is
+ * one of them), and Include-vault checkbox (off by default — secrets
+ * re-entered in the duplicate).
  */
 
 import type { OrgDescriptor } from '@openheaders/core/identity';
@@ -26,12 +27,13 @@ export interface DuplicateFormValues {
 
 interface DuplicateWorkspaceModalProps {
   source: ExtensionWorkspace | null;
-  catalogue: OrgDescriptor[];
+  /** The places a new workspace can be made in. */
+  places: OrgDescriptor[];
   onCancel: () => void;
   onSubmit: (values: DuplicateFormValues) => Promise<boolean>;
 }
 
-const DuplicateWorkspaceModal: React.FC<DuplicateWorkspaceModalProps> = ({ source, catalogue, onCancel, onSubmit }) => {
+const DuplicateWorkspaceModal: React.FC<DuplicateWorkspaceModalProps> = ({ source, places, onCancel, onSubmit }) => {
   const t = useT();
   const placeOf = useOrgPlace();
   const [form] = Form.useForm<DuplicateFormValues>();
@@ -72,9 +74,10 @@ const DuplicateWorkspaceModal: React.FC<DuplicateWorkspaceModalProps> = ({ sourc
           preserve={false}
           initialValues={{
             name: t('workbench.workspace.copyOfName', { name: source.name }),
-            // The source's own Org unless the choice clamp excludes it
-            // (a local workspace duplicated on a joined web tab).
-            targetOrgId: catalogue.some((d) => d.id === source.orgId) ? source.orgId : catalogue[0]?.id,
+            // The source's own Org unless it takes no new workspace (a
+            // local workspace duplicated on a joined web tab, a place
+            // whose server lets the person make none).
+            targetOrgId: places.some((d) => d.id === source.orgId) ? source.orgId : places[0]?.id,
             includeSecrets: false,
           }}
           onFinish={handleOk}
@@ -92,7 +95,7 @@ const DuplicateWorkspaceModal: React.FC<DuplicateWorkspaceModalProps> = ({ sourc
 
           <Form.Item name="targetOrgId" label={t('workbench.workspace.intoOrg')} rules={[{ required: true }]}>
             <Select
-              options={catalogue.map((descriptor) => ({
+              options={places.map((descriptor) => ({
                 value: descriptor.id,
                 label: (
                   <Space size={6}>

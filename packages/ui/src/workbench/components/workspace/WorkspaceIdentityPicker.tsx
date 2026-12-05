@@ -38,11 +38,18 @@ interface WorkspaceIdentityPickerProps {
   onChange?: (next: WorkspaceIdentity) => void;
   /** Trigger size in pixels. Defaults to 32. */
   size?: number;
+  /** Show the indicator in the trigger's room, with nothing to press. */
+  readOnly?: boolean;
 }
 
 const ALL_ICON_KEYS = Object.keys(TWO_TONE_ICON_MAP);
 
-const WorkspaceIdentityPicker: React.FC<WorkspaceIdentityPickerProps> = ({ value, onChange, size = 32 }) => {
+const WorkspaceIdentityPicker: React.FC<WorkspaceIdentityPickerProps> = ({
+  value,
+  onChange,
+  size = 32,
+  readOnly = false,
+}) => {
   const { token } = theme.useToken();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -67,6 +74,14 @@ const WorkspaceIdentityPicker: React.FC<WorkspaceIdentityPickerProps> = ({ value
     setOpen(false);
     setSearch('');
   };
+
+  if (readOnly) {
+    return (
+      <span style={{ width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {renderWorkspacePrefix({ icon: currentIcon, color: currentColor }, token, { size })}
+      </span>
+    );
+  }
 
   const popoverContent = (
     <div style={{ width: 288 }}>
