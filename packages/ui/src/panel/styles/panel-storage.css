@@ -467,28 +467,25 @@
  * background, the bar stays). */
 .dt-storage-grid .dt-storage-row--highlighted,
 .dt-storage-grid .dt-storage-row--highlighted:hover {
-  background: rgba(253, 216, 53, 0.3);
-  box-shadow: inset 3px 0 0 #fdd835;
-}
-[data-theme='dark'] .dt-storage-grid .dt-storage-row--highlighted,
-[data-theme='dark'] .dt-storage-grid .dt-storage-row--highlighted:hover {
-  background: rgba(253, 216, 53, 0.16);
+  background: var(--dt-row-highlighted);
+  box-shadow: inset 3px 0 0 var(--dt-row-highlighted-bar);
 }
 [data-theme='dark'] .dt-storage-grid .dt-storage-row--highlighted.dt-storage-row--active {
   background: var(--dt-row-selected);
 }
 /* Scope-bar count of the highlighted rows in this scope; a click clears
- * the highlight. */
+ * the highlight. Drawn as one of its rows: their wash, their bar. */
 .dt-storage-highlight-chip {
   flex: none;
-  padding: 0 6px;
+  padding: 0 6px 0 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 2px;
   font: inherit;
   font-size: 10px;
   line-height: 16px;
-  color: #000;
-  background: #fdd835;
+  color: var(--dt-text);
+  background: var(--dt-row-highlighted);
+  box-shadow: inset 3px 0 0 var(--dt-row-highlighted-bar);
   cursor: pointer;
   white-space: nowrap;
 }

@@ -1,7 +1,8 @@
 /**
- * The panel's status colours — every `--dt-status-*` its styles use is
- * defined in BOTH palettes. One that is used and defined nowhere draws
- * in the plain text colour: a tinted chip becomes a black box.
+ * The panel's status and row colours — every `--dt-status-*` and
+ * `--dt-row-*` its styles use is defined in BOTH palettes. One that is
+ * used and defined nowhere draws in the plain text colour, or not at
+ * all: a tinted chip becomes a black box, a marked row loses its mark.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -20,19 +21,24 @@ function stylesheets(dir: string): string[] {
   });
 }
 
-function usedStatusColours(): string[] {
+function usedPaletteColours(): string[] {
   const used = new Set<string>();
   for (const file of stylesheets(STYLES)) {
-    for (const match of readFileSync(file, 'utf8').matchAll(/var\((--dt-status-[a-z-]+)/g)) used.add(match[1]);
+    for (const match of readFileSync(file, 'utf8').matchAll(/var\((--dt-(?:status|row)-[a-z-]+)/g)) used.add(match[1]);
   }
   return [...used].sort();
 }
 
 function definedIn(block: string): Set<string> {
-  return new Set([...block.matchAll(/^\s*(--dt-status-[a-z-]+)\s*:/gm)].map((match) => match[1]));
+  return new Set([...block.matchAll(/^\s*(--dt-(?:status|row)-[a-z-]+)\s*:/gm)].map((match) => match[1]));
 }
 
-describe('the panel’s status colours', () => {
+function rule(sheet: string, selector: string): string {
+  const at = sheet.indexOf(`${selector} {`);
+  return at < 0 ? '' : sheet.slice(at, sheet.indexOf('}', at));
+}
+
+describe('the panel’s status and row colours', () => {
   const palette = readFileSync(PALETTE, 'utf8');
   const darkAt = palette.indexOf(DARK_BLOCK);
   const light = definedIn(palette.slice(0, darkAt));
@@ -40,12 +46,24 @@ describe('the panel’s status colours', () => {
 
   it('finds both palettes and the colours the styles use', () => {
     expect(darkAt).toBeGreaterThan(0);
-    expect(usedStatusColours()).toContain('--dt-status-yellow');
-    expect(usedStatusColours().length).toBeGreaterThanOrEqual(4);
+    expect(usedPaletteColours()).toContain('--dt-status-yellow');
+    expect(usedPaletteColours()).toContain('--dt-row-highlighted');
+    expect(usedPaletteColours().length).toBeGreaterThanOrEqual(12);
   });
 
-  it.each(usedStatusColours())('%s is defined for the light and the dark theme', (colour) => {
+  it.each(usedPaletteColours())('%s is defined for the light and the dark theme', (colour) => {
     expect(light.has(colour)).toBe(true);
     expect(dark.has(colour)).toBe(true);
+  });
+
+  it('draws the Highlighted chip in its rows’ own wash and bar', () => {
+    const storage = readFileSync(path.join(STYLES, 'panel-storage.css'), 'utf8');
+    const row = rule(storage, '.dt-storage-grid .dt-storage-row--highlighted:hover');
+    const chip = rule(storage, '.dt-storage-highlight-chip');
+    for (const drawn of [row, chip]) {
+      expect(drawn).toContain('background: var(--dt-row-highlighted);');
+      expect(drawn).toContain('box-shadow: inset 3px 0 0 var(--dt-row-highlighted-bar);');
+    }
+    expect(chip).toContain('color: var(--dt-text);');
   });
 });
