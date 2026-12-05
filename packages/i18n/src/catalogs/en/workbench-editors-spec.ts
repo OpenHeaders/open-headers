@@ -52,6 +52,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.here': 'In this editor',
   'workbench.editors.spec.lint.tab.command': 'Command',
   'workbench.editors.spec.lint.tab.ci': 'CI',
+  'workbench.editors.spec.lint.showCommand': 'Show the command',
+  'workbench.editors.spec.lint.ci.provider': 'Provider',
   'workbench.editors.spec.lint.notCheckedHere':
     'The {format} rules did not check this text here; the command {command} does.',
   'workbench.editors.spec.lint.formatHasNoRules':

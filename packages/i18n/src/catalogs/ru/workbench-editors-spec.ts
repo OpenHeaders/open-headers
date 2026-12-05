@@ -84,6 +84,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.here': 'В этом редакторе',
   'workbench.editors.spec.lint.tab.command': 'Команда',
   'workbench.editors.spec.lint.tab.ci': 'CI',
+  'workbench.editors.spec.lint.showCommand': 'Показать команду',
+  'workbench.editors.spec.lint.ci.provider': 'Провайдер',
   'workbench.editors.spec.lint.notCheckedHere':
     'Правила {format} не проверяли этот текст здесь; это делает команда {command}.',
   'workbench.editors.spec.lint.formatHasNoRules':

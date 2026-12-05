@@ -229,7 +229,7 @@ describe("a spec tab's Lint button", () => {
     render(tab(NOTHING));
 
     fireEvent.click(screen.getByTestId('spec-lint'));
-    fireEvent.click(screen.getByRole('tab', { name: 'Command' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Command' }));
 
     expect(screen.getByTestId('spec-lint-command-line').textContent).toBe(
       'oh spec lint specs/openheaders-api-spc00001/openapi.yaml',

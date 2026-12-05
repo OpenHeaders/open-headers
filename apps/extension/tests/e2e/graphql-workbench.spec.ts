@@ -151,15 +151,16 @@
  *       Delete on the row, behind the sidebar's confirm, takes the file,
  *       the row stays and the spec is checked by the built-in rules again.
  *   E31 a spec tab's Lint button: Enter opens its panel and the panel
- *       holds focus; In this editor says the strip's own facts and that
- *       the workspace has no rules file; the keyboard's next step is
- *       inside the panel, Escape closes it and the button holds focus
- *       again; Command prints the line for the spec's own saved file and
- *       its Copy hands that line over; CI shows the first provider's file
- *       around that line, a pick from its list leaves the panel open and
- *       shows that provider's file wrapped inside its block, and its Copy
- *       hands the file over; the panel's press closes it and opens the
- *       rules file.
+ *       holds focus; In this editor, the first of its switch's three
+ *       views, says the strip's own count and its foot says whose rules
+ *       checked the text; the keyboard's next step is inside the panel,
+ *       Escape closes it and so does its close mark, the button holding
+ *       focus again; Command prints the line for the spec's own saved
+ *       file and its copy mark hands that line over; CI shows the first
+ *       provider's file under its name around that line, a pick from its
+ *       list leaves the panel open and shows that provider's file wrapped
+ *       inside its block, and its copy mark hands the file over; the
+ *       foot's press closes the panel and opens the rules file.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -1927,12 +1928,15 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
   await expect.poll(focused).toBe('spec-lint-panel');
   await expect(lint).toHaveAttribute('aria-expanded', 'true');
 
-  // In this editor: what the strip says, and that the workspace has no rules file.
-  await expect(panel.getByRole('tab')).toHaveText(['In this editor', 'Command', 'CI']);
+  // In this editor, the first of the switch's three views: what the strip counts. The foot says whose rules
+  // checked the text, and that sentence stands for the workspace having no rules file.
+  await expect(panel.locator('[data-testid^="spec-lint-view-"]')).toHaveText(['In this editor', 'Command', 'CI']);
   await expect(panel.getByTestId('spec-lint-counts')).toHaveText('No problems found');
-  await expect(panel.getByTestId('spec-rules-sentence')).toHaveText('OpenAPI rules, built in');
+  await expect(panel.getByTestId('spec-lint-foot').getByTestId('spec-rules-sentence')).toHaveText(
+    'OpenAPI rules, built in',
+  );
   await expect(panel.getByTestId('spec-lint-not-checked-here')).toHaveCount(0);
-  await expect(panel.getByTestId('spec-lint-no-rules-file')).toHaveText('This workspace has no rules file.');
+  await expect(panel.getByTestId('spec-lint-no-rules-file')).toHaveCount(0);
 
   // The keyboard's next step is inside the panel; Escape closes it and the button holds focus again.
   await page.keyboard.press('Tab');
@@ -1944,9 +1948,15 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
   await expect.poll(focused).toBe('spec-lint');
   await expect(lint).toHaveAttribute('aria-expanded', 'false');
 
-  // Command: the line for this spec's own saved file, and a Copy that hands the line over as printed.
+  // The panel's close mark closes it too, and the button holds focus again.
   await lint.click();
-  await panel.getByRole('tab', { name: 'Command' }).click();
+  await panel.getByTestId('spec-lint-close').click();
+  await expect(panel).toHaveCount(0);
+  await expect.poll(focused).toBe('spec-lint');
+
+  // Command: the line for this spec's own saved file, and a copy mark that hands the line over as printed.
+  await lint.click();
+  await panel.getByTestId('spec-lint-view-command').click();
   await expect(panel.getByTestId('spec-lint-command-how')).toHaveText(
     'Run from the workspace folder’s root to check the saved file.',
   );
@@ -1962,14 +1972,16 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
     await line.textContent(),
   );
 
-  // CI: the first provider's file around the same line; a pick from the list leaves the panel open with focus
-  // on the picker and shows that provider's file, its long lines wrapped inside the block, and Copy hands the
-  // whole file over.
+  // CI: the first provider's file under its name, around the same line; a pick from the list leaves the panel
+  // open with focus on the picker and shows that provider's file under its own name, its long lines wrapped
+  // inside the block, and the copy mark hands the whole file over.
   const lintLine = (await line.textContent()) ?? '';
-  await panel.getByRole('tab', { name: 'CI' }).click();
+  await panel.getByTestId('spec-lint-view-ci').click();
   const provider = panel.getByTestId('spec-lint-ci-provider');
   const file = panel.getByTestId('spec-lint-ci-file');
+  const fileName = panel.getByTestId('spec-lint-ci-file-name');
   await expect(provider).toHaveText('GitHub Actions');
+  await expect(fileName).toHaveText('.github/workflows/spec-lint.yml');
   await expect(file).toContainText('- uses: OpenHeaders/setup-oh@v1');
   await expect(file).toContainText(`- run: ${lintLine}`);
   // The list by the keyboard: Enter opens it, Tab steps into it, an arrow moves, Enter picks; the list then
@@ -1985,6 +1997,7 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
   await expect(listed.nth(1)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(provider).toHaveText('Jenkins');
+  await expect(fileName).toHaveText('Jenkinsfile');
   await expect(listed).toHaveCount(0);
   await expect(panel).toHaveCount(1);
   await expect.poll(focused).toBe('spec-lint-ci-provider');
@@ -2001,8 +2014,7 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
     await file.textContent(),
   );
 
-  // The panel's press closes it and opens the rules file's tab.
-  await panel.getByRole('tab', { name: 'In this editor' }).click();
+  // The foot's press, under this view as under the others, closes the panel and opens the rules file's tab.
   await panel.getByTestId('spec-lint-open-rules-file').click();
   await expect(panel).toHaveCount(0);
   await expect(

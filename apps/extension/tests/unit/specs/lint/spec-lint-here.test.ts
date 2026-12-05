@@ -1,15 +1,18 @@
 /**
- * What the Lint panel's "In this editor" tab says of a spec's text,
- * read off the strip's own problems and standing:
+ * What the Lint panel says of a spec's text and of the rules that check
+ * it, read off the strip's own problems and standing:
  *   - the counts: nothing before the first read, the problems by grade
  *     (a rule's two lighter grades together), that there is none once
  *     the rules leave nothing open, that the rules are being checked
  *     while they have not answered;
+ *   - where the strip's sentence of the rules is drawn: in the foot where
+ *     the rules checked the text, with the counts where it says why they
+ *     gave no answer here, nowhere while it has nothing to say;
  *   - the rules that did not check the text on this host;
  *   - that a format has no rules;
  *   - that the workspace has no rules file, only once the page knows;
- *   - the tab's own press to the rules file, unless the strip's sentence
- *     is that press already.
+ *   - the panel's own press to the rules file, unless the strip's
+ *     sentence is that press already.
  */
 
 import type { SpecProblem } from '@openheaders/core/spec-problems';
@@ -87,6 +90,30 @@ describe('specLintHere — the counts', () => {
     expect(counts([], { kind: 'gave-up' })).toEqual({ kind: 'nothing' });
     expect(counts([], { kind: 'failed', error: 'The room did not load.' })).toEqual({ kind: 'nothing' });
     expect(counts([], { kind: 'asked-again' })).toEqual({ kind: 'nothing' });
+  });
+});
+
+describe('specLintHere — where the strip’s sentence of the rules is drawn', () => {
+  const place = (problems: readonly SpecProblem[] | null, standing: SpecRulesStanding) =>
+    specLintHere(problems, standing, true, 'openapi-3.1', NOT_KNOWN).rulesSentence;
+
+  it('draws it in the foot where the rules checked the text, whatever they found', () => {
+    expect(place([], ran())).toBe('foot');
+    expect(place([problem('error')], ran({ kind: 'read' }))).toBe('foot');
+  });
+
+  it('draws it with the counts where it says the rules gave no answer here', () => {
+    expect(place([], { kind: 'gave-up' })).toBe('counts');
+    expect(place([], { kind: 'failed', error: 'The room did not load.' })).toBe('counts');
+    expect(place([], { kind: 'asked-again' })).toBe('counts');
+    expect(place([], { kind: 'elsewhere', format: 'openapi' })).toBe('counts');
+  });
+
+  it('draws none while the strip has nothing to say of the rules, and none before the first read', () => {
+    expect(place([], NO_RULES_STANDING)).toBeNull();
+    expect(place([], { kind: 'pending' })).toBeNull();
+    expect(place(null, ran())).toBeNull();
+    expect(place(null, { kind: 'gave-up' })).toBeNull();
   });
 });
 

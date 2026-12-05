@@ -1,12 +1,13 @@
 /**
  * The spec tab's Lint button — a header button that opens the Lint panel
- * (`SpecLintPanel`), in the dress of the header's Collections list.
+ * (`SpecLintPanel`), which fills the popover edge to edge.
  *
  * The panel takes focus when it has opened and the button takes it back
  * when the panel closes with focus still inside it, so the keyboard
- * walks into the panel and out of it again. A press inside the panel
- * that opens the workspace's rules file closes the panel first: its tab
- * takes the place of this one.
+ * walks into the panel and out of it again; the panel's close mark
+ * closes it the same way. A press inside the panel that opens the
+ * workspace's rules file closes the panel first: its tab takes the place
+ * of this one.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -14,11 +15,9 @@ import { Button, Popover } from 'antd';
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { OpenRulesFileProvider, useOpenRulesFile } from '../../../hooks/OpenRulesFileContext';
-import SpecLintPanel, { type SpecLintTabsProps } from './SpecLintPanel';
+import SpecLintPanel, { type SpecLintViewsProps } from './SpecLintPanel';
 
-const TITLE_STYLE: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: 0.5 };
-
-const SpecLintButton: React.FC<SpecLintTabsProps> = (tabs) => {
+const SpecLintButton: React.FC<SpecLintViewsProps> = (views) => {
   const t = useT();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -37,8 +36,7 @@ const SpecLintButton: React.FC<SpecLintTabsProps> = (tabs) => {
     openRulesFile?.();
   }, [openRulesFile]);
 
-  const panel = <SpecLintPanel panelRef={panelRef} {...tabs} />;
-  const label = t('workbench.editors.spec.lint.button');
+  const panel = <SpecLintPanel panelRef={panelRef} onClose={() => handleOpenChange(false)} {...views} />;
 
   return (
     <Popover
@@ -47,7 +45,7 @@ const SpecLintButton: React.FC<SpecLintTabsProps> = (tabs) => {
       open={open}
       onOpenChange={handleOpenChange}
       afterOpenChange={handleOpened}
-      title={<span style={TITLE_STYLE}>{label}</span>}
+      styles={{ container: { padding: 0 } }}
       content={
         openRulesFile === null ? (
           panel
@@ -64,7 +62,7 @@ const SpecLintButton: React.FC<SpecLintTabsProps> = (tabs) => {
         aria-expanded={open}
         data-testid="spec-lint"
       >
-        {label}
+        {t('workbench.editors.spec.lint.button')}
       </Button>
     </Popover>
   );

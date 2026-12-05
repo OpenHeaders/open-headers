@@ -60,6 +60,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.here': '이 편집기에서',
   'workbench.editors.spec.lint.tab.command': '명령',
   'workbench.editors.spec.lint.tab.ci': 'CI',
+  'workbench.editors.spec.lint.showCommand': '명령 보기',
+  'workbench.editors.spec.lint.ci.provider': '제공자',
   'workbench.editors.spec.lint.notCheckedHere':
     '여기서는 {format} 규칙으로 이 텍스트를 확인하지 않았습니다. {command} 명령으로 확인할 수 있습니다.',
   'workbench.editors.spec.lint.formatHasNoRules':

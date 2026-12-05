@@ -2,7 +2,8 @@
  * The pipeline files the Lint panel's CI tab offers. Pins:
  *   - the providers offered, in the order told, each under a name of its
  *     own, two of them over one file;
- *   - every file says on its first line where it is saved, carries the
+ *   - every file has the name its provider reads it under, apart from
+ *     its text, which starts at the file's own first line; it carries the
  *     line it is handed once and unchanged, and reads as its provider's
  *     format with that line where the provider runs a shell;
  *   - a job's shell switches the usage count off, installs by the feed's
@@ -20,6 +21,7 @@ import {
   SPEC_LINT_CI_PROVIDER_IDS,
   SPEC_LINT_CI_PROVIDERS,
   type SpecLintCiProviderId,
+  specLintCiFileName,
   specLintCiSnippet,
 } from '@openheaders/ui/workbench/components/specs/lint/spec-lint-ci';
 import { specLintCommandLine } from '@openheaders/ui/workbench/components/specs/lint/spec-lint-command';
@@ -91,10 +93,24 @@ describe('the CI tab’s providers', () => {
 });
 
 describe('specLintCiSnippet — every file', () => {
-  it('says where it is saved on its first line, as a comment', () => {
+  it('has the name its provider reads it under, the two names of one provider sharing one', () => {
+    expect(SPEC_LINT_CI_PROVIDER_IDS.map(specLintCiFileName)).toEqual([
+      '.github/workflows/spec-lint.yml',
+      'Jenkinsfile',
+      'bitbucket-pipelines.yml',
+      '.circleci/config.yml',
+      '.gitlab-ci.yml',
+      '.gitlab-ci.yml',
+      'azure-pipelines.yml',
+      '.travis.yml',
+    ]);
+  });
+
+  it('starts at the file’s own first line: its name is no part of its text', () => {
     for (const id of SPEC_LINT_CI_PROVIDER_IDS) {
-      const first = specLintCiSnippet(id, LINE).split('\n')[0];
-      expect(first).toMatch(id === NOT_YAML ? /^\/\/ \S+$/ : /^# \S+\.yml$/);
+      const text = specLintCiSnippet(id, LINE);
+      expect(text).not.toContain(specLintCiFileName(id));
+      expect(text.split('\n')[0]).toMatch(id === NOT_YAML ? /^pipeline \{$/ : /^[a-z-]+:/);
     }
   });
 

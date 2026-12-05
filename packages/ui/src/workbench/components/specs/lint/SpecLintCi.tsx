@@ -1,20 +1,20 @@
 /**
- * The Lint panel's "CI" tab — a picker of pipeline providers over the
+ * The Lint panel's "CI" view — a picker of pipeline providers over the
  * file that checks the spec in that provider's pipeline (`spec-lint-ci`),
- * around the Command tab's own line, and a Copy. The provider picked
- * stays picked while the spec's tab is open.
+ * around the Command view's own line: the file under its name, and its
+ * copy mark. The panel holds the provider picked, so it stays picked
+ * while the spec's tab is open.
  */
 
-import { theme } from 'antd';
+import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
-import { useState } from 'react';
 import { EncodingPicker, type EncodingPickerOption } from '../../shared/EncodingPicker';
 import type { SpecLintCommandProps } from './SpecLintCommand';
 import SpecLintCopyBlock from './SpecLintCopyBlock';
 import {
-  SPEC_LINT_CI_PROVIDER_IDS,
   SPEC_LINT_CI_PROVIDERS,
   type SpecLintCiProviderId,
+  specLintCiFileName,
   specLintCiSnippet,
 } from './spec-lint-ci';
 import { specLintCommandLine } from './spec-lint-command';
@@ -29,25 +29,32 @@ const BLOCK_IDS = {
   copy: 'spec-lint-ci-copy',
 };
 
-const SpecLintCi: React.FC<SpecLintCommandProps> = ({ specPath, rootFileName }) => {
-  const { token } = theme.useToken();
-  const [provider, setProvider] = useState<SpecLintCiProviderId>(SPEC_LINT_CI_PROVIDER_IDS[0]);
+export interface SpecLintCiProps extends SpecLintCommandProps {
+  provider: SpecLintCiProviderId;
+  onProviderChange: (provider: SpecLintCiProviderId) => void;
+}
+
+const SpecLintCi: React.FC<SpecLintCiProps> = ({ specPath, rootFileName, provider, onProviderChange }) => {
+  const t = useT();
   const { line, namesFile } = specLintCommandLine(specPath, rootFileName);
 
   return (
-    <div
-      style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: token.colorTextSecondary }}
-      data-testid="spec-lint-ci"
-    >
-      <div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} data-testid="spec-lint-ci">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span>{t('workbench.editors.spec.lint.ci.provider')}</span>
         <EncodingPicker
           value={provider}
           options={PROVIDER_OPTIONS}
-          onChange={setProvider}
+          onChange={onProviderChange}
           testId="spec-lint-ci-provider"
         />
       </div>
-      <SpecLintCopyBlock text={specLintCiSnippet(provider, line)} namesFile={namesFile} ids={BLOCK_IDS} />
+      <SpecLintCopyBlock
+        text={specLintCiSnippet(provider, line)}
+        fileName={specLintCiFileName(provider)}
+        namesFile={namesFile}
+        ids={BLOCK_IDS}
+      />
     </div>
   );
 };

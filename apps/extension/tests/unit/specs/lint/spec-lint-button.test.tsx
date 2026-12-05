@@ -3,33 +3,41 @@
  * The spec tab's Lint button and the panel it opens. Pins:
  *   - the button says it opens a panel and whether that panel is open;
  *     nothing of the panel is drawn before the first press;
+ *   - the panel is named, offers its three views on one switch and shows
+ *     one at a time; its close mark closes it;
  *   - the panel takes focus once it has opened, and the button takes it
  *     back when the panel closes with focus inside it, and only then;
- *   - "In this editor" says the strip's own facts: the counts, the
- *     strip's sentence of the rules with its press that asks again, that
- *     the rules did not check the text here with the command that does,
- *     that a format has no rules, that the workspace has no rules file;
+ *   - "In this editor" says the strip's own facts: the counts, a grade a
+ *     count; the strip's sentence where the rules gave no answer here,
+ *     with its press that asks again; that the rules did not check the
+ *     text here with the command that does, and a press that shows it;
+ *   - the foot says whose rules check the text under every view: the
+ *     strip's sentence where the rules checked it, that a format has no
+ *     rules, or that the workspace has no rules file once the page
+ *     knows;
  *   - the way to the rules file is drawn only where a shell hands one,
  *     once, and a press on it closes the panel;
  *   - "Command" says where to run the line, prints it for the spec's own
- *     file and copies it as printed, the Copy answering with a check; a
- *     path held back prints the command's word for a file with one
- *     sentence, and Copy never carries the path;
- *   - "CI" shows the first provider's file around that line, offers
- *     every provider by name and shows the file of the one picked,
- *     copies the file as shown, carries a held path as the command's
- *     word with the same sentence, keeps focus inside the panel after a
- *     pick, and keeps the provider picked while the panel is closed.
+ *     file and copies it as printed, the copy mark answering with a
+ *     check; a path held back prints the command's word for a file with
+ *     one sentence, and the copy never carries the path;
+ *   - "CI" shows the first provider's file under its name around that
+ *     line, offers every provider by name and shows the file of the one
+ *     picked, copies the file as shown, carries a held path as the
+ *     command's word with the same sentence, keeps focus inside the
+ *     panel after a pick, and keeps the provider picked while another
+ *     view is shown and while the panel is closed.
  */
 
-// The panel's tabs measure themselves.
+// The panel's switch measures itself.
 import '../../../helpers/resize-observer';
 
 import type { SpecProblem } from '@openheaders/core/spec-problems';
 import SpecLintButton from '@openheaders/ui/workbench/components/specs/lint/SpecLintButton';
-import type { SpecLintTabsProps } from '@openheaders/ui/workbench/components/specs/lint/SpecLintPanel';
+import type { SpecLintViewsProps } from '@openheaders/ui/workbench/components/specs/lint/SpecLintPanel';
 import {
   SPEC_LINT_CI_PROVIDERS,
+  specLintCiFileName,
   specLintCiSnippet,
 } from '@openheaders/ui/workbench/components/specs/lint/spec-lint-ci';
 import {
@@ -60,7 +68,7 @@ const RAN: SpecRulesStanding = {
 const RAN_FROM_THE_FILE: SpecRulesStanding = { ...RAN, rulesFile: { kind: 'read' } };
 
 /** A spec of a format with rules, on a host that ran them and found nothing. */
-const CHECKED_HERE: Omit<SpecLintTabsProps, 'onCheckAgain'> = {
+const CHECKED_HERE: Omit<SpecLintViewsProps, 'onCheckAgain'> = {
   problems: [],
   standing: RAN,
   runHere: true,
@@ -70,7 +78,7 @@ const CHECKED_HERE: Omit<SpecLintTabsProps, 'onCheckAgain'> = {
   rootFileName: 'index.yaml',
 };
 
-function lint(props: Partial<SpecLintTabsProps> = {}, openRulesFile?: () => void) {
+function lint(props: Partial<SpecLintViewsProps> = {}, openRulesFile?: () => void) {
   const onCheckAgain = vi.fn();
   const button = <SpecLintButton {...CHECKED_HERE} onCheckAgain={onCheckAgain} {...props} />;
   // A test page never ends a motion, and the panel takes focus once its own has ended.
@@ -87,6 +95,7 @@ const button = (): HTMLElement => screen.getByTestId('spec-lint');
 const press = () => fireEvent.click(button());
 const saysOpen = (): string | null => button().getAttribute('aria-expanded');
 const text = (testId: string): string | null => screen.queryByTestId(testId)?.textContent ?? null;
+const show = (view: 'In this editor' | 'Command' | 'CI') => fireEvent.click(screen.getByRole('radio', { name: view }));
 
 describe('the Lint button', () => {
   it('draws nothing of its panel until pressed, and says what it opens and whether it is open', () => {
@@ -102,12 +111,29 @@ describe('the Lint button', () => {
     const panel = screen.getByTestId('spec-lint-panel');
     expect(panel.getAttribute('role')).toBe('dialog');
     expect(panel.getAttribute('aria-label')).toBe('Lint');
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['In this editor', 'Command', 'CI']);
-    expect(screen.queryByTestId('spec-lint-command')).toBeNull();
-    expect(screen.queryByTestId('spec-lint-ci')).toBeNull();
 
     press();
     expect(saysOpen()).toBe('false');
+  });
+
+  it('offers its three views on one switch, the first shown, one at a time', () => {
+    lint();
+    press();
+    expect(['here', 'command', 'ci'].map((view) => text(`spec-lint-view-${view}`))).toEqual([
+      'In this editor',
+      'Command',
+      'CI',
+    ]);
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getByRole('radio', { name: 'In this editor' })).toHaveProperty('checked', true);
+    expect(screen.queryByTestId('spec-lint-here')).not.toBeNull();
+    expect(screen.queryByTestId('spec-lint-command')).toBeNull();
+    expect(screen.queryByTestId('spec-lint-ci')).toBeNull();
+
+    show('Command');
+
+    expect(screen.queryByTestId('spec-lint-here')).toBeNull();
+    expect(screen.queryByTestId('spec-lint-command')).not.toBeNull();
   });
 
   it('hands focus to the panel once it has opened, and takes it back when the panel closes with focus inside', async () => {
@@ -134,19 +160,36 @@ describe('the Lint button', () => {
     expect(saysOpen()).toBe('false');
     expect(document.activeElement).toBe(elsewhere);
   });
+
+  it('closes by the panel’s close mark, named for what it does, and the button holds focus again', () => {
+    lint();
+    press();
+    const close = screen.getByTestId('spec-lint-close');
+    expect(close.getAttribute('aria-label')).toBe('Close');
+    close.focus();
+
+    fireEvent.click(close);
+
+    expect(saysOpen()).toBe('false');
+    expect(document.activeElement).toBe(button());
+  });
 });
 
 describe('the Lint panel — In this editor', () => {
-  it('counts the text’s problems by grade on one line', () => {
+  it('counts the text’s problems by grade, each grade a count of its own', () => {
     lint({ problems: [problem('error'), problem('warning'), problem('warning'), problem('hint')] });
     press();
-    expect(text('spec-lint-counts')).toBe('1 error · 2 warnings · 1 hint');
+    expect(text('spec-lint-count-errors')).toBe('1 error');
+    expect(text('spec-lint-count-warnings')).toBe('2 warnings');
+    expect(text('spec-lint-count-hints')).toBe('1 hint');
   });
 
-  it('leaves a grade with no problem out of the line', () => {
+  it('leaves a grade with no problem out', () => {
     lint({ problems: [problem('warning')] });
     press();
     expect(text('spec-lint-counts')).toBe('1 warning');
+    expect(text('spec-lint-count-errors')).toBeNull();
+    expect(text('spec-lint-count-hints')).toBeNull();
   });
 
   it('says the text has no problem once the rules answered, and that they are being checked until then', () => {
@@ -158,7 +201,6 @@ describe('the Lint panel — In this editor', () => {
     lint();
     press();
     expect(text('spec-lint-counts')).toBe('No problems found');
-    expect(text('spec-rules-sentence')).toBe('OpenAPI rules, built in');
   });
 
   it('says nothing of the counts or of the rules before the first read', () => {
@@ -172,6 +214,8 @@ describe('the Lint panel — In this editor', () => {
     const { onCheckAgain } = lint({ standing: { kind: 'gave-up' } });
     press();
     expect(text('spec-lint-counts')).toBeNull();
+    const here = screen.getByTestId('spec-lint-here');
+    expect(here.contains(screen.getByTestId('spec-rules-sentence'))).toBe(true);
     expect(text('spec-rules-sentence')).toBe('The rules did not finish on this text');
     fireEvent.click(screen.getByTestId('spec-rules-again'));
     expect(onCheckAgain).toHaveBeenCalledTimes(1);
@@ -194,11 +238,40 @@ describe('the Lint panel — In this editor', () => {
     );
   });
 
+  it('shows the command at the press beside that sentence', () => {
+    lint({ standing: NO_RULES_STANDING, runHere: false });
+    press();
+    expect(text('spec-lint-show-command')).toBe('Show the command');
+
+    fireEvent.click(screen.getByTestId('spec-lint-show-command'));
+
+    expect(screen.getByRole('radio', { name: 'Command' })).toHaveProperty('checked', true);
+    expect(text('spec-lint-command-line')).toBe('oh spec lint specs/notes-api-x7k2abcd/index.yaml');
+  });
+
   it('does not say so where this host ran the rules', () => {
     lint();
     press();
     expect(text('spec-lint-not-checked-here')).toBeNull();
+    expect(screen.queryByTestId('spec-lint-show-command')).toBeNull();
     expect(text('spec-lint-no-rules')).toBeNull();
+  });
+});
+
+describe('the Lint panel — the foot', () => {
+  const inFoot = (testId: string): boolean => {
+    const part = screen.queryByTestId(testId);
+    return part !== null && screen.getByTestId('spec-lint-foot').contains(part);
+  };
+
+  it('says whose rules checked the text, under every view', () => {
+    lint();
+    press();
+    for (const view of ['In this editor', 'Command', 'CI'] as const) {
+      show(view);
+      expect(inFoot('spec-rules-sentence')).toBe(true);
+      expect(text('spec-rules-sentence')).toBe('OpenAPI rules, built in');
+    }
   });
 
   it('says a format has no rules, and nothing of a rules file for it', () => {
@@ -208,6 +281,7 @@ describe('the Lint panel — In this editor', () => {
     );
     press();
     expect(text('spec-lint-counts')).toBe('No problems found');
+    expect(inFoot('spec-lint-no-rules')).toBe(true);
     expect(text('spec-lint-no-rules')).toBe(
       'This format has no rules: the text is only checked for whether it parses.',
     );
@@ -215,14 +289,39 @@ describe('the Lint panel — In this editor', () => {
     expect(text('spec-lint-no-rules-file')).toBeNull();
     expect(screen.queryByTestId('spec-lint-open-rules-file')).toBeNull();
   });
+
+  it('says the workspace has no rules file once the page knows, where no rules checked the text here', () => {
+    lint({ standing: NO_RULES_STANDING, runHere: false, rulesFile: { known: true, text: null } });
+    press();
+    expect(inFoot('spec-lint-no-rules-file')).toBe(true);
+    expect(text('spec-lint-no-rules-file')).toBe('This workspace has no rules file.');
+    cleanup();
+
+    lint({ standing: NO_RULES_STANDING, runHere: false });
+    press();
+    expect(text('spec-lint-no-rules-file')).toBeNull();
+  });
+
+  it('says it once where the built-in rules checked the text: the strip’s sentence stands for it', () => {
+    lint({ rulesFile: { known: true, text: null } });
+    press();
+    expect(text('spec-rules-sentence')).toBe('OpenAPI rules, built in');
+    expect(text('spec-lint-no-rules-file')).toBeNull();
+  });
+
+  it('draws no foot where there is nothing to say and no way to hand', () => {
+    lint({ standing: NO_RULES_STANDING, runHere: false });
+    press();
+    expect(screen.queryByTestId('spec-lint-foot')).toBeNull();
+  });
 });
 
 describe('the Lint panel — the way to the rules file', () => {
-  it('says the workspace has none once the page knows, and its press opens the rules file and closes the panel', () => {
+  it('hands it in the foot under every view, and its press opens the rules file and closes the panel', () => {
     const openRulesFile = vi.fn();
     lint({ rulesFile: { known: true, text: null } }, openRulesFile);
     press();
-    expect(text('spec-lint-no-rules-file')).toBe('This workspace has no rules file.');
+    show('CI');
     expect(text('spec-lint-open-rules-file')).toBe('Open Rules File');
 
     fireEvent.click(screen.getByTestId('spec-lint-open-rules-file'));
@@ -231,17 +330,21 @@ describe('the Lint panel — the way to the rules file', () => {
     expect(saysOpen()).toBe('false');
   });
 
-  it('does not say the workspace has none before the page knows', () => {
+  it('hands it before the page knows of a rules file, and where no rules checked the text here', () => {
     lint({}, vi.fn());
     press();
-    expect(text('spec-lint-no-rules-file')).toBeNull();
+    expect(text('spec-lint-open-rules-file')).toBe('Open Rules File');
+    cleanup();
+
+    lint({ standing: NO_RULES_STANDING, runHere: false }, vi.fn());
+    press();
     expect(text('spec-lint-open-rules-file')).toBe('Open Rules File');
   });
 
   it('draws no press where no shell hands the way', () => {
     lint({ rulesFile: { known: true, text: null } });
     press();
-    expect(text('spec-lint-no-rules-file')).toBe('This workspace has no rules file.');
+    expect(text('spec-rules-sentence')).toBe('OpenAPI rules, built in');
     expect(screen.queryByTestId('spec-lint-open-rules-file')).toBeNull();
   });
 
@@ -263,20 +366,21 @@ describe('the Lint panel — the way to the rules file', () => {
 
 describe('the Lint panel — Command', () => {
   const writeText = vi.fn();
-  const command = (props: Partial<SpecLintTabsProps> = {}) => {
+  const command = (props: Partial<SpecLintViewsProps> = {}) => {
     writeText.mockReset().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     lint(props);
     press();
-    fireEvent.click(screen.getByRole('tab', { name: 'Command' }));
+    show('Command');
   };
   const copy = (): HTMLElement => screen.getByTestId('spec-lint-command-copy');
 
-  it('says where to run the line and prints it for the spec’s own file', () => {
+  it('says where to run the line and prints it for the spec’s own file, under no file’s name', () => {
     command();
     expect(text('spec-lint-command-how')).toBe('Run from the workspace folder’s root to check the saved file.');
     expect(text('spec-lint-command-line')).toBe('oh spec lint specs/notes-api-x7k2abcd/index.yaml');
     expect(text('spec-lint-command-held')).toBeNull();
+    expect(screen.queryByTestId('spec-lint-command-line-name')).toBeNull();
   });
 
   it('prints the root file under the name it is saved with', () => {
@@ -284,9 +388,9 @@ describe('the Lint panel — Command', () => {
     expect(text('spec-lint-command-line')).toBe('oh spec lint specs/notes-api-x7k2abcd/openapi.v3.json');
   });
 
-  it('copies the line as printed, and its Copy answers with a check', async () => {
+  it('copies the line as printed, and its copy mark, named for what it does, answers with a check', async () => {
     command();
-    expect(copy().textContent).toBe('Copy');
+    expect(copy().getAttribute('aria-label')).toBe('Copy');
     expect(copy().querySelector('.anticon-copy')).not.toBeNull();
 
     fireEvent.click(copy());
@@ -314,12 +418,12 @@ describe('the Lint panel — CI', () => {
   const LINE = 'oh spec lint specs/notes-api-x7k2abcd/index.yaml';
   const [FIRST, SECOND] = SPEC_LINT_CI_PROVIDERS;
   const writeText = vi.fn();
-  const ci = (props: Partial<SpecLintTabsProps> = {}) => {
+  const ci = (props: Partial<SpecLintViewsProps> = {}) => {
     writeText.mockReset().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     lint(props);
     press();
-    fireEvent.click(screen.getByRole('tab', { name: 'CI' }));
+    show('CI');
   };
   const pick = async (name: string) => {
     fireEvent.click(screen.getByTestId('spec-lint-ci-provider'));
@@ -327,15 +431,16 @@ describe('the Lint panel — CI', () => {
   };
   const copy = (): HTMLElement => screen.getByTestId('spec-lint-ci-copy');
 
-  it('shows the first provider’s file around the line for the spec’s own file', () => {
+  it('shows the first provider’s file under its name, around the line for the spec’s own file', () => {
     ci();
     expect(text('spec-lint-ci-provider-label')).toBe(FIRST.name);
+    expect(text('spec-lint-ci-file-name')).toBe(specLintCiFileName(FIRST.id));
     expect(text('spec-lint-ci-file')).toBe(specLintCiSnippet(FIRST.id, LINE));
     expect(text('spec-lint-ci-file')).toContain(LINE);
     expect(text('spec-lint-ci-held')).toBeNull();
   });
 
-  it('offers every provider by its name, and shows the file of the one picked', async () => {
+  it('offers every provider by its name, and shows the file of the one picked under its own name', async () => {
     ci();
     fireEvent.click(screen.getByTestId('spec-lint-ci-provider'));
     const offered = await screen.findAllByRole('menuitem');
@@ -344,6 +449,7 @@ describe('the Lint panel — CI', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: SECOND.name }));
 
     expect(text('spec-lint-ci-provider-label')).toBe(SECOND.name);
+    expect(text('spec-lint-ci-file-name')).toBe(specLintCiFileName(SECOND.id));
     expect(text('spec-lint-ci-file')).toBe(specLintCiSnippet(SECOND.id, LINE));
     expect(text('spec-lint-ci-file')).not.toBe(specLintCiSnippet(FIRST.id, LINE));
   });
@@ -353,7 +459,7 @@ describe('the Lint panel — CI', () => {
     expect(text('spec-lint-ci-file')).toContain('oh spec lint specs/notes-api-x7k2abcd/openapi.v3.json');
   });
 
-  it('copies the file as shown, and its Copy answers with a check', async () => {
+  it('copies the file as shown, without its name, and its copy mark answers with a check', async () => {
     ci();
     await pick(SECOND.name);
 
@@ -388,7 +494,18 @@ describe('the Lint panel — CI', () => {
     expect(document.activeElement).toBe(button());
   });
 
-  it('keeps the provider picked while the panel is closed', async () => {
+  it('keeps the provider picked while another view is shown', async () => {
+    ci();
+    await pick(SECOND.name);
+
+    show('Command');
+    show('CI');
+
+    expect(text('spec-lint-ci-provider-label')).toBe(SECOND.name);
+    expect(text('spec-lint-ci-file')).toBe(specLintCiSnippet(SECOND.id, LINE));
+  });
+
+  it('keeps the view shown and the provider picked while the panel is closed', async () => {
     ci();
     await pick(SECOND.name);
 

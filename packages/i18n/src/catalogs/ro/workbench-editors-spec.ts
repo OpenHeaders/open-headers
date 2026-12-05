@@ -73,6 +73,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.here': 'În acest editor',
   'workbench.editors.spec.lint.tab.command': 'Comandă',
   'workbench.editors.spec.lint.tab.ci': 'CI',
+  'workbench.editors.spec.lint.showCommand': 'Arată comanda',
+  'workbench.editors.spec.lint.ci.provider': 'Furnizor',
   'workbench.editors.spec.lint.notCheckedHere':
     'Regulile {format} nu au verificat acest text aici; comanda {command} o face.',
   'workbench.editors.spec.lint.formatHasNoRules':
