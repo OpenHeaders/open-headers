@@ -90,7 +90,8 @@
  *      written by it, and a form with nothing of its own is gone once
  *      closed.
  *  25. The "Highlighted" chip is drawn as the rows it counts — their
- *      wash and their bar, in both themes. Storage’s Refresh and a
+ *      wash and their bar, in both themes — and reads "Not in the jar"
+ *      for a header whose cookie the browser did not keep. Storage’s Refresh and a
  *      cookie document’s re-read draw the app’s refresh icon, say
  *      their names in the quick tooltip, and a press plays the working
  *      line once under the toolbar it sits in.
@@ -1513,6 +1514,14 @@ test('the Highlighted chip is drawn as its rows; Refresh and a document’s re-r
     expect(await drawn(marked)).toBe(atRest);
   }
   await panelPage.emulateMedia({ colorScheme: null });
+
+  // A Set-Cookie line the browser dropped (another site's, SameSite=Lax) names no cookie the jar
+  // holds: the jump says so in the chip, and marks no row.
+  const dropped = panelPage.locator('.dt-kv-row:visible').filter({ hasText: 'oh_host_127=' }).first();
+  await pressRowAction(dropped, dropped.getByRole('button', { name: 'Show in Storage' }));
+  await expect(chip).toHaveText(/^Not in the jar/);
+  await expect(panelPage.locator('.dt-storage-row--highlighted')).toHaveCount(0);
+  expect(await twinCookies(OTHER_HOST, 'oh_host_127')).toEqual([]);
 
   // Storage's Refresh: the app's refresh icon, and one pass of the line under the header.
   const refresh = panelPage.getByRole('button', { name: 'Refresh storage' });

@@ -228,6 +228,9 @@ function StoragePanelWindow({
   // parks the scroll to the first one until the scope's jar is in.
   const [highlightedCookies, setHighlightedCookies] = useState<ReadonlySet<string> | null>(null);
   const [pendingHighlight, setPendingHighlight] = useState(false);
+  // The host the pointing header's request went to: until its jar is
+  // read, nothing is known of the rows the header names.
+  const [highlightOrigin, setHighlightOrigin] = useState<string | null>(null);
   const revealHighlightedRow = useActiveRowScroll(rootRef, '.dt-storage-row--highlighted');
   // The user moving to another section abandons the parked row —
   // resolving it later would tear them right back out of where they
@@ -238,6 +241,7 @@ function StoragePanelWindow({
     setPendingRow(null);
     setPendingDrill(null);
     setHighlightedCookies(null);
+    setHighlightOrigin(null);
     setPendingHighlight(false);
   }, [section]);
 
@@ -406,6 +410,7 @@ function StoragePanelWindow({
       if (reveal.highlight !== undefined) {
         const { rows, origin } = reveal.highlight;
         setHighlightedCookies(new Set(rows));
+        setHighlightOrigin(origin);
         setPendingHighlight(true);
         // The request's own host joins the listed hosts — every cookie
         // the header names is in its jar; the hosts the user chose stay.
@@ -613,6 +618,7 @@ function StoragePanelWindow({
     (cookie: SiteJarCookie) => highlightedCookies?.has(jarCookieRowKey(cookie)) ?? false,
     [highlightedCookies],
   );
+  const highlightJarRead = highlightOrigin !== null && cookieJarRead(highlightOrigin);
   const highlightedInScope = useMemo(
     () =>
       highlightedCookies === null || sortedCookies === null
@@ -1059,14 +1065,19 @@ function StoragePanelWindow({
               )}
               {namedStore !== null && partitionedChip(namedStore)}
               <span className="dt-storage-scope-note">{scopeNote}</span>
-              {section === 'cookies' && highlightedCookies !== null && (
+              {/* A header may name a cookie the jar does not hold — one the
+                  browser dropped, or one gone since. Its host's jar read,
+                  the chip says so rather than count no rows. */}
+              {section === 'cookies' && highlightedCookies !== null && (highlightedInScope > 0 || highlightJarRead) && (
                 <button
                   type="button"
                   className="dt-storage-highlight-chip"
                   title={t('panel.storage.cookies.clearHighlight')}
                   onClick={() => setHighlightedCookies(null)}
                 >
-                  {t('panel.storage.cookies.highlighted', { count: highlightedInScope })}
+                  {highlightedInScope > 0
+                    ? t('panel.storage.cookies.highlighted', { count: highlightedInScope })
+                    : t('panel.storage.cookies.notInJar')}
                   <span aria-hidden="true"> ×</span>
                 </button>
               )}

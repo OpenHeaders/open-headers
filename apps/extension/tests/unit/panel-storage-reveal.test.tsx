@@ -285,6 +285,22 @@ describe('a header row shows its cookies', () => {
     expect(screen.getByRole('button', { name: /Highlighted: 2/ })).toBeTruthy();
   });
 
+  it('says "Not in the jar" for a header that names no cookie the jar holds, and marks no row', async () => {
+    await renderReveal({ kind: 'cookies', highlight: { rows: [], origin: SCOPE.origin } });
+
+    expect(screen.queryByRole('button', { name: /Highlighted/ })).toBeNull();
+    expect(document.querySelectorAll('.dt-storage-row--highlighted')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /Not in the jar/ }));
+    expect(screen.queryByRole('button', { name: /Not in the jar/ })).toBeNull();
+  });
+
+  it('says it for a cookie gone from the jar since the header was read', async () => {
+    const gone = jarCookieRowKey(makeCookie({ name: 'dropped', domain: 'app.openheaders.io' }));
+    await renderReveal({ kind: 'cookies', highlight: { rows: [gone], origin: SCOPE.origin } });
+
+    expect(screen.getByRole('button', { name: /Not in the jar/ })).toBeTruthy();
+  });
+
   it('counts only the rows this scope holds', async () => {
     const elsewhere = jarCookieRowKey(makeCookie({ name: 'other', domain: 'docs.openheaders.io' }));
     await renderReveal({ kind: 'cookies', highlight: { rows: [jarCookieRowKey(THEME), elsewhere], origin: '' } });

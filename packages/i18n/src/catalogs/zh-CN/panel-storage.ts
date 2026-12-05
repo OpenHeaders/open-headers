@@ -109,6 +109,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': '已高亮：{count}',
+  'panel.storage.cookies.notInJar': '不在罐中',
   'panel.storage.cookies.clearHighlight': '清除高亮',
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': '列出其 Cookie 的主机',

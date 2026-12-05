@@ -117,6 +117,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'ハイライト: {count}',
+  'panel.storage.cookies.notInJar': 'ジャーにありません',
   'panel.storage.cookies.clearHighlight': 'ハイライトを解除',
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': 'Cookie を一覧表示するホスト',

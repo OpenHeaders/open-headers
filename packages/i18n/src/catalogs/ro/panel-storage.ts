@@ -158,6 +158,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Evidențiate: {count}',
+  'panel.storage.cookies.notInJar': 'Nu este în depozit',
   'panel.storage.cookies.clearHighlight': 'Eliminare evidențiere',
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': 'Gazdele ale căror cookie-uri sunt listate',

@@ -139,6 +139,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Resaltadas: {count}',
+  'panel.storage.cookies.notInJar': 'No está en el tarro',
   'panel.storage.cookies.clearHighlight': 'Quitar el resaltado',
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': 'Hosts cuyas cookies se muestran',

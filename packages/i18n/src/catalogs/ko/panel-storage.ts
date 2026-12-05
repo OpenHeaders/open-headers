@@ -114,6 +114,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': '강조 표시: {count}',
+  'panel.storage.cookies.notInJar': '저장소에 없음',
   'panel.storage.cookies.clearHighlight': '강조 표시 지우기',
   // The Cookies section's hosts menu — which of the page's hosts are listed.
   'panel.storage.cookies.hosts.title': '쿠키를 나열할 호스트',
