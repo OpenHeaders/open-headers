@@ -12,6 +12,7 @@
  */
 
 import * as path from 'node:path';
+import { moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import { defineConfig } from 'vite';
 import { resolveChangelogEntry } from './src/bundling/changelog-entry';
 import { readBuildInfo } from './vite.build-info';
@@ -53,6 +54,7 @@ export default defineConfig({
       ignore: ['node:sqlite'],
     },
     rollupOptions: {
+      treeshake: { moduleSideEffects: moduleHasSideEffects },
       input: { ohd: 'src/cli.ts' },
       output: {
         format: 'cjs',

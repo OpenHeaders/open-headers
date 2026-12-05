@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isCompileCheckModule, moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import { FIREFOX_BETA_EXTENSION_ID } from '@openheaders/core/protocol/constants';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, build as viteBuild } from 'vite';
@@ -638,6 +639,7 @@ export default defineConfig({
     // crashes the background service worker.
     modulePreload: false,
     rollupOptions: {
+      treeshake: { moduleSideEffects: moduleHasSideEffects },
       input: {
         popup: path.resolve(__dirname, 'popup.html'),
         sidepanel: path.resolve(__dirname, 'sidepanel.html'),
@@ -704,6 +706,13 @@ export default defineConfig({
           // entry — keeps monaco reachable only from surfaces that
           // actually touch the editor.
           if (id.includes('vite/preload-helper')) return 'vendor';
+          // The collection import's compile check is one module of the
+          // core's and the script parser it asks. The background and
+          // the Workbench reach the import and no other surface does:
+          // in `vendor` every surface would load the parser, and left
+          // unnamed either of the two is merged into a small chunk
+          // many surfaces share.
+          if (isCompileCheckModule(id)) return 'script-parser';
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('/prettier/')) return undefined;
           if (id.includes('/monaco-editor/') || id.includes('/@monaco-editor/')) return 'monaco';

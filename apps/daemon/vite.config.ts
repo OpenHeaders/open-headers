@@ -12,6 +12,7 @@
  * distribution.
  */
 
+import { moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import { defineConfig } from 'vite';
 import { resolveChangelogEntry } from './src/bundling/changelog-entry';
 import { readBuildInfo } from './vite.build-info';
@@ -51,6 +52,7 @@ export default defineConfig({
       ignore: ['node:sqlite'],
     },
     rollupOptions: {
+      treeshake: { moduleSideEffects: moduleHasSideEffects },
       input: {
         main: 'src/main.ts',
         cli: 'src/cli.ts',

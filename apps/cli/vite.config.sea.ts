@@ -8,6 +8,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import { defineConfig } from 'vite';
 import { resolveChangelogEntry } from './src/bundling/changelog-entry';
 
@@ -32,6 +33,7 @@ export default defineConfig({
       compress: { passes: 2 },
     },
     rollupOptions: {
+      treeshake: { moduleSideEffects: moduleHasSideEffects },
       input: { oh: 'src/cli.ts' },
       output: {
         format: 'cjs',

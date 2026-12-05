@@ -271,6 +271,10 @@
     "./execution-place": {
       "import": "./src/execution-place/index.ts",
       "default": "./dist/execution-place/index.js"
+    },
+    "./bundling/module-side-effects": {
+      "import": "./src/bundling/module-side-effects.ts",
+      "default": "./dist/bundling/module-side-effects.js"
     }
   },
   "scripts": {
@@ -283,6 +287,7 @@
   },
   "dependencies": {
     "@peculiar/x509": "^2.0.0",
+    "acorn": "^8.18.0",
     "reflect-metadata": "^0.2.2",
     "valibot": "^1.4.2",
     "yaml": "^2.8.3"

@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import { DEFAULT_CHROME } from '@openheaders/core/chrome';
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import copy from 'rollup-plugin-copy';
@@ -229,6 +230,7 @@ export default defineConfig({
         },
       },
       rollupOptions: {
+        treeshake: { moduleSideEffects: moduleHasSideEffects },
         output: {
           entryFileNames: '[name].js',
           // The bytecode compile step needs a stable filename to find.
@@ -314,6 +316,7 @@ export default defineConfig({
       // ts.worker and the main index chunk both sit near 7MB.
       chunkSizeWarningLimit: 8000,
       rollupOptions: {
+        treeshake: { moduleSideEffects: moduleHasSideEffects },
         // `sandbox.html` is the hidden script-sandbox page — a second,
         // React-free entry whose CSP allows `new Function` for user
         // scripts. It ships beside index.html in the renderer bundle.

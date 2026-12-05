@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 // By its path on purpose: the room unit's build modules are no export of
@@ -56,6 +57,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 2200,
     sourcemap: false,
     rollupOptions: {
+      treeshake: { moduleSideEffects: moduleHasSideEffects },
       output: {
         // Keep every node_module in a single `vendor` chunk except
         // monaco-editor, which is huge (~5 MB parsed) and must stay a
