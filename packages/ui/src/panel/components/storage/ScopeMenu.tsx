@@ -5,7 +5,8 @@
  * places by their relation to the page, each with the number of rows it
  * holds. The trigger reads the choice itself, drawn as the toolbar's
  * own menus are: all of them by name, one by its own name, several as
- * the places' noun with their number in the trigger's badge.
+ * the places' noun with their number in the trigger's badge. The menu
+ * hangs over the table and reads at its rows' text size.
  * Presentational: a scope hook owns the roster and the choice.
  */
 
@@ -80,6 +81,7 @@ export function ScopeMenu<T extends ScopeEntry>({
       active={selection.kind === 'only'}
       title={labels.title}
       placement="bottomLeft"
+      rootClassName="dt-scope-popover"
       menuClassName="dt-scope-menu"
     >
       <label className="dt-morefilters-item">

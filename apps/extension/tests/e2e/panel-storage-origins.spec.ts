@@ -493,7 +493,18 @@ test('Storage → Local storage lists every store’s entries as one list, each 
 });
 
 test('the origins menu narrows the list to the page, then to the stores ticked by name; Session storage follows', async () => {
+  // The picker reads at the rows' text size: its trigger as tall as the Clear button beside it, its menu a row's line.
+  const rowText = storageRows().first().locator('.dt-storage-key');
+  const rowSize = await rowText.evaluate((node) => getComputedStyle(node).fontSize);
+  const rowLine = await rowText.evaluate((node) => getComputedStyle(node).lineHeight);
+  const height = (control: Locator): Promise<number> => control.evaluate((node) => node.getBoundingClientRect().height);
+  await expect(scopeTrigger()).toHaveCSS('font-size', rowSize);
+  expect(await height(scopeTrigger())).toBe(await height(clearButton()));
   await scopeTrigger().click();
+  const menuItem = panelPage.locator('.dt-scope-menu .dt-morefilters-item').first();
+  await expect(menuItem).toHaveCSS('font-size', rowSize);
+  await expect(menuItem).toHaveCSS('line-height', rowLine);
+  expect(await height(menuItem)).toBeLessThanOrEqual(await height(storageRows().first()));
   await panelPage.locator('.dt-scope-menu').getByLabel('All origins').setChecked(false);
   await expect(scopeTrigger()).toContainText(APP);
   await expect(storageRows()).toHaveCount(2);
@@ -1492,6 +1503,13 @@ test('the Highlighted chip is drawn as its rows; Refresh and a document’s re-r
     expect(await chip.evaluate((node) => getComputedStyle(node).color)).toBe(
       await marked.locator('.dt-storage-key').evaluate((node) => getComputedStyle(node).color),
     );
+    // The chip is a button: under the pointer its wash deepens, its rows' does not.
+    const atRest = await drawn(chip);
+    await chip.hover();
+    await expect.poll(() => drawn(chip)).not.toBe(atRest);
+    expect(await drawn(chip)).toContain('253, 216, 53');
+    await marked.hover();
+    expect(await drawn(marked)).toBe(atRest);
   }
   await panelPage.emulateMedia({ colorScheme: null });
 

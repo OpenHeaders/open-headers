@@ -109,10 +109,43 @@
   min-width: 0;
 }
 
+/* The scope picker sits in the bar beside Clear and Add, over the table:
+ * its trigger takes those buttons' own box, and its menu reads at the
+ * rows' text size, a line as tall as a row. */
+.dt-storage-scope-bar .dt-toolbar-dropdown {
+  height: auto;
+  padding: 1px 6px;
+}
+
+.dt-scope-popover .ant-popover-container {
+  padding: 4px 0;
+}
+
+.dt-scope-menu {
+  min-width: 150px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.dt-scope-menu .dt-morefilters-item {
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: inherit;
+}
+
+.dt-scope-menu .dt-morefilters-item input[type='checkbox'] {
+  width: 12px;
+  height: 12px;
+}
+
+.dt-scope-menu .dt-morefilters-divider {
+  margin: 3px 0;
+}
+
 /* The Cookies section's hosts menu — a caption per relation group and
  * each host's cookie count at the row's far edge. */
 .dt-scope-menu-group {
-  padding: 4px 12px 2px;
+  padding: 2px 8px 1px;
   font-size: 10px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -488,6 +521,11 @@
   box-shadow: inset 3px 0 0 var(--dt-row-highlighted-bar);
   cursor: pointer;
   white-space: nowrap;
+}
+
+.dt-storage-highlight-chip:hover,
+.dt-storage-highlight-chip:focus-visible {
+  background: var(--dt-row-highlighted-hover);
 }
 
 /* The ACTIVE editor tab's document keeps its row lit — exactly one row

@@ -66,4 +66,13 @@ describe('the panel’s status and row colours', () => {
     }
     expect(chip).toContain('color: var(--dt-text);');
   });
+
+  it('deepens the chip’s wash under the pointer, and leaves its rows’ as it is', () => {
+    const storage = readFileSync(path.join(STYLES, 'panel-storage.css'), 'utf8');
+    expect(rule(storage, '.dt-storage-highlight-chip:focus-visible')).toContain(
+      'background: var(--dt-row-highlighted-hover);',
+    );
+    expect(storage).toContain('.dt-storage-highlight-chip:hover,\n.dt-storage-highlight-chip:focus-visible {');
+    expect(rule(storage, '.dt-storage-grid .dt-storage-row--highlighted:hover')).not.toContain('highlighted-hover');
+  });
 });
