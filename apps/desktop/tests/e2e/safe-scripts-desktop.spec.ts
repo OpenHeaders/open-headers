@@ -1,10 +1,19 @@
 /**
- * What the desktop app's Safe window keeps a script from — held in the
- * BUILT app, since only a real window has a page policy and a network
- * stack to refuse with. A scripted send from the workbench runs its
- * script in an engine's room, on a worker inside the hidden Safe
- * window: the script has the engine's names and none of the page's. So
- * each wall of the page is tried by the spec FROM THE PAGE ITSELF, as
+ * A Safe script in the desktop app, and what its window keeps a script
+ * from — held in the BUILT app, since only a real window has workers to
+ * end, a page policy and a network stack to refuse with. A scripted
+ * send from the workbench runs its script in an engine's room, on a
+ * worker inside the hidden Safe window, a fresh engine a send.
+ *
+ *   R1  A script hashes and signs: the published values.
+ *   R2  An endless loop is ended at its time, and the next script runs.
+ *   R3  A script inside a built-in nothing can stop is ended a second
+ *       behind its time, a send beside it running meanwhile.
+ *   R4  A later script finds nothing an earlier one left: no global, no
+ *       changed prototype, no timer still ticking.
+ *
+ * The script has the engine's names and none of the page's. So each
+ * wall of the page is tried by the spec FROM THE PAGE ITSELF, as
  * whatever got past the engine would meet it; a rig this spec hosts (an
  * HTTP listener and a datagram socket, both on loopback) hears whatever
  * got out.
@@ -27,6 +36,9 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { DEFAULT_SCRIPT_TIMEOUT_MS } from '@openheaders/core/scripts';
+import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
+import { KILL_BEHIND_MS } from '@openheaders/script-room/threaded-runs';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { launchDesktopApp } from './fixtures/launch-app';
 
@@ -54,6 +66,7 @@ interface ScriptOutcome {
   succeeded: boolean;
   error?: { name: string; message: string };
   consoleLog: Array<{ level: string; args: string[] }>;
+  durationMs: number;
 }
 
 interface SentSnapshot {
@@ -164,6 +177,90 @@ test.afterAll(async () => {
   rig?.close();
   datagramSocket?.close();
   if (scratchDir) await rm(scratchDir, { recursive: true, force: true });
+});
+
+test('R1 — a script hashes and signs: a digest and an HMAC signature read their published values', async () => {
+  // A room's worker asks its page for every digest: only a built
+  // window shows the two working together.
+  const pre = await runBeforeSend(`
+const hex = (bytes) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
+const text = (value) => new TextEncoder().encode(value);
+console.log(hex(await crypto.subtle.digest('SHA-256', text('abc'))));
+const key = await crypto.subtle.importKey('raw', text('Jefe'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+const signature = await crypto.subtle.sign('HMAC', key, text('what do ya want for nothing?'));
+console.log(hex(signature));
+console.log(await crypto.subtle.verify('HMAC', key, signature, text('what do ya want for nothing?')));`);
+  expect(pre.error ?? null).toBeNull();
+  expect(pre.consoleLog.map((entry) => entry.args)).toEqual([
+    ['ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+    ['5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843'],
+    ['true'],
+  ]);
+});
+
+test('R2 — an endless loop is ended at its time, and the next script runs', async () => {
+  // The room ends a script at its time between the engine's steps: at
+  // the time, not at the worker's end a second behind it.
+  const pre = await runBeforeSend('while (true) {}');
+  expect(pre.succeeded).toBe(false);
+  expect(pre.error?.message).toBe(outlastedItsTime(DEFAULT_SCRIPT_TIMEOUT_MS));
+  expect(pre.durationMs).toBeGreaterThanOrEqual(DEFAULT_SCRIPT_TIMEOUT_MS);
+  expect(pre.durationMs).toBeLessThan(DEFAULT_SCRIPT_TIMEOUT_MS + KILL_BEHIND_MS);
+
+  expect((await runBeforeSend(`console.log('after the loop');`)).succeeded).toBe(true);
+});
+
+test('R3 — a script inside a built-in nothing can stop is ended a second behind its time, the sends beside and after it running', async () => {
+  // Inside one long built-in the engine takes no step, so the room's
+  // worker is ended under the script instead, a second later. Left
+  // alone this search takes minutes: an answer at all is the worker's
+  // end.
+  const WELL_BEFORE_THE_SEARCH_ENDS_BY_ITSELF_MS = 30_000;
+  test.setTimeout(60_000);
+  let stuckAnswered = false;
+  const stuck = runBeforeSend(`
+    await oh.variables.set('e2e_went_into_the_search', 'yes');
+    'x'.repeat(2 ** 24).indexOf('x'.repeat(2 ** 12) + 'y');
+  `).finally(() => {
+    stuckAnswered = true;
+  });
+
+  // A send beside it runs meanwhile: its script reads what the stuck
+  // one wrote on its way in.
+  await expect
+    .poll(async () => {
+      const beside = await runBeforeSend(`console.log(await oh.variables.get('e2e_went_into_the_search'));`);
+      return beside.consoleLog.map((entry) => entry.args);
+    })
+    .toEqual([['yes']]);
+  expect(stuckAnswered).toBe(false);
+
+  const pre = await stuck;
+  expect(pre.succeeded).toBe(false);
+  expect(pre.error?.message).toBe(outlastedItsTime(DEFAULT_SCRIPT_TIMEOUT_MS));
+  expect(pre.durationMs).toBeGreaterThanOrEqual(DEFAULT_SCRIPT_TIMEOUT_MS + KILL_BEHIND_MS);
+  expect(pre.durationMs).toBeLessThan(WELL_BEFORE_THE_SEARCH_ENDS_BY_ITSELF_MS);
+
+  expect((await runBeforeSend(`console.log('after the worker ended');`)).succeeded).toBe(true);
+});
+
+test('R4 — a later script finds nothing an earlier one left: no global, no changed prototype, no timer still ticking', async () => {
+  const earlier = await runBeforeSend(`
+globalThis.leftBehind = 'by an earlier script';
+Array.prototype.leftBehind = () => 'by an earlier script';
+const tick = () => {
+  globalThis.ticks = (globalThis.ticks ?? 0) + 1;
+  setTimeout(tick, 10);
+};
+setTimeout(tick, 10);
+console.log('left');`);
+  expect(earlier.consoleLog.map((entry) => entry.args)).toEqual([['left']]);
+
+  const later = await runBeforeSend(`
+await new Promise((resolve) => setTimeout(resolve, 100));
+console.log(typeof globalThis.leftBehind, typeof [].leftBehind, typeof globalThis.ticks);`);
+  expect(later.error ?? null).toBeNull();
+  expect(later.consoleLog.map((entry) => entry.args)).toEqual([['undefined', 'undefined', 'undefined']]);
 });
 
 test('W1 — a script holds none of the page’s names, and the page itself refuses a worker from a file and code from a text', async () => {
