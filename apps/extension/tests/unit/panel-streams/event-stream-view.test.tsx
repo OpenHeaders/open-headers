@@ -149,7 +149,7 @@ describe('EventStreamView — toolbar filters', () => {
     expect(rowTexts(container)).toEqual(['one']);
     fireEvent.change(input, { target: { value: 'b2' } });
     expect(rowTexts(container)).toEqual(['two']);
-    fireEvent.click(screen.getByTitle('Use Regular Expression (Alt+R)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use Regular Expression (Alt+R)' }));
     fireEvent.change(input, { target: { value: 'https?(' } });
     expect(rowTexts(container)).toEqual(['one', 'two']);
     expect(input.className).toContain('dt-filter-input--error');

@@ -82,7 +82,8 @@
  *  23. A row’s hover buttons say their names in one quick tooltip — a
  *      request’s cookie row, a header row, a Storage row: the next
  *      button answers in the same tooltip, and a button that renames
- *      itself on a press says its new word.
+ *      itself on a press says its new word. A filter box’s inner
+ *      buttons say theirs in it too.
  *  24. A cookie form keeps what was typed through a click outside — a
  *      new cookie’s and a row’s edit alike — until Discard; nothing is
  *      written by it, and a form with nothing of its own is gone once
@@ -1384,6 +1385,16 @@ test('a row’s hover buttons say their names in one quick tooltip — a cookie 
   await stored.hover();
   await stored.getByRole('button', { name: `Delete cookie ${LINE}` }).hover();
   await expect(tip).toHaveText('Delete this cookie from the browser jar');
+  await expect(tip).toHaveCount(1);
+
+  // A filter box's inner buttons — glyphs, named the same way.
+  const storageFilter = panelPage.locator('.dt-panel:has([aria-label="Refresh storage"]) .dt-filter-input-wrap');
+  const regex = storageFilter.getByRole('button', { name: 'Use Regular Expression (Alt+R)' });
+  expect(await regex.getAttribute('title')).toBeNull();
+  await regex.hover();
+  await expect(tip).toHaveText('Use Regular Expression (Alt+R)');
+  await storageFilter.getByRole('button', { name: 'Match Case (Alt+C)' }).hover();
+  await expect(tip).toHaveText('Match Case (Alt+C)');
   await expect(tip).toHaveCount(1);
 });
 

@@ -8,6 +8,10 @@ import type { TextMatchConfig } from '../data/text-match';
  * button that appears once there is text. Generic over the config so
  * surfaces with wider configs (the network `FilterConfig`) can pass
  * their state object straight through.
+ *
+ * The inner buttons are glyphs: each says its name in the surface's
+ * quick tooltip (`data-hover-name`), never the browser's slow hover
+ * text.
  */
 /** The three standard match-toggle glyphs — letterform icons, not
  *  prose; the Filter Syntax docs' mock input renders the same set. */
@@ -84,7 +88,7 @@ export function FilterInput<C extends TextMatchConfig>({
             type="button"
             className="dt-filter-clear"
             onClick={clear}
-            title={t('panel.filter.clear')}
+            data-hover-name={t('panel.filter.clear')}
             aria-label={t('panel.filter.clearAria')}
           >
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -97,8 +101,10 @@ export function FilterInput<C extends TextMatchConfig>({
           type="button"
           className="dt-filter-toggle"
           data-active={config.matchCase}
+          aria-pressed={config.matchCase}
           onClick={() => toggle('matchCase')}
-          title={t('panel.filter.matchCase')}
+          data-hover-name={t('panel.filter.matchCase')}
+          aria-label={t('panel.filter.matchCase')}
         >
           {TOGGLE_GLYPHS.matchCase}
         </button>
@@ -106,8 +112,10 @@ export function FilterInput<C extends TextMatchConfig>({
           type="button"
           className="dt-filter-toggle"
           data-active={config.wholeWord}
+          aria-pressed={config.wholeWord}
           onClick={() => toggle('wholeWord')}
-          title={t('panel.filter.wholeWord')}
+          data-hover-name={t('panel.filter.wholeWord')}
+          aria-label={t('panel.filter.wholeWord')}
         >
           {TOGGLE_GLYPHS.wholeWord}
         </button>
@@ -115,8 +123,10 @@ export function FilterInput<C extends TextMatchConfig>({
           type="button"
           className="dt-filter-toggle"
           data-active={config.regexMode}
+          aria-pressed={config.regexMode}
           onClick={() => toggle('regexMode')}
-          title={t('panel.filter.regex')}
+          data-hover-name={t('panel.filter.regex')}
+          aria-label={t('panel.filter.regex')}
         >
           {TOGGLE_GLYPHS.regexMode}
         </button>

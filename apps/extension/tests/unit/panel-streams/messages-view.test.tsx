@@ -152,7 +152,7 @@ describe('MessagesView — toolbar filters', () => {
     const input = screen.getByPlaceholderText('Filter messages');
     fireEvent.change(input, { target: { value: 'push' } });
     expect(rowTexts(container)).toEqual(['push 1/9999']);
-    fireEvent.click(screen.getByTitle('Use Regular Expression (Alt+R)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use Regular Expression (Alt+R)' }));
     fireEvent.change(input, { target: { value: 'push \\d' } });
     expect(rowTexts(container)).toEqual(['push 1/9999']);
     fireEvent.change(input, { target: { value: 'echo: (' } });
