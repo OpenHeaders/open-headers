@@ -55,6 +55,12 @@
  * entry, an owner makes a package from the selection and appends to it,
  * and a reader again finds the entry gone.
  *
+ * A form-data body's file row writes to the workspace by two controls,
+ * an upload and a listed file's bin. With no file listed a reader's
+ * "Select files" is greyed; an owner uploads two files and bins one; a
+ * reader again finds the list with no upload and no bin, and still picks
+ * the kept file into the draft and takes it out.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -123,6 +129,12 @@ const SCRIPT_LINE = "const teamRegion = 'eu';";
 const SET_AS_VARIABLE = 'Set as variable';
 const SAVE_TO_PACKAGE = 'Save to Package Library';
 const SNIPPETS_PACKAGE_NAME = 'team-snippets';
+// A request that is never sent: its body is form-data with one File row, no file picked.
+const UPLOAD_REQUEST_NAME = 'Team upload request';
+const NEW_FILE = 'New file from local machine';
+const UPLOADED_FILES = 'Uploaded files';
+const BINNED_FILE = 'team-notes.txt';
+const KEPT_FILE = 'team-terms.txt';
 const SPEC_NAME = 'Team memo spec';
 // The collection a spec makes is named by the spec's own title.
 const GENERATED_COLLECTION_NAME = 'Memo API';
@@ -155,6 +167,7 @@ let draftRuleUid: string;
 let requestUid: string;
 let echoRequestUid: string;
 let variablesRequestUid: string;
+let uploadRequestUid: string;
 let johnId: string;
 
 const editorHeader = (): Locator => page.locator('.rules-editor-header').filter({ visible: true });
@@ -264,6 +277,19 @@ const scriptMenuEntry = (label: string): Locator => scriptMenu().getByText(label
 /** What the page answers a write with, at its top: it stays some seconds, over the tab strip. */
 const notices = (): Locator => page.locator('.ant-message-notice');
 const notice = (text: string): Locator => notices().filter({ hasText: text });
+const sidebarUploadRequest = (): Locator => page.locator(`[data-item-id="request-${uploadRequestUid}"]`);
+const uploadRequestTab = (): Locator => page.locator(`[data-tab-id="request-${uploadRequestUid}"]`);
+/** The shown File row's menu button: "Select files" with no file attached. */
+const selectFiles = (): Locator =>
+  page.getByRole('button', { name: 'Select files', exact: true }).filter({ visible: true });
+/** A file attached to the shown File row. */
+const fileChip = (filename: string): Locator =>
+  page.locator('.editable-grid-cell .ant-tag').filter({ hasText: filename, visible: true });
+/** A listed file's bin: shown once the pointer is on its entry. */
+const fileBin = (filename: string): Locator =>
+  openMenus()
+    .last()
+    .getByRole('button', { name: `Delete ${filename} from workspace`, exact: true });
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -449,6 +475,20 @@ async function openSaveToPackage(): Promise<Locator> {
   return workbench.saveToPackagePopover();
 }
 
+/** Open the shown File row's menu; returns the menu. */
+async function openFileMenu(): Promise<Locator> {
+  await selectFiles().click();
+  const menu = openMenus().last();
+  await expect(menu.getByRole('menuitem').first()).toBeVisible();
+  return menu;
+}
+
+/** Take a file off the shown File row: the draft's own, the workspace keeps the file. */
+async function removeChip(filename: string): Promise<void> {
+  await fileChip(filename).locator('.ant-tag-close-icon').click();
+  await expect(fileChip(filename)).toHaveCount(0);
+}
+
 /** Type at the end of the shown card's value and save it. */
 async function typeAndSave(text: string): Promise<void> {
   await cardField().click();
@@ -553,6 +593,19 @@ test.beforeAll(async () => {
     request: { name: VARIABLES_REQUEST_NAME, method: 'GET', url: VARIABLES_REQUEST_URL },
   })) as { request: { uid: string } };
   variablesRequestUid = variablesRequest.request.uid;
+  // A request whose form-data body holds one File row, so its cell has a menu.
+  const uploadRequest = (await server.callTool('requests_save', {
+    request: {
+      name: UPLOAD_REQUEST_NAME,
+      method: 'POST',
+      url: 'https://api.openheaders.io/uploads',
+      body: {
+        type: 'multipart',
+        multipartParts: [{ kind: 'file', uid: 'teamfile', name: 'attachment', fileRefs: [] }],
+      },
+    },
+  })) as { request: { uid: string } };
+  uploadRequestUid = uploadRequest.request.uid;
 
   const [created] = await server.adminOverWire([
     {
@@ -727,7 +780,7 @@ test("an open tab holds nothing that writes at once: the rule's switch greyed, n
   await expect(headerValue()).toHaveText('one-two');
 });
 
-test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, Create workflow attaches alone, a script's menu has no Save to Package Library, the response of a request they send has no Save Response, and a variable's card saves nothing the team keeps", async () => {
+test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, Create workflow attaches alone, a script's menu has no Save to Package Library, the response of a request they send has no Save Response, a form-data file row with no file listed has its menu button greyed, and a variable's card saves nothing the team keeps", async () => {
   if (!(await sidebarRequest().isVisible())) await requestCollection().click();
   await sidebarRequest().click();
   await expect(createWorkflow()).toBeVisible();
@@ -758,6 +811,12 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
   await expect(menuLabel(COPY_BODY)).toBeVisible();
   await expect(menuLabel(SAVE_RESPONSE)).toHaveCount(0);
   await closeMenu();
+
+  // A form-data body's File row, no file listed: its menu would hold nothing, so its button is greyed.
+  await sidebarUploadRequest().click();
+  await expect(readOnlyLine()).toHaveCount(1);
+  await workbench.openEditorTab(/Body/);
+  await expect(selectFiles()).toBeDisabled();
 
   // The workspace's variable is shown, greyed, with no Save; a new variable goes to the Vault alone, from
   // an undefined name's card and from "Set as variable".
@@ -874,7 +933,7 @@ test("made an owner, an open tab's controls are back: Pause on the collection, a
   await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(true);
 });
 
-test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, Save to Package Library on the script they drafted as a reader, Save Response on the response they sent as a reader, an import in every list of a new GraphQL and a new gRPC request, and a variable's card that saves the workspace's value and an environment's, lists every place and overrides a live variable", async () => {
+test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, Save to Package Library on the script they drafted as a reader, Save Response on the response they sent as a reader, an import in every list of a new GraphQL and a new gRPC request, an upload and a bin in a form-data file row's menu, and a variable's card that saves the workspace's value and an environment's, lists every place and overrides a live variable", async () => {
   await tabNamed(TEAM_REQUEST_NAME).click();
   await expect(createWorkflow()).toBeVisible();
   await expect(readOnlyLine()).toHaveCount(0);
@@ -925,6 +984,28 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   list = await openList('grpc-spec-select');
   await expect(list.locator('.ant-select-item-option')).toHaveText([IMPORT_PROTO]);
   await closeList();
+
+  // The File row's menu uploads: two files in one pick, the browser's own chooser answered here. Taken off the
+  // row, both are listed, each with its bin: one is binned, the other picked and taken off again, so it stays.
+  await uploadRequestTab().click();
+  await expect((await openFileMenu()).getByRole('menuitem')).toHaveText([NEW_FILE]);
+  const chooser = page.waitForEvent('filechooser');
+  await listEntry(NEW_FILE).click();
+  await (await chooser).setFiles(
+    [BINNED_FILE, KEPT_FILE].map((name) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(`${name}\n`) })),
+  );
+  await expect(fileChip(KEPT_FILE)).toHaveCount(1, { timeout: 10_000 });
+  await removeChip(BINNED_FILE);
+  await removeChip(KEPT_FILE);
+  await expect(await openFileMenu()).toContainText(UPLOADED_FILES);
+  await listEntry(BINNED_FILE).hover();
+  await fileBin(BINNED_FILE).click();
+  await expect(listEntry(BINNED_FILE)).toHaveCount(0, { timeout: 10_000 });
+  await expect(fileBin(KEPT_FILE)).toHaveCount(1);
+  await listEntry(KEPT_FILE).click();
+  await expect(fileChip(KEPT_FILE)).toHaveCount(1);
+  await expect(openMenus()).toHaveCount(0);
+  await removeChip(KEPT_FILE);
 
   // The workspace's value is typed over and saved, by the Save a reader's card did not have.
   await variablesRequestTab().click();
@@ -1055,7 +1136,7 @@ test('made a reader again with the collection paused: Resume goes at once, and t
   await expect(editableName()).toHaveCount(0);
 });
 
-test("a reader again, the requests hold no import, no convert, no Save to Package Library and no Save Response, what stood beside each stays, and a variable's card shows what the owner left with nothing to save or clear", async () => {
+test("a reader again, the requests hold no import, no convert, no Save to Package Library and no Save Response, a form-data file row's menu no upload and no bin, what stood beside each stays, and a variable's card shows what the owner left with nothing to save or clear", async () => {
   await tabNamed(GRAPHQL_REQUEST_NAME).click();
   await editorPane('Query').click();
   await expect(emptyExplorer().getByTestId('graphql-explorer-spec')).toBeVisible();
@@ -1099,6 +1180,21 @@ test("a reader again, the requests hold no import, no convert, no Save to Packag
   await expect(menuLabel(SAVE_RESPONSE)).toHaveCount(0);
   await closeMenu();
   await expect(savedExample()).toHaveCount(1);
+
+  // The File row's menu lists the file the owner kept, with no upload and no bin; a pick and a chip's remove
+  // are the draft's own, and stay.
+  await uploadRequestTab().click();
+  await expect(readOnlyLine()).toHaveCount(1);
+  await expect(await openFileMenu()).toContainText(UPLOADED_FILES);
+  await expect(listEntry(KEPT_FILE)).toBeVisible();
+  await expect(listEntry(NEW_FILE)).toHaveCount(0);
+  await listEntry(KEPT_FILE).hover();
+  await expect(fileBin(KEPT_FILE)).toHaveCount(0);
+  await listEntry(KEPT_FILE).click();
+  await expect(fileChip(KEPT_FILE)).toHaveCount(1);
+  await expect(openMenus()).toHaveCount(0);
+  await removeChip(KEPT_FILE);
+  await expect(selectFiles()).toBeEnabled();
 
   // Both values as the owner left them, greyed, with no Save; a new variable goes to the Vault alone.
   await variablesRequestTab().click();
