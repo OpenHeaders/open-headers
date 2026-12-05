@@ -266,6 +266,9 @@ export const panelStorage = {
     '저장된 페이로드입니다. 항상 문자열이며, 페이지는 구조화된 데이터를 보통 JSON 형식으로 직렬화해 보관합니다.',
   'panel.storage.domCol.value.description':
     '그리드는 한 줄 미리보기를 표시하고 아주 긴 값은 잘라 냅니다. 항목을 열거나 편집하면 전체 텍스트를 가져옵니다. 행을 클릭하면 편집기 탭으로 열리고, 더블 클릭 (또는 연필)으로 인라인 편집합니다.',
+  'panel.storage.domCol.origin.summary': '항목이 들어 있는 {area}의 출처입니다.',
+  'panel.storage.domCol.origin.description':
+    '다른 사이트에 삽입된 프레임은 출처 자체의 저장소와 별개인 저장소를 가지며 “분할됨”으로 표시됩니다.',
   'panel.storage.cookieCol.name.summary':
     '쿠키 식별자입니다. 브라우저는 (name, domain, path)를 키로 삼습니다. 이름이 같아도 범위가 다르면 별개의 쿠키입니다.',
   'panel.storage.cookieCol.name.description':

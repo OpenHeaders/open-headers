@@ -219,7 +219,12 @@ export function StorageGrid({
           label={t('panel.storage.grid.col.value')}
           info={<DomStorageColumnInfo infoKey="value" area={area} />}
         />
-        {showOrigin && <StorageColumnHeaderCell label={t('panel.storage.grid.col.origin')} info={null} />}
+        {showOrigin && (
+          <StorageColumnHeaderCell
+            label={t('panel.storage.grid.col.origin')}
+            info={<DomStorageColumnInfo infoKey="origin" area={area} />}
+          />
+        )}
       </div>
       {adding && stores.length > 0 && (
         <AddRow

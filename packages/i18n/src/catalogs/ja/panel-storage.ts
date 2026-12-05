@@ -274,6 +274,9 @@ export const panelStorage = {
     '保存されたペイロード。常に文字列で、ページは構造化データをシリアライズして（通常は JSON として）保持します。',
   'panel.storage.domCol.value.description':
     'グリッドは 1 行のプレビューを表示し、非常に長い値は切り詰めます。エントリを開くか編集すると全文を取得します。行をクリックするとエディタータブとして開き、ダブルクリック（または鉛筆）でインライン編集します。',
+  'panel.storage.domCol.origin.summary': 'エントリを保持している {area} のオリジン。',
+  'panel.storage.domCol.origin.description':
+    '別のサイトに埋め込まれたフレームは、オリジン自身のものとは別のストアを持ち、「パーティション化」と表示されます。',
   'panel.storage.cookieCol.name.summary':
     'Cookie の識別子。ブラウザーは（name、domain、path）をキーにします。同じ名前でもスコープが異なれば別の Cookie です。',
   'panel.storage.cookieCol.name.description':

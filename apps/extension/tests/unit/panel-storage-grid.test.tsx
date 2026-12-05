@@ -270,12 +270,13 @@ describe('StorageGrid', () => {
 
     it('has no Origin column while one store is listed', () => {
       renderGrid([entry({ key: 'theme', value: 'dark', valueLength: 4 })]);
-      expect(screen.queryByRole('columnheader', { name: 'Origin' })).toBeNull();
+      expect(screen.queryByRole('columnheader', { name: 'i Origin' })).toBeNull();
     });
 
     it('says which store each row came from, and marks the one the browser keeps apart', () => {
       renderGrid(JOINED, false, { stores: [PAGE, EMBED] });
-      expect(screen.getByRole('columnheader', { name: 'Origin' })).toBeTruthy();
+      // The head carries its (i) like its neighbours — the glyph leads the cell's name.
+      expect(screen.getByRole('columnheader', { name: 'i Origin' })).toBeTruthy();
       const origins = [...document.querySelectorAll('.dt-storage-row .dt-storage-origin')];
       expect(origins.map((cell) => cell.querySelector('.dt-storage-origin-name')?.textContent)).toEqual([
         'https://app.openheaders.io',

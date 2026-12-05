@@ -306,6 +306,9 @@ export const panelStorage = {
     'La cuadrícula muestra una vista previa de una línea y recorta los valores muy largos — abrir o editar ' +
     'una entrada recupera el texto completo. Haz clic en una fila para abrirla como pestaña de editor; el ' +
     'doble clic (o el lápiz) edita en línea.',
+  'panel.storage.domCol.origin.summary': 'El origen cuyo {area} contiene la entrada.',
+  'panel.storage.domCol.origin.description':
+    'Un marco incrustado por otro sitio tiene su propio almacén, aparte del de su origen — marcado «particionado».',
   'panel.storage.cookieCol.name.summary':
     'El identificador de la cookie. Los navegadores indexan por (name, domain, path) — el mismo nombre con ' +
     'otro ámbito es una cookie distinta.',

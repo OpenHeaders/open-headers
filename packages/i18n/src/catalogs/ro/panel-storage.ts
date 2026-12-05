@@ -326,6 +326,9 @@ export const panelStorage = {
     'Conținutul util stocat — întotdeauna un șir; paginile păstrează datele structurate serializate, de obicei ca JSON.',
   'panel.storage.domCol.value.description':
     'Grila afișează o previzualizare pe o linie și trunchiază valorile foarte lungi — deschiderea sau editarea unei intrări preia textul complet. Apăsați un rând pentru a-l deschide ca filă de editor; dublu clic (sau creionul) editează pe loc.',
+  'panel.storage.domCol.origin.summary': 'Originea al cărei {area} conține intrarea.',
+  'panel.storage.domCol.origin.description':
+    'Un cadru încorporat de alt site are propria stocare, separată de cea a originii sale — marcată „partiționat”.',
   'panel.storage.cookieCol.name.summary':
     'Identificatorul cookie-ului. Browserele indexează după (name, domain, path) — același nume cu o altă sferă este un cookie separat.',
   'panel.storage.cookieCol.name.description':

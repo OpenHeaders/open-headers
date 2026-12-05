@@ -300,6 +300,9 @@ export const panelStorage = {
     "La grille montre un aperçu d'une ligne et tronque les valeurs très longues — ouvrir ou modifier une " +
     "entrée récupère le texte complet. Cliquez sur une ligne pour l'ouvrir comme onglet d'éditeur ; le " +
     'double-clic (ou le crayon) modifie en ligne.',
+  'panel.storage.domCol.origin.summary': "L'origine dont {area} contient l'entrée.",
+  'panel.storage.domCol.origin.description':
+    'Un cadre intégré par un autre site a son propre stockage, distinct de celui de son origine — marqué « partitionné ».',
   'panel.storage.cookieCol.name.summary':
     "L'identifiant du cookie. Les navigateurs indexent sur (name, domain, path) — le même nom avec une autre " +
     'portée est un cookie distinct.',

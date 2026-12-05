@@ -269,6 +269,9 @@ export const panelStorage = {
     'The stored payload — always a string; pages keep structured data serialized, usually as JSON.',
   'panel.storage.domCol.value.description':
     'The grid shows a one-line preview and clips very long values — opening or editing an entry fetches the full text. Click a row to open it as an editor tab; double-click (or the pencil) edits inline.',
+  'panel.storage.domCol.origin.summary': 'The origin whose {area} holds the entry.',
+  'panel.storage.domCol.origin.description':
+    'A frame embedded by another site keeps its own store, apart from its origin’s — marked “partitioned”.',
   'panel.storage.cookieCol.name.summary':
     'The cookie identifier. Browsers key on (name, domain, path) — the same name with a different scope is a separate cookie.',
   'panel.storage.cookieCol.name.description':

@@ -282,6 +282,9 @@ export const panelStorage = {
     'Das Raster zeigt eine einzeilige Vorschau und beschneidet sehr lange Werte — Öffnen oder Bearbeiten holt ' +
     'den vollen Text. Klicke auf eine Zeile, um sie als Editor-Tab zu öffnen; Doppelklick (oder der Stift) ' +
     'bearbeitet inline.',
+  'panel.storage.domCol.origin.summary': 'Die Origin, deren {area} den Eintrag enthält.',
+  'panel.storage.domCol.origin.description':
+    'Ein von einer anderen Website eingebetteter Frame hat einen eigenen Speicher, getrennt von dem seiner Origin — markiert als „partitioniert“.',
   'panel.storage.cookieCol.name.summary':
     'Der Bezeichner des Cookies. Browser schlüsseln nach (name, domain, path) — derselbe Name mit anderem ' +
     'Geltungsbereich ist ein eigenes Cookie.',

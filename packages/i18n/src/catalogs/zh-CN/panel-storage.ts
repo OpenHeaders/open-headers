@@ -252,6 +252,8 @@ export const panelStorage = {
   'panel.storage.domCol.value.summary': '存储的负载——始终是字符串；页面将结构化数据序列化保存，通常为 JSON。',
   'panel.storage.domCol.value.description':
     '网格显示单行预览并截取过长的值——打开或编辑条目时会获取完整文本。点击一行可将其作为编辑器标签页打开；双击（或铅笔图标）可就地编辑。',
+  'panel.storage.domCol.origin.summary': '其 {area} 保存着该条目的源。',
+  'panel.storage.domCol.origin.description': '被其他站点嵌入的框架拥有独立于其源自身的存储，标记为“已分区”。',
   'panel.storage.cookieCol.name.summary':
     'Cookie 的标识符。浏览器以（name、domain、path）为键——名称相同但作用范围不同的是另一个 Cookie。',
   'panel.storage.cookieCol.name.description':

@@ -5,19 +5,21 @@
  * header that opens an `<InfoPopover>`, every popover leading with the
  * same canonical example rendered as a compact card. The column's own
  * slice of that example is the highlighted token, so reading across
- * the popovers builds one coherent picture of a single entry. Titles
- * stay the raw column nouns; the localStorage / sessionStorage globals
- * ride raw inside the keyed copy.
+ * the popovers builds one coherent picture of a single entry — the
+ * write, and the origin of the document that ran it. Titles stay the
+ * raw column nouns; the localStorage / sessionStorage globals ride raw
+ * inside the keyed copy.
  */
 
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { InfoTrigger, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import type { DomStorageArea } from '../../data/storage/storage-inspector-host';
 
-export type DomStorageColumnKey = 'key' | 'value';
+export type DomStorageColumnKey = 'key' | 'value' | 'origin';
 
 /** The single write every column popover illustrates. */
 const EX = {
+  origin: 'https://app.openheaders.com',
   key: "'oh:session'",
   value: '\'{"user":"ada","theme":"dark"}\'',
 } as const;
@@ -40,6 +42,10 @@ function ExampleCard({
     <div className="dt-col-eg">
       <div className="dt-col-eg-cap">{caption}</div>
       <div className="dt-col-eg-card">
+        <div className="dt-col-eg-line">
+          <span className="dt-col-eg-sep">{'// '}</span>
+          {tok('origin', EX.origin)}
+        </div>
         <div className="dt-col-eg-line">
           {area === 'session' ? 'sessionStorage' : 'localStorage'}
           <span className="dt-col-eg-sep">.setItem(</span>
@@ -76,6 +82,13 @@ function domStorageColumnInfo(t: Translate, area: DomStorageArea): Record<DomSto
       summary: t('panel.storage.domCol.value.summary'),
       description: t('panel.storage.domCol.value.description'),
       diagram: <ExampleCard column="value" area={area} caption={caption} />,
+    },
+    origin: {
+      title: 'Origin',
+      kicker,
+      summary: t('panel.storage.domCol.origin.summary', { area: areaName }),
+      description: t('panel.storage.domCol.origin.description'),
+      diagram: <ExampleCard column="origin" area={area} caption={caption} />,
     },
   };
 }
