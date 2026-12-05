@@ -42,7 +42,8 @@ export interface StorageScopesState {
   /** A host is installed and the inspected tab is resolvable. */
   available: boolean;
   scopes: ReadonlyArray<StorageScope>;
-  refresh: () => void;
+  /** Read again; settles when the read is in. */
+  refresh: () => Promise<void>;
 }
 
 export function useStorageScopes(): StorageScopesState {
@@ -68,9 +69,5 @@ export function useStorageScopes(): StorageScopesState {
     return () => clearInterval(timer);
   }, [available, listScopes]);
 
-  const refresh = useCallback(() => {
-    void listScopes();
-  }, [listScopes]);
-
-  return { available, scopes, refresh };
+  return { available, scopes, refresh: listScopes };
 }

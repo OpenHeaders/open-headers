@@ -99,7 +99,8 @@ export interface CacheBrowserState {
   setPage: (page: number) => void;
   /** `null` while the opened cache's page is in flight. */
   entriesPage: CacheEntriesPage | null;
-  refresh: () => void;
+  /** Read again; settles when the read is in. */
+  refresh: () => Promise<void>;
   /** Last delete failed — cleared by the next successful one. */
   mutationFailed: boolean;
   deleteCache: (cache: StoredCache) => void;
@@ -232,9 +233,8 @@ export function useCacheBrowser(
     setPage(0);
   }, []);
 
-  const refresh = useCallback(() => {
-    void readAll();
-    void readEntries();
+  const refresh = useCallback(async (): Promise<void> => {
+    await Promise.all([readAll(), readEntries()]);
   }, [readAll, readEntries]);
 
   // Mutations refetch through the same read path (invalidation

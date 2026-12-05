@@ -17,9 +17,10 @@
  * drafts, never silently.
  */
 
-import { ReloadOutlined } from '@ant-design/icons';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
+import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type CookieEditFormValues,
@@ -139,6 +140,10 @@ export function CookieEditorTab({
   useEffect(() => {
     void fetchDocument();
   }, [fetchDocument]);
+
+  // The toolbar's re-read, pressed: answered with the document's working
+  // line while it is out. The mount's read and a save's say nothing.
+  const reread = useAskedRead(fetchDocument);
 
   const { fields, anyUnresolved, resolvedForm } = useCookieFieldResolution(values);
   const dirty = doc !== null && !editFormsEqual(values, doc.canonical);
@@ -290,11 +295,11 @@ export function CookieEditorTab({
         )}
         {dirty ? (
           <ArmedIconButton
-            icon={<ReloadOutlined />}
+            icon={<RefreshIcon />}
             title={t('panel.storage.doc.cookie.refreshTitle')}
             confirmTitle={t('panel.storage.doc.refreshConfirm')}
             ariaLabel={t('panel.storage.doc.cookie.refreshAria')}
-            onConfirm={() => void fetchDocument()}
+            onConfirm={reread.ask}
           />
         ) : (
           <button
@@ -302,9 +307,9 @@ export function CookieEditorTab({
             className="dt-storage-action"
             title={t('panel.storage.doc.cookie.refreshTitle')}
             aria-label={t('panel.storage.doc.cookie.refreshAria')}
-            onClick={() => void fetchDocument()}
+            onClick={reread.ask}
           >
-            <ReloadOutlined />
+            <RefreshIcon />
           </button>
         )}
         <button
@@ -316,6 +321,7 @@ export function CookieEditorTab({
           {t('panel.storage.doc.reveal')}
         </button>
       </div>
+      <WorkingLine active={reread.asked} />
       {conflictTier.banner}
       {conflictTier.dialog}
       {doc !== null && !writable && (

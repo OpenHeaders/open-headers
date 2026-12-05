@@ -16,9 +16,10 @@
  * first — a confirm discards the drafts, never silently.
  */
 
-import { ReloadOutlined } from '@ant-design/icons';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
+import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
 import ConflictDiffChip from '@openheaders/ui/shared/awareness/ConflictDiffChip';
 import { App } from 'antd';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -157,6 +158,10 @@ export function DomStorageEntryEditorTab({
   useEffect(() => {
     void fetchDocument();
   }, [fetchDocument]);
+
+  // The toolbar's re-read, pressed: answered with the document's working
+  // line while it is out. The mount's read and a save's say nothing.
+  const reread = useAskedRead(fetchDocument);
 
   const keyText = keyDraft ?? entryKey;
   const dirty =
@@ -353,11 +358,11 @@ export function DomStorageEntryEditorTab({
         )}
         {dirty ? (
           <ArmedIconButton
-            icon={<ReloadOutlined />}
+            icon={<RefreshIcon />}
             title={t('panel.storage.doc.dom.refreshTitle')}
             confirmTitle={t('panel.storage.doc.refreshConfirm')}
             ariaLabel={t('panel.storage.doc.dom.refreshAria')}
-            onConfirm={() => void fetchDocument()}
+            onConfirm={reread.ask}
           />
         ) : (
           <button
@@ -365,9 +370,9 @@ export function DomStorageEntryEditorTab({
             className="dt-storage-action"
             title={t('panel.storage.doc.dom.refreshTitle')}
             aria-label={t('panel.storage.doc.dom.refreshAria')}
-            onClick={() => void fetchDocument()}
+            onClick={reread.ask}
           >
-            <ReloadOutlined />
+            <RefreshIcon />
           </button>
         )}
         <button
@@ -379,6 +384,7 @@ export function DomStorageEntryEditorTab({
           {t('panel.storage.doc.reveal')}
         </button>
       </div>
+      <WorkingLine active={reread.asked} />
       {doc !== null && (
         <div className="dt-storagedoc-key-row">
           <span className="dt-storagedoc-key-label">{t('panel.storage.doc.dom.keyLabel')}</span>

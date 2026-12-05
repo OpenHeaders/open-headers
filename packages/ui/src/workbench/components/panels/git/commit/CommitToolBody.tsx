@@ -35,9 +35,8 @@ import { refreshWorkspaceGit, useWorkspaceGitSnapshot } from '../../../../stores
 import DiffModal from '../DiffModal';
 import { type FilesViewMode, setFilesViewMode, useFilesViewMode } from '../files-view-mode';
 import ForcePushBanner from '../ForcePushBanner';
-import GitWorkingLine from '../GitWorkingLine';
+import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
 import { committedLocalNotice, integrationRefusalDetail, keptLocalNotice, leftOutNotice } from '../kept-local';
-import { useAskedRead } from '../use-asked-read';
 import { type GitWorkSign, nameGitWork, useGitWork } from '../use-git-work';
 import { useJumpToSource } from '../use-jump-to-source';
 import { passAnswersSign, usePassAnswers } from '../use-pass-answers';
@@ -738,7 +737,7 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
         onExpandAll={() => treeRef.current?.expandAll()}
         onCollapseAll={() => treeRef.current?.collapseAll()}
       />
-      <GitWorkingLine active={working || refreshAsked.asked} />
+      <WorkingLine active={working || refreshAsked.asked} />
       {viewMode === 'workspace' ? (
         <CommitWorkspaceTree ref={treeRef} {...treeProps} workspaceId={workspaceId} headSha={headSha} />
       ) : (

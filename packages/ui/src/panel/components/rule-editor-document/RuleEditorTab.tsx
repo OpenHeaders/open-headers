@@ -23,7 +23,8 @@
  * tab until the first Save, so the close guard must offer to keep it.
  */
 
-import { ExportOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ExportOutlined } from '@ant-design/icons';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
 import type { MessageKey } from '@openheaders/i18n';
 import type { ResponseRule, RuleCondition } from '@openheaders/core/types';
 import { useLiveRule } from '@openheaders/ui/context';
@@ -259,7 +260,7 @@ export function RuleEditorTab({ tab, onDirtyChange, registerSave, isActiveDocume
         />
         {!isCreate && dirty && showForm && (
           <ArmedIconButton
-            icon={<ReloadOutlined />}
+            icon={<RefreshIcon />}
             title={t('panel.ruleDoc.rereadTitle')}
             confirmTitle={t('panel.ruleDoc.rereadConfirm')}
             ariaLabel={t('panel.ruleDoc.rereadAria')}

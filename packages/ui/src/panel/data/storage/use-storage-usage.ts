@@ -49,7 +49,8 @@ export interface StorageUsageState {
   counts: ReadonlyMap<string, number>;
   /** No listed store's usage could be read at all. */
   unreadable: boolean;
-  refresh: () => void;
+  /** Read again; settles when the read is in. */
+  refresh: () => Promise<void>;
   /** The last clear failed — cleared by the next successful one. */
   clearFailed: boolean;
   /** The last clear succeeded — transient (auto-dismisses), the Usage
@@ -113,10 +114,6 @@ export function useStorageUsage(
   const counts = useMemo(() => countStoreReads(reads, (quota) => quota.usage), [reads]);
   const unreadable = listedUnreadable(reads, listed);
 
-  const refresh = useCallback(() => {
-    void readAll();
-  }, [readAll]);
-
   // The clear rides the invalidation discipline: commit through the
   // host, then re-read through the SAME read path — the card only ever
   // shows what the next read observed. The other sections' hooks refetch
@@ -152,7 +149,7 @@ export function useStorageUsage(
     stores,
     counts,
     unreadable,
-    refresh,
+    refresh: readAll,
     clearFailed,
     clearSucceeded,
     clearListed,

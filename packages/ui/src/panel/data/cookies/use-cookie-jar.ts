@@ -90,7 +90,9 @@ export function useSiteCookieJars(urls: readonly string[]): ReadonlyArray<readon
   urlsRef.current = urls;
 
   useEffect(() => {
-    const loadMissing = (): void => loadSiteJars(urlsRef.current.filter((url) => !hasSiteJarLookup(url)));
+    const loadMissing = (): void => {
+      void loadSiteJars(urlsRef.current.filter((url) => !hasSiteJarLookup(url)));
+    };
     loadMissing();
     return subscribeCookieJar(() => {
       loadMissing();
@@ -100,7 +102,7 @@ export function useSiteCookieJars(urls: readonly string[]): ReadonlyArray<readon
   const urlsKey = urls.join('\n');
   // biome-ignore lint/correctness/useExhaustiveDependencies: the URL set's identity is its joined text
   useEffect(() => {
-    loadSiteJars(urlsRef.current.filter((url) => !hasSiteJarLookup(url)));
+    void loadSiteJars(urlsRef.current.filter((url) => !hasSiteJarLookup(url)));
   }, [urlsKey]);
 
   const heldRef = useRef(new Map<string, { live: readonly SiteJarCookie[]; kept: readonly SiteJarCookie[] }>());

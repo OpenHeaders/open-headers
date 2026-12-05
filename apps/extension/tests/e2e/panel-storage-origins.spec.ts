@@ -87,6 +87,10 @@
  *      new cookie’s and a row’s edit alike — until Discard; nothing is
  *      written by it, and a form with nothing of its own is gone once
  *      closed.
+ *  25. The "Highlighted" chip is drawn as the rows it counts — their
+ *      wash and their bar, in both themes. Storage’s Refresh and a
+ *      cookie document’s re-read draw the app’s refresh icon, and a
+ *      press plays the working line once under the toolbar it sits in.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1384,6 +1388,60 @@ test('a cookie form keeps what was typed through a click outside, until Discard 
   await expect(field('Value')).toHaveText('kept');
   expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
   await outside.click();
+});
+
+test('the Highlighted chip is drawn as its rows; Refresh and a document’s re-read play the working line once', async () => {
+  await seedTwinCookies(LINE);
+  await readOtherSite('/storage/site-cookies', 'marked');
+  await requestCookieRows('marked', 'request', LINE);
+  await panelPage.getByRole('tab', { name: 'Headers', exact: true }).click();
+  const cookieHeader = panelPage
+    .locator('.dt-kv-row:visible')
+    .filter({ hasText: `${LINE}=kept` })
+    .first();
+  await pressRowAction(cookieHeader, cookieHeader.getByRole('button', { name: 'Show in Storage' }));
+
+  // The chip that counts the marked rows wears their wash and their bar.
+  const chip = panelPage.locator('.dt-storage-highlight-chip');
+  const marked = panelPage.locator('.dt-storage-row--highlighted').first();
+  await expect(chip).toBeVisible();
+  await expect(marked).toBeVisible();
+  const drawn = (mark: Locator): Promise<string> =>
+    mark.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return `${style.backgroundColor} | ${style.boxShadow}`;
+    });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await panelPage.emulateMedia({ colorScheme });
+    await expect.poll(() => drawn(chip)).toContain('253, 216, 53');
+    expect(await drawn(chip)).toBe(await drawn(marked));
+    expect(await chip.evaluate((node) => getComputedStyle(node).color)).toBe(
+      await marked.locator('.dt-storage-key').evaluate((node) => getComputedStyle(node).color),
+    );
+  }
+  await panelPage.emulateMedia({ colorScheme: null });
+
+  // Storage's Refresh: the app's refresh icon, and one pass of the line under the header.
+  const refresh = panelPage.getByRole('button', { name: 'Refresh storage' });
+  const line = panelPage.locator('.dt-panel:has([aria-label="Refresh storage"]) [data-testid="oh-send-pulse"]');
+  await expect(refresh.locator('svg[viewBox="0 0 16 16"]')).toHaveCount(1);
+  await expect(line).toHaveCount(0);
+  await refresh.click();
+  await expect(line).toHaveAttribute('data-phase', 'inflight');
+  await expect(line).toHaveCount(0);
+  await expect(twinRows(APP_HOST, LINE)).toHaveCount(1);
+
+  // A cookie's document: the same icon, the same line under its own toolbar.
+  await twinRows(APP_HOST, LINE).locator('.dt-storage-key').click();
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(LINE);
+  const reread = shownDocument().getByRole('button', { name: 'Refresh cookie' });
+  const documentLine = shownDocument().getByTestId('oh-send-pulse');
+  await expect(reread.locator('svg[viewBox="0 0 16 16"]')).toHaveCount(1);
+  await expect(documentLine).toHaveCount(0);
+  await reread.click();
+  await expect(documentLine).toHaveAttribute('data-phase', 'inflight');
+  await expect(documentLine).toHaveCount(0);
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(LINE);
 });
 
 test('hold the panel open for a look', async () => {

@@ -16,9 +16,10 @@
  * discards the draft, never silently.
  */
 
-import { ReloadOutlined } from '@ant-design/icons';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
+import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
 import ConflictDiffChip from '@openheaders/ui/shared/awareness/ConflictDiffChip';
 import { App } from 'antd';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -131,6 +132,10 @@ export function IdbRecordEditorTab({
   useEffect(() => {
     void fetchDocument();
   }, [fetchDocument]);
+
+  // The toolbar's re-read, pressed: answered with the document's working
+  // line while it is out. The mount's read and a save's say nothing.
+  const reread = useAskedRead(fetchDocument);
   const dirty = doc?.editable === true && draftText !== null && draftText !== doc.text;
 
   useEffect(() => {
@@ -306,11 +311,11 @@ export function IdbRecordEditorTab({
         )}
         {dirty ? (
           <ArmedIconButton
-            icon={<ReloadOutlined />}
+            icon={<RefreshIcon />}
             title={t('panel.storage.doc.idb.refreshTitle')}
             confirmTitle={t('panel.storage.doc.refreshConfirm')}
             ariaLabel={t('panel.storage.doc.idb.refreshAria')}
-            onConfirm={() => void fetchDocument()}
+            onConfirm={reread.ask}
           />
         ) : (
           <button
@@ -318,9 +323,9 @@ export function IdbRecordEditorTab({
             className="dt-storage-action"
             title={t('panel.storage.doc.idb.refreshTitle')}
             aria-label={t('panel.storage.doc.idb.refreshAria')}
-            onClick={() => void fetchDocument()}
+            onClick={reread.ask}
           >
-            <ReloadOutlined />
+            <RefreshIcon />
           </button>
         )}
         <button
@@ -332,6 +337,7 @@ export function IdbRecordEditorTab({
           {t('panel.storage.doc.reveal')}
         </button>
       </div>
+      <WorkingLine active={reread.asked} />
       {note !== null && <div className="dt-storagedoc-note">{note}</div>}
       {textConflict !== null && (
         <div className="dt-storagedoc-note dt-storagedoc-note--conflict">

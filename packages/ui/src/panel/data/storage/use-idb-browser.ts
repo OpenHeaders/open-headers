@@ -113,7 +113,8 @@ export interface IdbBrowserState {
   setPage: (page: number) => void;
   /** `null` while the selected object store's page is in flight. */
   recordsPage: IdbRecordsPage | null;
-  refresh: () => void;
+  /** Read again; settles when the read is in. */
+  refresh: () => Promise<void>;
   /** Last delete/clear failed — cleared by the next successful one. */
   mutationFailed: boolean;
   /** Delete one record of the SELECTED object store by its opaque wire key. */
@@ -292,9 +293,8 @@ export function useIdbBrowser(
     setPage(0);
   }, []);
 
-  const refresh = useCallback(() => {
-    void readAll();
-    void readRecords();
+  const refresh = useCallback(async (): Promise<void> => {
+    await Promise.all([readAll(), readRecords()]);
   }, [readAll, readRecords]);
 
   // Every mutation refetches through the same read path (invalidation

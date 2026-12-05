@@ -61,7 +61,8 @@ export interface DomStorageSetState {
   unreadable: boolean;
   /** The latest write failed (quota / frame gone); cleared by the next success. */
   writeFailed: boolean;
-  refresh: () => void;
+  /** Read again; settles when the read is in. */
+  refresh: () => Promise<void>;
   /**
    * Commit an add or edit against one store. `originalKey` is `null`
    * for an add; a changed key is a rename — Storage has no rename, so
@@ -163,10 +164,6 @@ export function useDomStorageSet(
     [host, tabId, area],
   );
 
-  const refresh = useCallback(() => {
-    void readAll();
-  }, [readAll]);
-
   return {
     entries,
     counts,
@@ -174,7 +171,7 @@ export function useDomStorageSet(
     readFailed,
     unreadable,
     writeFailed,
-    refresh,
+    refresh: readAll,
     applyEdit,
     removeEntry,
     clearListed,

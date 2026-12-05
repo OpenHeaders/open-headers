@@ -55,7 +55,8 @@ export interface CookieScope {
   /** Whether an origin's host has had its jar read — a jump waits for
    *  the cookies of the host it named. */
   hasRead: (origin: string) => boolean;
-  refresh: () => void;
+  /** Read every listed host's jar again; settles when the read is in. */
+  refresh: () => Promise<void>;
 }
 
 interface Choice {
@@ -106,7 +107,7 @@ export function useCookieScope(
     if (urls.length === 0) return;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      loadSiteJars(urls);
+      void loadSiteJars(urls);
     }, JAR_POLL_MS);
     return () => clearInterval(timer);
   }, [urls]);

@@ -16,7 +16,8 @@
  * `published: true` in the same batch, so a live rule stays live.
  */
 
-import { ExportOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ExportOutlined } from '@ant-design/icons';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
 import type { MessageKey } from '@openheaders/i18n';
 import type { HeaderModification, HeaderRule } from '@openheaders/core/types';
 import { useLiveRule } from '@openheaders/ui/context';
@@ -221,7 +222,7 @@ export function ValueDocumentTab({ tab, onDirtyChange, registerSave, isActiveDoc
         />
         {dirty && (
           <ArmedIconButton
-            icon={<ReloadOutlined />}
+            icon={<RefreshIcon />}
             title={t('panel.valueDoc.rereadTitle')}
             confirmTitle={t('panel.valueDoc.rereadConfirm')}
             ariaLabel={t('panel.valueDoc.rereadAria')}

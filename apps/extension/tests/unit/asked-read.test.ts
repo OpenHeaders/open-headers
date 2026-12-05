@@ -5,7 +5,7 @@
  * through it, so they say nothing.
  */
 
-import { useAskedRead } from '@openheaders/ui/workbench/components/panels/git/use-asked-read';
+import { useAskedRead } from '@openheaders/ui/shared/working-line';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 

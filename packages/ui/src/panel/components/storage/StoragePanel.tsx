@@ -15,10 +15,11 @@
  * IndexedDB, Cache Storage and Usage ride their own hooks.
  */
 
-import { ReloadOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { MessageKey } from '@openheaders/i18n';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
+import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PlaneCollapseCaret } from '../PlaneCollapseCaret';
@@ -275,6 +276,26 @@ function StoragePanelWindow({
   const idb = useIdbBrowser(stores.roster, stores.selected, section === 'indexeddb' || filterActive);
   const cacheStorage = useCacheBrowser(stores.roster, stores.selected, section === 'cachestorage' || filterActive);
   const usage = useStorageUsage(stores.roster, stores.selected, section === 'quota');
+
+  // The header's Refresh: the page's stores and the shown section read
+  // again. The press is answered with the window's working line for as
+  // long as those reads are out — the polls' own reads say nothing.
+  const refreshDom = dom.refresh;
+  const refreshCookies = cookieScope.refresh;
+  const refreshIdb = idb.refresh;
+  const refreshCaches = cacheStorage.refresh;
+  const refreshUsage = usage.refresh;
+  const readShownAgain = useCallback(async (): Promise<void> => {
+    await Promise.allSettled([
+      refreshScopes(),
+      domShown ? refreshDom() : null,
+      section === 'cookies' ? refreshCookies() : null,
+      section === 'indexeddb' ? refreshIdb() : null,
+      section === 'cachestorage' ? refreshCaches() : null,
+      section === 'quota' ? refreshUsage() : null,
+    ]);
+  }, [section, domShown, refreshScopes, refreshDom, refreshCookies, refreshIdb, refreshCaches, refreshUsage]);
+  const refreshAsked = useAskedRead(readShownAgain);
 
   // Per-section clear outcome — the button hides the moment the confirm
   // lands (no disarmed-label flash while the refetch drains the rows)
@@ -912,22 +933,16 @@ function StoragePanelWindow({
             <button
               type="button"
               className="dt-toolbar-icon"
-              onClick={() => {
-                refreshScopes();
-                if (domShown) dom.refresh();
-                if (section === 'cookies') cookieScope.refresh();
-                if (section === 'indexeddb') idb.refresh();
-                if (section === 'cachestorage') cacheStorage.refresh();
-                if (section === 'quota') usage.refresh();
-              }}
+              onClick={refreshAsked.ask}
               title={t('panel.storage.refreshTitle')}
               aria-label={t('panel.storage.refreshAria')}
             >
-              <ReloadOutlined />
+              <RefreshIcon />
             </button>
           </div>
         }
       />
+      <WorkingLine active={refreshAsked.asked} />
       <FilterHiddenNote
         hint={filterHint}
         message={t('panel.storage.revealedHidden')}

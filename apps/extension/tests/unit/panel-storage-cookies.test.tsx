@@ -461,6 +461,26 @@ describe('useSiteCookieJars', () => {
     unsubscribe();
   });
 
+  it('answers when the set has landed — a call made while a URL is being read waits for that read', async () => {
+    let release: (cookies: SiteJarCookie[]) => void = () => undefined;
+    const fetcher = vi.fn<(url: string) => Promise<SiteJarCookie[]>>(
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    setSiteCookieJarFetcher(fetcher);
+    const landed = vi.fn();
+    void loadSiteJars([URL_MAIN]).then(() => landed('first'));
+    void loadSiteJars([URL_MAIN]).then(() => landed('second'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(landed).not.toHaveBeenCalled();
+
+    release([siteCookie()]);
+    await waitFor(() => expect(landed).toHaveBeenCalledTimes(2));
+    expect(peekSiteJarCookies(URL_MAIN)).not.toBeNull();
+    // Nothing left to read: the next call answers at once.
+    await expect(loadSiteJars([])).resolves.toBeUndefined();
+  });
+
   it('keeps every array identity on a structurally identical re-read and adopts a real change', () => {
     __seedSiteCookieJarForTests(URL_MAIN, [siteCookie()]);
     __seedSiteCookieJarForTests(URL_API, [siteCookie({ name: 'api' })]);

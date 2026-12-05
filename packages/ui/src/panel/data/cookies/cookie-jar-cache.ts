@@ -269,9 +269,10 @@ type CacheEntry =
 const cache = new Map<string, CacheEntry>();
 // Settled site lookups; a failed one is held as `null`.
 const siteCache = new Map<string, readonly SiteJarCookie[] | null>();
-// Site lookups being re-read as a set, and the count of invalidations so
-// far — a set read that an invalidation overtook is thrown away.
-const siteLoads = new Set<string>();
+// Site lookups being re-read as a set — each URL's read, held until it
+// lands — and the count of invalidations so far: a set read that an
+// invalidation overtook is thrown away.
+const siteLoads = new Map<string, Promise<void>>();
 let siteEpoch = 0;
 const listeners = new Set<() => void>();
 
@@ -358,21 +359,28 @@ export function hasSiteJarLookup(url: string): boolean {
  * never blanks a list. A set that an invalidation overtook is dropped
  * (it may predate the write that invalidated), and listeners still
  * hear, so the reader asks again.
+ *
+ * Settles once every URL named has been read — the ones this call
+ * started and the ones already out — and never rejects: a failed
+ * lookup lands as `null`.
  */
-export function loadSiteJars(urls: readonly string[]): void {
-  const due = urls.filter((url) => url !== '' && !siteLoads.has(url));
-  if (due.length === 0) return;
-  for (const url of due) siteLoads.add(url);
-  const epoch = siteEpoch;
-  void Promise.all(due.map(fetchSiteInternal)).then((jars) => {
-    for (const url of due) siteLoads.delete(url);
-    if (epoch === siteEpoch) {
-      due.forEach((url, i) => {
-        siteCache.set(url, jars[i]);
-      });
-    }
-    notify();
-  });
+export function loadSiteJars(urls: readonly string[]): Promise<void> {
+  const named = urls.filter((url) => url !== '');
+  const due = named.filter((url) => !siteLoads.has(url));
+  if (due.length > 0) {
+    const epoch = siteEpoch;
+    const landed = Promise.all(due.map(fetchSiteInternal)).then((jars) => {
+      for (const url of due) siteLoads.delete(url);
+      if (epoch === siteEpoch) {
+        due.forEach((url, i) => {
+          siteCache.set(url, jars[i]);
+        });
+      }
+      notify();
+    });
+    for (const url of due) siteLoads.set(url, landed);
+  }
+  return Promise.all(named.map((url) => siteLoads.get(url))).then(() => undefined);
 }
 
 /**

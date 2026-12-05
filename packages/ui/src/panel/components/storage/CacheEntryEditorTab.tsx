@@ -11,8 +11,10 @@
  * falls to the unavailable state.
  */
 
-import { DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
+import { DeleteOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
+import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
 import { formatBody, isFormattableBody } from '@openheaders/ui/shared/body-format';
 import { detectLanguage } from '@openheaders/ui/shared/mime';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -95,6 +97,10 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
   useEffect(() => {
     void fetchDocument();
   }, [fetchDocument]);
+
+  // The toolbar's re-read, pressed: answered with the document's working
+  // line while it is out. The mount's read and a save's say nothing.
+  const reread = useAskedRead(fetchDocument);
 
   // Latest-document mirror for the silent sync path — it lands after an
   // await and must compare against the CURRENT document.
@@ -206,9 +212,9 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
           className="dt-storage-action"
           title={t('panel.storage.doc.cache.refreshTitle')}
           aria-label={t('panel.storage.doc.cache.refreshAria')}
-          onClick={() => void fetchDocument()}
+          onClick={reread.ask}
         >
-          <ReloadOutlined />
+          <RefreshIcon />
         </button>
         <button
           type="button"
@@ -219,6 +225,7 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
           {t('panel.storage.doc.reveal')}
         </button>
       </div>
+      <WorkingLine active={reread.asked} />
       {deleteFailed && (
         <div className="dt-storagedoc-note dt-storagedoc-note--error" role="alert">
           {t('panel.storage.doc.cache.deleteFailed')}
