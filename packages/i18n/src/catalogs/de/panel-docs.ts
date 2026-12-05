@@ -128,14 +128,14 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     'derselbe Filter. Eingeschaltet muss der Begriff exakt der Schreibung der URL entsprechen.',
   'panel.docs.filterSyntax.matchCaseCaption':
-    'Mit Aa eingeschaltet passt „Users“ auf nichts — jede URL der Erfassung ist kleingeschrieben.',
+    'Mit {glyph} eingeschaltet passt „Users“ auf nichts — jede URL der Erfassung ist kleingeschrieben.',
 
   'panel.docs.filterSyntax.wholeWordTitle': 'Ganzes Wort',
   'panel.docs.filterSyntax.wholeWord1Prefix': 'Der Begriff passt nur an Wortgrenzen —',
   'panel.docs.filterSyntax.wholeWord1Suffix':
     'und Co. zählen als Grenzen. Nutze es, wenn ein kurzer Begriff in längeren Wörtern vergraben ist.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '„user“ passt nicht mehr innerhalb von „users“ — mit ab ausgeschaltet würde Anfrage #7 passen.',
+    '„user“ passt nicht mehr innerhalb von „users“ — mit {glyph} ausgeschaltet würde Anfrage #7 passen.',
 
   'panel.docs.filterSyntax.regexTitle': 'Regex',
   'panel.docs.filterSyntax.regex1':

@@ -132,14 +132,14 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     'sunt același filtru. Activat, termenul trebuie să se potrivească exact cu majusculele/minusculele din adresa URL.',
   'panel.docs.filterSyntax.matchCaseCaption':
-    'Cu Aa activat, „Users” nu se potrivește cu nimic — fiecare adresă URL din captură este cu minuscule.',
+    'Cu {glyph} activat, „Users” nu se potrivește cu nimic — fiecare adresă URL din captură este cu minuscule.',
 
   'panel.docs.filterSyntax.wholeWordTitle': 'Cuvânt întreg',
   'panel.docs.filterSyntax.wholeWord1Prefix': 'Termenul se potrivește doar la limitele cuvintelor —',
   'panel.docs.filterSyntax.wholeWord1Suffix':
     'și celelalte asemenea contează ca limite. Folosiți-l când un termen scurt este îngropat în cuvinte mai lungi.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '„user” nu se mai potrivește în interiorul lui „users” — cu ab dezactivat, cererea #7 s-ar potrivi.',
+    '„user” nu se mai potrivește în interiorul lui „users” — cu {glyph} dezactivat, cererea #7 s-ar potrivi.',
 
   'panel.docs.filterSyntax.regexTitle': 'Regex',
   'panel.docs.filterSyntax.regex1':

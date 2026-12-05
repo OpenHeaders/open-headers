@@ -70,16 +70,17 @@ export const panel = {
   'panel.filter.placeholder': 'Filtrar',
   'panel.filter.clear': 'Borrar',
   'panel.filter.clearAria': 'Borrar el filtro',
-  'panel.filter.matchCase': 'Distinguir mayúsculas y minúsculas (Alt+C)',
-  'panel.filter.wholeWord': 'Palabra completa (Alt+W)',
-  'panel.filter.regex': 'Usar expresión regular (Alt+R)',
+  'panel.filter.matchCase': 'Distinguir mayúsculas y minúsculas ({shortcut})',
+  'panel.filter.wholeWord': 'Palabra completa ({shortcut})',
+  'panel.filter.regex': 'Usar expresión regular ({shortcut})',
   'panel.filter.info.title': 'Coincidencia de texto',
   'panel.filter.info.summary':
     'El texto escrito coincide en cualquier posición, sin distinguir mayúsculas de minúsculas. Tres conmutadores lo cambian.',
   'panel.filter.info.matchCase':
-    'Distinguir mayúsculas y minúsculas: las mayúsculas y las minúsculas deben ser iguales. Alt+C',
-  'panel.filter.info.wholeWord': 'Palabra completa: el texto no puede estar dentro de una palabra más larga. Alt+W',
-  'panel.filter.info.regex': 'Expresión regular: el texto se lee como un patrón. Alt+R',
+    'Distinguir mayúsculas y minúsculas: las mayúsculas y las minúsculas deben ser iguales. {shortcut}',
+  'panel.filter.info.wholeWord':
+    'Palabra completa: el texto no puede estar dentro de una palabra más larga. {shortcut}',
+  'panel.filter.info.regex': 'Expresión regular: el texto se lee como un patrón. {shortcut}',
   'panel.filter.info.aria': 'Acerca de la coincidencia de texto',
   'panel.filter.more': 'Más',
   'panel.filter.hiddenClearFilter': 'Borrar el filtro',

@@ -122,14 +122,14 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     'は同じフィルターです。オンにすると、語は URL の大文字と小文字に正確に一致する必要があります。',
   'panel.docs.filterSyntax.matchCaseCaption':
-    'Aa をオンにすると、「Users」は何にも一致しません。キャプチャ内のすべての URL は小文字です。',
+    '{glyph} をオンにすると、「Users」は何にも一致しません。キャプチャ内のすべての URL は小文字です。',
 
   'panel.docs.filterSyntax.wholeWordTitle': '単語単位',
   'panel.docs.filterSyntax.wholeWord1Prefix': '語は単語境界でのみ一致します。',
   'panel.docs.filterSyntax.wholeWord1Suffix':
     'などが境界として数えられます。短い語が長い単語の中に埋もれているときに使います。',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '「user」は「users」の内部にはもう一致しません。ab がオフなら、リクエスト #7 が一致するはずでした。',
+    '「user」は「users」の内部にはもう一致しません。{glyph} がオフなら、リクエスト #7 が一致するはずでした。',
 
   'panel.docs.filterSyntax.regexTitle': '正規表現',
   'panel.docs.filterSyntax.regex1':

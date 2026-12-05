@@ -129,7 +129,7 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     'son el mismo filtro. Activado, el término debe coincidir con las mayúsculas y minúsculas exactas de la URL.',
   'panel.docs.filterSyntax.matchCaseCaption':
-    'Con Aa activado, «Users» no coincide con nada — todas las URL de la captura están en minúsculas.',
+    'Con {glyph} activado, «Users» no coincide con nada — todas las URL de la captura están en minúsculas.',
 
   'panel.docs.filterSyntax.wholeWordTitle': 'Palabra completa',
   'panel.docs.filterSyntax.wholeWord1Prefix': 'El término solo coincide en los límites de palabra —',
@@ -137,7 +137,7 @@ export const panelDocs = {
     'y compañía cuentan como límites. Úsalo cuando un término corto queda enterrado dentro de palabras más ' +
     'largas.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '«user» ya no coincide dentro de «users» — con ab desactivado, la solicitud #7 coincidiría.',
+    '«user» ya no coincide dentro de «users» — con {glyph} desactivado, la solicitud #7 coincidiría.',
 
   'panel.docs.filterSyntax.regexTitle': 'Regex',
   'panel.docs.filterSyntax.regex1':

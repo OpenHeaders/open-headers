@@ -126,14 +126,14 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     '— один и тот же фильтр. Когда включено, термин должен совпасть с точным регистром URL-адреса.',
   'panel.docs.filterSyntax.matchCaseCaption':
-    'С включённым Aa «Users» не совпадает ни с чем — каждый URL-адрес в захвате в нижнем регистре.',
+    'С включённым {glyph} «Users» не совпадает ни с чем — каждый URL-адрес в захвате в нижнем регистре.',
 
   'panel.docs.filterSyntax.wholeWordTitle': 'Слово целиком',
   'panel.docs.filterSyntax.wholeWord1Prefix': 'Термин совпадает только на границах слов —',
   'panel.docs.filterSyntax.wholeWord1Suffix':
     'и подобные символы считаются границами. Пригодится, когда короткий термин прячется внутри длинных слов.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '«user» больше не совпадает внутри «users» — с выключенным ab запрос #7 совпал бы.',
+    '«user» больше не совпадает внутри «users» — с выключенным {glyph} запрос #7 совпал бы.',
 
   'panel.docs.filterSyntax.regexTitle': 'Regex',
   'panel.docs.filterSyntax.regex1':

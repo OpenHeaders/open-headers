@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 /**
  * FilterInput — the one filter box every panel surface draws. Its inner
- * buttons are glyphs (× Aa ab .*): each says its name in the surface's
+ * buttons are glyphs (× Cc W .*): each says its name in the surface's
  * quick tooltip, none in the browser's slow hover text, and each is
- * named for a reader that sees no glyph. The (i) that closes them opens
+ * named for a reader that sees no glyph. A toggle's chord is read by
+ * the key's place on the keyboard and written as the platform writes it
+ * (this suite's window is not a Mac's: `Alt+C`). The (i) that closes them opens
  * the app's info card on the three toggles, with a surface's own line
  * and — where the host has a Filter Syntax page — a link to it.
  */
@@ -117,6 +119,54 @@ describe('FilterInput — the inner buttons’ names', () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('draws the toggles as case, whole word and regex — the glyphs the git log’s field uses', () => {
+    render(<Surface />);
+    expect(NAMES.map((name) => screen.getByRole('button', { name }).textContent)).toEqual(['Cc', 'W', '.*']);
+  });
+});
+
+describe('FilterInput — the toggles’ chords', () => {
+  const pressed = (name: string): string | null => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+
+  it('flips each toggle on Alt with its letter while the box has focus', () => {
+    render(<Surface />);
+    const box = screen.getByRole('textbox');
+    fireEvent.keyDown(box, { altKey: true, key: 'c', code: 'KeyC' });
+    fireEvent.keyDown(box, { altKey: true, key: 'w', code: 'KeyW' });
+    fireEvent.keyDown(box, { altKey: true, key: 'r', code: 'KeyR' });
+    expect(NAMES.map(pressed)).toEqual(['true', 'true', 'true']);
+    fireEvent.keyDown(box, { altKey: true, key: 'w', code: 'KeyW' });
+    expect(NAMES.map(pressed)).toEqual(['true', 'false', 'true']);
+  });
+
+  it('reads the press by the key’s place: a Mac’s Option with a letter types another character', () => {
+    render(<Surface />);
+    const box = screen.getByRole('textbox');
+    // Option+C, Option+W and Option+R as a Mac reports them.
+    expect(fireEvent.keyDown(box, { altKey: true, key: 'ç', code: 'KeyC' })).toBe(false);
+    fireEvent.keyDown(box, { altKey: true, key: '∑', code: 'KeyW' });
+    fireEvent.keyDown(box, { altKey: true, key: '®', code: 'KeyR' });
+    expect(NAMES.map(pressed)).toEqual(['true', 'true', 'true']);
+  });
+
+  it('leaves a plain letter, and a letter with another modifier, to the box', () => {
+    const onConfigChange = vi.fn();
+    render(
+      <FilterInput
+        value=""
+        onChange={() => undefined}
+        config={DEFAULT_TEXT_MATCH_CONFIG}
+        onConfigChange={onConfigChange}
+        hasError={false}
+      />,
+    );
+    const box = screen.getByRole('textbox');
+    expect(fireEvent.keyDown(box, { key: 'c', code: 'KeyC' })).toBe(true);
+    expect(fireEvent.keyDown(box, { altKey: true, shiftKey: true, key: 'C', code: 'KeyC' })).toBe(true);
+    expect(fireEvent.keyDown(box, { altKey: true, metaKey: true, key: 'c', code: 'KeyC' })).toBe(true);
+    expect(onConfigChange).not.toHaveBeenCalled();
+  });
 });
 
 describe('FilterInput — the (i) card', () => {
@@ -129,8 +179,8 @@ describe('FilterInput — the (i) card', () => {
       row.querySelector('.oh-info-popover-section-item-desc')?.textContent,
     ]);
     expect(rows).toEqual([
-      ['Aa', 'Match case: capital and small letters must be the same. Alt+C'],
-      ['ab', 'Whole word: the text must not sit inside a longer word. Alt+W'],
+      ['Cc', 'Match case: capital and small letters must be the same. Alt+C'],
+      ['W', 'Whole word: the text must not sit inside a longer word. Alt+W'],
       ['.*', 'Regular expression: the text is read as a pattern. Alt+R'],
     ]);
   });

@@ -115,14 +115,14 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     '두 token 조건은 같은 필터입니다. 켜면 항목이 URL 주소의 대소문자와 정확히 일치해야 합니다.',
   'panel.docs.filterSyntax.matchCaseCaption':
-    'Aa 토글을 켜면 “Users”는 아무것과도 일치하지 않습니다. 캡처의 모든 URL 주소가 소문자이기 때문입니다.',
+    '{glyph} 토글을 켜면 “Users”는 아무것과도 일치하지 않습니다. 캡처의 모든 URL 주소가 소문자이기 때문입니다.',
 
   'panel.docs.filterSyntax.wholeWordTitle': '단어 단위',
   'panel.docs.filterSyntax.wholeWord1Prefix': '항목이 단어 경계에서만 일치합니다.',
   'panel.docs.filterSyntax.wholeWord1Suffix':
     '같은 문자가 경계로 간주됩니다. 짧은 항목이 긴 단어 안에 묻혀 있을 때 사용하세요.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '“user”는 더 이상 “users” 안에서 일치하지 않습니다. ab 토글이 꺼져 있으면 요청 #7 행이 일치했을 것입니다.',
+    '“user”는 더 이상 “users” 안에서 일치하지 않습니다. {glyph} 토글이 꺼져 있으면 요청 #7 행이 일치했을 것입니다.',
 
   'panel.docs.filterSyntax.regexTitle': '정규식',
   'panel.docs.filterSyntax.regex1':

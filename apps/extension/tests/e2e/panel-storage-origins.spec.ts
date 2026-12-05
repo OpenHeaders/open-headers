@@ -83,7 +83,8 @@
  *      request’s cookie row, a header row, a Storage row: the next
  *      button answers in the same tooltip, and a button that renames
  *      itself on a press says its new word. A filter box’s inner
- *      buttons say theirs in it too.
+ *      buttons say theirs in it too, a toggle’s with its chord as the
+ *      platform writes it — and that chord flips the toggle.
  *  24. A cookie form keeps what was typed through a click outside — a
  *      new cookie’s and a row’s edit alike — until Discard; nothing is
  *      written by it, and a form with nothing of its own is gone once
@@ -239,6 +240,11 @@ async function searchStorage(query: string): Promise<Locator> {
   return panelPage
     .locator('.dt-search-group')
     .filter({ has: panelPage.locator('.dt-search-group-source', { hasText: 'Storage' }) });
+}
+
+/** A filter toggle's chord as the browser's platform writes it. */
+function altChord(letter: string): string {
+  return process.platform === 'darwin' ? `⌥${letter}` : `Alt+${letter}`;
 }
 
 const TWIN = 'oh_twin_cookie';
@@ -1393,13 +1399,23 @@ test('a row’s hover buttons say their names in one quick tooltip — a cookie 
 
   // A filter box's inner buttons — glyphs, named the same way.
   const storageFilter = panelPage.locator('.dt-panel:has([aria-label="Refresh storage"]) .dt-filter-input-wrap');
-  const regex = storageFilter.getByRole('button', { name: 'Use Regular Expression (Alt+R)' });
+  const regex = storageFilter.getByRole('button', { name: `Use Regular Expression (${altChord('R')})` });
   expect(await regex.getAttribute('title')).toBeNull();
   await regex.hover();
-  await expect(tip).toHaveText('Use Regular Expression (Alt+R)');
-  await storageFilter.getByRole('button', { name: 'Match Case (Alt+C)' }).hover();
-  await expect(tip).toHaveText('Match Case (Alt+C)');
+  await expect(tip).toHaveText(`Use Regular Expression (${altChord('R')})`);
+  const matchCase = storageFilter.getByRole('button', { name: `Match Case (${altChord('C')})` });
+  await matchCase.hover();
+  await expect(tip).toHaveText(`Match Case (${altChord('C')})`);
   await expect(tip).toHaveCount(1);
+
+  // The chord the name says flips the toggle from the box, and types nothing into it.
+  const box = storageFilter.locator('input');
+  await box.focus();
+  await box.press('Alt+KeyC');
+  await expect(matchCase).toHaveAttribute('aria-pressed', 'true');
+  await expect(box).toHaveValue('');
+  await box.press('Alt+KeyC');
+  await expect(matchCase).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('a cookie form keeps what was typed through a click outside, until Discard — a clean one is gone on close', async () => {
@@ -1659,8 +1675,8 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   const storageFilter = panelPage.locator('.dt-panel:has([aria-label="Refresh storage"]) .dt-filter-input-wrap');
   await storageFilter.getByRole('button', about).click();
   await expect(card.locator('.oh-info-popover-title')).toHaveText('Text matching');
-  await expect(card.locator('.oh-info-popover-section-item-label')).toHaveText(['Aa', 'ab', '.*']);
-  await expect(card.locator('.oh-info-popover-section-item-desc').first()).toContainText('Alt+C');
+  await expect(card.locator('.oh-info-popover-section-item-label')).toHaveText(['Cc', 'W', '.*']);
+  await expect(card.locator('.oh-info-popover-section-item-desc').first()).toContainText(altChord('C'));
   await expect(card.locator('.oh-info-popover-description')).toHaveCount(0);
   await panelPage.keyboard.press('Escape');
   await panelPage

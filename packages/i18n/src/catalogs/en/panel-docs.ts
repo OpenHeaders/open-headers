@@ -16,8 +16,7 @@ export const panelDocs = {
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   // Filter grammar (`api users`, `-term`, `domain:`, `is:from-cache`,
-  // `larger-than:100k`, …), the toggle glyphs (Aa / ab / .*), the Alt+C /
-  // Alt+W / Alt+R chords, the × clear glyph, and everything inside the
+  // `larger-than:100k`, …), the × clear glyph, and everything inside the
   // FilterExample device (mock input text, the example-capture rows, its
   // kicker, ✓/✗ glyphs, per-row failure reasons) ride raw — S18 diagram
   // boundary. DiagramFrame captions, card prose, titles and headings key.
@@ -115,14 +114,14 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1And': 'and',
   'panel.docs.filterSyntax.matchCase1Suffix': "are the same filter. On, the term must match the URL's exact casing.",
   'panel.docs.filterSyntax.matchCaseCaption':
-    'With Aa on, “Users” matches nothing — every URL in the capture is lowercase.',
+    'With {glyph} on, “Users” matches nothing — every URL in the capture is lowercase.',
 
   'panel.docs.filterSyntax.wholeWordTitle': 'Whole Word',
   'panel.docs.filterSyntax.wholeWord1Prefix': 'The term only matches at word boundaries —',
   'panel.docs.filterSyntax.wholeWord1Suffix':
     'and friends count as boundaries. Use it when a short term is buried inside longer words.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '“user” no longer matches inside “users” — with ab off, request #7 would match.',
+    '“user” no longer matches inside “users” — with {glyph} off, request #7 would match.',
 
   'panel.docs.filterSyntax.regexTitle': 'Regex',
   'panel.docs.filterSyntax.regex1':

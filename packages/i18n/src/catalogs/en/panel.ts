@@ -12,8 +12,10 @@
  * keyed values: resource-type pills (All / Fetch/XHR / Doc / …),
  * throttle tier names (Fast 4G, Fiber, DSL, …), CDP method names
  * (`Network.setCacheDisabled`), header names (User-Agent), event names
- * (DOMContentLoaded / Load figures), keyboard chords (Alt+C), size and
- * timing units (kB / kbit/s / ms), and the Aa / ab / .* / ▾ / ✓ glyphs.
+ * (DOMContentLoaded / Load figures), size and timing units (kB / kbit/s /
+ * ms), and the ▾ / ✓ glyphs. A filter toggle's glyph and its keyboard
+ * chord are holes (`{glyph}`, `{shortcut}`): the code fills them — the
+ * chord as the platform writes it.
  */
 
 import { plural } from '../../runtime';
@@ -71,14 +73,14 @@ export const panel = {
   'panel.filter.placeholder': 'Filter',
   'panel.filter.clear': 'Clear',
   'panel.filter.clearAria': 'Clear filter',
-  'panel.filter.matchCase': 'Match Case (Alt+C)',
-  'panel.filter.wholeWord': 'Match Whole Word (Alt+W)',
-  'panel.filter.regex': 'Use Regular Expression (Alt+R)',
+  'panel.filter.matchCase': 'Match Case ({shortcut})',
+  'panel.filter.wholeWord': 'Match Whole Word ({shortcut})',
+  'panel.filter.regex': 'Use Regular Expression ({shortcut})',
   'panel.filter.info.title': 'Text matching',
   'panel.filter.info.summary': 'Typed text matches anywhere, in any letter case. Three toggles change that.',
-  'panel.filter.info.matchCase': 'Match case: capital and small letters must be the same. Alt+C',
-  'panel.filter.info.wholeWord': 'Whole word: the text must not sit inside a longer word. Alt+W',
-  'panel.filter.info.regex': 'Regular expression: the text is read as a pattern. Alt+R',
+  'panel.filter.info.matchCase': 'Match case: capital and small letters must be the same. {shortcut}',
+  'panel.filter.info.wholeWord': 'Whole word: the text must not sit inside a longer word. {shortcut}',
+  'panel.filter.info.regex': 'Regular expression: the text is read as a pattern. {shortcut}',
   'panel.filter.info.aria': 'About text matching',
   'panel.filter.more': 'More',
   'panel.filter.hiddenClearFilter': 'Clear filter',

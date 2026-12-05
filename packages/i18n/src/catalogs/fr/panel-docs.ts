@@ -126,7 +126,7 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     "sont le même filtre. Activé, le terme doit correspondre à la casse exacte de l'URL.",
   'panel.docs.filterSyntax.matchCaseCaption':
-    'Avec Aa activé, « Users » ne correspond à rien — chaque URL de la capture est en minuscules.',
+    'Avec {glyph} activé, « Users » ne correspond à rien — chaque URL de la capture est en minuscules.',
 
   'panel.docs.filterSyntax.wholeWordTitle': 'Mot entier',
   'panel.docs.filterSyntax.wholeWord1Prefix': "Le terme ne correspond qu'aux frontières de mots —",
@@ -134,7 +134,7 @@ export const panelDocs = {
     'et compagnie comptent comme frontières. Utilisez-le quand un terme court est enfoui dans des mots plus ' +
     'longs.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    "« user » ne correspond plus à l'intérieur de « users » — avec ab désactivé, la requête #7 correspondrait.",
+    "« user » ne correspond plus à l'intérieur de « users » — avec {glyph} désactivé, la requête #7 correspondrait.",
 
   'panel.docs.filterSyntax.regexTitle': 'Regex',
   'panel.docs.filterSyntax.regex1':
