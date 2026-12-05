@@ -73,6 +73,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.showCommand': 'Mostrar el comando',
   'workbench.editors.spec.lint.ci.provider': 'Proveedor',
+  'workbench.editors.spec.lint.command.run': 'Ejecutar en el terminal',
+  'workbench.editors.spec.lint.command.noFolder': 'Este espacio de trabajo no tiene carpeta en el disco.',
+  'workbench.editors.spec.lint.command.installBody':
+    'Esta línea la ejecuta la herramienta de línea de comandos oh, que aún no está instalada en esta ' +
+    'máquina. Ejecuta esto en cualquier terminal para instalarla y vuelve a pulsar «Ejecutar en el terminal»:',
   'workbench.editors.spec.lint.notCheckedHere':
     'Las reglas de {format} no comprobaron este texto aquí; el comando {command} sí lo hace.',
   'workbench.editors.spec.lint.formatHasNoRules':

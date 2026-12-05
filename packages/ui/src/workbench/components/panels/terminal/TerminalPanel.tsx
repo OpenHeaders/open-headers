@@ -11,7 +11,7 @@
  */
 
 import { MinusOutlined } from '@ant-design/icons';
-import { App as AntApp, Checkbox, Input, Modal, theme, Typography } from 'antd';
+import { App as AntApp, Checkbox, Input, Modal, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ITheme } from '@xterm/xterm';
@@ -23,8 +23,8 @@ import { useOpenSettings } from '../../../hooks/OpenSettingsContext';
 import { useSettingValue } from '../../../settings/hooks';
 import { enableMcp, mcpEndpointInfo } from '../../../settings/mcp-consent';
 import { useIsDockFocused } from '../../../stores/focus-region-store';
-import { OH_INSTALL_COMMAND_POSIX, OH_INSTALL_COMMAND_WINDOWS } from '../../shared/oh-install-command';
 import { type InfoPopoverContent, InfoTrigger } from '@openheaders/ui/shared/info-popover';
+import { ohExecutable, useOhInstallDialog } from './oh-install-dialog';
 import { getWorkbenchTerminalTabs, type WorkbenchTerminal } from './terminal-instance';
 import { getWorkbenchTerminalPanes } from './terminal-panes';
 import TerminalGroupRenderer from './TerminalGroupRenderer';
@@ -265,40 +265,24 @@ const TerminalPanel: React.FC<TerminalPanelProps> = ({ info, dockSlot, active, o
   // that turns it on with the connect; unchecking provisions only.
   const mcpEnabled = useSettingValue('mcp.enabled');
   const enableMcpRef = useRef(true);
+  const offerOhInstall = useOhInstallDialog();
   const openTui = useCallback(() => {
     if (!tabsApi) return;
-    // `oh.exe` on Windows: PowerShell's built-in `oh` alias (Out-Host)
-    // shadows the binary, while cmd resolves either form — the explicit
-    // extension works in both, whatever the default profile's shell.
     const open = (command: string) => tabsApi.createTab({ runCommand: command, title: 'oh tui' });
     void hostBridge
       .call('oh.daemon.cli.status')
       .then((status) => {
-        const tuiCommand = status.hostPlatform === 'win32' ? 'oh.exe tui' : 'oh tui';
+        const tuiCommand = `${ohExecutable(status.hostPlatform)} tui`;
         // Binary before token: provisioning is token-only, so a missing
         // `oh` executable fails every state the same way — a tab typing
         // a command the shell can't resolve. The install command targets
         // the HOST (where the pty spawns), so it keys off hostPlatform,
         // not this realm's navigator.
         if (!status.binaryInstalled) {
-          const command = status.hostPlatform === 'win32' ? OH_INSTALL_COMMAND_WINDOWS : OH_INSTALL_COMMAND_POSIX;
-          modal.info({
-            okCancel: true,
-            title: <span style={{ fontSize: 13, fontWeight: 600 }}>{t('workbench.terminal.cliGate.installTitle')}</span>,
-            width: 420,
-            centered: true,
-            content: (
-              <>
-                <p style={{ fontSize: 12, margin: '4px 0 8px' }}>{t('workbench.terminal.cliGate.installBody')}</p>
-                <Typography.Text code copyable style={{ fontSize: 11, wordBreak: 'break-all' }}>
-                  {command}
-                </Typography.Text>
-              </>
-            ),
-            okText: t('workbench.terminal.cliGate.installOk'),
-            okButtonProps: { size: 'small' },
-            cancelButtonProps: { size: 'small' },
-            onOk: () => tabsApi.createTab(),
+          offerOhInstall({
+            hostPlatform: status.hostPlatform,
+            body: t('workbench.terminal.cliGate.installBody'),
+            onOpenTerminal: () => tabsApi.createTab(),
           });
           return;
         }
@@ -376,7 +360,7 @@ const TerminalPanel: React.FC<TerminalPanelProps> = ({ info, dockSlot, active, o
       // that blocks the terminal. No status means no hostPlatform; the
       // plain form matches the pre-gate behavior.
       .catch(() => open('oh tui'));
-  }, [tabsApi, modal, message, mcpEnabled, t, openSettings]);
+  }, [tabsApi, modal, message, mcpEnabled, t, openSettings, offerOhInstall]);
 
   // Single-row header: the title and the FIRST pane's strip share the
   // PanelHeader row (IDE terminal posture) — the renderer hands

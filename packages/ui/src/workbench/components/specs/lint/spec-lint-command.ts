@@ -13,13 +13,18 @@
  * nothing is quoted.
  */
 
-export const SPEC_LINT_COMMAND = 'oh spec lint';
+/** What follows `oh` in the command. */
+const SPEC_LINT_ARGS = 'spec lint';
+
+export const SPEC_LINT_COMMAND = `oh ${SPEC_LINT_ARGS}`;
 
 /** What stands for the file where its path is held back: the word of the command's own usage line. */
 export const SPEC_LINT_FILE_PLACEHOLDER = '<file>';
 
 export interface SpecLintCommandLine {
   line: string;
+  /** What follows `oh` on the line, for a host that types the line itself. */
+  args: string;
   /** Whether the line names the spec's own file; false where its path is held back. */
   namesFile: boolean;
 }
@@ -37,5 +42,6 @@ function readsAsOnePlainWord(path: string): boolean {
 export function specLintCommandLine(specPath: string, rootFileName: string): SpecLintCommandLine {
   const path = `${specPath}/${rootFileName}`;
   const namesFile = readsAsOnePlainWord(path);
-  return { line: `${SPEC_LINT_COMMAND} ${namesFile ? path : SPEC_LINT_FILE_PLACEHOLDER}`, namesFile };
+  const args = `${SPEC_LINT_ARGS} ${namesFile ? path : SPEC_LINT_FILE_PLACEHOLDER}`;
+  return { line: `oh ${args}`, args, namesFile };
 }

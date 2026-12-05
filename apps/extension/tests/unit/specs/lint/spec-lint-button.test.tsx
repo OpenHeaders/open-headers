@@ -21,6 +21,11 @@
  *     file and copies it as printed, the copy mark answering with a
  *     check; a path held back prints the command's word for a file with
  *     one sentence, and the copy never carries the path;
+ *   - "Run in Terminal" is drawn only where the host has a terminal and
+ *     the line names a file; its press hands the terminal what follows
+ *     `oh`, the folder of the workspace shown and the command's name,
+ *     and closes the panel; in a workspace with no folder on disk it is
+ *     greyed, says why at a hover and runs nothing;
  *   - "CI" shows the first provider's file under its name around that
  *     line, offers every provider by name and shows the file of the one
  *     picked, copies the file as shown, carries a held path as the
@@ -33,6 +38,7 @@
 import '../../../helpers/resize-observer';
 
 import type { SpecProblem } from '@openheaders/core/spec-problems';
+import type { RunOhInTerminal } from '@openheaders/ui/workbench/components/panels/terminal/use-run-oh-in-terminal';
 import SpecLintButton from '@openheaders/ui/workbench/components/specs/lint/SpecLintButton';
 import type { SpecLintViewsProps } from '@openheaders/ui/workbench/components/specs/lint/SpecLintPanel';
 import {
@@ -45,11 +51,34 @@ import {
   type SpecRulesStanding,
 } from '@openheaders/ui/workbench/components/specs/problems/spec-rules-standing';
 import { OpenRulesFileProvider } from '@openheaders/ui/workbench/hooks/OpenRulesFileContext';
+import { EMPTY_GIT_SNAPSHOT, type WorkspaceGitSnapshot } from '@openheaders/ui/workbench/stores/git-status-store';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-afterEach(cleanup);
+/** What the host hands the panel: the terminal's door (none on a host with no terminal), and where the workspace's folder is. */
+const host = vi.hoisted(() => ({
+  runOhInTerminal: null as RunOhInTerminal | null,
+  folders: new Map<string, string>(),
+}));
+
+vi.mock('@openheaders/ui/workbench/components/panels/terminal/use-run-oh-in-terminal', () => ({
+  useRunOhInTerminal: () => host.runOhInTerminal,
+}));
+
+vi.mock('@openheaders/ui/workbench/stores/git-status-store', async (original) => ({
+  ...(await original<typeof import('@openheaders/ui/workbench/stores/git-status-store')>()),
+  useWorkspaceGitSnapshot: (workspaceId: string | null): WorkspaceGitSnapshot => {
+    const rootDir = workspaceId === null ? undefined : host.folders.get(workspaceId);
+    return rootDir === undefined ? EMPTY_GIT_SNAPSHOT : { ...EMPTY_GIT_SNAPSHOT, bound: true, rootDir };
+  },
+}));
+
+afterEach(() => {
+  cleanup();
+  host.runOhInTerminal = null;
+  host.folders.clear();
+});
 
 const problem = (severity: SpecProblem['severity']): SpecProblem => ({
   severity,
@@ -76,6 +105,7 @@ const CHECKED_HERE: Omit<SpecLintViewsProps, 'onCheckAgain'> = {
   rulesFile: { known: false },
   specPath: 'specs/notes-api-x7k2abcd',
   rootFileName: 'index.yaml',
+  workspaceId: 'ws-notes',
 };
 
 function lint(props: Partial<SpecLintViewsProps> = {}, openRulesFile?: () => void) {
@@ -411,6 +441,90 @@ describe('the Lint panel — Command', () => {
     fireEvent.click(copy());
 
     expect(writeText).toHaveBeenCalledWith('oh spec lint <file>');
+  });
+});
+
+describe('the Lint panel — Run in Terminal', () => {
+  const FOLDER = '/Users/dev/workspaces/notes';
+  const command = (props: Partial<SpecLintViewsProps> = {}) => {
+    lint(props);
+    press();
+    show('Command');
+  };
+  const run = (): HTMLElement => screen.getByTestId('spec-lint-command-run');
+
+  it('draws no press on a host with no terminal, whatever folder the workspace has', () => {
+    host.folders.set('ws-notes', FOLDER);
+    command();
+    expect(screen.queryByTestId('spec-lint-command-run')).toBeNull();
+  });
+
+  it('runs the line in the workspace’s folder under the command’s name, and leaves the panel', () => {
+    const runOhInTerminal = vi.fn<RunOhInTerminal>();
+    host.runOhInTerminal = runOhInTerminal;
+    host.folders.set('ws-notes', FOLDER);
+    command();
+    expect(run().textContent).toBe('Run in Terminal');
+    expect(run()).toHaveProperty('disabled', false);
+
+    fireEvent.click(run());
+
+    expect(runOhInTerminal).toHaveBeenCalledTimes(1);
+    expect(runOhInTerminal).toHaveBeenCalledWith({
+      args: 'spec lint specs/notes-api-x7k2abcd/index.yaml',
+      cwd: FOLDER,
+      title: 'oh spec lint',
+      installBody:
+        'This line is run by the oh command-line tool, which isn’t installed on this machine yet. Run this in any terminal to install it, then press Run in Terminal again:',
+    });
+    expect(saysOpen()).toBe('false');
+  });
+
+  it('runs in the folder of the workspace shown, not another’s', () => {
+    const runOhInTerminal = vi.fn<RunOhInTerminal>();
+    host.runOhInTerminal = runOhInTerminal;
+    host.folders.set('ws-notes', FOLDER);
+    host.folders.set('ws-other', '/Users/dev/workspaces/other');
+    command({ workspaceId: 'ws-other' });
+
+    fireEvent.click(run());
+
+    expect(runOhInTerminal.mock.calls[0][0].cwd).toBe('/Users/dev/workspaces/other');
+  });
+
+  it('is greyed in a workspace with no folder on disk, says why at a hover, and runs nothing', async () => {
+    const runOhInTerminal = vi.fn<RunOhInTerminal>();
+    host.runOhInTerminal = runOhInTerminal;
+    command();
+    expect(run()).toHaveProperty('disabled', true);
+
+    fireEvent.click(run());
+    expect(runOhInTerminal).not.toHaveBeenCalled();
+    expect(saysOpen()).toBe('true');
+
+    // A greyed button hears a pointer, not a mouse.
+    fireEvent.pointerEnter(run());
+    expect(await screen.findByText('This workspace has no folder on disk.')).toBeTruthy();
+  });
+
+  it('says nothing at a hover where the workspace has a folder', async () => {
+    host.runOhInTerminal = vi.fn<RunOhInTerminal>();
+    host.folders.set('ws-notes', FOLDER);
+    command();
+
+    fireEvent.pointerEnter(run());
+
+    // Longer than a tip takes to open.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByText('This workspace has no folder on disk.')).toBeNull();
+  });
+
+  it('draws no press where the line names no file', () => {
+    host.runOhInTerminal = vi.fn<RunOhInTerminal>();
+    host.folders.set('ws-notes', FOLDER);
+    command({ rootFileName: '$(touch PWNED).yaml' });
+    expect(text('spec-lint-command-line')).toBe('oh spec lint <file>');
+    expect(screen.queryByTestId('spec-lint-command-run')).toBeNull();
   });
 });
 

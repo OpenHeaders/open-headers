@@ -86,6 +86,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.showCommand': 'Показать команду',
   'workbench.editors.spec.lint.ci.provider': 'Провайдер',
+  'workbench.editors.spec.lint.command.run': 'Выполнить в терминале',
+  'workbench.editors.spec.lint.command.noFolder': 'У этого рабочего пространства нет папки на диске.',
+  'workbench.editors.spec.lint.command.installBody':
+    'Эту строку выполняет инструмент командной строки oh, который ещё не установлен на этой машине. Выполните это в любом терминале, чтобы установить его, затем снова нажмите «Выполнить в терминале»:',
   'workbench.editors.spec.lint.notCheckedHere':
     'Правила {format} не проверяли этот текст здесь; это делает команда {command}.',
   'workbench.editors.spec.lint.formatHasNoRules':

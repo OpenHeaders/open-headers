@@ -54,6 +54,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.showCommand': 'Show the command',
   'workbench.editors.spec.lint.ci.provider': 'Provider',
+  'workbench.editors.spec.lint.command.run': 'Run in Terminal',
+  'workbench.editors.spec.lint.command.noFolder': 'This workspace has no folder on disk.',
+  'workbench.editors.spec.lint.command.installBody':
+    'This line is run by the oh command-line tool, which isn’t installed on this machine yet. ' +
+    'Run this in any terminal to install it, then press Run in Terminal again:',
   'workbench.editors.spec.lint.notCheckedHere':
     'The {format} rules did not check this text here; the command {command} does.',
   'workbench.editors.spec.lint.formatHasNoRules':

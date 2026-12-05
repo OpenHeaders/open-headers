@@ -62,6 +62,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.showCommand': '명령 보기',
   'workbench.editors.spec.lint.ci.provider': '제공자',
+  'workbench.editors.spec.lint.command.run': '터미널에서 실행',
+  'workbench.editors.spec.lint.command.noFolder': '이 워크스페이스에는 디스크에 폴더가 없습니다.',
+  'workbench.editors.spec.lint.command.installBody':
+    '이 줄은 oh 명령줄 도구로 실행되며, 아직 이 컴퓨터에 설치되어 있지 않습니다. 아무 터미널에서나 다음을 실행해 설치한 뒤 "터미널에서 실행"을 다시 누르세요:',
   'workbench.editors.spec.lint.notCheckedHere':
     '여기서는 {format} 규칙으로 이 텍스트를 확인하지 않았습니다. {command} 명령으로 확인할 수 있습니다.',
   'workbench.editors.spec.lint.formatHasNoRules':

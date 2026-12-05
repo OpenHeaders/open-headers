@@ -75,6 +75,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.showCommand': 'Arată comanda',
   'workbench.editors.spec.lint.ci.provider': 'Furnizor',
+  'workbench.editors.spec.lint.command.run': 'Rulează în terminal',
+  'workbench.editors.spec.lint.command.noFolder': 'Acest spațiu de lucru nu are un dosar pe disc.',
+  'workbench.editors.spec.lint.command.installBody':
+    'Această linie este rulată de instrumentul de linie de comandă oh, care nu este încă instalat pe acest computer. Rulați aceasta în orice terminal pentru a-l instala, apoi apăsați din nou „Rulează în terminal”:',
   'workbench.editors.spec.lint.notCheckedHere':
     'Regulile {format} nu au verificat acest text aici; comanda {command} o face.',
   'workbench.editors.spec.lint.formatHasNoRules':

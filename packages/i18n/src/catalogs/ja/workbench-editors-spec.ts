@@ -63,6 +63,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.showCommand': 'コマンドを表示',
   'workbench.editors.spec.lint.ci.provider': 'プロバイダー',
+  'workbench.editors.spec.lint.command.run': 'ターミナルで実行',
+  'workbench.editors.spec.lint.command.noFolder': 'このワークスペースにはディスク上のフォルダーがありません。',
+  'workbench.editors.spec.lint.command.installBody':
+    'この行は oh コマンドラインツールで実行されますが、まだこのマシンにインストールされていません。任意のターミナルで次を実行してインストールし、もう一度「ターミナルで実行」を押してください：',
   'workbench.editors.spec.lint.notCheckedHere':
     'ここでは {format} ルールでこのテキストを確認していません。コマンド {command} で確認できます。',
   'workbench.editors.spec.lint.formatHasNoRules':

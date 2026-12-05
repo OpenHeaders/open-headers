@@ -11,6 +11,7 @@ import { takeServerAdminLanding } from '../data/server-admin-landing';
 import { subscribeServerAdminReveal } from '../data/server-admin-reveal';
 import { subscribeSettingsReveal } from '../data/settings-reveal';
 import { subscribeSpecsSectionReveal } from '../data/specs-section-reveal';
+import { subscribeTerminalReveal } from '../data/terminal-reveal';
 import { subscribeTrafficStorageReveal } from '../data/traffic-storage-reveal';
 import { subscribeWorkflowStatusReveal } from '../data/workflow-status-reveal';
 import type { SettingsTarget } from './useSettingsOpener';
@@ -42,6 +43,18 @@ export function useShellReveals({ tl, sidebarState, openSettings, openServerAdmi
       subscribeWorkflowStatusReveal(() => {
         if (tl.state.hidden.includes('workflow-status')) tl.restoreWindow('workflow-status');
         tl.activateWindow('workflow-status');
+      }),
+    [tl],
+  );
+
+  // A line run in the terminal from elsewhere (a spec's Lint panel):
+  // front the window — a hidden one is restored first; the tab that
+  // runs the line is already the registry's active one.
+  useEffect(
+    () =>
+      subscribeTerminalReveal(() => {
+        if (tl.state.hidden.includes('terminal')) tl.restoreWindow('terminal');
+        tl.activateWindow('terminal');
       }),
     [tl],
   );

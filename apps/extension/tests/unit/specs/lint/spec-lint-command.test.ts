@@ -7,7 +7,9 @@
  *     command reads as an option, one that starts at the disk's root and
  *     one with a `..` part;
  *   - a held line carries the command's own word for a file and nothing
- *     of the path.
+ *     of the path;
+ *   - what follows `oh` on the line is told apart, for a host that types
+ *     the line itself under its own name for the executable.
  */
 
 import { toFolderName } from '@openheaders/core/utils';
@@ -18,7 +20,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 const UID = 'x7k2abcd';
-const HELD = { line: 'oh spec lint <file>', namesFile: false };
+const HELD = { line: 'oh spec lint <file>', args: 'spec lint <file>', namesFile: false };
 
 describe('specLintCommandLine — a path the line names', () => {
   it('names the file a new spec is saved in, whatever script its name is written in', () => {
@@ -37,6 +39,7 @@ describe('specLintCommandLine — a path the line names', () => {
       const specPath = `specs/${toFolderName(name, UID)}`;
       expect(specLintCommandLine(specPath, 'index.yaml')).toEqual({
         line: `oh spec lint ${specPath}/index.yaml`,
+        args: `spec lint ${specPath}/index.yaml`,
         namesFile: true,
       });
     }
@@ -57,6 +60,7 @@ describe('specLintCommandLine — a path the line names', () => {
     for (const fileName of fileNames) {
       expect(specLintCommandLine('specs/notes-api-x7k2abcd', fileName)).toEqual({
         line: `oh spec lint specs/notes-api-x7k2abcd/${fileName}`,
+        args: `spec lint specs/notes-api-x7k2abcd/${fileName}`,
         namesFile: true,
       });
     }

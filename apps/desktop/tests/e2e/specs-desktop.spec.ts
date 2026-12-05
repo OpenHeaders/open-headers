@@ -221,6 +221,14 @@ test('S2 — Lint opens by the keyboard and holds focus; In this editor says the
   const lintLine = (await line.textContent()) ?? '';
   expect(await copiedText()).toBe(lintLine);
 
+  // Run in Terminal: this host has a terminal, and this workspace no folder on disk for the line to be run
+  // in, so the press is drawn greyed and says why at a hover.
+  const run = panel.getByTestId('spec-lint-command-run');
+  await expect(run).toHaveText('Run in Terminal');
+  await expect(run).toBeDisabled();
+  await run.hover({ force: true });
+  await expect(page.getByText('This workspace has no folder on disk.')).toBeVisible();
+
   // CI: the first provider's file under its name, around the same line. The list by the keyboard: Enter opens
   // it, Tab steps into it, an arrow moves, Enter picks; the list then stays closed and the picker holds focus.
   // The list moves its focus a frame after the arrow, so the leg waits for the row it means before the Enter.

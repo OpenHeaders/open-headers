@@ -1965,6 +1965,8 @@ test('E31 — Lint opens by the keyboard and its panel holds focus; In this edit
   await expect(line).toHaveText(/^oh spec lint specs\/new-specification-[a-z0-9]{8}\/index\.(yaml|json)$/);
   expect(await line.evaluate((block) => block.scrollWidth <= block.clientWidth)).toBe(true);
   await expect(panel.getByTestId('spec-lint-command-held')).toHaveCount(0);
+  // The extension's page has no terminal: no press runs the line here.
+  await expect(panel.getByTestId('spec-lint-command-run')).toHaveCount(0);
   const copy = panel.getByTestId('spec-lint-command-copy');
   await copy.click();
   await expect(copy.locator('.anticon-check')).toBeVisible();

@@ -467,6 +467,78 @@ describe('terminal tab registry', () => {
     expect(spawnOptions[1].profile).toBeUndefined();
   });
 
+  it('runs a line once: typed into the first shell, started in the line’s own folder', async () => {
+    const tabs = getTabs();
+    if (!tabs) throw new Error('registry unavailable');
+    const id = tabs.createTab({
+      title: 'oh spec lint',
+      runOnce: { command: 'oh spec lint specs/notes/index.yaml', cwd: '/Users/dev/workspace' },
+    });
+    expect(tabs.list()[0]).toEqual({ id, titleIndex: 0, title: 'oh spec lint' });
+    const tab = tabs.getTab(id);
+    if (!tab) throw new Error('tab handle missing');
+    await tab.ensureSession();
+    expect(spawnOptions[0].cwd).toBe('/Users/dev/workspace');
+    expect(spawned[0].write).toHaveBeenCalledTimes(1);
+    expect(spawned[0].write).toHaveBeenCalledWith('oh spec lint specs/notes/index.yaml\r');
+
+    // The shell after an exit is a plain one, where the settings start it.
+    for (const listener of spawned[0].exitListeners) listener(0);
+    await tab.ensureSession();
+    expect(spawned[1].write).not.toHaveBeenCalled();
+    expect(spawnOptions[1].cwd).toBeUndefined();
+  });
+
+  it('starts a line run once in its own folder over a profile’s folder and the Start Directory setting', async () => {
+    settings.setSettingValue('terminal.profiles', {
+      profiles: [{ id: 'p1', name: 'fish', shell: '/usr/local/bin/fish', args: ['-l'], cwd: '/Users/dev/openheaders' }],
+      defaultProfileId: 'p1',
+    });
+    settings.setSettingValue('terminal.startDirectory', '/Users/dev/start');
+    const tabs = getTabs();
+    if (!tabs) throw new Error('registry unavailable');
+    const id = tabs.createTab({
+      title: 'oh spec lint',
+      runOnce: { command: 'oh spec lint a.yaml', cwd: '/Users/dev/workspace' },
+    });
+    const tab = tabs.getTab(id);
+    if (!tab) throw new Error('tab handle missing');
+    await tab.ensureSession();
+    expect(spawnOptions[0].profile).toEqual({ shell: '/usr/local/bin/fish', args: ['-l'] });
+    expect(spawnOptions[0].cwd).toBe('/Users/dev/workspace');
+
+    // The shell after an exit starts where the profile says again.
+    for (const listener of spawned[0].exitListeners) listener(0);
+    await tab.ensureSession();
+    expect(spawnOptions[1].profile).toEqual({
+      shell: '/usr/local/bin/fish',
+      args: ['-l'],
+      cwd: '/Users/dev/openheaders',
+    });
+    expect(spawnOptions[1].cwd).toBe('/Users/dev/start');
+  });
+
+  it('keeps neither the line nor its folder with the tab: a restored or reopened tab is a plain shell under its title', async () => {
+    const tabs = getTabs();
+    if (!tabs) throw new Error('registry unavailable');
+    await tabs.whenReady();
+    const id = tabs.createTab({
+      title: 'oh spec lint',
+      runOnce: { command: 'oh spec lint a.yaml', cwd: '/Users/dev/workspace' },
+    });
+    const stored = storageData.get(storage.UI.terminalTabs.key) as { tabs: Array<Record<string, unknown>> };
+    expect(stored.tabs).toEqual([{ titleIndex: 0, title: 'oh spec lint' }]);
+
+    tabs.closeTab(id);
+    expect(tabs.recentlyClosed()).toEqual([{ titleIndex: 0, title: 'oh spec lint' }]);
+    tabs.reopenClosed(0);
+    const reopened = tabs.getTab(tabs.list()[0].id);
+    if (!reopened) throw new Error('tab handle missing');
+    await reopened.ensureSession();
+    expect(spawned[0].write).not.toHaveBeenCalled();
+    expect(spawnOptions[0].cwd).toBeUndefined();
+  });
+
   it('resolves the default profile for plain tabs at spawn time', async () => {
     settings.setSettingValue('terminal.profiles', {
       profiles: [{ id: 'p1', name: 'zsh login', shell: '/bin/zsh', args: [] }],

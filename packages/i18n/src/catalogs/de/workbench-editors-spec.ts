@@ -68,6 +68,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.showCommand': 'Befehl anzeigen',
   'workbench.editors.spec.lint.ci.provider': 'Anbieter',
+  'workbench.editors.spec.lint.command.run': 'Im Terminal ausführen',
+  'workbench.editors.spec.lint.command.noFolder': 'Dieser Workspace hat keinen Ordner auf der Festplatte.',
+  'workbench.editors.spec.lint.command.installBody':
+    'Diese Zeile wird vom Kommandozeilen-Tool oh ausgeführt, das auf diesem Rechner noch nicht ' +
+    'installiert ist. Zum Installieren in einem beliebigen Terminal ausführen, danach erneut ' +
+    '„Im Terminal ausführen“ drücken:',
   'workbench.editors.spec.lint.notCheckedHere':
     'Die {format}-Regeln haben diesen Text hier nicht geprüft; der Befehl {command} tut es.',
   'workbench.editors.spec.lint.formatHasNoRules':

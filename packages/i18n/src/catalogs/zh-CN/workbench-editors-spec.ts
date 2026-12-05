@@ -60,6 +60,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.lint.tab.ci': 'CI',
   'workbench.editors.spec.lint.showCommand': '显示命令',
   'workbench.editors.spec.lint.ci.provider': '提供商',
+  'workbench.editors.spec.lint.command.run': '在终端中运行',
+  'workbench.editors.spec.lint.command.noFolder': '此工作区在磁盘上没有文件夹。',
+  'workbench.editors.spec.lint.command.installBody':
+    '这一行由命令行工具 oh 运行，它尚未安装在这台电脑上。在任意终端中运行以下命令进行安装，然后再次点击“在终端中运行”：',
   'workbench.editors.spec.lint.notCheckedHere': '{format} 规则未在此处检查此文本；命令 {command} 会检查。',
   'workbench.editors.spec.lint.formatHasNoRules': '此格式没有规则：仅检查文本能否解析。',
   'workbench.editors.spec.lint.command.how': '在工作区文件夹的根目录下运行，以检查已保存的文件。',

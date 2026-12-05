@@ -52,12 +52,14 @@ export interface SpecLintViewsProps extends SpecLintCommandProps {
   rulesFile: SpecRulesFile;
   /** A person asked for the rules again. */
   onCheckAgain: () => void;
+  /** The workspace shown, whose folder the command's line is run in. */
+  workspaceId: string | null;
 }
 
 export interface SpecLintPanelProps extends SpecLintViewsProps {
   /** The panel's own element: focus is handed to it, and read off it. */
   panelRef: React.RefObject<HTMLDivElement | null>;
-  /** A person pressed the close mark. */
+  /** The panel is to close: its close mark was pressed, or a view left it for another place. */
   onClose: () => void;
 }
 
@@ -72,6 +74,7 @@ const SpecLintPanel: React.FC<SpecLintPanelProps> = ({
   format,
   rulesFile,
   onCheckAgain,
+  workspaceId,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -123,7 +126,14 @@ const SpecLintPanel: React.FC<SpecLintPanelProps> = ({
             onShowCommand={() => setView('command')}
           />
         )}
-        {view === 'command' && <SpecLintCommand specPath={specPath} rootFileName={rootFileName} />}
+        {view === 'command' && (
+          <SpecLintCommand
+            specPath={specPath}
+            rootFileName={rootFileName}
+            workspaceId={workspaceId}
+            onLeave={onClose}
+          />
+        )}
         {view === 'ci' && (
           <SpecLintCi
             specPath={specPath}
