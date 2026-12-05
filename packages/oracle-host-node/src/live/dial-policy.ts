@@ -19,7 +19,7 @@
 
 import { lookup as resolveName } from 'node:dns';
 import { isIP, type LookupFunction } from 'node:net';
-import { EgressRefusedError } from './egress-rule/refusal';
+import { EgressRefusedError, egressRefusalOf } from './egress-rule/refusal';
 import type { EgressRule } from './egress-rule/rule';
 import { proxyConnectRejectedStatus } from './request-transport/connect-tunnel';
 import type { SessionProxyAttempt } from './system-proxy/session-route';
@@ -59,6 +59,16 @@ export function pinnedLookupOptionsFor(request: { resolveToAddress?: string }): 
 export interface SendEgress {
   rule: EgressRule;
   proxyNamedByRequest: boolean;
+}
+
+/**
+ * What holds one attempt of a SESSION dial (WebSocket, gRPC, MQTT): the
+ * session route says whose proxy the attempt rides — the request plane's
+ * is one the request named, the system plane's is the operator's own.
+ */
+export function sessionEgressFor(rule: EgressRule | null, attempt: SessionProxyAttempt): SendEgress | null {
+  if (rule === null) return null;
+  return { rule, proxyNamedByRequest: attempt.proxy !== undefined && attempt.route?.plane === 'request' };
 }
 
 /**
@@ -151,6 +161,43 @@ export function localSocketRefusal(socketPath: string): EgressRefusedError {
   return new EgressRefusedError('own-machine', socketPath);
 }
 
+/** A URL's hostname as it is written, or `undefined` for a text that is
+ *  no URL. */
+export function writtenHostnameOf(url: string): string | undefined {
+  return URL.canParse(url) ? new URL(url).hostname : undefined;
+}
+
+/** One dial as it is WRITTEN — what a request says of where it goes
+ *  before anything resolves. Every field is said, `undefined` where the
+ *  dial has none. */
+export interface WrittenDial {
+  unixSocketPath: string | undefined;
+  /** The target's host as a URL has it (an IPv6 literal in its
+   *  brackets); `undefined` for a text that is no URL — the wire refuses
+   *  that one in its own words. */
+  hostname: string | undefined;
+  /** The proxy this dial rides, whoever named it. */
+  proxyUrl: string | undefined;
+}
+
+/**
+ * What the rule refuses of a dial as written, before any socket: a
+ * local socket, a target written as a number, and the host of a proxy
+ * the request named. Behind a proxy no connector of ours ever sees the
+ * target, so this cannot stand lower than the dial's own start. A name
+ * is the lookup's to check ({@link dialLookupOptionsFor},
+ * {@link proxyLegLookupOptionsFor}). Under no rule nothing is refused.
+ */
+export function writtenDialRefusal(egress: SendEgress | null, dial: WrittenDial): EgressRefusedError | undefined {
+  if (egress === null) return undefined;
+  if (dial.unixSocketPath !== undefined) return localSocketRefusal(dial.unixSocketPath);
+  const target = dial.hostname !== undefined ? writtenHostRefusal(egress.rule, dial.hostname) : undefined;
+  if (target !== undefined) return target;
+  if (dial.proxyUrl === undefined || !egress.proxyNamedByRequest) return undefined;
+  const proxy = writtenHostnameOf(dial.proxyUrl);
+  return proxy !== undefined ? writtenHostRefusal(egress.rule, proxy) : undefined;
+}
+
 /**
  * The address for a dial that cannot take a `lookup` — the HTTP/3
  * helper resolves by itself, outside this process. Under a rule the
@@ -223,6 +270,17 @@ export type SessionDialNoun = 'session' | 'call';
 export interface ClassifiedDialFailure {
   message: string;
   advice?: string;
+}
+
+/**
+ * A dial the host's egress rule refused never reached a wire: its own
+ * sentence is the whole story, whichever leg it was refused on — what
+ * every session classifier answers before any other reading. `undefined`
+ * for every other failure.
+ */
+export function classifyEgressRefusal(err: unknown): ClassifiedDialFailure | undefined {
+  const refusal = egressRefusalOf(err);
+  return refusal !== undefined ? { message: refusal.message } : undefined;
 }
 
 export function classifyProxyLegFailure(

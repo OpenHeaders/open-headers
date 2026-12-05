@@ -9,9 +9,14 @@ import { isIP, type LookupFunction } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import {
   checkedDialAddress,
+  classifyEgressRefusal,
   dialLookupOptionsFor,
   localSocketRefusal,
   proxyLegLookupOptionsFor,
+  sessionEgressFor,
+  type WrittenDial,
+  writtenDialRefusal,
+  writtenHostnameOf,
   writtenHostRefusal,
 } from '../../src/live/dial-policy';
 import {
@@ -185,6 +190,99 @@ describe('localSocketRefusal', () => {
     const refusal = localSocketRefusal('/var/run/service.sock');
     expect(refusal.kind).toBe('own-machine');
     expect(refusal.address).toBe('/var/run/service.sock');
+  });
+});
+
+describe('writtenHostnameOf', () => {
+  it('is a URL’s own host, an IPv6 literal in its brackets, and nothing for a text that is no URL', () => {
+    expect(writtenHostnameOf('wss://api.openheaders.io:8443/session')).toBe('api.openheaders.io');
+    expect(writtenHostnameOf('http://[::1]:8080')).toBe('[::1]');
+    expect(writtenHostnameOf('http://2130706433/')).toBe('127.0.0.1');
+    expect(writtenHostnameOf('not a url')).toBeUndefined();
+  });
+});
+
+describe('sessionEgressFor', () => {
+  it('holds nothing under no rule', () => {
+    expect(sessionEgressFor(null, { proxy: { url: 'http://proxy.openheaders.io:8080' } })).toBeNull();
+  });
+
+  it('says a proxy is the request’s own on the request plane alone', () => {
+    const url = 'http://proxy.openheaders.io:8080';
+    expect(sessionEgressFor(rule, { proxy: { url }, route: { plane: 'request', proxyUrl: url } })).toEqual({
+      rule,
+      proxyNamedByRequest: true,
+    });
+    expect(
+      sessionEgressFor(rule, { proxy: { url }, route: { plane: 'system', proxyUrl: url }, environmentChain: true }),
+    ).toEqual({ rule, proxyNamedByRequest: false });
+    // Direct by the request's own word: a plane, and no proxy to name.
+    expect(sessionEgressFor(rule, { route: { plane: 'request' } })).toEqual({ rule, proxyNamedByRequest: false });
+    expect(sessionEgressFor(rule, {})).toEqual({ rule, proxyNamedByRequest: false });
+  });
+});
+
+describe('writtenDialRefusal', () => {
+  const named = { rule, proxyNamedByRequest: true };
+  const operators = { rule, proxyNamedByRequest: false };
+  const dial = (overrides: Partial<WrittenDial>): WrittenDial => ({
+    unixSocketPath: undefined,
+    hostname: 'api.openheaders.io',
+    proxyUrl: undefined,
+    ...overrides,
+  });
+
+  it('refuses nothing under no rule', () => {
+    expect(
+      writtenDialRefusal(null, dial({ unixSocketPath: '/var/run/service.sock', hostname: '127.0.0.1' })),
+    ).toBeUndefined();
+  });
+
+  it('refuses a local socket, whatever else the dial says', () => {
+    const refusal = writtenDialRefusal(operators, dial({ unixSocketPath: '/var/run/service.sock' }));
+    expect(refusal?.kind).toBe('own-machine');
+    expect(refusal?.address).toBe('/var/run/service.sock');
+  });
+
+  it('refuses a target written as a number, behind any proxy', () => {
+    for (const egress of [named, operators]) {
+      const refusal = writtenDialRefusal(
+        egress,
+        dial({ hostname: '169.254.169.254', proxyUrl: 'http://5.6.7.9:8080' }),
+      );
+      expect(refusal?.kind).toBe('metadata');
+    }
+    expect(writtenDialRefusal(named, dial({ hostname: '[::1]' }))?.address).toBe('::1');
+  });
+
+  it('refuses the host of a proxy the request named, and never asks about the operator’s own', () => {
+    const proxyUrl = 'http://192.168.7.21:3128';
+    const refusal = writtenDialRefusal(named, dial({ proxyUrl }));
+    expect(refusal?.kind).toBe('private');
+    expect(refusal?.address).toBe('192.168.7.21');
+    expect(writtenDialRefusal(operators, dial({ proxyUrl }))).toBeUndefined();
+    expect(writtenDialRefusal(named, dial({ proxyUrl: 'socks5://[::1]:1080' }))?.address).toBe('::1');
+  });
+
+  it('has no refusal for names, a proxy let through, a dial with no host, and a proxy text that is no URL', () => {
+    expect(writtenDialRefusal(named, dial({ proxyUrl: 'http://proxy.openheaders.io:8080' }))).toBeUndefined();
+    expect(writtenDialRefusal(named, dial({ hostname: '10.1.2.3', proxyUrl: 'http://10.1.2.4:8080' }))).toBeUndefined();
+    expect(writtenDialRefusal(named, dial({ hostname: undefined }))).toBeUndefined();
+    expect(writtenDialRefusal(named, dial({ proxyUrl: 'not a url' }))).toBeUndefined();
+  });
+});
+
+describe('classifyEgressRefusal', () => {
+  it('answers a refusal with its own sentence and no advice, wherever it sits on the cause chain', () => {
+    const refusal = new EgressRefusedError('private', '192.168.7.21');
+    expect(classifyEgressRefusal(refusal)).toEqual({ message: refusal.message });
+    const wrapped = new Error('The pending stream has been canceled', { cause: new Error('dial', { cause: refusal }) });
+    expect(classifyEgressRefusal(wrapped)).toEqual({ message: refusal.message });
+  });
+
+  it('answers nothing for any other failure', () => {
+    expect(classifyEgressRefusal(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }))).toBeUndefined();
+    expect(classifyEgressRefusal(undefined)).toBeUndefined();
   });
 });
 

@@ -95,10 +95,16 @@ import {
 } from '@openheaders/oracle/live/grpc-exec/transport';
 import {
   type ClassifiedDialFailure,
+  classifyEgressRefusal,
   classifyPinnedDialFailure,
   classifyProxyLegFailure,
-  pinnedLookupOptionsFor,
+  dialLookupOptionsFor,
+  proxyLegLookupOptionsFor,
+  sessionEgressFor,
+  writtenDialRefusal,
 } from './dial-policy';
+import { egressRule } from './egress-rule/registry';
+import type { EgressRule } from './egress-rule/rule';
 import { servernameFor } from './instrumented-connector';
 import { dialConnectTunnel } from './request-transport/connect-tunnel';
 import { systemProxyResolver } from './system-proxy/registry';
@@ -120,6 +126,11 @@ export interface NodeGrpcTransportOptions {
    *  off for this transport; omitted = the host's registered resolver
    *  (see `system-proxy/registry`). */
   systemProxy?: SystemProxyResolver | null;
+  /** The egress rule this transport's calls dial under. Omitted = the
+   *  host's registered rule, read at each call (see
+   *  `egress-rule/registry`). `null` = outside the rule; a rule handed
+   *  in is for unit rigs. */
+  egressRule?: EgressRule | null;
 }
 
 /** The TLS policy slice of one session's request — what every dial
@@ -139,11 +150,12 @@ function tlsPolicyOptions(request: SessionTlsPolicy): TlsPolicyOptions {
   return request.tls ? tlsPolicyOptionsFor(request) : {};
 }
 
-/** The TCP session's own options: the TLS policy bag plus the pinned
- *  `lookup` seat — `http2.connect` hands both to `net` / `tls.connect`.
- *  A fully-default request gets no option bag at all. */
-function sessionOptions(request: SessionDialShape): Parameters<typeof connect>[1] {
-  const options = { ...tlsPolicyOptions(request), ...pinnedLookupOptionsFor(request) };
+/** The TCP session's own options: the TLS policy bag plus the dial's
+ *  `lookup` seat (the pin's; the checked one under a host's egress
+ *  rule) — `http2.connect` hands both to `net` / `tls.connect`. A
+ *  fully-default request under no rule gets no option bag at all. */
+function sessionOptions(request: SessionDialShape, rule: EgressRule | null): Parameters<typeof connect>[1] {
+  const options = { ...tlsPolicyOptions(request), ...dialLookupOptionsFor(request, rule) };
   return Object.keys(options).length > 0 ? options : undefined;
 }
 
@@ -163,9 +175,13 @@ type SessionDialShape = SessionTlsPolicy & { unixSocketPath?: string; resolveToA
  * the mapping is testable without inspecting a live session (the HTTP
  * transport's `connectOptionsFor` discipline).
  */
-export function sessionOptionsFor(request: SessionDialShape, target: URL): Parameters<typeof connect>[1] {
+export function sessionOptionsFor(
+  request: SessionDialShape,
+  target: URL,
+  rule: EgressRule | null = null,
+): Parameters<typeof connect>[1] {
   const socketPath = request.unixSocketPath;
-  if (socketPath === undefined) return sessionOptions(request);
+  if (socketPath === undefined) return sessionOptions(request, rule);
   const servername = servernameFor(target.hostname);
   return {
     createConnection: (): net.Socket =>
@@ -423,6 +439,8 @@ function classifyGrpcFailure(
 ): ClassifiedDialFailure {
   const { authority, unixSocketPath: socketPath, tls: tlsChannel } = request;
   const code = grpcFailureCode(err);
+  const refused = classifyEgressRefusal(err);
+  if (refused !== undefined) return refused;
   // A socket-pinned call never dials TCP, so every dial-level failure
   // is about the socket itself — name the setting and the path (the
   // HTTP classifier's socket prose). Codes outside this set (TLS
@@ -527,6 +545,9 @@ type PendingStreamWrite = { kind: 'message'; message: Uint8Array } | { kind: 'ha
 export function createNodeGrpcTransport(options: NodeGrpcTransportOptions = {}): GrpcTransport {
   const resolverFor = (): SystemProxyResolver | null =>
     options.systemProxy !== undefined ? options.systemProxy : systemProxyResolver();
+  // The host's egress rule, read per call like the resolver: a server
+  // registers its own after this transport was made.
+  const ruleFor = (): EgressRule | null => (options.egressRule !== undefined ? options.egressRule : egressRule());
   const resolveCallAttempts = (
     target: URL,
     request: GrpcTransportRequest | GrpcTransportStreamRequest,
@@ -713,6 +734,7 @@ export function createNodeGrpcTransport(options: NodeGrpcTransportOptions = {}):
         });
 
       const runInvoke = async (): Promise<GrpcTransportResponse> => {
+        const rule = ruleFor();
         const resolved = await resolveCallAttempts(target, request);
         if ('errorMessage' in resolved) throw new GrpcTransportError(resolved.errorMessage, GRPC_CANONICAL_UNAVAILABLE);
         const attempts = resolved.attempts;
@@ -731,12 +753,21 @@ export function createNodeGrpcTransport(options: NodeGrpcTransportOptions = {}):
         try {
           for (let i = 0; i < attempts.length; i += 1) {
             const attempt = attempts[i];
+            // The attempt as it is WRITTEN, before any socket — a
+            // refusal ends the call; the chain does not walk on from it.
+            const egress = sessionEgressFor(rule, attempt);
+            const refusal = writtenDialRefusal(egress, {
+              unixSocketPath: request.unixSocketPath,
+              hostname: target.hostname,
+              proxyUrl: attempt.proxy?.url,
+            });
+            if (refusal !== undefined) throw new GrpcTransportError(refusal.message, GRPC_CANONICAL_UNAVAILABLE);
             let tunnel: net.Socket | undefined;
             if (attempt.proxy !== undefined) {
               try {
                 tunnel = await dialConnectTunnel(
                   { hostname: target.hostname, port: targetPortOf(target, request.tls) },
-                  { proxy: attempt.proxy, signal: walk.signal },
+                  { proxy: { ...attempt.proxy, ...proxyLegLookupOptionsFor(egress) }, signal: walk.signal },
                 );
               } catch (err) {
                 // Chain walking: a dial-level failure REACHING the
@@ -772,7 +803,7 @@ export function createNodeGrpcTransport(options: NodeGrpcTransportOptions = {}):
             const sessionOpts =
               tunnel !== undefined
                 ? tunnelSessionOptionsFor(request, target, tunnel)
-                : sessionOptionsFor(request, target);
+                : sessionOptionsFor(request, target, rule);
             return await invokeAttempt(sessionOpts, attempt);
           }
           // Unreachable while the attempt list is non-empty (the last
@@ -973,6 +1004,7 @@ export function createNodeGrpcTransport(options: NodeGrpcTransportOptions = {}):
       };
 
       const runOpen = async (): Promise<void> => {
+        const rule = ruleFor();
         const resolved = await resolveCallAttempts(resolvedTarget, request);
         if (ended) return;
         if ('errorMessage' in resolved) {
@@ -984,12 +1016,22 @@ export function createNodeGrpcTransport(options: NodeGrpcTransportOptions = {}):
           if (ended) return;
           const attempt = attempts[i];
           activeAttempt = attempt;
+          const egress = sessionEgressFor(rule, attempt);
+          const refusal = writtenDialRefusal(egress, {
+            unixSocketPath: request.unixSocketPath,
+            hostname: resolvedTarget.hostname,
+            proxyUrl: attempt.proxy?.url,
+          });
+          if (refusal !== undefined) {
+            endMessage(refusal.message);
+            return;
+          }
           let tunnel: net.Socket | undefined;
           if (attempt.proxy !== undefined) {
             try {
               tunnel = await dialConnectTunnel(
                 { hostname: resolvedTarget.hostname, port: targetPortOf(resolvedTarget, request.tls) },
-                { proxy: attempt.proxy, signal: walk.signal },
+                { proxy: { ...attempt.proxy, ...proxyLegLookupOptionsFor(egress) }, signal: walk.signal },
               );
             } catch (err) {
               const nextExists = i < attempts.length - 1;
@@ -1008,7 +1050,7 @@ export function createNodeGrpcTransport(options: NodeGrpcTransportOptions = {}):
           const sessionOpts =
             tunnel !== undefined
               ? tunnelSessionOptionsFor(request, resolvedTarget, tunnel)
-              : sessionOptionsFor(request, resolvedTarget);
+              : sessionOptionsFor(request, resolvedTarget, rule);
           openAttempt(sessionOpts, attempt);
           return;
         }

@@ -14,8 +14,7 @@ import { Readable } from 'node:stream';
 import type { TransportHeader, TransportRequest } from '@openheaders/oracle/live/request-exec/transport';
 import type { Dispatcher } from 'undici';
 import { Headers } from 'undici';
-import { checkedDialAddress, localSocketRefusal, type SendEgress, writtenHostRefusal } from '../dial-policy';
-import type { EgressRefusedError } from '../egress-rule/refusal';
+import { checkedDialAddress, type SendEgress, writtenDialRefusal, writtenHostnameOf } from '../dial-policy';
 import { h2PriorKnowledgeHop } from '../h2-prior-knowledge';
 import { h3Hop as h3HelperHop } from '../h3-helper/h3-hop';
 import { classifiedWireError } from './classify-error';
@@ -55,34 +54,6 @@ function grpcHop(hop: HopState): boolean {
   );
 }
 
-/** A URL's hostname, or `undefined` for a text that is no URL — the
- *  wire refuses that one in its own words. */
-function hostnameOf(url: string): string | undefined {
-  return URL.canParse(url) ? new URL(url).hostname : undefined;
-}
-
-/**
- * What the egress rule refuses of a hop as it is WRITTEN, before any
- * socket: a local socket, a target written as a number, and the host of
- * a proxy the request named. Every hop of all four pipelines passes
- * here, a redirect's and a retry's among them — behind a proxy agent no
- * connector of ours ever sees the target, so the check cannot stand
- * lower. A name is the lookup's to check, at the dial.
- */
-function writtenHopRefusal(
-  request: TransportRequest,
-  hop: HopState,
-  egress: SendEgress,
-): EgressRefusedError | undefined {
-  if (request.unixSocketPath !== undefined) return localSocketRefusal(request.unixSocketPath);
-  const target = hostnameOf(hop.url);
-  const targetRefusal = target !== undefined ? writtenHostRefusal(egress.rule, target) : undefined;
-  if (targetRefusal !== undefined) return targetRefusal;
-  if (request.proxyUrl === undefined || !egress.proxyNamedByRequest) return undefined;
-  const proxy = hostnameOf(request.proxyUrl);
-  return proxy !== undefined ? writtenHostRefusal(egress.rule, proxy) : undefined;
-}
-
 /** One wire round-trip for a hop, on whichever pipeline can carry it:
  *  the pinned leg's pipeline for EVERY hop of a `'2-prior-knowledge'`
  *  or `'3'` send (both carry GET/HEAD bodies and native trailers
@@ -99,10 +70,14 @@ export async function wireHop(
   dial: HopDial,
 ): Promise<HopResponse> {
   const { dispatcher, leg, egress } = dial;
-  if (egress !== null) {
-    const refusal = writtenHopRefusal(request, hop, egress);
-    if (refusal !== undefined) throw classifiedWireError(hop.url, refusal, request);
-  }
+  // The hop as it is WRITTEN, before any socket — every hop of all four
+  // pipelines passes here, a redirect's and a retry's among them.
+  const refusal = writtenDialRefusal(egress, {
+    unixSocketPath: request.unixSocketPath,
+    hostname: writtenHostnameOf(hop.url),
+    proxyUrl: request.proxyUrl,
+  });
+  if (refusal !== undefined) throw classifiedWireError(hop.url, refusal, request);
   if (leg !== null) {
     return leg.kind === '3' ? h3Hop(request, hop, deadline, leg, egress) : h2Hop(request, hop, deadline, leg);
   }
