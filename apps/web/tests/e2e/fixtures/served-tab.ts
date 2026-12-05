@@ -1,7 +1,7 @@
 /**
  * A person's side of a served tab: a browser profile of their own on the
  * server's address, signed in at its gate with the Workbench mounted, and
- * the Workbench steps a workflow spec takes there.
+ * the Workbench steps a spec takes there.
  *
  * Each profile is a device of its own — its storage, its copy of the
  * workspace, its wire to the server — so two profiles are two people, or
@@ -80,6 +80,27 @@ export async function showWorkflowsView(page: Page): Promise<void> {
     .first();
   await sectionHeader.waitFor({ state: 'visible', timeout: 10_000 });
   if ((await sectionHeader.getAttribute('aria-expanded')) !== 'true') await sectionHeader.click();
+}
+
+function firstEditor(page: Page) {
+  return page.locator('.monaco-editor').filter({ visible: true }).first();
+}
+
+/** The text of the tab's first visible editor — a short one, whole in view. The editor draws a space as a no-break one. */
+export async function editorText(page: Page): Promise<string> {
+  return (await firstEditor(page).locator('.view-lines').innerText()).replace(/ /g, ' ');
+}
+
+/**
+ * Replace the text of the tab's first visible editor with ONE line, as one insert — typed keys would have the
+ * editor close each bracket — and dismiss the suggestions the insert opened, which a later click could accept.
+ */
+export async function replaceEditorText(page: Page, text: string): Promise<void> {
+  await firstEditor(page).click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.insertText(text);
+  await page.keyboard.press('Escape');
 }
 
 /** Collapse the right sidebar until it stays collapsed — its layout hydrates after first paint. */
