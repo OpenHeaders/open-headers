@@ -13,7 +13,9 @@
  *     exactly the row and the read.
  *
  * A press reached by another road — a spec made from an imported file —
- * is held to the same row by the same two pins.
+ * is held to the same row by the same two pins. The one write of a
+ * variable card that has no row, a secret of the Vault, is held to
+ * asking no act.
  */
 
 import { actsOfBatch, type PriorOfWrite, WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -57,6 +59,7 @@ import { REQUEST_PROOFS } from '../../helpers/press-proofs/requests';
 import { RULE_PROOFS } from '../../helpers/press-proofs/rules';
 import { SCRIPT_PACKAGE_PROOFS } from '../../helpers/press-proofs/script-packages';
 import { TEMPLATE_PROOFS } from '../../helpers/press-proofs/templates';
+import { VARIABLE_PROOFS, VAULT_SECRET_SAVE } from '../../helpers/press-proofs/variables';
 
 /** Every row of the table has its proof: a row added without one does not compile. */
 const PROOFS: Record<Press, Proof> = {
@@ -66,6 +69,7 @@ const PROOFS: Record<Press, Proof> = {
   ...LIST_PROOFS,
   ...SCRIPT_PACKAGE_PROOFS,
   ...CERTIFICATE_PROOFS,
+  ...VARIABLE_PROOFS,
 };
 
 const OTHER_ROADS: readonly OtherRoad[] = SPEC_IMPORT_ROADS;
@@ -142,6 +146,15 @@ describe('a press reached by another road asks the same row, and the gate takes 
   it.each(OTHER_ROADS)('$press, by who holds exactly its row: $road', async ({ press, proof }) => {
     await pressAs(proof, [READ, ...PRESS_ACTS[press]]);
 
+    expect(turnedAway()).toEqual([]);
+  });
+});
+
+describe('a secret of the Vault has no row', () => {
+  it('asks no act, and the gate takes it from who only reads', async () => {
+    await pressAs(VAULT_SECRET_SAVE, [READ]);
+
+    expect(askedOfWhatWasSent()).toEqual([]);
     expect(turnedAway()).toEqual([]);
   });
 });

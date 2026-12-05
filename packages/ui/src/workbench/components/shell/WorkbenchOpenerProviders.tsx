@@ -3,7 +3,8 @@
  * reaches the shell through: the environment switcher, the openers of
  * Settings, the administration console, the Vault, the rules file and a
  * workflow's tab, a pasted text's import, the workspace switch, and the
- * one popover host every `{{reference}}` on the page shares.
+ * one popover host every `{{reference}}` on the page shares, with what
+ * its cards may write.
  */
 
 import type React from 'react';
@@ -14,6 +15,7 @@ import { OpenSettingsProvider } from '../../hooks/OpenSettingsContext';
 import { OpenVaultProvider } from '../../hooks/OpenVaultContext';
 import { SwitchWorkspaceProvider } from '../../hooks/SwitchWorkspaceContext';
 import { WorkflowOpenersProvider } from '../../hooks/WorkflowOpenersContext';
+import { VariableOffersProvider } from '../../offers/VariableOffersContext';
 import { EnvSwitcherProvider } from '../../services/env-switcher';
 import { VariablePopoverProvider } from '../template-input/VariablePopoverHost';
 
@@ -26,6 +28,7 @@ interface WorkbenchOpenerProvidersProps {
   importText: React.ComponentProps<typeof ImportTextProvider>['importText'];
   switchWorkspace: React.ComponentProps<typeof SwitchWorkspaceProvider>['switchWorkspace'];
   workflowOpeners: React.ComponentProps<typeof WorkflowOpenersProvider>['openers'];
+  variableOffers: React.ComponentProps<typeof VariableOffersProvider>['offers'];
   children: React.ReactNode;
 }
 
@@ -38,6 +41,7 @@ const WorkbenchOpenerProviders: React.FC<WorkbenchOpenerProvidersProps> = ({
   importText,
   switchWorkspace,
   workflowOpeners,
+  variableOffers,
   children,
 }) => (
   <EnvSwitcherProvider collectionContext={collectionContext}>
@@ -48,7 +52,9 @@ const WorkbenchOpenerProviders: React.FC<WorkbenchOpenerProvidersProps> = ({
             <ImportTextProvider importText={importText}>
               <SwitchWorkspaceProvider switchWorkspace={switchWorkspace}>
                 <WorkflowOpenersProvider openers={workflowOpeners}>
-                  <VariablePopoverProvider>{children}</VariablePopoverProvider>
+                  <VariableOffersProvider offers={variableOffers}>
+                    <VariablePopoverProvider>{children}</VariablePopoverProvider>
+                  </VariableOffersProvider>
                 </WorkflowOpenersProvider>
               </SwitchWorkspaceProvider>
             </ImportTextProvider>

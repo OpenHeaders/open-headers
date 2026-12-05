@@ -34,6 +34,7 @@ export const PRESS_ACTS = {
   'rule.switch': ['rule:pause'],
   'rule-tree.pause': ['rule:pause'],
   'rule-tree.move': ['rule:update'],
+  'rule-collection-variables.save': ['rule:update'],
 
   'template-collection.create': ['template:create', 'template:update'],
   'template-collection.rename': ['template:update'],
@@ -45,6 +46,7 @@ export const PRESS_ACTS = {
   'template.rename': ['template:update'],
   'template.delete': ['template:delete', 'template:update'],
   'template-tree.move': ['template:update'],
+  'template-collection-variables.save': ['template:update'],
 
   'request-collection.create': ['request:create', 'request:update'],
   'request-collection.rename': ['request:update'],
@@ -61,6 +63,7 @@ export const PRESS_ACTS = {
   'request-example.duplicate': ['request:create', 'request:update'],
   'request-example.delete': ['request:delete', 'request:update'],
   'request-tree.move': ['request:update'],
+  'request-collection-variables.save': ['request:update'],
   'sample-collection.add': [
     'request:create',
     'request:update',
@@ -88,6 +91,8 @@ export const PRESS_ACTS = {
   'environment.create': ['environment:create'],
   'environment.rename': ['environment:update'],
   'environment.delete': ['environment:delete'],
+  'environment-variables.save': ['environment:update'],
+  'workspace-variables.save': ['environment:update'],
 
   'workflow.create': ['workflow:create', 'workflow:update'],
   'workflow.rename': ['workflow:update'],
@@ -95,6 +100,7 @@ export const PRESS_ACTS = {
   'live-variable.create': ['workflow:create'],
   'live-variable.rename': ['workflow:update'],
   'live-variable.delete': ['workflow:delete'],
+  'live-variable.override': ['workflow:update'],
 
   'script-package.create': ['script:create'],
   'script-package.delete': ['script:delete'],

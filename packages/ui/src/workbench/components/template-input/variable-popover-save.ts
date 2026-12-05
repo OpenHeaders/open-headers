@@ -13,40 +13,59 @@
  * the initial empty default, and the splice would write a list that
  * drops every other variable. Centralizing the read in the popover
  * (whose render we already gate on hydration) closes the race.
+ *
+ * A collection's variable is written through the writer of the tree its
+ * collection is in — rules, requests or templates.
  */
 
-import type {
-  Collection,
-  Environment,
-  Variable,
-  Vault,
-  VaultSecret,
-  WorkspaceVariables,
-} from '@openheaders/core/types';
+import type { Environment, Variable, Vault, VaultSecret, WorkspaceVariables } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type { MutationResult, useVariableMutator } from '@openheaders/ui/shared/hooks/mutators/useVariableMutator';
 import type { VariableCandidate } from '@openheaders/ui/shared/hooks/variables/useVariableLookup';
+import {
+  type CollectionFamilies,
+  type CollectionFamily,
+  findCollectionWithFamily,
+} from '@openheaders/ui/shared/variables';
 import type { App } from 'antd';
 import type { CreateScope } from './variable-popover-create-flow';
+
+type VariableMutator = ReturnType<typeof useVariableMutator>;
 
 export interface UpdateSnapshot {
   environments: Environment[];
   workspaceVariables: WorkspaceVariables;
   vault: Vault;
-  localCollections: Collection[];
+  collections: CollectionFamilies;
 }
 
 export interface CreateSnapshot {
   activeEnvironment: Environment | null;
   workspaceVariables: WorkspaceVariables;
   vault: Vault;
-  localCollections: Collection[];
+  collections: CollectionFamilies;
   collectionId?: string;
 }
 
+function replaceCollectionVariables(
+  mutator: VariableMutator,
+  family: CollectionFamily,
+  collectionUid: string,
+  variables: Variable[],
+): Promise<MutationResult> {
+  switch (family) {
+    case 'rule':
+      return mutator.replaceCollectionVariables(collectionUid, variables);
+    case 'request':
+      return mutator.replaceRequestCollectionVariables(collectionUid, variables);
+    case 'template':
+      return mutator.replaceTemplateCollectionVariables(collectionUid, variables);
+  }
+}
+
 export async function runUpdate(
-  mutator: ReturnType<typeof useVariableMutator>,
+  mutator: VariableMutator,
   c: VariableCandidate,
   draft: string,
   snap: UpdateSnapshot,
@@ -77,14 +96,14 @@ export async function runUpdate(
       return mutator.replaceEnvironmentVariables(env.uid, next);
     }
     case 'collection': {
-      const collection = snap.localCollections.find((cc) => cc.uid === c.collectionUid);
-      if (!collection) return { ok: false, reason: 'not-found' };
-      const variables = collection.variables ?? [];
+      const found = findCollectionWithFamily(c.collectionUid, snap.collections);
+      if (!found) return { ok: false, reason: 'not-found' };
+      const variables = found.collection.variables ?? [];
       const idx = variables.findIndex((v) => v.name === c.variable.name);
       if (idx === -1) return { ok: false, reason: 'not-found' };
       const next = variables.slice();
       next[idx] = { ...next[idx], value: draft };
-      return mutator.replaceCollectionVariables(collection.uid, next);
+      return replaceCollectionVariables(mutator, found.family, found.collection.uid, next);
     }
     case 'workspace': {
       const idx = snap.workspaceVariables.variables.findIndex((v) => v.name === c.variable.name);
@@ -101,7 +120,7 @@ export async function runUpdate(
 }
 
 export async function runCreate(
-  mutator: ReturnType<typeof useVariableMutator>,
+  mutator: VariableMutator,
   scope: CreateScope,
   name: string,
   value: string,
@@ -139,14 +158,14 @@ export async function runCreate(
       if (!snap.collectionId) {
         return { ok: false, reason: 'other', message: t('shared.templateInput.save.noCollection') };
       }
-      const collection = snap.localCollections.find((c) => c.uid === snap.collectionId);
-      if (!collection) return { ok: false, reason: 'not-found' };
-      const variables = collection.variables ?? [];
+      const found = findCollectionWithFamily(snap.collectionId, snap.collections);
+      if (!found) return { ok: false, reason: 'not-found' };
+      const variables = found.collection.variables ?? [];
       if (variables.some((v) => v.name === name)) {
         return { ok: false, reason: 'duplicate-name' };
       }
       const next: Variable[] = [...variables, { uid: generateUid(), name, value, type: 'default' }];
-      return mutator.replaceCollectionVariables(collection.uid, next);
+      return replaceCollectionVariables(mutator, found.family, found.collection.uid, next);
     }
   }
 }

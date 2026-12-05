@@ -3,7 +3,8 @@
  * The popover a `{{live.…}}` token opens on hover: it names the
  * workflow that fills the reference, says in one sentence where that
  * stands, and offers the one act that moves it — never a field to type
- * into, until "Override…" is pressed.
+ * into, until "Override…" is pressed. Where the person may not override,
+ * there is no "Override…", and an override is shown as any value is.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -17,11 +18,14 @@ import {
   VariablePopoverProvider,
 } from '@openheaders/ui/workbench/components/template-input/VariablePopoverHost';
 import { type WorkflowOpeners, WorkflowOpenersProvider } from '@openheaders/ui/workbench/hooks/WorkflowOpenersContext';
+import { VariableOffersProvider } from '@openheaders/ui/workbench/offers/VariableOffersContext';
+import { type VariableOffers, variableOffersOf } from '@openheaders/ui/workbench/offers/variable-offers';
 import '@openheaders/ui/workbench/settings/schema';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from 'antd';
 import type React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { A_PERSON_WHO_ONLY_READS, aPersonWhoHolds } from '../helpers/held-acts';
 
 const h = vi.hoisted(() => ({
   reference: null as LiveReference | null,
@@ -118,7 +122,11 @@ type RunAnswer = Awaited<ReturnType<LiveWorkflowsContextValue['refreshNow']>>;
 const refreshNow = vi.fn<LiveWorkflowsContextValue['refreshNow']>();
 const openers: WorkflowOpeners = { open: vi.fn(), create: vi.fn() };
 
-function mount(state: LiveReferenceState, options: { openers?: WorkflowOpeners | null; environment?: string } = {}) {
+/** `offers` left out mounts the card as on a surface that hands it no answers. */
+function mount(
+  state: LiveReferenceState,
+  options: { openers?: WorkflowOpeners | null; environment?: string; offers?: VariableOffers } = {},
+) {
   h.reference = {
     state,
     activeEnvironmentId: options.environment === undefined ? null : 'envstage',
@@ -140,10 +148,15 @@ function mount(state: LiveReferenceState, options: { openers?: WorkflowOpeners |
     <LiveReferencePopover anchorEl={anchor} reference="live.accessToken" name="accessToken" onClose={onClose} />
   );
   const shell = options.openers === null ? null : (options.openers ?? openers);
+  const opened = shell === null ? card : <WorkflowOpenersProvider openers={shell}>{card}</WorkflowOpenersProvider>;
   render(
     <App>
       <LiveWorkflowsContext.Provider value={workflows}>
-        {shell === null ? card : <WorkflowOpenersProvider openers={shell}>{card}</WorkflowOpenersProvider>}
+        {options.offers === undefined ? (
+          opened
+        ) : (
+          <VariableOffersProvider offers={options.offers}>{opened}</VariableOffersProvider>
+        )}
       </LiveWorkflowsContext.Provider>
     </App>,
   );
@@ -363,6 +376,40 @@ describe('a reference overridden by hand', () => {
     });
     expect(h.setLiveOverride).toHaveBeenCalledWith('lvtoken0', null);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a reference whose override the person may not write', () => {
+  const A_READER = variableOffersOf(A_PERSON_WHO_ONLY_READS);
+  const OVERRIDDEN: LiveReferenceState = { ...VALUE, value: 'typed', overridden: true, extractedAt: null };
+
+  it('shows the value and its run, with no "Override…"', () => {
+    mount(VALUE, { offers: A_READER });
+    expect(screen.getByTestId('oh-live-reference-value').textContent).toBe('••••••••');
+    expect(screen.getByTestId('oh-live-reference-run').textContent).toBe('Run again');
+    expect(screen.queryByTestId('oh-live-reference-override')).toBeNull();
+    expect(field()).toBeNull();
+  });
+
+  it('shows an override as a value, masked, with nothing to type, save or clear', () => {
+    mount(OVERRIDDEN, { offers: A_READER });
+    expect(line()).toBe('Overridden by hand. The workflow’s value is not used.');
+    expect(screen.getByTestId('oh-live-reference-value').textContent).toBe('••••••••');
+    fireEvent.click(screen.getByTestId('oh-live-reference-reveal'));
+    expect(screen.getByTestId('oh-live-reference-value').textContent).toBe('typed');
+    expect(field()).toBeNull();
+    expect(screen.queryByTestId('oh-live-reference-save')).toBeNull();
+    expect(screen.queryByTestId('oh-live-reference-clear-override')).toBeNull();
+  });
+
+  it("is the person's again with a workflow's update alone", () => {
+    mount(OVERRIDDEN, { offers: variableOffersOf(aPersonWhoHolds(['workspace:read', 'workflow:update'])) });
+    expect(field()?.textContent).toBe('typed');
+    expect(screen.getByTestId('oh-live-reference-clear-override')).toBeTruthy();
+    cleanup();
+
+    mount(VALUE, { offers: variableOffersOf(aPersonWhoHolds(['workspace:read', 'workflow:update'])) });
+    expect(screen.getByTestId('oh-live-reference-override')).toBeTruthy();
   });
 });
 

@@ -9,6 +9,11 @@
  * textarea and hide Save. A `{{live.…}}` reference never reaches this
  * card: the host gives it `LiveReferencePopover`.
  *
+ * A scope is written only where the person may write to its place
+ * (`useVariableOffers`): elsewhere a kept value shows in the disabled
+ * textarea with no Save, and a place is absent from "Add to". A Vault
+ * secret is the person's own and is always theirs to write.
+ *
  * The save dispatch (`runUpdate` / `runCreate` / `surfaceResult`) lives
  * in `variable-popover-save.ts`; the "Add to" create flow in
  * `variable-popover-create-flow.ts`.
@@ -17,8 +22,10 @@
 import { SaveOutlined } from '@ant-design/icons';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useEnvVarVault } from '@openheaders/ui/shared/hooks/readers/useEnvVarVault';
+import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useVariableLookup, type VariableCandidate } from '@openheaders/ui/shared/hooks/variables/useVariableLookup';
+import { type CollectionFamilies, findCollectionWithFamily } from '@openheaders/ui/shared/variables';
 import { type MutationResult, useVariableMutator } from '@openheaders/ui/shared/hooks/mutators/useVariableMutator';
 import type { VariableScope } from '@openheaders/core/types';
 import { App, Button, Dropdown, Input, type MenuProps, Tag, Tooltip, theme } from 'antd';
@@ -27,12 +34,15 @@ import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
 import { usePopoverPlacement } from '@openheaders/ui/shared/popover';
 import { useSaveShortcut } from '@openheaders/ui/shared/hooks/dom/useSaveShortcut';
+import { useVariableOffers } from '../../offers/VariableOffersContext';
+import type { VariableOffers } from '../../offers/variable-offers';
 import { useEnvSwitcher } from '../../services/env-switcher';
 import { type ScopeKey, scopeBadge } from '../shared/scope-colors';
 import TemplateInput from './TemplateInput';
 import {
   buildCreateOptions,
   type CreateScope,
+  createPlacesHeldOf,
   createScopeToColorKey,
   labelForCreateScope,
   NAMESPACE_CREATE_SCOPE,
@@ -88,16 +98,22 @@ const VariableHoverPopover: React.FC<VariableHoverPopoverProps> = ({
   const lookup = useVariableLookup(reference, collectionId);
 
   // Pull the popover's own data snapshot from `useEnvironments` /
-  // `useRules`. The mutator's writes use ITS OWN copies of these
-  // hooks under the hood — those are independent state instances that
-  // hydrate via post-mount effects, racing with our render. The
-  // popover passes the FULL list it sees to the mutator's
+  // `useRules` / `useRequests`. The mutator's writes use ITS OWN copies
+  // of these hooks under the hood — those are independent state
+  // instances that hydrate via post-mount effects, racing with our
+  // render. The popover passes the FULL list it sees to the mutator's
   // `replace*` methods (which are pure write wrappers) so there's
   // exactly one source of truth for the read-modify-write.
   const { activeEnvironmentId, activeEnvironment, environments, workspaceVariables, vault } = useEnvVarVault();
   const { pickActiveEnvironment } = useEnvSwitcher();
-  const { localCollections } = useRules();
+  const { localCollections, templateCollections } = useRules();
+  const { collections: requestCollections } = useRequests();
+  const collections = useMemo<CollectionFamilies>(
+    () => ({ ruleCollections: localCollections, requestCollections, templateCollections }),
+    [localCollections, requestCollections, templateCollections],
+  );
   const mutator = useVariableMutator();
+  const offers = useVariableOffers();
 
   // Pick the candidate that matches what the resolver ACTUALLY
   // resolved. For env scope this matters when multiple envs define
@@ -176,7 +192,9 @@ const VariableHoverPopover: React.FC<VariableHoverPopoverProps> = ({
   // duplicate it here.
   const { saveLabel, handleSaveRef } = useSaveShortcut();
 
-  const editable = candidate ? isCandidateEditable(candidate) : false;
+  const editable = candidate
+    ? isCandidateEditable(candidate) && candidatePlaceHeld(candidate, offers, collections)
+    : false;
   const resolvedScope: VariableScope | 'none' = lookup.active?.scope ?? candidate?.scope ?? 'none';
   const scopeKey = toScopeKey(resolvedScope);
   const scopeLabel = candidate ? scopeLabelFor(candidate, t) : t('shared.templateInput.scope.unresolved');
@@ -194,8 +212,12 @@ const VariableHoverPopover: React.FC<VariableHoverPopoverProps> = ({
   // Create-flow: only when the ref is unresolved AND the namespace
   // (if any) maps to a creatable scope.
   const isUnresolved = !lookup.active && !lookup.parseError;
+  const createPlaces = createPlacesHeldOf(
+    offers,
+    collectionId ? (findCollectionWithFamily(collectionId, collections)?.family ?? null) : null,
+  );
   const createOptions = isUnresolved
-    ? buildCreateOptions(lookup.namespace, !!activeEnvironmentId, !!collectionId, t)
+    ? buildCreateOptions(lookup.namespace, !!activeEnvironmentId, !!collectionId, createPlaces, t)
     : [];
   // The create flow (picker / committed scope / hint) is derived as one
   // view-model so the three can't drift. A namespaced reference locks the
@@ -204,8 +226,12 @@ const VariableHoverPopover: React.FC<VariableHoverPopoverProps> = ({
     lookup.namespace && lookup.namespace in NAMESPACE_CREATE_SCOPE
       ? NAMESPACE_CREATE_SCOPE[lookup.namespace as keyof typeof NAMESPACE_CREATE_SCOPE]
       : null;
-  const createFlow = resolveCreateFlow(namespaceScope, addTo, createOptions);
+  const createFlow = resolveCreateFlow(namespaceScope, addTo, createOptions, createPlaces);
   const effectiveAddTo = createFlow.scope;
+  // The value is typed where it can be kept: a new one unless its
+  // reference is locked to a place not held, a kept one where its place
+  // is held.
+  const typed = isUnresolved ? createFlow.unavailable !== 'not-held' : editable;
 
   // Envs that DEFINE this name but aren't the active resolution target
   // (e.g. user is in dev env, but staging defines it). Click → switch.
@@ -237,7 +263,7 @@ const VariableHoverPopover: React.FC<VariableHoverPopoverProps> = ({
               activeEnvironment,
               workspaceVariables,
               vault,
-              localCollections,
+              collections,
               collectionId,
             },
             t,
@@ -252,7 +278,7 @@ const VariableHoverPopover: React.FC<VariableHoverPopoverProps> = ({
             environments,
             workspaceVariables,
             vault,
-            localCollections,
+            collections,
           },
           t,
         );
@@ -343,7 +369,7 @@ const VariableHoverPopover: React.FC<VariableHoverPopoverProps> = ({
         </span>
       </div>
 
-      {isUnresolved || editable ? (
+      {typed ? (
         <TemplateInput
           // Focus is driven by the `measured`-gated effect above (not the
           // component's `autoFocus`, which would fire on mount before the
@@ -555,6 +581,26 @@ function isCandidateEditable(c: VariableCandidate): boolean {
     case 'file':
     case 'dynamic':
       return false;
+  }
+}
+
+/** Whether the place a candidate is kept in may be written to. Only an
+ *  environment, a collection and the workspace ask. */
+function candidatePlaceHeld(c: VariableCandidate, offers: VariableOffers, collections: CollectionFamilies): boolean {
+  switch (c.scope) {
+    case 'environment':
+      return offers.save.environment;
+    case 'workspace':
+      return offers.save.workspace;
+    case 'collection': {
+      const found = findCollectionWithFamily(c.collectionUid, collections);
+      return found !== null && offers.save.collection[found.family];
+    }
+    case 'vault':
+    case 'step':
+    case 'file':
+    case 'dynamic':
+      return true;
   }
 }
 

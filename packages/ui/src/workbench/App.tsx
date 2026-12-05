@@ -314,7 +314,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   const editingScopeWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
   // What the person may do in the shown workspace — the shell's one
   // read, handed to every road that leads to a create and to every tab.
-  const { heldActs, createOffers, editorOffers, offersRequestKind } = useWorkbenchOffers(
+  const { heldActs, createOffers, editorOffers, variableOffers, offersRequestKind } = useWorkbenchOffers(
     editingScopeWorkspaceId,
     requestsApi.collections.length > 0,
   );
@@ -1465,6 +1465,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       importText={importText}
       switchWorkspace={handleSwitchWorkspace}
       workflowOpeners={workflowOpeners}
+      variableOffers={variableOffers}
     >
         {/* The root fault probe: a developer command arms it and the
             root boundary above the providers shows its fallback. */}

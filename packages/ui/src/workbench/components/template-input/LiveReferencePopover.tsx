@@ -7,7 +7,9 @@
  * create one where none fills the name.
  *
  * A value is typed over the workflow's only on a deliberate "Override…";
- * an override says so and is cleared here.
+ * an override says so and is cleared here. Both are the person's only
+ * where they may override (`useVariableOffers`): elsewhere an override
+ * is shown as any value is, masked, with nothing to type or clear.
  *
  * Mounted by `VariablePopoverHost` for a reference of the `live`
  * namespace, so the hover grace and the dismissal are the variable
@@ -37,6 +39,7 @@ import { App, Button, Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useWorkflowOpeners } from '../../hooks/WorkflowOpenersContext';
+import { useVariableOffers } from '../../offers/VariableOffersContext';
 import { LiveFilledBy } from '../live/LiveFilledBy';
 import { canRunWorkflowHere, RunUnavailableInfo, workflowRunsHere } from '../live/run-availability';
 import { useRunByHand } from '../live/use-run-by-hand';
@@ -82,6 +85,7 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
   const { activeWorkspaceId } = useRules();
   const mutator = useVariableMutator();
   const openers = useWorkflowOpeners();
+  const { liveOverride: mayOverride } = useVariableOffers();
   const { position, popoverRef, measured } = usePopoverPlacement(anchorEl, POPOVER_WIDTH);
   const { saveLabel, handleSaveRef } = useSaveShortcut();
 
@@ -98,7 +102,10 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
   const inputRef = useRef<HTMLDivElement | null>(null);
 
   const overridden = state.kind === 'value' && state.overridden;
-  const editing = overridden || overriding;
+  const editing = mayOverride && (overridden || overriding);
+  // The card's two links, each the person's only where the override is theirs to write.
+  const offersClear = mayOverride && overridden;
+  const offersOverride = mayOverride && state.kind === 'value' && !overridden && !overriding;
   const fieldValue = draft ?? (overridden ? state.value : '');
   const canSave = editing && draft !== null && variable !== null && !saving;
 
@@ -268,7 +275,7 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
             )}
           </div>
 
-          {(editing || face.act !== null || state.kind === 'value') && (
+          {(editing || face.act !== null || offersOverride || offersClear) && (
             <div
               style={{
                 display: 'flex',
@@ -280,7 +287,7 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
               }}
             >
               <span>
-                {overridden ? (
+                {offersClear ? (
                   <Button
                     size="small"
                     type="link"
@@ -292,8 +299,7 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
                     {t('shared.templateInput.live.clearOverride')}
                   </Button>
                 ) : (
-                  state.kind === 'value' &&
-                  !overriding && (
+                  offersOverride && (
                     <Button
                       size="small"
                       type="link"

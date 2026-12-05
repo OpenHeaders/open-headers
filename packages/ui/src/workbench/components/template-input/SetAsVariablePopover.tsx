@@ -6,7 +6,9 @@
  * VALUE arrives pre-filled from the selection and the user names it.
  * Shares the same scope machinery (`buildCreateOptions` /
  * `resolveCreateFlow` with no namespace lock → free "Add to" choice)
- * and the same save dispatch (`runCreate` + `surfaceResult`).
+ * and the same save dispatch (`runCreate` + `surfaceResult`). "Add to"
+ * holds the places the person may write to (`useVariableOffers`); the
+ * Vault is always among them.
  *
  * Rendered inline by the selection context menu's host (portal to
  * `document.body`); each open gets a fresh mount so state resets
@@ -17,17 +19,21 @@ import { SaveOutlined } from '@ant-design/icons';
 import type { VariableLookupResult } from '@openheaders/ui/shared/hooks/variables/useVariableLookup';
 import { useVariableMutator } from '@openheaders/ui/shared/hooks/mutators/useVariableMutator';
 import { useEnvVarVault } from '@openheaders/ui/shared/hooks/readers/useEnvVarVault';
+import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
+import { type CollectionFamilies, findCollectionWithFamily } from '@openheaders/ui/shared/variables';
 import { App, Button, Dropdown, Input, type MenuProps, Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { usePopoverPlacement } from '@openheaders/ui/shared/popover';
+import { useVariableOffers } from '../../offers/VariableOffersContext';
 import { scopeBadge } from '../shared/scope-colors';
 import TemplateInput from './TemplateInput';
 import {
   buildCreateOptions,
   type CreateScope,
+  createPlacesHeldOf,
   createScopeToColorKey,
   labelForCreateScope,
   resolveCreateFlow,
@@ -55,8 +61,14 @@ const SetAsVariablePopover: React.FC<SetAsVariablePopoverProps> = ({
   const { message } = App.useApp();
   const t = useT();
   const { activeEnvironmentId, activeEnvironment, workspaceVariables, vault } = useEnvVarVault();
-  const { localCollections } = useRules();
+  const { localCollections, templateCollections } = useRules();
+  const { collections: requestCollections } = useRequests();
+  const collections = useMemo<CollectionFamilies>(
+    () => ({ ruleCollections: localCollections, requestCollections, templateCollections }),
+    [localCollections, requestCollections, templateCollections],
+  );
   const mutator = useVariableMutator();
+  const offers = useVariableOffers();
 
   const { position, popoverRef, measured } = usePopoverPlacement(anchorEl, POPOVER_WIDTH);
   const [name, setName] = useState('');
@@ -70,11 +82,19 @@ const SetAsVariablePopover: React.FC<SetAsVariablePopoverProps> = ({
     nameRef.current?.focus();
   }, [measured]);
 
-  const createOptions = useMemo(
-    () => buildCreateOptions(NO_NAMESPACE, !!activeEnvironmentId, !!collectionId, t),
-    [activeEnvironmentId, collectionId, t],
+  const createPlaces = useMemo(
+    () =>
+      createPlacesHeldOf(
+        offers,
+        collectionId ? (findCollectionWithFamily(collectionId, collections)?.family ?? null) : null,
+      ),
+    [offers, collectionId, collections],
   );
-  const createFlow = resolveCreateFlow(null, addTo, createOptions);
+  const createOptions = useMemo(
+    () => buildCreateOptions(NO_NAMESPACE, !!activeEnvironmentId, !!collectionId, createPlaces, t),
+    [activeEnvironmentId, collectionId, createPlaces, t],
+  );
+  const createFlow = resolveCreateFlow(null, addTo, createOptions, createPlaces);
   const effectiveAddTo = createFlow.scope;
 
   const canSave = name.trim().length > 0 && !!effectiveAddTo && !saving;
@@ -92,7 +112,7 @@ const SetAsVariablePopover: React.FC<SetAsVariablePopoverProps> = ({
           activeEnvironment,
           workspaceVariables,
           vault,
-          localCollections,
+          collections,
           collectionId,
         },
         t,

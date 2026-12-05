@@ -69,7 +69,7 @@ async function aMock(opts: WriteOptions) {
   return landed(await applyMockCreate({ name: 'A mock' }, opts)).mock;
 }
 
-async function anEnvironment(opts: WriteOptions) {
+export async function anEnvironment(opts: WriteOptions) {
   return landed(await applyEnvironmentCreate({ name: 'Staging' }, opts)).environment;
 }
 
@@ -88,13 +88,13 @@ async function aWorkflowSeed(opts: WriteOptions): Promise<LiveWorkflowSeed> {
   return { ...seed, steps: seed.steps.map((step) => ({ ...step, requestUid: uid })) };
 }
 
-async function aWorkflow(opts: WriteOptions) {
+export async function aWorkflow(opts: WriteOptions) {
   const workflow = await aWorkflowSeed(opts);
   return landed(await applyLiveWorkflowCreate({ workflow, parentPath: WORKFLOWS_PATH }, opts)).workflow;
 }
 
 /** A live variable named `token`, bound to a capture of `workflowUid`'s step. */
-function aLiveVariableOf(workflowUid: string, opts: WriteOptions) {
+export function aLiveVariableOf(workflowUid: string, opts: WriteOptions) {
   return applyLiveVariableCreate(
     {
       liveVariable: buildEmptyLiveVariable({ name: 'token', workflowUid, stepId: 'step1', captureName: 'token' }),
