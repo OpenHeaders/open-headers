@@ -13,7 +13,7 @@ import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { InfoTrigger, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { CookieExampleCard, type CookieExampleToken } from '../detail/cookies/CookieEditFieldInfo';
 
-export type JarCookieColumnKey = 'name' | 'value' | 'scope' | 'expires' | 'sec';
+export type JarCookieColumnKey = 'name' | 'value' | 'scope' | 'partition' | 'expires' | 'sec';
 
 /** Which token(s) of the shared Set-Cookie example each column lights
  *  up. Scope spans Domain + Path; Sec collapses the three attribute
@@ -22,6 +22,7 @@ const HIGHLIGHT: Record<JarCookieColumnKey, readonly CookieExampleToken[]> = {
   name: ['name'],
   value: ['value'],
   scope: ['domain', 'path'],
+  partition: ['partitioned'],
   expires: ['expires'],
   sec: ['secure', 'httponly', 'samesite'],
 };
@@ -49,6 +50,13 @@ function jarCookieColumnInfo(t: Translate): Record<JarCookieColumnKey, InfoPopov
       summary: t('panel.storage.cookieCol.scope.summary'),
       description: t('panel.storage.cookieCol.scope.description'),
       diagram: <CookieExampleCard highlight={HIGHLIGHT.scope} />,
+    },
+    partition: {
+      title: 'Partition',
+      kicker,
+      summary: t('panel.storage.cookieCol.partition.summary'),
+      description: t('panel.storage.cookieCol.partition.description'),
+      diagram: <CookieExampleCard highlight={HIGHLIGHT.partition} />,
     },
     expires: {
       title: 'Expires',

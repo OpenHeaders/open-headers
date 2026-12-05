@@ -3,7 +3,8 @@
  * thin, request-free counterpart of the detail tab's CookieRow (no
  * direction, HAR joins, attribution chips or override CTA; those only
  * mean something on a captured request). Columns: Name · Value ·
- * Domain·Path · Expires · Sec, with the grid's hover edit/delete lane.
+ * Domain·Path · Partition · Expires · Sec, with the grid's hover
+ * edit/delete lane.
  * A single click opens the cookie as a full editor-tab document; the
  * pencil's CookieEditPopover stays for quick edits.
  */
@@ -20,7 +21,6 @@ import { introspectionDetected, introspectionHint } from '../../data/value-intro
 import { useOpenValueViewDocument } from '../../data/value-view-intent';
 import { CookieEditPopover } from '../detail/cookies/CookieEditPopover';
 import { SecurityGlyphs } from '../detail/cookies/SecurityGlyphs';
-import { buildStoreOriginLabels, PartitionMark } from './StoreOrigin';
 
 // Row copy resolved once per locale — the cookie loop reads this
 // object, never `t()` (per-row law). Data-plane not-sent reasons ride
@@ -31,7 +31,6 @@ export function buildCookieRowLabels(t: Translate) {
     notSentAria: (name: string, host: string, reason: string) =>
       t('panel.storage.cookieRow.notSentAria', { name, host, reason }),
     partitionedUnder: (key: string) => t('panel.storage.cookieRow.partitionedUnder', { key }),
-    origin: buildStoreOriginLabels(t),
     editTitle: t('panel.storage.cookieRow.editTitle'),
     editAria: (name: string) => t('panel.storage.cookieRow.editAria', { name }),
     deleteTitle: t('panel.storage.cookieRow.deleteTitle'),
@@ -95,9 +94,7 @@ export function CookieJarRow({
   });
   const hasView = 'viewTooltip' in viewProps;
   const scope = `${cookie.domain}${cookie.path && cookie.path !== '/' ? ` ${cookie.path}` : ''}`;
-  const scopeTitle = `${cookie.domain}${cookie.path || '/'}${
-    cookie.partitionKey ? `\n${labels.partitionedUnder(cookie.partitionKey)}` : ''
-  }`;
+  const scopeTitle = `${cookie.domain}${cookie.path || '/'}`;
   return (
     <>
       {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: grid row doubles as the open affordance */}
@@ -127,8 +124,14 @@ export function CookieJarRow({
           {hintKind === 'base64' && <span className="dt-cookie-value-hint">b64</span>}
         </span>
         <span className="dt-storage-cookie-scope" role="gridcell" title={scopeTitle}>
-          <span className="dt-storage-cookie-scope-text">{scope}</span>
-          {cookie.partitionKey && <PartitionMark site={cookie.partitionKey} labels={labels.origin} />}
+          {scope}
+        </span>
+        <span
+          className="dt-storage-cookie-partition"
+          role="gridcell"
+          title={cookie.partitionKey ? labels.partitionedUnder(cookie.partitionKey) : undefined}
+        >
+          {cookie.partitionKey}
         </span>
         <span
           className="dt-storage-cookie-exp"

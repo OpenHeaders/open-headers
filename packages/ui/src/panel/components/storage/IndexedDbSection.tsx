@@ -336,6 +336,7 @@ function RecordsView({ idb, stores, filter, onOpenRecord, isRecordActive }: Inde
             <StorageColumnHeaderCell
               label={t('panel.storage.idb.col.value')}
               info={<IdbRecordColumnInfo infoKey="value" />}
+              cellRef={columns.stretchRef}
             />
           </div>
           {records.map((r, i) => {

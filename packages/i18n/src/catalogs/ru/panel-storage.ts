@@ -160,6 +160,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Выделено: {count}',
   'panel.storage.cookies.clearHighlight': 'Снять выделение',
@@ -349,6 +350,10 @@ export const panelStorage = {
     'Куда браузер прикладывает этот cookie — его Domain плюс, если уже чем /, его Path.',
   'panel.storage.cookieCol.scope.description':
     'Cookie на весь домен (хранится с ведущей точкой) уходит и на поддомены; cookie только для хоста закреплён ровно за своим хостом. Путь — это префикс: /api означает, что его несут только запросы под /api.',
+  'panel.storage.cookieCol.partition.summary':
+    'Сайт верхнего уровня, под которым хранится этот cookie, — пусто для обычного cookie.',
+  'panel.storage.cookieCol.partition.description':
+    'Cookie, установленный с Partitioned, хранится отдельно для каждого сайта верхнего уровня (того, что в адресной строке): тот же хост, встроенный в другой сайт, получает отдельный cookie.',
   'panel.storage.cookieCol.expires.summary':
     'Когда браузер удалит cookie, относительно текущего момента — наведите курсор, чтобы увидеть точную дату.',
   'panel.storage.cookieCol.expires.description':

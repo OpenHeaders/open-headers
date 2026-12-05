@@ -117,6 +117,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Hervorgehoben: {count}',
   'panel.storage.cookies.clearHighlight': 'Hervorhebung aufheben',
@@ -303,6 +304,10 @@ export const panelStorage = {
     'Ein domainweites Cookie (mit führendem Punkt gespeichert) fließt auch zu Subdomains; ein host-only-Cookie ' +
     'ist exakt an seinen Host gebunden. Der Pfad ist ein Präfix — /api bedeutet, dass nur Anfragen unter /api ' +
     'es tragen.',
+  'panel.storage.cookieCol.partition.summary':
+    'Die Top-Level-Site, unter der dieses Cookie gehalten wird — leer bei einem gewöhnlichen Cookie.',
+  'panel.storage.cookieCol.partition.description':
+    'Ein mit Partitioned gesetztes Cookie wird je Top-Level-Site (die in der Adressleiste) einmal gespeichert: Derselbe Host, in eine andere Site eingebettet, erhält ein eigenes Cookie.',
   'panel.storage.cookieCol.expires.summary':
     'Wann der Browser das Cookie löscht, relativ zu jetzt — fahre darüber für das absolute Datum.',
   'panel.storage.cookieCol.expires.description':

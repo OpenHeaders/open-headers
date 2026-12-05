@@ -13,15 +13,23 @@ import {
   createContext,
   type Dispatch,
   type ReactNode,
+  type RefObject,
   type SetStateAction,
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { type ColumnWidths, type ColumnWidthsState, useColumnResize } from '../use-column-resize';
 import type { StorageColumnResize } from './StorageColumnHeaderCell';
-import { type StorageGridModel, storageColumnMinWidth, storageGridTemplate, storageGripEdge } from './storage-grid-columns';
+import {
+  type StorageGridModel,
+  storageColumnMinWidth,
+  storageGridTemplate,
+  storageGripEdge,
+  storageGrowRoom,
+} from './storage-grid-columns';
 
 type WidthsByGrid = Readonly<Record<string, ColumnWidths<string>>>;
 
@@ -45,6 +53,9 @@ export interface StorageGridColumns {
   gridStyle: CSSProperties;
   /** A header cell's grip — none for the column that takes the spare room. */
   resizeFor: (key: string, label: string) => StorageColumnResize | undefined;
+  /** For the header cell of the column that takes the spare room — a
+   *  drag reads from it how much there is left to give. */
+  stretchRef: RefObject<HTMLDivElement | null>;
 }
 
 export function useStorageGridColumns(model: StorageGridModel): StorageGridColumns {
@@ -66,6 +77,7 @@ export function useStorageGridColumns(model: StorageGridModel): StorageGridColum
 
   const minWidthFor = useCallback((key: string) => storageColumnMinWidth(model, key), [model]);
   const { columnWidths, registerCellRef, beginResize, resetColumnWidth } = useColumnResize(minWidthFor, heldState);
+  const stretchRef = useRef<HTMLDivElement | null>(null);
 
   const gridStyle = useMemo(
     () => ({ '--dt-storage-cols': storageGridTemplate(model, columnWidths) }) as CSSProperties,
@@ -79,10 +91,14 @@ export function useStorageGridColumns(model: StorageGridModel): StorageGridColum
       edge,
       ariaLabel: t('panel.inspector.streams.resizeColumnAria', { column: label }),
       cellRef: registerCellRef(key),
-      onPointerDown: (e) => beginResize(e, key, edge),
+      onPointerDown: (e) => {
+        const stretch = stretchRef.current;
+        const room = stretch ? storageGrowRoom(model, stretch.getBoundingClientRect().width) : undefined;
+        beginResize(e, key, edge, room);
+      },
       onDoubleClick: () => resetColumnWidth(key),
     };
   };
 
-  return { gridStyle, resizeFor };
+  return { gridStyle, resizeFor, stretchRef };
 }

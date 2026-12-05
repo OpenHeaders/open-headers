@@ -49,8 +49,8 @@
  *      even the one its origin holds as the page.
  *  13. Cookies lists a cookie the browser keeps under the page's site
  *      for the other site's frame, beside the unpartitioned cookie of
- *      the same name — two rows, one saying where it is kept and
- *      carrying the "partitioned" mark.
+ *      the same name — two rows, one naming the site it is kept under
+ *      in its Partition cell, whose (i) says what a partition is.
  *  14. Clear everything on that frame's store empties both of them and
  *      leaves the page's own cookie of the same name.
  *  15. That partitioned cookie’s own Delete removes it alone: the
@@ -66,8 +66,9 @@
  *      Edit, which writes the cookie its line names.
  *  20. A grid’s header dividers drag: the dragged one follows the
  *      pointer whichever side of the Value column it is on, the Value
- *      column has no grip of its own, the widths are still there after
- *      another section was shown, and a double-click puts a column back.
+ *      column has no grip of its own and gives no more than down to its
+ *      floor, the widths are still there after another section was
+ *      shown, and a double-click puts a column back.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -252,6 +253,11 @@ function twinRows(host: string, cookieName = TWIN): Locator {
   return storageRows()
     .filter({ has: panelPage.locator(`.dt-storage-key[title="${cookieName}"]`) })
     .filter({ has: panelPage.locator(`.dt-storage-cookie-scope[title^="${host}/"]`) });
+}
+
+/** A Cookies row's Partition cell — the site it is kept under, or nothing. */
+function partitionCell(rows: Locator): Locator {
+  return rows.locator('.dt-storage-cookie-partition');
 }
 
 /** Retype one text field of a cookie's edit form — the row's popover and
@@ -824,17 +830,28 @@ test('Cookies lists a cookie kept under the page’s site beside the unpartition
   await expect(twinRows(OTHER_HOST)).toHaveCount(2);
   await expect(twinRows(OTHER_HOST).filter({ hasText: 'plain' })).toHaveCount(1);
   await expect(twinRows(OTHER_HOST).filter({ hasText: 'kept' })).toHaveCount(1);
-  // One of the two says where the browser keeps it.
-  await expect(twinRows(OTHER_HOST).locator('.dt-storage-cookie-scope[title*="Partitioned under"]')).toHaveAttribute(
+  // One of the two names the site the browser keeps it under, in a column of its own.
+  await expect(partitionCell(twinRows(OTHER_HOST).filter({ hasText: 'kept' }))).toHaveText(site);
+  await expect(partitionCell(twinRows(OTHER_HOST).filter({ hasText: 'kept' }))).toHaveAttribute(
     'title',
-    `${OTHER_HOST}/\nPartitioned under ${site}`,
+    `Partitioned under ${site}`,
   );
-  // And carries the mark every other Storage row of a partitioned store carries.
-  await expect(twinRows(OTHER_HOST).filter({ hasText: 'kept' }).locator('.dt-storage-partition-chip')).toHaveText(
-    'partitioned',
+  await expect(partitionCell(twinRows(OTHER_HOST).filter({ hasText: 'plain' }))).toHaveText('');
+  // The Domain · Path cell holds its text alone.
+  await expect(twinRows(OTHER_HOST).filter({ hasText: 'kept' }).locator('.dt-storage-cookie-scope')).toHaveText(
+    OTHER_HOST,
   );
-  await expect(twinRows(OTHER_HOST).filter({ hasText: 'plain' }).locator('.dt-storage-partition-chip')).toHaveCount(0);
   await expect(twinRows(APP_HOST)).toHaveCount(1);
+
+  // The column's (i) says what a partition is, on the grid's own example.
+  const head = panelPage.getByRole('columnheader', { name: /Partition/ });
+  await head.hover();
+  await head.locator('.dt-col-info-trigger').click();
+  const card = panelPage.locator('.oh-info-popover').locator('visible=true');
+  await expect(card.locator('.dt-col-eg-hl')).toHaveText('Partitioned');
+  await expect(card).toContainText('The top-level site this cookie is kept under');
+  await panelPage.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
 });
 
 test('Clear everything on the other site’s store empties its cookies, the partitioned one too', async () => {
@@ -954,7 +971,7 @@ test('a partitioned cookie’s editor tab writes it alone and stays the one tab;
   await expect(tabs).toHaveCount(openTabs);
   await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(MOVED);
   await expect(twinRows(OTHER_HOST, MOVED)).toHaveClass(/dt-storage-row--active/);
-  await expect(twinRows(OTHER_HOST, MOVED).locator('.dt-storage-partition-chip')).toHaveText('partitioned');
+  await expect(partitionCell(twinRows(OTHER_HOST, MOVED))).toHaveText(site);
   await expect(twinRows(OTHER_HOST)).toHaveCount(1);
   await expect(plain).not.toHaveClass(/dt-storage-row--active/);
 });
@@ -1034,23 +1051,31 @@ test('a grid’s dividers drag — the dragged one follows the pointer, and the 
 
   // The column that takes the spare room has no grip of its own.
   await expect(grip('Value')).toHaveCount(0);
-
-  // After the Value column: the divider BEFORE Domain · Path is the one dragged, and it follows the pointer.
-  const scope = await cell('Domain · Path');
-  await drag('Domain · Path', -60);
-  const wider = await cell('Domain · Path');
-  near(wider.width, scope.width + 60);
-  near(wider.x, scope.x - 60);
-  // The kept cookie's domain is whole beside its mark.
-  const domain = twinRows(OTHER_HOST).filter({ hasText: 'kept' }).locator('.dt-storage-cookie-scope-text');
-  expect(await domain.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const valueWidth = async (): Promise<number> => {
+    const box = await panelPage
+      .locator('.dt-storage-grid-header')
+      .getByRole('columnheader', { name: /Value/ })
+      .boundingBox();
+    if (!box) throw new Error('no Value header cell');
+    return box.width;
+  };
 
   // Before the Value column: the divider AFTER Name is the one dragged.
   const name = await cell('Name');
-  await drag('Name', 40);
-  const longer = await cell('Name');
-  near(longer.width, name.width + 40);
-  near(longer.x, name.x);
+  await drag('Name', -30);
+  const shorter = await cell('Name');
+  near(shorter.width, name.width - 30);
+  near(shorter.x, name.x);
+
+  // After the Value column: the divider BEFORE Domain · Path is the one dragged, and it follows the pointer.
+  const scope = await cell('Domain · Path');
+  await drag('Domain · Path', -25);
+  const wider = await cell('Domain · Path');
+  near(wider.width, scope.width + 25);
+  near(wider.x, scope.x - 25);
+  // The kept cookie's domain is whole.
+  const domain = twinRows(OTHER_HOST).filter({ hasText: 'kept' }).locator('.dt-storage-cookie-scope');
+  expect(await domain.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
   // Another section shown and back: the columns are as they were left.
   await openSection('Local storage');
@@ -1061,8 +1086,18 @@ test('a grid’s dividers drag — the dragged one follows the pointer, and the 
   await grip('Origin').dblclick();
   near((await cell('Origin')).width, origin.width);
   await openSection('Cookies');
-  near((await cell('Domain · Path')).width, scope.width + 60);
-  near((await cell('Name')).width, name.width + 40);
+  near((await cell('Domain · Path')).width, scope.width + 25);
+  near((await cell('Name')).width, name.width - 30);
+
+  // A column grows only as far as the Value column can give: dragged far past, it stops there
+  // and the columns beside it keep their place.
+  const room = (await valueWidth()) - 60;
+  const partition = await cell('Partition');
+  await drag('Domain · Path', -400);
+  near(await valueWidth(), 60);
+  near((await cell('Domain · Path')).width, scope.width + 25 + room);
+  near((await cell('Partition')).x, partition.x);
+  near((await cell('Name')).width, name.width - 30);
 
   // A double-click puts a column back.
   await grip('Domain · Path').dblclick();

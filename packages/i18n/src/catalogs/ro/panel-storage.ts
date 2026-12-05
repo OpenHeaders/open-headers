@@ -155,6 +155,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Evidențiate: {count}',
   'panel.storage.cookies.clearHighlight': 'Eliminare evidențiere',
@@ -341,6 +342,10 @@ export const panelStorage = {
     'Unde atașează browserul acest cookie — atributul său Domain plus, când este mai restrâns decât /, atributul Path.',
   'panel.storage.cookieCol.scope.description':
     'Un cookie pentru întregul domeniu (stocat cu un punct inițial) ajunge și la subdomenii; un cookie doar pentru gazdă este fixat exact pe gazda sa. Calea este un prefix — /api înseamnă că doar cererile de sub /api îl poartă.',
+  'panel.storage.cookieCol.partition.summary':
+    'Site-ul de nivel superior sub care este păstrat acest cookie — gol pentru un cookie obișnuit.',
+  'panel.storage.cookieCol.partition.description':
+    'Un cookie setat cu Partitioned este stocat o dată pentru fiecare site de nivel superior (cel din bara de adrese): aceeași gazdă încorporată într-un alt site primește un cookie separat.',
   'panel.storage.cookieCol.expires.summary':
     'Când șterge browserul cookie-ul, afișat relativ la momentul curent — treceți cursorul pentru data absolută.',
   'panel.storage.cookieCol.expires.description':

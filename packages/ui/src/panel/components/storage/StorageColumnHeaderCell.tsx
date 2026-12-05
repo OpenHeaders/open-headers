@@ -8,7 +8,7 @@
  * slot carries the grid's per-column info popover.
  */
 
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react';
 import type { ColumnResizeEdge } from '../use-column-resize';
 
 /** A header cell's grip, as the grid's column hook hands it out. */
@@ -28,11 +28,13 @@ interface StorageColumnHeaderCellProps {
   info: ReactNode;
   /** The column's grip — absent on the column that takes the spare room. */
   resize?: StorageColumnResize;
+  /** The cell itself, for the column that takes the spare room. */
+  cellRef?: Ref<HTMLDivElement>;
 }
 
-export function StorageColumnHeaderCell({ label, info, resize }: StorageColumnHeaderCellProps) {
+export function StorageColumnHeaderCell({ label, info, resize, cellRef }: StorageColumnHeaderCellProps) {
   return (
-    <div className="dt-col-header-cell" role="columnheader" ref={resize?.cellRef}>
+    <div className="dt-col-header-cell" role="columnheader" ref={resize?.cellRef ?? cellRef}>
       {info}
       <button type="button" className="dt-col-sort" disabled>
         {label}

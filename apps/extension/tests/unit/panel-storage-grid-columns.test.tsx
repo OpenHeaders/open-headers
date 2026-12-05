@@ -5,8 +5,8 @@
  * of a header cell carries its grip), the template a person's dragged
  * widths resolve to, and the drag itself on a rendered grid: a divider
  * before the stretch column sizes the column before it, a divider after
- * it sizes the column after it, Escape and a double-click put a column
- * back, and the widths outlive the section's own mount when the Storage
+ * it sizes the column after it, a column grows only as far as the
+ * stretch one can give, Escape and a double-click put a column back, and the widths outlive the section's own mount when the Storage
  * tool window holds them.
  */
 
@@ -19,6 +19,7 @@ import {
   IDB_GRID,
   storageGridTemplate,
   storageGripEdge,
+  storageGrowRoom,
 } from '@openheaders/ui/panel/components/storage/storage-grid-columns';
 import { StorageGridWidthsProvider } from '@openheaders/ui/panel/components/storage/use-storage-grid-columns';
 import type { ScopedJarCookie } from '@openheaders/ui/panel/data/cookies/site-jar-union';
@@ -36,7 +37,7 @@ describe('storage grid column models', () => {
 
   it('resolves to the model’s own tracks until a column is dragged', () => {
     expect(storageGridTemplate(COOKIES_GRID, {})).toBe(
-      'minmax(90px, 18%) minmax(0, 1fr) minmax(90px, 18%) minmax(52px, auto) 52px',
+      'minmax(90px, 18%) minmax(0, 1fr) minmax(90px, 18%) minmax(104px, 18%) minmax(52px, auto) 52px',
     );
     expect(storageGridTemplate(DOM_GRID, {})).toBe('minmax(120px, 30%) 1fr');
     expect(storageGridTemplate(DOM_ORIGINS_GRID, {})).toBe('minmax(110px, 24%) minmax(0, 1fr) minmax(170px, 34%)');
@@ -44,14 +45,20 @@ describe('storage grid column models', () => {
     expect(storageGridTemplate(CACHES_GRID, {})).toBe('minmax(0, 1fr) 76px 64px minmax(120px, auto)');
   });
 
-  it('turns a dragged width into a track that may still give way to its floor', () => {
+  it('turns a dragged width into a track that may still give way to its floor, the stretch column holding its own', () => {
     expect(storageGridTemplate(COOKIES_GRID, { scope: 200 })).toBe(
-      'minmax(90px, 18%) minmax(0, 1fr) minmax(60px, 200px) minmax(52px, auto) 52px',
+      'minmax(90px, 18%) minmax(60px, 1fr) minmax(60px, 200px) minmax(104px, 18%) minmax(52px, auto) 52px',
     );
     // Never under the floor.
     expect(storageGridTemplate(COOKIES_GRID, { name: 10 })).toBe(
-      'minmax(60px, 60px) minmax(0, 1fr) minmax(90px, 18%) minmax(52px, auto) 52px',
+      'minmax(60px, 60px) minmax(60px, 1fr) minmax(90px, 18%) minmax(104px, 18%) minmax(52px, auto) 52px',
     );
+  });
+
+  it('lets a column grow by what the stretch column holds above its floor, and by nothing under it', () => {
+    expect(storageGrowRoom(COOKIES_GRID, 200)).toBe(140);
+    expect(storageGrowRoom(COOKIES_GRID, 60)).toBe(0);
+    expect(storageGrowRoom(COOKIES_GRID, 20)).toBe(0);
   });
 
   it('never fixes the stretch column, whatever width is held for it', () => {
@@ -62,6 +69,7 @@ describe('storage grid column models', () => {
     expect(COOKIES_GRID.columns.map((column) => storageGripEdge(COOKIES_GRID, column.key))).toEqual([
       'end',
       null,
+      'start',
       'start',
       'start',
       'start',
@@ -159,7 +167,7 @@ describe('a Storage grid’s column drag', () => {
   it('draws a grip on every column but the one that takes the spare room', () => {
     render(<Cookies />);
     expect(template()).toBe(storageGridTemplate(COOKIES_GRID, {}));
-    for (const column of ['Name', 'Domain · Path', 'Expires', 'Sec']) expect(grip(column)).toBeTruthy();
+    for (const column of ['Name', 'Domain · Path', 'Partition', 'Expires', 'Sec']) expect(grip(column)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Resize Value column' })).toBeNull();
     expect(grip('Name').className).toBe('dt-col-resizer');
     expect(grip('Domain · Path').className).toBe('dt-col-resizer dt-col-resizer--start');
@@ -184,6 +192,17 @@ describe('a Storage grid’s column drag', () => {
     dragBy('Domain · Path', 500);
     release();
     expect(template()).toBe(storageGridTemplate(COOKIES_GRID, { scope: 60 }));
+  });
+
+  it('stops a column where the stretch one reaches its floor', () => {
+    render(<Cookies />);
+    // The Value cell is 100 wide over a floor of 60: 40 to give, on either side of it.
+    dragBy('Name', 90);
+    release();
+    expect(template()).toBe(storageGridTemplate(COOKIES_GRID, { name: 140 }));
+    dragBy('Domain · Path', -300);
+    release();
+    expect(template()).toBe(storageGridTemplate(COOKIES_GRID, { name: 140, scope: 140 }));
   });
 
   it('puts a column back on Escape mid-drag, and on a double-click of its grip', () => {

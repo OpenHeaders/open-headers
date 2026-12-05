@@ -236,6 +236,7 @@ function EntriesView({ cache, stores, filter, onOpenEntry, isEntryActive }: Cach
             <StorageColumnHeaderCell
               label={t('panel.storage.cache.col.request')}
               info={<CacheEntryColumnInfo infoKey="request" />}
+              cellRef={columns.stretchRef}
             />
             <StorageColumnHeaderCell
               label={head.method}

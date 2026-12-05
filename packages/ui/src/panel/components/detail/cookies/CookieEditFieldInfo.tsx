@@ -39,7 +39,10 @@ const EX = {
   samesite: 'SameSite=Lax',
 } as const;
 
-export type CookieExampleToken = keyof typeof EX;
+/** Drawn only where it is the lit slice — the form has no such field. */
+const PARTITIONED = 'Partitioned';
+
+export type CookieExampleToken = keyof typeof EX | 'partitioned';
 
 /** Which token(s) of the example each field lights up. Host-only is the
  *  ABSENCE of a Domain attribute, so it lights the Domain token — its
@@ -88,6 +91,12 @@ export function CookieExampleCard({ highlight }: { highlight: readonly CookieExa
           {tok('httponly', EX.httponly)}
           <span className="dt-col-eg-sep">; </span>
           {tok('samesite', EX.samesite)}
+          {lit.has('partitioned') && (
+            <>
+              <span className="dt-col-eg-sep">; </span>
+              {tok('partitioned', PARTITIONED)}
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -112,6 +112,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Highlighted: {count}',
   'panel.storage.cookies.clearHighlight': 'Clear highlight',
@@ -283,6 +284,10 @@ export const panelStorage = {
     'Where the browser attaches this cookie — its Domain plus, when narrower than /, its Path.',
   'panel.storage.cookieCol.scope.description':
     'A domain-wide cookie (stored with a leading dot) flows to subdomains too; a host-only cookie is pinned to exactly its host. The path is a prefix — /api means only requests under /api carry it.',
+  'panel.storage.cookieCol.partition.summary':
+    'The top-level site this cookie is kept under — empty for an ordinary cookie.',
+  'panel.storage.cookieCol.partition.description':
+    'A cookie set with Partitioned is stored once per top-level site (the one in the address bar): the same host embedded in another site gets a separate cookie.',
   'panel.storage.cookieCol.expires.summary':
     'When the browser deletes the cookie, shown relative to now — hover for the absolute date.',
   'panel.storage.cookieCol.expires.description':

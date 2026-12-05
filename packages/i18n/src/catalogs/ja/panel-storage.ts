@@ -114,6 +114,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'ハイライト: {count}',
   'panel.storage.cookies.clearHighlight': 'ハイライトを解除',
@@ -288,6 +289,9 @@ export const panelStorage = {
     'ブラウザーがこの Cookie を付与する場所。その Domain と、/ より狭い場合はその Path です。',
   'panel.storage.cookieCol.scope.description':
     'ドメイン全体の Cookie（先頭にドットを付けて保存）はサブドメインにも流れます。ホスト限定の Cookie はそのホストにだけ固定されます。path は接頭辞で、/api なら /api 配下のリクエストだけがそれを運びます。',
+  'panel.storage.cookieCol.partition.summary': 'この Cookie が保持されるトップレベルサイト。通常の Cookie では空です。',
+  'panel.storage.cookieCol.partition.description':
+    'Partitioned 付きで設定された Cookie は、トップレベルサイト（アドレスバーのサイト）ごとに 1 つ保存されます。同じホストでも別のサイトに埋め込まれると、別の Cookie になります。',
   'panel.storage.cookieCol.expires.summary':
     'ブラウザーがその Cookie を削除する時期。現在からの相対で表示されます。ホバーすると絶対日時が表示されます。',
   'panel.storage.cookieCol.expires.description':

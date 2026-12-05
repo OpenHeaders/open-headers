@@ -111,6 +111,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': '강조 표시: {count}',
   'panel.storage.cookies.clearHighlight': '강조 표시 지우기',
@@ -280,6 +281,9 @@ export const panelStorage = {
     '브라우저가 이 쿠키를 붙이는 위치입니다. 그 Domain 값과, / 보다 좁을 때는 그 Path 값입니다.',
   'panel.storage.cookieCol.scope.description':
     '도메인 전체 쿠키 (앞에 점을 붙여 저장)는 하위 도메인으로도 흘러갑니다. 호스트 전용 쿠키는 정확히 그 호스트에만 고정됩니다. path 값은 접두사입니다. /api 경로이면 /api 아래의 요청만 쿠키를 실어 보냅니다.',
+  'panel.storage.cookieCol.partition.summary': '이 쿠키가 보관되는 최상위 사이트입니다. 일반 쿠키에서는 비어 있습니다.',
+  'panel.storage.cookieCol.partition.description':
+    'Partitioned 속성으로 설정된 쿠키는 최상위 사이트 (주소 표시줄의 사이트)마다 하나씩 저장됩니다. 같은 호스트라도 다른 사이트에 포함되면 별도의 쿠키를 받습니다.',
   'panel.storage.cookieCol.expires.summary':
     '브라우저가 쿠키를 삭제하는 시점입니다. 지금 기준 상대 시간으로 표시되며, 마우스를 올리면 절대 날짜가 보입니다.',
   'panel.storage.cookieCol.expires.description':

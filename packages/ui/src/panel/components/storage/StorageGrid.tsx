@@ -224,6 +224,7 @@ export function StorageGrid({
         <StorageColumnHeaderCell
           label={t('panel.storage.grid.col.value')}
           info={<DomStorageColumnInfo infoKey="value" area={area} />}
+          cellRef={columns.stretchRef}
         />
         {showOrigin && (
           <StorageColumnHeaderCell

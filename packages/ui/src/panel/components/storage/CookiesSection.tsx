@@ -58,6 +58,7 @@ export function CookiesSection({
   const head = {
     name: t('panel.storage.cookies.col.name'),
     scope: t('panel.storage.cookies.col.scope'),
+    partition: t('panel.storage.cookies.col.partition'),
     sec: t('panel.storage.cookies.col.sec'),
   };
   const now = Date.now();
@@ -126,11 +127,17 @@ export function CookiesSection({
         <StorageColumnHeaderCell
           label={t('panel.storage.cookies.col.value')}
           info={<JarCookieColumnInfo infoKey="value" />}
+          cellRef={columns.stretchRef}
         />
         <StorageColumnHeaderCell
           label={head.scope}
           info={<JarCookieColumnInfo infoKey="scope" />}
           resize={columns.resizeFor('scope', head.scope)}
+        />
+        <StorageColumnHeaderCell
+          label={head.partition}
+          info={<JarCookieColumnInfo infoKey="partition" />}
+          resize={columns.resizeFor('partition', head.partition)}
         />
         <StorageColumnHeaderCell
           label="Expires"

@@ -25,8 +25,10 @@ export interface ColumnResizeApi<K extends string> {
   /** Ref callback for a header cell, used as the resize measurement anchor. */
   registerCellRef: (key: K) => (el: HTMLDivElement | null) => void;
   /** Begin a pointer-drag resize for a column, from the grip on its
-   *  `end` edge unless told otherwise. */
-  beginResize: (e: ReactPointerEvent<HTMLElement>, columnKey: K, edge?: ColumnResizeEdge) => void;
+   *  `end` edge unless told otherwise. `room` is the most the column may
+   *  grow by (px) — for a grid that takes the growth from a neighbour
+   *  instead of scrolling sideways. */
+  beginResize: (e: ReactPointerEvent<HTMLElement>, columnKey: K, edge?: ColumnResizeEdge, room?: number) => void;
   /** Drop one column's override, restoring its default track. */
   resetColumnWidth: (columnKey: K) => void;
   /** Drop every override. */
@@ -59,7 +61,7 @@ export function useColumnResize<K extends string>(
   );
 
   const beginResize = useCallback(
-    (e: ReactPointerEvent<HTMLElement>, columnKey: K, edge: ColumnResizeEdge = 'end') => {
+    (e: ReactPointerEvent<HTMLElement>, columnKey: K, edge: ColumnResizeEdge = 'end', room?: number) => {
       e.preventDefault();
       e.stopPropagation();
       const cellEl = cellRefs.current.get(columnKey);
@@ -67,10 +69,11 @@ export function useColumnResize<K extends string>(
       const startWidth = cellEl.getBoundingClientRect().width;
       const startX = e.clientX;
       const colMin = minWidthFor(columnKey);
+      const colMax = room === undefined ? Number.POSITIVE_INFINITY : Math.max(startWidth + room, colMin);
 
       const onMove = (ev: PointerEvent) => {
         const delta = edge === 'start' ? startX - ev.clientX : ev.clientX - startX;
-        const next = Math.max(Math.round(startWidth + delta), colMin);
+        const next = Math.min(Math.max(Math.round(startWidth + delta), colMin), Math.round(colMax));
         setColumnWidths((prev) => (prev[columnKey] === next ? prev : { ...prev, [columnKey]: next }));
       };
       const onUp = () => {

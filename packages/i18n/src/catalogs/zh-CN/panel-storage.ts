@@ -106,6 +106,7 @@ export const panelStorage = {
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': '已高亮：{count}',
   'panel.storage.cookies.clearHighlight': '清除高亮',
@@ -264,6 +265,9 @@ export const panelStorage = {
   'panel.storage.cookieCol.scope.summary': '浏览器附加此 Cookie 的位置——其 Domain，以及当窄于 / 时的 Path。',
   'panel.storage.cookieCol.scope.description':
     '域级 Cookie（存储时带前导点）也会流向子域；仅主机 Cookie 则严格固定在其主机上。路径是前缀——/api 表示只有 /api 下的请求才携带它。',
+  'panel.storage.cookieCol.partition.summary': '保存此 Cookie 的顶级站点——普通 Cookie 为空。',
+  'panel.storage.cookieCol.partition.description':
+    '带 Partitioned 设置的 Cookie 按顶级站点（地址栏中的站点）各存一份：同一主机嵌入另一个站点时会得到单独的 Cookie。',
   'panel.storage.cookieCol.expires.summary': '浏览器删除该 Cookie 的时间，以相对于现在的形式显示——悬停查看绝对日期。',
   'panel.storage.cookieCol.expires.description':
     'Session 表示没有 Expires / Max-Age——会话结束时浏览器会丢弃该 Cookie。',
