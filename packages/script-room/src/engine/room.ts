@@ -11,7 +11,8 @@
  *     host can give a thread no stack of a chosen size, what the
  *     engine's compiler and built-ins nest on the thread's own stack
  *     runs that one out first: the same stop, since the script went too
- *     deep whichever stack said so, and no fault of the host's side;
+ *     deep whichever stack said so, and no fault of the host's side
+ *     (`./stack-ran-out` knows each by the words it is said in);
  *   • time: a deadline for each run, counted from its start — the
  *     room's own time, or less when the run brings a shorter one. While
  *     the engine runs, the deadline is read at every call the engine
@@ -57,6 +58,7 @@ import { faultDetail } from '../fault-detail';
 import type { RoomLimits } from '../limits';
 import { newEngine } from './artifact';
 import { RoomMemory } from './room-memory';
+import { engineStackRanOut, threadStackRanOut } from './stack-ran-out';
 import { type Crossing, type HandBacks, type HostFunctions, raiseTextWall, type WaitOnHost } from './text-wall';
 
 export type { HandBack, HandBacks, HostFunction, HostFunctions } from './text-wall';
@@ -105,17 +107,6 @@ export interface Room {
   run(text: string, turn?: RunTurn): Promise<RoomOutcome>;
   /** Lets the engine go. A closed room is spent, and a run still waiting on its host ends as spent. */
   close(): void;
-}
-
-/**
- * Whether what was thrown is a stack that ran out — the one limit a
- * room knows only by word: the engine's, of its own stack, and the
- * thread's, of the stack the engine itself runs on. Both say it in
- * these words. A script can throw the same words; all that follows from
- * them is that its own room stops.
- */
-function stackRanOut(name: string, message: string): boolean {
-  return name === 'RangeError' && message === 'Maximum call stack size exceeded';
 }
 
 /** What one text came to: a crossing of the wall, the thread's own stack run out under it, or a fault on the host's side. */
@@ -203,7 +194,7 @@ export async function openRoom(
         // Its wait ended at the deadline, unless the room was closed under it.
         return stopped(spent ? 'spent' : 'time');
       case 'threw':
-        if (stackRanOut(crossing.name, crossing.message)) return stopped('stack');
+        if (engineStackRanOut(crossing.name, crossing.message)) return stopped('stack');
         return { outcome: 'threw', name: crossing.name, message: crossing.message };
       case 'thread-stack':
         return stopped('stack');
@@ -218,7 +209,7 @@ export async function openRoom(
     try {
       return await wall.cross(text, waiting);
     } catch (fault) {
-      if (fault instanceof Error && stackRanOut(fault.name, fault.message)) return { came: 'thread-stack' };
+      if (threadStackRanOut(fault)) return { came: 'thread-stack' };
       return { came: 'fault', detail: faultDetail(fault) };
     } finally {
       wait = undefined;
