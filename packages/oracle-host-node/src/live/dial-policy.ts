@@ -6,9 +6,21 @@
  * failure prose a pinned or proxied dial classifies with, so a
  * refused connect names the setting that sent it there on every
  * request kind. Pure — testable without a live socket.
+ *
+ * A host's egress rule stands at the same seat. The runtime never asks
+ * a `lookup` about a host written as a number, so the rule is two
+ * checks: the host as written before the wire
+ * ({@link writtenHostRefusal}), and every address a name resolves to,
+ * inside the `lookup` the dial is handed
+ * ({@link dialLookupOptionsFor}) — the dial connects to what was
+ * checked, nothing resolves twice. With no rule every function here
+ * answers what it always did.
  */
 
+import { lookup as resolveName } from 'node:dns';
 import { isIP, type LookupFunction } from 'node:net';
+import { EgressRefusedError } from './egress-rule/refusal';
+import type { EgressRule } from './egress-rule/rule';
 import { proxyConnectRejectedStatus } from './request-transport/connect-tunnel';
 import type { SessionProxyAttempt } from './system-proxy/session-route';
 
@@ -36,6 +48,139 @@ export function pinnedLookup(address: string): LookupFunction {
  *  one, so every dial spreads it beside its own fields. */
 export function pinnedLookupOptionsFor(request: { resolveToAddress?: string }): { lookup?: LookupFunction } {
   return request.resolveToAddress !== undefined ? { lookup: pinnedLookup(request.resolveToAddress) } : {};
+}
+
+/**
+ * What holds one send's dials on a host with an egress rule: the rule,
+ * and whether the proxy the send rides is one the request itself named.
+ * The operator's own proxy is theirs to point anywhere; a request's is
+ * an address a person wrote, held like any other.
+ */
+export interface SendEgress {
+  rule: EgressRule;
+  proxyNamedByRequest: boolean;
+}
+
+/**
+ * A resolver that hands a dial only what the rule lets through: the
+ * request's pin when it has one, else every address the runtime's
+ * resolver answers — refused when ANY of them is, so a name cannot
+ * carry a refused address behind an allowed one.
+ */
+function checkedLookup(
+  rule: EgressRule,
+  pinned: string | undefined,
+  resolve: LookupFunction = resolveName,
+): LookupFunction {
+  if (pinned !== undefined) {
+    const pin = pinnedLookup(pinned);
+    return (hostname, options, callback) => {
+      const kind = rule.refusalFor(pinned);
+      if (kind !== undefined) {
+        callback(new EgressRefusedError(kind, pinned), '');
+        return;
+      }
+      pin(hostname, options, callback);
+    };
+  }
+  return (hostname, options, callback) => {
+    resolve(hostname, options, (err, address, family) => {
+      if (err !== null) {
+        callback(err, address, family);
+        return;
+      }
+      for (const answered of typeof address === 'string' ? [address] : address.map((entry) => entry.address)) {
+        const kind = rule.refusalFor(answered);
+        if (kind !== undefined) {
+          callback(new EgressRefusedError(kind, answered), '');
+          return;
+        }
+      }
+      callback(null, address, family);
+    });
+  };
+}
+
+/**
+ * The `lookup` seat a dial must use. With no rule it is the pin's bag
+ * ({@link pinnedLookupOptionsFor}); under a rule every dial gets a
+ * lookup, the checked one. `resolve` is the runtime's resolver unless a
+ * case hands in its own.
+ */
+export function dialLookupOptionsFor(
+  request: { resolveToAddress?: string },
+  rule: EgressRule | null,
+  resolve?: LookupFunction,
+): { lookup?: LookupFunction } {
+  if (rule === null) return pinnedLookupOptionsFor(request);
+  return { lookup: checkedLookup(rule, request.resolveToAddress, resolve) };
+}
+
+/**
+ * The `lookup` seat of a send's PROXY leg: checked for a proxy the
+ * request named, none for the operator's own and under no rule.
+ */
+export function proxyLegLookupOptionsFor(
+  egress: SendEgress | null,
+  resolve?: LookupFunction,
+): { lookup?: LookupFunction } {
+  if (egress === null || !egress.proxyNamedByRequest) return {};
+  return { lookup: checkedLookup(egress.rule, undefined, resolve) };
+}
+
+/** A URL's hostname as a dial reads it — an IPv6 literal out of its
+ *  brackets. */
+function dialedHost(hostname: string): string {
+  return hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+}
+
+/**
+ * The rule's answer for a host as a URL writes it, before the wire: a
+ * refusal when it is an address the rule refuses, `undefined` when it
+ * may go or is a name (whose addresses the lookup checks).
+ */
+export function writtenHostRefusal(rule: EgressRule, hostname: string): EgressRefusedError | undefined {
+  const address = dialedHost(hostname);
+  const kind = rule.refusalFor(address);
+  return kind !== undefined ? new EgressRefusedError(kind, address) : undefined;
+}
+
+/** A local socket or named pipe has no address at all: it is this
+ *  machine, whatever the path. */
+export function localSocketRefusal(socketPath: string): EgressRefusedError {
+  return new EgressRefusedError('own-machine', socketPath);
+}
+
+/**
+ * The address for a dial that cannot take a `lookup` — the HTTP/3
+ * helper resolves by itself, outside this process. Under a rule the
+ * name is resolved here, every answer checked, and the first handed
+ * over in the pin's place; a pin is checked as written. A host written
+ * as a number with no pin is checked and answered `undefined`: the
+ * helper dials it as written. Rejects with the refusal, or with the
+ * resolver's own failure.
+ */
+export function checkedDialAddress(
+  rule: EgressRule,
+  hostname: string,
+  pinned: string | undefined,
+  resolve?: LookupFunction,
+): Promise<string | undefined> {
+  const host = dialedHost(hostname);
+  if (pinned === undefined && isIP(host) !== 0) {
+    const refusal = writtenHostRefusal(rule, host);
+    return refusal !== undefined ? Promise.reject(refusal) : Promise.resolve(undefined);
+  }
+  return new Promise((resolveAddress, reject) => {
+    checkedLookup(rule, pinned, resolve)(host, { all: true }, (err, address) => {
+      const first = typeof address === 'string' ? address : address[0]?.address;
+      if (err !== null || first === undefined || first === '') {
+        reject(err ?? Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: 'ENOTFOUND' }));
+        return;
+      }
+      resolveAddress(first);
+    });
+  });
 }
 
 /** `host[:port]` of a proxy URL, for error messages. */

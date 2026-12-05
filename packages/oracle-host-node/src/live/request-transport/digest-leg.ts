@@ -20,10 +20,9 @@ import {
   type TransportHeader,
   type TransportRequest,
 } from '@openheaders/oracle/live/request-exec/transport';
-import type { Dispatcher } from 'undici';
 import type { CookieJar } from '../cookie-jar';
 import { captureJarCookies, withJarCookie } from './jar-leg';
-import type { Deadline, HopResponse, HopState, NodeFetchFn, NodeRequestFn, WireLeg } from './seam';
+import type { Deadline, HopDial, HopResponse, HopState, NodeFetchFn, NodeRequestFn } from './seam';
 import { wireHop } from './wire-hops';
 
 /** MD5 availability, probed once — `node:crypto` refuses the algorithm
@@ -135,9 +134,8 @@ export async function digestRetryHop(
   hop: HopState,
   response: HopResponse,
   deadline: Deadline,
-  dispatcher: Dispatcher | undefined,
+  dial: HopDial,
   jar: CookieJar | undefined,
-  leg: WireLeg | null,
 ): Promise<{ hop: HopState; response: HopResponse; jarAttached?: string; jarCaptured: string[] } | null> {
   // `disableRetry` is the config's opt-out — the 401 and its challenge
   // surface as the response instead of being answered.
@@ -155,7 +153,7 @@ export async function digestRetryHop(
     sendHop = { ...authorizedHop, headers };
     jarAttached = attached;
   }
-  const retryResponse = await wireHop(fetchFn, requestFn, request, sendHop, deadline, dispatcher, leg);
+  const retryResponse = await wireHop(fetchFn, requestFn, request, sendHop, deadline, dial);
   const jarCaptured = jar !== undefined ? captureJarCookies(jar, authorizedHop.url, retryResponse.headers) : [];
   return {
     hop: authorizedHop,

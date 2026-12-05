@@ -40,7 +40,10 @@ const DEFAULT_INTERVAL_MS = 5_000;
 /** Ack bodies are discarded — the cap only bounds a hostile collector. */
 const MAX_ACK_BODY_BYTES = 64 * 1024;
 
-const nodeTransport = createNodeRequestTransport();
+/** Outside the host's egress rule: the collector is the operator's own
+ *  destination, set in the server's config, not an address a person
+ *  named. */
+const nodeTransport = createNodeRequestTransport({ egressRule: null });
 
 /** The `auditForwarding` block of `daemon.json`, parsed by the host shell. */
 export interface DaemonAuditForwardingConfig {

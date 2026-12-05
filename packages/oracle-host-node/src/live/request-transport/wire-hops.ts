@@ -14,6 +14,8 @@ import { Readable } from 'node:stream';
 import type { TransportHeader, TransportRequest } from '@openheaders/oracle/live/request-exec/transport';
 import type { Dispatcher } from 'undici';
 import { Headers } from 'undici';
+import { checkedDialAddress, localSocketRefusal, type SendEgress, writtenHostRefusal } from '../dial-policy';
+import type { EgressRefusedError } from '../egress-rule/refusal';
 import { h2PriorKnowledgeHop } from '../h2-prior-knowledge';
 import { h3Hop as h3HelperHop } from '../h3-helper/h3-hop';
 import { classifiedWireError } from './classify-error';
@@ -22,6 +24,7 @@ import {
   type Deadline,
   type H2Leg,
   type H3Leg,
+  type HopDial,
   type HopResponse,
   type HopState,
   type NodeFetchFn,
@@ -29,7 +32,6 @@ import {
   type NodeRequestInit,
   type NodeRequestResponse,
   timeoutError,
-  type WireLeg,
 } from './seam';
 
 /** True when the hop's method forbids a fetch() body — the WHATWG rule
@@ -53,6 +55,34 @@ function grpcHop(hop: HopState): boolean {
   );
 }
 
+/** A URL's hostname, or `undefined` for a text that is no URL — the
+ *  wire refuses that one in its own words. */
+function hostnameOf(url: string): string | undefined {
+  return URL.canParse(url) ? new URL(url).hostname : undefined;
+}
+
+/**
+ * What the egress rule refuses of a hop as it is WRITTEN, before any
+ * socket: a local socket, a target written as a number, and the host of
+ * a proxy the request named. Every hop of all four pipelines passes
+ * here, a redirect's and a retry's among them — behind a proxy agent no
+ * connector of ours ever sees the target, so the check cannot stand
+ * lower. A name is the lookup's to check, at the dial.
+ */
+function writtenHopRefusal(
+  request: TransportRequest,
+  hop: HopState,
+  egress: SendEgress,
+): EgressRefusedError | undefined {
+  if (request.unixSocketPath !== undefined) return localSocketRefusal(request.unixSocketPath);
+  const target = hostnameOf(hop.url);
+  const targetRefusal = target !== undefined ? writtenHostRefusal(egress.rule, target) : undefined;
+  if (targetRefusal !== undefined) return targetRefusal;
+  if (request.proxyUrl === undefined || !egress.proxyNamedByRequest) return undefined;
+  const proxy = hostnameOf(request.proxyUrl);
+  return proxy !== undefined ? writtenHostRefusal(egress.rule, proxy) : undefined;
+}
+
 /** One wire round-trip for a hop, on whichever pipeline can carry it:
  *  the pinned leg's pipeline for EVERY hop of a `'2-prior-knowledge'`
  *  or `'3'` send (both carry GET/HEAD bodies and native trailers
@@ -66,10 +96,16 @@ export async function wireHop(
   request: TransportRequest,
   hop: HopState,
   deadline: Deadline,
-  dispatcher: Dispatcher | undefined,
-  leg: WireLeg | null,
+  dial: HopDial,
 ): Promise<HopResponse> {
-  if (leg !== null) return leg.kind === '3' ? h3Hop(request, hop, deadline, leg) : h2Hop(request, hop, deadline, leg);
+  const { dispatcher, leg, egress } = dial;
+  if (egress !== null) {
+    const refusal = writtenHopRefusal(request, hop, egress);
+    if (refusal !== undefined) throw classifiedWireError(hop.url, refusal, request);
+  }
+  if (leg !== null) {
+    return leg.kind === '3' ? h3Hop(request, hop, deadline, leg, egress) : h2Hop(request, hop, deadline, leg);
+  }
   if (bodylessMethodWithBody(hop) || grpcHop(hop)) return requestHop(requestFn, request, hop, deadline, dispatcher);
   return fetchHop(fetchFn, request, hop, deadline, dispatcher);
 }
@@ -115,14 +151,29 @@ async function h2Hop(request: TransportRequest, hop: HopState, deadline: Deadlin
  * classification as the other wire paths and adapts onto the same hop
  * surface via {@link adaptRequestResponse} — body and trailers carry
  * the `request()` contract exactly like the h2 pipeline.
+ *
+ * The helper resolves a name by itself, outside this process, so under
+ * an egress rule THIS hop's host is resolved and checked here and the
+ * address handed over in the pin's field — per hop, because a redirect
+ * changes the host.
  */
-async function h3Hop(request: TransportRequest, hop: HopState, deadline: Deadline, leg: H3Leg): Promise<HopResponse> {
+async function h3Hop(
+  request: TransportRequest,
+  hop: HopState,
+  deadline: Deadline,
+  leg: H3Leg,
+  egress: SendEgress | null,
+): Promise<HopResponse> {
   const { payload, contentType } = await buildH2Body(hop.body);
   const headers =
     contentType !== undefined && !hop.headers.some((h) => h.key.toLowerCase() === 'content-type')
       ? [...hop.headers, { key: 'content-type', value: contentType }]
       : hop.headers;
   try {
+    const connectAddress =
+      egress === null
+        ? leg.connectAddress
+        : await checkedDialAddress(egress.rule, new URL(hop.url).hostname, leg.connectAddress);
     const response = await h3HelperHop({
       url: hop.url,
       method: hop.method.toUpperCase(),
@@ -130,7 +181,7 @@ async function h3Hop(request: TransportRequest, hop: HopState, deadline: Deadlin
       ...(payload !== undefined ? { payload } : {}),
       ...(leg.insecure === true ? { insecure: true } : {}),
       ...(leg.clientCert !== undefined ? { clientCert: leg.clientCert } : {}),
-      ...(leg.connectAddress !== undefined ? { connectAddress: leg.connectAddress } : {}),
+      ...(connectAddress !== undefined ? { connectAddress } : {}),
       ...(leg.cipherSuites !== undefined ? { cipherSuites: leg.cipherSuites } : {}),
       ...(leg.captureNetwork === true ? { captureNetwork: true } : {}),
       client: leg.client,

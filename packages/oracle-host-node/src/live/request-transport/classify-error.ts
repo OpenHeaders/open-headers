@@ -8,6 +8,7 @@
 
 import type { ExecutedRequestErrorHint } from '@openheaders/core/types';
 import { TransportError, type TransportRequest } from '@openheaders/oracle/live/request-exec/transport';
+import { egressRefusalOf } from '../egress-rule/refusal';
 import { H3HelperFailure } from '../h3-helper/helper-process';
 import { H2_NOT_NEGOTIATED_CODE } from '../instrumented-connector';
 import { isTlsVerificationCode, trustCertificateHintFor } from '../tls-verification';
@@ -205,6 +206,10 @@ export function classifyFetchFailure(url: string, err: unknown, request: Transpo
   } catch {
     // Fall through with an empty host — the raw message still helps.
   }
+  // A dial the host's egress rule refused never reached a wire: its own
+  // sentence is the whole story, whichever leg it was refused on.
+  const refusal = egressRefusalOf(err);
+  if (refusal !== undefined) return { message: refusal.message };
   if (err instanceof H3HelperFailure) return classifyH3Failure(host, err, request);
   const chain = causeChain(err);
   const code = chain.find((link) => link.code !== undefined && link.code !== '')?.code;

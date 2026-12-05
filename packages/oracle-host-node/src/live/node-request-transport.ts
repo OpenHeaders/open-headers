@@ -150,6 +150,9 @@ import {
 } from '@openheaders/oracle/live/request-exec/transport';
 import { fetch as undiciFetch, request as undiciRequest } from 'undici';
 import { cookieJarFor } from './cookie-jar';
+import { proxyLegLookupOptionsFor, type SendEgress } from './dial-policy';
+import { egressRule } from './egress-rule/registry';
+import type { EgressRule } from './egress-rule/rule';
 import { decryptedClientKeyPem } from './h3-helper/client-key';
 import { resolveH3HelperBinary } from './h3-helper/helper-binary';
 import { type H3HelperClient, sharedH3HelperClient } from './h3-helper/helper-process';
@@ -165,6 +168,7 @@ import { materializeProxyAttempt, resolveProxyAttempts } from './request-transpo
 import { followRedirectChain } from './request-transport/redirect-follower';
 import {
   type Deadline,
+  type HopDial,
   type HopState,
   type NodeFetchFn,
   type NodeRequestFn,
@@ -196,6 +200,13 @@ export interface NodeRequestTransportOptions {
    *  off for this transport; omitted = the host's registered resolver
    *  (see `system-proxy/registry`). */
   systemProxy?: SystemProxyResolver | null;
+  /** The egress rule this transport's sends dial under. Omitted = the
+   *  host's registered rule, read at each send (see
+   *  `egress-rule/registry`). `null` = OUTSIDE the rule: only for a
+   *  caller that dials a destination the host's operator configured,
+   *  never an address a person, a script or a stored entity named. A
+   *  rule handed in is for unit rigs. */
+  egressRule?: EgressRule | null;
 }
 
 function isProxyDialFailure(err: unknown): err is WireExchangeError {
@@ -210,11 +221,13 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
   // materialized onto the same seam fields the explicit knob uses, so
   // every layer below honors the route with zero special cases), and
   // the deadline is the walker's: ONE deadline spans every attempt of
-  // a send, not each retry.
+  // a send, not each retry. `egress` is what holds this attempt's dials
+  // on a host with an egress rule.
   const sendResolved = async (
     request: TransportRequest,
     streaming: StreamingLeg | null,
     deadline: Deadline,
+    egress: SendEgress | null,
   ): Promise<TransportResponse> => {
     // A configured client certificate whose vault entry didn't
     // resolve on this device fails BEFORE the wire — silently
@@ -414,16 +427,17 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
     // helper for instrumented dials, whose socket facts + QUIC timings
     // come back on the response head and ride the same record merge.
     const priorKnowledge = request.httpVersion === '2-prior-knowledge';
+    const rule = egress?.rule ?? null;
     const instrumented =
       request.captureNetwork === true && request.proxyUrl === undefined && !priorKnowledge && h3Client === undefined
-        ? createInstrumentedDial(connectOptionsFor(request), httpVersionPolicy(request.httpVersion))
+        ? createInstrumentedDial(connectOptionsFor(request, rule), httpVersionPolicy(request.httpVersion))
         : null;
     const h2Capture: ConnectionRecord[] | undefined =
       priorKnowledge && request.captureNetwork === true ? [] : undefined;
     const h3Capture: ConnectionRecord[] | undefined =
       h3Client !== undefined && request.captureNetwork === true ? [] : undefined;
     const entry =
-      instrumented === null && !priorKnowledge && h3Client === undefined ? dispatcherFor(request) : undefined;
+      instrumented === null && !priorKnowledge && h3Client === undefined ? dispatcherFor(request, egress) : undefined;
     const dispatcher = instrumented?.agent ?? entry?.dispatcher;
     const spoken = priorKnowledge || h3Client !== undefined ? new Map<string, string>() : undefined;
     let leg: WireLeg | null = null;
@@ -452,12 +466,13 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
             }
           : {
               kind: '2-prior-knowledge',
-              connect: connectOptionsFor(request),
+              connect: connectOptionsFor(request, rule),
               ...(request.proxyUrl !== undefined
                 ? {
                     proxy: {
                       url: request.proxyUrl,
                       ...(request.proxyCredential !== undefined ? { credential: request.proxyCredential } : {}),
+                      ...proxyLegLookupOptionsFor(egress),
                     },
                   }
                 : {}),
@@ -476,6 +491,7 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
     // pinned-pipeline send reads its own leg's spoken-protocol log;
     // every other direct send reads its dispatcher's per-origin log.
     const negotiated = entry?.negotiatedByOrigin ?? spoken;
+    const dial: HopDial = { dispatcher, leg, egress };
     // ONE jar per send, looked up by the request's key — absent key
     // means no cookies attached, Set-Cookie discarded.
     const jar = request.cookieJarKey !== undefined ? cookieJarFor(request.cookieJarKey) : undefined;
@@ -502,21 +518,13 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
           };
         }
         const finalHopSentAt = performance.now();
-        let response = await wireHop(
-          fetchFn,
-          requestFn,
-          request,
-          await withDpopProof(request, hop),
-          deadline,
-          dispatcher,
-          leg,
-        );
+        let response = await wireHop(fetchFn, requestFn, request, await withDpopProof(request, hop), deadline, dial);
         if (jar !== undefined && jarActivity !== undefined) {
           jarActivity.cookiesCaptured.push(...captureJarCookies(jar, hop.url, response.headers));
         }
         // Digest second leg — manual mode owns REDIRECT policy, not
         // auth, so the challenge dance runs here too.
-        const retry = await digestRetryHop(fetchFn, requestFn, request, hop, response, deadline, dispatcher, jar, leg);
+        const retry = await digestRetryHop(fetchFn, requestFn, request, hop, response, deadline, dial, jar);
         if (retry !== null) {
           response = retry.response;
           if (jarActivity !== undefined) {
@@ -527,17 +535,7 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
           }
         }
         // And the DPoP nonce leg, for the same reason.
-        const dpopRetry = await dpopRetryHop(
-          fetchFn,
-          requestFn,
-          request,
-          hop,
-          response,
-          deadline,
-          dispatcher,
-          jar,
-          leg,
-        );
+        const dpopRetry = await dpopRetryHop(fetchFn, requestFn, request, hop, response, deadline, dial, jar);
         if (dpopRetry !== null) {
           response = dpopRetry.response;
           if (jarActivity !== undefined) {
@@ -567,13 +565,12 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
         requestFn,
         request,
         deadline,
-        dispatcher,
+        dial,
         jar,
         sentAt,
         streaming,
         instrumented?.connections ?? h2Capture ?? h3Capture,
         negotiated,
-        leg,
       );
     } finally {
       // The send-local instrumented agent has nothing to pool for —
@@ -599,6 +596,9 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
     // desktop's Chromium adapter, or the node tier's env-var default).
     const resolver = options.systemProxy !== undefined ? options.systemProxy : systemProxyResolver();
     const attempts = await resolveProxyAttempts(request, resolver);
+    // The host's egress rule, read per send like the resolver: a server
+    // registers its own after this transport was made.
+    const rule = options.egressRule !== undefined ? options.egressRule : egressRule();
     // ONE deadline spans the whole send — every attempt, every hop of
     // a redirect chain, and the final body read; the abort also
     // cancels a body stream stalled mid-read, which a fetch-only
@@ -611,8 +611,14 @@ export function createNodeRequestTransport(options: NodeRequestTransportOptions 
       let lastDialFailure: WireExchangeError | undefined;
       for (let i = 0; i < attempts.length; i += 1) {
         const attempt = attempts[i];
+        // A proxy the system plane answered is the operator's own; one
+        // on the request plane is an address the request named.
+        const egress: SendEgress | null =
+          rule === null
+            ? null
+            : { rule, proxyNamedByRequest: attempt.proxy !== undefined && attempt.meta?.plane === 'request' };
         try {
-          const response = await sendResolved(materializeProxyAttempt(request, attempt), streaming, deadline);
+          const response = await sendResolved(materializeProxyAttempt(request, attempt), streaming, deadline, egress);
           return attempt.meta !== undefined ? { ...response, proxyRoute: attempt.meta } : response;
         } catch (err) {
           // Chain walking: a dial-level failure REACHING an

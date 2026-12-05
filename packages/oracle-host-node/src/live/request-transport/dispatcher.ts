@@ -10,8 +10,9 @@
 import { createHash } from 'node:crypto';
 import { isSystemTrustEnabled } from '@openheaders/oracle/entity/device-trust-store';
 import type { TransportRequest } from '@openheaders/oracle/live/request-exec/transport';
-import { Agent, type Dispatcher, ProxyAgent, Socks5ProxyAgent } from 'undici';
-import { pinnedLookupOptionsFor } from '../dial-policy';
+import { Agent, buildConnector, type Dispatcher, ProxyAgent, Socks5ProxyAgent } from 'undici';
+import { dialLookupOptionsFor, proxyLegLookupOptionsFor, type SendEgress } from '../dial-policy';
+import type { EgressRule } from '../egress-rule/rule';
 import { type AlpnPolicy, createDialConnector, createRecordingConnector } from '../instrumented-connector';
 import { isSocks5ProxyUrl } from '../system-proxy/proxy-value';
 import { tlsPolicyOptionsFor } from '../tls-policy';
@@ -148,7 +149,19 @@ function offersH2(policy: AlpnPolicy): boolean {
   return policy.alpnProtocols.includes('h2');
 }
 
-export function dispatcherFor(request: TransportRequest): DispatcherEntry {
+/**
+ * Egress segments of the tuple key: the rule's mark, and under a rule
+ * whose proxy the send rides. A kept connection was dialed under what
+ * held its first send, so a held send never takes one dialed with no
+ * rule, and a request's own proxy never takes the agent built for the
+ * operator's proxy at the same URL, whose leg nothing checked.
+ */
+function egressKeySegments(egress: SendEgress | null, proxyUrl: string | undefined): [string, string] {
+  if (egress === null) return ['', ''];
+  return [egress.rule.mark, proxyUrl === undefined ? '' : egress.proxyNamedByRequest ? 'request' : 'system'];
+}
+
+export function dispatcherFor(request: TransportRequest, egress: SendEgress | null = null): DispatcherEntry {
   const insecure = request.sslVerification === false;
   const policy = httpVersionPolicy(request.httpVersion);
   const { tlsMinVersion, tlsMaxVersion, tlsCipherSuites, resolveToAddress, proxyUrl } = request;
@@ -165,10 +178,11 @@ export function dispatcherFor(request: TransportRequest): DispatcherEntry {
     proxyUrl !== undefined ? proxyCredKeySegment(request) : '',
     unixSocketPath ?? '',
     trustedRootsKeySegment(request),
+    ...egressKeySegments(egress, proxyUrl),
   ].join('|');
   const cached = agentCache.get(key);
   if (cached) return cached;
-  const connect = connectOptionsFor(request);
+  const connect = connectOptionsFor(request, egress?.rule ?? null);
   // A pinned tuple through a proxy rides the hand-rolled tunnel dial —
   // `ProxyAgent`'s connector owns the ALPN offer, which would demote
   // the pin to an unenforced preference. Negotiating tuples keep
@@ -179,14 +193,18 @@ export function dispatcherFor(request: TransportRequest): DispatcherEntry {
   // is asked for.
   const proxy: ProxyTunnel | undefined =
     proxyUrl !== undefined
-      ? { url: proxyUrl, ...(request.proxyCredential !== undefined ? { credential: request.proxyCredential } : {}) }
+      ? {
+          url: proxyUrl,
+          ...(request.proxyCredential !== undefined ? { credential: request.proxyCredential } : {}),
+          ...proxyLegLookupOptionsFor(egress),
+        }
       : undefined;
   const entry: DispatcherEntry =
     proxy !== undefined && !policy.pinH2
       ? {
           dispatcher: isSocks5ProxyUrl(proxy.url)
             ? buildSocks5Agent(proxy, connect)
-            : buildProxyAgent(proxy.url, request, connect, offersH2(policy)),
+            : buildProxyAgent(proxy, connect, offersH2(policy)),
         }
       : buildAgentEntry(connect, policy, proxy);
   if (agentCache.size >= MAX_AGENTS) {
@@ -209,10 +227,12 @@ export function dispatcherFor(request: TransportRequest): DispatcherEntry {
  * construction: the lookup pins everything the agent dials) and the
  * socket path. One place, pure, so the mapping is testable without
  * inspecting a minted `Agent`. The caller keys the agent cache on the
- * same request fields, so the bag is deterministic per tuple.
+ * same request fields, so the bag is deterministic per tuple. Under a
+ * host's egress rule the `lookup` seat is the checked one
+ * ({@link dialLookupOptionsFor}).
  */
-export function connectOptionsFor(request: TransportRequest): ConnectOptions {
-  const connect: ConnectOptions = { ...tlsPolicyOptionsFor(request), ...pinnedLookupOptionsFor(request) };
+export function connectOptionsFor(request: TransportRequest, rule: EgressRule | null = null): ConnectOptions {
+  const connect: ConnectOptions = { ...tlsPolicyOptionsFor(request), ...dialLookupOptionsFor(request, rule) };
   // The connector passes `socketPath` as `path` into net.connect /
   // tls.connect, where it wins over host+port — the URL's host stays
   // cosmetic for dialing while Host / SNI / cert verification keep it.
@@ -266,22 +286,19 @@ function buildAgentEntry(connect: ConnectOptions, policy: AlpnPolicy, proxy?: Pr
  * seats: inside `requestTls` it puts h2 in the ALPN offer on the
  * tunneled TLS connect; at the top level it keeps the inner client
  * h2-capable (Agent semantics). Credentials become the
- * `Proxy-Authorization` header via `token`, proxy leg only.
+ * `Proxy-Authorization` header via `token`, proxy leg only. The proxy
+ * leg's own dial takes its options from `proxyTls` — the seat of the
+ * route's `lookup` (a `lookup` in `requestTls` is never asked: the
+ * target leg rides the tunnel socket).
  */
-function buildProxyAgent(
-  proxyUrl: string,
-  request: TransportRequest,
-  connect: ConnectOptions,
-  allowH2: boolean,
-): ProxyAgent {
+function buildProxyAgent(proxy: ProxyTunnel, connect: ConnectOptions, allowH2: boolean): ProxyAgent {
   const requestTls: ConnectOptions = { ...connect, ...(allowH2 ? { allowH2: true } : {}) };
   return new ProxyAgent({
-    uri: proxyUrl,
+    uri: proxy.url,
     requestTls,
+    ...(proxy.lookup !== undefined ? { proxyTls: { lookup: proxy.lookup } } : {}),
     ...(allowH2 ? { allowH2: true } : {}),
-    ...(request.proxyCredential !== undefined
-      ? { token: `Basic ${Buffer.from(request.proxyCredential).toString('base64')}` }
-      : {}),
+    ...(proxy.credential !== undefined ? { token: `Basic ${Buffer.from(proxy.credential).toString('base64')}` } : {}),
   });
 }
 
@@ -303,10 +320,14 @@ interface Socks5AgentOptions extends Socks5ProxyAgent.Options {
  * the `ProxyAgent` seat. The tunneled target leg negotiates http/1.1
  * (the agent's pools offer no h2) — reported protocol still comes from
  * the wire, never the knob. Exported for the WS dial, whose ambient
- * SOCKS5 answers ride the same agent seat per connect.
+ * SOCKS5 answers ride the same agent seat per connect. The route's
+ * `lookup` rides a connector handed in as `connect`: the agent reads
+ * `proxyTls` as the word to speak TLS to the proxy, so that seat is
+ * not one a lookup can sit in.
  */
 export function buildSocks5Agent(proxy: ProxyTunnel, connect: ConnectOptions): Socks5ProxyAgent {
   const options: Socks5AgentOptions = { requestTls: connect };
+  if (proxy.lookup !== undefined) options.connect = buildConnector({ lookup: proxy.lookup });
   if (proxy.credential !== undefined) {
     const colon = proxy.credential.indexOf(':');
     options.username = colon === -1 ? proxy.credential : proxy.credential.slice(0, colon);

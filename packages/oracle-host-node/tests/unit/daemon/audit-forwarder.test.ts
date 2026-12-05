@@ -18,6 +18,9 @@ import type { AuditLogAppendInput } from '@openheaders/oracle/sync/audit-log';
 import { ensureAuditLogSchema, SqliteAuditLog } from '@openheaders/oracle-host-node/sync/sqlite-audit-log';
 import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EMPTY_PRIVATE_ALLOW_LIST } from '../../../src/live/egress-rule/private-allow-list';
+import { registerEgressRule } from '../../../src/live/egress-rule/registry';
+import { createEgressRule } from '../../../src/live/egress-rule/rule';
 import { openSqliteDatabase } from '../../../src/sync/sqlite-database';
 
 vi.mock('@openheaders/core/logger', () => ({
@@ -183,5 +186,19 @@ describe('audit forwarder', () => {
     forwarder.wake();
     await new Promise((resolve) => setTimeout(resolve, 120));
     expect(collector.requests.flatMap((r) => r.entries).length).toBe(seen);
+  });
+});
+
+describe('audit forwarder — on a host with an egress rule', () => {
+  afterEach(() => {
+    registerEgressRule(null);
+  });
+
+  it('still delivers to a collector on this machine: the operator’s own destination is outside the rule', async () => {
+    registerEgressRule(createEgressRule(EMPTY_PRIVATE_ALLOW_LIST));
+    await log.append(makeInput(0));
+    forwarder = installAuditForwarder({ db, config: { url: collector.url, intervalMs: 60_000 } });
+    await waitForDelivered(1);
+    expect(collector.requests.flatMap((r) => r.entries).map((e) => e.seq)).toEqual([1]);
   });
 });

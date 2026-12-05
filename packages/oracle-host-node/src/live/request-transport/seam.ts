@@ -17,6 +17,7 @@ import {
   type TransportStreamObserver,
 } from '@openheaders/oracle/live/request-exec/transport';
 import type { Dispatcher, FormData, Headers, fetch as undiciFetch } from 'undici';
+import type { SendEgress } from '../dial-policy';
 import type { H3HelperClient } from '../h3-helper/helper-process';
 import type { H3ClientCert } from '../h3-helper/protocol';
 import type { ConnectionRecord } from '../instrumented-connector';
@@ -174,6 +175,19 @@ export interface H3Leg {
 /** The per-send pinned-pipeline leg — `null` on sends that ride the
  *  undici pipelines (`auto` / `'1.1'` / `'2'`). */
 export type WireLeg = H2Leg | H3Leg;
+
+/**
+ * How every hop of one send dials — made once a send, handed to each
+ * hop: the dispatcher of the undici pipelines (absent on a
+ * pinned-pipeline send), the pinned pipeline's leg, and what holds the
+ * send's dials on a host with an egress rule (`null` on a host with
+ * none, and on a transport made outside the rule).
+ */
+export interface HopDial {
+  dispatcher: Dispatcher | undefined;
+  leg: WireLeg | null;
+  egress: SendEgress | null;
+}
 
 /**
  * Arm an abort deadline for the round-trip; `null` when neither trigger
