@@ -35,6 +35,16 @@ export function storageStoreKey(scope: Pick<StorageScope, 'origin' | 'partition'
   return scope.partition?.crossSite ? `${scope.origin} ^${scope.partition.topLevelSite}` : scope.origin;
 }
 
+/** What a store's key says of the store, for a surface that holds the
+ *  key alone (an editor tab): its origin, and the site its frame sits
+ *  under when the browser keeps the store apart. */
+export function storeKeyParts(storeKey: string): { origin: string; partitionSite: string | null } {
+  const mark = storeKey.indexOf(' ^');
+  return mark === -1
+    ? { origin: storeKey, partitionSite: null }
+    : { origin: storeKey.slice(0, mark), partitionSite: storeKey.slice(mark + 2) };
+}
+
 /** The page's stores in the host's own order: the page first, then its
  *  frames'. */
 export function storageStoreRoster(scopes: readonly StorageScope[]): StorageStore[] {

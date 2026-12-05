@@ -4,6 +4,7 @@ import type { HeaderDirection } from '@openheaders/core/utils';
 import type { DetectedValue } from '@openheaders/ui/shared/value-detection';
 import type { JarCookieKey } from './cookies/cookie-jar-cache';
 import type { DomStorageArea } from './storage/storage-inspector-host';
+import { storeKeyParts } from './storage/storage-stores';
 
 export type DetailSection =
   | 'headers'
@@ -540,16 +541,59 @@ export function domStorageAreaName(area: DomStorageArea): string {
   return area === 'session' ? 'sessionStorage' : 'localStorage';
 }
 
+type StoreDocumentTab = IdbRecordInspectorTab | DomStorageEntryInspectorTab | CacheEntryInspectorTab;
+
+function isStoreDocumentTab(tab: InspectorTab): tab is StoreDocumentTab {
+  return tab.kind === 'idb-record' || tab.kind === 'dom-storage-entry' || tab.kind === 'cache-entry';
+}
+
+/** The store a storage document lives in — `null` for any other tab. */
+export function tabStoreKey(tab: InspectorTab): string | null {
+  return isStoreDocumentTab(tab) ? tab.storeKey : null;
+}
+
+/** The tabs of a strip whose pills would read alike though their
+ *  documents live in different stores — two stores holding one key.
+ *  Those pills say their store too. */
+export function storeAmbiguousTabIds(tabs: readonly InspectorTab[]): ReadonlySet<string> {
+  const storesByPill = new Map<string, Set<string>>();
+  for (const tab of tabs) {
+    const storeKey = tabStoreKey(tab);
+    if (storeKey === null) continue;
+    const pill = `${tab.kind}\n${tab.label}`;
+    const stores = storesByPill.get(pill);
+    if (stores) stores.add(storeKey);
+    else storesByPill.set(pill, new Set([storeKey]));
+  }
+  const ambiguous = new Set<string>();
+  for (const tab of tabs) {
+    if ((storesByPill.get(`${tab.kind}\n${tab.label}`)?.size ?? 0) > 1) ambiguous.add(tab.id);
+  }
+  return ambiguous;
+}
+
+/** A stored tab this build can show. A storage document saved before
+ *  its store's key was its identity names a frame instead, which may be
+ *  gone: it is not restored. */
+export function isRestorableTab(tab: InspectorTab): boolean {
+  return !isStoreDocumentTab(tab) || typeof tab.storeKey === 'string';
+}
+
+/** A storage document's place, led by its store's origin. */
+function inStore(storeKey: string, place: string): string {
+  return `${storeKeyParts(storeKey).origin} › ${place}`;
+}
+
 /** Full-detail hover title for a tab pill. */
 export function tabTitle(tab: InspectorTab): string {
   if (tab.kind === 'request') return tab.url;
-  if (tab.kind === 'idb-record') return `${tab.database} › ${tab.store} › ${tab.keyPreview}`;
+  if (tab.kind === 'idb-record') return inStore(tab.storeKey, `${tab.database} › ${tab.store} › ${tab.keyPreview}`);
   if (tab.kind === 'cookie') return `${tab.cookieKey.domain}${tab.cookieKey.path} › ${tab.cookieKey.name}`;
-  if (tab.kind === 'cache-entry') return `${tab.cache} › ${tab.url}`;
+  if (tab.kind === 'cache-entry') return inStore(tab.storeKey, `${tab.cache} › ${tab.url}`);
   if (tab.kind === 'rule-value') return `${tab.headerName} › ${tab.direction} header value`;
   if (tab.kind === 'rule-editor') return `${tab.label} › response override rule`;
   if (tab.kind === 'value-view') return `${tab.label} › value snapshot`;
-  return `${domStorageAreaName(tab.area)} › ${tab.entryKey}`;
+  return inStore(tab.storeKey, `${domStorageAreaName(tab.area)} › ${tab.entryKey}`);
 }
 
 /** The pill's short label (request labels drop their method prefix). */
@@ -560,11 +604,11 @@ export function tabPillLabel(tab: InspectorTab): string {
 /** Haystack the tab-search dropdown matches against. */
 export function tabSearchText(tab: InspectorTab): string {
   if (tab.kind === 'request') return tab.url;
-  if (tab.kind === 'idb-record') return `${tab.database} ${tab.store} ${tab.keyPreview}`;
+  if (tab.kind === 'idb-record') return `${tab.database} ${tab.store} ${tab.keyPreview} ${tab.storeKey}`;
   if (tab.kind === 'cookie') return `${tab.cookieKey.name} ${tab.cookieKey.domain} ${tab.cookieKey.path}`;
-  if (tab.kind === 'cache-entry') return `${tab.cache} ${tab.url} ${tab.method}`;
+  if (tab.kind === 'cache-entry') return `${tab.cache} ${tab.url} ${tab.method} ${tab.storeKey}`;
   if (tab.kind === 'rule-value') return `${tab.headerName} ${tab.direction} header value`;
   if (tab.kind === 'rule-editor') return `${tab.label} response override rule`;
   if (tab.kind === 'value-view') return `${tab.label} ${tab.detected.type} value snapshot`;
-  return `${domStorageAreaName(tab.area)} ${tab.entryKey}`;
+  return `${domStorageAreaName(tab.area)} ${tab.entryKey} ${tab.storeKey}`;
 }

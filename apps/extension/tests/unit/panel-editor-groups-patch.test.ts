@@ -20,11 +20,19 @@ import {
   cacheEntryTabId,
   cookieTabId,
   domStorageEntryTabId,
+  isRestorableTab,
+  storeAmbiguousTabIds,
   tabIsDirty,
   tabPillLabel,
   tabSearchText,
+  tabStoreKey,
   tabTitle,
 } from '@openheaders/ui/panel/data/inspector-tab';
+import { storageStoreKey, storeKeyParts } from '@openheaders/ui/panel/data/storage/storage-stores';
+import {
+  type PersistedInspectorTabSession,
+  restorableTabSession,
+} from '@openheaders/ui/panel/data/use-panel-tool-layout';
 import { describe, expect, it } from 'vitest';
 
 const DOM_TAB = buildDomStorageEntryTab({
@@ -159,9 +167,97 @@ describe('cache-entry tab union arm', () => {
   });
 
   it('feeds the per-kind helpers: title, pill label and search haystack', () => {
-    expect(tabTitle(CACHE_TAB)).toBe('oh-assets-v1 › https://openheaders.io/assets/logo.gif');
+    expect(tabTitle(CACHE_TAB)).toBe('https://openheaders.io › oh-assets-v1 › https://openheaders.io/assets/logo.gif');
     expect(tabPillLabel(CACHE_TAB)).toBe('logo.gif');
-    expect(tabSearchText(CACHE_TAB)).toBe('oh-assets-v1 https://openheaders.io/assets/logo.gif GET');
+    expect(tabSearchText(CACHE_TAB)).toBe(
+      'oh-assets-v1 https://openheaders.io/assets/logo.gif GET https://openheaders.io',
+    );
+  });
+});
+
+describe('a storage document and its store', () => {
+  const EMBEDDED_KEY = 'https://openheaders.io ^https://docs.openheaders.io';
+  const EMBEDDED_DOM_TAB = buildDomStorageEntryTab({
+    storeKey: EMBEDDED_KEY,
+    frameId: 7,
+    area: 'local',
+    entryKey: 'oh-theme',
+    timestamp: 1_770_000_000_000,
+  });
+
+  it('a store’s key reads back as its origin and the site it is kept apart under', () => {
+    expect(storeKeyParts('https://openheaders.io')).toEqual({ origin: 'https://openheaders.io', partitionSite: null });
+    expect(storeKeyParts(EMBEDDED_KEY)).toEqual({
+      origin: 'https://openheaders.io',
+      partitionSite: 'https://docs.openheaders.io',
+    });
+    // The key a scope is given is the key that reads back.
+    const key = storageStoreKey({
+      origin: 'https://openheaders.io',
+      partition: { topLevelSite: 'https://docs.openheaders.io', crossSite: true },
+    });
+    expect(storeKeyParts(key)).toEqual(storeKeyParts(EMBEDDED_KEY));
+  });
+
+  it('only a storage document has a store', () => {
+    expect(tabStoreKey(DOM_TAB)).toBe('https://openheaders.io');
+    expect(tabStoreKey(CACHE_TAB)).toBe('https://openheaders.io');
+    expect(tabStoreKey(COOKIE_TAB)).toBeNull();
+    expect(tabStoreKey(REQUEST_TAB)).toBeNull();
+  });
+
+  it('its hover title leads with the store’s origin, and the tab search finds it by its store', () => {
+    expect(tabTitle(DOM_TAB)).toBe('https://openheaders.io › localStorage › oh-theme');
+    expect(tabTitle(EMBEDDED_DOM_TAB)).toBe('https://openheaders.io › localStorage › oh-theme');
+    expect(tabSearchText(EMBEDDED_DOM_TAB)).toBe(`localStorage oh-theme ${EMBEDDED_KEY}`);
+  });
+
+  it('two stores’ documents of one key read alike; one store’s documents, a cookie and a request never do', () => {
+    expect(storeAmbiguousTabIds([DOM_TAB, EMBEDDED_DOM_TAB, COOKIE_TAB, REQUEST_TAB])).toEqual(
+      new Set([DOM_TAB.id, EMBEDDED_DOM_TAB.id]),
+    );
+    const otherKey = buildDomStorageEntryTab({
+      storeKey: EMBEDDED_KEY,
+      frameId: 7,
+      area: 'local',
+      entryKey: 'oh-appearance',
+      timestamp: 1_770_000_000_000,
+    });
+    expect(storeAmbiguousTabIds([DOM_TAB, otherKey, COOKIE_TAB, REQUEST_TAB]).size).toBe(0);
+    // A cache entry labelled as an entry is, in another store, is another kind of document.
+    const sameLabel = buildCacheEntryTab({
+      storeKey: EMBEDDED_KEY,
+      frameId: 7,
+      cache: 'oh-assets-v1',
+      url: 'https://openheaders.io/oh-theme',
+      method: 'GET',
+      timestamp: 1_770_000_000_000,
+    });
+    expect(sameLabel.label).toBe(DOM_TAB.label);
+    expect(storeAmbiguousTabIds([DOM_TAB, sameLabel]).size).toBe(0);
+  });
+});
+
+describe('a stored tab session, read back', () => {
+  /** A session as storage hands it over: plain data, of whatever build wrote it. */
+  function stored(tabs: readonly object[], activeTabId: string | null): PersistedInspectorTabSession {
+    return JSON.parse(JSON.stringify({ tabs, activeTabId, sessionToken: 'session-1' }));
+  }
+  /** A storage document as a build wrote it before a store’s key was its identity. */
+  const { storeKey: _store, ...FRAME_KEYED_ENTRY } = { ...DOM_TAB, id: 'dom:0:local:oh-theme' };
+  const { storeKey: _cacheStore, ...FRAME_KEYED_CACHE_ENTRY } = { ...CACHE_TAB, id: 'cacheentry:0:oh-assets-v1:GET:x' };
+
+  it('keeps every tab of today’s shape, and the session’s own identity when none is dropped', () => {
+    const session = stored([DOM_TAB, CACHE_TAB, COOKIE_TAB, REQUEST_TAB], DOM_TAB.id);
+    expect(session.tabs.every(isRestorableTab)).toBe(true);
+    expect(restorableTabSession(session)).toBe(session);
+  });
+
+  it('drops a storage document that names a frame and no store; the rest and the session’s token stay', () => {
+    const session = stored([FRAME_KEYED_ENTRY, COOKIE_TAB, FRAME_KEYED_CACHE_ENTRY, DOM_TAB], 'dom:0:local:oh-theme');
+    const restored = restorableTabSession(session);
+    expect(restored.tabs.map((tab) => tab.id)).toEqual([COOKIE_TAB.id, DOM_TAB.id]);
+    expect(restored.sessionToken).toBe('session-1');
   });
 });
 

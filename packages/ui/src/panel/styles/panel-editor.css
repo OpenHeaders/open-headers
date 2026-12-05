@@ -165,6 +165,21 @@
   white-space: nowrap;
 }
 
+/* A storage document's store, said only where two open documents of
+   different stores would read alike — in the strip and in its search
+   list. The mark is the Storage rows' own. */
+.dt-editor-tab-store {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--dt-text-muted);
+}
+
+.dt-editor-tab-store .dt-storage-partition-chip {
+  max-width: none;
+}
+
 .dt-editor-tab-status {
   font-size: 9px;
   color: var(--dt-status-green);

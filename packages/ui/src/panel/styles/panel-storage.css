@@ -1165,6 +1165,16 @@
   display: inline-flex;
 }
 
+/* In a joined list the lane floats over the Origin cell, whose mark
+ * sits at its end: the cell makes room, so the origin's name gives way
+ * and the mark stays readable. The lane covers 40px of the cell (two
+ * 18px actions, a 2px gap and its 6px lead, less the 4px it sits inside
+ * the row's padding); 2px more keeps the mark off its edge. */
+.dt-storage-grid--origins .dt-storage-row:not(.dt-storage-row--editing):hover > .dt-storage-origin,
+.dt-storage-grid--origins .dt-storage-row:not(.dt-storage-row--editing):focus-within > .dt-storage-origin {
+  padding-right: 42px;
+}
+
 .dt-storage-action {
   display: inline-flex;
   align-items: center;

@@ -37,7 +37,14 @@
  *      reloads — every frame made again under a new id — the document's
  *      row is still the lit one, and opened from that row again the
  *      same tab reads through the new frame.
- *  10. Clear everything, with one embedded store listed, empties that
+ *  10. The origins choice stays while Search is shown in the Storage
+ *      window's place (the dock keeps a shown window alive): back, it
+ *      lists what it listed, and a jump's store joins it. Four stores'
+ *      documents of one key are four tabs whose pills each say their
+ *      store.
+ *  11. In a narrow pane a hovered row's actions leave the origin's
+ *      "partitioned" mark readable — the name gives way instead.
+ *  12. Clear everything, with one embedded store listed, empties that
  *      store in its own frame — and no other store of the page, not
  *      even the one its origin holds as the page.
  *
@@ -143,8 +150,9 @@ async function openSection(name: string): Promise<void> {
   await panelPage.getByRole('navigation', { name: 'Storage type' }).getByText(name, { exact: true }).click();
 }
 
-/** Storage and Search share one dock: showing one hides the other, and
- *  the Storage window comes back listing every origin. */
+/** Storage and Search share one dock: showing one hides the other —
+ *  hidden, not unmounted: the dock keeps a window it has shown alive,
+ *  so the Storage window comes back as it was left. */
 function toolWindowTab(id: 'storage' | 'search'): Locator {
   return panelPage.locator(`[data-tool-window="${id}"]`).first();
 }
@@ -563,6 +571,77 @@ test('an open document outlives its frame: after a reload its row is still lit, 
   await expect.poll(() => localItem(frameAt(NESTED_URL), 'oh_frame_token')).toBe('after-reload');
   await expect(editor).toContainText('after-reload');
   expect(await localItem(frameAt(`${APP}${FRAME_PATH}?mark=top`), 'oh_frame_token')).toBe('app/top-token');
+});
+
+test('the origins choice stays while Search is shown, a jump’s store joins it, and pills of one key say their stores', async () => {
+  await openSection('Local storage');
+  await listAllOrigins(false);
+  await expect(scopeTrigger()).toContainText(APP);
+  await expect(storageRows()).toHaveCount(2);
+
+  // Search takes the Storage window's place in the dock; shown again, the window lists what it listed.
+  await showToolWindow('search');
+  await expect(toolWindowTab('storage')).toHaveAttribute('aria-selected', 'false');
+  await expect(storageRows().first()).toBeHidden();
+  await showToolWindow('storage');
+  await expect(scopeTrigger()).toContainText(APP);
+  await expect(storageRows()).toHaveCount(2);
+
+  // A jump from Search names its store, which joins the page's.
+  const results = await searchStorage('oh_frame_token');
+  await expect(results).toHaveCount(4);
+  await results.nth(1).locator('.dt-search-match').click();
+  await expect(toolWindowTab('storage')).toHaveAttribute('aria-selected', 'true');
+  await expect(scopeTrigger()).toContainText('Origins: 2');
+  await expect(storageRows()).toHaveCount(4);
+  await expect(row('oh_frame_token', AUTH)).toHaveClass(/dt-storage-row--active/);
+
+  // Four stores' documents of the one key are open by now (three from the search leg): each pill
+  // says its store, and a document alone in its name says none.
+  const pills = panelPage.locator('.dt-editor-tab');
+  const tokenPills = pills.filter({ hasText: 'oh_frame_token' });
+  await expect(tokenPills.locator('.dt-editor-tab-store')).toHaveText([
+    `${new URL(APP).host}partitioned`,
+    `${new URL(OTHER).host}partitioned`,
+    new URL(APP).host,
+    new URL(AUTH).host,
+  ]);
+  await expect(pills.filter({ hasNotText: 'oh_frame_token' }).locator('.dt-editor-tab-store')).toHaveCount(0);
+  await expect(tokenPills.last()).toHaveAttribute('title', `${AUTH} › localStorage › oh_frame_token`);
+
+  await listAllOrigins(true);
+  await expect(storageRows()).toHaveCount(8);
+});
+
+test('in a narrow pane a hovered row’s actions leave the "partitioned" mark readable', async () => {
+  await openSection('Local storage');
+  // The window is never resized: the panel page alone is laid out narrow — wide enough for the
+  // grid's own columns, narrow enough that the Origin column is at its least.
+  const cdp = await context.newCDPSession(panelPage);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 900,
+    height: 720,
+    deviceScaleFactor: 0,
+    mobile: false,
+  });
+  try {
+    const nested = row('oh_frame_token', APP, 1);
+    const name = nested.locator('.dt-storage-origin-name');
+    // The origin no longer fits its column: the name is cut and the mark sits at the cell's end.
+    await expect.poll(() => name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+
+    await nested.hover();
+    const lane = nested.locator('.dt-storage-row-actions');
+    await expect(lane).toBeVisible();
+    const mark = await nested.locator('.dt-storage-partition-chip').boundingBox();
+    const actions = await lane.boundingBox();
+    expect(mark).not.toBeNull();
+    expect(actions).not.toBeNull();
+    expect((mark?.x ?? 0) + (mark?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    await cdp.detach();
+  }
 });
 
 test('Clear everything empties the one embedded store listed, in its own frame, and no other', async () => {
