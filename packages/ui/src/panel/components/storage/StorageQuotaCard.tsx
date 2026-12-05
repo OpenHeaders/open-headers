@@ -29,9 +29,10 @@
 import { hasCapability } from '@openheaders/core/capabilities';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import type { MessageKey } from '@openheaders/i18n';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { SiteDataType } from '../../data/storage/storage-inspector-host';
 import type { StorageUsageState, StoredUsage } from '../../data/storage/use-storage-usage';
+import { ConfirmPopover } from '../ConfirmPopover';
 import { formatSize } from '../traffic/formatters';
 import { CookieIcon, DatabaseIcon, TableIcon, WorkerGearIcon } from './StorageNavIcons';
 import { buildStoreOriginLabels, StoreOrigin } from './StoreOrigin';
@@ -432,7 +433,9 @@ function QuotaSimulationRow({
   );
 }
 
-/** Two-step inline confirm — first click arms, second commits. */
+/** Clear everything — it asks in the panel's small question first. What
+ *  the wipe covers stays lit while the pointer or the focus is on the
+ *  button, and for as long as the question is open. */
 function ClearSiteDataButton({
   onClear,
   disabled,
@@ -443,30 +446,36 @@ function ClearSiteDataButton({
   onHoverChange?: (hovering: boolean) => void;
 }) {
   const t = useT();
-  const [armed, setArmed] = useState(false);
+  const pointed = useRef(false);
+  const asking = useRef(false);
+  const point = (on: boolean): void => {
+    pointed.current = on;
+    onHoverChange?.(on || asking.current);
+  };
   return (
-    <button
-      type="button"
-      className={`dt-storage-clear${armed ? ' dt-storage-clear--armed' : ''}`}
+    <ConfirmPopover
+      title={t('panel.storage.confirmClear')}
+      description={t('panel.storage.quota.clearArmedTitle')}
+      okText={t('panel.storage.quota.clearEverything')}
       disabled={disabled}
-      title={armed ? t('panel.storage.quota.clearArmedTitle') : t('panel.storage.quota.clearTitle')}
-      onClick={() => {
-        if (!armed) {
-          setArmed(true);
-          return;
-        }
-        setArmed(false);
-        onClear();
+      onOpenChange={(open) => {
+        asking.current = open;
+        onHoverChange?.(open || pointed.current);
       }}
-      onMouseEnter={() => onHoverChange?.(true)}
-      onMouseLeave={() => onHoverChange?.(false)}
-      onFocus={() => onHoverChange?.(true)}
-      onBlur={() => {
-        setArmed(false);
-        onHoverChange?.(false);
-      }}
+      onConfirm={onClear}
     >
-      {armed ? t('panel.storage.confirmClear') : t('panel.storage.quota.clearEverything')}
-    </button>
+      <button
+        type="button"
+        className="dt-storage-clear"
+        disabled={disabled}
+        title={t('panel.storage.quota.clearTitle')}
+        onMouseEnter={() => point(true)}
+        onMouseLeave={() => point(false)}
+        onFocus={() => point(true)}
+        onBlur={() => point(false)}
+      >
+        {t('panel.storage.quota.clearEverything')}
+      </button>
+    </ConfirmPopover>
   );
 }

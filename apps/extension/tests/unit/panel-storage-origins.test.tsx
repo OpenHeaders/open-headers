@@ -209,6 +209,24 @@ async function renderPanel(jump: StorageRevealRequest | null = null, activeTabId
   return view;
 }
 
+/** The scope bar's Clear button — the question's own confirming button
+ *  carries the same word, so the control is found by what it is. */
+function clearButton(): HTMLButtonElement {
+  const button = document.querySelector<HTMLButtonElement>('button.dt-storage-clear');
+  if (button === null) throw new Error('no Clear button is drawn');
+  return button;
+}
+
+/** Press Clear, then answer its question with the confirming button.
+ *  The suite's clock is its own: the question opens on a turn of it. */
+async function clearAndConfirm(): Promise<void> {
+  fireEvent.click(clearButton());
+  await flush(50);
+  const asked = document.querySelectorAll<HTMLButtonElement>('.dt-confirm-popover .ant-btn-dangerous');
+  if (asked.length === 0) throw new Error('no question is open');
+  fireEvent.click(asked[asked.length - 1]);
+}
+
 function rowTexts(): string[] {
   return [...document.querySelectorAll('.dt-storage-row')].map((row) =>
     [
@@ -352,9 +370,8 @@ describe('Storage window — a page of several stores', () => {
     const { clearDomStorage } = installHost([PAGE_SCOPE, AUTH_SCOPE, NESTED_SCOPE]);
     await renderPanel();
 
-    const clear = screen.getByRole('button', { name: 'Clear local storage' });
-    fireEvent.click(clear);
-    fireEvent.click(clear);
+    expect(clearButton().textContent).toBe('Clear local storage');
+    await clearAndConfirm();
     for (let i = 0; i < 3; i++) await flush();
     expect(clearDomStorage.mock.calls).toEqual([
       [42, 0, 'local'],
@@ -560,9 +577,8 @@ describe('Storage window — a page of several stores', () => {
     const boxes = [...document.querySelectorAll<HTMLInputElement>('.dt-scope-menu label input')];
     fireEvent.click(boxes[2]);
     await flush();
-    const clear = screen.getByRole('button', { name: 'Clear Cache Storage' });
-    fireEvent.click(clear);
-    fireEvent.click(clear);
+    expect(clearButton().textContent).toBe('Clear Cache Storage');
+    await clearAndConfirm();
     for (let i = 0; i < 3; i++) await flush();
     expect(deleteCache.mock.calls).toEqual([
       [42, 0, 'oh-assets'],
@@ -607,9 +623,8 @@ describe('Storage window — a page of several stores', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Usage' }));
       for (let i = 0; i < 3; i++) await flush();
 
-      const clear = screen.getByText('Clear everything');
-      fireEvent.click(clear);
-      fireEvent.click(clear);
+      expect(clearButton().textContent).toBe('Clear everything');
+      await clearAndConfirm();
       for (let i = 0; i < 3; i++) await flush();
       expect(clearSiteData.mock.calls.map(([, frameId]) => frameId)).toEqual([0, 4, 8]);
 
@@ -621,9 +636,7 @@ describe('Storage window — a page of several stores', () => {
       expect(screen.getByText('4.8 MB used')).toBeDefined();
 
       clearSiteData.mockClear();
-      const clearOne = screen.getByText('Clear everything');
-      fireEvent.click(clearOne);
-      fireEvent.click(clearOne);
+      await clearAndConfirm();
       for (let i = 0; i < 3; i++) await flush();
       expect(clearSiteData.mock.calls.map(([, frameId]) => frameId)).toEqual([0]);
     } finally {

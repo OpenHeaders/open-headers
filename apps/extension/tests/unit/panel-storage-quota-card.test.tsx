@@ -15,9 +15,9 @@ import { ClearSiteDataControl, StorageQuotaCard } from '@openheaders/ui/panel/co
 import type { SiteDataType, StorageQuota } from '@openheaders/ui/panel/data/storage/storage-inspector-host';
 import { storageStoreRoster } from '@openheaders/ui/panel/data/storage/storage-stores';
 import type { StorageUsageState } from '@openheaders/ui/panel/data/storage/use-storage-usage';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
   // The Chromium-family posture; capability-gate tests drop these.
@@ -106,6 +106,39 @@ function makeSeveral(overrides: Partial<StorageUsageState> = {}): StorageUsageSt
 
 /** The panel's wiring: the checkbox selection is shared between the
  *  scope bar's control and the card. */
+// The Clear button's question is a library popover, which measures
+// through a ResizeObserver; jsdom has none.
+beforeAll(() => {
+  class ResizeObserverStub implements ResizeObserver {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  const scope = globalThis as unknown as { ResizeObserver?: typeof ResizeObserver };
+  if (typeof scope.ResizeObserver === 'undefined') {
+    scope.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+  }
+});
+
+/** The scope bar's Clear button — the question's own confirming button
+ *  carries the same word, so the control is found by what it is. */
+function clearButton(): HTMLButtonElement {
+  const button = document.querySelector<HTMLButtonElement>('button.dt-storage-clear');
+  if (button === null) throw new Error('no Clear button is drawn');
+  return button;
+}
+
+/** Press Clear, then answer its question with the confirming button. */
+async function clearAndConfirm(): Promise<void> {
+  fireEvent.click(clearButton());
+  const confirm = await waitFor(() => {
+    const asked = document.querySelectorAll<HTMLButtonElement>('.dt-confirm-popover .ant-btn-dangerous');
+    if (asked.length === 0) throw new Error('no question is open');
+    return asked[asked.length - 1];
+  });
+  fireEvent.click(confirm);
+}
+
 function Harness({ quota, single = true }: { quota: StorageUsageState; single?: boolean }) {
   const [excluded, setExcluded] = useState<ReadonlySet<SiteDataType>>(new Set());
   const [hovered, setHovered] = useState(false);
@@ -175,26 +208,27 @@ describe('StorageQuotaCard', () => {
     expect(screen.getByText('Loading…')).toBeDefined();
   });
 
-  it('clears site data only on the second (armed) click, and blur disarms', () => {
+  it('asks in a small question before it clears — the press alone and Cancel clear nothing', async () => {
     const quota = makeQuota();
     render(<Harness quota={quota} />);
 
-    const clear = screen.getByText('Clear everything');
-    fireEvent.click(clear);
+    fireEvent.click(clearButton());
+    expect(await screen.findByText('Confirm clear?')).toBeDefined();
+    expect(screen.getByText('Deletes the checked data types for the listed origins')).toBeDefined();
     expect(quota.clearListed).not.toHaveBeenCalled();
-    expect(screen.getByText('Confirm clear?')).toBeDefined();
+    // The button keeps its word: nothing is armed on it.
+    expect(clearButton().textContent).toBe('Clear everything');
 
-    fireEvent.blur(clear);
-    fireEvent.click(clear);
+    fireEvent.click(screen.getByText('Cancel'));
     expect(quota.clearListed).not.toHaveBeenCalled();
 
-    fireEvent.click(clear);
+    await clearAndConfirm();
     expect(quota.clearListed).toHaveBeenCalledTimes(1);
     // Default all-on selection ⇒ types absent (the everything clear).
     expect(quota.clearListed).toHaveBeenCalledWith(undefined);
   });
 
-  it('renders the six type checkboxes all-on and narrows the clear to the checked subset', () => {
+  it('renders the six type checkboxes all-on and narrows the clear to the checked subset', async () => {
     const quota = makeQuota();
     render(<Harness quota={quota} />);
 
@@ -211,9 +245,7 @@ describe('StorageQuotaCard', () => {
 
     fireEvent.click(screen.getByLabelText('Cookies'));
     fireEvent.click(screen.getByLabelText('Service workers'));
-    const clear = screen.getByText('Clear everything');
-    fireEvent.click(clear);
-    fireEvent.click(clear);
+    await clearAndConfirm();
     expect(quota.clearListed).toHaveBeenCalledWith(['localStorage', 'sessionStorage', 'indexedDB', 'cacheStorage']);
   });
 
@@ -231,10 +263,10 @@ describe('StorageQuotaCard', () => {
     ]) {
       fireEvent.click(screen.getByLabelText(label));
     }
-    const clear = screen.getByText('Clear everything') as HTMLButtonElement;
-    expect(clear.disabled).toBe(true);
-    fireEvent.click(clear);
-    fireEvent.click(clear);
+    expect(clearButton().disabled).toBe(true);
+    fireEvent.click(clearButton());
+    // Nothing is asked of a button that cannot be pressed.
+    expect(document.querySelector('.dt-confirm-popover')).toBeNull();
     expect(quota.clearListed).not.toHaveBeenCalled();
   });
 
@@ -424,15 +456,13 @@ describe('StorageQuotaCard', () => {
       expect(within(detail).queryByLabelText('Simulate custom quota')).toBeNull();
     });
 
-    it('clears what is listed with the one gesture, the type checkboxes shown once', () => {
+    it('clears what is listed with the one gesture, the type checkboxes shown once', async () => {
       const quota = makeSeveral();
       render(<Harness quota={quota} single={false} />);
 
       expect(screen.getAllByLabelText('Cookies')).toHaveLength(1);
       fireEvent.click(screen.getByLabelText('Cookies'));
-      const clear = screen.getByText('Clear everything');
-      fireEvent.click(clear);
-      fireEvent.click(clear);
+      await clearAndConfirm();
       expect(quota.clearListed).toHaveBeenCalledWith([
         'localStorage',
         'sessionStorage',

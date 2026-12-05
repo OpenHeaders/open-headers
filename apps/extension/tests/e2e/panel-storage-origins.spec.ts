@@ -91,6 +91,10 @@
  *      wash and their bar, in both themes. Storage’s Refresh and a
  *      cookie document’s re-read draw the app’s refresh icon, and a
  *      press plays the working line once under the toolbar it sits in.
+ *  26. A section’s Clear asks in the panel’s small question, hung from
+ *      the button, which keeps its word: Cancel leaves the cookies, the
+ *      question’s own button clears them. The question — a cookie’s
+ *      bin asks in the same one — is drawn in the rows’ text size.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -332,6 +336,23 @@ async function pressRowAction(rowLocator: Locator, button: Locator): Promise<voi
     await rowLocator.hover();
     await button.click({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
+}
+
+/** The scope bar's Clear, and the question it asks before it clears. */
+function clearButton(): Locator {
+  return panelPage.locator('button.dt-storage-clear');
+}
+
+function question(): Locator {
+  return panelPage.locator('.dt-confirm-popover:visible');
+}
+
+/** Press the scope bar's Clear and answer its question with the
+ *  confirming button, which says the act's own name. */
+async function clearAndConfirm(act: string): Promise<void> {
+  await expect(clearButton()).toHaveText(act);
+  await clearButton().click();
+  await question().getByRole('button', { name: act }).click();
 }
 
 /** The scope menu's choice: every store, or the page's alone. */
@@ -832,9 +853,7 @@ test('Clear everything empties the one embedded store listed, in its own frame, 
   // One store listed is that store's own card — no list to read past.
   await expect(panelPage.locator('.dt-storage-quota-store-row')).toHaveCount(0);
 
-  const clear = panelPage.getByRole('button', { name: 'Clear everything' });
-  await clear.click();
-  await panelPage.getByRole('button', { name: 'Confirm clear?' }).click();
+  await clearAndConfirm('Clear everything');
   await expect(panelPage.locator('.dt-storage-quota-clear-done')).toHaveText('✓ cleared');
 
   expect(await held(nested)).toEqual({ token: false, session: false, databases: 0, caches: 0 });
@@ -899,8 +918,7 @@ test('Clear everything on the other site’s store empties its cookies, the part
   await scopeTrigger().click();
   await expect(scopeTrigger()).toContainText(OTHER);
 
-  await panelPage.getByRole('button', { name: 'Clear everything' }).click();
-  await panelPage.getByRole('button', { name: 'Confirm clear?' }).click();
+  await clearAndConfirm('Clear everything');
   await expect(panelPage.locator('.dt-storage-quota-clear-done')).toHaveText('✓ cleared');
 
   expect(await twinCookies(OTHER_HOST)).toEqual([]);
@@ -1442,6 +1460,43 @@ test('the Highlighted chip is drawn as its rows; Refresh and a document’s re-r
   await expect(documentLine).toHaveAttribute('data-phase', 'inflight');
   await expect(documentLine).toHaveCount(0);
   await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(LINE);
+});
+
+test('a section’s Clear asks in the panel’s small question, drawn in the rows’ text size — Cancel leaves the cookies', async () => {
+  await seedTwinCookies();
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  await expect(twinRows(OTHER_HOST)).toHaveCount(2);
+  const rowSize = await twinRows(OTHER_HOST)
+    .first()
+    .locator('.dt-storage-key')
+    .evaluate((node) => getComputedStyle(node).fontSize);
+
+  // The press asks, and the button keeps its word — nothing is armed on it.
+  await clearButton().click();
+  await expect(question().locator('.ant-popconfirm-title')).toHaveText('Confirm clear?');
+  await expect(clearButton()).toHaveText('Clear cookies');
+  for (const part of ['.ant-popconfirm-title', '.ant-popconfirm-description', '.ant-btn']) {
+    await expect(question().locator(part).first()).toHaveCSS('font-size', rowSize);
+  }
+  await question().getByRole('button', { name: 'Cancel' }).click();
+  await expect(question()).toHaveCount(0);
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+
+  // The question's own button clears what is listed.
+  await clearAndConfirm('Clear cookies');
+  await expect.poll(() => twinCookies(OTHER_HOST)).toEqual([]);
+  await expect(twinRows(OTHER_HOST)).toHaveCount(0);
+
+  // A cookie's bin asks in the same question, the same size.
+  await seedTwinCookies();
+  const stored = twinRows(OTHER_HOST).filter({ hasText: 'kept' });
+  await pressRowAction(stored, stored.getByRole('button', { name: `Delete cookie ${TWIN}` }));
+  const binAsks = panelPage.locator('.dt-cookie-delete-confirm.dt-confirm-popover:visible');
+  await expect(binAsks.locator('.ant-popconfirm-title')).toHaveCSS('font-size', rowSize);
+  await expect(binAsks.locator('.ant-popconfirm-description')).toHaveCSS('font-size', rowSize);
+  await binAsks.getByRole('button', { name: 'Cancel' }).click();
+  expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
 });
 
 test('hold the panel open for a look', async () => {

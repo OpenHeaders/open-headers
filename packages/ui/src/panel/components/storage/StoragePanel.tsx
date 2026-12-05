@@ -22,6 +22,7 @@ import { RefreshIcon } from '@openheaders/ui/shared/icons';
 import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ConfirmPopover } from '../ConfirmPopover';
 import { PlaneCollapseCaret } from '../PlaneCollapseCaret';
 import { emptyEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
 import {
@@ -1179,28 +1180,23 @@ const CLEAR_ALL_KEYS: Partial<
   },
 };
 
+/** A section's Clear — it asks in the panel's small question before it
+ *  empties what is listed. */
 function ClearAllButton({ section, onClear }: { section: StorageSection; onClear: () => Promise<boolean> }) {
   const t = useT();
-  const [armed, setArmed] = useState(false);
   const keys = CLEAR_ALL_KEYS[section] ?? CLEAR_ALL_KEYS.local;
   if (!keys) return null;
   return (
-    <button
-      type="button"
-      className={`dt-storage-clear${armed ? ' dt-storage-clear--armed' : ''}`}
-      title={armed ? t(keys.armedTitle) : t(keys.title)}
-      onClick={() => {
-        if (!armed) {
-          setArmed(true);
-          return;
-        }
-        setArmed(false);
-        void onClear();
-      }}
-      onBlur={() => setArmed(false)}
+    <ConfirmPopover
+      title={t('panel.storage.confirmClear')}
+      description={t(keys.armedTitle)}
+      okText={t(keys.label)}
+      onConfirm={() => void onClear()}
     >
-      {armed ? t('panel.storage.confirmClear') : t(keys.label)}
-    </button>
+      <button type="button" className="dt-storage-clear" title={t(keys.title)}>
+        {t(keys.label)}
+      </button>
+    </ConfirmPopover>
   );
 }
 

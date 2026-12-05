@@ -491,10 +491,6 @@
 }
 
 /* The bin's question — a long cookie name wraps instead of widening it. */
-.dt-cookie-delete-confirm {
-  max-width: 300px;
-  overflow-wrap: anywhere;
-}
 /* The bin's wrapper. While its question is open the row keeps the
  * actions the bin sits in — a press inside the question takes the hover
  * and the focus off the row. */

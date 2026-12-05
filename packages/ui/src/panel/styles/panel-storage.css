@@ -1293,13 +1293,6 @@
   cursor: default;
 }
 
-.dt-storage-clear--armed,
-.dt-storage-clear--armed:hover {
-  color: #fff;
-  background: var(--dt-status-red);
-  border-color: var(--dt-status-red);
-}
-
 /* ── Cache-entry document (read-only) ─────────────────────────── */
 
 .dt-cachedoc-status {
