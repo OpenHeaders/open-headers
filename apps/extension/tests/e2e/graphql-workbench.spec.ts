@@ -1531,8 +1531,8 @@ test('E25 — the sidebar selects the row of the part the caret is in: a closed 
     '{"openapi":"3.1.0","paths":{"/notes":{"get":{"summary":"List notes"},"post":{"summary":"Create a note"}}},"components":{"schemas":{"Ticket":{"type":"object"}}}}',
   );
 
-  // The rows follow the text after the typing pause.
-  await expect(row('paths')).toContainText('1');
+  // The rows follow the text after the typing pause: Paths now holds a path, so its row opens.
+  await expect(row('paths').locator('.rules-sidebar-item-caret .anticon')).toHaveCount(1);
 
   // Paths is closed: its row stands for the operation the caret is in,
   // and the spec's own row gives the selection up.
