@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { handOffApiRequestSeed } from '../data/api-request-handoff';
 import { detectApiResourceType } from '../data/api-resource-type';
 import type { ConnectionReuseInfo } from '../data/connection-reuse';
+import type { CookieEditFormValues } from '../data/cookies/cookie-edit';
 import type { JarCookieKey } from '../data/cookies/cookie-jar-cache';
 import { deriveFireEvidenceByRule } from '../data/fire-evidence';
 import { type AnnotatedHeader, attributeHeaders } from '../data/headers/header-attribution';
@@ -82,8 +83,11 @@ interface InspectorDetailContentProps {
   /** Open (or switch to) the Matched Rules tool window. */
   onShowMatchedRules: () => void;
   /** Open a jar cookie as an editor-tab document (the Cookies tab's
-   *  edit popover escalation). */
-  onOpenCookieDocument?: (cookieKey: JarCookieKey, scopeUrl: string) => void;
+   *  edit popover escalation), with the popover's unsaved fields when
+   *  it holds any. */
+  onOpenCookieDocument?: (cookieKey: JarCookieKey, scopeUrl: string, handOff?: CookieEditFormValues) => void;
+  /** Move the Cookies tab's Add form into a draft document tab. */
+  onOpenCookieDraft?: (form: CookieEditFormValues, scopeUrl: string) => void;
   searchHighlight?: string;
   searchSection?: string;
   searchLineNumber?: number;
@@ -207,6 +211,7 @@ export function InspectorDetailContent({
   wireSeenLabels,
   onShowMatchedRules,
   onOpenCookieDocument,
+  onOpenCookieDraft,
   searchHighlight,
   searchSection,
   searchLineNumber,
@@ -563,6 +568,7 @@ export function InspectorDetailContent({
             pageOrigin={pageOrigin}
             onOverrideHeader={overrideHeader}
             onOpenCookieDocument={onOpenCookieDocument}
+            onOpenCookieDraft={onOpenCookieDraft}
           />
         )}
 

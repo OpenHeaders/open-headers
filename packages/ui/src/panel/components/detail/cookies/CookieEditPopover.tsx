@@ -18,6 +18,13 @@
  * tier the editor-tab document uses — chips, banner, merge review. The
  * footer's "Open in new tab" link escalates to that full document.
  *
+ * The link MOVES the form into a tab: on a host whose tabs take a
+ * hand-off it carries what was typed — an edit's unsaved fields laid
+ * over the cookie's document (`onOpenWithEdits`), a new cookie's form as
+ * a draft document its first Save writes (`onOpenDraft`) — and the
+ * popover's own form ends there. A host without the hand-off keeps the
+ * edit link for a clean form only, and draws none on Add.
+ *
  * Name, Value, Domain and Path accept `{{var}}` templates, resolved
  * ONCE at Save into the concrete strings the jar stores (static — later
  * variable changes never rewrite the jar; a Cookie override rule is the
@@ -93,6 +100,10 @@ export interface CookieEditPopoverDocument {
   cookieKey: JarCookieKey;
   /** Open the cookie as an editor-tab document (footer link). */
   onOpen?: () => void;
+  /** The same, carrying the form's unsaved fields into the tab — a host
+   *  whose tabs take a hand-off. Without it the link waits for a clean
+   *  form: the document opens from the browser jar. */
+  onOpenWithEdits?: (form: CookieEditFormValues) => void;
 }
 
 interface FormBodyProps {
@@ -110,6 +121,8 @@ interface FormBodyProps {
    *  "This response set: …" while newer traffic re-set the cookie). */
   valueNote?: string;
   document?: CookieEditPopoverDocument;
+  /** Add mode: move the form into a draft document tab (footer link). */
+  onOpenDraft?: (form: CookieEditFormValues) => void;
   batch?: CookiePasteBatchHost;
   onCancel: () => void;
   onSave: (edit: JarCookieEdit) => void;
@@ -135,6 +148,7 @@ function CookieEditFormBody({
   maxHeight,
   valueNote,
   document: binding,
+  onOpenDraft,
   batch,
   onCancel,
   onSave,
@@ -315,7 +329,20 @@ function CookieEditFormBody({
   const { saveLabel, handleSaveRef } = useSaveShortcut(open);
   handleSaveRef.current = canSave && !busy ? runSave : null;
 
-  const openDocument = binding?.onOpen;
+  // The footer link: what it opens, and whether the form as it stands
+  // can go along. A pasted checklist is several cookies — not one document.
+  const openClean = mode === 'edit' ? binding?.onOpen : undefined;
+  const openWithForm = mode === 'edit' ? binding?.onOpenWithEdits : listing ? undefined : onOpenDraft;
+  const carriesForm = openWithForm !== undefined && (mode === 'add' || dirty);
+  const hasOpenLink = openClean !== undefined || openWithForm !== undefined;
+  const openHeld = dirty && !carriesForm;
+  // The tab owns the form from here: the popover's ends, kept or not.
+  const openInTab = (): void => {
+    if (carriesForm) openWithForm(values);
+    else openClean?.();
+    onDiscard();
+    onCancel();
+  };
 
   return (
     <div
@@ -368,24 +395,16 @@ function CookieEditFormBody({
       {!listing && constraintError !== null && <div className="dt-cookie-edit-note">{constraintError}</div>}
 
       <div className="dt-cookie-edit-actions">
-        {openDocument !== undefined && (
+        {hasOpenLink && (
           <span
             className="dt-cookie-edit-open"
             title={
-              dirty
+              openHeld
                 ? t('panel.inspector.cookies.edit.openDirtyTitle')
                 : t('panel.inspector.cookies.edit.openTitle')
             }
           >
-            <Button
-              type="link"
-              size="small"
-              disabled={busy || dirty}
-              onClick={() => {
-                openDocument();
-                onCancel();
-              }}
-            >
+            <Button type="link" size="small" disabled={busy || openHeld} onClick={openInTab}>
               {t('panel.inspector.cookies.edit.openInTab')} →
             </Button>
           </span>
@@ -428,6 +447,9 @@ interface Props {
   /** Add-mode batch tier — a paste holding several cookies becomes a
    *  checklist written through this. Without it such a paste is refused. */
   batch?: CookiePasteBatchHost;
+  /** Add-mode hand-off — the footer's "Open in new tab" moves the form
+   *  into a draft document tab. Without it Add draws no link. */
+  onOpenDraft?: (form: CookieEditFormValues) => void;
   /** Persists the edit; resolves `true` on success so the popover closes. */
   onSubmit: (edit: JarCookieEdit) => Promise<boolean>;
   placement?: 'bottomRight' | 'bottomLeft' | 'leftTop';
@@ -440,6 +462,7 @@ export function CookieEditPopover({
   valueNote,
   document,
   batch,
+  onOpenDraft,
   onSubmit,
   placement = 'bottomRight',
   children,
@@ -530,6 +553,7 @@ export function CookieEditPopover({
             maxHeight={maxHeight}
             valueNote={valueNote}
             document={document}
+            onOpenDraft={onOpenDraft}
             batch={batch}
             onCancel={() => setOpen(false)}
             onSave={handleSave}

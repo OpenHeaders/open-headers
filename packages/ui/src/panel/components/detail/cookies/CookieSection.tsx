@@ -14,7 +14,7 @@ import { useT, type Translate } from '@openheaders/ui/context/LocaleContext';
 import { useMemo, useRef, type CSSProperties, type RefObject } from 'react';
 import { useMeasuredCssHeights } from '@openheaders/ui/shared/hooks/dom/useMeasuredStickyOffset';
 import { InfoPopover, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { isJarEditableRow } from '../../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, isJarEditableRow } from '../../../data/cookies/cookie-edit';
 import type { JarCookieEdit, JarCookieKey } from '../../../data/cookies/cookie-jar-cache';
 import type { CookieRow as CookieRowModel } from '../../../data/cookies/cookie-model';
 import type { CookieFilterToken, CookieRowMeta } from '../../../data/cookies/cookie-filter';
@@ -83,8 +83,10 @@ interface Props {
   /** The inspected request's URL — the edit popover's live jar sync
    *  reads through it. */
   scopeUrl: string;
-  /** Open a cookie as an editor-tab document (popover footer link). */
-  onOpenDocument?: (cookieKey: JarCookieKey) => void;
+  /** Open a cookie as an editor-tab document (popover footer link) —
+   *  with the popover's unsaved fields when it holds any: the host's
+   *  tabs take the hand-off. */
+  onOpenDocument?: (cookieKey: JarCookieKey, handOff?: CookieEditFormValues) => void;
   /** Persists an add/edit; resolves `true` on success. */
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
   onDelete: (row: CookieRowModel) => void;

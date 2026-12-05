@@ -9,6 +9,7 @@
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 import { useMemo } from 'react';
+import type { CookieEditFormValues } from '../../data/cookies/cookie-edit';
 import { explainFilteredOut } from '../../data/cookies/cookie-enrich';
 import { type JarCookie, type JarCookieEdit, jarCookieRowKey, type SiteJarCookie } from '../../data/cookies/cookie-jar-cache';
 import type { ScopedJarCookie } from '../../data/cookies/site-jar-union';
@@ -28,6 +29,9 @@ interface CookiesSectionProps {
   onDelete: (cookie: JarCookie) => void;
   /** Open one cookie as an editor-tab document (single-click gesture). */
   onOpen?: (cookie: ScopedJarCookie) => void;
+  /** Open one cookie's document carrying its edit popover's unsaved
+   *  fields — a host whose tabs take a hand-off. */
+  onOpenWithEdits?: (cookie: ScopedJarCookie, form: CookieEditFormValues) => void;
   /** Whether a cookie is the ACTIVE editor tab's document — exactly
    *  that row renders highlighted, tracking tab switches. */
   isActive?: (cookie: SiteJarCookie) => boolean;
@@ -49,6 +53,7 @@ export function CookiesSection({
   onApplyEdit,
   onDelete,
   onOpen,
+  onOpenWithEdits,
   isActive,
   isHighlighted,
 }: CookiesSectionProps) {
@@ -162,6 +167,7 @@ export function CookiesSection({
           active={isActive?.(c)}
           highlighted={isHighlighted?.(c)}
           onOpen={onOpen ? () => onOpen(c) : undefined}
+          onOpenWithEdits={onOpenWithEdits ? (_cookie, form) => onOpenWithEdits(c, form) : undefined}
           onApplyEdit={onApplyEdit}
           onDelete={onDelete}
           labels={rowLabels}

@@ -15,6 +15,14 @@
  * `onRekeyed`. Hosts without a jar write path render the document
  * read-only. Refresh while dirty arms first — a confirm discards the
  * drafts, never silently.
+ *
+ * A tab can carry a popover's form (`tab.handOff`), so moving a form
+ * into a tab loses nothing. On a cookie's tab it is the edit popover's
+ * unsaved fields, laid over the jar's once the document is read. A
+ * DRAFT tab (`tab.cookieKey === null`) is a new cookie no jar holds
+ * yet: the form is the whole document, it reads nothing and follows
+ * nothing, and its first Save writes the cookie — under the same
+ * collision check as a move — and re-keys the tab to it.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -52,7 +60,8 @@ import { ArmedIconButton } from './ArmedIconButton';
 import { StorageDocSaveButton } from './StorageDocSaveButton';
 
 interface CookieDocument {
-  jar: SiteJarCookie;
+  /** The jar's row — `null` for a draft, which no jar holds yet. */
+  jar: SiteJarCookie | null;
   canonical: CookieEditFormValues;
   /** The canonical vanished under a dirty form — the drafts stay
    *  visible with an honest note instead of blanking (a clean form
@@ -102,8 +111,12 @@ export function CookieEditorTab({
   const [saveError, setSaveError] = useState<SaveFailure | null>(null);
   const fetchTokenRef = useRef(0);
 
-  const { cookieKey, scopeUrl } = tab;
+  const { cookieKey, scopeUrl, handOff } = tab;
+  const isDraft = cookieKey === null;
   const writable = isCookieJarWritable();
+  // The hand-off the form was last seeded from: a re-read the person
+  // asks for shows the jar, and a new hand-off is laid over once.
+  const seededHandOff = useRef<CookieEditFormValues | undefined>(undefined);
 
   const doc = typeof slot === 'object' ? slot : null;
 
@@ -112,7 +125,7 @@ export function CookieEditorTab({
   // chips).
   const clearSaveError = useCallback(() => setSaveError(null), []);
   const conflictTier = useCookieConflictTier({
-    enabled: doc !== null && doc.gone !== true && writable,
+    enabled: doc !== null && !isDraft && doc.gone !== true && writable,
     values,
     setValues,
     canonical: doc?.canonical ?? null,
@@ -122,6 +135,14 @@ export function CookieEditorTab({
 
   const fetchDocument = useCallback(async () => {
     const token = ++fetchTokenRef.current;
+    if (cookieKey === null) {
+      // A draft: the handed-over form is the document.
+      const form = handOff ?? emptyEditForm();
+      setSlot({ jar: null, canonical: form });
+      setValues(form);
+      setSaveError(null);
+      return;
+    }
     setSlot('loading');
     const site = await fetchSiteJarCookiesOnce(scopeUrl);
     if (token !== fetchTokenRef.current) return;
@@ -131,11 +152,13 @@ export function CookieEditorTab({
     } else {
       const canonical = jarCookieToEditForm(jar);
       setSlot({ jar, canonical });
-      setValues(canonical);
+      // An edit popover's unsaved fields ride in over the jar's, once.
+      setValues(handOff !== undefined && seededHandOff.current !== handOff ? handOff : canonical);
+      seededHandOff.current = handOff;
       seedConflicts(canonical);
     }
     setSaveError(null);
-  }, [scopeUrl, cookieKey, seedConflicts]);
+  }, [scopeUrl, cookieKey, handOff, seedConflicts]);
 
   useEffect(() => {
     void fetchDocument();
@@ -146,7 +169,8 @@ export function CookieEditorTab({
   const reread = useAskedRead(fetchDocument);
 
   const { fields, anyUnresolved, resolvedForm } = useCookieFieldResolution(values);
-  const dirty = doc !== null && !editFormsEqual(values, doc.canonical);
+  // A draft is unsaved for as long as it is a draft.
+  const dirty = doc !== null && (isDraft || !editFormsEqual(values, doc.canonical));
 
   // Latest-state mirrors for the silent sync path — it lands after an
   // await and must merge against the CURRENT document + form, not the
@@ -161,7 +185,7 @@ export function CookieEditorTab({
   // fields silently adopt it, touched fields keep their drafts. Never
   // flips the document back to loading.
   const syncDocument = useCallback(async () => {
-    if (docRef.current === null) return;
+    if (docRef.current === null || cookieKey === null) return;
     const token = ++fetchTokenRef.current;
     const site = await fetchSiteJarCookiesOnce(scopeUrl);
     if (token !== fetchTokenRef.current) return;
@@ -187,7 +211,7 @@ export function CookieEditorTab({
   }, [syncDocument]);
 
   useDocumentSync({
-    enabled: doc !== null && !saving,
+    enabled: doc !== null && !isDraft && !saving,
     sync: runSync,
     subscribe: subscribeCookieJar,
   });
@@ -209,10 +233,10 @@ export function CookieEditorTab({
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (doc === null || !savable) return false;
     const edit = formToEdit(resolvedForm);
-    const oldKey = jarCookieToKey(doc.jar);
+    const oldKey = doc.jar === null ? null : jarCookieToKey(doc.jar);
     const predicted = predictedJarKey(resolvedForm);
     setSaving(true);
-    if (jarKeysSameCookie(predicted, oldKey)) {
+    if (oldKey !== null && jarKeysSameCookie(predicted, oldKey)) {
       // Same identity — the jar overwrites the cookie in place.
       const written = await writeJarCookie(edit);
       setSaving(false);
@@ -221,12 +245,14 @@ export function CookieEditorTab({
         return false;
       }
       // Commit-then-refetch through the read path — the document becomes
-      // the jar's truth again (the section's poll picks it up).
-      await fetchDocument();
+      // the jar's truth again (the section's poll picks it up). A form a
+      // popover handed over is spent: the tab sheds it.
+      if (handOff !== undefined && onRekeyed !== undefined) onRekeyed(oldKey);
+      else await fetchDocument();
       return true;
     }
-    // Identity moved: a DIFFERENT cookie already at the new identity
-    // would be silently stomped by the set — reject instead.
+    // A new identity — a draft's first, or a move: a DIFFERENT cookie
+    // already there would be silently stomped by the set — reject instead.
     const site = await fetchSiteJarCookiesOnce(scopeUrl);
     if (site === null) {
       setSaving(false);
@@ -247,6 +273,12 @@ export function CookieEditorTab({
       return false;
     }
     const newKey = jarCookieToKey(written.cookie);
+    if (oldKey === null) {
+      // The draft is a cookie now — the tab becomes its document.
+      setSaving(false);
+      onRekeyed?.(newKey);
+      return true;
+    }
     if (jarKeysSameCookie(newKey, oldKey)) {
       // The jar landed the write on the original identity after all —
       // a plain overwrite, no move to commit.
@@ -264,7 +296,7 @@ export function CookieEditorTab({
     // editor under the new key, which re-fetches through the read path.
     onRekeyed?.(newKey);
     return true;
-  }, [doc, savable, resolvedForm, scopeUrl, fetchDocument, onRekeyed]);
+  }, [doc, savable, resolvedForm, scopeUrl, handOff, fetchDocument, onRekeyed]);
 
   useEffect(() => {
     registerSave?.(handleSave);
@@ -272,14 +304,15 @@ export function CookieEditorTab({
   }, [registerSave, handleSave]);
 
   const errorNote = saveError === null ? null : t(SAVE_FAILURE_NOTES[saveError]);
-  const crumbTitle = `${cookieKey.domain}${cookieKey.path} › ${cookieKey.name}`;
+  const crumbPlace = cookieKey === null ? '' : `${cookieKey.domain}${cookieKey.path} › `;
+  const crumbName = cookieKey === null ? tab.label : cookieKey.name;
 
   return (
     <div className="dt-storagedoc">
       <div className="dt-storagedoc-toolbar">
-        <span className="dt-storagedoc-crumb" title={crumbTitle}>
-          {t('panel.storage.nav.cookies')} › {cookieKey.domain}
-          {cookieKey.path} › <span className="dt-storagedoc-crumb-key">{cookieKey.name}</span>
+        <span className="dt-storagedoc-crumb" title={`${crumbPlace}${crumbName}`}>
+          {t('panel.storage.nav.cookies')} › {crumbPlace}
+          <span className="dt-storagedoc-crumb-key">{crumbName}</span>
         </span>
         <span className="dt-storagedoc-toolbar-spacer" />
         {doc !== null && writable && (
@@ -287,13 +320,14 @@ export function CookieEditorTab({
             savable={savable}
             saving={saving}
             dirty={dirty}
-            saveHint={t('panel.storage.doc.cookie.saveHint')}
+            saveHint={isDraft ? t('panel.storage.add.cookieTitle') : t('panel.storage.doc.cookie.saveHint')}
             blockedHint={t('panel.storage.doc.cookie.blockedHint')}
             isActiveDocument={isActiveDocument}
             onSave={() => void handleSave()}
           />
         )}
-        {dirty ? (
+        {/* A draft has no cookie to read again or to point at in Storage. */}
+        {isDraft ? null : dirty ? (
           <ArmedIconButton
             icon={<RefreshIcon />}
             title={t('panel.storage.doc.cookie.refreshTitle')}
@@ -312,14 +346,16 @@ export function CookieEditorTab({
             <RefreshIcon />
           </button>
         )}
-        <button
-          type="button"
-          className="dt-storagedoc-reveal"
-          title={t('panel.storage.doc.cookie.revealTitle')}
-          onClick={() => onRevealInStorage()}
-        >
-          {t('panel.storage.doc.reveal')}
-        </button>
+        {!isDraft && (
+          <button
+            type="button"
+            className="dt-storagedoc-reveal"
+            title={t('panel.storage.doc.cookie.revealTitle')}
+            onClick={() => onRevealInStorage()}
+          >
+            {t('panel.storage.doc.reveal')}
+          </button>
+        )}
       </div>
       <WorkingLine active={reread.asked} />
       {conflictTier.banner}

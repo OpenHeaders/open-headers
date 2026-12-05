@@ -33,7 +33,7 @@ import { App } from 'antd';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useMeasuredCssHeights } from '@openheaders/ui/shared/hooks/dom/useMeasuredStickyOffset';
 import { useModifiedSettings, useResetSettings, useSetting } from '@openheaders/ui/workbench/settings/hooks';
-import { deleteKeyForRow, emptyEditForm } from '../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, deleteKeyForRow, emptyEditForm } from '../../data/cookies/cookie-edit';
 import { enrichCookies } from '../../data/cookies/cookie-enrich';
 import { hasCookieQueryError, parseCookieQuery, type CookieFilterToken } from '../../data/cookies/cookie-filter';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
@@ -82,8 +82,12 @@ export interface CookiesViewProps {
     anchorEl: HTMLElement,
   ) => void;
   /** Open a jar cookie as an editor-tab document (the edit popover's
-   *  "Open in new tab" link). */
-  onOpenCookieDocument?: (cookieKey: JarCookieKey, scopeUrl: string) => void;
+   *  "Open in new tab" link) — with the popover's unsaved fields when it
+   *  holds any: the host's tabs take the hand-off. */
+  onOpenCookieDocument?: (cookieKey: JarCookieKey, scopeUrl: string, handOff?: CookieEditFormValues) => void;
+  /** Move the Add form into a draft document tab (its "Open in new
+   *  tab" link) — a host whose tabs hold a cookie no jar has yet. */
+  onOpenCookieDraft?: (form: CookieEditFormValues, scopeUrl: string) => void;
 }
 
 // Empty HAR placeholder for lifecycles that haven't landed a HAR shell yet —
@@ -134,7 +138,13 @@ function addCookieInfo(t: Translate): InfoPopoverContent {
   };
 }
 
-export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenCookieDocument }: CookiesViewProps) {
+export default function CookiesView({
+  row,
+  pageOrigin,
+  onOverrideHeader,
+  onOpenCookieDocument,
+  onOpenCookieDraft,
+}: CookiesViewProps) {
   const t = useT();
   const lc = row.lifecycle;
   const har = currentHarEntry(lc) ?? EMPTY_HAR;
@@ -322,8 +332,12 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
   };
 
   const onOpenDocument = useCallback(
-    (cookieKey: JarCookieKey) => onOpenCookieDocument?.(cookieKey, lc.url),
+    (cookieKey: JarCookieKey, handOff?: CookieEditFormValues) => onOpenCookieDocument?.(cookieKey, lc.url, handOff),
     [onOpenCookieDocument, lc.url],
+  );
+  const onOpenDraft = useCallback(
+    (form: CookieEditFormValues) => onOpenCookieDraft?.(form, lc.url),
+    [onOpenCookieDraft, lc.url],
   );
 
   // ── Column widths — one set for both tables, the panel's where it
@@ -370,7 +384,13 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
         <InfoTrigger content={overrideInfo} className="dt-header-info-trigger" />
         {writable && (
           <>
-            <CookieEditPopover mode="add" canonical={addCanonical} batch={addBatch} onSubmit={onApplyEdit}>
+            <CookieEditPopover
+              mode="add"
+              canonical={addCanonical}
+              batch={addBatch}
+              onOpenDraft={onOpenCookieDraft ? onOpenDraft : undefined}
+              onSubmit={onApplyEdit}
+            >
               <button type="button" className="dt-btn" title={t('panel.inspector.cookies.cta.addCookieTitle')}>
                 {t('panel.inspector.cookies.cta.addCookie')}
               </button>

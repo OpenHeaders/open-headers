@@ -204,11 +204,18 @@ export function updateTabInLeaf(
         tabs: rekeyedTabs,
         activeTabId: leaf.activeTabId === tab.id ? nextTab.id : leaf.activeTabId,
       };
-    } else if (tab.kind === 'cookie' && updates.cookieKey !== undefined && cookieTabId(updates.cookieKey) !== tab.id) {
+    } else if (
+      tab.kind === 'cookie' &&
+      updates.cookieKey !== undefined &&
+      (cookieTabId(updates.cookieKey) !== tab.id || tab.handOff !== undefined)
+    ) {
       // Same identity-move semantics over the jar key: a committed
-      // name / domain / path change re-keys the tab in place.
+      // name / domain / path change re-keys the tab in place — a draft's
+      // first Save among them. The save sheds a popover's hand-off: the
+      // document reads the jar from here on.
+      const { handOff: _handOff, ...kept } = tab;
       nextTab = {
-        ...tab,
+        ...kept,
         ...(updates.dirty !== undefined ? { dirty: updates.dirty } : {}),
         cookieKey: updates.cookieKey,
         label: updates.cookieKey.name,

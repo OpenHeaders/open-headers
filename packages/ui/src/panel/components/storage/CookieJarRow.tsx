@@ -14,7 +14,7 @@ import { type Translate, useLocale } from '@openheaders/ui/context/LocaleContext
 import { useValueViewAction } from '@openheaders/ui/workbench/components/value-editors/useValueViewAction';
 import { useMemo } from 'react';
 import { introspectWithAuthScheme } from '../../data/auth-scheme';
-import { jarCookieToEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, jarCookieToEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
 import { formatAbsoluteExpiry, formatRelativeExpiry } from '../../data/cookies/cookie-format';
 import type { JarCookie, JarCookieEdit } from '../../data/cookies/cookie-jar-cache';
 import { introspectionDetected, introspectionHint } from '../../data/value-introspect';
@@ -62,6 +62,9 @@ interface CookieJarRowProps {
   highlighted?: boolean;
   /** Open the cookie as an editor-tab document (single-click gesture). */
   onOpen?: (cookie: JarCookie) => void;
+  /** The same from the edit popover's link, carrying its unsaved fields
+   *  — a host whose tabs take a hand-off. */
+  onOpenWithEdits?: (cookie: JarCookie, form: CookieEditFormValues) => void;
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
   /** Runs once the bin's own question is answered. */
   onDelete: (cookie: JarCookie) => void;
@@ -78,6 +81,7 @@ export function CookieJarRow({
   active,
   highlighted,
   onOpen,
+  onOpenWithEdits,
   onApplyEdit,
   onDelete,
   labels,
@@ -168,6 +172,7 @@ export function CookieJarRow({
                     scopeUrl,
                     cookieKey: jarCookieToKey(cookie),
                     ...(onOpen ? { onOpen: () => onOpen(cookie) } : {}),
+                    ...(onOpenWithEdits ? { onOpenWithEdits: (form) => onOpenWithEdits(cookie, form) } : {}),
                   }}
                   onSubmit={onApplyEdit}
                 >

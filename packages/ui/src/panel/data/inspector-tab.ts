@@ -2,6 +2,7 @@ import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import type { ResponseRuleDraft, RuleCondition } from '@openheaders/core/types';
 import type { HeaderDirection } from '@openheaders/core/utils';
 import type { DetectedValue } from '@openheaders/ui/shared/value-detection';
+import type { CookieEditFormValues } from './cookies/cookie-edit';
 import type { JarCookieKey } from './cookies/cookie-jar-cache';
 import { cookiePartitionIdentity } from './cookies/cookie-partition';
 import type { DomStorageArea } from './storage/storage-inspector-host';
@@ -101,17 +102,24 @@ export interface DomStorageEntryInspectorTab {
   dirty?: boolean;
 }
 
-/** One browser-jar cookie opened as a full-editor document. */
+/** One browser-jar cookie opened as a full-editor document — or a NEW
+ *  cookie's form, a draft no jar holds yet. */
 export interface CookieInspectorTab {
   kind: 'cookie';
   id: string;
   label: string;
   /** The cookie's jar identity — the fetch key. A committed identity
    *  change (name / domain / path) patches it (and the id) in place via
-   *  `cookieKey`. */
-  cookieKey: JarCookieKey;
+   *  `cookieKey`. `null` in a draft tab, until the document's first Save
+   *  writes the cookie and the same patch re-keys the tab to it. */
+  cookieKey: JarCookieKey | null;
   /** Site-jar lookup URL captured at open time — the re-fetch scope. */
   scopeUrl: string;
+  /** A popover's form handed over with the open, so escalating mid-edit
+   *  loses nothing: a draft tab's fields, or an edit's unsaved fields
+   *  laid over the jar's. Tabs are in-memory state, so the form travels
+   *  with its tab; the save's re-key sheds it. */
+  handOff?: CookieEditFormValues;
   timestamp: number;
   /** Mirror of the editor body's unsaved-draft state — drives the tab
    *  pill's dirty dot and the close guard. Never persisted (drafts are
@@ -365,6 +373,8 @@ export function buildDomStorageEntryTab(input: BuildDomStorageEntryTabInput): Do
 export interface BuildCookieTabInput {
   cookieKey: JarCookieKey;
   scopeUrl: string;
+  /** An edit popover's unsaved fields (see `CookieInspectorTab.handOff`). */
+  handOff?: CookieEditFormValues;
   timestamp: number;
 }
 
@@ -383,6 +393,36 @@ export function buildCookieTab(input: BuildCookieTabInput): CookieInspectorTab {
     label: input.cookieKey.name,
     cookieKey: input.cookieKey,
     scopeUrl: input.scopeUrl,
+    ...(input.handOff !== undefined ? { handOff: input.handOff } : {}),
+    timestamp: input.timestamp,
+  };
+}
+
+/** Draft identity: every new cookie's form is its own document (there
+ *  is no cookie to dedupe against until Save writes one). */
+export function cookieDraftTabId(nonce: string): string {
+  return `cookie:draft:${nonce}`;
+}
+
+export interface BuildCookieDraftTabInput {
+  nonce: string;
+  /** The Add form as it stood when it was moved into the tab. */
+  form: CookieEditFormValues;
+  /** Localized pill label for a form with no name yet — resolved by the
+   *  caller (this module has no translator). */
+  title: string;
+  scopeUrl: string;
+  timestamp: number;
+}
+
+export function buildCookieDraftTab(input: BuildCookieDraftTabInput): CookieInspectorTab {
+  return {
+    kind: 'cookie',
+    id: cookieDraftTabId(input.nonce),
+    label: input.form.name.trim() || input.title,
+    cookieKey: null,
+    scopeUrl: input.scopeUrl,
+    handOff: input.form,
     timestamp: input.timestamp,
   };
 }
@@ -589,7 +629,9 @@ function inStore(storeKey: string, place: string): string {
 export function tabTitle(tab: InspectorTab): string {
   if (tab.kind === 'request') return tab.url;
   if (tab.kind === 'idb-record') return inStore(tab.storeKey, `${tab.database} › ${tab.store} › ${tab.keyPreview}`);
-  if (tab.kind === 'cookie') return `${tab.cookieKey.domain}${tab.cookieKey.path} › ${tab.cookieKey.name}`;
+  if (tab.kind === 'cookie') {
+    return tab.cookieKey === null ? tab.label : `${tab.cookieKey.domain}${tab.cookieKey.path} › ${tab.cookieKey.name}`;
+  }
   if (tab.kind === 'cache-entry') return inStore(tab.storeKey, `${tab.cache} › ${tab.url}`);
   if (tab.kind === 'rule-value') return `${tab.headerName} › ${tab.direction} header value`;
   if (tab.kind === 'rule-editor') return `${tab.label} › response override rule`;
@@ -606,7 +648,9 @@ export function tabPillLabel(tab: InspectorTab): string {
 export function tabSearchText(tab: InspectorTab): string {
   if (tab.kind === 'request') return tab.url;
   if (tab.kind === 'idb-record') return `${tab.database} ${tab.store} ${tab.keyPreview} ${tab.storeKey}`;
-  if (tab.kind === 'cookie') return `${tab.cookieKey.name} ${tab.cookieKey.domain} ${tab.cookieKey.path}`;
+  if (tab.kind === 'cookie') {
+    return tab.cookieKey === null ? tab.label : `${tab.cookieKey.name} ${tab.cookieKey.domain} ${tab.cookieKey.path}`;
+  }
   if (tab.kind === 'cache-entry') return `${tab.cache} ${tab.url} ${tab.method} ${tab.storeKey}`;
   if (tab.kind === 'rule-value') return `${tab.headerName} ${tab.direction} header value`;
   if (tab.kind === 'rule-editor') return `${tab.label} response override rule`;

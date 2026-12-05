@@ -24,7 +24,7 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmPopover } from '../ConfirmPopover';
 import { PlaneCollapseCaret } from '../PlaneCollapseCaret';
-import { emptyEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, emptyEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
 import {
   clearSiteJarCookies,
   isCookieJarReadable,
@@ -135,6 +135,13 @@ interface StoragePanelProps {
   onOpenDomEntry: (request: OpenDomStorageEntryRequest & StoreAddress) => void;
   /** Open one jar cookie as an editor tab. */
   onOpenCookie: (request: OpenCookieRequest) => void;
+  /** Open a cookie's document carrying its edit popover's unsaved
+   *  fields — a host whose tabs take a hand-off. Without it the
+   *  popover's link waits for a clean form. */
+  onOpenCookieWithEdits?: (request: OpenCookieRequest, form: CookieEditFormValues) => void;
+  /** Move the Add cookie form into a draft document tab — a host whose
+   *  tabs hold a cookie no jar has yet. Without it Add draws no link. */
+  onOpenCookieDraft?: (form: CookieEditFormValues, scopeUrl: string) => void;
   /** Open one Cache Storage entry's stored response as an editor tab. */
   onOpenCacheEntry: (request: OpenCacheEntryRequest & StoreAddress) => void;
   /** Pending editor-tab jump back into a storage section — consumed
@@ -183,6 +190,8 @@ function StoragePanelWindow({
   onOpenIdbRecord,
   onOpenDomEntry,
   onOpenCookie,
+  onOpenCookieWithEdits,
+  onOpenCookieDraft,
   onOpenCacheEntry,
   reveal,
   onRevealConsumed,
@@ -472,6 +481,14 @@ function StoragePanelWindow({
       onOpenCookie({ cookie, scopeUrl: cookie.scopeUrl });
     },
     [onOpenCookie],
+  );
+  const openCookieWithEdits = useMemo(
+    () =>
+      onOpenCookieWithEdits === undefined
+        ? undefined
+        : (cookie: ScopedJarCookie, form: CookieEditFormValues) =>
+            onOpenCookieWithEdits({ cookie, scopeUrl: cookie.scopeUrl }, form),
+    [onOpenCookieWithEdits],
   );
   const isCookieActive = useCallback(
     (cookie: SiteJarCookie) => activeStorageTabId != null && activeStorageTabId === cookieTabId(jarCookieToKey(cookie)),
@@ -1056,6 +1073,9 @@ function StoragePanelWindow({
                         mode="add"
                         canonical={addCookieCanonical}
                         batch={addCookieBatch}
+                        onOpenDraft={
+                          onOpenCookieDraft ? (form) => onOpenCookieDraft(form, cookieWriteUrl) : undefined
+                        }
                         onSubmit={applyCookieEdit}
                       >
                         <button type="button" className="dt-storage-add" title={t('panel.storage.add.cookieTitle')}>
@@ -1089,6 +1109,7 @@ function StoragePanelWindow({
                 onApplyEdit={applyCookieEdit}
                 onDelete={deleteCookie}
                 onOpen={openCookie}
+                onOpenWithEdits={openCookieWithEdits}
                 isActive={isCookieActive}
                 isHighlighted={isCookieHighlighted}
               />
@@ -1300,6 +1321,7 @@ interface CookiesBodyProps {
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
   onDelete: (cookie: JarCookie) => void;
   onOpen: (cookie: ScopedJarCookie) => void;
+  onOpenWithEdits?: (cookie: ScopedJarCookie, form: CookieEditFormValues) => void;
   isActive: (cookie: SiteJarCookie) => boolean;
   isHighlighted: (cookie: SiteJarCookie) => boolean;
 }
@@ -1313,6 +1335,7 @@ function CookiesBody({
   onApplyEdit,
   onDelete,
   onOpen,
+  onOpenWithEdits,
   isActive,
   isHighlighted,
 }: CookiesBodyProps) {
@@ -1356,6 +1379,7 @@ function CookiesBody({
       onApplyEdit={onApplyEdit}
       onDelete={onDelete}
       onOpen={onOpen}
+      onOpenWithEdits={onOpenWithEdits}
       isActive={isActive}
       isHighlighted={isHighlighted}
     />

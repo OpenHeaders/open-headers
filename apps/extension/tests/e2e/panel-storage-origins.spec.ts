@@ -95,6 +95,11 @@
  *      the button, which keeps its word: Cancel leaves the cookies, the
  *      question’s own button clears them. The question — a cookie’s
  *      bin asks in the same one — is drawn in the rows’ text size.
+ *  27. "Open in new tab" moves a cookie form into a tab: Add’s becomes
+ *      a draft tab holding what was typed, which writes nothing until
+ *      its Save and is then that cookie’s document; a row’s edit rides
+ *      into the cookie’s tab with the changed field, the jar untouched
+ *      until the tab’s Save.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1497,6 +1502,65 @@ test('a section’s Clear asks in the panel’s small question, drawn in the row
   await expect(binAsks.locator('.ant-popconfirm-description')).toHaveCSS('font-size', rowSize);
   await binAsks.getByRole('button', { name: 'Cancel' }).click();
   expect(await twinCookies(OTHER_HOST)).toHaveLength(2);
+});
+
+test('“Open in new tab” moves a cookie form into a tab — a new cookie’s as a draft, an edit’s with what was typed', async () => {
+  const NEW = 'oh_draft_cookie';
+  await seedTwinCookies();
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const link = form.getByRole('button', { name: 'Open in new tab →' });
+  const tabs = panelPage.locator('.dt-editor-tab');
+  const documentField = (label: 'Name' | 'Value'): Locator =>
+    shownDocument()
+      .locator('.dt-cookie-edit-field')
+      .filter({ has: panelPage.locator('.dt-cookie-edit-label', { hasText: label }) })
+      .locator('.oh-template-input-editable');
+  const save = (): Locator => shownDocument().locator('.dt-storagedoc-save');
+
+  // Add: the form as typed becomes a draft tab, and nothing is written by the move.
+  await panelPage.getByRole('button', { name: 'Add cookie' }).last().click();
+  await retypeCookieField(form, 'Name', NEW);
+  await retypeCookieField(form, 'Value', 'typed');
+  const openTabs = await tabs.count();
+  await link.click();
+  await expect(form).toHaveCount(0);
+  await expect(tabs).toHaveCount(openTabs + 1);
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(NEW);
+  await expect(documentField('Name')).toHaveText(NEW);
+  await expect(documentField('Value')).toHaveText('typed');
+  expect(await twinCookies(APP_HOST, NEW)).toEqual([]);
+
+  // Its Save writes the cookie; the same tab is that cookie's document from then on.
+  await expect(save()).toBeEnabled();
+  await save().click();
+  await expect.poll(() => twinCookies(APP_HOST, NEW)).toEqual([{ value: 'typed', site: null }]);
+  await expect(tabs).toHaveCount(openTabs + 1);
+  await expect(save()).toBeDisabled();
+  await expect(twinRows(APP_HOST, NEW)).toHaveClass(/dt-storage-row--active/);
+  // The Add form the tab came from starts empty again.
+  await panelPage.getByRole('button', { name: 'Add cookie' }).last().click();
+  await expect(form.locator('.oh-template-input-editable').first()).toHaveText('');
+  await panelPage.keyboard.press('Escape');
+  await panelPage.getByText(/^\d+ of \d+ cookies$/).click();
+  await expect(form).toHaveCount(0);
+
+  // Edit: the changed field rides into the cookie's tab; the jar keeps its value until the tab's Save.
+  const page = twinRows(APP_HOST);
+  await pressRowAction(page, page.getByRole('button', { name: `Edit cookie ${TWIN}` }));
+  await retypeCookieField(form, 'Value', 'mid-edit');
+  await expect(link).toBeEnabled();
+  await link.click();
+  await expect(form).toHaveCount(0);
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(TWIN);
+  await expect(documentField('Value')).toHaveText('mid-edit');
+  expect(await twinCookies(APP_HOST)).toEqual([{ value: 'page', site: null }]);
+  await expect(save()).toBeEnabled();
+  await save().click();
+  await expect.poll(() => twinCookies(APP_HOST)).toEqual([{ value: 'mid-edit', site: null }]);
+  await expect(save()).toBeDisabled();
+  await expect(documentField('Value')).toHaveText('mid-edit');
 });
 
 test('hold the panel open for a look', async () => {

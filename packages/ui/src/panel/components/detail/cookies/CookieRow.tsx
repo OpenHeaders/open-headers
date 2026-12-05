@@ -20,7 +20,7 @@ import { CheckOutlined, CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined 
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import { useValueViewAction } from '@openheaders/ui/workbench/components/value-editors/useValueViewAction';
 import { useState } from 'react';
-import { deleteKeyForRow, editCanonicalForRow } from '../../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, deleteKeyForRow, editCanonicalForRow } from '../../../data/cookies/cookie-edit';
 import { formatAbsoluteExpiry, formatRelativeExpiry, urlDecodeSafe } from '../../../data/cookies/cookie-format';
 import { cookieRowIndicator } from '../../../data/cookies/cookie-indicators';
 import type { JarCookieEdit, JarCookieKey } from '../../../data/cookies/cookie-jar-cache';
@@ -68,8 +68,9 @@ interface Props {
    *  reads through it. */
   scopeUrl: string;
   /** Open this cookie as an editor-tab document (the popover footer's
-   *  "Open in new tab" link). */
-  onOpenDocument?: (cookieKey: JarCookieKey) => void;
+   *  "Open in new tab" link) — with the popover's unsaved fields when it
+   *  holds any: the host's tabs take the hand-off. */
+  onOpenDocument?: (cookieKey: JarCookieKey, handOff?: CookieEditFormValues) => void;
   /** Persists an edit from the row's popover; resolves `true` on success. */
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
   /** Runs once the bin's own question is answered. */
@@ -276,7 +277,12 @@ export function CookieRow({
                   document={{
                     scopeUrl,
                     cookieKey: jarKey,
-                    ...(onOpenDocument ? { onOpen: () => onOpenDocument(jarKey) } : {}),
+                    ...(onOpenDocument
+                      ? {
+                          onOpen: () => onOpenDocument(jarKey),
+                          onOpenWithEdits: (form) => onOpenDocument(jarKey, form),
+                        }
+                      : {}),
                   }}
                   onSubmit={onApplyEdit}
                 >

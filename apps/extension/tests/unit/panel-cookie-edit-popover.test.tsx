@@ -6,8 +6,11 @@
  * fields keep their drafts), surfaces genuine both-sides divergence
  * through the shared conflict tier (chips), notes a cookie deleted
  * underneath (Save writes it back), and escalates to the full
- * editor-tab document via the footer's "Open in new tab" link —
- * disabled while dirty so drafts are never silently lost.
+ * editor-tab document via the footer's "Open in new tab" link. The
+ * link moves the form into a tab: on a host whose tabs take a hand-off
+ * it carries an edit's unsaved fields and a new cookie's whole form; on
+ * a host without one it waits for a clean form, so drafts are never
+ * silently lost.
  *
  * A form that holds changes is kept when its popover closes: it is as
  * it was left when opened again, ends with its Save or the footer's
@@ -136,7 +139,7 @@ describe('Open in new tab link', () => {
     await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
   });
 
-  it('disables while the form is dirty — drafts are never silently lost', async () => {
+  it('waits for a clean form on a host that takes no hand-off — drafts are never silently lost', async () => {
     renderEditPopover(bindingFor(vi.fn()));
 
     const link = await screen.findByRole('button', { name: 'Open in new tab →' });
@@ -147,6 +150,63 @@ describe('Open in new tab link', () => {
 
     fireEvent.change(valueInput(), { target: { value: 'abc' } });
     expect(link.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('carries an edit’s unsaved fields on a host that takes the hand-off, and the popover’s form ends there', async () => {
+    const onOpen = vi.fn();
+    const onOpenWithEdits = vi.fn();
+    renderEditPopover({ ...bindingFor(onOpen), onOpenWithEdits });
+
+    const link = await screen.findByRole('button', { name: 'Open in new tab →' });
+    fireEvent.change(valueInput(), { target: { value: 'draft' } });
+    expect(link.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(link);
+
+    expect(onOpenWithEdits).toHaveBeenCalledTimes(1);
+    expect(onOpenWithEdits.mock.calls[0][0]).toMatchObject({ name: 'sid', value: 'draft' });
+    expect(onOpen).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
+    // The tab holds the edits now: the popover opens on the jar's value again.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+  });
+
+  it('opens a clean form from the jar even where edits could be carried', async () => {
+    const onOpen = vi.fn();
+    const onOpenWithEdits = vi.fn();
+    renderEditPopover({ ...bindingFor(onOpen), onOpenWithEdits });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open in new tab →' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpenWithEdits).not.toHaveBeenCalled();
+  });
+
+  it('moves a new cookie’s form into a draft tab, and the next new cookie starts empty', async () => {
+    const onOpenDraft = vi.fn();
+    render(
+      <AntApp>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+          onOpenDraft={onOpenDraft}
+          onSubmit={vi.fn().mockResolvedValue(true)}
+        >
+          <button type="button">Add</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const link = await screen.findByRole('button', { name: 'Open in new tab →' });
+    const name = screen.getByLabelText('cookie name') as HTMLInputElement;
+    fireEvent.change(name, { target: { value: 'fresh' } });
+    fireEvent.change(valueInput(), { target: { value: 'typed' } });
+    fireEvent.click(link);
+
+    expect(onOpenDraft).toHaveBeenCalledTimes(1);
+    expect(onOpenDraft.mock.calls[0][0]).toMatchObject({ name: 'fresh', value: 'typed', domain: 'openheaders.io' });
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect((screen.getByLabelText('cookie name') as HTMLInputElement).value).toBe(''));
   });
 
   it('absent without an onOpen escalation, and absent in add mode', async () => {
@@ -659,6 +719,28 @@ describe('paste checklist (add mode, several cookies)', () => {
     expect(screen.queryByLabelText('cookie name')).toBeNull();
     expect(screen.queryByLabelText('value or {{variable}}')).toBeNull();
     expect(screen.getByRole('button', { name: /Save \(3\)$/ })).toBeTruthy();
+  });
+
+  it('offers no tab for a checklist — several cookies are not one document', async () => {
+    render(
+      <AntApp>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+          batch={{ scopeUrl: SCOPE_URL, onSubmit: vi.fn(saveAll) }}
+          onOpenDraft={vi.fn()}
+          onSubmit={vi.fn().mockResolvedValue(true)}
+        >
+          <button type="button">Add</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByRole('button', { name: 'Open in new tab →' })).toBeTruthy();
+
+    paste('sid=rotated; user=john.doe; tz=Europe%2FMadrid');
+    expect(await screen.findByText('Cookies read: 3')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open in new tab →' })).toBeNull();
   });
 
   it('lists the cookies of pasted code and says how many statements it did not read', async () => {

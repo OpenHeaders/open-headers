@@ -103,6 +103,7 @@ import { focusStore, setFocusedDock, setFocusedRegion } from './data/stores/focu
 import type { InspectorRowWithFires } from './data/inspector-row-projection';
 import {
   buildCacheEntryTab,
+  buildCookieDraftTab,
   buildCookieTab,
   buildDomStorageEntryTab,
   buildIdbRecordTab,
@@ -130,7 +131,7 @@ import { useRegisterValueViewOpener, ValueViewIntentProvider } from './data/valu
 import { RuleEditorTab } from './components/rule-editor-document/RuleEditorTab';
 import { ValueDocumentTab } from './components/value-document/ValueDocumentTab';
 import { ValueViewDocumentTab } from './components/value-view/ValueViewDocumentTab';
-import { jarCookieToKey } from './data/cookies/cookie-edit';
+import { type CookieEditFormValues, jarCookieToKey } from './data/cookies/cookie-edit';
 import type { JarCookieKey } from './data/cookies/cookie-jar-cache';
 import type { DomStorageArea } from './data/storage/storage-inspector-host';
 import type { StoreAddress } from './data/storage/storage-stores';
@@ -692,25 +693,44 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
     },
     [groups],
   );
-  const openCookieDocument = useCallback(
-    (request: OpenCookieRequest) => {
+  // Key-shaped: the Cookies tab's edit popover holds a jar identity, not
+  // the full jar row. A hand-off is the popover's unsaved fields — the
+  // document lays them over the jar's, so moving a form into a tab loses
+  // nothing.
+  const openCookieDocumentByKey = useCallback(
+    (cookieKey: JarCookieKey, scopeUrl: string, handOff?: CookieEditFormValues) => {
       groups.addTab(
         buildCookieTab({
-          cookieKey: jarCookieToKey(request.cookie),
-          scopeUrl: request.scopeUrl,
+          cookieKey,
+          scopeUrl,
+          ...(handOff !== undefined ? { handOff } : {}),
           timestamp: Date.now(),
         }),
       );
     },
     [groups],
   );
-  // Key-shaped twin for surfaces that hold a jar identity but not the
-  // full jar row (the Cookies tab's edit-popover escalation).
-  const openCookieDocumentByKey = useCallback(
-    (cookieKey: JarCookieKey, scopeUrl: string) => {
-      groups.addTab(buildCookieTab({ cookieKey, scopeUrl, timestamp: Date.now() }));
+  const openCookieDocument = useCallback(
+    (request: OpenCookieRequest, handOff?: CookieEditFormValues) =>
+      openCookieDocumentByKey(jarCookieToKey(request.cookie), request.scopeUrl, handOff),
+    [openCookieDocumentByKey],
+  );
+  // A new cookie's Add form moved into a tab: a draft document, its own
+  // every time (there is no cookie to dedupe against until Save writes
+  // one), named as the form it came from until it has a name.
+  const openCookieDraft = useCallback(
+    (form: CookieEditFormValues, scopeUrl: string) => {
+      groups.addTab(
+        buildCookieDraftTab({
+          nonce: generateUid(),
+          form,
+          title: t('panel.storage.add.cookie'),
+          scopeUrl,
+          timestamp: Date.now(),
+        }),
+      );
     },
-    [groups],
+    [groups, t],
   );
   const openCacheEntry = useCallback(
     (request: OpenCacheEntryRequest & StoreAddress) => {
@@ -983,6 +1003,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
           requestResponseBody={lifecycleClient.requestResponseBody}
           onShowMatchedRules={showMatchedRules}
           onOpenCookieDocument={openCookieDocumentByKey}
+          onOpenCookieDraft={openCookieDraft}
           searchHighlight={isActiveTab ? searchHighlight : undefined}
           searchSection={isActiveTab ? searchSection : undefined}
           searchLineNumber={isActiveTab ? searchLineNumber : undefined}
@@ -1008,6 +1029,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       lifecycleClient.requestResponseBody,
       showMatchedRules,
       openCookieDocumentByKey,
+      openCookieDraft,
       revealInStorage,
       revealDomInStorage,
       revealCookiesInStorage,
@@ -1157,6 +1179,8 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               onOpenIdbRecord={openIdbRecord}
               onOpenDomEntry={openDomStorageEntry}
               onOpenCookie={openCookieDocument}
+              onOpenCookieWithEdits={openCookieDocument}
+              onOpenCookieDraft={openCookieDraft}
               onOpenCacheEntry={openCacheEntry}
               reveal={revealStorage}
               onRevealConsumed={handleRevealConsumed}
@@ -1234,6 +1258,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       openIdbRecord,
       openDomStorageEntry,
       openCookieDocument,
+      openCookieDraft,
       revealStorage,
       handleRevealConsumed,
       activeStorageTabId,

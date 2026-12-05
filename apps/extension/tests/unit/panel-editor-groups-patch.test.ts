@@ -8,11 +8,13 @@
  */
 
 import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
+import { emptyEditForm } from '@openheaders/ui/panel/data/cookies/cookie-edit';
 import type { EditorLeaf, EditorNode } from '@openheaders/ui/panel/data/editor-groups';
 import { adoptTabFrame, insertTabIntoLeaf, makeLeaf, updateTabInLeaf } from '@openheaders/ui/panel/data/editor-groups';
 import type { InspectorTab } from '@openheaders/ui/panel/data/inspector-tab';
 import {
   buildCacheEntryTab,
+  buildCookieDraftTab,
   buildCookieTab,
   buildDomStorageEntryTab,
   buildInspectorTab,
@@ -43,8 +45,20 @@ const DOM_TAB = buildDomStorageEntryTab({
   timestamp: 1_770_000_000_000,
 });
 
+const COOKIE_KEY = { name: 'sid', domain: 'openheaders.io', path: '/', secure: true };
+
 const COOKIE_TAB = buildCookieTab({
-  cookieKey: { name: 'sid', domain: 'openheaders.io', path: '/', secure: true },
+  cookieKey: COOKIE_KEY,
+  scopeUrl: 'https://openheaders.io/',
+  timestamp: 1_770_000_000_000,
+});
+
+const NEW_COOKIE_FORM = { ...emptyEditForm({ domain: 'openheaders.io', secure: true }), name: 'fresh', value: 'typed' };
+
+const COOKIE_DRAFT_TAB = buildCookieDraftTab({
+  nonce: 'n1',
+  form: NEW_COOKIE_FORM,
+  title: 'Add cookie',
   scopeUrl: 'https://openheaders.io/',
   timestamp: 1_770_000_000_000,
 });
@@ -104,8 +118,61 @@ describe('updateTabInLeaf over the tab union', () => {
 
   it('a cookieKey patch resolving to the same identity is a no-op', () => {
     const root = leafWith(COOKIE_TAB);
-    const next = updateTabInLeaf(root, 'leaf-root', COOKIE_TAB.id, { cookieKey: { ...COOKIE_TAB.cookieKey } });
+    const next = updateTabInLeaf(root, 'leaf-root', COOKIE_TAB.id, { cookieKey: { ...COOKIE_KEY } });
     expect(next).toBe(root);
+  });
+
+  it('a new cookie’s draft is its own tab, named by its form, and holds the form it was opened with', () => {
+    expect(COOKIE_DRAFT_TAB).toMatchObject({
+      kind: 'cookie',
+      id: 'cookie:draft:n1',
+      label: 'fresh',
+      cookieKey: null,
+      handOff: NEW_COOKIE_FORM,
+    });
+    const unnamed = buildCookieDraftTab({
+      nonce: 'n2',
+      form: emptyEditForm(),
+      title: 'Add cookie',
+      scopeUrl: 'https://openheaders.io/',
+      timestamp: 1_770_000_000_000,
+    });
+    expect(unnamed.label).toBe('Add cookie');
+    expect(unnamed.id).not.toBe(COOKIE_DRAFT_TAB.id);
+    // Its pill, hover title and search text need no jar identity.
+    expect(tabPillLabel(COOKIE_DRAFT_TAB)).toBe('fresh');
+    expect(tabTitle(COOKIE_DRAFT_TAB)).toBe('fresh');
+    expect(tabSearchText(COOKIE_DRAFT_TAB)).toBe('fresh');
+  });
+
+  it('a draft’s first save re-keys the tab to the written cookie and sheds the form', () => {
+    const root = leafWith(REQUEST_TAB, COOKIE_DRAFT_TAB);
+    const writtenKey = { name: 'fresh', domain: 'openheaders.io', path: '/', secure: true };
+    const next = updateTabInLeaf(root, 'leaf-root', COOKIE_DRAFT_TAB.id, {
+      cookieKey: writtenKey,
+      dirty: false,
+    }) as EditorLeaf;
+
+    const written = next.tabs.find((t) => t.kind === 'cookie');
+    expect(written).toMatchObject({ id: cookieTabId(writtenKey), label: 'fresh', cookieKey: writtenKey, dirty: false });
+    expect(written).not.toHaveProperty('handOff');
+    expect(next.activeTabId).toBe(cookieTabId(writtenKey));
+  });
+
+  it('a save in place sheds an edit’s handed-over form, the tab’s identity unchanged', () => {
+    const carried = buildCookieTab({
+      cookieKey: COOKIE_KEY,
+      scopeUrl: 'https://openheaders.io/',
+      handOff: { ...NEW_COOKIE_FORM, name: 'sid', value: 'mid-edit' },
+      timestamp: 1_770_000_000_000,
+    });
+    expect(carried.id).toBe(COOKIE_TAB.id);
+    const next = updateTabInLeaf(leafWith(carried), 'leaf-root', carried.id, {
+      cookieKey: { ...COOKIE_KEY },
+      dirty: false,
+    }) as EditorLeaf;
+    expect(next.tabs[0]).toMatchObject({ id: COOKIE_TAB.id, cookieKey: COOKIE_KEY });
+    expect(next.tabs[0]).not.toHaveProperty('handOff');
   });
 
   it('drops fields foreign to the tab kind (entryKey on a request tab is a no-op)', () => {
