@@ -27,6 +27,7 @@ export function engineStackRanOut(name: string, message: string): boolean {
 const SAID_OF_A_THREAD_STACK: readonly (readonly [name: string, message: string])[] = [
   ['RangeError', 'Maximum call stack size exceeded'],
   ['RangeError', 'Maximum call stack size exceeded.'],
+  ['InternalError', 'too much recursion'],
 ];
 
 /** Whether what was thrown on the host's side of the wall is the thread's own stack run out. */

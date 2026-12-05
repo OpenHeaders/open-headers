@@ -37,9 +37,9 @@ describe("threadStackRanOut — the thread's own stack, in the words of the engi
   it.each([
     ['RangeError', 'Maximum call stack size exceeded'],
     ['RangeError', 'Maximum call stack size exceeded.'],
+    ['InternalError', 'too much recursion'],
   ])('is %s: %s, as a thread of an engine said it', (name, message) => {
     expect(threadStackRanOut(thrownAs(name, message))).toBe(true);
-    expect(threadStackRanOut(new RangeError(message))).toBe(true);
   });
 
   it("is what this suite's own thread throws when a call goes too deep", () => {
@@ -63,6 +63,11 @@ describe("threadStackRanOut — the thread's own stack, in the words of the engi
     ['Error', 'Maximum call stack size exceeded'],
     ['Error', 'Maximum call stack size exceeded.'],
     ['TypeError', 'Maximum call stack size exceeded.'],
+    ['InternalError', 'Maximum call stack size exceeded'],
+    ['InternalError', 'too much recursion.'],
+    ['InternalError', 'allocation size overflow'],
+    ['RangeError', 'too much recursion'],
+    ['Error', 'too much recursion'],
     ['RangeError', ''],
   ])("is not %s: %s — a fault on the host's side", (name, message) => {
     expect(threadStackRanOut(thrownAs(name, message))).toBe(false);
