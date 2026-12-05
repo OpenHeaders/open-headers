@@ -65,7 +65,6 @@ const LISTED: readonly string[] = [
   'components/mock/MockEditorTab.tsx',
   'components/mqtt-response-example/MqttResponseExampleView.tsx',
   'components/request-container/RequestContainerEditor.tsx',
-  'components/request-editor/MultipartEditor.tsx',
   'components/request-editor/OAuth2AuthEditor.tsx',
   'components/response-example/ResponseExampleView.tsx',
   'components/template/TemplateEditor.tsx',

@@ -107,6 +107,9 @@ export const PRESS_ACTS = {
   'script-package.delete': ['script:delete'],
 
   'trusted-certificate.add': ['certificate:update'],
+
+  'workspace-file.upload': ['file:create'],
+  'workspace-file.delete': ['file:delete'],
 } as const satisfies Record<string, readonly WorkspaceAct[]>;
 
 export type Press = keyof typeof PRESS_ACTS;

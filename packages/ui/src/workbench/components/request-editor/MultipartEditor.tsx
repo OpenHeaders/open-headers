@@ -16,6 +16,12 @@
  * A placeholder FileRef emitted by an importer (curl `-F @path`, HAR
  * multipart parts, etc.) surfaces as an "Upload required" tag + inline
  * Upload button so reconciliation is one click.
+ *
+ * Two controls of the file cell write to the workspace at once: "New
+ * file from local machine" and the bin on a listed file. Each is drawn
+ * only where the person holds its act (`useFileOffers`). A pick from
+ * the list and a chip's remove edit the tab's draft alone, and stay;
+ * where the menu would hold nothing, its trigger is greyed.
  */
 
 import { CloseOutlined, DeleteOutlined, FileOutlined, PlusOutlined, WarningOutlined } from '@ant-design/icons';
@@ -29,6 +35,7 @@ import { Dropdown, Select, Tag, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo, useRef } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useFileOffers } from '../../offers/FileOffersContext';
 import type { GripResizeXHandler } from '../template-input';
 import { EditableGridTable, type EditableRowAdapter } from './EditableGridTable';
 import { GridValueField } from './GridValueField';
@@ -97,6 +104,7 @@ function stripId(row: IdentifiedPart): MultipartPart {
 
 const MultipartEditor: React.FC<MultipartEditorProps> = ({ parts, onChange }) => {
   const { files, isReady: filesReady, uploadFile, deleteFile } = useFiles();
+  const fileOffers = useFileOffers();
 
   const idMapRef = useRef<WeakMap<MultipartPart, string>>(new WeakMap());
   const rows = useMemo<IdentifiedPart[]>(() => {
@@ -151,6 +159,8 @@ const MultipartEditor: React.FC<MultipartEditorProps> = ({ parts, onChange }) =>
           filesReady={filesReady}
           uploadFile={uploadFile}
           deleteFile={deleteFile}
+          mayUpload={fileOffers.upload}
+          mayDelete={fileOffers.delete}
         />
       )}
     />
@@ -170,6 +180,8 @@ interface ValueCellProps {
   filesReady: boolean;
   uploadFile: (file: File, filename: string, mimeType?: string) => Promise<FileRef | null>;
   deleteFile: (hash: string) => Promise<boolean>;
+  mayUpload: boolean;
+  mayDelete: boolean;
 }
 
 const ValueCell: React.FC<ValueCellProps> = ({
@@ -183,6 +195,8 @@ const ValueCell: React.FC<ValueCellProps> = ({
   filesReady,
   uploadFile,
   deleteFile,
+  mayUpload,
+  mayDelete,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -242,6 +256,8 @@ const ValueCell: React.FC<ValueCellProps> = ({
           filesReady={filesReady}
           uploadFile={uploadFile}
           deleteFile={deleteFile}
+          mayUpload={mayUpload}
+          mayDelete={mayDelete}
           disabled={isPlaceholder}
         />
       )}
@@ -258,6 +274,10 @@ interface FileValueCellProps {
   filesReady: boolean;
   uploadFile: (file: File, filename: string, mimeType?: string) => Promise<FileRef | null>;
   deleteFile: (hash: string) => Promise<boolean>;
+  /** Whether "New file from local machine" is drawn. */
+  mayUpload: boolean;
+  /** Whether a listed file carries its bin. */
+  mayDelete: boolean;
   disabled: boolean;
 }
 
@@ -268,6 +288,8 @@ const FileValueCell: React.FC<FileValueCellProps> = ({
   filesReady,
   uploadFile,
   deleteFile,
+  mayUpload,
+  mayDelete,
   disabled,
 }) => {
   const { token } = theme.useToken();
@@ -345,23 +367,25 @@ const FileValueCell: React.FC<FileValueCellProps> = ({
     [deleteFile],
   );
 
-  // Dropdown menu: "+ New file" action on top, uploaded files below
-  // (minus anything already attached so the user can't pick a dupe).
-  // Each uploaded row exposes a hover-revealed delete button that
-  // purges the file from the workspace blob store.
-  const menuItems: MenuProps['items'] = useMemo(() => {
+  // Dropdown menu: "+ New file" action on top where the upload is
+  // offered, uploaded files below (minus anything already attached so
+  // the user can't pick a dupe). Where the delete is offered, each
+  // uploaded row exposes a hover-revealed delete button that purges the
+  // file from the workspace blob store.
+  const menuItems = useMemo(() => {
     const attached = new Set(fileRefs.map((r) => r.fileId));
     const available = files.filter((f) => !attached.has(f.fileId));
-    const items: NonNullable<MenuProps['items']> = [
-      {
+    const items: NonNullable<MenuProps['items']> = [];
+    if (mayUpload) {
+      items.push({
         key: '__new_file__',
         icon: <PlusOutlined />,
         label: t('workbench.editors.request.body.newFile'),
         onClick: () => void promptUpload(),
-      },
-    ];
+      });
+    }
     if (filesReady && files.length > 0) {
-      items.push({ type: 'divider' });
+      if (items.length > 0) items.push({ type: 'divider' });
       items.push({
         key: '__uploaded_header__',
         type: 'group',
@@ -386,24 +410,26 @@ const FileValueCell: React.FC<FileValueCellProps> = ({
                         ({formatBytes(f.size)})
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      className="mp-file-menu-delete"
-                      aria-label={t('workbench.editors.request.body.deleteFileAria', { filename: f.filename })}
-                      onClick={(e) => handleDelete(f.fileId, e)}
-                      onMouseDown={(e) => e.stopPropagation()}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        padding: '2px 4px',
-                        cursor: 'pointer',
-                        color: token.colorTextTertiary,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <DeleteOutlined />
-                    </button>
+                    {mayDelete && (
+                      <button
+                        type="button"
+                        className="mp-file-menu-delete"
+                        aria-label={t('workbench.editors.request.body.deleteFileAria', { filename: f.filename })}
+                        onClick={(e) => handleDelete(f.fileId, e)}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: '2px 4px',
+                          cursor: 'pointer',
+                          color: token.colorTextTertiary,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <DeleteOutlined />
+                      </button>
+                    )}
                   </span>
                 ),
                 onClick: () => pickExisting(f.fileId),
@@ -418,7 +444,11 @@ const FileValueCell: React.FC<FileValueCellProps> = ({
       });
     }
     return items;
-  }, [files, fileRefs, filesReady, promptUpload, pickExisting, handleDelete, token, t]);
+  }, [files, fileRefs, filesReady, mayUpload, mayDelete, promptUpload, pickExisting, handleDelete, token, t]);
+
+  // A menu that would hold nothing — no upload offered, no file listed —
+  // is not opened: its trigger stays, greyed.
+  const inert = disabled || menuItems.length === 0;
 
   const triggerLabel = isEmpty
     ? filesReady
@@ -451,12 +481,12 @@ const FileValueCell: React.FC<FileValueCellProps> = ({
       <Dropdown
         menu={{ items: menuItems }}
         trigger={['click']}
-        disabled={disabled}
+        disabled={inert}
         styles={{ root: { minWidth: 260 } }}
       >
         <button
           type="button"
-          disabled={disabled}
+          disabled={inert}
           style={{
             flex: 1,
             minWidth: 120,
@@ -465,7 +495,7 @@ const FileValueCell: React.FC<FileValueCellProps> = ({
             padding: '2px 6px',
             textAlign: 'left',
             color: isEmpty ? token.colorTextTertiary : token.colorPrimary,
-            cursor: disabled ? 'not-allowed' : 'pointer',
+            cursor: inert ? 'not-allowed' : 'pointer',
             fontSize: 12,
             display: 'inline-flex',
             alignItems: 'center',

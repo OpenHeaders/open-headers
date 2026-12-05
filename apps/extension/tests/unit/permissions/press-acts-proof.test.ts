@@ -53,6 +53,7 @@ vi.mock('@utils/logger', () => ({
 import { PRESS_ACTS, type Press } from '@openheaders/ui/shared/permissions/press-acts';
 import { connectPageToEngine, type PageOverEngine } from '../../helpers/page-over-engine';
 import { CERTIFICATE_PROOFS } from '../../helpers/press-proofs/certificates';
+import { FILE_PROOFS } from '../../helpers/press-proofs/files';
 import { LIST_PROOFS, SPEC_IMPORT_ROADS } from '../../helpers/press-proofs/lists';
 import type { OtherRoad, Proof } from '../../helpers/press-proofs/proof';
 import { REQUEST_PROOFS } from '../../helpers/press-proofs/requests';
@@ -69,6 +70,7 @@ const PROOFS: Record<Press, Proof> = {
   ...LIST_PROOFS,
   ...SCRIPT_PACKAGE_PROOFS,
   ...CERTIFICATE_PROOFS,
+  ...FILE_PROOFS,
   ...VARIABLE_PROOFS,
 };
 
