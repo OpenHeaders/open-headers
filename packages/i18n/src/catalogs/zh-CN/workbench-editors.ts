@@ -122,6 +122,7 @@ export const workbenchEditors = {
   'workbench.editors.scriptEditor.noPackageFound': '未找到包',
   'workbench.editors.scriptEditor.openPackageLibrary': '打开包库 →',
   'workbench.editors.scriptEditor.saveToPackage': '保存到包库',
+  'workbench.editors.scriptEditor.noIntl': '此处的脚本没有 Intl。',
   'workbench.editors.scriptEditor.newPackage': '新建包',
   'workbench.editors.scriptEditor.newPackageName': '新包名称',
   'workbench.editors.scriptEditor.back': '返回',

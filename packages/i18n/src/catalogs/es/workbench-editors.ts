@@ -123,6 +123,7 @@ export const workbenchEditors = {
   'workbench.editors.scriptEditor.noPackageFound': 'No se encontró ningún paquete',
   'workbench.editors.scriptEditor.openPackageLibrary': 'Abrir la Biblioteca de paquetes →',
   'workbench.editors.scriptEditor.saveToPackage': 'Guardar en la Biblioteca de paquetes',
+  'workbench.editors.scriptEditor.noIntl': 'Un script no tiene Intl aquí.',
   'workbench.editors.scriptEditor.newPackage': 'Nuevo paquete',
   'workbench.editors.scriptEditor.newPackageName': 'Nombre del nuevo paquete',
   'workbench.editors.scriptEditor.back': 'Atrás',

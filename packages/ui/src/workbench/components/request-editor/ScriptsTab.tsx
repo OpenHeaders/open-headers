@@ -205,6 +205,7 @@ const ScriptsTab: React.FC<ScriptsTabProps> = ({
               // a script hands `oh.variables.get` / `oh.vault.get` is
               // what the runtime resolves.
               refGrammar={OH_API_REF_GRAMMAR}
+              scriptBuffer
               actions="external"
               actionsRef={editorActionsRef}
               wordWrapOverride={wrapScript ? 'on' : 'off'}

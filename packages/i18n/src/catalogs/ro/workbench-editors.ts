@@ -133,6 +133,7 @@ export const workbenchEditors = {
   'workbench.editors.scriptEditor.noPackageFound': 'Niciun pachet găsit',
   'workbench.editors.scriptEditor.openPackageLibrary': 'Deschidere Biblioteca de pachete →',
   'workbench.editors.scriptEditor.saveToPackage': 'Salvare în Biblioteca de pachete',
+  'workbench.editors.scriptEditor.noIntl': 'Un script nu are Intl aici.',
   'workbench.editors.scriptEditor.newPackage': 'Pachet nou',
   'workbench.editors.scriptEditor.newPackageName': 'Numele pachetului nou',
   'workbench.editors.scriptEditor.back': 'Înapoi',

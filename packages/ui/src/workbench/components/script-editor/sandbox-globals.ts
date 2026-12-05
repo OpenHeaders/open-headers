@@ -1,24 +1,36 @@
 /**
- * The globals a script can reach in every runtime — declared for
- * Monaco's TypeScript service beside the `oh.*` ambient, with the
- * ECMAScript lib alone underneath (no browser lib: the Scripts tab
- * would otherwise offer `window`'s hundreds of handlers that no
- * runtime of ours provides, and a `console.table` the capturing
- * console does not have).
+ * The globals a script can reach — declared for Monaco's TypeScript
+ * service beside the `oh.*` ambient, with the ECMAScript lib alone
+ * underneath (no browser lib: the Scripts tab would otherwise offer
+ * `window`'s hundreds of handlers that no runtime of ours provides, and
+ * a `console.table` the capturing console does not have).
  *
- * The surface is the intersection of the five runtimes (the desktop's
- * sandboxed page and Developer worker, the daemon's permission fork,
- * the extension's and the served tab's sandbox iframes): the script
- * console the runner injects, the timers, the base64 pair, the text
- * codecs, the URL pair, Web Crypto, `structuredClone`,
- * `queueMicrotask` and `performance.now`. Nothing a single host adds
- * (`fetch`, `Buffer`, `process`, `require`) — `oh.sendRequest` is the
- * sanctioned egress. The catalog test typechecks every shipped
- * snippet against this file, so the promise and the snippets never
- * drift.
+ * Two forms, of the same pieces but two.
+ *
+ * {@link SANDBOX_GLOBALS_DTS} is the intersection of the runtimes a
+ * script may meet when its host's own room is not the engine's (the
+ * desktop's sandboxed page and Developer worker, the served tab's
+ * sandbox iframe): the script console the runner injects, the timers,
+ * the base64 pair, the text codecs, the URL pair, Web Crypto,
+ * `structuredClone`, `queueMicrotask` and `performance.now`. Nothing a
+ * single host adds (`fetch`, `Buffer`, `process`, `require`) —
+ * `oh.sendRequest` is the sanctioned egress.
+ *
+ * {@link ROOM_GLOBALS_DTS} is what the engine's room has, for a host
+ * whose scripts run there: the same names, with `crypto.subtle` as the
+ * room gives it (digests, and HMAC keys of raw bytes that sign and
+ * verify — every other method and algorithm answers a script that it is
+ * not available) and `TextDecoder` reading UTF-8 alone. A room has no
+ * `Intl` either; that name is the language library's and no list of
+ * ours, so the editor says it by a check of its own
+ * (`./room-absent-name`).
+ *
+ * The catalog test typechecks every shipped snippet against both, so
+ * the promise and the snippets never drift, and holds the room's form
+ * to a real room.
  */
 
-export const SANDBOX_GLOBALS_DTS = `
+const BEFORE_THE_DECODER = `
 /** The console a script writes to — captured into the run's log,
  *  one entry per call, shown in the Console view. */
 interface OhConsole {
@@ -49,12 +61,24 @@ declare class TextEncoder {
   encode(input?: string): Uint8Array;
 }
 
-declare class TextDecoder {
+`;
+
+const DECODER_EVERY_RUNTIME = `declare class TextDecoder {
   constructor(label?: string, options?: { fatal?: boolean; ignoreBOM?: boolean });
   readonly encoding: string;
   decode(input?: BufferSource): string;
 }
+`;
 
+const DECODER_IN_A_ROOM = `/** Reads UTF-8, the one encoding a script has. */
+declare class TextDecoder {
+  constructor(label?: 'utf-8', options?: { fatal?: boolean; ignoreBOM?: boolean });
+  readonly encoding: 'utf-8';
+  decode(input?: BufferSource): string;
+}
+`;
+
+const ADDRESSES = `
 declare class URLSearchParams {
   constructor(init?: string | Record<string, string> | Array<[string, string]> | URLSearchParams);
   readonly size: number;
@@ -93,7 +117,9 @@ declare class URL {
   toJSON(): string;
 }
 
-type OhCryptoAlgorithm = string | { name: string; [parameter: string]: unknown };
+`;
+
+const SUBTLE_EVERY_RUNTIME = `type OhCryptoAlgorithm = string | { name: string; [parameter: string]: unknown };
 
 interface CryptoKey {
   readonly algorithm: { name: string };
@@ -132,7 +158,45 @@ interface SubtleCrypto {
     keyUsages: string[],
   ): Promise<CryptoKey>;
 }
+`;
 
+const SUBTLE_IN_A_ROOM = `type OhDigestName = 'SHA-1' | 'SHA-256' | 'SHA-384' | 'SHA-512';
+type OhDigestAlgorithm = OhDigestName | { name: OhDigestName };
+type OhHmacAlgorithm = 'HMAC' | { name: 'HMAC' };
+type OhHmacUsage = 'sign' | 'verify';
+
+/** What an HMAC key is made as: its hash, and its length in bits where it is not one block of the hash. */
+interface OhHmacKeyAlgorithm {
+  name: 'HMAC';
+  hash: OhDigestAlgorithm;
+  length?: number;
+}
+
+interface CryptoKey {
+  readonly algorithm: { name: 'HMAC'; hash: { name: OhDigestName }; length: number };
+  readonly extractable: boolean;
+  readonly type: 'secret';
+  readonly usages: OhHmacUsage[];
+}
+
+/** Hashing and HMAC signing — all of Web Crypto a script has. */
+interface SubtleCrypto {
+  digest(algorithm: OhDigestAlgorithm, data: BufferSource): Promise<ArrayBuffer>;
+  sign(algorithm: OhHmacAlgorithm, key: CryptoKey, data: BufferSource): Promise<ArrayBuffer>;
+  verify(algorithm: OhHmacAlgorithm, key: CryptoKey, signature: BufferSource, data: BufferSource): Promise<boolean>;
+  generateKey(algorithm: OhHmacKeyAlgorithm, extractable: boolean, keyUsages: OhHmacUsage[]): Promise<CryptoKey>;
+  importKey(
+    format: 'raw',
+    keyData: BufferSource,
+    algorithm: OhHmacKeyAlgorithm,
+    extractable: boolean,
+    keyUsages: OhHmacUsage[],
+  ): Promise<CryptoKey>;
+  exportKey(format: 'raw', key: CryptoKey): Promise<ArrayBuffer>;
+}
+`;
+
+const AFTER_SUBTLE = `
 interface Crypto {
   readonly subtle: SubtleCrypto;
   getRandomValues<T extends ArrayBufferView>(array: T): T;
@@ -146,3 +210,14 @@ declare const performance: {
   readonly timeOrigin: number;
 };
 `;
+
+/** The surface every runtime shares, for a host whose own room is not the engine's. */
+export const SANDBOX_GLOBALS_DTS = `${BEFORE_THE_DECODER}${DECODER_EVERY_RUNTIME}${ADDRESSES}${SUBTLE_EVERY_RUNTIME}${AFTER_SUBTLE}`;
+
+/** The surface of the engine's room, for a host whose scripts run there. */
+export const ROOM_GLOBALS_DTS = `${BEFORE_THE_DECODER}${DECODER_IN_A_ROOM}${ADDRESSES}${SUBTLE_IN_A_ROOM}${AFTER_SUBTLE}`;
+
+/** The globals a host's editor declares: the room's where its scripts run in the engine's room, else every runtime's. */
+export function scriptGlobalsDts(inEngineRoom: boolean): string {
+  return inEngineRoom ? ROOM_GLOBALS_DTS : SANDBOX_GLOBALS_DTS;
+}

@@ -280,6 +280,7 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({
           minHeight={320}
           placeholder={t('workbench.scriptPackages.sourcePlaceholder')}
           variableAutoComplete={false}
+          scriptBuffer
         />
       </div>
     </div>

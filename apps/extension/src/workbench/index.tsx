@@ -29,6 +29,8 @@ import '@/host/install-whats-new-capability';
 import '@/host/install-workflow-authoring';
 import '@/host/install-page-identity-realm';
 import '@/host/install-spec-rules';
+// The script editor says what a script's room has here.
+import '@/host/install-script-engine-room';
 import { registerCapability } from '@openheaders/core/capabilities';
 import { createBridgedServerSignIn } from '@openheaders/core/identity';
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';

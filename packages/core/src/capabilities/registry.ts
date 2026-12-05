@@ -855,6 +855,20 @@ export interface Capabilities {
   scriptRuntime?: () => readonly ScriptExecutionMode[];
 
   /**
+   * Declares that the scripts this surface edits run, on this host, in
+   * the engine's room: an engine of their own with the room's own
+   * library beside `oh`, and nothing of the browser's or the node
+   * runtime's. The script editor then says what that room has: it
+   * offers `crypto.subtle` as the room gives it (hashing and HMAC
+   * signing), reads `TextDecoder` as UTF-8 alone, and underlines `Intl`,
+   * which a room has not. Registered by the extension's workbench where
+   * its manifest serves the script sandbox. A host whose own room is not
+   * the engine's leaves it absent, and its editor declares the surface
+   * every runtime shares, as before.
+   */
+  scriptEngineRoom?: () => boolean;
+
+  /**
    * Declares that this surface's Sends open their sockets on a remote
    * answering host — its serving place — and names that host as the
    * user knows it (the tab's serving origin). The response's egress IP

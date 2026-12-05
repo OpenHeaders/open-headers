@@ -39,6 +39,7 @@ declare module 'monaco-editor/esm/vs/language/typescript/monaco.contribution' {
   export const javascriptDefaults: typeof Monaco.typescript.javascriptDefaults;
   export const typescriptDefaults: typeof Monaco.typescript.typescriptDefaults;
   export const ScriptTarget: typeof Monaco.typescript.ScriptTarget;
+  export const getJavaScriptWorker: typeof Monaco.typescript.getJavaScriptWorker;
 }
 declare module 'monaco-editor/esm/vs/language/json/monaco.contribution';
 declare module 'monaco-editor/esm/vs/language/css/monaco.contribution';
