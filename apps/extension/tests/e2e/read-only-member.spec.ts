@@ -49,6 +49,12 @@
  * are greyed as the owner left them and the override is shown masked,
  * with nothing to clear.
  *
+ * A script's draft is the person's own too. Over a selection its editor's
+ * menu sets a variable for everyone, and saves to the Package Library
+ * only for who may make or change a package: a reader finds no such
+ * entry, an owner makes a package from the selection and appends to it,
+ * and a reader again finds the entry gone.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -63,6 +69,7 @@ import {
   type WorkbenchSession,
 } from './fixtures/server-sign-in';
 import { startTeamServer, type TeamServer } from './fixtures/team-server';
+import { WorkbenchPage } from './pages/workbench-page';
 
 const EXTENSION_PATH = path.resolve(__dirname, '../../dist/chrome');
 // Off every other spec's port so suites never collide.
@@ -111,6 +118,11 @@ const LIVE_VARIABLE_NAME = 'teamUsers';
 const LIVE_VARIABLES = 'Live Variables';
 const PACKAGE_LIBRARY = 'Package Library';
 const PACKAGE_NAME = 'team-helpers';
+// A script's draft on the team's request: one line, closed by a ";" so the editor suggests nothing after it.
+const SCRIPT_LINE = "const teamRegion = 'eu';";
+const SET_AS_VARIABLE = 'Set as variable';
+const SAVE_TO_PACKAGE = 'Save to Package Library';
+const SNIPPETS_PACKAGE_NAME = 'team-snippets';
 const SPEC_NAME = 'Team memo spec';
 // The collection a spec makes is named by the spec's own title.
 const GENERATED_COLLECTION_NAME = 'Memo API';
@@ -136,6 +148,7 @@ const RULE_TYPES = [
 let server: TeamServer;
 let session: WorkbenchSession | undefined;
 let page: Page;
+let workbench: WorkbenchPage;
 let teamWorkspaceId: string;
 let ruleUid: string;
 let draftRuleUid: string;
@@ -245,6 +258,11 @@ const cardValue = (): Locator => variableCard().getByRole('textbox', { disabled:
 const cardSave = (): Locator => variableCard().getByRole('button', { name: /Save$/ });
 // The accessible name leads with the place's badge letter ("V Add to: Vault ▾").
 const addTo = (): Locator => variableCard().getByRole('button', { name: /Add to: / });
+/** The script editor's own menu, and an entry of it by its label. */
+const scriptMenu = (): Locator => page.locator('.monaco-menu').first();
+const scriptMenuEntry = (label: string): Locator => scriptMenu().getByText(label, { exact: true });
+/** What the page answers a write with, at its top. */
+const notice = (text: string): Locator => page.locator('.ant-message-notice').filter({ hasText: text });
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -409,6 +427,27 @@ async function setAsVariable(): Promise<void> {
   await expect(variableCard()).toContainText('Set as new variable');
 }
 
+/** Open the shown request's script editor's own menu over its whole text. */
+async function openScriptMenu(): Promise<void> {
+  await workbench.openEditorTab(/Scripts/);
+  await workbench.selectAllInMonaco(0);
+  await workbench.openMonacoContextMenu(0);
+  await expect(scriptMenuEntry(SET_AS_VARIABLE)).toBeVisible();
+}
+
+async function closeScriptMenu(): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(scriptMenu()).toBeHidden();
+}
+
+/** Open "Save to Package Library" on the shown script's whole text; returns its popover. */
+async function openSaveToPackage(): Promise<Locator> {
+  await openScriptMenu();
+  await workbench.clickMonacoMenuItem(SAVE_TO_PACKAGE);
+  await expect(workbench.saveToPackagePopover()).toBeVisible();
+  return workbench.saveToPackagePopover();
+}
+
 /** Type at the end of the shown card's value and save it. */
 async function typeAndSave(text: string): Promise<void> {
   await cardField().click();
@@ -538,6 +577,7 @@ test.afterAll(async () => {
 test("a member who may only read opens the team's rule: no Save, and the line under the header", async () => {
   session = await openWorkbench(EXTENSION_PATH);
   page = session.page;
+  workbench = new WorkbenchPage(page);
   await signInToServer(session, server.lanAddress, JOHN);
   await closeSettings(session);
   await switchToServerWorkspace(session);
@@ -686,7 +726,7 @@ test("an open tab holds nothing that writes at once: the rule's switch greyed, n
   await expect(headerValue()).toHaveText('one-two');
 });
 
-test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, Create workflow attaches alone, the response of a request they send has no Save Response, and a variable's card saves nothing the team keeps", async () => {
+test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, Create workflow attaches alone, a script's menu has no Save to Package Library, the response of a request they send has no Save Response, and a variable's card saves nothing the team keeps", async () => {
   if (!(await sidebarRequest().isVisible())) await requestCollection().click();
   await sidebarRequest().click();
   await expect(createWorkflow()).toBeVisible();
@@ -699,6 +739,14 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
   await expect(await openCreateWorkflow()).toHaveText([ATTACH_TO_WORKFLOW]);
   await expect(listEntry(ATTACH_TO_WORKFLOW)).toBeEnabled();
   await closeMenu();
+
+  // A script's draft is theirs to write: over a selection its menu sets a variable and saves no package.
+  await workbench.openEditorTab(/Scripts/);
+  await workbench.selectScriptRail('Before request');
+  await fillCode(SCRIPT_LINE);
+  await openScriptMenu();
+  await expect(scriptMenuEntry(SAVE_TO_PACKAGE)).toHaveCount(0);
+  await closeScriptMenu();
 
   // The send is the device's own: it answers, and the response's menu saves nothing.
   await sidebarEchoRequest().click();
@@ -825,13 +873,30 @@ test("made an owner, an open tab's controls are back: Pause on the collection, a
   await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(true);
 });
 
-test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, Save Response on the response they sent as a reader, an import in every list of a new GraphQL and a new gRPC request, and a variable's card that saves the workspace's value and an environment's, lists every place and overrides a live variable", async () => {
+test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, Save to Package Library on the script they drafted as a reader, Save Response on the response they sent as a reader, an import in every list of a new GraphQL and a new gRPC request, and a variable's card that saves the workspace's value and an environment's, lists every place and overrides a live variable", async () => {
   await tabNamed(TEAM_REQUEST_NAME).click();
   await expect(createWorkflow()).toBeVisible();
   await expect(readOnlyLine()).toHaveCount(0);
   expect(await moreActions()).toContain(CONVERT_TO_GRAPHQL);
   await expect(await openCreateWorkflow()).toHaveText([CREATE_NEW_WORKFLOW, ATTACH_TO_WORKFLOW]);
   await closeMenu();
+
+  // The script drafted as a reader is still there: its menu makes a package of it, then appends it to that package.
+  let saveTo = await openSaveToPackage();
+  await saveTo.getByRole('button', { name: 'New Package' }).click();
+  await saveTo.getByLabel('New package name').fill(SNIPPETS_PACKAGE_NAME);
+  await saveTo.getByRole('button', { name: 'Create' }).click();
+  await expect(notice(`Package “${SNIPPETS_PACKAGE_NAME}” created`)).toBeVisible();
+  await expect(saveTo).toHaveCount(0);
+  saveTo = await openSaveToPackage();
+  await saveTo.getByRole('button', { name: SNIPPETS_PACKAGE_NAME, exact: true }).click();
+  await expect(notice(`Saved to “${SNIPPETS_PACKAGE_NAME}”`)).toBeVisible();
+  await expect(saveTo).toHaveCount(0);
+  await page.locator('[data-item-id="script-packages-row"]').click();
+  await workbench.packageRow(SNIPPETS_PACKAGE_NAME).click();
+  await expect
+    .poll(async () => (await workbench.monacoText(0)).replace(/\s+/g, ' ').trim())
+    .toBe(`${SCRIPT_LINE} ${SCRIPT_LINE}`);
 
   // The response sent as a reader is still shown: saved, it is listed under its request and opens in a tab.
   await echoRequestTab().click();
@@ -987,7 +1052,7 @@ test('made a reader again with the collection paused: Resume goes at once, and t
   await expect(editableName()).toHaveCount(0);
 });
 
-test("a reader again, the requests hold no import, no convert and no Save Response, what stood beside each stays, and a variable's card shows what the owner left with nothing to save or clear", async () => {
+test("a reader again, the requests hold no import, no convert, no Save to Package Library and no Save Response, what stood beside each stays, and a variable's card shows what the owner left with nothing to save or clear", async () => {
   await tabNamed(GRAPHQL_REQUEST_NAME).click();
   await editorPane('Query').click();
   await expect(emptyExplorer().getByTestId('graphql-explorer-spec')).toBeVisible();
@@ -1017,6 +1082,11 @@ test("a reader again, the requests hold no import, no convert and no Save Respon
   await expect(await openCreateWorkflow()).toHaveText([ATTACH_TO_WORKFLOW]);
   await expect(listEntry(ATTACH_TO_WORKFLOW)).toBeEnabled();
   await closeMenu();
+
+  // The script is still theirs to select: its menu sets a variable and saves no package.
+  await openScriptMenu();
+  await expect(scriptMenuEntry(SAVE_TO_PACKAGE)).toHaveCount(0);
+  await closeScriptMenu();
 
   // The response is still shown and the example still listed; the menu saves no other.
   await echoRequestTab().click();
