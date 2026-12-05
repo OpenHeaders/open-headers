@@ -356,7 +356,7 @@ export function AttributedHeaderRow({
               <button
                 type="button"
                 className="dt-btn dt-btn-primary dt-kv-action dt-kv-action--icon"
-                title={viewProps.viewTooltip}
+                data-hover-name={viewProps.viewTooltip}
                 aria-label={viewProps.viewTooltip}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -366,7 +366,7 @@ export function AttributedHeaderRow({
           <button
             type="button"
             className="dt-btn dt-btn-primary dt-kv-action dt-kv-action--icon"
-            title={copied ? t('panel.inspector.headers.row.copied') : t('panel.inspector.headers.row.copyValue')}
+            data-hover-name={copied ? t('panel.inspector.headers.row.copied') : t('panel.inspector.headers.row.copyValue')}
             aria-label={copied ? t('panel.inspector.headers.row.copied') : t('panel.inspector.headers.row.copyValue')}
             onClick={handleCopy}
           >
@@ -376,7 +376,7 @@ export function AttributedHeaderRow({
             <button
               type="button"
               className="dt-btn dt-btn-primary dt-kv-action dt-kv-action--icon"
-              title={t('panel.inspector.headers.row.showInStorage')}
+              data-hover-name={t('panel.inspector.headers.row.showInStorage')}
               aria-label={t('panel.inspector.headers.row.showInStorage')}
               onClick={handleCookieReveal}
             >
@@ -387,7 +387,7 @@ export function AttributedHeaderRow({
             <button
               type="button"
               className="dt-btn dt-btn--oh dt-kv-action"
-              title={t('panel.inspector.headers.row.editTitle')}
+              data-hover-name={t('panel.inspector.headers.row.editTitle')}
               onClick={openEditPopover}
             >
               {t('panel.inspector.headers.row.edit')}
@@ -398,7 +398,9 @@ export function AttributedHeaderRow({
             className="dt-btn dt-btn--oh dt-kv-action"
             disabled={overrideDisabled}
             aria-disabled={overrideDisabled || undefined}
-            title={overrideTitle}
+            // Why it is off is a paragraph, not a name: it stays the slow hover text.
+            title={overrideDisabled ? overrideTitle : undefined}
+            data-hover-name={overrideDisabled ? undefined : overrideTitle}
             onClick={(e) => {
               e.stopPropagation();
               if (overrideDisabled) return;

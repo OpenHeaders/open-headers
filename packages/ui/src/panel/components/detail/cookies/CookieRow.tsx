@@ -240,7 +240,7 @@ export function CookieRow({
                 <button
                   type="button"
                   className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
-                  title={viewProps.viewTooltip}
+                  data-hover-name={viewProps.viewTooltip}
                   aria-label={viewProps.viewTooltip}
                 >
                   <EyeOutlined />
@@ -249,7 +249,7 @@ export function CookieRow({
             <button
               type="button"
               className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
-              title={copied ? t('panel.inspector.cookies.row.copied') : t('panel.inspector.cookies.row.copyValue')}
+              data-hover-name={copied ? t('panel.inspector.cookies.row.copied') : t('panel.inspector.cookies.row.copyValue')}
               aria-label={copied ? t('panel.inspector.cookies.row.copied') : t('panel.inspector.cookies.row.copyValue')}
               onClick={handleCopy}
             >
@@ -258,7 +258,7 @@ export function CookieRow({
             <button
               type="button"
               className="dt-btn dt-btn--oh dt-cookie-action"
-              title={
+              data-hover-name={
                 row.direction === 'response'
                   ? t('panel.inspector.cookies.row.overrideSetCookieTitle')
                   : t('panel.inspector.cookies.row.overrideCookieTitle')
@@ -283,7 +283,7 @@ export function CookieRow({
                   <button
                     type="button"
                     className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
-                    title={t('panel.inspector.cookies.row.editCookieTitle')}
+                    data-hover-name={t('panel.inspector.cookies.row.editCookieTitle')}
                     aria-label={t('panel.inspector.cookies.row.editCookieAria')}
                   >
                     <EditOutlined />
@@ -293,7 +293,7 @@ export function CookieRow({
                   <button
                     type="button"
                     className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
-                    title={t('panel.inspector.cookies.row.deleteCookieTitle')}
+                    data-hover-name={t('panel.inspector.cookies.row.deleteCookieTitle')}
                     aria-label={t('panel.inspector.cookies.row.deleteCookieAria')}
                   >
                     <DeleteOutlined />

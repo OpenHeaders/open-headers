@@ -49,6 +49,7 @@ import {
   useSeedNotifications,
   useUpdatedNotification,
 } from '@openheaders/ui/shared/notifications';
+import { HoverNames } from '@openheaders/ui/shared/hover-name';
 import { InfoPopoverContainerProvider } from '@openheaders/ui/shared/info-popover';
 import { noteFeatureUsed, noteViewportSeen } from '@openheaders/ui/shared/product-telemetry';
 import { COMPACT_VALUE_TITLE_KEYS } from '@openheaders/ui/shared/value-detection';
@@ -1381,6 +1382,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       <PanelOnboardingTour open={tourOpen} onClose={handleTourClose} />
       <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
       <ReportIssueDialog />
+      <HoverNames rootRef={shellRef} />
     </div>
   );
 }

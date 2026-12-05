@@ -51,6 +51,7 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, type DockSlot, LayoutMenuIcon, PanelHeader } from '@openheaders/ui/shared/dock-layout';
+import { HoverNames } from '@openheaders/ui/shared/hover-name';
 import { InfoTrigger, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { ConsoleView, type RemoteConsoleCapture } from '../../../panel/components/ConsoleView';
 import { NetworkCaptureView, type WireJoinSeam } from '../../../panel/components/NetworkCaptureView';
@@ -1038,6 +1039,8 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
   // rendered height is measured at drag start — every other pane is
   // fixed during the drag, so the implied grower height is exact.
   const growerPaneRef = useRef<HTMLDivElement | null>(null);
+  // The panel's root — its rows' hover buttons are named by one shared tooltip.
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const beginSashDrag = useCallback(
     (
       e: React.PointerEvent<HTMLDivElement>,
@@ -1318,7 +1321,8 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
   );
 
   return (
-    <div className="rules-bottom-panel traffic-monitor-panel">
+    <div className="rules-bottom-panel traffic-monitor-panel" ref={panelRef}>
+      <HoverNames rootRef={panelRef} />
       {/* Single-row header (terminal posture): the title cell — sized to
           the rail width — the divider's header segment, and the source
           tab strip share the ONE 36px PanelHeader row, so the divider

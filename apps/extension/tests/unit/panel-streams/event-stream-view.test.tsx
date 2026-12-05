@@ -12,7 +12,7 @@ import type { RequestLifecycle, StreamMessage } from '@openheaders/core/request-
 import type { Rule, SseAction, SseRule } from '@openheaders/core/types';
 import EventStreamView from '@openheaders/ui/panel/components/detail/EventStreamView';
 import type { InspectorFire } from '@openheaders/ui/panel/data/types';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { makeLifecycle } from '../../__factories__/lifecycle';
 
@@ -80,6 +80,17 @@ interface RailFixture {
 function renderView(lc: RequestLifecycle, { fires = [], rules = [] }: RailFixture = {}) {
   const rulesByUid = new Map(rules.map((r) => [r.uid, r]));
   return render(<EventStreamView lifecycle={lc} source="cdp" fires={fires} rulesByUid={rulesByUid} />);
+}
+
+/** A row button by the name it shows on hover, or none. */
+function queryHoverNamed(name: string, scope: ParentNode = document): HTMLElement | null {
+  return scope.querySelector<HTMLElement>(`[data-hover-name="${name}"]`);
+}
+
+function hoverNamed(name: string, scope: ParentNode = document): HTMLElement {
+  const button = queryHoverNamed(name, scope);
+  if (!button) throw new Error(`no button named "${name}"`);
+  return button;
 }
 
 function rowDots(container: HTMLElement): (string | null)[] {
@@ -521,13 +532,13 @@ describe('EventStreamView — preview pane', () => {
 describe('EventStreamView — row actions', () => {
   it('copy is always offered; the rule action reads Override until an sse rule accounts for the event', () => {
     renderView(makeSseLifecycle([sse()]));
-    expect(screen.getByTitle('Copy payload')).toBeTruthy();
-    expect(screen.getByTitle('Create a message rule seeded from this event').textContent).toBe('Override');
-    expect(screen.queryByTitle('Edit the message rule that acted on this event')).toBeNull();
+    expect(hoverNamed('Copy payload')).toBeTruthy();
+    expect(hoverNamed('Create a message rule seeded from this event').textContent).toBe('Override');
+    expect(queryHoverNamed('Edit the message rule that acted on this event')).toBeNull();
     cleanup();
     renderView(makeSseLifecycle([sse()]), { fires: [makeFire()], rules: [makeSseRule()] });
-    expect(screen.getByTitle('Edit the message rule that acted on this event').textContent).toBe('Edit rule');
-    expect(screen.queryByTitle('Create a message rule seeded from this event')).toBeNull();
+    expect(hoverNamed('Edit the message rule that acted on this event').textContent).toBe('Edit rule');
+    expect(queryHoverNamed('Create a message rule seeded from this event')).toBeNull();
   });
 
   it('the edit action is per event — an unmatched event keeps Override', () => {
@@ -540,8 +551,8 @@ describe('EventStreamView — row actions', () => {
       { fires: [makeFire()], rules: [rule] },
     );
     const rows = [...container.querySelectorAll('[role="option"]')];
-    expect(within(rows[0] as HTMLElement).getByTitle('Edit the message rule that acted on this event')).toBeTruthy();
-    expect(within(rows[1] as HTMLElement).getByTitle('Create a message rule seeded from this event')).toBeTruthy();
+    expect(hoverNamed('Edit the message rule that acted on this event', rows[0])).toBeTruthy();
+    expect(hoverNamed('Create a message rule seeded from this event', rows[1])).toBeTruthy();
   });
 
   it('the toolbar offers the stream-scoped Override event action', () => {

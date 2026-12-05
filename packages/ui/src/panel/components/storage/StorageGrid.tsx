@@ -289,7 +289,7 @@ export function StorageGrid({
               <button
                 type="button"
                 className="dt-storage-action"
-                title={rowLabels.editTitle}
+                data-hover-name={rowLabels.editTitle}
                 aria-label={rowLabels.editAria(e.key)}
                 onClick={(ev) => {
                   ev.stopPropagation();
@@ -301,7 +301,7 @@ export function StorageGrid({
               <button
                 type="button"
                 className="dt-storage-action"
-                title={rowLabels.deleteTitle}
+                data-hover-name={rowLabels.deleteTitle}
                 aria-label={rowLabels.deleteAria(e.key)}
                 onClick={(ev) => {
                   ev.stopPropagation();
@@ -395,7 +395,7 @@ function AddRow({ stores, onCancel, onCommit }: AddRowProps) {
         <button
           type="button"
           className="dt-storage-action"
-          title={t('panel.storage.grid.cancelTitle')}
+          data-hover-name={t('panel.storage.grid.cancelTitle')}
           aria-label={t('panel.storage.grid.cancelAddAria')}
           onClick={onCancel}
         >
@@ -488,7 +488,7 @@ function EditRow({ editing, showOrigin, saving, onChange, onCommit, onCancel }: 
         <button
           type="button"
           className="dt-storage-action"
-          title={t('panel.storage.grid.cancelTitle')}
+          data-hover-name={t('panel.storage.grid.cancelTitle')}
           aria-label={t('panel.storage.grid.cancelEditAria')}
           onClick={onCancel}
         >

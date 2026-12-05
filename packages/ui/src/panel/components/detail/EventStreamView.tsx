@@ -460,7 +460,7 @@ export default function EventStreamView({ lifecycle, source, fires, rulesByUid }
                       <button
                         type="button"
                         className="dt-btn dt-btn-primary dt-ws-action dt-ws-action--icon"
-                        title={copiedIndex === ev.index ? rowLabels.copied : rowLabels.copyPayload}
+                        data-hover-name={copiedIndex === ev.index ? rowLabels.copied : rowLabels.copyPayload}
                         aria-label={copiedIndex === ev.index ? rowLabels.copied : rowLabels.copyPayload}
                         onClick={(e) => handleCopy(e, ev)}
                       >
@@ -469,7 +469,7 @@ export default function EventStreamView({ lifecycle, source, fires, rulesByUid }
                       <button
                         type="button"
                         className="dt-btn dt-btn--oh dt-ws-action"
-                        title={editRuleForEvent(ev) ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
+                        data-hover-name={editRuleForEvent(ev) ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
                         onClick={(e) => openRuleAction(e, ev)}
                       >
                         {editRuleForEvent(ev) ? rowLabels.editRule : rowLabels.override}

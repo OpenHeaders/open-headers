@@ -497,7 +497,7 @@ export default function MessagesView({ lifecycle, har, source, fires, rulesByUid
                       <button
                         type="button"
                         className="dt-btn dt-btn-primary dt-ws-action dt-ws-action--icon"
-                        title={copiedIndex === m.index ? rowLabels.copied : rowLabels.copyPayload}
+                        data-hover-name={copiedIndex === m.index ? rowLabels.copied : rowLabels.copyPayload}
                         aria-label={copiedIndex === m.index ? rowLabels.copied : rowLabels.copyPayload}
                         onClick={(e) => handleCopy(e, m)}
                       >
@@ -506,7 +506,7 @@ export default function MessagesView({ lifecycle, har, source, fires, rulesByUid
                       <button
                         type="button"
                         className="dt-btn dt-btn--oh dt-ws-action"
-                        title={editRuleForFrame(m) ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
+                        data-hover-name={editRuleForFrame(m) ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
                         onClick={(e) => openRuleAction(e, m)}
                       >
                         {editRuleForFrame(m) ? rowLabels.editRule : rowLabels.override}

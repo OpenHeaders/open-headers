@@ -79,6 +79,10 @@
  *  22. In a request’s Cookies tab a cookie’s bin asks in a small popover
  *      at the bin, with no dialog over the panel: Cancel leaves the
  *      cookie, Delete removes that cookie alone.
+ *  23. A row’s hover buttons say their names in one quick tooltip — a
+ *      request’s cookie row, a header row, a Storage row: the next
+ *      button answers in the same tooltip, and a button that renames
+ *      itself on a press says its new word.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1267,6 +1271,51 @@ test('a request row’s bin asks in a small popover at the bin: Cancel leaves th
   await ask.getByRole('button', { name: 'Delete' }).click();
   await expect.poll(() => twinCookies(OTHER_HOST, LINE)).toEqual([{ value: 'plain', site: null }]);
   expect(await twinCookies(APP_HOST, LINE)).toEqual([{ value: 'page', site: null }]);
+});
+
+test('a row’s hover buttons say their names in one quick tooltip — a cookie row, a header row and a Storage row', async () => {
+  await seedTwinCookies(LINE);
+  await readOtherSite('/storage/site-cookies', 'names');
+  const sent = await requestCookieRows('names', 'request', LINE);
+  await expect(sent).toHaveCount(2);
+  const kept = sent.filter({ has: panelPage.locator('.dt-cookie-value-text', { hasText: /^kept$/ }) });
+  const tip = panelPage.locator('.ant-tooltip:visible');
+
+  // A request's cookie row: the name is the tooltip's, not the browser's own slow hover text.
+  await kept.hover();
+  const copy = kept.getByRole('button', { name: 'Copy value' });
+  expect(await copy.getAttribute('title')).toBeNull();
+  await copy.hover();
+  await expect(tip).toHaveText('Copy value');
+  // The next button answers in the same tooltip — one at a time.
+  await kept.getByRole('button', { name: 'Edit cookie', exact: true }).hover();
+  await expect(tip).toHaveText('Edit this cookie in the browser jar');
+  await expect(tip).toHaveCount(1);
+  await kept.getByRole('button', { name: 'Delete cookie', exact: true }).hover();
+  await expect(tip).toHaveText('Delete this cookie from the browser jar');
+  // Off the buttons it goes.
+  await kept.locator('.dt-cookie-name-text').hover();
+  await expect(tip).toHaveCount(0);
+  // A press renames the button under the pointer: the tooltip says the new word.
+  await kept.hover();
+  await copy.click();
+  await expect(tip).toHaveText('Copied');
+
+  // A header row: the arrow says where it leads.
+  await panelPage.getByRole('tab', { name: 'Headers', exact: true }).click();
+  const cookieHeader = panelPage.locator('.dt-kv-row:visible').filter({ hasText: `${LINE}=kept` }).first();
+  await cookieHeader.hover();
+  await cookieHeader.getByRole('button', { name: 'Show in Storage' }).hover();
+  await expect(tip).toHaveText('Show in Storage');
+
+  // A Storage row.
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  const stored = twinRows(OTHER_HOST, LINE).filter({ hasText: 'kept' });
+  await stored.hover();
+  await stored.getByRole('button', { name: `Delete cookie ${LINE}` }).hover();
+  await expect(tip).toHaveText('Delete this cookie from the browser jar');
+  await expect(tip).toHaveCount(1);
 });
 
 test('hold the panel open for a look', async () => {

@@ -153,7 +153,7 @@ export function CookieJarRow({
                 <button
                   type="button"
                   className="dt-storage-action"
-                  title={viewProps.viewTooltip}
+                  data-hover-name={viewProps.viewTooltip}
                   aria-label={viewProps.viewTooltip}
                 >
                   <EyeOutlined />
@@ -174,7 +174,7 @@ export function CookieJarRow({
                   <button
                     type="button"
                     className="dt-storage-action"
-                    title={labels.editTitle}
+                    data-hover-name={labels.editTitle}
                     aria-label={labels.editAria(cookie.name)}
                   >
                     <EditOutlined />
@@ -184,7 +184,7 @@ export function CookieJarRow({
                   <button
                     type="button"
                     className="dt-storage-action"
-                    title={labels.deleteTitle}
+                    data-hover-name={labels.deleteTitle}
                     aria-label={labels.deleteAria(cookie.name)}
                   >
                     <DeleteOutlined />

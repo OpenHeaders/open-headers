@@ -27,7 +27,7 @@ export function StreamRowViewAction({ payload }: { payload: string }) {
         <button
           type="button"
           className="dt-btn dt-btn-primary dt-ws-action dt-ws-action--icon"
-          title={viewProps.viewTooltip}
+          data-hover-name={viewProps.viewTooltip}
           aria-label={viewProps.viewTooltip}
           // The eye must never double as the row's select gesture — the
           // glance is its own layer (rc-trigger runs its own handler on

@@ -368,7 +368,7 @@ function RecordsView({ idb, stores, filter, onOpenRecord, isRecordActive }: Inde
                     <button
                       type="button"
                       className="dt-storage-action"
-                      title={rowLabels.deleteRecordTitle}
+                      data-hover-name={rowLabels.deleteRecordTitle}
                       aria-label={rowLabels.deleteRecordAria(r.primaryKeyPreview)}
                       onClick={(e) => {
                         e.stopPropagation();
