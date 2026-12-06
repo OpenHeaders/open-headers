@@ -13,11 +13,11 @@ import { asyncApiPage } from './asyncapi-page';
 import { namesAnotherFile, type SpecCardSource } from './spec-card';
 import type { SpecPage } from './spec-page-shapes';
 
-export type { SpecPage, SpecPageGroup, SpecPageRow, SpecPageSection } from './spec-page-shapes';
+export type { SpecPage, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
 
 export function buildSpecPage(source: SpecCardSource): SpecPage | null {
   const { document, format } = source;
   if (document?.format !== 'asyncapi') return null;
-  const { head, sections } = asyncApiPage(document.reading, format);
-  return { head: { where: [], ...head, external: namesAnotherFile(head) }, sections };
+  const { head, ...body } = asyncApiPage(document.reading, format);
+  return { head: { where: [], ...head, external: namesAnotherFile(head) }, ...body };
 }

@@ -5,7 +5,9 @@
  * row of the caret's part open and no other, a row's press and a name
  * on it asking for the caret, a fold that holds until the caret reaches
  * another part, the strip's sections, one quiet sentence for a text no
- * page reads, and nothing read while the face does not show.
+ * page reads, and nothing read while the face does not show. Then what
+ * the page asks of the text: the Add at a head, the fold of the kinds
+ * the text lacks, and the name of the part an Add has just written.
  */
 
 import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
@@ -18,8 +20,14 @@ import {
   publishSpecLiveOutline,
 } from '@openheaders/ui/workbench/components/specs/spec-live-outline';
 import { specLiveSource } from '@openheaders/ui/workbench/components/specs/spec-live-source';
+import {
+  planSpecInsertion,
+  type SpecInsertTarget,
+} from '@openheaders/ui/workbench/components/specs/spec-outline-insert';
+import { buildSpecPage } from '@openheaders/ui/workbench/components/specs/spec-page';
+import type { SpecTextSyntax } from '@openheaders/ui/workbench/components/specs/spec-text-syntax';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
-import SpecVisualPage from '@openheaders/ui/workbench/components/specs/visual/SpecVisualPage';
+import SpecVisualPage, { type SpecVisualAdded } from '@openheaders/ui/workbench/components/specs/visual/SpecVisualPage';
 import SpecVisualStrip from '@openheaders/ui/workbench/components/specs/visual/SpecVisualStrip';
 import { useSpecVisual } from '@openheaders/ui/workbench/components/specs/visual/use-spec-visual';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -30,30 +38,70 @@ import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 const SPEC = 'spc00001';
 const OLD_TEXT = 'asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n';
 
-function sayOutline(text = NOTE_TOPICS, behind = false): void {
+function sayOutline(text = NOTE_TOPICS, behind = false, syntax: SpecTextSyntax = 'yaml'): void {
   const groups = buildSpecOutlineGroups(text, 'asyncapi');
   if (groups === null) throw new Error('the fixture does not parse');
-  publishSpecLiveOutline(SPEC, { groups, syntax: 'yaml', format: 'asyncapi', text, behind });
+  publishSpecLiveOutline(SPEC, { groups, syntax, format: 'asyncapi', text, behind });
 }
 
 const sayCaret = (...chain: string[]) => act(() => publishSpecLiveCaret(SPEC, chain));
 
+interface Asks {
+  onReveal: (outlineKey: string) => void;
+  onInsert: (target: SpecInsertTarget) => void;
+  onRename: (outlineKey: string, name: string) => void;
+}
+
 /** The face as the spec's tab mounts it: the strip and the page over one reading. */
-const Face: React.FC<{ shown?: boolean; onReveal: (outlineKey: string) => void }> = ({ shown = true, onReveal }) => {
+const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }> = ({
+  shown = true,
+  added = null,
+  onReveal,
+  onInsert,
+  onRename,
+}) => {
   const visual = useSpecVisual(SPEC, shown);
   if (visual === null) return null;
   return (
     <>
       <SpecVisualStrip sections={visual.page?.sections ?? []} focused={visual.chain[0] ?? null} onReveal={onReveal} />
-      <SpecVisualPage visual={visual} fallbackTitle="Notes" onReveal={onReveal} />
+      <SpecVisualPage
+        visual={visual}
+        fallbackTitle="Notes"
+        added={added}
+        onReveal={onReveal}
+        onInsert={onInsert}
+        onRename={onRename}
+      />
     </>
   );
 };
 
+function asks() {
+  return {
+    onReveal: vi.fn<Asks['onReveal']>(),
+    onInsert: vi.fn<Asks['onInsert']>(),
+    onRename: vi.fn<Asks['onRename']>(),
+  };
+}
+
 function renderFace(shown = true) {
-  const onReveal = vi.fn<(outlineKey: string) => void>();
-  render(<Face shown={shown} onReveal={onReveal} />);
-  return onReveal;
+  const asked = asks();
+  render(<Face shown={shown} {...asked} />);
+  return asked.onReveal;
+}
+
+/** The face with a part an Add has just written, as the tab says it once the caret stands in the part. */
+function renderAdded(outlineKey: string, ...chain: string[]) {
+  const asked = asks();
+  const added: SpecVisualAdded = { outlineKey };
+  const view = render(<Face added={added} {...asked} />);
+  sayCaret(...chain, outlineKey);
+  return {
+    ...asked,
+    added,
+    rerender: (next: SpecVisualAdded | null) => view.rerender(<Face added={next} {...asked} />),
+  };
 }
 
 function rowOf(outlineKey: string): HTMLElement {
@@ -218,6 +266,215 @@ describe('SpecVisualPage', () => {
     renderFace(false);
     expect(read).not.toHaveBeenCalled();
     expect(screen.queryByTestId('spec-visual')).toBeNull();
+  });
+});
+
+describe('an Add on the page', () => {
+  const adds = () => screen.getAllByTestId('spec-visual-add');
+
+  it('stands at the head of each section and group that takes a part, worded as the sidebar’s `+` is', () => {
+    sayOutline();
+    render(<Face {...asks()} />);
+    expect(adds().map((add) => add.textContent)).toEqual([
+      'Add server',
+      'Add channel',
+      'Add operation',
+      'Add schema',
+      'Add message',
+      'Add security scheme',
+      'Add server',
+      'Add server variable',
+      'Add parameter',
+      'Add operation trait',
+      'Add tag',
+    ]);
+    const components = screen
+      .getAllByTestId('spec-visual-section')
+      .find((section) => section.getAttribute('data-section') === 'components');
+    expect(components?.querySelector('[data-part-key="components"] [data-testid="spec-visual-add"]')).toBeNull();
+  });
+
+  it('asks the tab for the part its head holds, and changes nothing itself', () => {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    fireEvent.click(adds()[1]);
+    fireEvent.click(adds()[7]);
+    expect(asked.onInsert.mock.calls).toEqual([
+      [{ kind: 'asyncChannel' }],
+      [{ kind: 'asyncComponent', section: 'serverVariables' }],
+    ]);
+    expect(asked.onReveal).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(16);
+  });
+
+  it('is offered on no text that takes no part: one written in JSON, one that no longer parses', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    expect(screen.queryByTestId('spec-visual-add')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_TOPICS, true);
+    render(<Face {...asks()} />);
+    expect(screen.queryByTestId('spec-visual-add')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+  });
+});
+
+describe('what the text lacks, on the page', () => {
+  const lacks = () => screen.queryAllByTestId('spec-visual-lack');
+
+  it('stands behind one closed fold at the page’s end, which says how many kinds it holds', () => {
+    sayOutline();
+    render(<Face {...asks()} />);
+    const fold = screen.getByTestId('spec-visual-more');
+    expect(fold.getAttribute('data-open')).toBe('false');
+    expect(screen.getByTestId('spec-visual-more-press').textContent).toBe('More kinds11not in this text');
+    expect(lacks()).toEqual([]);
+    expect(screen.getByTestId('spec-visual').lastElementChild?.lastElementChild).toBe(fold);
+  });
+
+  it('lists, open, a line a kind: its group’s name, what it is for, and its Add', () => {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    fireEvent.click(screen.getByTestId('spec-visual-more-press'));
+    expect(lacks().map((lack) => lack.getAttribute('data-lack'))).toEqual([
+      'components:channels',
+      'components:operations',
+      'components:replies',
+      'components:replyAddresses',
+      'components:correlationIds',
+      'components:messageTraits',
+      'components:externalDocs',
+      'components:serverBindings',
+      'components:channelBindings',
+      'components:operationBindings',
+      'components:messageBindings',
+    ]);
+    expect(lacks()[2].textContent).toBe('RepliesWhere an answer comes back, and with which messages.Add');
+    fireEvent.click(within(lacks()[2]).getByTestId('spec-visual-lack-add'));
+    expect(asked.onInsert.mock.calls).toEqual([[{ kind: 'asyncComponent', section: 'replies' }]]);
+    // The fold folds again at its own press.
+    fireEvent.click(screen.getByTestId('spec-visual-more-press'));
+    expect(lacks()).toEqual([]);
+  });
+
+  it('says a sentence for every kind a text can lack', () => {
+    sayOutline('asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\n');
+    render(<Face {...asks()} />);
+    fireEvent.click(screen.getByTestId('spec-visual-more-press'));
+    expect(lacks()).toHaveLength(22);
+    const said = lacks().map((lack) => lack.querySelector('span')?.textContent ?? '');
+    expect(said.every((sentence) => sentence.endsWith('.'))).toBe(true);
+    expect(new Set(said).size).toBe(22);
+    expect(screen.queryByTestId('spec-visual-section')).toBeNull();
+  });
+
+  it('has no fold on a text that holds every kind', () => {
+    // Every Add the fold offers, pressed in turn on the text the one before it left.
+    const lackOf = (content: string) => {
+      const groups = buildSpecOutlineGroups(content, 'asyncapi');
+      if (groups === null) throw new Error('the text does not parse');
+      return buildSpecPage(specCard.readSpecCardSource(content, 'asyncapi', groups))?.lacks[0];
+    };
+    let text = 'asyncapi: 3.0.0\ninfo:\n  title: Whole\n  version: 1.0.0\n';
+    for (let lack = lackOf(text); lack !== undefined; lack = lackOf(text)) {
+      const plan = planSpecInsertion(text, lack.insert);
+      if (plan === null) throw new Error(`no plan for ${lack.outlineKey}`);
+      text = text.slice(0, plan.offset) + plan.text + text.slice(plan.offset);
+    }
+    sayOutline(text);
+    render(<Face {...asks()} />);
+    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(22);
+  });
+});
+
+describe('the part an Add has just written', () => {
+  const field = () => screen.getByTestId('spec-visual-row-name-input') as HTMLInputElement;
+
+  it('is marked once, open, and its name is a field that holds the focus, whole', () => {
+    sayOutline();
+    renderAdded('server:development', 'servers');
+    const row = rowOf('server:development');
+    expect(row.getAttribute('data-fresh')).toBe('true');
+    expect(row.className).toBe('oh-spec-visual-fresh');
+    expect(openRows()).toEqual(['server:development']);
+    expect(field().value).toBe('development');
+    expect(document.activeElement).toBe(field());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'development'.length]);
+    expect(within(row).queryByTestId('spec-visual-row-name')).toBeNull();
+    // No other row is marked or named.
+    expect(
+      screen.getAllByTestId('spec-visual-row').filter((other) => other.getAttribute('data-fresh') === 'true'),
+    ).toEqual([row]);
+    expect(screen.getAllByTestId('spec-visual-row-name-input')).toHaveLength(1);
+  });
+
+  it('asks the tab for the name typed at Enter, and its row reads as any other from then on', () => {
+    sayOutline();
+    const { onRename } = renderAdded('server:development', 'servers');
+    fireEvent.change(field(), { target: { value: ' staging ' } });
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(onRename.mock.calls).toEqual([['server:development', 'staging']]);
+    expect(screen.queryByTestId('spec-visual-row-name-input')).toBeNull();
+    expect(within(rowOf('server:development')).getByTestId('spec-visual-row-name').textContent).toBe('development');
+  });
+
+  it('asks for the name when the field is left, and for none at Escape or for the name it has', () => {
+    sayOutline();
+    const left = renderAdded('server:development', 'servers');
+    fireEvent.change(field(), { target: { value: 'staging' } });
+    fireEvent.blur(field());
+    expect(left.onRename.mock.calls).toEqual([['server:development', 'staging']]);
+    cleanup();
+
+    const escaped = renderAdded('server:development', 'servers');
+    fireEvent.change(field(), { target: { value: 'staging' } });
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    expect(escaped.onRename).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('spec-visual-row-name-input')).toBeNull();
+    cleanup();
+
+    const kept = renderAdded('server:development', 'servers');
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(kept.onRename).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('spec-visual-row-name-input')).toBeNull();
+  });
+
+  it('marks, and never gives, no name and a name its section holds', () => {
+    sayOutline();
+    const { onRename } = renderAdded('server:development', 'servers');
+    const refused = () => field().closest('.ant-input-status-error') !== null;
+    expect(refused()).toBe(false);
+    fireEvent.change(field(), { target: { value: '  ' } });
+    expect(refused()).toBe(true);
+    fireEvent.change(field(), { target: { value: 'production' } });
+    expect(refused()).toBe(true);
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(onRename).not.toHaveBeenCalled();
+    // Refused at Enter, the field ends with no name given.
+    expect(screen.queryByTestId('spec-visual-row-name-input')).toBeNull();
+  });
+
+  it('gives a name another section holds', () => {
+    sayOutline();
+    const { onRename } = renderAdded('server:development', 'servers');
+    fireEvent.change(field(), { target: { value: 'noteEvents' } });
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(onRename.mock.calls).toEqual([['server:development', 'noteEvents']]);
+  });
+
+  it('reads as any other row once the tab says no part is new, and a second Add is named anew', () => {
+    sayOutline();
+    const { rerender } = renderAdded('server:development', 'servers');
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    rerender(null);
+    expect(rowOf('server:development').getAttribute('data-fresh')).toBe('false');
+    rerender({ outlineKey: 'server:development' });
+    expect(field().value).toBe('development');
   });
 });
 

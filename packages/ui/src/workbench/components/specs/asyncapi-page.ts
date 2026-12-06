@@ -8,16 +8,24 @@
  * operation its direction, its channel's address and the messages it
  * lists, any other part the type it says. A part's card is read when
  * its row is opened, not here.
+ *
+ * A section and a group say what an Add at their head writes
+ * (`asyncapi-insert`); a section or a kind of reusable part the text
+ * holds none of is listed as a lack, with the Add that writes its first.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiHeadFacts } from './asyncapi-card';
+import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
 import { actionOf, namePart, operationLink, operationsOn } from './asyncapi-links';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
 import type { SpecCardLink } from './spec-card-shapes';
 import { list, own, refOf, text } from './spec-doc-values';
-import type { SpecPageBody, SpecPageGroup, SpecPageRow, SpecPageSection } from './spec-page-shapes';
+import type { SpecInsertTarget } from './spec-outline-insert';
+import type { SpecPageBody, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
+
+const TOP_SECTIONS: readonly AsyncApiTopSection[] = ['servers', 'channels', 'operations'];
 
 type RowFacts = (reading: AsyncApiReading, part: AsyncApiPart, read: AsyncApiFollowed) => Partial<SpecPageRow>;
 
@@ -80,31 +88,55 @@ function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
   };
 }
 
-function sectionOf(
+/** A kind of part as the page lists it: a section or a group where the text holds one, a lack where it holds none. */
+interface Listed {
+  outlineKey: string;
+  text: string;
+  insert: SpecInsertTarget;
+  rows: SpecPageRow[];
+}
+
+function listed(
   reading: AsyncApiReading,
-  keyword: string,
+  outlineKey: string,
+  text: string,
+  insert: SpecInsertTarget,
   parts: readonly AsyncApiPart[],
-  groups: SpecPageGroup[] = [],
-): SpecPageSection[] {
-  const count = parts.length + groups.reduce((held, group) => held + group.rows.length, 0);
-  if (count === 0) return [];
-  return [{ outlineKey: keyword, text: keyword, count, rows: parts.map((part) => rowOf(reading, part)), groups }];
+): Listed {
+  return { outlineKey, text, insert, rows: parts.map((part) => rowOf(reading, part)) };
+}
+
+function lackOf({ outlineKey, text, insert }: Listed): SpecPageLack {
+  return { outlineKey, text, insert };
 }
 
 export function asyncApiPage(reading: AsyncApiReading, format: SpecFormat): SpecPageBody {
-  const groups = ASYNCAPI_COMPONENT_KINDS.flatMap((kind): SpecPageGroup[] => {
-    const parts = reading.componentsOf(kind);
-    return parts.length === 0
+  const top = TOP_SECTIONS.map((section) =>
+    listed(reading, section, section, asyncApiSectionInsert(section), reading[section]),
+  );
+  const kinds = ASYNCAPI_COMPONENT_KINDS.map((kind) =>
+    listed(reading, asyncApiComponentGroupKey(kind), kind, asyncApiComponentInsert(kind), reading.componentsOf(kind)),
+  );
+  const held = (kind: Listed) => kind.rows.length > 0;
+  const groups: SpecPageGroup[] = kinds.filter(held);
+  const components: SpecPageSection[] =
+    groups.length === 0
       ? []
-      : [{ outlineKey: asyncApiComponentGroupKey(kind), text: kind, rows: parts.map((part) => rowOf(reading, part)) }];
-  });
+      : [
+          {
+            outlineKey: 'components',
+            text: 'components',
+            count: groups.reduce((count, group) => count + group.rows.length, 0),
+            rows: [],
+            groups,
+          },
+        ];
   return {
     head: asyncApiHeadFacts(reading, format),
     sections: [
-      ...sectionOf(reading, 'servers', reading.servers),
-      ...sectionOf(reading, 'channels', reading.channels),
-      ...sectionOf(reading, 'operations', reading.operations),
-      ...sectionOf(reading, 'components', [], groups),
+      ...top.filter(held).map((section): SpecPageSection => ({ ...section, count: section.rows.length, groups: [] })),
+      ...components,
     ],
+    lacks: [...top, ...kinds].filter((kind) => !held(kind)).map(lackOf),
   };
 }

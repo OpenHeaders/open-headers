@@ -89,6 +89,68 @@ describe('the sections of an AsyncAPI page', () => {
   });
 });
 
+describe('what an Add writes at a head of an AsyncAPI page', () => {
+  it('is the section’s own part at a top section’s head, and nothing at the head of Components', () => {
+    expect(page().sections.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
+      ['servers', { kind: 'asyncServer' }],
+      ['channels', { kind: 'asyncChannel' }],
+      ['operations', { kind: 'asyncOperation' }],
+      ['components', undefined],
+    ]);
+  });
+
+  it('is the group’s own kind of part at a group’s head', () => {
+    expect(page().sections[3].groups.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
+      ['components:schemas', { kind: 'asyncSchema' }],
+      ['components:messages', { kind: 'asyncMessage' }],
+      ['components:securitySchemes', { kind: 'asyncComponent', section: 'securitySchemes' }],
+      ['components:servers', { kind: 'asyncComponent', section: 'servers' }],
+      ['components:serverVariables', { kind: 'asyncComponent', section: 'serverVariables' }],
+      ['components:parameters', { kind: 'asyncComponent', section: 'parameters' }],
+      ['components:operationTraits', { kind: 'asyncComponent', section: 'operationTraits' }],
+      ['components:tags', { kind: 'asyncComponent', section: 'tags' }],
+    ]);
+  });
+});
+
+describe('what an AsyncAPI text lacks', () => {
+  it('is every kind of reusable part it holds none of, in the kinds’ own order, each with the Add that writes its first', () => {
+    expect(page().lacks.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
+      ['components:channels', { kind: 'asyncComponent', section: 'channels' }],
+      ['components:operations', { kind: 'asyncComponent', section: 'operations' }],
+      ['components:replies', { kind: 'asyncComponent', section: 'replies' }],
+      ['components:replyAddresses', { kind: 'asyncComponent', section: 'replyAddresses' }],
+      ['components:correlationIds', { kind: 'asyncComponent', section: 'correlationIds' }],
+      ['components:messageTraits', { kind: 'asyncComponent', section: 'messageTraits' }],
+      ['components:externalDocs', { kind: 'asyncComponent', section: 'externalDocs' }],
+      ['components:serverBindings', { kind: 'asyncComponent', section: 'serverBindings' }],
+      ['components:channelBindings', { kind: 'asyncComponent', section: 'channelBindings' }],
+      ['components:operationBindings', { kind: 'asyncComponent', section: 'operationBindings' }],
+      ['components:messageBindings', { kind: 'asyncComponent', section: 'messageBindings' }],
+    ]);
+  });
+
+  it('leads with a top section it holds none of, and holds every kind exactly once between its sections and its lacks', () => {
+    const read = pageOf(
+      'asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\nchannels:\n  only:\n    address: only\n',
+    );
+    expect(read?.lacks.slice(0, 4)).toEqual([
+      { outlineKey: 'servers', text: 'servers', insert: { kind: 'asyncServer' } },
+      { outlineKey: 'operations', text: 'operations', insert: { kind: 'asyncOperation' } },
+      { outlineKey: 'components:schemas', text: 'schemas', insert: { kind: 'asyncSchema' } },
+      { outlineKey: 'components:messages', text: 'messages', insert: { kind: 'asyncMessage' } },
+    ]);
+    expect(read?.lacks).toHaveLength(21);
+    const { sections, lacks } = page();
+    const listed = [
+      ...sections.flatMap((section) => (section.groups.length > 0 ? section.groups : [section])),
+      ...lacks,
+    ].map((kind) => kind.outlineKey);
+    expect(listed).toHaveLength(22);
+    expect(new Set(listed).size).toBe(22);
+  });
+});
+
 describe('a row of an AsyncAPI page', () => {
   it('says a server’s host with its pathname and its protocol', () => {
     expect(rowOf('server:production')).toEqual({

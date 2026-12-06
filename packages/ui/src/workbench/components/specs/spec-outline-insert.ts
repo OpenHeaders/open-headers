@@ -55,6 +55,7 @@ function yamlInsertPlan(root: YAMLMap, target: YamlInsertTarget): YamlInsertPlan
     case 'asyncOperation':
     case 'asyncSchema':
     case 'asyncMessage':
+    case 'asyncComponent':
       return asyncApiInsertPlan(root, target);
     default:
       return openApiInsertPlan(root, target);

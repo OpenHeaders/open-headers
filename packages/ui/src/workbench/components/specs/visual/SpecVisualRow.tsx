@@ -7,6 +7,8 @@
  *
  * The line's own press opens or folds the row; a name on it that is a
  * part of the same text leads to that part and is no part of the press.
+ * The row of a part an Add has just written is marked once, and its
+ * name is a field to type the part's own name in (`SpecVisualName`).
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -18,6 +20,8 @@ import { ActionMark, PartLink, SpecCardSections, StandsFor } from '../../panels/
 import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
 import { buildSpecCardOf, type SpecCardSource } from '../spec-card';
 import type { SpecPageRow } from '../spec-page';
+import SpecVisualName from './SpecVisualName';
+import './spec-visual.css';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
@@ -41,19 +45,87 @@ interface SpecVisualRowProps {
   open: boolean;
   /** What the open row's card is read from. */
   source: SpecCardSource;
+  /** An Add has just written the part: its row is marked once. */
+  fresh: boolean;
+  /** The names of the other parts of its section, while the part's own name is being typed; null otherwise. */
+  naming: ReadonlySet<string> | null;
   onToggle: (outlineKey: string) => void;
   /** A name that is a part of the same text moves the focus there. */
   onReveal: (outlineKey: string) => void;
+  /** The name typed for the part, or null to keep the one it has. */
+  onName: (outlineKey: string, name: string | null) => void;
 }
 
-const SpecVisualRow: React.FC<SpecVisualRowProps> = ({ row, open, source, onToggle, onReveal }) => {
+const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
+  row,
+  open,
+  source,
+  fresh,
+  naming,
+  onToggle,
+  onReveal,
+  onName,
+}) => {
   const { token } = theme.useToken();
   const t = useT();
   const card = useMemo(() => (open ? buildSpecCardOf(source, row.outlineKey) : null), [open, source, row.outlineKey]);
   const action = row.action !== undefined ? specOutlineActionMark(row.action, t) : null;
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
+  const lead = (
+    <>
+      <Caret style={{ fontSize: 9, color: token.colorTextTertiary }} />
+      {action !== null && (
+        <span
+          style={{
+            fontFamily: MONO,
+            fontSize: 10,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+          }}
+          data-testid="spec-visual-row-action"
+        >
+          {`${action.glyph} ${action.label}`}
+        </span>
+      )}
+    </>
+  );
+  const facts = (
+    <>
+      {row.place !== undefined && (
+        <span
+          style={{
+            fontFamily: MONO,
+            fontSize: 11,
+            background: token.colorFillTertiary,
+            borderRadius: 4,
+            padding: '1px 6px',
+            overflowWrap: 'anywhere',
+          }}
+          data-testid="spec-visual-row-place"
+        >
+          {row.place}
+        </span>
+      )}
+      {row.summary !== undefined && (
+        <span
+          style={{
+            color: token.colorTextSecondary,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+          data-testid="spec-visual-row-summary"
+        >
+          {row.summary}
+        </span>
+      )}
+    </>
+  );
   return (
     <div
+      className={fresh ? 'oh-spec-visual-fresh' : undefined}
       style={{
         borderBottom: `1px solid ${token.colorSplit}`,
         borderInlineStart: `2px solid ${open ? token.colorPrimary : 'transparent'}`,
@@ -63,63 +135,39 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({ row, open, source, onTogg
       data-testid="spec-visual-row"
       data-part-key={row.outlineKey}
       data-open={open}
+      data-fresh={fresh}
     >
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '6px 8px' }}>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => onToggle(row.outlineKey)}
-          style={PRESS_STYLE}
-          data-testid="spec-visual-row-press"
-        >
-          <Caret style={{ fontSize: 9, color: token.colorTextTertiary }} />
-          {action !== null && (
-            <span
-              style={{
-                fontFamily: MONO,
-                fontSize: 10,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                whiteSpace: 'nowrap',
-              }}
-              data-testid="spec-visual-row-action"
+        {naming !== null ? (
+          // The name's field is no part of the row's press: the press is the lead alone while it stands.
+          <>
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => onToggle(row.outlineKey)}
+              style={{ ...PRESS_STYLE, flex: 'none' }}
+              data-testid="spec-visual-row-press"
             >
-              {`${action.glyph} ${action.label}`}
-            </span>
-          )}
-          <b style={{ overflowWrap: 'anywhere' }} data-testid="spec-visual-row-name">
-            {row.name}
-          </b>
-          {row.place !== undefined && (
-            <span
-              style={{
-                fontFamily: MONO,
-                fontSize: 11,
-                background: token.colorFillTertiary,
-                borderRadius: 4,
-                padding: '1px 6px',
-                overflowWrap: 'anywhere',
-              }}
-              data-testid="spec-visual-row-place"
-            >
-              {row.place}
-            </span>
-          )}
-          {row.summary !== undefined && (
-            <span
-              style={{
-                color: token.colorTextSecondary,
-                minWidth: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-              data-testid="spec-visual-row-summary"
-            >
-              {row.summary}
-            </span>
-          )}
-        </button>
+              {lead}
+            </button>
+            <SpecVisualName name={row.name} taken={naming} onName={(name) => onName(row.outlineKey, name)} />
+            <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, flex: 1, minWidth: 0 }}>{facts}</span>
+          </>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => onToggle(row.outlineKey)}
+            style={PRESS_STYLE}
+            data-testid="spec-visual-row-press"
+          >
+            {lead}
+            <b style={{ overflowWrap: 'anywhere' }} data-testid="spec-visual-row-name">
+              {row.name}
+            </b>
+            {facts}
+          </button>
+        )}
         {row.ref !== undefined && <StandsFor part={row.ref} onReveal={onReveal} />}
         {row.relations.map((relation) => (
           <span

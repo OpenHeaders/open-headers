@@ -1,0 +1,16 @@
+/* The row of a part an Add has just written: one pulse of the accent, so
+ * the eye finds the new row where the page brought it into view. */
+.oh-spec-visual-fresh {
+  animation: oh-spec-visual-fresh 1400ms ease-out 1;
+}
+
+@keyframes oh-spec-visual-fresh {
+  from { box-shadow: inset 0 0 0 999px var(--ant-color-primary-bg-hover, rgba(22, 119, 255, 0.2)); }
+  to { box-shadow: inset 0 0 0 999px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oh-spec-visual-fresh {
+    animation: none;
+  }
+}

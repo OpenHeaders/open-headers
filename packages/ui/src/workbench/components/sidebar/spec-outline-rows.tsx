@@ -19,7 +19,7 @@
  */
 
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
+import type { AsyncApiNamedComponentKind, AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import type { ProtoStreamingShape } from '@openheaders/core/proto';
 import type { Spec, SpecFile } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
@@ -191,7 +191,7 @@ const GROUP_GLYPHS: Record<string, React.FC<GlyphIconProps>> = {
 };
 
 /** What a part's `+` reads, by what it adds — which part takes what is the outline's to say. */
-const INSERT_LABEL_KEYS: Record<SpecInsertTarget['kind'], MessageKey> = {
+const INSERT_LABEL_KEYS: Record<Exclude<SpecInsertTarget['kind'], 'asyncComponent'>, MessageKey> = {
   server: 'workbench.editors.spec.outline.add.server',
   tag: 'workbench.editors.spec.outline.add.tag',
   path: 'workbench.editors.spec.outline.add.path',
@@ -217,6 +217,34 @@ const INSERT_LABEL_KEYS: Record<SpecInsertTarget['kind'], MessageKey> = {
   protoEnum: 'workbench.editors.spec.outline.add.enum',
   protoRpc: 'workbench.editors.spec.outline.add.rpc',
 };
+
+/** The same for an AsyncAPI reusable part, by its section of `components`. */
+const COMPONENT_INSERT_LABEL_KEYS: Record<AsyncApiNamedComponentKind, MessageKey> = {
+  securitySchemes: 'workbench.editors.spec.outline.add.securityScheme',
+  servers: 'workbench.editors.spec.outline.add.server',
+  serverVariables: 'workbench.editors.spec.outline.add.serverVariable',
+  channels: 'workbench.editors.spec.outline.add.channel',
+  operations: 'workbench.editors.spec.outline.add.operation',
+  replies: 'workbench.editors.spec.outline.add.reply',
+  replyAddresses: 'workbench.editors.spec.outline.add.replyAddress',
+  parameters: 'workbench.editors.spec.outline.add.parameter',
+  correlationIds: 'workbench.editors.spec.outline.add.correlationId',
+  operationTraits: 'workbench.editors.spec.outline.add.operationTrait',
+  messageTraits: 'workbench.editors.spec.outline.add.messageTrait',
+  tags: 'workbench.editors.spec.outline.add.tag',
+  externalDocs: 'workbench.editors.spec.outline.add.externalDocs',
+  serverBindings: 'workbench.editors.spec.outline.add.serverBinding',
+  channelBindings: 'workbench.editors.spec.outline.add.channelBinding',
+  operationBindings: 'workbench.editors.spec.outline.add.operationBinding',
+  messageBindings: 'workbench.editors.spec.outline.add.messageBinding',
+};
+
+/** What an Add reads, wherever it is offered: on a row's `+` here, at a head of the spec's page. */
+export function specInsertLabel(target: SpecInsertTarget, t: Translate): string {
+  return t(
+    target.kind === 'asyncComponent' ? COMPONENT_INSERT_LABEL_KEYS[target.section] : INSERT_LABEL_KEYS[target.kind],
+  );
+}
 
 /** Call-shape glyph per streaming shape (rpc rows). */
 const STREAMING_GLYPHS: Record<ProtoStreamingShape, string> = {
@@ -375,7 +403,7 @@ export function buildSpecOutlineRows(p: SpecOutlineRowsParams): TreeNode[] {
       {
         key: 'add',
         icon: <PlusOutlined />,
-        label: p.t(INSERT_LABEL_KEYS[target.kind]),
+        label: specInsertLabel(target, p.t),
         onClick: () => p.onInsert(target),
       },
     ],

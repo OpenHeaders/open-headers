@@ -9,9 +9,12 @@
  * URL path or as a topic) and an operation points at the last channel;
  * a blank line between two sections stays where it was; names mint a
  * number on repeat; every applied plan leaves the text with no problem;
- * a 2.x text takes nothing.
+ * a 2.x text takes nothing. A reusable part of each of the seventeen
+ * other kinds lands under its own section of `components`, a binding of
+ * the protocol the last server speaks.
  */
 
+import { ASYNCAPI_NAMED_COMPONENT_KINDS, type AsyncApiNamedComponentKind } from '@openheaders/core/asyncapi';
 import { readSpecProblems } from '@openheaders/core/spec-problems';
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
 import {
@@ -99,7 +102,7 @@ describe('an Add on an AsyncAPI 3 text', () => {
   it('an operation sends on the last channel — the one just added', () => {
     const plan = planSpecInsertion(ASYNCAPI_30_WEBSOCKET_SCAFFOLD, { kind: 'asyncOperation' });
     expect(plan?.text).toBe(
-      "  newOperation:\n    action: send\n    channel:\n      $ref: '#/channels/presence'\n    summary: New operation\n",
+      "  newOperation:\n    action: send\n    channel:\n      $ref: '#/channels/presence'\n    summary: New operation\n    description: Operation description\n",
     );
     const withChannel = apply(ASYNCAPI_30_WEBSOCKET_SCAFFOLD, { kind: 'asyncChannel' });
     const next = apply(withChannel, { kind: 'asyncOperation' });
@@ -121,7 +124,7 @@ describe('an Add on an AsyncAPI 3 text', () => {
     const next = apply(BARE, { kind: 'asyncOperation' });
     expect(
       next.endsWith(
-        "operations:\n  newOperation:\n    action: send\n    channel:\n      $ref: '#/channels/newChannel'\n    summary: New operation\n",
+        "operations:\n  newOperation:\n    action: send\n    channel:\n      $ref: '#/channels/newChannel'\n    summary: New operation\n    description: Operation description\n",
       ),
     ).toBe(true);
     expect(readSpecProblems(next, 'asyncapi').map((problem) => problem.severity)).toEqual(['warning']);
@@ -178,5 +181,98 @@ describe('an Add on an AsyncAPI 3 text', () => {
   it('a text that does not parse, or a section written in flow style, takes nothing', () => {
     expect(planSpecInsertion('asyncapi: [3.0.0', { kind: 'asyncServer' })).toBeNull();
     expect(planSpecInsertion(`${BARE}servers: {}\n`, { kind: 'asyncServer' })).toBeNull();
+  });
+});
+
+describe('an Add of a reusable part of every other kind', () => {
+  const component = (section: AsyncApiNamedComponentKind): SpecInsertTarget => ({ kind: 'asyncComponent', section });
+  const NAMES: Record<AsyncApiNamedComponentKind, string> = {
+    securitySchemes: 'newSecurityScheme',
+    servers: 'newServer',
+    serverVariables: 'newServerVariable',
+    channels: 'newChannel',
+    operations: 'newOperation',
+    replies: 'newReply',
+    replyAddresses: 'newReplyAddress',
+    parameters: 'newParameter',
+    correlationIds: 'newCorrelationId',
+    operationTraits: 'newOperationTrait',
+    messageTraits: 'newMessageTrait',
+    tags: 'newTag',
+    externalDocs: 'newExternalDocs',
+    serverBindings: 'newServerBinding',
+    channelBindings: 'newChannelBinding',
+    operationBindings: 'newOperationBinding',
+    messageBindings: 'newMessageBinding',
+  };
+  /** The names a kind's group lists, by the kind's section of `components`. */
+  const held = (content: string, section: AsyncApiNamedComponentKind): string[] =>
+    (
+      buildAsyncApiOutline(content)?.[3].children.find((group) => group.key === `components:${section}`)?.children ?? []
+    ).map((node) => node.label);
+
+  it('has a part for each of the seventeen kinds, and no kind without one', () => {
+    expect(Object.keys(NAMES)).toEqual([...ASYNCAPI_NAMED_COMPONENT_KINDS]);
+  });
+
+  it('lands each under its own section of Components, its name selected, and leaves no problem', () => {
+    for (const start of [ASYNCAPI_30_MQTT_SCAFFOLD, BARE]) {
+      let doc = start;
+      for (const section of ASYNCAPI_NAMED_COMPONENT_KINDS) {
+        expect(selected(doc, component(section))).toBe(NAMES[section]);
+        doc = apply(doc, component(section));
+        expect(held(doc, section)).toEqual([NAMES[section]]);
+        expect(readSpecProblems(doc, 'asyncapi')).toEqual([]);
+      }
+      // Every kind is held now, and nothing an Add wrote stands outside `components`.
+      expect(buildAsyncApiOutline(doc)?.[3].children).toHaveLength(19);
+      expect(labels(doc, 0)).toEqual(labels(start, 0));
+      expect(labels(doc, 1)).toEqual(labels(start, 1));
+      expect(labels(doc, 2)).toEqual(labels(start, 2));
+    }
+  });
+
+  it('writes a kind’s section under Components where the text has none, and under the last entry where it has', () => {
+    const first = apply(BARE, component('replies'));
+    expect(
+      first.endsWith(
+        'components:\n  replies:\n    newReply:\n      address:\n        location: $message.header#/replyTo\n',
+      ),
+    ).toBe(true);
+    const second = apply(first, component('replies'));
+    expect(second.endsWith('    newReply2:\n      address:\n        location: $message.header#/replyTo\n')).toBe(true);
+    expect(held(second, 'replies')).toEqual(['newReply', 'newReply2']);
+    const tag = apply(second, component('tags'));
+    expect(tag.endsWith('  tags:\n    newTag:\n      name: newTag\n      description: Tag description\n')).toBe(true);
+  });
+
+  it('a reusable server, channel and operation take after the document’s own, as the document’s do', () => {
+    const server = planSpecInsertion(ASYNCAPI_30_MQTT_SCAFFOLD, component('servers'));
+    expect(server?.text).toContain('      protocol: mqtt\n');
+    const channel = planSpecInsertion(ASYNCAPI_30_WEBSOCKET_SCAFFOLD, component('channels'));
+    expect(channel?.text).toContain('      address: /new-channel\n');
+    const operation = planSpecInsertion(ASYNCAPI_30_WEBSOCKET_SCAFFOLD, component('operations'));
+    expect(operation?.text).toContain("        $ref: '#/channels/presence'\n");
+    // A reusable part's name is its own section's: the document's server of the same name does not take it.
+    const named = apply(ASYNCAPI_30_MQTT_SCAFFOLD, { kind: 'asyncServer' });
+    expect(selected(named, component('servers'))).toBe('newServer');
+  });
+
+  it('a binding is of the protocol the last server speaks, under the key its bindings go by, with nothing set', () => {
+    const bound = (content: string) => planSpecInsertion(content, component('serverBindings'))?.text;
+    const serving = (protocol: string) =>
+      `${BARE}servers:\n  only:\n    host: a.openheaders.io\n    protocol: ${protocol}\n`;
+    // No version is written: the built-in rules take a protocol's own numbers alone.
+    expect(bound(serving('mqtts'))).toBe('components:\n  serverBindings:\n    newServerBinding:\n      mqtt: {}\n');
+    expect(bound(serving('wss'))).toContain('      ws: {}\n');
+    expect(bound(serving('kafka'))).toContain('      kafka: {}\n');
+    expect(bound(BARE)).toContain('      ws: {}\n');
+  });
+
+  it('a 2.x text takes none of them', () => {
+    const older = `asyncapi: '2.6.0'\ninfo:\n  title: Older\n  version: 1.0.0\nchannels: {}\n`;
+    expect(ASYNCAPI_NAMED_COMPONENT_KINDS.map((section) => planSpecInsertion(older, component(section)))).toEqual(
+      ASYNCAPI_NAMED_COMPONENT_KINDS.map(() => null),
+    );
   });
 });

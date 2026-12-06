@@ -405,17 +405,27 @@ describe('a spec and its outline rows', () => {
     const under = (nodes: TreeNode[], outlineKey: string) =>
       nodes.filter((node) => node.parentId === rowId(outlineKey));
     const { nodes } = nodesOf([asyncapi(NOTE_TOPICS)], { expanded });
-    // Schemas and Messages take a new part; a group of another kind is read, not added to.
-    expect(under(nodes, 'components').map((node) => [node.label, node.canAddChild])).toEqual([
-      ['Schemas', true],
-      ['Messages', true],
-      ['Security Schemes', false],
-      ['Servers', false],
-      ['Server Variables', false],
-      ['Parameters', false],
-      ['Operation Traits', false],
-      ['Tags', false],
+    // Every group takes a new part of its own kind, named on its `+`.
+    const adds = (node: TreeNode) => {
+      const add = node.addMenuItems?.[0];
+      return add && 'label' in add ? add.label : null;
+    };
+    expect(under(nodes, 'components').map((node) => [node.label, adds(node)])).toEqual([
+      ['Schemas', 'Add schema'],
+      ['Messages', 'Add message'],
+      ['Security Schemes', 'Add security scheme'],
+      ['Servers', 'Add server'],
+      ['Server Variables', 'Add server variable'],
+      ['Parameters', 'Add parameter'],
+      ['Operation Traits', 'Add operation trait'],
+      ['Tags', 'Add tag'],
     ]);
+    const add = byId(nodes, rowId('components:serverVariables')).addMenuItems?.[0];
+    if (add && 'onClick' in add) add.onClick?.({} as never);
+    expect(takeSpecEditorCommand('spc00001')).toEqual({
+      kind: 'insert',
+      target: { kind: 'asyncComponent', section: 'serverVariables' },
+    });
     expect(under(nodes, 'components').every((node) => node.icon !== null)).toBe(true);
     expect(under(nodes, 'components:securitySchemes').map((node) => node.label)).toEqual([
       'userPassword',

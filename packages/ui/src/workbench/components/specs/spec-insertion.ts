@@ -22,6 +22,14 @@ export interface SpecInsertion {
   selectionEnd: number;
 }
 
+/** A stretch of a spec's text written anew — what an edit of a part that is no Add gives the tab, applied as a single undoable edit. */
+export interface SpecReplacement {
+  /** Character offsets of the stretch: from `offset` up to `end`. */
+  offset: number;
+  end: number;
+  text: string;
+}
+
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
 export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
   if (!taken.has(base)) return base;

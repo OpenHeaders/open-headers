@@ -40,6 +40,10 @@
  * as a page (`visual/`). The editor stays mounted under Visual, so the
  * caret, the undo history and the rows' commands are the text's own in
  * either face; the page follows the caret and holds no copy of the text.
+ * What the page changes it asks as the rows do: an Add is the rows' own
+ * insert, and the part it wrote is said to the page once its text has
+ * been read, so the page can mark its row and take its name
+ * (`spec-part-edits`: the name alone, one undoable edit).
  */
 
 import { CheckCircleOutlined, FileTextOutlined, FolderOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
@@ -81,6 +85,7 @@ import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outl
 import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget, specAcceptsInserts } from './spec-outline-insert';
 import { specOutlinePartAt } from './spec-outline-part';
+import { planSpecRename } from './spec-part-edits';
 import { specRootFile } from './spec-root-file';
 import { convertSpecText } from './spec-syntax-convert';
 import {
@@ -95,7 +100,7 @@ import { specFileLanguage, specFileSyntaxLabel, useSpecAnalysis } from './spec-v
 import UpdateCollectionModal from './UpdateCollectionModal';
 import { useSpecSourceHash } from './use-spec-drift';
 import { useTextWrap } from './use-text-wrap';
-import SpecVisualPage from './visual/SpecVisualPage';
+import SpecVisualPage, { type SpecVisualAdded } from './visual/SpecVisualPage';
 import SpecVisualStrip from './visual/SpecVisualStrip';
 import { useSpecVisual } from './visual/use-spec-visual';
 import { buildWsCollectionPlan } from './ws-collection-plan';
@@ -316,6 +321,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // turned JSON since its row offered the `+` takes none.
   const syntaxRef = useRef(syntax);
   syntaxRef.current = syntax;
+  // Where the last Add left the caret, until the text it wrote has been
+  // read: the outline's places are those of the text before, where the
+  // new part's name stands in another part.
+  const awaitedAddRef = useRef<number | null>(null);
   const handleInsert = useCallback((target: SpecInsertTarget) => {
     const editor = editorRef.current;
     const monacoApi = monacoRef.current;
@@ -326,6 +335,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     const plan = planSpecInsertion(model.getValue(), target);
     if (!plan) return;
     const position = model.getPositionAt(plan.offset);
+    awaitedAddRef.current = plan.selectionStart;
     editor.pushUndoStop();
     editor.executeEdits('spec-outline-add', [
       {
@@ -339,6 +349,36 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     editor.setSelection(new monacoApi.Selection(start.lineNumber, start.column, end.lineNumber, end.column));
     editor.revealPositionInCenterIfOutsideViewport(start);
     editor.focus();
+  }, []);
+
+  // The page's name field → the part's name written anew, the name
+  // alone, as one edit between two undo stops. The part's place is one
+  // of the text the outline was read from, so a text changed since that
+  // read takes no name until its own outline is in.
+  const outlineRef = useRef(outline);
+  outlineRef.current = outline;
+  const outlineTextRef = useRef(outlineText);
+  outlineTextRef.current = outlineText;
+  const handleRename = useCallback((outlineKey: string, name: string) => {
+    const editor = editorRef.current;
+    const monacoApi = monacoRef.current;
+    const model = editor?.getModel();
+    const format = specFormatRef.current;
+    if (!editor || !monacoApi || !model || format === undefined) return;
+    const text = model.getValue();
+    const span = findSpecOutlineSpan(outlineRef.current, outlineKey);
+    if (span === null || text !== outlineTextRef.current) return;
+    const plan = planSpecRename(text, format, specTextSyntax(text, syntaxRef.current), span.offset, name);
+    if (!plan) return;
+    const start = model.getPositionAt(plan.offset);
+    const end = model.getPositionAt(plan.end);
+    editor.pushUndoStop();
+    editor.executeEdits(
+      'spec-part-rename',
+      [{ range: new monacoApi.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: plan.text }],
+      [new monacoApi.Selection(start.lineNumber, start.column, start.lineNumber, start.column)],
+    );
+    editor.pushUndoStop();
   }, []);
 
   // The syntax picker's pick → the whole text rewritten in the other
@@ -399,8 +439,6 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // lands on the part once its text is in. A key the text no longer
   // holds reveals nothing; the tab is open, which is what was asked.
   const analysisRan = readProblems !== null;
-  const outlineRef = useRef(outline);
-  outlineRef.current = outline;
   useEffect(() => {
     if (!editorMounted || !analysisRan) return;
     const run = () => {
@@ -410,24 +448,45 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleInsert(command.target);
         return;
       }
+      if (command.kind === 'rename') {
+        handleRename(command.outlineKey, command.name);
+        return;
+      }
       const span = findSpecOutlineSpan(outlineRef.current, command.outlineKey);
       if (span !== null) handleNavigate(span.offset, span.end);
     };
     run();
     return subscribeSpecEditorCommands(specUid, run);
-  }, [specUid, editorMounted, analysisRan, handleNavigate, handleInsert]);
+  }, [specUid, editorMounted, analysisRan, handleNavigate, handleInsert, handleRename]);
+
+  // The part an Add has just written: the one that starts where the Add
+  // left the caret, known once the text the Add wrote has been read. It
+  // stays the new part for as long as the caret is in it. Declared
+  // before the caret's own effect, which then says the caret anew.
+  const [added, setAdded] = useState<SpecVisualAdded | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every read of the text settles an Add that waits for it
+  useEffect(() => {
+    const at = awaitedAddRef.current;
+    if (at === null) return;
+    awaitedAddRef.current = null;
+    const node = specOutlinePartAt(outline, at)?.node;
+    if (node?.offset === at) setAdded({ outlineKey: node.key });
+  }, [readText, outline]);
 
   // The part the caret is in, said when the caret reaches another one
   // and again when the outline follows the text. Between two ticks the
-  // outline's places trail what was typed since, as a reveal's do.
+  // outline's places trail what was typed since, as a reveal's do; an
+  // Add's caret is not said until its text has been read.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editorMounted || !editor) return;
     const tell = () => {
       const model = editor.getModel();
       const position = editor.getPosition();
-      if (!model || !position) return;
-      publishSpecLiveCaret(specUid, specOutlinePartAt(outline, model.getOffsetAt(position))?.chain ?? []);
+      if (!model || !position || awaitedAddRef.current !== null) return;
+      const chain = specOutlinePartAt(outline, model.getOffsetAt(position))?.chain ?? [];
+      publishSpecLiveCaret(specUid, chain);
+      setAdded((held) => (held !== null && !chain.includes(held.outlineKey) ? null : held));
     };
     tell();
     const subscription = editor.onDidChangeCursorPosition(tell);
@@ -436,14 +495,25 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   useEffect(() => () => retractSpecLiveCaret(specUid), [specUid]);
 
   // The tab's face. Under Visual the page reads what this tab says of
-  // itself, and a name pressed there is the rows' own command: it moves
-  // the caret, which the page follows.
+  // itself, and a press there is the rows' own command: a name moves
+  // the caret, which the page follows, and an Add writes its part.
   const face = useSpecFace(specUid, specFormat);
   const visual = useSpecVisual(specUid, face === 'visual');
   const handleReveal = useCallback(
     (outlineKey: string) => postSpecEditorCommand(specUid, { kind: 'reveal', outlineKey }),
     [specUid],
   );
+  const handlePageInsert = useCallback(
+    (target: SpecInsertTarget) => postSpecEditorCommand(specUid, { kind: 'insert', target }),
+    [specUid],
+  );
+  const handlePageRename = useCallback(
+    (outlineKey: string, name: string) => postSpecEditorCommand(specUid, { kind: 'rename', outlineKey, name }),
+    [specUid],
+  );
+  // A part is the new one on the face its Add was pressed on.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the other face has no new part
+  useEffect(() => setAdded(null), [face]);
   // Back on the text from the page, the editor is laid out again and
   // its caret, which kept moving under the page, is brought into view.
   const shownFaceRef = useRef(face);
@@ -678,7 +748,14 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
             }
           />
           {face === 'visual' && visual !== null && (
-            <SpecVisualPage visual={visual} fallbackTitle={spec.name} onReveal={handleReveal} />
+            <SpecVisualPage
+              visual={visual}
+              fallbackTitle={spec.name}
+              added={added}
+              onReveal={handleReveal}
+              onInsert={handlePageInsert}
+              onRename={handlePageRename}
+            />
           )}
           <div style={{ flex: 1, minHeight: 0, display: face === 'visual' ? 'none' : 'flex', flexDirection: 'column' }}>
             <CodeEditor

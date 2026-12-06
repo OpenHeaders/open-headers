@@ -112,12 +112,12 @@ components:
       type: object
 `;
     const components = buildAsyncApiOutline(text)?.[3];
-    // Schemas and Messages always, then the kinds in their own order, whatever the text's.
-    expect(components?.children.map((group) => [group.key, group.kind, group.insert?.kind])).toEqual([
-      ['components:schemas', 'group', 'asyncSchema'],
-      ['components:messages', 'group', 'asyncMessage'],
-      ['components:securitySchemes', 'group', undefined],
-      ['components:tags', 'group', undefined],
+    // Schemas and Messages always, then the kinds in their own order, whatever the text's; each takes its own part.
+    expect(components?.children.map((group) => [group.key, group.kind, group.insert])).toEqual([
+      ['components:schemas', 'group', { kind: 'asyncSchema' }],
+      ['components:messages', 'group', { kind: 'asyncMessage' }],
+      ['components:securitySchemes', 'group', { kind: 'asyncComponent', section: 'securitySchemes' }],
+      ['components:tags', 'group', { kind: 'asyncComponent', section: 'tags' }],
     ]);
     const schemes = components?.children[2];
     expect(schemes?.children.map((part) => [part.key, part.label, part.kind])).toEqual([

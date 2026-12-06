@@ -16,12 +16,15 @@
  * from its channels — stands at its first part, and a group with no
  * part has no place.
  *
- * A group of an AsyncAPI 3 document takes a new part; a 2.x document's
- * takes none — the parts an Add writes are 3's.
+ * A group of an AsyncAPI 3 document takes a new part, the one its
+ * section's Add writes (`asyncapi-insert`); a 2.x document's takes
+ * none — the parts an Add writes are 3's.
  */
 
 import { type AsyncApiCensus, asyncApiMajorVersion, parseAsyncApi } from '@openheaders/core/asyncapi';
+import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
 import {
+  type AsyncApiComponentKind,
   asyncApiChannelKey,
   asyncApiChannelMessageKey,
   asyncApiComponentGroupKey,
@@ -117,28 +120,21 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
       children: [],
     }),
   );
+  const kindGroup = (kind: AsyncApiComponentKind, parts: readonly { offset: number }[], children: SpecOutlineNode[]) =>
+    group(
+      asyncApiComponentGroupKey(kind),
+      kind,
+      placeOf(`components.${kind}`, parts),
+      children,
+      asyncApiComponentInsert(kind),
+    );
   const kinds = [
-    group(
-      asyncApiComponentGroupKey('schemas'),
-      'schemas',
-      placeOf('components.schemas', census.componentSchemas),
-      schemas,
-      {
-        kind: 'asyncSchema',
-      },
-    ),
-    group(
-      asyncApiComponentGroupKey('messages'),
-      'messages',
-      placeOf('components.messages', census.componentMessages),
-      messages,
-      { kind: 'asyncMessage' },
-    ),
+    kindGroup('schemas', census.componentSchemas, schemas),
+    kindGroup('messages', census.componentMessages, messages),
     ...census.componentSections.map((section) =>
-      group(
-        asyncApiComponentGroupKey(section.kind),
+      kindGroup(
         section.kind,
-        placeOf(`components.${section.kind}`, section.parts),
+        section.parts,
         section.parts.map(
           (part): SpecOutlineNode => ({
             key: asyncApiComponentKey(section.kind, part.name),
@@ -153,10 +149,12 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
     ),
   ];
   const held = kinds.flatMap((kind) => (kind.offset === null ? [] : [{ offset: kind.offset }]));
+  const topGroup = (section: AsyncApiTopSection, parts: readonly { offset: number }[], children: SpecOutlineNode[]) =>
+    group(section, section, placeOf(section, parts), children, asyncApiSectionInsert(section));
   return [
-    group('servers', 'servers', placeOf('servers', census.servers), servers, { kind: 'asyncServer' }),
-    group('channels', 'channels', placeOf('channels', census.channels), channels, { kind: 'asyncChannel' }),
-    group('operations', 'operations', placeOf('operations', census.operations), operations, { kind: 'asyncOperation' }),
+    topGroup('servers', census.servers, servers),
+    topGroup('channels', census.channels, channels),
+    topGroup('operations', census.operations, operations),
     group('components', 'components', placeOf('components', held), kinds),
   ];
 }

@@ -38,6 +38,11 @@
  *       and a name in a card leading the page as they lead the caret,
  *       Spec Preview following, the face kept by spec, and Code back on
  *       the same part. A GraphQL spec (T5) has no face switch.
+ *   T9  Visual adds a part where its kind stands: at a section's head,
+ *       at a group's head, and from the fold of the kinds the text
+ *       lacks; the new part opens in view with its name a field, which
+ *       writes the name alone; the sidebar's `+` names its part the
+ *       same way; one undo in the text takes the last part back.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -662,5 +667,100 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text: the s
   await expect(toolbar.getByTestId('spec-toolbar-buttons')).toHaveCount(1);
   await expect(page.locator('.oh-spec-nav-section').filter({ visible: true }).first()).toBeVisible();
   await expect(editor.locator('.view-lines')).toContainText('Subscribe:');
+  await expect(cleanStrip()).toHaveText('No problems found');
+});
+
+// ── T9: parts added on the Visual face ──────────────────────────────
+
+test('T9 — Visual adds a part where its kind stands: at a section’s head, at a group’s head, and from the fold of the kinds the text lacks; the new part opens in view with its name a field; the sidebar’s + names its part the same way; one undo in the text takes the last part back', async () => {
+  const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
+  const { row, add } = await createSpec(/AsyncAPI 3\.0$/, 'Note Adds');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const editor = page.locator('.monaco-editor').filter({ visible: true });
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const headAdd = (outlineKey: string) =>
+    visual.locator(`[data-part-key="${outlineKey}"]:not([data-testid]) [data-testid="spec-visual-add"]`);
+  const nameField = visual.getByTestId('spec-visual-row-name-input');
+  const fold = visual.getByTestId('spec-visual-more-press');
+  const lack = (outlineKey: string) => visual.locator(`[data-testid="spec-visual-lack"][data-lack="${outlineKey}"]`);
+  /** The row an Add has just written: open, marked, in view, its name a field that holds the focus. */
+  const expectNew = async (outlineKey: string, name: string) => {
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-fresh', 'true');
+    await expect(nameField).toHaveCount(1);
+    await expect(nameField).toHaveValue(name);
+    await expect(nameField).toBeFocused();
+    await expect(nameField).toBeInViewport();
+  };
+
+  // Each head that takes a part says its Add as the sidebar's `+` does; Components, a group of groups, has none.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual.getByTestId('spec-visual-add')).toHaveText([
+    'Add server',
+    'Add channel',
+    'Add operation',
+    'Add schema',
+    'Add message',
+  ]);
+
+  // Add channel at the section's head: the channel is written under the last one and its row is the open one.
+  await headAdd('channels').click();
+  await expectNew('channel:newChannel', 'newChannel');
+  await expect(toolbar.locator('[data-testid="spec-visual-strip-section"][data-section="channels"]')).toHaveText(
+    'Channels3',
+  );
+  await expect(visualRow('channel:newChannel').getByTestId('spec-visual-row-place')).toHaveText('/new-channel');
+
+  // The name typed in the field replaces the name alone, at Enter; the row then reads as any other.
+  await page.keyboard.insertText('alerts');
+  await page.keyboard.press('Enter');
+  await expect(visualRow('channel:alerts')).toHaveAttribute('data-open', 'true');
+  await expect(visualRow('channel:newChannel')).toHaveCount(0);
+  await expect(nameField).toHaveCount(0);
+  await expect(visualRow('channel:alerts').getByTestId('spec-visual-row-name')).toHaveText('alerts');
+  await expect(visualRow('channel:alerts').getByTestId('spec-visual-row-place')).toHaveText('/new-channel');
+
+  // What the text lacks stands behind one closed fold at the page's end. A kind's Add writes its section
+  // and its first part: the kind leaves the fold for a group of its own.
+  await expect(fold).toHaveText('More kinds17not in this text');
+  await expect(visual.getByTestId('spec-visual-lack')).toHaveCount(0);
+  await fold.click();
+  await expect(visual.getByTestId('spec-visual-lack')).toHaveCount(17);
+  await expect(lack('components:replies')).toHaveText('RepliesWhere an answer comes back, and with which messages.Add');
+  await lack('components:replies').getByTestId('spec-visual-lack-add').click();
+  await expectNew('component:replies:newReply', 'newReply');
+  await expect(lack('components:replies')).toHaveCount(0);
+  await expect(fold).toHaveText('More kinds16not in this text');
+  // Escape keeps the name the Add wrote.
+  await page.keyboard.press('Escape');
+  await expect(nameField).toHaveCount(0);
+  await expect(visualRow('component:replies:newReply').getByTestId('spec-visual-row-name')).toHaveText('newReply');
+
+  // The new group's head adds a second of its kind, under the first.
+  await expect(headAdd('components:replies')).toHaveText('Add reply');
+  await headAdd('components:replies').click();
+  await expectNew('component:replies:newReply2', 'newReply2');
+  await page.keyboard.press('Escape');
+
+  // The sidebar's `+` on the new group is the same act, and under Visual its part is named the same way.
+  await row('components').click();
+  await add('components:replies', 'Add reply');
+  await expectNew('component:replies:newReply3', 'newReply3');
+  await page.keyboard.press('Escape');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Back on the text the caret is in the last part added, and one undo there takes that part alone: the
+  // page, read again, holds every part added before it.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(editor.locator('.view-lines')).toContainText('newReply3:');
+  await page.keyboard.press(undo);
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visualRow('component:replies:newReply2')).toHaveCount(1);
+  await expect(visualRow('component:replies:newReply3')).toHaveCount(0);
+  await expect(visualRow('component:replies:newReply')).toHaveCount(1);
+  await expect(visualRow('channel:alerts')).toHaveCount(1);
+  await expect(nameField).toHaveCount(0);
   await expect(cleanStrip()).toHaveText('No problems found');
 });

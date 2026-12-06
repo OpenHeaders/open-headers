@@ -7,16 +7,26 @@
  * caret's part is the open one and is brought into view, so a sidebar
  * row, a name in a card and a problem's row lead here as they lead the
  * text; a row's own press moves the caret to its part, or folds the row
- * it is in. Nothing here changes the text.
+ * it is in.
+ *
+ * Where the text takes a new part, a section's and a group's head hold
+ * the Add that writes one under it, and what the text lacks stands
+ * behind one closed fold at the page's end (`SpecVisualMore`). An Add is
+ * the sidebar's own: it asks the spec's tab, whose caret then stands in
+ * the new part, so the page opens that row; the row is marked once and
+ * its name is a field. The page itself changes no text.
  */
 
+import { PlusOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Typography, theme } from 'antd';
+import { Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SpecCardSections } from '../../panels/spec-preview/SpecCardView';
-import { specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
+import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
+import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
+import SpecVisualMore from './SpecVisualMore';
 import SpecVisualRow from './SpecVisualRow';
 import type { SpecVisual } from './use-spec-visual';
 
@@ -36,19 +46,48 @@ function deepest<T>(chain: readonly string[], held: (key: string) => T | undefin
   return undefined;
 }
 
+/** The part an Add has just written, for as long as the caret stays in it — a new one with every Add. */
+export interface SpecVisualAdded {
+  outlineKey: string;
+}
+
 interface SpecVisualPageProps {
   visual: SpecVisual;
   /** The name a document with no title goes by: the spec's. */
   fallbackTitle: string;
+  added: SpecVisualAdded | null;
   /** Moves the caret of the spec's tab to the part with this outline key. */
   onReveal: (outlineKey: string) => void;
+  /** Adds a part to the text of the spec's tab. */
+  onInsert: (target: SpecInsertTarget) => void;
+  /** Writes another name for the part with this outline key. */
+  onRename: (outlineKey: string, name: string) => void;
 }
 
-const SpecVisualPage: React.FC<SpecVisualPageProps> = ({ visual, fallbackTitle, onReveal }) => {
+const HEAD_ADD_STYLE: React.CSSProperties = { marginInlineStart: 'auto', fontSize: 11, padding: 0, height: 'auto' };
+
+const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
+  visual,
+  fallbackTitle,
+  added,
+  onReveal,
+  onInsert,
+  onRename,
+}) => {
   const { token } = theme.useToken();
   const t = useT();
-  const { source, page, chain, behind } = visual;
+  const { source, page, chain, behind, takesParts } = visual;
   const containerRef = useRef<HTMLDivElement>(null);
+  // The new part's name is typed once: given or left, its row reads as any other.
+  const [named, setNamed] = useState<SpecVisualAdded | null>(null);
+  const namingKey = added !== null && added !== named ? added.outlineKey : null;
+  const handleName = useCallback(
+    (outlineKey: string, name: string | null) => {
+      setNamed(added);
+      if (name !== null) onRename(outlineKey, name);
+    },
+    [added, onRename],
+  );
 
   const rowKeys = useMemo(() => new Set(pageRows(page).map((row) => row.outlineKey)), [page]);
   const focusKey = useMemo(
@@ -93,16 +132,38 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({ visual, fallbackTitle, 
     if (box.top < view.top || box.bottom > view.bottom) target.scrollIntoView({ block: 'start' });
   }, [chain, page]);
 
-  const row = (item: SpecPageRow) => (
-    <SpecVisualRow
-      key={item.outlineKey}
-      row={item}
-      open={item.outlineKey === openKey}
-      source={source}
-      onToggle={handleToggle}
-      onReveal={onReveal}
-    />
-  );
+  const rowsOf = (rows: readonly SpecPageRow[]) =>
+    rows.map((item) => (
+      <SpecVisualRow
+        key={item.outlineKey}
+        row={item}
+        open={item.outlineKey === openKey}
+        source={source}
+        fresh={item.outlineKey === added?.outlineKey}
+        naming={
+          item.outlineKey === namingKey
+            ? new Set(rows.filter((other) => other !== item).map((other) => other.name))
+            : null
+        }
+        onToggle={handleToggle}
+        onReveal={onReveal}
+        onName={handleName}
+      />
+    ));
+  const headAdd = (insert: SpecInsertTarget | undefined) =>
+    takesParts &&
+    insert !== undefined && (
+      <Button
+        type="link"
+        size="small"
+        icon={<PlusOutlined />}
+        onClick={() => onInsert(insert)}
+        style={HEAD_ADD_STYLE}
+        data-testid="spec-visual-add"
+      >
+        {specInsertLabel(insert, t)}
+      </Button>
+    );
 
   return (
     <div
@@ -153,8 +214,9 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({ visual, fallbackTitle, 
                   {specOutlineGroupLabel(section.outlineKey, t) ?? section.text}
                 </span>
                 <span style={{ color: token.colorTextTertiary }}>{section.count}</span>
+                {headAdd(section.insert)}
               </div>
-              {section.rows.map(row)}
+              {rowsOf(section.rows)}
               {section.groups.map((group) => (
                 <div key={group.outlineKey} data-testid="spec-visual-group" data-group={group.outlineKey}>
                   <div
@@ -173,12 +235,14 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({ visual, fallbackTitle, 
                       {specOutlineGroupLabel(group.outlineKey, t) ?? group.text}
                     </span>
                     <span style={{ color: token.colorTextTertiary, fontSize: 11 }}>{group.rows.length}</span>
+                    {headAdd(group.insert)}
                   </div>
-                  {group.rows.map(row)}
+                  {rowsOf(group.rows)}
                 </div>
               ))}
             </section>
           ))}
+          {takesParts && page.lacks.length > 0 && <SpecVisualMore lacks={page.lacks} onInsert={onInsert} />}
         </div>
       )}
     </div>

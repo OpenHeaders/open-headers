@@ -1,7 +1,8 @@
 /**
  * Commands to a spec's editor tab from outside it — the sidebar's
  * outline rows put the caret on the part they name, and their `+` adds
- * a part to the text.
+ * a part to the text; the tab's own page asks the same way, and for a
+ * part's name written anew.
  *
  * A command names an outline key, never an offset: the tab resolves the
  * key against the outline of its OWN text, so a row drawn from the
@@ -17,7 +18,9 @@ export type SpecEditorCommand =
   /** Put the caret on the part with this outline key and mark its section. */
   | { kind: 'reveal'; outlineKey: string }
   /** Add a scaffolded part to the text. */
-  | { kind: 'insert'; target: SpecInsertTarget };
+  | { kind: 'insert'; target: SpecInsertTarget }
+  /** Write another name for the part with this outline key. */
+  | { kind: 'rename'; outlineKey: string; name: string };
 
 const pending = new Map<string, SpecEditorCommand>();
 const listeners = new Map<string, Set<() => void>>();
