@@ -3,8 +3,8 @@
  * writes to the cards on a `{{reference}}`, which sit above the tab area
  * and take no inputs from a tab.
  *
- * Mounted by the workbench shell. A surface that mounts none gives its
- * cards every write.
+ * Mounted by the workbench shell and by the DevTools panel's app. A
+ * surface that mounts none gives its cards every write.
  */
 
 import type React from 'react';

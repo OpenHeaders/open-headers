@@ -76,6 +76,7 @@ import PanelStatusBar from './components/PanelStatusBar';
 import { PanelToolbar } from './components/PanelToolbar';
 import { RuleExecutions } from './components/RuleExecutions';
 import { RulePopoverProvider } from './components/RulePopoverHost';
+import { PanelOffersProviders } from './offers/PanelOffersProviders';
 import { SearchPanel } from './components/SearchPanel';
 import { CacheEntryEditorTab } from './components/storage/CacheEntryEditorTab';
 import { CookieEditorTab } from './components/storage/CookieEditorTab';
@@ -279,28 +280,32 @@ export default function App({ resolveIdentity }: AppProps) {
                                           null
                                         }
                                       >
-                                        <VariablePopoverProvider>
-                                          {/* Above the rule popover host: its editor bodies render
-                                              from the host's tree position and reach the editor
-                                              tab group only through this intent seam. */}
-                                          <ValueDocumentIntentProvider>
-                                            <ValueViewIntentProvider>
-                                              <RuleEditorDocumentIntentProvider>
-                                                <StorageRevealIntentProvider>
-                                                  <RulePopoverProvider>
-                                                    <BodyCaptureControlContext.Provider value={OWN_DEBUG_MODE_SWITCH}>
-                                                      {/* Above the request tabs: a column dragged in one
-                                                          request's tab is as wide in every other's. */}
-                                                      <ColumnWidthsProvider>
-                                                        <PanelContent />
-                                                      </ColumnWidthsProvider>
-                                                    </BodyCaptureControlContext.Provider>
-                                                  </RulePopoverProvider>
-                                                </StorageRevealIntentProvider>
-                                              </RuleEditorDocumentIntentProvider>
-                                            </ValueViewIntentProvider>
-                                          </ValueDocumentIntentProvider>
-                                        </VariablePopoverProvider>
+                                        {/* Above the cards' host: a card is drawn from the host's
+                                            tree position and reads what it may write from here. */}
+                                        <PanelOffersProviders workspaceId={workspaceId}>
+                                          <VariablePopoverProvider>
+                                            {/* Above the rule popover host: its editor bodies render
+                                                from the host's tree position and reach the editor
+                                                tab group only through this intent seam. */}
+                                            <ValueDocumentIntentProvider>
+                                              <ValueViewIntentProvider>
+                                                <RuleEditorDocumentIntentProvider>
+                                                  <StorageRevealIntentProvider>
+                                                    <RulePopoverProvider>
+                                                      <BodyCaptureControlContext.Provider value={OWN_DEBUG_MODE_SWITCH}>
+                                                        {/* Above the request tabs: a column dragged in one
+                                                            request's tab is as wide in every other's. */}
+                                                        <ColumnWidthsProvider>
+                                                          <PanelContent />
+                                                        </ColumnWidthsProvider>
+                                                      </BodyCaptureControlContext.Provider>
+                                                    </RulePopoverProvider>
+                                                  </StorageRevealIntentProvider>
+                                                </RuleEditorDocumentIntentProvider>
+                                              </ValueViewIntentProvider>
+                                            </ValueDocumentIntentProvider>
+                                          </VariablePopoverProvider>
+                                        </PanelOffersProviders>
                                       </InfoPopoverContainerProvider>
                                     </DocsNavProvider>
                                   </EnvSwitcherProvider>

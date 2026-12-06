@@ -21,6 +21,7 @@ import { renderWorkspacePrefix } from '@openheaders/ui/workbench/components/work
 import { Button, Dropdown, Space, Typography, theme } from 'antd';
 import type React from 'react';
 import { useMemo, useState } from 'react';
+import { usePanelOffers } from '../offers/PanelOffersContext';
 
 const { Text } = Typography;
 
@@ -28,6 +29,7 @@ export const PanelWorkspaceSelector: React.FC = () => {
   const t = useT();
   const { token } = theme.useToken();
   const surface = useSurface();
+  const { importDoor } = usePanelOffers();
   const { workspaces, activeWorkspaceId, activeWorkspace, setActiveWorkspace } = useWorkspaces();
   const snapshot = useIdentitySnapshot();
   const catalogue = useMemo(() => orgCatalogue(snapshot), [snapshot]);
@@ -52,9 +54,13 @@ export const PanelWorkspaceSelector: React.FC = () => {
           onExport={() => {
             void openWorkspace({ kind: 'open-export-modal' }, surface.mode);
           }}
-          onImport={() => {
-            void openWorkspace({ kind: 'open-import-modal' }, surface.mode);
-          }}
+          onImport={
+            importDoor
+              ? () => {
+                  void openWorkspace({ kind: 'open-import-modal' }, surface.mode);
+                }
+              : undefined
+          }
           onOpenManager={() => {
             void openWorkspace({ kind: 'open-workspace-manager' }, surface.mode);
           }}
