@@ -65,7 +65,7 @@ import { EnvSwitcherProvider, useEnvSwitcher } from '@openheaders/ui/workbench/s
 import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ConsoleRevealRequest, ConsoleView } from './components/ConsoleView';
-import { FILTER_BOX_DOC_ID, PANEL_DOC_GROUPS } from './components/docs/registry';
+import { FILTER_BOX_DOC_ID, PANEL_DOC_AREAS } from './components/docs/registry';
 import { FilterSyntaxDocsProvider } from './components/filter-syntax-docs';
 import { ColumnWidthsProvider } from './components/held-column-widths';
 import { InspectorDetailContent } from './components/InspectorDetailContent';
@@ -1214,7 +1214,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
           );
         case 'docs':
           return (
-            <DocsPanel groups={PANEL_DOC_GROUPS} onClose={() => tl.toggleWindow('docs')} />
+            <DocsPanel areas={PANEL_DOC_AREAS} onClose={() => tl.toggleWindow('docs')} />
           );
         case 'matched-rules': {
           const selectedRow = selectedId ? data.lookupByRequestId.get(selectedId) ?? null : null;

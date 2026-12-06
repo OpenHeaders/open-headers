@@ -1,9 +1,10 @@
 /**
- * The Docs window's list — Contents, or what a word found. A row is a
- * title and one line under it; a part says which page it sits in. The
- * row under the keys is washed, the page read last carries a bar, and a
- * found word is marked where it stands. Contents is shown where it was
- * left; what a word found starts at its top.
+ * The Docs window's list — Contents, or what a word found. A row is its
+ * page's icon in a tile, a title and one line under it; a part says
+ * which page it sits in. The row under the keys is washed, the page
+ * read last is filled with its tile lit, and a found word is marked
+ * where it stands. Contents is shown where it was left; what a word
+ * found starts at its top.
  */
 
 import type React from 'react';
@@ -72,16 +73,21 @@ const DocsList: React.FC<DocsListProps> = ({ listing, find, word, litId, readId,
         data-docs-row={entry.docId}
         onClick={() => onOpen(entry.docId)}
       >
-        <span className="oh-docs-row-title">
-          <Marked text={entry.title} find={find} />
-          {entry.page !== null && ' '}
-          {entry.page !== null && <span className="oh-docs-row-in">{t('shared.docs.partIn', { page: entry.page })}</span>}
-        </span>
-        {entry.summary !== null && (
-          <span className="oh-docs-row-summary">
-            <Marked text={entry.summary} find={find} />
+        <span className="oh-docs-row-tile">{entry.icon}</span>
+        <span className="oh-docs-row-text">
+          <span className="oh-docs-row-title">
+            <Marked text={entry.title} find={find} />
+            {entry.page !== null && ' '}
+            {entry.page !== null && (
+              <span className="oh-docs-row-in">{t('shared.docs.partIn', { page: entry.page })}</span>
+            )}
           </span>
-        )}
+          {entry.summary !== null && (
+            <span className="oh-docs-row-summary">
+              <Marked text={entry.summary} find={find} />
+            </span>
+          )}
+        </span>
       </button>
     );
   };
@@ -98,7 +104,7 @@ const DocsList: React.FC<DocsListProps> = ({ listing, find, word, litId, readId,
       {empty && <div className="oh-docs-none">{t('shared.docs.noAnswers', { term: word })}</div>}
       {listing.pages.map((group) => (
         <div key={group.id}>
-          <div className="oh-docs-group">{group.label}</div>
+          {group.label !== null && <div className="oh-docs-group">{group.label}</div>}
           {group.rows.map(row)}
         </div>
       ))}

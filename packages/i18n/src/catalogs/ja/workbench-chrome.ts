@@ -1271,10 +1271,11 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': 'を修飾キーとして使います。',
   'workbench.shortcuts.regionsCaption': '4 つのコードで、シェルの 4 つの領域のいずれかにフォーカスを置けます。',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'ワークベンチ',
   'workbench.docs.nav.group.concepts': '概念',
   'workbench.docs.nav.group.modifyRequests': 'リクエストの変更',
   'workbench.docs.nav.group.modifyResponses': 'レスポンスの変更',

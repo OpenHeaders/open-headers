@@ -1262,10 +1262,11 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': 'as the modifier key.',
   'workbench.shortcuts.regionsCaption': 'Four chords park your focus in one of four shell regions.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'The workbench',
   'workbench.docs.nav.group.concepts': 'Concepts',
   'workbench.docs.nav.group.modifyRequests': 'Modify Requests',
   'workbench.docs.nav.group.modifyResponses': 'Modify Responses',

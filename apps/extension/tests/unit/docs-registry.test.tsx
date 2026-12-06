@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 /**
- * The Docs pages' lists hold together. A page names its parts once, in
- * its host's list; this suite holds that list against what the page
- * really draws and against every link a page carries:
+ * The Docs pages' lists hold together. A host files its pages under the
+ * areas they are about, and a page names its parts once, in that list;
+ * this suite holds the list against what the page really draws and
+ * against every link a page carries:
  *
+ *   • the workbench's pages stand under the app's own areas, the
+ *     sidebar's views by the sidebar's names, each page with its icon;
+ *   • an area of one run of pages has no small label, an area of
+ *     several labels each;
+ *   • a page is filed under its area, then its group's label — on its
+ *     own page and in its (i) card alike;
  *   • no id is held twice in a host's list;
  *   • a page draws exactly the parts its entry names, in that order;
  *   • a link inside a page lands on a page or a part its host holds;
@@ -11,20 +18,23 @@
  *   • a page's cards are the window's own, at its text size — none of
  *     the library's;
  *   • the status pills' pages are pages of the workbench;
- *   • the panel's Filter Syntax is a group of four pages, a page a kind
- *     of token, and a filter box's card opens the one on its toggles.
+ *   • the panel's Filter Syntax is one area of four pages, a page a
+ *     kind of token, and a filter box's card opens the one on its
+ *     toggles.
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
-import { FILTER_BOX_DOC_ID, PANEL_DOC_GROUPS } from '@openheaders/ui/panel/components/docs/registry';
+import { FILTER_BOX_DOC_ID, PANEL_DOC_AREAS } from '@openheaders/ui/panel/components/docs/registry';
 import { DEBUG_DOCS_SECTION_ID } from '@openheaders/ui/shared/debug-mode';
-import { buildDocIndex, type DocGroup, type DocSection } from '@openheaders/ui/shared/docs/registry';
+import { buildDocIndex, type DocArea, type DocSection, docFilingKeys } from '@openheaders/ui/shared/docs/registry';
 import { DocSectionContext, SectionRegistryContext } from '@openheaders/ui/shared/docs/shared';
 import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { STATUS_DOCS_SECTION_ID } from '@openheaders/ui/shared/status';
-import { DOC_GROUPS, hostDocGroups, WORKBENCH_DOCS } from '@openheaders/ui/workbench/components/docs/registry';
-import { cleanup, render } from '@testing-library/react';
+import { DOC_AREAS, hostDocAreas, WORKBENCH_DOCS } from '@openheaders/ui/workbench/components/docs/registry';
+import DocInfo from '@openheaders/ui/workbench/components/shared/DocInfo';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { isValidElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 window.matchMedia = ((query: string) => ({
@@ -45,25 +55,26 @@ class ResizeObserverStub implements ResizeObserver {
 }
 
 /** The workbench's list on a host with the Traffic Monitor — every page a host can hold. */
-function fullWorkbenchGroups(): readonly DocGroup[] {
+function fullWorkbenchAreas(): readonly DocArea[] {
   registerCapability('liveNetwork', () => true);
   try {
-    return hostDocGroups();
+    return hostDocAreas();
   } finally {
     unregisterCapability('liveNetwork');
   }
 }
 
-const HOSTS: [string, readonly DocGroup[]][] = [
-  ['the workbench', DOC_GROUPS],
-  ['the workbench with the Traffic Monitor', fullWorkbenchGroups()],
-  ['the DevTools panel', PANEL_DOC_GROUPS],
+const HOSTS: [string, readonly DocArea[]][] = [
+  ['the workbench', DOC_AREAS],
+  ['the workbench with the Traffic Monitor', fullWorkbenchAreas()],
+  ['the DevTools panel', PANEL_DOC_AREAS],
 ];
 
-const PAGES: [string, DocSection, readonly DocGroup[]][] = HOSTS.slice(1).flatMap(([, groups]) =>
-  groups.flatMap((group) =>
-    group.sections.map((section): [string, DocSection, readonly DocGroup[]] => [section.id, section, groups]),
-  ),
+const sectionsOf = (areas: readonly DocArea[]): DocSection[] =>
+  areas.flatMap((area) => area.groups.flatMap((group) => [...group.sections]));
+
+const PAGES: [string, DocSection, readonly DocArea[]][] = HOSTS.slice(1).flatMap(([, areas]) =>
+  sectionsOf(areas).map((section): [string, DocSection, readonly DocArea[]] => [section.id, section, areas]),
 );
 
 interface DrawnPage {
@@ -122,16 +133,95 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('a host’s list of pages', () => {
-  it.each(HOSTS)('%s holds no id twice', (_host, groups) => {
-    const ids = groups.flatMap((group) =>
-      group.sections.flatMap((section) => [section.id, ...(section.parts ?? []).map((part) => part.id)]),
+describe('the workbench’s areas', () => {
+  it('are the app’s own, each with its pages in reading order', () => {
+    expect(
+      DOC_AREAS.map((area) => [area.id, area.groups.map((group) => group.sections.map((section) => section.id))]),
+    ).toEqual([
+      ['open-headers', [['paradigm', 'comparison', 'roadmap']]],
+      [
+        'http-rules',
+        [
+          ['conditions', 'actions', 'request-tracking', 'execution'],
+          ['header-actions', 'block', 'redirect', 'query-param', 'request-body'],
+          ['response'],
+          ['inject', 'delay'],
+          ['resource-types', 'limitations'],
+        ],
+      ],
+      ['variables', [['variables']]],
+      ['workbench', [['multi-tab', 'system-status', 'debug-mode', 'keyboard-shortcuts']]],
+    ]);
+  });
+
+  it('take the sidebar’s own name where the sidebar has the view', () => {
+    const names = new Map<string, string>(DOC_AREAS.map((area) => [area.id, area.nameKey]));
+    expect(names.get('http-rules')).toBe('workbench.sidebar.view.httpRules');
+    expect(names.get('variables')).toBe('workbench.sidebar.view.variables');
+  });
+
+  it.each(HOSTS)('%s labels each run of pages in an area of several, and none in an area of one', (_host, areas) => {
+    for (const area of areas) {
+      const labelled = area.groups.filter((group) => group.labelKey !== undefined).length;
+      expect(labelled, area.id).toBe(area.groups.length > 1 ? area.groups.length : 0);
+    }
+  });
+
+  it.each(HOSTS)('%s gives every page an icon', (_host, areas) => {
+    expect(
+      sectionsOf(areas)
+        .filter((section) => !isValidElement(section.icon))
+        .map((section) => section.id),
+    ).toEqual([]);
+  });
+});
+
+describe('what a page is filed under', () => {
+  const filed = (id: string): readonly string[] => {
+    const target = WORKBENCH_DOCS.find(id);
+    if (target === null) throw new Error(`the workbench holds no page ${id}`);
+    return docFilingKeys(target);
+  };
+
+  it('is its area, then its group’s label where the group has one', () => {
+    expect(filed('conditions')).toEqual(['workbench.sidebar.view.httpRules', 'workbench.docs.nav.group.concepts']);
+    expect(filed('url-regex')).toEqual(['workbench.sidebar.view.httpRules', 'workbench.docs.nav.group.concepts']);
+    expect(filed('variables')).toEqual(['workbench.sidebar.view.variables']);
+    expect(filed('debug-mode')).toEqual(['workbench.docs.nav.area.workbench']);
+  });
+
+  const cardKicker = async (docId: Parameters<typeof DocInfo>[0]['docId']): Promise<string> => {
+    render(
+      <DocsNavProvider>
+        <DocInfo docId={docId} />
+      </DocsNavProvider>,
     );
+    fireEvent.click(screen.getByRole('button'));
+    const kicker = await vi.waitFor(() => {
+      const el = document.querySelector('.oh-info-popover-kicker');
+      if (el === null) throw new Error('the (i) opened no card');
+      return el;
+    });
+    return kicker.textContent ?? '';
+  };
+
+  it('is what a page’s (i) card says over its title', async () => {
+    expect(await cardKicker('response-static')).toBe('Browser Interceptor · Modify Responses');
+  });
+
+  it('gives way to the page’s own title in the (i) card of a part', async () => {
+    expect(await cardKicker('url-regex')).toBe('Conditions');
+  });
+});
+
+describe('a host’s list of pages', () => {
+  it.each(HOSTS)('%s holds no id twice', (_host, areas) => {
+    const ids = sectionsOf(areas).flatMap((section) => [section.id, ...(section.parts ?? []).map((part) => part.id)]);
     expect(ids.filter((id, at) => ids.indexOf(id) !== at)).toEqual([]);
   });
 
-  it.each(HOSTS)('%s puts a sub-heading under a part of its own page', (_host, groups) => {
-    for (const section of groups.flatMap((group) => group.sections)) {
+  it.each(HOSTS)('%s puts a sub-heading under a part of its own page', (_host, areas) => {
+    for (const section of sectionsOf(areas)) {
       const own = (section.parts ?? []).map((part) => part.id);
       for (const part of section.parts ?? []) {
         if (part.within !== undefined) expect(own, `${part.id} of ${section.id}`).toContain(part.within);
@@ -140,17 +230,16 @@ describe('a host’s list of pages', () => {
   });
 
   it('finds a page by its id, a part with its page, and nothing for an id it does not hold', () => {
-    const index = buildDocIndex(DOC_GROUPS);
+    const index = buildDocIndex(DOC_AREAS);
     expect(index.find('conditions')).toMatchObject({
       section: { id: 'conditions' },
       part: null,
-      group: { id: 'concepts' },
+      area: { id: 'http-rules' },
+      group: { labelKey: 'workbench.docs.nav.group.concepts' },
     });
     expect(index.find('url-regex')).toMatchObject({ section: { id: 'conditions' }, part: { id: 'url-regex' } });
     expect(index.find('auth')).toBeNull();
-    expect(index.sections.map((section) => section.id)).toEqual(
-      DOC_GROUPS.flatMap((group) => group.sections.map((section) => section.id)),
-    );
+    expect(index.sections).toEqual(sectionsOf(DOC_AREAS));
   });
 });
 
@@ -159,8 +248,8 @@ describe('a page', () => {
     expect(draw(section).parts).toEqual((section.parts ?? []).map((part) => part.id));
   });
 
-  it.each(PAGES)('%s links only to pages and parts its host holds', (_id, section, groups) => {
-    const index = buildDocIndex(groups);
+  it.each(PAGES)('%s links only to pages and parts its host holds', (_id, section, areas) => {
+    const index = buildDocIndex(areas);
     expect(draw(section).links.filter((to) => index.find(to) === null)).toEqual([]);
   });
 });
@@ -222,10 +311,10 @@ describe('the status pills', () => {
 });
 
 describe('the panel’s Filter Syntax', () => {
-  const panel = buildDocIndex(PANEL_DOC_GROUPS);
+  const panel = buildDocIndex(PANEL_DOC_AREAS);
 
-  it('is one group of four pages, none of them the whole syntax', () => {
-    expect(PANEL_DOC_GROUPS.map((group) => group.id)).toEqual(['filter-syntax']);
+  it('is one area of four pages, none of them the whole syntax', () => {
+    expect(PANEL_DOC_AREAS.map((area) => [area.id, area.groups.length])).toEqual([['filter-syntax', 1]]);
     expect(panel.sections.map((section) => [section.id, (section.parts ?? []).length])).toEqual([
       ['filter-syntax-text', 3],
       ['filter-syntax-properties', 7],

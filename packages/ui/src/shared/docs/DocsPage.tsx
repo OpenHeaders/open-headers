@@ -1,15 +1,16 @@
 /**
- * One page of the Docs window: its group over its own title, then the
- * page as its host wrote it. A page opened afresh starts at its top, or
- * with the part asked for pinned under the row; a page come back to is
- * shown where it was left.
+ * One page of the Docs window: what it is filed under — its area, then
+ * its group's label — over its own title, then the page as its host
+ * wrote it. A page opened afresh starts at its top, or with the part
+ * asked for pinned under the row; a page come back to is shown where it
+ * was left.
  */
 
 import type React from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { DocsArrival, DocsReadTops } from './docs-reading';
-import type { DocTarget } from './registry';
+import { type DocTarget, docFilingKeys } from './registry';
 import { DocSectionContext, type SectionRegister, SectionRegistryContext } from './shared';
 
 /** The room left between the row and a part a link landed on. */
@@ -70,6 +71,7 @@ const DocsPage: React.FC<DocsPageProps> = ({ target, arrival, tops, scrollRef })
   }, [pageId, partId, arrival, tops, scrollRef]);
 
   const Page = target.section.Component;
+  const [area, label] = docFilingKeys(target).map((key) => t(key));
   return (
     <SectionRegistryContext.Provider value={register}>
       <div
@@ -77,7 +79,10 @@ const DocsPage: React.FC<DocsPageProps> = ({ target, arrival, tops, scrollRef })
         className="oh-docs-scroll oh-docs-page"
         onScroll={(e) => tops.pages.set(pageId, e.currentTarget.scrollTop)}
       >
-        <div className="oh-docs-kicker">{t(target.group.labelKey)}</div>
+        <div className="oh-docs-kicker">
+          <span className="oh-docs-kicker-area">{area}</span>
+          {label !== undefined && ` · ${label}`}
+        </div>
         <h2 className="oh-docs-title">{t(target.section.titleKey)}</h2>
         <DocSectionContext.Provider value={target.section}>
           <Page />

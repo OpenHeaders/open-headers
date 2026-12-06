@@ -1327,10 +1327,11 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': 'als Modifikatortaste.',
   'workbench.shortcuts.regionsCaption': 'Vier Tastenfolgen setzen deinen Fokus in eine der vier Regionen der Shell.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'Der Arbeitsbereich-Editor',
   'workbench.docs.nav.group.concepts': 'Konzepte',
   'workbench.docs.nav.group.modifyRequests': 'Anfragen verändern',
   'workbench.docs.nav.group.modifyResponses': 'Antworten verändern',

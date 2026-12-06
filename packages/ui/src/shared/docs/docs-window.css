@@ -46,21 +46,24 @@
   padding-bottom: 28px;
 }
 
-/* A list: group labels, and rows of a title over one line. */
+/* A list: small labels, and rows — a page's icon in a tile, its title
+ * over one line of its summary. */
 .oh-docs-group {
-  padding: 10px 4px 2px;
+  padding: 9px 8px 2px;
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.6px;
   color: var(--ant-color-text-tertiary);
 }
 .oh-docs-row {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   margin-top: 1px;
   padding: 5px 8px;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -70,20 +73,49 @@
 .oh-docs-row:hover {
   background: var(--ant-color-fill-quaternary);
 }
+.oh-docs-row-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text-secondary);
+  font-size: 14px;
+}
+.oh-docs-row-text {
+  flex: 1;
+  min-width: 0;
+}
 /* The page read last. */
 .oh-docs-row--read {
   background: var(--ant-color-fill-tertiary);
-  box-shadow: inset 2px 0 0 var(--ant-color-primary);
+}
+.oh-docs-row--read .oh-docs-row-tile {
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
 }
 /* The row under the keys. */
 .oh-docs-row--lit,
 .oh-docs-row--lit:hover {
   background: var(--ant-color-primary-bg);
 }
-.oh-docs-row-title {
+.oh-docs-row--lit .oh-docs-row-tile {
+  background: var(--ant-color-bg-container);
+  color: var(--ant-color-primary);
+}
+.oh-docs-row-title,
+.oh-docs-row-summary {
   display: block;
+  overflow: hidden;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oh-docs-row-title {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ant-color-text);
 }
 .oh-docs-row-in {
@@ -92,9 +124,7 @@
   color: var(--ant-color-text-tertiary);
 }
 .oh-docs-row-summary {
-  display: block;
   font-size: 11px;
-  line-height: 1.45;
   color: var(--ant-color-text-secondary);
 }
 .oh-docs-mark {
@@ -110,12 +140,16 @@
   color: var(--ant-color-text-tertiary);
 }
 
-/* A page: its group over its own title. */
+/* A page: what it is filed under — its area a shade stronger — over its
+ * own title. */
 .oh-docs-kicker {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.6px;
   color: var(--ant-color-text-tertiary);
+}
+.oh-docs-kicker-area {
+  color: var(--ant-color-text-secondary);
 }
 .oh-docs-title {
   margin: 1px 0 8px;

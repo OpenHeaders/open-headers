@@ -3,10 +3,13 @@
  * The Docs window, as a person meets it — one row (Back, a search box)
  * over a list or a page:
  *
- *   • it opens on Contents: every page of the host as a title over its
- *     summary, under its group, and no Back;
- *   • a row opens its page, which says its group and its own title and
- *     ends in Previous and Next, each naming its page on hover;
+ *   • it opens on Contents: every page of the host as its icon in a
+ *     tile and a title over its summary, under its group, and no Back;
+ *   • a row opens its page, which says what it is filed under — its
+ *     area, then its group — over its own title, and ends in Previous
+ *     and Next, each naming its page on hover;
+ *   • a host of several areas files each page under its area, on
+ *     Contents and among a word's answers; a host of one says no area;
  *   • Back returns through the places left behind and ends on Contents,
  *     where the page read last is marked;
  *   • a word replaces what is shown with what it finds — pages, then the
@@ -26,7 +29,7 @@
 
 import DocsPanel from '@openheaders/ui/shared/docs/DocsPanel';
 import type { DocsNav } from '@openheaders/ui/shared/docs/docs-nav';
-import type { DocGroup } from '@openheaders/ui/shared/docs/registry';
+import type { DocArea } from '@openheaders/ui/shared/docs/registry';
 import { Anchor } from '@openheaders/ui/shared/docs/shared';
 import { DocsNavProvider, useDocsNav } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { docAnchorSummaryKey } from '@openheaders/ui/workbench/components/shared/doc-anchor-info';
@@ -62,39 +65,72 @@ const RedirectPage = () => (
   </Anchor>
 );
 
-const GROUPS: readonly DocGroup[] = [
-  {
-    id: 'concepts',
-    labelKey: 'workbench.docs.nav.group.concepts',
-    sections: [
-      {
-        id: 'conditions',
-        titleKey: 'workbench.docs.nav.conditions.title',
-        summaryKey: 'workbench.docs.nav.conditions.summary',
-        Component: ConditionsPage,
-        parts: [{ id: 'url-regex', titleKey: 'workbench.docs.body.conditions.urlRegexTitle' }],
-      },
-      {
-        id: 'actions',
-        titleKey: 'workbench.docs.nav.actions.title',
-        summaryKey: 'workbench.docs.nav.actions.summary',
-        Component: ActionsPage,
-      },
-    ],
-  },
-  {
-    id: 'modify-requests',
-    labelKey: 'workbench.docs.nav.group.modifyRequests',
-    sections: [
-      {
-        id: 'redirect',
-        titleKey: 'workbench.docs.nav.redirect.title',
-        summaryKey: 'workbench.docs.nav.redirect.summary',
-        Component: RedirectPage,
-        parts: [{ id: 'redirect-regex', titleKey: 'workbench.docs.body.redirect.regexTitle' }],
-      },
-    ],
-  },
+const ShortcutsPage = () => <p>the Keyboard Shortcuts page</p>;
+
+const INTERCEPTOR: DocArea = {
+  id: 'http-rules',
+  nameKey: 'workbench.sidebar.view.httpRules',
+  groups: [
+    {
+      labelKey: 'workbench.docs.nav.group.concepts',
+      sections: [
+        {
+          id: 'conditions',
+          titleKey: 'workbench.docs.nav.conditions.title',
+          summaryKey: 'workbench.docs.nav.conditions.summary',
+          icon: <i data-icon="conditions" />,
+          Component: ConditionsPage,
+          parts: [{ id: 'url-regex', titleKey: 'workbench.docs.body.conditions.urlRegexTitle' }],
+        },
+        {
+          id: 'actions',
+          titleKey: 'workbench.docs.nav.actions.title',
+          summaryKey: 'workbench.docs.nav.actions.summary',
+          icon: <i data-icon="actions" />,
+          Component: ActionsPage,
+        },
+      ],
+    },
+    {
+      labelKey: 'workbench.docs.nav.group.modifyRequests',
+      sections: [
+        {
+          id: 'redirect',
+          titleKey: 'workbench.docs.nav.redirect.title',
+          summaryKey: 'workbench.docs.nav.redirect.summary',
+          icon: <i data-icon="redirect" />,
+          Component: RedirectPage,
+          parts: [{ id: 'redirect-regex', titleKey: 'workbench.docs.body.redirect.regexTitle' }],
+        },
+      ],
+    },
+  ],
+};
+
+/** An area of one run of pages: its group has no label. */
+const WORKBENCH: DocArea = {
+  id: 'workbench',
+  nameKey: 'workbench.docs.nav.area.workbench',
+  groups: [
+    {
+      sections: [
+        {
+          id: 'keyboard-shortcuts',
+          titleKey: 'workbench.docs.nav.keyboardShortcuts.title',
+          summaryKey: 'workbench.docs.nav.keyboardShortcuts.summary',
+          icon: <i data-icon="keyboard-shortcuts" />,
+          Component: ShortcutsPage,
+        },
+      ],
+    },
+  ],
+};
+
+/** A host of one area — the interceptor's three pages under two labels. */
+const AREAS: readonly DocArea[] = [INTERCEPTOR];
+/** The interceptor with some of its groups alone. */
+const interceptorWith = (from: number, to?: number): readonly DocArea[] => [
+  { ...INTERCEPTOR, groups: INTERCEPTOR.groups.slice(from, to) },
 ];
 
 let nav: DocsNav;
@@ -105,12 +141,12 @@ function NavProbe() {
 }
 
 /** The window on a host: its pages, and whether it says a line about a part. */
-function show(host: { groups?: readonly DocGroup[]; saysOfParts?: boolean } = {}): void {
+function show(host: { areas?: readonly DocArea[]; saysOfParts?: boolean } = {}): void {
   render(
     <DocsNavProvider>
       <NavProbe />
       <DocsPanel
-        groups={host.groups ?? GROUPS}
+        areas={host.areas ?? AREAS}
         partSummaryKey={host.saysOfParts === false ? undefined : docAnchorSummaryKey}
         onClose={() => undefined}
       />
@@ -134,6 +170,9 @@ const row = (docId: string): HTMLElement => {
 };
 const marked = (el: HTMLElement): string[] => [...el.querySelectorAll('mark')].map((mark) => mark.textContent ?? '');
 const groupLabels = (): string[] => [...root().querySelectorAll('.oh-docs-group')].map((el) => el.textContent ?? '');
+const tileIcon = (docId: string): string | null =>
+  row(docId).querySelector('.oh-docs-row-tile > [data-icon]')?.getAttribute('data-icon') ?? null;
+const kicker = (): string | null => root().querySelector('.oh-docs-kicker')?.textContent ?? null;
 const type = (word: string): void => {
   fireEvent.change(box(), { target: { value: word } });
 };
@@ -150,7 +189,7 @@ afterEach(() => {
 });
 
 describe('Contents is home', () => {
-  it('opens on every page of the host — a title over its summary, under its group — with no Back', () => {
+  it('opens on every page of the host — its icon in a tile, a title over its summary, under its group — with no Back', () => {
     show();
     expect(pageShown()).toBeNull();
     expect(backButton()).toBeNull();
@@ -159,18 +198,64 @@ describe('Contents is home', () => {
     expect(row('conditions').textContent).toBe(
       'ConditionsAND-matching filters that gate every rule — domains, URL patterns, methods, headers.',
     );
+    expect(rowIds().map(tileIcon)).toEqual(['conditions', 'actions', 'redirect']);
     expect(root().querySelectorAll('.oh-docs-row--read, .oh-docs-row--lit')).toHaveLength(0);
   });
 
-  it('opens a row’s page: its group, its own title, the page, and Back', () => {
+  it('opens a row’s page: its area and its group, its own title, the page, and Back', () => {
     show();
     fireEvent.click(row('actions'));
     expect(pageShown()).toBe('actions');
-    expect(root().querySelector('.oh-docs-kicker')?.textContent).toBe('Concepts');
+    expect(kicker()).toBe('Browser Interceptor · Concepts');
+    expect(root().querySelector('.oh-docs-kicker-area')?.textContent).toBe('Browser Interceptor');
     expect(screen.getByRole('heading', { level: 2, name: 'Actions' })).toBeTruthy();
     expect(screen.getByText('the Actions page')).toBeTruthy();
     expect(backButton()).not.toBeNull();
     expect(rows()).toHaveLength(0);
+  });
+});
+
+describe('a host of several areas', () => {
+  const several = { areas: [INTERCEPTOR, WORKBENCH] };
+
+  it('files each page on Contents under its area, then its group’s label where it has one', () => {
+    show(several);
+    expect(groupLabels()).toEqual([
+      'Browser Interceptor · Concepts',
+      'Browser Interceptor · Modify Requests',
+      'The workbench',
+    ]);
+    expect(rowIds()).toEqual(['conditions', 'actions', 'redirect', 'keyboard-shortcuts']);
+  });
+
+  it('says the area alone over a page whose group has no label', () => {
+    show(several);
+    fireEvent.click(row('keyboard-shortcuts'));
+    expect(kicker()).toBe('The workbench');
+  });
+
+  it('files a word’s answers under their areas, and reads on from one area into the next', () => {
+    show(several);
+    type('actions');
+    expect(groupLabels()).toEqual(['Browser Interceptor', 'The workbench']);
+    expect(rowIds()).toEqual(['actions', 'keyboard-shortcuts']);
+    fireEvent.click(row('actions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Redirect' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Keyboard Shortcuts' }));
+    expect(pageShown()).toBe('keyboard-shortcuts');
+  });
+});
+
+describe('a host of one area', () => {
+  it('says no area over its pages or its answers, and no label over a group that has none', () => {
+    show({ areas: [WORKBENCH] });
+    expect(groupLabels()).toEqual([]);
+    expect(rowIds()).toEqual(['keyboard-shortcuts']);
+    type('shortcut');
+    expect(groupLabels()).toEqual([]);
+    expect(rowIds()).toEqual(['keyboard-shortcuts']);
+    fireEvent.click(row('keyboard-shortcuts'));
+    expect(kicker()).toBe('The workbench');
   });
 });
 
@@ -193,7 +278,7 @@ describe('the foot of a page', () => {
   });
 
   it('is not drawn under a list, nor under the one page of a host that holds no other', () => {
-    show({ groups: GROUPS.slice(1) });
+    show({ areas: interceptorWith(1) });
     expect(root().querySelector('.oh-docs-pager')).toBeNull();
     fireEvent.click(row('redirect'));
     expect(pageShown()).toBe('redirect');
@@ -221,7 +306,7 @@ describe('a word in the box', () => {
   it('lists the pages that hold it, then the parts inside pages, the word marked where it stands', () => {
     show();
     type('regex');
-    expect(groupLabels()).toEqual(['Modify Requests', 'Inside a page']);
+    expect(groupLabels()).toEqual(['Inside a page']);
     expect(rowIds()).toEqual(['redirect', 'url-regex', 'redirect-regex']);
     expect(marked(row('redirect'))).toEqual(['regex']);
     expect(row('url-regex').querySelector('.oh-docs-row-title')?.textContent).toBe('URL Regex in Conditions');
@@ -231,6 +316,8 @@ describe('a word in the box', () => {
     expect(marked(row('url-regex'))).toEqual(['Regex']);
     expect(marked(row('redirect-regex'))).toEqual(['Regex', 'Regex']);
     expect(within(row('redirect-regex')).getByText('in Redirect')).toBeTruthy();
+    // A part wears the icon of the page it sits in.
+    expect(rowIds().map(tileIcon)).toEqual(['redirect', 'conditions', 'redirect']);
   });
 
   it('finds a page by its summary alone, and marks nothing on Contents', () => {
@@ -310,7 +397,7 @@ describe('a word in the box', () => {
   });
 
   it('reads the pages this host lists and no others', () => {
-    show({ groups: GROUPS.slice(0, 1) });
+    show({ areas: interceptorWith(0, 1) });
     type('regex');
     expect(rowIds()).toEqual(['url-regex']);
     type('substituted');

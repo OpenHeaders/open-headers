@@ -2,7 +2,7 @@
 /**
  * The workbench's Filter Syntax pages — the read behind the filter box's
  * (i) card. A host with the Traffic Monitor (`liveNetwork`) lists them
- * in its Docs window as a last group of their own, and every filter box
+ * in its Docs window as a last area of their own, and every filter box
  * under the workbench links to the page on its toggles; a host without
  * lists nothing and its boxes' cards show no link.
  */
@@ -11,7 +11,7 @@ import { registerCapability, unregisterCapability } from '@openheaders/core/capa
 import { FilterInput } from '@openheaders/ui/panel/components/FilterInput';
 import { DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
 import { DocsNavProvider, useDocsNavState } from '@openheaders/ui/shared/docs/use-docs-nav';
-import { DOC_GROUPS, hostDocGroups } from '@openheaders/ui/workbench/components/docs/registry';
+import { DOC_AREAS, hostDocAreas } from '@openheaders/ui/workbench/components/docs/registry';
 import WorkbenchFilterSyntaxDocs from '@openheaders/ui/workbench/components/shell/WorkbenchFilterSyntaxDocs';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -66,7 +66,8 @@ function openCard(): HTMLElement {
   return card;
 }
 
-const sectionIds = (): string[] => hostDocGroups().flatMap((group) => group.sections.map((section) => section.id));
+const sectionIds = (): string[] =>
+  hostDocAreas().flatMap((area) => area.groups.flatMap((group) => group.sections.map((section) => section.id)));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -82,7 +83,7 @@ afterEach(() => {
 
 describe('a host without the Traffic Monitor', () => {
   it('lists the workbench’s own pages alone', () => {
-    expect(hostDocGroups()).toBe(DOC_GROUPS);
+    expect(hostDocAreas()).toBe(DOC_AREAS);
     expect(sectionIds().filter((id) => id.startsWith('filter-syntax'))).toEqual([]);
   });
 
@@ -97,16 +98,16 @@ describe('a host with the Traffic Monitor', () => {
     registerCapability('liveNetwork', () => true);
   });
 
-  it('lists the Filter Syntax pages as a last group of their own, and leaves every other page where it was', () => {
-    const groups = hostDocGroups();
-    expect(groups.at(-1)?.id).toBe('filter-syntax');
-    expect(groups.at(-1)?.sections.map((section) => section.id)).toEqual([
+  it('lists the Filter Syntax pages as a last area of their own, and leaves every other page where it was', () => {
+    const areas = hostDocAreas();
+    expect(areas.at(-1)?.id).toBe('filter-syntax');
+    expect(sectionIds().filter((id) => id.startsWith('filter-syntax'))).toEqual([
       'filter-syntax-text',
       'filter-syntax-properties',
       'filter-syntax-toggles',
       'filter-syntax-other-inputs',
     ]);
-    expect(groups.slice(0, -1)).toEqual(DOC_GROUPS);
+    expect(areas.slice(0, -1)).toEqual(DOC_AREAS);
   });
 
   it('opens Docs on the Match toggles page from a filter box’s card', () => {

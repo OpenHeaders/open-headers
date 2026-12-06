@@ -9,7 +9,8 @@
  * reading surface.
  */
 
-import type { DocGroup, DocIdOf } from '@openheaders/ui/shared/docs/registry';
+import { FilterOutlined } from '@ant-design/icons';
+import type { DocArea, DocIdOf } from '@openheaders/ui/shared/docs/registry';
 import {
   FilterOtherInputsSection,
   FilterPropertiesSection,
@@ -18,62 +19,70 @@ import {
 } from './sections/filter-syntax';
 
 /** Filter Syntax — the read behind every filter box, a page a kind of
- *  token. Every host whose surfaces draw the filter box lists this group
+ *  token. Every host whose surfaces draw the filter box lists this area
  *  in its own Docs window. */
-export const FILTER_SYNTAX_GROUP = {
+export const FILTER_SYNTAX_AREA = {
   id: 'filter-syntax',
-  labelKey: 'panel.docs.nav.filterSyntax.title',
-  sections: [
+  nameKey: 'panel.docs.nav.filterSyntax.title',
+  groups: [
     {
-      id: 'filter-syntax-text',
-      titleKey: 'panel.docs.filterSyntax.headingText',
-      summaryKey: 'panel.docs.nav.filterText.summary',
-      Component: FilterTextSection,
-      parts: [
-        { id: 'filter-text', titleKey: 'panel.docs.filterSyntax.textTitle' },
-        { id: 'filter-negation', titleKey: 'panel.docs.filterSyntax.negationTitle' },
-        { id: 'filter-phrase', titleKey: 'panel.docs.filterSyntax.phraseTitle' },
+      sections: [
+        {
+          id: 'filter-syntax-text',
+          titleKey: 'panel.docs.filterSyntax.headingText',
+          summaryKey: 'panel.docs.nav.filterText.summary',
+          icon: <FilterOutlined />,
+          Component: FilterTextSection,
+          parts: [
+            { id: 'filter-text', titleKey: 'panel.docs.filterSyntax.textTitle' },
+            { id: 'filter-negation', titleKey: 'panel.docs.filterSyntax.negationTitle' },
+            { id: 'filter-phrase', titleKey: 'panel.docs.filterSyntax.phraseTitle' },
+          ],
+        },
+        {
+          id: 'filter-syntax-properties',
+          titleKey: 'panel.docs.filterSyntax.headingProperty',
+          summaryKey: 'panel.docs.nav.filterProperties.summary',
+          icon: <FilterOutlined />,
+          Component: FilterPropertiesSection,
+          parts: [
+            { id: 'filter-domain', titleKey: 'panel.docs.filterSyntax.domainTitle' },
+            { id: 'filter-status-code', titleKey: 'panel.docs.filterSyntax.statusCodeTitle' },
+            { id: 'filter-method', titleKey: 'panel.docs.filterSyntax.methodTitle' },
+            { id: 'filter-mime-type', titleKey: 'panel.docs.filterSyntax.mimeTypeTitle' },
+            { id: 'filter-has-response-header', titleKey: 'panel.docs.filterSyntax.responseHeaderTitle' },
+            { id: 'filter-larger-than', titleKey: 'panel.docs.filterSyntax.largerThanTitle' },
+            { id: 'filter-from-cache', titleKey: 'panel.docs.filterSyntax.fromCacheTitle' },
+          ],
+        },
+        {
+          id: 'filter-syntax-toggles',
+          titleKey: 'panel.docs.filterSyntax.headingToggles',
+          summaryKey: 'panel.docs.nav.filterToggles.summary',
+          icon: <FilterOutlined />,
+          Component: FilterTogglesSection,
+          parts: [
+            { id: 'filter-match-case', titleKey: 'panel.docs.filterSyntax.matchCaseTitle' },
+            { id: 'filter-whole-word', titleKey: 'panel.docs.filterSyntax.wholeWordTitle' },
+            { id: 'filter-regex', titleKey: 'panel.docs.filterSyntax.regexTitle' },
+          ],
+        },
+        {
+          id: 'filter-syntax-other-inputs',
+          titleKey: 'panel.docs.filterSyntax.otherInputsTitle',
+          summaryKey: 'panel.docs.nav.filterOtherInputs.summary',
+          icon: <FilterOutlined />,
+          Component: FilterOtherInputsSection,
+        },
       ],
-    },
-    {
-      id: 'filter-syntax-properties',
-      titleKey: 'panel.docs.filterSyntax.headingProperty',
-      summaryKey: 'panel.docs.nav.filterProperties.summary',
-      Component: FilterPropertiesSection,
-      parts: [
-        { id: 'filter-domain', titleKey: 'panel.docs.filterSyntax.domainTitle' },
-        { id: 'filter-status-code', titleKey: 'panel.docs.filterSyntax.statusCodeTitle' },
-        { id: 'filter-method', titleKey: 'panel.docs.filterSyntax.methodTitle' },
-        { id: 'filter-mime-type', titleKey: 'panel.docs.filterSyntax.mimeTypeTitle' },
-        { id: 'filter-has-response-header', titleKey: 'panel.docs.filterSyntax.responseHeaderTitle' },
-        { id: 'filter-larger-than', titleKey: 'panel.docs.filterSyntax.largerThanTitle' },
-        { id: 'filter-from-cache', titleKey: 'panel.docs.filterSyntax.fromCacheTitle' },
-      ],
-    },
-    {
-      id: 'filter-syntax-toggles',
-      titleKey: 'panel.docs.filterSyntax.headingToggles',
-      summaryKey: 'panel.docs.nav.filterToggles.summary',
-      Component: FilterTogglesSection,
-      parts: [
-        { id: 'filter-match-case', titleKey: 'panel.docs.filterSyntax.matchCaseTitle' },
-        { id: 'filter-whole-word', titleKey: 'panel.docs.filterSyntax.wholeWordTitle' },
-        { id: 'filter-regex', titleKey: 'panel.docs.filterSyntax.regexTitle' },
-      ],
-    },
-    {
-      id: 'filter-syntax-other-inputs',
-      titleKey: 'panel.docs.filterSyntax.otherInputsTitle',
-      summaryKey: 'panel.docs.nav.filterOtherInputs.summary',
-      Component: FilterOtherInputsSection,
     },
   ],
-} as const satisfies DocGroup;
+} as const satisfies DocArea;
 
-export const PANEL_DOC_GROUPS = [FILTER_SYNTAX_GROUP] as const satisfies readonly DocGroup[];
+export const PANEL_DOC_AREAS = [FILTER_SYNTAX_AREA] as const satisfies readonly DocArea[];
 
 /** A page of the panel's Docs, or a part of one. */
-export type PanelDocId = DocIdOf<typeof PANEL_DOC_GROUPS>;
+export type PanelDocId = DocIdOf<typeof PANEL_DOC_AREAS>;
 
 /** The page a filter box's `(i)` card opens: the one on its three toggles. */
 export const FILTER_BOX_DOC_ID: PanelDocId = 'filter-syntax-toggles';

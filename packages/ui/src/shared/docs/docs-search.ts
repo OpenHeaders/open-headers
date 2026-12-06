@@ -8,7 +8,8 @@
  */
 
 import type { MessageKey } from '@openheaders/i18n';
-import type { DocGroup } from './registry';
+import type React from 'react';
+import { type DocArea, type DocSection, docFilingKeys } from './registry';
 
 /** A stretch of a text, end excluded. */
 export type TextRange = readonly [start: number, end: number];
@@ -21,18 +22,21 @@ export interface DocRow {
   docId: string;
   title: string;
   summary: string | null;
+  /** The icon of the page the row opens. */
+  icon: React.ReactNode;
   /** The title of the page a part sits in; `null` on a page's own row. */
   page: string | null;
 }
 
 export interface DocRowGroup {
   id: string;
-  label: string;
+  /** What the rows are filed under; `null` where nothing needs saying. */
+  label: string | null;
   rows: readonly DocRow[];
 }
 
 export interface DocListing {
-  /** Pages, under their groups. */
+  /** Pages, under what they are filed under. */
   pages: readonly DocRowGroup[];
   /** Parts inside pages — only a word finds them. */
   parts: readonly DocRow[];
@@ -50,44 +54,66 @@ export function findWord(word: string): WordFinder {
   return (text) => Array.from(text.matchAll(pattern), (hit): TextRange => [hit.index, hit.index + hit[0].length]);
 }
 
-/** Every page of the host, as Contents lists them. */
-export function listDocs(groups: readonly DocGroup[], texts: DocTexts): DocListing {
+function pageRow(section: DocSection, texts: DocTexts): DocRow {
   return {
-    pages: groups.map((group) => ({
-      id: group.id,
-      label: texts.text(group.labelKey),
-      rows: group.sections.map((section) => ({
-        docId: section.id,
-        title: texts.text(section.titleKey),
-        summary: texts.text(section.summaryKey),
-        page: null,
-      })),
-    })),
+    docId: section.id,
+    title: texts.text(section.titleKey),
+    summary: texts.text(section.summaryKey),
+    icon: section.icon,
+    page: null,
+  };
+}
+
+function partRows(section: DocSection, texts: DocTexts): DocRow[] {
+  return (section.parts ?? []).map((part) => ({
+    docId: part.id,
+    title: texts.text(part.titleKey),
+    summary: texts.partSummary(part.id),
+    icon: section.icon,
+    page: texts.text(section.titleKey),
+  }));
+}
+
+/** Every page of the host, as Contents lists them: under its area and
+ *  its group's label. A host of one area has no area to tell apart, so
+ *  its pages stand under their group's label alone. */
+export function listDocs(areas: readonly DocArea[], texts: DocTexts): DocListing {
+  const oneArea = areas.length === 1;
+  return {
+    pages: areas.flatMap((area) =>
+      area.groups.map((group, at): DocRowGroup => {
+        const filed = oneArea ? (group.labelKey === undefined ? [] : [group.labelKey]) : docFilingKeys({ area, group });
+        return {
+          id: `${area.id}/${at}`,
+          label: filed.length === 0 ? null : filed.map((key) => texts.text(key)).join(' · '),
+          rows: group.sections.map((section) => pageRow(section, texts)),
+        };
+      }),
+    ),
     parts: [],
   };
 }
 
-/** The pages and the parts whose drawn text holds the word. */
-export function searchDocs(groups: readonly DocGroup[], texts: DocTexts, find: WordFinder): DocListing {
+/** The pages and the parts whose drawn text holds the word, the pages
+ *  filed under their areas. */
+export function searchDocs(areas: readonly DocArea[], texts: DocTexts, find: WordFinder): DocListing {
+  const oneArea = areas.length === 1;
   const holds = (row: DocRow): boolean =>
     find(row.title).length > 0 || (row.summary !== null && find(row.summary).length > 0);
-  const parts = groups.flatMap((group) =>
-    group.sections.flatMap((section) =>
-      (section.parts ?? []).map(
-        (part): DocRow => ({
-          docId: part.id,
-          title: texts.text(part.titleKey),
-          summary: texts.partSummary(part.id),
-          page: texts.text(section.titleKey),
-        }),
-      ),
-    ),
-  );
+  const sectionsOf = (area: DocArea): readonly DocSection[] => area.groups.flatMap((group) => group.sections);
   return {
-    pages: listDocs(groups, texts)
-      .pages.map((group) => ({ ...group, rows: group.rows.filter(holds) }))
+    pages: areas
+      .map(
+        (area): DocRowGroup => ({
+          id: area.id,
+          label: oneArea ? null : texts.text(area.nameKey),
+          rows: sectionsOf(area)
+            .map((section) => pageRow(section, texts))
+            .filter(holds),
+        }),
+      )
       .filter((group) => group.rows.length > 0),
-    parts: parts.filter(holds),
+    parts: areas.flatMap((area) => sectionsOf(area).flatMap((section) => partRows(section, texts))).filter(holds),
   };
 }
 

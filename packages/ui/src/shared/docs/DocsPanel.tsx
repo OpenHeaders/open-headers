@@ -9,15 +9,15 @@
  *     puts back what was under it.
  *   • A place come back to is shown where it was left; a place opened
  *     afresh — by a row, a link, an ask — starts at its top or its part.
- *   • A page says its own group and title, and ends in Previous and
- *     Next.
+ *   • A page says what it is filed under — its area, its group — over
+ *     its own title, and ends in Previous and Next.
  *
  * Keys: ↑ ↓ move through a list and Enter opens the row under them;
  * Escape in the box clears it and does nothing else; on a page ← →
  * turn to the page before and the page after, and the scroll keys
  * scroll it.
  *
- * Each host (workbench, DevTools panel) hands in its own groups; where
+ * Each host (workbench, DevTools panel) hands in its own areas; where
  * the window is — the place shown, the trail back — is the host's
  * navigation (`docs-nav`).
  */
@@ -36,13 +36,13 @@ import DocsPager from './DocsPager';
 import { canGoBack } from './docs-nav';
 import { createDocsReadTops, type DocsArrival } from './docs-reading';
 import { type DocTexts, findWord, listDocs, rowsOf, searchDocs } from './docs-search';
-import { buildDocIndex, type DocGroup } from './registry';
+import { buildDocIndex, type DocArea } from './registry';
 import { useDocsNav, useDocsNavState } from './use-docs-nav';
 import './docs-window.css';
 
 interface DocsPanelProps {
-  /** The pages this host's window holds. */
-  groups: readonly DocGroup[];
+  /** The pages this host's window holds, under the areas they are about. */
+  areas: readonly DocArea[];
   /** The line the host says about a part of a page, where it has one —
    *  drawn under the part when a word finds it. */
   partSummaryKey?: (partId: string) => MessageKey | undefined;
@@ -64,15 +64,15 @@ function isControl(target: EventTarget): boolean {
   return target instanceof HTMLElement && target.closest('button, a') !== null;
 }
 
-const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onClose }) => {
+const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onClose }) => {
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
   const nav = useDocsNav();
   const navState = useDocsNavState();
   const { place, asks } = navState;
 
-  const index = useMemo(() => buildDocIndex(groups), [groups]);
-  // A page these groups hold is read; anything else — Contents, or an
+  const index = useMemo(() => buildDocIndex(areas), [areas]);
+  // A page these areas hold is read; anything else — Contents, or an
   // id nobody holds — is the list.
   const shown = place.kind === 'page' ? index.find(place.docId) : null;
 
@@ -109,8 +109,8 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onC
     [t, partSummaryKey],
   );
   const listing = useMemo(
-    () => (find === null ? listDocs(groups, texts) : searchDocs(groups, texts, find)),
-    [groups, texts, find],
+    () => (find === null ? listDocs(areas, texts) : searchDocs(areas, texts, find)),
+    [areas, texts, find],
   );
   const page = find === null ? shown : null;
   const at = page === null ? -1 : index.sections.indexOf(page.section);

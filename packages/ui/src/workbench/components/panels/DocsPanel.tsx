@@ -1,19 +1,19 @@
 /**
  * Workbench DocsPanel — thin wrapper that passes the workbench's own
- * pages to the shared `DocsPanel` component: the `DOC_GROUPS` registry,
- * with the pages this host adds to it (`hostDocGroups`), and the line
+ * pages to the shared `DocsPanel` component: the `DOC_AREAS` registry,
+ * with the area this host adds to it (`hostDocAreas`), and the line
  * the rule editor's `(i)` says about a part of a page.
  *
  * The shared implementation lives at
  * `@openheaders/ui/shared/docs/DocsPanel` and is registry-agnostic;
- * each surface (workbench, devtools panel) supplies its own groups.
+ * each surface (workbench, devtools panel) supplies its own areas.
  */
 
 import type React from 'react';
 import { useMemo } from 'react';
 import SharedDocsPanel from '@openheaders/ui/shared/docs/DocsPanel';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { hostDocGroups } from '../docs/registry';
+import { hostDocAreas } from '../docs/registry';
 import { docAnchorSummaryKey } from '../shared/doc-anchor-info';
 
 interface DocsPanelProps {
@@ -23,8 +23,8 @@ interface DocsPanelProps {
 }
 
 const DocsPanel: React.FC<DocsPanelProps> = ({ info, onClose }) => {
-  const groups = useMemo(() => hostDocGroups(), []);
-  return <SharedDocsPanel groups={groups} partSummaryKey={docAnchorSummaryKey} info={info} onClose={onClose} />;
+  const areas = useMemo(() => hostDocAreas(), []);
+  return <SharedDocsPanel areas={areas} partSummaryKey={docAnchorSummaryKey} info={info} onClose={onClose} />;
 };
 
 export default DocsPanel;

@@ -1326,10 +1326,11 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': 'como tecla modificadora.',
   'workbench.shortcuts.regionsCaption': 'Cuatro combinaciones colocan tu foco en una de las cuatro regiones del shell.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'El editor del espacio de trabajo',
   'workbench.docs.nav.group.concepts': 'Conceptos',
   'workbench.docs.nav.group.modifyRequests': 'Modificar solicitudes',
   'workbench.docs.nav.group.modifyResponses': 'Modificar respuestas',

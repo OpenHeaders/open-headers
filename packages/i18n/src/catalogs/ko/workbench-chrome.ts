@@ -1264,10 +1264,11 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': '키를 수정자 키로 씁니다.',
   'workbench.shortcuts.regionsCaption': '네 가지 키 조합이 포커스를 네 셸 영역 중 하나에 둡니다.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': '워크벤치',
   'workbench.docs.nav.group.concepts': '개념',
   'workbench.docs.nav.group.modifyRequests': '요청 수정',
   'workbench.docs.nav.group.modifyResponses': '응답 수정',
