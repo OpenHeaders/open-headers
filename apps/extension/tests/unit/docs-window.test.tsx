@@ -6,7 +6,8 @@
  * home of cards:
  *
  *   • on a host of several areas it opens on a card an area — mark,
- *     name, one line, how many pages; a card opens the area's own list
+ *     name, one line, how many pages, and "new" beside the name of an
+ *     area new to the window; a card opens the area's own list
  *     under the area's head, or the page itself when the area holds one
  *     alone; Back returns to the cards, where the area read last is
  *     marked; the keys move through the cards as through a list;
@@ -266,6 +267,16 @@ describe('a host of several areas', () => {
     expect(card('workbench').querySelector('.oh-docs-area-count')?.textContent).toBe('1 page ›');
     expect(litCards()).toEqual([]);
     expect(readCards()).toEqual([]);
+  });
+
+  it('says an area is new beside its name, and nothing beside an area that is not', () => {
+    show({ areas: [INTERCEPTOR, { ...WORKBENCH, isNew: true }] });
+    expect(card('workbench').querySelector('.oh-docs-area-line')?.textContent).toBe('The workbenchnew');
+    expect(card('workbench').querySelector('.oh-docs-area-name')?.textContent).toBe('The workbench');
+    expect(card('workbench').querySelector('.oh-docs-area-new')?.textContent).toBe('new');
+    expect(card('http-rules').querySelector('.oh-docs-area-new')).toBeNull();
+    fireEvent.click(card('workbench'));
+    expect(pageShown()).toBe('keyboard-shortcuts');
   });
 
   it('a card opens its area’s own list — the area said over its pages, under their labels — with the keys in the box', () => {

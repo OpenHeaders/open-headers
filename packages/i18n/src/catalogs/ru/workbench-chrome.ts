@@ -1308,6 +1308,10 @@ export const workbenchChrome = {
   'workbench.docs.nav.area.httpRules.summary': 'Правила, которые меняют запросы и ответы открываемых страниц.',
   'workbench.docs.nav.area.variables.summary': 'Значения, которые читают и правила, и запросы, и рабочие процессы.',
   'workbench.docs.nav.area.workbench.summary': 'Само окно: его вкладки, состояние и клавиши.',
+  'workbench.docs.nav.area.apiRequests.summary':
+    'Запросы, которые вы сами составляете и отправляете, сохранённые в коллекциях.',
+  'workbench.docs.nav.area.workflows.summary':
+    'Сохранённые запросы, связанные в шаги и запускаемые вручную или по расписанию.',
   'workbench.docs.nav.group.concepts': 'Концепции',
   'workbench.docs.nav.group.modifyRequests': 'Изменение запросов',
   'workbench.docs.nav.group.modifyResponses': 'Изменение ответов',
@@ -1328,6 +1332,11 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': 'Действия',
   'workbench.docs.nav.actions.summary':
     'Половина правила «что делать» — изменить запрос, изменить ответ или выполнить код. Работает в паре с условиями.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Обзор',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Где хранятся запросы, из чего настраивается запрос и что он умеет.',
+  'workbench.docs.nav.workflowsOverview.title': 'Обзор',
+  'workbench.docs.nav.workflowsOverview.summary': 'Что такое рабочий процесс, что делает шаг и как читать запуск.',
   'workbench.docs.nav.variables.title': 'Переменные',
   'workbench.docs.nav.variables.summary':
     'Пять областей переменных — vault, окружение, коллекция, рабочее пространство, Live — и как разрешаются ссылки.',

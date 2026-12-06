@@ -1348,6 +1348,10 @@ export const workbenchChrome = {
   'workbench.docs.nav.area.variables.summary':
     'Des valeurs que lisent aussi bien les règles que les requêtes et les workflows.',
   'workbench.docs.nav.area.workbench.summary': 'La fenêtre elle-même : ses onglets, son état, ses touches.',
+  'workbench.docs.nav.area.apiRequests.summary':
+    'Des requêtes que vous composez et envoyez vous-même, enregistrées dans des collections.',
+  'workbench.docs.nav.area.workflows.summary':
+    'Des requêtes enregistrées enchaînées en étapes, exécutées à la main ou selon une planification.',
   'workbench.docs.nav.group.concepts': 'Concepts',
   'workbench.docs.nav.group.modifyRequests': 'Modifier les requêtes',
   'workbench.docs.nav.group.modifyResponses': 'Modifier les réponses',
@@ -1372,6 +1376,12 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.summary':
     "La moitié « agir » d'une règle — modifier la requête, modifier la réponse ou exécuter du code. Se " +
     'combine aux conditions.',
+  'workbench.docs.nav.apiRequestsOverview.title': "Vue d'ensemble",
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    "Où sont rangées les requêtes, avec quoi on en configure une, et ce qu'elle peut faire.",
+  'workbench.docs.nav.workflowsOverview.title': "Vue d'ensemble",
+  'workbench.docs.nav.workflowsOverview.summary':
+    "Ce qu'est un workflow, ce que fait une étape, et comment se lit une exécution.",
   'workbench.docs.nav.variables.title': 'Variables',
   'workbench.docs.nav.variables.summary':
     'Cinq portées de variables — vault, environnement, collection, espace de travail, live — et comment les ' +

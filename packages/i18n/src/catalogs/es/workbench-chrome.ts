@@ -1337,6 +1337,9 @@ export const workbenchChrome = {
   'workbench.docs.nav.area.variables.summary':
     'Valores que leen por igual las reglas, las solicitudes y los workflows.',
   'workbench.docs.nav.area.workbench.summary': 'La ventana en sí: sus pestañas, su estado, sus teclas.',
+  'workbench.docs.nav.area.apiRequests.summary': 'Solicitudes que creas y envías tú, guardadas en colecciones.',
+  'workbench.docs.nav.area.workflows.summary':
+    'Solicitudes guardadas encadenadas en pasos, ejecutadas a mano o según una programación.',
   'workbench.docs.nav.group.concepts': 'Conceptos',
   'workbench.docs.nav.group.modifyRequests': 'Modificar solicitudes',
   'workbench.docs.nav.group.modifyResponses': 'Modificar respuestas',
@@ -1361,6 +1364,11 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.summary':
     'La mitad «hacer» de una regla — modificar la solicitud, modificar la respuesta o ejecutar código. Se ' +
     'combina con las condiciones.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Resumen',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Dónde se guardan las solicitudes, con qué se configura una y qué puede hacer.',
+  'workbench.docs.nav.workflowsOverview.title': 'Resumen',
+  'workbench.docs.nav.workflowsOverview.summary': 'Qué es un workflow, qué hace un paso y cómo se lee una ejecución.',
   'workbench.docs.nav.variables.title': 'Variables',
   'workbench.docs.nav.variables.summary':
     'Cinco ámbitos de variables — vault, entorno, colección, espacio de trabajo, live — y cómo se resuelven ' +

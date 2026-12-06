@@ -52,6 +52,8 @@ export interface DocArea {
   /** The mark the app draws for the area — its tool's own badge where
    *  it has one. */
   mark: React.ReactNode;
+  /** The area's pages are new to the window: home says so beside its name. */
+  isNew?: boolean;
   groups: readonly DocGroup[];
 }
 

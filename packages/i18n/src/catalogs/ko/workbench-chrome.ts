@@ -1273,6 +1273,8 @@ export const workbenchChrome = {
   'workbench.docs.nav.area.httpRules.summary': '방문하는 페이지의 요청과 응답을 바꾸는 규칙.',
   'workbench.docs.nav.area.variables.summary': '규칙, 요청, 워크플로가 모두 읽는 값.',
   'workbench.docs.nav.area.workbench.summary': '창 자체: 탭, 상태, 단축키.',
+  'workbench.docs.nav.area.apiRequests.summary': '직접 만들어 보내고 컬렉션에 저장하는 요청.',
+  'workbench.docs.nav.area.workflows.summary': '저장된 요청을 단계로 연결해 수동으로 또는 일정에 따라 실행.',
   'workbench.docs.nav.group.concepts': '개념',
   'workbench.docs.nav.group.modifyRequests': '요청 수정',
   'workbench.docs.nav.group.modifyResponses': '응답 수정',
@@ -1292,6 +1294,10 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': '작업',
   'workbench.docs.nav.actions.summary':
     '규칙의 “실행” 절반: 요청 수정, 응답 수정 또는 코드 실행. 조건과 짝을 이룹니다.',
+  'workbench.docs.nav.apiRequestsOverview.title': '개요',
+  'workbench.docs.nav.apiRequestsOverview.summary': '요청이 저장되는 곳, 요청을 설정하는 항목, 요청으로 할 수 있는 일.',
+  'workbench.docs.nav.workflowsOverview.title': '개요',
+  'workbench.docs.nav.workflowsOverview.summary': '워크플로가 무엇인지, 단계가 하는 일, 실행을 읽는 방법.',
   'workbench.docs.nav.variables.title': '변수',
   'workbench.docs.nav.variables.summary':
     '다섯 가지 변수 범위 (vault, 환경, 컬렉션, 워크스페이스, live)와 참조가 해석되는 방식.',

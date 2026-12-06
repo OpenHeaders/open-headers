@@ -454,6 +454,7 @@ export const sharedComponents = {
       one: '{count} página',
       other: '{count} páginas',
     }),
+  'shared.docs.newArea': 'nuevo',
   'shared.docs.previous': 'Anterior',
   'shared.docs.next': 'Siguiente',
   'shared.docs.previousPage': 'Anterior: {title}',

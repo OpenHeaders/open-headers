@@ -486,6 +486,7 @@ export const sharedComponents = {
       many: '{count} страниц',
       other: '{count} страницы',
     }),
+  'shared.docs.newArea': 'новое',
   'shared.docs.previous': 'Назад',
   'shared.docs.next': 'Далее',
   'shared.docs.previousPage': 'Назад: {title}',

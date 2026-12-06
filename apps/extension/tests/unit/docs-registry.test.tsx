@@ -16,8 +16,11 @@
  *   • a page draws exactly the parts its entry names, in that order;
  *   • a link inside a page lands on a page or a part its host holds;
  *   • "On this page" lists the page's own parts, sub-headings left out;
- *   • a page's cards are the window's own, at its text size — none of
- *     the library's;
+ *   • a page’s cards are the window’s own, at its text size — none of
+ *     the library’s;
+ *   • the two areas new to the window hold an Overview each: a card a
+ *     part, the names it quotes the app’s own, the kinds of step that
+ *     work on a connection said only where the host offers them;
  *   • the status pills' pages are pages of the workbench;
  *   • the panel's Filter Syntax is one area of four pages, a page a
  *     kind of token, and a filter box's card opens the one on its
@@ -25,16 +28,19 @@
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
+import { SisternodeOutlined } from '@ant-design/icons';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
 import { FILTER_BOX_DOC_ID, PANEL_DOC_AREAS } from '@openheaders/ui/panel/components/docs/registry';
 import { DEBUG_DOCS_SECTION_ID } from '@openheaders/ui/shared/debug-mode';
 import { buildDocIndex, type DocArea, type DocSection, docFilingKeys } from '@openheaders/ui/shared/docs/registry';
 import { DocSectionContext, SectionRegistryContext } from '@openheaders/ui/shared/docs/shared';
 import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
-import { RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
+import { ApiRequestsIcon, RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
 import { STATUS_DOCS_SECTION_ID } from '@openheaders/ui/shared/status';
 import { DOC_AREAS, hostDocAreas, WORKBENCH_DOCS } from '@openheaders/ui/workbench/components/docs/registry';
 import DocInfo from '@openheaders/ui/workbench/components/shared/DocInfo';
+import { ALL_REQUEST_KINDS } from '@openheaders/ui/workbench/request-kind-menu';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { isValidElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,6 +61,8 @@ class ResizeObserverStub implements ResizeObserver {
   unobserve(): void {}
   disconnect(): void {}
 }
+
+const t = getTranslator(DEFAULT_LOCALE);
 
 /** The workbench's list on a host with the Traffic Monitor — every page a host can hold. */
 function fullWorkbenchAreas(): readonly DocArea[] {
@@ -151,6 +159,8 @@ describe('the workbench’s areas', () => {
           ['resource-types', 'limitations'],
         ],
       ],
+      ['api-requests', [['api-requests-overview']]],
+      ['workflows', [['workflows-overview']]],
       ['variables', [['variables']]],
       ['workbench', [['multi-tab', 'system-status', 'debug-mode', 'keyboard-shortcuts']]],
     ]);
@@ -159,12 +169,25 @@ describe('the workbench’s areas', () => {
   it('take the sidebar’s own name and mark where the sidebar has the view', () => {
     const names = new Map<string, string>(DOC_AREAS.map((area) => [area.id, area.nameKey]));
     expect(names.get('http-rules')).toBe('workbench.sidebar.view.httpRules');
+    expect(names.get('api-requests')).toBe('workbench.sidebar.view.apiRequests');
+    expect(names.get('workflows')).toBe('workbench.sidebar.view.workflows');
     expect(names.get('variables')).toBe('workbench.sidebar.view.variables');
     const marks = new Map<string, unknown>(
       DOC_AREAS.map((area) => [area.id, isValidElement(area.mark) ? area.mark.type : null]),
     );
     expect(marks.get('http-rules')).toBe(RequestRulesIcon);
+    expect(marks.get('api-requests')).toBe(ApiRequestsIcon);
+    expect(marks.get('workflows')).toBe(SisternodeOutlined);
     expect(marks.get('variables')).toBe(VariablesIcon);
+  });
+
+  it('say which areas are new to the window: the two with an Overview alone', () => {
+    const fresh = fullWorkbenchAreas().filter((area) => area.isNew === true);
+    expect(fresh.map((area) => area.id)).toEqual(['api-requests', 'workflows']);
+    expect(fresh.map((area) => sectionsOf([area]).map((section) => t(section.titleKey)))).toEqual([
+      ['Overview'],
+      ['Overview'],
+    ]);
   });
 
   it.each(HOSTS)('%s gives every area a mark and a line no other area says', (_host, areas) => {
@@ -283,6 +306,91 @@ describe('a page’s cards', () => {
 
   it('hold the shortcuts of each surface on Keyboard Shortcuts', () => {
     expect(draw(sectionOf('keyboard-shortcuts')).cards).toEqual(['Panels', 'Tabs', 'Navigation', 'Actions']);
+  });
+});
+
+describe('an Overview page', () => {
+  const terms = (page: DrawnPage, partId: string): string[] =>
+    [...page.container.querySelectorAll(`#${partId} .oh-docs-terms dt`)].map((el) => el.textContent ?? '');
+
+  const OVERVIEWS = ['api-requests-overview', 'workflows-overview'];
+
+  it.each(OVERVIEWS)('%s is a card a part, under the part’s heading', (id) => {
+    const section = sectionOf(id);
+    expect(draw(section).cards).toEqual((section.parts ?? []).map((part) => t(part.titleKey)));
+  });
+
+  it.each(OVERVIEWS)('%s says every name it quotes, and ends on the pages still to come', (id) => {
+    const page = draw(sectionOf(id));
+    expect(page.container.textContent).not.toMatch(/\{[a-zA-Z]+\}/);
+    expect(page.container.textContent?.endsWith('More pages of this area are on their way.')).toBe(true);
+  });
+
+  it('of API Requests names the cards, the kinds the create menus offer, and the editor’s tabs', () => {
+    const page = draw(sectionOf('api-requests-overview'));
+    expect(page.cards).toEqual(['Requests in the sidebar', 'Request editor', 'What a request can do']);
+    expect([...page.container.querySelectorAll('.ant-tag')].map((el) => el.textContent)).toEqual(
+      ALL_REQUEST_KINDS.map((kind) => t(kind.labelKey)),
+    );
+    expect(ALL_REQUEST_KINDS).toHaveLength(6);
+    expect(page.container.querySelector('#api-requests-sidebar')?.textContent).toContain(
+      'The API Requests view lists your collections under REQUESTS.',
+    );
+    expect(page.container.querySelector('#api-requests-sidebar')?.textContent).toContain(
+      'The + of the section offers “New Collection”, “New Request” and “Import…”.',
+    );
+    expect(terms(page, 'api-requests-editor')).toEqual([
+      'Docs',
+      'Params',
+      'Authorization',
+      'Headers',
+      'Body',
+      'Scripts',
+      'Settings',
+    ]);
+    expect(page.links).toEqual(['variables-requests', 'workflows-overview']);
+  });
+
+  it('of Workflows names the cards, what is set on a step, and where a run is read', () => {
+    const page = draw(sectionOf('workflows-overview'));
+    expect(page.cards).toEqual(['Workflows in the sidebar', 'Steps', 'Runs']);
+    expect(terms(page, 'workflows-steps')).toEqual([
+      'Depends on',
+      'Run condition',
+      'Success criteria',
+      'Poll',
+      'Retry policy',
+      'Timeout',
+      'Captures',
+    ]);
+    expect(terms(page, 'workflows-runs')).toEqual([
+      'Last run',
+      'Needs attention',
+      'Environments',
+      'History',
+      'Workflow Status',
+    ]);
+    expect(page.container.querySelector('#workflows-runs')?.textContent).toContain(
+      "Run, at the top of the workflow's tab, runs the saved workflow in the active environment.",
+    );
+    expect(page.container.querySelector('#workflows-runs')?.textContent).toContain(
+      "The workflow's panel and the Workflow Status window say how a run went:",
+    );
+    expect(page.links).toEqual(['variables-workflows']);
+  });
+
+  it('of Workflows says the kinds of step that work on a connection only where the host offers them', () => {
+    const says = (): string => draw(sectionOf('workflows-overview')).container.textContent ?? '';
+    expect(says()).not.toContain('MQTT connection');
+    cleanup();
+    registerCapability('workflowSessionAuthoring', () => true);
+    try {
+      expect(says()).toContain(
+        'a Listen step opens it and keeps it open until the run ends, a Send step publishes a saved message, and a Wait step waits for a message.',
+      );
+    } finally {
+      unregisterCapability('workflowSessionAuthoring');
+    }
   });
 });
 

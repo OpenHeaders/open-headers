@@ -1322,6 +1322,10 @@ export const workbenchChrome = {
   'workbench.docs.nav.area.variables.summary':
     'Valori pe care le citesc deopotrivă regulile, cererile și fluxurile de lucru.',
   'workbench.docs.nav.area.workbench.summary': 'Fereastra în sine: filele, starea și tastele ei.',
+  'workbench.docs.nav.area.apiRequests.summary':
+    'Cereri pe care le construiți și le trimiteți chiar dvs., salvate în colecții.',
+  'workbench.docs.nav.area.workflows.summary':
+    'Cereri salvate, înlănțuite în pași, rulate manual sau după o programare.',
   'workbench.docs.nav.group.concepts': 'Concepte',
   'workbench.docs.nav.group.modifyRequests': 'Modificarea cererilor',
   'workbench.docs.nav.group.modifyResponses': 'Modificarea răspunsurilor',
@@ -1342,6 +1346,12 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': 'Acțiuni',
   'workbench.docs.nav.actions.summary':
     'Jumătatea „de făcut” a unei reguli — modificare cerere, modificare răspuns sau rulare cod. Se împerechează cu condițiile.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Prezentare generală',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Unde se păstrează cererile, cu ce se configurează una și ce poate face.',
+  'workbench.docs.nav.workflowsOverview.title': 'Prezentare generală',
+  'workbench.docs.nav.workflowsOverview.summary':
+    'Ce este un flux de lucru, ce face un pas și cum se citește o rulare.',
   'workbench.docs.nav.variables.title': 'Variabile',
   'workbench.docs.nav.variables.summary':
     'Cinci sfere de variabile — vault, mediu, colecție, spațiu de lucru, live — și cum se rezolvă referințele.',

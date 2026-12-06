@@ -126,10 +126,16 @@ test.describe('Docs — home by area', () => {
       await expect(cards.locator('.oh-docs-area-name')).toHaveText([
         'Open Headers',
         'Browser Interceptor',
+        'API Requests',
+        'Workflows',
         'Variables',
         'The workbench',
       ]);
       for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
+      await expect(cards.filter({ has: page.locator('.oh-docs-area-new') }).locator('.oh-docs-area-name')).toHaveText([
+        'API Requests',
+        'Workflows',
+      ]);
       await expect(docs.locator('.oh-docs-area--read .oh-docs-area-name')).toHaveText('Browser Interceptor');
       await expect(docs.locator('[data-docs-area="http-rules"] .oh-docs-area-count')).toHaveText('14 pages ›');
       await expect(rows).toHaveCount(0);
@@ -152,7 +158,7 @@ test.describe('Docs — home by area', () => {
       await back.click();
       await expect(docs.locator('.oh-docs-area-head-name')).toHaveText('Browser Interceptor');
       await back.click();
-      await expect(cards).toHaveCount(4);
+      await expect(cards).toHaveCount(6);
 
       // An area of one page: its card opens the page itself.
       await expect(docs.locator('[data-docs-area="variables"] .oh-docs-area-count')).toHaveText('1 page ›');
@@ -160,7 +166,28 @@ test.describe('Docs — home by area', () => {
       await expectActiveSection(page, 'variables');
       await expect(docs.locator('.oh-docs-kicker')).toHaveText('Variables');
       await back.click();
-      await expect(cards).toHaveCount(4);
+      await expect(cards).toHaveCount(6);
+
+      // An area new to the window opens on its Overview: a card a part,
+      // and its link to the other new area lands on that area's own.
+      await expect(docs.locator('[data-docs-area="api-requests"] .oh-docs-area-count')).toHaveText('1 page ›');
+      await docs.locator('[data-docs-area="api-requests"]').click();
+      await expectActiveSection(page, 'api-requests-overview');
+      await expect(docs.locator('.oh-docs-kicker')).toHaveText('API Requests');
+      await expect(docs.locator('.oh-docs-title')).toHaveText('Overview');
+      await expect(docs.locator('.oh-docs-card-title')).toHaveText([
+        'Requests in the sidebar',
+        'Request editor',
+        'What a request can do',
+      ]);
+      await docs.locator('[data-doc-link="workflows-overview"]').click();
+      await expectActiveSection(page, 'workflows-overview');
+      await expect(docs.locator('.oh-docs-kicker')).toHaveText('Workflows');
+      await expect(docs.locator('.oh-docs-card-title')).toHaveText(['Workflows in the sidebar', 'Steps', 'Runs']);
+      await back.click();
+      await expectActiveSection(page, 'api-requests-overview');
+      await back.click();
+      await expect(cards).toHaveCount(6);
     } finally {
       await page.close();
     }

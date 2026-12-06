@@ -485,6 +485,7 @@ export const sharedComponents = {
       few: '{count} pagini',
       other: '{count} de pagini',
     }),
+  'shared.docs.newArea': 'nou',
   'shared.docs.previous': 'Anterior',
   'shared.docs.next': 'Următor',
   'shared.docs.previousPage': 'Anterior: {title}',

@@ -1280,6 +1280,9 @@ export const workbenchChrome = {
   'workbench.docs.nav.area.httpRules.summary': '閲覧するページのリクエストとレスポンスを変更するルール。',
   'workbench.docs.nav.area.variables.summary': 'ルール、リクエスト、ワークフローのすべてが読み取る値。',
   'workbench.docs.nav.area.workbench.summary': 'ウィンドウそのもの：タブ、ステータス、キー操作。',
+  'workbench.docs.nav.area.apiRequests.summary': '自分で作成して送信し、コレクションに保存するリクエスト。',
+  'workbench.docs.nav.area.workflows.summary':
+    '保存済みリクエストをステップとして連結し、手動またはスケジュールで実行。',
   'workbench.docs.nav.group.concepts': '概念',
   'workbench.docs.nav.group.modifyRequests': 'リクエストの変更',
   'workbench.docs.nav.group.modifyResponses': 'レスポンスの変更',
@@ -1300,6 +1303,10 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': 'アクション',
   'workbench.docs.nav.actions.summary':
     'ルールの「実行」側です。リクエストの変更、レスポンスの変更、コードの実行。条件と対になります。',
+  'workbench.docs.nav.apiRequestsOverview.title': '概要',
+  'workbench.docs.nav.apiRequestsOverview.summary': 'リクエストの保存場所、設定する項目、リクエストでできること。',
+  'workbench.docs.nav.workflowsOverview.title': '概要',
+  'workbench.docs.nav.workflowsOverview.summary': 'ワークフローとは何か、ステップが何をするか、実行の読み方。',
   'workbench.docs.nav.variables.title': '変数',
   'workbench.docs.nav.variables.summary':
     '5 つの変数スコープ（vault、環境、コレクション、ワークスペース、ライブ）と、参照の解決方法。',

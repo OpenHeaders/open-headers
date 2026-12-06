@@ -1337,6 +1337,10 @@ export const workbenchChrome = {
   'workbench.docs.nav.area.httpRules.summary': 'Regeln, die die Anfragen und Antworten besuchter Seiten verändern.',
   'workbench.docs.nav.area.variables.summary': 'Werte, die Regeln, Anfragen und Workflows gemeinsam lesen.',
   'workbench.docs.nav.area.workbench.summary': 'Das Fenster selbst: seine Tabs, sein Status, seine Tasten.',
+  'workbench.docs.nav.area.apiRequests.summary':
+    'Anfragen, die du selbst baust und sendest, gespeichert in Sammlungen.',
+  'workbench.docs.nav.area.workflows.summary':
+    'Gespeicherte Anfragen, zu Schritten verkettet, von Hand oder nach Zeitplan ausgeführt.',
   'workbench.docs.nav.group.concepts': 'Konzepte',
   'workbench.docs.nav.group.modifyRequests': 'Anfragen verändern',
   'workbench.docs.nav.group.modifyResponses': 'Antworten verändern',
@@ -1360,6 +1364,12 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.summary':
     'Die „Machen“-Hälfte einer Regel — Anfrage verändern, Antwort verändern oder Code ausführen. Arbeitet ' +
     'mit den Bedingungen zusammen.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Übersicht',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Wo Anfragen liegen, womit eine eingerichtet wird und was sie kann.',
+  'workbench.docs.nav.workflowsOverview.title': 'Übersicht',
+  'workbench.docs.nav.workflowsOverview.summary':
+    'Was ein Workflow ist, was ein Schritt tut und wie sich ein Lauf liest.',
   'workbench.docs.nav.variables.title': 'Variablen',
   'workbench.docs.nav.variables.summary':
     'Fünf Geltungsbereiche für Variablen — vault, Umgebung, Sammlung, Arbeitsbereich, live — und wie ' +

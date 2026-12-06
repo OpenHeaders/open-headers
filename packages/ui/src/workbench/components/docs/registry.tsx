@@ -26,8 +26,10 @@ import {
   LinkOutlined,
   ProfileOutlined,
   RadarChartOutlined,
+  ReadOutlined,
   RocketOutlined,
   SendOutlined,
+  SisternodeOutlined,
   StopOutlined,
   SwapOutlined,
   TagsOutlined,
@@ -36,10 +38,11 @@ import {
 } from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
 import { FILTER_SYNTAX_AREA } from '@openheaders/ui/panel/components/docs/registry';
-import { KeyboardIcon, RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
+import { ApiRequestsIcon, KeyboardIcon, RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
 import { buildDocIndex, type DocArea, type DocIdOf } from '@openheaders/ui/shared/docs/registry';
 import {
   ActionsSection,
+  ApiRequestsOverviewSection,
   BlockSection,
   ComparisonSection,
   ConditionsSection,
@@ -61,6 +64,7 @@ import {
   RoadmapSection,
   SystemStatusSection,
   VariablesSection,
+  WorkflowsOverviewSection,
 } from './sections';
 
 export const DOC_AREAS = [
@@ -269,6 +273,56 @@ export const DOC_AREAS = [
             summaryKey: 'workbench.docs.nav.limitations.summary',
             icon: <WarningOutlined />,
             Component: LimitationsSection,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'api-requests',
+    nameKey: 'workbench.sidebar.view.apiRequests',
+    summaryKey: 'workbench.docs.nav.area.apiRequests.summary',
+    mark: <ApiRequestsIcon />,
+    isNew: true,
+    groups: [
+      {
+        sections: [
+          {
+            id: 'api-requests-overview',
+            titleKey: 'workbench.docs.nav.apiRequestsOverview.title',
+            summaryKey: 'workbench.docs.nav.apiRequestsOverview.summary',
+            icon: <ReadOutlined />,
+            Component: ApiRequestsOverviewSection,
+            parts: [
+              { id: 'api-requests-sidebar', titleKey: 'workbench.docs.body.apiRequests.sidebarTitle' },
+              { id: 'api-requests-editor', titleKey: 'workbench.toolWindows.info.apiRequests.editorHeading' },
+              { id: 'api-requests-can', titleKey: 'workbench.docs.body.apiRequests.canTitle' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'workflows',
+    nameKey: 'workbench.sidebar.view.workflows',
+    summaryKey: 'workbench.docs.nav.area.workflows.summary',
+    mark: <SisternodeOutlined />,
+    isNew: true,
+    groups: [
+      {
+        sections: [
+          {
+            id: 'workflows-overview',
+            titleKey: 'workbench.docs.nav.workflowsOverview.title',
+            summaryKey: 'workbench.docs.nav.workflowsOverview.summary',
+            icon: <ReadOutlined />,
+            Component: WorkflowsOverviewSection,
+            parts: [
+              { id: 'workflows-sidebar', titleKey: 'workbench.docs.body.workflows.sidebarTitle' },
+              { id: 'workflows-steps', titleKey: 'workbench.editors.live.overview.stepsTitle' },
+              { id: 'workflows-runs', titleKey: 'workbench.editors.live.history.title' },
+            ],
           },
         ],
       },

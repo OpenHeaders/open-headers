@@ -447,6 +447,7 @@ export const sharedComponents = {
   'shared.docs.insideAPage': 'ページ内',
   'shared.docs.partIn': '{page} 内',
   'shared.docs.pageCount': ({ count }, locale) => plural(locale, Number(count), { other: '{count} ページ' }),
+  'shared.docs.newArea': '新規',
   'shared.docs.previous': '前へ',
   'shared.docs.next': '次へ',
   'shared.docs.previousPage': '前：{title}',

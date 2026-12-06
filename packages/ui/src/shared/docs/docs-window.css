@@ -93,11 +93,30 @@
   flex: 1;
   min-width: 0;
 }
+.oh-docs-area-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .oh-docs-area-name {
   display: block;
   font-size: 13px;
   font-weight: 700;
   color: var(--ant-color-text);
+}
+/* An area new to the window. */
+.oh-docs-area-new {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+.oh-docs-area--lit .oh-docs-area-new {
+  background: var(--ant-color-bg-container);
 }
 .oh-docs-area-says {
   display: block;
@@ -283,6 +302,21 @@
   font-size: 12px;
   line-height: 1.7;
   color: var(--ant-color-text-secondary);
+}
+
+/* Names the app draws, each over what the app says of it. */
+.oh-docs-terms {
+  margin: 6px 0 0;
+}
+.oh-docs-terms dt {
+  margin-top: 6px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ant-color-text);
+}
+.oh-docs-terms dd {
+  margin: 0;
+  line-height: 1.5;
 }
 
 /* The foot of a page: Previous and Next, 36px with its border like the

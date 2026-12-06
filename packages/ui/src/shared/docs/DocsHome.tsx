@@ -1,9 +1,10 @@
 /**
  * Home of the Docs window on a host of several areas: a card an area —
  * its mark, its name, one line on what it is and how many pages it
- * holds. A card opens the area's own list, or the page itself when the
- * area holds one alone. The area read last carries the primary border,
- * the card under the keys is washed.
+ * holds; an area new to the window says so beside its name. A card
+ * opens the area's own list, or the page itself when the area holds one
+ * alone. The area read last carries the primary border, the card under
+ * the keys is washed.
  */
 
 import type React from 'react';
@@ -40,7 +41,10 @@ const DocsHome: React.FC<DocsHomeProps> = ({ cards, litId, readAreaId, tops, onO
           >
             <span className="oh-docs-area-mark">{card.mark}</span>
             <span className="oh-docs-area-text">
-              <span className="oh-docs-area-name">{card.name}</span>
+              <span className="oh-docs-area-line">
+                <span className="oh-docs-area-name">{card.name}</span>
+                {card.isNew && <span className="oh-docs-area-new">{t('shared.docs.newArea')}</span>}
+              </span>
               <span className="oh-docs-area-says">{card.summary}</span>
             </span>
             <span className="oh-docs-area-count">

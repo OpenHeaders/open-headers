@@ -1271,6 +1271,8 @@ export const workbenchChrome = {
   'workbench.docs.nav.area.httpRules.summary': 'Rules that change the requests and responses of the pages you browse.',
   'workbench.docs.nav.area.variables.summary': 'Values that rules, requests and workflows all read.',
   'workbench.docs.nav.area.workbench.summary': 'The window itself: its tabs, its status, its keys.',
+  'workbench.docs.nav.area.apiRequests.summary': 'Requests you build and send yourself, saved in collections.',
+  'workbench.docs.nav.area.workflows.summary': 'Saved requests chained into steps, run by hand or on a schedule.',
   'workbench.docs.nav.group.concepts': 'Concepts',
   'workbench.docs.nav.group.modifyRequests': 'Modify Requests',
   'workbench.docs.nav.group.modifyResponses': 'Modify Responses',
@@ -1291,6 +1293,11 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': 'Actions',
   'workbench.docs.nav.actions.summary':
     'The "do" half of a rule — modify request, modify response, or run code. Pairs with conditions.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Overview',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Where requests are kept, what one is set up with, and what it can do.',
+  'workbench.docs.nav.workflowsOverview.title': 'Overview',
+  'workbench.docs.nav.workflowsOverview.summary': 'What a workflow is, what a step does, and how a run reads.',
   'workbench.docs.nav.variables.title': 'Variables',
   'workbench.docs.nav.variables.summary':
     'Five variable scopes — vault, environment, collection, workspace, live — and how references resolve.',

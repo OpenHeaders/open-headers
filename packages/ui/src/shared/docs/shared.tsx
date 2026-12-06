@@ -217,6 +217,29 @@ export function DocCard({
   );
 }
 
+/** A name the app draws, and what the app says of it. */
+export interface DocTerm {
+  name: string;
+  says: string;
+}
+
+/**
+ * Names the app draws, each over what the app says of it — a page's map
+ * of a surface, in the surface's own words.
+ */
+export function DocTerms({ terms }: { terms: readonly DocTerm[] }) {
+  return (
+    <dl className="oh-docs-terms">
+      {terms.map((term) => (
+        <div key={term.name}>
+          <dt>{term.name}</dt>
+          <dd>{term.says}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 type CalloutKind = 'note' | 'warn' | 'tip' | 'limitation';
 
 const CALLOUT_STYLES: Record<CalloutKind, { color: string; icon: React.ReactNode; labelKey: MessageKey }> = {

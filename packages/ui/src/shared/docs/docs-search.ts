@@ -49,6 +49,7 @@ export interface DocAreaCard {
   name: string;
   summary: string;
   mark: React.ReactNode;
+  isNew: boolean;
   pageCount: number;
   /** Where the card goes: the area's own list, or its page when the
    *  area holds one alone. */
@@ -98,6 +99,7 @@ export function listAreas(areas: readonly DocArea[], texts: DocTexts): readonly 
       name: texts.text(area.nameKey),
       summary: texts.text(area.summaryKey),
       mark: area.mark,
+      isNew: area.isNew === true,
       pageCount: first === undefined ? 0 : others.length + 1,
       opens:
         first !== undefined && others.length === 0
