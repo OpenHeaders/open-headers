@@ -113,7 +113,7 @@ import {
 } from '../sync/service';
 import { getOracleForWorkspace, nextSwMutatorContextForWorkspace } from '../sync/service/accessors';
 import { getSyncPersistenceProvider } from '../sync/sync-persistence-provider';
-import { applyPageWrite } from './page-write';
+import { applyPageWrite, withoutArrivalWord } from './page-write';
 import { gateSyncDispatch, type SyncGateSubject } from './sync-gate';
 import { SYNC_GATE_RULES } from './sync-gate-rules';
 
@@ -344,7 +344,7 @@ async function dispatchSyncRpcAsPeer(message: Record<string, unknown>, peer: Syn
   }
 
   gateSyncDispatch(message, { snapshot, actorUserId: peer.userId, peer: true });
-  const routed = routeSyncRpc(message);
+  const routed = routeSyncRpc(withoutArrivalWord(message));
   if (routed === null) {
     // Unreachable by construction — ownership was checked before this
     // promise was minted; keep the throw so a future routing/ownership

@@ -84,7 +84,8 @@ const GenerateGraphqlCollectionModal: React.FC<GenerateGraphqlCollectionModalPro
     setBusy(true);
     try {
       const sourceHash = await hashImportSource(content);
-      const coll = await requestsApi.createCollection(trimmed);
+      // Made from a spec, not by hand: it arrives, held until trusted.
+      const coll = await requestsApi.createCollection(trimmed, { arrival: true });
       if (!coll) {
         message.error(t('workbench.editors.spec.generate.failed'));
         return;

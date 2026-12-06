@@ -292,7 +292,7 @@ describe('GenerateCollectionModal', () => {
         sourceHash: expectedHash,
       });
     });
-    expect(createCollection).toHaveBeenCalledWith('OpenHeaders API');
+    expect(createCollection).toHaveBeenCalledWith('OpenHeaders API', { arrival: true });
     expect(createRequest).toHaveBeenCalledTimes(1);
     // The collection variables leg carries {{baseUrl}} from `servers`.
     expect(value.setCollectionVariables).toHaveBeenCalledWith('col00001', [

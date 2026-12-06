@@ -93,6 +93,37 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
   return JSON.parse(json.result.content[0]?.text ?? '{}') as Record<string, unknown>;
 }
 
+/**
+ * The default collection the tools mint is held on this device until
+ * the person here trusts it (trust at arrival): its scripts do not run.
+ * No surface offers the grant yet, so the rig trusts as the grant will —
+ * it reads the device's record through the window's own storage, sees
+ * the one collection held, and writes the record with nothing held.
+ */
+async function trustTheCollectionTheToolsMinted(): Promise<void> {
+  const held = await workbench.evaluate(async () => {
+    const bridge = (
+      window as unknown as {
+        oh: {
+          invoke(msg: Record<string, unknown>): Promise<unknown>;
+          storage: {
+            get(req: { key: string }): Promise<{ value: unknown }>;
+            set(req: { key: string; value: unknown }): Promise<unknown>;
+          };
+        };
+      }
+    ).oh;
+    const { activeWorkspaceId } = (await bridge.invoke({ type: 'getActiveWorkspaceId' })) as {
+      activeWorkspaceId: string | null;
+    };
+    const key = `oh.ws.${activeWorkspaceId}.arrivalTrust`;
+    const record = (await bridge.storage.get({ key })).value;
+    await bridge.storage.set({ key, value: { workspaceHeld: false, heldCollections: [] } });
+    return record;
+  });
+  expect(held).toEqual({ workspaceHeld: false, heldCollections: [expect.any(String)] });
+}
+
 interface RunReport {
   target: { kind: string; name: string };
   ok: boolean;
@@ -177,6 +208,7 @@ test('seed two passing requests; the run passes and exits 0', async () => {
       postResponseScript: "await oh.test('status is 200', () => { oh.expect(oh.response).toHaveStatus(200); });",
     },
   });
+  await trustTheCollectionTheToolsMinted();
 
   const run = await oh(['run', 'collection', 'My Requests', '--reporter', 'json']);
   expect(run.code).toBe(0);

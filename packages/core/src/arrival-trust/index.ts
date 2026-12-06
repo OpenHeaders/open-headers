@@ -1,3 +1,4 @@
+export { requestCollectionsMade } from './collections-made';
 export { type HeldLookups, holdLookups, type TemplateLookups } from './held-lookups';
 export type { ArrivalTrustRecord } from './record';
 export {

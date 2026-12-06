@@ -493,6 +493,16 @@ export interface DaemonSpineConfig {
    * build-time opt-in; absent = off, the tool authors calls alone.
    */
   workflowSessionAuthoring?: boolean;
+  /**
+   * This device keeps trust at arrival
+   * (`@openheaders/core/arrival-trust`): a person is at it to trust what
+   * arrives, so the doors of this spine that bring content in with no
+   * window of the person's — the tools, a folder opened as a workspace,
+   * what a bound folder's tree brings — hold what they make. The desktop
+   * app says so. Absent = off: a server by itself keeps no trust and
+   * marks nothing.
+   */
+  keepsArrivalTrust?: boolean;
 }
 
 export interface DaemonSpineHandle {
@@ -889,6 +899,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   };
   workspaceTreeRuntime = createWorkspaceTreeRuntime({
     hostId: config.handshakeIdentity.nodeId,
+    keepsArrivalTrust: config.keepsArrivalTrust,
     onGitStatus: onWorkspaceTreeGitStatus,
     onGitConsole: (workspaceId, seq) => broadcastLocal('workspaceTreeGitConsole', { workspaceId, seq }),
     onLogHistory: (workspaceId) => broadcastLocal('workspaceTreeLogHistory', { workspaceId }),
@@ -1212,6 +1223,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   const mcpInstall = await installMcpServer({
     serverVersion: config.appVersion,
     workflowSessionAuthoring: config.workflowSessionAuthoring,
+    keepsArrivalTrust: config.keepsArrivalTrust,
     resolvePeer: admission.resolvePeer,
     // Agent-traffic tap (S3) — the observe-tier traffic_* tools' read
     // seam; redaction and absence semantics live below it.

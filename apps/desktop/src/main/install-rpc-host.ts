@@ -599,6 +599,9 @@ export async function installRpcHost(): Promise<void> {
     revealApp: () => revealAppSurface('workbench'),
     staticWeb: webRootPresent ? { rootDir: webRoot, enabled: () => serveWebApp } : undefined,
     workflowSessionAuthoring: WORKFLOW_SESSION_AUTHORING,
+    // A person is at this app to trust what arrives: what the tools and
+    // a bound folder bring in is held until they do.
+    keepsArrivalTrust: true,
     // Mocks run here, a port each on this computer: the rule for who may
     // call one is this app's to hand.
     mocks: { policy: desktopMockPolicy },

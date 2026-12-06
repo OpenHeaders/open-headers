@@ -60,6 +60,15 @@ export interface SyncApplyRequest {
    * local-edit signal).
    */
   applyOrigin?: FieldOrigin;
+  /**
+   * The page's word that a door brought this batch in (an import, a
+   * collection generated from a spec) and the person did not type it:
+   * the host holds the request collections the batch makes before it
+   * applies it (`@openheaders/core/arrival-trust`). It is heard from the
+   * host's own window alone — a peer's frame has it dropped — and it
+   * rides no envelope: the trust is a device's fact, never a change.
+   */
+  arrival?: true;
 }
 
 export interface SyncApplyAckOk {

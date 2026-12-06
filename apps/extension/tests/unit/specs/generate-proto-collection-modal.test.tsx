@@ -233,7 +233,7 @@ describe('GenerateProtoCollectionModal', () => {
         sourceHash: expectedHash,
       });
     });
-    expect(createCollection).toHaveBeenCalledWith('Books API');
+    expect(createCollection).toHaveBeenCalledWith('Books API', { arrival: true });
     expect(createFolder).toHaveBeenCalledWith('library.v1.Library', 'requests/Books API');
     expect(createFolder).toHaveBeenCalledWith('library.v1.Shelf', 'requests/Books API');
     expect(createGrpcRequest).toHaveBeenCalledTimes(2);

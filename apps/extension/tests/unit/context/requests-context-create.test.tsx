@@ -11,15 +11,25 @@
  * Collection's WebSocket requests: the same two pins on its seed.
  */
 
-import type { PathParam, Request, WebSocketRequest } from '@openheaders/core/types';
+import { type HostBridge, setHostBridge } from '@openheaders/core/bridge';
+import type { Collection, PathParam, Request, WebSocketRequest } from '@openheaders/core/types';
 import { RequestsProvider, useRequestsContext } from '@openheaders/ui/context';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chromeBridge } from '@/utils/bridge';
 
-const { mockApplyRequestCreate, mockApplyWebSocketRequestCreate } = vi.hoisted(() => ({
-  mockApplyRequestCreate: vi.fn(),
-  mockApplyWebSocketRequestCreate: vi.fn(),
+const { mockApplyRequestCreate, mockApplyWebSocketRequestCreate, mockApplyRequestCollectionCreate } = vi.hoisted(
+  () => ({
+    mockApplyRequestCreate: vi.fn(),
+    mockApplyWebSocketRequestCreate: vi.fn(),
+    mockApplyRequestCollectionCreate: vi.fn(),
+  }),
+);
+
+vi.mock('@openheaders/ui/shared/sync/request-collection-write-client', async (importActual) => ({
+  ...(await importActual<typeof import('@openheaders/ui/shared/sync/request-collection-write-client')>()),
+  applyRequestCollectionCreate: mockApplyRequestCollectionCreate,
 }));
 
 vi.mock('@openheaders/ui/shared/sync/request-write-client', async (importActual) => ({
@@ -50,6 +60,16 @@ vi.mock('@openheaders/ui/context/mirrors/request-folder-sync-mirror', async (imp
 
 const ROWS: PathParam[] = [{ uid: 'pp000001', key: 'petId', value: '42', description: 'The pet to read.' }];
 
+const COLLECTION: Collection = {
+  schemaVersion: 5,
+  uid: 'col00001',
+  path: 'requests/api-col00001',
+  name: 'API',
+  variables: [],
+  pinnedEnvironmentIds: [],
+  defaultEnvironmentId: null,
+};
+
 function Wrapper({ children }: { children: React.ReactNode }) {
   return (
     <RequestsProvider surfaceId="workbench" activeWorkspaceIdOverride="ws-1">
@@ -68,6 +88,8 @@ beforeEach(() => {
   mockApplyRequestCreate.mockResolvedValue({ ok: true });
   mockApplyWebSocketRequestCreate.mockReset();
   mockApplyWebSocketRequestCreate.mockResolvedValue({ ok: true });
+  mockApplyRequestCollectionCreate.mockReset();
+  mockApplyRequestCollectionCreate.mockResolvedValue({ ok: true, collection: COLLECTION });
 });
 afterEach(cleanup);
 
@@ -154,5 +176,92 @@ describe('RequestsContext.createWebSocketRequest — the seed rides whole', () =
     expect(Object.keys(seededWebSocketEntity()).sort()).toEqual(
       ['flavor', 'headers', 'message', 'name', 'params', 'path', 'schemaVersion', 'subprotocols', 'uid', 'url'].sort(),
     );
+  });
+});
+
+describe('RequestsContext.createCollection — the word of arrival', () => {
+  it('the workbench hands the word to the write client when a door asks for it', async () => {
+    const { result } = renderHook(() => useRequestsContext(), { wrapper: Wrapper });
+
+    let created: Collection | null = null;
+    await act(async () => {
+      created = await result.current.createCollection('API', { arrival: true });
+    });
+
+    expect(mockApplyRequestCollectionCreate.mock.calls).toEqual([
+      [
+        { name: 'API', arrival: true },
+        { workspaceId: 'ws-1', surfaceId: 'workbench' },
+      ],
+    ]);
+    expect(created).toEqual(COLLECTION);
+  });
+
+  it('the workbench says nothing of arrival for a collection the person makes', async () => {
+    const { result } = renderHook(() => useRequestsContext(), { wrapper: Wrapper });
+
+    await act(async () => {
+      await result.current.createCollection('API');
+      await result.current.createCollection('API', {});
+      await result.current.createCollection('API', { arrival: false });
+    });
+
+    expect(mockApplyRequestCollectionCreate.mock.calls.map(([input]) => input)).toEqual([
+      { name: 'API' },
+      { name: 'API' },
+      { name: 'API' },
+    ]);
+  });
+
+  describe('on a system surface, whose channel carries no such word', () => {
+    const call = vi.fn();
+    const bridge: HostBridge = {
+      call,
+      subscribe: () => () => undefined,
+      broadcast: () => undefined,
+      presence: () => () => undefined,
+    } as unknown as HostBridge;
+
+    function SystemSurface({ children }: { children: React.ReactNode }) {
+      return <RequestsProvider surfaceId="panel">{children}</RequestsProvider>;
+    }
+
+    beforeEach(() => {
+      call.mockReset();
+      call.mockImplementation(async (type: string) =>
+        type === 'createLocalRequestCollection' ? { success: true, collection: COLLECTION } : undefined,
+      );
+      setHostBridge(bridge);
+    });
+    afterEach(() => {
+      setHostBridge(chromeBridge);
+    });
+
+    const created = (): unknown[][] => call.mock.calls.filter(([type]) => type === 'createLocalRequestCollection');
+
+    it('makes nothing when asked for an arrival', async () => {
+      const { result } = renderHook(() => useRequestsContext(), { wrapper: SystemSurface });
+
+      let made: Collection | null = COLLECTION;
+      await act(async () => {
+        made = await result.current.createCollection('API', { arrival: true });
+      });
+
+      expect(made).toBeNull();
+      expect(created()).toEqual([]);
+      expect(mockApplyRequestCollectionCreate).not.toHaveBeenCalled();
+    });
+
+    it("makes the person's own collection as before", async () => {
+      const { result } = renderHook(() => useRequestsContext(), { wrapper: SystemSurface });
+
+      let made: Collection | null = null;
+      await act(async () => {
+        made = await result.current.createCollection('API');
+      });
+
+      expect(made).toEqual(COLLECTION);
+      expect(created()).toEqual([['createLocalRequestCollection', { name: 'API' }]]);
+    });
   });
 });

@@ -77,3 +77,16 @@ export function isInTree(path: string, tree: 'rules' | 'requests' | 'templates')
   // rules tree is the catch-all (legacy paths without prefix also count).
   return !path.startsWith('requests/') && !path.startsWith('templates/');
 }
+
+/**
+ * The request collections a plan makes: those it lands that do not
+ * stand in the target — a create, and an update whose target is gone.
+ * An entry that lands on a collection that stands makes none.
+ */
+export function requestCollectionsPlanMakes(plan: ImportPlan, standing: readonly { uid: string }[]): string[] {
+  const stands = new Set(standing.map((collection) => collection.uid));
+  return plan.collections
+    .filter((entry) => entry.action !== 'skip' && isInTree(entry.entity.path, 'requests'))
+    .map((entry) => entry.entity.uid)
+    .filter((uid) => !stands.has(uid));
+}

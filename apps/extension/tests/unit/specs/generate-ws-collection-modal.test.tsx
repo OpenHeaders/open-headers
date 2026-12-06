@@ -243,6 +243,8 @@ describe('GenerateWsCollectionModal', () => {
       'MQTT sendReading requests/Sensors API',
       'MQTT onReading requests/Sensors API',
     ]);
+    // A spec brings the collection in: it is made with the word of arrival.
+    expect(createCollection).toHaveBeenCalledWith('Sensors API', { arrival: true });
     expect(onCancel).toHaveBeenCalled();
   });
 

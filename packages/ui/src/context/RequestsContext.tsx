@@ -249,7 +249,13 @@ export interface RequestsContextValue {
    */
   convertRequestToGraphql: (requestUid: string) => Promise<ConvertRequestToGraphqlResult | null>;
 
-  createCollection: (name: string) => Promise<Collection | null>;
+  /**
+   * `arrival`: a door brings the collection in (an import, a spec's
+   * generation) — the person did not make it by hand, and the host
+   * holds it until it is trusted. A surface whose write carries no such
+   * word makes nothing when asked for one.
+   */
+  createCollection: (name: string, options?: { arrival?: boolean }) => Promise<Collection | null>;
   renameCollection: (collectionUid: string, name: string) => Promise<boolean>;
   deleteCollection: (collectionUid: string) => Promise<boolean>;
 
@@ -1028,13 +1034,20 @@ export const RequestsProvider: React.FC<RequestsProviderProps> = ({
   );
 
   const createCollection = useCallback<RequestsContextValue['createCollection']>(
-    async (name) => {
+    async (name, options) => {
+      const arrival = options?.arrival === true;
       if (isOverridden) {
         const wsId = activeWorkspaceIdOverride ?? null;
         if (!wsId) return null;
-        const result = await applyRequestCollectionCreate({ name }, { workspaceId: wsId, surfaceId });
+        const result = await applyRequestCollectionCreate(
+          { name, ...(arrival ? { arrival } : {}) },
+          { workspaceId: wsId, surfaceId },
+        );
         return result.ok ? result.collection : null;
       }
+      // A system surface's channel says nothing of arrival: asked for
+      // one, it makes nothing rather than a collection nobody holds.
+      if (arrival) return null;
       const resp = await hostBridge.call('createLocalRequestCollection', { name }).catch(() => null);
       return resp?.success ? (resp.collection ?? null) : null;
     },

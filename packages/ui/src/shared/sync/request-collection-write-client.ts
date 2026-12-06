@@ -80,6 +80,12 @@ export type RequestCollectionMutationResult =
 
 export interface ApplyRequestCollectionCreateInput {
   name: string;
+  /**
+   * A door brings this collection in — the person did not make it by
+   * hand: the write says so, and the host holds the collection until
+   * it is trusted (`SyncMutationPayload.arrival`).
+   */
+  arrival?: boolean;
 }
 
 export async function applyRequestCollectionCreate(
@@ -105,6 +111,7 @@ export async function applyRequestCollectionCreate(
       parent: WORKSPACE_ROOTS_REF,
       orderKey: roots.appendOrderKey(WORKSPACE_ROOTS_REQUEST_COLLECTIONS_PATH),
     }),
+    ...(input.arrival === true ? { arrival: true as const } : {}),
   });
   if (ack.ok) return { ok: true, collection };
   if (ack.reason === 'not-found') return { ok: false, reason: 'not-found' };

@@ -10,11 +10,14 @@
  *   • ImportReport persisted into the target's per-workspace ring
  *   • Same-workspace concurrent imports serialize on the lock
  *   • Different-workspace concurrent imports run in parallel
+ *   • A request collection the import makes is held on the device
+ *     before it lands (trust at arrival)
  */
 
 import type { Mock } from '@openheaders/core/types';
-import type { WorkspaceExport } from '@openheaders/core/workspace-export';
+import type { ImportPlan, WorkspaceExport } from '@openheaders/core/workspace-export';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requestCollectionsPlanMakes } from '../../src/workspace/import-orchestrator/plan-helpers';
 
 const { blobs } = vi.hoisted(() => ({ blobs: new Map<string, unknown>() }));
 
@@ -616,8 +619,7 @@ describe('importWorkspace — local-mutation emission (resident sync service)', 
       getActiveWorkspaceId: () => 'ws-active',
       scheduleRuleEngineUpdate: vi.fn(),
       recordLog: vi.fn(),
-      broadcastSyncEvent: (event) =>
-        events.push(event as unknown as (typeof events)[number]),
+      broadcastSyncEvent: (event) => events.push(event as unknown as (typeof events)[number]),
     });
     const service = await import('@openheaders/oracle/sync/service');
     service.__initSyncServiceForTests('ws-active');
@@ -1036,5 +1038,160 @@ describe('importWorkspace — lastImportedSnapshots', () => {
     expect(snaps['old-uid-1234']).toBe('prior:yaml\n');
     const stored = blobs.get('oh.ws.ws-active.rules') as Array<{ uid: string }>;
     expect(snaps[stored[0].uid]).toBeDefined();
+  });
+});
+
+// A request collection an import MAKES is held on this device until the
+// person trusts it; the mark is written before anything of it lands.
+describe('importWorkspace — trust at arrival', () => {
+  const aCollection = (uid: string, tree: 'requests' | 'rules', name = 'API') => ({
+    schemaVersion: 5 as const,
+    uid,
+    path: `${tree}/api-${uid}`,
+    name,
+    variables: [],
+    pinnedEnvironmentIds: [],
+    defaultEnvironmentId: null,
+  });
+
+  function exportWith(collections: ReturnType<typeof aCollection>[]): WorkspaceExport {
+    return makeExport({
+      entities: { ...makeExport().entities, rules: [], collections },
+    } as Partial<WorkspaceExport>);
+  }
+
+  const trustKey = (workspaceId: string): string => `oh.ws.${workspaceId}.arrivalTrust`;
+  const held = (workspaceId = 'ws-active'): unknown => blobs.get(trustKey(workspaceId));
+  const landed = (workspaceId = 'ws-active'): Array<{ uid: string; name: string }> =>
+    (blobs.get(`oh.ws.${workspaceId}.requestCollections`) as Array<{ uid: string; name: string }> | undefined) ?? [];
+
+  it('holds the request collection the import makes and no rule collection, before the write', async () => {
+    await orchestrator.importWorkspace({
+      incoming: exportWith([aCollection('col00001', 'requests'), aCollection('col00002', 'rules')]),
+      strategies: {},
+      target: { mode: 'current' },
+      sourceHash: 'sha256:arrival',
+    });
+
+    expect(landed()).toHaveLength(1);
+    expect(held()).toEqual({ workspaceHeld: false, heldCollections: [landed()[0].uid] });
+
+    const { hostStorage } = await import('@openheaders/oracle/storage');
+    const set = hostStorage.set as ReturnType<typeof vi.fn>;
+    const setMany = hostStorage.setMany as ReturnType<typeof vi.fn>;
+    const marked = set.mock.calls.findIndex(([spec]) => (spec as { key: string }).key === trustKey('ws-active'));
+    expect(marked).toBeGreaterThanOrEqual(0);
+    expect(set.mock.invocationCallOrder[marked]).toBeLessThan(setMany.mock.invocationCallOrder[0]);
+  });
+
+  it('writes no record where the import makes no request collection', async () => {
+    await orchestrator.importWorkspace({
+      incoming: makeExport(),
+      strategies: {},
+      target: { mode: 'current' },
+      sourceHash: 'sha256:arrival-none',
+    });
+
+    expect(blobs.get('oh.ws.ws-active.rules')).toHaveLength(1);
+    expect(held()).toBeUndefined();
+  });
+
+  it('marks nothing where it updates a collection that stands', async () => {
+    blobs.set('oh.ws.ws-active.requestCollections', [aCollection('col00001', 'requests')]);
+
+    await orchestrator.importWorkspace({
+      incoming: exportWith([aCollection('col00001', 'requests', 'API (imported)')]),
+      strategies: { collections: { col00001: 'update' } },
+      target: { mode: 'current' },
+      sourceHash: 'sha256:arrival-update',
+    });
+
+    expect(landed()).toEqual([expect.objectContaining({ uid: 'col00001', name: 'API (imported)' })]);
+    expect(held()).toBeUndefined();
+  });
+
+  it('holds it in the workspace the import makes, and in no other', async () => {
+    const result = await orchestrator.importWorkspace({
+      incoming: exportWith([aCollection('col00001', 'requests')]),
+      strategies: {},
+      target: { mode: 'new' },
+      sourceHash: 'sha256:arrival-new',
+    });
+
+    expect(landed(result.targetWorkspaceId)).toHaveLength(1);
+    expect(held(result.targetWorkspaceId)).toEqual({
+      workspaceHeld: false,
+      heldCollections: [landed(result.targetWorkspaceId)[0].uid],
+    });
+    expect(held()).toBeUndefined();
+  });
+
+  it('through the sync service the mark stands by the time the create lands', async () => {
+    const heldAtCreate: unknown[] = [];
+    const { setOracleHostHooks } = await import('@openheaders/oracle/sync');
+    setOracleHostHooks({
+      getActiveWorkspaceId: () => 'ws-active',
+      scheduleRuleEngineUpdate: vi.fn(),
+      recordLog: vi.fn(),
+      broadcastSyncEvent: (event) => {
+        const { body } = (event as unknown as { envelope: { body: { kind: string; type: string; id: string } } })
+          .envelope;
+        if (body.kind === 'create' && body.type === 'request-collection') heldAtCreate.push(held());
+      },
+    });
+    const service = await import('@openheaders/oracle/sync/service');
+    service.__initSyncServiceForTests('ws-active');
+    await service.getOrCreateWorkspaceService('ws-active').hydrated;
+    service.releaseWorkspaceService('ws-active');
+
+    await orchestrator.importWorkspace({
+      incoming: exportWith([aCollection('col00001', 'requests')]),
+      strategies: {},
+      target: { mode: 'current' },
+      sourceHash: 'sha256:arrival-emit',
+    });
+
+    const made = service
+      .getOracleForCurrentWorkspace()!
+      .materializeAll()
+      .filter((entity) => entity.type === 'request-collection')
+      .map((entity) => entity.id);
+    expect(made).toHaveLength(1);
+    expect(heldAtCreate).toEqual([{ workspaceHeld: false, heldCollections: made }]);
+  });
+
+  it('fails with nothing written where the mark cannot be kept', async () => {
+    const { hostStorage } = await import('@openheaders/oracle/storage');
+    const set = hostStorage.set as ReturnType<typeof vi.fn>;
+    set.mockImplementation(async (spec: { key: string }, value: unknown) => {
+      if (spec.key === trustKey('ws-active')) throw new Error('storage is full');
+      blobs.set(spec.key, value);
+    });
+
+    await expect(
+      orchestrator.importWorkspace({
+        incoming: exportWith([aCollection('col00001', 'requests')]),
+        strategies: {},
+        target: { mode: 'current' },
+        sourceHash: 'sha256:arrival-refused',
+      }),
+    ).rejects.toThrow('storage is full');
+
+    expect(landed()).toEqual([]);
+    expect((hostStorage.setMany as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+  });
+
+  it('reads a plan for what it makes: a create, and an update whose target is gone', () => {
+    const plan = {
+      collections: [
+        { action: 'create', entity: aCollection('new00001', 'requests') },
+        { action: 'update', targetUid: 'gone0001', entity: aCollection('gone0001', 'requests') },
+        { action: 'update', targetUid: 'here0001', entity: aCollection('here0001', 'requests') },
+        { action: 'skip', entity: aCollection('skip0001', 'requests') },
+        { action: 'create', entity: aCollection('rule0001', 'rules') },
+      ],
+    } as unknown as ImportPlan;
+
+    expect(requestCollectionsPlanMakes(plan, [{ uid: 'here0001' }])).toEqual(['new00001', 'gone0001']);
   });
 });

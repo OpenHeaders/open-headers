@@ -729,3 +729,59 @@ describe('materializePostmanPull', () => {
     releaseWorkspaceService(wsId2);
   });
 });
+
+// A pull brings its collections in — the person did not type them: each
+// is held on this device before its seed, until the person trusts it.
+describe('materializePostmanPull — trust at arrival', () => {
+  const trustKey = wsKeys(wsId).arrivalTrust;
+  const landed = (): string[] => snapshotRequestCollectionPostStates(wsId).map((ps) => ps.collection.uid);
+
+  it('holds the collection it lands', async () => {
+    await materializePostmanPull(pullResult(), { ensureWorkspaceFor });
+
+    expect(landed()).toHaveLength(1);
+    expect(await storage.get(trustKey)).toEqual({ workspaceHeld: false, heldCollections: landed() });
+  });
+
+  it('writes the mark before the collection is seeded', async () => {
+    const landedAtMark: string[][] = [];
+    const set = storage.set.bind(storage);
+    storage.set = async (spec, value) => {
+      if (spec.key === trustKey.key) landedAtMark.push(landed());
+      return set(spec, value);
+    };
+
+    await materializePostmanPull(pullResult(), { ensureWorkspaceFor });
+
+    expect(landedAtMark).toEqual([[]]);
+    expect(landed()).toHaveLength(1);
+  });
+
+  it('holds again what a pull again mints', async () => {
+    await materializePostmanPull(pullResult(), { ensureWorkspaceFor });
+    const [first] = landed();
+
+    await materializePostmanPull(pullResult(), { ensureWorkspaceFor });
+    const [second] = landed();
+
+    expect(second).not.toBe(first);
+    expect(await storage.get(trustKey)).toEqual({ workspaceHeld: false, heldCollections: [first, second] });
+  });
+
+  it('drops a collection whose mark cannot be kept, with a reason, and lands nothing of it', async () => {
+    const set = storage.set.bind(storage);
+    storage.set = async (spec, value) => {
+      if (spec.key === trustKey.key) throw new Error('storage is full');
+      return set(spec, value);
+    };
+
+    const summary = await materializePostmanPull(pullResult(), { ensureWorkspaceFor });
+
+    expect(summary.collections).toBe(0);
+    expect(summary.requests).toBe(0);
+    expect(landed()).toEqual([]);
+    const [report] = await readRecordedReports();
+    const drop = report.drops.find((d) => d.path.startsWith('pull.collections[0]'));
+    expect(drop?.reason).toBe('Collection was not imported: storage is full');
+  });
+});

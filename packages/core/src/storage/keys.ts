@@ -282,6 +282,14 @@ export interface WorkspaceTreeBindingRecord {
   workspaceId: string;
   rootDir: string;
   /**
+   * The folder was opened as a workspace someone else made (an adopt),
+   * not bound to one made on this host. Such a workspace arrives whole
+   * and is trusted as a whole, so what its tree brings later is not
+   * held collection by collection (`@openheaders/core/arrival-trust`).
+   * Absent = bound to a workspace of this host's own.
+   */
+  adopted?: true;
+  /**
    * Commit cadence for the git plane (the git-sync plan §3.2 / §6.5):
    * commit is an explicit act by default; every other value opts into
    * automation — `auto` on 2s batch quiescence, `on-blur` when focus

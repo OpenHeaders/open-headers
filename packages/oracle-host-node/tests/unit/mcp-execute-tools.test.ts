@@ -319,7 +319,7 @@ describe('requests_send', () => {
   // compile into the HTTP send, the operation pick applied, no new
   // tool shape.
   it('runs a GraphQL request through the compile: one POST of the envelope, listed with its kind', async () => {
-    const parentPath = await resolveRequestParentPath(wsId, undefined, CTX);
+    const parentPath = await resolveRequestParentPath(wsId, undefined, CTX, false);
     const uid = 'gqlmcp01';
     const graphql: GraphqlRequest = {
       schemaVersion: 5,

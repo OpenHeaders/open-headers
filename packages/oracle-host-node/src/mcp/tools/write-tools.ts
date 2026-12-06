@@ -87,6 +87,7 @@ import type {
   Variable,
 } from '@openheaders/core/types';
 import { generateUid, parentPathOf, toFolderName } from '@openheaders/core/utils';
+import { holdCollections } from '@openheaders/oracle/entity/arrival-trust-store';
 import { childPlacement, rootsPlacement } from '@openheaders/oracle/entity/tree-placement';
 import type { EntityOracle } from '@openheaders/oracle/sync/oracle';
 import {
@@ -298,11 +299,16 @@ export async function resolveRuleParentPath(
  * ensure-on-demand shape the request store applies. Shared with
  * `requests_import`, which commits parsed requests through the same
  * create path.
+ *
+ * Where this device keeps trust at arrival (`WriteToolOptions`) the
+ * collection minted here is held before its seed: a mark that cannot be
+ * kept fails the call with nothing written.
  */
 export async function resolveRequestParentPath(
   workspaceId: string,
   collectionUid: string | undefined,
   caller: McpToolCallContext,
+  keepsArrivalTrust: boolean,
 ): Promise<string> {
   const collections = snapshotRequestCollectionPostStates(workspaceId).map((ps) => ps.collection);
   if (collectionUid !== undefined) {
@@ -325,6 +331,7 @@ export async function resolveRequestParentPath(
     pinnedEnvironmentIds: [],
     defaultEnvironmentId: null,
   };
+  if (keepsArrivalTrust) await holdCollections(workspaceId, [uid]);
   await applyMcpMutation({
     batch: seedRequestCollection(
       collection,
@@ -680,12 +687,21 @@ export interface WriteToolOptions {
    * host. Absent = off: `workflows_save` authors calls alone.
    */
   workflowSessionAuthoring?: boolean;
+  /**
+   * This device keeps trust at arrival
+   * (`@openheaders/core/arrival-trust`): a request collection the tools
+   * make is held until the person at this device trusts it. A host says
+   * so where a person is at the device. Absent = off: a server by itself
+   * keeps no trust, and marks nothing.
+   */
+  keepsArrivalTrust?: boolean;
 }
 
 // ── Tool definitions ────────────────────────────────────────────────
 
 export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpToolDefinition[] {
   const sessionAuthoring = options.workflowSessionAuthoring === true;
+  const keepsArrivalTrust = options.keepsArrivalTrust === true;
   const workspaceScoped: Pick<McpToolDefinition, 'tier' | 'resolveWorkspaceId'> = {
     tier: 'write',
     // Arg-or-active — the same resolution the handler's `requireWorkspace`
@@ -1103,6 +1119,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
           workspaceId,
           typeof args.collectionUid === 'string' ? args.collectionUid : undefined,
           caller,
+          keepsArrivalTrust,
         );
         const uid = generateUid();
         const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim() : 'Untitled Request';

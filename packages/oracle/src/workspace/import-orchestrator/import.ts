@@ -33,6 +33,7 @@ import {
   walkMissingDeps,
 } from '@openheaders/core/workspace-export';
 import { entityLockName, withLock } from '@openheaders/oracle/coordination';
+import { holdCollections } from '@openheaders/oracle/entity/arrival-trust-store';
 import {
   bridgeEnvironmentSyncEngine,
   bridgeVaultSyncEngine,
@@ -80,7 +81,14 @@ import { reinitForWorkspace } from '@openheaders/oracle/sync/service';
 import { getActiveWorkspaceId } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { bridgeLayoutStateSyncEngine } from '@openheaders/oracle/workspace/layout-store';
 import { emitPlanAsLocalMutations } from './emit';
-import { applyPlanArray, estimatePlanBytes, isInTree, plannedSpecRules, QUOTA_HEADROOM_BYTES } from './plan-helpers';
+import {
+  applyPlanArray,
+  estimatePlanBytes,
+  isInTree,
+  plannedSpecRules,
+  QUOTA_HEADROOM_BYTES,
+  requestCollectionsPlanMakes,
+} from './plan-helpers';
 import { buildLastImportedSnapshots } from './snapshots';
 import { readTargetWorkspaceState, resolveTargetWorkspace } from './target';
 import type { ImportWorkspaceArgs, ImportWorkspaceResult } from './types';
@@ -139,6 +147,13 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
         // Still attempt; per-entity QUOTA_BYTES errors land in the
         // report. Pre-check is a UX improvement, not a guarantee.
       }
+
+      // Trust at arrival: the request collections this import makes are
+      // held on this device before any of them lands, by the emission
+      // or by the storage write below. A mark that cannot be kept fails
+      // the import with nothing written.
+      const made = requestCollectionsPlanMakes(plan, target.requestCollections ?? []);
+      if (made.length > 0) await holdCollections(targetWorkspaceId, made);
 
       // Local-mutation emission through the target's resident sync
       // service: plan entries apply as ordinary LOCAL batches, so they

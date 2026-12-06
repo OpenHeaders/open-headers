@@ -1032,6 +1032,12 @@ export interface WorkspaceTreeRuntime {
 export interface WorkspaceTreeRuntimeOptions {
   /** Stable engine-instance identity for the `.oh/lock` file. */
   hostId: string;
+  /**
+   * This device keeps trust at arrival (`runtime/arrival.ts`): a folder
+   * opened as a workspace is held whole, and what a tree brings into a
+   * workspace made here is held collection by collection. Absent = off.
+   */
+  keepsArrivalTrust?: boolean;
   /** Injectable git seam (§7) — tests and the fault suite mock here. */
   gitRunner?: GitRunner;
   /** The reading twin of the seam — a git read handed over as it arrives. */

@@ -79,6 +79,8 @@ export interface InstallMcpServerOptions {
   trafficSessions?: TrafficSessionQuery;
   /** This build authors a workflow's session steps — see `WriteToolOptions`. */
   workflowSessionAuthoring?: boolean;
+  /** This device keeps trust at arrival — see `WriteToolOptions`. */
+  keepsArrivalTrust?: boolean;
 }
 
 export async function installMcpServer(options: InstallMcpServerOptions): Promise<McpServerInstall> {
@@ -103,9 +105,12 @@ export async function installMcpServer(options: InstallMcpServerOptions): Promis
         ? createSessionToolDefinitions({ sessions: options.trafficSessions })
         : []),
       ...createDiffToolDefinitions(),
-      ...createWriteToolDefinitions({ workflowSessionAuthoring: options.workflowSessionAuthoring }),
+      ...createWriteToolDefinitions({
+        workflowSessionAuthoring: options.workflowSessionAuthoring,
+        keepsArrivalTrust: options.keepsArrivalTrust,
+      }),
       ...createWorkflowControlToolDefinitions(),
-      ...createImportToolDefinitions(),
+      ...createImportToolDefinitions({ keepsArrivalTrust: options.keepsArrivalTrust }),
       ...createRuntimeToolDefinitions(),
       ...createSecretToolDefinitions(),
       ...createExecuteToolDefinitions({

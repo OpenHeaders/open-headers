@@ -8,9 +8,19 @@
  * machine's own person, who may write everything else. The service's
  * apply, which the server's writer and a joining host's seed use, still
  * lands a row.
+ *
+ * A batch the page says a door brought in has the request collections
+ * it makes held on this device before it lands; the word is heard from
+ * the host's own window alone.
  */
 
+import {
+  ensureSyntheticIdentity,
+  ensureWorkspaceRoleAssignments,
+  refreshIdentitySnapshotFromHostStorage,
+} from '@openheaders/core/identity';
 import type { SyncApplyResponse } from '@openheaders/core/protocol';
+import { type HostStorage, hostStorage, setHostStorage, wsKeys } from '@openheaders/core/storage';
 import {
   type InverseEnvelopeContext,
   type MutationBatch,
@@ -19,12 +29,15 @@ import {
   PEOPLE_ID,
   PEOPLE_MUTATOR_VERSION,
   PEOPLE_ROWS_PATH,
+  REQUEST_COLLECTION_ENTITY_TYPE,
   RULE_ENTITY_TYPE,
   setPerson,
 } from '@openheaders/core/sync';
+import { seedRequestCollection } from '@openheaders/core/sync-builders/projections/request-collection-projection';
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
-import type { Person, Rule } from '@openheaders/core/types';
+import type { Collection, Person, Rule } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
+import { readArrivalTrust } from '@openheaders/oracle/entity/arrival-trust-store';
 import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
 import {
   __initSyncServiceForTests,
@@ -34,6 +47,7 @@ import {
   snapshotPeoplePostStates,
 } from '@openheaders/oracle/sync/service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { extensionStorage } from '@/host/extension-storage';
 import { clearTestIdentitySnapshot, installTestIdentitySnapshot } from '../../helpers/identity-snapshot';
 
 const wsId = 'ws-page-write';
@@ -75,6 +89,51 @@ async function send<T>(message: Record<string, unknown>): Promise<T> {
 }
 
 const rows = (): Person[][] => snapshotPeoplePostStates(wsId).map((entry) => entry.people.rows);
+
+const aCollection = (): Collection => {
+  const uid = generateUid();
+  return {
+    schemaVersion: 5,
+    uid,
+    path: `requests/${uid}`,
+    name: 'Brought in',
+    variables: [],
+    pinnedEnvironmentIds: [],
+    defaultEnvironmentId: null,
+  };
+};
+
+/** A device's storage for one case, whose writes can be made to fail. */
+function createHostStorageFake(): HostStorage & { failWrites: boolean } {
+  const map = new Map<string, unknown>();
+  const fake: HostStorage & { failWrites: boolean } = {
+    failWrites: false,
+    get: async (spec) => map.get(spec.key) as never,
+    getMany: async (specs) => {
+      const out: Record<string, unknown> = {};
+      for (const [k, spec] of Object.entries(specs)) out[k] = map.get(spec.key);
+      return out as never;
+    },
+    set: async (spec, value) => {
+      if (fake.failWrites) throw new Error('storage is full');
+      map.set(spec.key, value);
+    },
+    setMany: async (writes) => {
+      for (const [spec, value] of writes) map.set(spec.key, value);
+    },
+    remove: async (specs) => {
+      const list = Array.isArray(specs) ? specs : [specs];
+      for (const spec of list) map.delete(spec.key);
+    },
+    getValidated: async () => null,
+    getValidatedArray: async () => [],
+    subscribe: () => () => undefined,
+  };
+  return fake;
+}
+
+/** What this device keeps of the workspace's arrivals, as stored. */
+const trustRecord = (): Promise<unknown> => hostStorage.get(wsKeys(wsId).arrivalTrust);
 
 beforeEach(() => {
   installTestIdentitySnapshot(TEST_ORG_ID);
@@ -148,5 +207,88 @@ describe("an activity row's revert", () => {
 
     expect(response).toEqual({ ok: false, reason: REFUSAL });
     expect(rows()).toEqual([[john]]);
+  });
+});
+
+describe('a batch the page says a door brought in', () => {
+  const made = (uid: string): unknown =>
+    getOracleForCurrentWorkspace()?.materializeOne(REQUEST_COLLECTION_ENTITY_TYPE, uid);
+  let storage: ReturnType<typeof createHostStorageFake>;
+
+  beforeEach(() => {
+    storage = createHostStorageFake();
+    setHostStorage(storage);
+  });
+
+  afterEach(() => {
+    setHostStorage(extensionStorage);
+  });
+
+  it('has the request collection it makes held on this device, and lands', async () => {
+    const collection = aCollection();
+
+    const response = await send<SyncApplyResponse>({
+      type: 'oh.sync.apply',
+      batch: seedRequestCollection(collection, ctx()),
+      arrival: true,
+    });
+
+    expect(response.ok).toBe(true);
+    expect(made(collection.uid)).toBeTruthy();
+    expect(await readArrivalTrust(wsId)).toEqual({ workspaceHeld: false, heldCollections: [collection.uid] });
+  });
+
+  it('holds nothing when the page does not say so: a collection the person makes is theirs', async () => {
+    const collection = aCollection();
+
+    const response = await send<SyncApplyResponse>({
+      type: 'oh.sync.apply',
+      batch: seedRequestCollection(collection, ctx()),
+    });
+
+    expect(response.ok).toBe(true);
+    expect(made(collection.uid)).toBeTruthy();
+    expect(await trustRecord()).toBeUndefined();
+  });
+
+  it('holds nothing where the batch makes no request collection', async () => {
+    const r = makeRule(generateUid());
+
+    const response = await send<SyncApplyResponse>({ type: 'oh.sync.apply', batch: seedRule(r, ctx()), arrival: true });
+
+    expect(response.ok).toBe(true);
+    expect(await trustRecord()).toBeUndefined();
+  });
+
+  it('is not applied where the mark cannot be kept', async () => {
+    const collection = aCollection();
+    storage.failWrites = true;
+
+    const response = await send<SyncApplyResponse>({
+      type: 'oh.sync.apply',
+      batch: seedRequestCollection(collection, ctx()),
+      arrival: true,
+    });
+
+    expect(response).toMatchObject({ ok: false, failure: { status: 'schema-rejected', detail: 'storage is full' } });
+    expect(made(collection.uid)).toBeFalsy();
+  });
+
+  it('is not heard from a peer: the same frame over the wire lands and holds nothing', async () => {
+    const operator = await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-12-06T00:00:00.000Z' });
+    await ensureWorkspaceRoleAssignments([wsId]);
+    await refreshIdentitySnapshotFromHostStorage();
+    const collection = aCollection();
+
+    const routed = dispatchSyncRpc(
+      { type: 'oh.sync.apply', batch: seedRequestCollection(collection, ctx()), arrival: true },
+      { userId: operator.user.id },
+    );
+    if (routed?.kind !== 'async') throw new Error('expected an async result');
+    const response = (await routed.promise) as SyncApplyResponse;
+
+    expect(response.ok).toBe(true);
+    expect(made(collection.uid)).toBeTruthy();
+    expect(await trustRecord()).toBeUndefined();
   });
 });

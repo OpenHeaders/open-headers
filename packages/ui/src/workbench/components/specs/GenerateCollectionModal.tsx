@@ -163,7 +163,8 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
         [trimmed],
         {
           createCollection: async (n) => {
-            const c = await requestsApi.createCollection(n);
+            // Made from a spec, not by hand: it arrives, held until trusted.
+            const c = await requestsApi.createCollection(n, { arrival: true });
             return c ? { uid: c.uid, path: c.path } : null;
           },
           createFolder: async (n, parentPath) => {

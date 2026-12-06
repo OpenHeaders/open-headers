@@ -450,6 +450,8 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
           const created = await requestsApi.createRequest({ name, collectionUid, seed });
           return created ? { uid: created.uid } : null;
         }}
+        // A command the person pastes is their own: its new collection
+        // is made with no word of arrival.
         createCollection={async (name) => {
           const c = await requestsApi.createCollection(name);
           return c ? { uid: c.uid } : null;
@@ -482,8 +484,10 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
           const created = await requestsApi.createRequest({ name, collectionUid, seed });
           return created ? { uid: created.uid } : null;
         }}
+        // A file brings the collection in: it arrives, and is held on
+        // this device until trusted. So with the two imports below.
         createCollection={async (name) => {
-          const c = await requestsApi.createCollection(name);
+          const c = await requestsApi.createCollection(name, { arrival: true });
           return c ? { uid: c.uid } : null;
         }}
         findPreviousReport={findPreviousImportReport}
@@ -502,7 +506,7 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
         initialText={importPostmanInitialText}
         onCancel={() => setImportPostmanOpen(false)}
         createCollection={async (name) => {
-          const c = await requestsApi.createCollection(name);
+          const c = await requestsApi.createCollection(name, { arrival: true });
           return c ? { uid: c.uid, path: c.path } : null;
         }}
         createFolder={async (name, parentPath) => {
@@ -544,7 +548,7 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
         }
         onCancel={() => setImportSectionedState({ open: false })}
         createCollection={async (name) => {
-          const c = await requestsApi.createCollection(name);
+          const c = await requestsApi.createCollection(name, { arrival: true });
           return c ? { uid: c.uid, path: c.path } : null;
         }}
         createFolder={async (name, parentPath) => {

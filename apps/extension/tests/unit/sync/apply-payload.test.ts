@@ -112,6 +112,19 @@ describe('applySyncPayload', () => {
     expect((payload as { batch: MutationBatch }).batch).toBe(batch);
   });
 
+  it('says a door brought the batch in when the payload does, and says nothing of it otherwise', async () => {
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    const batch = makeBatch(1);
+
+    await applySyncPayload({ batch, arrival: true });
+    await applySyncPayload({ batch });
+
+    expect(mockCall.mock.calls).toEqual([
+      ['oh.sync.apply', { batch, arrival: true }],
+      ['oh.sync.apply', { batch }],
+    ]);
+  });
+
   it("bridge ok: false collapses to 'other' with the failure detail", async () => {
     mockCall.mockResolvedValue({
       ok: false,
