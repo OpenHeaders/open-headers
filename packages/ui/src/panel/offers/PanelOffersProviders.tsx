@@ -1,8 +1,9 @@
 /**
  * PanelOffersProviders — the DevTools panel's one read of what the
  * person may write on the active workspace, and the answers worked out
- * from it handed to everything below: the toolbar's two lists, the card
- * on a `{{reference}}`, and the Files rows of the panel's Settings.
+ * from it handed to everything below: the toolbar's two lists, a rule's
+ * window, the card on a `{{reference}}`, and the Files rows of the
+ * panel's Settings.
  *
  * The cards and the Files rows are the workbench's own and read the
  * workbench's own answers, so each behaves here as it does there. It

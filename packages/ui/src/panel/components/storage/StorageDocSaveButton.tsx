@@ -50,6 +50,10 @@ interface StorageDocSaveButtonProps {
    *  save the focused one. Defaults to true for single-document
    *  surfaces. */
   isActiveDocument?: boolean;
+  /** Whether the person may save this document at all. Where they may
+   *  not, no button is drawn; the chord stays bound and does nothing.
+   *  Defaults to true. */
+  offered?: boolean;
   onSave: () => void;
 }
 
@@ -60,17 +64,19 @@ export function StorageDocSaveButton({
   saveHint,
   blockedHint,
   isActiveDocument = true,
+  offered = true,
   onSave,
 }: StorageDocSaveButtonProps) {
   // Bound while the document is active even when there's nothing to
   // commit — ⌘S must never fall through to the browser's save dialog —
   // but it only ACTS when a save can land.
   const t = useT();
-  const savableRef = useRef(savable && !saving);
-  savableRef.current = savable && !saving;
+  const savableRef = useRef(offered && savable && !saving);
+  savableRef.current = offered && savable && !saving;
   useSaveShortcut(isActiveDocument, () => {
     if (savableRef.current) onSave();
   });
+  if (!offered) return null;
   const noChanges = t('panel.storage.save.noChanges');
   const hint = savable ? saveHint : dirty ? (blockedHint ?? noChanges) : noChanges;
   return (

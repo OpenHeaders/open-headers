@@ -1,15 +1,18 @@
 /**
- * What the DevTools panel's toolbar may ask the workbench to write, by
- * the acts the person holds on the active workspace — `panelOffersOf`.
+ * What the DevTools panel may write at once or ask the workbench to
+ * write, by the acts the person holds on the active workspace —
+ * `panelOffersOf`.
  *
  * Pins:
- *   - a person who holds every act has both, and that is what a control
- *     drawn under no provider has;
- *   - a read-only member has neither;
- *   - while the page does not know yet what the person holds, neither is
- *     offered, as in the workbench;
+ *   - a person who holds every act has every answer, and that is what a
+ *     control drawn under no provider has;
+ *   - a read-only member has none;
+ *   - while the page does not know yet what the person holds, the
+ *     toolbar's two are not offered, as in the workbench, and a rule's
+ *     switch is left as it was;
  *   - act by act, exactly what a person loses without it;
- *   - "Create new environment" follows an environment's create alone.
+ *   - "Create new environment" follows an environment's create alone,
+ *     and a rule's switch a rule's pause alone.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -24,6 +27,7 @@ const IMPORT_ALONE: readonly string[] = ['importDoor'];
 const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'rule:create': IMPORT_ALONE,
   'rule:update': IMPORT_ALONE,
+  'rule:pause': ['switchRule'],
   'request:create': IMPORT_ALONE,
   'request:update': IMPORT_ALONE,
   'template:create': IMPORT_ALONE,
@@ -39,26 +43,26 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'certificate:update': IMPORT_ALONE,
 };
 
-describe("what the DevTools panel's toolbar may ask the workbench to write", () => {
-  it('is both for a person who holds every act', () => {
+describe('what the DevTools panel may write or ask the workbench to write', () => {
+  it('is every answer for a person who holds every act', () => {
     const offers = panelOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING);
 
     expect(offered(offers)).toEqual(everyPlace(offers));
   });
 
-  it('is both for a control drawn under no provider', () => {
+  it('is every answer for a control drawn under no provider', () => {
     expect(EVERY_PANEL_OFFER).toEqual(panelOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING));
   });
 
-  it('is neither for a read-only member', () => {
+  it('is none for a read-only member', () => {
     expect(offered(panelOffersOf(A_PERSON_WHO_ONLY_READS))).toEqual([]);
   });
 
-  it('is neither while the page does not know yet what the person holds', () => {
+  it("holds the toolbar's two back while the page does not know yet what the person holds, and leaves a rule's switch as it was", () => {
     const notKnownYet = heldActsOfKey(heldActsKey({ snapshot: null, ownRealm: true, workspaceId: 'workspace-team' }));
 
     expect(notKnownYet.known).toBe(false);
-    expect(offered(panelOffersOf(notKnownYet))).toEqual([]);
+    expect(offered(panelOffersOf(notKnownYet))).toEqual(['switchRule']);
   });
 
   it.each(WORKSPACE_ACTS.map((act) => [act]))('without %s a person loses exactly its writes', (act) => {
@@ -69,5 +73,9 @@ describe("what the DevTools panel's toolbar may ask the workbench to write", () 
     expect(offered(panelOffersOf(aPersonWhoHolds(['workspace:read', 'environment:create'])))).toEqual([
       'createEnvironment',
     ]);
+  });
+
+  it("is a rule's switch alone for who may only pause a rule", () => {
+    expect(offered(panelOffersOf(aPersonWhoHolds(['workspace:read', 'rule:pause'])))).toEqual(['switchRule']);
   });
 });

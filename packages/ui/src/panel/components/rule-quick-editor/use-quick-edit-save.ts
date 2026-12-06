@@ -4,7 +4,8 @@
  * Counterpart of `use-quick-create-save.ts` for existing rules — the
  * per-type payload builders (`*-rule-edit.ts` / `quick-rule-edit.ts`)
  * carry the publication gate so an atomic quick-edit keeps a published
- * rule live.
+ * rule live. Where the person may not save the rule nothing is savable,
+ * so the key writes nothing.
  */
 
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
@@ -13,6 +14,7 @@ import type { RuleMutationResult, UseRuleMutatorApi } from '@openheaders/ui/shar
 import type { RuleUpdates } from '@openheaders/ui/shared/sync/rule-write-client';
 import type { App } from 'antd';
 import { useState } from 'react';
+import { useRuleSaveOffered } from '../../offers/useRuleSaveOffered';
 
 type MessageApi = ReturnType<typeof App.useApp>['message'];
 
@@ -49,6 +51,7 @@ export function useQuickEditSave({
   onClose,
 }: UseQuickEditSaveArgs): QuickEditSaveApi {
   const t = useT();
+  const saveOffered = useRuleSaveOffered();
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -64,7 +67,7 @@ export function useQuickEditSave({
 
   const { saveLabel, handleSaveRef } = useSaveShortcut();
 
-  const canSave = editable && isDirty && valid && !saving;
+  const canSave = saveOffered && editable && isDirty && valid && !saving;
   handleSaveRef.current = canSave ? () => void handleSave() : null;
 
   return { saving, canSave, handleSave, saveLabel };

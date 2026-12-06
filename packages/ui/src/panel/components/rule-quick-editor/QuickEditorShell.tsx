@@ -7,7 +7,10 @@
  *     max-height, anchor-once static positioning) and the container's
  *     open/close animation styles
  *   - the title row: rule icon, name, presence badge, caller-supplied
- *     status tags, and (edit mode) the instant enabled toggle
+ *     status tags, and (edit mode) the instant enabled toggle, which
+ *     stays and cannot be moved for who may not switch a rule
+ *   - (edit mode) the one line under the title row for who may not save
+ *     the rule, whose Save is then not drawn
  *   - surface-awareness wiring (`ActiveTabEntity` while visible,
  *     `ActiveEditorDirty` from the caller's derived dirty flag)
  *   - the footer: "Open in workspace →" link and the Save button with
@@ -32,12 +35,15 @@ import {
 } from '@openheaders/ui/shared/awareness';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
 import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
+import { ReadOnlyWorkspaceLine } from '@openheaders/ui/shared/permissions/ReadOnlyWorkspaceLine';
 import { usePopoverPlacement } from '@openheaders/ui/shared/popover';
 import { noteFeatureUsed } from '@openheaders/ui/shared/product-telemetry';
 import { buildRuleIcon } from '@openheaders/ui/workbench/components/shared/rule-icon';
 import { App, Button, Switch, Tooltip, theme } from 'antd';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePanelOffers } from '../../offers/PanelOffersContext';
+import { useRuleSaveOffered } from '../../offers/useRuleSaveOffered';
 
 export const QUICK_EDITOR_WIDTH = 480;
 
@@ -134,6 +140,12 @@ export function QuickEditorShell({
   // the Matched-row "rule disabled" tag react through the live mirror.
   const workspaceId = useActiveWorkspaceId();
   const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
+  const { switchRule: maySwitch } = usePanelOffers();
+  // A rule that exists is saved only by who may update it; a new rule's
+  // Save is its create's and is not asked here.
+  const ruleSaveOffered = useRuleSaveOffered();
+  const saysReadOnly = liveRule !== null && !ruleSaveOffered;
+  const offeredSave = saysReadOnly ? undefined : save;
   const [toggling, setToggling] = useState(false);
   const handleToggleEnabled = async (enabled: boolean) => {
     if (!liveRule) return;
@@ -378,12 +390,19 @@ export function QuickEditorShell({
               checkedChildren={t('panel.quickEditor.enabledOn')}
               unCheckedChildren={t('panel.quickEditor.enabledOff')}
               loading={toggling}
+              disabled={!maySwitch}
               onChange={(enabled) => void handleToggleEnabled(enabled)}
               aria-label={t('panel.quickEditor.ruleEnabledAria')}
               style={{ flexShrink: 0 }}
             />
           )}
         </div>
+
+        {saysReadOnly && (
+          <div style={{ marginBottom: 10 }}>
+            <ReadOnlyWorkspaceLine />
+          </div>
+        )}
 
         {snapshot}
 
@@ -421,9 +440,11 @@ export function QuickEditorShell({
             {t('panel.quickEditor.openInWorkspace')}
           </Button>
         </span>
-        {save && (
+        {offeredSave && (
           <Tooltip
-            title={<ShortcutHintTitle label={save.saveLabel}>{t('panel.quickEditor.saveButton')}</ShortcutHintTitle>}
+            title={
+              <ShortcutHintTitle label={offeredSave.saveLabel}>{t('panel.quickEditor.saveButton')}</ShortcutHintTitle>
+            }
             placement="bottomRight"
             zIndex={1090}
           >
@@ -431,12 +452,12 @@ export function QuickEditorShell({
               size="small"
               type="primary"
               icon={<SaveOutlined />}
-              loading={save.saving}
-              disabled={!save.canSave}
-              onClick={save.onSave}
+              loading={offeredSave.saving}
+              disabled={!offeredSave.canSave}
+              onClick={offeredSave.onSave}
               style={{
                 fontSize: 11,
-                ...(save.canSave ? { background: saveAccent, borderColor: saveAccent } : {}),
+                ...(offeredSave.canSave ? { background: saveAccent, borderColor: saveAccent } : {}),
               }}
             >
               {t('panel.quickEditor.saveButton')}

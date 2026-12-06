@@ -12,7 +12,9 @@
  * so Save stores it verbatim through `buildResponseRuleWireUpdate`
  * (atomic edit, `published: true` in the same batch). A popover
  * hand-off (escalating mid-edit) pre-applies its unsaved form state
- * once, right after the first canonical prime.
+ * once, right after the first canonical prime. Who may not save the
+ * rule keeps a draft and gets no Save — no button, no key, none in the
+ * close guard — and the one line under the toolbar.
  *
  * CREATE mode (uid-less tab) seeds from the captured draft and mirrors
  * the create popover at full size: editable name, destination row,
@@ -31,6 +33,7 @@ import { useLiveRule } from '@openheaders/ui/context';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
+import { ReadOnlyWorkspaceLine } from '@openheaders/ui/shared/permissions/ReadOnlyWorkspaceLine';
 import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
 import { CONTENT_TYPE_OPTIONS, STATUS_CODES } from '@openheaders/ui/workbench/components/rule-fields/status-codes';
 import { buildDraftConditions } from '@openheaders/ui/workbench/draft-conditions';
@@ -41,6 +44,7 @@ import type { RuleEditorInspectorTab } from '../../data/inspector-tab';
 import { detectLanguage } from '../../data/mime';
 import { buildResponseRuleSeedFromWire, seedResponseQuickDraft } from '../../data/rule-create/response-rule-create';
 import { buildResponseRuleWireUpdate, type ResponseQuickDraft } from '../../data/rule-create/response-rule-edit';
+import { useRuleSaveOffered } from '../../offers/useRuleSaveOffered';
 import Skeleton from '../detail/Skeleton';
 import { QuickConditionsRow } from '../rule-quick-editor/QuickConditionsRow';
 import { QuickDestinationRow } from '../rule-quick-editor/QuickDestinationRow';
@@ -91,6 +95,9 @@ export function RuleEditorTab({ tab, onDirtyChange, registerSave, isActiveDocume
   const strategy = useSettingValue('rulesEngine.draftUrlStrategy');
 
   const isCreate = tab.ruleUid === null;
+  // A new rule's Save is its create's and is not asked here.
+  const ruleSaveOffered = useRuleSaveOffered();
+  const saveOffered = isCreate || ruleSaveOffered;
   const liveRule = useLiveRule(tab.ruleUid, workspaceId);
   const responseRule: ResponseRule | null = liveRule?.type === 'response' ? liveRule : null;
   const isDynamic = responseRule?.action.bodyType === 'dynamic';
@@ -211,9 +218,9 @@ export function RuleEditorTab({ tab, onDirtyChange, registerSave, isActiveDocume
   ]);
 
   useEffect(() => {
-    registerSave?.(handleSave);
+    registerSave?.(saveOffered ? handleSave : null);
     return () => registerSave?.(null);
-  }, [registerSave, handleSave]);
+  }, [registerSave, handleSave, saveOffered]);
 
   const discardDraft = useCallback(() => {
     if (canonical !== null) setDraft({ ...canonical });
@@ -256,6 +263,7 @@ export function RuleEditorTab({ tab, onDirtyChange, registerSave, isActiveDocume
           saveHint={isCreate ? t('panel.ruleDoc.saveHintCreate') : t('panel.ruleDoc.saveHint')}
           blockedHint={showForm ? undefined : t('panel.ruleDoc.blockedHintDetached')}
           isActiveDocument={isActiveDocument}
+          offered={saveOffered}
           onSave={() => void handleSave()}
         />
         {!isCreate && dirty && showForm && (
@@ -278,6 +286,7 @@ export function RuleEditorTab({ tab, onDirtyChange, registerSave, isActiveDocume
           </button>
         )}
       </div>
+      {!saveOffered && <ReadOnlyWorkspaceLine />}
       {saveError !== null && (
         <div className="dt-storagedoc-note dt-storagedoc-note--error" role="alert">
           {t(SAVE_FAILURE_NOTES[saveError])}

@@ -4,7 +4,8 @@
  * and the Cmd/Ctrl+S listener. Extracted verbatim from
  * `RuleHoverPopover` — the gate mirrors the workbench editor's
  * `isRuleComplete` contract and is behavior-pinned by
- * `rule-hover-popover-save-gate.test.ts`.
+ * `rule-hover-popover-save-gate.test.ts`. Where the person may not save
+ * the rule nothing is savable, so the key writes nothing.
  */
 
 import type { HeaderModification, HeaderRule, RuleCondition } from '@openheaders/core/types';
@@ -22,6 +23,7 @@ import type { RuleMutationResult, UseRuleMutatorApi } from '@openheaders/ui/shar
 import type { App } from 'antd';
 import { type RefObject, useState } from 'react';
 import { buildHeaderModUpdate } from '../data/rule-create/header-mod-edit';
+import { useRuleSaveOffered } from '../offers/useRuleSaveOffered';
 import type { RuleHoverPopoverTarget } from './RuleHoverPopover';
 import type { ModDraft } from './use-mod-draft';
 
@@ -70,6 +72,7 @@ export function useRuleHoverSave({
   onClose,
 }: UseRuleHoverSaveArgs): RuleHoverSaveApi {
   const t = useT();
+  const saveOffered = useRuleSaveOffered();
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -130,6 +133,7 @@ export function useRuleHoverSave({
   // `isRuleComplete` contract — broken edits never reach the rule
   // store.
   const canSave =
+    saveOffered &&
     editable &&
     isDirty &&
     !saving &&
