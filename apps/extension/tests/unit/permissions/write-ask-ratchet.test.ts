@@ -26,6 +26,11 @@
  * A write that names neither a client nor a provider's function would
  * pass the search unseen: the host's own file writes are held to the
  * files provider, whose functions the search follows.
+ *
+ * The popup's tree, which the side panel mounts too, is held with no
+ * list: every file of it that fires a write asks. There a file handed a
+ * mutator as a typed input fires through it as well, so a type-only
+ * import of one counts.
  */
 
 import * as fs from 'node:fs';
@@ -36,6 +41,7 @@ import { type WriteReference, writeReferences } from '../../helpers/write-refere
 
 const UI_SRC_ROOT = path.resolve(__dirname, '../../../../../packages/ui/src');
 const WORKBENCH_ROOT = path.join(UI_SRC_ROOT, 'workbench');
+const POPUP_ROOT = path.join(UI_SRC_ROOT, 'popup');
 const PROVIDERS_ROOT = path.join(UI_SRC_ROOT, 'context');
 
 const ENVIRONMENT_HOOKS: readonly string[] = ['useEnvironments', 'useEnvironmentContext'];
@@ -158,7 +164,15 @@ interface Standing {
   asks: boolean;
 }
 
-function standingOf(file: string, byHook: Map<string, string[]>): Standing {
+interface StandingSearch {
+  /** Whether a write function taken as a typed input counts: a type-only import of a write module. */
+  readonly typedInputsFire: boolean;
+}
+
+const WRITES_IMPORTED: StandingSearch = { typedInputsFire: false };
+const WRITES_IMPORTED_OR_HANDED_IN: StandingSearch = { typedInputsFire: true };
+
+function standingOf(file: string, byHook: Map<string, string[]>, search: StandingSearch = WRITES_IMPORTED): Standing {
   const code = fs
     .readFileSync(file, 'utf8')
     .split('\n')
@@ -168,7 +182,9 @@ function standingOf(file: string, byHook: Map<string, string[]>): Standing {
     typeOnly: match[1] !== undefined,
     from: match[2],
   }));
-  const importsWrite = imports.some(({ typeOnly, from }) => !typeOnly && WRITE_IMPORTS.some((p) => p.test(from)));
+  const importsWrite = imports.some(
+    ({ typeOnly, from }) => (search.typedInputsFire || !typeOnly) && WRITE_IMPORTS.some((p) => p.test(from)),
+  );
   const takesWrite = [...byHook].some(
     ([hook, writes]) =>
       new RegExp(`\\b${hook}\\(`).test(code) && writes.some((name) => new RegExp(`\\b${name}\\b`).test(code)),
@@ -269,6 +285,24 @@ describe('workbench files that fire a write', () => {
         );
     });
     expect(asked).toEqual([]);
+  });
+
+  it("ask first, in every file of the popup's tree that fires one", () => {
+    const fired = sourceFiles(POPUP_ROOT).map((file) => ({
+      file: path.relative(UI_SRC_ROOT, file).split(path.sep).join('/'),
+      ...standingOf(file, byHook, WRITES_IMPORTED_OR_HANDED_IN),
+    }));
+    expect(fired.filter(({ fires }) => fires)).not.toEqual([]);
+    const unasked = fired
+      .filter(({ fires, asks }) => fires && !asks)
+      .map(
+        ({ file }) =>
+          `packages/ui/src/${file} fires a write and asks nobody whether the person may. ` +
+          'Offer the control only where its acts are held: an answer of `usePopupOffers()` ' +
+          '(packages/ui/src/popup/offers/), or one the caller read, handed in as a `may…` input. ' +
+          'This tree has no list to add the file to.',
+      );
+    expect(unasked).toEqual([]);
   });
 
   it("reach the host's file writes through the files provider alone", () => {

@@ -18,6 +18,7 @@ import {
 } from '@openheaders/ui/context';
 import { AwarenessIdentityProvider, type SurfaceIdentityHandle } from '@openheaders/ui/shared/awareness';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
+import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
 import { noteFeatureUsed, noteViewportSeen } from '@openheaders/ui/shared/product-telemetry';
 import {
   useAppUpdateNotification,
@@ -38,6 +39,8 @@ import Header from './components/Header';
 import KeyboardShortcutsOverlay from './components/KeyboardShortcutsOverlay';
 import OnboardingTour from './components/OnboardingTour';
 import RulesList from './components/RulesList';
+import { PopupOffersProvider } from './offers/PopupOffersContext';
+import { popupOffersOf } from './offers/popup-offers';
 import { KeyboardNavProvider, useKeyboardNav } from './shortcuts/KeyboardNavContext';
 
 const { Content } = Layout;
@@ -174,6 +177,10 @@ const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
   // popup / side panel is open (design § 4.0.7). Both surfaces always
   // read Active per § 4.0.3 — no per-tab editing scope here.
   const lifelineWorkspaceId = useActiveWorkspaceId();
+  // The surface's one read of what the person may write: both surfaces
+  // write to the active workspace alone.
+  const heldActs = useHeldActs(lifelineWorkspaceId);
+  const offers = useMemo(() => popupOffersOf(heldActs), [heldActs]);
 
   return (
     <ErrorBoundary>
@@ -188,19 +195,21 @@ const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
                       <RequestsProvider surfaceId={ruleSurfaceId}>
                         <FilesProvider>
                           <OAuthBundlesProvider surfaceId={ruleSurfaceId}>
-                            <KeyboardNavProvider
-                              activeTab={activeTab}
-                              onTabChange={handleTabChange}
-                              onCycleTheme={cycleTheme}
-                              onToggleCompactMode={toggleCompactMode}
-                              onOpenTour={handleOpenTour}
-                            >
-                              <EnvSwitcherProvider>
-                                <VariablePopoverProvider>
-                                  <AppInner tourOpen={tourOpen} onTourClose={handleTourClose} />
-                                </VariablePopoverProvider>
-                              </EnvSwitcherProvider>
-                            </KeyboardNavProvider>
+                            <PopupOffersProvider offers={offers}>
+                              <KeyboardNavProvider
+                                activeTab={activeTab}
+                                onTabChange={handleTabChange}
+                                onCycleTheme={cycleTheme}
+                                onToggleCompactMode={toggleCompactMode}
+                                onOpenTour={handleOpenTour}
+                              >
+                                <EnvSwitcherProvider>
+                                  <VariablePopoverProvider>
+                                    <AppInner tourOpen={tourOpen} onTourClose={handleTourClose} />
+                                  </VariablePopoverProvider>
+                                </EnvSwitcherProvider>
+                              </KeyboardNavProvider>
+                            </PopupOffersProvider>
                           </OAuthBundlesProvider>
                         </FilesProvider>
                       </RequestsProvider>

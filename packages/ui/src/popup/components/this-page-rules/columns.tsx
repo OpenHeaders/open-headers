@@ -30,6 +30,10 @@ export interface ThisPageRulesColumnsOptions {
   pausedUids: PausedUids;
   shadowDetection: boolean;
   ruleMutator: UseRuleMutatorApi;
+  /** Whether a rule's switch may be moved; it is drawn either way. */
+  maySwitch: boolean;
+  /** Whether a row has its bin. */
+  mayDelete: boolean;
   message: ThisPageMessageApi;
   setActiveRules: Dispatch<SetStateAction<ActiveRule[]>>;
   openRulesIntent: (intent: WorkspaceIntent) => void;
@@ -49,6 +53,8 @@ export function buildThisPageRulesColumns({
   pausedUids,
   shadowDetection,
   ruleMutator,
+  maySwitch,
+  mayDelete,
   message,
   setActiveRules,
   openRulesIntent,
@@ -301,6 +307,7 @@ export function buildThisPageRulesColumns({
         return (
           <Switch
             checked={isEnabled}
+            disabled={!maySwitch}
             onChange={() => {
               setActiveRules((prev) => prev.map((r) => (r.id === record.id ? { ...r, isEnabled: !isEnabled } : r)));
               void ruleMutator.toggleRule(record.id, !isEnabled).then((resp) => {
@@ -332,25 +339,27 @@ export function buildThisPageRulesColumns({
               size="small"
               onClick={() => openRulesIntent({ kind: 'edit-rule', uid: record.id })}
             />
-            <Popconfirm
-              title={t('popup.rule.delete')}
-              description={t('popup.deleteConfirm.title', { name: record.name })}
-              onConfirm={() => {
-                setActiveRules((prev) => prev.filter((r) => r.id !== record.id));
-                void ruleMutator.deleteRule(record.id).then((resp) => {
-                  if (resp.ok) {
-                    void message.success(t('popup.rule.deleted'));
-                  } else {
-                    void message.error(t('popup.rule.deleteFailed'));
-                  }
-                });
-              }}
-              okText={t('popup.rule.deleteOk')}
-              okType="danger"
-              cancelText={t('shared.action.cancel')}
-            >
-              <Button type="text" danger icon={<DeleteOutlined />} size="small" />
-            </Popconfirm>
+            {mayDelete && (
+              <Popconfirm
+                title={t('popup.rule.delete')}
+                description={t('popup.deleteConfirm.title', { name: record.name })}
+                onConfirm={() => {
+                  setActiveRules((prev) => prev.filter((r) => r.id !== record.id));
+                  void ruleMutator.deleteRule(record.id).then((resp) => {
+                    if (resp.ok) {
+                      void message.success(t('popup.rule.deleted'));
+                    } else {
+                      void message.error(t('popup.rule.deleteFailed'));
+                    }
+                  });
+                }}
+                okText={t('popup.rule.deleteOk')}
+                okType="danger"
+                cancelText={t('shared.action.cancel')}
+              >
+                <Button type="text" danger icon={<DeleteOutlined />} size="small" />
+              </Popconfirm>
+            )}
           </Space>
         );
       },

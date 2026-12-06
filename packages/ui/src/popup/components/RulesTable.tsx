@@ -14,6 +14,7 @@ import { App, Button, Dropdown, Empty, Grid, Input, Space, Table, Tooltip, Typog
 import type { FilterValue, SorterResult } from 'antd/es/table/interface';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePopupOffers } from '../offers/PopupOffersContext';
 import { useKeyboardNav } from '../shortcuts/KeyboardNavContext';
 import { AddRulePalette } from './AddRulePalette';
 import DeleteConfirmOverlay from './DeleteConfirmOverlay';
@@ -57,6 +58,7 @@ const RulesTable: React.FC<RulesTableProps> = ({
 
   const { rules, activeWorkspaceId, uiState, updateUiState, pausedUids } = useRules();
   const ruleMutator = useRuleMutator({ workspaceId: activeWorkspaceId, surfaceId: 'popup' });
+  const { rule: ruleOffers } = usePopupOffers();
   const { setFocusedRowIndex } = useKeyboardNav();
   const screens = Grid.useBreakpoint();
   const openRulesIntent = useOpenRulesIntent();
@@ -164,12 +166,13 @@ const RulesTable: React.FC<RulesTableProps> = ({
     setAddRulePaletteOpen((prev) => !prev);
   }, []);
 
+  // A key is quiet where its control is not offered.
   useRowActionRegistration(onRowActionsChange, {
-    onToggleRow: handleToggleRow,
+    onToggleRow: ruleOffers.switchOnOff ? handleToggleRow : undefined,
     onEditRow: handleEditRow,
     onCopyRow: handleCopyRow,
-    onDeleteRow: handleDeleteRow,
-    onAddRule: handleAddRule,
+    onDeleteRow: ruleOffers.remove ? handleDeleteRow : undefined,
+    onAddRule: ruleOffers.add ? handleAddRule : undefined,
   });
 
   const handleChange = (
@@ -231,6 +234,8 @@ const RulesTable: React.FC<RulesTableProps> = ({
     filteredInfo,
     dataSource,
     ruleMutator,
+    maySwitch: ruleOffers.switchOnOff,
+    mayDelete: ruleOffers.remove,
     message,
     openRulesIntent,
     t,
@@ -288,19 +293,21 @@ const RulesTable: React.FC<RulesTableProps> = ({
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 36 }}>
-              <Tooltip title={t('popup.rules.addRuleTooltip')}>
-                <Button
-                  type="primary"
-                  size="middle"
-                  className="add-rule-button"
-                  onClick={() => setAddRulePaletteOpen(true)}
-                >
-                  <Space>
-                    <PlusOutlined />
-                    <span className="oh-collapse-label">{t('popup.rules.addRule')}</span>
-                  </Space>
-                </Button>
-              </Tooltip>
+              {ruleOffers.add && (
+                <Tooltip title={t('popup.rules.addRuleTooltip')}>
+                  <Button
+                    type="primary"
+                    size="middle"
+                    className="add-rule-button"
+                    onClick={() => setAddRulePaletteOpen(true)}
+                  >
+                    <Space>
+                      <PlusOutlined />
+                      <span className="oh-collapse-label">{t('popup.rules.addRule')}</span>
+                    </Space>
+                  </Button>
+                </Tooltip>
+              )}
               <Search
                 className="oh-search oh-toolbar-secondary"
                 placeholder={t('popup.table.searchPlaceholder')}
@@ -391,11 +398,13 @@ const RulesTable: React.FC<RulesTableProps> = ({
           itemName={filteredData[pendingDeleteIndex]?.name ?? ''}
         />
       </div>
-      <AddRulePalette
-        open={addRulePaletteOpen}
-        onClose={() => setAddRulePaletteOpen(false)}
-        onSelect={handlePaletteSelect}
-      />
+      {ruleOffers.add && (
+        <AddRulePalette
+          open={addRulePaletteOpen}
+          onClose={() => setAddRulePaletteOpen(false)}
+          onSelect={handlePaletteSelect}
+        />
+      )}
     </div>
   );
 };

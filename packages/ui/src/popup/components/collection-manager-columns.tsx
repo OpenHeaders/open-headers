@@ -16,6 +16,10 @@ const { Text } = Typography;
 export interface CollectionManagerColumnsOptions {
   togglePauseFocusedLabel: string;
   handleToggle: (record: CollectionTreeRecord) => void;
+  /** Whether a rule's switch may be moved; it is drawn either way. */
+  maySwitch: boolean;
+  /** Whether a collection's or a folder's switch may be moved; it is drawn either way. */
+  mayPause: boolean;
   t: Translate;
 }
 
@@ -28,6 +32,8 @@ export interface CollectionManagerColumnsOptions {
 export function buildCollectionManagerColumns({
   togglePauseFocusedLabel,
   handleToggle,
+  maySwitch,
+  mayPause,
   t,
 }: CollectionManagerColumnsOptions): ColumnsType<CollectionTreeRecord> {
   return [
@@ -121,10 +127,23 @@ export function buildCollectionManagerColumns({
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
-              <Switch size="small" checked={record.isEnabled} onChange={() => handleToggle(record)} />
+              <Switch
+                size="small"
+                checked={record.isEnabled}
+                disabled={!maySwitch}
+                onChange={() => handleToggle(record)}
+              />
             </span>
           );
         }
+        // The hint names the press and its key, so it goes with them.
+        const pauseHint = mayPause ? (
+          <ShortcutHintTitle label={togglePauseFocusedLabel}>
+            {record.effectivelyPaused
+              ? t('popup.collections.resumeTooltip', { count: record.ruleCount ?? 0 })
+              : t('popup.collections.pauseTooltip', { count: record.ruleCount ?? 0 })}
+          </ShortcutHintTitle>
+        ) : undefined;
         return (
           // biome-ignore lint/a11y/useKeyWithClickEvents: stops row expand on switch click
           // biome-ignore lint/a11y/noStaticElementInteractions: stops row expand on switch click
@@ -132,17 +151,10 @@ export function buildCollectionManagerColumns({
             onClick={(e: React.MouseEvent) => e.stopPropagation()}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
-            <Tooltip
-              title={
-                <ShortcutHintTitle label={togglePauseFocusedLabel}>
-                  {record.effectivelyPaused
-                    ? t('popup.collections.resumeTooltip', { count: record.ruleCount ?? 0 })
-                    : t('popup.collections.pauseTooltip', { count: record.ruleCount ?? 0 })}
-                </ShortcutHintTitle>
-              }
-            >
+            <Tooltip title={pauseHint}>
               <Switch
                 checked={!record.effectivelyPaused}
+                disabled={!mayPause}
                 onChange={() => handleToggle(record)}
                 checkedChildren={t('popup.status.active')}
                 unCheckedChildren={t('popup.status.paused')}

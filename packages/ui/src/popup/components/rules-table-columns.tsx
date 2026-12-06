@@ -33,6 +33,10 @@ export interface RulesTableColumnsOptions {
   filteredInfo: Record<string, FilterValue | null>;
   dataSource: TableRecord[];
   ruleMutator: UseRuleMutatorApi;
+  /** Whether a rule's switch may be moved; it is drawn either way. */
+  maySwitch: boolean;
+  /** Whether a row has its bin. */
+  mayDelete: boolean;
   message: RulesTableMessageApi;
   openRulesIntent: (intent: WorkspaceIntent) => void;
   t: Translate;
@@ -49,6 +53,8 @@ export function buildRulesTableColumns({
   filteredInfo,
   dataSource,
   ruleMutator,
+  maySwitch,
+  mayDelete,
   message,
   openRulesIntent,
   t,
@@ -120,6 +126,7 @@ export function buildRulesTableColumns({
         return (
           <Switch
             checked={enabled}
+            disabled={!maySwitch}
             onChange={async () => {
               const resp = await ruleMutator.toggleRule(record.id, !enabled);
               if (!resp.ok) {
@@ -150,26 +157,28 @@ export function buildRulesTableColumns({
                 onClick={() => openRulesIntent({ kind: 'edit-rule', uid: record.id })}
               />
             </Tooltip>
-            <Tooltip title={!canAct ? notConnectedTip(t) : t('popup.rule.delete')}>
-              <Popconfirm
-                title={t('popup.rule.delete')}
-                description={t('popup.deleteConfirm.title', { name: record.name })}
-                onConfirm={async () => {
-                  const resp = await ruleMutator.deleteRule(record.id);
-                  if (resp.ok) {
-                    message.success(t('popup.rule.deleted'));
-                  } else {
-                    message.error(t('popup.rule.deleteFailed'));
-                  }
-                }}
-                okText={t('popup.rule.deleteOk')}
-                okType="danger"
-                cancelText={t('shared.action.cancel')}
-                disabled={!canAct}
-              >
-                <Button type="text" danger icon={<DeleteOutlined />} size="small" disabled={!canAct} />
-              </Popconfirm>
-            </Tooltip>
+            {mayDelete && (
+              <Tooltip title={!canAct ? notConnectedTip(t) : t('popup.rule.delete')}>
+                <Popconfirm
+                  title={t('popup.rule.delete')}
+                  description={t('popup.deleteConfirm.title', { name: record.name })}
+                  onConfirm={async () => {
+                    const resp = await ruleMutator.deleteRule(record.id);
+                    if (resp.ok) {
+                      message.success(t('popup.rule.deleted'));
+                    } else {
+                      message.error(t('popup.rule.deleteFailed'));
+                    }
+                  }}
+                  okText={t('popup.rule.deleteOk')}
+                  okType="danger"
+                  cancelText={t('shared.action.cancel')}
+                  disabled={!canAct}
+                >
+                  <Button type="text" danger icon={<DeleteOutlined />} size="small" disabled={!canAct} />
+                </Popconfirm>
+              </Tooltip>
+            )}
           </Space>
         );
       },

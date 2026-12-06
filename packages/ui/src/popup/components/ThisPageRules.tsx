@@ -14,6 +14,7 @@ import { App, Empty, Space, Spin, Table, Tag, Tooltip, Typography, theme } from 
 import type { FilterValue, SorterResult } from 'antd/es/table/interface';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePopupOffers } from '../offers/PopupOffersContext';
 import { useKeyboardNav } from '../shortcuts/KeyboardNavContext';
 import DeleteConfirmOverlay from './DeleteConfirmOverlay';
 import { buildThisPageRulesColumns } from './this-page-rules/columns';
@@ -60,6 +61,7 @@ const ThisPageRules: React.FC<ThisPageRulesProps> = ({
   const { token } = theme.useToken();
   const { pausedUids, activeWorkspaceId } = useRules();
   const ruleMutator = useRuleMutator({ workspaceId: activeWorkspaceId, surfaceId: 'popup' });
+  const { rule: ruleOffers } = usePopupOffers();
   const openRulesIntent = useOpenRulesIntent();
   const {
     expandedRowKey,
@@ -159,6 +161,8 @@ const ThisPageRules: React.FC<ThisPageRulesProps> = ({
     dataSourceRef,
     setActiveRules,
     ruleMutator,
+    maySwitch: ruleOffers.switchOnOff,
+    mayDelete: ruleOffers.remove,
     openRulesIntent,
     setCopiedRowId,
     message,
@@ -188,6 +192,8 @@ const ThisPageRules: React.FC<ThisPageRulesProps> = ({
     pausedUids,
     shadowDetection,
     ruleMutator,
+    maySwitch: ruleOffers.switchOnOff,
+    mayDelete: ruleOffers.remove,
     message,
     setActiveRules,
     openRulesIntent,

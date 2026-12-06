@@ -11,6 +11,7 @@ import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
 import { App, Button, Dropdown, Empty, Input, Space, Table, Tooltip, Typography } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePopupOffers } from '../offers/PopupOffersContext';
 import { useKeyboardNav } from '../shortcuts/KeyboardNavContext';
 import { usePopupShortcutLabel } from '../shortcuts/popup-shortcuts';
 import { buildCollectionManagerColumns } from './collection-manager-columns';
@@ -43,6 +44,9 @@ const CollectionManager: React.FC<CollectionManagerProps> = ({
 }) => {
   const { rules, activeWorkspaceId, localCollectionTrees, pauseMarkers, togglePause } = useRules();
   const ruleMutator = useRuleMutator({ workspaceId: activeWorkspaceId, surfaceId: 'popup' });
+  const offers = usePopupOffers();
+  const maySwitch = offers.rule.switchOnOff;
+  const mayPause = offers.pauseRuleTree;
   const { message } = App.useApp();
   const t = useT();
   const surface = useSurface();
@@ -121,14 +125,16 @@ const CollectionManager: React.FC<CollectionManagerProps> = ({
     [message, ruleMutator, togglePause, t],
   );
 
-  // Keyboard row actions — index into the flat visible list
+  // Keyboard row actions — index into the flat visible list. The toggle
+  // key moves the focused row's switch, so it is quiet where that
+  // switch cannot be moved: a rule's by one answer, a group's by another.
   const handleToggleRow = useCallback(
     (index: number) => {
       const record = flatRowsRef.current[index];
       if (!record) return;
-      handleToggle(record);
+      if (record.nodeType === 'rule' ? maySwitch : mayPause) handleToggle(record);
     },
-    [handleToggle],
+    [handleToggle, maySwitch, mayPause],
   );
 
   // Row-scoped pause — keyed off the `toggle-pause-focused` shortcut
@@ -180,7 +186,7 @@ const CollectionManager: React.FC<CollectionManagerProps> = ({
     onToggleRow: handleToggleRow,
     onExpandRow: handleExpandRow,
     onCollapseRow: handleCollapseRow,
-    onPauseRow: handlePauseRow,
+    onPauseRow: mayPause ? handlePauseRow : undefined,
   });
 
   const totalRules = countAllRulesInRecords(treeRecords);
@@ -188,6 +194,8 @@ const CollectionManager: React.FC<CollectionManagerProps> = ({
   const columns = buildCollectionManagerColumns({
     togglePauseFocusedLabel,
     handleToggle,
+    maySwitch,
+    mayPause,
     t,
   });
 

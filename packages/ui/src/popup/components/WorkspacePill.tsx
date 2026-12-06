@@ -24,11 +24,13 @@ import { renderWorkspacePrefix } from '@openheaders/ui/workbench/components/work
 import { Button, Dropdown, theme } from 'antd';
 import type React from 'react';
 import { useMemo, useState } from 'react';
+import { usePopupOffers } from '../offers/PopupOffersContext';
 
 const WorkspacePill: React.FC = () => {
   const { token } = theme.useToken();
   const t = useT();
   const surface = useSurface();
+  const { importDoor } = usePopupOffers();
   const { workspaces, activeWorkspaceId, activeWorkspace, setActiveWorkspace } = useWorkspaces();
   const snapshot = useIdentitySnapshot();
   const catalogue = useMemo(() => orgCatalogue(snapshot), [snapshot]);
@@ -53,9 +55,13 @@ const WorkspacePill: React.FC = () => {
           onExport={() => {
             void openWorkspace({ kind: 'open-export-modal' }, surface.mode);
           }}
-          onImport={() => {
-            void openWorkspace({ kind: 'open-import-modal' }, surface.mode);
-          }}
+          onImport={
+            importDoor
+              ? () => {
+                  void openWorkspace({ kind: 'open-import-modal' }, surface.mode);
+                }
+              : undefined
+          }
           onOpenManager={() => {
             void openWorkspace({ kind: 'open-workspace-manager' }, surface.mode);
           }}

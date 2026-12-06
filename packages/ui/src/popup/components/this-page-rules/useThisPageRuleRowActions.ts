@@ -15,6 +15,10 @@ export interface ThisPageRuleRowActionsOptions {
   dataSourceRef: RefObject<TableRecord[]>;
   setActiveRules: Dispatch<SetStateAction<ActiveRule[]>>;
   ruleMutator: UseRuleMutatorApi;
+  /** Whether the toggle key moves a rule's switch. */
+  maySwitch: boolean;
+  /** Whether the delete key removes a rule. */
+  mayDelete: boolean;
   openRulesIntent: (intent: WorkspaceIntent) => void;
   setCopiedRowId: Dispatch<SetStateAction<string | number | null>>;
   message: ThisPageMessageApi;
@@ -32,6 +36,8 @@ export function useThisPageRuleRowActions({
   dataSourceRef,
   setActiveRules,
   ruleMutator,
+  maySwitch,
+  mayDelete,
   openRulesIntent,
   setCopiedRowId,
   message,
@@ -89,10 +95,11 @@ export function useThisPageRuleRowActions({
     [message, ruleMutator, t],
   );
 
+  // A key is quiet where its control is not offered.
   useRowActionRegistration(onRowActionsChange, {
-    onToggleRow: handleToggleRow,
+    onToggleRow: maySwitch ? handleToggleRow : undefined,
     onEditRow: handleEditRow,
     onCopyRow: handleCopyRow,
-    onDeleteRow: handleDeleteRow,
+    onDeleteRow: mayDelete ? handleDeleteRow : undefined,
   });
 }

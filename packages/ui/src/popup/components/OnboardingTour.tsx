@@ -34,6 +34,7 @@ import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
 import { Button, Space, Tour, type TourProps, Typography } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePopupOffers } from '../offers/PopupOffersContext';
 import { useKeyboardNav } from '../shortcuts/KeyboardNavContext';
 import { detectBrowser } from './debug-network-copy';
 
@@ -69,9 +70,52 @@ const StepDescription: React.FC<{ children: React.ReactNode }> = ({ children }) 
   <div style={{ fontSize: 13, lineHeight: 1.6, marginTop: 4 }}>{children}</div>
 );
 
-const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
+/** The welcome step's way into Migrate: an import's door, drawn where an import is offered. */
+const MigrateInvite: React.FC = () => {
   const t = useT();
   const surface = useSurface();
+  return (
+    <div
+      style={{
+        marginTop: 12,
+        paddingTop: 10,
+        borderTop: '1px solid var(--ant-color-border-secondary)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 6,
+      }}
+    >
+      <Text type="secondary" style={{ fontSize: 12, textAlign: 'center' }}>
+        {t('popup.tour.migrateSwitching')}{' '}
+        <span style={{ whiteSpace: 'nowrap' }}>
+          <PostmanGlyph style={{ fontSize: 13, verticalAlign: '-0.125em' }} /> Postman,
+        </span>{' '}
+        <span style={{ whiteSpace: 'nowrap' }}>
+          <InsomniaGlyph style={{ fontSize: 13, verticalAlign: '-0.125em' }} /> Insomnia,
+        </span>{' '}
+        {t('popup.tour.migrateOr')}{' '}
+        <span style={{ whiteSpace: 'nowrap' }}>
+          <BrunoGlyph style={{ fontSize: 13, verticalAlign: '-0.125em' }} /> Bruno?
+        </span>
+      </Text>
+      <Button
+        size="small"
+        style={{ fontSize: 12 }}
+        onClick={() => {
+          void openWorkspace({ kind: 'open-migrate-modal' }, surface.mode);
+        }}
+        icon={<img src={logoUrl} alt="" style={{ width: 14, height: 14, display: 'block' }} />}
+      >
+        {t('popup.tour.migrateButton')}
+      </Button>
+    </div>
+  );
+};
+
+const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
+  const t = useT();
+  const { importDoor } = usePopupOffers();
   // Safari's inspector is Web Inspector — the DevTools step speaks its terms.
   const webInspector = useMemo(() => detectBrowser().inspector === 'web-inspector', []);
   const { setIsTourOpen } = useKeyboardNav();
@@ -270,41 +314,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
                 </div>
               </div>
             </div>
-            <div
-              style={{
-                marginTop: 12,
-                paddingTop: 10,
-                borderTop: '1px solid var(--ant-color-border-secondary)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <Text type="secondary" style={{ fontSize: 12, textAlign: 'center' }}>
-                {t('popup.tour.migrateSwitching')}{' '}
-                <span style={{ whiteSpace: 'nowrap' }}>
-                  <PostmanGlyph style={{ fontSize: 13, verticalAlign: '-0.125em' }} /> Postman,
-                </span>{' '}
-                <span style={{ whiteSpace: 'nowrap' }}>
-                  <InsomniaGlyph style={{ fontSize: 13, verticalAlign: '-0.125em' }} /> Insomnia,
-                </span>{' '}
-                {t('popup.tour.migrateOr')}{' '}
-                <span style={{ whiteSpace: 'nowrap' }}>
-                  <BrunoGlyph style={{ fontSize: 13, verticalAlign: '-0.125em' }} /> Bruno?
-                </span>
-              </Text>
-              <Button
-                size="small"
-                style={{ fontSize: 12 }}
-                onClick={() => {
-                  void openWorkspace({ kind: 'open-migrate-modal' }, surface.mode);
-                }}
-                icon={<img src={logoUrl} alt="" style={{ width: 14, height: 14, display: 'block' }} />}
-              >
-                {t('popup.tour.migrateButton')}
-              </Button>
-            </div>
+            {importDoor && <MigrateInvite />}
           </StepDescription>
         ),
         target: () => getTarget('.header')!,
@@ -696,7 +706,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
         ...lastStepProps,
       },
     ],
-    [sharedStepProps, lastStepProps, t, surface.mode, webInspector],
+    [sharedStepProps, lastStepProps, t, importDoor, webInspector],
   );
 
   // Unmounted while hidden: a mounted Tour subscribes to window resize
