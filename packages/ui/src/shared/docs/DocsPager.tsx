@@ -22,7 +22,7 @@ const DocsPager: React.FC<DocsPagerProps> = ({ previous, next, onOpen }) => {
         <button
           type="button"
           className="oh-docs-pager-link"
-          aria-label={t('shared.docs.previousTooltip', { title: t(previous.titleKey) })}
+          aria-label={t('shared.docs.previousPage', { title: t(previous.titleKey) })}
           onClick={() => onOpen(previous.id)}
         >
           {'← '}
@@ -33,7 +33,7 @@ const DocsPager: React.FC<DocsPagerProps> = ({ previous, next, onOpen }) => {
         <button
           type="button"
           className="oh-docs-pager-link oh-docs-pager-link--next"
-          aria-label={t('shared.docs.nextTooltip', { title: t(next.titleKey) })}
+          aria-label={t('shared.docs.nextPage', { title: t(next.titleKey) })}
           onClick={() => onOpen(next.id)}
         >
           {t(next.titleKey)}

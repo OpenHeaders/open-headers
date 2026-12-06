@@ -28,7 +28,6 @@ export interface DocSection {
   titleKey: MessageKey;
   /** One line for a reader who has never opened the page. */
   summaryKey: MessageKey;
-  icon: React.ReactNode;
   Component: React.FC;
   parts?: readonly DocPart[];
 }

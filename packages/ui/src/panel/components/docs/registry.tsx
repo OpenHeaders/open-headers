@@ -9,7 +9,6 @@
  * reading surface.
  */
 
-import { FilterOutlined } from '@ant-design/icons';
 import type { DocGroup, DocIdOf } from '@openheaders/ui/shared/docs/registry';
 import {
   FilterOtherInputsSection,
@@ -29,7 +28,6 @@ export const FILTER_SYNTAX_GROUP = {
       id: 'filter-syntax-text',
       titleKey: 'panel.docs.filterSyntax.headingText',
       summaryKey: 'panel.docs.nav.filterText.summary',
-      icon: <FilterOutlined />,
       Component: FilterTextSection,
       parts: [
         { id: 'filter-text', titleKey: 'panel.docs.filterSyntax.textTitle' },
@@ -41,7 +39,6 @@ export const FILTER_SYNTAX_GROUP = {
       id: 'filter-syntax-properties',
       titleKey: 'panel.docs.filterSyntax.headingProperty',
       summaryKey: 'panel.docs.nav.filterProperties.summary',
-      icon: <FilterOutlined />,
       Component: FilterPropertiesSection,
       parts: [
         { id: 'filter-domain', titleKey: 'panel.docs.filterSyntax.domainTitle' },
@@ -57,7 +54,6 @@ export const FILTER_SYNTAX_GROUP = {
       id: 'filter-syntax-toggles',
       titleKey: 'panel.docs.filterSyntax.headingToggles',
       summaryKey: 'panel.docs.nav.filterToggles.summary',
-      icon: <FilterOutlined />,
       Component: FilterTogglesSection,
       parts: [
         { id: 'filter-match-case', titleKey: 'panel.docs.filterSyntax.matchCaseTitle' },
@@ -69,7 +65,6 @@ export const FILTER_SYNTAX_GROUP = {
       id: 'filter-syntax-other-inputs',
       titleKey: 'panel.docs.filterSyntax.otherInputsTitle',
       summaryKey: 'panel.docs.nav.filterOtherInputs.summary',
-      icon: <FilterOutlined />,
       Component: FilterOtherInputsSection,
     },
   ],

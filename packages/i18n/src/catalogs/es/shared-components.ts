@@ -449,8 +449,8 @@ export const sharedComponents = {
   'shared.docs.noAnswers': 'Nada coincide con «{term}».',
   'shared.docs.insideAPage': 'Dentro de una página',
   'shared.docs.partIn': 'en {page}',
-  'shared.docs.previousTooltip': 'Anterior: {title}',
-  'shared.docs.nextTooltip': 'Siguiente: {title}',
+  'shared.docs.previousPage': 'Anterior: {title}',
+  'shared.docs.nextPage': 'Siguiente: {title}',
 
   // ── Docs section primitives ────────────────────────────────────────
   'shared.docs.callout.note': 'Nota',

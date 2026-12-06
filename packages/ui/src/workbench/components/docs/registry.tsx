@@ -8,32 +8,8 @@
  * Next.
  */
 
-import {
-  ApiOutlined,
-  AppstoreOutlined,
-  BugOutlined,
-  BulbOutlined,
-  ClockCircleOutlined,
-  CodeOutlined,
-  DashboardOutlined,
-  DeploymentUnitOutlined,
-  FilterOutlined,
-  ForwardOutlined,
-  FunctionOutlined,
-  LinkOutlined,
-  ProfileOutlined,
-  RadarChartOutlined,
-  RocketOutlined,
-  SendOutlined,
-  StopOutlined,
-  SwapOutlined,
-  TagsOutlined,
-  ThunderboltOutlined,
-  WarningOutlined,
-} from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
 import { FILTER_SYNTAX_GROUP } from '@openheaders/ui/panel/components/docs/registry';
-import { KeyboardIcon } from '@openheaders/ui/shared/icons';
 import { buildDocIndex, type DocGroup, type DocIdOf } from '@openheaders/ui/shared/docs/registry';
 import {
   ActionsSection,
@@ -69,21 +45,18 @@ export const DOC_GROUPS = [
         id: 'paradigm',
         titleKey: 'workbench.docs.nav.paradigm.title',
         summaryKey: 'workbench.docs.nav.paradigm.summary',
-        icon: <BulbOutlined />,
         Component: ParadigmSection,
       },
       {
         id: 'comparison',
         titleKey: 'workbench.docs.nav.comparison.title',
         summaryKey: 'workbench.docs.nav.comparison.summary',
-        icon: <SwapOutlined />,
         Component: ComparisonSection,
       },
       {
         id: 'roadmap',
         titleKey: 'workbench.docs.nav.roadmap.title',
         summaryKey: 'workbench.docs.nav.roadmap.summary',
-        icon: <RocketOutlined />,
         Component: RoadmapSection,
       },
     ],
@@ -96,7 +69,6 @@ export const DOC_GROUPS = [
         id: 'conditions',
         titleKey: 'workbench.docs.nav.conditions.title',
         summaryKey: 'workbench.docs.nav.conditions.summary',
-        icon: <FilterOutlined />,
         Component: ConditionsSection,
         parts: [
           { id: 'url-pattern', titleKey: 'workbench.docs.body.conditions.urlPatternTitle' },
@@ -114,7 +86,6 @@ export const DOC_GROUPS = [
         id: 'actions',
         titleKey: 'workbench.docs.nav.actions.title',
         summaryKey: 'workbench.docs.nav.actions.summary',
-        icon: <ThunderboltOutlined />,
         Component: ActionsSection,
         parts: [
           { id: 'modify-request', titleKey: 'workbench.docs.body.actions.modifyRequestTitle' },
@@ -126,7 +97,6 @@ export const DOC_GROUPS = [
         id: 'variables',
         titleKey: 'workbench.docs.nav.variables.title',
         summaryKey: 'workbench.docs.nav.variables.summary',
-        icon: <FunctionOutlined />,
         Component: VariablesSection,
         parts: [
           { id: 'variables-scopes', titleKey: 'workbench.docs.body.variables.scopesHeading' },
@@ -147,35 +117,30 @@ export const DOC_GROUPS = [
         id: 'request-tracking',
         titleKey: 'workbench.docs.nav.requestTracking.title',
         summaryKey: 'workbench.docs.nav.requestTracking.summary',
-        icon: <RadarChartOutlined />,
         Component: RequestTrackingSection,
       },
       {
         id: 'execution',
         titleKey: 'workbench.docs.nav.execution.title',
         summaryKey: 'workbench.docs.nav.execution.summary',
-        icon: <DeploymentUnitOutlined />,
         Component: ExecutionSection,
       },
       {
         id: 'multi-tab',
         titleKey: 'workbench.docs.nav.multiTab.title',
         summaryKey: 'workbench.docs.nav.multiTab.summary',
-        icon: <AppstoreOutlined />,
         Component: MultiTabSection,
       },
       {
         id: 'system-status',
         titleKey: 'workbench.docs.nav.systemStatus.title',
         summaryKey: 'workbench.docs.nav.systemStatus.summary',
-        icon: <DashboardOutlined />,
         Component: SystemStatusSection,
       },
       {
         id: 'debug-mode',
         titleKey: 'workbench.docs.nav.debugMode.title',
         summaryKey: 'workbench.docs.nav.debugMode.summary',
-        icon: <BugOutlined />,
         Component: DebugModeSection,
       },
     ],
@@ -188,7 +153,6 @@ export const DOC_GROUPS = [
         id: 'header-actions',
         titleKey: 'workbench.docs.nav.headerActions.title',
         summaryKey: 'workbench.docs.nav.headerActions.summary',
-        icon: <ProfileOutlined />,
         Component: HeaderActionsSection,
         parts: [
           { id: 'override', titleKey: 'workbench.docs.body.headerActions.overrideTitle' },
@@ -201,14 +165,12 @@ export const DOC_GROUPS = [
         id: 'block',
         titleKey: 'workbench.docs.nav.block.title',
         summaryKey: 'workbench.docs.nav.block.summary',
-        icon: <StopOutlined />,
         Component: BlockSection,
       },
       {
         id: 'redirect',
         titleKey: 'workbench.docs.nav.redirect.title',
         summaryKey: 'workbench.docs.nav.redirect.summary',
-        icon: <ForwardOutlined />,
         Component: RedirectSection,
         parts: [
           { id: 'redirect-url', titleKey: 'workbench.docs.body.redirect.staticTitle' },
@@ -219,7 +181,6 @@ export const DOC_GROUPS = [
         id: 'query-param',
         titleKey: 'workbench.docs.nav.queryParam.title',
         summaryKey: 'workbench.docs.nav.queryParam.summary',
-        icon: <LinkOutlined />,
         Component: QueryParamSection,
         parts: [
           { id: 'qp-add', titleKey: 'workbench.docs.body.queryParam.addTitle' },
@@ -232,7 +193,6 @@ export const DOC_GROUPS = [
         id: 'request-body',
         titleKey: 'workbench.docs.nav.requestBody.title',
         summaryKey: 'workbench.docs.nav.requestBody.summary',
-        icon: <SendOutlined />,
         Component: RequestBodySection,
         parts: [
           { id: 'request-body-static', titleKey: 'workbench.docs.body.requestBody.staticTitle' },
@@ -250,7 +210,6 @@ export const DOC_GROUPS = [
         id: 'response',
         titleKey: 'workbench.docs.nav.response.title',
         summaryKey: 'workbench.docs.nav.response.summary',
-        icon: <ApiOutlined />,
         Component: ResponseSection,
         parts: [
           { id: 'response-static', titleKey: 'workbench.docs.body.response.staticTitle' },
@@ -268,7 +227,6 @@ export const DOC_GROUPS = [
         id: 'inject',
         titleKey: 'workbench.docs.nav.inject.title',
         summaryKey: 'workbench.docs.nav.inject.summary',
-        icon: <CodeOutlined />,
         Component: InjectSection,
         parts: [
           { id: 'inject-script', titleKey: 'workbench.docs.body.inject.scriptTitle' },
@@ -279,7 +237,6 @@ export const DOC_GROUPS = [
         id: 'delay',
         titleKey: 'workbench.docs.nav.delay.title',
         summaryKey: 'workbench.docs.nav.delay.summary',
-        icon: <ClockCircleOutlined />,
         Component: DelaySection,
       },
     ],
@@ -292,21 +249,18 @@ export const DOC_GROUPS = [
         id: 'resource-types',
         titleKey: 'workbench.docs.nav.resourceTypes.title',
         summaryKey: 'workbench.docs.nav.resourceTypes.summary',
-        icon: <TagsOutlined />,
         Component: ResourceTypesSection,
       },
       {
         id: 'keyboard-shortcuts',
         titleKey: 'workbench.docs.nav.keyboardShortcuts.title',
         summaryKey: 'workbench.docs.nav.keyboardShortcuts.summary',
-        icon: <KeyboardIcon />,
         Component: KeyboardShortcutsSection,
       },
       {
         id: 'limitations',
         titleKey: 'workbench.docs.nav.limitations.title',
         summaryKey: 'workbench.docs.nav.limitations.summary',
-        icon: <WarningOutlined />,
         Component: LimitationsSection,
       },
     ],

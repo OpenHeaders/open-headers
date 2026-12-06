@@ -444,8 +444,8 @@ export const sharedComponents = {
   'shared.docs.noAnswers': '“{term}”과 일치하는 항목이 없습니다.',
   'shared.docs.insideAPage': '페이지 안',
   'shared.docs.partIn': '{page} 안',
-  'shared.docs.previousTooltip': '이전: {title}',
-  'shared.docs.nextTooltip': '다음: {title}',
+  'shared.docs.previousPage': '이전: {title}',
+  'shared.docs.nextPage': '다음: {title}',
 
   // ── Docs section primitives ────────────────────────────────────────
   'shared.docs.callout.note': '참고',

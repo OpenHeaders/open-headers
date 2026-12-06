@@ -479,8 +479,8 @@ export const sharedComponents = {
   'shared.docs.noAnswers': 'Ничего не совпадает с «{term}».',
   'shared.docs.insideAPage': 'Внутри страницы',
   'shared.docs.partIn': 'в «{page}»',
-  'shared.docs.previousTooltip': 'Назад: {title}',
-  'shared.docs.nextTooltip': 'Далее: {title}',
+  'shared.docs.previousPage': 'Назад: {title}',
+  'shared.docs.nextPage': 'Далее: {title}',
 
   // ── Docs section primitives (shared: workbench + devtools panel).
   //    Callout kind labels, the Example block's structural labels, the
