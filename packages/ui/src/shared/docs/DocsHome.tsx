@@ -10,7 +10,7 @@
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import DocsScroll from './DocsScroll';
-import { type DocsReadTops, docsListName } from './docs-reading';
+import { type DocsArrival, type DocsReadTops, docsListName } from './docs-reading';
 import type { DocAreaCard } from './docs-search';
 
 interface DocsHomeProps {
@@ -19,14 +19,15 @@ interface DocsHomeProps {
   litId: string | null;
   /** The area of the page read last. */
   readAreaId: string | null;
+  arrival: DocsArrival;
   tops: DocsReadTops;
   onOpen: (card: DocAreaCard) => void;
 }
 
-const DocsHome: React.FC<DocsHomeProps> = ({ cards, litId, readAreaId, tops, onOpen }) => {
+const DocsHome: React.FC<DocsHomeProps> = ({ cards, litId, readAreaId, arrival, tops, onOpen }) => {
   const t = useT();
   return (
-    <DocsScroll keptAs={docsListName(null)} word="" litId={litId} tops={tops}>
+    <DocsScroll keptAs={docsListName(null)} word="" litId={litId} arrival={arrival} tops={tops}>
       {cards.map((card) => {
         const classes = ['oh-docs-area'];
         if (card.areaId === litId) classes.push('oh-docs-area--lit');

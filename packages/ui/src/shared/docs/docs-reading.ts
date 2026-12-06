@@ -1,7 +1,8 @@
 /**
  * Where a reader was in the Docs window, so that coming back to a place
- * — by Back, or by clearing a word typed over it — shows it where it
- * was left, while a place opened afresh starts at its top or its part.
+ * — a list by Back, any place by clearing a word typed over it — shows
+ * it where it was left, while a place opened afresh starts at its top
+ * or its part.
  */
 
 /** How far down each place was read. Written by scrolling, so it is
@@ -29,4 +30,7 @@ export interface DocsArrival {
   /** Come back to, and so shown where it was left; `false` when it was
    *  opened afresh — by a row, a link or an ask. */
   readonly returned: boolean;
+  /** Come up to from one of its pages: that page — its row in a list,
+   *  its area's card on home — is brought into view. */
+  readonly fromPage?: boolean;
 }

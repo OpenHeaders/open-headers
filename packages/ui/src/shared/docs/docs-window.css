@@ -252,8 +252,17 @@
   color: var(--ant-color-text-tertiary);
 }
 
-/* A page: what it is filed under — its area a shade stronger — over its
- * own title. */
+/* A page: its area's mark, as over the area's own list, before what it
+ * is filed under — its area a shade stronger — and its own title. */
+.oh-docs-page-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.oh-docs-page-head-text {
+  min-width: 0;
+}
 .oh-docs-kicker {
   font-size: 10px;
   text-transform: uppercase;
@@ -264,7 +273,7 @@
   color: var(--ant-color-text-secondary);
 }
 .oh-docs-title {
-  margin: 1px 0 8px;
+  margin: 1px 0 0;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.5;

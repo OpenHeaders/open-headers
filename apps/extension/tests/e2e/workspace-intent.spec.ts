@@ -106,11 +106,11 @@ test.describe('Workspace Intent — cold start', () => {
 // ── The Docs window's home ──────────────────────────────────────────
 //
 // The workbench holds several areas, so its Docs window is home to a
-// card an area. A page opened by a hash has home behind it: Back ends
-// there.
+// card an area. A page opened by a hash has its area's list above it
+// and home above that: Back goes up, never to another page.
 
 test.describe('Docs — home by area', () => {
-  test('Back from a page ends on a card an area; a card opens its own list, a card of one page the page', async () => {
+  test('Back goes up from a page to its area’s list, then to a card an area; a card opens its own list, a card of one page the page', async () => {
     const page = await openWorkspace('#/docs/conditions');
     try {
       await expectActiveSection(page, 'conditions');
@@ -119,6 +119,15 @@ test.describe('Docs — home by area', () => {
       const cards = docs.locator('[data-docs-area]');
       const rows = docs.locator('[data-docs-row]');
       await expect(docs.locator('.oh-docs-kicker')).toHaveText('Browser Interceptor · Concepts');
+      // The page draws its area's mark before its head.
+      const pageMark = docs.locator('.oh-docs-page-head > .oh-docs-area-head-mark');
+      await expect(pageMark).toBeVisible();
+      await expect(docs.locator('.oh-docs-page-head')).toContainText('Conditions');
+
+      // Back goes up: the page's area's own list, the page read marked.
+      await back.click();
+      await expect(docs.locator('.oh-docs-area-head-name')).toHaveText('Browser Interceptor');
+      await expect(docs.locator('.oh-docs-row--read')).toHaveAttribute('data-docs-row', 'conditions');
 
       // Home: the areas by the app's own names, every card whole in
       // view, the area of the page read marked, and no page listed.
@@ -154,9 +163,13 @@ test.describe('Docs — home by area', () => {
       await page.keyboard.press('Enter');
       await expectActiveSection(page, 'actions');
 
-      // Back returns to the list, then to the cards.
+      // → turns the page; Back goes up from the page shown to the list —
+      // not to the page read before — then to the cards.
+      await page.keyboard.press('ArrowRight');
+      await expectActiveSection(page, 'request-tracking');
       await back.click();
       await expect(docs.locator('.oh-docs-area-head-name')).toHaveText('Browser Interceptor');
+      await expect(docs.locator('.oh-docs-row--read')).toHaveAttribute('data-docs-row', 'request-tracking');
       await back.click();
       await expect(cards).toHaveCount(6);
 
@@ -184,10 +197,32 @@ test.describe('Docs — home by area', () => {
       await expectActiveSection(page, 'workflows-overview');
       await expect(docs.locator('.oh-docs-kicker')).toHaveText('Workflows');
       await expect(docs.locator('.oh-docs-card-title')).toHaveText(['Workflows in the sidebar', 'Steps', 'Runs']);
-      await back.click();
-      await expectActiveSection(page, 'api-requests-overview');
+      // Back goes up from the page shown — alone in its area, so home —
+      // and not to the page that linked to it.
       await back.click();
       await expect(cards).toHaveCount(6);
+      await expect(docs.locator('.oh-docs-area--read .oh-docs-area-name')).toHaveText('Workflows');
+      await expect(back).toHaveCount(0);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('Back from the last page of a long area shows that page’s row in view', async () => {
+    const page = await openWorkspace('#/docs/limitations');
+    try {
+      await page.setViewportSize({ width: 1280, height: 640 });
+      await expectActiveSection(page, 'limitations');
+      const docs = page.locator('.rules-right-panel--docs');
+      await docs.getByRole('button', { name: 'Back' }).click();
+      const read = docs.locator('.oh-docs-row--read');
+      await expect(read).toHaveAttribute('data-docs-row', 'limitations');
+      // The list is longer than its window: the row is in view because
+      // it was brought there. Its height is no whole number of pixels,
+      // so the browser counts a fraction of one as out of view.
+      const list = docs.locator('.oh-docs-scroll');
+      expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      await expect(read).toBeInViewport({ ratio: 0.95 });
     } finally {
       await page.close();
     }

@@ -1,7 +1,7 @@
 /**
- * One page of the Docs window: what it is filed under — its area, then
- * its group's label — over its own title, then the page as its host
- * wrote it. A page opened afresh starts at its top, or with the part
+ * One page of the Docs window: its area's mark, as over the area's own
+ * list, before what it is filed under — its area, then its group's
+ * label — and its own title; then the page as its host wrote it. A page opened afresh starts at its top, or with the part
  * asked for pinned under the row; a page come back to is shown where it
  * was left.
  */
@@ -79,11 +79,16 @@ const DocsPage: React.FC<DocsPageProps> = ({ target, arrival, tops, scrollRef })
         className="oh-docs-scroll oh-docs-page"
         onScroll={(e) => tops.pages.set(pageId, e.currentTarget.scrollTop)}
       >
-        <div className="oh-docs-kicker">
-          <span className="oh-docs-kicker-area">{area}</span>
-          {label !== undefined && ` · ${label}`}
+        <div className="oh-docs-page-head">
+          <span className="oh-docs-area-head-mark">{target.area.mark}</span>
+          <div className="oh-docs-page-head-text">
+            <div className="oh-docs-kicker">
+              <span className="oh-docs-kicker-area">{area}</span>
+              {label !== undefined && ` · ${label}`}
+            </div>
+            <h2 className="oh-docs-title">{t(target.section.titleKey)}</h2>
+          </div>
         </div>
-        <h2 className="oh-docs-title">{t(target.section.titleKey)}</h2>
         <DocSectionContext.Provider value={target.section}>
           <Page />
         </DocSectionContext.Provider>

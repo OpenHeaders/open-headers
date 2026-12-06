@@ -15,20 +15,24 @@
  *     icon in a tile and a title over its summary, under its group, and
  *     no Back;
  *   • a row opens its page, which says what it is filed under — its
- *     area, then its group — over its own title, and ends in Previous
- *     and Next, each naming its page on hover;
+ *     area's mark, its area, then its group — with its own title, and
+ *     ends in Previous and Next, each naming its page on hover;
  *   • a host of several areas files a word's answers under their
  *     areas; a host of one says no area;
- *   • Back returns through the places left behind and ends on Contents,
- *     where the page read last is marked;
+ *   • Back goes up — from a page to its area's own list, from that
+ *     list to home, and from a page straight to home where its area has
+ *     no list of its own — however the page was come to, and never to
+ *     another page; the page read last is marked where Back lands;
  *   • a word replaces what is shown with what it finds — pages, then the
  *     parts inside pages with the page they sit in — the word marked,
  *     and an empty answer said in a sentence; clearing the box, or Back,
  *     puts back what was under it;
- *   • opening an answer leaves the place searched from behind it;
- *   • a place come back to — by Back, or by clearing a word typed over
- *     it — is shown where it was left; a place opened afresh, by a row
- *     or an ask, starts at its top;
+ *   • opening an answer leaves nothing behind it: Back goes up from
+ *     the answer's page;
+ *   • a place come back to — a list by Back, any place by clearing a
+ *     word typed over it — is shown where it was left, and a list come
+ *     up to from a page brings that page's row into view; a place opened
+ *     afresh, by a row, a turn of the page or an ask, starts at its top;
  *   • the keys: ↑ ↓ and Enter in a list, Escape only to clear the box
  *     and never to move a page, ← → to turn to the page before and the
  *     page after;
@@ -186,6 +190,11 @@ const groupLabels = (): string[] => [...root().querySelectorAll('.oh-docs-group'
 const tileIcon = (docId: string): string | null =>
   row(docId).querySelector('.oh-docs-row-tile > [data-icon]')?.getAttribute('data-icon') ?? null;
 const kicker = (): string | null => root().querySelector('.oh-docs-kicker')?.textContent ?? null;
+/** The area's mark a page draws before its head. */
+const pageMark = (): string | null =>
+  root()
+    .querySelector('.oh-docs-page-head > .oh-docs-area-head-mark:first-child > [data-mark]')
+    ?.getAttribute('data-mark') ?? null;
 const cards = (): HTMLElement[] => [...root().querySelectorAll<HTMLElement>('[data-docs-area]')];
 const cardIds = (): string[] => cards().map((el) => el.getAttribute('data-docs-area') ?? '');
 const card = (areaId: string): HTMLElement => {
@@ -231,10 +240,12 @@ describe('Contents is home', () => {
     expect(root().querySelectorAll('.oh-docs-row--read, .oh-docs-row--lit')).toHaveLength(0);
   });
 
-  it('opens a row’s page: its area and its group, its own title, the page, and Back', () => {
+  it('opens a row’s page: its area’s mark before its area and its group and its own title, the page, and Back', () => {
     show();
     fireEvent.click(row('actions'));
     expect(pageShown()).toBe('actions');
+    expect(pageMark()).toBe('http-rules');
+    expect(root().querySelector('.oh-docs-page-head')?.textContent).toBe('Browser Interceptor · ConceptsActions');
     expect(kicker()).toBe('Browser Interceptor · Concepts');
     expect(root().querySelector('.oh-docs-kicker-area')?.textContent).toBe('Browser Interceptor');
     expect(screen.getByRole('heading', { level: 2, name: 'Actions' })).toBeTruthy();
@@ -292,29 +303,66 @@ describe('a host of several areas', () => {
     fireEvent.click(backButton() as HTMLElement);
     expect(cardIds()).toEqual(['http-rules', 'workbench']);
     expect(backButton()).toBeNull();
-    expect(nav.getState()).toMatchObject({ place: { kind: 'contents' }, trail: [] });
+    expect(nav.getState().place).toEqual({ kind: 'contents' });
   });
 
-  it('a card of an area that holds one page opens the page itself, and Back returns to the cards', () => {
+  it('a card of an area that holds one page opens the page itself under its own area’s mark, and Back goes up to the cards', () => {
     show(several);
     fireEvent.click(card('workbench'));
     expect(pageShown()).toBe('keyboard-shortcuts');
+    expect(pageMark()).toBe('workbench');
     expect(kicker()).toBe('The workbench');
     fireEvent.click(backButton() as HTMLElement);
     expect(pageShown()).toBeNull();
     expect(cardIds()).toEqual(['http-rules', 'workbench']);
   });
 
-  it('Back from a page returns to the list it was opened from, the page read last marked there and its area on home', () => {
+  it('Back from a page goes up to its area’s list, the page read last marked there, then to home with its area marked', () => {
     show(several);
     fireEvent.click(card('http-rules'));
     fireEvent.click(row('redirect'));
     expect(kicker()).toBe('Browser Interceptor · Modify Requests');
     fireEvent.click(backButton() as HTMLElement);
+    expect(nav.getState().place).toEqual({ kind: 'area', areaId: 'http-rules' });
+    expect(areaHead()).toContain('Browser Interceptor');
+    expect(row('redirect').className).toContain('oh-docs-row--read');
+    expect(document.activeElement).toBe(box());
+    fireEvent.click(backButton() as HTMLElement);
+    expect(readCards()).toEqual(['http-rules']);
+    expect(backButton()).toBeNull();
+  });
+
+  it('Back goes up from the page shown however it was come to — by Next, across areas, by an ask, by an answer — and never to another page', () => {
+    show(several);
+    fireEvent.click(card('http-rules'));
+    fireEvent.click(row('conditions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Actions' }));
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBeNull();
+    expect(areaHead()).toContain('Browser Interceptor');
+    expect(row('actions').className).toContain('oh-docs-row--read');
+    // Read on into the next area: up from there is that area's — which
+    // holds the page alone, so home.
+    fireEvent.click(row('redirect'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Keyboard Shortcuts' }));
+    fireEvent.click(backButton() as HTMLElement);
+    expect(cardIds()).toEqual(['http-rules', 'workbench']);
+    expect(readCards()).toEqual(['workbench']);
+    expect(backButton()).toBeNull();
+    // An ask from outside lands on a page with its area's list above it.
+    act(() => nav.openDocs('redirect-regex'));
+    expect(pageShown()).toBe('redirect');
+    fireEvent.click(backButton() as HTMLElement);
     expect(areaHead()).toContain('Browser Interceptor');
     expect(row('redirect').className).toContain('oh-docs-row--read');
     fireEvent.click(backButton() as HTMLElement);
-    expect(readCards()).toEqual(['http-rules']);
+    expect(cardIds()).toEqual(['http-rules', 'workbench']);
+    // An answer opened from home: up is its area's list, not home.
+    type('actions');
+    fireEvent.click(row('actions'));
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBeNull();
+    expect(areaHead()).toContain('Browser Interceptor');
   });
 
   it('↓ and ↑ move through the cards and Enter opens the one under them', () => {
@@ -362,6 +410,27 @@ describe('a host of several areas', () => {
     expect(list().scrollTop).toBe(0);
   });
 
+  it('a list come up to from a page brings that page’s row into view, home its area’s card — a list opened by its card, come up to from a list or put back from under a word brings nothing', () => {
+    const broughtIntoView = (): unknown[] => vi.mocked(Element.prototype.scrollIntoView).mock.contexts;
+    show(several);
+    fireEvent.click(card('http-rules'));
+    fireEvent.click(row('redirect'));
+    expect(broughtIntoView()).toHaveLength(0);
+    fireEvent.click(backButton() as HTMLElement);
+    expect(broughtIntoView()).toHaveLength(1);
+    expect(broughtIntoView()[0]).toBe(row('redirect'));
+    type('zebra');
+    type('');
+    fireEvent.click(backButton() as HTMLElement);
+    fireEvent.click(card('http-rules'));
+    expect(broughtIntoView()).toHaveLength(1);
+    fireEvent.click(backButton() as HTMLElement);
+    fireEvent.click(card('workbench'));
+    fireEvent.click(backButton() as HTMLElement);
+    expect(broughtIntoView()).toHaveLength(2);
+    expect(broughtIntoView()[1]).toBe(card('workbench'));
+  });
+
   it('says the area alone over a page whose group has no label', () => {
     show(several);
     act(() => nav.openDocs('keyboard-shortcuts'));
@@ -388,13 +457,14 @@ describe('a host of several areas', () => {
     expect(pageShown()).toBe('keyboard-shortcuts');
   });
 
-  it('an ask for an id nobody holds, or a move to an area nobody holds, lands on the cards with Back', () => {
+  it('an ask for an id nobody holds, or a move to an area nobody holds, lands on the cards, with nothing above them', () => {
     show(several);
     act(() => nav.openDocs('auth'));
     expect(cardIds()).toEqual(['http-rules', 'workbench']);
-    expect(backButton()).not.toBeNull();
+    expect(backButton()).toBeNull();
     act(() => nav.go({ kind: 'area', areaId: 'nowhere' }));
     expect(cardIds()).toEqual(['http-rules', 'workbench']);
+    expect(backButton()).toBeNull();
   });
 });
 
@@ -441,16 +511,15 @@ describe('the foot of a page', () => {
 });
 
 describe('Back', () => {
-  it('returns through the places left behind and ends on Contents, the page read last marked', () => {
+  it('goes up from a page to Contents on a host of one area — never to the page read before it — the page read last marked', () => {
     show();
     fireEvent.click(row('conditions'));
     fireEvent.click(screen.getByRole('button', { name: 'Next: Actions' }));
     fireEvent.click(backButton() as HTMLElement);
-    expect(pageShown()).toBe('conditions');
-    fireEvent.click(backButton() as HTMLElement);
     expect(pageShown()).toBeNull();
+    expect(nav.getState().place).toEqual({ kind: 'contents' });
     expect(backButton()).toBeNull();
-    expect(row('conditions').className).toContain('oh-docs-row--read');
+    expect(row('actions').className).toContain('oh-docs-row--read');
     expect(root().querySelectorAll('.oh-docs-row--read')).toHaveLength(1);
     expect(document.activeElement).toBe(box());
   });
@@ -510,7 +579,7 @@ describe('a word in the box', () => {
     expect(nav.getState().place).toEqual({ kind: 'page', docId: 'actions' });
   });
 
-  it('Back over a page’s answers puts the page back and leaves no place', () => {
+  it('Back over a page’s answers puts the page back and moves nothing', () => {
     show();
     fireEvent.click(row('actions'));
     const before = nav.getState();
@@ -527,11 +596,11 @@ describe('a word in the box', () => {
     fireEvent.click(backButton() as HTMLElement);
     expect((box() as HTMLInputElement).value).toBe('');
     expect(rowIds()).toEqual(['conditions', 'actions', 'redirect']);
-    expect(nav.getState()).toMatchObject({ place: { kind: 'contents' }, trail: [] });
+    expect(nav.getState().place).toEqual({ kind: 'contents' });
     expect(backButton()).toBeNull();
   });
 
-  it('opens an answer on its page, empties the box, and leaves the place searched from behind it', () => {
+  it('opens an answer on its page and empties the box; Back goes up from that page, not to the page searched from', () => {
     show();
     fireEvent.click(row('actions'));
     type('regex');
@@ -540,7 +609,8 @@ describe('a word in the box', () => {
     expect((box() as HTMLInputElement).value).toBe('');
     expect(nav.getState().place).toEqual({ kind: 'page', docId: 'url-regex' });
     fireEvent.click(backButton() as HTMLElement);
-    expect(pageShown()).toBe('actions');
+    expect(pageShown()).toBeNull();
+    expect(row('conditions').className).toContain('oh-docs-row--read');
   });
 
   it('draws a part with its heading alone on a host that says nothing about its parts', () => {
@@ -632,7 +702,7 @@ describe('the keys', () => {
     expect(pageShown()).toBe('actions');
   });
 
-  it('→ and ← turn to the page after and the page before, and Back returns through them', () => {
+  it('→ and ← turn to the page after and the page before, and Back goes up from the page they end on', () => {
     show();
     fireEvent.click(row('actions'));
     expect(fireEvent.keyDown(root(), { key: 'ArrowRight' })).toBe(false);
@@ -645,7 +715,8 @@ describe('the keys', () => {
     expect(pageShown()).toBe('conditions');
     expect(fireEvent.keyDown(root(), { key: 'ArrowLeft' })).toBe(true);
     fireEvent.click(backButton() as HTMLElement);
-    expect(pageShown()).toBe('actions');
+    expect(pageShown()).toBeNull();
+    expect(row('conditions').className).toContain('oh-docs-row--read');
   });
 
   it('← and → are left alone in the box, with a modifier, and on a list', () => {
@@ -688,16 +759,16 @@ describe('a place come back to', () => {
     fireEvent.scroll(el, { target: { scrollTop: top } });
   };
 
-  it('Back shows a page where it was left, and the page after it started at its top', () => {
+  it('a page turned to starts at its top — by Next, and by Previous though it was left further down', () => {
     show();
     fireEvent.click(row('conditions'));
     readTo(page(), 300);
     fireEvent.click(screen.getByRole('button', { name: 'Next: Actions' }));
     expect(page().scrollTop).toBe(0);
     readTo(page(), 120);
-    fireEvent.click(backButton() as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous: Conditions' }));
     expect(pageShown()).toBe('conditions');
-    expect(page().scrollTop).toBe(300);
+    expect(page().scrollTop).toBe(0);
   });
 
   it('a page opened afresh by its row starts at its top, though it was left further down', () => {
@@ -751,7 +822,7 @@ describe('a place come back to', () => {
 });
 
 describe('an ask from outside', () => {
-  it('is answered with its page over a typed word, and Back returns to what was there', () => {
+  it('is answered with its page over a typed word, and Back goes up from it', () => {
     show();
     type('regex');
     act(() => nav.openDocs('redirect-regex'));

@@ -9,7 +9,7 @@
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import DocsScroll from './DocsScroll';
-import type { DocsReadTops } from './docs-reading';
+import type { DocsArrival, DocsReadTops } from './docs-reading';
 import type { DocAreaCard, DocListing, DocRow, WordFinder } from './docs-search';
 
 interface DocsListProps {
@@ -27,6 +27,7 @@ interface DocsListProps {
   litId: string | null;
   /** The page read last. */
   readId: string | null;
+  arrival: DocsArrival;
   tops: DocsReadTops;
   onOpen: (docId: string) => void;
 }
@@ -49,7 +50,18 @@ const Marked: React.FC<{ text: string; find: WordFinder | null }> = ({ text, fin
   return parts;
 };
 
-const DocsList: React.FC<DocsListProps> = ({ listing, head, keptAs, find, word, litId, readId, tops, onOpen }) => {
+const DocsList: React.FC<DocsListProps> = ({
+  listing,
+  head,
+  keptAs,
+  find,
+  word,
+  litId,
+  readId,
+  arrival,
+  tops,
+  onOpen,
+}) => {
   const t = useT();
 
   const row = (entry: DocRow): React.ReactNode => {
@@ -85,7 +97,7 @@ const DocsList: React.FC<DocsListProps> = ({ listing, head, keptAs, find, word, 
 
   const empty = listing.pages.length === 0 && listing.parts.length === 0;
   return (
-    <DocsScroll keptAs={keptAs} word={word} litId={litId} tops={tops}>
+    <DocsScroll keptAs={keptAs} word={word} litId={litId} arrival={arrival} tops={tops}>
       {head !== null && (
         <div className="oh-docs-area-head" data-docs-area-head={head.areaId}>
           <span className="oh-docs-area-head-mark">{head.mark}</span>

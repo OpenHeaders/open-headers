@@ -4,17 +4,20 @@
  *   • Home is a card an area; a card opens that area's own list of
  *     pages, or the page itself when the area holds one alone. A host
  *     of one area has no areas to choose among: its pages are home.
- *   • The row holds Back and a search box. Back returns through the
- *     places left behind and ends on home; it is drawn only while
- *     there is somewhere to go.
+ *   • The row holds Back and a search box. Back goes up: from a page
+ *     to its area's own list, from that list to home — and from a page
+ *     straight to home where its area has no list of its own. However
+ *     a page was come to, Back never turns to another page; that is
+ *     Previous and Next. It is drawn only while there is somewhere up.
  *   • A word in the box replaces what is shown with what it finds:
  *     pages, then the parts inside pages. Clearing the box — or Back —
  *     puts back what was under it.
- *   • A place come back to is shown where it was left; a place opened
+ *   • A place come back to is shown where it was left, and a list come
+ *     up to from a page with that page's row in view; a place opened
  *     afresh — by a card, a row, a link, an ask — starts at its top or
  *     its part.
- *   • A page says what it is filed under — its area, its group — over
- *     its own title, and ends in Previous and Next.
+ *   • A page says what it is filed under — its area's mark, its area,
+ *     its group — with its own title, and ends in Previous and Next.
  *
  * Keys: ↑ ↓ move through the cards or a list and Enter opens what is
  * under them; Escape in the box clears it and does nothing else; on a
@@ -22,8 +25,8 @@
  * keys scroll it.
  *
  * Each host (workbench, DevTools panel) hands in its own areas; where
- * the window is — the place shown, the trail back — is the host's
- * navigation (`docs-nav`).
+ * the window is — the place shown — is the host's navigation
+ * (`docs-nav`).
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -38,7 +41,7 @@ import DocsHome from './DocsHome';
 import DocsList from './DocsList';
 import DocsPage from './DocsPage';
 import DocsPager from './DocsPager';
-import { canGoBack, type DocsPlace } from './docs-nav';
+import { DOCS_CONTENTS, type DocsPlace } from './docs-nav';
 import { createDocsReadTops, type DocsArrival, docsListName } from './docs-reading';
 import { type DocTexts, findWord, listArea, listAreas, rowsOf, searchDocs } from './docs-search';
 import { buildDocIndex, type DocArea } from './registry';
@@ -142,6 +145,19 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
   const ownList = find === null && onlyArea === null ? listed : null;
   const listHead = ownList === null ? null : (cards.find((card) => card.areaId === ownList.id) ?? null);
   const listKeptAs = find !== null ? null : docsListName(ownList?.id ?? null);
+  // What stands above the place shown, under a word or not: a page's
+  // area's own list, and home above a list — or above a page whose area
+  // has no list of its own, holding the page alone or being the host's
+  // one area. Nothing stands above home.
+  const shownAreaOpens = shown === null ? null : (cards.find((card) => card.areaId === shown.area.id)?.opens ?? null);
+  const above: DocsPlace | null =
+    shown !== null
+      ? onlyArea === null && shownAreaOpens?.kind === 'area'
+        ? shownAreaOpens
+        : DOCS_CONTENTS
+      : onlyArea === null && listed !== null
+        ? DOCS_CONTENTS
+        : null;
 
   // An ask from outside pulls the keys into the window, so the scroll
   // keys work without a click.
@@ -184,10 +200,10 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
   const back = (): void => {
     if (word !== '') {
       changeTerm('');
-    } else {
-      nav.back();
+    } else if (above !== null) {
+      nav.go(above);
       setCursor(null);
-      setArrival({ returned: true });
+      setArrival({ returned: true, fromPage: shown !== null });
     }
     settleFocus();
   };
@@ -271,7 +287,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
       <DocsBar
         term={term}
         onTerm={changeTerm}
-        canGoBack={word !== '' || canGoBack(navState)}
+        canGoBack={word !== '' || above !== null}
         onBack={back}
         boxRef={boxRef}
       />
@@ -289,6 +305,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
           word={word}
           litId={litId}
           readId={readId}
+          arrival={arrival}
           tops={tops}
           onOpen={open}
         />
@@ -297,6 +314,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
           cards={cards}
           litId={litId}
           readAreaId={readAreaId}
+          arrival={arrival}
           tops={tops}
           onOpen={(card) => goTo(card.opens)}
         />

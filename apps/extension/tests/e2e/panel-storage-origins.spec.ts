@@ -1742,6 +1742,7 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   await expect(docs).toBeVisible();
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
   await expect(docs.locator('.oh-docs-kicker')).toHaveText('Filter Syntax');
+  await expect(docs.locator('.oh-docs-page-head > .oh-docs-area-head-mark')).toBeVisible();
   await expect(docs.getByRole('heading', { level: 2, name: 'Match toggles' })).toBeVisible();
   await expect(docs).toContainText('Match Case');
   await expect(docs).not.toContainText('Status Code');
@@ -1753,7 +1754,7 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   // The foot is Previous and Next, each naming its page on hover.
   await expect(docs.getByRole('button', { name: 'Previous: Property filters' })).toHaveText('←Previous');
   await expect(docs.getByRole('button', { name: 'Next: Other Filter Inputs' })).toHaveText('Next→');
-  // A page come back to is shown where it was left.
+  // A page turned to starts at its top, and one turned back to as well.
   const page = docs.locator('.oh-docs-page');
   await page.evaluate(async (el) => {
     el.scrollTo(0, 400);
@@ -1763,15 +1764,16 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   await docs.getByRole('button', { name: 'Next: Other Filter Inputs' }).click();
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-other-inputs');
   await expect.poll(() => page.evaluate((el) => el.scrollTop)).toBe(0);
-  await docs.getByRole('button', { name: 'Back' }).click();
+  // ← turns to the page before, as Previous does, and → to the page after.
+  await panelPage.keyboard.press('ArrowLeft');
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
-  await expect.poll(() => page.evaluate((el) => el.scrollTop)).toBe(400);
-  // → turns to the page after, as Next does.
+  await expect.poll(() => page.evaluate((el) => el.scrollTop)).toBe(0);
   await panelPage.keyboard.press('ArrowRight');
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-other-inputs');
-  await docs.getByRole('button', { name: 'Back' }).click();
+  await panelPage.keyboard.press('ArrowLeft');
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
-  // Back ends on Contents: the four pages, the one read marked, no Back.
+  // Back goes up — in this window of one area to Contents, never to the
+  // page read before: the four pages, the one read marked, no Back.
   const search = docs.getByRole('textbox', { name: 'Search docs' });
   await docs.getByRole('button', { name: 'Back' }).click();
   await expect(docs.locator('[data-docs-row] .oh-docs-row-title')).toHaveText([
