@@ -36,6 +36,7 @@ import {
   valueAt,
 } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
+import { yamlValueAt } from './yaml-value';
 
 export interface AsyncApiPart {
   /** What the part is, by the section its kind is written under — a channel's own message is of `messages`. */
@@ -83,6 +84,8 @@ export interface AsyncApiReading {
   usesUnder(part: AsyncApiPart): AsyncApiUse[];
   /** The lines of the file a value is written in, set against its own margin. */
   linesAt(path: readonly string[]): string | undefined;
+  /** Whether the text writes a plain value at a place: one a page can write anew by itself (`yaml-value`). */
+  writesPlainAt(path: readonly string[]): boolean;
 }
 
 /** How deep a document is walked for its references. */
@@ -268,6 +271,10 @@ class Reading implements AsyncApiReading {
       .map((line, index) => (index === 0 ? line : line.slice(Math.min(margin, line.length - line.trimStart().length))))
       .join('\n')
       .trimEnd();
+  }
+
+  writesPlainAt(path: readonly string[]): boolean {
+    return yamlValueAt(this.doc.contents, this.content, path) !== null;
   }
 }
 

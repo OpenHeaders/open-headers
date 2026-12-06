@@ -4,8 +4,8 @@
  * focused spec tab its caret is in: one quiet sentence with no spec
  * tab, the card of the caret's part from what the tab says of its text,
  * one line over a text that no longer parses, a name in the card that
- * leads to its part, and nothing derived while the window does not
- * show.
+ * leads to its part, a plain value drawn as text, and nothing derived
+ * while the window does not show.
  */
 
 import SpecPreviewPanel from '@openheaders/ui/workbench/components/panels/spec-preview/SpecPreviewPanel';
@@ -236,6 +236,16 @@ describe('SpecPreviewPanel', () => {
 
     act(() => publishSpecLiveCaret('spc00001', ['channels', 'channel:noteCommands']));
     expect(textOf('spec-card-note')).toBe('On every server of the document.');
+  });
+
+  it('draws a plain value the text can take anew as text: the window changes nothing', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['servers', 'server:production']);
+    renderPanel(SPEC_TAB);
+    const [field] = screen.getAllByTestId('spec-card-field');
+    expect(field.textContent).toBe('protocolVersion5.0');
+    expect(field.querySelector('button, input')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 
   it('words a reusable part’s kind as the sidebar does, and says so when nothing refers to it', () => {

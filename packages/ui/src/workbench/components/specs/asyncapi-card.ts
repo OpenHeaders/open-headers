@@ -124,7 +124,9 @@ function isPlain(value: unknown): boolean {
  * What a part says that its card has no reading of, as the document
  * wrote it: a plain value, a list of them or a reference to a part a
  * field under its keyword, a map of plain values one field of its
- * pairs, anything deeper its own lines of the file.
+ * pairs, anything deeper its own lines of the file. A plain value the
+ * part writes itself says where: one read through a reference is
+ * another part's to change.
  */
 function unread(
   reader: Reader,
@@ -139,7 +141,9 @@ function unread(
     if (handled.has(keyword)) continue;
     const said = text(entry);
     if (said !== undefined) {
-      fields.push(plainField(keyword, { type: [{ text: said }] }));
+      const at = [...read.path, keyword];
+      const written = read.ref === undefined && reading.writesPlainAt(at);
+      fields.push(plainField(keyword, { type: [{ text: said, ...(written ? { at } : {}) }] }));
       continue;
     }
     const ref = refOf(entry);

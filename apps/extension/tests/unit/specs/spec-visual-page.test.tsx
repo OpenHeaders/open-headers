@@ -8,12 +8,14 @@
  * page reads, and nothing read while the face does not show. Then what
  * the page asks of the text: the Add at a head, the fold of the kinds
  * the text lacks, the name of the part an Add has just written, what an
- * open row does with its part, and the undo keys.
+ * open row does with its part, a plain value of its card made a field,
+ * and the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
 import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
 import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
+import type { SpecPartValue } from '@openheaders/ui/workbench/components/specs/spec-insertion';
 import {
   __resetSpecLiveCaretsForTests,
   publishSpecLiveCaret,
@@ -56,6 +58,7 @@ interface Asks {
   onRename: (outlineKey: string, name: string) => void;
   onRemove: (outlineKey: string) => void;
   onField: (field: specPartFields.SpecPartField) => void;
+  onValue: (value: SpecPartValue) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -69,6 +72,7 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
   onRename,
   onRemove,
   onField,
+  onValue,
   onShowCode,
   onHistory,
 }) => {
@@ -86,6 +90,7 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
         onRename={onRename}
         onRemove={onRemove}
         onField={onField}
+        onValue={onValue}
         onShowCode={onShowCode}
         onHistory={onHistory}
       />
@@ -100,6 +105,7 @@ function asks() {
     onRename: vi.fn<Asks['onRename']>(),
     onRemove: vi.fn<Asks['onRemove']>(),
     onField: vi.fn<Asks['onField']>(),
+    onValue: vi.fn<Asks['onValue']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -721,6 +727,163 @@ describe('what a part can also say, at its open row’s foot', () => {
   });
 });
 
+describe('a plain value of an open row', () => {
+  const SERVER = 'server:production';
+  const PATH = ['servers', 'production', 'protocolVersion'];
+  const values = (outlineKey = SERVER) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-value');
+  const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+  const noField = () => screen.queryByTestId('spec-visual-value-input') === null;
+  const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+  const enter = () => fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+
+  function renderOpen(...chain: string[]) {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  /** The open server's row with its one value pressed. */
+  function renderTyping() {
+    const asked = renderOpen('servers', SERVER);
+    fireEvent.click(values()[0]);
+    return asked;
+  }
+
+  it('is a press where the card draws it under its keyword, in the open row and nowhere else', () => {
+    renderOpen('servers', SERVER);
+    expect(values().map((value) => [value.tagName, value.textContent])).toEqual([['BUTTON', '5.0']]);
+    // The head draws its own plain facts as text, and a folded row reads nothing of its part.
+    expect(screen.getByTestId('spec-visual').textContent).toContain('urn:openheaders:notes');
+    expect(screen.getAllByTestId('spec-visual-value')).toHaveLength(1);
+    sayCaret('operations', 'asyncOperation:onNoteEvent');
+    expect(screen.getAllByTestId('spec-visual-value').map((value) => value.textContent)).toEqual(['A note changed']);
+  });
+
+  it('becomes at its press a field over the text it says, whole, that holds the focus', () => {
+    const asked = renderTyping();
+    expect(values()).toHaveLength(0);
+    expect(field().value).toBe('5.0');
+    expect(document.activeElement).toBe(field());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, '5.0'.length]);
+    // A press asks nothing of the tab, and the row stays the open one.
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(asked.onReveal).not.toHaveBeenCalled();
+    expect(openRows()).toEqual([SERVER]);
+  });
+
+  it('asks the tab at Enter for the text typed, by where the value is written, and hands the focus back', () => {
+    const asked = renderTyping();
+    type(' 5.1 ');
+    // The field keeps its Enter: the value the focus goes back to is a press, and would take the key's rest.
+    expect(enter()).toBe(false);
+    expect(asked.onValue.mock.calls).toEqual([[{ path: PATH, text: '5.1' }]]);
+    expect(noField()).toBe(true);
+    // Nothing typed is kept on the page: the value says what the text says.
+    expect(values().map((value) => value.textContent)).toEqual(['5.0']);
+    expect(document.activeElement).toBe(values()[0]);
+    expect(asked.onReveal).not.toHaveBeenCalled();
+  });
+
+  it('reads the text the tab then says, in the same open row', () => {
+    renderTyping();
+    type('5.1');
+    enter();
+    const written = NOTE_TOPICS.replace("protocolVersion: '5.0'", "protocolVersion: '5.1'");
+    expect(written).not.toBe(NOTE_TOPICS);
+    act(() => sayOutline(written));
+    expect(openRows()).toEqual([SERVER]);
+    expect(values().map((value) => value.textContent)).toEqual(['5.1']);
+    expect(document.activeElement).toBe(values()[0]);
+  });
+
+  it('asks for the text when the field is left for another control, and leaves the focus there', () => {
+    const asked = renderTyping();
+    type('5.1');
+    const code = within(rowOf(SERVER)).getByTestId('spec-visual-row-code');
+    act(() => code.focus());
+    expect(asked.onValue.mock.calls).toEqual([[{ path: PATH, text: '5.1' }]]);
+    expect(noField()).toBe(true);
+    expect(document.activeElement).toBe(code);
+    // Left for nothing that holds the focus, the value takes none back either.
+    fireEvent.click(values()[0]);
+    type('5.2');
+    fireEvent.blur(field());
+    expect(asked.onValue.mock.calls[1]).toEqual([{ path: PATH, text: '5.2' }]);
+    expect(noField()).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('asks for none at Escape, nor for the text the value says, and the value reads as before', () => {
+    const asked = renderTyping();
+    type('5.1');
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    expect(noField()).toBe(true);
+    expect(document.activeElement).toBe(values()[0]);
+    fireEvent.click(values()[0]);
+    expect(field().value).toBe('5.0');
+    type('  5.0 ');
+    enter();
+    expect(noField()).toBe(true);
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(values().map((value) => value.textContent)).toEqual(['5.0']);
+  });
+
+  it('marks, and never gives, no text', () => {
+    const asked = renderTyping();
+    const refused = () => field().closest('.ant-input-status-error') !== null;
+    expect(refused()).toBe(false);
+    type('   ');
+    expect(refused()).toBe(true);
+    enter();
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(noField()).toBe(true);
+  });
+
+  it('is no press in a row that stands for another part, whose own row has it', () => {
+    sayOutline(
+      [
+        'asyncapi: 3.0.0',
+        'info:',
+        '  title: T',
+        '  version: 1.0.0',
+        'servers:',
+        '  near:',
+        "    $ref: '#/components/servers/local'",
+        'components:',
+        '  servers:',
+        '    local:',
+        '      host: localhost:1883',
+        '      protocol: mqtt',
+        '      title: Local broker',
+        '',
+      ].join('\n'),
+    );
+    render(<Face {...asks()} />);
+    sayCaret('servers', 'server:near');
+    expect(within(rowOf('server:near')).getByTestId('spec-visual-row-body').textContent).toContain('Local broker');
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    sayCaret('components', 'components:servers', 'component:servers:local');
+    expect(values('component:servers:local').map((value) => value.textContent)).toEqual(['Local broker']);
+  });
+
+  it('is no press on a text that takes no edit from the page: one written in JSON, one that no longer parses', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('servers', SERVER);
+    expect(within(rowOf(SERVER)).getByTestId('spec-visual-row-body').textContent).toContain('protocolVersion5.0');
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_TOPICS, true);
+    render(<Face {...asks()} />);
+    sayCaret('servers', SERVER);
+    expect(within(rowOf(SERVER)).getByTestId('spec-visual-row-body').textContent).toContain('protocolVersion5.0');
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+});
+
 describe('the undo keys on the page', () => {
   const mod = isMac ? { metaKey: true } : { ctrlKey: true };
   const other = isMac ? { ctrlKey: true } : { metaKey: true };
@@ -762,6 +925,22 @@ describe('the undo keys on the page', () => {
     expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
     fireEvent.keyDown(document.activeElement as Element, { key: 'z', ...mod });
     expect(onHistory.mock.calls).toEqual([['undo']]);
+  });
+
+  it('stay a value’s field’s own while a text is typed, and reach the page from the value once a key closed it', () => {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('servers', 'server:production');
+    const value = () => within(rowOf('server:production')).getByTestId('spec-visual-value');
+    fireEvent.click(value());
+    const field = screen.getByTestId('spec-visual-value-input');
+    expect(fireEvent.keyDown(field, { key: 'z', ...mod })).toBe(true);
+    expect(asked.onHistory).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Escape', code: 'Escape' });
+    expect(document.activeElement).toBe(value());
+    fireEvent.keyDown(value(), { key: 'z', ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo']]);
   });
 });
 

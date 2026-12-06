@@ -7,13 +7,19 @@
  * and nothing else of the text moves — not the part's own lines, not a
  * reference to the old name; no plan for no name, the same name, a name
  * its section holds, a place that starts no part, a text that does not
- * parse, a text written in JSON and a format with no page.
+ * parse, a text written in JSON and a format with no page. A plain
+ * value given another text is found by the names it is written under,
+ * in the text as it stands, and its stretch alone is written.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
 import { findSpecOutlineSpan } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/spec-outline-part';
-import { planSpecRemoval, planSpecRename } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
+import {
+  planSpecRemoval,
+  planSpecRename,
+  planSpecValue,
+} from '@openheaders/ui/workbench/components/specs/spec-part-edits';
 import { ASYNCAPI_30_MQTT_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
 import { planYamlRemoval } from '@openheaders/ui/workbench/components/specs/yaml-remove';
@@ -96,6 +102,48 @@ describe('another name for a part of a spec’s text', () => {
     expect(planSpecRename(TEXT, 'asyncapi', 'json', at, 'broker')).toBeNull();
     expect(planSpecRename(TEXT, 'graphql', 'yaml', at, 'broker')).toBeNull();
     expect(planSpecRename(TEXT, 'protobuf', 'yaml', at, 'broker')).toBeNull();
+  });
+});
+
+describe('another text for a plain value of a spec’s text', () => {
+  const PATH = ['servers', 'production', 'protocolVersion'];
+
+  function valued(content: string, path: string[], text: string): string | null {
+    const plan = planSpecValue(content, 'asyncapi', 'yaml', { path, text });
+    return plan === null ? null : content.slice(0, plan.offset) + plan.text + content.slice(plan.end);
+  }
+
+  it('writes the value alone, found by the names it is written under', () => {
+    expect(valued(NOTE_TOPICS, PATH, '5.1')).toBe(
+      NOTE_TOPICS.replace("protocolVersion: '5.0'", "protocolVersion: '5.1'"),
+    );
+    expect(valued(NOTE_TOPICS, ['operations', 'onNoteEvent', 'summary'], 'A note: changed')).toBe(
+      NOTE_TOPICS.replace('summary: A note changed', "summary: 'A note: changed'"),
+    );
+  });
+
+  it('finds the value in the text as it stands, wherever lines above it have moved it', () => {
+    const moved = NOTE_TOPICS.replace(
+      'servers:\n',
+      'servers:\n  first:\n    host: a.openheaders.io\n    protocol: ws\n',
+    );
+    expect(moved).not.toBe(NOTE_TOPICS);
+    expect(valued(moved, PATH, '5.1')).toBe(moved.replace("protocolVersion: '5.0'", "protocolVersion: '5.1'"));
+  });
+
+  it('has no plan for the text the value says, a value the text does not write plain, or a text that does not parse', () => {
+    expect(valued(NOTE_TOPICS, PATH, '5.0')).toBeNull();
+    expect(valued(NOTE_TOPICS, ['servers', 'production', 'bindings', 'mqtt', 'keepAlive'], '90')).toBeNull();
+    expect(valued(NOTE_TOPICS, ['servers', 'production'], 'x')).toBeNull();
+    expect(valued(NOTE_TOPICS, ['servers', 'nowhere', 'title'], 'x')).toBeNull();
+    expect(valued('asyncapi: [3.0.0', ['asyncapi'], 'x')).toBeNull();
+  });
+
+  it('has no plan for a text written in JSON, or for a format with a syntax of its own', () => {
+    const value = { path: PATH, text: '5.1' };
+    expect(planSpecValue(NOTE_TOPICS, 'asyncapi', 'json', value)).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'graphql', 'yaml', value)).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'protobuf', 'yaml', value)).toBeNull();
   });
 });
 

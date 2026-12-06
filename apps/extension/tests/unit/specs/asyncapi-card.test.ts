@@ -108,8 +108,8 @@ describe('the head of an AsyncAPI document', () => {
     });
     expect(fieldsOf(head.sections[0])).toEqual([
       plain('contact', { facts: ['name: John Doe', 'email: john.doe@openheaders.io'] }),
-      plain('id', { type: [{ text: 'urn:openheaders:notes' }] }),
-      plain('defaultContentType', { type: [{ text: 'application/json' }] }),
+      plain('id', { type: [{ text: 'urn:openheaders:notes', at: ['id'] }] }),
+      plain('defaultContentType', { type: [{ text: 'application/json', at: ['defaultContentType'] }] }),
     ]);
   });
 
@@ -156,7 +156,10 @@ describe('a server’s card', () => {
       description: 'Public broker',
     });
     expect(production.ref).toBeUndefined();
-    expect(fieldsOf(production.sections[0])).toEqual([plain('protocolVersion', { type: [{ text: '5.0' }] })]);
+    // A plain value the part writes itself says where: the names from the text's root down to it.
+    expect(fieldsOf(production.sections[0])).toEqual([
+      plain('protocolVersion', { type: [{ text: '5.0', at: ['servers', 'production', 'protocolVersion'] }] }),
+    ]);
   });
 
   it('names what a connection must carry and reads a variable through the reusable one it names', () => {
@@ -286,7 +289,7 @@ describe('an operation’s card', () => {
         type: [{ text: 'noteEvents', outlineKey: 'channel:noteEvents' }],
         facts: ['notes/{noteId}/events'],
       }),
-      plain('summary', { type: [{ text: 'A note changed' }] }),
+      plain('summary', { type: [{ text: 'A note changed', at: ['operations', 'onNoteEvent', 'summary'] }] }),
     ]);
     expect(send).toMatchObject({ action: 'send', url: 'notes/commands' });
   });
@@ -340,7 +343,7 @@ describe('a message’s card', () => {
 
   it('says a map of plain values on one line, in the document’s keywords', () => {
     expect(fieldsOf(reusable.sections[0])).toEqual([
-      plain('title', { type: [{ text: 'Note event' }] }),
+      plain('title', { type: [{ text: 'Note event', at: ['components', 'messages', 'NoteEvent', 'title'] }] }),
       plain('correlationId', { facts: ['location: $message.header#/correlationId'] }),
     ]);
   });
@@ -426,7 +429,7 @@ describe('a reusable part’s card', () => {
     const region = card('component:serverVariables:region');
     expect(fieldsOf(region.sections[0])).toEqual([
       plain('enum', { type: [{ text: 'eu, us' }] }),
-      plain('default', { type: [{ text: 'eu' }] }),
+      plain('default', { type: [{ text: 'eu', at: ['components', 'serverVariables', 'region', 'default'] }] }),
     ]);
     expect(linksOf(labelled(card('component:tags:notes'), 'usedBy'))).toEqual([{ label: 'info' }]);
   });

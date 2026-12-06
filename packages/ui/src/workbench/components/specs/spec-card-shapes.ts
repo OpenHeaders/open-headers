@@ -4,9 +4,10 @@
  * A name that is a part of the same text carries that part's outline
  * key, so the card can lead there; a key is given only for a part the
  * text holds. A reference to another file is named as written and never
- * read. The card holds no sentence of its own: a fixed heading or note
- * is a label the view words, everything else is what the document
- * wrote.
+ * read. A plain value says where it is written by the names down to it,
+ * never by a place in the text. The card holds no sentence of its own:
+ * a fixed heading or note is a label the view words, everything else is
+ * what the document wrote.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -18,6 +19,12 @@ export interface SpecCardTypePart {
   outlineKey?: string;
   /** A reference to another file — named as written, not read. */
   external?: boolean;
+  /**
+   * Where the text writes this run, when the run is a plain value of
+   * the part's own that a page can write anew: the names from the
+   * text's root down to it.
+   */
+  at?: readonly string[];
 }
 
 export interface SpecCardField {

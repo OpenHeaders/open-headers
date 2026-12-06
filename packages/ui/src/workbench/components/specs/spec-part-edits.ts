@@ -11,8 +11,11 @@
  * that lacks a field is given to say it, and where: which fields a part
  * has and what each is first written with is its format's to say
  * (`asyncapi-insert`), where the lines land the syntax's
- * (`yaml-insert`). The caller applies the plan to the MONACO BUFFER as
- * one undoable edit, never to the mirror.
+ * (`yaml-insert`). `planSpecValue` answers which stretch a plain value
+ * a part says is written over to say another text; which values are
+ * plain, and how one is written, is the syntax's to say (`yaml-value`).
+ * The caller applies the plan to the MONACO BUFFER as one undoable
+ * edit, never to the mirror.
  *
  * Only a format written in YAML or JSON, on a text written in YAML, has
  * a plan: the other formats have no page that asks, and JSON is written
@@ -22,14 +25,15 @@
 import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiFieldPlan } from './asyncapi-insert';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
-import type { SpecInsertion, SpecPartField, SpecReplacement } from './spec-insertion';
+import type { SpecInsertion, SpecPartField, SpecPartValue, SpecReplacement } from './spec-insertion';
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { planYamlRemoval } from './yaml-remove';
 import { planYamlRename } from './yaml-rename';
+import { planYamlValue } from './yaml-value';
 
-export type { SpecInsertion, SpecPartField, SpecReplacement } from './spec-insertion';
+export type { SpecInsertion, SpecPartField, SpecPartValue, SpecReplacement } from './spec-insertion';
 
 /** The lines of a part taken out of a spec's text. */
 export interface SpecRemoval extends SpecReplacement {
@@ -70,6 +74,21 @@ export function planSpecField(
   const root = parseYamlRoot(content);
   const plan = root === null ? null : asyncApiFieldPlan(root, field);
   return root === null || plan === null ? null : placeYamlSnippet(content, root, plan);
+}
+
+/**
+ * A plain value of `content` saying another text. The value is named by
+ * where it is written, so the plan is of the text as it stands.
+ */
+export function planSpecValue(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  value: SpecPartValue,
+): SpecReplacement | null {
+  if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
+  const root = parseYamlRoot(content);
+  return root === null ? null : planYamlValue(root, content, value.path, value.text);
 }
 
 /** The part with this outline key taken out of `content`, the text `groups` were read from; a group is no part. */

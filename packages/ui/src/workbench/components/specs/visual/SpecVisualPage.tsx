@@ -15,14 +15,15 @@
  * the sidebar's own: it asks the spec's tab, whose caret then stands in
  * the new part, so the page opens that row; the row is marked once and
  * its name is a field. An open row's Delete asks the tab the same way,
- * and so does a field its part does not say yet, from the fold at the
- * row's foot. The page itself changes no text.
+ * and so do a field its part does not say yet, from the fold at the
+ * row's foot, and a plain value of its card given another text. The
+ * page itself changes no text.
  *
  * The text's undo history is reached from the page: its undo and redo
  * keys are steps of the tab's own, outside a field, which has its own.
  * So the keys still land here, the page takes the focus when a control
  * that held it is gone — a deleted row's, a name's field, the press of
- * a field now written.
+ * a field now written. A value's field hands it back to the value.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -34,6 +35,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SpecCardSections } from '../../panels/spec-preview/SpecCardView';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
+import type { SpecPartValue } from '../spec-insertion';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
 import type { SpecPartField } from '../spec-part-fields';
@@ -77,6 +79,8 @@ interface SpecVisualPageProps {
   onRemove: (outlineKey: string) => void;
   /** Writes a field a part does not say yet. */
   onField: (field: SpecPartField) => void;
+  /** Writes another text for a plain value of a part. */
+  onValue: (value: SpecPartValue) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -94,6 +98,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onRename,
   onRemove,
   onField,
+  onValue,
   onShowCode,
   onHistory,
 }) => {
@@ -213,6 +218,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         onShowCode={onShowCode}
         onRemove={takesParts ? handleRemove : null}
         onField={takesParts ? handleField : null}
+        onValue={takesParts ? onValue : null}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>

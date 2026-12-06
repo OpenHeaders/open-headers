@@ -54,6 +54,13 @@
  *       page's undo and redo keys take a field back and write it again;
  *       a press at the foot of a row longer than the view leaves the
  *       page where it was.
+ *   T12 Visual makes a plain value of an open row a field at its press:
+ *       Enter writes the value's own stretch and the row reads it, the
+ *       row still open and the focus back on the value; Escape and the
+ *       same text write nothing; a field left for another control
+ *       writes; the page's undo and redo keys take the text back and
+ *       write it again; a text YAML would read as a number or a mapping
+ *       stays a string; Spec Preview draws the same value as text.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -963,4 +970,111 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
   await expect(lines).toContainText('summary: Server summary');
   await expect(lines).toContainText('title: Server title');
   await expect(lines).not.toContainText('newTag');
+});
+
+// ── T12: a plain value edited on the Visual face ────────────────────
+
+test('T12 — Visual makes a plain value of an open row a field at its press: Enter writes the value alone and the row reads it, open, the focus back on the value; Escape and the same text write nothing; a field left for another control writes; the page’s undo and redo keys take the text back and write it again; a text YAML would read as something else stays a string; Spec Preview draws the value as text', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  const WAS = 'Follow the notes carrying a tag';
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Values');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const operation = visualRow('asyncOperation:sendSubscribe');
+  const summary = operation.getByTestId('spec-visual-row-summary');
+  const value = operation.getByTestId('spec-visual-value');
+  const input = visual.getByTestId('spec-visual-value-input');
+
+  // No row is open, so the page holds no value to press: the head's own facts read as text.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual.getByTestId('spec-visual-row').first()).toBeVisible();
+  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
+
+  // The open row's card draws the summary under its keyword; it is the one value to press.
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(value).toHaveText([WAS]);
+
+  // A press makes it a field over the text it says, whole: what is typed replaces it.
+  await value.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(WAS);
+  await page.keyboard.type('Follow notes: by tag');
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(value).toHaveText(['Follow notes: by tag']);
+  await expect(summary).toHaveText('Follow notes: by tag');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(value).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the value, brings the text back; redo writes it again. The row stays open.
+  await page.keyboard.press(undo);
+  await expect(summary).toHaveText(WAS);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(redo);
+  await expect(summary).toHaveText('Follow notes: by tag');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // Escape writes nothing, and neither does the text the value says already.
+  await value.click();
+  await page.keyboard.type('Never written');
+  await page.keyboard.press('Escape');
+  await expect(input).toHaveCount(0);
+  await expect(value).toHaveText(['Follow notes: by tag']);
+  await expect(value).toBeFocused();
+  await value.click();
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(value).toHaveText(['Follow notes: by tag']);
+
+  // A field left for another control writes what was typed, and the focus stays where it went.
+  await value.click();
+  await page.keyboard.type('Follow the notes of a tag');
+  await visual.getByTestId('spec-visual-title').click();
+  await expect(input).toHaveCount(0);
+  await expect(summary).toHaveText('Follow the notes of a tag');
+  await expect(value).not.toBeFocused();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // A field More fields has just written is a value like any other: a version typed as a number stays text.
+  const server = visualRow('server:production');
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await expect(server.getByTestId('spec-visual-value')).toHaveCount(0);
+  await server.getByTestId('spec-visual-fields-press').click();
+  await server.locator('[data-testid="spec-visual-field-add"][data-field="protocolVersion"]').click();
+  const version = server.getByTestId('spec-visual-value');
+  await expect(version).toHaveText(['1.0']);
+  await version.click();
+  await page.keyboard.type('2.0');
+  await page.keyboard.press('Enter');
+  await expect(version).toHaveText(['2.0']);
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await expect(server.getByTestId('spec-visual-fields')).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Spec Preview reads the same part and draws the value as text: the window changes nothing.
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('production');
+  await expect(preview.getByTestId('spec-card-field')).toHaveText(['protocolVersion2.0']);
+  await expect(preview.getByTestId('spec-visual-value')).toHaveCount(0);
+
+  // The text's own face holds each value on its own line, quoted where YAML would read it as something else.
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  await server.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText("protocolVersion: '2.0'");
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await operation.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('summary: Follow the notes of a tag');
+  await expect(lines).not.toContainText('Never written');
+  await expect(lines).not.toContainText('Follow notes: by tag');
 });

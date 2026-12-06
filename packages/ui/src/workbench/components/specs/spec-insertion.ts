@@ -40,6 +40,15 @@ export interface SpecPartField {
   keyword: string;
 }
 
+/**
+ * A plain value a part of a spec's text says, written anew: the value
+ * by the names from the text's root down to it, and what it says next.
+ */
+export interface SpecPartValue {
+  path: readonly string[];
+  text: string;
+}
+
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
 export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
   if (!taken.has(base)) return base;

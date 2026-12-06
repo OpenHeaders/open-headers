@@ -11,6 +11,10 @@
  * and an operation's direction the sidebar's. A deprecated part reads
  * struck through, as its row does. Lines of the file, and an example,
  * are drawn as text and never as markup.
+ *
+ * The card is read only. A host that changes the text says how a plain
+ * value is drawn (`DrawValue`), as a spec's page does for an open row;
+ * the window says nothing, and a value reads as text.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -19,6 +23,7 @@ import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { MarkdownView } from '@openheaders/ui/shared/markdown';
 import { Tag, Typography, theme } from 'antd';
 import type React from 'react';
+import { Fragment } from 'react';
 import { METHOD_COLORS, methodTagText } from '../../sidebar/icons';
 import { specOutlineActionMark, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type {
@@ -66,6 +71,9 @@ function headingText(heading: SpecCardHeading, t: Translate): string {
 
 /** Puts the caret of the spec's tab on the part with this outline key. */
 type Reveal = (outlineKey: string) => void;
+
+/** How a host draws a plain value the text takes anew: the value by where it is written, and what it says. */
+export type DrawValue = (at: readonly string[], text: string) => React.ReactNode;
 
 /** A name that leads to its part — the app's link, reached by the keyboard too. */
 export const PartLink: React.FC<{ outlineKey: string; onReveal: Reveal; children: React.ReactNode }> = ({
@@ -120,7 +128,11 @@ export const ActionMark: React.FC<{ action: AsyncApiOperationAction }> = ({ acti
   );
 };
 
-const TypeText: React.FC<{ parts: readonly SpecCardTypePart[]; onReveal: Reveal }> = ({ parts, onReveal }) => (
+const TypeText: React.FC<{ parts: readonly SpecCardTypePart[]; onReveal: Reveal; drawValue?: DrawValue }> = ({
+  parts,
+  onReveal,
+  drawValue,
+}) => (
   <span style={{ fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' }}>
     {parts.map((part, index) =>
       part.outlineKey !== undefined ? (
@@ -128,6 +140,9 @@ const TypeText: React.FC<{ parts: readonly SpecCardTypePart[]; onReveal: Reveal 
         <PartLink key={index} outlineKey={part.outlineKey} onReveal={onReveal}>
           {part.text}
         </PartLink>
+      ) : part.at !== undefined && drawValue !== undefined ? (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
+        <Fragment key={index}>{drawValue(part.at, part.text)}</Fragment>
       ) : (
         // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
         <span key={index}>{part.text}</span>
@@ -147,7 +162,11 @@ export const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal }> =
   );
 };
 
-const FieldRow: React.FC<{ field: SpecCardField; onReveal: Reveal }> = ({ field, onReveal }) => {
+const FieldRow: React.FC<{ field: SpecCardField; onReveal: Reveal; drawValue?: DrawValue }> = ({
+  field,
+  onReveal,
+  drawValue,
+}) => {
   const { token } = theme.useToken();
   const t = useT();
   return (
@@ -156,7 +175,7 @@ const FieldRow: React.FC<{ field: SpecCardField; onReveal: Reveal }> = ({ field,
         <b style={{ overflowWrap: 'anywhere', ...(field.deprecated ? STRUCK : {}) }}>{field.name}</b>
         {field.type.length > 0 && (
           <span style={{ color: token.colorTextSecondary }}>
-            <TypeText parts={field.type} onReveal={onReveal} />
+            <TypeText parts={field.type} onReveal={onReveal} drawValue={drawValue} />
           </span>
         )}
         {field.facts.length > 0 && (
@@ -210,7 +229,11 @@ const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onR
   );
 };
 
-const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal }> = ({ section, onReveal }) => {
+const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal; drawValue?: DrawValue }> = ({
+  section,
+  onReveal,
+  drawValue,
+}) => {
   const { token } = theme.useToken();
   const t = useT();
   const { heading } = section;
@@ -270,7 +293,9 @@ const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal }> = ({ sec
         </div>
       )}
       {section.kind === 'fields' &&
-        section.fields.map((field) => <FieldRow key={field.name} field={field} onReveal={onReveal} />)}
+        section.fields.map((field) => (
+          <FieldRow key={field.name} field={field} onReveal={onReveal} drawValue={drawValue} />
+        ))}
       {section.kind === 'links' &&
         section.links.map((link) => (
           <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} onReveal={onReveal} />
@@ -306,9 +331,14 @@ const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal }> = ({ sec
 /**
  * What a card says under its name: the description as markdown, its
  * sections, and the line for a reference to another file. A spec's page
- * draws an open row's body with it.
+ * draws an open row's body with it, and says there how a plain value is
+ * drawn.
  */
-export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal }> = ({ card, onReveal }) => {
+export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal; drawValue?: DrawValue }> = ({
+  card,
+  onReveal,
+  drawValue,
+}) => {
   const { token } = theme.useToken();
   const t = useT();
   return (
@@ -320,7 +350,7 @@ export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal }> = 
       )}
       {card.sections.map((section, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a card's sections are built in one fixed order
-        <Section key={index} section={section} onReveal={onReveal} />
+        <Section key={index} section={section} onReveal={onReveal} drawValue={drawValue} />
       ))}
       {card.external && (
         <div style={{ color: token.colorTextTertiary, fontSize: 11, marginTop: 12 }} data-testid="spec-card-external">

@@ -46,11 +46,13 @@
  * (`spec-part-edits`: the name alone, one undoable edit). A part taken
  * out is its own lines alone, one undoable edit too; a field a part
  * does not say yet is written as the part's last lines, an Add's own
- * edit; and the page's undo and redo keys are steps of the text's own
- * history. Each of
- * these changes the text whole, so its text is read at once and the
- * caret is not said until it has been: the outline's places are the
- * text before's.
+ * edit; a plain value given another text is its own stretch alone, as
+ * a name is; and the page's undo and redo keys are steps of the text's
+ * own history. Each of these changes the text whole, so its text is
+ * read at once and the caret is not said until it has been: the
+ * outline's places are the text before's. A name and a value leave the
+ * caret where their stretch starts, a place of the same part in both
+ * texts, which waits for no read.
  */
 
 import { CheckCircleOutlined, FileTextOutlined, FolderOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
@@ -101,8 +103,11 @@ import {
   planSpecField,
   planSpecRemoval,
   planSpecRename,
+  planSpecValue,
   type SpecInsertion,
   type SpecPartField,
+  type SpecPartValue,
+  type SpecReplacement,
 } from './spec-part-edits';
 import { specRootFile } from './spec-root-file';
 import { convertSpecText } from './spec-syntax-convert';
@@ -377,6 +382,31 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     },
     [readNext, keepCaret],
   );
+  // A stretch written anew — a part's name, a plain value — as one edit
+  // between two undo stops. The caret is left where the stretch starts:
+  // a place the text before and the text after share, in the same part
+  // of both, so it waits for no read.
+  const writeReplacement = useCallback(
+    (plan: SpecReplacement, source: string) => {
+      const editor = editorRef.current;
+      const monacoApi = monacoRef.current;
+      const model = editor?.getModel();
+      if (!editor || !monacoApi || !model) return;
+      const start = model.getPositionAt(plan.offset);
+      const end = model.getPositionAt(plan.end);
+      readNext();
+      keepCaret(editor);
+      editor.pushUndoStop();
+      editor.executeEdits(
+        source,
+        [{ range: new monacoApi.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: plan.text }],
+        [new monacoApi.Selection(start.lineNumber, start.column, start.lineNumber, start.column)],
+      );
+      editor.pushUndoStop();
+      keepCaret(editor);
+    },
+    [readNext, keepCaret],
+  );
   const handleInsert = useCallback(
     (target: SpecInsertTarget) => {
       const model = editorRef.current?.getModel();
@@ -406,40 +436,43 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [writeInsertion],
   );
 
+  // A plain value of an open row's card → the value's own stretch
+  // written anew, quoted only where the text needs it. The value is
+  // found in the LIVE model text by the names it is written under, as a
+  // field's part is; the caret is left on it, inside the part, which
+  // stays the open one.
+  const handleValue = useCallback(
+    (value: SpecPartValue) => {
+      const model = editorRef.current?.getModel();
+      const format = specFormatRef.current;
+      if (!model || format === undefined) return;
+      const text = model.getValue();
+      const plan = planSpecValue(text, format, specTextSyntax(text, syntaxRef.current), value);
+      if (plan) writeReplacement(plan, 'spec-part-value');
+    },
+    [writeReplacement],
+  );
+
   // The page's name field → the part's name written anew, the name
-  // alone, as one edit between two undo stops. The part's place is one
-  // of the text the outline was read from, so a text changed since that
-  // read takes no name until its own outline is in.
+  // alone. The part's place is one of the text the outline was read
+  // from, so a text changed since that read takes no name until its own
+  // outline is in.
   const outlineRef = useRef(outline);
   outlineRef.current = outline;
   const outlineTextRef = useRef(outlineText);
   outlineTextRef.current = outlineText;
   const handleRename = useCallback(
     (outlineKey: string, name: string) => {
-      const editor = editorRef.current;
-      const monacoApi = monacoRef.current;
-      const model = editor?.getModel();
+      const model = editorRef.current?.getModel();
       const format = specFormatRef.current;
-      if (!editor || !monacoApi || !model || format === undefined) return;
+      if (!model || format === undefined) return;
       const text = model.getValue();
       const span = findSpecOutlineSpan(outlineRef.current, outlineKey);
       if (span === null || text !== outlineTextRef.current) return;
       const plan = planSpecRename(text, format, specTextSyntax(text, syntaxRef.current), span.offset, name);
-      if (!plan) return;
-      const start = model.getPositionAt(plan.offset);
-      const end = model.getPositionAt(plan.end);
-      readNext();
-      keepCaret(editor);
-      editor.pushUndoStop();
-      editor.executeEdits(
-        'spec-part-rename',
-        [{ range: new monacoApi.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: plan.text }],
-        [new monacoApi.Selection(start.lineNumber, start.column, start.lineNumber, start.column)],
-      );
-      editor.pushUndoStop();
-      keepCaret(editor);
+      if (plan) writeReplacement(plan, 'spec-part-rename');
     },
-    [readNext, keepCaret],
+    [writeReplacement],
   );
 
   // The page's Delete → the part's own lines taken out as one edit
@@ -579,6 +612,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleField(command.field);
         return;
       }
+      if (command.kind === 'value') {
+        handleValue(command.value);
+        return;
+      }
       if (command.kind === 'history') {
         handleHistory(command.step);
         return;
@@ -595,6 +632,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     handleNavigate,
     handleInsert,
     handleField,
+    handleValue,
     handleRename,
     handleRemove,
     handleHistory,
@@ -668,6 +706,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   );
   const handlePageField = useCallback(
     (field: SpecPartField) => postSpecEditorCommand(specUid, { kind: 'field', field }),
+    [specUid],
+  );
+  const handlePageValue = useCallback(
+    (value: SpecPartValue) => postSpecEditorCommand(specUid, { kind: 'value', value }),
     [specUid],
   );
   const handlePageHistory = useCallback(
@@ -927,6 +969,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
               onRename={handlePageRename}
               onRemove={handlePageRemove}
               onField={handlePageField}
+              onValue={handlePageValue}
               onShowCode={handleShowCode}
               onHistory={handlePageHistory}
             />
