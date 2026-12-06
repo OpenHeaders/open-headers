@@ -5,7 +5,8 @@
  * is compiled for it), on a port the system hands out and on scratch
  * folders of its own, the license refresh off and none of the caller's
  * `OH_` variables read. Its own sends go direct (`--proxy-mode off`),
- * whatever proxy the caller's shell names.
+ * whatever proxy the caller's shell names. A suite may restart it over
+ * the same folders, which go at the last stop.
  *
  * Two doors for a suite: the tools' door (`callTool`, a person's or an
  * agent's word) and another host's wire (`openWire`).
@@ -16,7 +17,7 @@
 
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import * as os from 'node:os';
@@ -54,16 +55,37 @@ export interface BuiltServer {
   openWire(): Promise<Wire>;
   /** Every line the server wrote so far. */
   logLines(): string[];
+  /**
+   * This server stopped and another started over the same folders, on a
+   * port of its own: what the first kept is what the second reads.
+   * `rewrite` changes the stored values in between — what a device
+   * keeps that no door of a server writes. This handle is spent; the
+   * one answered is the server from here on.
+   */
+  restart(rewrite?: (values: StoredValues) => void): Promise<BuiltServer>;
   /** SIGTERM, the exit awaited, the scratch folders removed. */
   stop(): Promise<void>;
+}
+
+/** The plain values of a server's `storage.json`, by their storage key. */
+export type StoredValues = Record<string, unknown>;
+
+/** The scratch folders of a start and what was seeded there; a restart starts over the same ones. */
+interface Scratch {
+  root: string;
+  dataDir: string;
+  home: string;
+  token: string;
+  configPath: string | null;
 }
 
 interface Launched {
   child: ChildProcess;
   port: number;
-  token: string;
   output(): string;
-  /** The exit awaited (asked for first, if the server still runs) and the scratch folders removed. */
+  /** The exit awaited (asked for first, if the server still runs); the scratch folders stay. */
+  exit(): Promise<void>;
+  /** The exit awaited and the scratch folders removed. */
   end(): Promise<void>;
 }
 
@@ -124,15 +146,27 @@ function scratchEnvironment(home: string, configPath: string | null, extra: Reco
   };
 }
 
-async function launch(options: BuiltServerOptions): Promise<Launched> {
-  const scratch = mkdtempSync(path.join(os.tmpdir(), 'oh-built-server-'));
-  const dataDir = path.join(scratch, 'data');
-  const home = path.join(scratch, 'home');
+function scratchFor(options: BuiltServerOptions): Scratch {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'oh-built-server-'));
+  const dataDir = path.join(root, 'data');
+  const home = path.join(root, 'home');
   mkdirSync(dataDir);
   mkdirSync(home);
   const token = seedStorage(dataDir);
-  const configPath = options.configFile === undefined ? null : path.join(scratch, 'daemon.json');
+  const configPath = options.configFile === undefined ? null : path.join(root, 'daemon.json');
   if (configPath !== null) writeFileSync(configPath, JSON.stringify(options.configFile));
+  return { root, dataDir, home, token, configPath };
+}
+
+/** The stored values of a server that is not running, changed in place. */
+function rewriteStoredValues(dataDir: string, rewrite: (values: StoredValues) => void): void {
+  const file = path.join(dataDir, 'storage.json');
+  const stored: { values: StoredValues } = JSON.parse(readFileSync(file, 'utf-8'));
+  rewrite(stored.values);
+  writeFileSync(file, JSON.stringify(stored));
+}
+
+async function launch(scratch: Scratch, options: BuiltServerOptions): Promise<Launched> {
   const port = await freePort();
 
   const written: string[] = [];
@@ -141,7 +175,7 @@ async function launch(options: BuiltServerOptions): Promise<Launched> {
     [
       BUILT_SERVER,
       '--data-dir',
-      dataDir,
+      scratch.dataDir,
       '--bind-address',
       '127.0.0.1',
       '--bind-port',
@@ -150,21 +184,24 @@ async function launch(options: BuiltServerOptions): Promise<Launched> {
       'off',
       ...(options.args ?? []),
     ],
-    { env: scratchEnvironment(home, configPath, options.env ?? {}) },
+    { env: scratchEnvironment(scratch.home, scratch.configPath, options.env ?? {}) },
   );
   for (const stream of [child.stdout, child.stderr]) {
     stream?.on('data', (chunk: Buffer) => written.push(chunk.toString()));
   }
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()));
+  const exit = async (): Promise<void> => {
+    if (child.exitCode === null) child.kill('SIGTERM');
+    await closed;
+  };
   return {
     child,
     port,
-    token,
     output: () => written.join(''),
+    exit,
     end: async () => {
-      if (child.exitCode === null) child.kill('SIGTERM');
-      await closed;
-      rmSync(scratch, { recursive: true, force: true });
+      await exit();
+      rmSync(scratch.root, { recursive: true, force: true });
     },
   };
 }
@@ -193,13 +230,15 @@ async function cameUp(launched: Launched): Promise<boolean> {
   }
 }
 
-export async function startBuiltServer(options: BuiltServerOptions = {}): Promise<BuiltServer> {
-  const launched = await launch(options);
+/** One start over `scratch`, come up: the first of a suite, or a restart's. */
+async function started(scratch: Scratch, options: BuiltServerOptions): Promise<BuiltServer> {
+  const launched = await launch(scratch, options);
   if (!(await cameUp(launched))) {
     await launched.end();
     throw new Error(`the built server did not start:\n${launched.output()}`);
   }
-  const { port, token } = launched;
+  const { port } = launched;
+  const { token } = scratch;
   return {
     port,
     callTool: async <Answer>(name: string, args: Record<string, unknown>): Promise<Answer> => {
@@ -222,8 +261,17 @@ export async function startBuiltServer(options: BuiltServerOptions = {}): Promis
     },
     openWire: () => openWire(port, token),
     logLines: () => launched.output().split('\n'),
+    restart: async (rewrite) => {
+      await launched.exit();
+      if (rewrite !== undefined) rewriteStoredValues(scratch.dataDir, rewrite);
+      return started(scratch, options);
+    },
     stop: launched.end,
   };
+}
+
+export function startBuiltServer(options: BuiltServerOptions = {}): Promise<BuiltServer> {
+  return started(scratchFor(options), options);
 }
 
 /**
@@ -231,7 +279,7 @@ export async function startBuiltServer(options: BuiltServerOptions = {}): Promis
  * or `null` when it came up after all (it is stopped again).
  */
 export async function refusedStartOutput(options: BuiltServerOptions): Promise<string | null> {
-  const launched = await launch(options);
+  const launched = await launch(scratchFor(options), options);
   const started = await cameUp(launched);
   await launched.end();
   return started ? null : launched.output();

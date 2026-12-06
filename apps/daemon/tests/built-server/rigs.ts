@@ -108,6 +108,23 @@ export function webRig(host: string): Promise<Rig> {
   return listening(server, { host }, requests);
 }
 
+export interface AskedRig extends Rig {
+  /** What each request it answered asked for — its path and query as they came on the wire — in order. */
+  asked(): string[];
+}
+
+/** HTTP alone: every request is answered `LANDED`, and what it asked for is kept. */
+export async function askedRig(host: string): Promise<AskedRig> {
+  const asked: string[] = [];
+  const server = http.createServer((request, response) => {
+    asked.push(request.url ?? '');
+    request.resume();
+    response.writeHead(200, { 'content-type': 'text/plain' }).end(LANDED);
+  });
+  const rig = await listening(server, { host }, () => asked.length);
+  return { ...rig, asked: () => [...asked] };
+}
+
 /** A web rig on a local socket in a scratch folder of its own (a named pipe on Windows). */
 export async function socketRig(): Promise<SocketRig> {
   const folder = mkdtempSync(path.join(os.tmpdir(), 'oh-rig-'));
