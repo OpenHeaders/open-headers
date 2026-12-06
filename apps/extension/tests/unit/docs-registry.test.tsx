@@ -1,0 +1,189 @@
+// @vitest-environment jsdom
+/**
+ * The Docs pages' lists hold together. A page names its parts once, in
+ * its host's list; this suite holds that list against what the page
+ * really draws and against every link a page carries:
+ *
+ *   • no id is held twice in a host's list;
+ *   • a page draws exactly the parts its entry names, in that order;
+ *   • a link inside a page lands on a page or a part its host holds;
+ *   • "On this page" lists the page's own parts, sub-headings left out;
+ *   • the status pills' pages are pages of the workbench.
+ */
+
+import '@openheaders/ui/workbench/settings/schema/keyboard';
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import { PANEL_DOC_GROUPS } from '@openheaders/ui/panel/components/docs/registry';
+import { DEBUG_DOCS_SECTION_ID } from '@openheaders/ui/shared/debug-mode';
+import { buildDocIndex, type DocGroup, type DocSection } from '@openheaders/ui/shared/docs/registry';
+import { DocSectionContext, SectionRegistryContext } from '@openheaders/ui/shared/docs/shared';
+import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
+import { STATUS_DOCS_SECTION_ID } from '@openheaders/ui/shared/status';
+import { DOC_GROUPS, hostDocGroups, WORKBENCH_DOCS } from '@openheaders/ui/workbench/components/docs/registry';
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+window.matchMedia = ((query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addListener: () => undefined,
+  removeListener: () => undefined,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+  dispatchEvent: () => false,
+})) as typeof window.matchMedia;
+
+class ResizeObserverStub implements ResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+/** The workbench's list on a host with the Traffic Monitor — every page a host can hold. */
+function fullWorkbenchGroups(): readonly DocGroup[] {
+  registerCapability('liveNetwork', () => true);
+  try {
+    return hostDocGroups();
+  } finally {
+    unregisterCapability('liveNetwork');
+  }
+}
+
+const HOSTS: [string, readonly DocGroup[]][] = [
+  ['the workbench', DOC_GROUPS],
+  ['the workbench with the Traffic Monitor', fullWorkbenchGroups()],
+  ['the DevTools panel', PANEL_DOC_GROUPS],
+];
+
+const PAGES: [string, DocSection, readonly DocGroup[]][] = HOSTS.slice(1).flatMap(([, groups]) =>
+  groups.flatMap((group) =>
+    group.sections.map((section): [string, DocSection, readonly DocGroup[]] => [section.id, section, groups]),
+  ),
+);
+
+interface DrawnPage {
+  /** The parts the page drew with `<Anchor>`, in document order. */
+  parts: string[];
+  /** Where each link inside the page goes. */
+  links: string[];
+  /** The "On this page" list's entries, as read. */
+  onThisPage: string[];
+}
+
+function draw(section: DocSection): DrawnPage {
+  const registered = new Set<string>();
+  const { container } = render(
+    <DocsNavProvider>
+      <SectionRegistryContext.Provider
+        value={(id, el) => {
+          if (el) registered.add(id);
+        }}
+      >
+        <DocSectionContext.Provider value={section}>
+          <section.Component />
+        </DocSectionContext.Provider>
+      </SectionRegistryContext.Provider>
+    </DocsNavProvider>,
+  );
+  return {
+    parts: [...container.querySelectorAll('div[id]')].map((el) => el.id).filter((id) => registered.has(id)),
+    links: [...container.querySelectorAll('[data-doc-link]')].map((el) => el.getAttribute('data-doc-link') ?? ''),
+    onThisPage: [...container.querySelectorAll('a[href^="#"]')].map((el) => el.textContent ?? ''),
+  };
+}
+
+function sectionOf(id: string): DocSection {
+  const target = WORKBENCH_DOCS.find(id);
+  if (target === null) throw new Error(`the workbench holds no page ${id}`);
+  return target.section;
+}
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('a host’s list of pages', () => {
+  it.each(HOSTS)('%s holds no id twice', (_host, groups) => {
+    const ids = groups.flatMap((group) =>
+      group.sections.flatMap((section) => [section.id, ...(section.parts ?? []).map((part) => part.id)]),
+    );
+    expect(ids.filter((id, at) => ids.indexOf(id) !== at)).toEqual([]);
+  });
+
+  it.each(HOSTS)('%s puts a sub-heading under a part of its own page', (_host, groups) => {
+    for (const section of groups.flatMap((group) => group.sections)) {
+      const own = (section.parts ?? []).map((part) => part.id);
+      for (const part of section.parts ?? []) {
+        if (part.within !== undefined) expect(own, `${part.id} of ${section.id}`).toContain(part.within);
+      }
+    }
+  });
+
+  it('finds a page by its id, a part with its page, and nothing for an id it does not hold', () => {
+    const index = buildDocIndex(DOC_GROUPS);
+    expect(index.find('conditions')).toMatchObject({
+      section: { id: 'conditions' },
+      part: null,
+      group: { id: 'concepts' },
+    });
+    expect(index.find('url-regex')).toMatchObject({ section: { id: 'conditions' }, part: { id: 'url-regex' } });
+    expect(index.find('auth')).toBeNull();
+    expect(index.sections.map((section) => section.id)).toEqual(
+      DOC_GROUPS.flatMap((group) => group.sections.map((section) => section.id)),
+    );
+  });
+});
+
+describe('a page', () => {
+  it.each(PAGES)('%s draws exactly the parts its entry names, in that order', (_id, section) => {
+    expect(draw(section).parts).toEqual((section.parts ?? []).map((part) => part.id));
+  });
+
+  it.each(PAGES)('%s links only to pages and parts its host holds', (_id, section, groups) => {
+    const index = buildDocIndex(groups);
+    expect(draw(section).links.filter((to) => index.find(to) === null)).toEqual([]);
+  });
+});
+
+describe('"On this page"', () => {
+  it('lists the page’s parts by their headings', () => {
+    expect(draw(sectionOf('conditions')).onThisPage).toEqual([
+      'URL Pattern',
+      'URL Regex',
+      'Request Domains',
+      'Exclude Domains',
+      'Initiator Domains',
+      'Methods',
+      'Resource Types',
+      'Domain Type',
+      'Response Headers',
+    ]);
+  });
+
+  it('leaves a sub-heading out, though a link still lands on it', () => {
+    const variables = sectionOf('variables');
+    const listed = draw(variables).onThisPage;
+    expect(listed).toHaveLength((variables.parts ?? []).filter((part) => part.within === undefined).length);
+    expect(listed).toHaveLength(7);
+    expect(WORKBENCH_DOCS.find('variables-vault')).toMatchObject({
+      section: { id: 'variables' },
+      part: { within: 'variables-scopes' },
+    });
+  });
+
+  it('draws nothing on a page of few parts', () => {
+    expect(draw(sectionOf('actions')).onThisPage).toEqual([]);
+  });
+});
+
+describe('the status pills', () => {
+  it.each([STATUS_DOCS_SECTION_ID, DEBUG_DOCS_SECTION_ID])('open a page the workbench holds — %s', (id) => {
+    expect(WORKBENCH_DOCS.find(id)).toMatchObject({ part: null });
+  });
+});

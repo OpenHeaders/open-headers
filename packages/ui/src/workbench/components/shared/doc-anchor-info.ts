@@ -10,13 +10,14 @@
  */
 
 import type { MessageKey } from '@openheaders/i18n';
+import type { WorkbenchDocId } from '../docs/registry';
 
 export interface DocAnchorInfo {
   titleKey: MessageKey;
   summaryKey: MessageKey;
 }
 
-export const DOC_ANCHOR_INFO: Record<string, DocAnchorInfo> = {
+export const DOC_ANCHOR_INFO: Partial<Record<WorkbenchDocId, DocAnchorInfo>> = {
   // ── Header operations ────────────────────────────────────────────
   override: {
     titleKey: 'workbench.docs.anchor.override.title',

@@ -17,9 +17,9 @@
  *                     the focused section, Esc returns to reading.
  *
  * Deep links (`openDocs('url-pattern')` from rule editor "?"
- * buttons) resolve via `resolveDocLink`: switch to the owning section
- * and, if the deep-link is a sub-anchor inside that section, scroll
- * to the anchor element after layout settles.
+ * buttons) resolve through the groups' index: switch to the owning
+ * page and, if the id names a part of it, scroll to that part's
+ * anchor after layout settles.
  */
 
 import { ArrowLeftOutlined, ArrowRightOutlined, MenuOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
@@ -31,17 +31,8 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { useDocsNav } from './use-docs-nav';
-import { resolveDocLink } from './doc-ids';
-import {
-  buildSectionIndex,
-  type DocGroup,
-  type DocSection,
-  flattenGroups,
-  resolveDocGroupLabel,
-  resolveDocSummary,
-  resolveDocTitle,
-} from './registry';
-import { type SectionRegister, SectionRegistryContext } from './shared';
+import { buildDocIndex, type DocGroup, type DocSection } from './registry';
+import { DocSectionContext, type SectionRegister, SectionRegistryContext } from './shared';
 
 const { Text } = Typography;
 
@@ -64,12 +55,8 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
   const { token } = theme.useToken();
   const { pendingSection, pendingCounter, clearPending, reportCurrentSection } = useDocsNav();
 
-  // Derive flat list + id index from the host's groups. Memoized on
-  // group identity — surfaces typically pass a module-level constant
-  // so this evaluates once per mount.
-  const FLAT_SECTIONS = useMemo(() => flattenGroups(groups), [groups]);
-  const sectionIndex = useMemo(() => buildSectionIndex(groups), [groups]);
-  const findSection = useCallback((id: string) => sectionIndex.get(id) ?? null, [sectionIndex]);
+  const index = useMemo(() => buildDocIndex(groups), [groups]);
+  const FLAT_SECTIONS = index.sections;
 
   const [activeId, setActiveId] = useState<string>(defaultSectionId);
 
@@ -102,15 +89,15 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
   // biome-ignore lint/correctness/useExhaustiveDependencies: pendingCounter forces re-handling for repeat openDocs() calls
   useEffect(() => {
     if (!pendingSection) return;
-    const { section, anchor } = resolveDocLink(pendingSection);
-    if (findSection(section)) {
-      setActiveId(section);
-      setPendingAnchor(anchor);
+    const target = index.find(pendingSection);
+    if (target) {
+      setActiveId(target.section.id);
+      setPendingAnchor(target.part?.id ?? null);
       setView('reading');
     }
     clearPending();
     requestAnimationFrame(() => panelRef.current?.focus());
-  }, [pendingSection, pendingCounter, clearPending]);
+  }, [pendingSection, pendingCounter, clearPending, index]);
 
   // Reset scroll on SECTION change (and on returning from the TOC) —
   // but never merely because `pendingAnchor` flipped. The anchor-pin
@@ -164,19 +151,22 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
   const activeIndex = FLAT_SECTIONS.findIndex((s) => s.id === activeId);
   const activeSection = FLAT_SECTIONS[activeIndex] ?? FLAT_SECTIONS[0];
   const Component = activeSection.Component;
-  const activeGroup = groups.find((g) => g.id === activeSection.group);
+  const activeGroup = index.find(activeSection.id)?.group;
   const prevSection = activeIndex > 0 ? FLAT_SECTIONS[activeIndex - 1] : null;
   const nextSection = activeIndex < FLAT_SECTIONS.length - 1 ? FLAT_SECTIONS[activeIndex + 1] : null;
 
-  const navigateTo = useCallback((id: string) => {
-    if (!findSection(id)) return;
-    setActiveId(id);
-    setPendingAnchor(null);
-    setView('reading');
-    // Keep keyboard focus inside the panel so the Reading view's
-    // Esc / Alt-arrow shortcuts keep working without a click.
-    requestAnimationFrame(() => panelRef.current?.focus());
-  }, []);
+  const navigateTo = useCallback(
+    (id: string) => {
+      if (!index.find(id)) return;
+      setActiveId(id);
+      setPendingAnchor(null);
+      setView('reading');
+      // Keep keyboard focus inside the panel so the Reading view's
+      // Esc / Alt-arrow shortcuts keep working without a click.
+      requestAnimationFrame(() => panelRef.current?.focus());
+    },
+    [index],
+  );
 
   const openToc = useCallback(() => {
     setFocusedTocId(activeId);
@@ -193,13 +183,11 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
     if (!lower) return groups;
     return groups
       .map((g) => {
-        const groupMatch = resolveDocGroupLabel(g, t).toLowerCase().includes(lower);
+        const groupMatch = t(g.labelKey).toLowerCase().includes(lower);
         const filteredSections = groupMatch
           ? g.sections
           : g.sections.filter(
-              (s) =>
-                resolveDocTitle(s, t).toLowerCase().includes(lower) ||
-                resolveDocSummary(s, t).toLowerCase().includes(lower),
+              (s) => t(s.titleKey).toLowerCase().includes(lower) || t(s.summaryKey).toLowerCase().includes(lower),
             );
         return filteredSections.length > 0 ? { ...g, sections: filteredSections } : null;
       })
@@ -391,7 +379,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
               {activeGroup && (
                 <>
                   <Text type="secondary" style={{ fontSize: 12 }}>
-                    {resolveDocGroupLabel(activeGroup, t)}
+                    {t(activeGroup.labelKey)}
                   </Text>
                   <RightOutlined style={{ fontSize: 9, color: token.colorTextTertiary }} />
                 </>
@@ -401,7 +389,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
                   {activeSection.icon}
                 </span>
                 <Text strong style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {resolveDocTitle(activeSection, t)}
+                  {t(activeSection.titleKey)}
                 </Text>
               </span>
             </>
@@ -436,7 +424,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
                     paddingLeft: 4,
                   }}
                 >
-                  {resolveDocGroupLabel(g, t)}
+                  {t(g.labelKey)}
                 </Text>
                 <ol
                   start={1}
@@ -499,7 +487,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            {resolveDocTitle(s, t)}
+                            {t(s.titleKey)}
                           </span>
                         </button>
                       </li>
@@ -516,7 +504,9 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
             {/* No in-page heading — the breadcrumb already shows the
              *  section title; rendering an <h1> here would duplicate
              *  it visually. */}
-            <Component />
+            <DocSectionContext.Provider value={activeSection}>
+              <Component />
+            </DocSectionContext.Provider>
             <div style={{ height: 16 }} />
           </div>
         </SectionRegistryContext.Provider>
@@ -552,7 +542,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
               {prevSection ? (
                 <PagerLink
                   direction="prev"
-                  title={resolveDocTitle(prevSection, t)}
+                  title={t(prevSection.titleKey)}
                   onClick={() => navigateTo(prevSection.id)}
                 />
               ) : (
@@ -566,7 +556,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
               {nextSection ? (
                 <PagerLink
                   direction="next"
-                  title={resolveDocTitle(nextSection, t)}
+                  title={t(nextSection.titleKey)}
                   onClick={() => navigateTo(nextSection.id)}
                 />
               ) : (

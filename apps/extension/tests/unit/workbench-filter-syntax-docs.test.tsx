@@ -100,7 +100,6 @@ describe('a host with the Traffic Monitor', () => {
     const groups = hostDocGroups();
     const reference = groups.find((group) => group.id === 'reference');
     expect(reference?.sections.at(-1)?.id).toBe('filter-syntax');
-    expect(reference?.sections.at(-1)?.group).toBe('reference');
     expect(sectionIds().filter((id) => id !== 'filter-syntax')).toEqual(
       DOC_GROUPS.flatMap((group) => group.sections.map((section) => section.id)),
     );

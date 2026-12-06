@@ -12,6 +12,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { Typography, theme } from 'antd';
 import { type ReactNode, useState } from 'react';
+import type { WorkbenchDocId } from '../../docs/registry';
 import SectionInfo from '../../shared/SectionInfo';
 
 const { Text } = Typography;
@@ -21,7 +22,7 @@ interface PanelSectionProps {
   /** When set, a hover-revealed `(i)` next to the title opens this popover. */
   info?: InfoPopoverContent;
   /** Docs anchor for the popover's "More information" header link. */
-  docId?: string;
+  docId?: WorkbenchDocId;
   defaultExpanded?: boolean;
   /** Suppresses the bottom divider on the final section. */
   isLast?: boolean;

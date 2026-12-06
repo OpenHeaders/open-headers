@@ -7,29 +7,11 @@
  */
 
 import { Card, Tag } from 'antd';
-import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Anchor, DiagramFrame, DocHeading, DocParagraph, OnThisPage } from '@openheaders/ui/shared/docs/shared';
 import { TEXT_MATCH_GLYPHS } from '@openheaders/ui/shared/search';
 import { FilterExample } from '../filter-example';
 import { useFilterToggleShortcuts } from '../../filter-toggle-shortcuts';
-
-const FILTER_ANCHORS: { id: string; titleKey: MessageKey }[] = [
-  { id: 'filter-text', titleKey: 'panel.docs.filterSyntax.textTitle' },
-  { id: 'filter-negation', titleKey: 'panel.docs.filterSyntax.negationTitle' },
-  { id: 'filter-phrase', titleKey: 'panel.docs.filterSyntax.phraseTitle' },
-  { id: 'filter-domain', titleKey: 'panel.docs.filterSyntax.domainTitle' },
-  { id: 'filter-status-code', titleKey: 'panel.docs.filterSyntax.statusCodeTitle' },
-  { id: 'filter-method', titleKey: 'panel.docs.filterSyntax.methodTitle' },
-  { id: 'filter-mime-type', titleKey: 'panel.docs.filterSyntax.mimeTypeTitle' },
-  { id: 'filter-has-response-header', titleKey: 'panel.docs.filterSyntax.responseHeaderTitle' },
-  { id: 'filter-larger-than', titleKey: 'panel.docs.filterSyntax.largerThanTitle' },
-  { id: 'filter-from-cache', titleKey: 'panel.docs.filterSyntax.fromCacheTitle' },
-  { id: 'filter-match-case', titleKey: 'panel.docs.filterSyntax.matchCaseTitle' },
-  { id: 'filter-whole-word', titleKey: 'panel.docs.filterSyntax.wholeWordTitle' },
-  { id: 'filter-regex', titleKey: 'panel.docs.filterSyntax.regexTitle' },
-  { id: 'filter-other-inputs', titleKey: 'panel.docs.filterSyntax.otherInputsTitle' },
-];
 
 const CARD_STYLE = { marginBottom: 8 } as const;
 
@@ -51,7 +33,7 @@ export function FilterSyntaxSection() {
         <code>{shortcuts.matchCase}</code> / <code>{shortcuts.wholeWord}</code> / <code>{shortcuts.regexMode}</code>{' '}
         {t('panel.docs.filterSyntax.intro2KbdSuffix')}
       </DocParagraph>
-      <OnThisPage entries={FILTER_ANCHORS.map((a) => ({ id: a.id, title: t(a.titleKey) }))} />
+      <OnThisPage />
 
       <DocHeading>{t('panel.docs.filterSyntax.headingText')}</DocHeading>
 

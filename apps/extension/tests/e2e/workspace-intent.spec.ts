@@ -90,6 +90,17 @@ test.describe('Workspace Intent — cold start', () => {
       await page.close();
     }
   });
+
+  test('hash #/docs/url-regex opens Conditions at that part of the page', async () => {
+    const page = await openWorkspace('#/docs/url-regex');
+    try {
+      await expectDocsPanelVisible(page);
+      await expectActiveSection(page, 'conditions');
+      await expect(page.locator('.rules-right-panel--docs #url-regex')).toBeInViewport();
+    } finally {
+      await page.close();
+    }
+  });
 });
 
 // ── Warm-path via chrome.tabs.sendMessage ───────────────────────────

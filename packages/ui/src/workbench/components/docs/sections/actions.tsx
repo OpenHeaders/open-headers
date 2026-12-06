@@ -1,5 +1,4 @@
 import { Card, Tag, theme } from 'antd';
-import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
@@ -63,12 +62,6 @@ import {
 
 // ── Actions overview (concept page that unites all action pages) ───
 
-const ACTION_ANCHORS: { id: string; titleKey: MessageKey }[] = [
-  { id: 'modify-request', titleKey: 'workbench.docs.body.actions.modifyRequestTitle' },
-  { id: 'modify-response', titleKey: 'workbench.docs.body.actions.modifyResponseTitle' },
-  { id: 'run-code', titleKey: 'workbench.docs.body.actions.runCodeTitle' },
-];
-
 export const ActionsSection: React.FC = () => {
   const t = useT();
   return (
@@ -100,7 +93,7 @@ export const ActionsSection: React.FC = () => {
       <DiagramFrame caption={t('workbench.docs.body.actions.taxonomyCaption')}>
         <ActionsTaxonomyDiagram />
       </DiagramFrame>
-      <OnThisPage entries={ACTION_ANCHORS.map((a) => ({ id: a.id, title: t(a.titleKey) }))} />
+      <OnThisPage />
 
       <Anchor id="modify-request">
         <Card

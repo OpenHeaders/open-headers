@@ -2,7 +2,6 @@
  * Concepts: Variables.
  */
 
-import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { type ScopeKey, scopeBadge } from '../../../shared/scope-colors';
@@ -37,16 +36,6 @@ const ScopeHeadingLabel: React.FC<{ scope: ScopeKey; children: React.ReactNode }
   </span>
 );
 
-const VARIABLE_ANCHORS: { id: string; titleKey: MessageKey }[] = [
-  { id: 'variables-scopes', titleKey: 'workbench.docs.body.variables.scopesHeading' },
-  { id: 'variables-priority', titleKey: 'workbench.docs.body.variables.priorityHeading' },
-  { id: 'variables-rules', titleKey: 'workbench.docs.body.variables.rulesHeading' },
-  { id: 'variables-requests', titleKey: 'workbench.docs.body.variables.requestsHeading' },
-  { id: 'variables-workflows', titleKey: 'workbench.docs.body.variables.workflowsHeading' },
-  { id: 'variables-namespaces', titleKey: 'workbench.docs.body.variables.namespacesHeading' },
-  { id: 'variables-inspecting', titleKey: 'workbench.docs.body.variables.inspectingHeading' },
-];
-
 export const VariablesSection: React.FC = () => {
   const t = useT();
   return (
@@ -56,7 +45,7 @@ export const VariablesSection: React.FC = () => {
         {t('workbench.docs.body.variables.intro1Prefix')} <code>{'{{name}}'}</code>
         {t('workbench.docs.body.variables.intro1Suffix')}
       </DocParagraph>
-      <OnThisPage entries={VARIABLE_ANCHORS.map((a) => ({ id: a.id, title: t(a.titleKey) }))} />
+      <OnThisPage />
       <DiagramFrame
         caption={
           <>

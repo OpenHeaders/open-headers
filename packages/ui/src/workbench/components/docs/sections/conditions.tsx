@@ -1,5 +1,4 @@
 import { Card, Tag } from 'antd';
-import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
@@ -19,18 +18,6 @@ import {
 import { Anchor, BrowserTag, DiagramFrame, DocLink, DocParagraph, OnThisPage, SurfaceContext } from '../shared';
 
 // ── Conditions Reference (one section, multiple sub-anchors) ─────
-
-const CONDITION_ANCHORS: { id: string; titleKey: MessageKey }[] = [
-  { id: 'url-pattern', titleKey: 'workbench.docs.body.conditions.urlPatternTitle' },
-  { id: 'url-regex', titleKey: 'workbench.docs.body.conditions.urlRegexTitle' },
-  { id: 'request-domains', titleKey: 'workbench.docs.body.conditions.requestDomainsTitle' },
-  { id: 'exclude-domains', titleKey: 'workbench.docs.body.conditions.excludeDomainsTitle' },
-  { id: 'initiator-domains', titleKey: 'workbench.docs.body.conditions.initiatorDomainsTitle' },
-  { id: 'methods', titleKey: 'workbench.docs.body.conditions.methodsTitle' },
-  { id: 'condition-resource-types', titleKey: 'workbench.docs.body.conditions.resourceTypesTitle' },
-  { id: 'domain-type', titleKey: 'workbench.docs.body.conditions.domainTypeTitle' },
-  { id: 'headers', titleKey: 'workbench.docs.body.conditions.headersTitle' },
-];
 
 export const ConditionsSection: React.FC = () => {
   const t = useT();
@@ -55,7 +42,7 @@ export const ConditionsSection: React.FC = () => {
       <DiagramFrame caption={t('workbench.docs.body.conditions.hostVsOriginCaption')}>
         <ConditionsHostVsOriginDiagram />
       </DiagramFrame>
-      <OnThisPage entries={CONDITION_ANCHORS.map((a) => ({ id: a.id, title: t(a.titleKey) }))} />
+      <OnThisPage />
 
       <Anchor id="url-pattern">
         <Card

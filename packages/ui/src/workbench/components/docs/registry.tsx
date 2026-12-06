@@ -1,15 +1,11 @@
 /**
- * Section registry — single source of truth for the Docs panel's
- * navigator (TOC list + breadcrumb).
+ * The workbench's Docs pages — the one list its Docs window, its "?"
+ * buttons and its (i) cards read.
  *
- * Each entry maps a stable `id` (used by `openDocs(id)` deep links)
- * to the human-readable title, owning group, the icon shown next to
- * the row in the TOC, and the component that renders the section's
- * content.
- *
- * The order in `DOC_GROUPS` decides:
- *   • The order groups appear in the TOC list.
- *   • The order of "previous / next" navigation between sections.
+ * A page's `id` and its parts' ids are what `openDocs(id)` lands on;
+ * `WorkbenchDocId` is exactly those, so an id no page holds does not
+ * compile. The order here is the order of Contents and of Previous /
+ * Next.
  */
 
 import {
@@ -36,14 +32,9 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
-import { filterSyntaxSection } from '@openheaders/ui/panel/components/docs/registry';
+import { FILTER_SYNTAX_SECTION } from '@openheaders/ui/panel/components/docs/registry';
 import { KeyboardIcon } from '@openheaders/ui/shared/icons';
-import {
-  buildSectionIndex,
-  type DocGroup,
-  type DocSection,
-  flattenGroups,
-} from '@openheaders/ui/shared/docs/registry';
+import { buildDocIndex, type DocGroup, type DocIdOf } from '@openheaders/ui/shared/docs/registry';
 import {
   ActionsSection,
   BlockSection,
@@ -69,9 +60,7 @@ import {
   VariablesSection,
 } from './sections';
 
-export type { DocGroup, DocSection };
-
-export const DOC_GROUPS: DocGroup[] = [
+export const DOC_GROUPS = [
   {
     id: 'open-headers',
     labelKey: 'workbench.docs.nav.group.openHeaders',
@@ -80,7 +69,6 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'paradigm',
         titleKey: 'workbench.docs.nav.paradigm.title',
         summaryKey: 'workbench.docs.nav.paradigm.summary',
-        group: 'open-headers',
         icon: <BulbOutlined />,
         Component: ParadigmSection,
       },
@@ -88,7 +76,6 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'comparison',
         titleKey: 'workbench.docs.nav.comparison.title',
         summaryKey: 'workbench.docs.nav.comparison.summary',
-        group: 'open-headers',
         icon: <SwapOutlined />,
         Component: ComparisonSection,
       },
@@ -96,7 +83,6 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'roadmap',
         titleKey: 'workbench.docs.nav.roadmap.title',
         summaryKey: 'workbench.docs.nav.roadmap.summary',
-        group: 'open-headers',
         icon: <RocketOutlined />,
         Component: RoadmapSection,
       },
@@ -110,31 +96,57 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'conditions',
         titleKey: 'workbench.docs.nav.conditions.title',
         summaryKey: 'workbench.docs.nav.conditions.summary',
-        group: 'concepts',
         icon: <FilterOutlined />,
         Component: ConditionsSection,
+        parts: [
+          { id: 'url-pattern', titleKey: 'workbench.docs.body.conditions.urlPatternTitle' },
+          { id: 'url-regex', titleKey: 'workbench.docs.body.conditions.urlRegexTitle' },
+          { id: 'request-domains', titleKey: 'workbench.docs.body.conditions.requestDomainsTitle' },
+          { id: 'exclude-domains', titleKey: 'workbench.docs.body.conditions.excludeDomainsTitle' },
+          { id: 'initiator-domains', titleKey: 'workbench.docs.body.conditions.initiatorDomainsTitle' },
+          { id: 'methods', titleKey: 'workbench.docs.body.conditions.methodsTitle' },
+          { id: 'condition-resource-types', titleKey: 'workbench.docs.body.conditions.resourceTypesTitle' },
+          { id: 'domain-type', titleKey: 'workbench.docs.body.conditions.domainTypeTitle' },
+          { id: 'headers', titleKey: 'workbench.docs.body.conditions.headersTitle' },
+        ],
       },
       {
         id: 'actions',
         titleKey: 'workbench.docs.nav.actions.title',
         summaryKey: 'workbench.docs.nav.actions.summary',
-        group: 'concepts',
         icon: <ThunderboltOutlined />,
         Component: ActionsSection,
+        parts: [
+          { id: 'modify-request', titleKey: 'workbench.docs.body.actions.modifyRequestTitle' },
+          { id: 'modify-response', titleKey: 'workbench.docs.body.actions.modifyResponseTitle' },
+          { id: 'run-code', titleKey: 'workbench.docs.body.actions.runCodeTitle' },
+        ],
       },
       {
         id: 'variables',
         titleKey: 'workbench.docs.nav.variables.title',
         summaryKey: 'workbench.docs.nav.variables.summary',
-        group: 'concepts',
         icon: <FunctionOutlined />,
         Component: VariablesSection,
+        parts: [
+          { id: 'variables-scopes', titleKey: 'workbench.docs.body.variables.scopesHeading' },
+          { id: 'variables-vault', titleKey: 'workbench.docs.body.variables.vaultHeading', within: 'variables-scopes' },
+          { id: 'variables-environment', titleKey: 'workbench.docs.body.variables.environmentHeading', within: 'variables-scopes' },
+          { id: 'variables-collection', titleKey: 'workbench.docs.body.variables.collectionHeading', within: 'variables-scopes' },
+          { id: 'variables-workspace', titleKey: 'workbench.docs.body.variables.workspaceHeading', within: 'variables-scopes' },
+          { id: 'variables-live', titleKey: 'workbench.docs.body.variables.liveHeading', within: 'variables-scopes' },
+          { id: 'variables-priority', titleKey: 'workbench.docs.body.variables.priorityHeading' },
+          { id: 'variables-rules', titleKey: 'workbench.docs.body.variables.rulesHeading' },
+          { id: 'variables-requests', titleKey: 'workbench.docs.body.variables.requestsHeading' },
+          { id: 'variables-workflows', titleKey: 'workbench.docs.body.variables.workflowsHeading' },
+          { id: 'variables-namespaces', titleKey: 'workbench.docs.body.variables.namespacesHeading' },
+          { id: 'variables-inspecting', titleKey: 'workbench.docs.body.variables.inspectingHeading' },
+        ],
       },
       {
         id: 'request-tracking',
         titleKey: 'workbench.docs.nav.requestTracking.title',
         summaryKey: 'workbench.docs.nav.requestTracking.summary',
-        group: 'concepts',
         icon: <RadarChartOutlined />,
         Component: RequestTrackingSection,
       },
@@ -142,7 +154,6 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'execution',
         titleKey: 'workbench.docs.nav.execution.title',
         summaryKey: 'workbench.docs.nav.execution.summary',
-        group: 'concepts',
         icon: <DeploymentUnitOutlined />,
         Component: ExecutionSection,
       },
@@ -150,7 +161,6 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'multi-tab',
         titleKey: 'workbench.docs.nav.multiTab.title',
         summaryKey: 'workbench.docs.nav.multiTab.summary',
-        group: 'concepts',
         icon: <AppstoreOutlined />,
         Component: MultiTabSection,
       },
@@ -158,7 +168,6 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'system-status',
         titleKey: 'workbench.docs.nav.systemStatus.title',
         summaryKey: 'workbench.docs.nav.systemStatus.summary',
-        group: 'concepts',
         icon: <DashboardOutlined />,
         Component: SystemStatusSection,
       },
@@ -166,7 +175,6 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'debug-mode',
         titleKey: 'workbench.docs.nav.debugMode.title',
         summaryKey: 'workbench.docs.nav.debugMode.summary',
-        group: 'concepts',
         icon: <BugOutlined />,
         Component: DebugModeSection,
       },
@@ -180,15 +188,19 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'header-actions',
         titleKey: 'workbench.docs.nav.headerActions.title',
         summaryKey: 'workbench.docs.nav.headerActions.summary',
-        group: 'modify-requests',
         icon: <ProfileOutlined />,
         Component: HeaderActionsSection,
+        parts: [
+          { id: 'override', titleKey: 'workbench.docs.body.headerActions.overrideTitle' },
+          { id: 'append', titleKey: 'workbench.docs.body.headerActions.appendTitle' },
+          { id: 'remove', titleKey: 'workbench.docs.body.headerActions.removeTitle' },
+          { id: 'merge', titleKey: 'workbench.docs.body.headerActions.mergeTitle' },
+        ],
       },
       {
         id: 'block',
         titleKey: 'workbench.docs.nav.block.title',
         summaryKey: 'workbench.docs.nav.block.summary',
-        group: 'modify-requests',
         icon: <StopOutlined />,
         Component: BlockSection,
       },
@@ -196,25 +208,37 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'redirect',
         titleKey: 'workbench.docs.nav.redirect.title',
         summaryKey: 'workbench.docs.nav.redirect.summary',
-        group: 'modify-requests',
         icon: <ForwardOutlined />,
         Component: RedirectSection,
+        parts: [
+          { id: 'redirect-url', titleKey: 'workbench.docs.body.redirect.staticTitle' },
+          { id: 'redirect-regex', titleKey: 'workbench.docs.body.redirect.regexTitle' },
+        ],
       },
       {
         id: 'query-param',
         titleKey: 'workbench.docs.nav.queryParam.title',
         summaryKey: 'workbench.docs.nav.queryParam.summary',
-        group: 'modify-requests',
         icon: <LinkOutlined />,
         Component: QueryParamSection,
+        parts: [
+          { id: 'qp-add', titleKey: 'workbench.docs.body.queryParam.addTitle' },
+          { id: 'qp-override', titleKey: 'workbench.docs.body.queryParam.replaceOnlyTitle' },
+          { id: 'qp-remove', titleKey: 'workbench.docs.body.queryParam.removeTitle' },
+          { id: 'qp-remove-all', titleKey: 'workbench.docs.body.queryParam.removeAllTitle' },
+        ],
       },
       {
         id: 'request-body',
         titleKey: 'workbench.docs.nav.requestBody.title',
         summaryKey: 'workbench.docs.nav.requestBody.summary',
-        group: 'modify-requests',
         icon: <SendOutlined />,
         Component: RequestBodySection,
+        parts: [
+          { id: 'request-body-static', titleKey: 'workbench.docs.body.requestBody.staticTitle' },
+          { id: 'request-body-dynamic', titleKey: 'workbench.docs.body.requestBody.dynamicTitle' },
+          { id: 'request-body-graphql', titleKey: 'workbench.docs.body.requestBody.graphqlTitle' },
+        ],
       },
     ],
   },
@@ -226,9 +250,13 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'response',
         titleKey: 'workbench.docs.nav.response.title',
         summaryKey: 'workbench.docs.nav.response.summary',
-        group: 'modify-responses',
         icon: <ApiOutlined />,
         Component: ResponseSection,
+        parts: [
+          { id: 'response-static', titleKey: 'workbench.docs.body.response.staticTitle' },
+          { id: 'response-dynamic', titleKey: 'workbench.docs.body.response.dynamicTitle' },
+          { id: 'response-graphql', titleKey: 'workbench.docs.body.response.graphqlTitle' },
+        ],
       },
     ],
   },
@@ -240,15 +268,17 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'inject',
         titleKey: 'workbench.docs.nav.inject.title',
         summaryKey: 'workbench.docs.nav.inject.summary',
-        group: 'run-code',
         icon: <CodeOutlined />,
         Component: InjectSection,
+        parts: [
+          { id: 'inject-script', titleKey: 'workbench.docs.body.inject.scriptTitle' },
+          { id: 'inject-css', titleKey: 'workbench.docs.body.inject.cssTitle' },
+        ],
       },
       {
         id: 'delay',
         titleKey: 'workbench.docs.nav.delay.title',
         summaryKey: 'workbench.docs.nav.delay.summary',
-        group: 'run-code',
         icon: <ClockCircleOutlined />,
         Component: DelaySection,
       },
@@ -262,7 +292,6 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'resource-types',
         titleKey: 'workbench.docs.nav.resourceTypes.title',
         summaryKey: 'workbench.docs.nav.resourceTypes.summary',
-        group: 'reference',
         icon: <TagsOutlined />,
         Component: ResourceTypesSection,
       },
@@ -270,7 +299,6 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'keyboard-shortcuts',
         titleKey: 'workbench.docs.nav.keyboardShortcuts.title',
         summaryKey: 'workbench.docs.nav.keyboardShortcuts.summary',
-        group: 'reference',
         icon: <KeyboardIcon />,
         Component: KeyboardShortcutsSection,
       },
@@ -278,13 +306,18 @@ export const DOC_GROUPS: DocGroup[] = [
         id: 'limitations',
         titleKey: 'workbench.docs.nav.limitations.title',
         summaryKey: 'workbench.docs.nav.limitations.summary',
-        group: 'reference',
         icon: <WarningOutlined />,
         Component: LimitationsSection,
       },
     ],
   },
-];
+] as const satisfies readonly DocGroup[];
+
+/** A page of the workbench's Docs, or a part of one. */
+export type WorkbenchDocId = DocIdOf<typeof DOC_GROUPS>;
+
+/** The workbench's own pages, for a caller that asks about an id. */
+export const WORKBENCH_DOCS = buildDocIndex(DOC_GROUPS);
 
 /**
  * Whether this host's Docs window holds the Filter Syntax page. The
@@ -304,24 +337,11 @@ const FILTER_SYNTAX_GROUP_ID = 'reference';
  *  Filter Syntax closing the Reference group where the host has it. */
 export function hostDocGroups(): readonly DocGroup[] {
   if (!hostHasFilterSyntaxPage()) return DOC_GROUPS;
-  return DOC_GROUPS.map((group) =>
-    group.id === FILTER_SYNTAX_GROUP_ID
-      ? { ...group, sections: [...group.sections, filterSyntaxSection(FILTER_SYNTAX_GROUP_ID)] }
-      : group,
+  return DOC_GROUPS.map(
+    (group): DocGroup =>
+      group.id === FILTER_SYNTAX_GROUP_ID ? { ...group, sections: [...group.sections, FILTER_SYNTAX_SECTION] } : group,
   );
 }
 
-const SECTION_BY_ID = buildSectionIndex(DOC_GROUPS);
-
-export const FLAT_SECTIONS = flattenGroups(DOC_GROUPS);
-
-export function findSection(id: string): DocSection | null {
-  return SECTION_BY_ID.get(id) ?? null;
-}
-
-export function findGroup(id: string): DocGroup | null {
-  return DOC_GROUPS.find((g) => g.id === id) ?? null;
-}
-
 /** Default section opened on first mount when no deep-link is pending. */
-export const DEFAULT_SECTION_ID = 'paradigm';
+export const DEFAULT_SECTION_ID: WorkbenchDocId = 'paradigm';
