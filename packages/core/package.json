@@ -104,6 +104,10 @@
       "import": "./src/settings-inheritance/index.ts",
       "default": "./dist/settings-inheritance/index.js"
     },
+    "./arrival-trust": {
+      "import": "./src/arrival-trust/index.ts",
+      "default": "./dist/arrival-trust/index.js"
+    },
     "./scripts": {
       "import": "./src/scripts/index.ts",
       "default": "./dist/scripts/index.js"

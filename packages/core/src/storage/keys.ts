@@ -20,6 +20,7 @@
  * modules and declared in the respective module — not registered here.
  */
 
+import type { ArrivalTrustRecord } from '../arrival-trust';
 import type { KeptActs } from '../identity/acts/kept';
 import type { BackendReach } from '../protocol';
 import type { ScriptExecutionMode, ScriptSlotRecord } from '../scripts';
@@ -821,6 +822,13 @@ export interface WorkspaceKeys {
    */
   requestScriptsReviewPending: StorageKey<string[]>;
   /**
+   * What THIS device holds back of the workspace until the person there
+   * trusts it — see `ArrivalTrustRecord`. Never synced, never in a tree
+   * file or an export; purged on workspace delete. Read through
+   * `readArrivalTrustRecord`: absent holds nothing.
+   */
+  arrivalTrust: StorageKey<ArrivalTrustRecord>;
+  /**
    * Per-entity YAML snapshots from the most recent workspace import,
    * keyed by entity uid. Singletons live under
    * `__singleton.workspaceVars__` and `__singleton.vault__`.
@@ -942,6 +950,7 @@ export function wsKeys(workspaceId: string): WorkspaceKeys {
     liveFallbackPriority: storageKey<LiveFallbackPrioritySnapshot>(`${p}.liveFallbackPriority`),
     variableRecents: storageKey<unknown>(`${p}.variableRecents`),
     requestScriptsReviewPending: storageKey<string[]>(`${p}.requestScriptsReviewPending`),
+    arrivalTrust: storageKey<ArrivalTrustRecord>(`${p}.arrivalTrust`),
     lastImportedSnapshots: storageKey<Record<string, string>>(`${p}.lastImportedSnapshots`),
     collectionEnvOverrides: storageKey<Record<string, string | null>>(`${p}.collectionEnvOverrides`),
     manualEnvId: storageKey<string | null>(`${p}.manualEnvId`),
