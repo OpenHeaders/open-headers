@@ -281,6 +281,18 @@ describe('SpecPreviewPanel', () => {
     );
   });
 
+  it('says an operation’s direction in its mark alone, never as a field or a set to press', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:onNoteEvent']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-action')).toBe('↓ Receive');
+    expect(screen.getAllByTestId('spec-card-field').map((node) => node.getAttribute('data-field'))).not.toContain(
+      'action',
+    );
+    expect(screen.queryByTestId('spec-visual-value-choice')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
   it('words a reusable part’s kind as the sidebar does, and says so when nothing refers to it', () => {
     sayAsyncOutline();
     publishSpecLiveCaret('spc00001', [

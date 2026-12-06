@@ -3,8 +3,9 @@
  * operation's direction, the part's name, where it is reached, its
  * summary, then the parts it names and its mark. Open, its body is the
  * part's card, read when the row opens and drawn as the Spec Preview
- * window draws it; what the line says as the mark and the box, the
- * body lists first among the part's fields, each under its own keyword.
+ * window draws it; what the line says as the direction, the mark and
+ * the box, the body lists first among the part's fields, each under its
+ * own keyword.
  *
  * The part's name is what its row is known by, so it takes its room on
  * the line first: the box takes what is left, then the summary, each one

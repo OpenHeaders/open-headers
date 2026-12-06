@@ -24,13 +24,18 @@
  * its body; the head's line is none, so the document's title and its
  * version are a press where the page draws them, and the head's plain
  * facts under their keywords. The page says once how a value is drawn
- * (`SpecVisualValue`) for the head and for every row. The caret goes to
- * a value written anew, so the head is then the focus and no row is
- * open; the head is brought to the page's top only when none of it
- * shows, so a value written in it stays under the eye.
+ * (`SpecVisualValue`) for the head and for every row, and asks by where
+ * the value is written what it can be written as (`spec-value-kinds`):
+ * a text, a number, one of a set. The caret goes to a value written
+ * anew, so the head is then the focus and no row is open; the head is
+ * brought to the page's top only when none of it shows, so a value
+ * written in it stays under the eye.
  *
  * The text's undo history is reached from the page: its undo and redo
- * keys are steps of the tab's own, outside a field, which has its own.
+ * keys are steps of the tab's own, outside a field a text is typed in,
+ * which has its own. The text's history takes no step while an input
+ * holds the focus, and a member of a set that stands whole is one: the
+ * page holds the focus for the step and hands it back to the member.
  * So the keys still land here, the page takes the focus when a control
  * that held it is gone — a deleted row's, a name's field, the press of
  * a field now written. A value's field hands it back to the value.
@@ -49,6 +54,7 @@ import type { SpecPartValue } from '../spec-insertion';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
 import type { SpecPartField } from '../spec-part-fields';
+import { specValueKind } from '../spec-value-kinds';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualRow from './SpecVisualRow';
 import SpecVisualValue from './SpecVisualValue';
@@ -60,6 +66,12 @@ const MONO = "'SF Mono', 'Fira Code', monospace";
 function shows(view: DOMRect, element: Element): boolean {
   const box = element.getBoundingClientRect();
   return box.bottom > view.top && box.top < view.bottom;
+}
+
+/** Whether a key lands in a field a text is typed in: the undo keys are that field's own. */
+function typesText(target: EventTarget): boolean {
+  if (target instanceof HTMLTextAreaElement) return true;
+  return target instanceof HTMLInputElement && target.type !== 'radio' && target.type !== 'checkbox';
 }
 
 function pageRows(page: SpecPage | null): SpecPageRow[] {
@@ -127,9 +139,15 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const drawValue = useMemo<DrawValue | undefined>(
     () =>
       takesParts
-        ? (at, text) => <SpecVisualValue text={text} onValue={(typed) => onValue({ path: at, text: typed })} />
+        ? (at, text) => (
+            <SpecVisualValue
+              text={text}
+              kind={specValueKind(source, at)}
+              onValue={(typed) => onValue({ path: at, text: typed })}
+            />
+          )
         : undefined,
-    [takesParts, onValue],
+    [takesParts, source, onValue],
   );
   /** A value of the head's own line: a press where the text writes it and takes an edit, text otherwise. */
   const headValue = (at: readonly string[] | undefined, text: string) =>
@@ -170,11 +188,15 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     (event: React.KeyboardEvent) => {
       const key = event.key.toLowerCase();
       if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || (key !== 'z' && key !== 'y')) return;
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      if (typesText(event.target)) return;
       event.preventDefault();
+      // An input no text is typed in: the step is asked with the focus on the page, then the input has it back.
+      const member = event.target instanceof HTMLInputElement ? event.target : null;
+      if (member !== null) keepFocus();
       onHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+      if (member?.isConnected) member.focus({ preventScroll: true });
     },
-    [onHistory],
+    [onHistory, keepFocus],
   );
 
   const rowKeys = useMemo(() => new Set(pageRows(page).map((row) => row.outlineKey)), [page]);

@@ -11,7 +11,9 @@
  * open row does with its part, a plain value of its card made a field,
  * the values a row's line draws as its mark and its box listed in its
  * open body, the head's own values — the title, the version, its plain
- * facts — each a press where it is read, and the undo keys.
+ * facts — each a press where it is read, a value of a kind — one of a
+ * few standing whole on its line, one of a longer set picked from its
+ * list, a number typed — and the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -1030,7 +1032,7 @@ describe('what a row’s line draws as its mark and its box', () => {
     expect(line(LOCAL, 'place')).toBe('localhost:1883/v1');
   });
 
-  it('lists a channel’s address, and none for an operation, whose box is its channel’s', () => {
+  it('lists a channel’s address, and for an operation, whose box is its channel’s, its direction alone', () => {
     const asked = renderOpen(NOTE_TOPICS, 'channels', 'channel:noteEvents');
     expect(fieldsOf('channel:noteEvents')[0]).toBe('addressnotes/{noteId}/events');
     fireEvent.click(valuePress('channel:noteEvents', 'address'));
@@ -1041,7 +1043,9 @@ describe('what a row’s line draws as its mark and its box', () => {
     ]);
     sayCaret('operations', 'asyncOperation:onNoteEvent');
     expect(line('asyncOperation:onNoteEvent', 'place')).toBe('notes/{noteId}/events');
-    expect(fieldsOf('asyncOperation:onNoteEvent').slice(0, 2)).toEqual([
+    // Its direction stands whole, both members read; the address is no field of its own.
+    expect(fieldsOf('asyncOperation:onNoteEvent').slice(0, 3)).toEqual([
+      'actionsendreceive',
       'channelnoteEventsnotes/{noteId}/events',
       'summaryA note changed',
     ]);
@@ -1182,16 +1186,22 @@ describe('a plain value of the document’s head', () => {
     expect(document.activeElement).toBe(title());
   });
 
-  it('reads as text a version the text writes as a number, and the spec’s name where the text says no title', () => {
-    renderHead('asyncapi: 3.0.0\ninfo:\n  version: 2.0\n  termsOfService: https://openheaders.io/terms\n');
+  it('makes a version the text writes as a number a number’s field, and reads the spec’s name where the text says no title', () => {
+    const asked = renderHead(
+      'asyncapi: 3.0.0\ninfo:\n  version: 2.0\n  termsOfService: https://openheaders.io/terms\n',
+    );
     const name = screen.getByTestId('spec-visual-title');
     expect(name.textContent).toBe('Notes');
     expect(name.querySelector('button, input')).toBeNull();
-    const number = screen.getByTestId('spec-visual-version');
-    expect(number.textContent).toBe('2');
-    expect(number.querySelector('button, input')).toBeNull();
-    // A fact the text writes plain is still a press.
-    expect(headValues().map((value) => value.textContent)).toEqual(['https://openheaders.io/terms']);
+    expect(headValues().map((value) => value.textContent)).toEqual(['2', 'https://openheaders.io/terms']);
+    // A text that is no number is marked and never given: the version stays the kind the text writes.
+    fireEvent.click(version());
+    fireEvent.change(field(), { target: { value: '2.0.1' } });
+    expect(field().closest('.ant-input-status-error')).not.toBeNull();
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(give(version(), '2.5')).toBe('2');
+    expect(asked.onValue.mock.calls).toEqual([[{ path: ['info', 'version'], text: '2.5' }]]);
   });
 
   it('is no press on a text that takes no edit from the page: one written in JSON, one that no longer parses', () => {
@@ -1254,6 +1264,258 @@ describe('a plain value of the document’s head', () => {
     sayCaret('servers', SERVER);
     sayCaret();
     expect(container.scrollTop).toBe(0);
+  });
+});
+
+describe('a value of a kind', () => {
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const SERVER = 'server:production';
+  const OPERATION = 'asyncOperation:onNoteEvent';
+  const SCHEME = 'component:securitySchemes:clientCertificate';
+  const SCHEME_PATH = ['components', 'securitySchemes', 'clientCertificate'];
+  const SCHEME_CHAIN = ['components', 'components:securitySchemes', SCHEME];
+  /** The production server saying a true or false and a number under keywords of its own. */
+  const COUNTED = NOTE_TOPICS.replace('    protocol: mqtts\n', '    protocol: mqtts\n    x-on: true\n    x-count: 3\n');
+  /** The certificate's scheme as one that asks for a key, saying where it is carried. */
+  const keyed = (carried: string) =>
+    NOTE_TOPICS.replace('      type: X509\n', `      type: apiKey\n      in: ${carried}\n`);
+
+  beforeAll(() => {
+    class ResizeObserverStub implements ResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  });
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  /** The row an open row's card draws a field in, by its keyword. */
+  function fieldOf(outlineKey: string, keyword: string): HTMLElement {
+    const field = within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === keyword);
+    if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${keyword}`);
+    return field;
+  }
+  /** A set that stands whole: its members as read, and each one's own control. */
+  const choice = (outlineKey: string, keyword: string) =>
+    within(fieldOf(outlineKey, keyword)).getByTestId('spec-visual-value-choice');
+  const members = (set: HTMLElement) =>
+    within(set)
+      .getAllByTestId('spec-visual-value-choice-option')
+      .map((option) => option.textContent);
+  const radios = (set: HTMLElement) => within(set).getAllByRole('radio') as HTMLInputElement[];
+  const marked = (set: HTMLElement) => members(set)[radios(set).findIndex((radio) => radio.checked)];
+  const pressMember = (set: HTMLElement, member: string) => fireEvent.click(radios(set)[members(set).indexOf(member)]);
+  /** The list a press opens over a value of a longer set. */
+  const pick = () => screen.queryByTestId('spec-visual-value-pick');
+  const listed = () => screen.getAllByTestId('spec-visual-value-pick-option');
+  const pickMember = (member: string) => {
+    const option = listed().find((el) => el.getAttribute('data-value') === member);
+    if (option === undefined) throw new Error(`the list holds no ${member}`);
+    fireEvent.click(option);
+  };
+  const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+
+  it('stands whole on its line where it is one of a few: an operation’s direction, the one the text says marked', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', OPERATION);
+    const action = choice(OPERATION, 'action');
+    expect(members(action)).toEqual(['send', 'receive']);
+    expect(marked(action)).toBe('receive');
+    // It is no press that makes a field: the row's one value to press is its summary.
+    expect(within(fieldOf(OPERATION, 'action')).queryByTestId('spec-visual-value')).toBeNull();
+    expect(rowValues().map((value) => value.textContent)).toEqual(['A note changed']);
+    // The line's lead reads the direction as it did, and is the row's press.
+    expect(within(rowOf(OPERATION)).getByTestId('spec-visual-row-action').textContent).toBe('↓ Receive');
+    expect(asked.onValue).not.toHaveBeenCalled();
+  });
+
+  it('asks the tab for the member pressed, by where the value is written, and keeps none itself', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', OPERATION);
+    pressMember(choice(OPERATION, 'action'), 'send');
+    expect(asked.onValue.mock.calls).toEqual([[{ path: ['operations', 'onNoteEvent', 'action'], text: 'send' }]]);
+    // Nothing pressed is kept on the page: the mark says what the text says.
+    expect(marked(choice(OPERATION, 'action'))).toBe('receive');
+    // Where a press gives the member no focus of its own, the set takes it: the page's keys go on from there.
+    expect(document.activeElement).toBe(choice(OPERATION, 'action'));
+    expect(openRows()).toEqual([OPERATION]);
+    expect(asked.onReveal).not.toHaveBeenCalled();
+    // The member the text says already asks nothing.
+    pressMember(choice(OPERATION, 'action'), 'receive');
+    expect(asked.onValue).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the text the tab then says: the mark and the row’s line follow it', () => {
+    renderOpen(NOTE_TOPICS, 'operations', OPERATION);
+    const written = NOTE_TOPICS.replace('action: receive', 'action: send');
+    expect(written).not.toBe(NOTE_TOPICS);
+    act(() => sayOutline(written));
+    expect(openRows()).toEqual([OPERATION]);
+    expect(marked(choice(OPERATION, 'action'))).toBe('send');
+    expect(within(rowOf(OPERATION)).getByTestId('spec-visual-row-action').textContent).toBe('↑ Send');
+  });
+
+  it('leaves the undo keys the page’s: a member is no field a text is typed in', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', OPERATION);
+    const [send] = radios(choice(OPERATION, 'action'));
+    // The text's history takes no step while an input holds the focus: the page holds it while it asks.
+    const heldBy: Array<Element | null> = [];
+    asked.onHistory.mockImplementation(() => {
+      heldBy.push(document.activeElement);
+    });
+    act(() => send.focus());
+    expect(fireEvent.keyDown(send, { key: 'z', ...mod })).toBe(false);
+    fireEvent.keyDown(send, { key: 'z', shiftKey: true, ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo'], ['redo']]);
+    const page = screen.getByTestId('spec-visual');
+    expect(heldBy).toEqual([page, page]);
+    // The member has the focus back, so the next key goes on from it.
+    expect(document.activeElement).toBe(send);
+  });
+
+  it('stands whole for true or false, as the text writes the two', () => {
+    const asked = renderOpen(COUNTED, 'servers', SERVER);
+    const on = choice(SERVER, 'x-on');
+    expect(members(on)).toEqual(['true', 'false']);
+    expect(marked(on)).toBe('true');
+    pressMember(on, 'false');
+    expect(asked.onValue.mock.calls).toEqual([[{ path: ['servers', 'production', 'x-on'], text: 'false' }]]);
+  });
+
+  it('is a number’s field for a number: a text that is none is marked and never given', () => {
+    const asked = renderOpen(COUNTED, 'servers', SERVER);
+    const count = () => valuePress(SERVER, 'x-count');
+    expect(count().textContent).toBe('3');
+    fireEvent.click(count());
+    expect(field().value).toBe('3');
+    const refused = () => field().closest('.ant-input-status-error') !== null;
+    expect(refused()).toBe(false);
+    for (const typed of ['three', '3 4', '3 # three', 'true']) {
+      fireEvent.change(field(), { target: { value: typed } });
+      expect(refused(), typed).toBe(true);
+    }
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('spec-visual-value-input')).toBeNull();
+    fireEvent.click(count());
+    fireEvent.change(field(), { target: { value: ' 4.5 ' } });
+    expect(refused()).toBe(false);
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(asked.onValue.mock.calls).toEqual([[{ path: ['servers', 'production', 'x-count'], text: '4.5' }]]);
+    // A string beside it takes any text, a number's too.
+    fireEvent.click(valuePress(SERVER, 'protocolVersion'));
+    fireEvent.change(field(), { target: { value: 'five' } });
+    expect(refused()).toBe(false);
+  });
+
+  it('is a press that opens its list where the set is too long for its line: a security scheme’s type', () => {
+    const asked = renderOpen(NOTE_TOPICS, ...SCHEME_CHAIN);
+    const type = () => valuePress(SCHEME, 'type');
+    expect([type().tagName, type().textContent]).toEqual(['BUTTON', 'X509']);
+    expect(pick()).toBeNull();
+    fireEvent.click(type());
+    // The list stands in the value's place, open, and holds the focus.
+    expect(within(fieldOf(SCHEME, 'type')).queryByTestId('spec-visual-value')).toBeNull();
+    expect(pick()?.contains(document.activeElement)).toBe(true);
+    expect(listed().map((option) => option.textContent)).toEqual([
+      'userPassword',
+      'apiKey',
+      'X509',
+      'symmetricEncryption',
+      'asymmetricEncryption',
+      'httpApiKey',
+      'http',
+      'oauth2',
+      'openIdConnect',
+      'plain',
+      'scramSha256',
+      'scramSha512',
+      'gssapi',
+    ]);
+    expect(asked.onValue).not.toHaveBeenCalled();
+    pickMember('apiKey');
+    expect(asked.onValue.mock.calls).toEqual([[{ path: [...SCHEME_PATH, 'type'], text: 'apiKey' }]]);
+    // The list is gone, the value reads what the text says, and the focus is back on it.
+    expect(pick()).toBeNull();
+    expect(type().textContent).toBe('X509');
+    expect(document.activeElement).toBe(type());
+    expect(openRows()).toEqual([SCHEME]);
+  });
+
+  it('gives none for the member the text says, at Escape, or when the list is left', () => {
+    const asked = renderOpen(NOTE_TOPICS, ...SCHEME_CHAIN);
+    const type = () => valuePress(SCHEME, 'type');
+    const held = () => within(pick() as HTMLElement).getByRole('combobox');
+    fireEvent.click(type());
+    pickMember('X509');
+    expect(pick()).toBeNull();
+    expect(document.activeElement).toBe(type());
+    fireEvent.click(type());
+    fireEvent.keyDown(held(), { key: 'Escape', code: 'Escape', keyCode: 27 });
+    expect(pick()).toBeNull();
+    expect(document.activeElement).toBe(type());
+    // Left for another control, the list takes no focus back.
+    fireEvent.click(type());
+    fireEvent.blur(held());
+    expect(pick()).toBeNull();
+    expect(document.activeElement).not.toBe(type());
+    expect(asked.onValue).not.toHaveBeenCalled();
+  });
+
+  it('is a set by the part’s own type: where a key is carried stands whole, and a text outside it opens the list', () => {
+    const asked = renderOpen(keyed('user'), ...SCHEME_CHAIN);
+    expect(members(choice(SCHEME, 'in'))).toEqual(['user', 'password']);
+    expect(marked(choice(SCHEME, 'in'))).toBe('user');
+    // A text that is none of the set is read as it is written, and its press lists the set.
+    act(() => sayOutline(keyed('anywhere')));
+    const carried = () => valuePress(SCHEME, 'in');
+    expect([carried().tagName, carried().textContent]).toEqual(['BUTTON', 'anywhere']);
+    fireEvent.click(carried());
+    expect(listed().map((option) => option.textContent)).toEqual(['user', 'password']);
+    pickMember('password');
+    expect(asked.onValue.mock.calls).toEqual([[{ path: [...SCHEME_PATH, 'in'], text: 'password' }]]);
+  });
+
+  it('keeps the focus on a value whose control changes under it, so the page’s keys go on', () => {
+    const asked = renderOpen(keyed('anywhere'), ...SCHEME_CHAIN);
+    const carried = () => valuePress(SCHEME, 'in');
+    fireEvent.click(carried());
+    pickMember('password');
+    expect(document.activeElement).toBe(carried());
+    // The text now says a member: the set stands whole where the press was, and takes the focus it held.
+    act(() => sayOutline(keyed('password')));
+    const set = choice(SCHEME, 'in');
+    expect(marked(set)).toBe('password');
+    expect(document.activeElement).toBe(set);
+    fireEvent.keyDown(set, { key: 'z', ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo']]);
+    // A step of undo makes it a text outside the set again: the press takes the focus back.
+    act(() => sayOutline(keyed('anywhere')));
+    expect(document.activeElement).toBe(carried());
+    // A value that holds no focus takes none when its control changes.
+    act(() => carried().blur());
+    act(() => sayOutline(keyed('user')));
+    expect(marked(choice(SCHEME, 'in'))).toBe('user');
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('reads as text where the text takes no edit from the page: one written in JSON', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('operations', OPERATION);
+    expect(fieldsOf(OPERATION)[0]).toBe('actionreceive');
+    expect(screen.queryByTestId('spec-visual-value-choice')).toBeNull();
+    sayCaret(...SCHEME_CHAIN);
+    expect(fieldsOf(SCHEME)).toEqual(['typeX509']);
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 });
 

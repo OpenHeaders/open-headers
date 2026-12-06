@@ -36,7 +36,7 @@ import {
   valueAt,
 } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
-import { yamlValueAt } from './yaml-value';
+import { type YamlValueKind, yamlValueAt } from './yaml-value';
 
 export interface AsyncApiPart {
   /** What the part is, by the section its kind is written under — a channel's own message is of `messages`. */
@@ -84,8 +84,12 @@ export interface AsyncApiReading {
   usesUnder(part: AsyncApiPart): AsyncApiUse[];
   /** The lines of the file a value is written in, set against its own margin. */
   linesAt(path: readonly string[]): string | undefined;
-  /** Whether the text writes a plain value at a place: one a page can write anew by itself (`yaml-value`). */
-  writesPlainAt(path: readonly string[]): boolean;
+  /**
+   * What the text writes at a place where it writes a plain value, one
+   * a page can write anew by itself (`yaml-value`); null where it
+   * writes none.
+   */
+  plainKindAt(path: readonly string[]): YamlValueKind | null;
 }
 
 /** How deep a document is walked for its references. */
@@ -273,8 +277,8 @@ class Reading implements AsyncApiReading {
       .trimEnd();
   }
 
-  writesPlainAt(path: readonly string[]): boolean {
-    return yamlValueAt(this.doc.contents, this.content, path) !== null;
+  plainKindAt(path: readonly string[]): YamlValueKind | null {
+    return yamlValueAt(this.doc.contents, this.content, path)?.kind ?? null;
   }
 }
 

@@ -2,19 +2,21 @@
  * A plain value of a YAML text written anew — which values a page can
  * write by itself, and the stretch one is written over.
  *
- * Pins the contract: a value is the string the text writes on one line
- * at a place, plain or quoted, found by the names and a sequence's
- * indices down to it; its stretch is its own text with its quotes, and
- * neither a comment after it nor an anchor before it. A number, true or
- * false, nothing, a block text, a value over lines, a mapping, an alias
- * and anything in a flow collection are no value. The plan writes the
- * stretch alone, quoted only where the text needs it, and there is none
- * for no text, a text of two lines and the text the value says.
+ * Pins the contract: a value is the string, the number or the true or
+ * false the text writes on one line at a place, found by the names and
+ * a sequence's indices down to it; its stretch is its own text with its
+ * quotes, and neither a comment after it nor an anchor before it.
+ * Nothing, a block text, a value over lines, a mapping, an alias and
+ * anything in a flow collection are no value. The plan writes the
+ * stretch alone and keeps the kind the text writes: a string quoted
+ * only where the text needs it, a number and true or false plain, and
+ * none for a text of another kind there, no text, a text of two lines
+ * and the text the value says.
  */
 
 import { parseSpecDocument } from '@openheaders/ui/workbench/components/specs/spec-doc-path';
 import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
-import { planYamlValue, yamlValueAt } from '@openheaders/ui/workbench/components/specs/yaml-value';
+import { planYamlValue, yamlPlain, yamlValueAt } from '@openheaders/ui/workbench/components/specs/yaml-value';
 import { describe, expect, it } from 'vitest';
 
 function rootOf(content: string) {
@@ -31,6 +33,9 @@ function stretch(content: string, ...path: string[]): string | null {
 
 const said = (content: string, ...path: string[]): string | null =>
   yamlValueAt(rootOf(content), content, path)?.text ?? null;
+
+const kind = (content: string, ...path: string[]): string | null =>
+  yamlValueAt(rootOf(content), content, path)?.kind ?? null;
 
 function written(content: string, path: string[], text: string): string | null {
   const plan = planYamlValue(rootOf(content), content, path, text);
@@ -76,15 +81,25 @@ describe('a plain value of a YAML text', () => {
     expect(stretch('list:\n  - first\n  - second\n', 'list', '1')).toBe('second');
   });
 
-  it('is no number, true or false, or nothing: a typed text would change what kind of value it is', () => {
-    expect(stretch('a: 60\n', 'a')).toBeNull();
-    expect(stretch('a: 1.5\n', 'a')).toBeNull();
-    expect(stretch('a: true\n', 'a')).toBeNull();
+  it('is a number or true or false too, of its own kind, and says each as the text writes it', () => {
+    const text = 'a: 60 # kept\nb: 5.0\nc: 0x1F\nd: true\ne: False\nf: &n -3\ng: one\n';
+    const read = (name: string) => [kind(text, name), stretch(text, name), said(text, name)];
+    expect(read('a')).toEqual(['number', '60', '60']);
+    expect(read('b')).toEqual(['number', '5.0', '5.0']);
+    expect(read('c')).toEqual(['number', '0x1F', '0x1F']);
+    expect(read('d')).toEqual(['boolean', 'true', 'true']);
+    expect(read('e')).toEqual(['boolean', 'False', 'False']);
+    expect(read('f')).toEqual(['number', '-3', '-3']);
+    expect(read('g')).toEqual(['string', 'one', 'one']);
+    // Quoted, each is a string.
+    expect([kind("a: '60'\n", 'a'), stretch("a: '60'\n", 'a')]).toEqual(['string', "'60'"]);
+    expect([kind('a: "true"\n', 'a'), stretch('a: "true"\n', 'a')]).toEqual(['string', '"true"']);
+  });
+
+  it('is not nothing: no text typed could be of its kind', () => {
     expect(stretch('a:\nb: 2\n', 'a')).toBeNull();
     expect(stretch('a: ~\n', 'a')).toBeNull();
-    // Quoted, each is a string.
-    expect(stretch("a: '60'\n", 'a')).toBe("'60'");
-    expect(stretch('a: "true"\n', 'a')).toBe('"true"');
+    expect(stretch('a: null\n', 'a')).toBeNull();
   });
 
   it('is no block text and no value that runs over lines', () => {
@@ -195,10 +210,78 @@ describe('a plain value written anew', () => {
   });
 
   it('has no plan where the text writes no plain value', () => {
-    expect(written(TEXT, ['a', 'c'], '4')).toBeNull();
     expect(written(TEXT, ['a'], 'x')).toBeNull();
     expect(written(TEXT, ['z'], 'x')).toBeNull();
     expect(written('p: {a: one}\n', ['p', 'a'], 'two')).toBeNull();
     expect(written('a: |\n  one\n', ['a'], 'two')).toBeNull();
+  });
+});
+
+describe('a number or a true or false written anew', () => {
+  const TEXT = 'a:\n  count: 60 # kept\n  on: true\n  ratio: 5.0\nd: last\n';
+
+  it('writes a number plain over a number’s stretch alone, and it is read back as a number', () => {
+    const typed: Array<[string, number]> = [
+      ['61', 61],
+      ['-3', -3],
+      ['1.5', 1.5],
+      ['1e3', 1000],
+      ['0x1F', 31],
+      ['.5', 0.5],
+    ];
+    for (const [text, value] of typed) {
+      const next = written(TEXT, ['a', 'count'], text);
+      expect(next, text).toBe(TEXT.replace('count: 60 #', `count: ${text} #`));
+      expect(read(next ?? '', 'a', 'count'), text).toBe(value);
+    }
+    expect(written(TEXT, ['a', 'ratio'], ' 5.5 ')).toBe(TEXT.replace('ratio: 5.0', 'ratio: 5.5'));
+  });
+
+  it('writes true or false plain over one, and it is read back as one', () => {
+    const next = written(TEXT, ['a', 'on'], 'false');
+    expect(next).toBe(TEXT.replace('on: true', 'on: false'));
+    expect(read(next ?? '', 'a', 'on')).toBe(false);
+    expect(read(written('a: False\n', ['a'], 'true') ?? '', 'a')).toBe(true);
+  });
+
+  it('has no plan for a text of another kind: the value stays a number, or true or false', () => {
+    for (const text of ['sixty', '6 1', '1.0.0', '6 # six', 'true', "'61'", '- 61', '{a: 1}', '~', '1_000']) {
+      expect(written(TEXT, ['a', 'count'], text), text).toBeNull();
+    }
+    for (const text of ['yes', 'on', '1', 'true # so', '"true"', 'truthy']) {
+      expect(written(TEXT, ['a', 'on'], text), text).toBeNull();
+    }
+  });
+
+  it('has no plan for the text the value says as it is written', () => {
+    expect(written(TEXT, ['a', 'count'], '60')).toBeNull();
+    expect(written(TEXT, ['a', 'ratio'], '5.0')).toBeNull();
+    expect(written(TEXT, ['a', 'on'], 'true')).toBeNull();
+    // Another way to write the same number is another text.
+    expect(written(TEXT, ['a', 'ratio'], '5')).toBe(TEXT.replace('ratio: 5.0', 'ratio: 5'));
+  });
+
+  it('leaves a string a string, whatever is typed over it', () => {
+    const next = written(TEXT, ['d'], '61');
+    expect(next).toBe(TEXT.replace('d: last', "d: '61'"));
+    expect(read(next ?? '', 'd')).toBe('61');
+  });
+});
+
+describe('a text as a number or as true or false, written plain', () => {
+  it('is the text itself where all of it reads as one of the kind', () => {
+    for (const text of ['5', '5.0', '-3', '+3', '1e3', '.5', '0x1F', '0o14', '01']) {
+      expect(yamlPlain(text, 'number'), text).toBe(text);
+    }
+    for (const text of ['true', 'false', 'True', 'FALSE']) expect(yamlPlain(text, 'boolean'), text).toBe(text);
+  });
+
+  it('is none where the text reads as anything else: a string, a comment after a value, a collection, nothing', () => {
+    for (const text of ['', 'five', '5 6', '5 # c', '1.0.0', '1_000', '- 5', '5: 6', '[5]', '"5"', 'true', '~']) {
+      expect(yamlPlain(text, 'number'), text).toBeNull();
+    }
+    for (const text of ['', 'yes', 'on', '1', 'true # c', "'true'", 'null']) {
+      expect(yamlPlain(text, 'boolean'), text).toBeNull();
+    }
   });
 });

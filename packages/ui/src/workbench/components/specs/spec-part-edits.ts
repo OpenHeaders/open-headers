@@ -13,7 +13,8 @@
  * (`asyncapi-insert`), where the lines land the syntax's
  * (`yaml-insert`). `planSpecValue` answers which stretch a plain value
  * a part says is written over to say another text; which values are
- * plain, and how one is written, is the syntax's to say (`yaml-value`).
+ * plain, and how one is written — as a value of the kind the text
+ * writes there — is the syntax's to say (`yaml-value`).
  * The caller applies the plan to the MONACO BUFFER as one undoable
  * edit, never to the mirror.
  *
@@ -78,7 +79,9 @@ export function planSpecField(
 
 /**
  * A plain value of `content` saying another text. The value is named by
- * where it is written, so the plan is of the text as it stands.
+ * where it is written, so the plan is of the text as it stands, and of
+ * the kind the text writes there: no plan for a text that is no number
+ * where it writes a number.
  */
 export function planSpecValue(
   content: string,

@@ -1446,3 +1446,251 @@ test('T15 — Visual gives a row’s name its room on the line: beside a host an
     await page.setViewportSize(size);
   }
 });
+
+// ── T16: a value of a kind edited on the Visual face ────────────────
+
+test('T16 — Visual draws a value by what it can be written as: an operation’s direction stands whole on its line, a press on its other member writes it and the row’s line follows; true or false stands whole too and is written plain; a number is a field that marks and never gives a text that is none; a security scheme’s type opens its list, and a member picked by the keyboard or by a press is written with the focus back on the value; where a key is carried is a set by the scheme’s type, and a text outside it opens the list; the page’s undo and redo keys step each from where the focus is; Spec Preview says the direction in its mark alone', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Kinds');
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+
+  // A number and a true or false typed under the production server, each under a keyword of its own. Its
+  // row's "Show in code" puts the caret on the server's own line: its protocol is written two lines under it.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await visualRow('server:production').getByTestId('spec-visual-row-press').click();
+  await expect(visualRow('server:production')).toHaveAttribute('data-open', 'true');
+  await visualRow('server:production').getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('protocol: wss');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('x-retries: 3');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('x-internal: true');
+  await page.keyboard.press('Escape');
+  await expect(lines).toContainText('x-retries: 3');
+  await expect(lines).toContainText('x-internal: true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  const fieldOf = (outlineKey: string, keyword: string) =>
+    visualRow(outlineKey).locator(`[data-testid="spec-card-field"][data-field="${keyword}"]`);
+  const valuePress = (outlineKey: string, keyword: string) =>
+    fieldOf(outlineKey, keyword).getByTestId('spec-visual-value');
+  /** A set that stands whole on its value's line, the member it marks, and a member's own press. */
+  const choice = (outlineKey: string, keyword: string) =>
+    fieldOf(outlineKey, keyword).getByTestId('spec-visual-value-choice');
+  const marked = (outlineKey: string, keyword: string, member: string) =>
+    choice(outlineKey, keyword).getByRole('radio', { name: member, exact: true });
+  const memberOf = (outlineKey: string, keyword: string, member: string) =>
+    choice(outlineKey, keyword).locator(`[data-testid="spec-visual-value-choice-option"][data-value="${member}"]`);
+  const input = visual.getByTestId('spec-visual-value-input');
+  /** The list a press opens over a value of a longer set; its members are drawn over the page. */
+  const pick = visual.getByTestId('spec-visual-value-pick');
+  const listed = page.getByTestId('spec-visual-value-pick-option');
+  const listedMember = (member: string) =>
+    page.locator(`[data-testid="spec-visual-value-pick-option"][data-value="${member}"]`);
+  const OPERATION = 'asyncOperation:sendSubscribe';
+  const SERVER = 'server:production';
+  const SCHEME = 'component:securitySchemes:newSecurityScheme';
+  const operation = visualRow(OPERATION);
+  const lead = operation.getByTestId('spec-visual-row-action');
+
+  // An operation's direction stands whole in its open row, the member the text says marked; the line's lead
+  // reads it as before, and the summary is still the row's one value a press makes a field.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(choice(OPERATION, 'action').getByTestId('spec-visual-value-choice-option')).toHaveText([
+    'send',
+    'receive',
+  ]);
+  await expect(marked(OPERATION, 'action', 'send')).toBeChecked();
+  await expect(lead).toHaveText('↑ Send');
+  await expect(operation.getByTestId('spec-visual-value')).toHaveText(['Follow the notes carrying a tag']);
+
+  // A press on the other member writes it: the mark and the line's lead follow, and the row stays open.
+  await memberOf(OPERATION, 'action', 'receive').click();
+  await expect(marked(OPERATION, 'action', 'receive')).toBeChecked();
+  await expect(lead).toHaveText('↓ Receive');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the set, takes the direction back; redo writes it again.
+  await page.keyboard.press(undo);
+  await expect(marked(OPERATION, 'action', 'send')).toBeChecked();
+  await expect(lead).toHaveText('↑ Send');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(redo);
+  await expect(marked(OPERATION, 'action', 'receive')).toBeChecked();
+  await expect(lead).toHaveText('↓ Receive');
+
+  // The server lists its number as a value to press and its true or false whole, each as the text writes it.
+  const server = visualRow(SERVER);
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await expect(server.getByTestId('spec-card-field')).toHaveText([
+    'hostws.openheaders.com',
+    'protocolwss',
+    'x-retries3',
+    'x-internaltruefalse',
+  ]);
+  await expect(marked(SERVER, 'x-internal', 'true')).toBeChecked();
+  await memberOf(SERVER, 'x-internal', 'false').click();
+  await expect(marked(SERVER, 'x-internal', 'false')).toBeChecked();
+  await expect(server).toHaveAttribute('data-open', 'true');
+
+  // The number's field marks a text that is no number and never gives it; a number is written, the focus back.
+  const retries = valuePress(SERVER, 'x-retries');
+  await retries.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('3');
+  await page.keyboard.type('three');
+  await expect(input).toHaveClass(/ant-input-status-error/);
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(retries).toHaveText('3');
+  await retries.click();
+  await page.keyboard.type('5');
+  await expect(input).not.toHaveClass(/ant-input-status-error/);
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(retries).toHaveText('5');
+  await expect(retries).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A security scheme, from the fold of the kinds the text lacks: its type reads as text until it is pressed.
+  await visual.getByTestId('spec-visual-more-press').click();
+  await visual
+    .locator('[data-testid="spec-visual-lack"][data-lack="components:securitySchemes"]')
+    .getByTestId('spec-visual-lack-add')
+    .click();
+  const scheme = visualRow(SCHEME);
+  await expect(scheme).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press('Escape');
+  await expect(visual.getByTestId('spec-visual-row-name-input')).toHaveCount(0);
+  const type = valuePress(SCHEME, 'type');
+  const mark = scheme.getByTestId('spec-visual-row-chip');
+  await expect(type).toHaveText('userPassword');
+  await expect(pick).toHaveCount(0);
+
+  // A press opens the list of the set over the value, on the member the text says, and the list holds the focus.
+  await type.click();
+  await expect(pick).toHaveCount(1);
+  await expect(pick.getByRole('combobox')).toBeFocused();
+  await expect(listed).toHaveText([
+    'userPassword',
+    'apiKey',
+    'X509',
+    'symmetricEncryption',
+    'asymmetricEncryption',
+    'httpApiKey',
+    'http',
+    'oauth2',
+    'openIdConnect',
+    'plain',
+    'scramSha256',
+    'scramSha512',
+    'gssapi',
+  ]);
+
+  // By the keyboard: the next member, at Enter. The list is gone and stays gone, and the value holds the focus.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(type).toHaveText('apiKey');
+  await expect(mark).toHaveText('apiKey');
+  await expect(pick).toHaveCount(0);
+  await expect(type).toBeFocused();
+  await expect(scheme).toHaveAttribute('data-open', 'true');
+
+  // The page's undo key, from the value, takes the type back; redo writes it again.
+  await page.keyboard.press(undo);
+  await expect(type).toHaveText('userPassword');
+  await expect(mark).toHaveText('userPassword');
+  await page.keyboard.press(redo);
+  await expect(type).toHaveText('apiKey');
+
+  // Escape, and the list left for another control, write nothing.
+  await type.click();
+  await expect(pick).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(pick).toHaveCount(0);
+  await expect(type).toHaveText('apiKey');
+  await expect(type).toBeFocused();
+  await type.click();
+  await expect(pick).toHaveCount(1);
+  await visual.getByTestId('spec-visual-head').getByText('Live changes to notes, over WebSocket').click();
+  await expect(pick).toHaveCount(0);
+  await expect(type).toHaveText('apiKey');
+  await expect(type).not.toBeFocused();
+
+  // A scheme of this type says where its key is carried: More fields writes it, and the set of its type
+  // stands whole.
+  await scheme.getByTestId('spec-visual-fields-press').click();
+  await scheme.locator('[data-testid="spec-visual-field-add"][data-field="in"]').click();
+  await expect(choice(SCHEME, 'in').getByTestId('spec-visual-value-choice-option')).toHaveText(['user', 'password']);
+  await expect(marked(SCHEME, 'in', 'user')).toBeChecked();
+  await memberOf(SCHEME, 'in', 'password').click();
+  await expect(marked(SCHEME, 'in', 'password')).toBeChecked();
+
+  // By a press: another type from the list. What the key was carried in is none of the new type's set, so it
+  // reads as text, and its press lists that set.
+  await type.click();
+  await listedMember('httpApiKey').click();
+  await expect(pick).toHaveCount(0);
+  await expect(type).toHaveText('httpApiKey');
+  await expect(mark).toHaveText('httpApiKey');
+  await expect(type).toBeFocused();
+  await expect(choice(SCHEME, 'in')).toHaveCount(0);
+  const carried = valuePress(SCHEME, 'in');
+  await expect(carried).toHaveText('password');
+  await carried.click();
+  await expect(listed).toHaveText(['query', 'header', 'cookie']);
+  await listedMember('header').click();
+  await expect(pick).toHaveCount(0);
+  await expect(marked(SCHEME, 'in', 'header')).toBeChecked();
+
+  // The set now stands whole where the press was, and holds the focus the press held: the undo key, from
+  // it, makes the value a text outside its set again, the focus on its press; redo, a member.
+  await expect(choice(SCHEME, 'in')).toBeFocused();
+  await page.keyboard.press(undo);
+  await expect(carried).toHaveText('password');
+  await expect(carried).toBeFocused();
+  await page.keyboard.press(redo);
+  await expect(marked(SCHEME, 'in', 'header')).toBeChecked();
+  await expect(choice(SCHEME, 'in')).toBeFocused();
+
+  // Spec Preview reads the operation and says its direction in its mark alone: the window changes nothing.
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('sendSubscribe');
+  await expect(preview.getByTestId('spec-card-action')).toHaveText('↓ Receive');
+  await expect(preview.locator('[data-testid="spec-card-field"][data-field="action"]')).toHaveCount(0);
+  await expect(preview.getByTestId('spec-visual-value-choice')).toHaveCount(0);
+  await expect(preview.getByTestId('spec-visual-value')).toHaveCount(0);
+
+  // The text's own face holds each value as its kind writes it: a number and false plain, a member unquoted.
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await server.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('x-retries: 5');
+  await expect(lines).toContainText('x-internal: false');
+  await expect(lines).not.toContainText('three');
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await scheme.getByTestId('spec-visual-row-press').click();
+  await expect(scheme).toHaveAttribute('data-open', 'true');
+  await scheme.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('type: httpApiKey');
+  await expect(lines).toContainText('in: header');
+});

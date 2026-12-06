@@ -4,32 +4,38 @@
  * anew does to the text.
  *
  * Pins the contract: a field a card draws under its own keyword says
- * where it is written when the part writes it itself as a string on one
- * line, and so do the values a row's line draws as its mark and its box,
- * which the row's card lists first, and the values the page's head
- * draws — the document's title, its version, its plain facts; a value
- * read through a reference, a number, true or false, a block text and
- * anything of a part in flow style say no place. Every
- * value that says one has a plan: the stretch alone is written, the
- * card then draws the text typed at the same place, and the reader
- * finds what it found before. A title or a summary typed with what YAML
- * would read as something else draws from the built-in rules what the
- * text drew before, run through the real engine, and so does a host, a
- * pathname, a protocol, an address, a content type or the document's
- * id typed as another of its kind.
+ * where it is written when the part writes it itself on one line — a
+ * string, a number, true or false — and so do the values a row's line
+ * draws as its direction, its mark and its box, which the row's card
+ * lists first, and the values the page's head draws — the document's
+ * title, its version, its plain facts; a value read through a
+ * reference, a block text and anything of a part in flow style say no
+ * place. Every value that says one has a plan for a text of its kind
+ * (`spec-value-kinds`): the stretch alone is written, the card then
+ * draws the text typed at the same place, and the reader finds what it
+ * found before; a number and true or false stay what they are, and
+ * take no text of another kind. A title or a summary typed with what
+ * YAML would read as something else draws from the built-in rules what
+ * the text drew before, run through the real engine, and so does a
+ * host, a pathname, a protocol, an address, a content type or the
+ * document's id typed as another of its kind; every member of a set
+ * the format's fields say is one the rules allow.
  */
 
 import { readSpecProblems } from '@openheaders/core/spec-problems';
 import { lintSpecText } from '@openheaders/spec-rules/engine/lint';
 import { ASYNCAPI_COMPONENT_KINDS } from '@openheaders/ui/workbench/components/specs/asyncapi-part-keys';
 import { readSpecCardSource, type SpecCard } from '@openheaders/ui/workbench/components/specs/spec-card';
+import { valueAt } from '@openheaders/ui/workbench/components/specs/spec-doc-values';
 import { buildSpecPage, buildSpecRowCard } from '@openheaders/ui/workbench/components/specs/spec-page';
-import { planSpecValue } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
+import { planSpecField, planSpecValue } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
+import { specPartFields } from '@openheaders/ui/workbench/components/specs/spec-part-fields';
 import {
   ASYNCAPI_30_MQTT_SCAFFOLD,
   ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
 } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
+import { type SpecValueKind, specValueKind } from '@openheaders/ui/workbench/components/specs/spec-value-kinds';
 import { describe, expect, it } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
@@ -106,8 +112,23 @@ type Value = Drawn & { at: readonly string[] };
 const values = (text: string): Value[] =>
   [HEAD, ...rowKeys(text)].flatMap((key) => drawn(text, key)).filter((run): run is Value => run.at !== undefined);
 
+const kindOf = (text: string, value: Value): SpecValueKind => specValueKind(sourceOf(text), value.at);
+
+/** Another text of a value's kind: a text with a word more, another number, another member of its set. */
+function another(text: string, value: Value): string {
+  const kind = kindOf(text, value);
+  if (kind.kind === 'text') return `${value.text} 2`;
+  if (kind.kind === 'number') return String(Number(value.text) + 1);
+  const other = kind.values.find((member) => member !== value.text);
+  if (other === undefined) throw new Error(`the set of ${value.key} ${value.keyword} holds one member`);
+  return other;
+}
+
+const planned = (text: string, value: Value, typed: string) =>
+  planSpecValue(text, 'asyncapi', 'yaml', { path: value.at, text: typed });
+
 function write(text: string, value: Value, typed: string): string {
-  const plan = planSpecValue(text, 'asyncapi', 'yaml', { path: value.at, text: typed });
+  const plan = planned(text, value, typed);
   if (plan === null) throw new Error(`no plan for ${value.key} ${value.keyword}`);
   const next = text.slice(0, plan.offset) + plan.text + text.slice(plan.end);
   // The stretch alone: what stands before it and after it is the text's own.
@@ -120,6 +141,20 @@ const BARE = 'asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\n';
 
 /** Texts YAML would read as a number, true, a mapping, a comment, a list's item or a flow mapping were they written plain. */
 const TYPED = ['5.1', 'true', 'Yes: no # really', "it's - so", '{region}.mqtt.openheaders.io:8883'];
+
+/** A server that says a number and a true or false under keywords of its own, beside a string that reads as each. */
+const COUNTED = [
+  BARE,
+  'servers:',
+  '  only:',
+  '    host: a.openheaders.io',
+  '    protocol: ws',
+  '    x-count: 3',
+  '    x-ratio: 0.5 # of all',
+  '    x-on: true',
+  "    x-quoted: '3'",
+  '',
+].join('\n');
 
 describe('where a card says a plain value is written', () => {
   it('says it for a field under its own keyword that the part writes as a string on one line', () => {
@@ -136,7 +171,10 @@ describe('where a card says a plain value is written', () => {
       ['channel:noteEvents', 'address', 'notes/{noteId}/events', 'channels/noteEvents/address'],
       ['channel:noteCommands', 'address', 'notes/commands', 'channels/noteCommands/address'],
       ['channel:noteReplies', 'address', 'notes/replies', 'channels/noteReplies/address'],
+      // An operation's direction, which its line draws as its lead, leads its fields.
+      ['asyncOperation:onNoteEvent', 'action', 'receive', 'operations/onNoteEvent/action'],
       ['asyncOperation:onNoteEvent', 'summary', 'A note changed', 'operations/onNoteEvent/summary'],
+      ['asyncOperation:sendCreateNote', 'action', 'send', 'operations/sendCreateNote/action'],
       ['message:NoteEvent', 'contentType', 'application/cloudevents+json', 'components/messages/NoteEvent/contentType'],
       ['message:NoteEvent', 'title', 'Note event', 'components/messages/NoteEvent/title'],
       [
@@ -186,7 +224,7 @@ describe('where a card says a plain value is written', () => {
     ]);
   });
 
-  it('says none for a number, true or false, a block text and a value over lines', () => {
+  it('says it for a number and for true or false on one line, and none for a block text and a value over lines', () => {
     const text = [
       BARE,
       'servers:',
@@ -210,13 +248,13 @@ describe('where a card says a plain value is written', () => {
       ['title', 'One line', true],
       ['summary', 'Folded text', false],
       ['x-long', 'over lines', false],
-      ['x-count', '3', false],
-      ['x-on', 'true', false],
+      ['x-count', '3', true],
+      ['x-on', 'true', true],
       ['x-quoted', '3', true],
     ]);
   });
 
-  it('says none for a head value the text writes as a number or over lines, and draws no title the text does not say', () => {
+  it('says it for a head value the text writes as a number, none for one over lines, and draws no title the text does not say', () => {
     const text = [
       'asyncapi: 3.0.0',
       'id: urn:openheaders:bare',
@@ -228,7 +266,7 @@ describe('where a card says a plain value is written', () => {
       '',
     ].join('\n');
     expect(headDrawn(text)).toEqual([
-      { key: HEAD, keyword: 'version', text: '2' },
+      { key: HEAD, keyword: 'version', text: '2', at: ['info', 'version'] },
       { key: HEAD, keyword: 'termsOfService', text: 'https://openheaders.io/terms', at: ['info', 'termsOfService'] },
       { key: HEAD, keyword: 'id', text: 'urn:openheaders:bare', at: ['id'] },
       { key: HEAD, keyword: 'defaultContentType', text: 'application/json' },
@@ -253,26 +291,31 @@ describe('where a card says a plain value is written', () => {
 });
 
 describe('a plain value of a card written anew', () => {
-  it.each(TEXTS)('writes every value %s draws as a press, and the card then draws the text typed', (_name, text) => {
-    const all = values(text);
-    expect(all.length).toBeGreaterThan(2);
-    const problems = readSpecProblems(text, 'asyncapi');
-    for (const value of all) {
-      const typed = `${value.text} 2`;
-      const next = write(text, value, typed);
-      const said = `${value.key} ${value.keyword}`;
-      // The same card, the same fields, the one value saying the text typed at the place it said.
-      expect(drawn(next, value.key), said).toEqual(
-        drawn(text, value.key).map((run) => (run.keyword === value.keyword ? { ...run, text: typed } : run)),
-      );
-      expect(values(next).length, said).toBe(all.length);
-      expect(readSpecProblems(next, 'asyncapi'), said).toEqual(problems);
-    }
-  });
+  it.each([...TEXTS, ['a text with a number and a true or false', COUNTED]])(
+    'writes every value %s draws as a press, and the card then draws the text typed',
+    (_name, text) => {
+      const all = values(text);
+      expect(all.length).toBeGreaterThan(2);
+      const problems = readSpecProblems(text, 'asyncapi');
+      for (const value of all) {
+        const typed = another(text, value);
+        const next = write(text, value, typed);
+        const said = `${value.key} ${value.keyword}`;
+        // The same card, the same fields, the one value saying the text typed at the place it said.
+        expect(drawn(next, value.key), said).toEqual(
+          drawn(text, value.key).map((run) => (run.keyword === value.keyword ? { ...run, text: typed } : run)),
+        );
+        expect(values(next).length, said).toBe(all.length);
+        expect(readSpecProblems(next, 'asyncapi'), said).toEqual(problems);
+      }
+    },
+  );
 
-  it('keeps a text that reads as something else a string, in every value', () => {
+  it('keeps a text that reads as something else a string, in every value that takes a text', () => {
     for (const [, text] of TEXTS) {
-      for (const value of values(text)) {
+      const texts = values(text).filter((value) => kindOf(text, value).kind === 'text');
+      expect(texts.length).toBeGreaterThan(2);
+      for (const value of texts) {
         for (const typed of TYPED) {
           // The text a value says already is no edit.
           if (typed === value.text) continue;
@@ -284,6 +327,42 @@ describe('a plain value of a card written anew', () => {
         }
       }
     }
+  });
+});
+
+describe('a number or a true or false of a card written anew', () => {
+  const value = (keyword: string): Value => {
+    const found = values(COUNTED).find((run) => run.keyword === keyword);
+    if (found === undefined) throw new Error(`the server draws no ${keyword} as a press`);
+    return found;
+  };
+  const said = (text: string, keyword: string): unknown => {
+    const { document } = sourceOf(text);
+    if (document?.format !== 'asyncapi') throw new Error('the text has no reader');
+    return valueAt(document.reading.root, ['servers', 'only', keyword]);
+  };
+
+  it('stays a number: a number typed is written plain, and a text that is none has no plan', () => {
+    expect(write(COUNTED, value('x-count'), '4')).toBe(COUNTED.replace('x-count: 3', 'x-count: 4'));
+    expect(said(write(COUNTED, value('x-count'), '4'), 'x-count')).toBe(4);
+    // The comment that ends the line stays where it is.
+    expect(write(COUNTED, value('x-ratio'), '0.75')).toBe(COUNTED.replace('x-ratio: 0.5 #', 'x-ratio: 0.75 #'));
+    for (const typed of ['four', 'true', '4 # four', '1.0.0']) {
+      expect(planned(COUNTED, value('x-count'), typed), typed).toBeNull();
+    }
+  });
+
+  it('stays true or false: the other one is written plain, and any other text has no plan', () => {
+    const next = write(COUNTED, value('x-on'), 'false');
+    expect(next).toBe(COUNTED.replace('x-on: true', 'x-on: false'));
+    expect(said(next, 'x-on')).toBe(false);
+    for (const typed of ['yes', 'off', '0']) expect(planned(COUNTED, value('x-on'), typed), typed).toBeNull();
+  });
+
+  it('leaves a string that reads as a number a string, whatever is typed', () => {
+    const next = write(COUNTED, value('x-quoted'), '4');
+    expect(next).toBe(COUNTED.replace("x-quoted: '3'", "x-quoted: '4'"));
+    expect(said(next, 'x-quoted')).toBe('4');
   });
 });
 
@@ -371,4 +450,94 @@ describe('a value of a row’s line or of the head’s facts written anew, and t
       'error asyncapi-3-document-resolved: "clientCertificate" property must have required property "in"',
     );
   });
+});
+
+describe('a value that is one of a set written anew, and the built-in rules', () => {
+  const findings = async (text: string): Promise<string[]> =>
+    (await lintSpecText(text, 'asyncapi', null)).findings.map(
+      (finding) => `${finding.grade} ${finding.rule}: ${finding.message}`,
+    );
+  /** What the rules say of a value that is none of the set its place takes. */
+  const NOT_ALLOWED = 'must be equal to one of the allowed values';
+  const setValue = (text: string, key: string, keyword: string): Value & { members: readonly string[] } => {
+    const value = values(text).find((run) => run.key === key && run.keyword === keyword);
+    if (value === undefined) throw new Error(`the row ${key} draws no ${keyword} as a press`);
+    const kind = kindOf(text, value);
+    if (kind.kind !== 'oneOf') throw new Error(`${key} ${keyword} is one of no set`);
+    return { ...value, members: kind.values };
+  };
+  /** The findings a text written at a value draws that say a value is not allowed. */
+  const refused = async (text: string, value: Value, typed: string): Promise<string[]> =>
+    (await findings(write(text, value, typed))).filter((line) => line.includes(NOT_ALLOWED));
+  /** A text with every field a part lacks written into it, each down More fields’ own road. */
+  function filled(text: string, key: string): string {
+    let doc = text;
+    for (let field = specPartFields(sourceOf(doc), key)[0]; field !== undefined; ) {
+      const plan = planSpecField(doc, 'asyncapi', 'yaml', field);
+      if (plan === null) throw new Error(`no plan for ${key} ${field.keyword}`);
+      doc = doc.slice(0, plan.offset) + plan.text + doc.slice(plan.offset);
+      field = specPartFields(sourceOf(doc), key)[0];
+    }
+    return doc;
+  }
+
+  it('draws that finding for a text outside a set', async () => {
+    const type = setValue(NOTE_TOPICS, 'component:securitySchemes:clientCertificate', 'type');
+    expect(await refused(NOTE_TOPICS, type, 'certificate')).not.toEqual([]);
+    const action = setValue(NOTE_TOPICS, 'asyncOperation:onNoteEvent', 'action');
+    const said = await refused(NOTE_TOPICS, action, 'publish');
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain(`"action" property ${NOT_ALLOWED}: "send", "receive"`);
+  });
+
+  it('draws nothing new for an operation’s other direction', async () => {
+    const before = await findings(NOTE_TOPICS);
+    for (const key of ['asyncOperation:onNoteEvent', 'asyncOperation:sendCreateNote']) {
+      const action = setValue(NOTE_TOPICS, key, 'action');
+      expect(action.members).toEqual(['send', 'receive']);
+      for (const member of action.members) {
+        if (member !== action.text) expect(await findings(write(NOTE_TOPICS, action, member)), key).toEqual(before);
+      }
+    }
+  });
+
+  it('draws no error for a security scheme of any type its set holds, once it says what that type asks for', async () => {
+    const SCHEME = 'component:securitySchemes:clientCertificate';
+    const type = setValue(NOTE_TOPICS, SCHEME, 'type');
+    expect(type.members).toHaveLength(13);
+    const errors = async (text: string) => (await findings(text)).filter((line) => line.startsWith('error'));
+    expect(await errors(NOTE_TOPICS)).toEqual([]);
+    for (const member of type.members) {
+      // The type picked on the page, then every field More fields lists for a scheme of that type.
+      const picked = member === type.text ? NOTE_TOPICS : write(NOTE_TOPICS, type, member);
+      expect(await errors(filled(picked, SCHEME)), member).toEqual([]);
+    }
+  }, 60_000);
+
+  it('allows every place a key is carried in, by the type of the scheme that asks for it', async () => {
+    const withKey = (lines: string[]) =>
+      NOTE_TOPICS.replace('      type: X509\n', ['type: X509', ...lines].map((line) => `      ${line}\n`).join(''));
+    const SCHEME = 'component:securitySchemes:clientCertificate';
+    const cases: Array<[string, string[], string[]]> = [
+      ['apiKey', ['in: user'], ['user', 'password']],
+      ['httpApiKey', ['name: X-API-Key', 'in: header'], ['query', 'header', 'cookie']],
+    ];
+    for (const [type, lines, members] of cases) {
+      const text = withKey(lines).replace('      type: X509', `      type: ${type}`);
+      const before = await findings(text);
+      expect(
+        before.filter((line) => line.includes('clientCertificate')),
+        type,
+      ).toEqual([]);
+      const carried = setValue(text, SCHEME, 'in');
+      expect(carried.members, type).toEqual(members);
+      for (const member of carried.members) {
+        if (member !== carried.text) expect(await findings(write(text, carried, member)), member).toEqual(before);
+      }
+    }
+    // A scheme of a type that asks for no key takes any text under the keyword.
+    const stray = values(withKey(['in: anywhere'])).find((run) => run.key === SCHEME && run.keyword === 'in');
+    if (stray === undefined) throw new Error('the scheme draws no `in` as a press');
+    expect(kindOf(withKey(['in: anywhere']), stray)).toEqual({ kind: 'text' });
+  }, 30_000);
 });

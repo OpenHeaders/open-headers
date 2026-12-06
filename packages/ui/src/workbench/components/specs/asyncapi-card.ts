@@ -13,9 +13,10 @@
  * it, never that part's text again.
  *
  * The plain values a card draws as its mark and its box — a server's
- * host, pathname and protocol, a channel's address, the content type a
- * message writes itself, the type a plain part says — it says as fields
- * too (`lineFields`), for a page that writes one anew.
+ * host, pathname and protocol, a channel's address, an operation's
+ * direction, the content type a message writes itself, the type a plain
+ * part says — it says as fields too (`lineFields`), for a page that
+ * writes one anew.
  */
 
 import { synthesizeExamplePayload } from '@openheaders/core/asyncapi';
@@ -132,7 +133,7 @@ function isPlain(value: unknown): boolean {
  */
 function writtenAt(reading: AsyncApiReading, read: AsyncApiFollowed, keyword: string): readonly string[] | undefined {
   const at = [...read.path, keyword];
-  return read.ref === undefined && reading.writesPlainAt(at) ? at : undefined;
+  return read.ref === undefined && reading.plainKindAt(at) !== null ? at : undefined;
 }
 
 /** A plain value a part says, as a field under its keyword, which says where the part writes it itself. */
@@ -520,6 +521,8 @@ const operationCard: PartCard = (reader, base, part, read) => {
     ...base,
     ...(action !== undefined ? { action } : {}),
     ...(address !== undefined ? { url: address } : {}),
+    // The box is the channel's address, which is the channel's to say: the operation lists its direction alone.
+    ...lineFields(reader, read, ['action']),
     ...described(value),
     sections: [
       ...fieldsIfAny([...named, ...fields]),

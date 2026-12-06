@@ -10,6 +10,11 @@
  * parts word theirs (`asyncapi-snippets`) and taking after the document
  * as they do.
  *
+ * A field the format takes one of a set under says the set: an
+ * operation's direction, a security scheme's type, and where a key a
+ * scheme asks for is carried. A set the format leaves open — a server's
+ * protocol, a content type — is none here: any text is one of it.
+ *
  * A field that does nothing but name other parts of the text — the
  * servers a channel is on, the messages and traits an operation lists,
  * a reply's channel and messages — is not listed: which parts it names
@@ -19,6 +24,7 @@
  * protocol's.
  */
 
+import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import type { YAMLMap } from 'yaml';
 import { isMap } from 'yaml';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind } from './asyncapi-part-keys';
@@ -37,6 +43,8 @@ interface Place {
 interface Field {
   keyword: string;
   text: (place: Place) => SpecSnippet;
+  /** The values the format takes under the keyword, where it takes no other. */
+  oneOf?: readonly string[];
 }
 
 type Said = string | ((place: Place) => string);
@@ -44,13 +52,14 @@ type Said = string | ((place: Place) => string);
 const say = (said: Said, place: Place): string => (typeof said === 'string' ? said : said(place));
 
 /** A field that says one value on its keyword's line; the value is what ends up selected. */
-function plain(keyword: string, value: Said): Field {
+function plain(keyword: string, value: Said, oneOf?: readonly string[]): Field {
   return {
     keyword,
     text: (place) => {
       const token = say(value, place);
       return { lines: [`${keyword}: ${token}`], token };
     },
+    ...(oneOf !== undefined ? { oneOf } : {}),
   };
 }
 
@@ -66,6 +75,23 @@ function under(keyword: string, token: Said, body: (token: string) => string[]):
 }
 
 const DOCS_URL = 'https://openheaders.com/docs';
+
+const OPERATION_ACTIONS: readonly AsyncApiOperationAction[] = ['send', 'receive'];
+const SCHEME_TYPES = [
+  'userPassword',
+  'apiKey',
+  'X509',
+  'symmetricEncryption',
+  'asymmetricEncryption',
+  'httpApiKey',
+  'http',
+  'oauth2',
+  'openIdConnect',
+  'plain',
+  'scramSha256',
+  'scramSha512',
+  'gssapi',
+] as const;
 
 const title = (part: string) => plain('title', `${part} title`);
 const summary = (part: string) => plain('summary', `${part} summary`);
@@ -143,7 +169,7 @@ const FIELDS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
     BINDINGS,
   ],
   operations: [
-    plain('action', 'send'),
+    plain('action', 'send', OPERATION_ACTIONS),
     under(
       'channel',
       ({ root }) => lastChannelRef(root),
@@ -154,7 +180,7 @@ const FIELDS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
   ],
   messages: messageFields('Message', [PAYLOAD]),
   schemas: [description('Schema'), plain('deprecated', 'true')],
-  securitySchemes: [plain('type', 'userPassword'), description('Security scheme')],
+  securitySchemes: [plain('type', 'userPassword', SCHEME_TYPES), description('Security scheme')],
   serverVariables: [ENUM, DEFAULT, description('Server variable'), EXAMPLES],
   replies: [under('address', '$message.header#/replyTo', (at) => [`location: ${at}`])],
   replyAddresses: [description('Reply address'), plain('location', '$message.header#/replyTo')],
@@ -172,8 +198,8 @@ const FIELDS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
 
 /** What a security scheme can say beside its type and description, by the type it says it is. */
 const SCHEME_FIELDS: Readonly<Record<string, readonly Field[]>> = {
-  apiKey: [plain('in', 'user')],
-  httpApiKey: [plain('name', 'X-API-Key'), plain('in', 'header')],
+  apiKey: [plain('in', 'user', ['user', 'password'])],
+  httpApiKey: [plain('name', 'X-API-Key'), plain('in', 'header', ['query', 'header', 'cookie'])],
   http: [plain('scheme', 'bearer'), plain('bearerFormat', 'JWT')],
   oauth2: [
     under('flows', 'clientCredentials', (flow) => [
@@ -210,6 +236,20 @@ export function asyncApiLackedFields(reading: AsyncApiReading, part: AsyncApiPar
   return fieldsOf(kind, text(own(written, 'type')))
     .filter((field) => !Object.hasOwn(written, field.keyword))
     .map((field) => ({ path: part.path, keyword: field.keyword }));
+}
+
+/**
+ * The values the format takes at a place, where the place is a field of
+ * a part that takes one of a set and no other; null for any other
+ * place.
+ */
+export function asyncApiFieldValues(reading: AsyncApiReading, at: readonly string[]): readonly string[] | null {
+  const path = at.slice(0, -1);
+  const kind = kindAt(path);
+  const written = valueAt(reading.root, path);
+  if (kind === null || !isRecord(written)) return null;
+  const field = fieldsOf(kind, text(own(written, 'type'))).find((known) => known.keyword === at[at.length - 1]);
+  return field?.oneOf ?? null;
 }
 
 /**

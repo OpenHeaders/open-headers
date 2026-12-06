@@ -125,8 +125,13 @@ describe('the head of an AsyncAPI document', () => {
   it('says no place for a title or a version the text writes another way, or not at all', () => {
     const headOf = (info: string[]) => cardOf(['asyncapi: 3.0.0', 'info:', ...info, ''].join('\n'));
     const places = ({ title, titleAt, subtitle, subtitleAt }: SpecCard) => [title, titleAt, subtitle, subtitleAt];
-    // A number is of another kind, which a typed text would change.
-    expect(places(headOf(['  title: 7', '  version: 2.0']))).toEqual(['7', undefined, '2', undefined]);
+    // A number on one line is a plain value too: what it can be written as is asked by its place.
+    expect(places(headOf(['  title: 7', '  version: 2.0']))).toEqual([
+      '7',
+      ['info', 'title'],
+      '2',
+      ['info', 'version'],
+    ]);
     // A block text and a value over lines are written another way.
     expect(places(headOf(['  title: >-', '    Folded', '    title', '  version: one', '    two']))).toEqual([
       'Folded title',
@@ -361,9 +366,15 @@ describe('an operation’s card', () => {
       plain('summary', { type: [{ text: 'A note changed', at: ['operations', 'onNoteEvent', 'summary'] }] }),
     ]);
     expect(send).toMatchObject({ action: 'send', url: 'notes/commands' });
-    // The address in its box is its channel's to say, so the operation says no field for it.
-    expect(receive.lineFields).toBeUndefined();
-    expect(send.lineFields).toBeUndefined();
+    // The address in its box is its channel's to say, so the operation says no field for it: its direction alone.
+    expect(receive.lineFields).toEqual([
+      plain('action', { type: [{ text: 'receive', at: ['operations', 'onNoteEvent', 'action'] }] }),
+    ]);
+    expect(send.lineFields).toEqual([
+      plain('action', { type: [{ text: 'send', at: ['operations', 'sendCreateNote', 'action'] }] }),
+    ]);
+    // Neither is among the fields the card lists itself.
+    expect(fieldsOf(receive.sections[0]).map((field) => field.name)).toEqual(['channel', 'summary']);
   });
 
   it('names its traits, each leading to its part', () => {

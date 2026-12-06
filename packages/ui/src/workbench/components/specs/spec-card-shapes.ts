@@ -137,11 +137,12 @@ export interface SpecCard {
   subtitleAt?: readonly string[];
   url?: string;
   /**
-   * The plain values the mark and the box are drawn from, each a field
+   * The plain values the marks and the box are drawn from, each a field
    * under its own keyword: a server's host, pathname and protocol, a
-   * channel's address. A view that draws the mark and the box says them
-   * there alone; a page whose row has a line of its own lists them
-   * first among the part's fields, where it writes one anew.
+   * channel's address, an operation's direction. A view that draws the
+   * marks and the box says them there alone; a page whose row has a
+   * line of its own lists them first among the part's fields, where it
+   * writes one anew.
    */
   lineFields?: SpecCardField[];
   /** Markdown, as the document wrote it. */

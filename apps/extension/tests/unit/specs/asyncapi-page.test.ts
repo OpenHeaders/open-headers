@@ -310,8 +310,14 @@ describe('the card of an open row', () => {
     expect(rowCardOf('schema:Note')).toEqual(cardOf('schema:Note'));
   });
 
+  it('leads an operation’s fields with its direction, which its line draws as its lead', () => {
+    const operation = rowCardOf('asyncOperation:onNoteEvent');
+    expect(operation.sections.map(names)[0]).toEqual(['action', 'channel', 'summary']);
+    expect(operation.sections.slice(1)).toEqual(cardOf('asyncOperation:onNoteEvent').sections.slice(1));
+  });
+
   it('is the part’s card as it is where the line draws no value of the part’s own', () => {
-    for (const outlineKey of ['asyncOperation:onNoteEvent', 'component:serverVariables:region', 'components']) {
+    for (const outlineKey of ['component:serverVariables:region', 'components']) {
       expect(rowCardOf(outlineKey), outlineKey).toEqual(cardOf(outlineKey));
     }
   });

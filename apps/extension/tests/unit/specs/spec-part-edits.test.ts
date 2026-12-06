@@ -131,9 +131,18 @@ describe('another text for a plain value of a spec’s text', () => {
     expect(valued(moved, PATH, '5.1')).toBe(moved.replace("protocolVersion: '5.0'", "protocolVersion: '5.1'"));
   });
 
+  it('writes a number plain where the text writes a number, and has no plan there for a text that is none', () => {
+    const KEEP_ALIVE = ['servers', 'production', 'bindings', 'mqtt', 'keepAlive'];
+    expect(valued(NOTE_TOPICS, KEEP_ALIVE, '90')).toBe(NOTE_TOPICS.replace('keepAlive: 60', 'keepAlive: 90'));
+    expect(valued(NOTE_TOPICS, KEEP_ALIVE, 'ninety')).toBeNull();
+    expect(valued(NOTE_TOPICS, KEEP_ALIVE, '60')).toBeNull();
+    // A string stays one: a number typed over it is written quoted.
+    expect(valued(NOTE_TOPICS, PATH, '5')).toBe(NOTE_TOPICS.replace("protocolVersion: '5.0'", "protocolVersion: '5'"));
+  });
+
   it('has no plan for the text the value says, a value the text does not write plain, or a text that does not parse', () => {
     expect(valued(NOTE_TOPICS, PATH, '5.0')).toBeNull();
-    expect(valued(NOTE_TOPICS, ['servers', 'production', 'bindings', 'mqtt', 'keepAlive'], '90')).toBeNull();
+    expect(valued(NOTE_TOPICS, ['servers', 'production', 'bindings', 'mqtt'], 'x')).toBeNull();
     expect(valued(NOTE_TOPICS, ['servers', 'production'], 'x')).toBeNull();
     expect(valued(NOTE_TOPICS, ['servers', 'nowhere', 'title'], 'x')).toBeNull();
     expect(valued('asyncapi: [3.0.0', ['asyncapi'], 'x')).toBeNull();
