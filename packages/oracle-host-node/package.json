@@ -47,6 +47,10 @@
       "import": "./src/files/fs-blob-backend.ts",
       "default": "./dist/files/fs-blob-backend.js"
     },
+    "./live/egress-rule": {
+      "import": "./src/live/egress-rule/index.ts",
+      "default": "./dist/live/egress-rule/index.js"
+    },
     "./live/system-proxy": {
       "import": "./src/live/system-proxy/index.ts",
       "default": "./dist/live/system-proxy/index.js"

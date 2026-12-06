@@ -142,6 +142,7 @@ function spawnServer(): void {
       serverDataDir,
       '--bind-address',
       '127.0.0.1',
+      '--egress-allow-own-machine',
       '--bind-port',
       String(SERVER_PORT),
     ],

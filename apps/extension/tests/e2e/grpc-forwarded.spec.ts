@@ -124,7 +124,16 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
 function spawnDaemon(): void {
   daemon = spawn(
     electronBinary,
-    [DAEMON_MAIN, '--data-dir', dataDir, '--bind-address', '127.0.0.1', '--bind-port', String(DAEMON_PORT)],
+    [
+      DAEMON_MAIN,
+      '--data-dir',
+      dataDir,
+      '--bind-address',
+      '127.0.0.1',
+      '--egress-allow-own-machine',
+      '--bind-port',
+      String(DAEMON_PORT),
+    ],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
   );
   for (const stream of [daemon.stdout, daemon.stderr]) {

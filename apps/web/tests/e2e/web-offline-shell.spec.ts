@@ -92,7 +92,16 @@ test.beforeAll(async () => {
 
   daemon = spawn(
     electronBinary,
-    [DAEMON_MAIN, '--data-dir', dataDir, '--bind-port', String(DAEMON_PORT), '--web-root', WEB_DIST],
+    [
+      DAEMON_MAIN,
+      '--data-dir',
+      dataDir,
+      '--egress-allow-own-machine',
+      '--bind-port',
+      String(DAEMON_PORT),
+      '--web-root',
+      WEB_DIST,
+    ],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
   );
   for (const stream of [daemon.stdout, daemon.stderr]) {

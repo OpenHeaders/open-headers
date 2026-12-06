@@ -113,6 +113,7 @@ export async function startTeamServer({ port, label }: TeamServerOptions): Promi
       dataDir,
       '--bind-address',
       '0.0.0.0',
+      '--egress-allow-own-machine',
       '--bind-port',
       String(port),
       '--allow-insecure-lan',

@@ -49,6 +49,7 @@ being second-guessed; the exact messages are quoted in
 | `personalSeats` | boolean | `true` | Personal-seat redemption. `false` refuses user-held individual seat keys at the seat gate, keeping seat growth on the procurement path. |
 | `proxy` | object | not set (env mode applies) | How the daemon's **own outbound requests** reach the network (distinct from `trustedProxy`, the inbound posture). See the fields below. |
 | `useSystemCa` | boolean | not set (the device's stored answer stands) | Seeds this machine's opt-in to the operating system's certificate store at boot (additive — the OS roots ride beside the bundled ones). `true` / `false` writes the device posture; absent leaves the stored answer alone. |
+| `egress` | object | not set (no private address, not its own machine) | Where the daemon may send on a person's word. It never sends to a link-local or cloud metadata address; it sends to a private address only when a listed range holds it, and to its own machine only when that is switched on. See the fields below. |
 
 ### Flag and environment overrides
 
@@ -74,6 +75,7 @@ environment variable, where one exists.
 | `personalSeats` | — | `OH_PERSONAL_SEATS` |
 | `proxy` | `--proxy-*` (see the ohd options) | `OH_DAEMON_PROXY_*` (see below) |
 | `useSystemCa` | `--use-system-ca` / `--no-use-system-ca` | `OH_DAEMON_USE_SYSTEM_CA` |
+| `egress` | — | `OH_DAEMON_EGRESS_ALLOW_*` (see below) |
 
 ### The `oidc` object
 
@@ -108,6 +110,13 @@ environment variable, where one exists.
 | `proxy.credentialRef` | string | Manual mode: vault entry name holding `user:password` for the proxy — never the value itself. |
 | `proxy.bypassList` | string | Manual mode: `NO_PROXY`-syntax bypass list (host suffixes, `host:port`, IPv4 CIDR, `*`). |
 
+### The `egress` object
+
+| Field | Type | What it does |
+| --- | --- | --- |
+| `egress.allowPrivate` | string[] | Private addresses and ranges the daemon may send requests, script sends and sessions to — `10.0.0.0/8`, `192.168.1.20`, `fd12:3456::/32`. Addresses and ranges only, never names. Empty by default, so every private address is refused until its range is listed. `ohd run` also takes it as `--egress-allow-private` (repeatable). Read at start: a change needs a restart. |
+| `egress.allowOwnMachine` | boolean | Lets the daemon send to the machine it runs on: `localhost`, its own addresses, a local socket. `false` by default, because whoever can make the daemon send could then reach everything that listens on that machine. For a test rig, or a daemon on your own machine that you alone use — never one that others sign in to. `ohd run` also takes it as `--egress-allow-own-machine`. Read at start. |
+
 ## Environment variables
 
 Every `OH_*` variable the daemon side reads. Secret material is
@@ -141,6 +150,8 @@ config file.
 | `OH_DAEMON_PROXY_URL` | Egress proxy URL (manual mode). |
 | `OH_DAEMON_PROXY_CREDENTIAL_REF` | Vault entry for the egress proxy credential (manual mode). |
 | `OH_DAEMON_PROXY_BYPASS` | Egress proxy bypass list (manual mode). |
+| `OH_DAEMON_EGRESS_ALLOW_PRIVATE` | Comma-separated private addresses and ranges the daemon may send to. |
+| `OH_DAEMON_EGRESS_ALLOW_OWN_MACHINE` | `1`/`0` — lets the daemon send to the machine it runs on (a test rig, or your own machine). |
 | `OH_DAEMON_TOKEN` | Paired token for `ohd status --verbose` (the token-gated `/metrics` route). |
 | `OH_DAEMON_USER_PASSWORD` | `ohd user set-password` non-interactive input (value directly). |
 | `OH_DAEMON_USER_PASSWORD_FILE` | Same, from a secret file. Exactly one of the pair. |

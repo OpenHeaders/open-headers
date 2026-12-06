@@ -324,6 +324,7 @@ test.beforeAll(async () => {
       dataDir,
       '--bind-address',
       '0.0.0.0',
+      '--egress-allow-own-machine',
       '--bind-port',
       String(DAEMON_PORT),
       '--web-root',
@@ -1494,7 +1495,16 @@ test('the first browser claims an unclaimed server, hears what that unpaired, an
   const claimOrigin = `http://127.0.0.1:${CLAIM_PORT}`;
   const claimDaemon = spawn(
     electronBinary,
-    [DAEMON_MAIN, '--data-dir', claimDir, '--bind-port', String(CLAIM_PORT), '--web-root', WEB_DIST],
+    [
+      DAEMON_MAIN,
+      '--data-dir',
+      claimDir,
+      '--egress-allow-own-machine',
+      '--bind-port',
+      String(CLAIM_PORT),
+      '--web-root',
+      WEB_DIST,
+    ],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
   );
   const claimLog: string[] = [];

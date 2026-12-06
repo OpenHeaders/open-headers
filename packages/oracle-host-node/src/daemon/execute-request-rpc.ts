@@ -22,7 +22,7 @@
 
 import { hostBridge, type RequestStreamEventWire } from '@openheaders/core/bridge';
 import { createDelegatingRequestTransport } from '@openheaders/oracle/live/request-exec/delegating-transport';
-import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
+import type { RequestTransport, TransportResponse } from '@openheaders/oracle/live/request-exec/transport';
 import type { RequestRouteHost } from '@openheaders/oracle/live/request-route/host';
 import {
   type ExecuteRequestRouteResult,
@@ -31,7 +31,9 @@ import {
 } from '@openheaders/oracle/live/request-route/route';
 import { delegatedWireFor } from '@openheaders/oracle/sync/client/delegated-wire-client';
 import { cookieJarFor } from '../live/cookie-jar';
+import type { EgressRefusedError } from '../live/egress-rule/refusal';
 import { createNodeRequestTransport } from '../live/node-request-transport';
+import { WireExchangeError } from '../live/request-transport/classify-error';
 import { type ExecuteAsker, scriptSeamsOf } from './script-capability';
 
 export type ExecuteRequestRpcResult = ExecuteRequestRouteResult;
@@ -86,14 +88,41 @@ export function handleExecuteRequestRpc(
   return executeRequestRoute(message, createNodeRequestRouteHost(door));
 }
 
+/** `transport`, telling `onRefused` of a send this host's egress rule
+ *  refused as it throws it on. */
+function refusalNotingTransport(
+  transport: RequestTransport,
+  onRefused: (refusal: EgressRefusedError) => void,
+): RequestTransport {
+  const noting = (exchange: Promise<TransportResponse>): Promise<TransportResponse> =>
+    exchange.catch((err: unknown) => {
+      if (err instanceof WireExchangeError && err.egressRefusal !== undefined) onRefused(err.egressRefusal);
+      throw err;
+    });
+  const sendStreaming = transport.sendStreaming?.bind(transport);
+  return {
+    send: (request, signal) => noting(transport.send(request, signal)),
+    ...(sendStreaming !== undefined
+      ? { sendStreaming: (request, observer, signal) => noting(sendStreaming(request, observer, signal)) }
+      : {}),
+  };
+}
+
 /**
  * The same frame's run for a door inside this host that words a failure
  * itself — the `oh.*` servicing, for a script's own send: a send that
  * was not run is answered, an unexpected failure is thrown as it was.
+ * A send this host's egress rule refused is one it means not to run, so
+ * it is answered as not run, in the rule's own sentence; a wire that
+ * merely failed stays the error snapshot it always was.
  */
-export function runExecuteRequestThroughDoor(
+export async function runExecuteRequestThroughDoor(
   message: Record<string, unknown>,
   door: NodeRequestDoor,
 ): Promise<ExecuteRequestRpcResult> {
-  return runExecuteRequest(message, createNodeRequestRouteHost(door));
+  const refusals: EgressRefusedError[] = [];
+  const ownTransport = refusalNotingTransport(door.ownTransport ?? nodeTransport, (refusal) => refusals.push(refusal));
+  const result = await runExecuteRequest(message, createNodeRequestRouteHost({ ...door, ownTransport }));
+  const refused = refusals.at(0);
+  return refused !== undefined ? { success: false, error: refused.message } : result;
 }

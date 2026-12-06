@@ -32,6 +32,7 @@ import { type HostLogger, setHostLogger } from '@openheaders/core/logger';
 import { OH } from '@openheaders/core/storage';
 import { bootDaemonSpine, installNodeSystemProxy, seedDeviceTrustPosture } from '@openheaders/oracle-host-node/daemon';
 import { FileBackedHostStorage } from '@openheaders/oracle-host-node/host-storage';
+import { installEgressRule } from '@openheaders/oracle-host-node/live/egress-rule';
 import {
   loadOrCreateSealKeyFile,
   TRAFFIC_SEAL_KEY_FILE_DAEMON,
@@ -178,6 +179,13 @@ export async function runDaemon(argv: readonly string[]): Promise<void> {
     // `'3'` send can spawn it — lazy, so nothing unpacks until then.
     installH3HelperLocator();
 
+    // Egress rule: a server sends on the word of whoever may reach it,
+    // so it refuses a metadata address always, its own machine unless
+    // its operator said otherwise, and a private address the
+    // administrator's list does not hold. Read at each dial, so
+    // ordering against the spine boot never matters.
+    installEgressRule(config.egress);
+
     const proxyNote = config.trustedProxy ? ', behind trusted proxy' : '';
     const hostsNote = config.allowedHosts.length > 0 ? `, allowed hosts ${config.allowedHosts.join(' ')}` : '';
     const webNote = staticWeb ? `, web ui from ${staticWeb.rootDir}` : '';
@@ -197,15 +205,24 @@ export async function runDaemon(argv: readonly string[]): Promise<void> {
         : systemProxy.mode === 'manual'
           ? `, egress proxy ${systemProxy.manualProxyUrl ?? 'unset'}`
           : '';
+    const allowedPrivate = config.egress.allowPrivate.entries;
+    const privateNote = `, private addresses allowed: ${allowedPrivate.length > 0 ? allowedPrivate.join(' ') : 'none'}`;
     log.info(
       SCOPE,
-      `starting v${appVersion}${formatBuildStamp(getBuildInfo())} — data dir ${config.dataDir}, bind ${config.bindAddress}:${config.bindPort}${proxyNote}${hostsNote}${webNote}${oidcNote}${vaultNote}${auditNote}${forwardNote}${publicNote}${licenseNote}${systemCaNote}${egressNote}`,
+      `starting v${appVersion}${formatBuildStamp(getBuildInfo())} — data dir ${config.dataDir}, bind ${config.bindAddress}:${config.bindPort}${proxyNote}${hostsNote}${webNote}${oidcNote}${vaultNote}${auditNote}${forwardNote}${publicNote}${licenseNote}${systemCaNote}${egressNote}${privateNote}`,
     );
     if (config.bindAddress === '0.0.0.0' && !config.trustedProxy) {
       log.warn(
         SCOPE,
         'serving cleartext HTTP/WS on all interfaces (allowInsecureLan) — auth tokens and pairing secrets are ' +
           'readable by anyone on the network path; use a TLS-terminating reverse proxy for anything beyond a trusted LAN',
+      );
+    }
+    if (config.egress.allowOwnMachine) {
+      log.warn(
+        SCOPE,
+        'sends may reach this machine itself (egress.allowOwnMachine) — whoever can make this server send can reach ' +
+          'what listens here; for a test rig or a server on your own machine, never one that others sign in to',
       );
     }
 

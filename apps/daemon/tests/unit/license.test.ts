@@ -21,6 +21,7 @@ import {
 } from '@openheaders/core/licensing';
 import { setHostStorage } from '@openheaders/core/storage';
 import { FileBackedHostStorage } from '@openheaders/oracle-host-node/host-storage';
+import { EMPTY_PRIVATE_ALLOW_LIST } from '@openheaders/oracle-host-node/live/egress-rule';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   formatLicenseSnapshot,
@@ -62,6 +63,7 @@ function makeConfig(overrides: Partial<DaemonConfig> = {}): DaemonConfig {
     licenseRefresh: true,
     personalSeats: true,
     systemProxy: null,
+    egress: { allowPrivate: EMPTY_PRIVATE_ALLOW_LIST, allowOwnMachine: false },
     configPath: path.join(dataDir, 'daemon.json'),
     ...overrides,
   };

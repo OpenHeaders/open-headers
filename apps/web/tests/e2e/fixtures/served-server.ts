@@ -99,6 +99,7 @@ export async function startServedServer({ port, label }: ServedServerOptions): P
         dataDir,
         '--bind-address',
         '127.0.0.1',
+        '--egress-allow-own-machine',
         '--bind-port',
         String(port),
         '--web-root',

@@ -127,6 +127,7 @@ test.beforeAll(async () => {
       dataDir,
       '--bind-address',
       '127.0.0.1',
+      '--egress-allow-own-machine',
       '--bind-port',
       String(DAEMON_PORT),
       '--web-root',

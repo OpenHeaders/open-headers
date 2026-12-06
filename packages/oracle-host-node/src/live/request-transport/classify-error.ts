@@ -8,7 +8,7 @@
 
 import type { ExecutedRequestErrorHint } from '@openheaders/core/types';
 import { TransportError, type TransportRequest } from '@openheaders/oracle/live/request-exec/transport';
-import { egressRefusalOf } from '../egress-rule/refusal';
+import { type EgressRefusedError, egressRefusalOf } from '../egress-rule/refusal';
 import { H3HelperFailure } from '../h3-helper/helper-process';
 import { H2_NOT_NEGOTIATED_CODE } from '../instrumented-connector';
 import { isTlsVerificationCode, trustCertificateHintFor } from '../tls-verification';
@@ -21,13 +21,23 @@ import { proxyConnectRejectedStatus } from './connect-tunnel';
  * cause chain. The system-plane chain walk reads the code to tell
  * a proxy DIAL failure (fall through to the next chain entry) from
  * everything else (surface it); nothing crosses the seam — the code is
- * transport-internal.
+ * transport-internal. An exchange the host's egress rule refused carries
+ * that refusal too, for a door of this host that answers a refused send
+ * in its own way.
  */
 export class WireExchangeError extends TransportError {
   readonly causeCode?: string;
-  constructor(message: string, causeCode?: string, hint?: ExecutedRequestErrorHint, advice?: string) {
+  readonly egressRefusal?: EgressRefusedError;
+  constructor(
+    message: string,
+    causeCode?: string,
+    hint?: ExecutedRequestErrorHint,
+    advice?: string,
+    egressRefusal?: EgressRefusedError,
+  ) {
     super(message, hint, undefined, advice);
     if (causeCode !== undefined) this.causeCode = causeCode;
+    if (egressRefusal !== undefined) this.egressRefusal = egressRefusal;
   }
 }
 
@@ -46,7 +56,7 @@ export function classifiedWireError(url: string, err: unknown, request: Transpor
   const code = causeChain(err).find((link) => link.code !== undefined && link.code !== '')?.code;
   const hint = isTlsVerificationCode(code) ? trustCertificateHintFor(url, code, request.resolveToAddress) : undefined;
   const failure = classifyFetchFailure(url, err, request);
-  return new WireExchangeError(failure.message, code, hint, failure.advice);
+  return new WireExchangeError(failure.message, code, hint, failure.advice, egressRefusalOf(err));
 }
 
 /** Whether this request carries any TLS version / cipher tuning — the

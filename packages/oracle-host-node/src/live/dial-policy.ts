@@ -71,6 +71,20 @@ export function sessionEgressFor(rule: EgressRule | null, attempt: SessionProxyA
   return { rule, proxyNamedByRequest: attempt.proxy !== undefined && attempt.route?.plane === 'request' };
 }
 
+/** A refusal made under `rule`, told to whoever the rule tells. Every
+ *  refusal of this seat passes here, once, where it is made. */
+function refusedUnder(rule: EgressRule, refusal: EgressRefusedError): EgressRefusedError {
+  rule.onRefused?.(refusal);
+  return refusal;
+}
+
+/** The rule's refusal of a dial to `address`, or `undefined` when it
+ *  may go or is a name. */
+function addressRefusal(rule: EgressRule, address: string): EgressRefusedError | undefined {
+  const kind = rule.refusalFor(address);
+  return kind !== undefined ? refusedUnder(rule, new EgressRefusedError(kind, address)) : undefined;
+}
+
 /**
  * A resolver that hands a dial only what the rule lets through: the
  * request's pin when it has one, else every address the runtime's
@@ -85,9 +99,9 @@ function checkedLookup(
   if (pinned !== undefined) {
     const pin = pinnedLookup(pinned);
     return (hostname, options, callback) => {
-      const kind = rule.refusalFor(pinned);
-      if (kind !== undefined) {
-        callback(new EgressRefusedError(kind, pinned), '');
+      const refusal = addressRefusal(rule, pinned);
+      if (refusal !== undefined) {
+        callback(refusal, '');
         return;
       }
       pin(hostname, options, callback);
@@ -100,9 +114,9 @@ function checkedLookup(
         return;
       }
       for (const answered of typeof address === 'string' ? [address] : address.map((entry) => entry.address)) {
-        const kind = rule.refusalFor(answered);
-        if (kind !== undefined) {
-          callback(new EgressRefusedError(kind, answered), '');
+        const refusal = addressRefusal(rule, answered);
+        if (refusal !== undefined) {
+          callback(refusal, '');
           return;
         }
       }
@@ -150,9 +164,7 @@ function dialedHost(hostname: string): string {
  * may go or is a name (whose addresses the lookup checks).
  */
 export function writtenHostRefusal(rule: EgressRule, hostname: string): EgressRefusedError | undefined {
-  const address = dialedHost(hostname);
-  const kind = rule.refusalFor(address);
-  return kind !== undefined ? new EgressRefusedError(kind, address) : undefined;
+  return addressRefusal(rule, dialedHost(hostname));
 }
 
 /** A local socket or named pipe has no address at all: it is this
@@ -190,7 +202,12 @@ export interface WrittenDial {
  */
 export function writtenDialRefusal(egress: SendEgress | null, dial: WrittenDial): EgressRefusedError | undefined {
   if (egress === null) return undefined;
-  if (dial.unixSocketPath !== undefined) return localSocketRefusal(dial.unixSocketPath);
+  // A local socket is this machine. Where the rule lets that through the
+  // host and the proxy as written are still held: nothing here trusts a
+  // pipeline to dial the socket and nothing else.
+  if (dial.unixSocketPath !== undefined && egress.rule.reachesOwnMachine !== true) {
+    return refusedUnder(egress.rule, localSocketRefusal(dial.unixSocketPath));
+  }
   const target = dial.hostname !== undefined ? writtenHostRefusal(egress.rule, dial.hostname) : undefined;
   if (target !== undefined) return target;
   if (dial.proxyUrl === undefined || !egress.proxyNamedByRequest) return undefined;

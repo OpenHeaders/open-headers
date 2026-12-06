@@ -319,6 +319,7 @@ const AUDIT_FWD_FIELDS = nestedFields('parseAuditForwarding');
 const proxyFieldsMatch = /for \(const field of \[([^\]]+)\] as const\)/.exec(daemonConfig);
 if (!proxyFieldsMatch) fail('cannot parse the proxy field list from config.ts');
 const PROXY_FIELDS = [...proxyFieldsMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+const EGRESS_FIELDS = nestedFields('parseEgressConfigFile');
 
 // Every OH_* env var the daemon side reads.
 const DAEMON_ENV_VARS = new Set();
@@ -352,6 +353,7 @@ const FIELD_ROWS = {
   personalSeats: ['boolean', '`true`', '`OH_PERSONAL_SEATS`', '—', 'Personal-seat redemption. `false` refuses user-held individual seat keys at the seat gate, keeping seat growth on the procurement path.'],
   useSystemCa: ['boolean', 'not set (the device\'s stored answer stands)', '`OH_DAEMON_USE_SYSTEM_CA`', '`--use-system-ca` / `--no-use-system-ca`', 'Seeds this machine\'s opt-in to the operating system\'s certificate store at boot (additive — the OS roots ride beside the bundled ones). `true` / `false` writes the device posture; absent leaves the stored answer alone.'],
   proxy: ['object', 'not set (env mode applies)', '`OH_DAEMON_PROXY_*` (see below)', '`--proxy-*` (see the ohd options)', 'How the daemon\'s **own outbound requests** reach the network (distinct from `trustedProxy`, the inbound posture). See the fields below.'],
+  egress: ['object', 'not set (no private address, not its own machine)', '`OH_DAEMON_EGRESS_ALLOW_*` (see below)', '—', 'Where the daemon may send on a person\'s word. It never sends to a link-local or cloud metadata address; it sends to a private address only when a listed range holds it, and to its own machine only when that is switched on. See the fields below.'],
 };
 for (const field of CONFIG_FIELDS) {
   if (!(field in FIELD_ROWS)) fail(`daemon.json field '${field}' has no curated row — add it to FIELD_ROWS`);
@@ -389,6 +391,10 @@ const PROXY_ROWS = {
   credentialRef: ['string', 'Manual mode: vault entry name holding `user:password` for the proxy — never the value itself.'],
   bypassList: ['string', 'Manual mode: `NO_PROXY`-syntax bypass list (host suffixes, `host:port`, IPv4 CIDR, `*`).'],
 };
+const EGRESS_ROWS = {
+  allowPrivate: ['string[]', 'Private addresses and ranges the daemon may send requests, script sends and sessions to — `10.0.0.0/8`, `192.168.1.20`, `fd12:3456::/32`. Addresses and ranges only, never names. Empty by default, so every private address is refused until its range is listed. `ohd run` also takes it as `--egress-allow-private` (repeatable). Read at start: a change needs a restart.'],
+  allowOwnMachine: ['boolean', 'Lets the daemon send to the machine it runs on: `localhost`, its own addresses, a local socket. `false` by default, because whoever can make the daemon send could then reach everything that listens on that machine. For a test rig, or a daemon on your own machine that you alone use — never one that others sign in to. `ohd run` also takes it as `--egress-allow-own-machine`. Read at start.'],
+};
 const censusNested = (parsed, curated, label) => {
   for (const f of parsed) if (!(f in curated)) fail(`${label} field '${f}' has no curated row`);
   for (const f of Object.keys(curated)) if (!parsed.includes(f)) fail(`${label} curated row '${f}' no longer exists`);
@@ -396,6 +402,7 @@ const censusNested = (parsed, curated, label) => {
 censusNested(OIDC_FIELDS, OIDC_ROWS, 'oidc');
 censusNested(AUDIT_FWD_FIELDS, AUDIT_FWD_ROWS, 'auditForwarding');
 censusNested(PROXY_FIELDS, PROXY_ROWS, 'proxy');
+censusNested(EGRESS_FIELDS, EGRESS_ROWS, 'egress');
 
 // Curated env-var rows — census-gated against every OH_* the daemon reads.
 const ENV_ROWS = {
@@ -424,6 +431,8 @@ const ENV_ROWS = {
   OH_DAEMON_PROXY_URL: 'Egress proxy URL (manual mode).',
   OH_DAEMON_PROXY_CREDENTIAL_REF: 'Vault entry for the egress proxy credential (manual mode).',
   OH_DAEMON_PROXY_BYPASS: 'Egress proxy bypass list (manual mode).',
+  OH_DAEMON_EGRESS_ALLOW_PRIVATE: 'Comma-separated private addresses and ranges the daemon may send to.',
+  OH_DAEMON_EGRESS_ALLOW_OWN_MACHINE: '`1`/`0` — lets the daemon send to the machine it runs on (a test rig, or your own machine).',
   OH_DAEMON_TOKEN: 'Paired token for `ohd status --verbose` (the token-gated `/metrics` route).',
   OH_DAEMON_USER_PASSWORD: '`ohd user set-password` non-interactive input (value directly).',
   OH_DAEMON_USER_PASSWORD_FILE: 'Same, from a secret file. Exactly one of the pair.',
@@ -605,6 +614,10 @@ ${table(['Field', 'Type', 'What it does'], AUDIT_FWD_FIELDS.map((f) => [code(`au
 ### The \`proxy\` object
 
 ${table(['Field', 'Type', 'What it does'], PROXY_FIELDS.map((f) => [code(`proxy.${f}`), PROXY_ROWS[f][0], PROXY_ROWS[f][1]]))}
+
+### The \`egress\` object
+
+${table(['Field', 'Type', 'What it does'], EGRESS_FIELDS.map((f) => [code(`egress.${f}`), EGRESS_ROWS[f][0], EGRESS_ROWS[f][1]]))}
 
 ## Environment variables
 
