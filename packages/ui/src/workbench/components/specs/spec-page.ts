@@ -7,10 +7,14 @@
  * format, and one no reader reads, has none. The page's shapes are
  * `spec-page-shapes`; what it is read from is the cards' own source
  * (`spec-card`), so one text is parsed once for both.
+ *
+ * An open row's body is its part's card (`buildSpecRowCard`), read when
+ * the row opens.
  */
 
 import { asyncApiPage } from './asyncapi-page';
-import { namesAnotherFile, type SpecCardSource } from './spec-card';
+import { buildSpecCardOf, namesAnotherFile, type SpecCard, type SpecCardSource } from './spec-card';
+import { fieldsSection } from './spec-card-shapes';
 import type { SpecPage } from './spec-page-shapes';
 
 export type { SpecPage, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
@@ -20,4 +24,21 @@ export function buildSpecPage(source: SpecCardSource): SpecPage | null {
   if (document?.format !== 'asyncapi') return null;
   const { head, ...body } = asyncApiPage(document.reading, format);
   return { head: { where: [], ...head, external: namesAnotherFile(head) }, ...body };
+}
+
+/**
+ * The card an open row's body draws; null for a key the outline does
+ * not hold. The row's own line holds the mark and the box, so the
+ * values they are drawn from lead the part's fields, each under its own
+ * keyword: the body is where a page writes a value anew.
+ */
+export function buildSpecRowCard(source: SpecCardSource, outlineKey: string): SpecCard | null {
+  const card = buildSpecCardOf(source, outlineKey);
+  if (card === null || card.lineFields === undefined) return card;
+  const [first, ...rest] = card.sections;
+  const sections =
+    first?.kind === 'fields' && first.heading === null
+      ? [{ ...first, fields: [...card.lineFields, ...first.fields] }, ...rest]
+      : [fieldsSection(null, card.lineFields), ...card.sections];
+  return { ...card, sections };
 }

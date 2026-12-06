@@ -1,23 +1,28 @@
 /**
- * The plain values of an AsyncAPI text's cards — which of what a card
- * draws says where the text writes it, and what writing one anew does
- * to the text.
+ * The plain values of an AsyncAPI text's cards — which of what an open
+ * row's card draws says where the text writes it, and what writing one
+ * anew does to the text.
  *
  * Pins the contract: a field a card draws under its own keyword says
  * where it is written when the part writes it itself as a string on one
- * line; a value read through a reference, a number, true or false, a
- * block text and anything of a part in flow style say no place. Every
+ * line, and so do the values a row's line draws as its mark and its box,
+ * which the row's card lists first; a value read through a reference, a
+ * number, true or false, a block text and anything of a part in flow
+ * style say no place. Every
  * value that says one has a plan: the stretch alone is written, the
  * card then draws the text typed at the same place, and the reader
  * finds what it found before. A title or a summary typed with what YAML
  * would read as something else draws from the built-in rules what the
- * text drew before, run through the real engine.
+ * text drew before, run through the real engine, and so does a host, a
+ * pathname, a protocol, an address or a content type typed as another
+ * of its kind.
  */
 
 import { readSpecProblems } from '@openheaders/core/spec-problems';
 import { lintSpecText } from '@openheaders/spec-rules/engine/lint';
 import { ASYNCAPI_COMPONENT_KINDS } from '@openheaders/ui/workbench/components/specs/asyncapi-part-keys';
-import { buildSpecCardOf, readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
+import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
+import { buildSpecRowCard } from '@openheaders/ui/workbench/components/specs/spec-page';
 import { planSpecValue } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
 import {
   ASYNCAPI_30_MQTT_SCAFFOLD,
@@ -59,9 +64,9 @@ interface Drawn {
   at?: readonly string[];
 }
 
-/** Every run of every field the card of a row draws, with the place it says, if any. */
+/** Every run of every field the card of an open row draws, with the place it says, if any. */
 function drawn(text: string, key: string): Drawn[] {
-  const card = buildSpecCardOf(sourceOf(text), key);
+  const card = buildSpecRowCard(sourceOf(text), key);
   if (card === null) throw new Error(`the text has no row ${key}`);
   return card.sections.flatMap((section) =>
     section.kind !== 'fields'
@@ -97,15 +102,36 @@ function write(text: string, value: Value, typed: string): string {
 
 const BARE = 'asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\n';
 
-/** Texts YAML would read as a number, true, a mapping, a comment or a list's item were they written plain. */
-const TYPED = ['5.1', 'true', 'Yes: no # really', "it's - so"];
+/** Texts YAML would read as a number, true, a mapping, a comment, a list's item or a flow mapping were they written plain. */
+const TYPED = ['5.1', 'true', 'Yes: no # really', "it's - so", '{region}.mqtt.openheaders.io:8883'];
 
 describe('where a card says a plain value is written', () => {
   it('says it for a field under its own keyword that the part writes as a string on one line', () => {
     expect(values(NOTE_TOPICS).map(({ key, keyword, text, at }) => [key, keyword, text, at.join('/')])).toEqual([
+      ['server:production', 'host', '{region}.mqtt.openheaders.io:8883', 'servers/production/host'],
+      ['server:production', 'pathname', '/v2', 'servers/production/pathname'],
+      ['server:production', 'protocol', 'mqtts', 'servers/production/protocol'],
       ['server:production', 'protocolVersion', '5.0', 'servers/production/protocolVersion'],
+      ['channel:noteEvents', 'address', 'notes/{noteId}/events', 'channels/noteEvents/address'],
+      ['channel:noteCommands', 'address', 'notes/commands', 'channels/noteCommands/address'],
+      ['channel:noteReplies', 'address', 'notes/replies', 'channels/noteReplies/address'],
       ['asyncOperation:onNoteEvent', 'summary', 'A note changed', 'operations/onNoteEvent/summary'],
+      ['message:NoteEvent', 'contentType', 'application/cloudevents+json', 'components/messages/NoteEvent/contentType'],
       ['message:NoteEvent', 'title', 'Note event', 'components/messages/NoteEvent/title'],
+      [
+        'component:securitySchemes:userPassword',
+        'type',
+        'userPassword',
+        'components/securitySchemes/userPassword/type',
+      ],
+      [
+        'component:securitySchemes:clientCertificate',
+        'type',
+        'X509',
+        'components/securitySchemes/clientCertificate/type',
+      ],
+      ['component:servers:local', 'host', 'localhost:1883', 'components/servers/local/host'],
+      ['component:servers:local', 'protocol', 'mqtt', 'components/servers/local/protocol'],
       ['component:serverVariables:region', 'default', 'eu', 'components/serverVariables/region/default'],
       ['component:parameters:noteId', 'location', '$message.payload#/id', 'components/parameters/noteId/location'],
       ['component:tags:notes', 'name', 'notes', 'components/tags/notes/name'],
@@ -126,14 +152,16 @@ describe('where a card says a plain value is written', () => {
       '      title: Local broker',
       '',
     ].join('\n');
-    expect(drawn(text, 'server:near')).toEqual([{ key: 'server:near', keyword: 'title', text: 'Local broker' }]);
+    expect(drawn(text, 'server:near')).toEqual([
+      { key: 'server:near', keyword: 'host', text: 'localhost:1883' },
+      { key: 'server:near', keyword: 'protocol', text: 'mqtt' },
+      { key: 'server:near', keyword: 'title', text: 'Local broker' },
+    ]);
+    const local = ['components', 'servers', 'local'];
     expect(drawn(text, 'component:servers:local')).toEqual([
-      {
-        key: 'component:servers:local',
-        keyword: 'title',
-        text: 'Local broker',
-        at: ['components', 'servers', 'local', 'title'],
-      },
+      { key: 'component:servers:local', keyword: 'host', text: 'localhost:1883', at: [...local, 'host'] },
+      { key: 'component:servers:local', keyword: 'protocol', text: 'mqtt', at: [...local, 'protocol'] },
+      { key: 'component:servers:local', keyword: 'title', text: 'Local broker', at: [...local, 'title'] },
     ]);
   });
 
@@ -156,6 +184,8 @@ describe('where a card says a plain value is written', () => {
       '',
     ].join('\n');
     expect(drawn(text, 'server:only').map(({ keyword, text: said, at }) => [keyword, said, at !== undefined])).toEqual([
+      ['host', 'a.openheaders.io', true],
+      ['protocol', 'ws', true],
       ['title', 'One line', true],
       ['summary', 'Folded text', false],
       ['x-long', 'over lines', false],
@@ -167,13 +197,18 @@ describe('where a card says a plain value is written', () => {
 
   it('says none in a part written in flow style, nor in a text written in JSON', () => {
     const flow = `${BARE}servers:\n  only: {host: a.openheaders.io, protocol: ws, title: Flow}\n`;
-    expect(drawn(flow, 'server:only')).toEqual([{ key: 'server:only', keyword: 'title', text: 'Flow' }]);
+    const only = (title: string) => [
+      { key: 'server:only', keyword: 'host', text: 'a.openheaders.io' },
+      { key: 'server:only', keyword: 'protocol', text: 'ws' },
+      { key: 'server:only', keyword: 'title', text: title },
+    ];
+    expect(drawn(flow, 'server:only')).toEqual(only('Flow'));
     const json = JSON.stringify({
       asyncapi: '3.0.0',
       info: { title: 'Bare', version: '1.0.0' },
       servers: { only: { host: 'a.openheaders.io', protocol: 'ws', title: 'Json' } },
     });
-    expect(drawn(json, 'server:only')).toEqual([{ key: 'server:only', keyword: 'title', text: 'Json' }]);
+    expect(drawn(json, 'server:only')).toEqual(only('Json'));
   });
 });
 
@@ -219,15 +254,77 @@ describe('a title or a summary written anew, and the built-in rules', () => {
     );
   const FREE: ReadonlySet<string> = new Set(['title', 'summary', 'protocolVersion']);
 
-  it.each(TEXTS)('draws from them what %s drew before, whatever the text typed reads as', async (_name, text) => {
-    const before = await findings(text);
-    const free = values(text).filter((value) => FREE.has(value.keyword));
-    expect(free.length).toBeGreaterThan(0);
-    for (const value of free) {
-      for (const typed of TYPED) {
-        if (typed === value.text) continue;
-        expect(await findings(write(text, value, typed)), `${value.key} ${value.keyword} ${typed}`).toEqual(before);
+  it.each(TEXTS)(
+    'draws from them what %s drew before, whatever the text typed reads as',
+    async (_name, text) => {
+      const before = await findings(text);
+      const free = values(text).filter((value) => FREE.has(value.keyword));
+      expect(free.length).toBeGreaterThan(0);
+      for (const value of free) {
+        for (const typed of TYPED) {
+          if (typed === value.text) continue;
+          expect(await findings(write(text, value, typed)), `${value.key} ${value.keyword} ${typed}`).toEqual(before);
+        }
       }
-    }
+    },
+    30_000,
+  );
+});
+
+describe('a value of a row’s line written anew, and the built-in rules', () => {
+  const findings = async (text: string): Promise<string[]> =>
+    (await lintSpecText(text, 'asyncapi', null)).findings.map(
+      (finding) => `${finding.grade} ${finding.rule}: ${finding.message}`,
+    );
+  /** For each, a text of its kind, then one YAML would read as something else were it written plain. */
+  const OF_ITS_KIND: Readonly<Record<string, readonly string[]>> = {
+    host: ['broker.openheaders.io:8884', '{region}.broker.openheaders.io:8884'],
+    pathname: ['/v3', '/{tenant}/v3'],
+    protocol: ['kafka', 'true'],
+    contentType: ['application/xml', 'text/plain; charset=utf-8'],
+  };
+  const lineValue = (text: string, key: string, keyword: string): Value => {
+    const value = values(text).find((run) => run.key === key && run.keyword === keyword);
+    if (value === undefined) throw new Error(`the row ${key} draws no ${keyword} as a press`);
+    return value;
+  };
+
+  it.each(TEXTS)(
+    'draws from them what %s drew before for a host, a pathname, a protocol and a content type',
+    async (_name, text) => {
+      const before = await findings(text);
+      const line = values(text).filter((value) => Object.hasOwn(OF_ITS_KIND, value.keyword));
+      expect(line.length).toBeGreaterThan(3);
+      for (const value of line) {
+        for (const typed of OF_ITS_KIND[value.keyword]) {
+          expect(await findings(write(text, value, typed)), `${value.key} ${value.keyword} ${typed}`).toEqual(before);
+        }
+      }
+    },
+    30_000,
+  );
+
+  it('draws the rules’ own finding for an address that names a parameter its channel does not describe', async () => {
+    const before = await findings(NOTE_TOPICS);
+    const address = lineValue(NOTE_TOPICS, 'channel:noteEvents', 'address');
+    // Another address with the parameter the channel describes: nothing new.
+    expect(await findings(write(NOTE_TOPICS, address, 'notes/{noteId}/changes'))).toEqual(before);
+    // One that starts with a parameter is written quoted, and the finding is of what it says, not of how.
+    const next = write(NOTE_TOPICS, address, '{tenant}/notes');
+    expect(next).toContain("address: '{tenant}/notes'");
+    expect((await findings(next)).filter((line) => !before.includes(line))).toEqual([
+      'error asyncapi-channel-parameters: Not all channel\'s parameters are described with "parameters" object. Missed: tenant.',
+      'error asyncapi-channel-parameters: Channel\'s "parameters" object has redundant defined "noteId" parameter.',
+    ]);
+  });
+
+  it('draws the rules’ own findings for a security scheme’s type that asks for fields the part lacks', async () => {
+    const before = await findings(NOTE_TOPICS);
+    const type = lineValue(NOTE_TOPICS, 'component:securitySchemes:clientCertificate', 'type');
+    expect(await findings(write(NOTE_TOPICS, type, 'userPassword'))).toEqual(before);
+    const gained = (await findings(write(NOTE_TOPICS, type, 'apiKey'))).filter((line) => !before.includes(line));
+    expect(gained).toContain(
+      'error asyncapi-3-document-resolved: "clientCertificate" property must have required property "in"',
+    );
   });
 });

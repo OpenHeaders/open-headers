@@ -3,7 +3,8 @@
  * operation's direction, the part's name, where it is reached, its
  * summary, then the parts it names and its mark. Open, its body is the
  * part's card, read when the row opens and drawn as the Spec Preview
- * window draws it.
+ * window draws it; what the line says as the mark and the box, the
+ * body lists first among the part's fields, each under its own keyword.
  *
  * The line's own press opens or folds the row; a name on it that is a
  * part of the same text leads to that part and is no part of the press.
@@ -32,9 +33,9 @@ import {
   StandsFor,
 } from '../../panels/spec-preview/SpecCardView';
 import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
-import { buildSpecCardOf, type SpecCardSource } from '../spec-card';
+import type { SpecCardSource } from '../spec-card';
 import type { SpecPartValue } from '../spec-insertion';
-import type { SpecPageRow } from '../spec-page';
+import { buildSpecRowCard, type SpecPageRow } from '../spec-page';
 import { type SpecPartField, specPartFields } from '../spec-part-fields';
 import { specPartUsers } from '../spec-part-users';
 import SpecVisualFields from './SpecVisualFields';
@@ -109,7 +110,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
         : (at, text) => <SpecVisualValue text={text} onValue={(typed) => onValue({ path: at, text: typed })} />,
     [onValue],
   );
-  const card = useMemo(() => (open ? buildSpecCardOf(source, row.outlineKey) : null), [open, source, row.outlineKey]);
+  const card = useMemo(() => (open ? buildSpecRowCard(source, row.outlineKey) : null), [open, source, row.outlineKey]);
   const users = useMemo(
     () => (open && onRemove !== null ? specPartUsers(source, row.outlineKey) : NO_USERS),
     [open, onRemove, source, row.outlineKey],

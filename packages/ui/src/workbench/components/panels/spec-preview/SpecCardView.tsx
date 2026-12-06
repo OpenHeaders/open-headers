@@ -170,7 +170,11 @@ const FieldRow: React.FC<{ field: SpecCardField; onReveal: Reveal; drawValue?: D
   const { token } = theme.useToken();
   const t = useT();
   return (
-    <div style={{ padding: '5px 0', borderBottom: `1px solid ${token.colorSplit}` }} data-testid="spec-card-field">
+    <div
+      style={{ padding: '5px 0', borderBottom: `1px solid ${token.colorSplit}` }}
+      data-testid="spec-card-field"
+      data-field={field.name}
+    >
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
         <b style={{ overflowWrap: 'anywhere', ...(field.deprecated ? STRUCK : {}) }}>{field.name}</b>
         {field.type.length > 0 && (

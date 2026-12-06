@@ -162,6 +162,24 @@ describe('a server’s card', () => {
     ]);
   });
 
+  it('says the values its mark and its box are drawn from as fields too, as written and by where', () => {
+    // The mark draws the protocol in capitals and the box the host with its pathname: a field says each as the text does.
+    expect(production.lineFields).toEqual([
+      plain('host', { type: [{ text: '{region}.mqtt.openheaders.io:8883', at: ['servers', 'production', 'host'] }] }),
+      plain('pathname', { type: [{ text: '/v2', at: ['servers', 'production', 'pathname'] }] }),
+      plain('protocol', { type: [{ text: 'mqtts', at: ['servers', 'production', 'protocol'] }] }),
+    ]);
+    // None of them is among the fields the card lists itself.
+    const listed = production.sections.flatMap((section) => (section.kind === 'fields' ? section.fields : []));
+    expect(listed.map((field) => field.name)).toEqual(['protocolVersion', 'region']);
+    // A server that says no pathname lists none; one read through a reference says no place.
+    expect(card('component:servers:local').lineFields?.map((field) => field.name)).toEqual(['host', 'protocol']);
+    expect(card('server:development').lineFields).toEqual([
+      plain('host', { type: [{ text: 'localhost:1883' }] }),
+      plain('protocol', { type: [{ text: 'mqtt' }] }),
+    ]);
+  });
+
   it('names what a connection must carry and reads a variable through the reusable one it names', () => {
     expect(linksOf(labelled(production, 'authorization'))).toEqual([
       { label: 'userPassword', outlineKey: 'component:securitySchemes:userPassword' },
@@ -213,6 +231,17 @@ describe('a channel’s card', () => {
       url: 'notes/{noteId}/events',
       description: 'Every change to one note.',
     });
+    expect(events.lineFields).toEqual([
+      plain('address', { type: [{ text: 'notes/{noteId}/events', at: ['channels', 'noteEvents', 'address'] }] }),
+    ]);
+  });
+
+  it('says no address as a field where it says none, or one that is no text', () => {
+    const text = NOTE_TOPICS.replace('address: notes/commands', 'address: null');
+    expect(text).not.toBe(NOTE_TOPICS);
+    const unknown = cardOf(text, 'channel:noteCommands');
+    expect(unknown.url).toBeUndefined();
+    expect(unknown.lineFields).toBeUndefined();
   });
 
   it('lists the servers it names, and says so where it names none', () => {
@@ -292,6 +321,9 @@ describe('an operation’s card', () => {
       plain('summary', { type: [{ text: 'A note changed', at: ['operations', 'onNoteEvent', 'summary'] }] }),
     ]);
     expect(send).toMatchObject({ action: 'send', url: 'notes/commands' });
+    // The address in its box is its channel's to say, so the operation says no field for it.
+    expect(receive.lineFields).toBeUndefined();
+    expect(send.lineFields).toBeUndefined();
   });
 
   it('names its traits, each leading to its part', () => {
@@ -339,6 +371,20 @@ describe('a message’s card', () => {
   it('wears its content type, its own before the document’s', () => {
     expect(reusable.chip).toBe('application/cloudevents+json');
     expect(listed.chip).toBe('application/json');
+  });
+
+  it('says the content type it writes itself as a field, and none for the document’s', () => {
+    expect(reusable.lineFields).toEqual([
+      plain('contentType', {
+        type: [{ text: 'application/cloudevents+json', at: ['components', 'messages', 'NoteEvent', 'contentType'] }],
+      }),
+    ]);
+    // The mark is the document's default: the head's to say, no value of the message.
+    expect(listed.lineFields).toBeUndefined();
+    // Listed by reference, the content type is the reusable message's to change.
+    expect(card('channel:noteEvents:message:noteEvent').lineFields).toEqual([
+      plain('contentType', { type: [{ text: 'application/cloudevents+json' }] }),
+    ]);
   });
 
   it('says a map of plain values on one line, in the document’s keywords', () => {
@@ -423,6 +469,14 @@ describe('a reusable part’s card', () => {
       },
     ]);
     expect(linksOf(labelled(card('component:securitySchemes:clientCertificate'), 'usedBy'))).toEqual([]);
+    // The type its mark says is a field too; a schema's mark is its type's own keywords and says none.
+    expect(scheme.lineFields).toEqual([
+      plain('type', {
+        type: [{ text: 'userPassword', at: ['components', 'securitySchemes', 'userPassword', 'type'] }],
+      }),
+    ]);
+    expect(card('schema:Note').lineFields).toBeUndefined();
+    expect(card('component:serverVariables:region').lineFields).toBeUndefined();
   });
 
   it('says a list of plain values on one line, and names a use that is no part by its section', () => {

@@ -9,7 +9,8 @@
  * the page asks of the text: the Add at a head, the fold of the kinds
  * the text lacks, the name of the part an Add has just written, what an
  * open row does with its part, a plain value of its card made a field,
- * and the undo keys.
+ * the values a row's line draws as its mark and its box listed in its
+ * open body, and the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -143,6 +144,21 @@ const openRows = (): Array<string | null> =>
     .map((row) => row.getAttribute('data-part-key'));
 
 const press = (outlineKey: string) => fireEvent.click(within(rowOf(outlineKey)).getByTestId('spec-visual-row-press'));
+
+/** The fields an open row's card draws, each as the text it reads. */
+const fieldsOf = (outlineKey: string): Array<string | null> =>
+  within(rowOf(outlineKey))
+    .queryAllByTestId('spec-card-field')
+    .map((field) => field.textContent);
+
+/** The press of the value an open row's card draws under a keyword. */
+function valuePress(outlineKey: string, keyword: string): HTMLElement {
+  const field = within(rowOf(outlineKey))
+    .queryAllByTestId('spec-card-field')
+    .find((el) => el.getAttribute('data-field') === keyword);
+  if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${keyword}`);
+  return within(field).getByTestId('spec-visual-value');
+}
 
 afterEach(() => {
   cleanup();
@@ -731,6 +747,7 @@ describe('a plain value of an open row', () => {
   const SERVER = 'server:production';
   const PATH = ['servers', 'production', 'protocolVersion'];
   const values = (outlineKey = SERVER) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-value');
+  const version = () => valuePress(SERVER, 'protocolVersion');
   const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
   const noField = () => screen.queryByTestId('spec-visual-value-input') === null;
   const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
@@ -744,26 +761,32 @@ describe('a plain value of an open row', () => {
     return asked;
   }
 
-  /** The open server's row with its one value pressed. */
+  /** The open server's row with its protocol's version pressed. */
   function renderTyping() {
     const asked = renderOpen('servers', SERVER);
-    fireEvent.click(values()[0]);
+    fireEvent.click(version());
     return asked;
   }
 
   it('is a press where the card draws it under its keyword, in the open row and nowhere else', () => {
     renderOpen('servers', SERVER);
-    expect(values().map((value) => [value.tagName, value.textContent])).toEqual([['BUTTON', '5.0']]);
+    expect(values().map((value) => [value.tagName, value.textContent])).toEqual([
+      ['BUTTON', '{region}.mqtt.openheaders.io:8883'],
+      ['BUTTON', '/v2'],
+      ['BUTTON', 'mqtts'],
+      ['BUTTON', '5.0'],
+    ]);
     // The head draws its own plain facts as text, and a folded row reads nothing of its part.
     expect(screen.getByTestId('spec-visual').textContent).toContain('urn:openheaders:notes');
-    expect(screen.getAllByTestId('spec-visual-value')).toHaveLength(1);
+    expect(screen.getAllByTestId('spec-visual-value')).toHaveLength(4);
     sayCaret('operations', 'asyncOperation:onNoteEvent');
     expect(screen.getAllByTestId('spec-visual-value').map((value) => value.textContent)).toEqual(['A note changed']);
   });
 
   it('becomes at its press a field over the text it says, whole, that holds the focus', () => {
     const asked = renderTyping();
-    expect(values()).toHaveLength(0);
+    // The one value pressed is the field; the row's other values read as before.
+    expect(values().map((value) => value.textContent)).toEqual(['{region}.mqtt.openheaders.io:8883', '/v2', 'mqtts']);
     expect(field().value).toBe('5.0');
     expect(document.activeElement).toBe(field());
     expect([field().selectionStart, field().selectionEnd]).toEqual([0, '5.0'.length]);
@@ -781,8 +804,8 @@ describe('a plain value of an open row', () => {
     expect(asked.onValue.mock.calls).toEqual([[{ path: PATH, text: '5.1' }]]);
     expect(noField()).toBe(true);
     // Nothing typed is kept on the page: the value says what the text says.
-    expect(values().map((value) => value.textContent)).toEqual(['5.0']);
-    expect(document.activeElement).toBe(values()[0]);
+    expect(version().textContent).toBe('5.0');
+    expect(document.activeElement).toBe(version());
     expect(asked.onReveal).not.toHaveBeenCalled();
   });
 
@@ -794,8 +817,8 @@ describe('a plain value of an open row', () => {
     expect(written).not.toBe(NOTE_TOPICS);
     act(() => sayOutline(written));
     expect(openRows()).toEqual([SERVER]);
-    expect(values().map((value) => value.textContent)).toEqual(['5.1']);
-    expect(document.activeElement).toBe(values()[0]);
+    expect(version().textContent).toBe('5.1');
+    expect(document.activeElement).toBe(version());
   });
 
   it('asks for the text when the field is left for another control, and leaves the focus there', () => {
@@ -807,7 +830,7 @@ describe('a plain value of an open row', () => {
     expect(noField()).toBe(true);
     expect(document.activeElement).toBe(code);
     // Left for nothing that holds the focus, the value takes none back either.
-    fireEvent.click(values()[0]);
+    fireEvent.click(version());
     type('5.2');
     fireEvent.blur(field());
     expect(asked.onValue.mock.calls[1]).toEqual([{ path: PATH, text: '5.2' }]);
@@ -820,14 +843,14 @@ describe('a plain value of an open row', () => {
     type('5.1');
     fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
     expect(noField()).toBe(true);
-    expect(document.activeElement).toBe(values()[0]);
-    fireEvent.click(values()[0]);
+    expect(document.activeElement).toBe(version());
+    fireEvent.click(version());
     expect(field().value).toBe('5.0');
     type('  5.0 ');
     enter();
     expect(noField()).toBe(true);
     expect(asked.onValue).not.toHaveBeenCalled();
-    expect(values().map((value) => value.textContent)).toEqual(['5.0']);
+    expect(version().textContent).toBe('5.0');
   });
 
   it('marks, and never gives, no text', () => {
@@ -865,7 +888,11 @@ describe('a plain value of an open row', () => {
     expect(within(rowOf('server:near')).getByTestId('spec-visual-row-body').textContent).toContain('Local broker');
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
     sayCaret('components', 'components:servers', 'component:servers:local');
-    expect(values('component:servers:local').map((value) => value.textContent)).toEqual(['Local broker']);
+    expect(values('component:servers:local').map((value) => value.textContent)).toEqual([
+      'localhost:1883',
+      'mqtt',
+      'Local broker',
+    ]);
   });
 
   it('is no press on a text that takes no edit from the page: one written in JSON, one that no longer parses', () => {
@@ -880,6 +907,136 @@ describe('a plain value of an open row', () => {
     render(<Face {...asks()} />);
     sayCaret('servers', SERVER);
     expect(within(rowOf(SERVER)).getByTestId('spec-visual-row-body').textContent).toContain('protocolVersion5.0');
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+});
+
+describe('what a row’s line draws as its mark and its box', () => {
+  const SERVER = 'server:production';
+  const HOST = '{region}.mqtt.openheaders.io:8883';
+  const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+  const line = (outlineKey: string, part: 'place' | 'chip') =>
+    within(rowOf(outlineKey)).queryByTestId(`spec-visual-row-${part}`)?.textContent ?? null;
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  it('leads the open row’s fields, each value under its own keyword and as the text writes it', () => {
+    renderOpen(NOTE_TOPICS, 'servers', SERVER);
+    expect(fieldsOf(SERVER).slice(0, 4)).toEqual([`host${HOST}`, 'pathname/v2', 'protocolmqtts', 'protocolVersion5.0']);
+    // The line reads them as it did: the host with its pathname in the box, the protocol in capitals.
+    expect(line(SERVER, 'place')).toBe(`${HOST}/v2`);
+    expect(line(SERVER, 'chip')).toBe('MQTTS');
+  });
+
+  it('leaves the line one press: its box and its mark are no value, open or folded', () => {
+    renderOpen(NOTE_TOPICS, 'servers', SERVER);
+    const row = within(rowOf(SERVER));
+    const place = row.getByTestId('spec-visual-row-place');
+    expect(row.getByTestId('spec-visual-row-press').contains(place)).toBe(true);
+    expect(place.querySelector('button, input')).toBeNull();
+    expect(row.getByTestId('spec-visual-row-chip').querySelector('button, input')).toBeNull();
+    // A press on the box is the line's: the row folds, and a folded row holds no value.
+    fireEvent.click(place);
+    expect(openRows()).toEqual([]);
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    expect(line(SERVER, 'place')).toBe(`${HOST}/v2`);
+  });
+
+  it('asks the tab for a host, a pathname and a protocol typed, each by where it is written', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'servers', SERVER);
+    const give = (keyword: string, typed: string) => {
+      fireEvent.click(valuePress(SERVER, keyword));
+      const was = field().value;
+      fireEvent.change(field(), { target: { value: typed } });
+      fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+      return was;
+    };
+    // The field holds the text as written: the protocol in the text's own letters, not the mark's.
+    expect(give('host', 'broker.openheaders.io:8883')).toBe(HOST);
+    expect(give('pathname', '/v3')).toBe('/v2');
+    expect(give('protocol', 'wss')).toBe('mqtts');
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: ['servers', 'production', 'host'], text: 'broker.openheaders.io:8883' }],
+      [{ path: ['servers', 'production', 'pathname'], text: '/v3' }],
+      [{ path: ['servers', 'production', 'protocol'], text: 'wss' }],
+    ]);
+    expect(openRows()).toEqual([SERVER]);
+  });
+
+  it('reads on the line and in the body the text the tab then says', () => {
+    renderOpen(NOTE_TOPICS, 'servers', SERVER);
+    const written = NOTE_TOPICS.replace('pathname: /v2', 'pathname: /v3').replace('protocol: mqtts', 'protocol: wss');
+    act(() => sayOutline(written));
+    expect(openRows()).toEqual([SERVER]);
+    expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`host${HOST}`, 'pathname/v3', 'protocolwss']);
+    expect(line(SERVER, 'place')).toBe(`${HOST}/v3`);
+    expect(line(SERVER, 'chip')).toBe('WSS');
+  });
+
+  it('lists one value for a server that says no pathname, and the pathname once the text says it', () => {
+    renderOpen(NOTE_TOPICS, 'components', 'components:servers', 'component:servers:local');
+    const LOCAL = 'component:servers:local';
+    expect(fieldsOf(LOCAL)).toEqual(['hostlocalhost:1883', 'protocolmqtt']);
+    act(() => sayOutline(NOTE_TOPICS.replace('      protocol: mqtt\n', '      protocol: mqtt\n      pathname: /v1\n')));
+    expect(fieldsOf(LOCAL)).toEqual(['hostlocalhost:1883', 'pathname/v1', 'protocolmqtt']);
+    expect(valuePress(LOCAL, 'pathname').textContent).toBe('/v1');
+    expect(line(LOCAL, 'place')).toBe('localhost:1883/v1');
+  });
+
+  it('lists a channel’s address, and none for an operation, whose box is its channel’s', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'channels', 'channel:noteEvents');
+    expect(fieldsOf('channel:noteEvents')[0]).toBe('addressnotes/{noteId}/events');
+    fireEvent.click(valuePress('channel:noteEvents', 'address'));
+    fireEvent.change(field(), { target: { value: 'notes/{noteId}/changes' } });
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: ['channels', 'noteEvents', 'address'], text: 'notes/{noteId}/changes' }],
+    ]);
+    sayCaret('operations', 'asyncOperation:onNoteEvent');
+    expect(line('asyncOperation:onNoteEvent', 'place')).toBe('notes/{noteId}/events');
+    expect(fieldsOf('asyncOperation:onNoteEvent').slice(0, 2)).toEqual([
+      'channelnoteEventsnotes/{noteId}/events',
+      'summaryA note changed',
+    ]);
+    expect(within(rowOf('asyncOperation:onNoteEvent')).getAllByTestId('spec-visual-value')).toHaveLength(1);
+  });
+
+  it('lists the content type a message writes itself, and none where it takes the document’s', () => {
+    const MESSAGE = 'message:NoteEvent';
+    renderOpen(NOTE_TOPICS, 'components', 'components:messages', MESSAGE);
+    expect(fieldsOf(MESSAGE).slice(0, 2)).toEqual(['contentTypeapplication/cloudevents+json', 'titleNote event']);
+    expect(valuePress(MESSAGE, 'contentType').textContent).toBe('application/cloudevents+json');
+    const taken = NOTE_TOPICS.replace('      contentType: application/cloudevents+json\n', '');
+    expect(taken).not.toBe(NOTE_TOPICS);
+    act(() => sayOutline(taken));
+    expect(fieldsOf(MESSAGE)[0]).toBe('titleNote event');
+    expect(fieldsOf(MESSAGE).some((said) => said?.startsWith('contentType'))).toBe(false);
+  });
+
+  it('lists the type a part’s mark says', () => {
+    const SCHEME = 'component:securitySchemes:userPassword';
+    renderOpen(NOTE_TOPICS, 'components', 'components:securitySchemes', SCHEME);
+    expect(line(SCHEME, 'chip')).toBe('userPassword');
+    expect(fieldsOf(SCHEME)).toEqual(['typeuserPassword']);
+    expect(valuePress(SCHEME, 'type').tagName).toBe('BUTTON');
+  });
+
+  it('lists them as text in a row that stands for another part, and on a text that takes no edit from the page', () => {
+    renderOpen(NOTE_TOPICS, 'servers', 'server:development');
+    expect(fieldsOf('server:development')).toEqual(['hostlocalhost:1883', 'protocolmqtt']);
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('servers', SERVER);
+    expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`host${HOST}`, 'pathname/v2', 'protocolmqtts']);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 });
@@ -932,7 +1089,7 @@ describe('the undo keys on the page', () => {
     const asked = asks();
     render(<Face {...asked} />);
     sayCaret('servers', 'server:production');
-    const value = () => within(rowOf('server:production')).getByTestId('spec-visual-value');
+    const value = () => valuePress('server:production', 'protocolVersion');
     fireEvent.click(value());
     const field = screen.getByTestId('spec-visual-value-input');
     expect(fireEvent.keyDown(field, { key: 'z', ...mod })).toBe(true);

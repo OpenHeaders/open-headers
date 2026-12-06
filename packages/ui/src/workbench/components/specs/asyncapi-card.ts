@@ -11,6 +11,11 @@
  * plain value as a field under its own keyword, anything deeper as its
  * own lines of the file. A reference to a part is a name that leads to
  * it, never that part's text again.
+ *
+ * The plain values a card draws as its mark and its box — a server's
+ * host, pathname and protocol, a channel's address, the content type a
+ * message writes itself, the type a plain part says — it says as fields
+ * too (`lineFields`), for a page that writes one anew.
  */
 
 import { synthesizeExamplePayload } from '@openheaders/core/asyncapi';
@@ -121,12 +126,39 @@ function isPlain(value: unknown): boolean {
 }
 
 /**
+ * A plain value a part says, as a field under its keyword. One the part
+ * writes itself says where: one read through a reference is another
+ * part's to change.
+ */
+function plainValueField(
+  reading: AsyncApiReading,
+  read: AsyncApiFollowed,
+  keyword: string,
+  said: string,
+): SpecCardField {
+  const at = [...read.path, keyword];
+  const written = read.ref === undefined && reading.writesPlainAt(at);
+  return plainField(keyword, { type: [{ text: said, ...(written ? { at } : {}) }] });
+}
+
+/** The plain values a card draws as its mark and its box, as fields too, in the order the card draws them. */
+function lineFields(
+  reader: Reader,
+  read: AsyncApiFollowed,
+  keywords: readonly string[],
+): Pick<SpecCardBody, 'lineFields'> {
+  const fields = keywords.flatMap((keyword) => {
+    const said = text(own(read.value, keyword));
+    return said === undefined ? [] : [plainValueField(reader.reading, read, keyword, said)];
+  });
+  return fields.length > 0 ? { lineFields: fields } : {};
+}
+
+/**
  * What a part says that its card has no reading of, as the document
  * wrote it: a plain value, a list of them or a reference to a part a
  * field under its keyword, a map of plain values one field of its
- * pairs, anything deeper its own lines of the file. A plain value the
- * part writes itself says where: one read through a reference is
- * another part's to change.
+ * pairs, anything deeper its own lines of the file.
  */
 function unread(
   reader: Reader,
@@ -141,9 +173,7 @@ function unread(
     if (handled.has(keyword)) continue;
     const said = text(entry);
     if (said !== undefined) {
-      const at = [...read.path, keyword];
-      const written = read.ref === undefined && reading.writesPlainAt(at);
-      fields.push(plainField(keyword, { type: [{ text: said, ...(written ? { at } : {}) }] }));
+      fields.push(plainValueField(reading, read, keyword, said));
       continue;
     }
     const ref = refOf(entry);
@@ -328,6 +358,7 @@ const serverCard: PartCard = (reader, base, part, read) => {
     ...base,
     ...(protocol !== undefined ? { chip: protocol.toUpperCase() } : {}),
     ...(host !== undefined ? { url: `${host}${text(own(value, 'pathname')) ?? ''}` } : {}),
+    ...lineFields(reader, read, ['host', 'pathname', 'protocol']),
     ...described(value),
     sections: [
       ...fieldsIfAny(fields),
@@ -367,6 +398,7 @@ const channelCard: PartCard = (reader, base, part, read) => {
   return {
     ...base,
     ...(address !== undefined ? { url: address } : {}),
+    ...lineFields(reader, read, ['address']),
     ...described(value),
     sections: [
       ...fieldsIfAny(fields),
@@ -526,6 +558,8 @@ const messageCard: PartCard = (reader, base, part, read) => {
   return {
     ...base,
     ...(contentType !== undefined ? { chip: contentType } : {}),
+    // The document's default is the head's to say: the message lists the content type it writes itself.
+    ...lineFields(reader, read, ['contentType']),
     ...described(value),
     sections: [
       ...fieldsIfAny(fields),
@@ -573,6 +607,7 @@ const plainCard: PartCard = (reader, base, part, read) => {
   return {
     ...base,
     ...(chip !== undefined ? { chip } : {}),
+    ...lineFields(reader, read, ['type']),
     ...described(read.value),
     sections: [...fieldsIfAny(fields), ...lines, usedBySection(reader, part)],
   };

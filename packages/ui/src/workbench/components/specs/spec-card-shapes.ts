@@ -5,9 +5,10 @@
  * key, so the card can lead there; a key is given only for a part the
  * text holds. A reference to another file is named as written and never
  * read. A plain value says where it is written by the names down to it,
- * never by a place in the text. The card holds no sentence of its own:
- * a fixed heading or note is a label the view words, everything else is
- * what the document wrote.
+ * never by a place in the text; one the card draws as its mark or its
+ * box says so as a field too (`lineFields`). The card holds no sentence
+ * of its own: a fixed heading or note is a label the view words,
+ * everything else is what the document wrote.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -126,6 +127,14 @@ export interface SpecCard {
   /** One quiet line under the title: a version, an operation's id, a schema's own facts. */
   subtitle?: string;
   url?: string;
+  /**
+   * The plain values the mark and the box are drawn from, each a field
+   * under its own keyword: a server's host, pathname and protocol, a
+   * channel's address. A view that draws the mark and the box says them
+   * there alone; a page whose row has a line of its own lists them
+   * first among the part's fields, where it writes one anew.
+   */
+  lineFields?: SpecCardField[];
   /** Markdown, as the document wrote it. */
   description?: string;
   sections: SpecCardSection[];

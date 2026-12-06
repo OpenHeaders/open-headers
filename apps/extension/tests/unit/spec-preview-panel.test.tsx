@@ -248,6 +248,24 @@ describe('SpecPreviewPanel', () => {
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 
+  it('says a server’s host, pathname and protocol in its box and its mark alone, never as fields too', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['servers', 'server:production']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-url')).toBe('{region}.mqtt.openheaders.io:8883/v2');
+    expect(textOf('spec-card-chip')).toBe('MQTTS');
+    expect(screen.getAllByTestId('spec-card-field').map((node) => node.getAttribute('data-field'))).toEqual([
+      'protocolVersion',
+      'region',
+    ]);
+
+    act(() => publishSpecLiveCaret('spc00001', ['channels', 'channel:noteEvents']));
+    expect(textOf('spec-card-url')).toBe('notes/{noteId}/events');
+    expect(screen.getAllByTestId('spec-card-field').map((node) => node.getAttribute('data-field'))).not.toContain(
+      'address',
+    );
+  });
+
   it('words a reusable part’s kind as the sidebar does, and says so when nothing refers to it', () => {
     sayAsyncOutline();
     publishSpecLiveCaret('spc00001', [

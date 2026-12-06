@@ -61,6 +61,14 @@
  *       writes; the page's undo and redo keys take the text back and
  *       write it again; a text YAML would read as a number or a mapping
  *       stays a string; Spec Preview draws the same value as text.
+ *   T13 Visual lists in an open row the values its line draws as its
+ *       mark and its box, each under its own keyword and a field at its
+ *       press: a host that starts with a variable is written quoted and
+ *       the box reads it; a protocol's field holds it as the text writes
+ *       it while the mark reads it in capitals; a pathname More fields
+ *       wrote joins the box; a channel's address is read by the lines of
+ *       the operations on it, whose own rows list none; the line stays
+ *       one press; Spec Preview says them in its box and its mark alone.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -1044,10 +1052,12 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   const server = visualRow('server:production');
   await server.getByTestId('spec-visual-row-press').click();
   await expect(server).toHaveAttribute('data-open', 'true');
-  await expect(server.getByTestId('spec-visual-value')).toHaveCount(0);
+  const version = server
+    .locator('[data-testid="spec-card-field"][data-field="protocolVersion"]')
+    .getByTestId('spec-visual-value');
+  await expect(version).toHaveCount(0);
   await server.getByTestId('spec-visual-fields-press').click();
   await server.locator('[data-testid="spec-visual-field-add"][data-field="protocolVersion"]').click();
-  const version = server.getByTestId('spec-visual-value');
   await expect(version).toHaveText(['1.0']);
   await version.click();
   await page.keyboard.type('2.0');
@@ -1077,4 +1087,137 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   await expect(lines).toContainText('summary: Follow the notes of a tag');
   await expect(lines).not.toContainText('Never written');
   await expect(lines).not.toContainText('Follow notes: by tag');
+});
+
+test('T13 — Visual lists in an open row the values its line draws as its mark and its box, each under its own keyword and a field at its press: a host that starts with a variable is written quoted and the box reads it; a protocol’s field holds it as the text writes it while the mark reads it in capitals; a pathname More fields wrote joins the box; a channel’s address is read by the lines of the operations on it, whose own rows list none; the line stays one press; the page’s undo and redo keys take a value back and write it again; Spec Preview says them in its box and its mark alone', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Lines');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const fieldOf = (outlineKey: string, keyword: string) =>
+    visualRow(outlineKey).locator(`[data-testid="spec-card-field"][data-field="${keyword}"]`);
+  const valuePress = (outlineKey: string, keyword: string) =>
+    fieldOf(outlineKey, keyword).getByTestId('spec-visual-value');
+  const placeOf = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-place');
+  const input = visual.getByTestId('spec-visual-value-input');
+  const SERVER = 'server:production';
+  const CHANNEL = 'channel:noteEvents';
+  const server = visualRow(SERVER);
+  const mark = server.getByTestId('spec-visual-row-chip');
+  const HOST = '{region}.ws.openheaders.com';
+
+  // Folded, the line reads the host in its box and the protocol in capitals, and the page holds no value.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(placeOf(SERVER)).toHaveText('ws.openheaders.com');
+  await expect(mark).toHaveText('WSS');
+  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
+
+  // Open, the row lists them first among its fields, each under its keyword and as the text writes it.
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await expect(server.getByTestId('spec-card-field')).toHaveText(['hostws.openheaders.com', 'protocolwss']);
+  await expect(server.getByTestId('spec-visual-value')).toHaveText(['ws.openheaders.com', 'wss']);
+  await expect(placeOf(SERVER)).toHaveText('ws.openheaders.com');
+  await expect(mark).toHaveText('WSS');
+
+  // A host typed with a variable at its start: the box reads it, the row stays open, the focus is back on the value.
+  await valuePress(SERVER, 'host').click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('ws.openheaders.com');
+  await page.keyboard.type(HOST);
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(valuePress(SERVER, 'host')).toHaveText(HOST);
+  await expect(placeOf(SERVER)).toHaveText(HOST);
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await expect(valuePress(SERVER, 'host')).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the value, takes the host back on the line and in the body; redo writes it again.
+  await page.keyboard.press(`${mod}+Z`);
+  await expect(placeOf(SERVER)).toHaveText('ws.openheaders.com');
+  await expect(valuePress(SERVER, 'host')).toHaveText('ws.openheaders.com');
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(`${mod}+Shift+Z`);
+  await expect(placeOf(SERVER)).toHaveText(HOST);
+  await expect(valuePress(SERVER, 'host')).toHaveText(HOST);
+
+  // The protocol's field holds it as the text writes it; the mark reads what is typed in capitals.
+  await valuePress(SERVER, 'protocol').click();
+  await expect(input).toHaveValue('wss');
+  await page.keyboard.type('ws');
+  await page.keyboard.press('Enter');
+  await expect(valuePress(SERVER, 'protocol')).toHaveText('ws');
+  await expect(mark).toHaveText('WS');
+  await expect(server).toHaveAttribute('data-open', 'true');
+
+  // A pathname More fields writes stands between them, a value like the others, and joins the box.
+  await server.getByTestId('spec-visual-fields-press').click();
+  await server.locator('[data-testid="spec-visual-field-add"][data-field="pathname"]').click();
+  await expect(server.getByTestId('spec-card-field')).toHaveText([`host${HOST}`, 'pathname/v1', 'protocolws']);
+  await expect(placeOf(SERVER)).toHaveText(`${HOST}/v1`);
+  await valuePress(SERVER, 'pathname').click();
+  await expect(input).toHaveValue('/v1');
+  await page.keyboard.type('/v2');
+  await page.keyboard.press('Enter');
+  await expect(valuePress(SERVER, 'pathname')).toHaveText('/v2');
+  await expect(placeOf(SERVER)).toHaveText(`${HOST}/v2`);
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The line is one press, its box with it: the row folds, and a folded row holds no value.
+  await placeOf(SERVER).click();
+  await expect(server).toHaveAttribute('data-open', 'false');
+  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
+  await expect(placeOf(SERVER)).toHaveText(`${HOST}/v2`);
+
+  // A channel lists its address; the lines of the operations on it read what is typed.
+  const channel = visualRow(CHANNEL);
+  await channel.getByTestId('spec-visual-row-press').click();
+  await expect(channel).toHaveAttribute('data-open', 'true');
+  await expect(fieldOf(CHANNEL, 'address')).toHaveText('address/notes/events');
+  await valuePress(CHANNEL, 'address').click();
+  await expect(input).toHaveValue('/notes/events');
+  await page.keyboard.type('/notes/changes');
+  await page.keyboard.press('Enter');
+  await expect(valuePress(CHANNEL, 'address')).toHaveText('/notes/changes');
+  await expect(placeOf(CHANNEL)).toHaveText('/notes/changes');
+  await expect(placeOf('asyncOperation:sendSubscribe')).toHaveText('/notes/changes');
+  await expect(placeOf('asyncOperation:onNoteEvent')).toHaveText('/notes/changes');
+  await expect(placeOf('asyncOperation:sendPing')).toHaveText('/notes/presence');
+  await expect(channel).toHaveAttribute('data-open', 'true');
+
+  // An operation's box is its channel's address: its own row lists no field for it.
+  const operation = visualRow('asyncOperation:sendSubscribe');
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(fieldOf('asyncOperation:sendSubscribe', 'address')).toHaveCount(0);
+  await expect(operation.getByTestId('spec-visual-value')).toHaveText(['Follow the notes carrying a tag']);
+
+  // Spec Preview reads the server and says the three in its box and its mark alone: the window changes nothing.
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('production');
+  await expect(preview.getByTestId('spec-card-url')).toHaveText(`${HOST}/v2`);
+  await expect(preview.getByTestId('spec-card-chip')).toHaveText('WS');
+  await expect(preview.getByTestId('spec-card-field')).toHaveCount(0);
+  await expect(preview.getByTestId('spec-visual-value')).toHaveCount(0);
+
+  // The text's own face holds each value on its own line, the host quoted since it starts with a brace.
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  await server.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText(`host: '${HOST}'`);
+  await expect(lines).toContainText('pathname: /v2');
+  // The starter's one `wss` was this server's: the development server says `ws` already.
+  await expect(lines).not.toContainText('protocol: wss');
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await channel.getByTestId('spec-visual-row-press').click();
+  await expect(channel).toHaveAttribute('data-open', 'true');
+  await channel.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('address: /notes/changes');
+  await expect(lines).not.toContainText('address: /notes/events');
 });

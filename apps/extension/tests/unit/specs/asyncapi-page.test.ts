@@ -1,12 +1,23 @@
 /**
  * An AsyncAPI 3 text read as a page — the head with no list of its own,
  * the sections the text holds with their counts, a row's folded facts
- * by the kind of its part, and no page for a text no reader reads.
+ * by the kind of its part, no page for a text no reader reads, and the
+ * card an open row's body draws: the part's card, with the values the
+ * row's line draws as its mark and its box first among its fields.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
-import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
-import { buildSpecPage, type SpecPage, type SpecPageRow } from '@openheaders/ui/workbench/components/specs/spec-page';
+import {
+  buildSpecCardOf,
+  readSpecCardSource,
+  type SpecCardSection,
+} from '@openheaders/ui/workbench/components/specs/spec-card';
+import {
+  buildSpecPage,
+  buildSpecRowCard,
+  type SpecPage,
+  type SpecPageRow,
+} from '@openheaders/ui/workbench/components/specs/spec-page';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
@@ -212,5 +223,87 @@ describe('a text with no page', () => {
 
   it('is a text of another format', () => {
     expect(pageOf('openapi: 3.1.0\ninfo:\n  title: Notes\n  version: 1.0.0\npaths: {}\n', 'openapi-3.1')).toBeNull();
+  });
+});
+
+describe('the card of an open row', () => {
+  const source = (text: string) => {
+    const groups = buildSpecOutlineGroups(text, 'asyncapi');
+    if (groups === null) throw new Error('the fixture does not parse');
+    return readSpecCardSource(text, 'asyncapi', groups);
+  };
+  const cardOf = (outlineKey: string, text = NOTE_TOPICS) => {
+    const card = buildSpecCardOf(source(text), outlineKey);
+    if (card === null) throw new Error(`the text has no part ${outlineKey}`);
+    return card;
+  };
+  const rowCardOf = (outlineKey: string, text = NOTE_TOPICS) => {
+    const card = buildSpecRowCard(source(text), outlineKey);
+    if (card === null) throw new Error(`the text has no part ${outlineKey}`);
+    return card;
+  };
+  const names = (section: SpecCardSection | undefined) =>
+    section?.kind === 'fields' ? section.fields.map((field) => field.name) : null;
+
+  it('lists the values the row’s line draws as its mark and its box first among the part’s own fields', () => {
+    const card = cardOf('server:production');
+    const row = rowCardOf('server:production');
+    expect(names(card.sections[0])).toEqual(['protocolVersion']);
+    expect(names(row.sections[0])).toEqual(['host', 'pathname', 'protocol', 'protocolVersion']);
+    // The same fields, said once: the card's own are the card's, and every other section is as it was.
+    expect(row.sections[0]).toEqual({
+      ...card.sections[0],
+      fields: [...(card.lineFields ?? []), ...(card.sections[0].kind === 'fields' ? card.sections[0].fields : [])],
+    });
+    expect(row.sections.slice(1)).toEqual(card.sections.slice(1));
+    expect({ ...row, sections: [] }).toEqual({ ...card, sections: [] });
+  });
+
+  it('opens a section for them where the card lists no field of its own', () => {
+    const card = cardOf('channel:noteEvents');
+    const row = rowCardOf('channel:noteEvents');
+    expect(names(card.sections[0])).toBeNull();
+    expect(row.sections[0]).toEqual({ kind: 'fields', heading: null, chips: [], of: [], fields: card.lineFields });
+    expect(names(row.sections[0])).toEqual(['address']);
+    expect(row.sections.slice(1)).toEqual(card.sections);
+  });
+
+  it('never joins them to fields that stand under a heading, or that are a schema’s', () => {
+    // A security scheme's first section is what refers to it: its type opens a section above.
+    const scheme = rowCardOf('component:securitySchemes:userPassword');
+    expect(names(scheme.sections[0])).toEqual(['type']);
+    expect(scheme.sections.slice(1)).toEqual(cardOf('component:securitySchemes:userPassword').sections);
+    // A message whose first fields are its payload's: its content type opens a section above them.
+    const text = [
+      'asyncapi: 3.0.0',
+      'info:',
+      '  title: T',
+      '  version: 1.0.0',
+      'components:',
+      '  messages:',
+      '    Ping:',
+      '      contentType: text/plain',
+      '      payload:',
+      '        type: object',
+      '        properties:',
+      '          op:',
+      '            type: string',
+      '',
+    ].join('\n');
+    const ping = rowCardOf('message:Ping', text);
+    expect(ping.sections.map(names).slice(0, 2)).toEqual([['contentType'], ['op']]);
+    expect(ping.sections.slice(1)).toEqual(cardOf('message:Ping', text).sections);
+    // A schema's mark is no value of its own, so its fields stay its properties alone.
+    expect(rowCardOf('schema:Note')).toEqual(cardOf('schema:Note'));
+  });
+
+  it('is the part’s card as it is where the line draws no value of the part’s own', () => {
+    for (const outlineKey of ['asyncOperation:onNoteEvent', 'component:serverVariables:region', 'components']) {
+      expect(rowCardOf(outlineKey), outlineKey).toEqual(cardOf(outlineKey));
+    }
+  });
+
+  it('is none for a key the outline does not hold', () => {
+    expect(buildSpecRowCard(source(NOTE_TOPICS), 'server:gone')).toBeNull();
   });
 });
