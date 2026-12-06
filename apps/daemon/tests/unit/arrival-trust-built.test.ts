@@ -10,6 +10,9 @@
  * No door of a server writes the record yet, so each stage is a restart
  * over the same folders with the record written in between.
  *
+ * Last, a workspace another host's own create brings: a server by
+ * itself keeps no trust, so it holds nothing of it and keeps no record.
+ *
  * A held SESSION is not here: a server answers a WebSocket or an MQTT
  * session to no other host, and a gRPC call wants a Protobuf spec that
  * no door of a server brings in.
@@ -25,14 +28,17 @@ import {
   type Arrived,
   arrive,
   asWritten,
+  bringAWorkspace,
   CARRIED_OUT_PATH,
   HELD_REFERENCE,
   holding,
+  RAN_PATH,
   recorded,
   SCRATCH_PATH,
   sendArrived,
   sendByTools,
   sendScratch,
+  sendScripted,
   withTheSecret,
 } from '../built-server/arrival-legs';
 import { START_TIMEOUT_MS, TEST_TIMEOUT_MS } from '../built-server/egress-legs';
@@ -164,5 +170,27 @@ describe.skipIf(!existsSync(BUILT_SERVER))('a built server and what this device 
     }, START_TIMEOUT_MS);
 
     it("runs the request's script and reads the secret, as with no record", expectNothingHeld, TEST_TIMEOUT_MS);
+  });
+
+  describe("with a workspace another host's create brought", () => {
+    it(
+      'holds nothing of it and keeps no record: a server by itself keeps no trust',
+      async () => {
+        const brought = await bringAWorkspace(server, arrived.workspaceId);
+
+        const { answer, asked } = await askedDuring(() => sendScripted(server, brought, outside));
+
+        expect(asked).toEqual([RAN_PATH, SCRATCH_PATH]);
+        expect(answer.scripts?.preRequest?.succeeded).toBe(true);
+        expect(answer.heldBack).toBeUndefined();
+
+        let kept: unknown = 'not read';
+        server = await server.restart((values) => {
+          kept = values[`oh.ws.${brought}.arrivalTrust`];
+        });
+        expect(kept).toBeUndefined();
+      },
+      START_TIMEOUT_MS,
+    );
   });
 });

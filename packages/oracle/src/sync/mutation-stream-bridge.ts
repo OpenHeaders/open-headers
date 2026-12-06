@@ -49,6 +49,7 @@
  * across a simulated restart.
  */
 
+import { workspaceListed, workspacesListed } from '@openheaders/core/arrival-trust';
 import {
   authorizedOrgIds,
   emitAuditEntry,
@@ -75,6 +76,7 @@ import {
 } from '@openheaders/core/sync';
 import { logger } from '@openheaders/core/utils';
 
+import { holdWorkspace } from '../entity/arrival-trust-store';
 import { getWorkspace } from '../workspace/extension-workspace-store';
 import { makeOracleInverseAccess } from './activity/activity-inverse-builder';
 import { rememberPriorForMutation } from './activity/activity-priors';
@@ -201,7 +203,20 @@ function globalScopeWriteSubject(body: MutationBody): string | null {
  * WRA can exist yet) instead of `workspace.write` on the slotted id.
  */
 function isGlobalScopeCreate(body: MutationBody, subject: string): boolean {
-  return body.kind === 'addToSet' && getWorkspace(subject) === null;
+  return workspaceListed(body) === subject && getWorkspace(subject) === null;
+}
+
+/**
+ * The workspaces a batch brings to a device that keeps trust at arrival
+ * (`@openheaders/core/arrival-trust`): each one it lists that this host
+ * does not hold — joined from a server, or made in the person's other
+ * app on this machine. A row for a workspace held here (a rename, the
+ * echo of an own create) brings none, and a host that keeps no trust (a
+ * server by itself) is brought none to hold.
+ */
+function workspacesToHold(batch: MutationBatch): string[] {
+  if (getOracleHostHooks().keepsArrivalTrust !== true) return [];
+  return workspacesListed(batch.mutations).filter((workspaceId) => getWorkspace(workspaceId) === null);
 }
 
 interface GlobalScopeGateResult {
@@ -428,6 +443,11 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
   } else if (ws && !isReceiveAllowed(ws, actor)) {
     return;
   }
+
+  // A workspace that arrives is held whole on this device before its row
+  // lands. A mark that cannot be kept throws: the batch is not applied,
+  // the seen set is untouched, and a redelivery tries again.
+  for (const workspaceId of workspacesToHold(batch)) await holdWorkspace(workspaceId);
 
   capturePriorsForActivity(batch);
   // Side effects are HOST-LOCAL runtime concerns (active-flip →

@@ -48,6 +48,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, expect, type Locator, type Page, test } from '@playwright/test';
+import { trustWorkspacesJoined } from './fixtures/served-tab';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
@@ -387,6 +388,8 @@ test.beforeAll(async () => {
   await page.fill(EMAIL_INPUT, USER_EMAIL);
   await page.press(EMAIL_INPUT, 'Enter');
   await page.waitForSelector('[aria-label="Settings menu"]', { timeout: 10_000 });
+  // The server's workspace arrived on this device: a listen runs no script of it here until John trusts it.
+  await trustWorkspacesJoined(page, [workspaceId]);
 
   await showWorkflowsView();
   await collapseRightSidebar();

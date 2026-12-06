@@ -11,3 +11,4 @@ export {
   withWorkspaceTrusted,
 } from './record';
 export { isLeafHeld } from './rule';
+export { workspaceListed, workspacesListed } from './workspaces-listed';

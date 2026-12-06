@@ -135,6 +135,79 @@ export function sendScratch(server: BuiltServer, arrived: Arrived, outside: stri
   });
 }
 
+/** Where a draft's script sends on its own, in a workspace another host's create brought. */
+export const RAN_PATH = '/ran';
+const BROUGHT_WORKSPACE = '01900000-0000-7000-8000-00000000c0de';
+
+/**
+ * A workspace another host's own create brings a server: its row on the
+ * workspace list, sent up the wire as that host's write, under the Org
+ * the server's own workspace is bound to.
+ */
+export async function bringAWorkspace(server: BuiltServer, beside: string): Promise<string> {
+  const wire = await server.openWire();
+  try {
+    const listed = async (): Promise<Array<{ id: string; orgId: string }>> => {
+      const list = await wire.call<{ entries: Array<{ workspaces: Array<{ id: string; orgId: string }> }> }>({
+        type: 'oh.sync.snapshotExtensionWorkspaces',
+      });
+      return list.entries.flatMap((entry) => entry.workspaces);
+    };
+    const orgId = (await listed()).find((row) => row.id === beside)?.orgId;
+    if (orgId === undefined) throw new Error(`the server does not list ${beside}`);
+    const now = new Date();
+    await wire.call({
+      type: 'oh.sync.mutation',
+      envelope: {
+        mutationId: `built-suite-brings-${now.getTime()}`,
+        hlc: { physicalMs: now.getTime(), logical: 0, nodeId: 'built-suite-wire' },
+        origin: { surfaceId: 'built-suite', deviceId: 'built-suite-device' },
+        workspaceId: '__global__',
+        orgId,
+        mutatorVersion: 1,
+        body: {
+          kind: 'addToSet',
+          type: 'extensionWorkspace',
+          id: 'global',
+          path: 'workspaces',
+          itemId: BROUGHT_WORKSPACE,
+          item: {
+            id: BROUGHT_WORKSPACE,
+            kind: 'team',
+            name: 'Brought',
+            createdAt: now.toISOString(),
+            updatedAt: now.toISOString(),
+            orgId,
+          },
+          orderKey: 'a9',
+        },
+      },
+    });
+    if (!(await listed()).some((row) => row.id === BROUGHT_WORKSPACE)) {
+      throw new Error('the server did not take the workspace the wire brought');
+    }
+    return BROUGHT_WORKSPACE;
+  } finally {
+    wire.close();
+  }
+}
+
+/** Another host's send of a draft in `workspaceId` whose Pre-request script sends to `outside` on its own. */
+export function sendScripted(server: BuiltServer, workspaceId: string, outside: string): Promise<Sent> {
+  return overTheWire(server, {
+    workspaceId,
+    draft: {
+      ...SEND,
+      schemaVersion: 5,
+      uid: 'scripted1',
+      path: 'scripted',
+      name: 'scripted',
+      url: `${outside}${SCRATCH_PATH}`,
+      preRequestScript: `await oh.sendRequest({ method: 'GET', url: '${outside}${RAN_PATH}' });`,
+    },
+  });
+}
+
 /** What the tools' send answers of the arrived request. */
 export interface SentByTools {
   sent: boolean;

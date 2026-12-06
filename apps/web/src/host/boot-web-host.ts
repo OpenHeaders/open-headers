@@ -155,6 +155,9 @@ export async function bootWebHost(): Promise<void> {
         message: entry.message,
         context: entry.context,
       }),
+    // A person is always at a tab: what the serving daemon sends down
+    // is held here.
+    keepsArrivalTrust: true,
   });
 
   // 3. Boot sequence — workspace bootstrap, identity reconcile,

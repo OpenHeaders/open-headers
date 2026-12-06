@@ -225,6 +225,15 @@ export interface OracleHostHooks {
    * names and writes no row.
    */
   resolvePerson?: (userId: string) => Promise<Person | null>;
+  /**
+   * This device keeps trust at arrival
+   * (`@openheaders/core/arrival-trust`): a person is at it to trust what
+   * arrives, so a workspace a wire brings here is held until they do
+   * (the inbound bridge). A browser host says so always; the shared
+   * daemon spine hands on its config's option. Absent = off: a server by
+   * itself keeps no trust and marks nothing.
+   */
+  keepsArrivalTrust?: boolean;
 }
 
 export interface OracleStatusReport {

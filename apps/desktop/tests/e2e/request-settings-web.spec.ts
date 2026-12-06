@@ -51,6 +51,7 @@ import {
   type Page,
   test,
 } from '@playwright/test';
+import { trustWorkspacesJoined } from '../../../web/tests/e2e/fixtures/served-tab';
 import { launchDesktopApp } from './fixtures/launch-app';
 import { type Rig, startHttpRig } from './request-settings-rigs';
 
@@ -151,8 +152,9 @@ async function invokeDesktop<T>(message: Record<string, unknown>): Promise<T> {
 
 /** Admit the directory user the tab signs in as: an editor grant on the
  *  desktop's active workspace (the forwarded Send needs the write
- *  capability) and a password — admission confers access, one act. */
-async function admitTabUser(): Promise<void> {
+ *  capability) and a password — admission confers access, one act.
+ *  Returns that workspace's id. */
+async function admitTabUser(): Promise<string> {
   const active = await invokeDesktop<{ activeWorkspaceId: string | null }>({ type: 'getActiveWorkspaceId' });
   expect(active.activeWorkspaceId).toBeTruthy();
   const created = await invokeDesktop<{ ok: boolean; userId?: string; error?: string }>({
@@ -168,6 +170,7 @@ async function admitTabUser(): Promise<void> {
     password: USER_PASSWORD,
   });
   expect(passworded.ok, passworded.error).toBe(true);
+  return active.activeWorkspaceId as string;
 }
 
 /** Seed one saved request desktop-side via the real MCP write tool; the
@@ -364,7 +367,7 @@ test.beforeAll(async () => {
   // The directory user admitted BEFORE the tab loads: the gate is a
   // pure function of server state, and an admitted account with a
   // password turns the unclaimed setup card into the sign-in card.
-  await admitTabUser();
+  const workspaceId = await admitTabUser();
 
   browser = await chromium.launch();
   // A desktop-window viewport: the editor's tab strip overflows at the
@@ -382,6 +385,8 @@ test.beforeAll(async () => {
   await page.fill(PASSWORD_INPUT, USER_PASSWORD);
   await page.click('[data-testid=login-gate-password-submit]');
   await page.waitForSelector('[data-testid=login-gate]', { state: 'detached', timeout: 10_000 });
+  // The app's workspace arrived on this device: the tab runs no script of it until John trusts it.
+  await trustWorkspacesJoined(page, [workspaceId]);
 });
 
 test.afterAll(async () => {

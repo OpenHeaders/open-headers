@@ -60,6 +60,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import type tls from 'node:tls';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { trustWorkspacesJoined } from './fixtures/arrival-trust';
 import { seedEncryptedBackendRegistry } from './fixtures/backend-seed';
 import { startGrpcTlsTerminator } from './fixtures/grpc-tls-terminator';
 import { launchExtensionContext } from './fixtures/launch-extension';
@@ -406,6 +407,9 @@ test('the extension joins and the gRPC entities replicate down', async () => {
       message: `grpcRequests slot missing from replication; slot content: ${finalState.slot}`,
     })
     .toBe(true);
+
+  // The daemon's workspace arrived on this device: it runs no script hook here until it is trusted.
+  await trustWorkspacesJoined(popup, [workspaceId]);
 });
 
 test('the workbench opens on the joined workspace', async () => {

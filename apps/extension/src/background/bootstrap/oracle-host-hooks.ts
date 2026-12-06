@@ -66,5 +66,7 @@ export function installOracleHostHooks(): void {
     onWorkspaceSwitched: (nextRules, pausedUids) => {
       seedFromWorkspaceSwitch(nextRules, pausedUids, getRulesPaused());
     },
+    // A person is always at a browser: what a wire brings is held here.
+    keepsArrivalTrust: true,
   });
 }

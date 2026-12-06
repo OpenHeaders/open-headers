@@ -498,9 +498,9 @@ export interface DaemonSpineConfig {
    * (`@openheaders/core/arrival-trust`): a person is at it to trust what
    * arrives, so the doors of this spine that bring content in with no
    * window of the person's — the tools, a folder opened as a workspace,
-   * what a bound folder's tree brings — hold what they make. The desktop
-   * app says so. Absent = off: a server by itself keeps no trust and
-   * marks nothing.
+   * what a bound folder's tree brings — hold what they make, and a
+   * workspace a wire brings is held whole. The desktop app says so.
+   * Absent = off: a server by itself keeps no trust and marks nothing.
    */
   keepsArrivalTrust?: boolean;
 }
@@ -684,6 +684,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     // This host holds the directory of the people it admits, so it is
     // the one that names them in the people record of its workspaces.
     resolvePerson: resolveDaemonUserPerson,
+    keepsArrivalTrust: config.keepsArrivalTrust,
     broadcastSyncEvent: (event) => {
       // Local surfaces keep the legacy `syncBroadcast` channel — they
       // consume the full `OracleSyncBroadcastEvent` (envelope +

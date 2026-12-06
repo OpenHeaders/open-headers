@@ -669,6 +669,33 @@ describe('applyInboundMutationBatch', () => {
       }
     });
 
+    it('a removal of a row this host does not hold is judged as a write on it, never as a create', async () => {
+      const audits: ResolvedAuditEntry[] = [];
+      setAuditSink((entry) => audits.push(entry));
+      try {
+        const removal = globalEnvelope(17_500, {
+          kind: 'removeFromSet',
+          type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+          id: EXTENSION_WORKSPACE_ID,
+          path: EXTENSION_WORKSPACES_SET_PATH,
+          itemId: 'ws-never-here',
+        });
+        await applyInboundMutationBatch(
+          { batchId: 'b-global-5b', mutations: [removal] },
+          {
+            snapshot: makePeerSnapshot(null, { functionalRoles: [WORKSPACE_CREATE_FUNCTIONAL_ROLE] }),
+            userId: PEER_USER_ID,
+          },
+        );
+        expect(audits.some((a) => a.capability === 'workspace.create')).toBe(false);
+        const gate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === 'ws-never-here');
+        expect(gate?.decision.allow).toBe(false);
+        expect(hasRecentlyApplied(removal.mutationId)).toBe(false);
+      } finally {
+        resetAuditSink();
+      }
+    });
+
     it('the workspace.create grant admits the mint and the creator lands an owner WRA', async () => {
       const audits: ResolvedAuditEntry[] = [];
       setAuditSink((entry) => audits.push(entry));

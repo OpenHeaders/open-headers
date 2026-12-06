@@ -48,6 +48,7 @@ import {
   openRequest,
   showRequestsView,
   signInOnNewDevice,
+  trustWorkspacesJoined,
 } from './fixtures/served-tab';
 
 // Port etiquette: off every other suite's server port.
@@ -172,6 +173,8 @@ test.beforeAll(async ({ browser }) => {
   expect((promoted.payload as { ok: boolean }).ok).toBe(true);
 
   page = await signInOnNewDevice(browser, server.origin, JOHN);
+  // The server's workspace arrived on this device: it runs no script here until John trusts it.
+  await trustWorkspacesJoined(page, [listed.workspaces[0].id]);
   await showRequestsView(page);
   await collapseRightSidebar(page);
 });

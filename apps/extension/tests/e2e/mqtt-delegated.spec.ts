@@ -49,6 +49,7 @@ import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import path from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { trustWorkspacesJoined } from './fixtures/arrival-trust';
 import { seedEncryptedBackendRegistry } from './fixtures/backend-seed';
 import { launchExtensionContext } from './fixtures/launch-extension';
 import { WorkbenchPage } from './pages/workbench-page';
@@ -376,6 +377,9 @@ test('the extension joins and the MQTT entities replicate down', async () => {
       message: 'mqttRequests slot missing from replication',
     })
     .toBe(true);
+
+  // The daemon's workspace arrived on this device: it runs no script hook here until it is trusted.
+  await trustWorkspacesJoined(popup, [workspaceId]);
 });
 
 test('the workbench opens on the joined workspace', async () => {
