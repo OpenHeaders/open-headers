@@ -89,6 +89,10 @@ const devicePems = vi.fn<() => string[]>(() => []);
 vi.mock('../../../src/entity/device-trust-store', () => ({
   getDeviceTrustPems: () => devicePems(),
 }));
+// Trust at arrival: nothing is held here (`held-send.test.ts` has the held sends).
+vi.mock('../../../src/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 
 function makeRequest(overrides: Partial<Request> = {}): Request {
   return {

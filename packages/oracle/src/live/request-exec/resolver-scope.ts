@@ -118,6 +118,9 @@ async function readPerWorkspaceScope(workspaceId: string): Promise<ExecutionScop
 /** The empty referenced set — a resolver that resolves no secret-manager entry (the compile-safe default). */
 export const NO_SECRET_NAMES: ReadonlySet<string> = new Set();
 
+/** The vault a held send's context carries: no entry to read. */
+export const NO_VAULT: Vault = { schemaVersion: 5, secrets: [] };
+
 /**
  * Build the resolver and capture the per-execution scope used for
  * {{ref}} resolution. Returns the vault snapshot alongside so the caller
@@ -135,12 +138,19 @@ export const NO_SECRET_NAMES: ReadonlySet<string> = new Set();
  * one, `null` means none, absent defers to the scope's active pointer.
  * The live scope of a pinned workspace reads that same environment's
  * runs, so `{{live.X}}` and `{{env.X}}` never answer from two.
+ *
+ * `held` is a send this device holds back (`leaf-hold.ts`): no TOTP
+ * code is minted and no secret manager is asked — a vault entry stands
+ * as "there, not read", which is how the held lookups know what they
+ * took — and the context's vault is empty, so nothing that reads an
+ * entry off it (a client certificate, a proxy credential) finds one.
  */
 export async function buildResolver(
   workspaceId: string | undefined,
   stepCaptures?: ReadonlyMap<string, ReadonlyMap<string, string>>,
   secretNames: ReadonlySet<string> = NO_SECRET_NAMES,
   environmentId?: string | null,
+  held = false,
 ): Promise<{ resolver: VariableResolver; context: ResolverContext }> {
   const resolver = new VariableResolver();
   const scope = workspaceId ? await readPerWorkspaceScope(workspaceId) : readActiveScope();
@@ -149,15 +159,19 @@ export async function buildResolver(
   resolver.setActiveEnvironmentId(scope.activeEnvironmentId);
   resolver.setDefaultEnvironmentId(scope.defaultEnvironmentId);
   resolver.setWorkspaceVariables(scope.workspaceVariables);
-  // TOTP scope — precompute the current code for every kind:'totp' vault
-  // entry so the resolver's `vault` arm returns them synchronously.
-  resolver.setTotpRegistry(await buildTotpRegistry(scope.vault));
-  // Secret-manager scope — batch-resolve the REFERENCED kind:'secret-
-  // manager' entries through their connections and the host's provider
-  // registry (empty on hosts without providers — every entry then
-  // carries a typed `unavailable` failure).
-  const secretManager = await buildSecretManagerRegistry(scope.vault, secretNames);
-  resolver.setSecretManagerRegistry(secretManager.registry, secretManager.failures);
+  if (held) {
+    resolver.setDeferredVaultMode('defer');
+  } else {
+    // TOTP scope — precompute the current code for every kind:'totp' vault
+    // entry so the resolver's `vault` arm returns them synchronously.
+    resolver.setTotpRegistry(await buildTotpRegistry(scope.vault));
+    // Secret-manager scope — batch-resolve the REFERENCED kind:'secret-
+    // manager' entries through their connections and the host's provider
+    // registry (empty on hosts without providers — every entry then
+    // carries a typed `unavailable` failure).
+    const secretManager = await buildSecretManagerRegistry(scope.vault, secretNames);
+    resolver.setSecretManagerRegistry(secretManager.registry, secretManager.failures);
+  }
   // Live scope — for an Active-workspace dispatch read the snapshot that
   // backs the DNR compile pipeline; for a per-workspace dispatch read the
   // workspace's own mirror keyed on the environment the dispatch resolves in.
@@ -191,7 +205,7 @@ export async function buildResolver(
   }
   return {
     resolver,
-    context: { workspaceId: workspaceId ?? null, environmentId: null, vault: scope.vault },
+    context: { workspaceId: workspaceId ?? null, environmentId: null, vault: held ? NO_VAULT : scope.vault },
   };
 }
 

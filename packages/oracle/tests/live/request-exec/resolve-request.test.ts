@@ -86,6 +86,10 @@ vi.mock('../../../src/entity/trusted-roots-store', () => ({
 vi.mock('../../../src/entity/device-trust-store', () => ({
   getDeviceTrustPems: () => [],
 }));
+// Trust at arrival: nothing is held here (`held-send.test.ts` has the held sends).
+vi.mock('../../../src/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 
 function makeCollection(overrides: Partial<Collection> = {}): Collection {
   return {

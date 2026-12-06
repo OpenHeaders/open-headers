@@ -77,10 +77,28 @@ export function pathParamsAsWrittenOf(keys: readonly string[]): SentAsWrittenRef
   return keys.map((key) => ({ reference: key, hint: PATH_PARAM_AS_WRITTEN_HINT, kind: 'path-param' }));
 }
 
-/** The references a send carries as written — the snapshot's attribution shape. */
-export function sentAsWrittenOf(errors: Iterable<ResolutionError>): SentAsWrittenReference[] {
+/** The line a reference carries when this device would have answered it and held it back (`leaf-hold.ts`). */
+export const HELD_REFERENCE_HINT = 'Not read: this device has not trusted this request yet.';
+
+/** Whether a held send's lookups took the reference an error names. */
+export type TookReference = (error: ResolutionError) => boolean;
+
+/** A held send's errors, each reference the hold took under the hold's own line. */
+export function underHeldHint(errors: readonly ResolutionError[], took: TookReference): ResolutionError[] {
+  return errors.map((error) => (took(error) ? { ...error, hint: HELD_REFERENCE_HINT } : error));
+}
+
+/**
+ * The references a send carries as written — the snapshot's attribution
+ * shape. A held send hands `took`: a reference its lookups held back is
+ * marked `'held'` under the hold's line, a plain miss stays as it reads.
+ */
+export function sentAsWrittenOf(errors: Iterable<ResolutionError>, took?: TookReference): SentAsWrittenReference[] {
   const notes: SentAsWrittenReference[] = [];
-  for (const error of errors) notes.push({ reference: error.reference, hint: error.hint });
+  for (const error of errors) {
+    if (took?.(error)) notes.push({ reference: error.reference, hint: HELD_REFERENCE_HINT, kind: 'held' });
+    else notes.push({ reference: error.reference, hint: error.hint });
+  }
   return notes;
 }
 

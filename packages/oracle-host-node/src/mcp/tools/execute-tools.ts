@@ -267,6 +267,7 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
             ? { serverWait: serverWaitRefusal(asked - answeredAt), serverWaitUntil: waitUntil }
             : {}),
           ...(snapshot.sentAsWritten !== undefined ? { sentAsWritten: snapshot.sentAsWritten } : {}),
+          ...(snapshot.heldBack !== undefined ? { heldBack: snapshot.heldBack } : {}),
           response: {
             status: snapshot.status,
             statusText: snapshot.statusText,

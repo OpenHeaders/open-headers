@@ -1,3 +1,4 @@
+export { type HeldLookups, holdLookups, type TemplateLookups } from './held-lookups';
 export type { ArrivalTrustRecord } from './record';
 export {
   NOTHING_HELD,

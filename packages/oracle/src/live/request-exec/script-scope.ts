@@ -31,6 +31,7 @@
  * servicing (`script-host/host-rpc.ts`, the extension's two hosts).
  */
 
+import type { TemplateLookups } from '@openheaders/core/arrival-trust';
 import type { ScriptVariableScope } from '@openheaders/core/scripts';
 import type { TotpUsageTracker } from '@openheaders/core/totp';
 import type { ResolutionContext, Variable, Vault } from '@openheaders/core/types';
@@ -79,19 +80,30 @@ export function createScriptVariableScope(
   };
 }
 
+/** The two lookups one send resolves its templates through — the resolver's own, under the send's context. */
+export function lookupsOf(resolver: VariableResolver, context: ResolutionContext): TemplateLookups {
+  return {
+    flat: (name) => resolver.resolve(name, context),
+    scoped: (name, namespace) => resolver.resolveScopedWithDiagnostics(name, namespace, context),
+  };
+}
+
 /**
  * The scope over a built resolver and the context one send resolves
  * with — the HTTP pipeline's. The secret-manager pre-pass rides the
  * host's installed broker (the values live in the resolver's registry
  * for this send alone, the Secret Providers plan's L1); every read
  * reports its resolved variables to the send's TOTP tracker when the
- * send keeps one.
+ * send keeps one. `lookups` are the ones the send's own templates
+ * resolved through — a held send's (`leaf-hold.ts`) — so the scope
+ * never reads past what the send read.
  */
 export function scriptScopeOverResolver(
   resolver: VariableResolver,
   context: ResolutionContext,
   vault: Vault,
   totp?: TotpUsageTracker,
+  lookups: TemplateLookups = lookupsOf(resolver, context),
 ): ScriptVariableScope {
   const secrets = createSecretManagerScope(resolver, vault, (entries) =>
     getSecretManagerBroker().resolveBatch(entries),
@@ -99,11 +111,7 @@ export function scriptScopeOverResolver(
   return createScriptVariableScope({
     prepare: (templates) => secrets.ensure(collectTemplateVariableNames(templates)),
     resolve: (template, unresolved) => {
-      const result = resolveTemplate(
-        template,
-        (name) => resolver.resolve(name, context),
-        (name, ns) => resolver.resolveScopedWithDiagnostics(name, ns, context),
-      );
+      const result = resolveTemplate(template, lookups.flat, lookups.scoped);
       totp?.observe(result.variables);
       collectUnresolvedReferences(result.errors, unresolved);
       return result.result;

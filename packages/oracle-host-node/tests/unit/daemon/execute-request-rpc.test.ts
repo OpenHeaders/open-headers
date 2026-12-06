@@ -98,6 +98,10 @@ const devicePems = vi.hoisted(() => ({ value: [] as string[] }));
 vi.mock('@openheaders/oracle/entity/device-trust-store', () => ({
   getDeviceTrustPems: () => devicePems.value,
 }));
+// Trust at arrival: nothing is held here (the oracle's `held-send.test.ts` has the held sends).
+vi.mock('@openheaders/oracle/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 
 import type { ScriptExecutionResult } from '@openheaders/core/scripts';
 import { OH, setHostStorage } from '@openheaders/core/storage';

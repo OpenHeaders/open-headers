@@ -293,6 +293,7 @@ export type {
 export type {
   AuthSource,
   ExecutedAuthAttribution,
+  ExecutedHeldBack,
   ExecutedPeerCertificate,
   ExecutedProxyRoute,
   ExecutedRedirectHop,
@@ -304,6 +305,7 @@ export type {
   ExecutedSessionScriptMark,
   ExecutedTlsFacts,
   ExecutedWireCapture,
+  HeldBackScript,
   InheritedSettingSource,
   OpenInTabErrorHint,
   ScriptEventLevelSummary,
