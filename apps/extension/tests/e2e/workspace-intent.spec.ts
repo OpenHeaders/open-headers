@@ -18,7 +18,7 @@
  */
 
 import path from 'node:path';
-import { type BrowserContext, expect, type Page, test, type Worker } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test, type Worker } from '@playwright/test';
 import { launchExtensionContext } from './fixtures/launch-extension';
 
 const extensionPath = path.resolve(__dirname, '../../dist/chrome');
@@ -542,6 +542,71 @@ test.describe('Workspace Intent — multi-window navigator', () => {
           { workspaceUrl: `chrome-extension://${extensionId}/workbench.html` },
         )
         .catch(() => {});
+    }
+  });
+});
+
+// ── The jumps a launch surface makes ────────────────────────────────
+//
+// A surface outside the workbench opens one of its areas by the tool
+// window's id, and asks for a new workflow. On a fresh profile the
+// left pane's lower dock shows API Requests, with Workflows behind it.
+
+function toolWindowTab(page: Page, id: 'api-requests' | 'workflows'): Locator {
+  return page.locator(`[data-tool-window="${id}"][role="tab"]`).first();
+}
+
+test.describe('Workspace Intent — the launch jumps', () => {
+  test('hash #/tool-window/workflows fronts Workflows; an ask for API Requests through the navigator fronts that one in the same tab', async () => {
+    const page = await openWorkspace('#/tool-window/workflows');
+    try {
+      await expect(toolWindowTab(page, 'workflows')).toHaveAttribute('aria-selected', 'true');
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'false');
+
+      const caller = await context.newPage();
+      await caller.goto(`chrome-extension://${extensionId}/popup.html`);
+      const result = await caller.evaluate(
+        async () =>
+          new Promise<unknown>((resolve) => {
+            chrome.windows.getCurrent((current) => {
+              chrome.runtime.sendMessage(
+                {
+                  type: 'openWorkspaceIntent',
+                  intent: { kind: 'open-tool-window', window: 'api-requests' },
+                  callerContext: { callerWindowId: current.id },
+                },
+                (response) => {
+                  void chrome.runtime.lastError;
+                  resolve(response);
+                },
+              );
+            });
+          }),
+      );
+      await caller.close();
+
+      expect(result).toMatchObject({ ok: true, path: 'warm' });
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'true');
+      await expect(toolWindowTab(page, 'workflows')).toHaveAttribute('aria-selected', 'false');
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('hash #/create-live-workflow opens a new workflow’s draft, its name ready to type over', async () => {
+    const page = await openWorkspace('#/create-live-workflow');
+    try {
+      await expect(page.getByTestId('wf-graph-add-step').filter({ visible: true }).first()).toBeVisible();
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const el = document.activeElement;
+            return el instanceof HTMLInputElement ? el.value : '';
+          }),
+        )
+        .toMatch(/^New Workflow/);
+    } finally {
+      await page.close();
     }
   });
 });

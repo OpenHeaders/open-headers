@@ -775,6 +775,10 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       if (tl.state.hidden.includes('notifications')) tl.restoreWindow('notifications');
       tl.activateWindow('notifications');
     },
+    openToolWindow: (id) => {
+      if (tl.state.hidden.includes(id)) tl.restoreWindow(id);
+      tl.activateWindow(id);
+    },
     openSettings,
     openWorkspaceManager,
     openEnvironmentEdit,
@@ -789,6 +793,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     openLiveVariableEdit,
     openLiveWorkflowEdit,
     openCreateLiveVariable,
+    openCreateLiveWorkflow: () => openCreateLiveWorkflow(),
     // Devpanel "Create API request" handoff: a stashed seed opens the
     // same pre-filled scratch tab as Duplicate Tab; no seed (expired
     // nonce) degrades to a blank draft request.

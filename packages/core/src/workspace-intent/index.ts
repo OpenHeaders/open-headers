@@ -6,7 +6,7 @@ export {
   intentToHash,
   parseIntent,
 } from './codec';
-export type { WorkspaceIntent, WorkspaceIntentKind } from './schema';
+export type { IntentToolWindowId, WorkspaceIntent, WorkspaceIntentKind } from './schema';
 export {
   CreateApiRequestIntentSchema,
   CreateRuleIntentSchema,

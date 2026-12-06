@@ -10,6 +10,7 @@
  * Route table:
  *   #                        → open-workspace (no destination)
  *   #/docs/<section>         → open-docs
+ *   #/tool-window/<id>       → open-tool-window
  *   #/edit/<uid>             → edit-rule
  *   #/create/<type>          → create-rule
  *   #/create/<type>/<tpl>    → create-rule with templateKey
@@ -36,7 +37,8 @@
  *   #/live-workflow/<uid>    → edit-live-workflow
  *   #/create-live-variable   → create-live-variable (no seed)
  *   #/create-live-variable/<reqUid> → create-live-variable with seed request
- *   #/create-api-request     → create-api-request (blank scratch)
+ *   #/create-live-workflow   → create-live-workflow
+ *   #/create-api-request    → create-api-request (blank scratch)
  *   #/create-api-request/draft-<n> → create-api-request with draftNonce
  *
  * Unknown hashes return `null`, not a throw — callers decide whether
@@ -91,6 +93,10 @@ export function hashToIntent(rawHash: string): WorkspaceIntent | null {
 
     case 'notifications':
       return buildIntent({ kind: 'open-notifications' });
+
+    case 'tool-window':
+      if (!rest[0]) return null;
+      return buildIntent({ kind: 'open-tool-window', window: rest[0] });
 
     case 'whats-new':
       return buildIntent({ kind: 'open-whats-new' });
@@ -183,6 +189,9 @@ export function hashToIntent(rawHash: string): WorkspaceIntent | null {
       return buildIntent({ kind: 'create-live-variable', seedRequestUid: rest[0] });
     }
 
+    case 'create-live-workflow':
+      return buildIntent({ kind: 'create-live-workflow' });
+
     case 'create-api-request': {
       if (rest[0]?.startsWith('draft-')) {
         return buildIntent({ kind: 'create-api-request', draftNonce: rest[0].slice('draft-'.length) });
@@ -222,6 +231,9 @@ export function intentToHash(intent: WorkspaceIntent): string {
 
     case 'open-notifications':
       return '#/notifications';
+
+    case 'open-tool-window':
+      return `#/tool-window/${encodeSegment(intent.window)}`;
 
     case 'open-whats-new':
       return '#/whats-new';
@@ -295,6 +307,9 @@ export function intentToHash(intent: WorkspaceIntent): string {
       return intent.seedRequestUid
         ? `#/create-live-variable/${encodeSegment(intent.seedRequestUid)}`
         : '#/create-live-variable';
+
+    case 'create-live-workflow':
+      return '#/create-live-workflow';
 
     case 'create-api-request':
       return intent.draftNonce
