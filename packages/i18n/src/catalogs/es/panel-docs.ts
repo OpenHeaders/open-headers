@@ -14,11 +14,15 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panel',
   'panel.docs.nav.filterSyntax.title': 'Sintaxis de los filtros',
-  'panel.docs.nav.filterSyntax.summary':
-    'Tokens de texto, filtros de propiedad y los conmutadores de coincidencia — cada tarjeta filtra una misma ' +
-    'captura de ejemplo compartida.',
+  'panel.docs.nav.filterText.summary':
+    'Palabras sueltas, un signo menos inicial para excluir y comillas para una frase exacta.',
+  'panel.docs.nav.filterProperties.summary':
+    'Tokens key:value que comprueban un atributo de la solicitud — dominio, estado, método, tipo, encabezado, tamaño, caché.',
+  'panel.docs.nav.filterToggles.summary':
+    'Mayúsculas y minúsculas, palabra completa y regex — los tres conmutadores de cada campo de filtro y sus teclas.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Las claves de propiedad de los filtros de Headers, Cookies e Initiator, y qué comparan los campos de texto simple.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   'panel.docs.filterSyntax.intro1Prefix': 'El filtro de tráfico combina texto libre,',
@@ -41,7 +45,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': 'La captura de ejemplo',
   'panel.docs.filterSyntax.headingProperty': 'Filtros de propiedad',
   'panel.docs.filterSyntax.headingToggles': 'Conmutadores de coincidencia',
-  'panel.docs.filterSyntax.headingElsewhere': 'En cualquier otra parte',
 
   'panel.docs.filterSyntax.textTitle': 'Texto',
   'panel.docs.filterSyntax.text1':

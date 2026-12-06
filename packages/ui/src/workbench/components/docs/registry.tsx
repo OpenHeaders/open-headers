@@ -32,7 +32,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
-import { FILTER_SYNTAX_SECTION } from '@openheaders/ui/panel/components/docs/registry';
+import { FILTER_SYNTAX_GROUP } from '@openheaders/ui/panel/components/docs/registry';
 import { KeyboardIcon } from '@openheaders/ui/shared/icons';
 import { buildDocIndex, type DocGroup, type DocIdOf } from '@openheaders/ui/shared/docs/registry';
 import {
@@ -320,27 +320,21 @@ export type WorkbenchDocId = DocIdOf<typeof DOC_GROUPS>;
 export const WORKBENCH_DOCS = buildDocIndex(DOC_GROUPS);
 
 /**
- * Whether this host's Docs window holds the Filter Syntax page. The
- * page is the read behind the filter box's `(i)`, and the workbench
- * draws that box in the Traffic Monitor and the tabs it opens — so the
- * page rides with the capability the Traffic Monitor does. A host's
+ * Whether this host's Docs window holds the Filter Syntax pages. They
+ * are the read behind the filter box's `(i)`, and the workbench draws
+ * that box in the Traffic Monitor and the tabs it opens — so the pages
+ * ride with the capability the Traffic Monitor does. A host's
  * capability is there once its entry has run: read this from a
  * component, never as a module loads.
  */
-export function hostHasFilterSyntaxPage(): boolean {
+export function hostHasFilterSyntaxPages(): boolean {
   return hasCapability('liveNetwork');
 }
 
-const FILTER_SYNTAX_GROUP_ID = 'reference';
-
-/** The pages this host's Docs window holds: every host's own, and
- *  Filter Syntax closing the Reference group where the host has it. */
+/** The pages this host's Docs window holds: every host's own, and the
+ *  Filter Syntax group last where the host has it. */
 export function hostDocGroups(): readonly DocGroup[] {
-  if (!hostHasFilterSyntaxPage()) return DOC_GROUPS;
-  return DOC_GROUPS.map(
-    (group): DocGroup =>
-      group.id === FILTER_SYNTAX_GROUP_ID ? { ...group, sections: [...group.sections, FILTER_SYNTAX_SECTION] } : group,
-  );
+  return hostHasFilterSyntaxPages() ? [...DOC_GROUPS, FILTER_SYNTAX_GROUP] : DOC_GROUPS;
 }
 
 /** Default section opened on first mount when no deep-link is pending. */

@@ -16,10 +16,14 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panel',
   'panel.docs.nav.filterSyntax.title': '필터 구문',
-  'panel.docs.nav.filterSyntax.summary':
-    '텍스트 token, 속성 필터, 일치 토글. 각 카드는 공통 예시 캡처 하나를 필터링합니다.',
+  'panel.docs.nav.filterText.summary': '단어 그대로, 앞에 붙인 빼기로 제외, 따옴표로 정확한 구문.',
+  'panel.docs.nav.filterProperties.summary':
+    '요청의 속성 하나를 검사하는 key:value 형식의 token. 도메인, 상태, 메서드, 유형, 헤더, 크기, 캐시.',
+  'panel.docs.nav.filterToggles.summary':
+    '대소문자 구분, 단어 단위, 정규식. 모든 필터 입력에 있는 토글 세 개와 그 단축키.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Headers, Cookies, Initiator 필터의 속성 키와 일반 텍스트 입력이 비교하는 대상.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   'panel.docs.filterSyntax.intro1Prefix': '트래픽 필터는 자유 텍스트,',
@@ -39,7 +43,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': '예시 캡처',
   'panel.docs.filterSyntax.headingProperty': '속성 필터',
   'panel.docs.filterSyntax.headingToggles': '일치 토글',
-  'panel.docs.filterSyntax.headingElsewhere': '다른 모든 곳',
 
   'panel.docs.filterSyntax.textTitle': '텍스트',
   'panel.docs.filterSyntax.text1':

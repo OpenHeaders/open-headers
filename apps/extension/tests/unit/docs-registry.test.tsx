@@ -8,12 +8,18 @@
  *   • a page draws exactly the parts its entry names, in that order;
  *   • a link inside a page lands on a page or a part its host holds;
  *   • "On this page" lists the page's own parts, sub-headings left out;
- *   • the status pills' pages are pages of the workbench.
+ *   • the status pills' pages are pages of the workbench;
+ *   • the panel's Filter Syntax is a group of four pages, a page a kind
+ *     of token, and a filter box's card opens the one on its toggles.
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
-import { PANEL_DOC_GROUPS } from '@openheaders/ui/panel/components/docs/registry';
+import {
+  FILTER_BOX_DOC_ID,
+  PANEL_DEFAULT_SECTION_ID,
+  PANEL_DOC_GROUPS,
+} from '@openheaders/ui/panel/components/docs/registry';
 import { DEBUG_DOCS_SECTION_ID } from '@openheaders/ui/shared/debug-mode';
 import { buildDocIndex, type DocGroup, type DocSection } from '@openheaders/ui/shared/docs/registry';
 import { DocSectionContext, SectionRegistryContext } from '@openheaders/ui/shared/docs/shared';
@@ -185,5 +191,43 @@ describe('"On this page"', () => {
 describe('the status pills', () => {
   it.each([STATUS_DOCS_SECTION_ID, DEBUG_DOCS_SECTION_ID])('open a page the workbench holds — %s', (id) => {
     expect(WORKBENCH_DOCS.find(id)).toMatchObject({ part: null });
+  });
+});
+
+describe('the panel’s Filter Syntax', () => {
+  const panel = buildDocIndex(PANEL_DOC_GROUPS);
+
+  it('is one group of four pages, none of them the whole syntax', () => {
+    expect(PANEL_DOC_GROUPS.map((group) => group.id)).toEqual(['filter-syntax']);
+    expect(panel.sections.map((section) => [section.id, (section.parts ?? []).length])).toEqual([
+      ['filter-syntax-text', 3],
+      ['filter-syntax-properties', 7],
+      ['filter-syntax-toggles', 3],
+      ['filter-syntax-other-inputs', 0],
+    ]);
+  });
+
+  it('opens on its first page, and a filter box’s card on the page of its toggles', () => {
+    expect(panel.sections[0].id).toBe(PANEL_DEFAULT_SECTION_ID);
+    expect(panel.find(FILTER_BOX_DOC_ID)).toMatchObject({ section: { id: 'filter-syntax-toggles' }, part: null });
+    expect(panel.find('filter-match-case')).toMatchObject({ section: { id: 'filter-syntax-toggles' } });
+  });
+
+  it('lists the property filters on their own page, and no list on a page of three', () => {
+    const page = (id: string): DocSection => {
+      const target = panel.find(id);
+      if (target === null) throw new Error(`the panel holds no page ${id}`);
+      return target.section;
+    };
+    expect(draw(page('filter-syntax-properties')).onThisPage).toEqual([
+      'Domain',
+      'Status Code',
+      'Method',
+      'MIME Type',
+      'Response Header',
+      'Larger Than',
+      'From Cache',
+    ]);
+    expect(draw(page('filter-syntax-toggles')).onThisPage).toEqual([]);
   });
 });

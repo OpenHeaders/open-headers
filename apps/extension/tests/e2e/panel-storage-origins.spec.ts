@@ -111,7 +111,8 @@
  *      and a draft tab’s first Save on the document the tab becomes.
  *  29. A filter box ends in the app’s (i): its card explains the three
  *      match toggles, the Network filter’s adds its own line, and "More
- *      information" opens the Docs window on Filter Syntax. No button
+ *      information" opens the Docs window on Filter Syntax's page of
+ *      those toggles, one of four pages. No button
  *      beside a box toggles Docs any more.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
@@ -1703,7 +1704,7 @@ test('a write the person pressed for plays the working line and lands on it — 
   expect(await twinCookies(APP_HOST, DRAFT)).toHaveLength(1);
 });
 
-test('a filter box’s (i) opens a card on its three toggles — Storage’s and the Network filter’s, whose "More information" opens Filter Syntax', async () => {
+test('a filter box’s (i) opens a card on its three toggles — Storage’s and the Network filter’s, whose "More information" opens the Match toggles page of Filter Syntax', async () => {
   await showToolWindow('storage');
   const card = panelPage.locator('.oh-info-popover:visible');
   const about = { name: 'About text matching' };
@@ -1728,13 +1729,24 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
     'This filter also takes key:value terms, such as status-code:404.',
   );
 
-  // "More information" opens the Docs window on the Filter Syntax page —
-  // the dock keeps a window it has shown mounted, so the sign is that it shows.
+  // "More information" opens the Docs window on Filter Syntax's page of
+  // these toggles — the dock keeps a window it has shown mounted, so the
+  // sign is that it shows. The syntax is four pages, none the whole of it.
   await expect(docs).toBeHidden();
   await card.getByRole('button', { name: 'More information' }).click();
   await expect(docs).toBeVisible();
+  await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
   await expect(docs).toContainText('Filter Syntax');
-  await expect(docs).toContainText('Match toggles');
+  await expect(docs).toContainText('Match Case');
+  await expect(docs).not.toContainText('Status Code');
+  await docs.getByRole('button', { name: 'Open table of contents' }).click();
+  await expect(docs.locator('[data-toc-id]')).toHaveText([
+    /Text filters$/,
+    /Property filters$/,
+    /Match toggles$/,
+    /Other Filter Inputs$/,
+  ]);
+  await docs.getByRole('button', { name: 'Close table of contents' }).click();
   // Docs is put away again, as the legs found the panel.
   await docs.getByRole('button', { name: 'Hide panel' }).click();
   await expect(docs).toBeHidden();

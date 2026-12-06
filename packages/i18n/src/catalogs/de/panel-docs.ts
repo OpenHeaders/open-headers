@@ -15,11 +15,15 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panel',
   'panel.docs.nav.filterSyntax.title': 'Filtersyntax',
-  'panel.docs.nav.filterSyntax.summary':
-    'Text-Tokens, Eigenschaftsfilter und die Vergleichsschalter — jede Karte filtert dieselbe geteilte ' +
-    'Beispiel-Erfassung.',
+  'panel.docs.nav.filterText.summary':
+    'Einfache Wörter, ein führendes Minus zum Ausschließen und Anführungszeichen für eine exakte Phrase.',
+  'panel.docs.nav.filterProperties.summary':
+    'key:value-Tokens, die ein Attribut der Anfrage prüfen — Domain, Status, Methode, Typ, Header, Größe, Cache.',
+  'panel.docs.nav.filterToggles.summary':
+    'Groß-/Kleinschreibung, ganzes Wort und Regex — die drei Schalter in jedem Filterfeld und ihre Tasten.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Die Eigenschaftsschlüssel der Filter in Headers, Cookies und Initiator und was die einfachen Felder vergleichen.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   'panel.docs.filterSyntax.intro1Prefix': 'Der Traffic-Filter kombiniert freien Text,',
@@ -42,7 +46,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': 'Die Beispiel-Erfassung',
   'panel.docs.filterSyntax.headingProperty': 'Eigenschaftsfilter',
   'panel.docs.filterSyntax.headingToggles': 'Vergleichsschalter',
-  'panel.docs.filterSyntax.headingElsewhere': 'Überall sonst',
 
   'panel.docs.filterSyntax.textTitle': 'Text',
   'panel.docs.filterSyntax.text1':

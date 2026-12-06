@@ -19,10 +19,15 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panou',
   'panel.docs.nav.filterSyntax.title': 'Sintaxa filtrului',
-  'panel.docs.nav.filterSyntax.summary':
-    'Tokenuri de text, filtre de proprietate și comutatoarele de potrivire — fiecare card filtrează aceeași captură-exemplu partajată.',
+  'panel.docs.nav.filterText.summary':
+    'Cuvinte simple, un minus în față pentru a exclude și ghilimele pentru o frază exactă.',
+  'panel.docs.nav.filterProperties.summary':
+    'Tokenuri key:value care verifică un atribut al cererii — domeniu, stare, metodă, tip, antet, dimensiune, cache.',
+  'panel.docs.nav.filterToggles.summary':
+    'Majuscule/minuscule, cuvânt întreg și regex — cele trei comutatoare din fiecare câmp de filtru și tastele lor.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Cheile de proprietate ale filtrelor din Headers, Cookies și Initiator și ce potrivesc câmpurile cu text simplu.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   'panel.docs.filterSyntax.intro1Prefix': 'Filtrul de trafic combină text liber,',
@@ -45,7 +50,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': 'Captura-exemplu',
   'panel.docs.filterSyntax.headingProperty': 'Filtre de proprietate',
   'panel.docs.filterSyntax.headingToggles': 'Comutatoare de potrivire',
-  'panel.docs.filterSyntax.headingElsewhere': 'Peste tot în altă parte',
 
   'panel.docs.filterSyntax.textTitle': 'Text',
   'panel.docs.filterSyntax.text1':

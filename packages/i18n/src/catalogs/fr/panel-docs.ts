@@ -11,11 +11,15 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panneau',
   'panel.docs.nav.filterSyntax.title': 'Syntaxe des filtres',
-  'panel.docs.nav.filterSyntax.summary':
-    'Jetons de texte, filtres de propriété et bascules de correspondance — chaque carte filtre une même ' +
-    "capture d'exemple partagée.",
+  'panel.docs.nav.filterText.summary':
+    'Mots simples, un signe moins en tête pour exclure et des guillemets pour une phrase exacte.',
+  'panel.docs.nav.filterProperties.summary':
+    'Jetons key:value qui vérifient un attribut de la requête — domaine, statut, méthode, type, en-tête, taille, cache.',
+  'panel.docs.nav.filterToggles.summary':
+    'Casse, mot entier et regex — les trois bascules de chaque champ de filtre, et leurs touches.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Les clés de propriété des filtres de Headers, Cookies et Initiator, et ce que comparent les champs en texte brut.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   'panel.docs.filterSyntax.intro1Prefix': 'Le filtre de trafic combine du texte libre,',
@@ -38,7 +42,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': "La capture d'exemple",
   'panel.docs.filterSyntax.headingProperty': 'Filtres de propriété',
   'panel.docs.filterSyntax.headingToggles': 'Bascules de correspondance',
-  'panel.docs.filterSyntax.headingElsewhere': 'Partout ailleurs',
 
   'panel.docs.filterSyntax.textTitle': 'Texte',
   'panel.docs.filterSyntax.text1':

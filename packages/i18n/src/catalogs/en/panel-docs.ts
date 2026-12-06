@@ -9,10 +9,15 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panel',
   'panel.docs.nav.filterSyntax.title': 'Filter Syntax',
-  'panel.docs.nav.filterSyntax.summary':
-    'Text tokens, property filters, and the match toggles — every card filters one shared example capture.',
+  'panel.docs.nav.filterText.summary':
+    'Bare words, a leading minus to leave requests out, and quotes for an exact phrase.',
+  'panel.docs.nav.filterProperties.summary':
+    'key:value tokens that check one attribute of a request — domain, status, method, type, header, size, cache.',
+  'panel.docs.nav.filterToggles.summary':
+    'Match case, whole word and regex — the three buttons inside every filter input, and their keys.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'The property keys of the Headers, Cookies and Initiator filters, and what the plain inputs match.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   // Filter grammar (`api users`, `-term`, `domain:`, `is:from-cache`,
@@ -37,7 +42,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': 'The example capture',
   'panel.docs.filterSyntax.headingProperty': 'Property filters',
   'panel.docs.filterSyntax.headingToggles': 'Match toggles',
-  'panel.docs.filterSyntax.headingElsewhere': 'Everywhere else',
 
   'panel.docs.filterSyntax.textTitle': 'Text',
   'panel.docs.filterSyntax.text1':

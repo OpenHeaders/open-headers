@@ -65,7 +65,7 @@ import { EnvSwitcherProvider, useEnvSwitcher } from '@openheaders/ui/workbench/s
 import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ConsoleRevealRequest, ConsoleView } from './components/ConsoleView';
-import { FILTER_SYNTAX_SECTION_ID, PANEL_DEFAULT_SECTION_ID, PANEL_DOC_GROUPS } from './components/docs/registry';
+import { FILTER_BOX_DOC_ID, PANEL_DEFAULT_SECTION_ID, PANEL_DOC_GROUPS } from './components/docs/registry';
 import { FilterSyntaxDocsProvider } from './components/filter-syntax-docs';
 import { ColumnWidthsProvider } from './components/held-column-widths';
 import { InspectorDetailContent } from './components/InspectorDetailContent';
@@ -493,9 +493,9 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       onOpenDocsRef.current = null;
     };
   }, [tl, onOpenDocsRef]);
-  // This host's Docs window holds the Filter Syntax page: every filter
-  // box's `(i)` card links to it.
-  const openFilterSyntaxDocs = useCallback(() => openDocs(FILTER_SYNTAX_SECTION_ID), [openDocs]);
+  // This host's Docs window holds the Filter Syntax pages: every filter
+  // box's `(i)` card links to the one on its toggles.
+  const openFilterSyntaxDocs = useCallback(() => openDocs(FILTER_BOX_DOC_ID), [openDocs]);
   // Footprint chip → Matched Rules tool window. Same restore-then-
   // activate shape as `openDocs` above: never a toggle, so clicking the
   // chip with the window already open just focuses it.

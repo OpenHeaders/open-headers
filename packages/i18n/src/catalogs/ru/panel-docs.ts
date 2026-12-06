@@ -17,10 +17,14 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Панель',
   'panel.docs.nav.filterSyntax.title': 'Синтаксис фильтра',
-  'panel.docs.nav.filterSyntax.summary':
-    'Текстовые токены, фильтры по свойствам и переключатели совпадения — каждая карточка фильтрует один общий пример захвата.',
+  'panel.docs.nav.filterText.summary': 'Простые слова, ведущий минус для исключения и кавычки для точной фразы.',
+  'panel.docs.nav.filterProperties.summary':
+    'Токены key:value, которые проверяют один атрибут запроса — домен, статус, метод, тип, заголовок, размер, кеш.',
+  'panel.docs.nav.filterToggles.summary':
+    'Учёт регистра, слово целиком и regex — три переключателя в каждом поле фильтра и их клавиши.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Ключи свойств фильтров в Headers, Cookies и Initiator и то, что сравнивают поля с простым текстом.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   'panel.docs.filterSyntax.intro1Prefix': 'Фильтр трафика сочетает свободный текст,',
@@ -43,7 +47,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': 'Пример захвата',
   'panel.docs.filterSyntax.headingProperty': 'Фильтры по свойствам',
   'panel.docs.filterSyntax.headingToggles': 'Переключатели совпадения',
-  'panel.docs.filterSyntax.headingElsewhere': 'Везде остальное',
 
   'panel.docs.filterSyntax.textTitle': 'Текст',
   'panel.docs.filterSyntax.text1':

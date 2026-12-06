@@ -18,10 +18,14 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panel',
   'panel.docs.nav.filterSyntax.title': 'フィルター構文',
-  'panel.docs.nav.filterSyntax.summary':
-    'テキスト token、プロパティフィルター、一致トグル。各カードは共通のサンプルキャプチャを 1 つのフィルターで絞り込みます。',
+  'panel.docs.nav.filterText.summary': '単語そのまま、先頭のマイナスで除外、引用符で完全一致フレーズ。',
+  'panel.docs.nav.filterProperties.summary':
+    'リクエストの属性を 1 つ調べる key:value 形式の token。ドメイン、ステータス、メソッド、タイプ、ヘッダー、サイズ、キャッシュ。',
+  'panel.docs.nav.filterToggles.summary':
+    '大文字と小文字の区別、単語単位、正規表現。すべてのフィルター入力にある 3 つのトグルとそのキー。',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Headers、Cookies、Initiator の各フィルターのプロパティキーと、プレーンテキストの入力が照合する対象。',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   // Filter grammar, toggle glyphs, chords, the × clear glyph, and the
@@ -44,7 +48,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': 'サンプルキャプチャ',
   'panel.docs.filterSyntax.headingProperty': 'プロパティフィルター',
   'panel.docs.filterSyntax.headingToggles': '一致トグル',
-  'panel.docs.filterSyntax.headingElsewhere': 'その他の場所',
 
   'panel.docs.filterSyntax.textTitle': 'テキスト',
   'panel.docs.filterSyntax.text1':

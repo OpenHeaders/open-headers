@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
- * The workbench's Filter Syntax page — the read behind the filter box's
- * (i) card. A host with the Traffic Monitor (`liveNetwork`) lists the
- * page in its Docs window, closing the Reference group, and every filter
- * box under the workbench links to it; a host without lists nothing and
- * its boxes' cards show no link.
+ * The workbench's Filter Syntax pages — the read behind the filter box's
+ * (i) card. A host with the Traffic Monitor (`liveNetwork`) lists them
+ * in its Docs window as a last group of their own, and every filter box
+ * under the workbench links to the page on its toggles; a host without
+ * lists nothing and its boxes' cards show no link.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -82,7 +82,7 @@ afterEach(() => {
 describe('a host without the Traffic Monitor', () => {
   it('lists the workbench’s own pages alone', () => {
     expect(hostDocGroups()).toBe(DOC_GROUPS);
-    expect(sectionIds()).not.toContain('filter-syntax');
+    expect(sectionIds().filter((id) => id.startsWith('filter-syntax'))).toEqual([]);
   });
 
   it('shows no link in a filter box’s card', () => {
@@ -96,21 +96,24 @@ describe('a host with the Traffic Monitor', () => {
     registerCapability('liveNetwork', () => true);
   });
 
-  it('lists Filter Syntax last in the Reference group, and leaves every other page where it was', () => {
+  it('lists the Filter Syntax pages as a last group of their own, and leaves every other page where it was', () => {
     const groups = hostDocGroups();
-    const reference = groups.find((group) => group.id === 'reference');
-    expect(reference?.sections.at(-1)?.id).toBe('filter-syntax');
-    expect(sectionIds().filter((id) => id !== 'filter-syntax')).toEqual(
-      DOC_GROUPS.flatMap((group) => group.sections.map((section) => section.id)),
-    );
+    expect(groups.at(-1)?.id).toBe('filter-syntax');
+    expect(groups.at(-1)?.sections.map((section) => section.id)).toEqual([
+      'filter-syntax-text',
+      'filter-syntax-properties',
+      'filter-syntax-toggles',
+      'filter-syntax-other-inputs',
+    ]);
+    expect(groups.slice(0, -1)).toEqual(DOC_GROUPS);
   });
 
-  it('opens Docs on Filter Syntax from a filter box’s card', () => {
+  it('opens Docs on the Match toggles page from a filter box’s card', () => {
     render(<Workbench />);
     expect(screen.getByTestId('asked').textContent).toBe('none');
     const link = openCard().querySelector<HTMLButtonElement>('.oh-info-popover-header-link');
     expect(link?.textContent).toBe('More information');
     if (link) fireEvent.click(link);
-    expect(screen.getByTestId('asked').textContent).toBe('filter-syntax');
+    expect(screen.getByTestId('asked').textContent).toBe('filter-syntax-toggles');
   });
 });
