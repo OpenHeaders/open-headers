@@ -6,6 +6,11 @@
  * window draws it; what the line says as the mark and the box, the
  * body lists first among the part's fields, each under its own keyword.
  *
+ * The part's name is what its row is known by, so it takes its room on
+ * the line first: the box takes what is left, then the summary, each one
+ * line cut short, the box saying its whole text on hover — the open
+ * row's body lists its values whole. A name longer than the line wraps.
+ *
  * The line's own press opens or folds the row; a name on it that is a
  * part of the same text leads to that part and is no part of the press.
  * The row of a part an Add has just written is marked once, and its
@@ -47,7 +52,9 @@ const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marg
 const NO_USERS: readonly string[] = [];
 const NO_FIELDS: readonly SpecPartField[] = [];
 const PRESS_STYLE: React.CSSProperties = {
-  display: 'flex',
+  // The lead and the name take the room they need; the facts take what is left.
+  display: 'grid',
+  gridTemplateColumns: 'auto auto minmax(0, 1fr)',
   alignItems: 'baseline',
   gap: 8,
   flex: 1,
@@ -59,6 +66,21 @@ const PRESS_STYLE: React.CSSProperties = {
   color: 'inherit',
   textAlign: 'start',
   cursor: 'pointer',
+};
+const LEAD_STYLE: React.CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 8 };
+// The box takes the room it needs of what the name left; the summary takes the rest.
+const FACTS_STYLE: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, auto) minmax(0, 1fr)',
+  alignItems: 'baseline',
+  gap: 8,
+  minWidth: 0,
+};
+const CUT_SHORT: React.CSSProperties = {
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 };
 
 interface SpecVisualRowProps {
@@ -141,24 +163,16 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             background: token.colorFillTertiary,
             borderRadius: 4,
             padding: '1px 6px',
-            overflowWrap: 'anywhere',
+            ...CUT_SHORT,
           }}
+          title={row.place}
           data-testid="spec-visual-row-place"
         >
           {row.place}
         </span>
       )}
       {row.summary !== undefined && (
-        <span
-          style={{
-            color: token.colorTextSecondary,
-            minWidth: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-          data-testid="spec-visual-row-summary"
-        >
+        <span style={{ color: token.colorTextSecondary, ...CUT_SHORT }} data-testid="spec-visual-row-summary">
           {row.summary}
         </span>
       )}
@@ -186,13 +200,13 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
               type="button"
               aria-expanded={open}
               onClick={() => onToggle(row.outlineKey)}
-              style={{ ...PRESS_STYLE, flex: 'none' }}
+              style={{ ...PRESS_STYLE, ...LEAD_STYLE, flex: 'none' }}
               data-testid="spec-visual-row-press"
             >
               {lead}
             </button>
             <SpecVisualName name={row.name} taken={naming} onName={(name) => onName(row.outlineKey, name)} />
-            <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, flex: 1, minWidth: 0 }}>{facts}</span>
+            <span style={{ ...FACTS_STYLE, flex: 1 }}>{facts}</span>
           </>
         ) : (
           <button
@@ -202,11 +216,11 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             style={PRESS_STYLE}
             data-testid="spec-visual-row-press"
           >
-            {lead}
+            <span style={LEAD_STYLE}>{lead}</span>
             <b style={{ overflowWrap: 'anywhere' }} data-testid="spec-visual-row-name">
               {row.name}
             </b>
-            {facts}
+            <span style={FACTS_STYLE}>{facts}</span>
           </button>
         )}
         {row.ref !== undefined && <StandsFor part={row.ref} onReveal={onReveal} />}

@@ -214,6 +214,39 @@ describe('SpecVisualPage', () => {
     expect(within(rowOf('server:development')).getByTestId('spec-card-ref').textContent).toBe('→ local');
   });
 
+  it('gives the name its room on a row’s line before its box and its summary, each one line cut short', () => {
+    sayOutline();
+    renderFace();
+    const operation = within(rowOf('asyncOperation:onNoteEvent'));
+    const press = operation.getByTestId('spec-visual-row-press');
+    const name = operation.getByTestId('spec-visual-row-name');
+    const place = operation.getByTestId('spec-visual-row-place');
+    const summary = operation.getByTestId('spec-visual-row-summary');
+    // Three tracks: the lead and the name as wide as they are, the facts in what is left.
+    expect(press.style.gridTemplateColumns).toBe('auto auto minmax(0, 1fr)');
+    expect(Array.from(press.children).indexOf(name)).toBe(1);
+    expect(press.children).toHaveLength(3);
+    const facts = press.children[2] as HTMLElement;
+    expect(facts.contains(place) && facts.contains(summary)).toBe(true);
+    // Of what the name left, the box takes its room before the summary.
+    expect(facts.style.gridTemplateColumns).toBe('minmax(0, auto) minmax(0, 1fr)');
+    expect(Array.from(facts.children)).toEqual([place, summary]);
+    for (const cut of [place, summary]) {
+      expect([cut.style.whiteSpace, cut.style.textOverflow, cut.style.overflow]).toEqual([
+        'nowrap',
+        'ellipsis',
+        'hidden',
+      ]);
+    }
+    // A box cut short still says its whole text; the name is never cut, it wraps where it is longer than the line.
+    expect(place.getAttribute('title')).toBe('notes/{noteId}/events');
+    expect([name.style.whiteSpace, name.style.overflowWrap]).toEqual(['', 'anywhere']);
+    // A row with no box and no summary keeps the three tracks.
+    const tag = within(rowOf('component:tags:notes'));
+    expect(tag.queryByTestId('spec-visual-row-place')).toBeNull();
+    expect(tag.getByTestId('spec-visual-row-press').children).toHaveLength(3);
+  });
+
   it('opens no row while the caret is in the head, and the row of the caret’s part once it is in one', () => {
     sayOutline();
     renderFace();

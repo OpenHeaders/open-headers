@@ -77,6 +77,10 @@
  *       it again with the head still the focus; a fact written low in a
  *       head taller than the view leaves the page where it was; Spec
  *       Preview draws the head as text.
+ *   T15 Visual gives a row's name its room on the line: beside a host
+ *       and pathname longer than the line the name reads whole on one
+ *       line, folded and open, in a narrower window too; the box is one
+ *       line cut short and says its whole text on hover.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -1353,4 +1357,92 @@ test('T14 — Visual makes the document’s own values a field at their press, w
   await expect(lines).toContainText('id: urn:openheaders:notes:v2');
   await expect(lines).not.toContainText('Never written');
   await expect(lines).not.toContainText('Notes: live events');
+});
+
+// ── T15: a row's name beside a box longer than the line ─────────────
+
+test('T15 — Visual gives a row’s name its room on the line: beside a host and pathname longer than the line the name reads whole on one line, folded and open, and the box is one line cut short that says its whole text on hover; in a narrower window too; an address takes its room before a summary; the open row’s body lists the values whole', async () => {
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Room');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const server = visual.locator('[data-testid="spec-visual-row"][data-part-key="server:production"]');
+  const place = server.getByTestId('spec-visual-row-place');
+  const valuePress = (keyword: string) =>
+    server.locator(`[data-testid="spec-card-field"][data-field="${keyword}"]`).getByTestId('spec-visual-value');
+  const HOST = '{region}.{tenant}.ws.eu-central-1.broker.openheaders.com:8443';
+  const PATHNAME = '/v2/tenants/{tenant}/events';
+  /** How the name and the box stand on the line: the name's box, and whether either is cut or broken over lines. */
+  const line = () =>
+    server.evaluate((row) => {
+      const part = (id: string) => {
+        const node = row.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+        if (node === null) throw new Error(`the row draws no ${id}`);
+        return node;
+      };
+      const nameNode = part('spec-visual-row-name');
+      const placeNode = part('spec-visual-row-place');
+      return {
+        nameWidth: Math.round(nameNode.getBoundingClientRect().width),
+        nameHeight: Math.round(nameNode.getBoundingClientRect().height),
+        placeHeight: Math.round(placeNode.getBoundingClientRect().height),
+        placeCut: placeNode.scrollWidth > placeNode.clientWidth,
+      };
+    });
+
+  // With the starter's short host the name and the box each read whole on one line: the measure of both.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(place).toHaveText('ws.openheaders.com');
+  const short = await line();
+  expect(short.placeCut).toBe(false);
+
+  // On an operation's line the address takes its room before the summary: it reads whole, the summary is cut.
+  const received = visual.locator('[data-testid="spec-visual-row"][data-part-key="asyncOperation:onNoteEvent"]');
+  const isCut = (el: HTMLElement) => el.scrollWidth > el.clientWidth;
+  await expect(received.getByTestId('spec-visual-row-place')).toHaveText('/notes/events');
+  expect(await received.getByTestId('spec-visual-row-place').evaluate(isCut)).toBe(false);
+  expect(await received.getByTestId('spec-visual-row-summary').evaluate(isCut)).toBe(true);
+
+  // A host and a pathname longer than the line, written from the open row.
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await valuePress('host').click();
+  await page.keyboard.type(HOST);
+  await page.keyboard.press('Enter');
+  await expect(valuePress('host')).toHaveText(HOST);
+  await server.getByTestId('spec-visual-fields-press').click();
+  await server.locator('[data-testid="spec-visual-field-add"][data-field="pathname"]').click();
+  await valuePress('pathname').click();
+  await page.keyboard.type(PATHNAME);
+  await page.keyboard.press('Enter');
+  await expect(place).toHaveText(`${HOST}${PATHNAME}`);
+
+  // Open, beside its tools: the name as wide and as high as it was, the box one line, cut, its text on hover.
+  const cutShort = {
+    nameWidth: short.nameWidth,
+    nameHeight: short.nameHeight,
+    placeHeight: short.placeHeight,
+    placeCut: true,
+  };
+  expect(await line()).toEqual(cutShort);
+  await expect(place).toHaveAttribute('title', `${HOST}${PATHNAME}`);
+  // The body lists what the box cuts, whole.
+  await expect(valuePress('host')).toHaveText(HOST);
+  await expect(valuePress('pathname')).toHaveText(PATHNAME);
+
+  // Folded, the same; the box is still the line's press.
+  await place.click();
+  await expect(server).toHaveAttribute('data-open', 'false');
+  expect(await line()).toEqual(cutShort);
+
+  // In a narrower window the name still keeps its room, open and folded.
+  const size = page.viewportSize();
+  if (size === null) throw new Error('the page has no viewport to narrow');
+  await page.setViewportSize({ width: 1100, height: size.height });
+  try {
+    expect(await line()).toEqual(cutShort);
+    await place.click();
+    await expect(server).toHaveAttribute('data-open', 'true');
+    expect(await line()).toEqual(cutShort);
+  } finally {
+    await page.setViewportSize(size);
+  }
 });
