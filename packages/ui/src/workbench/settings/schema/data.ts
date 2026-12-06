@@ -11,7 +11,11 @@ import { hostBridge } from '@openheaders/core/bridge';
 import { hasCapability } from '@openheaders/core/capabilities';
 import { lazy } from 'react';
 import * as v from 'valibot';
+import ClearAllFilesRow from '../components/files/clear-all-files-row';
+import ExportFilesManifestRow from '../components/files/export-files-manifest-row';
+import UploadFileRow from '../components/files/upload-file-row';
 import { saveDiagnosticsBundle } from '../diagnostics-bundle';
+import { downloadJson } from '../download-json';
 import { allDefs, registerSetting } from '../registry';
 import { isPersistedSetting, snapshotSettings } from '../settings-snapshot';
 import { reset as resetSetting, set as setStoreValue } from '../store';
@@ -81,16 +85,6 @@ registerSetting({
 // ── Action helpers ───────────────────────────────────────────────────
 
 const actionSchema = v.string();
-
-function downloadJson(filename: string, payload: unknown): void {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 function pickJsonFile(): Promise<unknown | null> {
   return new Promise((resolve) => {
@@ -279,6 +273,9 @@ registerSetting({
   },
 });
 
+// The Files section reads and writes the workspace's files through the
+// page's files provider, which a plain handler cannot reach: each of the
+// three rows around the list owns its button.
 registerSetting({
   key: 'data.uploadFile',
   subcategory: 'files',
@@ -290,39 +287,7 @@ registerSetting({
   category: 'data',
   tags: ['file', 'blob', 'upload', 'multipart', 'attachment'],
   scope: 'user',
-  action: {
-    labelKey: 'workbench.settings.def.data.uploadFile.action.label',
-    run: async () => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      await new Promise<void>((resolve) => {
-        input.onchange = async () => {
-          const file = input.files?.[0];
-          if (!file) {
-            resolve();
-            return;
-          }
-          const buf = await file.arrayBuffer();
-          const bytes = new Uint8Array(buf);
-          const CHUNK = 0x8000;
-          let binary = '';
-          for (let i = 0; i < bytes.length; i += CHUNK) {
-            binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-          }
-          const bytesBase64 = btoa(binary);
-          await hostBridge
-            .call('putFile', {
-              filename: file.name,
-              mimeType: file.type || undefined,
-              bytesBase64,
-            })
-            .catch(() => null);
-          resolve();
-        };
-        input.click();
-      });
-    },
-  },
+  customEditor: UploadFileRow,
 });
 
 registerSetting({
@@ -336,17 +301,7 @@ registerSetting({
   category: 'data',
   tags: ['file', 'blob', 'export', 'manifest', 'audit'],
   scope: 'user',
-  action: {
-    labelKey: 'workbench.settings.def.data.exportFilesManifest.action.label',
-    run: async () => {
-      const resp = await hostBridge.call('listFiles', {}).catch(() => null);
-      const files = resp?.files ?? [];
-      downloadJson(`openheaders-files-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json`, {
-        exportedAt: new Date().toISOString(),
-        files,
-      });
-    },
-  },
+  customEditor: ExportFilesManifestRow,
 });
 
 registerSetting({
@@ -373,18 +328,7 @@ registerSetting({
   category: 'data',
   tags: ['file', 'blob', 'clear', 'delete', 'reset'],
   scope: 'user',
-  action: {
-    labelKey: 'workbench.settings.def.data.clearAllFiles.action.label',
-    danger: true,
-    run: async (t) => {
-      if (!window.confirm(t('workbench.settings.def.data.clearAllFiles.confirm'))) return;
-      const resp = await hostBridge.call('listFiles', {}).catch(() => null);
-      const files = resp?.files ?? [];
-      for (const f of files) {
-        await hostBridge.call('deleteFile', { fileId: f.fileId }).catch(() => null);
-      }
-    },
-  },
+  customEditor: ClearAllFilesRow,
 });
 
 registerSetting({

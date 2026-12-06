@@ -66,9 +66,11 @@
  * has no Add, and in the Workspace Manager the team's row has no grip, no
  * colour to pick, no Rename and no Delete beside their own browser's row,
  * which keeps them all — Duplicate stays, its copy made where they may
- * make a workspace. An owner has each, and in Settings' Files a name to
- * edit and a bin on the file they kept; a reader again finds that file
- * with its Download, a plain name and no bin.
+ * make a workspace. Settings' Files keeps its list and "Export manifest"
+ * with no upload and no "Clear all" around them. An owner has each,
+ * uploads a file there, and has a name to edit and a bin on a listed
+ * file; a reader again finds the files with their Download, a plain
+ * name and no bin, and the two rows gone.
  *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
@@ -146,9 +148,13 @@ const UPLOADED_FILES = 'Uploaded files';
 const BINNED_FILE = 'team-notes.txt';
 const KEPT_FILE = 'team-terms.txt';
 const WORKSPACES = 'Workspaces';
-// Two of Settings' rows, by their keys.
+// Settings' rows, by their keys: the Files list, the three rows around it, and Workspace Certificates.
 const FILES_SETTING = 'data.filesBrowser';
+const UPLOAD_SETTING = 'data.uploadFile';
+const MANIFEST_SETTING = 'data.exportFilesManifest';
+const CLEAR_FILES_SETTING = 'data.clearAllFiles';
 const CERTIFICATES_SETTING = 'requests.trustedRoots';
+const SETTINGS_FILE = 'team-policy.txt';
 // What writes a workspace from its row in the Workspace Manager: its grip, its colour and icon, its name, its bin.
 const ROW_WRITES = [
   'Drag to reorder',
@@ -321,6 +327,9 @@ const addCertificate = (): Locator => page.getByTestId('trusted-root-add');
 /** A file's row in Settings' Files. */
 const listedFile = (filename: string): Locator =>
   settingsRow(FILES_SETTING).getByRole('row').filter({ hasText: filename });
+/** The button of one of the rows around Settings' Files list. */
+const filesRowButton = (settingKey: string, name: string): Locator =>
+  settingsRow(settingKey).getByRole('button', { name, exact: true });
 const workspaceSearch = (): Locator => page.getByPlaceholder('Search workspaces…');
 /** An entry at the foot of the top bar's workspace list: its accessible name leads with its icon's ("import Import"). */
 const workspaceListEntry = (label: string): Locator =>
@@ -929,10 +938,16 @@ test("the Live Variables page holds no Delete and no New live variable: the live
   await expect(headerValue()).toHaveText('one-two');
 });
 
-test("nothing around the workspace writes it: no Add in Settings' Workspace Certificates, no Import in the top bar's workspace list, and in the Workspace Manager a row with no grip, no colour to pick, no Rename and no Delete, beside their own browser's row that keeps them all", async () => {
+test("nothing around the workspace writes it: no Add in Settings' Workspace Certificates, no upload and no Clear all around Settings' Files, no Import in the top bar's workspace list, and in the Workspace Manager a row with no grip, no colour to pick, no Rename and no Delete, beside their own browser's row that keeps them all", async () => {
   await openSettingsOn(CERTIFICATES_SETTING);
   await expect(settingsRow(CERTIFICATES_SETTING)).toContainText('No trusted certificates yet');
   await expect(addCertificate()).toHaveCount(0);
+  await closeSettingsWindow();
+
+  await openSettingsOn(FILES_SETTING);
+  await expect(filesRowButton(MANIFEST_SETTING, 'Export manifest')).toBeVisible();
+  await expect(settingsRow(UPLOAD_SETTING)).toHaveCount(0);
+  await expect(settingsRow(CLEAR_FILES_SETTING)).toHaveCount(0);
   await closeSettingsWindow();
 
   await openWorkspaceList();
@@ -1186,7 +1201,7 @@ test("made an owner, three pages' controls are back: New live variable and Delet
   await closeCollections();
 });
 
-test("made an owner, what writes the workspace from around it is back: Add in Workspace Certificates, a name to edit and a bin on the file they kept in Settings' Files, Import in the top bar's workspace list, and a grip, a colour to pick, Rename and Delete on the team's row", async () => {
+test("made an owner, what writes the workspace from around it is back: Add in Workspace Certificates, a name to edit and a bin on the file they kept in Settings' Files, an upload that lands in that list and Clear all under it, Import in the top bar's workspace list, and a grip, a colour to pick, Rename and Delete on the team's row", async () => {
   // A browser verifies with its own trust store: the button is back, and greyed for everyone here.
   await openSettingsOn(CERTIFICATES_SETTING);
   await expect(addCertificate()).toBeDisabled();
@@ -1196,6 +1211,16 @@ test("made an owner, what writes the workspace from around it is back: Add in Wo
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: /Download$/ })).toBeVisible();
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'Rename file', exact: true })).toBeVisible();
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'delete', exact: true })).toBeVisible();
+  await expect(filesRowButton(CLEAR_FILES_SETTING, 'Clear all')).toBeVisible();
+  // The upload lands in the list of the workspace this tab shows; the browser's own chooser is answered here.
+  const chooser = page.waitForEvent('filechooser');
+  await filesRowButton(UPLOAD_SETTING, 'Upload…').click();
+  await (await chooser).setFiles({
+    name: SETTINGS_FILE,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(`${SETTINGS_FILE}\n`),
+  });
+  await expect(listedFile(SETTINGS_FILE)).toHaveCount(1, { timeout: 10_000 });
   await closeSettingsWindow();
 
   await openWorkspaceList();
@@ -1355,7 +1380,7 @@ test("a reader again, three pages hold nothing that writes at once or makes a th
   await expect(newLiveVariable()).toHaveCount(0);
 });
 
-test("a reader again, nothing around the workspace writes it: the team's row is bare, the top bar's workspace list has no Import, Settings' Files keeps the owner's file with its Download, a plain name and no bin, and Workspace Certificates has no Add", async () => {
+test("a reader again, nothing around the workspace writes it: the team's row is bare, the top bar's workspace list has no Import, Settings' Files keeps the owner's files, each with its Download, a plain name and no bin, and Export manifest with no upload and no Clear all, and Workspace Certificates has no Add", async () => {
   await tabNamed(WORKSPACES).click();
   await expect(rowControl(teamRow(), DUPLICATE_WORKSPACE)).toBeVisible();
   for (const control of ROW_WRITES) await expect(rowControl(teamRow(), control), control).toHaveCount(0);
@@ -1369,6 +1394,10 @@ test("a reader again, nothing around the workspace writes it: the team's row is 
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: /Download$/ })).toBeVisible();
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'Rename file', exact: true })).toHaveCount(0);
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'delete', exact: true })).toHaveCount(0);
+  await expect(listedFile(SETTINGS_FILE).getByRole('button', { name: /Download$/ })).toBeVisible();
+  await expect(filesRowButton(MANIFEST_SETTING, 'Export manifest')).toBeVisible();
+  await expect(settingsRow(UPLOAD_SETTING)).toHaveCount(0);
+  await expect(settingsRow(CLEAR_FILES_SETTING)).toHaveCount(0);
   await closeSettingsWindow();
 
   await openSettingsOn(CERTIFICATES_SETTING);

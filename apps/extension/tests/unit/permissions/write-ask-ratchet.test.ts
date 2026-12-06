@@ -22,6 +22,10 @@
  * Save, whose standing the editor shell reads. `ASKS_NO_ROLE`: it
  * writes only what no role is asked for. Each row is held by a parse
  * of where the file names its writes.
+ *
+ * A write that names neither a client nor a provider's function would
+ * pass the search unseen: the host's own file writes are held to the
+ * files provider, whose functions the search follows.
  */
 
 import * as fs from 'node:fs';
@@ -63,6 +67,10 @@ const WRITE_IMPORTS: readonly RegExp[] = [WRITE_CLIENT, MUTATOR_HOOK];
 const ASK_IMPORT = /\/shared\/permissions\/|\/offers\/|useSidebarOffers|offered-row/;
 
 const ASK_INPUT = /\bmay[A-Z]\w*/;
+
+/** A call of one of the host's three file writes. */
+const HOST_FILE_WRITE = /\.call\(\s*'(putFile|deleteFile|renameFile)'/;
+const FILES_PROVIDER = 'context/FilesContext.tsx';
 
 const LISTED: readonly string[] = [
   'components/graphql-request-editor/useGraphqlSubscriptionPlane.ts',
@@ -261,5 +269,20 @@ describe('workbench files that fire a write', () => {
         );
     });
     expect(asked).toEqual([]);
+  });
+
+  it("reach the host's file writes through the files provider alone", () => {
+    const callers = sourceFiles(UI_SRC_ROOT)
+      .filter((file) => HOST_FILE_WRITE.test(fs.readFileSync(file, 'utf8')))
+      .map((file) => path.relative(UI_SRC_ROOT, file).split(path.sep).join('/'));
+    expect(callers).toContain(FILES_PROVIDER);
+    const direct = callers
+      .filter((file) => file !== FILES_PROVIDER)
+      .map(
+        (file) =>
+          `packages/ui/src/${file} calls one of the host's file writes itself. Write through \`useFiles()\`, ` +
+          'which names the workspace the page shows and whose functions this search follows.',
+      );
+    expect(direct).toEqual([]);
   });
 });
