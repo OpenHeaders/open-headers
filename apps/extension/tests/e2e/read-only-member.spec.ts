@@ -80,6 +80,15 @@
  * again finds them gone, and the collection the owner paused still
  * shown paused.
  *
+ * The DevTools panel, opened as a page on a tab the debugger is attached
+ * to, shows the active workspace too, and what it shares with the
+ * workbench follows the workbench's rule: a workspace list with no
+ * Import, an environment list with no Create new environment, Settings'
+ * Files with no upload and no "Clear all", and on a rule's
+ * `{{reference}}` a card with the value greyed and no Save. An owner has
+ * each with no reload, and a name to edit and a bin on a listed file; a
+ * reader again finds them gone, the files listed with their Download.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -174,6 +183,10 @@ const DUPLICATE_WORKSPACE = 'Duplicate workspace';
 // The popup and the side panel: one tree, each a page of its own here, drawn for the active workspace.
 const SURFACES = ['popup.html', 'sidepanel.html'];
 const MIGRATE = 'Migrate from another tool';
+// The DevTools panel lists what a tab of the playground asks: the team's region rule matches it, and the rule's
+// header holds one reference, to the workspace's variable.
+const PLAYGROUND_URL = 'http://127.0.0.1:3000/';
+const REGION_RULE_NAME = 'Team region rule';
 const SPEC_NAME = 'Team memo spec';
 // The collection a spec makes is named by the spec's own title.
 const GENERATED_COLLECTION_NAME = 'Memo API';
@@ -208,6 +221,8 @@ let echoRequestUid: string;
 let variablesRequestUid: string;
 let uploadRequestUid: string;
 let johnId: string;
+let playground: Page;
+let panel: Page;
 
 const editorHeader = (): Locator => page.locator('.rules-editor-header').filter({ visible: true });
 // The accessible name is "save Save" — the icon's own label, then the button's.
@@ -230,8 +245,9 @@ const sectionAdds = (): Locator => page.locator('.rules-sidebar-section .anticon
 const emptySectionCreates = (): Locator => page.locator('.rules-sidebar-create-btn').filter({ visible: true });
 const renameField = (): Locator => page.locator('.rules-sidebar-rename-input');
 const deletePrompt = (): Locator => page.getByRole('dialog').filter({ hasText: 'Delete item?' });
-// antd keeps closed menus in the DOM, hidden.
-const openMenus = (): Locator => page.locator('.ant-dropdown:not(.ant-dropdown-hidden)');
+// antd keeps closed menus in the DOM, hidden. An open one is asked for its entries itself: as it opens it has a
+// frame with no size, and an entry asked for by what is visible on the page reads as absent in that frame.
+const openMenus = (on: Page = page): Locator => on.locator('.ant-dropdown:not(.ant-dropdown-hidden)');
 const collectionTab = (): Locator => page.locator('[data-tab-id^="col-"]');
 const overview = (): Locator => page.locator('.oh-overview').filter({ visible: true });
 const addRule = (): Locator => overview().getByRole('button', { name: /Add Rule$/ });
@@ -300,14 +316,15 @@ const reference = (name: string): Locator =>
   page.locator(`.editable-grid-cell [data-ref="${name}"]`).filter({ visible: true });
 const plainWord = (): Locator =>
   page.locator('.editable-grid-cell .oh-template-input-editable').filter({ hasText: PLAIN_WORD, visible: true });
-const variableCard = (): Locator => page.locator('[data-variable-popover-root]').filter({ visible: true });
+/** The card on a reference, in the workbench or in another page that draws it. */
+const variableCard = (on: Page = page): Locator => on.locator('[data-variable-popover-root]').filter({ visible: true });
 const liveCard = (): Locator => page.getByTestId('oh-live-reference-popover');
 /** The card's value where it can be typed over. */
-const cardField = (): Locator => variableCard().getByRole('combobox');
+const cardField = (on: Page = page): Locator => variableCard(on).getByRole('combobox');
 /** The card's value where it cannot: the greyed field. */
-const cardValue = (): Locator => variableCard().getByRole('textbox', { disabled: true });
+const cardValue = (on: Page = page): Locator => variableCard(on).getByRole('textbox', { disabled: true });
 // The accessible name is "save Save" — the icon's own label, then the button's.
-const cardSave = (): Locator => variableCard().getByRole('button', { name: /Save$/ });
+const cardSave = (on: Page = page): Locator => variableCard(on).getByRole('button', { name: /Save$/ });
 // The accessible name leads with the place's badge letter ("V Add to: Vault ▾").
 const addTo = (): Locator => variableCard().getByRole('button', { name: /Add to: / });
 /** The script editor's own menu, and an entry of it by its label. */
@@ -332,19 +349,20 @@ const fileBin = (filename: string): Locator =>
 /** What the empty editor offers, by each entry's label. */
 const emptyEditorOffers = (): Locator =>
   page.locator('.oh-empty-actions .oh-empty-action-label').filter({ visible: true });
-const settingsWindow = (): Locator => page.locator('.settings-modal');
-const settingsRow = (settingKey: string): Locator => page.locator(`[data-setting-key="${settingKey}"]`);
+/** Settings is one window, in the workbench and in every other page that opens it. */
+const settingsWindow = (on: Page = page): Locator => on.locator('.settings-modal');
+const settingsRow = (settingKey: string, on: Page = page): Locator => on.locator(`[data-setting-key="${settingKey}"]`);
 const addCertificate = (): Locator => page.getByTestId('trusted-root-add');
 /** A file's row in Settings' Files. */
-const listedFile = (filename: string): Locator =>
-  settingsRow(FILES_SETTING).getByRole('row').filter({ hasText: filename });
+const listedFile = (filename: string, on: Page = page): Locator =>
+  settingsRow(FILES_SETTING, on).getByRole('row').filter({ hasText: filename });
 /** The button of one of the rows around Settings' Files list. */
-const filesRowButton = (settingKey: string, name: string): Locator =>
-  settingsRow(settingKey).getByRole('button', { name, exact: true });
+const filesRowButton = (settingKey: string, name: string, on: Page = page): Locator =>
+  settingsRow(settingKey, on).getByRole('button', { name, exact: true });
 const workspaceSearch = (): Locator => page.getByPlaceholder('Search workspaces…');
 /** An entry at the foot of the top bar's workspace list: its accessible name leads with its icon's ("import Import"). */
 const workspaceListEntry = (label: string): Locator =>
-  page.getByRole('menuitem', { name: new RegExp(`${label}$`) }).filter({ visible: true });
+  openMenus().getByRole('menuitem', { name: new RegExp(`${label}$`) });
 const teamRow = (): Locator => page.getByTestId(`workspace-row-${teamWorkspaceId}`);
 /** The row of the workspace their own browser keeps. */
 const ownRow = (): Locator =>
@@ -360,12 +378,18 @@ const surfaceAddRule = (surface: Page): Locator => surface.getByRole('button', {
 const surfaceBin = (surface: Page): Locator =>
   surfaceRow(surface, RULE_NAME).getByRole('button', { name: 'delete', exact: true });
 const surfaceWorkspaceSearch = (surface: Page): Locator => surface.getByPlaceholder('Search workspaces…');
-/** An entry at the foot of a surface's workspace list: its accessible name leads with its icon's. */
+/** An entry of a surface's open list, of workspaces or of environments: its accessible name leads with its icon's. */
 const surfaceListEntry = (surface: Page, label: string): Locator =>
-  surface.getByRole('menuitem', { name: new RegExp(`${label}$`) }).filter({ visible: true });
+  openMenus(surface).getByRole('menuitem', { name: new RegExp(`${label}$`) });
 const surfaceTour = (surface: Page): Locator => surface.locator('.ant-tour').filter({ visible: true });
 const surfaceMigrate = (surface: Page): Locator =>
   surfaceTour(surface).getByRole('button', { name: MIGRATE, exact: true });
+/** The panel's rows for what the playground's tab asked of its echo. */
+const panelRows = (): Locator => panel.locator('.dt-row').filter({ hasText: 'echo' });
+const panelRule = (): Locator => panel.locator('.dt-matched-rule').filter({ hasText: REGION_RULE_NAME });
+const panelRulePopover = (): Locator => panel.locator('[data-rule-popover-root]').filter({ visible: true });
+const panelEnvironmentSearch = (): Locator => panel.getByPlaceholder('Search environments…');
+const panelSettingsSearch = (): Locator => settingsWindow(panel).getByPlaceholder('Search settings');
 
 /** Open Settings on one of its rows. */
 async function openSettingsOn(settingKey: string): Promise<void> {
@@ -374,9 +398,9 @@ async function openSettingsOn(settingKey: string): Promise<void> {
   await expect(settingsRow(settingKey)).toBeVisible();
 }
 
-async function closeSettingsWindow(): Promise<void> {
-  await settingsWindow().getByRole('button', { name: 'close', exact: true }).click();
-  await expect(settingsWindow()).toBeHidden();
+async function closeSettingsWindow(on: Page = page): Promise<void> {
+  await settingsWindow(on).getByRole('button', { name: 'close', exact: true }).click();
+  await expect(settingsWindow(on)).toBeHidden();
 }
 
 /** Open the top bar's workspace list, by its left edge: its centre is the Org badge, whose tooltip swallows the click. */
@@ -681,6 +705,126 @@ async function expectSurfaceOnlyReads(surface: Page, collectionActive: boolean):
   await closeSurfaceTour(surface);
 }
 
+/** Ask the playground's echo from its own tab: a request the team's region rule matches. */
+async function askEcho(): Promise<void> {
+  await playground.evaluate((url: string) => fetch(url).then((answer) => answer.text()), ECHO_URL);
+}
+
+/**
+ * Open the DevTools panel as a page of its own — no driver reaches a real DevTools window — on a tab of the
+ * playground the debugger is attached to, with a request of that tab listed. It is opened once and kept.
+ */
+async function openPanel(): Promise<void> {
+  if (!session) throw new Error('the workbench is not open');
+  // The panel's own tour out of the way, and the debugging switch on: the panel's rows come from the attached tab.
+  await page.evaluate(async () => {
+    const kept = await chrome.storage.local.get('oh.settings.user');
+    await chrome.storage.local.set({
+      panelOnboardingCompleted: true,
+      'oh.settings.user': { ...kept['oh.settings.user'], 'inspection.cdpEnabled': true },
+    });
+  });
+  playground = await session.context.newPage();
+  await playground.goto(PLAYGROUND_URL);
+  const tabId = await workbench.tabIdForUrl(PLAYGROUND_URL);
+  // A pin the worker is not ready for is answered and dropped: it is sent until the tab is attached.
+  await expect(async () => {
+    await workbench.rpc('setCdpTabPin', { tabId, pinned: true });
+    const { snapshot } = await workbench.rpc<{
+      snapshot?: { cdp?: { context?: { tabs?: Array<{ tabId: number }> } } };
+    }>('getStatusSnapshot');
+    expect((snapshot?.cdp?.context?.tabs ?? []).map((tab) => tab.tabId)).toContain(tabId);
+  }).toPass({ timeout: 30_000 });
+
+  panel = await session.context.newPage();
+  panel.on('pageerror', (err) => console.log(`[panel pageerror] ${err.message}`));
+  await panel.goto(`chrome-extension://${session.extensionId}/panel.html?ohInspectTabId=${tabId}`);
+  await expect(async () => {
+    await askEcho();
+    await expect(panelRows().first()).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+async function openPanelEnvironmentList(): Promise<void> {
+  await panel.locator('.dt-toolbar-env').getByRole('button').click();
+  await expect(panelEnvironmentSearch()).toBeVisible();
+}
+
+async function closePanelEnvironmentList(): Promise<void> {
+  await panel.keyboard.press('Escape');
+  await expect(panelEnvironmentSearch()).toBeHidden();
+}
+
+/** Open the panel's Settings from its gear, on the Files rows: found by the window's own search. */
+async function openPanelFiles(): Promise<void> {
+  await panel.getByRole('button', { name: 'Settings menu', exact: true }).click();
+  // The gear's entries are buttons; the accessible name is "setting Settings…", the icon's own label first.
+  await panel.getByRole('button', { name: /Settings…$/ }).click();
+  await panelSettingsSearch().fill('files');
+  await expect(settingsRow(FILES_SETTING, panel)).toBeVisible();
+}
+
+/** Close the panel's Settings, its search emptied first: a word there has a clear button named as the window's own. */
+async function closePanelFiles(): Promise<void> {
+  await panelSettingsSearch().fill('');
+  await expect(settingsWindow(panel).getByRole('button', { name: 'close', exact: true })).toHaveCount(1);
+  await closeSettingsWindow(panel);
+}
+
+/** Open the card on the reference in the team's region rule: a new request's row, the rule under Matched Rules. */
+async function openPanelCard(): Promise<void> {
+  await askEcho();
+  await panelRows().last().click();
+  const matchedRules = panel.locator('[data-tool-window="matched-rules"]').first();
+  if ((await matchedRules.getAttribute('aria-selected')) !== 'true') await matchedRules.click();
+  // The rule's own window opens on a hover, and the card on a hover inside it.
+  await panelRule().first().hover();
+  await expect(panelRulePopover()).toBeVisible();
+  await panelRulePopover().locator(`[data-ref="${WORKSPACE_VARIABLE}"]`).hover();
+  await expect(variableCard(panel)).toBeVisible();
+}
+
+/** Close the card and the rule's window under it, the pointer taken off both. */
+async function closePanelCard(): Promise<void> {
+  await panel.keyboard.press('Escape');
+  await panel.mouse.move(0, 0);
+  await expect(variableCard(panel)).toHaveCount(0);
+  await expect(panelRulePopover()).toHaveCount(0);
+}
+
+/**
+ * The panel as who may only read finds it: what it shares with the workbench writes nothing. Each of these is
+ * absent until the panel knows what the person holds, so an owner's leg finds each by the same locator.
+ */
+async function expectPanelOnlyReads(value: string, files: string[]): Promise<void> {
+  await openSurfaceWorkspaceList(panel);
+  await expect(surfaceListEntry(panel, 'Export')).toBeVisible();
+  await expect(surfaceListEntry(panel, 'Import')).toHaveCount(0);
+  await closeSurfaceWorkspaceList(panel);
+
+  await openPanelEnvironmentList();
+  await expect(surfaceListEntry(panel, 'Vault')).toBeVisible();
+  await expect(surfaceListEntry(panel, 'Create new environment')).toHaveCount(0);
+  await closePanelEnvironmentList();
+
+  await openPanelFiles();
+  await expect(filesRowButton(MANIFEST_SETTING, 'Export manifest', panel)).toBeVisible();
+  await expect(settingsRow(UPLOAD_SETTING, panel)).toHaveCount(0);
+  await expect(settingsRow(CLEAR_FILES_SETTING, panel)).toHaveCount(0);
+  for (const filename of files) {
+    await expect(listedFile(filename, panel).getByRole('button', { name: /Download$/ }), filename).toBeVisible();
+    await expect(listedFile(filename, panel).getByRole('button', { name: 'Rename file', exact: true })).toHaveCount(0);
+    await expect(listedFile(filename, panel).getByRole('button', { name: 'delete', exact: true })).toHaveCount(0);
+  }
+  await closePanelFiles();
+
+  await openPanelCard();
+  await expect(variableCard(panel)).toContainText('Workspace');
+  await expect(cardValue(panel)).toHaveValue(value);
+  await expect(cardSave(panel)).toHaveCount(0);
+  await closePanelCard();
+}
+
 async function makeJohn(role: 'viewer' | 'owner'): Promise<void> {
   const [granted] = await server.adminOverWire([
     { type: 'oh.daemon.users.grant', userId: johnId, workspaceId: teamWorkspaceId, role },
@@ -710,6 +854,21 @@ test.beforeAll(async () => {
       },
     });
   }
+  // A third rule, over what the playground's own tab asks, its header's value the workspace's variable: the
+  // DevTools panel lists that tab's requests, and the rule's window there holds the reference.
+  await server.callTool('rules_create', {
+    rule: {
+      name: REGION_RULE_NAME,
+      type: 'header',
+      enabled: true,
+      published: true,
+      conditions: [{ type: 'url-filter', values: [`${PLAYGROUND_URL}*`] }],
+      action: {
+        requestHeaders: [{ operation: 'override', headerName: 'X-Team-Region', value: `{{${WORKSPACE_VARIABLE}}}` }],
+        responseHeaders: [],
+      },
+    },
+  });
   const listed = (await server.callTool('rules_list', {})) as {
     workspaceId: string;
     rules: Array<{ uid: string; name: string }>;
@@ -913,7 +1072,7 @@ test("an unpublished rule's tab closes as a saved rule's does: no prompt, nothin
 
 test("nothing is offered to make: no Add Rule on the collection's Overview, no new environment in the top bar's list or the Variables window", async () => {
   await collectionTab().click();
-  await expect(overview().getByRole('option')).toHaveCount(2);
+  await expect(overview().getByRole('option')).toHaveCount(3);
   await expect(addRule()).toHaveCount(0);
 
   await environmentList().click();
@@ -938,7 +1097,7 @@ test("an open tab holds nothing that writes at once: the rule's switch greyed, n
   await expect(editableName()).toHaveCount(0);
 
   await collectionTab().click();
-  await expect(overview().getByRole('option')).toHaveCount(2);
+  await expect(overview().getByRole('option')).toHaveCount(3);
   await expect(pauseButton()).toHaveCount(0);
   await expect(page.locator('.rules-statusbar')).toContainText(COLLECTION_NAME);
   await expect(editableName()).toHaveCount(0);
@@ -1068,6 +1227,12 @@ test("the popup and the side panel hold no control that writes: no Add Rule, the
   }
 });
 
+test("the DevTools panel shares nothing that writes: no Import in its workspace list, no Create new environment in its environment list, no upload and no Clear all around Settings' Files, and on a rule's reference a card with the workspace's value greyed and no Save", async () => {
+  await openPanel();
+  await expectPanelOnlyReads('eu', []);
+  await page.bringToFront();
+});
+
 test('made an owner while the tab is open: Save, no line, and the kept draft saves', async () => {
   // The shortcut pressed some legs ago has had its time: the server still holds what it held.
   expect(await valueAtTheServer()).toBe('one');
@@ -1113,7 +1278,7 @@ test('made an owner, the controls are back: a "+" in the Rules section, Rename a
 
 test("made an owner, what makes a thing is back: Add Rule on the collection's Overview, a new environment in the top bar's list and the Variables window", async () => {
   await collectionTab().click();
-  await expect(overview().getByRole('option')).toHaveCount(2);
+  await expect(overview().getByRole('option')).toHaveCount(3);
   await expect(addRule()).toBeVisible();
 
   await environmentList().click();
@@ -1357,6 +1522,33 @@ test("made an owner, the popup's and the side panel's controls are back: Add Rul
   }
 });
 
+test("made an owner, the DevTools panel's shared controls are back with no reload: Import, Create new environment, an upload and Clear all around Settings' Files with a name to edit and a bin on each file, and a card whose value can be typed over, with its Save", async () => {
+  await panel.bringToFront();
+  await openSurfaceWorkspaceList(panel);
+  await expect(surfaceListEntry(panel, 'Import')).toBeVisible();
+  await closeSurfaceWorkspaceList(panel);
+
+  await openPanelEnvironmentList();
+  await expect(surfaceListEntry(panel, 'Create new environment')).toBeVisible();
+  await closePanelEnvironmentList();
+
+  await openPanelFiles();
+  await expect(filesRowButton(UPLOAD_SETTING, 'Upload…', panel)).toBeVisible();
+  await expect(filesRowButton(CLEAR_FILES_SETTING, 'Clear all', panel)).toBeVisible();
+  for (const filename of [KEPT_FILE, SETTINGS_FILE]) {
+    await expect(listedFile(filename, panel).getByRole('button', { name: 'Rename file', exact: true })).toBeVisible();
+    await expect(listedFile(filename, panel).getByRole('button', { name: 'delete', exact: true })).toBeVisible();
+  }
+  await closePanelFiles();
+
+  // The value the owner saved from the workbench's card, in a field; the Save waits for a change.
+  await openPanelCard();
+  await expect(cardField(panel)).toHaveText('eu-west');
+  await expect(cardSave(panel)).toBeVisible();
+  await closePanelCard();
+  await page.bringToFront();
+});
+
 test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {
   await sidebarRule(draftRuleUid).click();
   await expect(draftRuleTab()).toHaveCount(1);
@@ -1537,6 +1729,12 @@ test('a reader again, the popup and the side panel hold no control that writes, 
     await expectSurfaceOnlyReads(surface, false);
     await closeSurface(surface);
   }
+});
+
+test("a reader again, the DevTools panel's shared controls are gone with no reload: the owner's files listed with their Download, a plain name and no bin, and the card with the value the owner left, greyed, and no Save", async () => {
+  await panel.bringToFront();
+  await expectPanelOnlyReads('eu-west', [KEPT_FILE, SETTINGS_FILE]);
+  await page.bringToFront();
 });
 
 test('a window open when the role is taken closes, and nothing is made: Update, then Generate Collection', async () => {
