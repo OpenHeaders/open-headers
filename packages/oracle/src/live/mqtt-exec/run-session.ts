@@ -50,7 +50,7 @@ import type { MqttByteTransport } from './transport';
  */
 export type MqttRunSessionScope = Pick<
   ExecuteMqttSessionOptions,
-  'prepareResolution' | 'referencesSecret' | 'totp' | 'authChain' | 'scriptChain' | 'settingsChain'
+  'prepareResolution' | 'referencesSecret' | 'totp' | 'held' | 'authChain' | 'scriptChain' | 'settingsChain'
 > & { resolution: NonNullable<ExecuteMqttSessionOptions['resolution']> };
 
 export interface MqttRunSessionHostOptions {

@@ -118,11 +118,13 @@ export function batchRefusesSend(unresolved: Iterable<ResolutionError>): boolean
  * The attribution a send stamps for a batch — the notes when the batch
  * rode as written, nothing when every reference resolved or the batch
  * refused (a refused send carried nothing). The session executors'
- * settle paths read the Connect-time collector through this.
+ * settle paths read the Connect-time collector through this, and each
+ * rider its own; a held session hands `took` (`session-hold.ts`).
  */
 export function sentAsWrittenAttribution(
   unresolved: ReadonlyMap<string, ResolutionError>,
+  took?: TookReference,
 ): SentAsWrittenReference[] | undefined {
   if (unresolved.size === 0 || batchRefusesSend(unresolved.values())) return undefined;
-  return sentAsWrittenOf(unresolved.values());
+  return sentAsWrittenOf(unresolved.values(), took);
 }

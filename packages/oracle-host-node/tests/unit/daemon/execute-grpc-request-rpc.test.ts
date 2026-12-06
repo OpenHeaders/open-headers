@@ -65,6 +65,10 @@ vi.mock('@openheaders/oracle/workspace/extension-workspace-store', () => ({
   getActiveWorkspaceId: () => 'ws-active',
   peekActiveWorkspaceId: () => 'ws-active',
 }));
+// Trust at arrival: nothing is held here (the oracle's `held-session.test.ts` has the held sessions).
+vi.mock('@openheaders/oracle/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 vi.mock('@openheaders/oracle/storage', () => ({
   wsKeys: (ws: string) => ({
     grpcRequests: { key: `oh.ws.${ws}.grpcRequests` },

@@ -27,7 +27,8 @@
  * pre-pass re-mints the TOTP registry when a batch names a TOTP entry,
  * and the session's cooldown plane gates and records through the
  * service worker's store (`shared/totp-cooldown.ts`) — the sibling's
- * exact law.
+ * exact law. So is the hold: a session this device holds back
+ * (`shared/page-session-hold.ts`) reads none of that.
  */
 
 import type { AuthCarrier } from '@openheaders/core/auth-inheritance';
@@ -50,10 +51,7 @@ import {
   secretManagerNamesOf,
   type TotpRegistry,
 } from '@openheaders/core/variables';
-import {
-  buildRendererResolver,
-  type RendererResolverInputs,
-} from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
+import type { RendererResolverInputs } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { resolveSecretManagerBatch } from '@openheaders/ui/shared/secret-manager';
 import { pageTotpCooldownPlane } from '@openheaders/ui/shared/totp-cooldown';
 import {
@@ -65,6 +63,7 @@ import {
   settingsChainOf,
 } from '../request-container/ancestry';
 import { buildPageScriptScope, type PageScriptScope } from '../shared/page-script-scope';
+import { buildPageSessionResolver, type PageLeafHeld, type PageSessionHeld } from '../shared/page-session-hold';
 
 /** The executor's injected-resolution contract
  *  (`ExecuteMqttSessionOptions.resolution`): every unresolved reference
@@ -98,6 +97,9 @@ export interface MqttPageSessionScope {
   /** The executor's injected TOTP cooldown plane (`totp`) — the
    *  ws-page-session sibling's exact contract. */
   totp: TotpCooldownPlane;
+  /** The executor's injected hold (`held`) — the ws-page-session
+   *  sibling's exact contract. */
+  held?: PageSessionHeld;
   authChain: AuthCarrier[];
   scriptChain: AncestorScriptCarrier[];
   /** The ancestor settings carriers (outer → inner) — the per-knob
@@ -119,8 +121,14 @@ export interface PageSessionRun {
 }
 
 /** Built per Connect — TOTP codes have ~30s lifetime, so the registry
- *  computes fresh each time (the SW request executor's discipline). */
-export type MqttPageResolutionFactory = (request: MqttRequest, run?: PageSessionRun) => Promise<MqttPageSessionScope>;
+ *  computes fresh each time (the SW request executor's discipline).
+ *  `leafHeld` is the host's read of trust at arrival, asked once per
+ *  Connect. */
+export type MqttPageResolutionFactory = (
+  request: MqttRequest,
+  leafHeld: PageLeafHeld,
+  run?: PageSessionRun,
+) => Promise<MqttPageSessionScope>;
 
 let currentFactory: MqttPageResolutionFactory | null = null;
 
@@ -178,12 +186,7 @@ export function makeMqttPageResolutionFactory(
   workspaceId: string | null,
   packages: readonly ScriptPackageModule[] = [],
 ): MqttPageResolutionFactory {
-  return async (request, run) => {
-    const resolver = buildRendererResolver(
-      run !== undefined ? { ...inputs, activeEnvironmentId: run.environmentId } : inputs,
-      { totpRegistry: await buildPageTotpRegistry(inputs.vault) },
-    );
-    if (run !== undefined) resolver.setStepCaptures(run.stepCaptures);
+  return async (request, leafHeld, run) => {
     const ancestry = findRequestAncestry(
       ancestryInputs.collectionTrees,
       ancestryInputs.collections,
@@ -191,15 +194,24 @@ export function makeMqttPageResolutionFactory(
       request.uid,
     );
     const context = ancestry !== null ? { collectionId: ancestry.collection.uid } : {};
+    // Trust at arrival, asked ONCE for this Connect: the resolver, its
+    // templates and the vault the halves below read all follow from it.
+    const { resolver, resolveTemplate, vault, held } = await buildPageSessionResolver(
+      run !== undefined ? { ...inputs, activeEnvironmentId: run.environmentId } : inputs,
+      context,
+      await leafHeld(workspaceId, ancestry?.collection.uid),
+      buildPageTotpRegistry,
+    );
+    if (run !== undefined) resolver.setStepCaptures(run.stepCaptures);
     const resolve: MqttPageResolution = (template, unresolved, totp) => {
-      const result = resolver.resolveTemplate(template, context);
+      const result = resolveTemplate(template);
       totp?.observe(result.variables);
       collectUnresolvedReferences(result.errors, unresolved);
       return result.result;
     };
-    const secrets = createSecretManagerScope(resolver, inputs.vault, resolveSecretManagerBatch);
-    const secretNames = secretManagerNamesOf(inputs.vault);
-    const totpNames = totpNamesOf(inputs.vault);
+    const secrets = createSecretManagerScope(resolver, vault, resolveSecretManagerBatch);
+    const secretNames = secretManagerNamesOf(vault);
+    const totpNames = totpNamesOf(vault);
     return {
       resolve,
       prepare: (templates) => {
@@ -208,7 +220,7 @@ export function makeMqttPageResolutionFactory(
         // A batch naming a TOTP entry re-mints the registry — the code
         // of this moment, never Connect's.
         const remint = referencesTotp(names, totpNames)
-          ? buildPageTotpRegistry(inputs.vault).then((registry) => resolver.setTotpRegistry(registry))
+          ? buildPageTotpRegistry(vault).then((registry) => resolver.setTotpRegistry(registry))
           : null;
         if (asked === null) return remint;
         if (remint === null) return asked;
@@ -216,7 +228,8 @@ export function makeMqttPageResolutionFactory(
       },
       takeWorkspaceVariable: (variable) => resolver.putWorkspaceVariable(variable),
       referencesSecret: (templates) => referencesSecretManager(templates, secretNames),
-      totp: pageTotpCooldownPlane(inputs.vault, workspaceId),
+      totp: pageTotpCooldownPlane(vault, workspaceId),
+      ...(held !== undefined ? { held } : {}),
       authChain: ancestry !== null ? authChainOf(ancestry) : [],
       scriptChain: ancestry !== null ? scriptChainOf(ancestry) : [],
       settingsChain: ancestry !== null ? settingsChainOf(ancestry) : [],

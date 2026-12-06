@@ -11,6 +11,10 @@ import type { ListenWorkflowStep, MqttRequest, SendWorkflowStep } from '@openhea
 import { describe, expect, it, vi } from 'vitest';
 import { treeOracleFrom } from '../request-exec/tree-oracle';
 
+// Trust at arrival: nothing is held here (`held-session.test.ts` has the held sessions).
+vi.mock('../../../src/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 vi.mock('../../../src/entity/environment-store', () => ({
   getActiveEnvironmentId: () => null,
   getDefaultEnvironmentId: () => null,

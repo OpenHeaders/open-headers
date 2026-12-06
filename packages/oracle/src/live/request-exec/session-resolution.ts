@@ -37,8 +37,16 @@
  * halves from its renderer scope instead (`options.resolution` +
  * `options.prepareResolution` + `options.takeWorkspaceVariable` +
  * `options.totp` on each executor).
+ *
+ * Trust at arrival is read HERE, once for the session
+ * (`session-hold.ts`): a held session's resolver is built held and its
+ * templates resolve through the held lookups, so every half below
+ * follows from that one reading — `prepare` has no entry to ask of a
+ * secret manager and no code to mint, `vault` holds no entry for the
+ * TLS and dial policies, and `totp` gates nothing.
  */
 
+import { holdLookups } from '@openheaders/core/arrival-trust';
 import { referencesTotp, type TotpCooldownPlane, type TotpUsageTracker, totpNamesOf } from '@openheaders/core/totp';
 import type { Variable, Vault } from '@openheaders/core/types';
 import {
@@ -52,8 +60,11 @@ import {
 } from '@openheaders/core/variables';
 import { getActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { collectionUidForRequest } from './ancestor-chain';
+import { readLeafHeld } from './leaf-hold';
 import { buildResolver, buildTotpRegistry } from './resolver-scope';
+import { lookupsOf } from './script-scope';
 import { getSecretManagerBroker } from './secret-manager-broker';
+import type { SessionHold } from './session-hold';
 import { oracleTotpCooldownPlane } from './totp-usage';
 
 /** Resolve one template; every unresolved reference lands in the
@@ -85,6 +96,8 @@ export interface SessionResolution {
   vault: Vault;
   /** The TOTP cooldown plane the session's batches gate and record through. */
   totp: TotpCooldownPlane;
+  /** `null` unless this device holds the session back (`session-hold.ts`). */
+  held: SessionHold | null;
 }
 
 export interface SessionResolutionOptions {
@@ -116,16 +129,21 @@ export async function buildOracleSessionResolution(
   request: { uid: string; path: string },
   options: SessionResolutionOptions,
 ): Promise<SessionResolution> {
+  // The collection the leaf lives in, off the tree index: its variables
+  // are the session's collection scope, and it is the unit trust at
+  // arrival may hold.
+  const collectionId = collectionUidForRequest(request, options.workspaceId);
+  const held = await readLeafHeld(options.workspaceId, collectionId);
   const { resolver, context: scope } = await buildResolver(
     options.workspaceId ?? undefined,
     options.stepCaptures,
     undefined,
     options.environmentId,
+    held,
   );
-  const context = {
-    collectionId: collectionUidForRequest(request, scope.workspaceId),
-    environmentId: options.environmentId,
-  };
+  const context = { collectionId, environmentId: options.environmentId };
+  const hold = held ? holdLookups(lookupsOf(resolver, context)) : null;
+  const lookups = hold ?? lookupsOf(resolver, context);
   const secrets = createSecretManagerScope(resolver, scope.vault, (entries) =>
     getSecretManagerBroker().resolveBatch(entries),
   );
@@ -137,11 +155,7 @@ export async function buildOracleSessionResolution(
   const workspaceKey = (): string => options.workspaceId ?? getActiveWorkspaceId();
   return {
     resolve: (template, unresolved, totp) => {
-      const result = resolveTemplate(
-        template,
-        (name) => resolver.resolve(name, context),
-        (name, ns) => resolver.resolveScopedWithDiagnostics(name, ns, context),
-      );
+      const result = resolveTemplate(template, lookups.flat, lookups.scoped);
       totp?.observe(result.variables);
       collectUnresolvedReferences(result.errors, unresolved);
       return result.result;
@@ -157,5 +171,6 @@ export async function buildOracleSessionResolution(
     referencesSecret: (templates) => referencesSecretManager(templates, secretNames),
     vault: scope.vault,
     totp: oracleTotpCooldownPlane(scope.vault, workspaceKey),
+    held: hold === null ? null : { took: (error) => hold.took(error.namespace, error.variableName) },
   };
 }

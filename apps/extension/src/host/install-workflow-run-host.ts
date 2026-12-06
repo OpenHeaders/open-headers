@@ -23,11 +23,13 @@
 import { getHostBridge, setHostBridge } from '@openheaders/core/bridge';
 import { registerCapability } from '@openheaders/core/capabilities';
 import { createMqttRunSessionHost } from '@openheaders/oracle/live/mqtt-exec/run-session';
+import { readLeafHeld } from '@openheaders/oracle/live/request-exec/leaf-hold';
 import { delegatedMqttTransportLease, ownTransportLease } from '@openheaders/oracle/live/session-route/host';
 import { createBrowserMqttTransport } from '@openheaders/oracle-host-browser/live/browser-mqtt-transport';
 import { getWorkflowRunScope } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
 import { pageDelegatedSocketWireFor } from '@/host/delegated-socket-wire';
 import { getPageRunScriptHost, setPageScriptScope } from '@/host/page-script-host';
+import { injectedSessionHalves } from '@/host/page-session-halves';
 import { createWorkflowRunBridge } from '@/host/workflow-page-run';
 
 const baseBridge = getHostBridge();
@@ -57,18 +59,11 @@ const { bridge, endOpenSessions } = createWorkflowRunBridge({
       executedOn: () => mqtt.executedOn(),
       findRequest: (uid) => scope.mqttRequests.find((request) => request.uid === uid) ?? null,
       sessionScope: async (request, stepCaptures) => {
-        const session = await scope.mqttSession(request, { environmentId, stepCaptures });
+        // The device's word on the leaf is this host's to read; the session's scope is built under it.
+        const session = await scope.mqttSession(request, readLeafHeld, { environmentId, stepCaptures });
         // A hook's `oh.require` and credential refs answer against this session's scope, as a Connect's do.
         setPageScriptScope(session.scripts);
-        return {
-          resolution: session.resolve,
-          prepareResolution: session.prepare,
-          referencesSecret: session.referencesSecret,
-          totp: session.totp,
-          authChain: session.authChain,
-          scriptChain: session.scriptChain,
-          settingsChain: session.settingsChain,
-        };
+        return injectedSessionHalves(session);
       },
       resolveScriptHost: async () => runScriptHost,
     });

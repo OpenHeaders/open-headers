@@ -17,6 +17,7 @@
 import type { MqttScriptKind, ScriptExecutionMode } from '../scripts';
 import type {
   ExecutedAuthAttribution,
+  ExecutedHeldBack,
   ExecutedProxyRoute,
   ExecutedScriptFold,
   ExecutedSessionScriptMark,
@@ -254,6 +255,10 @@ export interface ExecutedMqttSnapshot {
   /** The Connect-time references the session carried as written (the
    *  HTTP snapshot's twin); absent when every reference resolved. */
   sentAsWritten?: SentAsWrittenReference[];
+  /** What the session went without because this device holds it back
+   *  (the HTTP snapshot's twin): its hooks, none of them run. Absent
+   *  when the session is not held. */
+  heldBack?: ExecutedHeldBack;
   /** The session's script hooks as they ran — see {@link ExecutedMqttScripts};
    *  absent when no hook ran. */
   scripts?: ExecutedMqttScripts;

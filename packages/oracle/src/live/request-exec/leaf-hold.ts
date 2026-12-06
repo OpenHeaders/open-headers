@@ -43,7 +43,8 @@ export interface HeldResolution {
 /** The chain of a send that runs no script. */
 export const NO_SCRIPTS: RequestScriptChain = { pre: [], post: [] };
 
-function notRun(kind: HeldBackScript['kind'], script: ChainScript): HeldBackScript {
+/** One script of a held leaf's chain as the snapshot names it — a session's hooks too (`session-hold.ts`). */
+export function notRun(kind: HeldBackScript['kind'], script: ChainScript): HeldBackScript {
   return { kind, level: script.level, uid: script.uid, name: script.name };
 }
 

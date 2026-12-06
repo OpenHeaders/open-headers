@@ -35,13 +35,14 @@ import {
   type PageSessionRun,
 } from '../mqtt-request-editor/mqtt-page-session';
 import type { RequestAncestryInputs } from '../request-container/ancestry';
+import type { PageLeafHeld } from '../shared/page-session-hold';
 
 export interface WorkflowRunScope {
   workspaceId: string;
   workflows: readonly LiveWorkflow[];
   mqttRequests: readonly MqttRequest[];
-  /** The scopes of a session `run` opens on `request`. */
-  mqttSession(request: MqttRequest, run: PageSessionRun): Promise<MqttPageSessionScope>;
+  /** The scopes of a session `run` opens on `request`; `leafHeld` is the host's read of trust at arrival. */
+  mqttSession(request: MqttRequest, leafHeld: PageLeafHeld, run: PageSessionRun): Promise<MqttPageSessionScope>;
   /**
    * Where a run of `workflow` opens its connections on this device — one
    * place for every step, by the workflow's own pick over the global

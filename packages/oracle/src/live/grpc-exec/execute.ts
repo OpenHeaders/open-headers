@@ -52,7 +52,7 @@ import {
 import type { GrpcScriptKind } from '@openheaders/core/scripts';
 import type { SettingsCarrier } from '@openheaders/core/settings-inheritance';
 import { NO_TOTP_COOLDOWN, type TotpCooldownPlane } from '@openheaders/core/totp';
-import type { ExecutedGrpcSnapshot, GrpcRequest, Spec } from '@openheaders/core/types';
+import type { ExecutedGrpcSnapshot, ExecutedHeldBack, GrpcRequest, Spec } from '@openheaders/core/types';
 import { encodeBase64Bytes, generateUid } from '@openheaders/core/utils';
 import { collectTemplateStringsDeep, type UnresolvedReferences } from '@openheaders/core/variables';
 import { peekActiveWorkspaceId } from '../../workspace/extension-workspace-store';
@@ -63,6 +63,7 @@ import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../re
 import type { SessionScriptHost } from '../request-exec/script-hooks';
 import { createScriptVariableScope } from '../request-exec/script-scope';
 import { registerActiveSend } from '../request-exec/send-stream';
+import { type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
 import {
   buildOracleSessionResolution,
   NO_WORKSPACE_VARIABLE_LAYER,
@@ -158,6 +159,13 @@ export interface ExecuteGrpcInvokeOptions {
    * with an injected resolution = no gate, no record.
    */
   totp?: TotpCooldownPlane;
+  /**
+   * Host-injected hold (the `resolution` twin): this device holds the
+   * call back, and the injected halves already answer nothing it keeps
+   * secret (`session-hold.ts`). Absent with an injected resolution =
+   * not held; the executor's own resolution reads the record itself.
+   */
+  held?: SessionHold;
   /** Host-injected ancestor auth chain (outer → inner) — for page
    *  realms whose oracle mirrors are empty (the `resolution` twin);
    *  absent = the executor walks the tree index. */
@@ -253,6 +261,9 @@ export async function executeGrpcInvoke(
   const takeWorkspaceVariable =
     oracleResolution?.takeWorkspaceVariable ?? options.takeWorkspaceVariable ?? NO_WORKSPACE_VARIABLE_LAYER;
   const resolution = { prepare, resolve: resolveWith, takeWorkspaceVariable };
+  // Trust at arrival as the resolution read it for this call.
+  const hold = oracleResolution !== null ? oracleResolution.held : (options.held ?? null);
+  let heldBack: ExecutedHeldBack | undefined;
   // The hooks' `oh.variables.get` / `oh.vault.get` read this same
   // resolution — On message and After response through this scope (a
   // code they read is no wire usage); Before invoke through the call's
@@ -293,15 +304,17 @@ export async function executeGrpcInvoke(
   );
   const authAttribution = sessionAuth.attribution;
   // Every settled snapshot stamps the resolve-time attributions — the
-  // auth the call applied, the settings an ancestor supplied, and the
-  // references the call carried as written.
+  // auth the call applied, the settings an ancestor supplied, the
+  // references the call carried as written, and what a held call went
+  // without.
   const withAttribution = (snapshot: ExecutedGrpcSnapshot): ExecutedGrpcSnapshot => {
-    const sentAsWritten = sentAsWrittenAttribution(unresolved);
+    const sentAsWritten = sentAsWrittenAttribution(unresolved, hold?.took);
     return {
       ...snapshot,
       ...(authAttribution !== undefined ? { auth: authAttribution } : {}),
       ...(inheritedSettings !== undefined ? { inheritedSettings } : {}),
       ...(sentAsWritten !== undefined ? { sentAsWritten } : {}),
+      ...(heldBack !== undefined ? { heldBack } : {}),
     };
   };
   if (sessionAuth.refusal !== null) return withAttribution(errorGrpcSnapshot(sessionAuth.refusal));
@@ -336,7 +349,16 @@ export async function executeGrpcInvoke(
   // once per invoke below (an OAuth 2.0 token read from the store, a
   // JWT stamped with the invoke's clock). An explicit user row carrying
   // the same key wins: injecting beside it would send the field twice.
-  const credential = resolveSessionCredential(sessionAuth.auth, resolveStr);
+  // The hooks' chains compose here beside it — only where a host runs
+  // scripts — so a held call's one seat (`session-hold.ts`) takes both:
+  // no hook runs, no token is read, and every settle below says so.
+  const session = sessionUnderHold(
+    hold,
+    options.scriptHost !== undefined ? grpcScriptChains(request, options) : null,
+    resolveSessionCredential(sessionAuth.auth, resolveStr),
+  );
+  const { credential, chains: scriptChains } = session;
+  heldBack = session.heldBack;
   // The names side of the redaction law: a metadata row or the
   // credential whose template names a secret-manager entry carries its
   // value on the wire — the keys are stamped so the timeline masks them.
@@ -355,7 +377,6 @@ export async function executeGrpcInvoke(
 
   // ── Script hooks — mounted only where a host runs scripts AND some
   // level carries one; a scriptless call never touches the plane.
-  const scriptChains = options.scriptHost !== undefined ? grpcScriptChains(request, options) : null;
   const scripts =
     options.scriptHost !== undefined && scriptChains !== null && hasSessionScriptChains(scriptChains)
       ? createGrpcScriptPlane({

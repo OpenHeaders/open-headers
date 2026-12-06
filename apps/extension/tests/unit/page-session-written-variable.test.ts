@@ -62,9 +62,12 @@ interface SessionScopeUnderTest {
   };
 }
 
+/** The device's word on the leaf: trusted — these sessions run their hooks. */
+const notHeld = async (): Promise<boolean> => false;
+
 const factories: Array<[string, (inputs: RendererResolverInputs) => Promise<SessionScopeUnderTest>]> = [
-  ['WebSocket', (inputs) => makeWsPageResolutionFactory(inputs, NO_ANCESTRY, 'ws1')({ uid: 'wsr00001' })],
-  ['MQTT', (inputs) => makeMqttPageResolutionFactory(inputs, NO_ANCESTRY, 'ws1')(MQTT_REQUEST)],
+  ['WebSocket', (inputs) => makeWsPageResolutionFactory(inputs, NO_ANCESTRY, 'ws1')({ uid: 'wsr00001' }, notHeld)],
+  ['MQTT', (inputs) => makeMqttPageResolutionFactory(inputs, NO_ANCESTRY, 'ws1')(MQTT_REQUEST, notHeld)],
 ];
 
 describe.each(factories)('a %s page session', (_family, sessionScope) => {

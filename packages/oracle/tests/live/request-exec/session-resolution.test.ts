@@ -20,6 +20,10 @@ const vault = vi.fn<() => Vault>(() => ({ schemaVersion: 5, secrets: [] }));
 const checkCooldown = vi.fn(() => ({ inCooldown: false }) as { inCooldown: boolean; remainingSeconds?: number });
 const recordUsage = vi.fn();
 
+// Trust at arrival: nothing is held here (`held-session.test.ts` has the held sessions).
+vi.mock('../../../src/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 vi.mock('../../../src/entity/environment-store', () => ({
   getActiveEnvironmentId: () => null,
   getDefaultEnvironmentId: () => null,

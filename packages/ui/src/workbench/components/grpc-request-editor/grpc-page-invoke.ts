@@ -22,6 +22,7 @@ import type { ScriptPackageModule } from '@openheaders/core/scripts';
 import type { GrpcRequest, Spec } from '@openheaders/core/types';
 import type { RendererResolverInputs } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import type { RequestAncestryInputs } from '../request-container/ancestry';
+import type { PageLeafHeld } from '../shared/page-session-hold';
 import { makeWsPageResolutionFactory, type WsPageSessionScope } from '../websocket-request-editor/ws-page-session';
 
 /** What the page host injects into the executor per Invoke: the
@@ -33,8 +34,10 @@ export interface GrpcPageInvokeScope extends WsPageSessionScope {
 }
 
 /** Built per Invoke — TOTP codes have ~30s lifetime, so the registry
- *  computes fresh each time (the session factory's discipline). */
-export type GrpcPageInvokeFactory = (request: GrpcRequest) => Promise<GrpcPageInvokeScope>;
+ *  computes fresh each time (the session factory's discipline).
+ *  `leafHeld` is the host's read of trust at arrival, asked once per
+ *  Invoke. */
+export type GrpcPageInvokeFactory = (request: GrpcRequest, leafHeld: PageLeafHeld) => Promise<GrpcPageInvokeScope>;
 
 let currentFactory: GrpcPageInvokeFactory | null = null;
 
@@ -57,8 +60,8 @@ export function makeGrpcPageInvokeFactory(
   specs: readonly Spec[],
 ): GrpcPageInvokeFactory {
   const sessionScope = makeWsPageResolutionFactory(inputs, ancestryInputs, workspaceId, packages);
-  return async (request) => {
-    const scope = await sessionScope(request);
+  return async (request, leafHeld) => {
+    const scope = await sessionScope(request, leafHeld);
     const specUid = request.specLink?.specUid;
     const spec = specUid !== undefined ? (specs.find((s) => s.uid === specUid) ?? null) : null;
     return { ...scope, spec };

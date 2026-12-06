@@ -45,11 +45,13 @@ import { registerCapability } from '@openheaders/core/capabilities';
 import { createDelegatingMqttTransport } from '@openheaders/oracle/live/delegated-socket/delegating-mqtt-transport';
 import { errorMqttSnapshot, executeMqttSession } from '@openheaders/oracle/live/mqtt-exec/execute';
 import type { MqttByteTransport } from '@openheaders/oracle/live/mqtt-exec/transport';
+import { readLeafHeld } from '@openheaders/oracle/live/request-exec/leaf-hold';
 import { dispatchSessionRider, isMqttSessionRiderChannel } from '@openheaders/oracle/live/session-route/riders';
 import { createBrowserMqttTransport } from '@openheaders/oracle-host-browser/live/browser-mqtt-transport';
 import { getMqttPageResolutionFactory } from '@openheaders/ui/workbench/components/mqtt-request-editor/mqtt-page-session';
 import { pageDelegatedSocketWireFor } from '@/host/delegated-socket-wire';
 import { getPageScriptHost, setPageScriptScope } from '@/host/page-script-host';
+import { injectedSessionHalves } from '@/host/page-session-halves';
 
 // The ws session host's decorated bridge — installed by the import
 // order above; everything this module does not answer delegates to it.
@@ -94,7 +96,9 @@ async function handleExecuteMqttRequest(
     };
   }
   try {
-    const scope = await factory(draft);
+    // The device's word on the leaf is this host's to read; the scope
+    // is built under it (`page-session-hold.ts`).
+    const scope = await factory(draft, readLeafHeld);
     // The session's hooks answer their `oh.*` calls against this
     // Connect's renderer scope.
     setPageScriptScope(scope.scripts);
@@ -115,14 +119,8 @@ async function handleExecuteMqttRequest(
       transport,
       sendId: payload.sendId,
       emitStreamEvent: deliverMqttStreamEventLocally,
-      resolution: scope.resolve,
-      prepareResolution: scope.prepare,
+      ...injectedSessionHalves(scope),
       takeWorkspaceVariable: scope.takeWorkspaceVariable,
-      referencesSecret: scope.referencesSecret,
-      totp: scope.totp,
-      authChain: scope.authChain,
-      scriptChain: scope.scriptChain,
-      settingsChain: scope.settingsChain,
       ...(pageScriptHost !== null ? { scriptHost: pageScriptHost } : {}),
     });
     const executedOn = delegating?.executedOn() ?? null;

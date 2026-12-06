@@ -129,7 +129,10 @@ describe('a run’s scopes in the page', () => {
 
   it('gives a session the run opens the same environment and captures', async () => {
     const stepCaptures = new Map<string, Map<string, string>>();
-    const session = await makeScope().mqttSession(probe, { environmentId: 'envstage', stepCaptures });
+    const session = await makeScope().mqttSession(probe, async () => false, {
+      environmentId: 'envstage',
+      stepCaptures,
+    });
     stepCaptures.set('reboot', new Map([['commandId', 'cmd-7']]));
     const unresolved = new Map<string, ResolutionError>();
 
