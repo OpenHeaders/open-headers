@@ -116,9 +116,9 @@
  *      beside a box toggles Docs any more. The Docs window is one row —
  *      Back and a search box — over a page that says its own title: the
  *      Escape that closes the card leaves the page where it is, the foot
- *      names the pages beside it, Back ends on Contents with the page
- *      read marked, and a word finds a part inside another page and
- *      lands on it.
+ *      names the pages beside it, Back shows a page where it was left
+ *      and ends on Contents with the page read marked, and a word finds
+ *      a part inside another page and lands on it.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1753,6 +1753,19 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   // The foot names the pages beside this one.
   await expect(docs.getByRole('button', { name: 'Previous: Property filters' })).toHaveText('← Property filters');
   await expect(docs.getByRole('button', { name: 'Next: Other Filter Inputs' })).toHaveText('Other Filter Inputs →');
+  // A page come back to is shown where it was left.
+  const page = docs.locator('.oh-docs-page');
+  await page.evaluate(async (el) => {
+    el.scrollTo(0, 400);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
+  await docs.getByRole('button', { name: 'Next: Other Filter Inputs' }).click();
+  await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-other-inputs');
+  await expect.poll(() => page.evaluate((el) => el.scrollTop)).toBe(0);
+  await docs.getByRole('button', { name: 'Back' }).click();
+  await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
+  await expect.poll(() => page.evaluate((el) => el.scrollTop)).toBe(400);
   // Back ends on Contents: the four pages, the one read marked, no Back.
   const search = docs.getByRole('textbox', { name: 'Search docs' });
   await docs.getByRole('button', { name: 'Back' }).click();

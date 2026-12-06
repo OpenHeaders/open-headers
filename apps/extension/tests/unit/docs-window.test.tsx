@@ -14,6 +14,9 @@
  *     and an empty answer said in a sentence; clearing the box, or Back,
  *     puts back what was under it;
  *   • opening an answer leaves the place searched from behind it;
+ *   • a place come back to — by Back, or by clearing a word typed over
+ *     it — is shown where it was left; a place opened afresh, by a row
+ *     or an ask, starts at its top;
  *   • the keys: ↑ ↓ and Enter in a list, Escape only to clear the box,
  *     and neither Escape nor ← → moves a page;
  *   • an ask from outside is answered with its page, a typed word or not;
@@ -407,6 +410,80 @@ describe('the keys', () => {
     expect(scrollBy).toHaveBeenCalledTimes(1);
     expect(fireEvent.keyDown(root(), { key: 'ArrowDown', shiftKey: true })).toBe(true);
     expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a place come back to', () => {
+  const scroller = (selector: string): HTMLElement => {
+    const el = root().querySelector<HTMLElement>(selector);
+    if (el === null) throw new Error(`nothing scrolls at ${selector}`);
+    return el;
+  };
+  const page = (): HTMLElement => scroller('.oh-docs-page');
+  const list = (): HTMLElement => scroller('.oh-docs-scroll:not(.oh-docs-page)');
+  const readTo = (el: HTMLElement, top: number): void => {
+    fireEvent.scroll(el, { target: { scrollTop: top } });
+  };
+
+  it('Back shows a page where it was left, and the page after it started at its top', () => {
+    show();
+    fireEvent.click(row('conditions'));
+    readTo(page(), 300);
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Actions' }));
+    expect(page().scrollTop).toBe(0);
+    readTo(page(), 120);
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBe('conditions');
+    expect(page().scrollTop).toBe(300);
+  });
+
+  it('a page opened afresh by its row starts at its top, though it was left further down', () => {
+    show();
+    fireEvent.click(row('conditions'));
+    readTo(page(), 300);
+    fireEvent.click(backButton() as HTMLElement);
+    fireEvent.click(row('conditions'));
+    expect(page().scrollTop).toBe(0);
+    // Its top is now where it was left.
+    type('regex');
+    type('');
+    expect(page().scrollTop).toBe(0);
+  });
+
+  it('clearing a word shows the page under it where it was left — by the box, by Escape, by Back', () => {
+    show();
+    fireEvent.click(row('actions'));
+    readTo(page(), 200);
+    type('regex');
+    type('');
+    expect(page().scrollTop).toBe(200);
+    type('regex');
+    fireEvent.keyDown(box(), { key: 'Escape' });
+    expect(page().scrollTop).toBe(200);
+    type('regex');
+    fireEvent.click(backButton() as HTMLElement);
+    expect(page().scrollTop).toBe(200);
+  });
+
+  it('an ask for the page being read starts it at its top again', () => {
+    show();
+    fireEvent.click(row('actions'));
+    readTo(page(), 200);
+    act(() => nav.openDocs('actions'));
+    expect(page().scrollTop).toBe(0);
+  });
+
+  it('Contents is shown where it was left, after a page and after a word, and a word’s answers start at their top', () => {
+    show();
+    readTo(list(), 150);
+    fireEvent.click(row('actions'));
+    fireEvent.click(backButton() as HTMLElement);
+    expect(list().scrollTop).toBe(150);
+    type('regex');
+    expect(list().scrollTop).toBe(0);
+    readTo(list(), 40);
+    type('');
+    expect(list().scrollTop).toBe(150);
   });
 });
 

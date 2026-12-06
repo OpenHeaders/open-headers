@@ -2,12 +2,14 @@
  * The Docs window's list — Contents, or what a word found. A row is a
  * title and one line under it; a part says which page it sits in. The
  * row under the keys is washed, the page read last carries a bar, and a
- * found word is marked where it stands.
+ * found word is marked where it stands. Contents is shown where it was
+ * left; what a word found starts at its top.
  */
 
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import type { DocsReadTops } from './docs-reading';
 import type { DocListing, DocRow, WordFinder } from './docs-search';
 
 interface DocsListProps {
@@ -20,6 +22,7 @@ interface DocsListProps {
   litId: string | null;
   /** The page read last. */
   readId: string | null;
+  tops: DocsReadTops;
   onOpen: (docId: string) => void;
 }
 
@@ -41,9 +44,15 @@ const Marked: React.FC<{ text: string; find: WordFinder | null }> = ({ text, fin
   return parts;
 };
 
-const DocsList: React.FC<DocsListProps> = ({ listing, find, word, litId, readId, onOpen }) => {
+const DocsList: React.FC<DocsListProps> = ({ listing, find, word, litId, readId, tops, onOpen }) => {
   const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const onContents = find === null;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each word's answers are a new list, read from its top
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = onContents ? tops.contents : 0;
+  }, [word, onContents, tops]);
 
   // The row the keys moved to stays in view.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the lit row is found in the DOM once `litId` has drawn it
@@ -79,7 +88,13 @@ const DocsList: React.FC<DocsListProps> = ({ listing, find, word, litId, readId,
 
   const empty = listing.pages.length === 0 && listing.parts.length === 0;
   return (
-    <div ref={scrollRef} className="oh-docs-scroll">
+    <div
+      ref={scrollRef}
+      className="oh-docs-scroll"
+      onScroll={(e) => {
+        if (onContents) tops.contents = e.currentTarget.scrollTop;
+      }}
+    >
       {empty && <div className="oh-docs-none">{t('shared.docs.noAnswers', { term: word })}</div>}
       {listing.pages.map((group) => (
         <div key={group.id}>

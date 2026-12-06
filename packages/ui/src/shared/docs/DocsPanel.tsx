@@ -7,6 +7,8 @@
  *   • A word in the box replaces what is shown with what it finds:
  *     pages, then the parts inside pages. Clearing the box — or Back —
  *     puts back what was under it.
+ *   • A place come back to is shown where it was left; a place opened
+ *     afresh — by a row, a link, an ask — starts at its top or its part.
  *   • A page says its own group and title, and ends in a foot that
  *     names the pages before and after it.
  *
@@ -31,6 +33,7 @@ import DocsList from './DocsList';
 import DocsPage from './DocsPage';
 import DocsPager from './DocsPager';
 import { canGoBack } from './docs-nav';
+import { createDocsReadTops, type DocsArrival } from './docs-reading';
 import { type DocTexts, findWord, listDocs, rowsOf, searchDocs } from './docs-search';
 import { buildDocIndex, type DocGroup } from './registry';
 import { useDocsNav, useDocsNavState } from './use-docs-nav';
@@ -74,6 +77,8 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onC
 
   const [term, setTerm] = useState('');
   const [cursor, setCursor] = useState<string | null>(null);
+  const [arrival, setArrival] = useState<DocsArrival>({ returned: false });
+  const [tops] = useState(createDocsReadTops);
   const [readId, setReadId] = useState<string | null>(null);
   if (shown && shown.section.id !== readId) setReadId(shown.section.id);
   // An ask from outside is answered with the page asked for, not with
@@ -83,6 +88,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onC
     setAnsweredAsks(asks);
     setTerm('');
     setCursor(null);
+    setArrival({ returned: false });
   }
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -127,13 +133,25 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onC
     nav.go({ kind: 'page', docId });
     setTerm('');
     setCursor(null);
+    setArrival({ returned: false });
     rootRef.current?.focus();
   };
 
-  const back = (): void => {
-    if (word !== '') setTerm('');
-    else nav.back();
+  /** What the box holds changes; emptied, what was under the answers is come back to. */
+  const changeTerm = (next: string): void => {
+    setTerm(next);
     setCursor(null);
+    if (word !== '' && next.trim() === '') setArrival({ returned: true });
+  };
+
+  const back = (): void => {
+    if (word !== '') {
+      changeTerm('');
+    } else {
+      nav.back();
+      setCursor(null);
+      setArrival({ returned: true });
+    }
     settleFocus();
   };
 
@@ -173,8 +191,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onC
       if (inBox && term !== '') {
         e.preventDefault();
         e.stopPropagation();
-        setTerm('');
-        setCursor(null);
+        changeTerm('');
       }
       return;
     }
@@ -208,19 +225,24 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onC
       <PanelHeader wiring={wiring} title={<strong>{t('shared.docs.title')}</strong>} info={info} />
       <DocsBar
         term={term}
-        onTerm={(next) => {
-          setTerm(next);
-          setCursor(null);
-        }}
+        onTerm={changeTerm}
         canGoBack={word !== '' || canGoBack(navState)}
         onBack={back}
         boxRef={boxRef}
       />
       {page === null ? (
-        <DocsList listing={listing} find={find} word={word} litId={litId} readId={readId} onOpen={open} />
+        <DocsList
+          listing={listing}
+          find={find}
+          word={word}
+          litId={litId}
+          readId={readId}
+          tops={tops}
+          onOpen={open}
+        />
       ) : (
         <>
-          <DocsPage target={page} asks={asks} scrollRef={pageScrollRef} />
+          <DocsPage target={page} arrival={arrival} tops={tops} scrollRef={pageScrollRef} />
           <DocsPager
             previous={index.sections[at - 1] ?? null}
             next={index.sections[at + 1] ?? null}
