@@ -89,6 +89,15 @@
  * each with no reload, and a name to edit and a bin on a listed file; a
  * reader again finds them gone, the files listed with their Download.
  *
+ * What the panel edits a rule by is its own, and holds the same: a
+ * rule's window keeps its switch, greyed as it stands, and has no Save;
+ * a rule's document, opened in a tab from the window, has no Save; each
+ * says so in the one line. A change typed in the document stays a
+ * draft: the save key writes nothing and closing the tab names no Save.
+ * An owner has a switch free to move and each Save with no reload, and
+ * the save key saves the draft they typed as a reader; a reader again
+ * finds what the owner saved, with no Save.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -187,6 +196,11 @@ const MIGRATE = 'Migrate from another tool';
 // header holds one reference, to the workspace's variable.
 const PLAYGROUND_URL = 'http://127.0.0.1:3000/';
 const REGION_RULE_NAME = 'Team region rule';
+// The one kind of rule whose window in the panel opens a document in a tab: it answers the playground's echo,
+// in the tab the debugger is attached to, with a body of its own.
+const ANSWER_RULE_NAME = 'Team echo answer rule';
+const ANSWER_BODY = '{"team":"answer"}';
+const ANSWER_DRAFT = '{"team":"draft"}';
 const SPEC_NAME = 'Team memo spec';
 // The collection a spec makes is named by the spec's own title.
 const GENERATED_COLLECTION_NAME = 'Memo API';
@@ -216,6 +230,7 @@ let workbench: WorkbenchPage;
 let teamWorkspaceId: string;
 let ruleUid: string;
 let draftRuleUid: string;
+let answerRuleUid: string;
 let requestUid: string;
 let echoRequestUid: string;
 let variablesRequestUid: string;
@@ -386,8 +401,32 @@ const surfaceMigrate = (surface: Page): Locator =>
   surfaceTour(surface).getByRole('button', { name: MIGRATE, exact: true });
 /** The panel's rows for what the playground's tab asked of its echo. */
 const panelRows = (): Locator => panel.locator('.dt-row').filter({ hasText: 'echo' });
-const panelRule = (): Locator => panel.locator('.dt-matched-rule').filter({ hasText: REGION_RULE_NAME });
+const panelRule = (name: string): Locator => panel.locator('.dt-matched-rule').filter({ hasText: name });
 const panelRulePopover = (): Locator => panel.locator('[data-rule-popover-root]').filter({ visible: true });
+// A rule's window asked of itself, shown or not: as it opens it is hidden for a frame, and what is absent from
+// it is not asked of what is visible.
+const panelRuleWindow = (): Locator => panel.locator('[data-rule-popover-root]');
+const panelRuleSwitch = (): Locator => panelRuleWindow().getByRole('switch', { name: 'Rule enabled', exact: true });
+// By its own text: the accessible name is "save Save" — the icon's own label, then the button's.
+const panelRuleSave = (): Locator =>
+  panelRuleWindow()
+    .locator('button')
+    .filter({ hasText: /^Save$/ });
+/** The rule's document: a tab of the panel's own, beside the requests'. */
+const panelDocument = (): Locator => panel.locator('.dt-storagedoc').filter({ visible: true });
+const panelDocumentTab = (): Locator => panel.getByRole('tab').filter({ hasText: ANSWER_RULE_NAME });
+const panelDocumentDot = (): Locator => panelDocumentTab().getByLabel('Unsaved changes', { exact: true });
+// Asked of the whole panel, shown or not: no other document is open in it.
+const panelDocumentSave = (): Locator => panel.locator('.dt-storagedoc-save');
+const panelDocumentBody = (): Locator => panelDocument().locator('.monaco-editor').first();
+/** What closing a changed tab of the panel asks, and the Save it names for who may save. */
+const panelClosePrompt = (): Locator => panel.getByRole('dialog').filter({ hasText: 'Save changes?' });
+const panelClosePromptSave = (): Locator =>
+  panelClosePrompt()
+    .locator('button')
+    .filter({ hasText: /^Save changes$/ });
+/** The one line, inside a window or a document of the panel. */
+const panelLine = (within: Locator): Locator => within.getByRole('alert').filter({ hasText: READ_ONLY_LINE });
 const panelEnvironmentSearch = (): Locator => panel.getByPlaceholder('Search environments…');
 const panelSettingsSearch = (): Locator => settingsWindow(panel).getByPlaceholder('Search settings');
 
@@ -771,15 +810,31 @@ async function closePanelFiles(): Promise<void> {
   await closeSettingsWindow(panel);
 }
 
-/** Open the card on the reference in the team's region rule: a new request's row, the rule under Matched Rules. */
-async function openPanelCard(): Promise<void> {
+/** List the team's rules under Matched Rules, for a new request's row: the row's own tab comes in front. */
+async function showPanelRules(): Promise<void> {
   await askEcho();
   await panelRows().last().click();
   const matchedRules = panel.locator('[data-tool-window="matched-rules"]').first();
   if ((await matchedRules.getAttribute('aria-selected')) !== 'true') await matchedRules.click();
-  // The rule's own window opens on a hover, and the card on a hover inside it.
-  await panelRule().first().hover();
+}
+
+/** Open a listed rule's own window: it opens on a hover. */
+async function openPanelRuleWindow(name: string): Promise<void> {
+  await panelRule(name).first().hover();
   await expect(panelRulePopover()).toBeVisible();
+}
+
+/** Close the rule's window, the pointer taken off its row so the next hover is a new one. */
+async function closePanelRuleWindow(): Promise<void> {
+  await panel.keyboard.press('Escape');
+  await panel.mouse.move(0, 0);
+  await expect(panelRuleWindow()).toHaveCount(0);
+}
+
+/** Open the card on the reference in the team's region rule: a hover inside the rule's window. */
+async function openPanelCard(): Promise<void> {
+  await showPanelRules();
+  await openPanelRuleWindow(REGION_RULE_NAME);
   await panelRulePopover().locator(`[data-ref="${WORKSPACE_VARIABLE}"]`).hover();
   await expect(variableCard(panel)).toBeVisible();
 }
@@ -823,6 +878,54 @@ async function expectPanelOnlyReads(value: string, files: string[]): Promise<voi
   await expect(cardValue(panel)).toHaveValue(value);
   await expect(cardSave(panel)).toHaveCount(0);
   await closePanelCard();
+}
+
+/**
+ * The open rule's window as who may only read finds it. Its greyed switch is waited for first: it says the
+ * window is drawn and the panel knows, and what is absent is asked after it.
+ */
+async function expectPanelRuleWindowOnlyReads(): Promise<void> {
+  await expect(panelRuleSwitch()).toBeDisabled();
+  await expect(panelRuleSwitch()).toHaveAttribute('aria-checked', 'true');
+  await expect(panelRuleSave()).toHaveCount(0);
+  await expect(panelLine(panelRuleWindow())).toHaveCount(1);
+  await expect(panelRuleWindow().getByRole('button', { name: 'Open in workspace →', exact: true })).toBeVisible();
+}
+
+/** The open rule's window as who may write finds it: the Save waits for a change. */
+async function expectPanelRuleWindowWrites(): Promise<void> {
+  await expect(panelRuleSwitch()).toBeEnabled();
+  await expect(panelRuleSave()).toBeVisible();
+  await expect(panelLine(panelRuleWindow())).toHaveCount(0);
+}
+
+/** The shown rule's document as who may only read finds it: the line first, then what is absent. */
+async function expectPanelDocumentOnlyReads(): Promise<void> {
+  await expect(panelLine(panelDocument())).toHaveCount(1);
+  await expect(panelDocumentSave()).toHaveCount(0);
+  await expect(panelDocument().getByRole('button', { name: 'Open in workspace', exact: true })).toBeVisible();
+}
+
+/** Press the close of the changed document's tab: the panel asks first. */
+async function askToClosePanelDocument(): Promise<void> {
+  await panelDocumentTab().hover();
+  await panelDocumentTab().getByRole('button', { name: 'Close tab', exact: true }).click();
+  await expect(panelClosePrompt().getByRole('button', { name: 'Don’t save', exact: true })).toBeVisible();
+}
+
+/** Answer the prompt with Cancel: the tab stays, its draft kept. */
+async function keepPanelDocumentOpen(): Promise<void> {
+  await panelClosePrompt().getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(panelClosePrompt()).toHaveCount(0);
+  await expect(panelDocumentDot()).toHaveCount(1);
+}
+
+/** The body the server holds for the team's answer rule. */
+async function answerAtTheServer(): Promise<string> {
+  const { rule } = (await server.callTool('rules_get', { uid: answerRuleUid })) as {
+    rule: { action: { responseBody: string } };
+  };
+  return rule.action.responseBody;
 }
 
 async function makeJohn(role: 'viewer' | 'owner'): Promise<void> {
@@ -869,6 +972,26 @@ test.beforeAll(async () => {
       },
     },
   });
+  // A fourth rule, over the playground's echo: its window in the DevTools panel opens the rule's document.
+  const answerRule = (await server.callTool('rules_create', {
+    rule: {
+      name: ANSWER_RULE_NAME,
+      type: 'response',
+      enabled: true,
+      published: true,
+      conditions: [{ type: 'url-filter', values: [`${ECHO_URL}*`] }],
+      action: {
+        responseSource: 'network',
+        statusCode: 0,
+        contentType: '',
+        bodyType: 'static',
+        responseBody: ANSWER_BODY,
+        responseHeaders: {},
+        resourceType: 'rest',
+      },
+    },
+  })) as { rule: { uid: string } };
+  answerRuleUid = answerRule.rule.uid;
   const listed = (await server.callTool('rules_list', {})) as {
     workspaceId: string;
     rules: Array<{ uid: string; name: string }>;
@@ -1072,7 +1195,7 @@ test("an unpublished rule's tab closes as a saved rule's does: no prompt, nothin
 
 test("nothing is offered to make: no Add Rule on the collection's Overview, no new environment in the top bar's list or the Variables window", async () => {
   await collectionTab().click();
-  await expect(overview().getByRole('option')).toHaveCount(3);
+  await expect(overview().getByRole('option')).toHaveCount(4);
   await expect(addRule()).toHaveCount(0);
 
   await environmentList().click();
@@ -1097,7 +1220,7 @@ test("an open tab holds nothing that writes at once: the rule's switch greyed, n
   await expect(editableName()).toHaveCount(0);
 
   await collectionTab().click();
-  await expect(overview().getByRole('option')).toHaveCount(3);
+  await expect(overview().getByRole('option')).toHaveCount(4);
   await expect(pauseButton()).toHaveCount(0);
   await expect(page.locator('.rules-statusbar')).toContainText(COLLECTION_NAME);
   await expect(editableName()).toHaveCount(0);
@@ -1233,6 +1356,45 @@ test("the DevTools panel shares nothing that writes: no Import in its workspace 
   await page.bringToFront();
 });
 
+test("the DevTools panel's own rule window and rule document save nothing: a rule's window with its switch greyed, no Save and the line, a rule's document with no Save and the line, a change typed there a draft the save key does not write, and a close that names no Save", async () => {
+  await panel.bringToFront();
+  await showPanelRules();
+  await openPanelRuleWindow(REGION_RULE_NAME);
+  await expectPanelRuleWindowOnlyReads();
+  await closePanelRuleWindow();
+
+  // The answer rule's window opens the rule's document, in a tab of the panel.
+  await openPanelRuleWindow(ANSWER_RULE_NAME);
+  await expectPanelRuleWindowOnlyReads();
+  // On its first open the window's body editor is still loading, and moves the window's foot as it comes in: a
+  // press before the body is drawn goes down on the button and comes up off it.
+  await expect(panelRuleWindow().locator('.view-lines')).toContainText('"answer"');
+  await panelRuleWindow().getByRole('button', { name: 'Open in tab', exact: true }).click();
+  await expect(panelRuleWindow()).toHaveCount(0);
+  await expectPanelDocumentOnlyReads();
+
+  // The body is theirs to type over: in Raw, where a line is kept as typed.
+  await panelDocument().locator('.ant-segmented-item').filter({ hasText: 'Raw' }).click();
+  await panelDocumentBody().click();
+  await panel.keyboard.press('ControlOrMeta+a');
+  await panel.keyboard.press('Backspace');
+  await panel.keyboard.insertText(ANSWER_DRAFT);
+  // The insert opens the editor's suggestions.
+  await panel.keyboard.press('Escape');
+  await expect(panelDocumentBody().locator('.view-lines')).toHaveText(ANSWER_DRAFT);
+  await expect(panelDocumentDot()).toHaveCount(1);
+
+  await panel.keyboard.press('ControlOrMeta+s');
+
+  await expect(panelDocumentDot()).toHaveCount(1);
+  expect(await answerAtTheServer()).toBe(ANSWER_BODY);
+
+  await askToClosePanelDocument();
+  await expect(panelClosePromptSave()).toHaveCount(0);
+  await keepPanelDocumentOpen();
+  await page.bringToFront();
+});
+
 test('made an owner while the tab is open: Save, no line, and the kept draft saves', async () => {
   // The shortcut pressed some legs ago has had its time: the server still holds what it held.
   expect(await valueAtTheServer()).toBe('one');
@@ -1278,7 +1440,7 @@ test('made an owner, the controls are back: a "+" in the Rules section, Rename a
 
 test("made an owner, what makes a thing is back: Add Rule on the collection's Overview, a new environment in the top bar's list and the Variables window", async () => {
   await collectionTab().click();
-  await expect(overview().getByRole('option')).toHaveCount(3);
+  await expect(overview().getByRole('option')).toHaveCount(4);
   await expect(addRule()).toBeVisible();
 
   await environmentList().click();
@@ -1549,6 +1711,36 @@ test("made an owner, the DevTools panel's shared controls are back with no reloa
   await page.bringToFront();
 });
 
+test("made an owner, the DevTools panel's rule window and rule document save again with no reload: in a rule's window a switch free to move and a Save, no line, and in the document the draft typed as a reader, a Save, no line, a close that names its Save, and a save key that writes the draft", async () => {
+  // The save key pressed as a reader has had its time: the server still holds the rule's own body.
+  expect(await answerAtTheServer()).toBe(ANSWER_BODY);
+
+  await panel.bringToFront();
+  await showPanelRules();
+  for (const name of [REGION_RULE_NAME, ANSWER_RULE_NAME]) {
+    await openPanelRuleWindow(name);
+    await expectPanelRuleWindowWrites();
+    await closePanelRuleWindow();
+  }
+
+  await panelDocumentTab().click();
+  await expect(panelDocumentBody().locator('.view-lines')).toHaveText(ANSWER_DRAFT);
+  await expect(panelDocumentSave()).toBeEnabled();
+  await expect(panelLine(panelDocument())).toHaveCount(0);
+
+  // Closing it now names the Save a reader's prompt did not.
+  await askToClosePanelDocument();
+  await expect(panelClosePromptSave()).toBeVisible();
+  await keepPanelDocumentOpen();
+
+  await panelDocumentBody().click();
+  await panel.keyboard.press('ControlOrMeta+s');
+
+  await expect(panelDocumentDot()).toHaveCount(0);
+  await expect.poll(answerAtTheServer, { timeout: 10_000 }).toBe(ANSWER_DRAFT);
+  await page.bringToFront();
+});
+
 test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {
   await sidebarRule(draftRuleUid).click();
   await expect(draftRuleTab()).toHaveCount(1);
@@ -1734,6 +1926,21 @@ test('a reader again, the popup and the side panel hold no control that writes, 
 test("a reader again, the DevTools panel's shared controls are gone with no reload: the owner's files listed with their Download, a plain name and no bin, and the card with the value the owner left, greyed, and no Save", async () => {
   await panel.bringToFront();
   await expectPanelOnlyReads('eu-west', [KEPT_FILE, SETTINGS_FILE]);
+  await page.bringToFront();
+});
+
+test("a reader again, the DevTools panel's rule window and rule document save nothing with no reload: a rule's window with its switch greyed, no Save and the line, and the document with the body the owner saved, no Save and the line", async () => {
+  await panel.bringToFront();
+  await showPanelRules();
+  for (const name of [REGION_RULE_NAME, ANSWER_RULE_NAME]) {
+    await openPanelRuleWindow(name);
+    await expectPanelRuleWindowOnlyReads();
+    await closePanelRuleWindow();
+  }
+
+  await panelDocumentTab().click();
+  await expectPanelDocumentOnlyReads();
+  await expect(panelDocumentBody().locator('.view-lines')).toContainText('"draft"');
   await page.bringToFront();
 });
 
