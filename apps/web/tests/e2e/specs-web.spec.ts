@@ -43,6 +43,11 @@
  *       lacks; the new part opens in view with its name a field, which
  *       writes the name alone; the sidebar's `+` names its part the
  *       same way; one undo in the text takes the last part back.
+ *   T10 Visual deletes a part from its open row: at once where nothing
+ *       refers to it, after a confirm that names who does; the page's
+ *       undo and redo keys bring it back and take it again; a section's
+ *       last part takes the section off the page into the fold; "Show
+ *       in code" leads to the part in the text.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -763,4 +768,97 @@ test('T9 — Visual adds a part where its kind stands: at a section’s head, at
   await expect(visualRow('channel:alerts')).toHaveCount(1);
   await expect(nameField).toHaveCount(0);
   await expect(cleanStrip()).toHaveText('No problems found');
+});
+
+// ── T10: a part deleted on the Visual face ──────────────────────────
+
+test('T10 — Visual deletes a part from its open row: at once where nothing refers to it, after a confirm that names who does; the page’s undo and redo keys bring it back and take it again; a section’s last part takes the section off the page into the fold; “Show in code” leads to the part in the text', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Deletes');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const editor = page.locator('.monaco-editor').filter({ visible: true });
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const openRows = visual.locator('[data-testid="spec-visual-row"][data-open="true"]');
+  const open = async (outlineKey: string) => {
+    await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+  };
+  const remove = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-delete');
+  const stripSection = (outlineKey: string) =>
+    toolbar.locator(`[data-testid="spec-visual-strip-section"][data-section="${outlineKey}"]`);
+  const fold = visual.getByTestId('spec-visual-more-press');
+  const asking = page.locator('.ant-popconfirm').filter({ visible: true });
+
+  // A folded row has neither control; the open row ends with both.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual.getByTestId('spec-visual-row').first()).toBeVisible();
+  await expect(visual.getByTestId('spec-visual-row-delete')).toHaveCount(0);
+  await open('server:development');
+  await expect(visual.getByTestId('spec-visual-row-code')).toHaveText(['Show in code']);
+  await expect(visual.getByTestId('spec-visual-row-delete')).toHaveText(['Delete']);
+
+  // Nothing refers to a server: it is gone at the press, no other row opens, and the page holds the focus.
+  await remove('server:development').click();
+  await expect(visualRow('server:development')).toHaveCount(0);
+  await expect(asking).toHaveCount(0);
+  await expect(stripSection('servers')).toHaveText('Servers1');
+  await expect(openRows).toHaveCount(0);
+  await expect(visual).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key brings the part back, its row the open one; redo takes it again.
+  await page.keyboard.press(undo);
+  await expect(visualRow('server:development')).toHaveAttribute('data-open', 'true');
+  await expect(stripSection('servers')).toHaveText('Servers2');
+  await page.keyboard.press(redo);
+  await expect(visualRow('server:development')).toHaveCount(0);
+  await expect(stripSection('servers')).toHaveText('Servers1');
+  await expect(openRows).toHaveCount(0);
+
+  // The section's last part takes the section's own line with it: Servers leaves the page and the strip for
+  // the fold of the kinds the text lacks, and the text left has no problem.
+  await expect(fold).toHaveText('More kinds17not in this text');
+  await open('server:production');
+  await remove('server:production').click();
+  await expect(visual.locator('[data-testid="spec-visual-section"][data-section="servers"]')).toHaveCount(0);
+  await expect(stripSection('servers')).toHaveCount(0);
+  await expect(fold).toHaveText('More kinds18not in this text');
+  await expect(openRows).toHaveCount(0);
+  await expect(cleanStrip()).toHaveText('No problems found');
+  // Two undos bring both servers back, the section with them.
+  await page.keyboard.press(undo);
+  await expect(stripSection('servers')).toHaveText('Servers1');
+  await page.keyboard.press(undo);
+  await expect(stripSection('servers')).toHaveText('Servers2');
+  await expect(fold).toHaveText('More kinds17not in this text');
+
+  // An operation names the channel: Delete asks first and says who refers to it. Cancel keeps the part.
+  await open('channel:presence');
+  await remove('channel:presence').click();
+  await expect(asking).toContainText('Delete presence?');
+  await expect(asking).toContainText('The references to it in sendPing stay as written.');
+  await asking.getByRole('button', { name: 'Cancel' }).click();
+  await expect(asking).toHaveCount(0);
+  await expect(visualRow('channel:presence')).toHaveCount(1);
+  // The yes takes it out; the operation that named it stays, its reference as written.
+  await remove('channel:presence').click();
+  await asking.getByRole('button', { name: 'Delete' }).click();
+  await expect(visualRow('channel:presence')).toHaveCount(0);
+  await expect(stripSection('channels')).toHaveText('Channels1');
+  await expect(visualRow('asyncOperation:sendPing')).toHaveCount(1);
+  await expect(openRows).toHaveCount(0);
+  await page.keyboard.press(undo);
+  await expect(visualRow('channel:presence')).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // "Show in code" is the text's face with the caret on the part and its section marked.
+  await open('channel:noteEvents');
+  await visualRow('channel:noteEvents').getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(editor.locator('.view-lines')).toContainText('noteEvents:');
+  await expect(page.locator('.oh-spec-nav-section').filter({ visible: true }).first()).toBeVisible();
 });

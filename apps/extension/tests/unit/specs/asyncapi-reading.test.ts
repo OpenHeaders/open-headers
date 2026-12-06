@@ -7,6 +7,7 @@
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
+import { ASYNCAPI_COMPONENT_KINDS } from '@openheaders/ui/workbench/components/specs/asyncapi-part-keys';
 import {
   type AsyncApiPart,
   type AsyncApiReading,
@@ -15,6 +16,7 @@ import {
 import { parseSpecDocument } from '@openheaders/ui/workbench/components/specs/spec-doc-path';
 import { own } from '@openheaders/ui/workbench/components/specs/spec-doc-values';
 import { findSpecOutlineSpan } from '@openheaders/ui/workbench/components/specs/spec-outline';
+import { planSpecRemoval } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
 import { describe, expect, it } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
@@ -204,6 +206,87 @@ describe('what refers to a part', () => {
     // `#/channels/noteEvents` names the channel; the message NoteEvent is named by the channel alone.
     expect(names(held, 'message:NoteEvent')).toEqual([['noteEvents', 'channel:noteEvents']]);
     expect(names(held, 'channel:noteEvents')).toEqual([['onNoteEvent', 'asyncOperation:onNoteEvent']]);
+  });
+});
+
+describe('what refers to a part or to anything under it', () => {
+  const names = (held: AsyncApiReading, outlineKey: string) =>
+    held.usesUnder(partOf(held, outlineKey)).map((use) => [use.name, use.part?.outlineKey]);
+  const INTO = [
+    'asyncapi: 3.0.0',
+    'info:',
+    '  title: T',
+    '  version: 1.0.0',
+    'channels:',
+    '  note:',
+    '    address: note',
+    '  notes:',
+    '    address: notes',
+    '    messages:',
+    '      created:',
+    '        payload:',
+    '          type: object',
+    '          properties:',
+    '            again:',
+    "              $ref: '#/channels/notes/messages/created/payload'",
+    'operations:',
+    '  onCreated:',
+    '    action: receive',
+    '    channel:',
+    "      $ref: '#/channels/elsewhere'",
+    '    messages:',
+    "      - $ref: '#/channels/notes/messages/created'",
+    '',
+  ].join('\n');
+
+  it('says a part that names only what the part holds, which the part’s own uses do not', () => {
+    const held = read(INTO);
+    if (held === null) throw new Error('the text has no reader');
+    expect(held.usesOf(partOf(held, 'channel:notes'))).toEqual([]);
+    expect(names(held, 'channel:notes')).toEqual([['onCreated', 'asyncOperation:onCreated']]);
+  });
+
+  it('says each part once, whatever it names of the part, and never the part itself', () => {
+    const held = reading();
+    // The operation names the channel and one of its messages.
+    expect(names(held, 'channel:noteCommands')).toEqual([['sendCreateNote', 'asyncOperation:sendCreateNote']]);
+    expect(names(held, 'channel:noteReplies')).toEqual([['sendCreateNote', 'asyncOperation:sendCreateNote']]);
+    expect(names(held, 'schema:Note')).toEqual([
+      ['noteReplies', 'channel:noteReplies'],
+      ['NoteEvent', 'message:NoteEvent'],
+    ]);
+    expect(names(held, 'component:tags:notes')).toEqual([['info', undefined]]);
+  });
+
+  it('says nothing for a part nothing refers to, nor for one whose name another part’s name starts with', () => {
+    const held = reading();
+    expect(names(held, 'component:securitySchemes:clientCertificate')).toEqual([]);
+    const into = read(INTO);
+    if (into === null) throw new Error('the text has no reader');
+    expect(names(into, 'channel:note')).toEqual([]);
+  });
+
+  it('says some part exactly where the part’s lines gone would leave a reference to it or into it', () => {
+    const held = reading();
+    const groups = buildAsyncApiOutline(NOTE_TOPICS) ?? [];
+    const parts = [
+      ...held.servers,
+      ...held.channels,
+      ...held.operations,
+      ...ASYNCAPI_COMPONENT_KINDS.flatMap((kind) => held.componentsOf(kind)),
+    ];
+    expect(parts).toHaveLength(16);
+    const referred: string[] = [];
+    for (const part of parts) {
+      const plan = planSpecRemoval(NOTE_TOPICS, 'asyncapi', 'yaml', groups, part.outlineKey);
+      if (plan === null) throw new Error(`no plan for ${part.outlineKey}`);
+      const left = NOTE_TOPICS.slice(0, plan.offset) + NOTE_TOPICS.slice(plan.end);
+      const place = `#/${part.path.join('/')}`;
+      const leftBehind = left.includes(`$ref: '${place}'`) || left.includes(`$ref: '${place}/`);
+      expect([part.outlineKey, held.usesUnder(part).length > 0]).toEqual([part.outlineKey, leftBehind]);
+      if (leftBehind) referred.push(part.outlineKey);
+    }
+    expect(referred).toHaveLength(12);
   });
 });
 

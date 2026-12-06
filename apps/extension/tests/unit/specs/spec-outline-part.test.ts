@@ -74,6 +74,15 @@ describe('specOutlinePartAt', () => {
     expect(chainAt(OPENAPI_YAML, 'openapi-3.1', 'schemas:')).toEqual(['components', 'components:schemas']);
   });
 
+  it('answers the group whose line starts where the part above it ends, not that part', () => {
+    const text =
+      'asyncapi: 3.0.0\ninfo:\n  title: T\n  version: 1.0.0\nchannels:\n  notes:\n    address: notes\noperations:\n  onNote:\n    action: receive\n    channel:\n      $ref: "#/channels/notes"\n';
+    expect(chainAt(text, 'asyncapi', 'operations:')).toEqual(['operations']);
+    expect(chainAt(text, 'asyncapi', 'operations:', 3)).toEqual(['operations']);
+    expect(chainAt(text, 'asyncapi', 'address: notes', 14)).toEqual(['channels', 'channel:notes']);
+    expect(chainAt(OPENAPI_YAML, 'openapi-3.1', 'components:')).toEqual(['components']);
+  });
+
   it('answers a schema through the groups that hold it', () => {
     expect(chainAt(OPENAPI_YAML, 'openapi-3.1', 'type: object')).toEqual([
       'components',

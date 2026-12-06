@@ -8,7 +8,10 @@
  * while the next parse is pending; the outline keeps the last GOOD
  * tree when the buffer stops parsing (a half-typed edit shouldn't
  * blank the structure pane), and says with it the text that tree was
- * read from and whether the text on screen has moved past it.
+ * read from and whether the text on screen has moved past it. The
+ * pause is typing's: a text changed by one whole act — a part added,
+ * named or taken out, a step of undo — is read at once where its tab
+ * says so (`readNext`).
  *
  * A Protobuf or GraphQL root's syntax derives from the file extension
  * (invariant #15) — the `specFileLanguage` / `specFileSyntaxLabel`
@@ -19,7 +22,7 @@
 import { isGraphqlSdlFileName } from '@openheaders/core/graphql';
 import { readSpecProblems, type SpecProblem } from '@openheaders/core/spec-problems';
 import type { SpecFormat } from '@openheaders/core/types';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LanguageId } from '../../languages/registry';
 import { buildAsyncApiOutline } from './asyncapi-outline';
 import { buildGraphqlOutline } from './graphql-outline';
@@ -80,6 +83,11 @@ export interface SpecAnalysis {
   syntax: SpecTextSyntax;
 }
 
+export interface SpecAnalysisReader extends SpecAnalysis {
+  /** The next text is read with no pause — said right before an act that changes the text whole. */
+  readNext: () => void;
+}
+
 function tellSyntax(content: string, format: SpecFormat, held: SpecTextSyntax): SpecTextSyntax {
   return specFormatHasTextSyntax(format) ? specTextSyntax(content, held) : held;
 }
@@ -88,7 +96,11 @@ function tellSyntax(content: string, format: SpecFormat, held: SpecTextSyntax): 
  * Debounced analysis of the live buffer — problems, outline and the
  * text's syntax from one idle tick, never per keystroke.
  */
-export function useSpecAnalysis(content: string | null, format: SpecFormat, nameSyntax: SpecTextSyntax): SpecAnalysis {
+export function useSpecAnalysis(
+  content: string | null,
+  format: SpecFormat,
+  nameSyntax: SpecTextSyntax,
+): SpecAnalysisReader {
   // `content` is null while the tab has no real document yet (the
   // entity is still loading from storage). The FIRST real content
   // analyzes with no delay — synchronously with the render when it's
@@ -120,8 +132,13 @@ export function useSpecAnalysis(content: string | null, format: SpecFormat, name
   const analyzedRef = useRef<string | null>(content);
   const nameSyntaxRef = useRef(nameSyntax);
   nameSyntaxRef.current = nameSyntax;
+  const atOnceRef = useRef(false);
   useEffect(() => {
-    if (content === null || content === analyzedRef.current) return;
+    if (content === null || content === analyzedRef.current) {
+      // An act that brought back the text last read asks for no read.
+      atOnceRef.current = false;
+      return;
+    }
     const run = () => {
       // The first text is held against its file's name; every later one
       // against what the text before it was.
@@ -138,12 +155,16 @@ export function useSpecAnalysis(content: string | null, format: SpecFormat, name
         syntax: tellSyntax(content, format, first ? nameSyntaxRef.current : prev.syntax),
       }));
     };
-    if (analyzedRef.current === null) {
+    if (analyzedRef.current === null || atOnceRef.current) {
+      atOnceRef.current = false;
       run();
       return;
     }
     const timer = setTimeout(run, TEXT_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [content, format]);
-  return analysis;
+  const readNext = useCallback(() => {
+    atOnceRef.current = true;
+  }, []);
+  return useMemo(() => ({ ...analysis, readNext }), [analysis, readNext]);
 }

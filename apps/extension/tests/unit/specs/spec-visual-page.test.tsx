@@ -7,10 +7,13 @@
  * another part, the strip's sections, one quiet sentence for a text no
  * page reads, and nothing read while the face does not show. Then what
  * the page asks of the text: the Add at a head, the fold of the kinds
- * the text lacks, and the name of the part an Add has just written.
+ * the text lacks, the name of the part an Add has just written, what an
+ * open row does with its part, and the undo keys.
  */
 
+import { isMac } from '@openheaders/ui/shared/platform';
 import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
+import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
 import {
   __resetSpecLiveCaretsForTests,
   publishSpecLiveCaret,
@@ -32,7 +35,7 @@ import SpecVisualStrip from '@openheaders/ui/workbench/components/specs/visual/S
 import { useSpecVisual } from '@openheaders/ui/workbench/components/specs/visual/use-spec-visual';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
 const SPEC = 'spc00001';
@@ -50,6 +53,9 @@ interface Asks {
   onReveal: (outlineKey: string) => void;
   onInsert: (target: SpecInsertTarget) => void;
   onRename: (outlineKey: string, name: string) => void;
+  onRemove: (outlineKey: string) => void;
+  onShowCode: (outlineKey: string) => void;
+  onHistory: (step: SpecHistoryStep) => void;
 }
 
 /** The face as the spec's tab mounts it: the strip and the page over one reading. */
@@ -59,6 +65,9 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
   onReveal,
   onInsert,
   onRename,
+  onRemove,
+  onShowCode,
+  onHistory,
 }) => {
   const visual = useSpecVisual(SPEC, shown);
   if (visual === null) return null;
@@ -72,6 +81,9 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
         onReveal={onReveal}
         onInsert={onInsert}
         onRename={onRename}
+        onRemove={onRemove}
+        onShowCode={onShowCode}
+        onHistory={onHistory}
       />
     </>
   );
@@ -82,6 +94,9 @@ function asks() {
     onReveal: vi.fn<Asks['onReveal']>(),
     onInsert: vi.fn<Asks['onInsert']>(),
     onRename: vi.fn<Asks['onRename']>(),
+    onRemove: vi.fn<Asks['onRemove']>(),
+    onShowCode: vi.fn<Asks['onShowCode']>(),
+    onHistory: vi.fn<Asks['onHistory']>(),
   };
 }
 
@@ -475,6 +490,166 @@ describe('the part an Add has just written', () => {
     expect(rowOf('server:development').getAttribute('data-fresh')).toBe('false');
     rerender({ outlineKey: 'server:development' });
     expect(field().value).toBe('development');
+  });
+});
+
+describe('what an open row does with its part', () => {
+  const tools = (outlineKey: string) => ({
+    code: within(rowOf(outlineKey)).queryByTestId('spec-visual-row-code'),
+    remove: within(rowOf(outlineKey)).queryByTestId('spec-visual-row-delete'),
+  });
+  const confirm = () => document.querySelector('.ant-popconfirm');
+
+  // The confirm's popup measures itself.
+  beforeAll(() => {
+    class ResizeObserverStub implements ResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  });
+
+  function renderOpen(...chain: string[]) {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  it('ends with “Show in code” and Delete, and a folded row with neither', () => {
+    renderOpen('servers', 'server:production');
+    expect(tools('server:production').code?.textContent).toBe('Show in code');
+    expect(tools('server:production').remove?.textContent).toBe('Delete');
+    expect(tools('server:development')).toEqual({ code: null, remove: null });
+    expect(screen.getAllByTestId('spec-visual-row-code')).toHaveLength(1);
+  });
+
+  it('asks the tab to show the part in the text', () => {
+    const asked = renderOpen('servers', 'server:production');
+    fireEvent.click(tools('server:production').code as HTMLElement);
+    expect(asked.onShowCode.mock.calls).toEqual([['server:production']]);
+    expect(asked.onRemove).not.toHaveBeenCalled();
+  });
+
+  it('asks the tab to take out, at the press, a part nothing refers to, and the page takes the focus', () => {
+    const asked = renderOpen('components', 'components:securitySchemes', 'component:securitySchemes:clientCertificate');
+    fireEvent.click(tools('component:securitySchemes:clientCertificate').remove as HTMLElement);
+    expect(asked.onRemove.mock.calls).toEqual([['component:securitySchemes:clientCertificate']]);
+    expect(confirm()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+  });
+
+  it('asks first where other parts refer to the part or into it, names them, and takes it out at the yes', async () => {
+    const asked = renderOpen('channels', 'channel:noteReplies');
+    fireEvent.click(tools('channel:noteReplies').remove as HTMLElement);
+    expect(asked.onRemove).not.toHaveBeenCalled();
+    const asking = await screen.findByText('Delete noteReplies?');
+    const box = asking.closest('.ant-popconfirm') as HTMLElement;
+    expect(within(box).getByText('The references to it in sendCreateNote stay as written.')).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: 'Delete' }));
+    expect(asked.onRemove.mock.calls).toEqual([['channel:noteReplies']]);
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+  });
+
+  it('names every part that refers to it, once each', async () => {
+    renderOpen('components', 'components:schemas', 'schema:Note');
+    fireEvent.click(tools('schema:Note').remove as HTMLElement);
+    expect(await screen.findByText('The references to it in noteReplies, NoteEvent stay as written.')).toBeTruthy();
+  });
+
+  it('asks first for a part nothing names but for what it holds: a channel’s message an operation lists', async () => {
+    sayOutline(
+      [
+        'asyncapi: 3.0.0',
+        'info:',
+        '  title: T',
+        '  version: 1.0.0',
+        'channels:',
+        '  notes:',
+        '    address: notes',
+        '    messages:',
+        '      created:',
+        '        payload:',
+        '          type: object',
+        'operations:',
+        '  onCreated:',
+        '    action: receive',
+        '    channel:',
+        "      $ref: '#/channels/elsewhere'",
+        '    messages:',
+        "      - $ref: '#/channels/notes/messages/created'",
+        '',
+      ].join('\n'),
+    );
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('channels', 'channel:notes');
+    fireEvent.click(tools('channel:notes').remove as HTMLElement);
+    expect(asked.onRemove).not.toHaveBeenCalled();
+    expect(await screen.findByText('The references to it in onCreated stay as written.')).toBeTruthy();
+  });
+
+  it('offers no Delete on a text that takes no edit from the page, and still shows the part in the text', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('servers', 'server:production');
+    expect(tools('server:production').remove).toBeNull();
+    fireEvent.click(tools('server:production').code as HTMLElement);
+    expect(asked.onShowCode.mock.calls).toEqual([['server:production']]);
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_TOPICS, true);
+    render(<Face {...asks()} />);
+    sayCaret('servers', 'server:production');
+    expect(tools('server:production').remove).toBeNull();
+    expect(tools('server:production').code).not.toBeNull();
+  });
+});
+
+describe('the undo keys on the page', () => {
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const other = isMac ? { ctrlKey: true } : { metaKey: true };
+
+  it('are steps of the tab’s own history: undo, and redo by Shift or by Y', () => {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('servers', 'server:production');
+    const from = within(rowOf('server:production')).getByTestId('spec-visual-row-press');
+    expect(fireEvent.keyDown(from, { key: 'z', ...mod })).toBe(false);
+    fireEvent.keyDown(from, { key: 'Z', shiftKey: true, ...mod });
+    fireEvent.keyDown(from, { key: 'y', ...mod });
+    fireEvent.keyDown(screen.getByTestId('spec-visual'), { key: 'z', ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo'], ['redo'], ['redo'], ['undo']]);
+  });
+
+  it('are no step with another key held or none, and for another letter', () => {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    const page = screen.getByTestId('spec-visual');
+    expect(fireEvent.keyDown(page, { key: 'z' })).toBe(true);
+    fireEvent.keyDown(page, { key: 'z', ...other });
+    fireEvent.keyDown(page, { key: 'z', altKey: true, ...mod });
+    fireEvent.keyDown(page, { key: 'x', ...mod });
+    expect(asked.onHistory).not.toHaveBeenCalled();
+  });
+
+  it('stay a field’s own while a name is typed, and reach the page once the name is given by a key', () => {
+    sayOutline();
+    const { onHistory, rerender } = renderAdded('server:development', 'servers');
+    const field = screen.getByTestId('spec-visual-row-name-input');
+    expect(fireEvent.keyDown(field, { key: 'z', ...mod })).toBe(true);
+    expect(onHistory).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Enter', code: 'Enter', keyCode: 13 });
+    rerender(null);
+    expect(screen.queryByTestId('spec-visual-row-name-input')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    fireEvent.keyDown(document.activeElement as Element, { key: 'z', ...mod });
+    expect(onHistory.mock.calls).toEqual([['undo']]);
   });
 });
 

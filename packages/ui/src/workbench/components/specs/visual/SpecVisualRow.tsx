@@ -9,6 +9,9 @@
  * part of the same text leads to that part and is no part of the press.
  * The row of a part an Add has just written is marked once, and its
  * name is a field to type the part's own name in (`SpecVisualName`).
+ * An open row ends with what is done with its part: "Show in code" and
+ * Delete (`SpecVisualRowTools`); what else refers to the part is read
+ * when the row opens, as its card is.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -20,11 +23,14 @@ import { ActionMark, PartLink, SpecCardSections, StandsFor } from '../../panels/
 import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
 import { buildSpecCardOf, type SpecCardSource } from '../spec-card';
 import type { SpecPageRow } from '../spec-page';
+import { specPartUsers } from '../spec-part-users';
 import SpecVisualName from './SpecVisualName';
+import SpecVisualRowTools from './SpecVisualRowTools';
 import './spec-visual.css';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
+const NO_USERS: readonly string[] = [];
 const PRESS_STYLE: React.CSSProperties = {
   display: 'flex',
   alignItems: 'baseline',
@@ -54,6 +60,10 @@ interface SpecVisualRowProps {
   onReveal: (outlineKey: string) => void;
   /** The name typed for the part, or null to keep the one it has. */
   onName: (outlineKey: string, name: string | null) => void;
+  /** Leads to the part in the text's own face. */
+  onShowCode: (outlineKey: string) => void;
+  /** Takes the part out of the text; null where the text takes no edit from the page. */
+  onRemove: ((outlineKey: string) => void) | null;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -65,10 +75,16 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   onToggle,
   onReveal,
   onName,
+  onShowCode,
+  onRemove,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
   const card = useMemo(() => (open ? buildSpecCardOf(source, row.outlineKey) : null), [open, source, row.outlineKey]);
+  const users = useMemo(
+    () => (open && onRemove !== null ? specPartUsers(source, row.outlineKey) : NO_USERS),
+    [open, onRemove, source, row.outlineKey],
+  );
   const action = row.action !== undefined ? specOutlineActionMark(row.action, t) : null;
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
   const lead = (
@@ -189,6 +205,14 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           <Tag style={MARK_STYLE} data-testid="spec-visual-row-chip">
             {row.chip}
           </Tag>
+        )}
+        {open && (
+          <SpecVisualRowTools
+            name={row.name}
+            users={users}
+            onShowCode={() => onShowCode(row.outlineKey)}
+            onRemove={onRemove === null ? null : () => onRemove(row.outlineKey)}
+          />
         )}
       </div>
       {card !== null && (

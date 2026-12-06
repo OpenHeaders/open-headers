@@ -194,6 +194,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.behind':
     '이 텍스트는 구문 분석할 수 없습니다. 페이지는 마지막으로 구문 분석된 텍스트의 것입니다.',
   'workbench.editors.spec.visual.add': '추가',
+  'workbench.editors.spec.visual.showInCode': '코드에서 보기',
+  'workbench.editors.spec.visual.delete': '삭제',
+  'workbench.editors.spec.visual.deleteTitle': '{name} 항목을 삭제할까요?',
+  'workbench.editors.spec.visual.deleteUsedBy': '{names}에 있는 이 부분에 대한 참조는 쓰인 그대로 남습니다.',
   'workbench.editors.spec.visual.more.kinds': '다른 종류',
   'workbench.editors.spec.visual.more.kindsNote': '이 텍스트에 없음',
   'workbench.editors.spec.visual.lack.servers': '애플리케이션에 닿는 곳: 호스트와 그 프로토콜입니다.',

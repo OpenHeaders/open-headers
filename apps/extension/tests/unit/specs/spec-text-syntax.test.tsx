@@ -247,6 +247,39 @@ describe('the syntax as the tab is told it', () => {
     expect(result.current.problems).toHaveLength(1);
   });
 
+  it('reads at once the text of a change its tab says is one whole act, and waits the pause again for the next', () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ content }) => useSpecAnalysis(content, 'openapi-3.1', 'yaml'), {
+      initialProps: { content: YAML_TEXT },
+    });
+    act(() => result.current.readNext());
+    rerender({ content: `${YAML_TEXT}# one\n` });
+    expect(result.current.text).toBe(`${YAML_TEXT}# one\n`);
+    rerender({ content: `${YAML_TEXT}# two\n` });
+    expect(result.current.text).toBe(`${YAML_TEXT}# one\n`);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.text).toBe(`${YAML_TEXT}# two\n`);
+  });
+
+  it('an act that brings back the text last read asks for no read, and leaves none owed to the next text', () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ content }) => useSpecAnalysis(content, 'openapi-3.1', 'yaml'), {
+      initialProps: { content: YAML_TEXT },
+    });
+    rerender({ content: `${YAML_TEXT}# typed\n` });
+    act(() => result.current.readNext());
+    rerender({ content: YAML_TEXT });
+    expect(result.current.text).toBe(YAML_TEXT);
+    rerender({ content: `${YAML_TEXT}# typed again\n` });
+    expect(result.current.text).toBe(YAML_TEXT);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.text).toBe(`${YAML_TEXT}# typed again\n`);
+  });
+
   it('a GraphQL root is never read for it: an introspection result keeps its file’s name', () => {
     const { result } = renderHook(() => useSpecAnalysis('{ "__schema": {} }', 'graphql', 'yaml'));
     expect(result.current.syntax).toBe('yaml');

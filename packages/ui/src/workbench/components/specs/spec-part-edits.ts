@@ -3,9 +3,11 @@
  * the door to planning it. An Add is `spec-outline-insert`'s.
  *
  * `planSpecRename` answers which stretch of the text another name for a
- * part is written over. A part is named by where its outline row says
- * it starts, in the same text; how a name is written is the text's
- * syntax's to say (`yaml-rename`). The caller applies the plan to the
+ * part is written over; `planSpecRemoval` which lines go for a part to
+ * be gone, and where the caret stands after. A part is named by where
+ * its outline row says it starts, in the same text; how a name is
+ * written and which lines are an entry's is the text's syntax's to say
+ * (`yaml-rename`, `yaml-remove`). The caller applies the plan to the
  * MONACO BUFFER as one undoable edit, never to the mirror.
  *
  * Only a format written in YAML or JSON, on a text written in YAML, has
@@ -14,12 +16,26 @@
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
+import { findOutlineChain, walkOutlineChain } from './outline-card';
 import type { SpecReplacement } from './spec-insertion';
+import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { parseYamlRoot } from './yaml-insert';
+import { planYamlRemoval } from './yaml-remove';
 import { planYamlRename } from './yaml-rename';
 
 export type { SpecReplacement } from './spec-insertion';
+
+/** The lines of a part taken out of a spec's text. */
+export interface SpecRemoval extends SpecReplacement {
+  /**
+   * Where the caret stands once they are gone: on the nearest group
+   * above the part that still stands, so it is in no other part; the
+   * text's start where every group above went with it. A place of the
+   * text as it was, and of the text left.
+   */
+  caret: number;
+}
 
 /** Another name for the part that starts at `offset` of `content`. */
 export function planSpecRename(
@@ -32,4 +48,26 @@ export function planSpecRename(
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
   return root === null ? null : planYamlRename(root, offset, name);
+}
+
+/** The part with this outline key taken out of `content`, the text `groups` were read from; a group is no part. */
+export function planSpecRemoval(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  groups: readonly SpecOutlineNode[],
+  outlineKey: string,
+): SpecRemoval | null {
+  if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
+  const steps = walkOutlineChain(groups, findOutlineChain(groups, outlineKey));
+  const part = steps[steps.length - 1]?.node;
+  if (part === undefined || part.kind === 'group' || part.offset === null) return null;
+  const root = parseYamlRoot(content);
+  const plan = root === null ? null : planYamlRemoval(content, root, part.offset);
+  if (plan === null) return null;
+  const above = steps
+    .slice(0, -1)
+    .reverse()
+    .find(({ node }) => node.offset !== null && node.offset < plan.offset);
+  return { ...plan, caret: above?.node.offset ?? 0 };
 }

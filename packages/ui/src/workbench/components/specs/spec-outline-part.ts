@@ -7,6 +7,10 @@
  * where they start and not where they end — the nearest part above
  * does. A place above every part is in none: it is in the document's
  * head.
+ *
+ * A block's span ends where the next line starts, which is where the
+ * part or the group after it starts: the place a part starts at is in
+ * that part, not in the one that ends there.
  */
 
 import type { SpecOutlineNode } from './spec-outline';
@@ -43,7 +47,8 @@ export function specOutlinePartAt(groups: readonly SpecOutlineNode[] | null, off
   for (let visit = pending.pop(); visit !== undefined; visit = pending.pop()) {
     const { node } = visit;
     if (node.offset !== null && node.offset <= offset) {
-      const candidate: Candidate = { visit, holds: node.end !== undefined && offset <= node.end, offset: node.offset };
+      const holds = node.offset === offset || (node.end !== undefined && offset <= node.end);
+      const candidate: Candidate = { visit, holds, offset: node.offset };
       if (best === null || isCloser(candidate, best)) best = candidate;
     }
     for (const child of node.children) pending.push({ node: child, parent: visit, depth: visit.depth + 1 });

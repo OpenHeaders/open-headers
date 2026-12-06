@@ -212,6 +212,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.behind':
     'Acest text nu poate fi analizat. Pagina este a ultimului text care a putut fi analizat.',
   'workbench.editors.spec.visual.add': 'Adăugare',
+  'workbench.editors.spec.visual.showInCode': 'Arată în cod',
+  'workbench.editors.spec.visual.delete': 'Ștergere',
+  'workbench.editors.spec.visual.deleteTitle': 'Ștergeți {name}?',
+  'workbench.editors.spec.visual.deleteUsedBy':
+    'Referințele către această parte din {names} rămân așa cum sunt scrise.',
   'workbench.editors.spec.visual.more.kinds': 'Mai multe tipuri',
   'workbench.editors.spec.visual.more.kindsNote': 'nu sunt în acest text',
   'workbench.editors.spec.visual.lack.servers': 'Unde este de găsit aplicația: o gazdă și protocolul ei.',

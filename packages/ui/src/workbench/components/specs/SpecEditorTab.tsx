@@ -43,7 +43,12 @@
  * What the page changes it asks as the rows do: an Add is the rows' own
  * insert, and the part it wrote is said to the page once its text has
  * been read, so the page can mark its row and take its name
- * (`spec-part-edits`: the name alone, one undoable edit).
+ * (`spec-part-edits`: the name alone, one undoable edit). A part taken
+ * out is its own lines alone, one undoable edit too, and the page's
+ * undo and redo keys are steps of the text's own history. Each of
+ * these changes the text whole, so its text is read at once and the
+ * caret is not said until it has been: the outline's places are the
+ * text before's.
  */
 
 import { CheckCircleOutlined, FileTextOutlined, FolderOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
@@ -75,7 +80,12 @@ import SpecProblemsStrip from './problems/SpecProblemsStrip';
 import { shownSpecProblems } from './problems/spec-rules-standing';
 import { useProblemsInText } from './problems/use-problems-in-text';
 import { useSpecRules } from './problems/use-spec-rules';
-import { postSpecEditorCommand, subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';
+import {
+  postSpecEditorCommand,
+  type SpecHistoryStep,
+  subscribeSpecEditorCommands,
+  takeSpecEditorCommand,
+} from './spec-editor-commands';
 import { attachSpecEditorServices } from './spec-editor-services';
 import SpecEditorToolbar from './SpecEditorToolbar';
 import SpecFaceSwitch from './SpecFaceSwitch';
@@ -85,7 +95,7 @@ import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outl
 import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget, specAcceptsInserts } from './spec-outline-insert';
 import { specOutlinePartAt } from './spec-outline-part';
-import { planSpecRename } from './spec-part-edits';
+import { planSpecRemoval, planSpecRename } from './spec-part-edits';
 import { specRootFile } from './spec-root-file';
 import { convertSpecText } from './spec-syntax-convert';
 import {
@@ -98,6 +108,7 @@ import {
 } from './spec-text-syntax';
 import { specFileLanguage, specFileSyntaxLabel, useSpecAnalysis } from './spec-validation';
 import UpdateCollectionModal from './UpdateCollectionModal';
+import { useHistoryCarets } from './use-history-carets';
 import { useSpecSourceHash } from './use-spec-drift';
 import { useTextWrap } from './use-text-wrap';
 import SpecVisualPage, { type SpecVisualAdded } from './visual/SpecVisualPage';
@@ -162,6 +173,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     outlineText,
     outlineBehind,
     syntax,
+    readNext,
   } = useSpecAnalysis(analysisContent, specFormat, specFileNameSyntax(rootFile?.fileName ?? ''));
 
   // The rules of this host over the text as last read, under the
@@ -321,35 +333,45 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // turned JSON since its row offered the `+` takes none.
   const syntaxRef = useRef(syntax);
   syntaxRef.current = syntax;
-  // Where the last Add left the caret, until the text it wrote has been
-  // read: the outline's places are those of the text before, where the
-  // new part's name stands in another part.
-  const awaitedAddRef = useRef<number | null>(null);
-  const handleInsert = useCallback((target: SpecInsertTarget) => {
-    const editor = editorRef.current;
-    const monacoApi = monacoRef.current;
-    const model = editor?.getModel();
-    const format = specFormatRef.current;
-    if (!editor || !monacoApi || !model || format === undefined) return;
-    if (!specAcceptsInserts(format, specTextSyntax(model.getValue(), syntaxRef.current))) return;
-    const plan = planSpecInsertion(model.getValue(), target);
-    if (!plan) return;
-    const position = model.getPositionAt(plan.offset);
-    awaitedAddRef.current = plan.selectionStart;
-    editor.pushUndoStop();
-    editor.executeEdits('spec-outline-add', [
-      {
-        range: new monacoApi.Range(position.lineNumber, position.column, position.lineNumber, position.column),
-        text: plan.text,
-      },
-    ]);
-    editor.pushUndoStop();
-    const start = model.getPositionAt(plan.selectionStart);
-    const end = model.getPositionAt(plan.selectionEnd);
-    editor.setSelection(new monacoApi.Selection(start.lineNumber, start.column, end.lineNumber, end.column));
-    editor.revealPositionInCenterIfOutsideViewport(start);
-    editor.focus();
-  }, []);
+  // A change of the whole text asked from outside it — an Add, a part
+  // taken out, a step of undo — whose text has not been read yet: the
+  // outline's places are those of the text before, where the caret
+  // would stand in another part. `add` is where an Add left the caret.
+  const awaitedReadRef = useRef<{ add: number | null } | null>(null);
+  // Where the caret stood around each such change, for a step of undo
+  // or redo asked from the page to put back.
+  const { keep: keepCaret, restore: restoreCaret } = useHistoryCarets();
+  const handleInsert = useCallback(
+    (target: SpecInsertTarget) => {
+      const editor = editorRef.current;
+      const monacoApi = monacoRef.current;
+      const model = editor?.getModel();
+      const format = specFormatRef.current;
+      if (!editor || !monacoApi || !model || format === undefined) return;
+      if (!specAcceptsInserts(format, specTextSyntax(model.getValue(), syntaxRef.current))) return;
+      const plan = planSpecInsertion(model.getValue(), target);
+      if (!plan) return;
+      const position = model.getPositionAt(plan.offset);
+      awaitedReadRef.current = { add: plan.selectionStart };
+      readNext();
+      keepCaret(editor);
+      editor.pushUndoStop();
+      editor.executeEdits('spec-outline-add', [
+        {
+          range: new monacoApi.Range(position.lineNumber, position.column, position.lineNumber, position.column),
+          text: plan.text,
+        },
+      ]);
+      editor.pushUndoStop();
+      const start = model.getPositionAt(plan.selectionStart);
+      const end = model.getPositionAt(plan.selectionEnd);
+      editor.setSelection(new monacoApi.Selection(start.lineNumber, start.column, end.lineNumber, end.column));
+      keepCaret(editor);
+      editor.revealPositionInCenterIfOutsideViewport(start);
+      editor.focus();
+    },
+    [readNext, keepCaret],
+  );
 
   // The page's name field → the part's name written anew, the name
   // alone, as one edit between two undo stops. The part's place is one
@@ -359,27 +381,91 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   outlineRef.current = outline;
   const outlineTextRef = useRef(outlineText);
   outlineTextRef.current = outlineText;
-  const handleRename = useCallback((outlineKey: string, name: string) => {
-    const editor = editorRef.current;
-    const monacoApi = monacoRef.current;
-    const model = editor?.getModel();
-    const format = specFormatRef.current;
-    if (!editor || !monacoApi || !model || format === undefined) return;
-    const text = model.getValue();
-    const span = findSpecOutlineSpan(outlineRef.current, outlineKey);
-    if (span === null || text !== outlineTextRef.current) return;
-    const plan = planSpecRename(text, format, specTextSyntax(text, syntaxRef.current), span.offset, name);
-    if (!plan) return;
-    const start = model.getPositionAt(plan.offset);
-    const end = model.getPositionAt(plan.end);
-    editor.pushUndoStop();
-    editor.executeEdits(
-      'spec-part-rename',
-      [{ range: new monacoApi.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: plan.text }],
-      [new monacoApi.Selection(start.lineNumber, start.column, start.lineNumber, start.column)],
-    );
-    editor.pushUndoStop();
-  }, []);
+  const handleRename = useCallback(
+    (outlineKey: string, name: string) => {
+      const editor = editorRef.current;
+      const monacoApi = monacoRef.current;
+      const model = editor?.getModel();
+      const format = specFormatRef.current;
+      if (!editor || !monacoApi || !model || format === undefined) return;
+      const text = model.getValue();
+      const span = findSpecOutlineSpan(outlineRef.current, outlineKey);
+      if (span === null || text !== outlineTextRef.current) return;
+      const plan = planSpecRename(text, format, specTextSyntax(text, syntaxRef.current), span.offset, name);
+      if (!plan) return;
+      const start = model.getPositionAt(plan.offset);
+      const end = model.getPositionAt(plan.end);
+      readNext();
+      keepCaret(editor);
+      editor.pushUndoStop();
+      editor.executeEdits(
+        'spec-part-rename',
+        [{ range: new monacoApi.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: plan.text }],
+        [new monacoApi.Selection(start.lineNumber, start.column, start.lineNumber, start.column)],
+      );
+      editor.pushUndoStop();
+      keepCaret(editor);
+    },
+    [readNext, keepCaret],
+  );
+
+  // The page's Delete → the part's own lines taken out as one edit
+  // between two undo stops, its section's key line with them when it
+  // was the section's last part. The caret is left on the group above
+  // that still stands, so it is in no other part; the section mark a
+  // reveal drew is of lines that may be gone, and goes.
+  const handleRemove = useCallback(
+    (outlineKey: string) => {
+      const editor = editorRef.current;
+      const monacoApi = monacoRef.current;
+      const model = editor?.getModel();
+      const format = specFormatRef.current;
+      const groups = outlineRef.current;
+      if (!editor || !monacoApi || !model || format === undefined || groups === null) return;
+      const text = model.getValue();
+      if (text !== outlineTextRef.current) return;
+      const plan = planSpecRemoval(text, format, specTextSyntax(text, syntaxRef.current), groups, outlineKey);
+      if (!plan) return;
+      const start = model.getPositionAt(plan.offset);
+      const end = model.getPositionAt(plan.end);
+      const caret = model.getPositionAt(plan.caret);
+      awaitedReadRef.current = { add: null };
+      readNext();
+      navHighlightRef.current?.clear();
+      keepCaret(editor);
+      editor.pushUndoStop();
+      editor.executeEdits(
+        'spec-part-remove',
+        [{ range: new monacoApi.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: plan.text }],
+        [new monacoApi.Selection(caret.lineNumber, caret.column, caret.lineNumber, caret.column)],
+      );
+      editor.pushUndoStop();
+      keepCaret(editor);
+    },
+    [readNext, keepCaret],
+  );
+
+  // The page's undo and redo keys → a step of the text's own history,
+  // the one the text's face steps through. The editor is hidden under
+  // the page and brings no caret back with the text, so the tab does;
+  // the caret a step brings back is a place of the text it brings back.
+  const sayCaretRef = useRef<() => void>(() => {});
+  const handleHistory = useCallback(
+    (step: SpecHistoryStep) => {
+      const editor = editorRef.current;
+      const model = editor?.getModel();
+      if (!editor || !model) return;
+      const before = model.getAlternativeVersionId();
+      awaitedReadRef.current = { add: null };
+      editor.trigger('spec-visual', step, null);
+      if (model.getAlternativeVersionId() !== before) {
+        readNext();
+        restoreCaret(editor);
+      }
+      sayCaretRef.current();
+    },
+    [readNext, restoreCaret],
+  );
 
   // The syntax picker's pick → the whole text rewritten in the other
   // syntax as ONE edit between two undo stops, so undo brings the text
@@ -452,42 +538,58 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleRename(command.outlineKey, command.name);
         return;
       }
+      if (command.kind === 'remove') {
+        handleRemove(command.outlineKey);
+        return;
+      }
+      if (command.kind === 'history') {
+        handleHistory(command.step);
+        return;
+      }
       const span = findSpecOutlineSpan(outlineRef.current, command.outlineKey);
       if (span !== null) handleNavigate(span.offset, span.end);
     };
     run();
     return subscribeSpecEditorCommands(specUid, run);
-  }, [specUid, editorMounted, analysisRan, handleNavigate, handleInsert, handleRename]);
+  }, [specUid, editorMounted, analysisRan, handleNavigate, handleInsert, handleRename, handleRemove, handleHistory]);
 
   // The part an Add has just written: the one that starts where the Add
   // left the caret, known once the text the Add wrote has been read. It
   // stays the new part for as long as the caret is in it. Declared
   // before the caret's own effect, which then says the caret anew.
   const [added, setAdded] = useState<SpecVisualAdded | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: every read of the text settles an Add that waits for it
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every read of the text settles a change that waits for it
   useEffect(() => {
-    const at = awaitedAddRef.current;
-    if (at === null) return;
-    awaitedAddRef.current = null;
-    const node = specOutlinePartAt(outline, at)?.node;
-    if (node?.offset === at) setAdded({ outlineKey: node.key });
+    const awaited = awaitedReadRef.current;
+    if (awaited === null) return;
+    awaitedReadRef.current = null;
+    if (awaited.add === null) return;
+    const node = specOutlinePartAt(outline, awaited.add)?.node;
+    if (node?.offset === awaited.add) setAdded({ outlineKey: node.key });
   }, [readText, outline]);
 
   // The part the caret is in, said when the caret reaches another one
   // and again when the outline follows the text. Between two ticks the
-  // outline's places trail what was typed since, as a reveal's do; an
-  // Add's caret is not said until its text has been read.
+  // outline's places trail what was typed since, as a reveal's do; the
+  // caret a whole change left is not said until the outline is of the
+  // text on screen — its read came, or the text is back to the one last
+  // read, which no read follows.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editorMounted || !editor) return;
     const tell = () => {
       const model = editor.getModel();
       const position = editor.getPosition();
-      if (!model || !position || awaitedAddRef.current !== null) return;
+      if (!model || !position) return;
+      if (awaitedReadRef.current !== null) {
+        if (model.getValue() !== outlineTextRef.current) return;
+        awaitedReadRef.current = null;
+      }
       const chain = specOutlinePartAt(outline, model.getOffsetAt(position))?.chain ?? [];
       publishSpecLiveCaret(specUid, chain);
       setAdded((held) => (held !== null && !chain.includes(held.outlineKey) ? null : held));
     };
+    sayCaretRef.current = tell;
     tell();
     const subscription = editor.onDidChangeCursorPosition(tell);
     return () => subscription.dispose();
@@ -496,7 +598,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
 
   // The tab's face. Under Visual the page reads what this tab says of
   // itself, and a press there is the rows' own command: a name moves
-  // the caret, which the page follows, and an Add writes its part.
+  // the caret, which the page follows, an Add writes its part, Delete
+  // takes one out, and the undo keys step the text's history. "Show in
+  // code" is the part's reveal, then the text's face.
   const face = useSpecFace(specUid, specFormat);
   const visual = useSpecVisual(specUid, face === 'visual');
   const handleReveal = useCallback(
@@ -509,6 +613,21 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   );
   const handlePageRename = useCallback(
     (outlineKey: string, name: string) => postSpecEditorCommand(specUid, { kind: 'rename', outlineKey, name }),
+    [specUid],
+  );
+  const handlePageRemove = useCallback(
+    (outlineKey: string) => postSpecEditorCommand(specUid, { kind: 'remove', outlineKey }),
+    [specUid],
+  );
+  const handlePageHistory = useCallback(
+    (step: SpecHistoryStep) => postSpecEditorCommand(specUid, { kind: 'history', step }),
+    [specUid],
+  );
+  const handleShowCode = useCallback(
+    (outlineKey: string) => {
+      postSpecEditorCommand(specUid, { kind: 'reveal', outlineKey });
+      setSpecFace(specUid, 'code');
+    },
     [specUid],
   );
   // A part is the new one on the face its Add was pressed on.
@@ -755,6 +874,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
               onReveal={handleReveal}
               onInsert={handlePageInsert}
               onRename={handlePageRename}
+              onRemove={handlePageRemove}
+              onShowCode={handleShowCode}
+              onHistory={handlePageHistory}
             />
           )}
           <div style={{ flex: 1, minHeight: 0, display: face === 'visual' ? 'none' : 'flex', flexDirection: 'column' }}>

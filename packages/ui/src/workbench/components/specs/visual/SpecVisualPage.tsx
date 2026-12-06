@@ -14,16 +14,24 @@
  * behind one closed fold at the page's end (`SpecVisualMore`). An Add is
  * the sidebar's own: it asks the spec's tab, whose caret then stands in
  * the new part, so the page opens that row; the row is marked once and
- * its name is a field. The page itself changes no text.
+ * its name is a field. An open row's Delete asks the tab the same way.
+ * The page itself changes no text.
+ *
+ * The text's undo history is reached from the page: its undo and redo
+ * keys are steps of the tab's own, outside a field, which has its own.
+ * So the keys still land here, the page takes the focus when a control
+ * that held it is gone — a deleted row's, a name's field.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { isMac } from '@openheaders/ui/shared/platform';
 import { Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SpecCardSections } from '../../panels/spec-preview/SpecCardView';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
+import type { SpecHistoryStep } from '../spec-editor-commands';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
 import SpecVisualMore from './SpecVisualMore';
@@ -62,6 +70,12 @@ interface SpecVisualPageProps {
   onInsert: (target: SpecInsertTarget) => void;
   /** Writes another name for the part with this outline key. */
   onRename: (outlineKey: string, name: string) => void;
+  /** Takes the part with this outline key out of the text. */
+  onRemove: (outlineKey: string) => void;
+  /** Shows the part with this outline key in the text's own face. */
+  onShowCode: (outlineKey: string) => void;
+  /** Steps through the undo history of the spec's tab. */
+  onHistory: (step: SpecHistoryStep) => void;
 }
 
 const HEAD_ADD_STYLE: React.CSSProperties = { marginInlineStart: 'auto', fontSize: 11, padding: 0, height: 'auto' };
@@ -73,6 +87,9 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onReveal,
   onInsert,
   onRename,
+  onRemove,
+  onShowCode,
+  onHistory,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -81,12 +98,37 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   // The new part's name is typed once: given or left, its row reads as any other.
   const [named, setNamed] = useState<SpecVisualAdded | null>(null);
   const namingKey = added !== null && added !== named ? added.outlineKey : null;
+  const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
   const handleName = useCallback(
     (outlineKey: string, name: string | null) => {
       setNamed(added);
       if (name !== null) onRename(outlineKey, name);
     },
     [added, onRename],
+  );
+  // A name given by a key takes its field away with the focus in it; a field left for another control does not.
+  const wasNamingRef = useRef(false);
+  useEffect(() => {
+    const was = wasNamingRef.current;
+    wasNamingRef.current = namingKey !== null;
+    if (was && namingKey === null && document.activeElement === document.body) keepFocus();
+  }, [namingKey, keepFocus]);
+  const handleRemove = useCallback(
+    (outlineKey: string) => {
+      keepFocus();
+      onRemove(outlineKey);
+    },
+    [onRemove, keepFocus],
+  );
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || (key !== 'z' && key !== 'y')) return;
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      event.preventDefault();
+      onHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+    },
+    [onHistory],
   );
 
   const rowKeys = useMemo(() => new Set(pageRows(page).map((row) => row.outlineKey)), [page]);
@@ -148,6 +190,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         onToggle={handleToggle}
         onReveal={onReveal}
         onName={handleName}
+        onShowCode={onShowCode}
+        onRemove={takesParts ? handleRemove : null}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>
@@ -168,7 +212,16 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   return (
     <div
       ref={containerRef}
-      style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'none', padding: '4px 12px 24px' }}
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      style={{
+        flex: 1,
+        minHeight: 0,
+        overflowY: 'auto',
+        overscrollBehavior: 'none',
+        padding: '4px 12px 24px',
+        outline: 'none',
+      }}
       data-testid="spec-visual"
     >
       {page === null ? (

@@ -2,7 +2,8 @@
  * Commands to a spec's editor tab from outside it — the sidebar's
  * outline rows put the caret on the part they name, and their `+` adds
  * a part to the text; the tab's own page asks the same way, and for a
- * part's name written anew.
+ * part's name written anew, a part taken out, and a step back or
+ * forward through the text's own undo history.
  *
  * A command names an outline key, never an offset: the tab resolves the
  * key against the outline of its OWN text, so a row drawn from the
@@ -20,7 +21,13 @@ export type SpecEditorCommand =
   /** Add a scaffolded part to the text. */
   | { kind: 'insert'; target: SpecInsertTarget }
   /** Write another name for the part with this outline key. */
-  | { kind: 'rename'; outlineKey: string; name: string };
+  | { kind: 'rename'; outlineKey: string; name: string }
+  /** Take the part with this outline key out of the text. */
+  | { kind: 'remove'; outlineKey: string }
+  /** Step through the text's undo history. */
+  | { kind: 'history'; step: SpecHistoryStep };
+
+export type SpecHistoryStep = 'undo' | 'redo';
 
 const pending = new Map<string, SpecEditorCommand>();
 const listeners = new Map<string, Set<() => void>>();

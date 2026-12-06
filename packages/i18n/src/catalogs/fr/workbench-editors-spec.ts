@@ -209,6 +209,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.behind':
     'Ce texte ne peut pas être analysé. La page est celle du dernier texte qui a pu être analysé.',
   'workbench.editors.spec.visual.add': 'Ajouter',
+  'workbench.editors.spec.visual.showInCode': 'Afficher dans le code',
+  'workbench.editors.spec.visual.delete': 'Supprimer',
+  'workbench.editors.spec.visual.deleteTitle': 'Supprimer {name} ?',
+  'workbench.editors.spec.visual.deleteUsedBy': 'Les références à cette partie dans {names} restent telles quelles.',
   'workbench.editors.spec.visual.more.kinds': 'Autres types',
   'workbench.editors.spec.visual.more.kindsNote': 'absents de ce texte',
   'workbench.editors.spec.visual.lack.servers': "Où l'application est jointe : un hôte et son protocole.",

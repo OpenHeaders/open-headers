@@ -81,7 +81,8 @@ export function parseYamlRoot(content: string): YAMLMap | null {
   return doc.errors.length > 0 || !isMap(doc.contents) ? null : doc.contents;
 }
 
-function nodeRange(node: unknown): [number, number, number] | null {
+/** A node's place in the text: where it starts, where its value ends, where the node ends. */
+export function nodeRange(node: unknown): [number, number, number] | null {
   if (node !== null && typeof node === 'object' && 'range' in node) {
     const range = (node as { range?: [number, number, number] | null }).range;
     if (Array.isArray(range)) return range;
@@ -89,7 +90,8 @@ function nodeRange(node: unknown): [number, number, number] | null {
   return null;
 }
 
-function lineStart(content: string, offset: number): number {
+/** Where the line a place is on starts. */
+export function lineStart(content: string, offset: number): number {
   return content.lastIndexOf('\n', offset - 1) + 1;
 }
 

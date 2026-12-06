@@ -79,6 +79,8 @@ export interface AsyncApiReading {
   messagesOf(channel: AsyncApiFollowed): { name: string; path: readonly string[] }[];
   /** Everything whose text refers to the part, the part itself left out. */
   usesOf(part: AsyncApiPart): AsyncApiUse[];
+  /** Everything whose text refers to the part or to anything written under it, the part itself left out. */
+  usesUnder(part: AsyncApiPart): AsyncApiUse[];
   /** The lines of the file a value is written in, set against its own margin. */
   linesAt(path: readonly string[]): string | undefined;
 }
@@ -196,6 +198,20 @@ class Reading implements AsyncApiReading {
   usesOf(part: AsyncApiPart): AsyncApiUse[] {
     this.uses ??= this.readUses();
     return (this.uses.get(pointerOf(part.path)) ?? []).filter((use) => use.part !== part);
+  }
+
+  usesUnder(part: AsyncApiPart): AsyncApiUse[] {
+    this.uses ??= this.readUses();
+    const place = pointerOf(part.path);
+    const found: AsyncApiUse[] = [];
+    for (const [named, uses] of this.uses) {
+      if (named !== place && !named.startsWith(`${place}/`)) continue;
+      for (const use of uses) {
+        if (use.part === part || found.some((held) => held.part === use.part && held.name === use.name)) continue;
+        found.push(use);
+      }
+    }
+    return found;
   }
 
   /** Every reference inside the text, by the place it names, said once for each part that holds one. */
