@@ -25,7 +25,7 @@ import {
   DocParagraph,
   OnThisPage,
   SurfaceContext,
-} from '../../shared';
+} from '@openheaders/ui/shared/docs/shared';
 
 /** Scope H4 title with the Scope panel's colored letter badge in front,
  *  so the headings carry the same visual identity as the panel rows. */

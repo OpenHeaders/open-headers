@@ -26,7 +26,7 @@ import {
   VaultDriftDetailDiagram,
   VaultHydrationDiagram,
 } from '../../diagrams';
-import { DiagramFrame, DocHeading, DocParagraph, StateRow, SurfaceContext } from '../../shared';
+import { DiagramFrame, DocHeading, DocParagraph, StateRow, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 
 /** The wire messages a state row lists, bold and dot-separated. */
 const Messages: React.FC<{ items: string[] }> = ({ items }) => (

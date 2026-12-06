@@ -10,7 +10,7 @@
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { FilterInput } from '@openheaders/ui/panel/components/FilterInput';
 import { DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
-import { DocsNavProvider, useDocsNav } from '@openheaders/ui/shared/docs/use-docs-nav';
+import { DocsNavProvider, useDocsNavState } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { DOC_GROUPS, hostDocGroups } from '@openheaders/ui/workbench/components/docs/registry';
 import WorkbenchFilterSyntaxDocs from '@openheaders/ui/workbench/components/shell/WorkbenchFilterSyntaxDocs';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -35,7 +35,8 @@ class ResizeObserverStub implements ResizeObserver {
 
 /** The page Docs was last asked to open — what the host's Docs window reads. */
 function AskedPage() {
-  return <output data-testid="asked">{useDocsNav().pendingSection ?? 'none'}</output>;
+  const { place } = useDocsNavState();
+  return <output data-testid="asked">{place.kind === 'page' ? place.docId : 'none'}</output>;
 }
 
 function Workbench() {

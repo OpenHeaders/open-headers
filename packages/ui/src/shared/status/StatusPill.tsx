@@ -154,7 +154,7 @@ export interface StatusPillProps {
   /**
    * If provided, the popover title shows an (i) button that calls this
    * with `STATUS_DOCS_SECTION_ID`. Surfaces that have a docs panel
-   * (workspace) wire it to `useInspectorNav().openDocs`; surfaces that
+   * (workspace) wire it to `useDocsNav().openDocs`; surfaces that
    * don't (popup / sidepanel) open `workbench.html#/docs/<id>` in a
    * new tab. Omit the prop to hide the (i) button entirely.
    */

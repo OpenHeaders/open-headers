@@ -12,14 +12,15 @@
  * hook returns.
  */
 
+import type { DocsNav } from '@openheaders/ui/shared/docs/docs-nav';
 import { focusFirstDropdownItem } from '@openheaders/ui/shared/focus-dropdown-item';
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback } from 'react';
 import { getFocusedRegion } from '../stores/focus-region-store';
 import type { UseEditorGroupsApi } from './useEditorGroups';
 import type { FocusRegionApi } from './useFocusRegion';
-import type { InspectorNavContextValue } from './useInspectorNav';
 import type { ToolLayoutApi } from './useToolLayout';
+import type { WorkbenchDocs } from './useWorkbenchDocs';
 
 interface UseWorkbenchShortcutActionsOptions {
   tl: ToolLayoutApi;
@@ -28,8 +29,8 @@ interface UseWorkbenchShortcutActionsOptions {
   activeTabId: UseEditorGroupsApi['activeTabId'];
   saveRefMap: UseEditorGroupsApi['saveRefMap'];
   tabs: UseEditorGroupsApi['tabs'];
-  openDocs: InspectorNavContextValue['openDocs'];
-  docsCurrentSectionRef: InspectorNavContextValue['currentSectionRef'];
+  openDocs: WorkbenchDocs['openDocs'];
+  docsNav: DocsNav;
   handleCloseTab: (tabId: string) => Promise<void>;
   setCreateMenuOpen: Dispatch<SetStateAction<boolean>>;
 }
@@ -54,7 +55,7 @@ export function useWorkbenchShortcutActions({
   saveRefMap,
   tabs,
   openDocs,
-  docsCurrentSectionRef,
+  docsNav,
   handleCloseTab,
   setCreateMenuOpen,
 }: UseWorkbenchShortcutActionsOptions): WorkbenchShortcutActions {
@@ -132,13 +133,14 @@ export function useWorkbenchShortcutActions({
   const handleShowShortcuts = useCallback(() => {
     const docsSlot = tl.dockOf('docs');
     const docsTabActive = docsSlot ? tl.state.docks[docsSlot].active === 'docs' : false;
-    const onShortcutsSection = docsCurrentSectionRef.current === 'keyboard-shortcuts';
+    const { place } = docsNav.getState();
+    const onShortcutsSection = place.kind === 'page' && place.docId === 'keyboard-shortcuts';
     if (docsTabActive && onShortcutsSection) {
       tl.toggleWindow('docs');
       return;
     }
     openDocs('keyboard-shortcuts');
-  }, [tl, openDocs, docsCurrentSectionRef]);
+  }, [tl, openDocs, docsNav]);
 
   // The +create dropdown needs to open from multiple entry points
   // (command palette item, ⌥N shortcut). Share the "open + focus first

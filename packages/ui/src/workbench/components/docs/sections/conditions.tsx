@@ -15,7 +15,7 @@ import {
   UrlPatternDiagram,
   UrlRegexDiagram,
 } from '../diagrams';
-import { Anchor, BrowserTag, DiagramFrame, DocLink, DocParagraph, OnThisPage, SurfaceContext } from '../shared';
+import { Anchor, BrowserTag, DiagramFrame, DocLink, DocParagraph, OnThisPage, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 
 // ── Conditions Reference (one section, multiple sub-anchors) ─────
 

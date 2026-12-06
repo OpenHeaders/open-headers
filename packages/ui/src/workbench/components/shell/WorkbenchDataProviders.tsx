@@ -20,7 +20,7 @@ import {
 import type React from 'react';
 import { EditingScopeWorkspaceProvider } from '../../hooks/EditingScopeWorkspaceContext';
 import { SurfaceWorkspaceAdoptProvider } from '../../hooks/SurfaceWorkspaceAdoptContext';
-import { InspectorNavProvider } from '../../hooks/useInspectorNav';
+import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
 import WorkbenchFilterSyntaxDocs from './WorkbenchFilterSyntaxDocs';
 
 interface WorkbenchDataProvidersProps {
@@ -44,9 +44,9 @@ const WorkbenchDataProviders: React.FC<WorkbenchDataProvidersProps> = ({ workspa
                     <RequestsProvider surfaceId="workbench" activeWorkspaceIdOverride={workspaceId}>
                       <FilesProvider activeWorkspaceIdOverride={workspaceId}>
                         <OAuthBundlesProvider surfaceId="workbench" activeWorkspaceIdOverride={workspaceId}>
-                          <InspectorNavProvider>
+                          <DocsNavProvider>
                             <WorkbenchFilterSyntaxDocs>{children}</WorkbenchFilterSyntaxDocs>
-                          </InspectorNavProvider>
+                          </DocsNavProvider>
                         </OAuthBundlesProvider>
                       </FilesProvider>
                     </RequestsProvider>

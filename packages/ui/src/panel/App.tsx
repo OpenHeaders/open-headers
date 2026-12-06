@@ -480,19 +480,17 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   useEffect(() => {
     noteViewportSeen('devpanel', window.innerWidth, window.innerHeight);
   }, []);
-  // Make `openDocs(sectionId)` from anywhere in the panel tree open the
-  // docs tool-window. Effect runs on every `tl` identity change so the
-  // ref always points at the current controller.
-  const { onOpenDocs: onOpenDocsRef, openDocs } = useDocsNav();
+  // How this host brings its Docs window into view when a page is asked
+  // for from anywhere in the panel tree.
+  const docsNav = useDocsNav();
+  const { openDocs } = docsNav;
   useEffect(() => {
-    onOpenDocsRef.current = () => {
+    docsNav.setReveal(() => {
       if (tl.state.hidden.includes('docs')) tl.restoreWindow('docs');
       tl.activateWindow('docs');
-    };
-    return () => {
-      onOpenDocsRef.current = null;
-    };
-  }, [tl, onOpenDocsRef]);
+    });
+    return () => docsNav.setReveal(null);
+  }, [tl, docsNav]);
   // This host's Docs window holds the Filter Syntax pages: every filter
   // box's `(i)` card links to the one on its toggles.
   const openFilterSyntaxDocs = useCallback(() => openDocs(FILTER_BOX_DOC_ID), [openDocs]);

@@ -58,7 +58,7 @@ import {
   EngineTag,
   OnThisPage,
   SurfaceContext,
-} from '../shared';
+} from '@openheaders/ui/shared/docs/shared';
 
 // ── Actions overview (concept page that unites all action pages) ───
 

@@ -10,7 +10,7 @@
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { type InfoPopoverContent, InfoTrigger } from '@openheaders/ui/shared/info-popover';
-import { useInspectorNav } from '../../hooks/useInspectorNav';
+import { useWorkbenchDocs } from '../../hooks/useWorkbenchDocs';
 import type { WorkbenchDocId } from '../docs/registry';
 
 export interface SectionInfoProps {
@@ -29,7 +29,7 @@ export interface SectionInfoProps {
 
 const SectionInfo: React.FC<SectionInfoProps> = ({ content, docId, className, ariaLabel }) => {
   const t = useT();
-  const { openDocs } = useInspectorNav();
+  const { openDocs } = useWorkbenchDocs();
   return (
     <InfoTrigger
       className={className}

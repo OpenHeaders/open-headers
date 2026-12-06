@@ -110,7 +110,8 @@ import { useEditorGroups } from './hooks/useEditorGroups';
 import { useEditorRegistrations } from './hooks/useEditorRegistrations';
 import { useEntityStatusSets } from './hooks/useEntityStatusSets';
 import { useFocusRegion } from './hooks/useFocusRegion';
-import { useInspectorNav } from './hooks/useInspectorNav';
+import { useDocsNav } from '@openheaders/ui/shared/docs/use-docs-nav';
+import { useWorkbenchDocs } from './hooks/useWorkbenchDocs';
 import { type ResponsiveLayout, useResponsiveLayout } from './hooks/useResponsiveLayout';
 import { useAdoptActiveWorkspaceIntoSurface } from './hooks/useAdoptActiveWorkspaceIntoSurface';
 import { useRequestExecutionPlaces } from './execution-place/local-place';
@@ -461,12 +462,16 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     setFocusedDock: tl.setFocusedDock,
   });
 
-  // Right-pane-open callback for useInspectorNav.
-  const { onOpenDocs, openDocs, currentSectionRef: docsCurrentSectionRef } = useInspectorNav();
-  onOpenDocs.current = useCallback(() => {
-    if (tl.state.hidden.includes('docs')) tl.restoreWindow('docs');
-    tl.activateWindow('docs');
-  }, [tl]);
+  // How this host brings its Docs window into view when a page is asked for.
+  const docsNav = useDocsNav();
+  const { openDocs } = useWorkbenchDocs();
+  useEffect(() => {
+    docsNav.setReveal(() => {
+      if (tl.state.hidden.includes('docs')) tl.restoreWindow('docs');
+      tl.activateWindow('docs');
+    });
+    return () => docsNav.setReveal(null);
+  }, [tl, docsNav]);
 
   // ── Keyboard / command handlers ───────────────────────────────
   // Region cycling + panel toggles, save / tab-nav / close, show-
@@ -490,7 +495,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     saveRefMap,
     tabs: groups.tabs,
     openDocs,
-    docsCurrentSectionRef,
+    docsNav,
     handleCloseTab,
     setCreateMenuOpen,
   });
@@ -765,7 +770,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     },
     openCreateTab,
     openEditTab,
-    openDocs,
+    openDocs: docsNav.openDocs,
     openNotifications: () => {
       if (tl.state.hidden.includes('notifications')) tl.restoreWindow('notifications');
       tl.activateWindow('notifications');
@@ -1791,7 +1796,7 @@ const Workbench: React.FC<WorkbenchProps> = ({ resolveIdentity }) => {
             <ActiveTabEntityProvider>
               {/* RuleProvider mounts inside `WorkbenchTabAware` (called via
                 `WorkbenchInner`) so it can take the tab's editing-scope
-                workspace id as a prop (BC-MWPT-5). The `InspectorNavProvider`
+                workspace id as a prop (BC-MWPT-5). The `DocsNavProvider`
                 followed it down for the same reason — a per-tab-correct
                 tree start at the seam. */}
               <WorkbenchInner onLifelineWorkspaceIdChange={setLifelineWorkspaceId} />

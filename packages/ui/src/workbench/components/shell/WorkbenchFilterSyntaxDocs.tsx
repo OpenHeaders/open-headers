@@ -11,11 +11,11 @@ import type React from 'react';
 import { useMemo } from 'react';
 import { FILTER_BOX_DOC_ID } from '../../../panel/components/docs/registry';
 import { FilterSyntaxDocsProvider } from '../../../panel/components/filter-syntax-docs';
-import { useInspectorNav } from '../../hooks/useInspectorNav';
+import { useWorkbenchDocs } from '../../hooks/useWorkbenchDocs';
 import { hostHasFilterSyntaxPages } from '../docs/registry';
 
 const WorkbenchFilterSyntaxDocs: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { openDocs } = useInspectorNav();
+  const { openDocs } = useWorkbenchDocs();
   const open = useMemo(
     () => (hostHasFilterSyntaxPages() ? () => openDocs(FILTER_BOX_DOC_ID) : null),
     [openDocs],

@@ -6,7 +6,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { SHORTCUTS, useChordLabel, useShortcutLabel } from '../../../hooks/useWorkspaceShortcuts';
 import { KeyboardRegionsDiagram, ResourceTypesAnatomyDiagram } from '../diagrams';
-import { DiagramFrame, DocParagraph, SurfaceContext } from '../shared';
+import { DiagramFrame, DocParagraph, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 import { ResourceTypeTable } from './concepts';
 
 // ── Reference: Resource Types ────────────────────────────────────

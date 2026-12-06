@@ -30,7 +30,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { useDocsNav } from './use-docs-nav';
+import { DOCS_CONTENTS } from './docs-nav';
+import { useDocsNav, useDocsNavState } from './use-docs-nav';
 import { buildDocIndex, type DocGroup, type DocSection } from './registry';
 import { DocSectionContext, type SectionRegister, SectionRegistryContext } from './shared';
 
@@ -53,23 +54,21 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
   const { token } = theme.useToken();
-  const { pendingSection, pendingCounter, clearPending, reportCurrentSection } = useDocsNav();
+  const nav = useDocsNav();
+  const { place, asks } = useDocsNavState();
 
   const index = useMemo(() => buildDocIndex(groups), [groups]);
   const FLAT_SECTIONS = index.sections;
 
-  const [activeId, setActiveId] = useState<string>(defaultSectionId);
-
-  // Publish the current section to the inspector-nav context so
-  // outside shortcut handlers can decide whether to navigate or
-  // toggle. Clear on unmount so a stale id doesn't survive panel
-  // close.
-  useEffect(() => {
-    reportCurrentSection(activeId);
-    return () => reportCurrentSection(null);
-  }, [activeId, reportCurrentSection]);
+  // The place shown is the navigation's: a page these groups hold is
+  // read, anything else — Contents, or an id nobody holds — is the list.
+  const shown = place.kind === 'page' ? index.find(place.docId) : null;
+  const view: 'reading' | 'toc' = shown ? 'reading' : 'toc';
+  // The page read last stays the lit row of Contents.
+  const lastReadRef = useRef(defaultSectionId);
+  if (shown) lastReadRef.current = shown.section.id;
+  const activeId = lastReadRef.current;
   const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
-  const [view, setView] = useState<'reading' | 'toc'>('reading');
   const [filterText, setFilterText] = useState('');
   const [focusedTocId, setFocusedTocId] = useState<string>(defaultSectionId);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -83,21 +82,15 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
     else anchorsRef.current.delete(id);
   }, []);
 
-  // Resolve deep-link → switch to owning section + remember anchor.
-  // Also pulls keyboard focus into the panel so the reader can
-  // immediately use Alt-arrow / Esc / scroll keys without clicking.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: pendingCounter forces re-handling for repeat openDocs() calls
+  // An ask from outside lands on the part it named, and pulls keyboard
+  // focus into the panel so the reader can use Esc / the arrows / the
+  // scroll keys without clicking.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an ask is what this answers — the same place asked again lands again
   useEffect(() => {
-    if (!pendingSection) return;
-    const target = index.find(pendingSection);
-    if (target) {
-      setActiveId(target.section.id);
-      setPendingAnchor(target.part?.id ?? null);
-      setView('reading');
-    }
-    clearPending();
+    if (asks === 0) return;
+    setPendingAnchor(shown?.part?.id ?? null);
     requestAnimationFrame(() => panelRef.current?.focus());
-  }, [pendingSection, pendingCounter, clearPending, index]);
+  }, [asks]);
 
   // Reset scroll on SECTION change (and on returning from the TOC) —
   // but never merely because `pendingAnchor` flipped. The anchor-pin
@@ -158,21 +151,20 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
   const navigateTo = useCallback(
     (id: string) => {
       if (!index.find(id)) return;
-      setActiveId(id);
+      nav.go({ kind: 'page', docId: id });
       setPendingAnchor(null);
-      setView('reading');
       // Keep keyboard focus inside the panel so the Reading view's
       // Esc / Alt-arrow shortcuts keep working without a click.
       requestAnimationFrame(() => panelRef.current?.focus());
     },
-    [index],
+    [index, nav],
   );
 
   const openToc = useCallback(() => {
     setFocusedTocId(activeId);
     setFilterText('');
-    setView('toc');
-  }, [activeId]);
+    nav.go(DOCS_CONTENTS);
+  }, [activeId, nav]);
 
   // Filter: match group label, section title, or section summary
   // (case-insensitive substring, against the displayed language). No
@@ -292,7 +284,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
       // TOC view
       if (e.key === 'Escape') {
         e.preventDefault();
-        setView('reading');
+        nav.back();
         requestAnimationFrame(() => panelRef.current?.focus());
         return;
       }
@@ -317,7 +309,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
     };
     root.addEventListener('keydown', onKey);
     return () => root.removeEventListener('keydown', onKey);
-  }, [view, activeId, navigateTo, openToc, flatVisibleSections, focusedTocId]);
+  }, [view, activeId, navigateTo, openToc, flatVisibleSections, focusedTocId, nav]);
 
   // Auto-focus the filter input each time the TOC opens.
   useEffect(() => {
@@ -354,7 +346,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, o
           type={view === 'toc' ? 'primary' : 'text'}
           size="small"
           icon={<MenuOutlined />}
-          onClick={() => (view === 'toc' ? setView('reading') : openToc())}
+          onClick={() => (view === 'toc' ? nav.back() : openToc())}
           aria-label={view === 'toc' ? t('shared.docs.ariaCloseToc') : t('shared.docs.ariaOpenToc')}
         />
         <div

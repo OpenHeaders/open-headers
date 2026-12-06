@@ -10,7 +10,7 @@ import {
   DebugModeStatesDiagram,
   DebugModeSurfaceDiagram,
 } from '../../diagrams';
-import { Callout, DiagramFrame, DocHeading, DocLink, DocParagraph, StateRow, SurfaceContext } from '../../shared';
+import { Callout, DiagramFrame, DocHeading, DocLink, DocParagraph, StateRow, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 
 export const DebugModeSection: React.FC = () => {
   const t = useT();
