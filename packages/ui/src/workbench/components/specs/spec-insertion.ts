@@ -30,6 +30,16 @@ export interface SpecReplacement {
   text: string;
 }
 
+/**
+ * Something a part of a spec's text can say and does not yet: the part
+ * by the names from the text's root down to it, the field by the
+ * keyword the text would write it under.
+ */
+export interface SpecPartField {
+  path: readonly string[];
+  keyword: string;
+}
+
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
 export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
   if (!taken.has(base)) return base;

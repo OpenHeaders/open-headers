@@ -7,6 +7,10 @@
  * are each a map of named entries: a 2.x text, which writes them
  * another way, gets no plan. A top section takes its own part; every
  * kind of reusable part takes one under its section of `components`.
+ *
+ * A part that is in the text takes what it does not say yet the same
+ * way: the field's text is `asyncapi-fields`', and it lands as the
+ * part's last lines.
  */
 
 import {
@@ -15,6 +19,7 @@ import {
   asyncApiMajorVersion,
 } from '@openheaders/core/asyncapi';
 import type { YAMLMap } from 'yaml';
+import { asyncApiFieldSnippet } from './asyncapi-fields';
 import type { AsyncApiComponentKind } from './asyncapi-part-keys';
 import {
   ASYNCAPI_CHANNEL_SNIPPET,
@@ -26,6 +31,7 @@ import {
   type AsyncApiSnippet,
   scalarString,
 } from './asyncapi-snippets';
+import type { SpecPartField } from './spec-insertion';
 import { keysAt, type YamlInsertPlan } from './yaml-insert';
 
 export type AsyncApiInsertTarget =
@@ -88,4 +94,16 @@ export function asyncApiInsertPlan(root: YAMLMap, target: AsyncApiInsertTarget):
   if (!isAsyncApi3(root)) return null;
   const { path, snippet } = written(target);
   return { snippet: snippet(root, keysAt(root, path)), section: { path, seq: false } };
+}
+
+/**
+ * A field a part of the text does not say yet, written as the part's
+ * last: the part's own mapping is the section it lands in. Null for a
+ * text that is not AsyncAPI 3, and wherever the part takes no such
+ * field (`asyncapi-fields`).
+ */
+export function asyncApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInsertPlan | null {
+  if (!isAsyncApi3(root)) return null;
+  const snippet = asyncApiFieldSnippet(root, field);
+  return snippet === null ? null : { snippet, section: { path: [...field.path], seq: false } };
 }

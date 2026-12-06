@@ -28,6 +28,7 @@ import {
   type SpecInsertTarget,
 } from '@openheaders/ui/workbench/components/specs/spec-outline-insert';
 import { buildSpecPage } from '@openheaders/ui/workbench/components/specs/spec-page';
+import * as specPartFields from '@openheaders/ui/workbench/components/specs/spec-part-fields';
 import type { SpecTextSyntax } from '@openheaders/ui/workbench/components/specs/spec-text-syntax';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import SpecVisualPage, { type SpecVisualAdded } from '@openheaders/ui/workbench/components/specs/visual/SpecVisualPage';
@@ -54,6 +55,7 @@ interface Asks {
   onInsert: (target: SpecInsertTarget) => void;
   onRename: (outlineKey: string, name: string) => void;
   onRemove: (outlineKey: string) => void;
+  onField: (field: specPartFields.SpecPartField) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -66,6 +68,7 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
   onInsert,
   onRename,
   onRemove,
+  onField,
   onShowCode,
   onHistory,
 }) => {
@@ -82,6 +85,7 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
         onInsert={onInsert}
         onRename={onRename}
         onRemove={onRemove}
+        onField={onField}
         onShowCode={onShowCode}
         onHistory={onHistory}
       />
@@ -95,6 +99,7 @@ function asks() {
     onInsert: vi.fn<Asks['onInsert']>(),
     onRename: vi.fn<Asks['onRename']>(),
     onRemove: vi.fn<Asks['onRemove']>(),
+    onField: vi.fn<Asks['onField']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -606,6 +611,113 @@ describe('what an open row does with its part', () => {
     sayCaret('servers', 'server:production');
     expect(tools('server:production').remove).toBeNull();
     expect(tools('server:production').code).not.toBeNull();
+  });
+});
+
+describe('what a part can also say, at its open row’s foot', () => {
+  const fold = (outlineKey: string) => within(rowOf(outlineKey)).queryByTestId('spec-visual-fields');
+  const foldPress = (outlineKey: string) => within(rowOf(outlineKey)).getByTestId('spec-visual-fields-press');
+  const presses = (outlineKey: string) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-field-add');
+
+  function renderOpen(...chain: string[]) {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  it('stands behind one closed fold under the part’s card, which says how many fields it holds', () => {
+    const read = vi.spyOn(specPartFields, 'specPartFields');
+    renderOpen('channels', 'channel:noteCommands');
+    // What a part lacks is read for the open row alone, as its card is.
+    expect(new Set(read.mock.calls.map(([, outlineKey]) => outlineKey))).toEqual(new Set(['channel:noteCommands']));
+    const body = within(rowOf('channel:noteCommands')).getByTestId('spec-visual-row-body');
+    expect(body.lastElementChild).toBe(fold('channel:noteCommands'));
+    expect(fold('channel:noteCommands')?.getAttribute('data-open')).toBe('false');
+    expect(foldPress('channel:noteCommands').textContent).toBe('More fields7');
+    expect(foldPress('channel:noteCommands').getAttribute('aria-expanded')).toBe('false');
+    expect(presses('channel:noteCommands')).toHaveLength(0);
+    // A folded row reads nothing of its part, so the page holds the open row's fold alone.
+    expect(screen.getAllByTestId('spec-visual-fields')).toHaveLength(1);
+  });
+
+  it('lists, open, one sentence and a press a field, each worded by the keyword the text would write', () => {
+    renderOpen('channels', 'channel:noteCommands');
+    fireEvent.click(foldPress('channel:noteCommands'));
+    expect(fold('channel:noteCommands')?.getAttribute('data-open')).toBe('true');
+    expect(foldPress('channel:noteCommands').getAttribute('aria-expanded')).toBe('true');
+    expect(fold('channel:noteCommands')?.textContent).toContain('What this part can also say, and does not yet.');
+    expect(presses('channel:noteCommands').map((el) => el.textContent)).toEqual([
+      'title',
+      'summary',
+      'description',
+      'parameters',
+      'tags',
+      'externalDocs',
+      'bindings',
+    ]);
+    fireEvent.click(foldPress('channel:noteCommands'));
+    expect(presses('channel:noteCommands')).toHaveLength(0);
+  });
+
+  it('asks the tab for the field of its part at the press, changes nothing itself, and the page takes the focus', () => {
+    const asked = renderOpen('components', 'components:schemas', 'schema:Note');
+    fireEvent.click(foldPress('schema:Note'));
+    const [, deprecated] = presses('schema:Note');
+    deprecated.focus();
+    fireEvent.click(deprecated);
+    expect(asked.onField.mock.calls).toEqual([[{ path: ['components', 'schemas', 'Note'], keyword: 'deprecated' }]]);
+    expect(asked.onInsert).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    expect(presses('schema:Note').map((el) => el.textContent)).toEqual(['description', 'deprecated']);
+  });
+
+  it('lists one field fewer once the text says it, the fold still open, and none once the part says them all', () => {
+    renderOpen('components', 'components:schemas', 'schema:Note');
+    fireEvent.click(foldPress('schema:Note'));
+    const said = NOTE_TOPICS.replace('          const: open\n', '          const: open\n      description: A note\n');
+    expect(said).not.toBe(NOTE_TOPICS);
+    act(() => sayOutline(said));
+    expect(openRows()).toEqual(['schema:Note']);
+    expect(fold('schema:Note')?.getAttribute('data-open')).toBe('true');
+    expect(foldPress('schema:Note').textContent).toBe('More fields1');
+    expect(presses('schema:Note').map((el) => el.textContent)).toEqual(['deprecated']);
+    act(() =>
+      sayOutline(said.replace('      description: A note\n', '      description: A note\n      deprecated: true\n')),
+    );
+    expect(openRows()).toEqual(['schema:Note']);
+    expect(fold('schema:Note')).toBeNull();
+  });
+
+  it('is closed again when its row is opened anew', () => {
+    renderOpen('channels', 'channel:noteCommands');
+    fireEvent.click(foldPress('channel:noteCommands'));
+    press('channel:noteCommands');
+    expect(openRows()).toEqual([]);
+    sayCaret('channels', 'channel:noteCommands', 'channel:noteCommands:message:ping');
+    expect(openRows()).toEqual(['channel:noteCommands']);
+    expect(fold('channel:noteCommands')?.getAttribute('data-open')).toBe('false');
+  });
+
+  it('has no fold for a part written as a reference, nor on a text that takes no edit from the page', () => {
+    renderOpen('servers', 'server:development');
+    expect(openRows()).toEqual(['server:development']);
+    expect(fold('server:development')).toBeNull();
+    sayCaret('servers', 'server:production');
+    expect(fold('server:production')).not.toBeNull();
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('servers', 'server:production');
+    expect(fold('server:production')).toBeNull();
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_TOPICS, true);
+    render(<Face {...asks()} />);
+    sayCaret('servers', 'server:production');
+    expect(fold('server:production')).toBeNull();
   });
 });
 

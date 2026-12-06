@@ -200,6 +200,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteUsedBy': '{names}에 있는 이 부분에 대한 참조는 쓰인 그대로 남습니다.',
   'workbench.editors.spec.visual.more.kinds': '다른 종류',
   'workbench.editors.spec.visual.more.kindsNote': '이 텍스트에 없음',
+  'workbench.editors.spec.visual.more.fields': '다른 필드',
+  'workbench.editors.spec.visual.more.fieldsNote': '이 부분이 더 말할 수 있지만 아직 말하지 않은 것입니다.',
   'workbench.editors.spec.visual.lack.servers': '애플리케이션에 닿는 곳: 호스트와 그 프로토콜입니다.',
   'workbench.editors.spec.visual.lack.channels': '메시지가 오가는 주소입니다.',
   'workbench.editors.spec.visual.lack.operations': '애플리케이션이 채널에서 보내거나 받는 것입니다.',

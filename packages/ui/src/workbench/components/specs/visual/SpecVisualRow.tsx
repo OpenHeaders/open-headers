@@ -11,7 +11,9 @@
  * name is a field to type the part's own name in (`SpecVisualName`).
  * An open row ends with what is done with its part: "Show in code" and
  * Delete (`SpecVisualRowTools`); what else refers to the part is read
- * when the row opens, as its card is.
+ * when the row opens, as its card is. At the card's foot stands what
+ * the part can say and does not yet, behind one closed fold
+ * (`SpecVisualFields`), read when the row opens too.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -23,7 +25,9 @@ import { ActionMark, PartLink, SpecCardSections, StandsFor } from '../../panels/
 import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
 import { buildSpecCardOf, type SpecCardSource } from '../spec-card';
 import type { SpecPageRow } from '../spec-page';
+import { type SpecPartField, specPartFields } from '../spec-part-fields';
 import { specPartUsers } from '../spec-part-users';
+import SpecVisualFields from './SpecVisualFields';
 import SpecVisualName from './SpecVisualName';
 import SpecVisualRowTools from './SpecVisualRowTools';
 import './spec-visual.css';
@@ -31,6 +35,7 @@ import './spec-visual.css';
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
 const NO_USERS: readonly string[] = [];
+const NO_FIELDS: readonly SpecPartField[] = [];
 const PRESS_STYLE: React.CSSProperties = {
   display: 'flex',
   alignItems: 'baseline',
@@ -64,6 +69,8 @@ interface SpecVisualRowProps {
   onShowCode: (outlineKey: string) => void;
   /** Takes the part out of the text; null where the text takes no edit from the page. */
   onRemove: ((outlineKey: string) => void) | null;
+  /** Writes a field the part does not say yet; null where the text takes no edit from the page. */
+  onField: ((field: SpecPartField) => void) | null;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -77,6 +84,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   onName,
   onShowCode,
   onRemove,
+  onField,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -84,6 +92,10 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   const users = useMemo(
     () => (open && onRemove !== null ? specPartUsers(source, row.outlineKey) : NO_USERS),
     [open, onRemove, source, row.outlineKey],
+  );
+  const fields = useMemo(
+    () => (open && onField !== null ? specPartFields(source, row.outlineKey) : NO_FIELDS),
+    [open, onField, source, row.outlineKey],
   );
   const action = row.action !== undefined ? specOutlineActionMark(row.action, t) : null;
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
@@ -225,6 +237,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             </div>
           )}
           <SpecCardSections card={card} onReveal={onReveal} />
+          {onField !== null && fields.length > 0 && <SpecVisualFields fields={fields} onField={onField} />}
         </div>
       )}
     </div>

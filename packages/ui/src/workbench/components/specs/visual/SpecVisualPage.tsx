@@ -14,13 +14,15 @@
  * behind one closed fold at the page's end (`SpecVisualMore`). An Add is
  * the sidebar's own: it asks the spec's tab, whose caret then stands in
  * the new part, so the page opens that row; the row is marked once and
- * its name is a field. An open row's Delete asks the tab the same way.
- * The page itself changes no text.
+ * its name is a field. An open row's Delete asks the tab the same way,
+ * and so does a field its part does not say yet, from the fold at the
+ * row's foot. The page itself changes no text.
  *
  * The text's undo history is reached from the page: its undo and redo
  * keys are steps of the tab's own, outside a field, which has its own.
  * So the keys still land here, the page takes the focus when a control
- * that held it is gone — a deleted row's, a name's field.
+ * that held it is gone — a deleted row's, a name's field, the press of
+ * a field now written.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -34,6 +36,7 @@ import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outli
 import type { SpecHistoryStep } from '../spec-editor-commands';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
+import type { SpecPartField } from '../spec-part-fields';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualRow from './SpecVisualRow';
 import type { SpecVisual } from './use-spec-visual';
@@ -72,6 +75,8 @@ interface SpecVisualPageProps {
   onRename: (outlineKey: string, name: string) => void;
   /** Takes the part with this outline key out of the text. */
   onRemove: (outlineKey: string) => void;
+  /** Writes a field a part does not say yet. */
+  onField: (field: SpecPartField) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -88,6 +93,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onInsert,
   onRename,
   onRemove,
+  onField,
   onShowCode,
   onHistory,
 }) => {
@@ -119,6 +125,13 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
       onRemove(outlineKey);
     },
     [onRemove, keepFocus],
+  );
+  const handleField = useCallback(
+    (field: SpecPartField) => {
+      keepFocus();
+      onField(field);
+    },
+    [onField, keepFocus],
   );
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
@@ -154,11 +167,16 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   );
 
   // The focus brought into view: the caret's part, else the group it is in; the head for a caret above
-  // every part. `page` is among the reasons so a text read anew is followed too.
+  // every part. `page` is among the reasons so a text read anew is followed too — but a text read anew
+  // under the focus it had leaves the page where the eye is while any of that focus shows: what was
+  // pressed, a field at the foot of a long row, is in it.
+  const broughtRef = useRef<Element | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a page read anew holds new rows to bring into view
   useEffect(() => {
     const container = containerRef.current;
     if (container === null) return;
+    const was = broughtRef.current;
+    broughtRef.current = null;
     if (chain.length === 0) {
       container.scrollTop = 0;
       return;
@@ -169,8 +187,10 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     }
     const target = deepest(chain, (key) => drawn.get(key));
     if (target === undefined) return;
+    broughtRef.current = target;
     const view = container.getBoundingClientRect();
     const box = target.getBoundingClientRect();
+    if (target === was && box.bottom > view.top && box.top < view.bottom) return;
     if (box.top < view.top || box.bottom > view.bottom) target.scrollIntoView({ block: 'start' });
   }, [chain, page]);
 
@@ -192,6 +212,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         onName={handleName}
         onShowCode={onShowCode}
         onRemove={takesParts ? handleRemove : null}
+        onField={takesParts ? handleField : null}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>

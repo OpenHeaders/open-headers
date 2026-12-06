@@ -7,8 +7,12 @@
  * be gone, and where the caret stands after. A part is named by where
  * its outline row says it starts, in the same text; how a name is
  * written and which lines are an entry's is the text's syntax's to say
- * (`yaml-rename`, `yaml-remove`). The caller applies the plan to the
- * MONACO BUFFER as one undoable edit, never to the mirror.
+ * (`yaml-rename`, `yaml-remove`). `planSpecField` answers what a part
+ * that lacks a field is given to say it, and where: which fields a part
+ * has and what each is first written with is its format's to say
+ * (`asyncapi-insert`), where the lines land the syntax's
+ * (`yaml-insert`). The caller applies the plan to the MONACO BUFFER as
+ * one undoable edit, never to the mirror.
  *
  * Only a format written in YAML or JSON, on a text written in YAML, has
  * a plan: the other formats have no page that asks, and JSON is written
@@ -16,15 +20,16 @@
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
+import { asyncApiFieldPlan } from './asyncapi-insert';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
-import type { SpecReplacement } from './spec-insertion';
+import type { SpecInsertion, SpecPartField, SpecReplacement } from './spec-insertion';
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
-import { parseYamlRoot } from './yaml-insert';
+import { parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { planYamlRemoval } from './yaml-remove';
 import { planYamlRename } from './yaml-rename';
 
-export type { SpecReplacement } from './spec-insertion';
+export type { SpecInsertion, SpecPartField, SpecReplacement } from './spec-insertion';
 
 /** The lines of a part taken out of a spec's text. */
 export interface SpecRemoval extends SpecReplacement {
@@ -48,6 +53,23 @@ export function planSpecRename(
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
   return root === null ? null : planYamlRename(root, offset, name);
+}
+
+/**
+ * A field a part of `content` does not say yet, written as the part's
+ * last lines with its first value selected. The part is named by where
+ * it is written, so the plan is of the text as it stands.
+ */
+export function planSpecField(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  field: SpecPartField,
+): SpecInsertion | null {
+  if (format !== 'asyncapi' || syntax !== 'yaml') return null;
+  const root = parseYamlRoot(content);
+  const plan = root === null ? null : asyncApiFieldPlan(root, field);
+  return root === null || plan === null ? null : placeYamlSnippet(content, root, plan);
 }
 
 /** The part with this outline key taken out of `content`, the text `groups` were read from; a group is no part. */

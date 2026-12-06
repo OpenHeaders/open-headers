@@ -210,6 +210,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteUsedBy': 'Die Verweise darauf in {names} bleiben, wie sie geschrieben sind.',
   'workbench.editors.spec.visual.more.kinds': 'Weitere Arten',
   'workbench.editors.spec.visual.more.kindsNote': 'nicht in diesem Text',
+  'workbench.editors.spec.visual.more.fields': 'Weitere Felder',
+  'workbench.editors.spec.visual.more.fieldsNote': 'Was dieser Teil noch sagen kann und bisher nicht sagt.',
   'workbench.editors.spec.visual.lack.servers': 'Wo die Anwendung erreichbar ist: ein Host und sein Protokoll.',
   'workbench.editors.spec.visual.lack.channels': 'Eine Adresse, über die Nachrichten laufen.',
   'workbench.editors.spec.visual.lack.operations': 'Was die Anwendung auf einem Kanal sendet oder empfängt.',

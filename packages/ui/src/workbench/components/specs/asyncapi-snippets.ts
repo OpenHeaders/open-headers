@@ -61,41 +61,57 @@ function fixed(base: string, ...body: string[]): AsyncApiSnippet {
   return (_root, taken) => named(base, taken, () => body);
 }
 
+/** The protocol a new server speaks: the document's last server's, as written. */
+export function newServerProtocol(root: YAMLMap): string {
+  return yamlScalar(lastEntryProp(root, SERVERS, 'protocol') ?? DEFAULT_PROTOCOL);
+}
+
+/** The address a new channel is reached at, in the form the document's last channel writes its own. */
+export function newChannelAddress(root: YAMLMap): string {
+  return lastEntryProp(root, CHANNELS, 'address')?.startsWith('/') === true ? '/new-channel' : 'new/channel';
+}
+
+/**
+ * A reference to the document's last channel, as written. With no
+ * channel yet it names the one an Add would write, and the strip under
+ * the text says the channel is not there.
+ */
+export function lastChannelRef(root: YAMLMap): string {
+  const name = [...keysAt(root, CHANNELS)].at(-1) ?? PLACEHOLDER_CHANNEL;
+  // A JSON Pointer to a channel by its key, `~` and `/` written out.
+  return yamlScalar(`#/channels/${name.replace(/~/g, '~0').replace(/\//g, '~1')}`);
+}
+
+/** The key the bindings of the protocol the document's last server speaks are written under, as written. */
+export function newBindingKey(root: YAMLMap): string {
+  const protocol = lastEntryProp(root, SERVERS, 'protocol') ?? DEFAULT_PROTOCOL;
+  return yamlScalar(Object.hasOwn(BINDING_KEYS, protocol) ? BINDING_KEYS[protocol] : protocol);
+}
+
 const server: AsyncApiSnippet = (root, taken) =>
   named('newServer', taken, () => [
     'host: api.openheaders.com',
-    `protocol: ${yamlScalar(lastEntryProp(root, SERVERS, 'protocol') ?? DEFAULT_PROTOCOL)}`,
+    `protocol: ${newServerProtocol(root)}`,
     'description: Server description',
   ]);
 
-const channel: AsyncApiSnippet = (root, taken) => {
-  const asPath = lastEntryProp(root, CHANNELS, 'address')?.startsWith('/') === true;
-  return named(PLACEHOLDER_CHANNEL, taken, () => [
-    `address: ${asPath ? '/new-channel' : 'new/channel'}`,
+const channel: AsyncApiSnippet = (root, taken) =>
+  named(PLACEHOLDER_CHANNEL, taken, () => [
+    `address: ${newChannelAddress(root)}`,
     'messages:',
     '  newMessage:',
     '    payload:',
     '      type: object',
   ]);
-};
 
-/** A JSON Pointer to a channel by its key, `~` and `/` written out. */
-function channelPointer(name: string): string {
-  return `#/channels/${name.replace(/~/g, '~0').replace(/\//g, '~1')}`;
-}
-
-const operation: AsyncApiSnippet = (root, taken) => {
-  // With no channel yet the reference names the one an Add would write,
-  // and the strip under the text says the channel is not there.
-  const on = [...keysAt(root, CHANNELS)].at(-1) ?? PLACEHOLDER_CHANNEL;
-  return named('newOperation', taken, () => [
+const operation: AsyncApiSnippet = (root, taken) =>
+  named('newOperation', taken, () => [
     'action: send',
     'channel:',
-    `  $ref: ${yamlScalar(channelPointer(on))}`,
+    `  $ref: ${lastChannelRef(root)}`,
     'summary: New operation',
     'description: Operation description',
   ]);
-};
 
 /**
  * A binding of the protocol the document's last server speaks, with
@@ -103,11 +119,7 @@ const operation: AsyncApiSnippet = (root, taken) => {
  * comes in, are that protocol's own.
  */
 function binding(base: string): AsyncApiSnippet {
-  return (root, taken) => {
-    const protocol = lastEntryProp(root, SERVERS, 'protocol') ?? DEFAULT_PROTOCOL;
-    const key = BINDING_KEYS[protocol] ?? protocol;
-    return named(base, taken, () => [`${yamlScalar(key)}: {}`]);
-  };
+  return (root, taken) => named(base, taken, () => [`${newBindingKey(root)}: {}`]);
 }
 
 export const ASYNCAPI_SERVER_SNIPPET = server;

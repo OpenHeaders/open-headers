@@ -219,6 +219,8 @@ export const workbenchEditorsSpec = {
     'Referințele către această parte din {names} rămân așa cum sunt scrise.',
   'workbench.editors.spec.visual.more.kinds': 'Mai multe tipuri',
   'workbench.editors.spec.visual.more.kindsNote': 'nu sunt în acest text',
+  'workbench.editors.spec.visual.more.fields': 'Mai multe câmpuri',
+  'workbench.editors.spec.visual.more.fieldsNote': 'Ce mai poate spune această parte și nu spune încă.',
   'workbench.editors.spec.visual.lack.servers': 'Unde este de găsit aplicația: o gazdă și protocolul ei.',
   'workbench.editors.spec.visual.lack.channels': 'O adresă pe care circulă mesajele.',
   'workbench.editors.spec.visual.lack.operations': 'Ce trimite sau primește aplicația pe un canal.',

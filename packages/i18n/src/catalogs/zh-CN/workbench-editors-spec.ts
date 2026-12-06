@@ -187,6 +187,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteUsedBy': '{names} 中对此部分的引用保持原样。',
   'workbench.editors.spec.visual.more.kinds': '更多种类',
   'workbench.editors.spec.visual.more.kindsNote': '不在此文本中',
+  'workbench.editors.spec.visual.more.fields': '更多字段',
+  'workbench.editors.spec.visual.more.fieldsNote': '此部分还可以说明、但尚未说明的内容。',
   'workbench.editors.spec.visual.lack.servers': '应用所在之处：主机及其协议。',
   'workbench.editors.spec.visual.lack.channels': '消息传输所用的地址。',
   'workbench.editors.spec.visual.lack.operations': '应用在通道上发送或接收的内容。',

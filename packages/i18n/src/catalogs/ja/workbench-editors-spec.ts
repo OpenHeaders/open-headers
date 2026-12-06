@@ -202,6 +202,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteUsedBy': '{names} にあるこの部分への参照は、書かれたまま残ります。',
   'workbench.editors.spec.visual.more.kinds': 'その他の種類',
   'workbench.editors.spec.visual.more.kindsNote': 'このテキストにないもの',
+  'workbench.editors.spec.visual.more.fields': 'その他のフィールド',
+  'workbench.editors.spec.visual.more.fieldsNote': 'この部分がさらに記述できて、まだ記述していないもの。',
   'workbench.editors.spec.visual.lack.servers': 'アプリケーションの接続先。ホストとそのプロトコルです。',
   'workbench.editors.spec.visual.lack.channels': 'メッセージが流れるアドレスです。',
   'workbench.editors.spec.visual.lack.operations': 'アプリケーションがチャンネルで送信または受信するものです。',

@@ -48,6 +48,12 @@
  *       undo and redo keys bring it back and take it again; a section's
  *       last part takes the section off the page into the fold; "Show
  *       in code" leads to the part in the text.
+ *   T11 Visual lists what an open part can also say behind one closed
+ *       fold at its row's foot; a field's press writes it as the part's
+ *       last lines and the row reads it, the fold open for the next; the
+ *       page's undo and redo keys take a field back and write it again;
+ *       a press at the foot of a row longer than the view leaves the
+ *       page where it was.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -861,4 +867,100 @@ test('T10 — Visual deletes a part from its open row: at once where nothing ref
   await expect(visual).toHaveCount(0);
   await expect(editor.locator('.view-lines')).toContainText('noteEvents:');
   await expect(page.locator('.oh-spec-nav-section').filter({ visible: true }).first()).toBeVisible();
+});
+
+// ── T11: a field added on the Visual face ───────────────────────────
+
+test('T11 — Visual lists what an open part can also say behind one closed fold at its row’s foot; a field’s press writes it as the part’s last lines and the row reads it, the fold open for the next; the page’s undo and redo keys take a field back and write it again; a press at the foot of a row longer than the view leaves the page where it was', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  const server = 'server:production';
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Fields');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const row = visual.locator(`[data-testid="spec-visual-row"][data-part-key="${server}"]`);
+  const rowPress = row.getByTestId('spec-visual-row-press');
+  const fold = row.getByTestId('spec-visual-fields-press');
+  const presses = row.getByTestId('spec-visual-field-add');
+  const field = (keyword: string) => row.locator(`[data-testid="spec-visual-field-add"][data-field="${keyword}"]`);
+
+  // No row is open, so the page holds no fold; the open row has one, closed, with its count.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual.getByTestId('spec-visual-row').first()).toBeVisible();
+  await expect(visual.getByTestId('spec-visual-fields')).toHaveCount(0);
+  await rowPress.click();
+  await expect(row).toHaveAttribute('data-open', 'true');
+  await expect(visual.getByTestId('spec-visual-fields')).toHaveCount(1);
+  await expect(fold).toHaveText('More fields9');
+  await expect(presses).toHaveCount(0);
+
+  // Open, it says one sentence and a press a field the server does not say, by the text's own keywords.
+  await fold.click();
+  await expect(row).toContainText('What this part can also say, and does not yet.');
+  await expect(presses).toHaveText([
+    'protocolVersion',
+    'pathname',
+    'title',
+    'summary',
+    'variables',
+    'security',
+    'tags',
+    'externalDocs',
+    'bindings',
+  ]);
+
+  // A press writes the field under the server's last line. The row stays the open one and reads it, the fold
+  // stays open with one field fewer, and the page holds the focus the press had.
+  await field('summary').click();
+  await expect(row.getByTestId('spec-visual-row-summary')).toHaveText('Server summary');
+  await expect(row).toHaveAttribute('data-open', 'true');
+  await expect(fold).toHaveText('More fields8');
+  await expect(field('summary')).toHaveCount(0);
+  await expect(visual).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A field with lines of its own is read by the card as the rest of the part is.
+  await field('tags').click();
+  await expect(fold).toHaveText('More fields7');
+  await expect(row.getByTestId('spec-visual-row-body')).toContainText('newTag');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key takes the last field back, then the one before; redo writes the first again.
+  await page.keyboard.press(undo);
+  await expect(fold).toHaveText('More fields8');
+  await expect(row.getByTestId('spec-visual-row-body')).not.toContainText('newTag');
+  await expect(row).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(fold).toHaveText('More fields9');
+  await expect(row.getByTestId('spec-visual-row-summary')).toHaveCount(0);
+  await page.keyboard.press(redo);
+  await expect(fold).toHaveText('More fields8');
+  await expect(row.getByTestId('spec-visual-row-summary')).toHaveText('Server summary');
+  await expect(row).toHaveAttribute('data-open', 'true');
+
+  // In a view shorter than the row, with the row's own line scrolled out above its fold, a press leaves the
+  // page where it is: the fold is still in view and the row's line still out of it.
+  const size = page.viewportSize();
+  if (size === null) throw new Error('the page has no viewport to shorten');
+  await page.setViewportSize({ width: size.width, height: 420 });
+  try {
+    await fold.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await expect(rowPress).not.toBeInViewport();
+    await expect(fold).toBeInViewport();
+    await field('title').click();
+    await expect(fold).toHaveText('More fields7');
+    await expect(fold).toBeInViewport();
+    await expect(rowPress).not.toBeInViewport();
+  } finally {
+    await page.setViewportSize(size);
+  }
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The text's own face holds both fields in the server's lines, and the tag undone is not there.
+  await row.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  await expect(lines).toContainText('summary: Server summary');
+  await expect(lines).toContainText('title: Server title');
+  await expect(lines).not.toContainText('newTag');
 });

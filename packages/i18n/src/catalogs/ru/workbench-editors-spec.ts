@@ -226,6 +226,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteUsedBy': 'Ссылки на эту часть в {names} останутся как написаны.',
   'workbench.editors.spec.visual.more.kinds': 'Другие виды',
   'workbench.editors.spec.visual.more.kindsNote': 'нет в этом тексте',
+  'workbench.editors.spec.visual.more.fields': 'Другие поля',
+  'workbench.editors.spec.visual.more.fieldsNote': 'Что эта часть ещё может сказать и пока не говорит.',
   'workbench.editors.spec.visual.lack.servers': 'Где доступно приложение: хост и его протокол.',
   'workbench.editors.spec.visual.lack.channels': 'Адрес, по которому идут сообщения.',
   'workbench.editors.spec.visual.lack.operations': 'Что приложение отправляет или получает в канале.',

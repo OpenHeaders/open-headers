@@ -2,17 +2,20 @@
  * Commands to a spec's editor tab from outside it — the sidebar's
  * outline rows put the caret on the part they name, and their `+` adds
  * a part to the text; the tab's own page asks the same way, and for a
- * part's name written anew, a part taken out, and a step back or
- * forward through the text's own undo history.
+ * part's name written anew, a part taken out, a field a part does not
+ * say yet, and a step back or forward through the text's own undo
+ * history.
  *
- * A command names an outline key, never an offset: the tab resolves the
- * key against the outline of its OWN text, so a row drawn from the
- * saved text still lands right in a tab that holds unsaved edits. A
+ * A command names an outline key or a part's own names, never an
+ * offset: the tab resolves them against its OWN text, so a row drawn
+ * from the saved text still lands right in a tab that holds unsaved
+ * edits. A
  * command for a spec whose tab is not open yet parks until that tab's
  * editor is up and takes it, exactly once (the workflow-status-reveal
  * posture); a later command for the same spec replaces a parked one.
  */
 
+import type { SpecPartField } from './spec-insertion';
 import type { SpecInsertTarget } from './spec-outline-insert';
 
 export type SpecEditorCommand =
@@ -24,6 +27,8 @@ export type SpecEditorCommand =
   | { kind: 'rename'; outlineKey: string; name: string }
   /** Take the part with this outline key out of the text. */
   | { kind: 'remove'; outlineKey: string }
+  /** Write a field a part does not say yet; the part is named by where it is written, which the tab finds in its own text. */
+  | { kind: 'field'; field: SpecPartField }
   /** Step through the text's undo history. */
   | { kind: 'history'; step: SpecHistoryStep };
 

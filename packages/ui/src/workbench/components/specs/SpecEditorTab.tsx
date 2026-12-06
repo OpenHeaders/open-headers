@@ -44,8 +44,10 @@
  * insert, and the part it wrote is said to the page once its text has
  * been read, so the page can mark its row and take its name
  * (`spec-part-edits`: the name alone, one undoable edit). A part taken
- * out is its own lines alone, one undoable edit too, and the page's
- * undo and redo keys are steps of the text's own history. Each of
+ * out is its own lines alone, one undoable edit too; a field a part
+ * does not say yet is written as the part's last lines, an Add's own
+ * edit; and the page's undo and redo keys are steps of the text's own
+ * history. Each of
  * these changes the text whole, so its text is read at once and the
  * caret is not said until it has been: the outline's places are the
  * text before's.
@@ -95,7 +97,13 @@ import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outl
 import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget, specAcceptsInserts } from './spec-outline-insert';
 import { specOutlinePartAt } from './spec-outline-part';
-import { planSpecRemoval, planSpecRename } from './spec-part-edits';
+import {
+  planSpecField,
+  planSpecRemoval,
+  planSpecRename,
+  type SpecInsertion,
+  type SpecPartField,
+} from './spec-part-edits';
 import { specRootFile } from './spec-root-file';
 import { convertSpecText } from './spec-syntax-convert';
 import {
@@ -333,30 +341,27 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // turned JSON since its row offered the `+` takes none.
   const syntaxRef = useRef(syntax);
   syntaxRef.current = syntax;
-  // A change of the whole text asked from outside it — an Add, a part
-  // taken out, a step of undo — whose text has not been read yet: the
-  // outline's places are those of the text before, where the caret
-  // would stand in another part. `add` is where an Add left the caret.
+  // A change of the whole text asked from outside it — an Add, a field
+  // written, a part taken out, a step of undo — whose text has not been
+  // read yet: the outline's places are those of the text before, where
+  // the caret would stand in another part. `add` is where the Add of a
+  // part left the caret.
   const awaitedReadRef = useRef<{ add: number | null } | null>(null);
   // Where the caret stood around each such change, for a step of undo
   // or redo asked from the page to put back.
   const { keep: keepCaret, restore: restoreCaret } = useHistoryCarets();
-  const handleInsert = useCallback(
-    (target: SpecInsertTarget) => {
+  const writeInsertion = useCallback(
+    (plan: SpecInsertion, source: string, part: boolean) => {
       const editor = editorRef.current;
       const monacoApi = monacoRef.current;
       const model = editor?.getModel();
-      const format = specFormatRef.current;
-      if (!editor || !monacoApi || !model || format === undefined) return;
-      if (!specAcceptsInserts(format, specTextSyntax(model.getValue(), syntaxRef.current))) return;
-      const plan = planSpecInsertion(model.getValue(), target);
-      if (!plan) return;
+      if (!editor || !monacoApi || !model) return;
       const position = model.getPositionAt(plan.offset);
-      awaitedReadRef.current = { add: plan.selectionStart };
+      awaitedReadRef.current = { add: part ? plan.selectionStart : null };
       readNext();
       keepCaret(editor);
       editor.pushUndoStop();
-      editor.executeEdits('spec-outline-add', [
+      editor.executeEdits(source, [
         {
           range: new monacoApi.Range(position.lineNumber, position.column, position.lineNumber, position.column),
           text: plan.text,
@@ -371,6 +376,34 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       editor.focus();
     },
     [readNext, keepCaret],
+  );
+  const handleInsert = useCallback(
+    (target: SpecInsertTarget) => {
+      const model = editorRef.current?.getModel();
+      const format = specFormatRef.current;
+      if (!model || format === undefined) return;
+      if (!specAcceptsInserts(format, specTextSyntax(model.getValue(), syntaxRef.current))) return;
+      const plan = planSpecInsertion(model.getValue(), target);
+      if (plan) writeInsertion(plan, 'spec-outline-add', true);
+    },
+    [writeInsertion],
+  );
+
+  // A field of the page's fold → the field written as its part's last
+  // lines, an Add's own edit: one between two undo stops, its first
+  // value selected. The part is found in the LIVE model text by the
+  // names it is written under, so the plan is of the text as it stands;
+  // the caret is left inside the part, which stays the open one.
+  const handleField = useCallback(
+    (field: SpecPartField) => {
+      const model = editorRef.current?.getModel();
+      const format = specFormatRef.current;
+      if (!model || format === undefined) return;
+      const text = model.getValue();
+      const plan = planSpecField(text, format, specTextSyntax(text, syntaxRef.current), field);
+      if (plan) writeInsertion(plan, 'spec-part-field', false);
+    },
+    [writeInsertion],
   );
 
   // The page's name field → the part's name written anew, the name
@@ -542,6 +575,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleRemove(command.outlineKey);
         return;
       }
+      if (command.kind === 'field') {
+        handleField(command.field);
+        return;
+      }
       if (command.kind === 'history') {
         handleHistory(command.step);
         return;
@@ -551,7 +588,17 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     };
     run();
     return subscribeSpecEditorCommands(specUid, run);
-  }, [specUid, editorMounted, analysisRan, handleNavigate, handleInsert, handleRename, handleRemove, handleHistory]);
+  }, [
+    specUid,
+    editorMounted,
+    analysisRan,
+    handleNavigate,
+    handleInsert,
+    handleField,
+    handleRename,
+    handleRemove,
+    handleHistory,
+  ]);
 
   // The part an Add has just written: the one that starts where the Add
   // left the caret, known once the text the Add wrote has been read. It
@@ -617,6 +664,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   );
   const handlePageRemove = useCallback(
     (outlineKey: string) => postSpecEditorCommand(specUid, { kind: 'remove', outlineKey }),
+    [specUid],
+  );
+  const handlePageField = useCallback(
+    (field: SpecPartField) => postSpecEditorCommand(specUid, { kind: 'field', field }),
     [specUid],
   );
   const handlePageHistory = useCallback(
@@ -875,6 +926,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
               onInsert={handlePageInsert}
               onRename={handlePageRename}
               onRemove={handlePageRemove}
+              onField={handlePageField}
               onShowCode={handleShowCode}
               onHistory={handlePageHistory}
             />
