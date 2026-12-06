@@ -434,17 +434,11 @@ export const sharedComponents = {
   //    raw-or-key DocSection idiom; these are the reader's own
   //    labels. Key caps / chords (↑↓ ↵ esc ← →) stay raw. ─────────────
   'shared.docs.title': 'Docs',
-  'shared.docs.contents': '目录',
-  'shared.docs.ariaOpenToc': '打开目录',
-  'shared.docs.ariaCloseToc': '关闭目录',
-  'shared.docs.filterPlaceholder': '筛选章节',
-  'shared.docs.noMatches': '无匹配项',
-  'shared.docs.hint.navigate': '导航',
-  'shared.docs.hint.open': '打开',
-  'shared.docs.hint.back': '返回',
-  'shared.docs.hint.contents': '目录',
-  'shared.docs.previous': '上一篇',
-  'shared.docs.next': '下一篇',
+  'shared.docs.back': '返回',
+  'shared.docs.searchPlaceholder': '搜索 Docs',
+  'shared.docs.noAnswers': '没有与“{term}”匹配的内容。',
+  'shared.docs.insideAPage': '页面内',
+  'shared.docs.partIn': '位于 {page}',
   'shared.docs.previousTooltip': '上一篇：{title}',
   'shared.docs.nextTooltip': '下一篇：{title}',
 

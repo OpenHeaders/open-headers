@@ -113,7 +113,12 @@
  *      match toggles, the Network filter’s adds its own line, and "More
  *      information" opens the Docs window on Filter Syntax's page of
  *      those toggles, one of four pages. No button
- *      beside a box toggles Docs any more.
+ *      beside a box toggles Docs any more. The Docs window is one row —
+ *      Back and a search box — over a page that says its own title: the
+ *      Escape that closes the card leaves the page where it is, the foot
+ *      names the pages beside it, Back ends on Contents with the page
+ *      read marked, and a word finds a part inside another page and
+ *      lands on it.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1736,17 +1741,39 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   await card.getByRole('button', { name: 'More information' }).click();
   await expect(docs).toBeVisible();
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
-  await expect(docs).toContainText('Filter Syntax');
+  await expect(docs.locator('.oh-docs-kicker')).toHaveText('Filter Syntax');
+  await expect(docs.getByRole('heading', { level: 2, name: 'Match toggles' })).toBeVisible();
   await expect(docs).toContainText('Match Case');
   await expect(docs).not.toContainText('Status Code');
-  await docs.getByRole('button', { name: 'Open table of contents' }).click();
-  await expect(docs.locator('[data-toc-id]')).toHaveText([
-    /Text filters$/,
-    /Property filters$/,
-    /Match toggles$/,
-    /Other Filter Inputs$/,
+  // The card is still up and the keys are in Docs: the Escape that
+  // closes the card moves no page.
+  await panelPage.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
+  // The foot names the pages beside this one.
+  await expect(docs.getByRole('button', { name: 'Previous: Property filters' })).toHaveText('← Property filters');
+  await expect(docs.getByRole('button', { name: 'Next: Other Filter Inputs' })).toHaveText('Other Filter Inputs →');
+  // Back ends on Contents: the four pages, the one read marked, no Back.
+  const search = docs.getByRole('textbox', { name: 'Search docs' });
+  await docs.getByRole('button', { name: 'Back' }).click();
+  await expect(docs.locator('[data-docs-row] .oh-docs-row-title')).toHaveText([
+    'Text filters',
+    'Property filters',
+    'Match toggles',
+    'Other Filter Inputs',
   ]);
-  await docs.getByRole('button', { name: 'Close table of contents' }).click();
+  await expect(docs.locator('.oh-docs-row--read .oh-docs-row-title')).toHaveText('Match toggles');
+  await expect(docs.getByRole('button', { name: 'Back' })).toHaveCount(0);
+  await expect(search).toBeFocused();
+  // A word finds a part inside a page; opening it lands on the part.
+  await search.fill('status code');
+  const part = docs.locator('[data-docs-row="filter-status-code"]');
+  await expect(part.locator('.oh-docs-row-title')).toHaveText('Status Code in Property filters');
+  await expect(part.locator('mark')).toHaveText('Status Code');
+  await part.click();
+  await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-properties');
+  await expect(search).toHaveValue('');
+  await expect(docs.locator('#filter-status-code')).toBeInViewport();
   // Docs is put away again, as the legs found the panel.
   await docs.getByRole('button', { name: 'Hide panel' }).click();
   await expect(docs).toBeHidden();

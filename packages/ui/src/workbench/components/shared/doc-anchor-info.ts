@@ -6,7 +6,8 @@
  * anchors live inside a section's prose, so their one-liners are
  * authored here. Keyed by the anchor doc-id `getDocId` returns —
  * `<DocInfo>` resolves the owning section for the kicker and the
- * "More information" jump.
+ * "More information" jump. The Docs window draws a part's one-liner
+ * under it when a word finds the part (`docAnchorSummaryKey`).
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -112,3 +113,11 @@ export const DOC_ANCHOR_INFO: Partial<Record<WorkbenchDocId, DocAnchorInfo>> = {
     summaryKey: 'workbench.docs.anchor.responseGraphql.summary',
   },
 };
+
+const SUMMARY_KEYS = new Map<string, MessageKey>();
+for (const [docId, info] of Object.entries(DOC_ANCHOR_INFO)) SUMMARY_KEYS.set(docId, info.summaryKey);
+
+/** The one-liner of a part, for a caller that holds the id as a string. */
+export function docAnchorSummaryKey(docId: string): MessageKey | undefined {
+  return SUMMARY_KEYS.get(docId);
+}

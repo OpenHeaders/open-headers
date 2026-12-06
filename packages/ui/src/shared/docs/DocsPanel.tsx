@@ -1,630 +1,234 @@
 /**
- * DocsPanel — right-pane documentation panel.
+ * The Docs window — a host's pages behind one row.
  *
- * Shape (no overlay drawers — TOC and Reading share one space):
- *   • Top bar: menu-icon + breadcrumb (Group › Section).
- *   • Menu icon toggles between TOC and Reading views inside the
- *     same panel space; selecting a section in TOC switches back.
- *   • Reading view shows one section at a time with a minimalist
- *     footer pager (← Previous · Next →).
- *   • Sticky bottom bar shows view-specific keyboard hints, like
- *     the command palette footer.
+ *   • The row holds Back and a search box. Back returns through the
+ *     places left behind and ends on Contents, which is home; it is
+ *     drawn only while there is somewhere to go.
+ *   • A word in the box replaces what is shown with what it finds:
+ *     pages, then the parts inside pages. Clearing the box — or Back —
+ *     puts back what was under it.
+ *   • A page says its own group and title, and ends in a foot that
+ *     names the pages before and after it.
  *
- * Keyboard:
- *   • Reading view  — ArrowLeft / ArrowRight pager,
- *                     Esc opens the TOC.
- *   • TOC view      — ArrowUp / ArrowDown move focus, Enter opens
- *                     the focused section, Esc returns to reading.
+ * Keys: ↑ ↓ move through a list and Enter opens the row under them;
+ * Escape in the box clears it and does nothing else; on a page the
+ * scroll keys scroll it.
  *
- * Deep links (`openDocs('url-pattern')` from rule editor "?"
- * buttons) resolve through the groups' index: switch to the owning
- * page and, if the id names a part of it, scroll to that part's
- * anchor after layout settles.
+ * Each host (workbench, DevTools panel) hands in its own groups; where
+ * the window is — the place shown, the trail back — is the host's
+ * navigation (`docs-nav`).
  */
 
-import { ArrowLeftOutlined, ArrowRightOutlined, MenuOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
+import type { MessageKey } from '@openheaders/i18n';
 import type { InputRef } from 'antd';
-import { Button, Empty, Input, Typography, theme } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { DOCS_CONTENTS } from './docs-nav';
+import DocsBar from './DocsBar';
+import DocsList from './DocsList';
+import DocsPage from './DocsPage';
+import DocsPager from './DocsPager';
+import { canGoBack } from './docs-nav';
+import { type DocTexts, findWord, listDocs, rowsOf, searchDocs } from './docs-search';
+import { buildDocIndex, type DocGroup } from './registry';
 import { useDocsNav, useDocsNavState } from './use-docs-nav';
-import { buildDocIndex, type DocGroup, type DocSection } from './registry';
-import { DocSectionContext, type SectionRegister, SectionRegistryContext } from './shared';
-
-const { Text } = Typography;
+import './docs-window.css';
 
 interface DocsPanelProps {
-  /** Docs content to render — each surface (workbench, panel) supplies
-   *  its own group list. */
+  /** The pages this host's window holds. */
   groups: readonly DocGroup[];
-  /** Section id opened on first mount when no deep-link is pending.
-   *  Must exist in `groups`. */
-  defaultSectionId: string;
+  /** The line the host says about a part of a page, where it has one —
+   *  drawn under the part when a word finds it. */
+  partSummaryKey?: (partId: string) => MessageKey | undefined;
   /** Optional title-bar `(i)` popover copy. Supplied by the workbench
    *  shell; the DevTools surface omits it. */
   info?: InfoPopoverContent;
   onClose: () => void;
 }
 
-const DocsPanel: React.FC<DocsPanelProps> = ({ groups, defaultSectionId, info, onClose }) => {
+function isTextEntry(target: EventTarget): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+  );
+}
+
+/** A button or a link of the page: Space is its own press. */
+function isControl(target: EventTarget): boolean {
+  return target instanceof HTMLElement && target.closest('button, a') !== null;
+}
+
+const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onClose }) => {
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
-  const { token } = theme.useToken();
   const nav = useDocsNav();
-  const { place, asks } = useDocsNavState();
+  const navState = useDocsNavState();
+  const { place, asks } = navState;
 
   const index = useMemo(() => buildDocIndex(groups), [groups]);
-  const FLAT_SECTIONS = index.sections;
-
-  // The place shown is the navigation's: a page these groups hold is
-  // read, anything else — Contents, or an id nobody holds — is the list.
+  // A page these groups hold is read; anything else — Contents, or an
+  // id nobody holds — is the list.
   const shown = place.kind === 'page' ? index.find(place.docId) : null;
-  const view: 'reading' | 'toc' = shown ? 'reading' : 'toc';
-  // The page read last stays the lit row of Contents.
-  const lastReadRef = useRef(defaultSectionId);
-  if (shown) lastReadRef.current = shown.section.id;
-  const activeId = lastReadRef.current;
-  const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
-  const [filterText, setFilterText] = useState('');
-  const [focusedTocId, setFocusedTocId] = useState<string>(defaultSectionId);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const tocScrollRef = useRef<HTMLDivElement>(null);
-  const filterInputRef = useRef<InputRef>(null);
-  const anchorsRef = useRef<Map<string, HTMLDivElement>>(new Map());
 
-  const registerAnchor = useCallback<SectionRegister>((id, el) => {
-    if (el) anchorsRef.current.set(id, el);
-    else anchorsRef.current.delete(id);
-  }, []);
+  const [term, setTerm] = useState('');
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [readId, setReadId] = useState<string | null>(null);
+  if (shown && shown.section.id !== readId) setReadId(shown.section.id);
+  // An ask from outside is answered with the page asked for, not with
+  // the answers to a word typed before it.
+  const [answeredAsks, setAnsweredAsks] = useState(asks);
+  if (answeredAsks !== asks) {
+    setAnsweredAsks(asks);
+    setTerm('');
+    setCursor(null);
+  }
 
-  // An ask from outside lands on the part it named, and pulls keyboard
-  // focus into the panel so the reader can use Esc / the arrows / the
-  // scroll keys without clicking.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: an ask is what this answers — the same place asked again lands again
+  const rootRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<InputRef>(null);
+  const pageScrollRef = useRef<HTMLDivElement>(null);
+
+  const word = term.trim();
+  const find = useMemo(() => (word === '' ? null : findWord(word)), [word]);
+  const texts = useMemo<DocTexts>(
+    () => ({
+      text: (key) => t(key),
+      partSummary: (partId) => {
+        const key = partSummaryKey?.(partId);
+        return key === undefined ? null : t(key);
+      },
+    }),
+    [t, partSummaryKey],
+  );
+  const listing = useMemo(
+    () => (find === null ? listDocs(groups, texts) : searchDocs(groups, texts, find)),
+    [groups, texts, find],
+  );
+  const page = find === null ? shown : null;
+  const rows = page === null ? rowsOf(listing) : [];
+  // A word's first answer is under the keys from the start; Contents
+  // waits for a key.
+  const litId = rows.some((row) => row.docId === cursor) ? cursor : find !== null ? (rows[0]?.docId ?? null) : null;
+
+  // An ask from outside pulls the keys into the window, so the scroll
+  // keys work without a click.
   useEffect(() => {
-    if (asks === 0) return;
-    setPendingAnchor(shown?.part?.id ?? null);
-    requestAnimationFrame(() => panelRef.current?.focus());
+    if (asks > 0) requestAnimationFrame(() => rootRef.current?.focus());
   }, [asks]);
 
-  // Reset scroll on SECTION change (and on returning from the TOC) —
-  // but never merely because `pendingAnchor` flipped. The anchor-pin
-  // effect below clears `pendingAnchor` once the position has settled;
-  // if this reset keyed on it, that clear would re-run the effect and
-  // yank an anchor-pinned reader back to the top ~180ms after landing.
-  // `pendingAnchor` is therefore read through a ref, not a dependency.
-  const pendingAnchorRef = useRef(pendingAnchor);
-  pendingAnchorRef.current = pendingAnchor;
-  useEffect(() => {
-    if (view !== 'reading') return;
-    if (pendingAnchorRef.current) return;
-    const container = scrollRef.current;
-    if (container) container.scrollTop = 0;
-  }, [activeId, view]);
+  /** The keys follow what is shown: the box on Contents, the window on a page. */
+  const settleFocus = (): void => {
+    if (nav.getState().place.kind === 'contents') boxRef.current?.focus();
+    else rootRef.current?.focus();
+  };
 
-  // Pin to a pending sub-anchor once the section's children have
-  // committed, re-pinning while layout settles (images, lazy blocks);
-  // 180ms of stability clears the pending flag.
-  useEffect(() => {
-    if (view !== 'reading' || !pendingAnchor) return;
-    const container = scrollRef.current;
-    if (!container) return;
-    let disposed = false;
-    let stabilityTimer: ReturnType<typeof setTimeout> | null = null;
-    const pin = () => {
-      if (disposed) return;
-      const target = anchorsRef.current.get(pendingAnchor);
-      if (!target) return;
-      const containerRect = container.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      if (containerRect.height === 0 || targetRect.height === 0) return;
-      const desired = Math.max(0, container.scrollTop + (targetRect.top - containerRect.top) - 8);
-      container.scrollTop = desired;
-      if (stabilityTimer) clearTimeout(stabilityTimer);
-      stabilityTimer = setTimeout(() => {
-        if (disposed) return;
-        setPendingAnchor(null);
-      }, 180);
-    };
-    pin();
-    const ro = new ResizeObserver(pin);
-    ro.observe(container);
-    return () => {
-      disposed = true;
-      ro.disconnect();
-      if (stabilityTimer) clearTimeout(stabilityTimer);
-    };
-  }, [activeId, pendingAnchor, view]);
+  const open = (docId: string): void => {
+    nav.go({ kind: 'page', docId });
+    setTerm('');
+    setCursor(null);
+    rootRef.current?.focus();
+  };
 
-  const activeIndex = FLAT_SECTIONS.findIndex((s) => s.id === activeId);
-  const activeSection = FLAT_SECTIONS[activeIndex] ?? FLAT_SECTIONS[0];
-  const Component = activeSection.Component;
-  const activeGroup = index.find(activeSection.id)?.group;
-  const prevSection = activeIndex > 0 ? FLAT_SECTIONS[activeIndex - 1] : null;
-  const nextSection = activeIndex < FLAT_SECTIONS.length - 1 ? FLAT_SECTIONS[activeIndex + 1] : null;
+  const back = (): void => {
+    if (word !== '') setTerm('');
+    else nav.back();
+    setCursor(null);
+    settleFocus();
+  };
 
-  const navigateTo = useCallback(
-    (id: string) => {
-      if (!index.find(id)) return;
-      nav.go({ kind: 'page', docId: id });
-      setPendingAnchor(null);
-      // Keep keyboard focus inside the panel so the Reading view's
-      // Esc / Alt-arrow shortcuts keep working without a click.
-      requestAnimationFrame(() => panelRef.current?.focus());
-    },
-    [index, nav],
-  );
-
-  const openToc = useCallback(() => {
-    setFocusedTocId(activeId);
-    setFilterText('');
-    nav.go(DOCS_CONTENTS);
-  }, [activeId, nav]);
-
-  // Filter: match group label, section title, or section summary
-  // (case-insensitive substring, against the displayed language). No
-  // body-text indexing — at this size the title + summary surface
-  // area is enough to find anything.
-  const lower = filterText.toLowerCase();
-  const visibleGroups = useMemo<readonly DocGroup[]>(() => {
-    if (!lower) return groups;
-    return groups
-      .map((g) => {
-        const groupMatch = t(g.labelKey).toLowerCase().includes(lower);
-        const filteredSections = groupMatch
-          ? g.sections
-          : g.sections.filter(
-              (s) => t(s.titleKey).toLowerCase().includes(lower) || t(s.summaryKey).toLowerCase().includes(lower),
-            );
-        return filteredSections.length > 0 ? { ...g, sections: filteredSections } : null;
-      })
-      .filter((g): g is DocGroup => g !== null);
-  }, [lower, groups, t]);
-
-  const flatVisibleSections: DocSection[] = useMemo(() => visibleGroups.flatMap((g) => g.sections), [visibleGroups]);
-
-  // Keep the focused TOC row inside the visible list as the filter
-  // narrows. If the previously-focused row dropped out, fall back
-  // to the first visible row.
-  useEffect(() => {
-    if (view !== 'toc') return;
-    if (flatVisibleSections.length === 0) return;
-    const stillVisible = flatVisibleSections.some((s) => s.id === focusedTocId);
-    if (!stillVisible) setFocusedTocId(flatVisibleSections[0].id);
-  }, [view, flatVisibleSections, focusedTocId]);
-
-  // Scroll the focused TOC row into view as the user keys through.
-  useEffect(() => {
-    if (view !== 'toc') return;
-    const container = tocScrollRef.current;
-    if (!container) return;
-    const el = container.querySelector(`[data-toc-id="${focusedTocId}"]`) as HTMLElement | null;
-    el?.scrollIntoView({ block: 'nearest' });
-  }, [view, focusedTocId]);
-
-  // Panel-scoped keyboard:
-  //   • Reading: Left / Right pager, Esc opens TOC.
-  //   • TOC:     Up/Down move focus, Enter opens, Esc returns.
-  //   • Filter input swallows arrow keys for text editing UNTIL
-  //     ArrowDown moves focus from the input into the list.
-  useEffect(() => {
-    const root = panelRef.current;
-    if (!root) return;
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable;
-
-      if (view === 'reading') {
-        if (
-          !e.altKey &&
-          !e.metaKey &&
-          !e.ctrlKey &&
-          // Shift is excluded for the same reason it's excluded from
-          // the scroll keys below: Shift+ArrowLeft / Shift+ArrowRight
-          // extend a native text selection by one character. Stealing
-          // those would silently break selecting a few words of prose.
-          !e.shiftKey &&
-          (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
-        ) {
-          if (isInput) return;
-          const idx = FLAT_SECTIONS.findIndex((s) => s.id === activeId);
-          const nextId = e.key === 'ArrowLeft' ? FLAT_SECTIONS[idx - 1]?.id : FLAT_SECTIONS[idx + 1]?.id;
-          if (nextId) {
-            e.preventDefault();
-            navigateTo(nextId);
-          }
-          return;
-        }
-        if (e.key === 'Escape' && !isInput) {
-          e.preventDefault();
-          openToc();
-          return;
-        }
-        // Reading-view scroll keys — the panel root has tabIndex=-1
-        // so the browser doesn't scroll it natively on arrow keys;
-        // forward to the reading scroll container manually. Steps
-        // scale with viewport (~30% per arrow press) so the feel is
-        // consistent across narrow + wide docs panels, and we use
-        // `behavior: 'auto'` so rapid presses accumulate cleanly
-        // instead of queueing sluggish smooth animations.
-        // Shift is deliberately excluded: Shift+Arrow / Shift+PageUp /
-        // Shift+Home extend a native text selection. Stealing those
-        // would silently break "click some prose, then Shift+Down to
-        // grab a few more lines" — a normal docs-reading reflex.
-        if (!isInput && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
-          const container = scrollRef.current;
-          if (!container) return;
-          const arrowStep = Math.max(160, Math.round(container.clientHeight * 0.3));
-          const pageStep = container.clientHeight - 24;
-          let delta = 0;
-          let absolute: number | null = null;
-          if (e.key === 'ArrowDown') delta = arrowStep;
-          else if (e.key === 'ArrowUp') delta = -arrowStep;
-          else if (e.key === 'PageDown' || e.key === ' ') delta = pageStep;
-          else if (e.key === 'PageUp') delta = -pageStep;
-          else if (e.key === 'Home') absolute = 0;
-          else if (e.key === 'End') absolute = container.scrollHeight;
-          if (delta !== 0) {
-            e.preventDefault();
-            container.scrollBy({ top: delta, behavior: 'auto' });
-          } else if (absolute !== null) {
-            e.preventDefault();
-            container.scrollTo({ top: absolute, behavior: 'smooth' });
-          }
-        }
-        return;
-      }
-
-      // TOC view
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        nav.back();
-        requestAnimationFrame(() => panelRef.current?.focus());
-        return;
-      }
-      if (e.key === 'Enter') {
-        if (flatVisibleSections.length === 0) return;
-        e.preventDefault();
-        const target = flatVisibleSections.find((s) => s.id === focusedTocId) ?? flatVisibleSections[0];
-        navigateTo(target.id);
-        return;
-      }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        if (flatVisibleSections.length === 0) return;
-        // ArrowDown from the filter input drops focus into the list;
-        // subsequent arrow keys cycle through it.
-        e.preventDefault();
-        const idx = flatVisibleSections.findIndex((s) => s.id === focusedTocId);
-        const safeIdx = idx === -1 ? 0 : idx;
-        const nextIdx =
-          e.key === 'ArrowDown' ? Math.min(flatVisibleSections.length - 1, safeIdx + 1) : Math.max(0, safeIdx - 1);
-        setFocusedTocId(flatVisibleSections[nextIdx].id);
-      }
-    };
-    root.addEventListener('keydown', onKey);
-    return () => root.removeEventListener('keydown', onKey);
-  }, [view, activeId, navigateTo, openToc, flatVisibleSections, focusedTocId, nav]);
-
-  // Auto-focus the filter input each time the TOC opens.
-  useEffect(() => {
-    if (view === 'toc') {
-      // Defer one frame so the input is mounted.
-      requestAnimationFrame(() => filterInputRef.current?.focus());
+  const moveCursor = (step: 1 | -1): void => {
+    if (rows.length === 0) return;
+    const at = rows.findIndex((row) => row.docId === litId);
+    if (at !== -1) {
+      setCursor(rows[Math.min(rows.length - 1, Math.max(0, at + step))].docId);
+      return;
     }
-  }, [view]);
+    // Nothing under the keys yet: they start from the page read last.
+    setCursor((rows.find((row) => row.docId === readId) ?? rows[0]).docId);
+  };
 
+  const scrollPage = (key: string): boolean => {
+    const container = pageScrollRef.current;
+    if (!container) return false;
+    // A step scales with the window so it feels the same narrow and
+    // wide; rapid presses add up rather than queue animations.
+    const step = Math.max(160, Math.round(container.clientHeight * 0.3));
+    const screen = container.clientHeight - 24;
+    if (key === 'ArrowDown') container.scrollBy({ top: step, behavior: 'auto' });
+    else if (key === 'ArrowUp') container.scrollBy({ top: -step, behavior: 'auto' });
+    else if (key === 'PageDown' || key === ' ') container.scrollBy({ top: screen, behavior: 'auto' });
+    else if (key === 'PageUp') container.scrollBy({ top: -screen, behavior: 'auto' });
+    else if (key === 'Home') container.scrollTo({ top: 0, behavior: 'smooth' });
+    else if (key === 'End') container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    else return false;
+    return true;
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const inBox = e.target === boxRef.current?.input;
+    if (e.key === 'Escape') {
+      // Only the box's own Escape, and only to clear it: an Escape
+      // meant for a card over the window never moves the window.
+      if (inBox && term !== '') {
+        e.preventDefault();
+        e.stopPropagation();
+        setTerm('');
+        setCursor(null);
+      }
+      return;
+    }
+    // A modifier belongs to someone else — Shift with an arrow extends
+    // a selection of the page's own text.
+    if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (page === null) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        moveCursor(e.key === 'ArrowDown' ? 1 : -1);
+      } else if (e.key === 'Enter' && inBox && litId !== null) {
+        e.preventDefault();
+        open(litId);
+      }
+      return;
+    }
+    if (isTextEntry(e.target) || (e.key === ' ' && isControl(e.target))) return;
+    if (scrollPage(e.key)) e.preventDefault();
+  };
+
+  const at = page === null ? -1 : index.sections.indexOf(page.section);
   return (
     <div
-      ref={panelRef}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard pager listens on root via tabIndex
+      ref={rootRef}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the window takes the keys an ask hands it, for its scroll keys
       tabIndex={-1}
-      className="rules-right-panel rules-right-panel--docs"
-      data-active-section={activeId}
-      style={{ display: 'flex', flexDirection: 'column', height: '100%', outline: 'none' }}
+      className="rules-right-panel rules-right-panel--docs oh-docs-window"
+      data-active-section={page?.section.id}
+      onKeyDown={onKeyDown}
     >
       <PanelHeader wiring={wiring} title={<strong>{t('shared.docs.title')}</strong>} info={info} />
-
-      {/* Top bar: menu-icon + breadcrumb */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 10px',
-          borderBottom: `1px solid ${token.colorBorderSecondary}`,
-          flexShrink: 0,
-          minHeight: 36,
+      <DocsBar
+        term={term}
+        onTerm={(next) => {
+          setTerm(next);
+          setCursor(null);
         }}
-      >
-        <Button
-          type={view === 'toc' ? 'primary' : 'text'}
-          size="small"
-          icon={<MenuOutlined />}
-          onClick={() => (view === 'toc' ? nav.back() : openToc())}
-          aria-label={view === 'toc' ? t('shared.docs.ariaCloseToc') : t('shared.docs.ariaOpenToc')}
-        />
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            fontSize: 12,
-            minWidth: 0,
-            flex: 1,
-            overflow: 'hidden',
-            whiteSpace: 'nowrap',
-            textOverflow: 'ellipsis',
-          }}
-        >
-          {view === 'toc' ? (
-            <Text strong style={{ fontSize: 12 }}>
-              {t('shared.docs.contents')}
-            </Text>
-          ) : (
-            <>
-              {activeGroup && (
-                <>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    {t(activeGroup.labelKey)}
-                  </Text>
-                  <RightOutlined style={{ fontSize: 9, color: token.colorTextTertiary }} />
-                </>
-              )}
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: token.colorText }}>
-                <span style={{ display: 'inline-flex', color: token.colorTextSecondary, fontSize: 12 }}>
-                  {activeSection.icon}
-                </span>
-                <Text strong style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {t(activeSection.titleKey)}
-                </Text>
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Body — switches between TOC and Reading; same physical space. */}
-      {view === 'toc' ? (
-        <div ref={tocScrollRef} style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none', padding: '10px 12px' }}>
-          <Input
-            ref={filterInputRef}
-            size="small"
-            placeholder={t('shared.docs.filterPlaceholder')}
-            prefix={<SearchOutlined style={{ color: token.colorTextTertiary, fontSize: 11 }} />}
-            value={filterText}
-            onChange={(e) => setFilterText(e.target.value)}
-            allowClear
-            style={{ marginBottom: 10 }}
-          />
-          {visibleGroups.length === 0 ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('shared.docs.noMatches')} style={{ marginTop: 24 }} />
-          ) : (
-            visibleGroups.map((g) => (
-              <div key={g.id} style={{ marginBottom: 12 }}>
-                <Text
-                  type="secondary"
-                  style={{
-                    fontSize: 10,
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.6,
-                    paddingLeft: 4,
-                  }}
-                >
-                  {t(g.labelKey)}
-                </Text>
-                <ol
-                  start={1}
-                  style={{
-                    listStyle: 'none',
-                    padding: 0,
-                    margin: '2px 0 0 16px',
-                    counterReset: 'doc-section',
-                  }}
-                >
-                  {g.sections.map((s, idx) => {
-                    const isActive = s.id === activeId;
-                    const isFocused = s.id === focusedTocId;
-                    const bg = isFocused ? token.colorPrimaryBg : isActive ? token.colorFillSecondary : 'transparent';
-                    const fg = isFocused ? token.colorPrimary : isActive ? token.colorPrimary : token.colorText;
-                    return (
-                      <li key={s.id} style={{ margin: 0 }}>
-                        <button
-                          type="button"
-                          data-toc-id={s.id}
-                          onClick={() => navigateTo(s.id)}
-                          onMouseEnter={() => setFocusedTocId(s.id)}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'baseline',
-                            gap: 8,
-                            width: '100%',
-                            textAlign: 'left',
-                            padding: '4px 8px',
-                            marginTop: 1,
-                            fontSize: 12,
-                            background: bg,
-                            color: fg,
-                            fontWeight: isActive || isFocused ? 600 : 400,
-                            border: 'none',
-                            borderRadius: 4,
-                            cursor: 'pointer',
-                            transition: 'background-color 0.12s ease',
-                          }}
-                        >
-                          <span
-                            style={{
-                              minWidth: 18,
-                              fontVariantNumeric: 'tabular-nums',
-                              color:
-                                isActive || isFocused ? token.colorPrimary : token.colorTextTertiary,
-                              fontSize: 11,
-                              flexShrink: 0,
-                              textAlign: 'right',
-                            }}
-                          >
-                            {idx + 1}.
-                          </span>
-                          <span
-                            style={{
-                              flex: 1,
-                              minWidth: 0,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {t(s.titleKey)}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            ))
-          )}
-        </div>
+        canGoBack={word !== '' || canGoBack(navState)}
+        onBack={back}
+        boxRef={boxRef}
+      />
+      {page === null ? (
+        <DocsList listing={listing} find={find} word={word} litId={litId} readId={readId} onOpen={open} />
       ) : (
-        <SectionRegistryContext.Provider value={registerAnchor}>
-          <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: '12px 16px' }}>
-            {/* No in-page heading — the breadcrumb already shows the
-             *  section title; rendering an <h1> here would duplicate
-             *  it visually. */}
-            <DocSectionContext.Provider value={activeSection}>
-              <Component />
-            </DocSectionContext.Provider>
-            <div style={{ height: 16 }} />
-          </div>
-        </SectionRegistryContext.Provider>
+        <>
+          <DocsPage target={page} asks={asks} scrollRef={pageScrollRef} />
+          <DocsPager
+            previous={index.sections[at - 1] ?? null}
+            next={index.sections[at + 1] ?? null}
+            onOpen={open}
+          />
+        </>
       )}
-
-      {/* Sticky footer — pager on the sides, keyboard hints in the
-       *  middle. In reading view the pager replaces the prev/next
-       *  chord hints (the buttons themselves carry the chord
-       *  indicator), leaving only `esc` as the contextual shortcut. */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '6px 12px',
-          borderTop: `1px solid ${token.colorBorderSecondary}`,
-          background: token.colorBgContainer,
-          color: token.colorTextTertiary,
-          fontSize: 10,
-          flexShrink: 0,
-          minHeight: 32,
-        }}
-      >
-        {view === 'toc' ? (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12, margin: '0 auto' }}>
-            <FooterHint chord="↑↓" label={t('shared.docs.hint.navigate')} />
-            <FooterHint chord="↵" label={t('shared.docs.hint.open')} />
-            <FooterHint chord="esc" label={t('shared.docs.hint.back')} />
-          </div>
-        ) : (
-          <>
-            <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-start' }}>
-              {prevSection ? (
-                <PagerLink
-                  direction="prev"
-                  title={t(prevSection.titleKey)}
-                  onClick={() => navigateTo(prevSection.id)}
-                />
-              ) : (
-                <span />
-              )}
-            </div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
-              <FooterHint chord="esc" label={t('shared.docs.hint.contents')} />
-            </div>
-            <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end' }}>
-              {nextSection ? (
-                <PagerLink
-                  direction="next"
-                  title={t(nextSection.titleKey)}
-                  onClick={() => navigateTo(nextSection.id)}
-                />
-              ) : (
-                <span />
-              )}
-            </div>
-          </>
-        )}
-      </div>
     </div>
-  );
-};
-
-const FooterHint: React.FC<{ chord: string; label: string }> = ({ chord, label }) => (
-  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-    <code
-      style={{
-        fontSize: 10,
-        padding: '0 4px',
-        borderRadius: 3,
-        background: 'var(--ant-color-fill-quaternary)',
-        color: 'var(--ant-color-text-secondary)',
-      }}
-    >
-      {chord}
-    </code>
-    <span>{label}</span>
-  </span>
-);
-
-/**
- * Onboarding-tour pager button — uses the IDENTICAL structure the
- * tour passes via `prev/nextButtonProps.children`: an inline-flex
- * span with `gap: 4`, a `.kbd-key` arrow chord, and the label text.
- * Ant `Button` `size="small"` to match the tour's Popover button
- * footprint. Previous = default; Next = primary blue.
- */
-const PAGER_BTN_ROW: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4 };
-const PAGER_KBD_STYLE: React.CSSProperties = {
-  fontSize: 8,
-  lineHeight: 1,
-  verticalAlign: 'middle',
-  height: 13,
-  minWidth: 13,
-  padding: '0 2px',
-  borderRadius: 3,
-};
-
-const PagerLink: React.FC<{
-  direction: 'prev' | 'next';
-  title: string;
-  onClick: () => void;
-}> = ({ direction, title, onClick }) => {
-  const t = useT();
-  const isPrev = direction === 'prev';
-  return (
-    <Button
-      type={isPrev ? 'default' : 'primary'}
-      size="small"
-      onClick={onClick}
-      title={isPrev ? t('shared.docs.previousTooltip', { title }) : t('shared.docs.nextTooltip', { title })}
-    >
-      <span style={PAGER_BTN_ROW}>
-        {isPrev && (
-          <span className="kbd-key" style={PAGER_KBD_STYLE}>
-            {'←'}
-          </span>
-        )}
-        <span>{isPrev ? t('shared.docs.previous') : t('shared.docs.next')}</span>
-        {!isPrev && (
-          <span className="kbd-key" style={PAGER_KBD_STYLE}>
-            {'→'}
-          </span>
-        )}
-      </span>
-    </Button>
   );
 };
 

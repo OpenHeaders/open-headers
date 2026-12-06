@@ -1,0 +1,79 @@
+/**
+ * One page of the Docs window: its group over its own title, then the
+ * page as its host wrote it. Landing on a part pins that part under the
+ * row; landing on the page itself starts at its top.
+ */
+
+import type React from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useT } from '@openheaders/ui/context/LocaleContext';
+import type { DocTarget } from './registry';
+import { DocSectionContext, type SectionRegister, SectionRegistryContext } from './shared';
+
+/** The room left between the row and a part a link landed on. */
+const PART_GAP = 8;
+/** How long the layout must hold still before a part stops being pinned. */
+const SETTLE_MS = 180;
+
+interface DocsPageProps {
+  target: DocTarget;
+  /** Counts the asks from outside: a part asked for again is landed on again. */
+  asks: number;
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+}
+
+const DocsPage: React.FC<DocsPageProps> = ({ target, asks, scrollRef }) => {
+  const t = useT();
+  const anchors = useRef(new Map<string, HTMLDivElement>());
+  const register = useCallback<SectionRegister>((id, el) => {
+    if (el) anchors.current.set(id, el);
+    else anchors.current.delete(id);
+  }, []);
+
+  const pageId = target.section.id;
+  const partId = target.part?.id ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an ask is what this answers — the place asked for again is landed on again
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    if (partId === null) {
+      container.scrollTop = 0;
+      return;
+    }
+    // Pinned again while the layout settles; once it holds still the
+    // pin ends, so a later resize never pulls a reader back to the part.
+    let settle: ReturnType<typeof setTimeout> | null = null;
+    const pin = () => {
+      const part = anchors.current.get(partId);
+      if (!part) return;
+      const box = container.getBoundingClientRect();
+      const at = part.getBoundingClientRect();
+      if (box.height === 0 || at.height === 0) return;
+      container.scrollTop = Math.max(0, container.scrollTop + (at.top - box.top) - PART_GAP);
+      if (settle) clearTimeout(settle);
+      settle = setTimeout(() => observer.disconnect(), SETTLE_MS);
+    };
+    const observer = new ResizeObserver(pin);
+    pin();
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      if (settle) clearTimeout(settle);
+    };
+  }, [pageId, partId, asks, scrollRef]);
+
+  const Page = target.section.Component;
+  return (
+    <SectionRegistryContext.Provider value={register}>
+      <div ref={scrollRef} className="oh-docs-scroll oh-docs-page">
+        <div className="oh-docs-kicker">{t(target.group.labelKey)}</div>
+        <h2 className="oh-docs-title">{t(target.section.titleKey)}</h2>
+        <DocSectionContext.Provider value={target.section}>
+          <Page />
+        </DocSectionContext.Provider>
+      </div>
+    </SectionRegistryContext.Provider>
+  );
+};
+
+export default DocsPage;

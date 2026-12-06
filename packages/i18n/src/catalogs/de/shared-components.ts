@@ -465,17 +465,11 @@ export const sharedComponents = {
   //    raw-or-key DocSection idiom; these are the reader's own
   //    labels. Key caps / chords (↑↓ ↵ esc ← →) stay raw. ─────────────
   'shared.docs.title': 'Docs',
-  'shared.docs.contents': 'Inhalt',
-  'shared.docs.ariaOpenToc': 'Inhaltsverzeichnis öffnen',
-  'shared.docs.ariaCloseToc': 'Inhaltsverzeichnis schließen',
-  'shared.docs.filterPlaceholder': 'Abschnitte filtern',
-  'shared.docs.noMatches': 'Keine Treffer',
-  'shared.docs.hint.navigate': 'navigieren',
-  'shared.docs.hint.open': 'öffnen',
-  'shared.docs.hint.back': 'zurück',
-  'shared.docs.hint.contents': 'Inhalt',
-  'shared.docs.previous': 'Zurück',
-  'shared.docs.next': 'Weiter',
+  'shared.docs.back': 'Zurück',
+  'shared.docs.searchPlaceholder': 'Docs durchsuchen',
+  'shared.docs.noAnswers': 'Nichts passt zu „{term}“.',
+  'shared.docs.insideAPage': 'Innerhalb einer Seite',
+  'shared.docs.partIn': 'in {page}',
   'shared.docs.previousTooltip': 'Zurück: {title}',
   'shared.docs.nextTooltip': 'Weiter: {title}',
 

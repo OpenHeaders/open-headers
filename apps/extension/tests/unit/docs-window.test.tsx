@@ -1,0 +1,431 @@
+// @vitest-environment jsdom
+/**
+ * The Docs window, as a person meets it — one row (Back, a search box)
+ * over a list or a page:
+ *
+ *   • it opens on Contents: every page of the host as a title over its
+ *     summary, under its group, and no Back;
+ *   • a row opens its page, which says its group and its own title and
+ *     ends in two links that name the pages beside it;
+ *   • Back returns through the places left behind and ends on Contents,
+ *     where the page read last is marked;
+ *   • a word replaces what is shown with what it finds — pages, then the
+ *     parts inside pages with the page they sit in — the word marked,
+ *     and an empty answer said in a sentence; clearing the box, or Back,
+ *     puts back what was under it;
+ *   • opening an answer leaves the place searched from behind it;
+ *   • the keys: ↑ ↓ and Enter in a list, Escape only to clear the box,
+ *     and neither Escape nor ← → moves a page;
+ *   • an ask from outside is answered with its page, a typed word or not;
+ *   • the search reads the host's own pages and no others.
+ */
+
+import DocsPanel from '@openheaders/ui/shared/docs/DocsPanel';
+import type { DocsNav } from '@openheaders/ui/shared/docs/docs-nav';
+import type { DocGroup } from '@openheaders/ui/shared/docs/registry';
+import { Anchor } from '@openheaders/ui/shared/docs/shared';
+import { DocsNavProvider, useDocsNav } from '@openheaders/ui/shared/docs/use-docs-nav';
+import { docAnchorSummaryKey } from '@openheaders/ui/workbench/components/shared/doc-anchor-info';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+window.matchMedia = ((query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addListener: () => undefined,
+  removeListener: () => undefined,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+  dispatchEvent: () => false,
+})) as typeof window.matchMedia;
+
+class ResizeObserverStub implements ResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+const ConditionsPage = () => (
+  <Anchor id="url-regex">
+    <p>the URL Regex card</p>
+  </Anchor>
+);
+const ActionsPage = () => <p>the Actions page</p>;
+const RedirectPage = () => (
+  <Anchor id="redirect-regex">
+    <p>the Regex redirect card</p>
+  </Anchor>
+);
+
+const GROUPS: readonly DocGroup[] = [
+  {
+    id: 'concepts',
+    labelKey: 'workbench.docs.nav.group.concepts',
+    sections: [
+      {
+        id: 'conditions',
+        titleKey: 'workbench.docs.nav.conditions.title',
+        summaryKey: 'workbench.docs.nav.conditions.summary',
+        icon: null,
+        Component: ConditionsPage,
+        parts: [{ id: 'url-regex', titleKey: 'workbench.docs.body.conditions.urlRegexTitle' }],
+      },
+      {
+        id: 'actions',
+        titleKey: 'workbench.docs.nav.actions.title',
+        summaryKey: 'workbench.docs.nav.actions.summary',
+        icon: null,
+        Component: ActionsPage,
+      },
+    ],
+  },
+  {
+    id: 'modify-requests',
+    labelKey: 'workbench.docs.nav.group.modifyRequests',
+    sections: [
+      {
+        id: 'redirect',
+        titleKey: 'workbench.docs.nav.redirect.title',
+        summaryKey: 'workbench.docs.nav.redirect.summary',
+        icon: null,
+        Component: RedirectPage,
+        parts: [{ id: 'redirect-regex', titleKey: 'workbench.docs.body.redirect.regexTitle' }],
+      },
+    ],
+  },
+];
+
+let nav: DocsNav;
+
+function NavProbe() {
+  nav = useDocsNav();
+  return null;
+}
+
+/** The window on a host: its pages, and whether it says a line about a part. */
+function show(host: { groups?: readonly DocGroup[]; saysOfParts?: boolean } = {}): void {
+  render(
+    <DocsNavProvider>
+      <NavProbe />
+      <DocsPanel
+        groups={host.groups ?? GROUPS}
+        partSummaryKey={host.saysOfParts === false ? undefined : docAnchorSummaryKey}
+        onClose={() => undefined}
+      />
+    </DocsNavProvider>,
+  );
+}
+
+const root = (): HTMLElement => {
+  const el = document.querySelector<HTMLElement>('.rules-right-panel--docs');
+  if (el === null) throw new Error('the Docs window is not drawn');
+  return el;
+};
+const box = (): HTMLElement => screen.getByRole('textbox', { name: 'Search docs' });
+const backButton = (): HTMLElement | null => screen.queryByRole('button', { name: 'Back' });
+const rows = (): HTMLElement[] => [...root().querySelectorAll<HTMLElement>('[data-docs-row]')];
+const rowIds = (): string[] => rows().map((row) => row.getAttribute('data-docs-row') ?? '');
+const row = (docId: string): HTMLElement => {
+  const el = rows().find((candidate) => candidate.getAttribute('data-docs-row') === docId);
+  if (el === undefined) throw new Error(`no row ${docId}`);
+  return el;
+};
+const marked = (el: HTMLElement): string[] => [...el.querySelectorAll('mark')].map((mark) => mark.textContent ?? '');
+const groupLabels = (): string[] => [...root().querySelectorAll('.oh-docs-group')].map((el) => el.textContent ?? '');
+const type = (word: string): void => {
+  fireEvent.change(box(), { target: { value: word } });
+};
+const pageShown = (): string | null => root().getAttribute('data-active-section');
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('Contents is home', () => {
+  it('opens on every page of the host — a title over its summary, under its group — with no Back', () => {
+    show();
+    expect(pageShown()).toBeNull();
+    expect(backButton()).toBeNull();
+    expect(groupLabels()).toEqual(['Concepts', 'Modify Requests']);
+    expect(rowIds()).toEqual(['conditions', 'actions', 'redirect']);
+    expect(row('conditions').textContent).toBe(
+      'ConditionsAND-matching filters that gate every rule — domains, URL patterns, methods, headers.',
+    );
+    expect(root().querySelectorAll('.oh-docs-row--read, .oh-docs-row--lit')).toHaveLength(0);
+  });
+
+  it('opens a row’s page: its group, its own title, the page, and Back', () => {
+    show();
+    fireEvent.click(row('actions'));
+    expect(pageShown()).toBe('actions');
+    expect(root().querySelector('.oh-docs-kicker')?.textContent).toBe('Concepts');
+    expect(screen.getByRole('heading', { level: 2, name: 'Actions' })).toBeTruthy();
+    expect(screen.getByText('the Actions page')).toBeTruthy();
+    expect(backButton()).not.toBeNull();
+    expect(rows()).toHaveLength(0);
+  });
+});
+
+describe('the foot of a page', () => {
+  it('names the page before and the page after, and each link opens its page', () => {
+    show();
+    fireEvent.click(row('actions'));
+    const previous = screen.getByRole('button', { name: 'Previous: Conditions' });
+    const next = screen.getByRole('button', { name: 'Next: Redirect' });
+    expect(previous.textContent).toBe('← Conditions');
+    expect(next.textContent).toBe('Redirect →');
+    fireEvent.click(next);
+    expect(pageShown()).toBe('redirect');
+    expect(screen.queryByRole('button', { name: /^Next: / })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Previous: Actions' })).toBeTruthy();
+  });
+
+  it('is not drawn under a list, nor under the one page of a host that holds no other', () => {
+    show({ groups: GROUPS.slice(1) });
+    expect(root().querySelector('.oh-docs-pager')).toBeNull();
+    fireEvent.click(row('redirect'));
+    expect(pageShown()).toBe('redirect');
+    expect(root().querySelector('.oh-docs-pager')).toBeNull();
+  });
+});
+
+describe('Back', () => {
+  it('returns through the places left behind and ends on Contents, the page read last marked', () => {
+    show();
+    fireEvent.click(row('conditions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Actions' }));
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBe('conditions');
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBeNull();
+    expect(backButton()).toBeNull();
+    expect(row('conditions').className).toContain('oh-docs-row--read');
+    expect(root().querySelectorAll('.oh-docs-row--read')).toHaveLength(1);
+    expect(document.activeElement).toBe(box());
+  });
+});
+
+describe('a word in the box', () => {
+  it('lists the pages that hold it, then the parts inside pages, the word marked where it stands', () => {
+    show();
+    type('regex');
+    expect(groupLabels()).toEqual(['Modify Requests', 'Inside a page']);
+    expect(rowIds()).toEqual(['redirect', 'url-regex', 'redirect-regex']);
+    expect(marked(row('redirect'))).toEqual(['regex']);
+    expect(row('url-regex').querySelector('.oh-docs-row-title')?.textContent).toBe('URL Regex in Conditions');
+    expect(row('url-regex').querySelector('.oh-docs-row-summary')?.textContent).toBe(
+      'Matches the request URL against a regular expression; capture groups feed \\1, \\2 substitutions in redirect targets.',
+    );
+    expect(marked(row('url-regex'))).toEqual(['Regex']);
+    expect(marked(row('redirect-regex'))).toEqual(['Regex', 'Regex']);
+    expect(within(row('redirect-regex')).getByText('in Redirect')).toBeTruthy();
+  });
+
+  it('finds a page by its summary alone, and marks nothing on Contents', () => {
+    show();
+    expect(root().querySelectorAll('mark')).toHaveLength(0);
+    type('pairs with');
+    expect(rowIds()).toEqual(['actions']);
+    expect(marked(row('actions'))).toEqual(['Pairs with']);
+  });
+
+  it('reads a word as written — a sign of a pattern is only a sign', () => {
+    show();
+    type('.*');
+    expect(rowIds()).toEqual([]);
+    type('(');
+    expect(rowIds()).toEqual([]);
+    type('\\1');
+    expect(rowIds()).toEqual(['url-regex', 'redirect-regex']);
+  });
+
+  it('says an empty answer in a sentence', () => {
+    show();
+    type('zebra');
+    expect(rows()).toHaveLength(0);
+    expect(root().querySelector('.oh-docs-none')?.textContent).toBe('Nothing matches “zebra”.');
+  });
+
+  it('replaces a page while it is there; clearing the box puts the page back', () => {
+    show();
+    fireEvent.click(row('actions'));
+    type('regex');
+    expect(pageShown()).toBeNull();
+    expect(screen.queryByText('the Actions page')).toBeNull();
+    type('');
+    expect(pageShown()).toBe('actions');
+    expect(nav.getState().place).toEqual({ kind: 'page', docId: 'actions' });
+  });
+
+  it('Back over a page’s answers puts the page back and leaves no place', () => {
+    show();
+    fireEvent.click(row('actions'));
+    const before = nav.getState();
+    type('regex');
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBe('actions');
+    expect(nav.getState()).toBe(before);
+  });
+
+  it('draws Back over an answer list, and Back clears the word and goes nowhere', () => {
+    show();
+    type('regex');
+    expect(backButton()).not.toBeNull();
+    fireEvent.click(backButton() as HTMLElement);
+    expect((box() as HTMLInputElement).value).toBe('');
+    expect(rowIds()).toEqual(['conditions', 'actions', 'redirect']);
+    expect(nav.getState()).toMatchObject({ place: { kind: 'contents' }, trail: [] });
+    expect(backButton()).toBeNull();
+  });
+
+  it('opens an answer on its page, empties the box, and leaves the place searched from behind it', () => {
+    show();
+    fireEvent.click(row('actions'));
+    type('regex');
+    fireEvent.click(row('url-regex'));
+    expect(pageShown()).toBe('conditions');
+    expect((box() as HTMLInputElement).value).toBe('');
+    expect(nav.getState().place).toEqual({ kind: 'page', docId: 'url-regex' });
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBe('actions');
+  });
+
+  it('draws a part with its heading alone on a host that says nothing about its parts', () => {
+    show({ saysOfParts: false });
+    type('regex');
+    expect(rowIds()).toEqual(['redirect', 'url-regex', 'redirect-regex']);
+    expect(row('url-regex').querySelector('.oh-docs-row-summary')).toBeNull();
+  });
+
+  it('reads the pages this host lists and no others', () => {
+    show({ groups: GROUPS.slice(0, 1) });
+    type('regex');
+    expect(rowIds()).toEqual(['url-regex']);
+    type('substituted');
+    expect(rowIds()).toEqual([]);
+  });
+});
+
+describe('the keys', () => {
+  it('↓ and ↑ move through Contents from its first row, and Enter opens the row under them', () => {
+    show();
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    expect(row('conditions').className).toContain('oh-docs-row--lit');
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    expect(row('redirect').className).toContain('oh-docs-row--lit');
+    fireEvent.keyDown(box(), { key: 'ArrowUp' });
+    expect(row('actions').className).toContain('oh-docs-row--lit');
+    expect(root().querySelectorAll('.oh-docs-row--lit')).toHaveLength(1);
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(pageShown()).toBe('actions');
+  });
+
+  it('start from the page read last once one was read', () => {
+    show();
+    fireEvent.click(row('redirect'));
+    fireEvent.click(backButton() as HTMLElement);
+    fireEvent.keyDown(box(), { key: 'ArrowUp' });
+    expect(row('redirect').className).toContain('oh-docs-row--lit');
+    expect(root().querySelectorAll('.oh-docs-row--read')).toHaveLength(0);
+  });
+
+  it('Enter on Contents with no row under the keys opens nothing', () => {
+    show();
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(pageShown()).toBeNull();
+  });
+
+  it('a word’s first answer is under the keys at once, and Enter opens it', () => {
+    show();
+    type('regex');
+    expect(row('redirect').className).toContain('oh-docs-row--lit');
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(pageShown()).toBe('conditions');
+    expect(nav.getState().place).toEqual({ kind: 'page', docId: 'url-regex' });
+  });
+
+  it('a pointer resting on a row does not take the keys’ place', () => {
+    show();
+    type('regex');
+    fireEvent.mouseEnter(row('redirect-regex'));
+    fireEvent.mouseOver(row('redirect-regex'));
+    expect(row('redirect').className).toContain('oh-docs-row--lit');
+    expect(root().querySelectorAll('.oh-docs-row--lit')).toHaveLength(1);
+  });
+
+  it('Escape in the box clears it, and a second Escape does nothing', () => {
+    show();
+    fireEvent.click(row('actions'));
+    type('regex');
+    fireEvent.keyDown(box(), { key: 'Escape' });
+    expect((box() as HTMLInputElement).value).toBe('');
+    expect(pageShown()).toBe('actions');
+    const before = nav.getState();
+    fireEvent.keyDown(box(), { key: 'Escape' });
+    expect(nav.getState()).toBe(before);
+    expect(pageShown()).toBe('actions');
+  });
+
+  it('Escape on a page moves nothing, and is left for whoever it was meant for', () => {
+    show();
+    fireEvent.click(row('actions'));
+    const before = nav.getState();
+    const passed = fireEvent.keyDown(root(), { key: 'Escape' });
+    expect(passed).toBe(true);
+    expect(nav.getState()).toBe(before);
+    expect(pageShown()).toBe('actions');
+  });
+
+  it('← and → turn no page', () => {
+    show();
+    fireEvent.click(row('actions'));
+    const before = nav.getState();
+    fireEvent.keyDown(root(), { key: 'ArrowRight' });
+    fireEvent.keyDown(root(), { key: 'ArrowLeft' });
+    expect(nav.getState()).toBe(before);
+    expect(pageShown()).toBe('actions');
+  });
+
+  it('the scroll keys scroll a page, and a Shift with them is left alone', () => {
+    show();
+    fireEvent.click(row('actions'));
+    const page = root().querySelector<HTMLElement>('.oh-docs-page');
+    if (page === null) throw new Error('no page');
+    const scrollBy = vi.fn();
+    page.scrollBy = scrollBy;
+    expect(fireEvent.keyDown(root(), { key: 'ArrowDown' })).toBe(false);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(fireEvent.keyDown(root(), { key: 'ArrowDown', shiftKey: true })).toBe(true);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an ask from outside', () => {
+  it('is answered with its page over a typed word, and Back returns to what was there', () => {
+    show();
+    type('regex');
+    act(() => nav.openDocs('redirect-regex'));
+    expect((box() as HTMLInputElement).value).toBe('');
+    expect(pageShown()).toBe('redirect');
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBeNull();
+    expect(rowIds()).toEqual(['conditions', 'actions', 'redirect']);
+  });
+
+  it('for an id the host does not hold lands on Contents', () => {
+    show();
+    act(() => nav.openDocs('auth'));
+    expect(pageShown()).toBeNull();
+    expect(rowIds()).toEqual(['conditions', 'actions', 'redirect']);
+  });
+});

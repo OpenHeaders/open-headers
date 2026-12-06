@@ -474,17 +474,11 @@ export const sharedComponents = {
   //    raw-or-key DocSection idiom; these are the reader's own
   //    labels. Key caps / chords (↑↓ ↵ esc ← →) stay raw. ─────────────
   'shared.docs.title': 'Documentație',
-  'shared.docs.contents': 'Cuprins',
-  'shared.docs.ariaOpenToc': 'Deschidere cuprins',
-  'shared.docs.ariaCloseToc': 'Închidere cuprins',
-  'shared.docs.filterPlaceholder': 'Filtrare secțiuni',
-  'shared.docs.noMatches': 'Nicio potrivire',
-  'shared.docs.hint.navigate': 'navigare',
-  'shared.docs.hint.open': 'deschidere',
-  'shared.docs.hint.back': 'înapoi',
-  'shared.docs.hint.contents': 'cuprins',
-  'shared.docs.previous': 'Anterior',
-  'shared.docs.next': 'Următor',
+  'shared.docs.back': 'Înapoi',
+  'shared.docs.searchPlaceholder': 'Căutare în documentație',
+  'shared.docs.noAnswers': 'Nimic nu corespunde cu „{term}”.',
+  'shared.docs.insideAPage': 'În interiorul unei pagini',
+  'shared.docs.partIn': 'în {page}',
   'shared.docs.previousTooltip': 'Anterior: {title}',
   'shared.docs.nextTooltip': 'Următor: {title}',
 

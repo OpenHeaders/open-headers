@@ -441,17 +441,11 @@ export const sharedComponents = {
 
   // ── Docs panel chrome ──────────────────────────────────────────────
   'shared.docs.title': 'Docs',
-  'shared.docs.contents': 'Sommaire',
-  'shared.docs.ariaOpenToc': 'Ouvrir le sommaire',
-  'shared.docs.ariaCloseToc': 'Fermer le sommaire',
-  'shared.docs.filterPlaceholder': 'Filtrer les sections',
-  'shared.docs.noMatches': 'Aucune correspondance',
-  'shared.docs.hint.navigate': 'naviguer',
-  'shared.docs.hint.open': 'ouvrir',
-  'shared.docs.hint.back': 'retour',
-  'shared.docs.hint.contents': 'sommaire',
-  'shared.docs.previous': 'Précédent',
-  'shared.docs.next': 'Suivant',
+  'shared.docs.back': 'Retour',
+  'shared.docs.searchPlaceholder': 'Rechercher dans Docs',
+  'shared.docs.noAnswers': 'Rien ne correspond à « {term} ».',
+  'shared.docs.insideAPage': 'Dans une page',
+  'shared.docs.partIn': 'dans {page}',
   'shared.docs.previousTooltip': 'Précédent : {title}',
   'shared.docs.nextTooltip': 'Suivant : {title}',
 

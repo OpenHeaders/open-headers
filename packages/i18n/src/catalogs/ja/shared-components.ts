@@ -441,17 +441,11 @@ export const sharedComponents = {
 
   // ── Docs panel chrome ──────────────────────────────────────────────
   'shared.docs.title': 'ドキュメント',
-  'shared.docs.contents': '目次',
-  'shared.docs.ariaOpenToc': '目次を開く',
-  'shared.docs.ariaCloseToc': '目次を閉じる',
-  'shared.docs.filterPlaceholder': 'セクションを絞り込む',
-  'shared.docs.noMatches': '一致なし',
-  'shared.docs.hint.navigate': '移動',
-  'shared.docs.hint.open': '開く',
-  'shared.docs.hint.back': '戻る',
-  'shared.docs.hint.contents': '目次',
-  'shared.docs.previous': '前へ',
-  'shared.docs.next': '次へ',
+  'shared.docs.back': '戻る',
+  'shared.docs.searchPlaceholder': 'ドキュメントを検索',
+  'shared.docs.noAnswers': '「{term}」に一致するものはありません。',
+  'shared.docs.insideAPage': 'ページ内',
+  'shared.docs.partIn': '{page} 内',
   'shared.docs.previousTooltip': '前：{title}',
   'shared.docs.nextTooltip': '次：{title}',
 

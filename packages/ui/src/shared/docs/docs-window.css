@@ -1,0 +1,157 @@
+/* ── The Docs window ───────────────────────────────────────
+ * Under the panel header: one row (Back, the search box), then either
+ * a list of pages or one page, and on a page a quiet foot that names
+ * the pages before and after it.
+ */
+.oh-docs-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  outline: none;
+}
+
+/* The row: 36px with its border. */
+.oh-docs-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+/* Back keeps its square beside a box that takes the rest. */
+.oh-docs-bar .ant-btn {
+  flex: none;
+}
+.oh-docs-bar .oh-docs-search {
+  height: 24px;
+  font-size: 12px;
+}
+.oh-docs-bar .oh-docs-search .ant-input-prefix {
+  color: var(--ant-color-text-tertiary);
+  font-size: 11px;
+}
+
+/* What scrolls under the row — a list, or a page. */
+.oh-docs-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  padding: 12px 16px;
+}
+.oh-docs-page {
+  padding-bottom: 28px;
+}
+
+/* A list: group labels, and rows of a title over one line. */
+.oh-docs-group {
+  padding: 10px 4px 2px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-docs-row {
+  display: block;
+  width: 100%;
+  margin-top: 1px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.oh-docs-row:hover {
+  background: var(--ant-color-fill-quaternary);
+}
+/* The page read last. */
+.oh-docs-row--read {
+  background: var(--ant-color-fill-tertiary);
+  box-shadow: inset 2px 0 0 var(--ant-color-primary);
+}
+/* The row under the keys. */
+.oh-docs-row--lit,
+.oh-docs-row--lit:hover {
+  background: var(--ant-color-primary-bg);
+}
+.oh-docs-row-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ant-color-text);
+}
+.oh-docs-row-in {
+  margin-left: 3px;
+  font-weight: 400;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-docs-row-summary {
+  display: block;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ant-color-text-secondary);
+}
+.oh-docs-mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--ant-color-warning-bg-hover);
+  color: inherit;
+}
+.oh-docs-none {
+  padding: 30px 0;
+  font-size: 12px;
+  text-align: center;
+  color: var(--ant-color-text-tertiary);
+}
+
+/* A page: its group over its own title. */
+.oh-docs-kicker {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-docs-title {
+  margin: 1px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ant-color-text);
+}
+
+/* The foot of a page: 32px with its border. */
+.oh-docs-pager {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 12px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+  font-size: 11.5px;
+}
+.oh-docs-pager-link {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ant-color-text-secondary);
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.oh-docs-pager-link:hover {
+  color: var(--ant-color-primary);
+}
+.oh-docs-pager-link--next {
+  margin-left: auto;
+}

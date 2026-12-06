@@ -474,17 +474,11 @@ export const sharedComponents = {
   //    raw-or-key DocSection idiom; these are the reader's own
   //    labels. Key caps / chords (↑↓ ↵ esc ← →) stay raw. ─────────────
   'shared.docs.title': 'Документация',
-  'shared.docs.contents': 'Оглавление',
-  'shared.docs.ariaOpenToc': 'Открыть оглавление',
-  'shared.docs.ariaCloseToc': 'Закрыть оглавление',
-  'shared.docs.filterPlaceholder': 'Фильтр разделов',
-  'shared.docs.noMatches': 'Нет совпадений',
-  'shared.docs.hint.navigate': 'переход',
-  'shared.docs.hint.open': 'открыть',
-  'shared.docs.hint.back': 'назад',
-  'shared.docs.hint.contents': 'оглавление',
-  'shared.docs.previous': 'Назад',
-  'shared.docs.next': 'Далее',
+  'shared.docs.back': 'Назад',
+  'shared.docs.searchPlaceholder': 'Поиск по документации',
+  'shared.docs.noAnswers': 'Ничего не совпадает с «{term}».',
+  'shared.docs.insideAPage': 'Внутри страницы',
+  'shared.docs.partIn': 'в «{page}»',
   'shared.docs.previousTooltip': 'Назад: {title}',
   'shared.docs.nextTooltip': 'Далее: {title}',
 

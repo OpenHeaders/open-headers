@@ -82,6 +82,3 @@ export type PanelDocId = DocIdOf<typeof PANEL_DOC_GROUPS>;
 
 /** The page a filter box's `(i)` card opens: the one on its three toggles. */
 export const FILTER_BOX_DOC_ID: PanelDocId = 'filter-syntax-toggles';
-
-/** Section opened on first mount when no deep-link is pending. */
-export const PANEL_DEFAULT_SECTION_ID: PanelDocId = 'filter-syntax-text';

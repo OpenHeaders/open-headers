@@ -336,6 +336,3 @@ export function hostHasFilterSyntaxPages(): boolean {
 export function hostDocGroups(): readonly DocGroup[] {
   return hostHasFilterSyntaxPages() ? [...DOC_GROUPS, FILTER_SYNTAX_GROUP] : DOC_GROUPS;
 }
-
-/** Default section opened on first mount when no deep-link is pending. */
-export const DEFAULT_SECTION_ID: WorkbenchDocId = 'paradigm';

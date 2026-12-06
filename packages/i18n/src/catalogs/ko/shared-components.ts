@@ -439,17 +439,11 @@ export const sharedComponents = {
 
   // ── Docs panel chrome ──────────────────────────────────────────────
   'shared.docs.title': '문서',
-  'shared.docs.contents': '목차',
-  'shared.docs.ariaOpenToc': '목차 열기',
-  'shared.docs.ariaCloseToc': '목차 닫기',
-  'shared.docs.filterPlaceholder': '섹션 필터',
-  'shared.docs.noMatches': '일치 항목 없음',
-  'shared.docs.hint.navigate': '이동',
-  'shared.docs.hint.open': '열기',
-  'shared.docs.hint.back': '뒤로',
-  'shared.docs.hint.contents': '목차',
-  'shared.docs.previous': '이전',
-  'shared.docs.next': '다음',
+  'shared.docs.back': '뒤로',
+  'shared.docs.searchPlaceholder': '문서 검색',
+  'shared.docs.noAnswers': '“{term}”과 일치하는 항목이 없습니다.',
+  'shared.docs.insideAPage': '페이지 안',
+  'shared.docs.partIn': '{page} 안',
   'shared.docs.previousTooltip': '이전: {title}',
   'shared.docs.nextTooltip': '다음: {title}',
 

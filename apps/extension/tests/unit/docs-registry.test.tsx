@@ -15,11 +15,7 @@
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
-import {
-  FILTER_BOX_DOC_ID,
-  PANEL_DEFAULT_SECTION_ID,
-  PANEL_DOC_GROUPS,
-} from '@openheaders/ui/panel/components/docs/registry';
+import { FILTER_BOX_DOC_ID, PANEL_DOC_GROUPS } from '@openheaders/ui/panel/components/docs/registry';
 import { DEBUG_DOCS_SECTION_ID } from '@openheaders/ui/shared/debug-mode';
 import { buildDocIndex, type DocGroup, type DocSection } from '@openheaders/ui/shared/docs/registry';
 import { DocSectionContext, SectionRegistryContext } from '@openheaders/ui/shared/docs/shared';
@@ -207,8 +203,7 @@ describe('the panel’s Filter Syntax', () => {
     ]);
   });
 
-  it('opens on its first page, and a filter box’s card on the page of its toggles', () => {
-    expect(panel.sections[0].id).toBe(PANEL_DEFAULT_SECTION_ID);
+  it('opens a filter box’s card on the page of its toggles', () => {
     expect(panel.find(FILTER_BOX_DOC_ID)).toMatchObject({ section: { id: 'filter-syntax-toggles' }, part: null });
     expect(panel.find('filter-match-case')).toMatchObject({ section: { id: 'filter-syntax-toggles' } });
   });
