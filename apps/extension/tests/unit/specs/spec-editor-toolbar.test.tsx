@@ -86,6 +86,15 @@ describe('SpecEditorToolbar', () => {
     expect(screen.getByTestId('spec-syntax-label').textContent).toBe('YAML');
   });
 
+  it('holds a strip it is given in place of the text’s buttons, and keeps the marks', () => {
+    renderToolbar({ format: 'asyncapi', strip: <span data-testid="the-strip">Servers</span> });
+    expect(screen.getByTestId('the-strip').textContent).toBe('Servers');
+    expect(screen.getByTestId('spec-format').textContent).toBe('AsyncAPI 3.0');
+    expect(screen.getByTestId('spec-syntax-label').textContent).toBe('YAML');
+    expect(screen.queryByTestId('spec-toolbar-buttons')).toBeNull();
+    expect(screen.queryByTestId('spec-go-to-symbol')).toBeNull();
+  });
+
   it('a root whose syntax is its file’s keeps the plain mark', () => {
     renderToolbar({ format: 'protobuf', syntaxLabel: 'PROTO', syntax: null, language: 'protobuf' });
     const mark = screen.getByTestId('spec-syntax');

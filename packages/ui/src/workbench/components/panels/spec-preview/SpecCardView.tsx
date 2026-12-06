@@ -68,7 +68,7 @@ function headingText(heading: SpecCardHeading, t: Translate): string {
 type Reveal = (outlineKey: string) => void;
 
 /** A name that leads to its part — the app's link, reached by the keyboard too. */
-const PartLink: React.FC<{ outlineKey: string; onReveal: Reveal; children: React.ReactNode }> = ({
+export const PartLink: React.FC<{ outlineKey: string; onReveal: Reveal; children: React.ReactNode }> = ({
   outlineKey,
   onReveal,
   children,
@@ -106,7 +106,7 @@ const MethodMark: React.FC<{ method: string }> = ({ method }) => (
 );
 
 /** An operation's direction in a row of links: the sidebar's glyph in the method's column, named by its title. */
-const ActionMark: React.FC<{ action: AsyncApiOperationAction }> = ({ action }) => {
+export const ActionMark: React.FC<{ action: AsyncApiOperationAction }> = ({ action }) => {
   const t = useT();
   const { glyph, label } = specOutlineActionMark(action, t);
   return (
@@ -137,7 +137,7 @@ const TypeText: React.FC<{ parts: readonly SpecCardTypePart[]; onReveal: Reveal 
 );
 
 /** The reusable part a card or a section stands for, where the document wrote a reference. */
-const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal }> = ({ part, onReveal }) => {
+export const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal }> = ({ part, onReveal }) => {
   const { token } = theme.useToken();
   return (
     <span style={{ color: token.colorTextSecondary, fontWeight: 400 }} data-testid="spec-card-ref">
@@ -303,6 +303,34 @@ const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal }> = ({ sec
   );
 };
 
+/**
+ * What a card says under its name: the description as markdown, its
+ * sections, and the line for a reference to another file. A spec's page
+ * draws an open row's body with it.
+ */
+export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal }> = ({ card, onReveal }) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  return (
+    <>
+      {card.description !== undefined && (
+        <div style={{ marginTop: 6 }}>
+          <MarkdownView>{card.description}</MarkdownView>
+        </div>
+      )}
+      {card.sections.map((section, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a card's sections are built in one fixed order
+        <Section key={index} section={section} onReveal={onReveal} />
+      ))}
+      {card.external && (
+        <div style={{ color: token.colorTextTertiary, fontSize: 11, marginTop: 12 }} data-testid="spec-card-external">
+          {t('workbench.editors.spec.preview.external')}
+        </div>
+      )}
+    </>
+  );
+};
+
 interface SpecCardViewProps {
   card: SpecCard;
   /** The name a card with none of its own goes by: the spec's. */
@@ -389,20 +417,7 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
           {card.url}
         </div>
       )}
-      {card.description !== undefined && (
-        <div style={{ marginTop: 6 }}>
-          <MarkdownView>{card.description}</MarkdownView>
-        </div>
-      )}
-      {card.sections.map((section, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a card's sections are built in one fixed order
-        <Section key={index} section={section} onReveal={onReveal} />
-      ))}
-      {card.external && (
-        <div style={{ color: token.colorTextTertiary, fontSize: 11, marginTop: 12 }} data-testid="spec-card-external">
-          {t('workbench.editors.spec.preview.external')}
-        </div>
-      )}
+      <SpecCardSections card={card} onReveal={onReveal} />
     </div>
   );
 };

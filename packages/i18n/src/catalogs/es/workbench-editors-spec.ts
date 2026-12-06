@@ -193,6 +193,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.directive': 'Añadir directiva',
   'workbench.editors.spec.outline.add.service': 'Añadir servicio',
   'workbench.editors.spec.outline.add.rpc': 'Añadir rpc',
+  'workbench.editors.spec.face.code': 'Código',
+  'workbench.editors.spec.face.visual': 'Visual',
+  'workbench.editors.spec.visual.none': 'Visual lee un documento AsyncAPI 3.',
+  'workbench.editors.spec.visual.behind':
+    'Este texto no se puede analizar. La página es del último texto que sí se pudo analizar.',
   'workbench.editors.spec.preview.empty': 'Abre una especificación para leer aquí la parte bajo su cursor.',
   'workbench.editors.spec.preview.unread': 'Este texto no se puede analizar, así que no hay ninguna parte que leer.',
   'workbench.editors.spec.preview.button': 'Vista previa',

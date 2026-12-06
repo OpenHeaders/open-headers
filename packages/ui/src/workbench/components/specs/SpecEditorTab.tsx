@@ -34,6 +34,12 @@
  * on a part and marks its section; an insert splices a scaffold snippet
  * into the BUFFER via `executeEdits` — undoable, dirty derives, the
  * mirror only ever sees a Save.
+ *
+ * A spec whose format has a page to read has two faces (`spec-face`),
+ * picked in the header: Code, the text, and Visual, the same text read
+ * as a page (`visual/`). The editor stays mounted under Visual, so the
+ * caret, the undo history and the rows' commands are the text's own in
+ * either face; the page follows the caret and holds no copy of the text.
  */
 
 import { CheckCircleOutlined, FileTextOutlined, FolderOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
@@ -65,9 +71,11 @@ import SpecProblemsStrip from './problems/SpecProblemsStrip';
 import { shownSpecProblems } from './problems/spec-rules-standing';
 import { useProblemsInText } from './problems/use-problems-in-text';
 import { useSpecRules } from './problems/use-spec-rules';
-import { subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';
+import { postSpecEditorCommand, subscribeSpecEditorCommands, takeSpecEditorCommand } from './spec-editor-commands';
 import { attachSpecEditorServices } from './spec-editor-services';
 import SpecEditorToolbar from './SpecEditorToolbar';
+import SpecFaceSwitch from './SpecFaceSwitch';
+import { setSpecFace, specFormatHasVisual, useSpecFace } from './spec-face';
 import { publishSpecLiveCaret, retractSpecLiveCaret } from './spec-live-caret';
 import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outline';
 import { findSpecOutlineSpan } from './spec-outline';
@@ -87,6 +95,9 @@ import { specFileLanguage, specFileSyntaxLabel, useSpecAnalysis } from './spec-v
 import UpdateCollectionModal from './UpdateCollectionModal';
 import { useSpecSourceHash } from './use-spec-drift';
 import { useTextWrap } from './use-text-wrap';
+import SpecVisualPage from './visual/SpecVisualPage';
+import SpecVisualStrip from './visual/SpecVisualStrip';
+import { useSpecVisual } from './visual/use-spec-visual';
 import { buildWsCollectionPlan } from './ws-collection-plan';
 
 const SURFACE_ID = 'workbench';
@@ -424,6 +435,29 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   }, [specUid, editorMounted, outline]);
   useEffect(() => () => retractSpecLiveCaret(specUid), [specUid]);
 
+  // The tab's face. Under Visual the page reads what this tab says of
+  // itself, and a name pressed there is the rows' own command: it moves
+  // the caret, which the page follows.
+  const face = useSpecFace(specUid, specFormat);
+  const visual = useSpecVisual(specUid, face === 'visual');
+  const handleReveal = useCallback(
+    (outlineKey: string) => postSpecEditorCommand(specUid, { kind: 'reveal', outlineKey }),
+    [specUid],
+  );
+  // Back on the text from the page, the editor is laid out again and
+  // its caret, which kept moving under the page, is brought into view.
+  const shownFaceRef = useRef(face);
+  useEffect(() => {
+    const was = shownFaceRef.current;
+    shownFaceRef.current = face;
+    const editor = editorRef.current;
+    if (was !== 'visual' || face !== 'code' || !editor) return;
+    editor.layout();
+    const position = editor.getPosition();
+    if (position) editor.revealPositionInCenterIfOutsideViewport(position);
+    editor.focus();
+  }, [face]);
+
   const handleSave = useCallback(async () => {
     if (!spec || !rootFile || !workspaceId || !isDirty) return;
     // The file's extension follows what the saved text is written in,
@@ -591,11 +625,14 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       </Popover>
     );
 
-  // Lint leads the header's actions on every spec: what was checked
-  // here is everyone's to read. Preview fronts the Spec Preview window,
-  // which otherwise opens from the rail alone.
+  // The face switch, where the format has a page, then Lint on every
+  // spec: what was checked here is everyone's to read. Preview fronts
+  // the Spec Preview window, which otherwise opens from the rail alone.
   const headerActions = (
     <>
+      {specFormatHasVisual(spec.format) && (
+        <SpecFaceSwitch face={face} onChange={(next) => setSpecFace(specUid, next)} />
+      )}
       <SpecLintButton
         problems={problems}
         standing={rules.standing}
@@ -630,8 +667,20 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
             onWrapChange={setWrap}
             getText={getText}
             onGoToSymbol={handleGoToSymbol}
+            strip={
+              face === 'visual' ? (
+                <SpecVisualStrip
+                  sections={visual?.page?.sections ?? []}
+                  focused={visual?.chain[0] ?? null}
+                  onReveal={handleReveal}
+                />
+              ) : undefined
+            }
           />
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          {face === 'visual' && visual !== null && (
+            <SpecVisualPage visual={visual} fallbackTitle={spec.name} onReveal={handleReveal} />
+          )}
+          <div style={{ flex: 1, minHeight: 0, display: face === 'visual' ? 'none' : 'flex', flexDirection: 'column' }}>
             <CodeEditor
               fill
               value={draft}

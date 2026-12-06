@@ -186,6 +186,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.directive': 'Direktive hinzufügen',
   'workbench.editors.spec.outline.add.service': 'Service hinzufügen',
   'workbench.editors.spec.outline.add.rpc': 'RPC hinzufügen',
+  'workbench.editors.spec.face.code': 'Code',
+  'workbench.editors.spec.face.visual': 'Visuell',
+  'workbench.editors.spec.visual.none': 'Visuell liest ein AsyncAPI-3-Dokument.',
+  'workbench.editors.spec.visual.behind':
+    'Dieser Text lässt sich nicht parsen. Die Seite zeigt den letzten Text, der sich parsen ließ.',
   'workbench.editors.spec.preview.empty': 'Eine Spezifikation öffnen, um hier den Teil unter dem Cursor zu lesen.',
   'workbench.editors.spec.preview.unread': 'Dieser Text lässt sich nicht parsen, daher gibt es keinen Teil zu lesen.',
   'workbench.editors.spec.preview.button': 'Vorschau',

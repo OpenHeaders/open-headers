@@ -127,9 +127,26 @@ components:
     const scheme = schemes?.children[0];
     expect(scheme?.offset).toBe(text.indexOf('userPassword:'));
     expect(text.slice(scheme?.offset ?? 0, scheme?.end)).toBe('userPassword:\n      type: userPassword\n');
-    expect(schemes?.offset).toBe(text.indexOf('userPassword:'));
-    // Components starts at its first part, whichever kind the text wrote first.
-    expect(components?.offset).toBe(text.indexOf('notes:'));
+    // A group stands where its section is declared, so a caret on it is on no part of it.
+    expect(schemes?.offset).toBe(text.indexOf('securitySchemes:'));
+    expect(components?.offset).toBe(text.indexOf('components:'));
+    // A kind the text holds no part of has no place.
+    expect(components?.children[1].offset).toBeNull();
+  });
+
+  it('a top group stands where its section is declared; a 2.x document’s operations, written under its channels, at the first of them', () => {
+    const groups = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
+    expect(groups?.map((group) => group.offset)).toEqual(
+      ['servers:', 'channels:', 'operations:', 'components:'].map(
+        (section) => ASYNCAPI_30_WEBSOCKET_SCAFFOLD.indexOf(`\n${section}`) + 1,
+      ),
+    );
+    const older =
+      'asyncapi: 2.6.0\ninfo:\n  title: Older\nchannels:\n  notes/events:\n    subscribe:\n      operationId: onNote\n';
+    const [, channels, operations] = buildAsyncApiOutline(older) ?? [];
+    expect(channels.offset).toBe(older.indexOf('channels:'));
+    expect(operations.children).toHaveLength(1);
+    expect(operations.offset).toBe(operations.children[0].offset);
   });
 
   it('a group of an AsyncAPI 3 document says what it takes, Components nothing; a 2.x document’s take nothing', () => {

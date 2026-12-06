@@ -66,6 +66,8 @@ export interface AsyncApiReading {
   servers: readonly AsyncApiPart[];
   channels: readonly AsyncApiPart[];
   operations: readonly AsyncApiPart[];
+  /** The reusable parts of one kind, in the order the document writes them. */
+  componentsOf(kind: AsyncApiComponentKind): readonly AsyncApiPart[];
   /** The part an outline key is the row of. */
   partOf(outlineKey: string): AsyncApiPart | undefined;
   /** The part written at a place. */
@@ -105,6 +107,7 @@ class Reading implements AsyncApiReading {
   readonly servers: AsyncApiPart[] = [];
   readonly channels: AsyncApiPart[] = [];
   readonly operations: AsyncApiPart[] = [];
+  private readonly components = new Map<AsyncApiComponentKind, AsyncApiPart[]>();
   private readonly byKey = new Map<string, AsyncApiPart>();
   private readonly byPlace = new Map<string, AsyncApiPart>();
   private uses: Map<string, AsyncApiUse[]> | null = null;
@@ -129,10 +132,16 @@ class Reading implements AsyncApiReading {
       this.add(this.operations, 'operations', name, ['operations', name], asyncApiOperationKey(name));
     }
     for (const kind of ASYNCAPI_COMPONENT_KINDS) {
+      const listed: AsyncApiPart[] = [];
       for (const name of entryNames(own(root.components, kind))) {
-        this.add(null, kind, name, ['components', kind, name], asyncApiComponentKey(kind, name));
+        this.add(listed, kind, name, ['components', kind, name], asyncApiComponentKey(kind, name));
       }
+      this.components.set(kind, listed);
     }
+  }
+
+  componentsOf(kind: AsyncApiComponentKind): readonly AsyncApiPart[] {
+    return this.components.get(kind) ?? [];
   }
 
   /** A part is one only where the outline has its row. */

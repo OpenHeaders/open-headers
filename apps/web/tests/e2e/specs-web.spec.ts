@@ -33,6 +33,11 @@
  *       operation's direction, channel and messages; a name in the card
  *       leads to its part; a reusable message says its payload, an
  *       example and what refers to it.
+ *   T8  Visual reads an AsyncAPI text as a page in place of the text:
+ *       the section strip where the text's buttons were, a sidebar row
+ *       and a name in a card leading the page as they lead the caret,
+ *       Spec Preview following, the face kept by spec, and Code back on
+ *       the same part. A GraphQL spec (T5) has no face switch.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -460,6 +465,8 @@ test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writ
 test('T5 — a GraphQL schema’s groups offer theirs: Query a field, written before its type’s closing brace, and Scalars a scalar at the text’s end', async () => {
   const { row, plus, add, feeds } = await createSpec(/GraphQL$/, 'Notes Schema');
   await expect(feeds).toHaveText('GQL');
+  // A format with no page to read has no face switch.
+  await expect(page.getByTestId('spec-face').filter({ visible: true })).toHaveCount(0);
 
   // Every group of a schema written in SDL takes a part; Files does not.
   const groups = ['query', 'mutation', 'subscription', 'types', 'interfaces', 'unions', 'enums', 'inputs', 'scalars'];
@@ -560,5 +567,100 @@ test('T7 — Spec Preview reads an AsyncAPI part from the document: an operation
   await expect(card.getByTestId('spec-card-note')).toHaveText('Made from the schema.');
   await expect(card.getByTestId('spec-card-lines')).toContainText('"format": "full"');
   await expect(card.getByTestId('spec-card-link')).toHaveText(['noteEventschannels']);
+  await expect(cleanStrip()).toHaveText('No problems found');
+});
+
+// ── T8: an AsyncAPI spec's Visual face ──────────────────────────────
+
+test('T8 — Visual reads an AsyncAPI text as a page in place of the text: the strip under the header, a sidebar row and a name leading the page as they lead the caret, Spec Preview following, the face kept by spec, and Code back on the same part', async () => {
+  const { row } = await createSpec(/AsyncAPI 3\.0$/, 'Note Page');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const editor = page.locator('.monaco-editor').filter({ visible: true });
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const stripSection = (section: string) =>
+    toolbar.locator(`[data-testid="spec-visual-strip-section"][data-section="${section}"]`);
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const openRows = visual.locator('[data-testid="spec-visual-row"][data-open="true"]');
+  // A spec's tab in the tab strip: its sidebar row would fold the outline under it.
+  const specTab = (name: RegExp) => page.getByRole('tab', { name }).filter({ visible: true }).first();
+
+  // The switch leads the header's buttons. Visual takes the text's place: the page, and the strip where
+  // the text's buttons were, the marks kept.
+  await expect(editor).toHaveCount(1);
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(1);
+  await expect(editor).toHaveCount(0);
+  await expect(toolbar.getByTestId('spec-toolbar-buttons')).toHaveCount(0);
+  await expect(toolbar.getByTestId('spec-format')).toHaveText('AsyncAPI 3.0');
+  await expect(toolbar.getByTestId('spec-visual-strip-section')).toHaveText([
+    'Servers2',
+    'Channels2',
+    'Operations3',
+    'Components4',
+  ]);
+  // The caret is in the document's head: no row is open.
+  await expect(visual.getByTestId('spec-visual-title')).not.toHaveText('');
+  await expect(openRows).toHaveCount(0);
+
+  // A sidebar row leads the page as it leads the caret: the operation's row opens, in view, on its card.
+  await row('operations').click();
+  await row('asyncOperation:sendSubscribe').click();
+  const operation = visualRow('asyncOperation:sendSubscribe');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(operation.getByTestId('spec-visual-row-action')).toHaveText('↑ Send');
+  await expect(operation.getByTestId('spec-visual-row-place')).toHaveText('/notes/events');
+  await expect(operation.getByTestId('spec-card-note')).toHaveText(
+    'No message is listed, so every message of the channel applies.',
+  );
+  await expect(operation.getByTestId('spec-visual-row-press')).toBeInViewport();
+  await expect(stripSection('operations')).toHaveAttribute('aria-current', 'true');
+
+  // A name in the open card leads to its part: the channel's row opens and the operation's folds. The
+  // channel says the operations on it before it is opened.
+  await operation.locator('[data-testid="spec-card-go"][data-outline-key="channel:noteEvents"]').click();
+  const channel = visualRow('channel:noteEvents');
+  await expect(openRows).toHaveCount(1);
+  await expect(channel).toHaveAttribute('data-open', 'true');
+  await expect(channel.getByTestId('spec-visual-row-relation')).toHaveText(['↑sendSubscribe', '↓onNoteEvent']);
+
+  // The open row's own press folds it; the strip leads to a section; a folded row's press opens it.
+  await channel.getByTestId('spec-visual-row-press').click();
+  await expect(openRows).toHaveCount(0);
+  await stripSection('components').click();
+  await expect(stripSection('components')).toHaveAttribute('aria-current', 'true');
+  const message = visualRow('message:Subscribe');
+  await message.getByTestId('spec-visual-row-press').click();
+  await expect(message).toHaveAttribute('data-open', 'true');
+  await expect(message.getByTestId('spec-card-heading')).toHaveText(['Payload', 'Example', 'Used by']);
+
+  // Spec Preview follows the same part under Visual.
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('Subscribe');
+
+  // The face is kept by spec: another spec shows its text, and this one its page on the way back.
+  await specTab(/Note Cards/).click();
+  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText('Note Cards');
+  await expect(visual).toHaveCount(0);
+  await expect(editor).toHaveCount(1);
+  await specTab(/Note Page/).click();
+  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText('Note Page');
+  await expect(visual).toHaveCount(1);
+
+  // Back on Code the caret is on the part the page was on, in view; the text was never changed.
+  // The sidebar's Components group is folded until now; its own row leads to the section and opens no part.
+  await row('components').click();
+  await expect(stripSection('components')).toHaveAttribute('aria-current', 'true');
+  await expect(openRows).toHaveCount(0);
+  await row('components:messages').click();
+  await row('message:Subscribe').click();
+  await expect(visualRow('message:Subscribe')).toHaveAttribute('data-open', 'true');
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(0);
+  await expect(editor).toHaveCount(1);
+  await expect(toolbar.getByTestId('spec-toolbar-buttons')).toHaveCount(1);
+  await expect(page.locator('.oh-spec-nav-section').filter({ visible: true }).first()).toBeVisible();
+  await expect(editor.locator('.view-lines')).toContainText('Subscribe:');
   await expect(cleanStrip()).toHaveText('No problems found');
 });

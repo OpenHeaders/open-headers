@@ -183,6 +183,18 @@ components:
     expect(parseAsyncApi(STREAMING_DOC).componentSections).toEqual([]);
   });
 
+  it('says where each section written as a mapping is declared, and nothing for one the text lacks', () => {
+    const doc =
+      'asyncapi: 3.0.0\nservers:\n  main:\n    host: ws.openheaders.io\n    protocol: wss\nchannels: {}\ncomponents:\n  tags:\n    notes:\n      name: notes\n  schemas: not a map\n';
+    const { sectionOffsets } = parseAsyncApi(doc);
+    expect(sectionOffsets).toEqual({
+      servers: doc.indexOf('servers:'),
+      channels: doc.indexOf('channels:'),
+      components: doc.indexOf('components:'),
+      'components.tags': doc.indexOf('tags:'),
+    });
+  });
+
   it('parses a JSON document through the same census', () => {
     const census = parseAsyncApi(
       JSON.stringify({

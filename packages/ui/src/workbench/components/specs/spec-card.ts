@@ -15,7 +15,7 @@ import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiHeadCard, asyncApiPartCard } from './asyncapi-card';
 import { type AsyncApiReading, readAsyncApiDocument } from './asyncapi-reading';
 import { openApiHeadCard, openApiPartCard } from './openapi-card';
-import { type OutlineStep, outlineCard, outlineHeadCard, walkOutlineChain } from './outline-card';
+import { findOutlineChain, type OutlineStep, outlineCard, outlineHeadCard, walkOutlineChain } from './outline-card';
 import type { SpecCard, SpecCardBody, SpecCardCrumb, SpecCardSection } from './spec-card-shapes';
 import { parseSpecDocument } from './spec-doc-path';
 import { isRecord, type Json } from './spec-doc-values';
@@ -93,7 +93,8 @@ function partCard({ groups, document }: SpecCardSource, steps: readonly OutlineS
     : asyncApiPartCard(document.reading, node.key, base);
 }
 
-function namesAnotherFile(body: SpecCardBody): boolean {
+/** Whether a card names a reference to another file. */
+export function namesAnotherFile(body: SpecCardBody): boolean {
   const elsewhere = (section: SpecCardSection): boolean => {
     if (section.ref?.external === true) return true;
     if (section.kind === 'links') return section.links.some((link) => link.external === true);
@@ -119,4 +120,10 @@ export function buildSpecCard(source: SpecCardSource, chain: readonly string[]):
   );
   const body = steps.length === 0 ? headCard(source) : partCard(source, steps);
   return { where, ...body, external: namesAnotherFile(body) };
+}
+
+/** The card of the part an outline key is the row of; null for a key the outline does not hold. */
+export function buildSpecCardOf(source: SpecCardSource, outlineKey: string): SpecCard | null {
+  const chain = findOutlineChain(source.groups, outlineKey);
+  return chain.length === 0 ? null : buildSpecCard(source, chain);
 }

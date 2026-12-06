@@ -85,6 +85,18 @@ describe('the parts of an AsyncAPI document', () => {
     expect(held?.servers.map((part) => part.name)).toEqual(['production']);
   });
 
+  it('lists the reusable parts of a kind in the document’s order, and none for a kind it lacks', () => {
+    const held = reading();
+    expect(held.componentsOf('securitySchemes').map((part) => part.outlineKey)).toEqual([
+      'component:securitySchemes:userPassword',
+      'component:securitySchemes:clientCertificate',
+    ]);
+    expect(held.componentsOf('schemas').map((part) => part.name)).toEqual(['Note']);
+    expect(held.componentsOf('replies')).toEqual([]);
+    // The same part the key and the place lead to.
+    expect(held.componentsOf('messages')[0]).toBe(held.partOf('message:NoteEvent'));
+  });
+
   it('has no reader for a 2.x document, and none for a text that is not AsyncAPI', () => {
     expect(read('asyncapi: 2.6.0\ninfo:\n  title: Older\nchannels: {}\n')).toBeNull();
     const openapi = 'openapi: 3.1.0\ninfo:\n  title: Notes\n';

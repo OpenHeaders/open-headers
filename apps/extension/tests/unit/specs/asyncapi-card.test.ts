@@ -7,6 +7,7 @@
 
 import {
   buildSpecCard,
+  buildSpecCardOf,
   readSpecCardSource,
   type SpecCard,
   type SpecCardSection,
@@ -498,5 +499,26 @@ describe('every card of an AsyncAPI text', () => {
     const looped = 'asyncapi: 3.0.0\ninfo: &info\n  title: Loop\n  self: *info\n';
     const source = readSpecCardSource(looped, 'asyncapi', groupsOf(looped));
     expect(buildSpecCard(source, []).sections).toEqual([]);
+  });
+});
+
+describe('the card of a part by its key', () => {
+  const source = () => readSpecCardSource(NOTE_TOPICS, 'asyncapi', groupsOf(NOTE_TOPICS));
+
+  it('is the card its chain of keys gives, wherever the outline holds the part', () => {
+    for (const key of ['server:production', 'channel:noteCommands:message:createNote', 'message:NoteEvent']) {
+      expect(buildSpecCardOf(source(), key)).toEqual(card(key));
+    }
+    expect(buildSpecCardOf(source(), 'message:NoteEvent')?.where.map((crumb) => crumb.text)).toHaveLength(3);
+  });
+
+  it('is none for a key the outline does not hold', () => {
+    expect(buildSpecCardOf(source(), 'message:Gone')).toBeNull();
+  });
+
+  it('says the head’s own facts apart from its lists', () => {
+    const head = card();
+    const lists = head.sections.filter((section) => section.kind === 'links' && section.headingKey !== undefined);
+    expect(lists.map((section) => section.headingKey)).toEqual(['servers', 'operations']);
   });
 });

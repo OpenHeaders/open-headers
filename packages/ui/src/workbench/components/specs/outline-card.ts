@@ -34,6 +34,16 @@ export function walkOutlineChain(groups: readonly SpecOutlineNode[], chain: read
   return steps;
 }
 
+/** The chain of keys from a group down to the node with this key; empty where the outline holds none. */
+export function findOutlineChain(groups: readonly SpecOutlineNode[], key: string): string[] {
+  for (const node of groups) {
+    if (node.key === key) return [node.key];
+    const below = findOutlineChain(node.children, key);
+    if (below.length > 0) return [node.key, ...below];
+  }
+  return [];
+}
+
 /** A row of the outline as a link; an operation with no summary reads as its path, as its row does. */
 export function partLink(node: SpecOutlineNode, parentLabel: string): SpecCardLink {
   return {

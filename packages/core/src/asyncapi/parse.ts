@@ -361,9 +361,12 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
   const infoPair = findPair(root, 'info');
   const title = infoPair !== null ? scalarProp(infoPair.value, 'title') : null;
 
+  const sectionOffsets: Record<string, number> = {};
+
   const servers: AsyncApiServer[] = [];
   const serversPair = findPair(root, 'servers');
   if (serversPair !== null && isMap(serversPair.value)) {
+    sectionOffsets.servers = pairOffset(serversPair);
     for (const entry of serversPair.value.items) {
       const server = serverFrom(entry, builder, legacy ? 'url' : 'host');
       if (server !== null) servers.push(server);
@@ -374,6 +377,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
   const operations: AsyncApiOperation[] = [];
   const channelsPair = findPair(root, 'channels');
   if (channelsPair !== null && isMap(channelsPair.value)) {
+    sectionOffsets.channels = pairOffset(channelsPair);
     if (legacy) {
       // 2.x: the channel key is the address; `publish`/`subscribe`
       // ride inline and lift into the operations census.
@@ -402,6 +406,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
     const channelNames = new Set(channels.map((channel) => channel.name));
     const operationsPair = findPair(root, 'operations');
     if (operationsPair !== null && isMap(operationsPair.value)) {
+      sectionOffsets.operations = pairOffset(operationsPair);
       for (const entry of operationsPair.value.items) {
         const operation = operationFrom(entry, builder, channelNames);
         if (operation !== null) operations.push(operation);
@@ -414,8 +419,10 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
   const componentSections: AsyncApiComponentSection[] = [];
   const componentsPair = findPair(root, 'components');
   if (componentsPair !== null && isMap(componentsPair.value)) {
+    sectionOffsets.components = pairOffset(componentsPair);
     const messagesPair = findPair(componentsPair.value, 'messages');
     if (messagesPair !== null && isMap(messagesPair.value)) {
+      sectionOffsets['components.messages'] = pairOffset(messagesPair);
       for (const entry of messagesPair.value.items) {
         const name = keyString(entry);
         if (name === null) continue;
@@ -431,6 +438,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
     }
     const schemasPair = findPair(componentsPair.value, 'schemas');
     if (schemasPair !== null && isMap(schemasPair.value)) {
+      sectionOffsets['components.schemas'] = pairOffset(schemasPair);
       for (const entry of schemasPair.value.items) {
         const name = keyString(entry);
         if (name === null) continue;
@@ -440,6 +448,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
     for (const kind of ASYNCAPI_NAMED_COMPONENT_KINDS) {
       const sectionPair = findPair(componentsPair.value, kind);
       if (sectionPair === null || !isMap(sectionPair.value)) continue;
+      sectionOffsets[`components.${kind}`] = pairOffset(sectionPair);
       const parts = sectionPair.value.items.flatMap((entry) => {
         const name = keyString(entry);
         return name === null ? [] : [{ name, offset: pairOffset(entry), end: pairEnd(entry) }];
@@ -457,6 +466,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
     componentMessages,
     componentSchemas,
     componentSections,
+    sectionOffsets,
     issues: builder.issues,
   };
 }

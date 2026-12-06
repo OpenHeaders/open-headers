@@ -151,6 +151,10 @@ export interface AsyncApiCensus {
   /** Every other section of `components` that holds a part, in the
    *  kinds' own order. */
   componentSections: AsyncApiComponentSection[];
+  /** Where each section the text writes as a mapping is declared, by its
+   *  path from the document's root: `servers`, `channels`, `operations`,
+   *  `components`, and `components.<kind>` for a kind of reusable part. */
+  sectionOffsets: Record<string, number>;
   issues: AsyncApiIssue[];
 }
 

@@ -202,6 +202,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.directive': 'Добавить директиву',
   'workbench.editors.spec.outline.add.service': 'Добавить сервис',
   'workbench.editors.spec.outline.add.rpc': 'Добавить rpc',
+  'workbench.editors.spec.face.code': 'Код',
+  'workbench.editors.spec.face.visual': 'Визуально',
+  'workbench.editors.spec.visual.none': '«Визуально» читает документ AsyncAPI 3.',
+  'workbench.editors.spec.visual.behind':
+    'Этот текст не разбирается. Страница — по последнему тексту, который разобрался.',
   'workbench.editors.spec.preview.empty': 'Откройте спецификацию, чтобы прочитать здесь часть под курсором.',
   'workbench.editors.spec.preview.unread': 'Этот текст не разбирается, поэтому читать нечего.',
   'workbench.editors.spec.preview.button': 'Просмотр',

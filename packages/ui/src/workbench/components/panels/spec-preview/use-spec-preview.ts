@@ -6,16 +6,18 @@
  * the text that outline was read from (`spec-live-outline`) and the
  * chain of keys down to its caret's part (`spec-live-caret`) — so the
  * card is of the text as it stands after the typing pause, saved or
- * not. The text is parsed once for all its cards, and a card is built
- * when the caret reaches another part. A window that does not show
+ * not. The text is parsed once for all its readers
+ * (`spec-live-source`), and a card is built when the caret reaches
+ * another part. A window that does not show
  * reads neither store's value and derives nothing.
  */
 
 import { useMemo, useSyncExternalStore } from 'react';
 import type { WorkbenchTab } from '../../../types';
-import { buildSpecCard, readSpecCardSource, type SpecCard } from '../../specs/spec-card';
+import { buildSpecCard, type SpecCard } from '../../specs/spec-card';
 import { getSpecLiveCarets, subscribeSpecLiveCarets } from '../../specs/spec-live-caret';
 import { getSpecLiveOutlines, subscribeSpecLiveOutlines } from '../../specs/spec-live-outline';
+import { specLiveSource } from '../../specs/spec-live-source';
 
 export type SpecPreview =
   /** No spec tab has the focus, or the window does not show. */
@@ -41,16 +43,7 @@ export function useSpecPreview(activeTab: WorkbenchTab | null, active: boolean):
   const chain = useSyncExternalStore(subscribeSpecLiveCarets, () =>
     specUid === null ? undefined : getSpecLiveCarets().get(specUid),
   );
-  const text = outline?.text;
-  const format = outline?.format;
-  const groups = outline?.groups;
-  const source = useMemo(
-    () =>
-      text === undefined || format === undefined || groups === undefined
-        ? null
-        : readSpecCardSource(text, format, groups),
-    [text, format, groups],
-  );
+  const source = useMemo(() => (outline === undefined ? null : specLiveSource(outline)), [outline]);
   const card = useMemo(() => (source === null ? null : buildSpecCard(source, chain ?? [])), [source, chain]);
   const behind = outline?.behind === true;
   return useMemo(() => {

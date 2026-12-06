@@ -13,8 +13,9 @@
  * it, never that part's text again.
  */
 
-import { type AsyncApiOperationAction, synthesizeExamplePayload } from '@openheaders/core/asyncapi';
+import { synthesizeExamplePayload } from '@openheaders/core/asyncapi';
 import type { SpecFormat } from '@openheaders/core/types';
+import { actionOf, namePart, operationLink, operationsOn } from './asyncapi-links';
 import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
 import { joinedTypes, type SchemaDialect, schemaFacts, schemaFields, schemaType } from './schema-fields';
@@ -82,15 +83,6 @@ const MESSAGE_READ: ReadonlySet<string> = new Set([
 
 function groupHeading(outlineKey: string, keyword: string): SpecCardHeading {
   return { kind: 'group', outlineKey, text: keyword };
-}
-
-/** A reference as a name, leading to its part where the text holds one. */
-function namePart(reading: AsyncApiReading, ref: string): SpecCardTypePart {
-  if (!isLocalRef(ref)) return { text: ref, external: true };
-  const path = pointerSegments(ref);
-  const part = reading.partAt(path);
-  const name = path[path.length - 1] ?? ref;
-  return part !== undefined ? { text: name, outlineKey: part.outlineKey } : { text: name };
 }
 
 function asyncApiReader(reading: AsyncApiReading): Reader {
@@ -305,21 +297,6 @@ function channelLink(reading: AsyncApiReading, part: AsyncApiPart): SpecCardLink
   return { label: part.name, outlineKey: part.outlineKey, ...(address !== undefined ? { detail: address } : {}) };
 }
 
-function actionOf(value: unknown): AsyncApiOperationAction | undefined {
-  const action = own(value, 'action');
-  return action === 'send' || action === 'receive' ? action : undefined;
-}
-
-function operationLink(reading: AsyncApiReading, part: AsyncApiPart, detail: string | undefined): SpecCardLink {
-  const action = actionOf(reading.read(part).value);
-  return {
-    label: part.name,
-    outlineKey: part.outlineKey,
-    ...(action !== undefined ? { action } : {}),
-    ...(detail !== undefined ? { detail } : {}),
-  };
-}
-
 /** Whether a list of references names the part. */
 function names(reading: AsyncApiReading, refs: unknown, part: AsyncApiPart): boolean {
   return list(refs).some((entry) => {
@@ -382,10 +359,7 @@ const channelCard: PartCard = (reader, base, part, read) => {
   const address = text(own(value, 'address'));
   const { fields, lines } = unread(reader, read, CHANNEL_READ);
   const parameters = namedFields(reader, read, 'parameters');
-  const operations = reading.operations.filter((operation) => {
-    const ref = refOf(own(reading.read(operation).value, 'channel'));
-    return ref !== undefined && isLocalRef(ref) && reading.partAt(pointerSegments(ref)) === part;
-  });
+  const operations = operationsOn(reading, part);
   return {
     ...base,
     ...(address !== undefined ? { url: address } : {}),
@@ -609,7 +583,8 @@ const PART_CARDS: Partial<Record<AsyncApiComponentKind, PartCard>> = {
   replies: replyCard,
 };
 
-export function asyncApiHeadCard(reading: AsyncApiReading, format: SpecFormat): SpecCardBody {
+/** What the document's head says of itself: its name, version, description, plain facts and tags. */
+export function asyncApiHeadFacts(reading: AsyncApiReading, format: SpecFormat): SpecCardBody {
   const reader = asyncApiReader(reading);
   const { root } = reading;
   const info: AsyncApiFollowed = { value: root.info, path: ['info'] };
@@ -624,9 +599,17 @@ export function asyncApiHeadCard(reading: AsyncApiReading, format: SpecFormat): 
     deprecated: false,
     ...(subtitle !== undefined ? { subtitle } : {}),
     ...described(root.info),
+    sections: [...fieldsIfAny(fields), ...tagsSection(reader, info)],
+  };
+}
+
+/** The head's card: what it says of itself, then its servers and its operations as names that lead to them. */
+export function asyncApiHeadCard(reading: AsyncApiReading, format: SpecFormat): SpecCardBody {
+  const facts = asyncApiHeadFacts(reading, format);
+  return {
+    ...facts,
     sections: [
-      ...fieldsIfAny(fields),
-      ...tagsSection(reader, info),
+      ...facts.sections,
       ...(reading.servers.length > 0
         ? [
             linksSection(
