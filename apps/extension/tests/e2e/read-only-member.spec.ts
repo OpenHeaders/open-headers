@@ -72,6 +72,14 @@
  * file; a reader again finds the files with their Download, a plain
  * name and no bin, and the two rows gone.
  *
+ * The popup and the side panel, each opened as a page, show the active
+ * workspace by the same rule: no Add Rule, a rule's switch and its
+ * collection's greyed as they stand, a row with Edit and no bin, a
+ * workspace list with no Import and a tour with no invitation to
+ * migrate. An owner has each and flips the rule from either; a reader
+ * again finds them gone, and the collection the owner paused still
+ * shown paused.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -163,6 +171,9 @@ const ROW_WRITES = [
   'Delete workspace',
 ];
 const DUPLICATE_WORKSPACE = 'Duplicate workspace';
+// The popup and the side panel: one tree, each a page of its own here, drawn for the active workspace.
+const SURFACES = ['popup.html', 'sidepanel.html'];
+const MIGRATE = 'Migrate from another tool';
 const SPEC_NAME = 'Team memo spec';
 // The collection a spec makes is named by the spec's own title.
 const GENERATED_COLLECTION_NAME = 'Memo API';
@@ -340,6 +351,21 @@ const ownRow = (): Locator =>
   page.locator(`[data-testid^="workspace-row-"]:not([data-testid="workspace-row-${teamWorkspaceId}"])`);
 const rowControl = (row: Locator, name: string): Locator => row.getByRole('button', { name, exact: true });
 const newWorkspace = (): Locator => page.getByRole('button', { name: /New workspace$/ }).filter({ visible: true });
+/** A row of a surface's shown table, by a name in it: a tab once visited stays mounted. */
+const surfaceRow = (surface: Page, name: string): Locator =>
+  surface.getByRole('row').filter({ hasText: name, visible: true });
+const surfaceTab = (surface: Page, name: string): Locator => surface.getByRole('tab', { name: new RegExp(`${name}$`) });
+// The accessible name is "plus Add Rule" — the icon's own label, then the button's.
+const surfaceAddRule = (surface: Page): Locator => surface.getByRole('button', { name: /Add Rule$/ });
+const surfaceBin = (surface: Page): Locator =>
+  surfaceRow(surface, RULE_NAME).getByRole('button', { name: 'delete', exact: true });
+const surfaceWorkspaceSearch = (surface: Page): Locator => surface.getByPlaceholder('Search workspaces…');
+/** An entry at the foot of a surface's workspace list: its accessible name leads with its icon's. */
+const surfaceListEntry = (surface: Page, label: string): Locator =>
+  surface.getByRole('menuitem', { name: new RegExp(`${label}$`) }).filter({ visible: true });
+const surfaceTour = (surface: Page): Locator => surface.locator('.ant-tour').filter({ visible: true });
+const surfaceMigrate = (surface: Page): Locator =>
+  surfaceTour(surface).getByRole('button', { name: MIGRATE, exact: true });
 
 /** Open Settings on one of its rows. */
 async function openSettingsOn(settingKey: string): Promise<void> {
@@ -588,6 +614,71 @@ async function environmentValueAtTheServer(): Promise<string | undefined> {
   return environments
     .flatMap((environment) => environment.variables)
     .find((variable) => variable.name === ENVIRONMENT_VARIABLE)?.value;
+}
+
+/** Open the popup or the side panel as a page of its own, on All Rules with the team's rule listed. */
+async function openSurface(file: string): Promise<Page> {
+  if (!session) throw new Error('the workbench is not open');
+  const surface = await session.context.newPage();
+  await surface.goto(`chrome-extension://${session.extensionId}/${file}`);
+  await surfaceTab(surface, 'All Rules').click();
+  await expect(surfaceRow(surface, RULE_NAME)).toBeVisible();
+  return surface;
+}
+
+/** Close a surface, the workbench's tab in front again. */
+async function closeSurface(surface: Page): Promise<void> {
+  await surface.close();
+  await page.bringToFront();
+}
+
+async function openSurfaceWorkspaceList(surface: Page): Promise<void> {
+  await surface.getByRole('button', { name: /^Active workspace: / }).click();
+  await expect(surfaceWorkspaceSearch(surface)).toBeVisible();
+}
+
+async function closeSurfaceWorkspaceList(surface: Page): Promise<void> {
+  await surface.keyboard.press('Escape');
+  await expect(surfaceWorkspaceSearch(surface)).toBeHidden();
+}
+
+/** Open a surface's tour by its key, on its first step. */
+async function openSurfaceTour(surface: Page): Promise<void> {
+  await surface.keyboard.press('Shift+T');
+  await expect(surfaceTour(surface)).toContainText('Welcome to Open Headers');
+}
+
+async function closeSurfaceTour(surface: Page): Promise<void> {
+  await surfaceTour(surface).locator('.ant-tour-close').click();
+  await expect(surfaceTour(surface)).toHaveCount(0);
+}
+
+/**
+ * A surface as who may only read finds it. Its first frames are drawn as for anyone, so the rule's greyed
+ * switch is waited for first: it says the page knows, and what is absent is asked after it.
+ */
+async function expectSurfaceOnlyReads(surface: Page, collectionActive: boolean): Promise<void> {
+  const ruleSwitch = surfaceRow(surface, RULE_NAME).getByRole('switch');
+  await expect(ruleSwitch).toBeDisabled();
+  await expect(ruleSwitch).toHaveAttribute('aria-checked', 'true');
+  await expect(surfaceRow(surface, RULE_NAME).getByRole('button', { name: 'edit', exact: true })).toBeVisible();
+  await expect(surfaceBin(surface)).toHaveCount(0);
+  await expect(surfaceAddRule(surface)).toHaveCount(0);
+
+  await surfaceTab(surface, 'Collections').click();
+  const collectionSwitch = surfaceRow(surface, COLLECTION_NAME).getByRole('switch');
+  await expect(collectionSwitch).toBeDisabled();
+  await expect(collectionSwitch).toHaveAttribute('aria-checked', String(collectionActive));
+  await expect(surfaceRow(surface, RULE_NAME).getByRole('switch')).toBeDisabled();
+
+  await openSurfaceWorkspaceList(surface);
+  await expect(surfaceListEntry(surface, 'Export')).toBeVisible();
+  await expect(surfaceListEntry(surface, 'Import')).toHaveCount(0);
+  await closeSurfaceWorkspaceList(surface);
+
+  await openSurfaceTour(surface);
+  await expect(surfaceMigrate(surface)).toHaveCount(0);
+  await closeSurfaceTour(surface);
 }
 
 async function makeJohn(role: 'viewer' | 'owner'): Promise<void> {
@@ -969,6 +1060,14 @@ test("nothing around the workspace writes it: no Add in Settings' Workspace Cert
   await expect(headerValue()).toHaveText('one-two');
 });
 
+test("the popup and the side panel hold no control that writes: no Add Rule, the rule's switch and its collection's greyed, a row with Edit and no bin, no Import in the workspace list, no invitation to migrate in the tour", async () => {
+  for (const file of SURFACES) {
+    const surface = await openSurface(file);
+    await expectSurfaceOnlyReads(surface, true);
+    await closeSurface(surface);
+  }
+});
+
 test('made an owner while the tab is open: Save, no line, and the kept draft saves', async () => {
   // The shortcut pressed some legs ago has had its time: the server still holds what it held.
   expect(await valueAtTheServer()).toBe('one');
@@ -1231,6 +1330,33 @@ test("made an owner, what writes the workspace from around it is back: Add in Wo
   for (const control of ROW_WRITES) await expect(rowControl(teamRow(), control), control).toBeVisible();
 });
 
+test("made an owner, the popup's and the side panel's controls are back: Add Rule, a bin on the row, a switch that flips the rule, the collection's switch, Import in the workspace list, the tour's invitation to migrate", async () => {
+  for (const file of SURFACES) {
+    const surface = await openSurface(file);
+    await expect(surfaceAddRule(surface), file).toBeVisible();
+    await expect(surfaceBin(surface), file).toBeVisible();
+
+    const ruleSwitch = surfaceRow(surface, RULE_NAME).getByRole('switch');
+    await expect(ruleSwitch, file).toBeEnabled();
+    await ruleSwitch.click();
+    await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(false);
+    await ruleSwitch.click();
+    await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(true);
+
+    await surfaceTab(surface, 'Collections').click();
+    await expect(surfaceRow(surface, COLLECTION_NAME).getByRole('switch'), file).toBeEnabled();
+
+    await openSurfaceWorkspaceList(surface);
+    await expect(surfaceListEntry(surface, 'Import'), file).toBeVisible();
+    await closeSurfaceWorkspaceList(surface);
+
+    await openSurfaceTour(surface);
+    await expect(surfaceMigrate(surface), file).toBeVisible();
+    await closeSurfaceTour(surface);
+    await closeSurface(surface);
+  }
+});
+
 test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {
   await sidebarRule(draftRuleUid).click();
   await expect(draftRuleTab()).toHaveCount(1);
@@ -1403,6 +1529,14 @@ test("a reader again, nothing around the workspace writes it: the team's row is 
   await openSettingsOn(CERTIFICATES_SETTING);
   await expect(addCertificate()).toHaveCount(0);
   await closeSettingsWindow();
+});
+
+test('a reader again, the popup and the side panel hold no control that writes, and the collection the owner paused still says paused', async () => {
+  for (const file of SURFACES) {
+    const surface = await openSurface(file);
+    await expectSurfaceOnlyReads(surface, false);
+    await closeSurface(surface);
+  }
 });
 
 test('a window open when the role is taken closes, and nothing is made: Update, then Generate Collection', async () => {
