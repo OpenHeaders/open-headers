@@ -3,12 +3,10 @@
  * traffic filter, each card filtering the one example capture.
  */
 
-import { Card, Tag } from 'antd';
+import { Tag } from 'antd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Anchor, DiagramFrame, DocParagraph, OnThisPage } from '@openheaders/ui/shared/docs/shared';
+import { Anchor, DiagramFrame, DocCard, DocParagraph, OnThisPage } from '@openheaders/ui/shared/docs/shared';
 import { FilterExample } from '../../filter-example';
-
-const CARD_STYLE = { marginBottom: 8 } as const;
 
 export function FilterPropertiesSection() {
   const t = useT();
@@ -21,10 +19,9 @@ export function FilterPropertiesSection() {
       <OnThisPage />
 
       <Anchor id="filter-domain">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.domainTitle')}
           extra={<Tag color="green">domain:</Tag>}
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.domain1Prefix')} <code>api.</code>, <code>cdn.</code>, <code>static.</code>{' '}
           {t('panel.docs.filterSyntax.domain1Suffix')}
@@ -40,14 +37,13 @@ export function FilterPropertiesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-status-code">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.statusCodeTitle')}
           extra={<Tag color="green">status-code:</Tag>}
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.statusCode1')}
           <DiagramFrame caption={t('panel.docs.filterSyntax.statusCodeCaption')}>
@@ -62,14 +58,13 @@ export function FilterPropertiesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-method">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.methodTitle')}
           extra={<Tag color="green">method:</Tag>}
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.method1Prefix')} <code>method:post</code>{' '}
           {t('panel.docs.filterSyntax.method1And')} <code>method:POST</code>{' '}
@@ -86,14 +81,13 @@ export function FilterPropertiesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-mime-type">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.mimeTypeTitle')}
           extra={<Tag color="green">mime-type:</Tag>}
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.mime1Prefix')} <code>mime-type:json</code>{' '}
           {t('panel.docs.filterSyntax.mime1Catches')} <code>application/json</code>, <code>mime-type:image</code>{' '}
@@ -110,14 +104,13 @@ export function FilterPropertiesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-has-response-header">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.responseHeaderTitle')}
           extra={<Tag color="green">has-response-header:</Tag>}
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.respHeader1Prefix')} (<code>x-cache</code>){' '}
           {t('panel.docs.filterSyntax.respHeader1Suffix')}
@@ -133,14 +126,13 @@ export function FilterPropertiesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-larger-than">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.largerThanTitle')}
           extra={<Tag color="green">larger-than:</Tag>}
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.largerThan1')} <code>larger-than:100k</code>, <code>larger-than:1M</code>.
           <DiagramFrame caption={t('panel.docs.filterSyntax.largerThanCaption')}>
@@ -155,14 +147,13 @@ export function FilterPropertiesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-from-cache">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.fromCacheTitle')}
           extra={<Tag color="green">is:from-cache</Tag>}
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.fromCache1Prefix')} <code>304</code>
           {t('panel.docs.filterSyntax.fromCache1Middle')} (<code>-is:from-cache</code>){' '}
@@ -179,7 +170,7 @@ export function FilterPropertiesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
     </div>
   );

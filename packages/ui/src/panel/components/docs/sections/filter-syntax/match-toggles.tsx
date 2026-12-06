@@ -3,14 +3,12 @@
  * input, and their keys. The page a filter box's `(i)` card opens.
  */
 
-import { Card, Tag } from 'antd';
+import { Tag } from 'antd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Anchor, DiagramFrame, DocParagraph } from '@openheaders/ui/shared/docs/shared';
+import { Anchor, DiagramFrame, DocCard, DocParagraph } from '@openheaders/ui/shared/docs/shared';
 import { TEXT_MATCH_GLYPHS } from '@openheaders/ui/shared/search';
 import { FilterExample } from '../../filter-example';
 import { useFilterToggleShortcuts } from '../../../filter-toggle-shortcuts';
-
-const CARD_STYLE = { marginBottom: 8 } as const;
 
 export function FilterTogglesSection() {
   const t = useT();
@@ -33,7 +31,7 @@ export function FilterTogglesSection() {
       </DocParagraph>
 
       <Anchor id="filter-match-case">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.matchCaseTitle')}
           extra={
             <Tag>
@@ -42,7 +40,6 @@ export function FilterTogglesSection() {
               </code>
             </Tag>
           }
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.matchCase1Prefix')} <code>V1</code>{' '}
           {t('panel.docs.filterSyntax.matchCase1And')} <code>v1</code>{' '}
@@ -60,11 +57,11 @@ export function FilterTogglesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-whole-word">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.wholeWordTitle')}
           extra={
             <Tag>
@@ -73,7 +70,6 @@ export function FilterTogglesSection() {
               </code>
             </Tag>
           }
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.wholeWord1Prefix')} <code>/</code>, <code>.</code>, <code>?</code>,{' '}
           <code>=</code> {t('panel.docs.filterSyntax.wholeWord1Suffix')}
@@ -90,11 +86,11 @@ export function FilterTogglesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-regex">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.regexTitle')}
           extra={
             <Tag color="purple">
@@ -103,7 +99,6 @@ export function FilterTogglesSection() {
               </code>
             </Tag>
           }
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.regex1')}
           <DiagramFrame caption={t('panel.docs.filterSyntax.regexCaption')}>
@@ -119,7 +114,7 @@ export function FilterTogglesSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
     </div>
   );

@@ -8,6 +8,8 @@
  *   • a page draws exactly the parts its entry names, in that order;
  *   • a link inside a page lands on a page or a part its host holds;
  *   • "On this page" lists the page's own parts, sub-headings left out;
+ *   • a page's cards are the window's own, at its text size — none of
+ *     the library's;
  *   • the status pills' pages are pages of the workbench;
  *   • the panel's Filter Syntax is a group of four pages, a page a kind
  *     of token, and a filter box's card opens the one on its toggles.
@@ -71,6 +73,11 @@ interface DrawnPage {
   links: string[];
   /** The "On this page" list's entries, as read. */
   onThisPage: string[];
+  /** The titles of the page's cards, in order. */
+  cards: string[];
+  /** How many of the library's own cards the page drew. */
+  libraryCards: number;
+  container: HTMLElement;
 }
 
 function draw(section: DocSection): DrawnPage {
@@ -92,6 +99,11 @@ function draw(section: DocSection): DrawnPage {
     parts: [...container.querySelectorAll('div[id]')].map((el) => el.id).filter((id) => registered.has(id)),
     links: [...container.querySelectorAll('[data-doc-link]')].map((el) => el.getAttribute('data-doc-link') ?? ''),
     onThisPage: [...container.querySelectorAll('a[href^="#"]')].map((el) => el.textContent ?? ''),
+    cards: [...container.querySelectorAll('.oh-docs-card > .oh-docs-card-head > .oh-docs-card-title')].map(
+      (el) => el.textContent ?? '',
+    ),
+    libraryCards: container.querySelectorAll('.ant-card').length,
+    container,
   };
 }
 
@@ -150,6 +162,25 @@ describe('a page', () => {
   it.each(PAGES)('%s links only to pages and parts its host holds', (_id, section, groups) => {
     const index = buildDocIndex(groups);
     expect(draw(section).links.filter((to) => index.find(to) === null)).toEqual([]);
+  });
+});
+
+describe('a page’s cards', () => {
+  it.each(PAGES)('%s draws none of the library’s', (_id, section) => {
+    expect(draw(section).libraryCards).toBe(0);
+  });
+
+  it('are a card a part on Conditions, each under its part’s heading, its tag beside it', () => {
+    const conditions = draw(sectionOf('conditions'));
+    expect(conditions.cards).toEqual(conditions.onThisPage);
+    expect(conditions.cards).toHaveLength(9);
+    const first = conditions.container.querySelector('#url-pattern .oh-docs-card');
+    expect(first?.querySelector('.oh-docs-card-head')?.textContent).toBe('URL PatternurlFilter');
+    expect(first?.querySelector('.oh-docs-card-body')?.textContent).toContain('Wildcard pattern');
+  });
+
+  it('hold the shortcuts of each surface on Keyboard Shortcuts', () => {
+    expect(draw(sectionOf('keyboard-shortcuts')).cards).toEqual(['Panels', 'Tabs', 'Navigation', 'Actions']);
   });
 });
 

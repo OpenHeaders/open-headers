@@ -193,6 +193,30 @@ export function DocHeading({ level = 3, children }: { level?: 3 | 4; children: R
   );
 }
 
+/**
+ * A titled block of a page — a part's heading, a tag beside it, then
+ * what the part says — at the window's own text size.
+ */
+export function DocCard({
+  title,
+  extra,
+  children,
+}: {
+  title: React.ReactNode;
+  extra?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="oh-docs-card">
+      <div className="oh-docs-card-head">
+        <span className="oh-docs-card-title">{title}</span>
+        {extra}
+      </div>
+      <div className="oh-docs-card-body">{children}</div>
+    </div>
+  );
+}
+
 type CalloutKind = 'note' | 'warn' | 'tip' | 'limitation';
 
 const CALLOUT_STYLES: Record<CalloutKind, { color: string; icon: React.ReactNode; labelKey: MessageKey }> = {

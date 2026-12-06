@@ -5,12 +5,10 @@
  * picture.
  */
 
-import { Card, Tag } from 'antd';
+import { Tag } from 'antd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Anchor, DiagramFrame, DocParagraph } from '@openheaders/ui/shared/docs/shared';
+import { Anchor, DiagramFrame, DocCard, DocParagraph } from '@openheaders/ui/shared/docs/shared';
 import { FilterExample } from '../../filter-example';
-
-const CARD_STYLE = { marginBottom: 8 } as const;
 
 export function FilterTextSection() {
   const t = useT();
@@ -22,14 +20,13 @@ export function FilterTextSection() {
       </DocParagraph>
 
       <Anchor id="filter-text">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.textTitle')}
           extra={
             <Tag color="blue">
               <code>api users</code>
             </Tag>
           }
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.text1')}
           <DiagramFrame caption={t('panel.docs.filterSyntax.textCaption')}>
@@ -44,14 +41,13 @@ export function FilterTextSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-negation">
-        <Card
+        <DocCard
           title={t('panel.docs.filterSyntax.negationTitle')}
           extra={<Tag color="blue">-term</Tag>}
-          style={CARD_STYLE}
         >
           {t('panel.docs.filterSyntax.negation1Prefix')} <code>-</code>{' '}
           {t('panel.docs.filterSyntax.negation1Middle')} <code>-analytics</code>{' '}
@@ -69,11 +65,11 @@ export function FilterTextSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="filter-phrase">
-        <Card title={t('panel.docs.filterSyntax.phraseTitle')} extra={<Tag color="blue">"…"</Tag>} style={CARD_STYLE}>
+        <DocCard title={t('panel.docs.filterSyntax.phraseTitle')} extra={<Tag color="blue">"…"</Tag>}>
           {t('panel.docs.filterSyntax.phrase1Prefix')} <code>?</code> {t('panel.docs.filterSyntax.phrase1Or')}{' '}
           <code>=</code> {t('panel.docs.filterSyntax.phrase1Suffix')}
           <DiagramFrame caption={t('panel.docs.filterSyntax.phraseCaption')}>
@@ -88,7 +84,7 @@ export function FilterTextSection() {
               ]}
             />
           </DiagramFrame>
-        </Card>
+        </DocCard>
       </Anchor>
     </div>
   );

@@ -125,6 +125,39 @@
   color: var(--ant-color-text);
 }
 
+/* A card of a page, at the window's text size. */
+.oh-docs-card {
+  margin-bottom: 8px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  background: var(--ant-color-bg-container);
+}
+.oh-docs-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+.oh-docs-card-head .ant-tag {
+  flex: none;
+  margin-inline-end: 0;
+}
+.oh-docs-card-title {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ant-color-text);
+}
+.oh-docs-card-body {
+  padding: 10px 12px 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ant-color-text-secondary);
+}
+
 /* The foot of a page: 32px with its border. */
 .oh-docs-pager {
   flex: none;
