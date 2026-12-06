@@ -111,9 +111,9 @@ test.afterAll(async () => {
 });
 
 test('both surfaces boot in English', async () => {
-  const debugButton = popupPage.locator('.debug-network-button');
-  await expect(debugButton).toContainText('Network Debug.');
-  await expect(debugButton).not.toContainText('⟦');
+  const inspect = popupPage.locator('.oh-home-inspect');
+  await expect(inspect).toContainText('Inspect this tab');
+  await expect(inspect).not.toContainText('⟦');
   await expect(workbenchPage.getByRole('button', { name: 'Settings menu' })).toBeVisible();
 });
 
@@ -136,9 +136,9 @@ test('pseudo switch re-renders workbench and popup in place', async () => {
 
   // The popup — a separate extension page, never reloaded — follows
   // through the settings store's cross-context sync.
-  const debugButton = popupPage.locator('.debug-network-button');
-  await expect(debugButton).toContainText('⟦');
-  await expect(debugButton).not.toContainText('Network Debug.');
+  const inspect = popupPage.locator('.oh-home-inspect');
+  await expect(inspect).toContainText('⟦');
+  await expect(inspect).not.toContainText('Inspect this tab');
 
   const popupStamp = await popupPage.evaluate(
     () => (window as Window & { __ohI18nSwitchProbe?: boolean }).__ohI18nSwitchProbe === true,
@@ -193,9 +193,9 @@ test('choice persists across restart', async () => {
   // gear menu by English accessible names is impossible BY DESIGN —
   // that impossibility is itself the persistence proof).
   popupPage = await openPopup(false);
-  const debugButton = popupPage.locator('.debug-network-button');
-  await expect(debugButton).toContainText('⟦');
-  await expect(debugButton).not.toContainText('Network Debug.');
+  const inspect = popupPage.locator('.oh-home-inspect');
+  await expect(inspect).toContainText('⟦');
+  await expect(inspect).not.toContainText('Inspect this tab');
 
   workbenchPage = await openWorkbench();
   await expect(workbenchPage.locator('#root')).toContainText('⟦');

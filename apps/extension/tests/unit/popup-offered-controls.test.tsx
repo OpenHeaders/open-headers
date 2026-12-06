@@ -1,168 +1,49 @@
 /**
- * The popup and the side panel, by what the person may write to the
- * active workspace — the three tables, the workspace pill and the tour.
+ * The popup and the side panel, by what the person may make in the
+ * active workspace — the home's cards, the workspace pill and the tour.
  *
  * Pins:
  *   - drawn under no provider, every control is there and works;
- *   - for a read-only member a rule's switch and a group's switch stay
- *     and cannot be moved, the bin, "Add Rule", the pill's Import and
- *     the tour's migrate are absent, and Edit stays;
+ *   - for a read-only member "New rule", "Add request", the plus beside
+ *     Workflows, the pill's Import and the tour's migrate are absent;
+ *     every way in stays, and so does the Active switch, which is a
+ *     setting of this device and moves;
  *   - each control follows its own answer;
- *   - a key is quiet where its control is not offered.
+ *   - the key for a new rule is quiet where "New rule" is not offered.
  */
 
 import '../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import '@openheaders/ui/workbench/settings/schema/rules-engine';
-import type { ActionDetail } from '@openheaders/core/utils';
-import CollectionManager from '@openheaders/ui/popup/components/CollectionManager';
-import type { CollectionTreeRecord } from '@openheaders/ui/popup/components/collection-tree-records';
 import OnboardingTour from '@openheaders/ui/popup/components/OnboardingTour';
-import RulesTable from '@openheaders/ui/popup/components/RulesTable';
-import type { TableRecord as RuleRow } from '@openheaders/ui/popup/components/rules-table-records';
-import ThisPageRules from '@openheaders/ui/popup/components/ThisPageRules';
-import type { TableRecord as ThisPageRow } from '@openheaders/ui/popup/components/this-page-rules/types';
 import WorkspacePill from '@openheaders/ui/popup/components/WorkspacePill';
+import Home from '@openheaders/ui/popup/home/Home';
 import { PopupOffersProvider } from '@openheaders/ui/popup/offers/PopupOffersContext';
 import type { PopupOffers } from '@openheaders/ui/popup/offers/popup-offers';
+import { KeyboardNavProvider } from '@openheaders/ui/popup/shortcuts/KeyboardNavContext';
 import { SurfaceProvider } from '@openheaders/ui/shared/surface';
-import type { RowActions } from '@openheaders/ui/shared/table-shared';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
 import {
   __resetStoreForTests,
   configureSettingsStorage,
   initSettingsStore,
+  get as storeGet,
 } from '@openheaders/ui/workbench/settings/store';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import type React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockToggleRule, mockDeleteRule, mockTogglePause, mockOpenWorkspace, pillBody } = vi.hoisted(() => {
+const { mockOpenWorkspace, pillBody } = vi.hoisted(() => {
   /** What the pill last handed its list for Import; `null` until the list is drawn. */
   const pillBody: { onImport: (() => void) | null | undefined } = { onImport: null };
-  return {
-    mockToggleRule: vi.fn(),
-    mockDeleteRule: vi.fn(),
-    mockTogglePause: vi.fn(),
-    mockOpenWorkspace: vi.fn(),
-    pillBody,
-  };
+  return { mockOpenWorkspace: vi.fn(), pillBody };
 });
 
-const ACTION: ActionDetail = {
-  ruleType: 'header',
-  direction: 'request',
-  operation: 'override',
-  label: 'X-Team',
-  value: 'docs',
-  tooltip: 'X-Team: docs',
-};
-
-const RULE_ROWS: RuleRow[] = [
-  {
-    key: 'rule-1',
-    id: 'rule-1',
-    name: 'Team header',
-    path: 'Team/rule-1',
-    ruleType: 'header',
-    actionDetail: ACTION,
-    domains: [],
-    conditions: [],
-    isEnabled: true,
-    isComplete: true,
-    isDraft: false,
-    isPaused: false,
-    statusRank: 0,
-  },
-];
-
-const TREE_ROWS: CollectionTreeRecord[] = [
-  {
-    key: 'collection-1',
-    uid: 'collection-1',
-    path: 'Team',
-    name: 'Team',
-    nodeType: 'collection',
-    ruleCount: 1,
-    enabledCount: 1,
-    effectivelyPaused: false,
-    hasOwnMarker: false,
-    children: [
-      {
-        key: 'rule-1',
-        uid: 'rule-1',
-        path: 'Team/rule-1',
-        name: 'Team header',
-        nodeType: 'rule',
-        ruleType: 'header',
-        actionDetail: ACTION,
-        conditions: [],
-        isEnabled: true,
-        isComplete: true,
-        isDraft: false,
-        effectivelyPaused: false,
-        hasOwnMarker: false,
-      },
-    ],
-  },
-];
-
-const THIS_PAGE_ROWS: ThisPageRow[] = [
-  {
-    key: 'rule-1',
-    id: 'rule-1',
-    name: 'Team header',
-    ruleType: 'header',
-    summary: 'X-Team: docs',
-    isEnabled: true,
-    verdict: 'page',
-    statusRank: 0,
-    verdictRank: 0,
-    fireCount: 0,
-    records: [],
-    dominantEvidence: 'none',
-    shadowedCount: 0,
-  },
-];
-
-const RULES_VALUE = {
-  rules: [],
-  activeWorkspaceId: 'workspace-team',
-  uiState: {},
-  updateUiState: () => {},
-  pausedUids: new Set<string>(),
-  localCollectionTrees: [],
-  pauseMarkers: {},
-  togglePause: mockTogglePause,
-};
-const MUTATOR = { toggleRule: mockToggleRule, deleteRule: mockDeleteRule };
-const KEYBOARD_NAV = {
-  setFocusedRowIndex: () => {},
-  expandedRowKey: null,
-  nestedFocusIndex: -1,
-  setNestedRowCount: () => {},
-  toggleExpandedRow: () => {},
-  setNestedFocusIndex: () => {},
-  setIsTourOpen: () => {},
-};
-const THIS_PAGE_DATA = {
-  currentTab: { id: 1, url: 'https://docs.openheaders.io/', domain: 'docs.openheaders.io', title: 'Docs' },
-  activeRules: [],
-  setActiveRules: () => {},
-  loading: false,
-  snapshot: null,
-};
-const THIS_PAGE_BUILT = {
-  recordsByRuleId: new Map(),
-  recordsFor: () => [],
-  uniqueRequestCount: 0,
-  urlMatchCountMap: new Map(),
-  sortedFilteredRules: [],
-  dataSource: THIS_PAGE_ROWS,
-  activeCount: 1,
-  verdictCounts: {},
-};
+const RULES_VALUE = { rules: [{ uid: 'rule-1' }], pausedUids: new Set<string>(), isStatusLoaded: true };
+const REQUESTS_VALUE = { collectionTrees: [], isReady: true };
+const WORKFLOWS_VALUE = { workflows: [], isReady: true };
+const TAB_RULES = { url: 'https://docs.openheaders.io/', rules: [{ id: 'rule-1', isEnabled: true }] };
 const TEAM_WORKSPACE = { id: 'workspace-team', name: 'Team', orgId: 'org-team', icon: undefined, color: undefined };
 const WORKSPACES_VALUE = {
   workspaces: [TEAM_WORKSPACE],
@@ -172,22 +53,12 @@ const WORKSPACES_VALUE = {
 };
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useRules', () => ({ useRules: () => RULES_VALUE }));
-vi.mock('@openheaders/ui/shared/hooks/mutators/useRuleMutator', () => ({ useRuleMutator: () => MUTATOR }));
-vi.mock('@openheaders/ui/shared/hooks/variables/useVariableResolver', () => ({ useVariableResolver: () => null }));
+vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({ useRequests: () => REQUESTS_VALUE }));
+vi.mock('@openheaders/ui/shared/hooks/readers/useLiveWorkflows', () => ({ useLiveWorkflows: () => WORKFLOWS_VALUE }));
+vi.mock('@openheaders/ui/popup/home/useTabRules', () => ({ useTabRules: () => TAB_RULES }));
 vi.mock('@openheaders/ui/shared/hooks/readers/useWorkspaces', () => ({ useWorkspaces: () => WORKSPACES_VALUE }));
 vi.mock('@openheaders/ui/shared/hooks/useIdentitySnapshot', () => ({ useIdentitySnapshot: () => null }));
 vi.mock('@openheaders/ui/shared/workspace-intent', () => ({ openWorkspace: mockOpenWorkspace }));
-vi.mock('@openheaders/ui/popup/shortcuts/KeyboardNavContext', () => ({ useKeyboardNav: () => KEYBOARD_NAV }));
-vi.mock('@openheaders/ui/popup/components/rules-table-records', () => ({ rulesToRecords: () => RULE_ROWS }));
-vi.mock('@openheaders/ui/popup/components/collection-tree-records', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@openheaders/ui/popup/components/collection-tree-records')>()),
-  collectionTreesToRecords: () => TREE_ROWS,
-}));
-vi.mock('@openheaders/ui/popup/components/this-page-rules/useThisPageRulesData', () => ({
-  useThisPageRulesData: () => THIS_PAGE_DATA,
-}));
-vi.mock('@openheaders/ui/popup/components/this-page-rules/rows', () => ({ buildThisPageRows: () => THIS_PAGE_BUILT }));
-vi.mock('@openheaders/ui/popup/components/this-page-rules/ThisPageToolbar', () => ({ default: () => null }));
 // The pill's list is the shared one; its stand-in keeps what the pill hands it for Import.
 vi.mock('@openheaders/ui/shared/workspace-dropdown/WorkspaceDropdownBody', () => ({
   WorkspaceDropdownBody: ({ onImport }: { onImport?: () => void }) => {
@@ -206,63 +77,45 @@ class NoopDictStorage implements DictStorage {
   }
 }
 
-const NOTHING: PopupOffers = {
-  rule: { add: false, switchOnOff: false, remove: false },
-  pauseRuleTree: false,
-  importDoor: false,
-};
-const SWITCH_ALONE: PopupOffers = { ...NOTHING, rule: { ...NOTHING.rule, switchOnOff: true } };
-const REMOVE_ALONE: PopupOffers = { ...NOTHING, rule: { ...NOTHING.rule, remove: true } };
-const ADD_ALONE: PopupOffers = { ...NOTHING, rule: { ...NOTHING.rule, add: true } };
-const PAUSE_ALONE: PopupOffers = { ...NOTHING, pauseRuleTree: true };
+const NOTHING: PopupOffers = { newRule: false, newRequest: false, newWorkflow: false, importDoor: false };
+const NEW_RULE_ALONE: PopupOffers = { ...NOTHING, newRule: true };
+const NEW_REQUEST_ALONE: PopupOffers = { ...NOTHING, newRequest: true };
+const NEW_WORKFLOW_ALONE: PopupOffers = { ...NOTHING, newWorkflow: true };
 const IMPORT_ALONE: PopupOffers = { ...NOTHING, importDoor: true };
 
-interface Drawn {
-  container: HTMLElement;
-  /** What the table handed the keys, as it last stood. */
-  keys: () => RowActions;
-}
-
-function draw(
-  table: (onRowActionsChange: (actions: RowActions) => void) => React.ReactNode,
-  offers?: PopupOffers,
-): Drawn {
-  let handed: RowActions = {};
-  const drawn = table((actions) => {
-    handed = actions;
-  });
+/** Draw a part of the popup as the surface draws it, under the answers handed, or under none. */
+function draw(part: React.ReactNode, offers?: PopupOffers): HTMLElement {
   const { container } = render(
     <App>
       <SurfaceProvider mode="popup">
-        {offers ? <PopupOffersProvider offers={offers}>{drawn}</PopupOffersProvider> : drawn}
+        <KeyboardNavProvider>
+          {offers ? <PopupOffersProvider offers={offers}>{part}</PopupOffersProvider> : part}
+        </KeyboardNavProvider>
       </SurfaceProvider>
     </App>,
   );
-  return { container, keys: () => handed };
+  return container;
 }
 
-const allRules = (offers?: PopupOffers): Drawn =>
-  draw((onRowActionsChange) => <RulesTable onRowActionsChange={onRowActionsChange} />, offers);
-const thisPage = (offers?: PopupOffers): Drawn =>
-  draw((onRowActionsChange) => <ThisPageRules onRowActionsChange={onRowActionsChange} />, offers);
-const collections = (offers?: PopupOffers): Drawn =>
-  draw((onRowActionsChange) => <CollectionManager onRowActionsChange={onRowActionsChange} />, offers);
+const home = (offers?: PopupOffers): HTMLElement => draw(<Home />, offers);
 
-// Each read by its class or its text: a lookup by role costs seconds here.
-function switches(container: HTMLElement): HTMLButtonElement[] {
-  return [...container.querySelectorAll<HTMLButtonElement>('button.ant-switch')];
-}
-const bins = (container: HTMLElement): number => container.querySelectorAll('.anticon-delete').length;
-const pencils = (container: HTMLElement): number => container.querySelectorAll('.anticon-edit').length;
-const addRule = (): HTMLElement | null => screen.queryByText('Add Rule');
+const INTERCEPTOR = '[data-pillar="interceptor"] .oh-home-card-face';
+const API_REQUESTS = '[data-pillar="api-requests"] .oh-home-card-face';
+const WORKFLOWS = '[data-companion="workflows"]';
 
-function theOneSwitch(container: HTMLElement): HTMLButtonElement {
-  const found = switches(container);
-  if (found.length !== 1) throw new Error(`${found.length} switches are drawn, not one`);
+const count = (container: HTMLElement, selector: string): number => container.querySelectorAll(selector).length;
+const newRule = (container: HTMLElement): number => count(container, `${INTERCEPTOR} .oh-home-create`);
+const newRequest = (container: HTMLElement): number => count(container, `${API_REQUESTS} .oh-home-create`);
+const newWorkflow = (container: HTMLElement): number => count(container, `${WORKFLOWS} .oh-home-create`);
+const palette = (): HTMLElement | null => screen.queryByPlaceholderText('Search rule types and templates…');
+
+function the(container: HTMLElement, selector: string): HTMLElement {
+  const found = container.querySelectorAll<HTMLElement>(selector);
+  if (found.length !== 1) throw new Error(`${found.length} × ${selector}, not one`);
   return found[0];
 }
 
-// The tables read the width's breakpoints, which jsdom does not answer.
+// antd reads the width's breakpoints, which jsdom does not answer.
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
@@ -280,11 +133,6 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  mockToggleRule.mockReset();
-  mockToggleRule.mockResolvedValue({ ok: true });
-  mockDeleteRule.mockReset();
-  mockDeleteRule.mockResolvedValue({ ok: true });
-  mockTogglePause.mockReset();
   mockOpenWorkspace.mockReset();
   mockOpenWorkspace.mockResolvedValue({ ok: true, tabId: 1, path: '' });
   pillBody.onImport = null;
@@ -299,206 +147,104 @@ afterEach(() => {
   __resetStoreForTests();
 });
 
-describe('the All Rules table, by what may be written', () => {
-  it('drawn under no provider has "Add Rule", a switch that moves, Edit and the bin, and every key', () => {
-    const { container, keys } = allRules();
+describe('the home, by what may be made', () => {
+  it('drawn under no provider has "New rule", "Add request" and the plus beside Workflows, and the key for a rule', async () => {
+    const container = home();
 
-    expect(addRule()).toBeTruthy();
-    expect(theOneSwitch(container).disabled).toBe(false);
-    expect(pencils(container)).toBe(1);
-    expect(bins(container)).toBe(1);
-    expect(keys().onToggleRow).toBeTypeOf('function');
-    expect(keys().onDeleteRow).toBeTypeOf('function');
-    expect(keys().onAddRule).toBeTypeOf('function');
+    expect(newRule(container)).toBe(1);
+    expect(newRequest(container)).toBe(1);
+    expect(newWorkflow(container)).toBe(1);
+
+    fireEvent.keyDown(document, { key: 'a', code: 'KeyA' });
+    await waitFor(() => expect(palette()).toBeTruthy());
   });
 
-  it('a read-only member keeps the switch, which shows the rule on and cannot be moved, and Edit', () => {
-    const { container, keys } = allRules(NOTHING);
-    const ruleSwitch = theOneSwitch(container);
+  it('a read-only member has no "New rule", no "Add request" and no plus beside Workflows', () => {
+    const container = home(NOTHING);
 
-    expect(ruleSwitch.disabled).toBe(true);
-    expect(ruleSwitch.getAttribute('aria-checked')).toBe('true');
-    expect(pencils(container)).toBe(1);
-    expect(keys().onEditRow).toBeTypeOf('function');
-    expect(keys().onCopyRow).toBeTypeOf('function');
-
-    fireEvent.click(ruleSwitch);
-    expect(mockToggleRule).not.toHaveBeenCalled();
+    expect(newRule(container)).toBe(0);
+    expect(newRequest(container)).toBe(0);
+    expect(newWorkflow(container)).toBe(0);
+    expect(count(container, '.oh-home-create')).toBe(0);
   });
 
-  it('a read-only member has no "Add Rule", no bin, and no key for the switch, the bin or a new rule', () => {
-    const { container, keys } = allRules(NOTHING);
+  it('a read-only member keeps every way in: the workspace, both pillars, Workflows and Inspect', () => {
+    const container = home(NOTHING);
 
-    expect(addRule()).toBeNull();
-    expect(bins(container)).toBe(0);
-    expect(keys().onToggleRow).toBeUndefined();
-    expect(keys().onDeleteRow).toBeUndefined();
-    expect(keys().onAddRule).toBeUndefined();
+    fireEvent.click(the(container, '.oh-home-open-workspace'));
+    fireEvent.click(the(container, `${INTERCEPTOR} > .oh-home-press`));
+    fireEvent.click(the(container, `${API_REQUESTS} > .oh-home-press`));
+    fireEvent.click(the(container, `${WORKFLOWS} > .oh-home-press`));
+
+    expect(mockOpenWorkspace.mock.calls.map(([intent]) => intent)).toEqual([
+      { kind: 'open-workspace' },
+      { kind: 'open-tool-window', window: 'http-rules' },
+      { kind: 'open-tool-window', window: 'api-requests' },
+      { kind: 'open-tool-window', window: 'workflows' },
+    ]);
+    expect(the(container, '.oh-home-inspect').textContent).toBe('Inspect this tab');
   });
 
-  it('who may only switch a rule moves the switch, by press and by key, and has nothing else', async () => {
-    const { container, keys } = allRules(SWITCH_ALONE);
+  it('a read-only member keeps the Active switch, which moves: it is a setting of this device', () => {
+    const container = home(NOTHING);
+    const active = the(container, '.oh-home-switch button.ant-switch');
 
-    fireEvent.click(theOneSwitch(container));
-    await waitFor(() => expect(mockToggleRule).toHaveBeenCalledWith('rule-1', false));
-    expect(keys().onToggleRow).toBeTypeOf('function');
-    expect(bins(container)).toBe(0);
-    expect(keys().onDeleteRow).toBeUndefined();
-    expect(addRule()).toBeNull();
-    expect(keys().onAddRule).toBeUndefined();
+    expect(active.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(active);
+
+    expect(storeGet('rulesEngine.paused')).toBe(true);
   });
 
-  it('who may only remove a rule has the bin and its key, a switch that cannot be moved, no "Add Rule"', () => {
-    const { container, keys } = allRules(REMOVE_ALONE);
+  it('for a read-only member the key for a new rule is quiet — not taken at all — and the keys that open still open', () => {
+    home(NOTHING);
 
-    expect(bins(container)).toBe(1);
-    expect(keys().onDeleteRow).toBeTypeOf('function');
-    expect(theOneSwitch(container).disabled).toBe(true);
-    expect(keys().onToggleRow).toBeUndefined();
-    expect(addRule()).toBeNull();
+    const leftAlone = fireEvent.keyDown(document, { key: 'a', code: 'KeyA' });
+    const taken = !fireEvent.keyDown(document, { key: 'w', code: 'KeyW' });
+
+    expect(leftAlone).toBe(true);
+    expect(taken).toBe(true);
+    expect(palette()).toBeNull();
+    expect(mockOpenWorkspace.mock.calls).toEqual([[{ kind: 'open-workspace' }, 'popup']]);
   });
 
-  it('who may only make a rule has "Add Rule" and its key, no bin, a switch that cannot be moved', () => {
-    const { container, keys } = allRules(ADD_ALONE);
+  it('who may only make a rule has "New rule" and its key, and neither other side action', async () => {
+    const container = home(NEW_RULE_ALONE);
 
-    expect(addRule()).toBeTruthy();
-    expect(keys().onAddRule).toBeTypeOf('function');
-    expect(bins(container)).toBe(0);
-    expect(theOneSwitch(container).disabled).toBe(true);
-  });
-});
+    expect(newRule(container)).toBe(1);
+    expect(newRequest(container)).toBe(0);
+    expect(newWorkflow(container)).toBe(0);
 
-describe('the This Page table, by what may be written', () => {
-  it('drawn under no provider has a switch that moves, Edit and the bin, and both keys', async () => {
-    const { container, keys } = thisPage();
-
-    expect(pencils(container)).toBe(1);
-    expect(bins(container)).toBe(1);
-    expect(keys().onToggleRow).toBeTypeOf('function');
-    expect(keys().onDeleteRow).toBeTypeOf('function');
-
-    fireEvent.click(theOneSwitch(container));
-    await waitFor(() => expect(mockToggleRule).toHaveBeenCalledWith('rule-1', false));
+    fireEvent.keyDown(document, { key: 'a', code: 'KeyA' });
+    await waitFor(() => expect(palette()).toBeTruthy());
   });
 
-  it('a read-only member keeps the switch, which cannot be moved, and Edit; no bin, no key for either', () => {
-    const { container, keys } = thisPage(NOTHING);
-    const ruleSwitch = theOneSwitch(container);
+  it('who may only make a request has "Add request" alone, and no key for a rule', () => {
+    const container = home(NEW_REQUEST_ALONE);
 
-    expect(ruleSwitch.disabled).toBe(true);
-    expect(ruleSwitch.getAttribute('aria-checked')).toBe('true');
-    expect(pencils(container)).toBe(1);
-    expect(bins(container)).toBe(0);
-    expect(keys().onToggleRow).toBeUndefined();
-    expect(keys().onDeleteRow).toBeUndefined();
-    expect(keys().onEditRow).toBeTypeOf('function');
+    expect(newRule(container)).toBe(0);
+    expect(newRequest(container)).toBe(1);
+    expect(newWorkflow(container)).toBe(0);
 
-    fireEvent.click(ruleSwitch);
-    expect(mockToggleRule).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(document, { key: 'a', code: 'KeyA' })).toBe(true);
+    expect(palette()).toBeNull();
   });
 
-  it('the switch and the bin each follow their own answer', () => {
-    const switching = thisPage(SWITCH_ALONE);
-    expect(theOneSwitch(switching.container).disabled).toBe(false);
-    expect(bins(switching.container)).toBe(0);
-    expect(switching.keys().onToggleRow).toBeTypeOf('function');
-    expect(switching.keys().onDeleteRow).toBeUndefined();
-    cleanup();
+  it('who may only make a workflow has the plus beside Workflows alone', () => {
+    const container = home(NEW_WORKFLOW_ALONE);
 
-    const removing = thisPage(REMOVE_ALONE);
-    expect(theOneSwitch(removing.container).disabled).toBe(true);
-    expect(bins(removing.container)).toBe(1);
-    expect(removing.keys().onToggleRow).toBeUndefined();
-    expect(removing.keys().onDeleteRow).toBeTypeOf('function');
-  });
-});
-
-describe('the collection manager, by what may be written', () => {
-  /** The collection's switch first, then its rule's. */
-  function bothSwitches(container: HTMLElement): { group: HTMLButtonElement; rule: HTMLButtonElement } {
-    const found = switches(container);
-    if (found.length !== 2) throw new Error(`${found.length} switches are drawn, not two`);
-    return { group: found[0], rule: found[1] };
-  }
-
-  it('drawn under no provider both switches move, by press and by key', async () => {
-    const { container, keys } = collections();
-    const { group, rule } = bothSwitches(container);
-
-    expect(group.disabled).toBe(false);
-    expect(rule.disabled).toBe(false);
-    expect(keys().onPauseRow).toBeTypeOf('function');
-
-    fireEvent.click(group);
-    expect(mockTogglePause).toHaveBeenCalledWith({ type: 'collection', uid: 'collection-1', path: 'Team' });
-    keys().onToggleRow?.(1);
-    await waitFor(() => expect(mockToggleRule).toHaveBeenCalledWith('rule-1', false));
+    expect(newRule(container)).toBe(0);
+    expect(newRequest(container)).toBe(0);
+    expect(newWorkflow(container)).toBe(1);
   });
 
-  it('a read-only member keeps both switches, which show their state and cannot be moved', () => {
-    const { container } = collections(NOTHING);
-    const { group, rule } = bothSwitches(container);
-
-    expect(group.disabled).toBe(true);
-    expect(group.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('Active')).toBeTruthy();
-    expect(rule.disabled).toBe(true);
-    expect(rule.getAttribute('aria-checked')).toBe('true');
-
-    fireEvent.click(group);
-    fireEvent.click(rule);
-    expect(mockTogglePause).not.toHaveBeenCalled();
-    expect(mockToggleRule).not.toHaveBeenCalled();
-  });
-
-  it('for a read-only member the toggle key is quiet on both rows and the pause key is not handed', () => {
-    const { keys } = collections(NOTHING);
-
-    keys().onToggleRow?.(0);
-    keys().onToggleRow?.(1);
-
-    expect(mockTogglePause).not.toHaveBeenCalled();
-    expect(mockToggleRule).not.toHaveBeenCalled();
-    expect(keys().onPauseRow).toBeUndefined();
-  });
-
-  it("who may only pause moves the collection's switch and not the rule's, by press and by key", () => {
-    const { container, keys } = collections(PAUSE_ALONE);
-    const { group, rule } = bothSwitches(container);
-
-    expect(group.disabled).toBe(false);
-    expect(rule.disabled).toBe(true);
-    expect(keys().onPauseRow).toBeTypeOf('function');
-
-    keys().onToggleRow?.(1);
-    expect(mockToggleRule).not.toHaveBeenCalled();
-    keys().onToggleRow?.(0);
-    expect(mockTogglePause).toHaveBeenCalledTimes(1);
-  });
-
-  it("who may only switch a rule moves the rule's switch and not the collection's, by press and by key", async () => {
-    const { container, keys } = collections(SWITCH_ALONE);
-    const { group, rule } = bothSwitches(container);
-
-    expect(group.disabled).toBe(true);
-    expect(rule.disabled).toBe(false);
-    expect(keys().onPauseRow).toBeUndefined();
-
-    keys().onToggleRow?.(0);
-    expect(mockTogglePause).not.toHaveBeenCalled();
-    keys().onToggleRow?.(1);
-    await waitFor(() => expect(mockToggleRule).toHaveBeenCalledWith('rule-1', false));
+  it('who may only import is offered nothing on the home', () => {
+    expect(count(home(IMPORT_ALONE), '.oh-home-create')).toBe(0);
   });
 });
 
 describe("the workspace pill's list, by whether an import is offered", () => {
   async function openList(offers?: PopupOffers): Promise<void> {
-    const pill = <WorkspacePill />;
-    render(
-      <SurfaceProvider mode="popup">
-        {offers ? <PopupOffersProvider offers={offers}>{pill}</PopupOffersProvider> : pill}
-      </SurfaceProvider>,
-    );
+    draw(<WorkspacePill />, offers);
     fireEvent.click(screen.getByText('Team'));
     await waitFor(() => expect(pillBody.onImport).not.toBeNull());
   }
@@ -526,12 +272,7 @@ describe("the workspace pill's list, by whether an import is offered", () => {
 
 describe("the tour's welcome step, by whether an import is offered", () => {
   function openTour(offers?: PopupOffers): void {
-    const tour = <OnboardingTour open onClose={() => {}} />;
-    render(
-      <SurfaceProvider mode="popup">
-        {offers ? <PopupOffersProvider offers={offers}>{tour}</PopupOffersProvider> : tour}
-      </SurfaceProvider>,
-    );
+    draw(<OnboardingTour open onClose={() => {}} />, offers);
     expect(screen.getByText('Welcome to Open Headers')).toBeTruthy();
   }
   const migrate = (): HTMLElement | null => screen.queryByText('Migrate from another tool');

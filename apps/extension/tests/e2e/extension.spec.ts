@@ -120,9 +120,9 @@ test.describe('Header', () => {
 // Footer
 // ---------------------------------------------------------------------------
 test.describe('Footer', () => {
-  test('has the Network Debug entry point', async () => {
-    const debugButton = page.locator('.footer .debug-network-button');
-    await expect(debugButton).toBeVisible();
+  test('holds no Network Debug button: the way to the panel is on the home', async () => {
+    await expect(page.locator('.footer .footer-system-status')).toBeVisible();
+    await expect(page.locator('.footer button').filter({ hasText: 'Network Debug' })).toHaveCount(0);
   });
 
   test('has the system-status pill', async () => {
@@ -147,9 +147,47 @@ test.describe('Disconnected State', () => {
     expect(text).toBeTruthy();
   });
 
-  test('rules list area is present', async () => {
-    const entriesList = page.locator('.entries-list');
-    await expect(entriesList).toBeVisible();
+  test('the home is present: Open workspace first, then the two pillars as cards', async () => {
+    const home = page.locator('.content .oh-home');
+    await expect(home).toBeVisible();
+    await expect(home).toHaveAttribute('data-layout', 'card');
+    await expect(home.locator('> *').first()).toHaveClass('oh-home-open-workspace');
+    await expect(home.locator('.oh-home-open-workspace')).toContainText('Open workspace');
+    await expect(home.locator('.oh-home-card')).toHaveCount(2);
+    await expect(home.locator('[data-pillar="interceptor"] .oh-home-card-name')).toHaveText('Browser Interceptor');
+    await expect(home.locator('[data-pillar="api-requests"] .oh-home-card-name')).toHaveText('API Requests');
+  });
+
+  test('the home holds no tab, no table and no search box', async () => {
+    await expect(page.locator('.oh-home')).toBeVisible();
+    await expect(page.locator('.content [role="tab"]')).toHaveCount(0);
+    await expect(page.locator('.content table')).toHaveCount(0);
+    await expect(page.locator('.content input')).toHaveCount(0);
+  });
+
+  test('the two cards stand side by side, under Open workspace, inside the popup', async () => {
+    const box = async (selector: string): Promise<{ x: number; y: number; width: number; height: number }> => {
+      const found = await page.locator(selector).boundingBox();
+      if (!found) throw new Error(`${selector} is not drawn`);
+      return found;
+    };
+    const open = await box('.oh-home-open-workspace');
+    const interceptor = await box('[data-pillar="interceptor"]');
+    const requests = await box('[data-pillar="api-requests"]');
+
+    expect(interceptor.y).toBeGreaterThanOrEqual(open.y + open.height);
+    expect(Math.abs(interceptor.y - requests.y)).toBeLessThan(1);
+    expect(requests.x).toBeGreaterThanOrEqual(interceptor.x + interceptor.width);
+    expect(Math.abs(interceptor.width - requests.width)).toBeLessThan(1);
+    expect(requests.x + requests.width).toBeLessThanOrEqual(800);
+  });
+
+  test('Inspect this tab opens the card that says how to reach the DevTools panel', async () => {
+    await page.locator('.oh-home-inspect').click();
+    const card = page.locator('.ant-modal').filter({ visible: true });
+    await expect(card).toContainText('Debug Network');
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
   });
 });
 

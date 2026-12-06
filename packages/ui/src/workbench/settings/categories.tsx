@@ -512,8 +512,6 @@ registerCategory({
     { id: 'filter-box', labelKey: 'workbench.settings.category.keyboard.sub.filter-box', order: 60 },
     { id: 'popup-general', labelKey: 'workbench.settings.category.keyboard.sub.popup-general', order: 110 },
     { id: 'popup-navigation', labelKey: 'workbench.settings.category.keyboard.sub.popup-navigation', order: 120 },
-    { id: 'popup-rows', labelKey: 'workbench.settings.category.keyboard.sub.popup-rows', order: 130 },
-    { id: 'popup-tabs', labelKey: 'workbench.settings.category.keyboard.sub.popup-tabs', order: 140 },
   ],
 });
 

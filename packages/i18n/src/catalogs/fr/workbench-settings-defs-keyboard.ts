@@ -95,52 +95,11 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.label': "Popup — Basculer l'aide des raccourcis",
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.description':
     'Afficher ou masquer le mémo des raccourcis clavier du popup.',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.label': 'Popup — Basculer le menu des options',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.description':
-    'Ouvrir ou fermer le menu déroulant des options du pied de page.',
-  'workbench.settings.def.keyboard.popup.focusSearch.label': 'Popup — Focus sur la recherche',
-  'workbench.settings.def.keyboard.popup.focusSearch.description':
-    "Déplacer le focus clavier dans le champ de recherche de l'onglet actif.",
-  'workbench.settings.def.keyboard.popup.prevPage.label': 'Popup — Page précédente',
-  'workbench.settings.def.keyboard.popup.prevPage.description':
-    "Aller à la page précédente des règles dans l'onglet actif.",
-  'workbench.settings.def.keyboard.popup.nextPage.label': 'Popup — Page suivante',
-  'workbench.settings.def.keyboard.popup.nextPage.description':
-    "Aller à la page suivante des règles dans l'onglet actif.",
-  'workbench.settings.def.keyboard.popup.moveDown.label': 'Popup — Descendre',
-  'workbench.settings.def.keyboard.popup.moveDown.description':
-    'Avancer la ligne en focus. ArrowDown est toujours disponible comme alias.',
-  'workbench.settings.def.keyboard.popup.moveUp.label': 'Popup — Monter',
-  'workbench.settings.def.keyboard.popup.moveUp.description':
-    'Déplacer le focus vers la ligne précédente. ArrowUp est toujours disponible comme alias.',
-  'workbench.settings.def.keyboard.popup.expandRow.label': 'Popup — Développer / entrer dans les sous-lignes',
-  'workbench.settings.def.keyboard.popup.expandRow.description':
-    'Développer la ligne en focus. ArrowRight et Enter sont toujours disponibles comme alias.',
-  'workbench.settings.def.keyboard.popup.collapseRow.label': 'Popup — Replier / sortir des sous-lignes',
-  'workbench.settings.def.keyboard.popup.collapseRow.description':
-    'Replier la ligne en focus. ArrowLeft est toujours disponible comme alias.',
-  'workbench.settings.def.keyboard.popup.toggleRow.label': 'Popup — Basculer la ligne',
-  'workbench.settings.def.keyboard.popup.toggleRow.description':
-    "Activer ou désactiver la règle en focus. Par défaut : la barre d'espace.",
-  'workbench.settings.def.keyboard.popup.editRow.label': 'Popup — Modifier la ligne',
-  'workbench.settings.def.keyboard.popup.editRow.description':
-    "Ouvrir la règle en focus dans l'éditeur d'espace de travail.",
-  'workbench.settings.def.keyboard.popup.copyValue.label': 'Popup — Copier la valeur',
-  'workbench.settings.def.keyboard.popup.copyValue.description':
-    'Copier la valeur principale de la ligne en focus dans le presse-papiers.',
-  'workbench.settings.def.keyboard.popup.deleteRow.label': 'Popup — Supprimer la ligne',
-  'workbench.settings.def.keyboard.popup.deleteRow.description':
-    'Préparer la suppression de la ligne en focus. Appuyez à nouveau (ou Enter) pour confirmer.',
   'workbench.settings.def.keyboard.popup.addRule.label': 'Popup — Ajouter une règle',
   'workbench.settings.def.keyboard.popup.addRule.description': 'Créer une nouvelle règle depuis le popup.',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.label': 'Popup — Basculer la pause des règles (global)',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.description':
     'Suspendre ou reprendre toutes les règles de toutes les collections.',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.label':
-    'Popup — Basculer la pause (collection/dossier en focus)',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.description':
-    "Suspendre ou reprendre la collection ou le dossier en focus dans l'onglet Collections. Sans effet sur les " +
-    "lignes de règle individuelles — les règles utilisent la bascule d'activation (Space).",
   'workbench.settings.def.keyboard.popup.cycleTheme.label': 'Popup — Changer de thème',
   'workbench.settings.def.keyboard.popup.cycleTheme.description': 'Alterner entre les thèmes clair, sombre et auto.',
   'workbench.settings.def.keyboard.popup.toggleCompactMode.label': 'Popup — Basculer le mode compact',
@@ -148,16 +107,16 @@ export const workbenchSettingsDefsKeyboard = {
     'Basculer le popup entre densité compacte et confortable.',
   'workbench.settings.def.keyboard.popup.openWorkspace.label': "Popup — Ouvrir l'espace de travail",
   'workbench.settings.def.keyboard.popup.openWorkspace.description': "Ouvrir l'onglet complet de l'espace de travail.",
+  'workbench.settings.def.keyboard.popup.openInterceptor.label': "Popup — Ouvrir l'Intercepteur navigateur",
+  'workbench.settings.def.keyboard.popup.openInterceptor.description':
+    "Ouvrir l'Intercepteur navigateur dans l'espace de travail.",
+  'workbench.settings.def.keyboard.popup.openApiRequests.label': 'Popup — Ouvrir les Requêtes API',
+  'workbench.settings.def.keyboard.popup.openApiRequests.description':
+    "Ouvrir les Requêtes API dans l'espace de travail.",
   'workbench.settings.def.keyboard.popup.openSettings.label': 'Popup — Ouvrir les paramètres',
   'workbench.settings.def.keyboard.popup.openSettings.description':
     "Ouvrir la page des paramètres dans un nouvel onglet d'espace de travail. Correspond au raccourci de " +
     "l'espace de travail.",
-  'workbench.settings.def.keyboard.popup.tabThisPage.label': 'Popup — Onglet Cette page',
-  'workbench.settings.def.keyboard.popup.tabThisPage.description': "Activer l'onglet de règles « Cette page ».",
-  'workbench.settings.def.keyboard.popup.tabAllRules.label': 'Popup — Onglet Toutes les règles',
-  'workbench.settings.def.keyboard.popup.tabAllRules.description': "Activer l'onglet « Toutes les règles ».",
-  'workbench.settings.def.keyboard.popup.tabCollections.label': 'Popup — Onglet Collections',
-  'workbench.settings.def.keyboard.popup.tabCollections.description': "Activer l'onglet « Collections ».",
   'workbench.settings.def.keyboard.popup.toggleSurface.label': 'Popup — Basculer la surface (popup ↔ panneau latéral)',
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     "Basculer entre les dispositions popup et panneau latéral depuis l'en-tête du popup.",

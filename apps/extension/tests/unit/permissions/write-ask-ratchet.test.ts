@@ -27,10 +27,11 @@
  * pass the search unseen: the host's own file writes are held to the
  * files provider, whose functions the search follows.
  *
- * The popup's tree, which the side panel mounts too, is held with no
- * list: every file of it that fires a write asks. There a file handed a
- * mutator as a typed input fires through it as well, so a type-only
- * import of one counts.
+ * The popup's tree, which the side panel mounts too, fires no write at
+ * all: every control of it is a way into the workbench, where the thing
+ * is made and its Save writes. There a file handed a mutator as a typed
+ * input would fire through it as well, so a type-only import of one
+ * counts.
  *
  * The DevTools panel's tree is held the same way, with no list. There a
  * rule's writer is made in the save hooks, which ask; a body draws its
@@ -292,22 +293,23 @@ describe('workbench files that fire a write', () => {
     expect(asked).toEqual([]);
   });
 
-  it("ask first, in every file of the popup's tree that fires one", () => {
-    const fired = sourceFiles(POPUP_ROOT).map((file) => ({
-      file: path.relative(UI_SRC_ROOT, file).split(path.sep).join('/'),
-      ...standingOf(file, byHook, WRITES_IMPORTED_OR_HANDED_IN),
-    }));
-    expect(fired.filter(({ fires }) => fires)).not.toEqual([]);
-    const unasked = fired
-      .filter(({ fires, asks }) => fires && !asks)
+  it("are none in the popup's tree: nothing is written from it", () => {
+    const files = sourceFiles(POPUP_ROOT);
+    expect(files).not.toEqual([]);
+    const firing = files
+      .map((file) => ({
+        file: path.relative(UI_SRC_ROOT, file).split(path.sep).join('/'),
+        ...standingOf(file, byHook, WRITES_IMPORTED_OR_HANDED_IN),
+      }))
+      .filter(({ fires }) => fires)
       .map(
         ({ file }) =>
-          `packages/ui/src/${file} fires a write and asks nobody whether the person may. ` +
-          'Offer the control only where its acts are held: an answer of `usePopupOffers()` ' +
-          '(packages/ui/src/popup/offers/), or one the caller read, handed in as a `may…` input. ' +
+          `packages/ui/src/${file} fires a write. Nothing is written from the popup or the side panel: ` +
+          'send an intent to the workbench (`openWorkspace`), where the thing is made and its Save asks, ' +
+          'and offer the control by an answer of `usePopupOffers()` (packages/ui/src/popup/offers/). ' +
           'This tree has no list to add the file to.',
       );
-    expect(unasked).toEqual([]);
+    expect(firing).toEqual([]);
   });
 
   it("ask first, in every file of the DevTools panel's tree that fires one", () => {

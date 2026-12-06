@@ -1,6 +1,7 @@
 /**
  * Popup onboarding tour — the inspector step names Web Inspector on Safari
- * and keeps the DevTools wording everywhere else.
+ * and keeps the DevTools wording everywhere else; and the tour is seven
+ * steps, none of them about the tabs or the rows the home replaced.
  */
 
 import OnboardingTour from '@openheaders/ui/popup/components/OnboardingTour';
@@ -64,5 +65,33 @@ describe('OnboardingTour — the inspector step', () => {
     expect(screen.getByText(/tab in DevTools:/)).toBeTruthy();
     expect(screen.getByText('Modify headers, requests & responses')).toBeTruthy();
     expect(screen.getByText('🟦')).toBeTruthy();
+  });
+});
+
+describe('OnboardingTour — its steps', () => {
+  it('is seven steps, and no step is about the tabs or the rows of a table', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(CHROME_UA);
+    render(
+      <SurfaceProvider mode="popup">
+        <OnboardingTour open onClose={() => {}} />
+      </SurfaceProvider>,
+    );
+    const titles: string[] = [];
+    for (let step = 1; step <= 7; step++) {
+      expect(screen.getByText(`Step ${step} of 7`)).toBeTruthy();
+      titles.push(document.querySelector('.ant-tour-title')?.textContent ?? '');
+      if (step < 7) fireEvent.click(screen.getByText('Next'));
+    }
+    expect(screen.queryByText('Next')).toBeNull();
+    expect(screen.getByText('Finish')).toBeTruthy();
+    expect(titles).toEqual([
+      'Welcome to Open Headers',
+      'Your Workspace',
+      'Debug Network in DevTools',
+      'All Keyboard Shortcuts',
+      'Debug Mode',
+      'System Status',
+      'Help Us Grow',
+    ]);
   });
 });

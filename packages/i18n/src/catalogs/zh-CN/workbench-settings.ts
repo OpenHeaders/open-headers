@@ -205,8 +205,6 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.filter-box': '筛选输入框',
   'workbench.settings.category.keyboard.sub.popup-general': '弹窗和侧边栏',
   'workbench.settings.category.keyboard.sub.popup-navigation': '弹窗和侧边栏 · 导航',
-  'workbench.settings.category.keyboard.sub.popup-rows': '弹窗和侧边栏 · 行操作',
-  'workbench.settings.category.keyboard.sub.popup-tabs': '弹窗和侧边栏 · 标签页',
   'workbench.settings.category.diffViewer.label': '差异查看器',
   'workbench.settings.category.diffViewer.description':
     '差异的呈现方式——布局、空白和边栏——在应用比较两个版本的任何地方。',

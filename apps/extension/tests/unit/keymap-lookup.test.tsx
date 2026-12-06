@@ -53,8 +53,6 @@ const keyboardCategory: CategoryDef = {
     { id: 'filter-box', label: 'Filter Box', order: 60 },
     { id: 'popup-general', label: 'Popup', order: 110 },
     { id: 'popup-navigation', label: 'Popup · Navigation', order: 120 },
-    { id: 'popup-rows', label: 'Popup · Rows', order: 130 },
-    { id: 'popup-tabs', label: 'Popup · Tabs', order: 140 },
   ],
 };
 
@@ -110,13 +108,13 @@ describe('KeymapPane reverse lookup', () => {
 
     armLookup();
     expect(screen.getByText('Press keys…')).toBeTruthy();
-    act(() => press({ key: '/', code: 'Slash' }));
+    act(() => press({ key: '?', code: 'Slash', shiftKey: true }));
 
-    // `/` is the default for BOTH the workbench sidebar filter and the
-    // popup search focus — reverse lookup answers the factual question,
-    // so both surface.
-    expect(container.querySelector('[data-setting-key="keyboard.focusSidebarFilter"]')).not.toBeNull();
-    expect(container.querySelector('[data-setting-key="keyboard.popup.focusSearch"]')).not.toBeNull();
+    // `shift+?` is the default for BOTH the workbench's shortcut help and
+    // the popup's — reverse lookup answers the factual question, so both
+    // surface.
+    expect(container.querySelector('[data-setting-key="keyboard.showShortcutHelp"]')).not.toBeNull();
+    expect(container.querySelector('[data-setting-key="keyboard.popup.toggleShortcutsHelp"]')).not.toBeNull();
     expect(container.querySelector('[data-setting-key="keyboard.save"]')).toBeNull();
   });
 

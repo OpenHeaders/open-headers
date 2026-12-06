@@ -174,13 +174,13 @@ describe('preset switch materialization', () => {
 
   it('never touches popup bindings', async () => {
     await initStore();
-    storeSet('keyboard.popup.toggleOptionsMenu', 'm');
+    storeSet('keyboard.popup.addRule', 'n');
 
     applyPresetSwitch(keyboardDefs(), 'vscode');
 
-    expect(storeGet('keyboard.popup.toggleOptionsMenu')).toBe('m');
-    expect(storeIsModified('keyboard.popup.toggleOptionsMenu')).toBe(true);
-    expect(storeGet('keyboard.popup.focusSearch')).toBe('/');
+    expect(storeGet('keyboard.popup.addRule')).toBe('n');
+    expect(storeIsModified('keyboard.popup.addRule')).toBe(true);
+    expect(storeGet('keyboard.popup.openWorkspace')).toBe('w');
   });
 });
 
@@ -202,15 +202,15 @@ describe('reset and restore against the active preset', () => {
     applyPresetSwitch(keyboardDefs(), 'vscode');
     storeSet('keyboard.save', 'alt+p');
     storeSet('keyboard.toggleLeftSidebar', '');
-    storeSet('keyboard.popup.toggleOptionsMenu', 'm');
+    storeSet('keyboard.popup.addRule', 'n');
 
     const cleared = restorePreset(keyboardDefs());
 
     expect(cleared).toBe(2);
     expect(storeGet('keyboard.save')).toBe('mod+s');
     expect(storeGet('keyboard.toggleLeftSidebar')).toBe('mod+b');
-    expect(storeGet('keyboard.popup.toggleOptionsMenu')).toBe('m');
-    expect(storeIsModified('keyboard.popup.toggleOptionsMenu')).toBe(true);
+    expect(storeGet('keyboard.popup.addRule')).toBe('n');
+    expect(storeIsModified('keyboard.popup.addRule')).toBe(true);
   });
 });
 

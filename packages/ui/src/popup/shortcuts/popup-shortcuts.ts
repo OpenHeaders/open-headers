@@ -14,9 +14,6 @@
  *   - settingKey    — chord storage location (editable in Settings)
  *   - descriptionKey — catalog key of the user-facing overlay label
  *   - group         — overlay column grouping
- *   - hardcodedAliases — additional event.key values that always match
- *                        this action regardless of the user chord
- *                        (ArrowDown/ArrowUp/Enter/Escape conventions)
  *
  * Chord strings are normalized via the same `buildChordsFromEvent`
  * helper that drives the workspace shortcut loop, so modifier math
@@ -31,83 +28,44 @@ import { useSyncExternalStore } from 'react';
 
 export type PopupShortcutId =
   | 'toggle-shortcuts-help'
-  | 'toggle-options-menu'
-  | 'focus-search'
-  | 'prev-page'
-  | 'next-page'
-  | 'move-down'
-  | 'move-up'
-  | 'expand-row'
-  | 'collapse-row'
-  | 'toggle-row'
-  | 'edit-row'
-  | 'copy-value'
-  | 'delete-row'
   | 'add-rule'
   | 'toggle-rules-pause'
-  | 'toggle-pause-focused'
   | 'cycle-theme'
   | 'toggle-compact-mode'
   | 'open-workspace'
+  | 'open-interceptor'
+  | 'open-api-requests'
   | 'open-settings'
-  | 'tab-this-page'
-  | 'tab-all-rules'
-  | 'tab-collections'
   | 'toggle-surface'
   | 'open-tour-guide';
 
-export type PopupShortcutGroup = 'navigation' | 'actions' | 'row' | 'browser' | 'tourGuide';
+export type PopupShortcutGroup = 'navigation' | 'actions' | 'browser' | 'tourGuide';
 
 export interface PopupShortcutDef {
   id: PopupShortcutId;
   settingKey: SettingKey;
   descriptionKey: MessageKey;
   group: PopupShortcutGroup;
-  /**
-   * Additional `event.key` values that always match this action, even
-   * when the user has rebound the primary chord. Used for universal
-   * conventions (ArrowDown, Enter, Escape) that shouldn't disappear
-   * when someone rebinds the vim-style letter key.
-   */
-  hardcodedAliases?: readonly string[];
 }
 
 export const POPUP_SHORTCUTS: readonly PopupShortcutDef[] = [
   // Navigation
   {
-    id: 'tab-this-page',
-    settingKey: 'keyboard.popup.tabThisPage',
-    descriptionKey: 'popup.shortcuts.tabThisPage',
+    id: 'open-workspace',
+    settingKey: 'keyboard.popup.openWorkspace',
+    descriptionKey: 'popup.shortcuts.openWorkspace',
     group: 'navigation',
   },
   {
-    id: 'tab-all-rules',
-    settingKey: 'keyboard.popup.tabAllRules',
-    descriptionKey: 'popup.shortcuts.tabAllRules',
+    id: 'open-interceptor',
+    settingKey: 'keyboard.popup.openInterceptor',
+    descriptionKey: 'workbench.toolWindows.httpRules',
     group: 'navigation',
   },
   {
-    id: 'tab-collections',
-    settingKey: 'keyboard.popup.tabCollections',
-    descriptionKey: 'popup.shortcuts.tabCollections',
-    group: 'navigation',
-  },
-  {
-    id: 'focus-search',
-    settingKey: 'keyboard.popup.focusSearch',
-    descriptionKey: 'popup.shortcuts.focusSearch',
-    group: 'navigation',
-  },
-  {
-    id: 'prev-page',
-    settingKey: 'keyboard.popup.prevPage',
-    descriptionKey: 'popup.shortcuts.prevPage',
-    group: 'navigation',
-  },
-  {
-    id: 'next-page',
-    settingKey: 'keyboard.popup.nextPage',
-    descriptionKey: 'popup.shortcuts.nextPage',
+    id: 'open-api-requests',
+    settingKey: 'keyboard.popup.openApiRequests',
+    descriptionKey: 'workbench.toolWindows.apiRequests',
     group: 'navigation',
   },
 
@@ -119,9 +77,9 @@ export const POPUP_SHORTCUTS: readonly PopupShortcutDef[] = [
     group: 'actions',
   },
   {
-    id: 'open-workspace',
-    settingKey: 'keyboard.popup.openWorkspace',
-    descriptionKey: 'popup.shortcuts.openWorkspace',
+    id: 'toggle-rules-pause',
+    settingKey: 'keyboard.popup.toggleRulesPause',
+    descriptionKey: 'popup.shortcuts.toggleRulesPause',
     group: 'actions',
   },
   {
@@ -134,24 +92,6 @@ export const POPUP_SHORTCUTS: readonly PopupShortcutDef[] = [
     id: 'toggle-surface',
     settingKey: 'keyboard.popup.toggleSurface',
     descriptionKey: 'popup.shortcuts.toggleSurface',
-    group: 'actions',
-  },
-  {
-    id: 'toggle-rules-pause',
-    settingKey: 'keyboard.popup.toggleRulesPause',
-    descriptionKey: 'popup.shortcuts.toggleRulesPause',
-    group: 'actions',
-  },
-  {
-    id: 'toggle-pause-focused',
-    settingKey: 'keyboard.popup.togglePauseFocused',
-    descriptionKey: 'popup.shortcuts.togglePauseFocused',
-    group: 'row',
-  },
-  {
-    id: 'toggle-options-menu',
-    settingKey: 'keyboard.popup.toggleOptionsMenu',
-    descriptionKey: 'popup.shortcuts.toggleOptionsMenu',
     group: 'actions',
   },
   {
@@ -171,60 +111,6 @@ export const POPUP_SHORTCUTS: readonly PopupShortcutDef[] = [
     settingKey: 'keyboard.popup.toggleShortcutsHelp',
     descriptionKey: 'popup.shortcuts.toggleShortcutsHelp',
     group: 'actions',
-  },
-
-  // Table row actions
-  {
-    id: 'move-down',
-    settingKey: 'keyboard.popup.moveDown',
-    descriptionKey: 'popup.shortcuts.moveDown',
-    group: 'row',
-    hardcodedAliases: ['ArrowDown'],
-  },
-  {
-    id: 'move-up',
-    settingKey: 'keyboard.popup.moveUp',
-    descriptionKey: 'popup.shortcuts.moveUp',
-    group: 'row',
-    hardcodedAliases: ['ArrowUp'],
-  },
-  {
-    id: 'expand-row',
-    settingKey: 'keyboard.popup.expandRow',
-    descriptionKey: 'popup.shortcuts.expandRow',
-    group: 'row',
-    hardcodedAliases: ['ArrowRight', 'Enter'],
-  },
-  {
-    id: 'collapse-row',
-    settingKey: 'keyboard.popup.collapseRow',
-    descriptionKey: 'popup.shortcuts.collapseRow',
-    group: 'row',
-    hardcodedAliases: ['ArrowLeft'],
-  },
-  {
-    id: 'toggle-row',
-    settingKey: 'keyboard.popup.toggleRow',
-    descriptionKey: 'popup.shortcuts.toggleRow',
-    group: 'row',
-  },
-  {
-    id: 'edit-row',
-    settingKey: 'keyboard.popup.editRow',
-    descriptionKey: 'popup.shortcuts.editRow',
-    group: 'row',
-  },
-  {
-    id: 'copy-value',
-    settingKey: 'keyboard.popup.copyValue',
-    descriptionKey: 'popup.shortcuts.copyValue',
-    group: 'row',
-  },
-  {
-    id: 'delete-row',
-    settingKey: 'keyboard.popup.deleteRow',
-    descriptionKey: 'popup.shortcuts.deleteRow',
-    group: 'row',
   },
 
   // Tour guide
@@ -254,22 +140,14 @@ function readChord(settingKey: SettingKey): string {
 }
 
 /**
- * True if `event` matches the shortcut identified by `id`. The event
- * matches when:
- *   1. Its chord (computed via `buildChordsFromEvent`) equals the user
- *      chord stored in settings, OR
- *   2. Its `event.key` is one of the hardcoded universal aliases
- *      (ArrowDown, Enter, Escape, …) for that action.
- *
- * Consumers should call this instead of `event.key === 'j'` so
+ * True if `event` matches the shortcut identified by `id`: its chord
+ * (computed via `buildChordsFromEvent`) equals the user chord stored in
+ * settings. Consumers call this instead of `event.key === 'w'` so
  * rebinding in Settings → Keyboard flows through automatically.
  */
 export function matchesPopupShortcut(event: KeyboardEvent, id: PopupShortcutId): boolean {
   const def = BY_ID[id];
   if (!def) return false;
-
-  const hardcoded = def.hardcodedAliases;
-  if (hardcoded?.includes(event.key)) return true;
 
   const chord = readChord(def.settingKey);
   if (!chord) return false;

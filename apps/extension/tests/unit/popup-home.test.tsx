@@ -1,0 +1,510 @@
+/**
+ * The popup's and the side panel's home — the way to the workspace and
+ * to its two pillars.
+ *
+ * Pins:
+ *   - Open workspace stands first, then Browser Interceptor and API
+ *     Requests, each with its companion;
+ *   - each card says what its area holds, and says nothing until it knows;
+ *   - a press opens: every control sends its one intent, as the surface
+ *     it is drawn on, and a side action does not also open its area;
+ *   - the Active switch writes the setting the header's switch wrote;
+ *   - the keys: W, 1, 2, A and Shift+P, quiet while a field has the focus;
+ *   - the side panel draws rows, the popup cards.
+ */
+
+import '../helpers/resize-observer';
+import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
+import '@openheaders/ui/workbench/settings/schema/rules-engine';
+import type { TreeNode } from '@openheaders/core/types';
+import Home from '@openheaders/ui/popup/home/Home';
+import { KeyboardNavProvider } from '@openheaders/ui/popup/shortcuts/KeyboardNavContext';
+import { SurfaceProvider } from '@openheaders/ui/shared/surface';
+import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
+import {
+  __resetStoreForTests,
+  configureSettingsStorage,
+  initSettingsStore,
+  get as storeGet,
+} from '@openheaders/ui/workbench/settings/store';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App } from 'antd';
+import type React from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+interface TabRule {
+  id: string;
+  isEnabled: boolean;
+}
+
+const { page, mockOpenWorkspace } = vi.hoisted(() => {
+  /** What the home's readers hold, as a case sets it. */
+  const page: {
+    rules: { uid: string }[];
+    pausedUids: Set<string>;
+    rulesLoaded: boolean;
+    tabUrl: string | undefined;
+    tabRules: TabRule[] | null;
+    collectionTrees: { tree: TreeNode[] }[];
+    requestsReady: boolean;
+    workflows: { uid: string }[];
+    workflowsReady: boolean;
+  } = {
+    rules: [],
+    pausedUids: new Set(),
+    rulesLoaded: true,
+    tabUrl: undefined,
+    tabRules: [],
+    collectionTrees: [],
+    requestsReady: true,
+    workflows: [],
+    workflowsReady: true,
+  };
+  return { page, mockOpenWorkspace: vi.fn() };
+});
+
+vi.mock('@openheaders/ui/shared/hooks/readers/useRules', () => ({
+  useRules: () => ({ rules: page.rules, pausedUids: page.pausedUids, isStatusLoaded: page.rulesLoaded }),
+}));
+vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
+  useRequests: () => ({ collectionTrees: page.collectionTrees, isReady: page.requestsReady }),
+}));
+vi.mock('@openheaders/ui/shared/hooks/readers/useLiveWorkflows', () => ({
+  useLiveWorkflows: () => ({ workflows: page.workflows, isReady: page.workflowsReady }),
+}));
+vi.mock('@openheaders/ui/popup/home/useTabRules', () => ({
+  useTabRules: () => ({ url: page.tabUrl, rules: page.tabRules }),
+}));
+vi.mock('@openheaders/ui/shared/workspace-intent', () => ({ openWorkspace: mockOpenWorkspace }));
+
+class NoopDictStorage implements DictStorage {
+  async load(_scope: SettingScope): Promise<Record<string, unknown>> {
+    return {};
+  }
+  async save(): Promise<void> {}
+  subscribe(): () => void {
+    return () => {};
+  }
+}
+
+const request = (uid: string): TreeNode => ({ type: 'request', uid, name: uid, path: uid, method: 'GET' });
+
+function drawHome(mode: 'popup' | 'sidepanel' = 'popup'): HTMLElement {
+  const { container } = render(
+    <App>
+      <SurfaceProvider mode={mode}>
+        <KeyboardNavProvider>
+          <Home />
+        </KeyboardNavProvider>
+      </SurfaceProvider>
+    </App>,
+  );
+  return container;
+}
+
+function one<T extends Element>(container: ParentNode, selector: string): T {
+  const found = container.querySelectorAll<T>(selector);
+  if (found.length !== 1) throw new Error(`${found.length} × ${selector}, not one`);
+  return found[0];
+}
+
+const INTERCEPTOR = '[data-pillar="interceptor"] .oh-home-card-face';
+const API_REQUESTS = '[data-pillar="api-requests"] .oh-home-card-face';
+const WORKFLOWS = '[data-companion="workflows"]';
+const DEVTOOLS = '[data-companion="devtools"]';
+
+const factOf = (container: HTMLElement, place: string): string =>
+  one<HTMLElement>(container, `${place} .oh-home-fact`).textContent ?? '';
+const press = (container: HTMLElement, selector: string): void => {
+  fireEvent.click(one<HTMLElement>(container, selector));
+};
+const key = (init: KeyboardEventInit): void => {
+  fireEvent.keyDown(document, init);
+};
+const BLANK = ' ';
+
+// antd reads the width's breakpoints, which jsdom does not answer.
+beforeAll(() => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }),
+  });
+});
+
+beforeEach(async () => {
+  page.rules = [{ uid: 'rule-1' }, { uid: 'rule-2' }, { uid: 'rule-3' }];
+  page.pausedUids = new Set();
+  page.rulesLoaded = true;
+  page.tabUrl = 'https://app.openheaders.io/dashboard';
+  page.tabRules = [
+    { id: 'rule-1', isEnabled: true },
+    { id: 'rule-2', isEnabled: true },
+  ];
+  page.collectionTrees = [{ tree: [request('request-1'), request('request-2')] }, { tree: [request('request-3')] }];
+  page.requestsReady = true;
+  page.workflows = [{ uid: 'workflow-1' }, { uid: 'workflow-2' }];
+  page.workflowsReady = true;
+  mockOpenWorkspace.mockReset();
+  mockOpenWorkspace.mockResolvedValue({ ok: true, tabId: 1, path: '' });
+  __resetStoreForTests();
+  configureSettingsStorage(new NoopDictStorage());
+  await initSettingsStore();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  __resetStoreForTests();
+});
+
+describe('what the home draws', () => {
+  it('stands Open workspace first, then Browser Interceptor and API Requests, each with its companion', () => {
+    const container = drawHome();
+    const home = one<HTMLElement>(container, '.oh-home');
+
+    expect(home.firstElementChild?.className).toBe('oh-home-open-workspace');
+    expect(home.firstElementChild?.textContent).toContain('Open workspace');
+    const pillars = [...container.querySelectorAll<HTMLElement>('.oh-home-card')];
+    expect(pillars.map((card) => card.dataset.pillar)).toEqual(['interceptor', 'api-requests']);
+    expect(one<HTMLElement>(pillars[0], '.oh-home-card-name').textContent).toBe('Browser Interceptor');
+    expect(one<HTMLElement>(pillars[0], '.oh-home-companion-name').textContent).toBe('DevTools panel');
+    expect(one<HTMLElement>(pillars[1], '.oh-home-card-name').textContent).toBe('API Requests');
+    expect(one<HTMLElement>(pillars[1], '.oh-home-companion-name').textContent).toBe('Workflows');
+  });
+
+  it('draws the popup as cards and the side panel as rows', () => {
+    expect(one<HTMLElement>(drawHome('popup'), '.oh-home').dataset.layout).toBe('card');
+    cleanup();
+    expect(one<HTMLElement>(drawHome('sidepanel'), '.oh-home').dataset.layout).toBe('row');
+  });
+
+  it('in a card words its side actions and shows the way in; in a row keeps the plus alone', () => {
+    const card = drawHome('popup');
+    expect(one<HTMLElement>(card, `${INTERCEPTOR} .oh-home-create`).textContent).toBe('New rule');
+    expect(one<HTMLElement>(card, `${API_REQUESTS} .oh-home-create`).textContent).toBe('Add request');
+    expect(one<HTMLElement>(card, '.oh-home-inspect').textContent).toBe('Inspect this tab');
+    expect(card.querySelectorAll('.oh-home-open-pill')).toHaveLength(2);
+    cleanup();
+
+    const row = drawHome('sidepanel');
+    expect(one<HTMLElement>(row, `${INTERCEPTOR} .oh-home-create`).textContent).toBe('');
+    expect(one<HTMLElement>(row, `${INTERCEPTOR} .oh-home-create`).getAttribute('aria-label')).toBe('New rule');
+    expect(one<HTMLElement>(row, `${API_REQUESTS} .oh-home-create`).getAttribute('aria-label')).toBe('Add request');
+    expect(one<HTMLElement>(row, '.oh-home-inspect').textContent).toBe('Inspect');
+    expect(row.querySelectorAll('.oh-home-open-pill')).toHaveLength(0);
+  });
+
+  it('gives the Workflows plus no words on either surface, and names it for a reader', () => {
+    for (const mode of ['popup', 'sidepanel'] as const) {
+      const container = drawHome(mode);
+      const plus = one<HTMLElement>(container, `${WORKFLOWS} .oh-home-create`);
+      expect(plus.textContent).toBe('');
+      expect(plus.getAttribute('aria-label')).toBe('New workflow');
+      cleanup();
+    }
+  });
+});
+
+describe('what a card says its area holds', () => {
+  it('says the rules and how many apply on this tab: switched on, and not paused', () => {
+    page.tabRules = [
+      { id: 'rule-1', isEnabled: true },
+      { id: 'rule-2', isEnabled: true },
+      { id: 'rule-3', isEnabled: false },
+    ];
+    page.pausedUids = new Set(['rule-2']);
+
+    expect(factOf(drawHome(), INTERCEPTOR)).toBe('3 rules · 1 applies on this tab');
+  });
+
+  it('says "apply" for more than one, and for none', () => {
+    expect(factOf(drawHome(), INTERCEPTOR)).toBe('3 rules · 2 apply on this tab');
+    cleanup();
+    page.tabRules = [];
+    expect(factOf(drawHome(), INTERCEPTOR)).toBe('3 rules · 0 apply on this tab');
+  });
+
+  it("says the rules alone on a browser's own page, where none can apply", () => {
+    page.tabUrl = 'chrome://extensions/';
+
+    expect(factOf(drawHome(), INTERCEPTOR)).toBe('3 rules');
+  });
+
+  it('says one rule in the singular', () => {
+    page.rules = [{ uid: 'rule-1' }];
+    page.tabUrl = undefined;
+
+    expect(factOf(drawHome(), INTERCEPTOR)).toBe('1 rule');
+  });
+
+  it('says there are no rules yet, whatever the tab', () => {
+    page.rules = [];
+
+    expect(factOf(drawHome(), INTERCEPTOR)).toBe('No rules yet');
+  });
+
+  it('says nothing of the rules until both the rules and the tab are known', () => {
+    page.rulesLoaded = false;
+    expect(factOf(drawHome(), INTERCEPTOR)).toBe(BLANK);
+    cleanup();
+
+    page.rulesLoaded = true;
+    page.tabRules = null;
+    expect(factOf(drawHome(), INTERCEPTOR)).toBe(BLANK);
+  });
+
+  it('says the requests of every collection, and the collections', () => {
+    expect(factOf(drawHome(), API_REQUESTS)).toBe('3 requests · 2 collections');
+  });
+
+  it('says one request and one collection in the singular', () => {
+    page.collectionTrees = [{ tree: [request('request-1')] }];
+
+    expect(factOf(drawHome(), API_REQUESTS)).toBe('1 request · 1 collection');
+  });
+
+  it('says there are no requests yet where the collections are empty', () => {
+    page.collectionTrees = [{ tree: [] }];
+
+    expect(factOf(drawHome(), API_REQUESTS)).toBe('No requests yet');
+  });
+
+  it('says nothing of the requests until they are read', () => {
+    page.requestsReady = false;
+
+    expect(factOf(drawHome(), API_REQUESTS)).toBe(BLANK);
+  });
+
+  it('says the workflows, one in the singular, none as none yet, and nothing until they are read', () => {
+    expect(factOf(drawHome(), WORKFLOWS)).toBe('2 workflows');
+    cleanup();
+    page.workflows = [{ uid: 'workflow-1' }];
+    expect(factOf(drawHome(), WORKFLOWS)).toBe('1 workflow');
+    cleanup();
+    page.workflows = [];
+    expect(factOf(drawHome(), WORKFLOWS)).toBe('No workflows yet');
+    cleanup();
+    page.workflowsReady = false;
+    expect(factOf(drawHome(), WORKFLOWS)).toBe(BLANK);
+  });
+
+  it('says what the DevTools panel shows', () => {
+    expect(factOf(drawHome(), DEVTOOLS)).toBe('Every request of this tab, live');
+  });
+});
+
+describe('what a press of the home sends', () => {
+  it('Open workspace opens the workspace', () => {
+    press(drawHome(), '.oh-home-open-workspace');
+
+    expect(mockOpenWorkspace.mock.calls).toEqual([[{ kind: 'open-workspace' }, 'popup']]);
+  });
+
+  it("a press on a pillar's face opens its area", () => {
+    const container = drawHome();
+
+    press(container, `${INTERCEPTOR} > .oh-home-press`);
+    press(container, `${API_REQUESTS} > .oh-home-press`);
+
+    expect(mockOpenWorkspace.mock.calls).toEqual([
+      [{ kind: 'open-tool-window', window: 'http-rules' }, 'popup'],
+      [{ kind: 'open-tool-window', window: 'api-requests' }, 'popup'],
+    ]);
+  });
+
+  it('names each way in by its area, for a reader', () => {
+    const container = drawHome();
+
+    expect(one<HTMLElement>(container, `${INTERCEPTOR} > .oh-home-press`).getAttribute('aria-label')).toBe(
+      'Browser Interceptor',
+    );
+    expect(one<HTMLElement>(container, `${API_REQUESTS} > .oh-home-press`).getAttribute('aria-label')).toBe(
+      'API Requests',
+    );
+    expect(one<HTMLElement>(container, `${WORKFLOWS} > .oh-home-press`).getAttribute('aria-label')).toBe('Workflows');
+  });
+
+  it('a press on the Workflows row opens Workflows', () => {
+    press(drawHome(), `${WORKFLOWS} > .oh-home-press`);
+
+    expect(mockOpenWorkspace.mock.calls).toEqual([[{ kind: 'open-tool-window', window: 'workflows' }, 'popup']]);
+  });
+
+  it('Add request asks for a new request, and does not also open API Requests', () => {
+    press(drawHome(), `${API_REQUESTS} .oh-home-create`);
+
+    expect(mockOpenWorkspace.mock.calls).toEqual([[{ kind: 'create-api-request' }, 'popup']]);
+  });
+
+  it('the Workflows plus asks for a new workflow, and does not also open Workflows', () => {
+    press(drawHome(), `${WORKFLOWS} .oh-home-create`);
+
+    expect(mockOpenWorkspace.mock.calls).toEqual([[{ kind: 'create-live-workflow' }, 'popup']]);
+  });
+
+  it('New rule opens the palette and sends nothing until a rule is picked; a pick asks for that rule', async () => {
+    const container = drawHome();
+
+    press(container, `${INTERCEPTOR} .oh-home-create`);
+    await waitFor(() => expect(screen.getByPlaceholderText('Search rule types and templates…')).toBeTruthy());
+    expect(mockOpenWorkspace).not.toHaveBeenCalled();
+
+    fireEvent.click(one<HTMLElement>(document, '[data-palette-index="0"]'));
+    expect(mockOpenWorkspace).toHaveBeenCalledTimes(1);
+    const [intent, surface] = mockOpenWorkspace.mock.calls[0];
+    expect(intent.kind).toBe('create-rule');
+    expect(intent.ruleType).toBeTypeOf('string');
+    expect(surface).toBe('popup');
+  });
+
+  it('Inspect this tab opens the card that says how to reach the panel, and sends nothing', async () => {
+    press(drawHome(), '.oh-home-inspect');
+
+    await waitFor(() => expect(screen.getByText('Debug Network')).toBeTruthy());
+    expect(mockOpenWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('sends as the side panel where it is drawn there', () => {
+    const container = drawHome('sidepanel');
+
+    press(container, '.oh-home-open-workspace');
+    press(container, `${INTERCEPTOR} > .oh-home-press`);
+
+    expect(mockOpenWorkspace.mock.calls.map(([, surface]) => surface)).toEqual(['sidepanel', 'sidepanel']);
+  });
+});
+
+describe('the Active switch on the interceptor', () => {
+  const theSwitch = (container: HTMLElement): HTMLButtonElement =>
+    one<HTMLButtonElement>(container, `${INTERCEPTOR} .oh-home-switch button.ant-switch`);
+
+  it('shows rules running, and a press pauses them all in the setting', () => {
+    const container = drawHome();
+
+    expect(theSwitch(container).getAttribute('aria-checked')).toBe('true');
+    expect(theSwitch(container).textContent).toContain('Active');
+    fireEvent.click(theSwitch(container));
+
+    expect(storeGet('rulesEngine.paused')).toBe(true);
+    expect(theSwitch(container).getAttribute('aria-checked')).toBe('false');
+    expect(theSwitch(container).textContent).toContain('Paused');
+  });
+
+  it('a second press runs them again', () => {
+    const container = drawHome();
+
+    fireEvent.click(theSwitch(container));
+    fireEvent.click(theSwitch(container));
+
+    expect(storeGet('rulesEngine.paused')).toBe(false);
+  });
+
+  it('opens nothing: a press on it is not a press on the card', () => {
+    const container = drawHome();
+
+    fireEvent.click(theSwitch(container));
+
+    expect(mockOpenWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('is the small one with no words in a row', () => {
+    const container = drawHome('sidepanel');
+
+    expect(theSwitch(container).className).toContain('ant-switch-small');
+    expect(theSwitch(container).textContent).toBe('');
+    expect(theSwitch(container).getAttribute('aria-label')).toBe(
+      'Pause all rules (preserves individual rule settings)',
+    );
+  });
+});
+
+describe('the keys of the home', () => {
+  it('W opens the workspace, 1 Browser Interceptor, 2 API Requests', () => {
+    drawHome();
+
+    key({ key: 'w', code: 'KeyW' });
+    key({ key: '1', code: 'Digit1' });
+    key({ key: '2', code: 'Digit2' });
+
+    expect(mockOpenWorkspace.mock.calls).toEqual([
+      [{ kind: 'open-workspace' }, 'popup'],
+      [{ kind: 'open-tool-window', window: 'http-rules' }, 'popup'],
+      [{ kind: 'open-tool-window', window: 'api-requests' }, 'popup'],
+    ]);
+  });
+
+  it('A opens the palette for a new rule', async () => {
+    drawHome();
+
+    key({ key: 'a', code: 'KeyA' });
+
+    await waitFor(() => expect(screen.getByPlaceholderText('Search rule types and templates…')).toBeTruthy());
+  });
+
+  it('Shift+P pauses every rule, and again runs them', () => {
+    drawHome();
+
+    key({ key: 'P', code: 'KeyP', shiftKey: true });
+    expect(storeGet('rulesEngine.paused')).toBe(true);
+    key({ key: 'P', code: 'KeyP', shiftKey: true });
+    expect(storeGet('rulesEngine.paused')).toBe(false);
+  });
+
+  it('a bare P pauses nothing', () => {
+    drawHome();
+
+    key({ key: 'p', code: 'KeyP' });
+
+    expect(storeGet('rulesEngine.paused')).toBe(false);
+  });
+
+  it('is quiet while a field has the focus, and with a modifier held', () => {
+    drawHome();
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    field.focus();
+
+    key({ key: 'w', code: 'KeyW' });
+    field.remove();
+    key({ key: 'w', code: 'KeyW', metaKey: true });
+    key({ key: '1', code: 'Digit1', ctrlKey: true });
+
+    expect(mockOpenWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('leaves Tab to the browser, so it moves between the buttons', () => {
+    drawHome();
+
+    const notPrevented = fireEvent.keyDown(document, { key: 'Tab', code: 'Tab' });
+
+    expect(notPrevented).toBe(true);
+  });
+
+  it('hands the keys back when the home is gone, the keys still listening', () => {
+    const shell = (shown: boolean): React.ReactElement => (
+      <App>
+        <SurfaceProvider mode="popup">
+          <KeyboardNavProvider>{shown ? <Home /> : null}</KeyboardNavProvider>
+        </SurfaceProvider>
+      </App>
+    );
+    const { rerender } = render(shell(true));
+    key({ key: 'w', code: 'KeyW' });
+    expect(mockOpenWorkspace).toHaveBeenCalledTimes(1);
+
+    rerender(shell(false));
+    key({ key: 'w', code: 'KeyW' });
+    key({ key: '1', code: 'Digit1' });
+
+    expect(mockOpenWorkspace).toHaveBeenCalledTimes(1);
+  });
+});

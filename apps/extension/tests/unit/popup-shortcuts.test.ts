@@ -78,29 +78,40 @@ describe('popup shortcuts registry', () => {
     expect(matchesPopupShortcut(pressKey('b'), 'add-rule')).toBe(false);
   });
 
-  it('honors hardcoded ArrowDown alias for move-down even if user rebinds letter', () => {
-    storeSet('keyboard.popup.moveDown', 'n');
-    const arrowEvent = new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown' });
-    expect(matchesPopupShortcut(arrowEvent, 'move-down')).toBe(true);
-    expect(matchesPopupShortcut(pressKey('n'), 'move-down')).toBe(true);
-    // Old 'j' binding is gone — only the rebound letter + ArrowDown match now.
-    expect(matchesPopupShortcut(pressKey('j'), 'move-down')).toBe(false);
+  it('follows a rebind: the new key matches and the old one no longer does', () => {
+    storeSet('keyboard.popup.openWorkspace', 'n');
+    expect(matchesPopupShortcut(pressKey('n'), 'open-workspace')).toBe(true);
+    expect(matchesPopupShortcut(pressKey('w'), 'open-workspace')).toBe(false);
   });
 
-  it('Enter and ArrowRight always match expand-row regardless of setting', () => {
-    storeSet('keyboard.popup.expandRow', 'x');
-    const enter = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter' });
-    const right = new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight' });
-    expect(matchesPopupShortcut(enter, 'expand-row')).toBe(true);
-    expect(matchesPopupShortcut(right, 'expand-row')).toBe(true);
-    expect(matchesPopupShortcut(pressKey('x'), 'expand-row')).toBe(true);
+  it('an empty chord unbinds the key', () => {
+    storeSet('keyboard.popup.openWorkspace', '');
+    expect(matchesPopupShortcut(pressKey('w'), 'open-workspace')).toBe(false);
   });
 
-  it('empty chord unbinds the primary key (aliases still work)', () => {
-    storeSet('keyboard.popup.moveUp', '');
-    const arrowUp = new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp' });
-    expect(matchesPopupShortcut(arrowUp, 'move-up')).toBe(true);
-    expect(matchesPopupShortcut(pressKey('k'), 'move-up')).toBe(false);
+  it('1 and 2 open the two pillars, and neither key opens the other', () => {
+    const one = new KeyboardEvent('keydown', { key: '1', code: 'Digit1' });
+    const two = new KeyboardEvent('keydown', { key: '2', code: 'Digit2' });
+    expect(matchesPopupShortcut(one, 'open-interceptor')).toBe(true);
+    expect(matchesPopupShortcut(two, 'open-api-requests')).toBe(true);
+    expect(matchesPopupShortcut(two, 'open-interceptor')).toBe(false);
+    expect(matchesPopupShortcut(one, 'open-api-requests')).toBe(false);
+  });
+
+  it('holds the eleven keys of the home and no key of a table', () => {
+    expect(POPUP_SHORTCUTS.map((def) => def.id).sort()).toEqual([
+      'add-rule',
+      'cycle-theme',
+      'open-api-requests',
+      'open-interceptor',
+      'open-settings',
+      'open-tour-guide',
+      'open-workspace',
+      'toggle-compact-mode',
+      'toggle-rules-pause',
+      'toggle-shortcuts-help',
+      'toggle-surface',
+    ]);
   });
 
   it('registry ids are unique', () => {
@@ -123,17 +134,12 @@ describe('popup shortcuts registry', () => {
     expect(matchesPopupShortcut(plain, 'toggle-shortcuts-help')).toBe(false);
   });
 
-  it('global vs row-scoped pause are separate bindings', () => {
+  it('pausing every rule is shift+p, never a bare p', () => {
     const shiftP = new KeyboardEvent('keydown', { key: 'P', code: 'KeyP', shiftKey: true });
     const plainP = new KeyboardEvent('keydown', { key: 'p', code: 'KeyP' });
 
-    // Global pause fires only on shift+p.
     expect(matchesPopupShortcut(shiftP, 'toggle-rules-pause')).toBe(true);
     expect(matchesPopupShortcut(plainP, 'toggle-rules-pause')).toBe(false);
-
-    // Row-scoped pause fires only on plain p.
-    expect(matchesPopupShortcut(plainP, 'toggle-pause-focused')).toBe(true);
-    expect(matchesPopupShortcut(shiftP, 'toggle-pause-focused')).toBe(false);
   });
 
   it('open-settings default chord matches mod+, across platforms', () => {

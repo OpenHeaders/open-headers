@@ -593,6 +593,64 @@ test.describe('Workspace Intent — the launch jumps', () => {
     }
   });
 
+  test('the popup’s home: a press on Workflows fronts it, on API Requests that one, and neither opens a second workspace tab', async () => {
+    await serviceWorker.evaluate(
+      async () =>
+        new Promise<void>((resolve) => {
+          chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
+        }),
+    );
+    const page = await openWorkspace();
+    const home = await context.newPage();
+    try {
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'true');
+      await home.goto(`chrome-extension://${extensionId}/popup.html`);
+      await expect(home.locator('.oh-home')).toBeVisible();
+      const workspaceTabs = (): number =>
+        context.pages().filter((each) => each.url().includes('/workbench.html')).length;
+      expect(workspaceTabs()).toBe(1);
+
+      await home.locator('[data-companion="workflows"] > .oh-home-press').click();
+      await expect(toolWindowTab(page, 'workflows')).toHaveAttribute('aria-selected', 'true');
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'false');
+
+      await home.bringToFront();
+      await home.locator('[data-pillar="api-requests"] .oh-home-card-face > .oh-home-press').click();
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'true');
+      await expect(toolWindowTab(page, 'workflows')).toHaveAttribute('aria-selected', 'false');
+
+      await home.bringToFront();
+      await home.locator('.oh-home-open-workspace').click();
+      await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('visible');
+      expect(workspaceTabs()).toBe(1);
+    } finally {
+      await home.close();
+      await page.close();
+    }
+  });
+
+  test('the popup’s home: the plus beside Workflows opens a new workflow’s draft in the workspace', async () => {
+    const page = await openWorkspace();
+    const home = await context.newPage();
+    try {
+      await home.goto(`chrome-extension://${extensionId}/popup.html`);
+      await home.locator('[data-companion="workflows"] .oh-home-create').click();
+
+      await expect(page.getByTestId('wf-graph-add-step').filter({ visible: true }).first()).toBeVisible();
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const el = document.activeElement;
+            return el instanceof HTMLInputElement ? el.value : '';
+          }),
+        )
+        .toMatch(/^New Workflow/);
+    } finally {
+      await home.close();
+      await page.close();
+    }
+  });
+
   test('hash #/create-live-workflow opens a new workflow’s draft, its name ready to type over', async () => {
     const page = await openWorkspace('#/create-live-workflow');
     try {

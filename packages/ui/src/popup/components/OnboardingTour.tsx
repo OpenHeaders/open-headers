@@ -4,14 +4,12 @@ import {
   BugTwoTone,
   CheckCircleFilled,
   CloseOutlined,
-  ControlTwoTone,
   DashboardTwoTone,
   DatabaseTwoTone,
   EditTwoTone,
   ExperimentTwoTone,
   EyeTwoTone,
   InteractionTwoTone,
-  LayoutTwoTone,
   LikeTwoTone,
   SearchOutlined,
   SmileTwoTone,
@@ -42,7 +40,7 @@ const logoUrl = hostAssets.resolveUrl('images/logo-pixel.svg');
 
 const { Text } = Typography;
 
-const TOTAL_STEPS = 9;
+const TOTAL_STEPS = 7;
 
 interface OnboardingTourProps {
   open: boolean | null;
@@ -324,44 +322,6 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
       {
         title: (
           <Space size={8}>
-            <LayoutTwoTone />
-            <span>{t('popup.tour.tabsTitle')}</span>
-          </Space>
-        ),
-        description: (
-          <StepDescription>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {t('popup.tour.tabsSubtitle')}
-            </Text>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
-              <Space size={6}>
-                <Kbd>1</Kbd>
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tabs.thisPage')}</Text> {t('popup.tour.thisPageHint')}
-                </Text>
-              </Space>
-              <Space size={6}>
-                <Kbd>2</Kbd>
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tabs.allRules')}</Text> {t('popup.tour.allRulesHint')}
-                </Text>
-              </Space>
-              <Space size={6}>
-                <Kbd>3</Kbd>
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.tagsLabel')}</Text> {t('popup.tour.tagsHint')}
-                </Text>
-              </Space>
-            </div>
-          </StepDescription>
-        ),
-        target: () => getTarget('.header-rules-tabs .ant-tabs-nav')!,
-        placement: 'bottom' as const,
-        ...sharedStepProps,
-      },
-      {
-        title: (
-          <Space size={8}>
             <AppstoreTwoTone />
             <span>{t('popup.tour.workspaceTitle')}</span>
           </Space>
@@ -393,59 +353,8 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
             </div>
           </StepDescription>
         ),
-        target: () => getTarget('.header-workspace-button')!,
+        target: () => getTarget('.oh-home-open-workspace')!,
         placement: 'bottom' as const,
-        ...sharedStepProps,
-      },
-      {
-        title: (
-          <Space size={8}>
-            <ControlTwoTone />
-            <span>{t('popup.tour.navTitle')}</span>
-          </Space>
-        ),
-        description: (
-          <StepDescription>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {t('popup.tour.navSubtitle')}
-            </Text>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'auto 1fr auto 1fr auto 1fr',
-                columnGap: 8,
-                rowGap: 2,
-                marginTop: 6,
-                alignItems: 'center',
-              }}
-            >
-              <Space size={2}>
-                <Kbd>{'\u2191'}</Kbd>
-                <Kbd>{'\u2193'}</Kbd>
-              </Space>
-              <Text style={{ fontSize: 11 }}>{t('popup.tour.keyMove')}</Text>
-              <Space size={2}>
-                <Kbd>{'\u2192'}</Kbd>
-                <Kbd>{'\u2190'}</Kbd>
-              </Space>
-              <Text style={{ fontSize: 11 }}>{t('popup.tour.keyExpand')}</Text>
-              <Kbd>Space</Kbd>
-              <Text style={{ fontSize: 11 }}>{t('popup.tour.keyToggle')}</Text>
-              <Kbd>e</Kbd>
-              <Text style={{ fontSize: 11 }}>{t('popup.tour.keyEdit')}</Text>
-              <Kbd>c</Kbd>
-              <Text style={{ fontSize: 11 }}>{t('popup.tour.keyCopy')}</Text>
-              <Space size={2}>
-                <Kbd>d</Kbd>
-                <Kbd>d</Kbd>
-              </Space>
-              <Text style={{ fontSize: 11 }}>{t('popup.tour.keyDelete')}</Text>
-            </div>
-          </StepDescription>
-        ),
-        target: () => getTarget('.ant-tabs-content-active .header-rules-table')!,
-        placement: 'top' as const,
-        scrollIntoViewOptions: false,
         ...sharedStepProps,
       },
       {
@@ -550,7 +459,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
             </Text>
           </StepDescription>
         ),
-        target: () => getTarget('.debug-network-button')!,
+        target: () => getTarget('.oh-home-inspect')!,
         placement: 'top' as const,
         ...sharedStepProps,
       },

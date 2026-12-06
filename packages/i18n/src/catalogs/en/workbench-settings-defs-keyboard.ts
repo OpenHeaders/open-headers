@@ -78,46 +78,11 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.label': 'Popup — Toggle Shortcuts Help',
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.description':
     'Show or hide the popup keyboard-shortcut cheatsheet.',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.label': 'Popup — Toggle Options Menu',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.description': 'Open or close the footer options dropdown.',
-  'workbench.settings.def.keyboard.popup.focusSearch.label': 'Popup — Focus Search',
-  'workbench.settings.def.keyboard.popup.focusSearch.description':
-    'Move keyboard focus into the active tab’s search input.',
-  'workbench.settings.def.keyboard.popup.prevPage.label': 'Popup — Previous Page',
-  'workbench.settings.def.keyboard.popup.prevPage.description': 'Jump to the previous page of rules in the active tab.',
-  'workbench.settings.def.keyboard.popup.nextPage.label': 'Popup — Next Page',
-  'workbench.settings.def.keyboard.popup.nextPage.description': 'Jump to the next page of rules in the active tab.',
-  'workbench.settings.def.keyboard.popup.moveDown.label': 'Popup — Move Down',
-  'workbench.settings.def.keyboard.popup.moveDown.description':
-    'Advance the focused row. ArrowDown is always available as an alias.',
-  'workbench.settings.def.keyboard.popup.moveUp.label': 'Popup — Move Up',
-  'workbench.settings.def.keyboard.popup.moveUp.description':
-    'Move the focus to the previous row. ArrowUp is always available as an alias.',
-  'workbench.settings.def.keyboard.popup.expandRow.label': 'Popup — Expand / Enter Sub-rows',
-  'workbench.settings.def.keyboard.popup.expandRow.description':
-    'Expand the focused row. ArrowRight and Enter are always available as aliases.',
-  'workbench.settings.def.keyboard.popup.collapseRow.label': 'Popup — Collapse / Exit Sub-rows',
-  'workbench.settings.def.keyboard.popup.collapseRow.description':
-    'Collapse the focused row. ArrowLeft is always available as an alias.',
-  'workbench.settings.def.keyboard.popup.toggleRow.label': 'Popup — Toggle Row',
-  'workbench.settings.def.keyboard.popup.toggleRow.description':
-    'Toggle the focused rule on or off. Defaults to the spacebar.',
-  'workbench.settings.def.keyboard.popup.editRow.label': 'Popup — Edit Row',
-  'workbench.settings.def.keyboard.popup.editRow.description': 'Open the focused rule in the workspace editor.',
-  'workbench.settings.def.keyboard.popup.copyValue.label': 'Popup — Copy Value',
-  'workbench.settings.def.keyboard.popup.copyValue.description':
-    'Copy the focused row’s primary value to the clipboard.',
-  'workbench.settings.def.keyboard.popup.deleteRow.label': 'Popup — Delete Row',
-  'workbench.settings.def.keyboard.popup.deleteRow.description':
-    'Stage the focused row for deletion. Press again (or Enter) to confirm.',
   'workbench.settings.def.keyboard.popup.addRule.label': 'Popup — Add Rule',
   'workbench.settings.def.keyboard.popup.addRule.description': 'Create a new rule from the popup.',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.label': 'Popup — Toggle Rules Pause (global)',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.description':
     'Pause or resume every rule across every collection.',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.label': 'Popup — Toggle Pause (focused collection/folder)',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.description':
-    'Pause or resume the focused collection or folder in the Collections tab. Has no effect on individual rule rows — rules use the enabled toggle (Space) instead.',
   'workbench.settings.def.keyboard.popup.cycleTheme.label': 'Popup — Cycle Theme',
   'workbench.settings.def.keyboard.popup.cycleTheme.description': 'Rotate between light, dark, and auto themes.',
   'workbench.settings.def.keyboard.popup.toggleCompactMode.label': 'Popup — Toggle Compact Mode',
@@ -125,15 +90,13 @@ export const workbenchSettingsDefsKeyboard = {
     'Switch the popup between compact and comfortable density.',
   'workbench.settings.def.keyboard.popup.openWorkspace.label': 'Popup — Open Workspace',
   'workbench.settings.def.keyboard.popup.openWorkspace.description': 'Open the full workspace tab.',
+  'workbench.settings.def.keyboard.popup.openInterceptor.label': 'Popup — Open Browser Interceptor',
+  'workbench.settings.def.keyboard.popup.openInterceptor.description': 'Open Browser Interceptor in the workspace.',
+  'workbench.settings.def.keyboard.popup.openApiRequests.label': 'Popup — Open API Requests',
+  'workbench.settings.def.keyboard.popup.openApiRequests.description': 'Open API Requests in the workspace.',
   'workbench.settings.def.keyboard.popup.openSettings.label': 'Popup — Open Settings',
   'workbench.settings.def.keyboard.popup.openSettings.description':
     'Open the settings page in a new workspace tab. Matches the workspace binding.',
-  'workbench.settings.def.keyboard.popup.tabThisPage.label': 'Popup — This Page Tab',
-  'workbench.settings.def.keyboard.popup.tabThisPage.description': 'Activate the "This Page" rules tab.',
-  'workbench.settings.def.keyboard.popup.tabAllRules.label': 'Popup — All Rules Tab',
-  'workbench.settings.def.keyboard.popup.tabAllRules.description': 'Activate the "All Rules" tab.',
-  'workbench.settings.def.keyboard.popup.tabCollections.label': 'Popup — Collections Tab',
-  'workbench.settings.def.keyboard.popup.tabCollections.description': 'Activate the "Collections" tab.',
   'workbench.settings.def.keyboard.popup.toggleSurface.label': 'Popup — Toggle Surface (popup ↔ side panel)',
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     'Switch between popup and side panel layouts from the popup header.',

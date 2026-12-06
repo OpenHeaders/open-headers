@@ -672,8 +672,6 @@ export const OH = {
 export const UI = {
   /** Popup filter/sort UI state. Kept global because it's a per-user view pref. */
   popupState: storageKey<PersistedPopupState>('popupState'),
-  /** Active tab key in the popup ("all-workbench", "this-page", etc.). */
-  activePopupTab: storageKey<string>('activePopupTab'),
   /** Boolean flag set once the onboarding tour has been completed. */
   onboardingCompleted: storageKey<boolean>('onboardingCompleted'),
   /** Boolean flag set once the DevTools panel tour has been completed.

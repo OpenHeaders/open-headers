@@ -101,50 +101,12 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.label': 'Fereastra popup — Ajutor pentru scurtături',
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.description':
     'Afișează sau ascunde fișa de referință a scurtăturilor de tastatură din fereastra popup.',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.label': 'Fereastra popup — Meniu de opțiuni',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.description':
-    'Deschide sau închide lista derulantă de opțiuni din subsol.',
-  'workbench.settings.def.keyboard.popup.focusSearch.label': 'Fereastra popup — Focalizare căutare',
-  'workbench.settings.def.keyboard.popup.focusSearch.description':
-    'Mută focalizarea tastaturii în câmpul de căutare al filei active.',
-  'workbench.settings.def.keyboard.popup.prevPage.label': 'Fereastra popup — Pagina anterioară',
-  'workbench.settings.def.keyboard.popup.prevPage.description': 'Sare la pagina anterioară de reguli din fila activă.',
-  'workbench.settings.def.keyboard.popup.nextPage.label': 'Fereastra popup — Pagina următoare',
-  'workbench.settings.def.keyboard.popup.nextPage.description': 'Sare la pagina următoare de reguli din fila activă.',
-  'workbench.settings.def.keyboard.popup.moveDown.label': 'Fereastra popup — În jos',
-  'workbench.settings.def.keyboard.popup.moveDown.description':
-    'Avansează rândul focalizat. ArrowDown este disponibilă întotdeauna ca alias.',
-  'workbench.settings.def.keyboard.popup.moveUp.label': 'Fereastra popup — În sus',
-  'workbench.settings.def.keyboard.popup.moveUp.description':
-    'Mută focalizarea pe rândul anterior. ArrowUp este disponibilă întotdeauna ca alias.',
-  'workbench.settings.def.keyboard.popup.expandRow.label': 'Fereastra popup — Extindere / intrare în sub-rânduri',
-  'workbench.settings.def.keyboard.popup.expandRow.description':
-    'Extinde rândul focalizat. ArrowRight și Enter sunt disponibile întotdeauna ca aliasuri.',
-  'workbench.settings.def.keyboard.popup.collapseRow.label': 'Fereastra popup — Restrângere / ieșire din sub-rânduri',
-  'workbench.settings.def.keyboard.popup.collapseRow.description':
-    'Restrânge rândul focalizat. ArrowLeft este disponibilă întotdeauna ca alias.',
-  'workbench.settings.def.keyboard.popup.toggleRow.label': 'Fereastra popup — Comutare activat / dezactivat',
-  'workbench.settings.def.keyboard.popup.toggleRow.description':
-    'Activează sau dezactivează regula focalizată. Implicit pe tasta spațiu.',
-  'workbench.settings.def.keyboard.popup.editRow.label': 'Fereastra popup — Editare regulă',
-  'workbench.settings.def.keyboard.popup.editRow.description':
-    'Deschide regula focalizată în editorul spațiului de lucru.',
-  'workbench.settings.def.keyboard.popup.copyValue.label': 'Fereastra popup — Copiere valoare',
-  'workbench.settings.def.keyboard.popup.copyValue.description':
-    'Copiază valoarea principală a rândului focalizat în clipboard.',
-  'workbench.settings.def.keyboard.popup.deleteRow.label': 'Fereastra popup — Ștergere rând',
-  'workbench.settings.def.keyboard.popup.deleteRow.description':
-    'Pregătește rândul focalizat pentru ștergere. Apăsați din nou (sau Enter) pentru confirmare.',
   'workbench.settings.def.keyboard.popup.addRule.label': 'Fereastra popup — Adăugare regulă nouă',
   'workbench.settings.def.keyboard.popup.addRule.description': 'Creează o regulă nouă din fereastra popup.',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.label':
     'Fereastra popup — Pauză / reluare toate regulile (global)',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.description':
     'Pune în pauză sau reia fiecare regulă din fiecare colecție.',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.label':
-    'Fereastra popup — Pauză / reluare colecție sau folder (focalizat)',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.description':
-    'Pune în pauză sau reia colecția ori folderul focalizat din fila „Colecții”. Nu are efect asupra rândurilor de reguli individuale — regulile folosesc în schimb comutatorul de activare (Space).',
   'workbench.settings.def.keyboard.popup.cycleTheme.label': 'Fereastra popup — Schimbare temă',
   'workbench.settings.def.keyboard.popup.cycleTheme.description':
     'Rotește între temele luminoasă, întunecată și automată.',
@@ -153,15 +115,14 @@ export const workbenchSettingsDefsKeyboard = {
     'Comută fereastra popup între densitatea compactă și cea aerisită.',
   'workbench.settings.def.keyboard.popup.openWorkspace.label': 'Fereastra popup — Deschidere spațiu de lucru',
   'workbench.settings.def.keyboard.popup.openWorkspace.description': 'Deschide fila completă a spațiului de lucru.',
+  'workbench.settings.def.keyboard.popup.openInterceptor.label': 'Fereastra popup — Deschidere Interceptor de browser',
+  'workbench.settings.def.keyboard.popup.openInterceptor.description':
+    'Deschide Interceptorul de browser în spațiul de lucru.',
+  'workbench.settings.def.keyboard.popup.openApiRequests.label': 'Fereastra popup — Deschidere Cereri API',
+  'workbench.settings.def.keyboard.popup.openApiRequests.description': 'Deschide Cereri API în spațiul de lucru.',
   'workbench.settings.def.keyboard.popup.openSettings.label': 'Fereastra popup — Deschidere setări',
   'workbench.settings.def.keyboard.popup.openSettings.description':
     'Deschide pagina de setări într-o filă nouă a spațiului de lucru. Se potrivește cu asocierea din spațiul de lucru.',
-  'workbench.settings.def.keyboard.popup.tabThisPage.label': 'Fereastra popup — Fila „Această pagină”',
-  'workbench.settings.def.keyboard.popup.tabThisPage.description': 'Activează fila de reguli „Această pagină”.',
-  'workbench.settings.def.keyboard.popup.tabAllRules.label': 'Fereastra popup — Fila „Toate regulile”',
-  'workbench.settings.def.keyboard.popup.tabAllRules.description': 'Activează fila „Toate regulile”.',
-  'workbench.settings.def.keyboard.popup.tabCollections.label': 'Fereastra popup — Fila „Colecții”',
-  'workbench.settings.def.keyboard.popup.tabCollections.description': 'Activează fila „Colecții”.',
   'workbench.settings.def.keyboard.popup.toggleSurface.label':
     'Fereastra popup — Comutare fereastră popup / panou lateral',
   'workbench.settings.def.keyboard.popup.toggleSurface.description':

@@ -244,8 +244,6 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.filter-box': 'Câmp de filtrare',
   'workbench.settings.category.keyboard.sub.popup-general': 'Fereastra popup și panoul lateral',
   'workbench.settings.category.keyboard.sub.popup-navigation': 'Fereastra popup și panoul lateral · Navigare',
-  'workbench.settings.category.keyboard.sub.popup-rows': 'Fereastra popup și panoul lateral · Acțiuni pe rânduri',
-  'workbench.settings.category.keyboard.sub.popup-tabs': 'Fereastra popup și panoul lateral · File',
   'workbench.settings.category.diffViewer.label': 'Vizualizator Diff',
   'workbench.settings.category.diffViewer.description':
     'Cum se redau diff-urile — aspectul, spațiile albe și marginea — oriunde aplicația compară două versiuni.',

@@ -1,13 +1,13 @@
 /**
  * The popup's app, which the side panel mounts too — its one read of
- * what the person may write.
+ * what the person may make.
  *
  * Pins:
  *   - the app asks what the person holds on the ACTIVE workspace;
- *   - the answers worked out from it reach the tables and the tour:
+ *   - the answers worked out from it reach the home and the tour:
  *     none for a read-only member, every one for who holds everything,
  *     and a person's own in between;
- *   - while the page does not know yet, every write is handed down.
+ *   - while the page does not know yet, every offer is handed down.
  */
 
 import type { WorkspaceAct } from '@openheaders/core/identity';
@@ -25,7 +25,7 @@ import { everyPlace, offered } from '../helpers/offered-answers';
 
 const { seen, page, passThrough, nothingDrawn } = vi.hoisted(() => {
   /** The answers each place of the app's tree was handed, by the place's name. */
-  const seen: { tables: PopupOffers | null; tour: PopupOffers | null } = { tables: null, tour: null };
+  const seen: { home: PopupOffers | null; tour: PopupOffers | null } = { home: null, tour: null };
   /** The person at the page, and every workspace the app asked about. */
   const page: { held: HeldActs | null; asked: (string | null)[] } = { held: null, asked: [] };
   const passThrough = ({ children }: { children: React.ReactNode }): React.ReactNode => children;
@@ -33,10 +33,6 @@ const { seen, page, passThrough, nothingDrawn } = vi.hoisted(() => {
   return { seen, page, passThrough, nothingDrawn };
 });
 
-vi.mock('@openheaders/core/storage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@openheaders/core/storage')>()),
-  hostStorage: { get: async () => null, set: async () => undefined },
-}));
 vi.mock('@openheaders/core/bridge', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openheaders/core/bridge')>()),
   hostBridge: { presence: () => () => undefined },
@@ -87,15 +83,14 @@ vi.mock('@openheaders/ui/popup/components/KeyboardShortcutsOverlay', () => ({ de
 vi.mock('@openheaders/ui/popup/shortcuts/KeyboardNavContext', () => ({
   KeyboardNavProvider: passThrough,
   useKeyboardNav: () => ({
-    containerRef: { current: null },
     isShortcutsOverlayVisible: false,
     setIsShortcutsOverlayVisible: () => {},
   }),
 }));
-// Where the three tables and the tour stand, a reader of the answers handed down.
-vi.mock('@openheaders/ui/popup/components/RulesList', () => ({
+// Where the home and the tour stand, a reader of the answers handed down.
+vi.mock('@openheaders/ui/popup/home/Home', () => ({
   default: () => {
-    seen.tables = usePopupOffers();
+    seen.home = usePopupOffers();
     return null;
   },
 }));
@@ -120,10 +115,10 @@ function answersAt(place: PopupOffers | null): PopupOffers {
   return place;
 }
 
-const PAUSES_ALONE: readonly WorkspaceAct[] = ['workspace:read', 'rule:pause'];
+const MAKES_RULES_ALONE: readonly WorkspaceAct[] = ['workspace:read', 'rule:create', 'rule:update'];
 
 beforeEach(() => {
-  seen.tables = null;
+  seen.home = null;
   seen.tour = null;
   page.held = null;
   page.asked = [];
@@ -131,7 +126,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("the popup's one read of what the person may write", () => {
+describe("the popup's one read of what the person may make", () => {
   it('asks about the active workspace and no other', () => {
     openPopupAs(A_PERSON_WHO_ONLY_READS);
 
@@ -139,33 +134,33 @@ describe("the popup's one read of what the person may write", () => {
     expect(new Set(page.asked)).toEqual(new Set(['workspace-team']));
   });
 
-  it('hands a read-only member no write, at the tables and in the tour', () => {
+  it('hands a read-only member no offer, at the home and in the tour', () => {
     openPopupAs(A_PERSON_WHO_ONLY_READS);
 
-    expect(offered(answersAt(seen.tables))).toEqual([]);
+    expect(offered(answersAt(seen.home))).toEqual([]);
     expect(offered(answersAt(seen.tour))).toEqual([]);
   });
 
-  it('hands who holds everything every write', () => {
+  it('hands who holds everything every offer', () => {
     openPopupAs(A_PERSON_WHO_HOLDS_EVERYTHING);
 
-    const tables = answersAt(seen.tables);
-    expect(offered(tables)).toEqual(everyPlace(tables));
-    expect(answersAt(seen.tour)).toEqual(tables);
+    const home = answersAt(seen.home);
+    expect(offered(home)).toEqual(everyPlace(home));
+    expect(answersAt(seen.tour)).toEqual(home);
   });
 
-  it('hands every write while the page does not know yet what the person holds', () => {
+  it('hands every offer while the page does not know yet what the person holds', () => {
     openPopupAs(heldActsOfKey(heldActsKey({ snapshot: null, ownRealm: true, workspaceId: 'workspace-team' })));
 
-    const tables = answersAt(seen.tables);
-    expect(offered(tables)).toEqual(everyPlace(tables));
-    expect(answersAt(seen.tour)).toEqual(tables);
+    const home = answersAt(seen.home);
+    expect(offered(home)).toEqual(everyPlace(home));
+    expect(answersAt(seen.tour)).toEqual(home);
   });
 
-  it("hands down the person's own answers: the two switches for who may only pause", () => {
-    openPopupAs(aPersonWhoHolds(PAUSES_ALONE));
+  it("hands down the person's own answers: New rule alone for who may only make a rule", () => {
+    openPopupAs(aPersonWhoHolds(MAKES_RULES_ALONE));
 
-    expect(answersAt(seen.tables)).toEqual(popupOffersOf(aPersonWhoHolds(PAUSES_ALONE)));
-    expect(offered(answersAt(seen.tables))).toEqual(['pauseRuleTree', 'rule.switchOnOff']);
+    expect(answersAt(seen.home)).toEqual(popupOffersOf(aPersonWhoHolds(MAKES_RULES_ALONE)));
+    expect(offered(answersAt(seen.home))).toEqual(['newRule']);
   });
 });

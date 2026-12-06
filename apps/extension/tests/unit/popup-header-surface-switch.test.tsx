@@ -1,7 +1,8 @@
 /**
  * Popup header — the popup ⇄ side panel switch follows the host's
  * `surfaceSwitch` capability: a browser with no side panel shows no button
- * and registers no shortcut action.
+ * and hands the keys no action for it. The header no longer holds the
+ * Rules switch: it sits on the interceptor's card of the home.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -13,18 +14,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const SWITCH_LABEL = 'Switch to side panel (stays open as you browse)';
 
-const { setHeaderActions } = vi.hoisted(() => ({ setHeaderActions: vi.fn() }));
+const { usePopupKeyActions } = vi.hoisted(() => ({ usePopupKeyActions: vi.fn() }));
 
-vi.mock('@openheaders/ui/popup/shortcuts/KeyboardNavContext', () => ({
-  useKeyboardNav: () => ({ setHeaderActions }),
-}));
+vi.mock('@openheaders/ui/popup/shortcuts/KeyboardNavContext', () => ({ usePopupKeyActions }));
 vi.mock('@openheaders/ui/popup/shortcuts/popup-shortcuts', () => ({ usePopupShortcutLabel: () => '' }));
 vi.mock('@openheaders/ui/popup/components/WorkspacePill', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/shared/notifications', () => ({ NotificationsIcon: () => null }));
-vi.mock('@openheaders/ui/workbench/settings/hooks', () => ({
-  useSetting: () => [false, vi.fn()],
-  useSettingsReady: () => true,
-}));
 
 function renderHeader(): void {
   render(
@@ -39,7 +34,7 @@ function renderHeader(): void {
 afterEach(() => {
   cleanup();
   unregisterCapability('surfaceSwitch');
-  setHeaderActions.mockClear();
+  usePopupKeyActions.mockClear();
 });
 
 describe('popup Header — surface switch', () => {
@@ -47,12 +42,23 @@ describe('popup Header — surface switch', () => {
     registerCapability('surfaceSwitch', () => true);
     renderHeader();
     expect(screen.getByLabelText(SWITCH_LABEL)).toBeTruthy();
-    expect(setHeaderActions).toHaveBeenLastCalledWith({ onToggleSurface: expect.any(Function) });
+    expect(usePopupKeyActions).toHaveBeenLastCalledWith({
+      onOpenSettings: expect.any(Function),
+      onToggleSurface: expect.any(Function),
+    });
   });
 
   it('shows no switch and registers no shortcut action where it has none', () => {
     renderHeader();
     expect(screen.queryByLabelText(SWITCH_LABEL)).toBeNull();
-    expect(setHeaderActions).toHaveBeenLastCalledWith({});
+    expect(usePopupKeyActions).toHaveBeenLastCalledWith({
+      onOpenSettings: expect.any(Function),
+      onToggleSurface: undefined,
+    });
+  });
+
+  it("holds no switch: the Rules switch is the home's", () => {
+    renderHeader();
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 });

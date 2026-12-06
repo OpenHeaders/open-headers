@@ -88,45 +88,11 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.label': '팝업: 단축키 도움말 전환',
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.description':
     '팝업의 키보드 단축키 치트 시트를 표시하거나 숨깁니다.',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.label': '팝업: 옵션 메뉴 전환',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.description': '푸터 옵션 드롭다운을 열거나 닫습니다.',
-  'workbench.settings.def.keyboard.popup.focusSearch.label': '팝업: 검색으로 포커스 이동',
-  'workbench.settings.def.keyboard.popup.focusSearch.description':
-    '활성 탭의 검색 입력란으로 키보드 포커스를 옮깁니다.',
-  'workbench.settings.def.keyboard.popup.prevPage.label': '팝업: 이전 페이지',
-  'workbench.settings.def.keyboard.popup.prevPage.description': '활성 탭에서 규칙의 이전 페이지로 이동합니다.',
-  'workbench.settings.def.keyboard.popup.nextPage.label': '팝업: 다음 페이지',
-  'workbench.settings.def.keyboard.popup.nextPage.description': '활성 탭에서 규칙의 다음 페이지로 이동합니다.',
-  'workbench.settings.def.keyboard.popup.moveDown.label': '팝업: 아래로 이동',
-  'workbench.settings.def.keyboard.popup.moveDown.description':
-    '포커스된 행을 다음으로 옮깁니다. ArrowDown 키는 항상 별칭으로 쓸 수 있습니다.',
-  'workbench.settings.def.keyboard.popup.moveUp.label': '팝업: 위로 이동',
-  'workbench.settings.def.keyboard.popup.moveUp.description':
-    '포커스를 이전 행으로 옮깁니다. ArrowUp 키는 항상 별칭으로 쓸 수 있습니다.',
-  'workbench.settings.def.keyboard.popup.expandRow.label': '팝업: 펼치기 / 하위 행으로 들어가기',
-  'workbench.settings.def.keyboard.popup.expandRow.description':
-    '포커스된 행을 펼칩니다. ArrowRight 및 Enter 키는 항상 별칭으로 쓸 수 있습니다.',
-  'workbench.settings.def.keyboard.popup.collapseRow.label': '팝업: 접기 / 하위 행에서 나오기',
-  'workbench.settings.def.keyboard.popup.collapseRow.description':
-    '포커스된 행을 접습니다. ArrowLeft 키는 항상 별칭으로 쓸 수 있습니다.',
-  'workbench.settings.def.keyboard.popup.toggleRow.label': '팝업: 행 전환',
-  'workbench.settings.def.keyboard.popup.toggleRow.description':
-    '포커스된 규칙을 켜거나 끕니다. 기본값은 스페이스 키입니다.',
-  'workbench.settings.def.keyboard.popup.editRow.label': '팝업: 행 편집',
-  'workbench.settings.def.keyboard.popup.editRow.description': '포커스된 규칙을 워크스페이스 편집기에서 엽니다.',
-  'workbench.settings.def.keyboard.popup.copyValue.label': '팝업: 값 복사',
-  'workbench.settings.def.keyboard.popup.copyValue.description': '포커스된 행의 주요 값을 클립보드에 복사합니다.',
-  'workbench.settings.def.keyboard.popup.deleteRow.label': '팝업: 행 삭제',
-  'workbench.settings.def.keyboard.popup.deleteRow.description':
-    '포커스된 행을 삭제 대기 상태로 만듭니다. 다시 누르면 (또는 Enter 키) 확정됩니다.',
   'workbench.settings.def.keyboard.popup.addRule.label': '팝업: 규칙 추가',
   'workbench.settings.def.keyboard.popup.addRule.description': '팝업에서 새 규칙을 만듭니다.',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.label': '팝업: 규칙 일시 중지 전환 (전역)',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.description':
     '모든 컬렉션의 모든 규칙을 일시 중지하거나 재개합니다.',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.label': '팝업: 일시 중지 전환 (포커스된 컬렉션/폴더)',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.description':
-    '컬렉션 탭에서 포커스된 컬렉션이나 폴더를 일시 중지하거나 재개합니다. 개별 규칙 행에는 효과가 없습니다. 규칙은 대신 활성 토글 (Space 키)을 씁니다.',
   'workbench.settings.def.keyboard.popup.cycleTheme.label': '팝업: 테마 순환',
   'workbench.settings.def.keyboard.popup.cycleTheme.description': '라이트, 다크, 자동 테마를 차례로 바꿉니다.',
   'workbench.settings.def.keyboard.popup.toggleCompactMode.label': '팝업: 간결 모드 전환',
@@ -134,15 +100,13 @@ export const workbenchSettingsDefsKeyboard = {
     '팝업을 간결 밀도와 편안한 밀도 사이에서 전환합니다.',
   'workbench.settings.def.keyboard.popup.openWorkspace.label': '팝업: 워크스페이스 열기',
   'workbench.settings.def.keyboard.popup.openWorkspace.description': '전체 워크스페이스 탭을 엽니다.',
+  'workbench.settings.def.keyboard.popup.openInterceptor.label': '팝업: 브라우저 인터셉터 열기',
+  'workbench.settings.def.keyboard.popup.openInterceptor.description': '워크스페이스에서 브라우저 인터셉터를 엽니다.',
+  'workbench.settings.def.keyboard.popup.openApiRequests.label': '팝업: API 요청 열기',
+  'workbench.settings.def.keyboard.popup.openApiRequests.description': '워크스페이스에서 API 요청을 엽니다.',
   'workbench.settings.def.keyboard.popup.openSettings.label': '팝업: 설정 열기',
   'workbench.settings.def.keyboard.popup.openSettings.description':
     '설정 페이지를 새 워크스페이스 탭에서 엽니다. 워크스페이스 바인딩과 같습니다.',
-  'workbench.settings.def.keyboard.popup.tabThisPage.label': '팝업: 이 페이지 탭',
-  'workbench.settings.def.keyboard.popup.tabThisPage.description': '“이 페이지” 규칙 탭을 활성화합니다.',
-  'workbench.settings.def.keyboard.popup.tabAllRules.label': '팝업: 모든 규칙 탭',
-  'workbench.settings.def.keyboard.popup.tabAllRules.description': '“모든 규칙” 탭을 활성화합니다.',
-  'workbench.settings.def.keyboard.popup.tabCollections.label': '팝업: 컬렉션 탭',
-  'workbench.settings.def.keyboard.popup.tabCollections.description': '“컬렉션” 탭을 활성화합니다.',
   'workbench.settings.def.keyboard.popup.toggleSurface.label': '팝업: 화면 전환 (팝업 ↔ 사이드 패널)',
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     '팝업 헤더에서 팝업과 사이드 패널 레이아웃을 전환합니다.',

@@ -1,10 +1,10 @@
 /**
  * PopupOffersContext — hands the app's one read of what the person may
- * write to the tables, the workspace pill and the tour, which sit apart
- * in the popup's tree and take no inputs from each other.
+ * make to the home's cards, the workspace pill and the tour, which sit
+ * apart in the popup's tree and take no inputs from each other.
  *
  * Mounted by the popup's app, which the side panel mounts too. A
- * control drawn under no provider has every write.
+ * control drawn under no provider has every offer.
  */
 
 import type React from 'react';
