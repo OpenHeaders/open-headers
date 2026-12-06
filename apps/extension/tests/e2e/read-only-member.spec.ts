@@ -61,6 +61,15 @@
  * reader again finds the list with no upload and no bin, and still picks
  * the kept file into the draft and takes it out.
  *
+ * Around the workspace itself, the same: the empty editor and the top
+ * bar's workspace list offer no import, Settings' Workspace Certificates
+ * has no Add, and in the Workspace Manager the team's row has no grip, no
+ * colour to pick, no Rename and no Delete beside their own browser's row,
+ * which keeps them all — Duplicate stays, its copy made where they may
+ * make a workspace. An owner has each, and in Settings' Files a name to
+ * edit and a bin on the file they kept; a reader again finds that file
+ * with its Download, a plain name and no bin.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -69,6 +78,7 @@ import path from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   closeSettings,
+  deliverIntent,
   openWorkbench,
   signInToServer,
   switchToServerWorkspace,
@@ -135,6 +145,18 @@ const NEW_FILE = 'New file from local machine';
 const UPLOADED_FILES = 'Uploaded files';
 const BINNED_FILE = 'team-notes.txt';
 const KEPT_FILE = 'team-terms.txt';
+const WORKSPACES = 'Workspaces';
+// Two of Settings' rows, by their keys.
+const FILES_SETTING = 'data.filesBrowser';
+const CERTIFICATES_SETTING = 'requests.trustedRoots';
+// What writes a workspace from its row in the Workspace Manager: its grip, its colour and icon, its name, its bin.
+const ROW_WRITES = [
+  'Drag to reorder',
+  'Choose workspace prefix (color or icon)',
+  'Rename workspace',
+  'Delete workspace',
+];
+const DUPLICATE_WORKSPACE = 'Duplicate workspace';
 const SPEC_NAME = 'Team memo spec';
 // The collection a spec makes is named by the spec's own title.
 const GENERATED_COLLECTION_NAME = 'Memo API';
@@ -290,6 +312,49 @@ const fileBin = (filename: string): Locator =>
   openMenus()
     .last()
     .getByRole('button', { name: `Delete ${filename} from workspace`, exact: true });
+/** What the empty editor offers, by each entry's label. */
+const emptyEditorOffers = (): Locator =>
+  page.locator('.oh-empty-actions .oh-empty-action-label').filter({ visible: true });
+const settingsWindow = (): Locator => page.locator('.settings-modal');
+const settingsRow = (settingKey: string): Locator => page.locator(`[data-setting-key="${settingKey}"]`);
+const addCertificate = (): Locator => page.getByTestId('trusted-root-add');
+/** A file's row in Settings' Files. */
+const listedFile = (filename: string): Locator =>
+  settingsRow(FILES_SETTING).getByRole('row').filter({ hasText: filename });
+const workspaceSearch = (): Locator => page.getByPlaceholder('Search workspaces…');
+/** An entry at the foot of the top bar's workspace list: its accessible name leads with its icon's ("import Import"). */
+const workspaceListEntry = (label: string): Locator =>
+  page.getByRole('menuitem', { name: new RegExp(`${label}$`) }).filter({ visible: true });
+const teamRow = (): Locator => page.getByTestId(`workspace-row-${teamWorkspaceId}`);
+/** The row of the workspace their own browser keeps. */
+const ownRow = (): Locator =>
+  page.locator(`[data-testid^="workspace-row-"]:not([data-testid="workspace-row-${teamWorkspaceId}"])`);
+const rowControl = (row: Locator, name: string): Locator => row.getByRole('button', { name, exact: true });
+const newWorkspace = (): Locator => page.getByRole('button', { name: /New workspace$/ }).filter({ visible: true });
+
+/** Open Settings on one of its rows. */
+async function openSettingsOn(settingKey: string): Promise<void> {
+  if (!session) throw new Error('the workbench is not open');
+  await deliverIntent(session, { kind: 'open-settings', target: { settingKey } });
+  await expect(settingsRow(settingKey)).toBeVisible();
+}
+
+async function closeSettingsWindow(): Promise<void> {
+  await settingsWindow().getByRole('button', { name: 'close', exact: true }).click();
+  await expect(settingsWindow()).toBeHidden();
+}
+
+/** Open the top bar's workspace list, by its left edge: its centre is the Org badge, whose tooltip swallows the click. */
+async function openWorkspaceList(): Promise<void> {
+  await expect(notices()).toHaveCount(0, { timeout: 10_000 });
+  await page.getByRole('button', { name: /is editing workspace/ }).click({ position: { x: 12, y: 12 } });
+  await expect(workspaceSearch()).toBeVisible();
+}
+
+async function closeWorkspaceList(): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(workspaceSearch()).toBeHidden();
+}
 
 /** Open a rule row's "⋯" menu; returns the menu. */
 async function openRowMenu(uid: string): Promise<Locator> {
@@ -636,6 +701,9 @@ test("a member who may only read opens the team's rule: no Save, and the line un
   await closeSettings(session);
   await switchToServerWorkspace(session);
 
+  // No tab is open yet: the empty editor offers what a reader may make, and no import.
+  await expect(emptyEditorOffers()).toHaveText(['Create API request', 'Create variable']);
+
   const rulesSection = page.getByRole('button', { name: /RULES/ }).filter({ visible: true }).first();
   if ((await rulesSection.getAttribute('aria-expanded')) !== 'true') await rulesSection.click();
   await page.locator('[data-item-id^="col-"]').filter({ hasText: COLLECTION_NAME }).click();
@@ -855,6 +923,31 @@ test("the Live Variables page holds no Delete and no New live variable: the live
   await expect(tabNamed(PACKAGE_LIBRARY)).toHaveCount(1);
   await expect(findPackages()).toBeVisible();
   await expect(newPackage()).toHaveCount(0);
+
+  // Back on the team's rule, its draft as it was left.
+  await ruleTab().click();
+  await expect(headerValue()).toHaveText('one-two');
+});
+
+test("nothing around the workspace writes it: no Add in Settings' Workspace Certificates, no Import in the top bar's workspace list, and in the Workspace Manager a row with no grip, no colour to pick, no Rename and no Delete, beside their own browser's row that keeps them all", async () => {
+  await openSettingsOn(CERTIFICATES_SETTING);
+  await expect(settingsRow(CERTIFICATES_SETTING)).toContainText('No trusted certificates yet');
+  await expect(addCertificate()).toHaveCount(0);
+  await closeSettingsWindow();
+
+  await openWorkspaceList();
+  await expect(workspaceListEntry('Export')).toBeVisible();
+  await expect(workspaceListEntry('Import')).toHaveCount(0);
+  await workspaceListEntry('Manage workspaces').click();
+  await expect(tabNamed(WORKSPACES)).toHaveCount(1);
+
+  // Duplicate stays: its copy is a new workspace, made where they may make one.
+  await expect(rowControl(teamRow(), DUPLICATE_WORKSPACE)).toBeVisible();
+  await expect(newWorkspace()).toBeVisible();
+  for (const control of ROW_WRITES) {
+    await expect(rowControl(teamRow(), control), control).toHaveCount(0);
+    await expect(rowControl(ownRow(), control), control).toBeVisible();
+  }
 
   // Back on the team's rule, its draft as it was left.
   await ruleTab().click();
@@ -1093,6 +1186,26 @@ test("made an owner, three pages' controls are back: New live variable and Delet
   await closeCollections();
 });
 
+test("made an owner, what writes the workspace from around it is back: Add in Workspace Certificates, a name to edit and a bin on the file they kept in Settings' Files, Import in the top bar's workspace list, and a grip, a colour to pick, Rename and Delete on the team's row", async () => {
+  // A browser verifies with its own trust store: the button is back, and greyed for everyone here.
+  await openSettingsOn(CERTIFICATES_SETTING);
+  await expect(addCertificate()).toBeDisabled();
+  await closeSettingsWindow();
+
+  await openSettingsOn(FILES_SETTING);
+  await expect(listedFile(KEPT_FILE).getByRole('button', { name: /Download$/ })).toBeVisible();
+  await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'Rename file', exact: true })).toBeVisible();
+  await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'delete', exact: true })).toBeVisible();
+  await closeSettingsWindow();
+
+  await openWorkspaceList();
+  await expect(workspaceListEntry('Import')).toBeVisible();
+  await closeWorkspaceList();
+
+  await tabNamed(WORKSPACES).click();
+  for (const control of ROW_WRITES) await expect(rowControl(teamRow(), control), control).toBeVisible();
+});
+
 test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {
   await sidebarRule(draftRuleUid).click();
   await expect(draftRuleTab()).toHaveCount(1);
@@ -1240,6 +1353,27 @@ test("a reader again, three pages hold nothing that writes at once or makes a th
   await expect(liveVariableControl('Edit')).toBeVisible();
   await expect(liveVariableControl('Delete')).toHaveCount(0);
   await expect(newLiveVariable()).toHaveCount(0);
+});
+
+test("a reader again, nothing around the workspace writes it: the team's row is bare, the top bar's workspace list has no Import, Settings' Files keeps the owner's file with its Download, a plain name and no bin, and Workspace Certificates has no Add", async () => {
+  await tabNamed(WORKSPACES).click();
+  await expect(rowControl(teamRow(), DUPLICATE_WORKSPACE)).toBeVisible();
+  for (const control of ROW_WRITES) await expect(rowControl(teamRow(), control), control).toHaveCount(0);
+
+  await openWorkspaceList();
+  await expect(workspaceListEntry('Export')).toBeVisible();
+  await expect(workspaceListEntry('Import')).toHaveCount(0);
+  await closeWorkspaceList();
+
+  await openSettingsOn(FILES_SETTING);
+  await expect(listedFile(KEPT_FILE).getByRole('button', { name: /Download$/ })).toBeVisible();
+  await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'Rename file', exact: true })).toHaveCount(0);
+  await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'delete', exact: true })).toHaveCount(0);
+  await closeSettingsWindow();
+
+  await openSettingsOn(CERTIFICATES_SETTING);
+  await expect(addCertificate()).toHaveCount(0);
+  await closeSettingsWindow();
 });
 
 test('a window open when the role is taken closes, and nothing is made: Update, then Generate Collection', async () => {
