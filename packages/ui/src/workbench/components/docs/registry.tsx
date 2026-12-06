@@ -419,8 +419,14 @@ export function hostHasFilterSyntaxPages(): boolean {
   return hasCapability('liveNetwork');
 }
 
+/** Every area a Docs window can hold: the workbench's own, and Filter
+ *  Syntax last. The list of a host that draws the filter box — the
+ *  DevTools panel always, the workbench where it has the Traffic
+ *  Monitor. */
+export const DOC_AREAS_WITH_FILTER_SYNTAX: readonly DocArea[] = [...DOC_AREAS, FILTER_SYNTAX_AREA];
+
 /** The pages this host's Docs window holds: every host's own, and the
  *  Filter Syntax area last where the host has it. */
 export function hostDocAreas(): readonly DocArea[] {
-  return hostHasFilterSyntaxPages() ? [...DOC_AREAS, FILTER_SYNTAX_AREA] : DOC_AREAS;
+  return hostHasFilterSyntaxPages() ? DOC_AREAS_WITH_FILTER_SYNTAX : DOC_AREAS;
 }

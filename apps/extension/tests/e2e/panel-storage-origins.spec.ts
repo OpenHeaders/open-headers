@@ -1772,10 +1772,14 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-other-inputs');
   await panelPage.keyboard.press('ArrowLeft');
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
-  // Back goes up — in this window of one area to Contents, never to the
-  // page read before: the four pages, the one read marked, no Back.
+  // Back goes up, never to the page read before: to Filter Syntax's own
+  // list — its four pages under its head, the one read marked — then to
+  // the cards, the same seven areas the workbench lists.
   const search = docs.getByRole('textbox', { name: 'Search docs' });
-  await docs.getByRole('button', { name: 'Back' }).click();
+  const back = docs.getByRole('button', { name: 'Back' });
+  const cards = docs.locator('[data-docs-area]');
+  await back.click();
+  await expect(docs.locator('.oh-docs-area-head-name')).toHaveText('Filter Syntax');
   await expect(docs.locator('[data-docs-row] .oh-docs-row-title')).toHaveText([
     'Text filters',
     'Property filters',
@@ -1783,8 +1787,31 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
     'Other Filter Inputs',
   ]);
   await expect(docs.locator('.oh-docs-row--read .oh-docs-row-title')).toHaveText('Match toggles');
-  await expect(docs.getByRole('button', { name: 'Back' })).toHaveCount(0);
   await expect(search).toBeFocused();
+  await back.click();
+  await expect(cards.locator('.oh-docs-area-name')).toHaveText([
+    'Open Headers',
+    'Browser Interceptor',
+    'API Requests',
+    'Workflows',
+    'Variables',
+    'The workbench',
+    'Filter Syntax',
+  ]);
+  await expect(docs.locator('.oh-docs-area--read .oh-docs-area-name')).toHaveText('Filter Syntax');
+  await expect(back).toHaveCount(0);
+  // A page of the workbench's draws here as there: Open Headers' card
+  // opens its list, a row its page, under the app's logo.
+  await docs.locator('[data-docs-area="open-headers"]').click();
+  await expect(docs.locator('[data-docs-row]')).toHaveCount(3);
+  await docs.locator('[data-docs-row="paradigm"]').click();
+  await expect(docs).toHaveAttribute('data-active-section', 'paradigm');
+  const logo = docs.locator('.oh-docs-page-head > .oh-docs-area-head-mark > img.oh-docs-logo-mark');
+  await expect(logo).toBeVisible();
+  expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await back.click();
+  await back.click();
+  await expect(cards).toHaveCount(7);
   // A word finds a part inside a page; opening it lands on the part.
   await search.fill('status code');
   const part = docs.locator('[data-docs-row="filter-status-code"]');

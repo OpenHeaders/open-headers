@@ -40,7 +40,6 @@ import type { EditingScopeViewStateApi } from '@openheaders/ui/shared/editing-sc
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';
 import UnitErrorFallback from '@openheaders/ui/components/UnitErrorFallback';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import DocsPanel from '@openheaders/ui/shared/docs/DocsPanel';
 import {
   getNotificationsPanelInfo,
   NotificationsPanel,
@@ -65,7 +64,8 @@ import { EnvSwitcherProvider, useEnvSwitcher } from '@openheaders/ui/workbench/s
 import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ConsoleRevealRequest, ConsoleView } from './components/ConsoleView';
-import { FILTER_BOX_DOC_ID, PANEL_DOC_AREAS } from './components/docs/registry';
+import PanelDocsWindow from './components/docs/PanelDocsWindow';
+import { FILTER_BOX_DOC_ID } from './components/docs/registry';
 import { FilterSyntaxDocsProvider } from './components/filter-syntax-docs';
 import { ColumnWidthsProvider } from './components/held-column-widths';
 import { InspectorDetailContent } from './components/InspectorDetailContent';
@@ -1219,7 +1219,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
           );
         case 'docs':
           return (
-            <DocsPanel areas={PANEL_DOC_AREAS} onClose={() => tl.toggleWindow('docs')} />
+            <PanelDocsWindow onClose={() => tl.toggleWindow('docs')} />
           );
         case 'matched-rules': {
           const selectedRow = selectedId ? data.lookupByRequestId.get(selectedId) ?? null : null;

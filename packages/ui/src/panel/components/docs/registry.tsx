@@ -1,6 +1,8 @@
 /**
- * Docs registry for the DevTools panel surface. Surfaced through the
- * panel's docs tool-window via the shared `DocsPanel` component.
+ * The Docs pages the DevTools panel brings: Filter Syntax. The panel's
+ * Docs window lists this area after the workbench's own
+ * (`PanelDocsWindow`), and so does a workbench that draws the filter
+ * box.
  *
  * Per-header reference lives in inline `<InfoPopover>` triggers on the
  * Headers tab — NOT in this docs registry. Keeping header info out of
@@ -81,10 +83,9 @@ export const FILTER_SYNTAX_AREA = {
   ],
 } as const satisfies DocArea;
 
-export const PANEL_DOC_AREAS = [FILTER_SYNTAX_AREA] as const satisfies readonly DocArea[];
-
-/** A page of the panel's Docs, or a part of one. */
-export type PanelDocId = DocIdOf<typeof PANEL_DOC_AREAS>;
+/** A page of Filter Syntax, or a part of one — what the panel's own
+ *  surfaces ask its Docs window for. */
+export type PanelDocId = DocIdOf<readonly [typeof FILTER_SYNTAX_AREA]>;
 
 /** The page a filter box's `(i)` card opens: the one on its three toggles. */
 export const FILTER_BOX_DOC_ID: PanelDocId = 'filter-syntax-toggles';

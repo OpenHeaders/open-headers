@@ -31,7 +31,8 @@ import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { SisternodeOutlined } from '@ant-design/icons';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
-import { FILTER_BOX_DOC_ID, PANEL_DOC_AREAS } from '@openheaders/ui/panel/components/docs/registry';
+import PanelDocsWindow from '@openheaders/ui/panel/components/docs/PanelDocsWindow';
+import { FILTER_BOX_DOC_ID, FILTER_SYNTAX_AREA } from '@openheaders/ui/panel/components/docs/registry';
 import { DEBUG_DOCS_SECTION_ID } from '@openheaders/ui/shared/debug-mode';
 import { buildDocIndex, type DocArea, type DocSection, docFilingKeys } from '@openheaders/ui/shared/docs/registry';
 import { DocSectionContext, SectionRegistryContext } from '@openheaders/ui/shared/docs/shared';
@@ -39,7 +40,12 @@ import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { ApiRequestsIcon, RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
 import { STATUS_DOCS_SECTION_ID } from '@openheaders/ui/shared/status';
 import { OpenHeadersMark } from '@openheaders/ui/workbench/components/docs/OpenHeadersMark';
-import { DOC_AREAS, hostDocAreas, WORKBENCH_DOCS } from '@openheaders/ui/workbench/components/docs/registry';
+import {
+  DOC_AREAS,
+  DOC_AREAS_WITH_FILTER_SYNTAX,
+  hostDocAreas,
+  WORKBENCH_DOCS,
+} from '@openheaders/ui/workbench/components/docs/registry';
 import DocInfo from '@openheaders/ui/workbench/components/shared/DocInfo';
 import { ALL_REQUEST_KINDS } from '@openheaders/ui/workbench/request-kind-menu';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -78,14 +84,15 @@ function fullWorkbenchAreas(): readonly DocArea[] {
 const HOSTS: [string, readonly DocArea[]][] = [
   ['the workbench', DOC_AREAS],
   ['the workbench with the Traffic Monitor', fullWorkbenchAreas()],
-  ['the DevTools panel', PANEL_DOC_AREAS],
+  ['the DevTools panel', DOC_AREAS_WITH_FILTER_SYNTAX],
 ];
 
 const sectionsOf = (areas: readonly DocArea[]): DocSection[] =>
   areas.flatMap((area) => area.groups.flatMap((group) => [...group.sections]));
 
-const PAGES: [string, DocSection, readonly DocArea[]][] = HOSTS.slice(1).flatMap(([, areas]) =>
-  sectionsOf(areas).map((section): [string, DocSection, readonly DocArea[]] => [section.id, section, areas]),
+/** Every page a host can hold, once: the list of the two hosts that hold them all. */
+const PAGES: [string, DocSection, readonly DocArea[]][] = sectionsOf(DOC_AREAS_WITH_FILTER_SYNTAX).map(
+  (section): [string, DocSection, readonly DocArea[]] => [section.id, section, DOC_AREAS_WITH_FILTER_SYNTAX],
 );
 
 interface DrawnPage {
@@ -434,11 +441,44 @@ describe('the status pills', () => {
   });
 });
 
+describe('the DevTools panel’s Docs window', () => {
+  it('lists the workbench’s areas and Filter Syntax last — the very list of a workbench with the Traffic Monitor', () => {
+    expect(DOC_AREAS_WITH_FILTER_SYNTAX.map((area) => area.id)).toEqual([
+      'open-headers',
+      'http-rules',
+      'api-requests',
+      'workflows',
+      'variables',
+      'workbench',
+      'filter-syntax',
+    ]);
+    expect(fullWorkbenchAreas()).toBe(DOC_AREAS_WITH_FILTER_SYNTAX);
+  });
+
+  it('opens on a card an area, by the names the workbench gives them', () => {
+    const { container } = render(
+      <DocsNavProvider>
+        <PanelDocsWindow onClose={() => undefined} />
+      </DocsNavProvider>,
+    );
+    expect([...container.querySelectorAll('[data-docs-area] .oh-docs-area-name')].map((el) => el.textContent)).toEqual([
+      'Open Headers',
+      'Browser Interceptor',
+      'API Requests',
+      'Workflows',
+      'Variables',
+      'The workbench',
+      'Filter Syntax',
+    ]);
+    expect(container.querySelectorAll('[data-docs-row]')).toHaveLength(0);
+  });
+});
+
 describe('the panel’s Filter Syntax', () => {
-  const panel = buildDocIndex(PANEL_DOC_AREAS);
+  const panel = buildDocIndex([FILTER_SYNTAX_AREA]);
 
   it('is one area of four pages, none of them the whole syntax', () => {
-    expect(PANEL_DOC_AREAS.map((area) => [area.id, area.groups.length])).toEqual([['filter-syntax', 1]]);
+    expect([FILTER_SYNTAX_AREA].map((area) => [area.id, area.groups.length])).toEqual([['filter-syntax', 1]]);
     expect(panel.sections.map((section) => [section.id, (section.parts ?? []).length])).toEqual([
       ['filter-syntax-text', 3],
       ['filter-syntax-properties', 7],
