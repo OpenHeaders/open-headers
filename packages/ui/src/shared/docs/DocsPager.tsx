@@ -1,8 +1,10 @@
 /**
- * The foot of a page: a quiet link to the page before and one to the
- * page after, each saying that page's own title.
+ * The foot of a page: Previous and Next as the onboarding tour draws
+ * its own pair — a small button, the arrow key that does the same
+ * beside its word — each naming its page on hover.
  */
 
+import { Button } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { DocSection } from './registry';
@@ -16,29 +18,32 @@ interface DocsPagerProps {
 const DocsPager: React.FC<DocsPagerProps> = ({ previous, next, onOpen }) => {
   const t = useT();
   if (!previous && !next) return null;
+  const previousName = previous && t('shared.docs.previousPage', { title: t(previous.titleKey) });
+  const nextName = next && t('shared.docs.nextPage', { title: t(next.titleKey) });
   return (
     <div className="oh-docs-pager">
-      {previous && (
-        <button
-          type="button"
-          className="oh-docs-pager-link"
-          aria-label={t('shared.docs.previousPage', { title: t(previous.titleKey) })}
-          onClick={() => onOpen(previous.id)}
-        >
-          {'← '}
-          {t(previous.titleKey)}
-        </button>
+      {previous && previousName && (
+        <Button size="small" title={previousName} aria-label={previousName} onClick={() => onOpen(previous.id)}>
+          <span className="oh-docs-pager-label">
+            <span className="oh-docs-pager-key">{'←'}</span>
+            <span>{t('shared.docs.previous')}</span>
+          </span>
+        </Button>
       )}
-      {next && (
-        <button
-          type="button"
-          className="oh-docs-pager-link oh-docs-pager-link--next"
-          aria-label={t('shared.docs.nextPage', { title: t(next.titleKey) })}
+      {next && nextName && (
+        <Button
+          type="primary"
+          size="small"
+          className="oh-docs-pager-next"
+          title={nextName}
+          aria-label={nextName}
           onClick={() => onOpen(next.id)}
         >
-          {t(next.titleKey)}
-          {' →'}
-        </button>
+          <span className="oh-docs-pager-label">
+            <span>{t('shared.docs.next')}</span>
+            <span className="oh-docs-pager-key">{'→'}</span>
+          </span>
+        </Button>
       )}
     </div>
   );

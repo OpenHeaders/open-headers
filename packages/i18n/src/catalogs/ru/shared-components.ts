@@ -479,6 +479,8 @@ export const sharedComponents = {
   'shared.docs.noAnswers': 'Ничего не совпадает с «{term}».',
   'shared.docs.insideAPage': 'Внутри страницы',
   'shared.docs.partIn': 'в «{page}»',
+  'shared.docs.previous': 'Назад',
+  'shared.docs.next': 'Далее',
   'shared.docs.previousPage': 'Назад: {title}',
   'shared.docs.nextPage': 'Далее: {title}',
 

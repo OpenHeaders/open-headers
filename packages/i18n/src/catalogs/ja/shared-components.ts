@@ -446,6 +446,8 @@ export const sharedComponents = {
   'shared.docs.noAnswers': '「{term}」に一致するものはありません。',
   'shared.docs.insideAPage': 'ページ内',
   'shared.docs.partIn': '{page} 内',
+  'shared.docs.previous': '前へ',
+  'shared.docs.next': '次へ',
   'shared.docs.previousPage': '前：{title}',
   'shared.docs.nextPage': '次：{title}',
 

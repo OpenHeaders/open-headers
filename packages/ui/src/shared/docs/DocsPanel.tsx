@@ -9,12 +9,13 @@
  *     puts back what was under it.
  *   • A place come back to is shown where it was left; a place opened
  *     afresh — by a row, a link, an ask — starts at its top or its part.
- *   • A page says its own group and title, and ends in a foot that
- *     names the pages before and after it.
+ *   • A page says its own group and title, and ends in Previous and
+ *     Next.
  *
  * Keys: ↑ ↓ move through a list and Enter opens the row under them;
- * Escape in the box clears it and does nothing else; on a page the
- * scroll keys scroll it.
+ * Escape in the box clears it and does nothing else; on a page ← →
+ * turn to the page before and the page after, and the scroll keys
+ * scroll it.
  *
  * Each host (workbench, DevTools panel) hands in its own groups; where
  * the window is — the place shown, the trail back — is the host's
@@ -112,6 +113,9 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onC
     [groups, texts, find],
   );
   const page = find === null ? shown : null;
+  const at = page === null ? -1 : index.sections.indexOf(page.section);
+  const previous = index.sections[at - 1] ?? null;
+  const next = page === null ? null : (index.sections[at + 1] ?? null);
   const rows = page === null ? rowsOf(listing) : [];
   // A word's first answer is under the keys from the start; Contents
   // waits for a key.
@@ -209,10 +213,16 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onC
       return;
     }
     if (isTextEntry(e.target) || (e.key === ' ' && isControl(e.target))) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const beside = e.key === 'ArrowLeft' ? previous : next;
+      if (beside) {
+        e.preventDefault();
+        open(beside.id);
+      }
+      return;
+    }
     if (scrollPage(e.key)) e.preventDefault();
   };
-
-  const at = page === null ? -1 : index.sections.indexOf(page.section);
   return (
     <div
       ref={rootRef}
@@ -243,11 +253,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ groups, partSummaryKey, info, onC
       ) : (
         <>
           <DocsPage target={page} arrival={arrival} tops={tops} scrollRef={pageScrollRef} />
-          <DocsPager
-            previous={index.sections[at - 1] ?? null}
-            next={index.sections[at + 1] ?? null}
-            onOpen={open}
-          />
+          <DocsPager previous={previous} next={next} onOpen={open} />
         </>
       )}
     </div>

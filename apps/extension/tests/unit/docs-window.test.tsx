@@ -6,7 +6,7 @@
  *   • it opens on Contents: every page of the host as a title over its
  *     summary, under its group, and no Back;
  *   • a row opens its page, which says its group and its own title and
- *     ends in two links that name the pages beside it;
+ *     ends in Previous and Next, each naming its page on hover;
  *   • Back returns through the places left behind and ends on Contents,
  *     where the page read last is marked;
  *   • a word replaces what is shown with what it finds — pages, then the
@@ -17,8 +17,9 @@
  *   • a place come back to — by Back, or by clearing a word typed over
  *     it — is shown where it was left; a place opened afresh, by a row
  *     or an ask, starts at its top;
- *   • the keys: ↑ ↓ and Enter in a list, Escape only to clear the box,
- *     and neither Escape nor ← → moves a page;
+ *   • the keys: ↑ ↓ and Enter in a list, Escape only to clear the box
+ *     and never to move a page, ← → to turn to the page before and the
+ *     page after;
  *   • an ask from outside is answered with its page, a typed word or not;
  *   • the search reads the host's own pages and no others.
  */
@@ -174,13 +175,17 @@ describe('Contents is home', () => {
 });
 
 describe('the foot of a page', () => {
-  it('names the page before and the page after, and each link opens its page', () => {
+  it('is Previous and Next with their arrow keys, each naming its page on hover and opening it', () => {
     show();
     fireEvent.click(row('actions'));
     const previous = screen.getByRole('button', { name: 'Previous: Conditions' });
     const next = screen.getByRole('button', { name: 'Next: Redirect' });
-    expect(previous.textContent).toBe('← Conditions');
-    expect(next.textContent).toBe('Redirect →');
+    expect(previous.textContent).toBe('←Previous');
+    expect(previous.getAttribute('title')).toBe('Previous: Conditions');
+    expect(previous.querySelector('.oh-docs-pager-key')?.textContent).toBe('←');
+    expect(next.textContent).toBe('Next→');
+    expect(next.getAttribute('title')).toBe('Next: Redirect');
+    expect(next.className).toContain('ant-btn-primary');
     fireEvent.click(next);
     expect(pageShown()).toBe('redirect');
     expect(screen.queryByRole('button', { name: /^Next: / })).toBeNull();
@@ -386,12 +391,32 @@ describe('the keys', () => {
     expect(pageShown()).toBe('actions');
   });
 
-  it('← and → turn no page', () => {
+  it('→ and ← turn to the page after and the page before, and Back returns through them', () => {
     show();
     fireEvent.click(row('actions'));
-    const before = nav.getState();
-    fireEvent.keyDown(root(), { key: 'ArrowRight' });
+    expect(fireEvent.keyDown(root(), { key: 'ArrowRight' })).toBe(false);
+    expect(pageShown()).toBe('redirect');
+    // No page after the last: the key is left alone.
+    expect(fireEvent.keyDown(root(), { key: 'ArrowRight' })).toBe(true);
+    expect(pageShown()).toBe('redirect');
     fireEvent.keyDown(root(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(root(), { key: 'ArrowLeft' });
+    expect(pageShown()).toBe('conditions');
+    expect(fireEvent.keyDown(root(), { key: 'ArrowLeft' })).toBe(true);
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBe('actions');
+  });
+
+  it('← and → are left alone in the box, with a modifier, and on a list', () => {
+    show();
+    fireEvent.keyDown(root(), { key: 'ArrowRight' });
+    expect(pageShown()).toBeNull();
+    fireEvent.click(row('actions'));
+    const before = nav.getState();
+    fireEvent.keyDown(box(), { key: 'ArrowRight' });
+    fireEvent.keyDown(root(), { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(root(), { key: 'ArrowLeft', altKey: true });
+    fireEvent.keyDown(root(), { key: 'ArrowLeft', metaKey: true });
     expect(nav.getState()).toBe(before);
     expect(pageShown()).toBe('actions');
   });

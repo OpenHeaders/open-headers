@@ -116,7 +116,7 @@
  *      beside a box toggles Docs any more. The Docs window is one row —
  *      Back and a search box — over a page that says its own title: the
  *      Escape that closes the card leaves the page where it is, the foot
- *      names the pages beside it, Back shows a page where it was left
+ *      is Previous and Next with their arrow keys, Back shows a page where it was left
  *      and ends on Contents with the page read marked, and a word finds
  *      a part inside another page and lands on it.
  *
@@ -1750,9 +1750,9 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   await panelPage.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
-  // The foot names the pages beside this one.
-  await expect(docs.getByRole('button', { name: 'Previous: Property filters' })).toHaveText('← Property filters');
-  await expect(docs.getByRole('button', { name: 'Next: Other Filter Inputs' })).toHaveText('Other Filter Inputs →');
+  // The foot is Previous and Next, each naming its page on hover.
+  await expect(docs.getByRole('button', { name: 'Previous: Property filters' })).toHaveText('←Previous');
+  await expect(docs.getByRole('button', { name: 'Next: Other Filter Inputs' })).toHaveText('Next→');
   // A page come back to is shown where it was left.
   const page = docs.locator('.oh-docs-page');
   await page.evaluate(async (el) => {
@@ -1766,6 +1766,11 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   await docs.getByRole('button', { name: 'Back' }).click();
   await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
   await expect.poll(() => page.evaluate((el) => el.scrollTop)).toBe(400);
+  // → turns to the page after, as Next does.
+  await panelPage.keyboard.press('ArrowRight');
+  await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-other-inputs');
+  await docs.getByRole('button', { name: 'Back' }).click();
+  await expect(docs).toHaveAttribute('data-active-section', 'filter-syntax-toggles');
   // Back ends on Contents: the four pages, the one read marked, no Back.
   const search = docs.getByRole('textbox', { name: 'Search docs' });
   await docs.getByRole('button', { name: 'Back' }).click();

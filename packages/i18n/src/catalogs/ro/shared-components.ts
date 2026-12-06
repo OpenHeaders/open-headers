@@ -479,6 +479,8 @@ export const sharedComponents = {
   'shared.docs.noAnswers': 'Nimic nu corespunde cu „{term}”.',
   'shared.docs.insideAPage': 'În interiorul unei pagini',
   'shared.docs.partIn': 'în {page}',
+  'shared.docs.previous': 'Anterior',
+  'shared.docs.next': 'Următor',
   'shared.docs.previousPage': 'Anterior: {title}',
   'shared.docs.nextPage': 'Următor: {title}',
 
