@@ -113,6 +113,46 @@ describe('the head of an AsyncAPI document', () => {
     ]);
   });
 
+  it('says where the text writes its title and its version, as it says of a plain fact', () => {
+    expect(head.titleAt).toEqual(['info', 'title']);
+    expect(head.subtitleAt).toEqual(['info', 'version']);
+    // A part's title is its name, which is no value, and its quiet line is no one value of the text.
+    const production = card('server:production');
+    expect(production.title).toBe('production');
+    expect([production.titleAt, production.subtitleAt]).toEqual([undefined, undefined]);
+  });
+
+  it('says no place for a title or a version the text writes another way, or not at all', () => {
+    const headOf = (info: string[]) => cardOf(['asyncapi: 3.0.0', 'info:', ...info, ''].join('\n'));
+    const places = ({ title, titleAt, subtitle, subtitleAt }: SpecCard) => [title, titleAt, subtitle, subtitleAt];
+    // A number is of another kind, which a typed text would change.
+    expect(places(headOf(['  title: 7', '  version: 2.0']))).toEqual(['7', undefined, '2', undefined]);
+    // A block text and a value over lines are written another way.
+    expect(places(headOf(['  title: >-', '    Folded', '    title', '  version: one', '    two']))).toEqual([
+      'Folded title',
+      undefined,
+      'one two',
+      undefined,
+    ]);
+    // A text quoted on one line is a plain value, and says what it says.
+    expect(places(headOf(["  title: 'Quoted: yes'", '  version: "2.0"']))).toEqual([
+      'Quoted: yes',
+      ['info', 'title'],
+      '2.0',
+      ['info', 'version'],
+    ]);
+    expect(places(headOf(['  description: No name']))).toEqual(['', undefined, undefined, undefined]);
+    expect(places(headOf(["  title: ''", '  version: 1.0.0']))).toEqual(['', undefined, '1.0.0', ['info', 'version']]);
+    expect(places(cardOf('asyncapi: 3.0.0\ninfo: {title: Flow, version: 1.0.0}\n'))).toEqual([
+      'Flow',
+      undefined,
+      '1.0.0',
+      undefined,
+    ]);
+    const json = JSON.stringify({ asyncapi: '3.0.0', info: { title: 'Json', version: '1.0.0' } });
+    expect(places(cardOf(json))).toEqual(['Json', undefined, '1.0.0', undefined]);
+  });
+
   it('lists its tags, a reusable one leading to its part', () => {
     expect(linksOf(grouped(head, 'tags'))).toEqual([
       { label: 'notes', outlineKey: 'component:tags:notes', detail: 'Notes and their changes' },

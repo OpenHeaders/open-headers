@@ -6,9 +6,10 @@
  * text holds. A reference to another file is named as written and never
  * read. A plain value says where it is written by the names down to it,
  * never by a place in the text; one the card draws as its mark or its
- * box says so as a field too (`lineFields`). The card holds no sentence
- * of its own: a fixed heading or note is a label the view words,
- * everything else is what the document wrote.
+ * box says so as a field too (`lineFields`), and one it draws as its
+ * title or its quiet line beside it (`titleAt`, `subtitleAt`). The card
+ * holds no sentence of its own: a fixed heading or note is a label the
+ * view words, everything else is what the document wrote.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -115,6 +116,12 @@ export interface SpecCard {
   where: SpecCardCrumb[];
   /** The part's name; empty where the document's head gives none. */
   title: string;
+  /**
+   * Where the text writes the title, when it is a plain value a page
+   * can write anew: the document's own. A part's title is its name,
+   * which is no value.
+   */
+  titleAt?: readonly string[];
   /** The outline key of the group the card is of — its title is worded as the sidebar words it. */
   titleGroup?: string;
   method?: string;
@@ -126,6 +133,8 @@ export interface SpecCard {
   deprecated: boolean;
   /** One quiet line under the title: a version, an operation's id, a schema's own facts. */
   subtitle?: string;
+  /** Where the text writes the quiet line, when it is one plain value a page can write anew: the document's version. */
+  subtitleAt?: readonly string[];
   url?: string;
   /**
    * The plain values the mark and the box are drawn from, each a field

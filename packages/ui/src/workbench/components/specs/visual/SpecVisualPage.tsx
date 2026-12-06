@@ -16,8 +16,18 @@
  * the new part, so the page opens that row; the row is marked once and
  * its name is a field. An open row's Delete asks the tab the same way,
  * and so do a field its part does not say yet, from the fold at the
- * row's foot, and a plain value of its card given another text. The
- * page itself changes no text.
+ * row's foot, and a plain value given another text. The page itself
+ * changes no text.
+ *
+ * A plain value is a press where it is read, unless what it is read on
+ * is itself a press: an open row's line is one, so its values stand in
+ * its body; the head's line is none, so the document's title and its
+ * version are a press where the page draws them, and the head's plain
+ * facts under their keywords. The page says once how a value is drawn
+ * (`SpecVisualValue`) for the head and for every row. The caret goes to
+ * a value written anew, so the head is then the focus and no row is
+ * open; the head is brought to the page's top only when none of it
+ * shows, so a value written in it stays under the eye.
  *
  * The text's undo history is reached from the page: its undo and redo
  * keys are steps of the tab's own, outside a field, which has its own.
@@ -32,7 +42,7 @@ import { isMac } from '@openheaders/ui/shared/platform';
 import { Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SpecCardSections } from '../../panels/spec-preview/SpecCardView';
+import { type DrawValue, SpecCardSections } from '../../panels/spec-preview/SpecCardView';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
 import type { SpecPartValue } from '../spec-insertion';
@@ -41,9 +51,16 @@ import type { SpecPage, SpecPageRow } from '../spec-page';
 import type { SpecPartField } from '../spec-part-fields';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualRow from './SpecVisualRow';
+import SpecVisualValue from './SpecVisualValue';
 import type { SpecVisual } from './use-spec-visual';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
+
+/** Whether any of an element stands in the view. */
+function shows(view: DOMRect, element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  return box.bottom > view.top && box.top < view.bottom;
+}
 
 function pageRows(page: SpecPage | null): SpecPageRow[] {
   if (page === null) return [];
@@ -106,6 +123,17 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const t = useT();
   const { source, page, chain, behind, takesParts } = visual;
   const containerRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const drawValue = useMemo<DrawValue | undefined>(
+    () =>
+      takesParts
+        ? (at, text) => <SpecVisualValue text={text} onValue={(typed) => onValue({ path: at, text: typed })} />
+        : undefined,
+    [takesParts, onValue],
+  );
+  /** A value of the head's own line: a press where the text writes it and takes an edit, text otherwise. */
+  const headValue = (at: readonly string[] | undefined, text: string) =>
+    at !== undefined && drawValue !== undefined ? drawValue(at, text) : text;
   // The new part's name is typed once: given or left, its row reads as any other.
   const [named, setNamed] = useState<SpecVisualAdded | null>(null);
   const namingKey = added !== null && added !== named ? added.outlineKey : null;
@@ -174,7 +202,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   // The focus brought into view: the caret's part, else the group it is in; the head for a caret above
   // every part. `page` is among the reasons so a text read anew is followed too — but a text read anew
   // under the focus it had leaves the page where the eye is while any of that focus shows: what was
-  // pressed, a field at the foot of a long row, is in it.
+  // pressed, a field at the foot of a long row, is in it. The head is the page's top, and a value
+  // pressed in it makes it the focus: it is brought there only when none of it shows.
   const broughtRef = useRef<Element | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a page read anew holds new rows to bring into view
   useEffect(() => {
@@ -182,8 +211,10 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     if (container === null) return;
     const was = broughtRef.current;
     broughtRef.current = null;
+    const view = container.getBoundingClientRect();
     if (chain.length === 0) {
-      container.scrollTop = 0;
+      const head = headRef.current;
+      if (head === null || !shows(view, head)) container.scrollTop = 0;
       return;
     }
     const drawn = new Map<string, Element>();
@@ -193,9 +224,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     const target = deepest(chain, (key) => drawn.get(key));
     if (target === undefined) return;
     broughtRef.current = target;
-    const view = container.getBoundingClientRect();
+    if (target === was && shows(view, target)) return;
     const box = target.getBoundingClientRect();
-    if (target === was && box.bottom > view.top && box.top < view.bottom) return;
     if (box.top < view.top || box.bottom > view.bottom) target.scrollIntoView({ block: 'start' });
   }, [chain, page]);
 
@@ -218,7 +248,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         onShowCode={onShowCode}
         onRemove={takesParts ? handleRemove : null}
         onField={takesParts ? handleField : null}
-        onValue={takesParts ? onValue : null}
+        drawValue={drawValue}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>
@@ -265,17 +295,25 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               {t('workbench.editors.spec.visual.behind')}
             </div>
           )}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 }}>
-            <span style={{ fontSize: 18, fontWeight: 600, overflowWrap: 'anywhere' }} data-testid="spec-visual-title">
-              {page.head.title === '' ? fallbackTitle : page.head.title}
-            </span>
-            {page.head.subtitle !== undefined && (
-              <span style={{ color: token.colorTextSecondary, fontFamily: MONO, fontSize: 12 }}>
-                {page.head.subtitle}
+          <div ref={headRef} data-testid="spec-visual-head">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 }}>
+              <span
+                style={{ fontSize: 18, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}
+                data-testid="spec-visual-title"
+              >
+                {page.head.title === '' ? fallbackTitle : headValue(page.head.titleAt, page.head.title)}
               </span>
-            )}
+              {page.head.subtitle !== undefined && (
+                <span
+                  style={{ color: token.colorTextSecondary, fontFamily: MONO, fontSize: 12, minWidth: 0 }}
+                  data-testid="spec-visual-version"
+                >
+                  {headValue(page.head.subtitleAt, page.head.subtitle)}
+                </span>
+              )}
+            </div>
+            <SpecCardSections card={page.head} onReveal={onReveal} drawValue={drawValue} />
           </div>
-          <SpecCardSections card={page.head} onReveal={onReveal} />
           {page.sections.map((section) => (
             <section key={section.outlineKey} data-testid="spec-visual-section" data-section={section.outlineKey}>
               <div

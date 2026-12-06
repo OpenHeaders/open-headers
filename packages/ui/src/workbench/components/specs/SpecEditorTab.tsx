@@ -50,9 +50,10 @@
  * a name is; and the page's undo and redo keys are steps of the text's
  * own history. Each of these changes the text whole, so its text is
  * read at once and the caret is not said until it has been: the
- * outline's places are the text before's. A name and a value leave the
+ * outline's places are the text before's. A name and a value put the
  * caret where their stretch starts, a place of the same part in both
- * texts, which waits for no read.
+ * texts, which waits for no read; a value of the document's head puts
+ * it in the head, which is then the page's focus.
  */
 
 import { CheckCircleOutlined, FileTextOutlined, FolderOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
@@ -383,9 +384,13 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [readNext, keepCaret],
   );
   // A stretch written anew — a part's name, a plain value — as one edit
-  // between two undo stops. The caret is left where the stretch starts:
-  // a place the text before and the text after share, in the same part
-  // of both, so it waits for no read.
+  // between two undo stops. The caret goes to where the stretch starts
+  // and is left there: a place the text before and the text after
+  // share, in the same part of both, so it waits for no read. It goes
+  // there before the write, as a hand that typed the edit would have
+  // put it: a step of undo then brings the focus back to what it
+  // changed — the head for the document's title — and not to where the
+  // caret stood.
   const writeReplacement = useCallback(
     (plan: SpecReplacement, source: string) => {
       const editor = editorRef.current;
@@ -395,6 +400,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       const start = model.getPositionAt(plan.offset);
       const end = model.getPositionAt(plan.end);
       readNext();
+      editor.setPosition(start);
       keepCaret(editor);
       editor.pushUndoStop();
       editor.executeEdits(
@@ -436,11 +442,12 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [writeInsertion],
   );
 
-  // A plain value of an open row's card → the value's own stretch
-  // written anew, quoted only where the text needs it. The value is
-  // found in the LIVE model text by the names it is written under, as a
-  // field's part is; the caret is left on it, inside the part, which
-  // stays the open one.
+  // A plain value the page draws — of an open row's card, of the
+  // document's head — → the value's own stretch written anew, quoted
+  // only where the text needs it. The value is found in the LIVE model
+  // text by the names it is written under, as a field's part is; the
+  // caret is left on it: inside the part, which stays the open one, or
+  // in the head.
   const handleValue = useCallback(
     (value: SpecPartValue) => {
       const model = editorRef.current?.getModel();

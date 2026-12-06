@@ -53,6 +53,19 @@ describe('the head of an AsyncAPI page', () => {
     expect(head.where).toEqual([]);
   });
 
+  it('says where the text writes what the head draws as a value: its name, its version and its plain facts', () => {
+    const { head } = page();
+    expect(head.titleAt).toEqual(['info', 'title']);
+    expect(head.subtitleAt).toEqual(['info', 'version']);
+    const [facts] = head.sections;
+    if (facts.kind !== 'fields') throw new Error('the head’s first section lists no fields');
+    expect(facts.fields.map((field) => [field.name, field.type.map((run) => run.at)])).toEqual([
+      ['contact', []],
+      ['id', [['id']]],
+      ['defaultContentType', [['defaultContentType']]],
+    ]);
+  });
+
   it('keeps the head’s own facts and tags, and leaves the servers and operations to the sections', () => {
     const headings = page().head.sections.map((section) =>
       section.heading === null ? null : section.heading.kind === 'group' ? section.heading.outlineKey : section.heading,

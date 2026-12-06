@@ -6,23 +6,24 @@
  * Pins the contract: a field a card draws under its own keyword says
  * where it is written when the part writes it itself as a string on one
  * line, and so do the values a row's line draws as its mark and its box,
- * which the row's card lists first; a value read through a reference, a
- * number, true or false, a block text and anything of a part in flow
- * style say no place. Every
+ * which the row's card lists first, and the values the page's head
+ * draws — the document's title, its version, its plain facts; a value
+ * read through a reference, a number, true or false, a block text and
+ * anything of a part in flow style say no place. Every
  * value that says one has a plan: the stretch alone is written, the
  * card then draws the text typed at the same place, and the reader
  * finds what it found before. A title or a summary typed with what YAML
  * would read as something else draws from the built-in rules what the
  * text drew before, run through the real engine, and so does a host, a
- * pathname, a protocol, an address or a content type typed as another
- * of its kind.
+ * pathname, a protocol, an address, a content type or the document's
+ * id typed as another of its kind.
  */
 
 import { readSpecProblems } from '@openheaders/core/spec-problems';
 import { lintSpecText } from '@openheaders/spec-rules/engine/lint';
 import { ASYNCAPI_COMPONENT_KINDS } from '@openheaders/ui/workbench/components/specs/asyncapi-part-keys';
-import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
-import { buildSpecRowCard } from '@openheaders/ui/workbench/components/specs/spec-page';
+import { readSpecCardSource, type SpecCard } from '@openheaders/ui/workbench/components/specs/spec-card';
+import { buildSpecPage, buildSpecRowCard } from '@openheaders/ui/workbench/components/specs/spec-page';
 import { planSpecValue } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
 import {
   ASYNCAPI_30_MQTT_SCAFFOLD,
@@ -64,31 +65,46 @@ interface Drawn {
   at?: readonly string[];
 }
 
-/** Every run of every field the card of an open row draws, with the place it says, if any. */
-function drawn(text: string, key: string): Drawn[] {
-  const card = buildSpecRowCard(sourceOf(text), key);
-  if (card === null) throw new Error(`the text has no row ${key}`);
+/** The key the page's head goes by here: it is no row. */
+const HEAD = 'head';
+
+function drawnAs(key: string, keyword: string, text: string, at: readonly string[] | undefined): Drawn {
+  return { key, keyword, text, ...(at !== undefined ? { at } : {}) };
+}
+
+/** Every run of every field a card draws, with the place it says, if any. */
+function fieldRuns(card: SpecCard, key: string): Drawn[] {
   return card.sections.flatMap((section) =>
     section.kind !== 'fields'
       ? []
-      : section.fields.flatMap((field) =>
-          field.type.map((run) => ({
-            key,
-            keyword: field.name,
-            text: run.text,
-            ...(run.at !== undefined ? { at: run.at } : {}),
-          })),
-        ),
+      : section.fields.flatMap((field) => field.type.map((run) => drawnAs(key, field.name, run.text, run.at))),
   );
+}
+
+/** What the page's head draws as a value: the document's title and its version on its own line, then its fields. */
+function headDrawn(text: string): Drawn[] {
+  const head = buildSpecPage(sourceOf(text))?.head;
+  if (head === undefined) throw new Error('the text has no page');
+  return [
+    ...(head.title !== '' ? [drawnAs(HEAD, 'title', head.title, head.titleAt)] : []),
+    ...(head.subtitle !== undefined ? [drawnAs(HEAD, 'version', head.subtitle, head.subtitleAt)] : []),
+    ...fieldRuns(head, HEAD),
+  ];
+}
+
+/** What the page draws as a value of the head, or of the open row that goes by `key`. */
+function drawn(text: string, key: string): Drawn[] {
+  if (key === HEAD) return headDrawn(text);
+  const card = buildSpecRowCard(sourceOf(text), key);
+  if (card === null) throw new Error(`the text has no row ${key}`);
+  return fieldRuns(card, key);
 }
 
 type Value = Drawn & { at: readonly string[] };
 
-/** The values the rows of a text draw as a press. */
+/** The values the head and the rows of a text draw as a press. */
 const values = (text: string): Value[] =>
-  rowKeys(text)
-    .flatMap((key) => drawn(text, key))
-    .filter((run): run is Value => run.at !== undefined);
+  [HEAD, ...rowKeys(text)].flatMap((key) => drawn(text, key)).filter((run): run is Value => run.at !== undefined);
 
 function write(text: string, value: Value, typed: string): string {
   const plan = planSpecValue(text, 'asyncapi', 'yaml', { path: value.at, text: typed });
@@ -108,6 +124,11 @@ const TYPED = ['5.1', 'true', 'Yes: no # really', "it's - so", '{region}.mqtt.op
 describe('where a card says a plain value is written', () => {
   it('says it for a field under its own keyword that the part writes as a string on one line', () => {
     expect(values(NOTE_TOPICS).map(({ key, keyword, text, at }) => [key, keyword, text, at.join('/')])).toEqual([
+      // The head: the title and the version the page draws on its own line, then its plain facts.
+      [HEAD, 'title', 'Note Topics', 'info/title'],
+      [HEAD, 'version', '2.0.0', 'info/version'],
+      [HEAD, 'id', 'urn:openheaders:notes', 'id'],
+      [HEAD, 'defaultContentType', 'application/json', 'defaultContentType'],
       ['server:production', 'host', '{region}.mqtt.openheaders.io:8883', 'servers/production/host'],
       ['server:production', 'pathname', '/v2', 'servers/production/pathname'],
       ['server:production', 'protocol', 'mqtts', 'servers/production/protocol'],
@@ -195,6 +216,25 @@ describe('where a card says a plain value is written', () => {
     ]);
   });
 
+  it('says none for a head value the text writes as a number or over lines, and draws no title the text does not say', () => {
+    const text = [
+      'asyncapi: 3.0.0',
+      'id: urn:openheaders:bare',
+      'defaultContentType: >-',
+      '  application/json',
+      'info:',
+      '  version: 2.0',
+      '  termsOfService: https://openheaders.io/terms',
+      '',
+    ].join('\n');
+    expect(headDrawn(text)).toEqual([
+      { key: HEAD, keyword: 'version', text: '2' },
+      { key: HEAD, keyword: 'termsOfService', text: 'https://openheaders.io/terms', at: ['info', 'termsOfService'] },
+      { key: HEAD, keyword: 'id', text: 'urn:openheaders:bare', at: ['id'] },
+      { key: HEAD, keyword: 'defaultContentType', text: 'application/json' },
+    ]);
+  });
+
   it('says none in a part written in flow style, nor in a text written in JSON', () => {
     const flow = `${BARE}servers:\n  only: {host: a.openheaders.io, protocol: ws, title: Flow}\n`;
     const only = (title: string) => [
@@ -247,12 +287,13 @@ describe('a plain value of a card written anew', () => {
   });
 });
 
-describe('a title or a summary written anew, and the built-in rules', () => {
+describe('a title, a version or a summary written anew, and the built-in rules', () => {
   const findings = async (text: string): Promise<string[]> =>
     (await lintSpecText(text, 'asyncapi', null)).findings.map(
       (finding) => `${finding.grade} ${finding.rule}: ${finding.message}`,
     );
-  const FREE: ReadonlySet<string> = new Set(['title', 'summary', 'protocolVersion']);
+  /** `title` is a part's and the document's own; `version` the document's. */
+  const FREE: ReadonlySet<string> = new Set(['title', 'version', 'summary', 'protocolVersion']);
 
   it.each(TEXTS)(
     'draws from them what %s drew before, whatever the text typed reads as',
@@ -271,7 +312,7 @@ describe('a title or a summary written anew, and the built-in rules', () => {
   );
 });
 
-describe('a value of a row’s line written anew, and the built-in rules', () => {
+describe('a value of a row’s line or of the head’s facts written anew, and the built-in rules', () => {
   const findings = async (text: string): Promise<string[]> =>
     (await lintSpecText(text, 'asyncapi', null)).findings.map(
       (finding) => `${finding.grade} ${finding.rule}: ${finding.message}`,
@@ -282,6 +323,9 @@ describe('a value of a row’s line written anew, and the built-in rules', () =>
     pathname: ['/v3', '/{tenant}/v3'],
     protocol: ['kafka', 'true'],
     contentType: ['application/xml', 'text/plain; charset=utf-8'],
+    // The head's own: the document's default content type, and its id.
+    defaultContentType: ['application/xml', 'text/plain; charset=utf-8'],
+    id: ['urn:openheaders:notes:v2', 'https://openheaders.io/notes'],
   };
   const lineValue = (text: string, key: string, keyword: string): Value => {
     const value = values(text).find((run) => run.key === key && run.keyword === keyword);
@@ -290,7 +334,7 @@ describe('a value of a row’s line written anew, and the built-in rules', () =>
   };
 
   it.each(TEXTS)(
-    'draws from them what %s drew before for a host, a pathname, a protocol and a content type',
+    'draws from them what %s drew before for a host, a pathname, a protocol, a content type and the document’s id',
     async (_name, text) => {
       const before = await findings(text);
       const line = values(text).filter((value) => Object.hasOwn(OF_ITS_KIND, value.keyword));

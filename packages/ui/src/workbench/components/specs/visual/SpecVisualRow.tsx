@@ -14,10 +14,10 @@
  * Delete (`SpecVisualRowTools`); what else refers to the part is read
  * when the row opens, as its card is. At the card's foot stands what
  * the part can say and does not yet, behind one closed fold
- * (`SpecVisualFields`), read when the row opens too. Where the text
- * takes an edit from the page, a plain value the card draws is a press
- * that makes it a field (`SpecVisualValue`): the row says so to the
- * card's view, which draws a value as text for every other host.
+ * (`SpecVisualFields`), read when the row opens too. A plain value the
+ * card draws is drawn as the page says (`drawValue`): a press that
+ * makes it a field where the text takes an edit from the page, and as
+ * text, the card's view's own way, where it takes none.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -34,14 +34,12 @@ import {
 } from '../../panels/spec-preview/SpecCardView';
 import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
 import type { SpecCardSource } from '../spec-card';
-import type { SpecPartValue } from '../spec-insertion';
 import { buildSpecRowCard, type SpecPageRow } from '../spec-page';
 import { type SpecPartField, specPartFields } from '../spec-part-fields';
 import { specPartUsers } from '../spec-part-users';
 import SpecVisualFields from './SpecVisualFields';
 import SpecVisualName from './SpecVisualName';
 import SpecVisualRowTools from './SpecVisualRowTools';
-import SpecVisualValue from './SpecVisualValue';
 import './spec-visual.css';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
@@ -83,8 +81,8 @@ interface SpecVisualRowProps {
   onRemove: ((outlineKey: string) => void) | null;
   /** Writes a field the part does not say yet; null where the text takes no edit from the page. */
   onField: ((field: SpecPartField) => void) | null;
-  /** Writes another text for a plain value of the part; null where the text takes no edit from the page. */
-  onValue: ((value: SpecPartValue) => void) | null;
+  /** How a plain value of the part is drawn; undefined where the text takes no edit from the page. */
+  drawValue: DrawValue | undefined;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -99,17 +97,10 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   onShowCode,
   onRemove,
   onField,
-  onValue,
+  drawValue,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const drawValue = useMemo<DrawValue | undefined>(
-    () =>
-      onValue === null
-        ? undefined
-        : (at, text) => <SpecVisualValue text={text} onValue={(typed) => onValue({ path: at, text: typed })} />,
-    [onValue],
-  );
   const card = useMemo(() => (open ? buildSpecRowCard(source, row.outlineKey) : null), [open, source, row.outlineKey]);
   const users = useMemo(
     () => (open && onRemove !== null ? specPartUsers(source, row.outlineKey) : NO_USERS),

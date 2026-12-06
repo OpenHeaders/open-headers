@@ -10,7 +10,8 @@
  * the text lacks, the name of the part an Add has just written, what an
  * open row does with its part, a plain value of its card made a field,
  * the values a row's line draws as its mark and its box listed in its
- * open body, and the undo keys.
+ * open body, the head's own values — the title, the version, its plain
+ * facts — each a press where it is read, and the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -159,6 +160,14 @@ function valuePress(outlineKey: string, keyword: string): HTMLElement {
   if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${keyword}`);
   return within(field).getByTestId('spec-visual-value');
 }
+
+/** The values the rows draw as a press: an open row's. */
+const rowValues = (): HTMLElement[] =>
+  screen.getAllByTestId('spec-visual-row').flatMap((row) => within(row).queryAllByTestId('spec-visual-value'));
+
+/** The values the head draws as a press. */
+const headValues = (): HTMLElement[] =>
+  within(screen.getByTestId('spec-visual-head')).queryAllByTestId('spec-visual-value');
 
 afterEach(() => {
   cleanup();
@@ -768,7 +777,7 @@ describe('a plain value of an open row', () => {
     return asked;
   }
 
-  it('is a press where the card draws it under its keyword, in the open row and nowhere else', () => {
+  it('is a press where the card draws it under its keyword, in the open row and in no other', () => {
     renderOpen('servers', SERVER);
     expect(values().map((value) => [value.tagName, value.textContent])).toEqual([
       ['BUTTON', '{region}.mqtt.openheaders.io:8883'],
@@ -776,11 +785,10 @@ describe('a plain value of an open row', () => {
       ['BUTTON', 'mqtts'],
       ['BUTTON', '5.0'],
     ]);
-    // The head draws its own plain facts as text, and a folded row reads nothing of its part.
-    expect(screen.getByTestId('spec-visual').textContent).toContain('urn:openheaders:notes');
-    expect(screen.getAllByTestId('spec-visual-value')).toHaveLength(4);
+    // A folded row reads nothing of its part: the rows' values are the open row's.
+    expect(rowValues()).toHaveLength(4);
     sayCaret('operations', 'asyncOperation:onNoteEvent');
-    expect(screen.getAllByTestId('spec-visual-value').map((value) => value.textContent)).toEqual(['A note changed']);
+    expect(rowValues().map((value) => value.textContent)).toEqual(['A note changed']);
   });
 
   it('becomes at its press a field over the text it says, whole, that holds the focus', () => {
@@ -886,7 +894,7 @@ describe('a plain value of an open row', () => {
     render(<Face {...asks()} />);
     sayCaret('servers', 'server:near');
     expect(within(rowOf('server:near')).getByTestId('spec-visual-row-body').textContent).toContain('Local broker');
-    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    expect(rowValues()).toEqual([]);
     sayCaret('components', 'components:servers', 'component:servers:local');
     expect(values('component:servers:local').map((value) => value.textContent)).toEqual([
       'localhost:1883',
@@ -944,7 +952,7 @@ describe('what a row’s line draws as its mark and its box', () => {
     // A press on the box is the line's: the row folds, and a folded row holds no value.
     fireEvent.click(place);
     expect(openRows()).toEqual([]);
-    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    expect(rowValues()).toEqual([]);
     expect(line(SERVER, 'place')).toBe(`${HOST}/v2`);
   });
 
@@ -1030,7 +1038,7 @@ describe('what a row’s line draws as its mark and its box', () => {
   it('lists them as text in a row that stands for another part, and on a text that takes no edit from the page', () => {
     renderOpen(NOTE_TOPICS, 'servers', 'server:development');
     expect(fieldsOf('server:development')).toEqual(['hostlocalhost:1883', 'protocolmqtt']);
-    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    expect(rowValues()).toEqual([]);
     cleanup();
     __resetSpecLiveOutlinesForTests();
     sayOutline(NOTE_TOPICS, false, 'json');
@@ -1038,6 +1046,181 @@ describe('what a row’s line draws as its mark and its box', () => {
     sayCaret('servers', SERVER);
     expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`host${HOST}`, 'pathname/v2', 'protocolmqtts']);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+});
+
+describe('a plain value of the document’s head', () => {
+  const SERVER = 'server:production';
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+  const title = () => within(screen.getByTestId('spec-visual-title')).getByTestId('spec-visual-value');
+  const version = () => within(screen.getByTestId('spec-visual-version')).getByTestId('spec-visual-value');
+  /** The press of the value the head draws under a keyword. */
+  function fact(keyword: string): HTMLElement {
+    const row = within(screen.getByTestId('spec-visual-head'))
+      .queryAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === keyword);
+    if (row === undefined) throw new Error(`the head draws no ${keyword}`);
+    return within(row).getByTestId('spec-visual-value');
+  }
+  /** Presses a value, types a text over it and gives it by Enter; says the text the field held. */
+  function give(value: HTMLElement, typed: string): string {
+    fireEvent.click(value);
+    const was = field().value;
+    fireEvent.change(field(), { target: { value: typed } });
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    return was;
+  }
+
+  function renderHead(text = NOTE_TOPICS) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    return asked;
+  }
+
+  it('is a press where the page draws it: the title, the version, and a plain fact under its keyword', () => {
+    renderHead();
+    expect(headValues().map((value) => [value.tagName, value.textContent])).toEqual([
+      ['BUTTON', 'Note Topics'],
+      ['BUTTON', '2.0.0'],
+      ['BUTTON', 'urn:openheaders:notes'],
+      ['BUTTON', 'application/json'],
+    ]);
+    expect([title().textContent, version().textContent]).toEqual(['Note Topics', '2.0.0']);
+    expect([fact('id').textContent, fact('defaultContentType').textContent]).toEqual([
+      'urn:openheaders:notes',
+      'application/json',
+    ]);
+    // What the head says another way reads as text: a map's pairs, the description, a tag.
+    const head = screen.getByTestId('spec-visual-head');
+    expect(head.textContent).toContain('name: John Doe');
+    expect(head.textContent).toContain('Live changes to notes.');
+    // The head is no row: none is open, and the rows hold no value.
+    expect(openRows()).toEqual([]);
+    expect(rowValues()).toEqual([]);
+  });
+
+  it('becomes at its press a field over the text it says, whole, in the letters it stands in', () => {
+    const asked = renderHead();
+    fireEvent.click(title());
+    expect(field().value).toBe('Note Topics');
+    expect(document.activeElement).toBe(field());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'Note Topics'.length]);
+    // The field takes the size and the weight of what it is typed over: a title's, a fact's.
+    expect([field().style.fontSize, field().style.fontWeight]).toEqual(['inherit', 'inherit']);
+    expect(headValues().map((value) => value.textContent)).toEqual([
+      '2.0.0',
+      'urn:openheaders:notes',
+      'application/json',
+    ]);
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(asked.onReveal).not.toHaveBeenCalled();
+  });
+
+  it('asks the tab for the title, the version and a fact typed, each by where it is written', () => {
+    const asked = renderHead();
+    expect(give(title(), ' Note Topics API ')).toBe('Note Topics');
+    expect(give(version(), '2.1.0')).toBe('2.0.0');
+    expect(give(fact('id'), 'urn:openheaders:notes:v2')).toBe('urn:openheaders:notes');
+    expect(give(fact('defaultContentType'), 'application/xml')).toBe('application/json');
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: ['info', 'title'], text: 'Note Topics API' }],
+      [{ path: ['info', 'version'], text: '2.1.0' }],
+      [{ path: ['id'], text: 'urn:openheaders:notes:v2' }],
+      [{ path: ['defaultContentType'], text: 'application/xml' }],
+    ]);
+    // Nothing typed is kept on the page, and the page asks for no caret: the tab moves it with the write.
+    expect(title().textContent).toBe('Note Topics');
+    expect(asked.onReveal).not.toHaveBeenCalled();
+  });
+
+  it('reads the text the tab then says; the caret stands in the head, so the row that was open folds', () => {
+    renderHead();
+    sayCaret('servers', SERVER);
+    expect(openRows()).toEqual([SERVER]);
+    give(title(), 'Note Topics API');
+    const written = NOTE_TOPICS.replace('title: Note Topics\n', 'title: Note Topics API\n');
+    expect(written).not.toBe(NOTE_TOPICS);
+    act(() => sayOutline(written));
+    sayCaret();
+    expect(openRows()).toEqual([]);
+    expect(title().textContent).toBe('Note Topics API');
+    expect(document.activeElement).toBe(title());
+  });
+
+  it('reads as text a version the text writes as a number, and the spec’s name where the text says no title', () => {
+    renderHead('asyncapi: 3.0.0\ninfo:\n  version: 2.0\n  termsOfService: https://openheaders.io/terms\n');
+    const name = screen.getByTestId('spec-visual-title');
+    expect(name.textContent).toBe('Notes');
+    expect(name.querySelector('button, input')).toBeNull();
+    const number = screen.getByTestId('spec-visual-version');
+    expect(number.textContent).toBe('2');
+    expect(number.querySelector('button, input')).toBeNull();
+    // A fact the text writes plain is still a press.
+    expect(headValues().map((value) => value.textContent)).toEqual(['https://openheaders.io/terms']);
+  });
+
+  it('is no press on a text that takes no edit from the page: one written in JSON, one that no longer parses', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    expect(screen.getByTestId('spec-visual-title').textContent).toBe('Note Topics');
+    expect(screen.getByTestId('spec-visual-version').textContent).toBe('2.0.0');
+    expect(screen.getByTestId('spec-visual-head').textContent).toContain('idurn:openheaders:notes');
+    expect(headValues()).toEqual([]);
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_TOPICS, true);
+    render(<Face {...asks()} />);
+    expect(screen.getByTestId('spec-visual-title').textContent).toBe('Note Topics');
+    expect(headValues()).toEqual([]);
+  });
+
+  it('keeps the undo keys its field’s own while a text is typed, and hands them to the page once a key closed it', () => {
+    const asked = renderHead();
+    fireEvent.click(title());
+    expect(fireEvent.keyDown(field(), { key: 'z', ...mod })).toBe(true);
+    expect(asked.onHistory).not.toHaveBeenCalled();
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    expect(document.activeElement).toBe(title());
+    fireEvent.keyDown(title(), { key: 'z', ...mod });
+    fireEvent.keyDown(title(), { key: 'z', shiftKey: true, ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo'], ['redo']]);
+    expect(asked.onValue).not.toHaveBeenCalled();
+  });
+
+  it('is brought to the page’s top only when none of it shows, so a value written in it stays under the eye', () => {
+    renderHead();
+    const container = screen.getByTestId('spec-visual');
+    const head = screen.getByTestId('spec-visual-head');
+    const box = (top: number, bottom: number): DOMRect => ({
+      top,
+      bottom,
+      left: 0,
+      right: 800,
+      width: 800,
+      height: bottom - top,
+      x: 0,
+      y: top,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(box(0, 400));
+    const headBox = vi.spyOn(head, 'getBoundingClientRect').mockReturnValue(box(-120, 60));
+    // A fact written low in a head taller than the view: the text is read anew and the page stays.
+    container.scrollTop = 120;
+    act(() => sayOutline(NOTE_TOPICS.replace('id: urn:openheaders:notes\n', 'id: urn:openheaders:notes:v2\n')));
+    expect(fact('id').textContent).toBe('urn:openheaders:notes:v2');
+    expect(container.scrollTop).toBe(120);
+    // The caret arriving in the head from a row leaves the page there too while any of the head shows.
+    sayCaret('servers', SERVER);
+    sayCaret();
+    expect(container.scrollTop).toBe(120);
+    // With none of it in view, the head is brought to the top.
+    container.scrollTop = 900;
+    headBox.mockReturnValue(box(-900, -720));
+    sayCaret('servers', SERVER);
+    sayCaret();
+    expect(container.scrollTop).toBe(0);
   });
 });
 

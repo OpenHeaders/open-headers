@@ -126,19 +126,24 @@ function isPlain(value: unknown): boolean {
 }
 
 /**
- * A plain value a part says, as a field under its keyword. One the part
- * writes itself says where: one read through a reference is another
- * part's to change.
+ * Where a plain value is written, for a page to write it anew: under
+ * its keyword, where what says it writes it itself. One read through a
+ * reference is another part's to change and says no place.
  */
+function writtenAt(reading: AsyncApiReading, read: AsyncApiFollowed, keyword: string): readonly string[] | undefined {
+  const at = [...read.path, keyword];
+  return read.ref === undefined && reading.writesPlainAt(at) ? at : undefined;
+}
+
+/** A plain value a part says, as a field under its keyword, which says where the part writes it itself. */
 function plainValueField(
   reading: AsyncApiReading,
   read: AsyncApiFollowed,
   keyword: string,
   said: string,
 ): SpecCardField {
-  const at = [...read.path, keyword];
-  const written = read.ref === undefined && reading.writesPlainAt(at);
-  return plainField(keyword, { type: [{ text: said, ...(written ? { at } : {}) }] });
+  const at = writtenAt(reading, read, keyword);
+  return plainField(keyword, { type: [{ text: said, ...(at !== undefined ? { at } : {}) }] });
 }
 
 /** The plain values a card draws as its mark and its box, as fields too, in the order the card draws them. */
@@ -622,21 +627,30 @@ const PART_CARDS: Partial<Record<AsyncApiComponentKind, PartCard>> = {
   replies: replyCard,
 };
 
-/** What the document's head says of itself: its name, version, description, plain facts and tags. */
+/**
+ * What the document's head says of itself: its name, version,
+ * description, plain facts and tags. Its name and its version say where
+ * the text writes them, as a plain fact does.
+ */
 export function asyncApiHeadFacts(reading: AsyncApiReading, format: SpecFormat): SpecCardBody {
   const reader = asyncApiReader(reading);
   const { root } = reading;
   const info: AsyncApiFollowed = { value: root.info, path: ['info'] };
+  const title = text(own(root.info, 'title'));
   const subtitle = text(own(root.info, 'version'));
+  const titleAt = title !== undefined ? writtenAt(reading, info, 'title') : undefined;
+  const subtitleAt = subtitle !== undefined ? writtenAt(reading, info, 'version') : undefined;
   const fields = [
     ...unread(reader, info, INFO_READ).fields,
     ...unread(reader, { value: root, path: [] }, HEAD_READ).fields,
   ];
   return {
-    title: text(own(root.info, 'title')) ?? '',
+    title: title ?? '',
+    ...(titleAt !== undefined ? { titleAt } : {}),
     chip: SPEC_FORMAT_LABELS[format],
     deprecated: false,
     ...(subtitle !== undefined ? { subtitle } : {}),
+    ...(subtitleAt !== undefined ? { subtitleAt } : {}),
     ...described(root.info),
     sections: [...fieldsIfAny(fields), ...tagsSection(reader, info)],
   };

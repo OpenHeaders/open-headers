@@ -248,6 +248,21 @@ describe('SpecPreviewPanel', () => {
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 
+  it('draws the head’s title, version and plain facts as text: a page writes them anew, the window does not', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', []);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-title')).toBe('Note Topics');
+    expect(screen.getByTestId('spec-card').textContent).toContain('2.0.0');
+    expect(screen.getAllByTestId('spec-card-field').map((node) => node.textContent)).toEqual([
+      'contactname: John Doe · email: john.doe@openheaders.io',
+      'idurn:openheaders:notes',
+      'defaultContentTypeapplication/json',
+    ]);
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+
   it('says a server’s host, pathname and protocol in its box and its mark alone, never as fields too', () => {
     sayAsyncOutline();
     publishSpecLiveCaret('spc00001', ['servers', 'server:production']);

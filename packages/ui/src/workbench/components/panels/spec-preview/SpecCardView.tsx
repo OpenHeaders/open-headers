@@ -13,8 +13,8 @@
  * are drawn as text and never as markup.
  *
  * The card is read only. A host that changes the text says how a plain
- * value is drawn (`DrawValue`), as a spec's page does for an open row;
- * the window says nothing, and a value reads as text.
+ * value is drawn (`DrawValue`), as a spec's page does for an open row
+ * and for its head; the window says nothing, and a value reads as text.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';

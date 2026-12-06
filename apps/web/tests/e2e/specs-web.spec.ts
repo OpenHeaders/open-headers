@@ -69,6 +69,14 @@
  *       wrote joins the box; a channel's address is read by the lines of
  *       the operations on it, whose own rows list none; the line stays
  *       one press; Spec Preview says them in its box and its mark alone.
+ *   T14 Visual makes the document's own values a field at their press,
+ *       where the page reads them: the title and the version on the
+ *       head's line, a plain fact under its keyword. The caret goes to
+ *       the value, so the head is the focus and a row that was open
+ *       folds; the page's undo and redo keys take a value back and write
+ *       it again with the head still the focus; a fact written low in a
+ *       head taller than the view leaves the page where it was; Spec
+ *       Preview draws the head as text.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -996,10 +1004,10 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   const value = operation.getByTestId('spec-visual-value');
   const input = visual.getByTestId('spec-visual-value-input');
 
-  // No row is open, so the page holds no value to press: the head's own facts read as text.
+  // No row is open, so the rows hold no value to press: the head's own are T14's.
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   await expect(visual.getByTestId('spec-visual-row').first()).toBeVisible();
-  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-row').getByTestId('spec-visual-value')).toHaveCount(0);
 
   // The open row's card draws the summary under its keyword; it is the one value to press.
   await operation.getByTestId('spec-visual-row-press').click();
@@ -1042,7 +1050,7 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   // A field left for another control writes what was typed, and the focus stays where it went.
   await value.click();
   await page.keyboard.type('Follow the notes of a tag');
-  await visual.getByTestId('spec-visual-title').click();
+  await visual.getByTestId('spec-visual-head').getByText('Live changes to notes, over WebSocket').click();
   await expect(input).toHaveCount(0);
   await expect(summary).toHaveText('Follow the notes of a tag');
   await expect(value).not.toBeFocused();
@@ -1107,11 +1115,12 @@ test('T13 — Visual lists in an open row the values its line draws as its mark 
   const mark = server.getByTestId('spec-visual-row-chip');
   const HOST = '{region}.ws.openheaders.com';
 
-  // Folded, the line reads the host in its box and the protocol in capitals, and the page holds no value.
+  // Folded, the line reads the host in its box and the protocol in capitals, and the rows hold no value.
+  const rowValues = visual.getByTestId('spec-visual-row').getByTestId('spec-visual-value');
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   await expect(placeOf(SERVER)).toHaveText('ws.openheaders.com');
   await expect(mark).toHaveText('WSS');
-  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
+  await expect(rowValues).toHaveCount(0);
 
   // Open, the row lists them first among its fields, each under its keyword and as the text writes it.
   await server.getByTestId('spec-visual-row-press').click();
@@ -1168,7 +1177,7 @@ test('T13 — Visual lists in an open row the values its line draws as its mark 
   // The line is one press, its box with it: the row folds, and a folded row holds no value.
   await placeOf(SERVER).click();
   await expect(server).toHaveAttribute('data-open', 'false');
-  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
+  await expect(rowValues).toHaveCount(0);
   await expect(placeOf(SERVER)).toHaveText(`${HOST}/v2`);
 
   // A channel lists its address; the lines of the operations on it read what is typed.
@@ -1220,4 +1229,128 @@ test('T13 — Visual lists in an open row the values its line draws as its mark 
   await expect(visual).toHaveCount(0);
   await expect(lines).toContainText('address: /notes/changes');
   await expect(lines).not.toContainText('address: /notes/events');
+});
+
+// ── T14: the document's own values edited on the Visual face ────────
+
+test('T14 — Visual makes the document’s own values a field at their press, where the page reads them: the title and the version on the head’s line, a plain fact under its keyword; Enter writes the value alone and the head reads it, the focus back on the value; the caret goes to the value, so a row that was open folds; the page’s undo and redo keys take a value back and write it again with the head still the focus; Escape writes nothing and a field left for another control writes; a fact written low in a head taller than the view leaves the page where it was; Spec Preview draws the head as text', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Head');
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+
+  // The document's id typed as the text's second line: the starter's head says no plain fact of its own.
+  await lines.locator('.view-line').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('id: urn:openheaders:notes');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => editorText(page), { timeout: 5_000 }).toContain('id: urn:openheaders:notes');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const head = visual.getByTestId('spec-visual-head');
+  const title = visual.getByTestId('spec-visual-title').getByTestId('spec-visual-value');
+  const version = visual.getByTestId('spec-visual-version').getByTestId('spec-visual-value');
+  const id = head.locator('[data-testid="spec-card-field"][data-field="id"]').getByTestId('spec-visual-value');
+  const input = visual.getByTestId('spec-visual-value-input');
+  const server = visual.locator('[data-testid="spec-visual-row"][data-part-key="server:production"]');
+
+  // With no row open the head holds the page's values: the title, the version and the id, and nothing else of it.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(head.getByTestId('spec-visual-value')).toHaveText(['Note Events API', '1.0.0', 'urn:openheaders:notes']);
+  await expect(visual.getByTestId('spec-visual-row').getByTestId('spec-visual-value')).toHaveCount(0);
+
+  // A row open, then the title pressed: a field over the title, whole. Enter writes it, quoted as the text needs.
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await title.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('Note Events API');
+  await page.keyboard.type('Notes: live events');
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(title).toHaveText('Notes: live events');
+  await expect(title).toBeFocused();
+  // The caret went to the title: the head is the page's focus, and the row that was open is folded.
+  await expect(server).toHaveAttribute('data-open', 'false');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the value, brings the title back under the eye: the head stays the focus and the
+  // row folded. Redo writes the title again.
+  await page.keyboard.press(undo);
+  await expect(title).toHaveText('Note Events API');
+  await expect(title).toBeInViewport();
+  await expect(server).toHaveAttribute('data-open', 'false');
+  await page.keyboard.press(redo);
+  await expect(title).toHaveText('Notes: live events');
+  await expect(server).toHaveAttribute('data-open', 'false');
+
+  // The version beside it: a text YAML would read as a number stays a string, and stays a value to press.
+  await version.click();
+  await expect(input).toHaveValue('1.0.0');
+  await page.keyboard.type('2.0');
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(version).toHaveText('2.0');
+  await expect(version).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Escape writes nothing; a field left for another control writes what was typed.
+  await title.click();
+  await page.keyboard.type('Never written');
+  await page.keyboard.press('Escape');
+  await expect(input).toHaveCount(0);
+  await expect(title).toHaveText('Notes: live events');
+  await expect(title).toBeFocused();
+  await title.click();
+  await page.keyboard.type('Note Events');
+  await head.getByText('Live changes to notes, over WebSocket').click();
+  await expect(input).toHaveCount(0);
+  await expect(title).toHaveText('Note Events');
+  await expect(title).not.toBeFocused();
+
+  // In a view shorter than the head, with the title scrolled out above the id, the id written leaves the page
+  // where it is, and so do the undo and redo keys from it.
+  const size = page.viewportSize();
+  if (size === null) throw new Error('the page has no viewport to shorten');
+  await page.setViewportSize({ width: size.width, height: 420 });
+  try {
+    await id.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await expect(title).not.toBeInViewport();
+    await id.click();
+    await expect(input).toHaveValue('urn:openheaders:notes');
+    await page.keyboard.type('urn:openheaders:notes:v2');
+    await page.keyboard.press('Enter');
+    await expect(id).toHaveText('urn:openheaders:notes:v2');
+    await expect(id).toBeFocused();
+    await expect(id).toBeInViewport();
+    await expect(title).not.toBeInViewport();
+    await page.keyboard.press(undo);
+    await expect(id).toHaveText('urn:openheaders:notes');
+    await expect(id).toBeInViewport();
+    await expect(title).not.toBeInViewport();
+    await page.keyboard.press(redo);
+    await expect(id).toHaveText('urn:openheaders:notes:v2');
+    await expect(title).not.toBeInViewport();
+  } finally {
+    await page.setViewportSize(size);
+  }
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Spec Preview reads the head, the caret's place, and draws it as text: the window changes nothing.
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('Note Events');
+  await expect(preview.getByTestId('spec-visual-value')).toHaveCount(0);
+
+  // The text's own face holds each value on its own line, quoted where YAML would read it as something else.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('title: Note Events');
+  await expect(lines).toContainText("version: '2.0'");
+  await expect(lines).toContainText('id: urn:openheaders:notes:v2');
+  await expect(lines).not.toContainText('Never written');
+  await expect(lines).not.toContainText('Notes: live events');
 });
