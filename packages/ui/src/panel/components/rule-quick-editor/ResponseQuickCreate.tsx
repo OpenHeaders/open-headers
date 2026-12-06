@@ -16,8 +16,6 @@
 import type { ResponseRuleDraft } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { stableStringify } from '@openheaders/ui/shared/forms';
-import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { App, Tag } from 'antd';
@@ -59,8 +57,6 @@ export function ResponseQuickCreate({
 }: ResponseQuickCreateProps) {
   const { message } = App.useApp();
   const t = useT();
-  const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel', createOrigin: 'quick-editor' });
   const { rules } = useRules();
   const strategy = useSettingValue('rulesEngine.draftUrlStrategy');
 
@@ -88,8 +84,6 @@ export function ResponseQuickCreate({
   const { saving, canSave, handleSave, saveLabel } = useQuickCreateSave({
     buildSeed: () => buildResponseRuleSeedFromWire(draft, quickRef.current, name, cond.conditionsRef.current),
     destination: dest.forSave,
-    workspaceId,
-    mutator,
     message,
     onClose,
   });
@@ -136,7 +130,7 @@ export function ResponseQuickCreate({
       destination={<QuickDestinationRow api={dest} />}
       conditions={<QuickConditionsRow value={cond.conditions} onChange={cond.setConditions} />}
       onOpenInEditor={openInEditor}
-      canOpenInEditor
+      newRule
       onOpenInTab={openInTab}
       save={{ saving, canSave, saveLabel, onSave: () => void handleSave() }}
       onMouseEnter={onMouseEnter}

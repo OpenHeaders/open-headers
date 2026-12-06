@@ -8,7 +8,7 @@
  *     rows: none for a read-only member, every one for who holds
  *     everything, a person's own in between;
  *   - while the page does not know yet, no write is handed down but a
- *     rule's switch, which is left as it was;
+ *     rule's switch and a new rule's roads, which are left as they were;
  *   - the panel's app stands the read above the cards' host and the
  *     panel's content, on the active workspace. The app's file holds the
  *     whole panel and no suite mounts it, so this is read off its source.
@@ -101,12 +101,12 @@ describe("the DevTools panel's one read of what the person may write", () => {
     expect(offered(answers)).toEqual(everyPlace(answers));
   });
 
-  it("hands down a rule's switch alone while the page does not know yet what the person holds", () => {
+  it("hands down a rule's switch and a new rule's roads alone while the page does not know yet what the person holds", () => {
     const answers = openPanelAs(
       heldActsOfKey(heldActsKey({ snapshot: null, ownRealm: true, workspaceId: 'workspace-team' })),
     );
 
-    expect(offered(answers)).toEqual(['toolbar.switchRule']);
+    expect(offered(answers)).toEqual(['toolbar.createRule', 'toolbar.switchRule']);
   });
 
   it("hands down the person's own answers: who keeps environments alone", () => {

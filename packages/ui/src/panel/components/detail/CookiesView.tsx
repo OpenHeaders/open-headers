@@ -1,7 +1,9 @@
 /**
  * CookiesView — the Cookies section of the inspector. Composes the
  * filter toolbar, request / response cookie sections, insight cards,
- * and the rule-creation CTAs.
+ * and the rule-creation CTAs. Who may not make a rule gets no rule CTA
+ * — the override menu, a card's, a row's; a cookie's own add, edit and
+ * delete write the browser's jar and stay.
  *
  * Design principle: columns encode the raw facts; chips encode facts
  * NOT in any column (semantic role / lifecycle / cross-cell warnings);
@@ -37,6 +39,7 @@ import { type CookieEditFormValues, deleteKeyForRow, emptyEditForm } from '../..
 import { enrichCookies } from '../../data/cookies/cookie-enrich';
 import { hasCookieQueryError, parseCookieQuery, type CookieFilterToken } from '../../data/cookies/cookie-filter';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
+import { usePanelOffers } from '../../offers/PanelOffersContext';
 import { FilterInput } from '../FilterInput';
 import { useColumnWidthsFor } from '../held-column-widths';
 import { cookieHeaderRuleTouched } from '../../data/cookies/cookie-indicators';
@@ -146,6 +149,7 @@ export default function CookiesView({
   onOpenCookieDraft,
 }: CookiesViewProps) {
   const t = useT();
+  const { createRule: mayCreate } = usePanelOffers();
   const lc = row.lifecycle;
   const har = currentHarEntry(lc) ?? EMPTY_HAR;
 
@@ -376,12 +380,16 @@ export default function CookiesView({
           placeholder={t('panel.inspector.cookies.filterPlaceholder')}
           ariaLabel={t('panel.inspector.cookies.filterAria')}
         />
-        <CookieCtaMenu
-          onOverrideRequest={onCreateCookieOverride}
-          onOverrideResponse={onCreateSetCookieOverride}
-          onRemoveAll={onCreateRemoveAllCookies}
-        />
-        <InfoTrigger content={overrideInfo} className="dt-header-info-trigger" />
+        {mayCreate && (
+          <>
+            <CookieCtaMenu
+              onOverrideRequest={onCreateCookieOverride}
+              onOverrideResponse={onCreateSetCookieOverride}
+              onRemoveAll={onCreateRemoveAllCookies}
+            />
+            <InfoTrigger content={overrideInfo} className="dt-header-info-trigger" />
+          </>
+        )}
         {writable && (
           <>
             <CookieEditPopover
@@ -436,7 +444,7 @@ export default function CookiesView({
       {showInsights && insights.length > 0 && (
         <div className="dt-header-insights">
           {insights.map((ins) => (
-            <CookieInsightCard key={ins.id} insight={ins} onAction={handleInsightAction} />
+            <CookieInsightCard key={ins.id} insight={ins} onAction={mayCreate ? handleInsightAction : undefined} />
           ))}
         </div>
       )}
@@ -457,7 +465,7 @@ export default function CookiesView({
         now={now}
         columnWidths={columnWidths}
         summaryRef={firstSummaryRef}
-        onMakeRule={onMakeRule}
+        onMakeRule={mayCreate ? onMakeRule : undefined}
         writable={writable}
         ruleTouched={responseRuleTouched}
         scopeUrl={lc.url}
@@ -481,7 +489,7 @@ export default function CookiesView({
         groupByRole={groupByRole}
         now={now}
         columnWidths={columnWidths}
-        onMakeRule={onMakeRule}
+        onMakeRule={mayCreate ? onMakeRule : undefined}
         writable={writable}
         ruleTouched={requestRuleTouched}
         scopeUrl={lc.url}

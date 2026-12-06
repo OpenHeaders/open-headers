@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
  * A rule's window in the DevTools panel, by what the person may write on
- * the active workspace — the one shell every quick editor and the header
- * row's popover draw in, and the two save hooks behind its Save.
+ * the active workspace — the one shell every quick editor, every create
+ * and the header row's popover draw in, and the three save hooks behind
+ * its Save.
  *
  * Pins:
  *   - who may update and pause a rule gets a switch that flips the rule,
@@ -15,23 +16,31 @@
  *     it was before: a switch that moves, a Save, no line;
  *   - a person who stops holding the save loses Save and reads the line
  *     with the window open;
- *   - a new rule's window keeps its Save and has no line, whoever looks;
+ *   - a new rule's window follows the making of a rule, the whole press:
+ *     who may make one gets its Save and its two links to a new rule's
+ *     tab; a read-only member gets none of the three and the line, the
+ *     body kept; it is drawn as before until the page knows; a rule that
+ *     is gone is not taken for a new one;
  *   - the save key writes nothing for who may not save, in a quick editor
- *     and in the header row's popover, and writes for who may.
+ *     and in the header row's popover, and writes for who may;
+ *   - the save key of a new rule's window makes nothing for who may not
+ *     make a rule, and makes and publishes the rule for who may.
  */
 
 // The save key's chord is a setting; its definition is registered by this import.
 import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { clearIdentitySnapshot, setWorkspaceOrgsProvider, type WorkspaceAct } from '@openheaders/core/identity';
 import type { HeaderModification, HeaderRule } from '@openheaders/core/types';
+import { buildEmptyRule } from '@openheaders/core/utils';
 import { QuickEditorShell } from '@openheaders/ui/panel/components/rule-quick-editor/QuickEditorShell';
+import { useQuickCreateSave } from '@openheaders/ui/panel/components/rule-quick-editor/use-quick-create-save';
 import { useQuickEditSave } from '@openheaders/ui/panel/components/rule-quick-editor/use-quick-edit-save';
 import type { ModDraft } from '@openheaders/ui/panel/components/use-mod-draft';
 import { useRuleHoverSave } from '@openheaders/ui/panel/components/use-rule-hover-save';
 import { PanelOffersProviders } from '@openheaders/ui/panel/offers/PanelOffersProviders';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBackingStorage } from '../helpers/chrome-storage-backing';
 import {
@@ -43,17 +52,28 @@ import {
   workspaceOrgsOf,
 } from '../helpers/said-acts';
 
-const { mockToggleRule, mockUpdateRule, panel } = vi.hoisted(() => {
+const { mockToggleRule, mockUpdateRule, mockCreateRule, mockPublishRule, panel } = vi.hoisted(() => {
   /** The workspace the panel shows. */
   const panel: { workspaceId: string | null } = { workspaceId: null };
-  return { mockToggleRule: vi.fn(), mockUpdateRule: vi.fn(), panel };
+  return {
+    mockToggleRule: vi.fn(),
+    mockUpdateRule: vi.fn(),
+    mockCreateRule: vi.fn(),
+    mockPublishRule: vi.fn(),
+    panel,
+  };
 });
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId', () => ({
   useActiveWorkspaceId: () => panel.workspaceId,
 }));
 vi.mock('@openheaders/ui/shared/hooks/mutators/useRuleMutator', () => ({
-  useRuleMutator: () => ({ toggleRule: mockToggleRule, updateRule: mockUpdateRule }),
+  useRuleMutator: () => ({
+    toggleRule: mockToggleRule,
+    updateRule: mockUpdateRule,
+    createRule: mockCreateRule,
+    publishRule: mockPublishRule,
+  }),
 }));
 // The window's presence and its place on the page are not what is asked here.
 vi.mock('@openheaders/ui/shared/awareness', async (importActual) => ({
@@ -76,6 +96,8 @@ const LINE = 'You can only read this workspace. Changes here are not saved.';
 
 const A_RULE_PAUSERS: readonly WorkspaceAct[] = ['workspace:read', 'rule:pause'];
 const A_RULE_KEEPERS: readonly WorkspaceAct[] = ['workspace:read', 'rule:update', 'rule:pause'];
+const A_RULE_MAKERS: readonly WorkspaceAct[] = ['workspace:read', 'rule:create', 'rule:update'];
+const A_RULE_CREATE_ALONE: readonly WorkspaceAct[] = ['workspace:read', 'rule:create'];
 
 const MOD: HeaderModification = { uid: 'mod-1', operation: 'override', headerName: 'X-Team', value: 'one' };
 const RULE: HeaderRule = {
@@ -105,7 +127,6 @@ function openWindow(liveRule: HeaderRule | null = RULE) {
           liveRuleUid={liveRule?.uid ?? null}
           isDirty
           onOpenInEditor={() => {}}
-          canOpenInEditor
           save={{ saving: false, canSave: true, saveLabel: 'Ctrl+S', onSave }}
         >
           <div>the body</div>
@@ -114,6 +135,39 @@ function openWindow(liveRule: HeaderRule | null = RULE) {
     </App>,
   );
 }
+
+const onOpenInTab = vi.fn();
+const onOpenInWorkspace = vi.fn();
+
+/** The window a create draws in: no rule yet, a name to edit, two links to a new rule's tab. */
+function openNewRuleWindow() {
+  const anchor = document.body.appendChild(document.createElement('div'));
+  return render(
+    <App>
+      <PanelOffersProviders workspaceId={panel.workspaceId}>
+        <QuickEditorShell
+          anchorEl={anchor}
+          liveRule={null}
+          ruleType="header"
+          ruleName="New team rule"
+          onRuleNameChange={() => {}}
+          liveRuleUid={null}
+          isDirty={false}
+          newRule
+          onOpenInEditor={onOpenInWorkspace}
+          onOpenInTab={onOpenInTab}
+          save={{ saving: false, canSave: true, saveLabel: 'Ctrl+S', onSave }}
+        >
+          <div>the body</div>
+        </QuickEditorShell>
+      </PanelOffersProviders>
+    </App>,
+  );
+}
+
+const openInTab = (): HTMLElement | null => screen.queryByRole('button', { name: /Open in tab/ });
+const openInWorkspace = (): HTMLButtonElement | null =>
+  screen.queryByRole<HTMLButtonElement>('button', { name: /Open in workspace/ });
 
 const ruleSwitch = (): HTMLButtonElement | null =>
   screen.queryByRole<HTMLButtonElement>('switch', { name: 'Rule enabled' });
@@ -144,6 +198,8 @@ beforeEach(async () => {
   panel.workspaceId = TEAM_WORKSPACE;
   mockToggleRule.mockResolvedValue({ ok: true, rule: RULE });
   mockUpdateRule.mockResolvedValue({ ok: true, rule: RULE });
+  mockCreateRule.mockResolvedValue({ ok: true, rule: { ...RULE, uid: 'rule-new' } });
+  mockPublishRule.mockResolvedValue({ ok: true });
 });
 
 afterEach(() => {
@@ -237,14 +293,84 @@ describe("a rule's window, by what the person may write", () => {
     expect(ruleSwitch()?.disabled).toBe(true);
   });
 
-  it("keeps a new rule's Save, with no switch and no line, for a read-only member", async () => {
+  it('does not take a rule that is gone for a new one: no line, and a link that leads nowhere', async () => {
     await theHostMirrors(A_READERS);
 
     openWindow(null);
 
-    expect(save()).toBeTruthy();
     expect(line()).toBeNull();
     expect(ruleSwitch()).toBeNull();
+    expect(openInWorkspace()?.disabled).toBe(true);
+  });
+});
+
+describe("a new rule's window, by whether the person may make a rule", () => {
+  it('gives who may make a rule its Save and both links to a new rule, with no switch and no line', async () => {
+    await theHostMirrors(A_RULE_MAKERS);
+
+    openNewRuleWindow();
+
+    expect(line()).toBeNull();
+    expect(ruleSwitch()).toBeNull();
+    save()?.click();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    openInTab()?.click();
+    expect(onOpenInTab).toHaveBeenCalledTimes(1);
+    expect(openInWorkspace()?.disabled).toBe(false);
+    openInWorkspace()?.click();
+    expect(onOpenInWorkspace).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a read-only member no Save and neither link, and the line, the body kept', async () => {
+    await theHostMirrors(A_READERS);
+
+    openNewRuleWindow();
+
+    expect(screen.getByText('New team rule')).toBeTruthy();
+    expect(save()).toBeNull();
+    expect(openInTab()).toBeNull();
+    expect(openInWorkspace()).toBeNull();
+    expect(line()).toBeTruthy();
+    expect(screen.getByText('the body')).toBeTruthy();
+  });
+
+  it.each([
+    ['the making of a rule without its update', A_RULE_CREATE_ALONE],
+    ["a rule's update without its making", A_RULE_EDITORS],
+  ])('asks the whole press: %s is not enough', async (_what, acts) => {
+    await theHostMirrors(acts);
+
+    openNewRuleWindow();
+
+    expect(save()).toBeNull();
+    expect(openInTab()).toBeNull();
+    expect(openInWorkspace()).toBeNull();
+    expect(line()).toBeTruthy();
+  });
+
+  it('is drawn as it was before until the page knows what the person holds', async () => {
+    await beforeThePageKnows();
+
+    openNewRuleWindow();
+
+    expect(save()).toBeTruthy();
+    expect(openInTab()).toBeTruthy();
+    expect(openInWorkspace()).toBeTruthy();
+    expect(line()).toBeNull();
+  });
+
+  it('loses Save and both links and reads the line, the window open, when the person stops holding the making', async () => {
+    await theHostMirrors(A_RULE_MAKERS);
+    openNewRuleWindow();
+    expect(save()).toBeTruthy();
+
+    await act(() => theHostMirrors(A_READERS));
+
+    expect(save()).toBeNull();
+    expect(openInTab()).toBeNull();
+    expect(openInWorkspace()).toBeNull();
+    expect(line()).toBeTruthy();
+    expect(screen.getByText('the body')).toBeTruthy();
   });
 });
 
@@ -258,7 +384,6 @@ describe("the save key of a rule's window, by whether the person may save the ru
           buildUpdates: () => ({ name: 'Team rule, renamed' }),
           isDirty: true,
           editable: true,
-          mutator: useRuleMutator({ workspaceId: TEAM_WORKSPACE, surfaceId: 'devpanel' }),
           message,
           onClose: () => {},
         });
@@ -282,7 +407,6 @@ describe("the save key of a rule's window, by whether the person may save the ru
           editable: true,
           conditionsRef: { current: [] },
           conditionsDirty: false,
-          mutator: useRuleMutator({ workspaceId: TEAM_WORKSPACE, surfaceId: 'devpanel' }),
           message,
           clearDismissed: () => {},
           onClose: () => {},
@@ -330,5 +454,80 @@ describe("the save key of a rule's window, by whether the person may save the ru
     pressTheSaveKey();
 
     await waitFor(() => expect(mockUpdateRule).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("the save key of a new rule's window, by whether the person may make a rule", () => {
+  const onClose = vi.fn();
+
+  /** A create's save, the rule landing in a collection that is there: the rule and its publish are all it writes. */
+  function openCreate() {
+    return renderHook(
+      () => {
+        const { message } = App.useApp();
+        return useQuickCreateSave({
+          buildSeed: () => buildEmptyRule('header', 'New team rule'),
+          destination: {
+            collection: { uid: 'col-1', path: 'rules/Team' },
+            folderPath: 'rules/Team',
+            newFolderName: null,
+          },
+          message,
+          onClose,
+        });
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <App>
+            <PanelOffersProviders workspaceId={panel.workspaceId}>{children}</PanelOffersProviders>
+          </App>
+        ),
+      },
+    );
+  }
+
+  it('makes nothing for a read-only member', async () => {
+    await theHostMirrors(A_READERS);
+
+    const { result } = openCreate();
+    expect(result.current.canSave).toBe(false);
+    pressTheSaveKey();
+
+    expect(mockCreateRule).not.toHaveBeenCalled();
+    expect(mockPublishRule).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the making of a rule without its update', A_RULE_CREATE_ALONE],
+    ["a rule's update without its making", A_RULE_EDITORS],
+  ])('makes nothing with %s', async (_what, acts) => {
+    await theHostMirrors(acts);
+
+    const { result } = openCreate();
+    expect(result.current.canSave).toBe(false);
+    pressTheSaveKey();
+
+    expect(mockCreateRule).not.toHaveBeenCalled();
+  });
+
+  it('makes and publishes the rule for who may make one, and closes the window', async () => {
+    await theHostMirrors(A_RULE_MAKERS);
+
+    const { result } = openCreate();
+    expect(result.current.canSave).toBe(true);
+    pressTheSaveKey();
+
+    await waitFor(() => expect(mockPublishRule).toHaveBeenCalledWith('rule-new'));
+    expect(mockCreateRule).toHaveBeenCalledTimes(1);
+    expect(mockCreateRule.mock.calls[0][1]).toBe('rules/Team');
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('is savable as it was before until the page knows what the person holds', async () => {
+    await beforeThePageKnows();
+
+    const { result } = openCreate();
+
+    expect(result.current.canSave).toBe(true);
   });
 });

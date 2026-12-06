@@ -56,8 +56,9 @@ interface Props {
    *  fixed slot count (Name/Value/Scope/Expires/Size/Sec = 6). */
   columnSpan: number;
   /** Receives the Override button so the caller can anchor the in-panel
-   *  create popover to it. */
-  onMakeRule: (anchorEl: HTMLElement) => void;
+   *  create popover to it. Handed in only where the person may make a
+   *  rule: with none the button is not drawn. */
+  onMakeRule?: (anchorEl: HTMLElement) => void;
   /** A rule that fired on this request modifies this row's cookie header. */
   ruleTouched: boolean;
   /** Jar-backed rows get Edit / Delete affordances — request rows joined
@@ -256,18 +257,20 @@ export function CookieRow({
             >
               {copied ? <CheckOutlined /> : <CopyOutlined />}
             </button>
-            <button
-              type="button"
-              className="dt-btn dt-btn--oh dt-cookie-action"
-              data-hover-name={
-                row.direction === 'response'
-                  ? t('panel.inspector.cookies.row.overrideSetCookieTitle')
-                  : t('panel.inspector.cookies.row.overrideCookieTitle')
-              }
-              onClick={(e) => onMakeRule(e.currentTarget)}
-            >
-              {t('panel.inspector.cookies.row.override')}
-            </button>
+            {onMakeRule && (
+              <button
+                type="button"
+                className="dt-btn dt-btn--oh dt-cookie-action"
+                data-hover-name={
+                  row.direction === 'response'
+                    ? t('panel.inspector.cookies.row.overrideSetCookieTitle')
+                    : t('panel.inspector.cookies.row.overrideCookieTitle')
+                }
+                onClick={(e) => onMakeRule(e.currentTarget)}
+              >
+                {t('panel.inspector.cookies.row.override')}
+              </button>
+            )}
             {canEdit && editCanonical && jarKey && (
               <>
                 <CookieEditPopover

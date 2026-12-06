@@ -12,8 +12,9 @@
  *   - the engine's gate takes every one of them from a person who holds
  *     exactly the row and the read.
  *
- * A press reached by another road — a spec made from an imported file —
- * is held to the same row by the same two pins. The one write of a
+ * A press reached by another road — a spec made from an imported file,
+ * a rule made by the DevTools panel's create chain — is held to the same
+ * row by the same two pins. The one write of a
  * variable card that has no row, a secret of the Vault, is held to
  * asking no act.
  */
@@ -57,6 +58,7 @@ import { FALLBACK_ORDER_PROOFS } from '../../helpers/press-proofs/fallback-order
 import { FILE_PROOFS } from '../../helpers/press-proofs/files';
 import { IMPORT_PROOFS } from '../../helpers/press-proofs/imports';
 import { LIST_PROOFS, SPEC_IMPORT_ROADS } from '../../helpers/press-proofs/lists';
+import { PANEL_ROADS } from '../../helpers/press-proofs/panel';
 import type { OtherRoad, Proof } from '../../helpers/press-proofs/proof';
 import { REQUEST_PROOFS } from '../../helpers/press-proofs/requests';
 import { RULE_PROOFS } from '../../helpers/press-proofs/rules';
@@ -80,7 +82,7 @@ const PROOFS: Record<Press, Proof> = {
   ...IMPORT_PROOFS,
 };
 
-const OTHER_ROADS: readonly OtherRoad[] = [...SPEC_IMPORT_ROADS, ...WORKSPACE_ROADS];
+const OTHER_ROADS: readonly OtherRoad[] = [...SPEC_IMPORT_ROADS, ...WORKSPACE_ROADS, ...PANEL_ROADS];
 
 let page: PageOverEngine;
 let workspaces = 0;

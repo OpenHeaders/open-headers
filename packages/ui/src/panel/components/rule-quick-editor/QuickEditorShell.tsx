@@ -9,12 +9,13 @@
  *   - the title row: rule icon, name, presence badge, caller-supplied
  *     status tags, and (edit mode) the instant enabled toggle, which
  *     stays and cannot be moved for who may not switch a rule
- *   - (edit mode) the one line under the title row for who may not save
- *     the rule, whose Save is then not drawn
+ *   - the one line under the title row for who may not save the rule,
+ *     or may not make the new one, whose Save is then not drawn
  *   - surface-awareness wiring (`ActiveTabEntity` while visible,
  *     `ActiveEditorDirty` from the caller's derived dirty flag)
  *   - the footer: "Open in workspace →" link and the Save button with
- *     its shortcut tooltip
+ *     its shortcut tooltip; a new rule's two links lead to a new rule's
+ *     tab, so they are not drawn for who may not make one
  *
  * Everything type-specific — snapshot block, editor fields, validation,
  * save payload — is supplied by the caller as slots/props. The header
@@ -82,11 +83,12 @@ export interface QuickEditorShellProps {
    *  in its place in edit mode) so "when will this fire" sits next to
    *  the Save too. */
   conditions?: ReactNode;
+  /** The footer link. Edit mode disables it when the rule is gone;
+   *  a new rule's hands off the current draft. */
   onOpenInEditor: () => void;
-  /** Footer-link gate. Defaults to `!!liveRule` (edit mode disables the
-   *  link when the rule is gone); create mode passes `true` — there is
-   *  no live rule yet but the link hands off the current draft. */
-  canOpenInEditor?: boolean;
+  /** Create mode: the body makes a new rule. There is no live rule
+   *  yet, and its Save and its two footer links are a new rule's. */
+  newRule?: boolean;
   /** In-panel escalation: open this rule (or the current create draft)
    *  as a full editor-tab document. Rendered beside the workspace link
    *  when supplied — per-type bodies pass it only where a tab document
@@ -113,7 +115,7 @@ export function QuickEditorShell({
   destination,
   conditions,
   onOpenInEditor,
-  canOpenInEditor,
+  newRule = false,
   onOpenInTab,
   save,
   onMouseEnter,
@@ -140,12 +142,13 @@ export function QuickEditorShell({
   // the Matched-row "rule disabled" tag react through the live mirror.
   const workspaceId = useActiveWorkspaceId();
   const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
-  const { switchRule: maySwitch } = usePanelOffers();
-  // A rule that exists is saved only by who may update it; a new rule's
-  // Save is its create's and is not asked here.
+  const { switchRule: maySwitch, createRule: mayCreate } = usePanelOffers();
+  // A rule that exists is saved only by who may update it; a new rule
+  // is made, and handed on to a tab of its own, only by who may make one.
   const ruleSaveOffered = useRuleSaveOffered();
-  const saysReadOnly = liveRule !== null && !ruleSaveOffered;
+  const saysReadOnly = newRule ? !mayCreate : liveRule !== null && !ruleSaveOffered;
   const offeredSave = saysReadOnly ? undefined : save;
+  const handsOff = !newRule || mayCreate;
   const [toggling, setToggling] = useState(false);
   const handleToggleEnabled = async (enabled: boolean) => {
     if (!liveRule) return;
@@ -425,20 +428,22 @@ export function QuickEditorShell({
         }}
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-          {onOpenInTab && (
+          {onOpenInTab && handsOff && (
             <Button type="link" size="small" onClick={onOpenInTab} style={{ padding: 0, fontSize: 11 }}>
               {t('panel.quickEditor.openInTab')}
             </Button>
           )}
-          <Button
-            type="link"
-            size="small"
-            onClick={onOpenInEditor}
-            style={{ padding: 0, fontSize: 11 }}
-            disabled={!(canOpenInEditor ?? !!liveRule)}
-          >
-            {t('panel.quickEditor.openInWorkspace')}
-          </Button>
+          {handsOff && (
+            <Button
+              type="link"
+              size="small"
+              onClick={onOpenInEditor}
+              style={{ padding: 0, fontSize: 11 }}
+              disabled={!newRule && !liveRule}
+            >
+              {t('panel.quickEditor.openInWorkspace')}
+            </Button>
+          )}
         </span>
         {offeredSave && (
           <Tooltip

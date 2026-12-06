@@ -31,6 +31,10 @@
  * list: every file of it that fires a write asks. There a file handed a
  * mutator as a typed input fires through it as well, so a type-only
  * import of one counts.
+ *
+ * The DevTools panel's tree is held the same way, with no list. There a
+ * rule's writer is made in the save hooks, which ask; a body draws its
+ * fields and hands its hook what to write.
  */
 
 import * as fs from 'node:fs';
@@ -42,6 +46,7 @@ import { type WriteReference, writeReferences } from '../../helpers/write-refere
 const UI_SRC_ROOT = path.resolve(__dirname, '../../../../../packages/ui/src');
 const WORKBENCH_ROOT = path.join(UI_SRC_ROOT, 'workbench');
 const POPUP_ROOT = path.join(UI_SRC_ROOT, 'popup');
+const PANEL_ROOT = path.join(UI_SRC_ROOT, 'panel');
 const PROVIDERS_ROOT = path.join(UI_SRC_ROOT, 'context');
 
 const ENVIRONMENT_HOOKS: readonly string[] = ['useEnvironments', 'useEnvironmentContext'];
@@ -301,6 +306,25 @@ describe('workbench files that fire a write', () => {
           'Offer the control only where its acts are held: an answer of `usePopupOffers()` ' +
           '(packages/ui/src/popup/offers/), or one the caller read, handed in as a `may…` input. ' +
           'This tree has no list to add the file to.',
+      );
+    expect(unasked).toEqual([]);
+  });
+
+  it("ask first, in every file of the DevTools panel's tree that fires one", () => {
+    const fired = sourceFiles(PANEL_ROOT).map((file) => ({
+      file: path.relative(UI_SRC_ROOT, file).split(path.sep).join('/'),
+      ...standingOf(file, byHook, WRITES_IMPORTED_OR_HANDED_IN),
+    }));
+    expect(fired.filter(({ fires }) => fires)).not.toEqual([]);
+    const unasked = fired
+      .filter(({ fires, asks }) => fires && !asks)
+      .map(
+        ({ file }) =>
+          `packages/ui/src/${file} fires a write and asks nobody whether the person may. ` +
+          'Offer the control only where its acts are held: an answer of `usePanelOffers()` or the standing of ' +
+          '`useRuleSaveOffered()` (packages/ui/src/panel/offers/), or one the caller read, handed in as a ' +
+          "`may…` input. A body that only draws a rule's fields hands its save hook what to write and holds " +
+          'no writer: the hook makes it, and asks. This tree has no list to add the file to.',
       );
     expect(unasked).toEqual([]);
   });

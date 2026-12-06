@@ -15,8 +15,6 @@
 import type { SseRuleDraft, WsDirection, WsRuleDraft } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { stableStringify } from '@openheaders/ui/shared/forms';
-import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { App, Input, Radio, Select, theme } from 'antd';
@@ -69,8 +67,6 @@ export function MessageQuickCreate({
   const { token } = theme.useToken();
   const { message } = App.useApp();
   const t = useT();
-  const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel', createOrigin: 'quick-editor' });
   const { rules } = useRules();
   const strategy = useSettingValue('rulesEngine.draftUrlStrategy');
 
@@ -93,9 +89,7 @@ export function MessageQuickCreate({
   const { saving, canSave, handleSave, saveLabel } = useQuickCreateSave({
     buildSeed: () => buildMessageRuleSeed(quickRef.current, name, cond.conditionsRef.current),
     destination: dest.forSave,
-    workspaceId,
     valid: messageQuickDraftValid(quick),
-    mutator,
     message,
     onClose,
   });
@@ -133,7 +127,7 @@ export function MessageQuickCreate({
       destination={<QuickDestinationRow api={dest} />}
       conditions={<QuickConditionsRow value={cond.conditions} onChange={cond.setConditions} />}
       onOpenInEditor={openInEditor}
-      canOpenInEditor
+      newRule
       save={{ saving, canSave, saveLabel, onSave: () => void handleSave() }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}

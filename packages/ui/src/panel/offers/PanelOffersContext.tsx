@@ -1,7 +1,8 @@
 /**
  * PanelOffersContext — hands the panel's one read of what the person may
- * write to the toolbar's workspace list and environment list and to a
- * rule's window, which take no inputs from each other.
+ * write to the toolbar's workspace list and environment list, to a
+ * rule's window and to a request's openers of a new rule, which take no
+ * inputs from each other.
  *
  * Mounted by the panel's app. A control drawn under no provider has
  * every write.

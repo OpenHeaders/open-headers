@@ -23,6 +23,8 @@
  * the body remounts (tab ids key the panels) into edit mode against
  * the live mirror. The document is born dirty: it exists only in this
  * tab until the first Save, so the close guard must offer to keep it.
+ * Who may not make a rule keeps the draft and gets no Save and the one
+ * line, as in edit mode.
  */
 
 import { ExportOutlined } from '@ant-design/icons';
@@ -44,6 +46,7 @@ import type { RuleEditorInspectorTab } from '../../data/inspector-tab';
 import { detectLanguage } from '../../data/mime';
 import { buildResponseRuleSeedFromWire, seedResponseQuickDraft } from '../../data/rule-create/response-rule-create';
 import { buildResponseRuleWireUpdate, type ResponseQuickDraft } from '../../data/rule-create/response-rule-edit';
+import { usePanelOffers } from '../../offers/PanelOffersContext';
 import { useRuleSaveOffered } from '../../offers/useRuleSaveOffered';
 import Skeleton from '../detail/Skeleton';
 import { QuickConditionsRow } from '../rule-quick-editor/QuickConditionsRow';
@@ -51,7 +54,7 @@ import { QuickDestinationRow } from '../rule-quick-editor/QuickDestinationRow';
 import { useActionDraft } from '../rule-quick-editor/use-action-draft';
 import { useConditionsDraft } from '../rule-quick-editor/use-conditions-draft';
 import { useQuickCreateDestination } from '../rule-quick-editor/use-quick-create-destination';
-import { performQuickCreateSave } from '../rule-quick-editor/use-quick-create-save';
+import { performQuickCreateSave, quickCreateToasts } from '../rule-quick-editor/use-quick-create-save';
 import { ArmedIconButton } from '../storage/ArmedIconButton';
 import { StorageDocSaveButton } from '../storage/StorageDocSaveButton';
 
@@ -95,9 +98,10 @@ export function RuleEditorTab({ tab, onDirtyChange, registerSave, isActiveDocume
   const strategy = useSettingValue('rulesEngine.draftUrlStrategy');
 
   const isCreate = tab.ruleUid === null;
-  // A new rule's Save is its create's and is not asked here.
+  // A rule that exists is saved by who may update it, a new one by who may make a rule.
   const ruleSaveOffered = useRuleSaveOffered();
-  const saveOffered = isCreate || ruleSaveOffered;
+  const { createRule: mayCreate } = usePanelOffers();
+  const saveOffered = isCreate ? mayCreate : ruleSaveOffered;
   const liveRule = useLiveRule(tab.ruleUid, workspaceId);
   const responseRule: ResponseRule | null = liveRule?.type === 'response' ? liveRule : null;
   const isDynamic = responseRule?.action.bodyType === 'dynamic';
@@ -167,8 +171,7 @@ export function RuleEditorTab({ tab, onDirtyChange, registerSave, isActiveDocume
           destination: dest.forSave,
           workspaceId,
           mutator,
-          message,
-          t,
+          says: quickCreateToasts(message, t),
         });
         if (outcome === null) return false;
         onRekeyed?.(outcome.ruleUid, name);

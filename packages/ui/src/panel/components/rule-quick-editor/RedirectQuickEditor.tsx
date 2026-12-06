@@ -16,7 +16,6 @@ import { useLiveRule } from '@openheaders/ui/context';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityField, EntityScopeProvider, RULE_FIELD } from '@openheaders/ui/shared/awareness';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
@@ -55,7 +54,6 @@ export function RedirectQuickEditor({
   const { message } = App.useApp();
   const t = useT();
   const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
 
   // Reactive live rule — subscribes to the rule sync mirror so commits
   // from any surface (workbench, popup, another devpanel) update the
@@ -108,7 +106,6 @@ export function RedirectQuickEditor({
     isDirty,
     editable,
     valid: targetResolves,
-    mutator,
     message,
     onClose,
   });

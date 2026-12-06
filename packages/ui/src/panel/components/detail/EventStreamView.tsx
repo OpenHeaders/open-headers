@@ -17,6 +17,8 @@
  *   - Hover actions per row: copy the payload; "Edit rule" when an sse
  *     rule accounts for THIS event (per-event attribution), otherwise
  *     "Override" opening the quick-create popover seeded from the event.
+ *     Who may not make a rule gets neither create — the row's Override
+ *     nor the toolbar's "Override event"; "Edit rule" stays.
  *   - Selecting a row opens the payload preview (`SseEventPreview`) in
  *     the resizable Allotment split.
  *
@@ -52,6 +54,7 @@ import {
 import { buildSseDraftFromConnection, buildSseDraftFromEvent } from '../../data/rule-create/rule-draft-bridge';
 import type { RulesByUid } from '../../data/rule-create/use-rules-lookup';
 import type { InspectorFire } from '../../data/types';
+import { usePanelOffers } from '../../offers/PanelOffersContext';
 import { CONNECTION_FRAME, useRulePopover } from '../RulePopoverHost';
 import { useColumnResize } from '../use-column-resize';
 import { walkListSelection } from '../walk-list-selection';
@@ -180,6 +183,7 @@ export default function EventStreamView({ lifecycle, source, fires, rulesByUid }
   // for the hovered event (per-event attribution), or — scaffold
   // doctrine — create one seeded from the event.
   const rulePopover = useRulePopover();
+  const { createRule: mayCreate } = usePanelOffers();
   const editRuleForEvent = (event: SseDisplayEvent): Rule | null => {
     const ruleUid = attributionByIndex.get(event.index)?.ruleUid;
     if (ruleUid === undefined) return null;
@@ -331,14 +335,16 @@ export default function EventStreamView({ lifecycle, source, fires, rulesByUid }
         filterError={filterPredicate.error}
         filterPlaceholder={t('panel.inspector.sse.filterPlaceholder')}
         action={
-          <button
-            type="button"
-            className="dt-btn dt-btn--oh"
-            title={t('panel.inspector.sse.overrideEventTitle')}
-            onClick={openStreamOverride}
-          >
-            {t('panel.inspector.sse.overrideEvent')}
-          </button>
+          mayCreate ? (
+            <button
+              type="button"
+              className="dt-btn dt-btn--oh"
+              title={t('panel.inspector.sse.overrideEventTitle')}
+              onClick={openStreamOverride}
+            >
+              {t('panel.inspector.sse.overrideEvent')}
+            </button>
+          ) : undefined
         }
         viewMenu={
           <MessagesViewMenu
@@ -415,6 +421,7 @@ export default function EventStreamView({ lifecycle, source, fires, rulesByUid }
                 const attribution = attributionByIndex.get(ev.index) ?? null;
                 const fireTier = attribution?.tier ?? null;
                 const modification = attribution?.modification ?? null;
+                const editsRule = editRuleForEvent(ev) !== null;
                 return (
                   <div
                     key={`sse-${ev.index}`}
@@ -466,14 +473,16 @@ export default function EventStreamView({ lifecycle, source, fires, rulesByUid }
                       >
                         {copiedIndex === ev.index ? <CheckOutlined /> : <CopyOutlined />}
                       </button>
-                      <button
-                        type="button"
-                        className="dt-btn dt-btn--oh dt-ws-action"
-                        data-hover-name={editRuleForEvent(ev) ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
-                        onClick={(e) => openRuleAction(e, ev)}
-                      >
-                        {editRuleForEvent(ev) ? rowLabels.editRule : rowLabels.override}
-                      </button>
+                      {(editsRule || mayCreate) && (
+                        <button
+                          type="button"
+                          className="dt-btn dt-btn--oh dt-ws-action"
+                          data-hover-name={editsRule ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
+                          onClick={(e) => openRuleAction(e, ev)}
+                        >
+                          {editsRule ? rowLabels.editRule : rowLabels.override}
+                        </button>
+                      )}
                     </span>
                   </div>
                 );

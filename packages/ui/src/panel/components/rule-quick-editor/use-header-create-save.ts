@@ -14,7 +14,6 @@ import {
   validateHeaderName,
   validateHeaderValue,
 } from '@openheaders/core/utils';
-import type { UseRuleMutatorApi } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import type { App } from 'antd';
 import type { RefObject } from 'react';
 import {
@@ -32,9 +31,7 @@ interface UseHeaderCreateSaveArgs {
   direction: HeaderDirection;
   name: string;
   destination: QuickCreateDestination;
-  workspaceId: string | null;
   conditionsRef: RefObject<RuleCondition[]>;
-  mutator: UseRuleMutatorApi;
   message: MessageApi;
   onClose: () => void;
 }
@@ -51,9 +48,7 @@ export function useHeaderCreateSave({
   direction,
   name,
   destination,
-  workspaceId,
   conditionsRef,
-  mutator,
   message,
   onClose,
 }: UseHeaderCreateSaveArgs): HeaderCreateSaveApi {
@@ -81,10 +76,8 @@ export function useHeaderCreateSave({
   const save = useQuickCreateSave({
     buildSeed: () => buildHeaderRuleSeed(quickRef.current, direction, name, conditionsRef.current),
     destination,
-    workspaceId,
     valid:
       trimmedName.length > 0 && nameValidation.valid && valueValidation.valid && (!capability || capability.allowed),
-    mutator,
     message,
     onClose,
   });

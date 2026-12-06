@@ -48,8 +48,9 @@ interface AttributedHeaderRowProps {
   nameCase: HeaderNameCase;
   showChips: boolean;
   /** Override button on a server row — opens the in-panel create
-   *  popover anchored to the button. */
-  onOverride: (name: string, value: string, anchorEl: HTMLElement) => void;
+   *  popover anchored to the button. Handed in only where the person
+   *  may make a rule: with none the button is not drawn. */
+  onOverride?: (name: string, value: string, anchorEl: HTMLElement) => void;
 }
 
 function isHighlightedHeader(
@@ -393,22 +394,24 @@ export function AttributedHeaderRow({
               {t('panel.inspector.headers.row.edit')}
             </button>
           )}
-          <button
-            type="button"
-            className="dt-btn dt-btn--oh dt-kv-action"
-            disabled={overrideDisabled}
-            aria-disabled={overrideDisabled || undefined}
-            // Why it is off is a paragraph, not a name: it stays the slow hover text.
-            title={overrideDisabled ? overrideTitle : undefined}
-            data-hover-name={overrideDisabled ? undefined : overrideTitle}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (overrideDisabled) return;
-              onOverride(name, value, e.currentTarget);
-            }}
-          >
-            {t('panel.inspector.headers.row.override')}
-          </button>
+          {onOverride && (
+            <button
+              type="button"
+              className="dt-btn dt-btn--oh dt-kv-action"
+              disabled={overrideDisabled}
+              aria-disabled={overrideDisabled || undefined}
+              // Why it is off is a paragraph, not a name: it stays the slow hover text.
+              title={overrideDisabled ? overrideTitle : undefined}
+              data-hover-name={overrideDisabled ? undefined : overrideTitle}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (overrideDisabled) return;
+                onOverride(name, value, e.currentTarget);
+              }}
+            >
+              {t('panel.inspector.headers.row.override')}
+            </button>
+          )}
         </span>
       </div>
       {expanded && showExpander && (

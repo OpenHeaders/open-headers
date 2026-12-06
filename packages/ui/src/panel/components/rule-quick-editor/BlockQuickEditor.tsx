@@ -11,7 +11,6 @@ import { useLiveRule } from '@openheaders/ui/context';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider } from '@openheaders/ui/shared/awareness';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
 import { App, theme } from 'antd';
 import { buildBlockRuleUpdate } from '../../data/rule-create/quick-rule-edit';
@@ -42,7 +41,6 @@ export function BlockQuickEditor({
   const { message } = App.useApp();
   const t = useT();
   const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
 
   const liveRuleFromMirror = useLiveRule(rule.uid, workspaceId);
   const liveRule = liveRuleFromMirror ?? rule;
@@ -58,7 +56,6 @@ export function BlockQuickEditor({
       blockRule ? buildBlockRuleUpdate(blockRule, condDraft.isDirty ? condDraft.conditionsRef.current : undefined) : {},
     isDirty: condDraft.isDirty,
     editable,
-    mutator,
     message,
     onClose,
   });

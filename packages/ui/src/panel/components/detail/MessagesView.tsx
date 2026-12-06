@@ -25,7 +25,9 @@
  *     idiom): copy the payload, and the rule action — "Edit rule" when
  *     a ws rule accounts for THIS frame (per-frame attribution),
  *     otherwise "Override" opening the quick-create popover seeded from
- *     the hovered frame.
+ *     the hovered frame. Who may not make a rule gets neither create —
+ *     the row's Override nor the toolbar's "Override message"; "Edit
+ *     rule" stays.
  *   - Selecting a row opens the payload preview in a resizable pane —
  *     JSON tree / verbatim text for text frames, a Base64 / Hex / UTF-8
  *     viewer for binary frames. The grid/payload split is a standard
@@ -65,6 +67,7 @@ import {
 import { buildWsDraftFromConnection, buildWsDraftFromFrame } from '../../data/rule-create/rule-draft-bridge';
 import type { RulesByUid } from '../../data/rule-create/use-rules-lookup';
 import type { InspectorFire } from '../../data/types';
+import { usePanelOffers } from '../../offers/PanelOffersContext';
 import { CONNECTION_FRAME, useRulePopover } from '../RulePopoverHost';
 import { useColumnResize } from '../use-column-resize';
 import { walkListSelection } from '../walk-list-selection';
@@ -214,6 +217,7 @@ export default function MessagesView({ lifecycle, har, source, fires, rulesByUid
   // touched never offers another frame's rule) in the shared quick-edit
   // popover, or — scaffold doctrine — create one seeded from the frame.
   const rulePopover = useRulePopover();
+  const { createRule: mayCreate } = usePanelOffers();
   const editRuleForFrame = (frame: WsDisplayFrame): Rule | null => {
     const ruleUid = attributionByIndex.get(frame.index)?.ruleUid;
     if (ruleUid === undefined) return null;
@@ -357,14 +361,16 @@ export default function MessagesView({ lifecycle, har, source, fires, rulesByUid
         filterError={filterPredicate.error}
         filterPlaceholder={t('panel.inspector.messages.filterPlaceholder')}
         action={
-          <button
-            type="button"
-            className="dt-btn dt-btn--oh"
-            title={t('panel.inspector.messages.overrideMessageTitle')}
-            onClick={openConnectionOverride}
-          >
-            {t('panel.inspector.messages.overrideMessage')}
-          </button>
+          mayCreate ? (
+            <button
+              type="button"
+              className="dt-btn dt-btn--oh"
+              title={t('panel.inspector.messages.overrideMessageTitle')}
+              onClick={openConnectionOverride}
+            >
+              {t('panel.inspector.messages.overrideMessage')}
+            </button>
+          ) : undefined
         }
         viewMenu={
           <MessagesViewMenu
@@ -441,6 +447,7 @@ export default function MessagesView({ lifecycle, har, source, fires, rulesByUid
                 const fireTier = attribution?.tier ?? null;
                 const modification = attribution?.modification ?? null;
                 const droppedCopy = m.type === 'send' ? rowLabels.droppedSendCell : rowLabels.droppedRecvCell;
+                const editsRule = editRuleForFrame(m) !== null;
                 return (
                   <div
                     key={`ws-${m.index}`}
@@ -503,14 +510,16 @@ export default function MessagesView({ lifecycle, har, source, fires, rulesByUid
                       >
                         {copiedIndex === m.index ? <CheckOutlined /> : <CopyOutlined />}
                       </button>
-                      <button
-                        type="button"
-                        className="dt-btn dt-btn--oh dt-ws-action"
-                        data-hover-name={editRuleForFrame(m) ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
-                        onClick={(e) => openRuleAction(e, m)}
-                      >
-                        {editRuleForFrame(m) ? rowLabels.editRule : rowLabels.override}
-                      </button>
+                      {(editsRule || mayCreate) && (
+                        <button
+                          type="button"
+                          className="dt-btn dt-btn--oh dt-ws-action"
+                          data-hover-name={editsRule ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
+                          onClick={(e) => openRuleAction(e, m)}
+                        >
+                          {editsRule ? rowLabels.editRule : rowLabels.override}
+                        </button>
+                      )}
                     </span>
                   </div>
                 );

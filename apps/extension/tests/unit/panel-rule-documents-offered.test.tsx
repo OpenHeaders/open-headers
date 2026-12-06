@@ -14,12 +14,16 @@
  *     as it was before;
  *   - a person who stops holding the save loses Save and reads the line
  *     with the document open, and the close guard's save is taken back.
- * And a new rule's document keeps its Save, with no line, whoever looks.
+ * And a new rule's document follows the making of a rule, the whole
+ * press: who may make one gets Save, the close guard's save and a key
+ * that makes the rule; a read-only member keeps the draft it was born
+ * with and gets no Save, the line, no save for the close guard and a key
+ * that makes nothing; it is drawn as before until the page knows.
  */
 
 // A rule's document reads a rules setting; its definition is registered by this import.
 import '@openheaders/ui/workbench/settings/schema/rules-engine';
-import { clearIdentitySnapshot, setWorkspaceOrgsProvider } from '@openheaders/core/identity';
+import { clearIdentitySnapshot, setWorkspaceOrgsProvider, type WorkspaceAct } from '@openheaders/core/identity';
 import type { HeaderRule, ResponseRule, ResponseRuleDraft, Rule } from '@openheaders/core/types';
 import { RuleEditorTab } from '@openheaders/ui/panel/components/rule-editor-document/RuleEditorTab';
 import { ValueDocumentTab } from '@openheaders/ui/panel/components/value-document/ValueDocumentTab';
@@ -28,6 +32,7 @@ import {
   buildRuleEditorTab,
   buildRuleValueTab,
 } from '@openheaders/ui/panel/data/inspector-tab';
+import { PanelOffersProviders } from '@openheaders/ui/panel/offers/PanelOffersProviders';
 import { isMac } from '@openheaders/ui/shared/platform';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
@@ -43,11 +48,17 @@ import {
   workspaceOrgsOf,
 } from '../helpers/said-acts';
 
-const { mockUpdateRule, panel } = vi.hoisted(() => {
+const { mockUpdateRule, mockMakeTheRule, panel } = vi.hoisted(() => {
   /** The workspace the panel shows, and the rules its mirror holds. */
   const panel: { workspaceId: string | null; rules: Map<string, unknown> } = { workspaceId: null, rules: new Map() };
-  return { mockUpdateRule: vi.fn(), panel };
+  return { mockUpdateRule: vi.fn(), mockMakeTheRule: vi.fn(), panel };
 });
+
+// The chain a new rule's Save runs is held by its own proof; here it is what the Save calls, or does not.
+vi.mock('@openheaders/ui/panel/components/rule-quick-editor/use-quick-create-save', async (importActual) => ({
+  ...(await importActual<typeof import('@openheaders/ui/panel/components/rule-quick-editor/use-quick-create-save')>()),
+  performQuickCreateSave: mockMakeTheRule,
+}));
 
 vi.mock('@openheaders/ui/context', async (importActual) => ({
   ...(await importActual<typeof import('@openheaders/ui/context')>()),
@@ -84,6 +95,9 @@ vi.mock('@openheaders/ui/panel/components/rule-quick-editor/QuickDestinationRow'
 }));
 
 const LINE = 'You can only read this workspace. Changes here are not saved.';
+
+const A_RULE_MAKERS: readonly WorkspaceAct[] = ['workspace:read', 'rule:create', 'rule:update'];
+const A_RULE_CREATE_ALONE: readonly WorkspaceAct[] = ['workspace:read', 'rule:create'];
 
 const b64url = (part: object): string =>
   btoa(JSON.stringify(part)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
@@ -208,6 +222,7 @@ beforeEach(async () => {
   const rules: Rule[] = [HEADER_RULE, RESPONSE_RULE];
   panel.rules = new Map(rules.map((rule) => [rule.uid, rule]));
   mockUpdateRule.mockResolvedValue({ ok: true, rule: HEADER_RULE });
+  mockMakeTheRule.mockResolvedValue({ ruleUid: 'rule-new', published: true });
 });
 
 afterEach(() => {
@@ -289,19 +304,81 @@ describe.each(DOCUMENTS)('%s, by whether the person may save the rule', (_name, 
   });
 });
 
-describe("a new rule's document", () => {
-  it('keeps its Save, with no line, for a read-only member', async () => {
-    await theHostMirrors(A_READERS);
-
+describe("a new rule's document, by whether the person may make a rule", () => {
+  async function openNewRule(): Promise<void> {
     render(
       <App>
-        <RuleEditorTab tab={NEW_RULE_TAB} registerSave={registerSave} onDirtyChange={onDirtyChange} />
+        <PanelOffersProviders workspaceId={panel.workspaceId}>
+          <RuleEditorTab tab={NEW_RULE_TAB} registerSave={registerSave} onDirtyChange={onDirtyChange} />
+        </PanelOffersProviders>
       </App>,
     );
     await screen.findByTestId('document-body');
+  }
+
+  it('gives who may make a rule Save and no line, hands the close guard the save, and the key makes the rule', async () => {
+    await theHostMirrors(A_RULE_MAKERS);
+
+    await openNewRule();
 
     expect(save()).toBeTruthy();
     expect(line()).toBeNull();
     expect(handedToTheCloseGuard()).toBeTypeOf('function');
+    expect(pressTheSaveKey()).toBe(true);
+    await waitFor(() => expect(mockMakeTheRule).toHaveBeenCalledTimes(1));
+  });
+
+  it('leaves a read-only member the draft it was born with, with no Save, the line, no save for the close guard and a key that makes nothing', async () => {
+    await theHostMirrors(A_READERS);
+
+    await openNewRule();
+
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(screen.getByTestId<HTMLInputElement>('oh-ruledoc-name').value).toBe('users override');
+    expect(save()).toBeNull();
+    expect(line()).toBeTruthy();
+    expect(registerSave).toHaveBeenCalled();
+    expect(registerSave.mock.calls.every(([handed]) => handed === null)).toBe(true);
+    expect(pressTheSaveKey()).toBe(true);
+    expect(mockMakeTheRule).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the making of a rule without its update', A_RULE_CREATE_ALONE],
+    ["a rule's update without its making", A_RULE_EDITORS],
+  ])('asks the whole press: %s is not enough', async (_what, acts) => {
+    await theHostMirrors(acts);
+
+    await openNewRule();
+
+    expect(save()).toBeNull();
+    expect(line()).toBeTruthy();
+    expect(handedToTheCloseGuard()).toBeNull();
+  });
+
+  it('is drawn as it was before until the page knows what the person holds', async () => {
+    // A read-only member's word is kept, and the panel has no workspace to ask it of yet.
+    await theHostMirrors(A_READERS);
+    panel.workspaceId = null;
+
+    await openNewRule();
+
+    expect(save()).toBeTruthy();
+    expect(line()).toBeNull();
+    expect(handedToTheCloseGuard()).toBeTypeOf('function');
+  });
+
+  it('loses Save, reads the line and takes the save back from the close guard when the person stops holding the making', async () => {
+    await theHostMirrors(A_RULE_MAKERS);
+    await openNewRule();
+    expect(save()).toBeTruthy();
+
+    await act(() => theHostMirrors(A_READERS));
+
+    expect(save()).toBeNull();
+    expect(line()).toBeTruthy();
+    expect(handedToTheCloseGuard()).toBeNull();
+    pressTheSaveKey();
+    expect(mockMakeTheRule).not.toHaveBeenCalled();
   });
 });

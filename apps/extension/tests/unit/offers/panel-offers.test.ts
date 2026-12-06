@@ -9,10 +9,11 @@
  *   - a read-only member has none;
  *   - while the page does not know yet what the person holds, the
  *     toolbar's two are not offered, as in the workbench, and a rule's
- *     switch is left as it was;
+ *     switch and a new rule's roads are left as they were;
  *   - act by act, exactly what a person loses without it;
  *   - "Create new environment" follows an environment's create alone,
- *     and a rule's switch a rule's pause alone.
+ *     a rule's switch a rule's pause alone, and a new rule the two acts
+ *     of its press together, neither alone.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -23,10 +24,11 @@ import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS, aPersonWhoHolds
 import { everyPlace, lostWithout, offered } from '../../helpers/offered-answers';
 
 const IMPORT_ALONE: readonly string[] = ['importDoor'];
+const A_NEW_RULE_AND_IMPORT: readonly string[] = ['createRule', 'importDoor'];
 
 const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
-  'rule:create': IMPORT_ALONE,
-  'rule:update': IMPORT_ALONE,
+  'rule:create': A_NEW_RULE_AND_IMPORT,
+  'rule:update': A_NEW_RULE_AND_IMPORT,
   'rule:pause': ['switchRule'],
   'request:create': IMPORT_ALONE,
   'request:update': IMPORT_ALONE,
@@ -58,11 +60,11 @@ describe('what the DevTools panel may write or ask the workbench to write', () =
     expect(offered(panelOffersOf(A_PERSON_WHO_ONLY_READS))).toEqual([]);
   });
 
-  it("holds the toolbar's two back while the page does not know yet what the person holds, and leaves a rule's switch as it was", () => {
+  it("holds the toolbar's two back while the page does not know yet what the person holds, and leaves a rule's switch and a new rule's roads as they were", () => {
     const notKnownYet = heldActsOfKey(heldActsKey({ snapshot: null, ownRealm: true, workspaceId: 'workspace-team' }));
 
     expect(notKnownYet.known).toBe(false);
-    expect(offered(panelOffersOf(notKnownYet))).toEqual(['switchRule']);
+    expect(offered(panelOffersOf(notKnownYet))).toEqual(['createRule', 'switchRule']);
   });
 
   it.each(WORKSPACE_ACTS.map((act) => [act]))('without %s a person loses exactly its writes', (act) => {
@@ -77,5 +79,15 @@ describe('what the DevTools panel may write or ask the workbench to write', () =
 
   it("is a rule's switch alone for who may only pause a rule", () => {
     expect(offered(panelOffersOf(aPersonWhoHolds(['workspace:read', 'rule:pause'])))).toEqual(['switchRule']);
+  });
+
+  it('is a new rule alone for who may only make and update a rule', () => {
+    expect(offered(panelOffersOf(aPersonWhoHolds(['workspace:read', 'rule:create', 'rule:update'])))).toEqual([
+      'createRule',
+    ]);
+  });
+
+  it.each([['rule:create'], ['rule:update']] as const)('is no new rule with %s alone', (act) => {
+    expect(offered(panelOffersOf(aPersonWhoHolds(['workspace:read', act])))).toEqual([]);
   });
 });

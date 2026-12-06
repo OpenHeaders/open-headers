@@ -3,6 +3,9 @@
  * Owns the section tab bar, header attribution, and the create-popover
  * seeding for every rule CTA (drafts built via `rule-draft-bridge`).
  * Each section's body lives in its own component under `./detail/`.
+ * A section that draws its create CTA only when handed its handler —
+ * Payload, Preview, Response — is handed none where the person may not
+ * make a rule; the others ask at their own draw.
  */
 
 import type { Page } from '@openheaders/core/page-stream';
@@ -43,6 +46,7 @@ import {
 } from '../data/rule-create/rule-draft-bridge';
 import type { RepeatStats } from '../data/timing/timing-repeats';
 import type { RulesByUid } from '../data/rule-create/use-rules-lookup';
+import { usePanelOffers } from '../offers/PanelOffersContext';
 import CookiesView from './detail/CookiesView';
 import EventStreamView, { isEventStream } from './detail/EventStreamView';
 import { HeadersView } from './detail/HeadersView';
@@ -392,6 +396,7 @@ export function InspectorDetailContent({
     openUrlCreate(buildBlockDraftFromRequest(lc), 'block', anchorEl);
   // Payload-tab CTAs — the request-body / query-param create popovers,
   // seeded from the captured payload.
+  const { createRule: mayCreate } = usePanelOffers();
   const createOverrideRequestBody = (anchorEl: HTMLElement): void => {
     rulePopover.open(
       {
@@ -423,6 +428,9 @@ export function InspectorDetailContent({
     lc.resourceType === 'websocket' ||
     (har != null && hasWebSocketMessages(har)) ||
     (lc.messages ?? []).some((m) => m.kind === 'ws');
+  const buildResponseOverrideDraft = mayCreate
+    ? () => buildResponseDraftFromRequest(lc, capturedResponseDraftInput(lc, har))
+    : undefined;
   const mime = lifecycleMimeType(lc);
   const showEventStream =
     isEventStream(mime) || lc.resourceType === 'eventsource' || (lc.messages ?? []).some((m) => m.kind === 'sse');
@@ -527,8 +535,8 @@ export function InspectorDetailContent({
             har={har}
             searchHighlight={searchHighlight}
             searchSection={searchSection}
-            onOverrideRequestBody={createOverrideRequestBody}
-            onOverrideQueryParams={createOverrideQueryParams}
+            onOverrideRequestBody={mayCreate ? createOverrideRequestBody : undefined}
+            onOverrideQueryParams={mayCreate ? createOverrideQueryParams : undefined}
             firedRequestBodyRule={firedRequestBodyRule}
             firedQueryParamRule={firedQueryParamRule}
             requestOverride={lc.requestOverride}
@@ -580,7 +588,7 @@ export function InspectorDetailContent({
       {section === 'preview' && (
         <PreviewView
           row={row}
-          buildOverrideDraft={() => buildResponseDraftFromRequest(lc, capturedResponseDraftInput(lc, har))}
+          buildOverrideDraft={buildResponseOverrideDraft}
           firedResponseRule={firedResponseRule}
         />
       )}
@@ -591,7 +599,7 @@ export function InspectorDetailContent({
           searchHighlight={searchSection === 'Response' ? searchHighlight : undefined}
           searchLineNumber={searchSection === 'Response' ? searchLineNumber : undefined}
           searchMatchIndex={searchSection === 'Response' ? searchMatchIndex : undefined}
-          buildOverrideDraft={() => buildResponseDraftFromRequest(lc, capturedResponseDraftInput(lc, har))}
+          buildOverrideDraft={buildResponseOverrideDraft}
           firedResponseRule={firedResponseRule}
         />
       )}

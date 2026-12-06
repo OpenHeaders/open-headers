@@ -16,7 +16,6 @@ import { useLiveRule } from '@openheaders/ui/context';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityField, EntityScopeProvider, RULE_FIELD } from '@openheaders/ui/shared/awareness';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
 import { TemplateInput } from '@openheaders/ui/workbench/components/template-input';
@@ -71,7 +70,6 @@ export function HeaderQuickEditor({
   const { message } = App.useApp();
   const t = useT();
   const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
 
   const liveRuleFromMirror = useLiveRule(rule.uid, workspaceId);
   const liveRule = liveRuleFromMirror ?? rule;
@@ -119,7 +117,6 @@ export function HeaderQuickEditor({
     isDirty,
     editable,
     valid: !issue,
-    mutator,
     message,
     onClose,
   });

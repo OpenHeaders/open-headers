@@ -19,7 +19,6 @@ import { useLiveRule } from '@openheaders/ui/context';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider } from '@openheaders/ui/shared/awareness';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
 import { App, Tag, theme } from 'antd';
 import { useMemo } from 'react';
@@ -54,7 +53,6 @@ export function ResponseQuickEditor({
   const { message } = App.useApp();
   const t = useT();
   const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
 
   // Reactive live rule — subscribes to the rule sync mirror so commits
   // from any surface (workbench, popup, another devpanel) update the
@@ -98,7 +96,6 @@ export function ResponseQuickEditor({
         : {},
     isDirty,
     editable,
-    mutator,
     message,
     onClose,
   });

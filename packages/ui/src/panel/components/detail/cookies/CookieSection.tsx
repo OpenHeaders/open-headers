@@ -73,8 +73,9 @@ interface Props {
   columnWidths: ColumnWidthsState<string>;
   summaryRef?: RefObject<HTMLElement | null>;
   /** Row Override button — anchorEl is the clicked button, for the
-   *  in-panel create popover. */
-  onMakeRule: (row: CookieRowModel, anchorEl: HTMLElement) => void;
+   *  in-panel create popover. Handed in only where the person may make
+   *  a rule: with none no row draws the button. */
+  onMakeRule?: (row: CookieRowModel, anchorEl: HTMLElement) => void;
   /** Whether a host has wired a jar-write path — gates Edit / Delete. */
   writable: boolean;
   /** A rule that fired on this request modifies this direction's cookie
@@ -250,7 +251,7 @@ export function CookieSection({
       introspection={p.introspection}
       now={now}
       columnSpan={COLUMN_SPAN}
-      onMakeRule={(anchorEl) => onMakeRule(p.row, anchorEl)}
+      onMakeRule={onMakeRule ? (anchorEl) => onMakeRule(p.row, anchorEl) : undefined}
       ruleTouched={ruleTouched}
       canEdit={writable && isJarEditableRow(p.row)}
       scopeUrl={scopeUrl}

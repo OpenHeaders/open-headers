@@ -98,6 +98,13 @@
  * the save key saves the draft they typed as a reader; a reader again
  * finds what the owner saved, with no Save.
  *
+ * The panel's roads to a new rule follow the making of one: a request's
+ * Headers tab has no create row, no Add Header and no Override on a
+ * header's row, its hand-off to the API client kept. An owner has each
+ * with no reload, and a create's window with its Save and its link to
+ * the workbench; a reader again finds them gone. A create's window open
+ * when the role is taken keeps its fields, loses both and says the line.
+ *
  * Requires the extension's `dist/chrome` and the server's build
  * (`pnpm turbo build --filter=@openheaders/daemon`).
  */
@@ -429,6 +436,23 @@ const panelClosePromptSave = (): Locator =>
 const panelLine = (within: Locator): Locator => within.getByRole('alert').filter({ hasText: READ_ONLY_LINE });
 const panelEnvironmentSearch = (): Locator => panel.getByPlaceholder('Search environments…');
 const panelSettingsSearch = (): Locator => settingsWindow(panel).getByPlaceholder('Search settings');
+/** The shown request's Headers tab: a request's tab once opened stays mounted. */
+const panelHeaders = (): Locator => panel.locator('.dt-headers-pane').filter({ visible: true });
+/** The Headers tab's hand-off to the API client: there for everyone, so it says the tab is drawn. */
+const panelCreateApiRequest = (): Locator => panelHeaders().locator('.dt-header-create-api');
+// The Headers tab's roads to a new rule, each asked of the shown tab itself. A row's buttons are in the page
+// before the pointer is on the row, so they are found by their own text, shown or not.
+const panelCreateRow = (): Locator => panelHeaders().locator('.dt-header-general-ctas');
+const panelAddHeader = (): Locator => panelHeaders().locator('.dt-header-section-add');
+const panelRowOverride = (): Locator =>
+  panelHeaders()
+    .locator('.dt-kv-row-actions button')
+    .filter({ hasText: /^Override$/ });
+/** A new rule's window's link to the workbench, by its own text, shown or not. */
+const panelRuleWindowLink = (): Locator =>
+  panelRuleWindow()
+    .locator('button')
+    .filter({ hasText: /^Open in workspace →$/ });
 
 /** Open Settings on one of its rows. */
 async function openSettingsOn(settingKey: string): Promise<void> {
@@ -814,7 +838,9 @@ async function closePanelFiles(): Promise<void> {
 async function showPanelRules(): Promise<void> {
   await askEcho();
   await panelRows().last().click();
-  const matchedRules = panel.locator('[data-tool-window="matched-rules"]').first();
+  // The window's name is on its chip and, once it has been opened, on its body too: the chip alone says whether
+  // it is shown, and a press on the body would land on a heading of the list and fold its rules away.
+  const matchedRules = panel.locator('[role="tab"][data-tool-window="matched-rules"]');
   if ((await matchedRules.getAttribute('aria-selected')) !== 'true') await matchedRules.click();
 }
 
@@ -918,6 +944,38 @@ async function keepPanelDocumentOpen(): Promise<void> {
   await panelClosePrompt().getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(panelClosePrompt()).toHaveCount(0);
   await expect(panelDocumentDot()).toHaveCount(1);
+}
+
+/** Bring a new request's own tab in front, on its Headers: the hand-off to the API client says it is drawn. */
+async function showPanelRequest(): Promise<void> {
+  await askEcho();
+  await panelRows().last().click();
+  await expect(panelCreateApiRequest()).toBeVisible();
+}
+
+/** The shown request's Headers tab as who may only read finds it: its rows first, then what is absent. */
+async function expectPanelRequestOnlyReads(): Promise<void> {
+  await expect(panelCreateApiRequest()).toBeVisible();
+  await expect(panelHeaders().locator('.dt-kv-row').first()).toBeVisible();
+  await expect(panelCreateRow()).toHaveCount(0);
+  await expect(panelAddHeader()).toHaveCount(0);
+  await expect(panelRowOverride()).toHaveCount(0);
+}
+
+/** The shown request's Headers tab as who may make a rule finds it. */
+async function expectPanelRequestMakesRules(): Promise<void> {
+  await expect(panelCreateRow().locator('button')).toHaveText(['Redirect ▾', 'Override query params', 'More ▾']);
+  await expect(panelAddHeader()).toHaveCount(2);
+  await expect(panelRowOverride()).not.toHaveCount(0);
+}
+
+/** Open a create from the Headers tab's row: a press opens its window. */
+async function openPanelCreateWindow(): Promise<void> {
+  await panelCreateRow()
+    .locator('button')
+    .filter({ hasText: /^Override query params$/ })
+    .click();
+  await expect(panelRulePopover()).toBeVisible();
 }
 
 /** The body the server holds for the team's answer rule. */
@@ -1395,6 +1453,13 @@ test("the DevTools panel's own rule window and rule document save nothing: a rul
   await page.bringToFront();
 });
 
+test("the DevTools panel offers no road to a new rule: a request's Headers tab with no create row, no Add Header and no Override on a header's row, and its hand-off to the API client kept", async () => {
+  await panel.bringToFront();
+  await showPanelRequest();
+  await expectPanelRequestOnlyReads();
+  await page.bringToFront();
+});
+
 test('made an owner while the tab is open: Save, no line, and the kept draft saves', async () => {
   // The shortcut pressed some legs ago has had its time: the server still holds what it held.
   expect(await valueAtTheServer()).toBe('one');
@@ -1741,6 +1806,20 @@ test("made an owner, the DevTools panel's rule window and rule document save aga
   await page.bringToFront();
 });
 
+test("made an owner, the DevTools panel's roads to a new rule are back with no reload: the Headers tab's create row, Add Header on each section and an Override on a header's row, and a create's window with its Save and its link to the workbench", async () => {
+  await panel.bringToFront();
+  await showPanelRequest();
+  await expectPanelRequestMakesRules();
+
+  await openPanelCreateWindow();
+  await expect(panelRuleSave()).toBeVisible();
+  await expect(panelRuleWindowLink()).toBeVisible();
+  await expect(panelLine(panelRuleWindow())).toHaveCount(0);
+  await expect(panelRuleSwitch()).toHaveCount(0);
+  await closePanelRuleWindow();
+  await page.bringToFront();
+});
+
 test("an owner closing the unpublished rule's tab is offered Discard, and keeps the draft", async () => {
   await sidebarRule(draftRuleUid).click();
   await expect(draftRuleTab()).toHaveCount(1);
@@ -1941,6 +2020,32 @@ test("a reader again, the DevTools panel's rule window and rule document save no
   await panelDocumentTab().click();
   await expectPanelDocumentOnlyReads();
   await expect(panelDocumentBody().locator('.view-lines')).toContainText('"draft"');
+  await page.bringToFront();
+});
+
+test("a reader again, the DevTools panel's roads to a new rule are gone with no reload: a request's Headers tab with no create row, no Add Header and no Override on a header's row", async () => {
+  await panel.bringToFront();
+  await showPanelRequest();
+  await expectPanelRequestOnlyReads();
+  await page.bringToFront();
+});
+
+test("a create's window open in the DevTools panel when the role is taken keeps its fields, loses its Save and its link to the workbench and says the line, and the tab behind it loses its create row", async () => {
+  await panel.bringToFront();
+  await makeJohn('owner');
+  await expect(panelCreateRow()).toBeVisible({ timeout: 10_000 });
+  await openPanelCreateWindow();
+  await expect(panelRuleSave()).toBeVisible();
+  await expect(panelRuleWindowLink()).toBeVisible();
+
+  await makeJohn('viewer');
+
+  await expect(panelLine(panelRuleWindow())).toHaveCount(1, { timeout: 10_000 });
+  await expect(panelRulePopover()).toBeVisible();
+  await expect(panelRuleSave()).toHaveCount(0);
+  await expect(panelRuleWindowLink()).toHaveCount(0);
+  await expect(panelCreateRow()).toHaveCount(0);
+  await closePanelRuleWindow();
   await page.bringToFront();
 });
 
