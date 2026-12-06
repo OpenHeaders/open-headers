@@ -444,6 +444,7 @@ export const sharedComponents = {
   'shared.docs.noAnswers': '“{term}”과 일치하는 항목이 없습니다.',
   'shared.docs.insideAPage': '페이지 안',
   'shared.docs.partIn': '{page} 안',
+  'shared.docs.pageCount': ({ count }, locale) => plural(locale, Number(count), { other: '페이지 {count}개' }),
   'shared.docs.previous': '이전',
   'shared.docs.next': '다음',
   'shared.docs.previousPage': '이전: {title}',

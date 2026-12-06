@@ -479,6 +479,13 @@ export const sharedComponents = {
   'shared.docs.noAnswers': 'Ничего не совпадает с «{term}».',
   'shared.docs.insideAPage': 'Внутри страницы',
   'shared.docs.partIn': 'в «{page}»',
+  'shared.docs.pageCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} страница',
+      few: '{count} страницы',
+      many: '{count} страниц',
+      other: '{count} страницы',
+    }),
   'shared.docs.previous': 'Назад',
   'shared.docs.next': 'Далее',
   'shared.docs.previousPage': 'Назад: {title}',

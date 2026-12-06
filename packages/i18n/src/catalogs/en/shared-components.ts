@@ -467,6 +467,11 @@ export const sharedComponents = {
   'shared.docs.noAnswers': 'Nothing matches “{term}”.',
   'shared.docs.insideAPage': 'Inside a page',
   'shared.docs.partIn': 'in {page}',
+  'shared.docs.pageCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} page',
+      other: '{count} pages',
+    }),
   'shared.docs.previous': 'Previous',
   'shared.docs.next': 'Next',
   'shared.docs.previousPage': 'Previous: {title}',

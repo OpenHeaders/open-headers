@@ -20,6 +20,7 @@ import type { Catalog } from '../../types';
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
   'panel.docs.nav.filterSyntax.title': 'Sintaxa filtrului',
+  'panel.docs.nav.filterSyntax.summary': 'Ce citește un câmp de filtru.',
   'panel.docs.nav.filterText.summary':
     'Cuvinte simple, un minus în față pentru a exclude și ghilimele pentru o frază exactă.',
   'panel.docs.nav.filterProperties.summary':

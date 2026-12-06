@@ -1,7 +1,8 @@
 /**
- * What the Docs window lists: a host's pages as rows, and the rows a
- * word finds — a page by its title or its summary, then the parts
- * inside pages by their heading or the line the host says about them.
+ * What the Docs window lists: a host's areas as cards, an area's pages
+ * as rows, and the rows a word finds — a page by its title or its
+ * summary, then the parts inside pages by their heading or the line the
+ * host says about them.
  *
  * Pure: every text comes in already read in the reader's language, so
  * a word is matched against what the rows draw and nothing else.
@@ -9,7 +10,8 @@
 
 import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
-import { type DocArea, type DocSection, docFilingKeys } from './registry';
+import type { DocsPlace } from './docs-nav';
+import type { DocArea, DocSection } from './registry';
 
 /** A stretch of a text, end excluded. */
 export type TextRange = readonly [start: number, end: number];
@@ -40,6 +42,17 @@ export interface DocListing {
   pages: readonly DocRowGroup[];
   /** Parts inside pages — only a word finds them. */
   parts: readonly DocRow[];
+}
+
+export interface DocAreaCard {
+  areaId: string;
+  name: string;
+  summary: string;
+  mark: React.ReactNode;
+  pageCount: number;
+  /** Where the card goes: the area's own list, or its page when the
+   *  area holds one alone. */
+  opens: DocsPlace;
 }
 
 export interface DocTexts {
@@ -74,33 +87,44 @@ function partRows(section: DocSection, texts: DocTexts): DocRow[] {
   }));
 }
 
-/** Every page of the host, as Contents lists them: under its area and
- *  its group's label. A host of one area has no area to tell apart, so
- *  its pages stand under their group's label alone. */
-export function listDocs(areas: readonly DocArea[], texts: DocTexts): DocListing {
-  const oneArea = areas.length === 1;
+const sectionsOf = (area: DocArea): readonly DocSection[] => area.groups.flatMap((group) => group.sections);
+
+/** The host's areas, as home lists them. */
+export function listAreas(areas: readonly DocArea[], texts: DocTexts): readonly DocAreaCard[] {
+  return areas.map((area) => {
+    const [first, ...others] = sectionsOf(area);
+    return {
+      areaId: area.id,
+      name: texts.text(area.nameKey),
+      summary: texts.text(area.summaryKey),
+      mark: area.mark,
+      pageCount: first === undefined ? 0 : others.length + 1,
+      opens:
+        first !== undefined && others.length === 0
+          ? { kind: 'page', docId: first.id }
+          : { kind: 'area', areaId: area.id },
+    };
+  });
+}
+
+/** An area's own pages, each run under its group's label. */
+export function listArea(area: DocArea, texts: DocTexts): DocListing {
   return {
-    pages: areas.flatMap((area) =>
-      area.groups.map((group, at): DocRowGroup => {
-        const filed = oneArea ? (group.labelKey === undefined ? [] : [group.labelKey]) : docFilingKeys({ area, group });
-        return {
-          id: `${area.id}/${at}`,
-          label: filed.length === 0 ? null : filed.map((key) => texts.text(key)).join(' · '),
-          rows: group.sections.map((section) => pageRow(section, texts)),
-        };
-      }),
-    ),
+    pages: area.groups.map((group, at) => ({
+      id: `${area.id}/${at}`,
+      label: group.labelKey === undefined ? null : texts.text(group.labelKey),
+      rows: group.sections.map((section) => pageRow(section, texts)),
+    })),
     parts: [],
   };
 }
 
 /** The pages and the parts whose drawn text holds the word, the pages
- *  filed under their areas. */
+ *  filed under their areas — under nothing on a host of one area. */
 export function searchDocs(areas: readonly DocArea[], texts: DocTexts, find: WordFinder): DocListing {
   const oneArea = areas.length === 1;
   const holds = (row: DocRow): boolean =>
     find(row.title).length > 0 || (row.summary !== null && find(row.summary).length > 0);
-  const sectionsOf = (area: DocArea): readonly DocSection[] => area.groups.flatMap((group) => group.sections);
   return {
     pages: areas
       .map(

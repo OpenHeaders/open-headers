@@ -4,12 +4,17 @@
  *
  * Held outside React state so that asking for a page re-renders the
  * Docs window alone — every "?" in the app holds this object and none
- * of them reads it. It knows no pages: a place names a doc id as asked,
- * and the window, which holds the host's pages, says what that id is.
+ * of them reads it. It knows no pages: a place names an area or a doc
+ * id as asked, and the window, which holds the host's pages, says what
+ * that id is.
  */
 
-/** The list of pages, or one of them — a page's id or a part's. */
-export type DocsPlace = { readonly kind: 'contents' } | { readonly kind: 'page'; readonly docId: string };
+/** Home, an area's own list of pages, or one page — by a page's id or
+ *  a part's. */
+export type DocsPlace =
+  | { readonly kind: 'contents' }
+  | { readonly kind: 'area'; readonly areaId: string }
+  | { readonly kind: 'page'; readonly docId: string };
 
 export interface DocsNavState {
   place: DocsPlace;
@@ -25,8 +30,8 @@ export interface DocsNav {
   openDocs: (docId: string) => void;
   /** Move to a place from inside the window. */
   go: (place: DocsPlace) => void;
-  /** Return to the place left last; from a page with nothing behind it,
-   *  to the list of pages. */
+  /** Return to the place left last; from a place with nothing behind
+   *  it, to home. */
   back: () => void;
   getState: () => DocsNavState;
   subscribe: (listener: () => void) => () => void;
@@ -40,12 +45,14 @@ export const DOCS_CONTENTS: DocsPlace = { kind: 'contents' };
 const TRAIL_LIMIT = 50;
 
 function samePlace(a: DocsPlace, b: DocsPlace): boolean {
-  return a.kind === b.kind && (a.kind !== 'page' || b.kind !== 'page' || a.docId === b.docId);
+  if (a.kind === 'page') return b.kind === 'page' && a.docId === b.docId;
+  if (a.kind === 'area') return b.kind === 'area' && a.areaId === b.areaId;
+  return b.kind === 'contents';
 }
 
 /** Whether Back has somewhere to go. */
 export function canGoBack(state: DocsNavState): boolean {
-  return state.trail.length > 0 || state.place.kind === 'page';
+  return state.trail.length > 0 || state.place.kind !== 'contents';
 }
 
 export function createDocsNav(): DocsNav {
@@ -74,7 +81,7 @@ export function createDocsNav(): DocsNav {
     back: () => {
       const last = state.trail.at(-1);
       if (last !== undefined) set({ place: last, trail: state.trail.slice(0, -1), asks: state.asks });
-      else if (state.place.kind === 'page') set({ place: DOCS_CONTENTS, trail: [], asks: state.asks });
+      else if (state.place.kind !== 'contents') set({ place: DOCS_CONTENTS, trail: [], asks: state.asks });
     },
     getState: () => state,
     subscribe: (listener) => {

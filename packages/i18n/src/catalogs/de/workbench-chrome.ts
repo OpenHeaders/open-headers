@@ -1332,6 +1332,11 @@ export const workbenchChrome = {
   // idiom). Section body corpus + diagrams are their own station. ────
   'workbench.docs.nav.area.openHeaders': 'Open Headers',
   'workbench.docs.nav.area.workbench': 'Der Arbeitsbereich-Editor',
+  'workbench.docs.nav.area.openHeaders.summary':
+    'Was das Produkt ist, wie es im Vergleich abschneidet und was ausgeliefert wurde.',
+  'workbench.docs.nav.area.httpRules.summary': 'Regeln, die die Anfragen und Antworten besuchter Seiten verändern.',
+  'workbench.docs.nav.area.variables.summary': 'Werte, die Regeln, Anfragen und Workflows gemeinsam lesen.',
+  'workbench.docs.nav.area.workbench.summary': 'Das Fenster selbst: seine Tabs, sein Status, seine Tasten.',
   'workbench.docs.nav.group.concepts': 'Konzepte',
   'workbench.docs.nav.group.modifyRequests': 'Anfragen verändern',
   'workbench.docs.nav.group.modifyResponses': 'Antworten verändern',

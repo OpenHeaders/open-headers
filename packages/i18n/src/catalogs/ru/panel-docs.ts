@@ -18,6 +18,7 @@ import type { Catalog } from '../../types';
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
   'panel.docs.nav.filterSyntax.title': 'Синтаксис фильтра',
+  'panel.docs.nav.filterSyntax.summary': 'Что читает поле фильтра.',
   'panel.docs.nav.filterText.summary': 'Простые слова, ведущий минус для исключения и кавычки для точной фразы.',
   'panel.docs.nav.filterProperties.summary':
     'Токены key:value, которые проверяют один атрибут запроса — домен, статус, метод, тип, заголовок, размер, кеш.',

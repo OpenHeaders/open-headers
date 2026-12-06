@@ -15,6 +15,7 @@ import type { Catalog } from '../../types';
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
   'panel.docs.nav.filterSyntax.title': 'Sintaxis de los filtros',
+  'panel.docs.nav.filterSyntax.summary': 'Lo que lee un campo de filtro.',
   'panel.docs.nav.filterText.summary':
     'Palabras sueltas, un signo menos inicial para excluir y comillas para una frase exacta.',
   'panel.docs.nav.filterProperties.summary':

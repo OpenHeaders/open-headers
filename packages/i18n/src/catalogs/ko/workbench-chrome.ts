@@ -1269,6 +1269,10 @@ export const workbenchChrome = {
   // idiom). Section body corpus + diagrams are their own station. ────
   'workbench.docs.nav.area.openHeaders': 'Open Headers',
   'workbench.docs.nav.area.workbench': '워크벤치',
+  'workbench.docs.nav.area.openHeaders.summary': '제품이 무엇인지, 어떻게 비교되는지, 무엇이 출시되었는지.',
+  'workbench.docs.nav.area.httpRules.summary': '방문하는 페이지의 요청과 응답을 바꾸는 규칙.',
+  'workbench.docs.nav.area.variables.summary': '규칙, 요청, 워크플로가 모두 읽는 값.',
+  'workbench.docs.nav.area.workbench.summary': '창 자체: 탭, 상태, 단축키.',
   'workbench.docs.nav.group.concepts': '개념',
   'workbench.docs.nav.group.modifyRequests': '요청 수정',
   'workbench.docs.nav.group.modifyResponses': '응답 수정',

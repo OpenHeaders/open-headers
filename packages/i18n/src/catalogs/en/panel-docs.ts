@@ -10,6 +10,7 @@ import type { Catalog } from '../../types';
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
   'panel.docs.nav.filterSyntax.title': 'Filter Syntax',
+  'panel.docs.nav.filterSyntax.summary': 'What a filter box reads.',
   'panel.docs.nav.filterText.summary':
     'Bare words, a leading minus to leave requests out, and quotes for an exact phrase.',
   'panel.docs.nav.filterProperties.summary':

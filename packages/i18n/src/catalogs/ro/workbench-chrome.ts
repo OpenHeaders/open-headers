@@ -1317,6 +1317,11 @@ export const workbenchChrome = {
   // idiom). Section body corpus + diagrams are their own station. ────
   'workbench.docs.nav.area.openHeaders': 'Open Headers',
   'workbench.docs.nav.area.workbench': 'Workbench',
+  'workbench.docs.nav.area.openHeaders.summary': 'Ce este produsul, cum se compară și ce a fost livrat.',
+  'workbench.docs.nav.area.httpRules.summary': 'Reguli care schimbă cererile și răspunsurile paginilor vizitate.',
+  'workbench.docs.nav.area.variables.summary':
+    'Valori pe care le citesc deopotrivă regulile, cererile și fluxurile de lucru.',
+  'workbench.docs.nav.area.workbench.summary': 'Fereastra în sine: filele, starea și tastele ei.',
   'workbench.docs.nav.group.concepts': 'Concepte',
   'workbench.docs.nav.group.modifyRequests': 'Modificarea cererilor',
   'workbench.docs.nav.group.modifyResponses': 'Modificarea răspunsurilor',

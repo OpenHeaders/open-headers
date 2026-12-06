@@ -7,13 +7,20 @@
 /** How far down each place was read. Written by scrolling, so it is
  *  held outside React state: keeping a place draws nothing. */
 export interface DocsReadTops {
-  contents: number;
+  /** By list name (`docsListName`); a list never read is at its top. */
+  readonly lists: Map<string, number>;
   /** By page id; a page never read is at its top. */
   readonly pages: Map<string, number>;
 }
 
+/** The name a list's top is kept under: an area's own list, or home
+ *  when `areaId` is `null`. */
+export function docsListName(areaId: string | null): string {
+  return areaId === null ? 'home' : `area:${areaId}`;
+}
+
 export function createDocsReadTops(): DocsReadTops {
-  return { contents: 0, pages: new Map() };
+  return { lists: new Map(), pages: new Map() };
 }
 
 /** How the window came to what it shows. Each arrival is a new object,

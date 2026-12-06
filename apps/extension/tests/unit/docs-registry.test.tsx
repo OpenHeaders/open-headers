@@ -6,7 +6,8 @@
  * against every link a page carries:
  *
  *   • the workbench's pages stand under the app's own areas, the
- *     sidebar's views by the sidebar's names, each page with its icon;
+ *     sidebar's views by the sidebar's names and marks, each area with
+ *     a mark and a line of its own, each page with its icon;
  *   • an area of one run of pages has no small label, an area of
  *     several labels each;
  *   • a page is filed under its area, then its group's label — on its
@@ -30,6 +31,7 @@ import { DEBUG_DOCS_SECTION_ID } from '@openheaders/ui/shared/debug-mode';
 import { buildDocIndex, type DocArea, type DocSection, docFilingKeys } from '@openheaders/ui/shared/docs/registry';
 import { DocSectionContext, SectionRegistryContext } from '@openheaders/ui/shared/docs/shared';
 import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
+import { RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
 import { STATUS_DOCS_SECTION_ID } from '@openheaders/ui/shared/status';
 import { DOC_AREAS, hostDocAreas, WORKBENCH_DOCS } from '@openheaders/ui/workbench/components/docs/registry';
 import DocInfo from '@openheaders/ui/workbench/components/shared/DocInfo';
@@ -154,10 +156,21 @@ describe('the workbench’s areas', () => {
     ]);
   });
 
-  it('take the sidebar’s own name where the sidebar has the view', () => {
+  it('take the sidebar’s own name and mark where the sidebar has the view', () => {
     const names = new Map<string, string>(DOC_AREAS.map((area) => [area.id, area.nameKey]));
     expect(names.get('http-rules')).toBe('workbench.sidebar.view.httpRules');
     expect(names.get('variables')).toBe('workbench.sidebar.view.variables');
+    const marks = new Map<string, unknown>(
+      DOC_AREAS.map((area) => [area.id, isValidElement(area.mark) ? area.mark.type : null]),
+    );
+    expect(marks.get('http-rules')).toBe(RequestRulesIcon);
+    expect(marks.get('variables')).toBe(VariablesIcon);
+  });
+
+  it.each(HOSTS)('%s gives every area a mark and a line no other area says', (_host, areas) => {
+    expect(areas.filter((area) => !isValidElement(area.mark)).map((area) => area.id)).toEqual([]);
+    const lines = areas.map((area) => area.summaryKey);
+    expect(lines.filter((line, at) => lines.indexOf(line) !== at)).toEqual([]);
   });
 
   it.each(HOSTS)('%s labels each run of pages in an area of several, and none in an area of one', (_host, areas) => {

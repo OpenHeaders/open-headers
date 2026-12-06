@@ -103,6 +103,70 @@ test.describe('Workspace Intent — cold start', () => {
   });
 });
 
+// ── The Docs window's home ──────────────────────────────────────────
+//
+// The workbench holds several areas, so its Docs window is home to a
+// card an area. A page opened by a hash has home behind it: Back ends
+// there.
+
+test.describe('Docs — home by area', () => {
+  test('Back from a page ends on a card an area; a card opens its own list, a card of one page the page', async () => {
+    const page = await openWorkspace('#/docs/conditions');
+    try {
+      await expectActiveSection(page, 'conditions');
+      const docs = page.locator('.rules-right-panel--docs');
+      const back = docs.getByRole('button', { name: 'Back' });
+      const cards = docs.locator('[data-docs-area]');
+      const rows = docs.locator('[data-docs-row]');
+      await expect(docs.locator('.oh-docs-kicker')).toHaveText('Browser Interceptor · Concepts');
+
+      // Home: the areas by the app's own names, every card whole in
+      // view, the area of the page read marked, and no page listed.
+      await back.click();
+      await expect(cards.locator('.oh-docs-area-name')).toHaveText([
+        'Open Headers',
+        'Browser Interceptor',
+        'Variables',
+        'The workbench',
+      ]);
+      for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
+      await expect(docs.locator('.oh-docs-area--read .oh-docs-area-name')).toHaveText('Browser Interceptor');
+      await expect(docs.locator('[data-docs-area="http-rules"] .oh-docs-area-count')).toHaveText('14 pages ›');
+      await expect(rows).toHaveCount(0);
+      await expect(back).toHaveCount(0);
+
+      // A card opens its area's own list, the keys in the box; they
+      // start from the page read last.
+      await docs.locator('[data-docs-area="http-rules"]').click();
+      await expect(docs.locator('.oh-docs-area-head-name')).toHaveText('Browser Interceptor');
+      await expect(rows).toHaveCount(14);
+      await expect(docs.locator('.oh-docs-row--read .oh-docs-row-title')).toHaveText('Conditions');
+      await expect(docs.getByRole('textbox', { name: 'Search docs' })).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect(docs.locator('.oh-docs-row--lit .oh-docs-row-title')).toHaveText('Actions');
+      await page.keyboard.press('Enter');
+      await expectActiveSection(page, 'actions');
+
+      // Back returns to the list, then to the cards.
+      await back.click();
+      await expect(docs.locator('.oh-docs-area-head-name')).toHaveText('Browser Interceptor');
+      await back.click();
+      await expect(cards).toHaveCount(4);
+
+      // An area of one page: its card opens the page itself.
+      await expect(docs.locator('[data-docs-area="variables"] .oh-docs-area-count')).toHaveText('1 page ›');
+      await docs.locator('[data-docs-area="variables"]').click();
+      await expectActiveSection(page, 'variables');
+      await expect(docs.locator('.oh-docs-kicker')).toHaveText('Variables');
+      await back.click();
+      await expect(cards).toHaveCount(4);
+    } finally {
+      await page.close();
+    }
+  });
+});
+
 // ── Warm-path via chrome.tabs.sendMessage ───────────────────────────
 //
 // Mirrors exactly what `workspace-navigator.ts` does on the warm path:

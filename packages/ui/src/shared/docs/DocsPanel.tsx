@@ -1,21 +1,25 @@
 /**
  * The Docs window — a host's pages behind one row.
  *
+ *   • Home is a card an area; a card opens that area's own list of
+ *     pages, or the page itself when the area holds one alone. A host
+ *     of one area has no areas to choose among: its pages are home.
  *   • The row holds Back and a search box. Back returns through the
- *     places left behind and ends on Contents, which is home; it is
- *     drawn only while there is somewhere to go.
+ *     places left behind and ends on home; it is drawn only while
+ *     there is somewhere to go.
  *   • A word in the box replaces what is shown with what it finds:
  *     pages, then the parts inside pages. Clearing the box — or Back —
  *     puts back what was under it.
  *   • A place come back to is shown where it was left; a place opened
- *     afresh — by a row, a link, an ask — starts at its top or its part.
+ *     afresh — by a card, a row, a link, an ask — starts at its top or
+ *     its part.
  *   • A page says what it is filed under — its area, its group — over
  *     its own title, and ends in Previous and Next.
  *
- * Keys: ↑ ↓ move through a list and Enter opens the row under them;
- * Escape in the box clears it and does nothing else; on a page ← →
- * turn to the page before and the page after, and the scroll keys
- * scroll it.
+ * Keys: ↑ ↓ move through the cards or a list and Enter opens what is
+ * under them; Escape in the box clears it and does nothing else; on a
+ * page ← → turn to the page before and the page after, and the scroll
+ * keys scroll it.
  *
  * Each host (workbench, DevTools panel) hands in its own areas; where
  * the window is — the place shown, the trail back — is the host's
@@ -30,12 +34,13 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import DocsBar from './DocsBar';
+import DocsHome from './DocsHome';
 import DocsList from './DocsList';
 import DocsPage from './DocsPage';
 import DocsPager from './DocsPager';
-import { canGoBack } from './docs-nav';
-import { createDocsReadTops, type DocsArrival } from './docs-reading';
-import { type DocTexts, findWord, listDocs, rowsOf, searchDocs } from './docs-search';
+import { canGoBack, type DocsPlace } from './docs-nav';
+import { createDocsReadTops, type DocsArrival, docsListName } from './docs-reading';
+import { type DocTexts, findWord, listArea, listAreas, rowsOf, searchDocs } from './docs-search';
 import { buildDocIndex, type DocArea } from './registry';
 import { useDocsNav, useDocsNavState } from './use-docs-nav';
 import './docs-window.css';
@@ -72,9 +77,12 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
   const { place, asks } = navState;
 
   const index = useMemo(() => buildDocIndex(areas), [areas]);
-  // A page these areas hold is read; anything else — Contents, or an
-  // id nobody holds — is the list.
+  // A page these areas hold is read, an area of theirs lists its own
+  // pages; anything else — an id nobody holds among it — is home.
   const shown = place.kind === 'page' ? index.find(place.docId) : null;
+  const onlyArea = areas.length === 1 ? areas[0] : null;
+  const listed =
+    onlyArea ?? (place.kind === 'area' ? (areas.find((area) => area.id === place.areaId) ?? null) : null);
 
   const [term, setTerm] = useState('');
   const [cursor, setCursor] = useState<string | null>(null);
@@ -108,18 +116,32 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
     }),
     [t, partSummaryKey],
   );
-  const listing = useMemo(
-    () => (find === null ? listDocs(areas, texts) : searchDocs(areas, texts, find)),
-    [areas, texts, find],
-  );
+  const cards = useMemo(() => listAreas(areas, texts), [areas, texts]);
+  // A word's answers, else the pages of the area listed; `null` on home.
+  const listing = useMemo(() => {
+    if (find !== null) return searchDocs(areas, texts, find);
+    return listed === null ? null : listArea(listed, texts);
+  }, [areas, texts, find, listed]);
   const page = find === null ? shown : null;
   const at = page === null ? -1 : index.sections.indexOf(page.section);
   const previous = index.sections[at - 1] ?? null;
   const next = page === null ? null : (index.sections[at + 1] ?? null);
-  const rows = page === null ? rowsOf(listing) : [];
-  // A word's first answer is under the keys from the start; Contents
-  // waits for a key.
-  const litId = rows.some((row) => row.docId === cursor) ? cursor : find !== null ? (rows[0]?.docId ?? null) : null;
+  const onHome = page === null && listing === null;
+  // What the keys move through: home's cards by their areas, a list's
+  // rows by what they open, nothing on a page.
+  const keyIds = useMemo(() => {
+    if (page !== null) return [];
+    return listing === null ? cards.map((card) => card.areaId) : rowsOf(listing).map((row) => row.docId);
+  }, [page, listing, cards]);
+  // A word's first answer is under the keys from the start; home and an
+  // area's list wait for a key.
+  const litId = cursor !== null && keyIds.includes(cursor) ? cursor : find !== null ? (keyIds[0] ?? null) : null;
+  const readAreaId = readId === null ? null : (index.find(readId)?.area.id ?? null);
+  // An area's own list says the area over its pages and keeps its own
+  // place; a host of one area has no area to say, and its list is home.
+  const ownList = find === null && onlyArea === null ? listed : null;
+  const listHead = ownList === null ? null : (cards.find((card) => card.areaId === ownList.id) ?? null);
+  const listKeptAs = find !== null ? null : docsListName(ownList?.id ?? null);
 
   // An ask from outside pulls the keys into the window, so the scroll
   // keys work without a click.
@@ -127,18 +149,29 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
     if (asks > 0) requestAnimationFrame(() => rootRef.current?.focus());
   }, [asks]);
 
-  /** The keys follow what is shown: the box on Contents, the window on a page. */
+  /** The keys follow what is shown: the window on a page, the box over cards or a list. */
   const settleFocus = (): void => {
-    if (nav.getState().place.kind === 'contents') boxRef.current?.focus();
-    else rootRef.current?.focus();
+    if (nav.getState().place.kind === 'page') rootRef.current?.focus();
+    else boxRef.current?.focus();
   };
 
-  const open = (docId: string): void => {
-    nav.go({ kind: 'page', docId });
+  const goTo = (to: DocsPlace): void => {
+    // An area's list opened by its card is read from its top.
+    if (to.kind === 'area') tops.lists.delete(docsListName(to.areaId));
+    nav.go(to);
     setTerm('');
     setCursor(null);
     setArrival({ returned: false });
-    rootRef.current?.focus();
+    settleFocus();
+  };
+
+  const open = (docId: string): void => goTo({ kind: 'page', docId });
+
+  const openLit = (): void => {
+    if (litId === null) return;
+    const card = onHome ? cards.find((candidate) => candidate.areaId === litId) : undefined;
+    if (card !== undefined) goTo(card.opens);
+    else if (!onHome) open(litId);
   };
 
   /** What the box holds changes; emptied, what was under the answers is come back to. */
@@ -160,14 +193,16 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
   };
 
   const moveCursor = (step: 1 | -1): void => {
-    if (rows.length === 0) return;
-    const at = rows.findIndex((row) => row.docId === litId);
+    if (keyIds.length === 0) return;
+    const at = litId === null ? -1 : keyIds.indexOf(litId);
     if (at !== -1) {
-      setCursor(rows[Math.min(rows.length - 1, Math.max(0, at + step))].docId);
+      setCursor(keyIds[Math.min(keyIds.length - 1, Math.max(0, at + step))]);
       return;
     }
-    // Nothing under the keys yet: they start from the page read last.
-    setCursor((rows.find((row) => row.docId === readId) ?? rows[0]).docId);
+    // Nothing under the keys yet: they start from the page read last,
+    // or on home from its area.
+    const start = onHome ? readAreaId : readId;
+    setCursor(start !== null && keyIds.includes(start) ? start : keyIds[0]);
   };
 
   const scrollPage = (key: string): boolean => {
@@ -208,7 +243,7 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
         moveCursor(e.key === 'ArrowDown' ? 1 : -1);
       } else if (e.key === 'Enter' && inBox && litId !== null) {
         e.preventDefault();
-        open(litId);
+        openLit();
       }
       return;
     }
@@ -240,9 +275,16 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
         onBack={back}
         boxRef={boxRef}
       />
-      {page === null ? (
+      {page !== null ? (
+        <>
+          <DocsPage target={page} arrival={arrival} tops={tops} scrollRef={pageScrollRef} />
+          <DocsPager previous={previous} next={next} onOpen={open} />
+        </>
+      ) : listing !== null ? (
         <DocsList
           listing={listing}
+          head={listHead}
+          keptAs={listKeptAs}
           find={find}
           word={word}
           litId={litId}
@@ -251,10 +293,13 @@ const DocsPanel: React.FC<DocsPanelProps> = ({ areas, partSummaryKey, info, onCl
           onOpen={open}
         />
       ) : (
-        <>
-          <DocsPage target={page} arrival={arrival} tops={tops} scrollRef={pageScrollRef} />
-          <DocsPager previous={previous} next={next} onOpen={open} />
-        </>
+        <DocsHome
+          cards={cards}
+          litId={litId}
+          readAreaId={readAreaId}
+          tops={tops}
+          onOpen={(card) => goTo(card.opens)}
+        />
       )}
     </div>
   );

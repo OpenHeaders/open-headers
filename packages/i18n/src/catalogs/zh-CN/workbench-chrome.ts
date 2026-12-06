@@ -1233,6 +1233,10 @@ export const workbenchChrome = {
   // idiom). Section body corpus + diagrams are their own station. ────
   'workbench.docs.nav.area.openHeaders': 'Open Headers',
   'workbench.docs.nav.area.workbench': '工作区编辑器',
+  'workbench.docs.nav.area.openHeaders.summary': '这款产品是什么、与同类相比如何，以及已经发布了什么。',
+  'workbench.docs.nav.area.httpRules.summary': '用来改变所浏览页面的请求与响应的规则。',
+  'workbench.docs.nav.area.variables.summary': '规则、请求和工作流共同读取的值。',
+  'workbench.docs.nav.area.workbench.summary': '窗口本身：标签页、状态和快捷键。',
   'workbench.docs.nav.group.concepts': '概念',
   'workbench.docs.nav.group.modifyRequests': '修改请求',
   'workbench.docs.nav.group.modifyResponses': '修改响应',

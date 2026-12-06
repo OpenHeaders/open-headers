@@ -439,6 +439,7 @@ export const sharedComponents = {
   'shared.docs.noAnswers': '没有与“{term}”匹配的内容。',
   'shared.docs.insideAPage': '页面内',
   'shared.docs.partIn': '位于 {page}',
+  'shared.docs.pageCount': ({ count }, locale) => plural(locale, Number(count), { other: '{count} 个页面' }),
   'shared.docs.previous': '上一篇',
   'shared.docs.next': '下一篇',
   'shared.docs.previousPage': '上一篇：{title}',

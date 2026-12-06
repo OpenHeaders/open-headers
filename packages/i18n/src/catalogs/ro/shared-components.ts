@@ -479,6 +479,12 @@ export const sharedComponents = {
   'shared.docs.noAnswers': 'Nimic nu corespunde cu „{term}”.',
   'shared.docs.insideAPage': 'În interiorul unei pagini',
   'shared.docs.partIn': 'în {page}',
+  'shared.docs.pageCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} pagină',
+      few: '{count} pagini',
+      other: '{count} de pagini',
+    }),
   'shared.docs.previous': 'Anterior',
   'shared.docs.next': 'Următor',
   'shared.docs.previousPage': 'Anterior: {title}',

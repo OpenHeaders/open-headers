@@ -47,6 +47,11 @@ export interface DocGroup {
 export interface DocArea {
   id: string;
   nameKey: MessageKey;
+  /** One line on what the area is, for a reader choosing among areas. */
+  summaryKey: MessageKey;
+  /** The mark the app draws for the area — its tool's own badge where
+   *  it has one. */
+  mark: React.ReactNode;
   groups: readonly DocGroup[];
 }
 

@@ -1,15 +1,23 @@
 // @vitest-environment jsdom
 /**
  * The Docs window, as a person meets it — one row (Back, a search box)
- * over a list or a page:
+ * over home, a list or a page. Most of the suite stands on a host of
+ * ONE area, whose pages are home; "a host of several areas" holds the
+ * home of cards:
  *
- *   • it opens on Contents: every page of the host as its icon in a
- *     tile and a title over its summary, under its group, and no Back;
+ *   • on a host of several areas it opens on a card an area — mark,
+ *     name, one line, how many pages; a card opens the area's own list
+ *     under the area's head, or the page itself when the area holds one
+ *     alone; Back returns to the cards, where the area read last is
+ *     marked; the keys move through the cards as through a list;
+ *   • on a host of one area it opens on that area's pages: each as its
+ *     icon in a tile and a title over its summary, under its group, and
+ *     no Back;
  *   • a row opens its page, which says what it is filed under — its
  *     area, then its group — over its own title, and ends in Previous
  *     and Next, each naming its page on hover;
- *   • a host of several areas files each page under its area, on
- *     Contents and among a word's answers; a host of one says no area;
+ *   • a host of several areas files a word's answers under their
+ *     areas; a host of one says no area;
  *   • Back returns through the places left behind and ends on Contents,
  *     where the page read last is marked;
  *   • a word replaces what is shown with what it finds — pages, then the
@@ -70,6 +78,8 @@ const ShortcutsPage = () => <p>the Keyboard Shortcuts page</p>;
 const INTERCEPTOR: DocArea = {
   id: 'http-rules',
   nameKey: 'workbench.sidebar.view.httpRules',
+  summaryKey: 'workbench.docs.nav.area.httpRules.summary',
+  mark: <i data-mark="http-rules" />,
   groups: [
     {
       labelKey: 'workbench.docs.nav.group.concepts',
@@ -107,10 +117,12 @@ const INTERCEPTOR: DocArea = {
   ],
 };
 
-/** An area of one run of pages: its group has no label. */
+/** An area of one page: its group has no label, and its card opens the page. */
 const WORKBENCH: DocArea = {
   id: 'workbench',
   nameKey: 'workbench.docs.nav.area.workbench',
+  summaryKey: 'workbench.docs.nav.area.workbench.summary',
+  mark: <i data-mark="workbench" />,
   groups: [
     {
       sections: [
@@ -173,6 +185,22 @@ const groupLabels = (): string[] => [...root().querySelectorAll('.oh-docs-group'
 const tileIcon = (docId: string): string | null =>
   row(docId).querySelector('.oh-docs-row-tile > [data-icon]')?.getAttribute('data-icon') ?? null;
 const kicker = (): string | null => root().querySelector('.oh-docs-kicker')?.textContent ?? null;
+const cards = (): HTMLElement[] => [...root().querySelectorAll<HTMLElement>('[data-docs-area]')];
+const cardIds = (): string[] => cards().map((el) => el.getAttribute('data-docs-area') ?? '');
+const card = (areaId: string): HTMLElement => {
+  const el = cards().find((candidate) => candidate.getAttribute('data-docs-area') === areaId);
+  if (el === undefined) throw new Error(`no card ${areaId}`);
+  return el;
+};
+const areaHead = (): string | null => root().querySelector('.oh-docs-area-head')?.textContent ?? null;
+const litCards = (): string[] =>
+  cards()
+    .filter((el) => el.className.includes('oh-docs-area--lit'))
+    .map((el) => el.getAttribute('data-docs-area') ?? '');
+const readCards = (): string[] =>
+  cards()
+    .filter((el) => el.className.includes('oh-docs-area--read'))
+    .map((el) => el.getAttribute('data-docs-area') ?? '');
 const type = (word: string): void => {
   fireEvent.change(box(), { target: { value: word } });
 };
@@ -217,38 +245,153 @@ describe('Contents is home', () => {
 
 describe('a host of several areas', () => {
   const several = { areas: [INTERCEPTOR, WORKBENCH] };
+  const list = (): HTMLElement => {
+    const el = root().querySelector<HTMLElement>('.oh-docs-scroll');
+    if (el === null) throw new Error('no list is shown');
+    return el;
+  };
 
-  it('files each page on Contents under its area, then its group’s label where it has one', () => {
+  it('opens on a card an area — its mark, its name, one line, how many pages — with no rows and no Back', () => {
     show(several);
-    expect(groupLabels()).toEqual([
-      'Browser Interceptor · Concepts',
-      'Browser Interceptor · Modify Requests',
-      'The workbench',
-    ]);
-    expect(rowIds()).toEqual(['conditions', 'actions', 'redirect', 'keyboard-shortcuts']);
+    expect(pageShown()).toBeNull();
+    expect(backButton()).toBeNull();
+    expect(rows()).toHaveLength(0);
+    expect(cardIds()).toEqual(['http-rules', 'workbench']);
+    expect(card('http-rules').textContent).toBe(
+      'Browser InterceptorRules that change the requests and responses of the pages you browse.3 pages ›',
+    );
+    expect(card('http-rules').querySelector('.oh-docs-area-mark > [data-mark]')?.getAttribute('data-mark')).toBe(
+      'http-rules',
+    );
+    expect(card('workbench').querySelector('.oh-docs-area-count')?.textContent).toBe('1 page ›');
+    expect(litCards()).toEqual([]);
+    expect(readCards()).toEqual([]);
+  });
+
+  it('a card opens its area’s own list — the area said over its pages, under their labels — with the keys in the box', () => {
+    show(several);
+    fireEvent.click(card('http-rules'));
+    expect(nav.getState().place).toEqual({ kind: 'area', areaId: 'http-rules' });
+    expect(cards()).toHaveLength(0);
+    expect(areaHead()).toBe('Browser InterceptorRules that change the requests and responses of the pages you browse.');
+    expect(root().querySelector('.oh-docs-area-head-mark > [data-mark]')?.getAttribute('data-mark')).toBe('http-rules');
+    expect(groupLabels()).toEqual(['Concepts', 'Modify Requests']);
+    expect(rowIds()).toEqual(['conditions', 'actions', 'redirect']);
+    expect(document.activeElement).toBe(box());
+    fireEvent.click(backButton() as HTMLElement);
+    expect(cardIds()).toEqual(['http-rules', 'workbench']);
+    expect(backButton()).toBeNull();
+    expect(nav.getState()).toMatchObject({ place: { kind: 'contents' }, trail: [] });
+  });
+
+  it('a card of an area that holds one page opens the page itself, and Back returns to the cards', () => {
+    show(several);
+    fireEvent.click(card('workbench'));
+    expect(pageShown()).toBe('keyboard-shortcuts');
+    expect(kicker()).toBe('The workbench');
+    fireEvent.click(backButton() as HTMLElement);
+    expect(pageShown()).toBeNull();
+    expect(cardIds()).toEqual(['http-rules', 'workbench']);
+  });
+
+  it('Back from a page returns to the list it was opened from, the page read last marked there and its area on home', () => {
+    show(several);
+    fireEvent.click(card('http-rules'));
+    fireEvent.click(row('redirect'));
+    expect(kicker()).toBe('Browser Interceptor · Modify Requests');
+    fireEvent.click(backButton() as HTMLElement);
+    expect(areaHead()).toContain('Browser Interceptor');
+    expect(row('redirect').className).toContain('oh-docs-row--read');
+    fireEvent.click(backButton() as HTMLElement);
+    expect(readCards()).toEqual(['http-rules']);
+  });
+
+  it('↓ and ↑ move through the cards and Enter opens the one under them', () => {
+    show(several);
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(nav.getState().place).toEqual({ kind: 'contents' });
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    expect(litCards()).toEqual(['http-rules']);
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    expect(litCards()).toEqual(['workbench']);
+    fireEvent.keyDown(box(), { key: 'ArrowUp' });
+    expect(litCards()).toEqual(['http-rules']);
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(nav.getState().place).toEqual({ kind: 'area', areaId: 'http-rules' });
+    // In the list the keys start afresh, and Enter opens a row.
+    expect(root().querySelectorAll('.oh-docs-row--lit')).toHaveLength(0);
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(pageShown()).toBe('conditions');
+  });
+
+  it('the keys start on home from the area of the page read last, and Enter on a card of one page opens the page', () => {
+    show(several);
+    fireEvent.click(card('workbench'));
+    fireEvent.click(backButton() as HTMLElement);
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    expect(litCards()).toEqual(['workbench']);
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(pageShown()).toBe('keyboard-shortcuts');
+  });
+
+  it('an area’s list come back to is shown where it was left; opened by its card it starts at its top; home keeps its own place', () => {
+    show(several);
+    fireEvent.scroll(list(), { target: { scrollTop: 30 } });
+    fireEvent.click(card('http-rules'));
+    expect(list().scrollTop).toBe(0);
+    fireEvent.scroll(list(), { target: { scrollTop: 120 } });
+    fireEvent.click(row('actions'));
+    fireEvent.click(backButton() as HTMLElement);
+    expect(list().scrollTop).toBe(120);
+    fireEvent.click(backButton() as HTMLElement);
+    expect(list().scrollTop).toBe(30);
+    fireEvent.click(card('http-rules'));
+    expect(list().scrollTop).toBe(0);
   });
 
   it('says the area alone over a page whose group has no label', () => {
     show(several);
-    fireEvent.click(row('keyboard-shortcuts'));
+    act(() => nav.openDocs('keyboard-shortcuts'));
     expect(kicker()).toBe('The workbench');
   });
 
-  it('files a word’s answers under their areas, and reads on from one area into the next', () => {
+  it('files a word’s answers under their areas from anywhere, and reads on from one area into the next', () => {
     show(several);
     type('actions');
+    expect(cards()).toHaveLength(0);
     expect(groupLabels()).toEqual(['Browser Interceptor', 'The workbench']);
     expect(rowIds()).toEqual(['actions', 'keyboard-shortcuts']);
+    type('');
+    expect(cardIds()).toEqual(['http-rules', 'workbench']);
+    fireEvent.click(card('http-rules'));
+    type('actions');
+    expect(areaHead()).toBeNull();
+    expect(rowIds()).toEqual(['actions', 'keyboard-shortcuts']);
+    fireEvent.click(backButton() as HTMLElement);
+    expect(areaHead()).toContain('Browser Interceptor');
     fireEvent.click(row('actions'));
     fireEvent.click(screen.getByRole('button', { name: 'Next: Redirect' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next: Keyboard Shortcuts' }));
     expect(pageShown()).toBe('keyboard-shortcuts');
   });
+
+  it('an ask for an id nobody holds, or a move to an area nobody holds, lands on the cards with Back', () => {
+    show(several);
+    act(() => nav.openDocs('auth'));
+    expect(cardIds()).toEqual(['http-rules', 'workbench']);
+    expect(backButton()).not.toBeNull();
+    act(() => nav.go({ kind: 'area', areaId: 'nowhere' }));
+    expect(cardIds()).toEqual(['http-rules', 'workbench']);
+  });
 });
 
 describe('a host of one area', () => {
-  it('says no area over its pages or its answers, and no label over a group that has none', () => {
+  it('has no cards and no head: its pages are home, with no area over them or over its answers', () => {
     show({ areas: [WORKBENCH] });
+    expect(cards()).toHaveLength(0);
+    expect(areaHead()).toBeNull();
     expect(groupLabels()).toEqual([]);
     expect(rowIds()).toEqual(['keyboard-shortcuts']);
     type('shortcut');

@@ -18,6 +18,7 @@ import type { Catalog } from '../../types';
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
   'panel.docs.nav.filterSyntax.title': '筛选语法',
+  'panel.docs.nav.filterSyntax.summary': '筛选输入框读取的内容。',
   'panel.docs.nav.filterText.summary': '普通词条、用前置减号排除、用引号匹配精确短语。',
   'panel.docs.nav.filterProperties.summary':
     '检查请求某个属性的 key:value token——域名、状态、方法、类型、标头、大小、缓存。',

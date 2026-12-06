@@ -17,6 +17,7 @@ import type { Catalog } from '../../types';
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
   'panel.docs.nav.filterSyntax.title': '필터 구문',
+  'panel.docs.nav.filterSyntax.summary': '필터 입력이 읽는 것.',
   'panel.docs.nav.filterText.summary': '단어 그대로, 앞에 붙인 빼기로 제외, 따옴표로 정확한 구문.',
   'panel.docs.nav.filterProperties.summary':
     '요청의 속성 하나를 검사하는 key:value 형식의 token. 도메인, 상태, 메서드, 유형, 헤더, 크기, 캐시.',

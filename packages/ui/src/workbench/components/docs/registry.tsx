@@ -3,7 +3,7 @@
  * buttons and its (i) cards read.
  *
  * The pages stand under the areas they are about, each area by the name
- * the app gives it — the sidebar's own views among them. A page's `id`
+ * and the mark the app gives it — the sidebar's own views among them. A page's `id`
  * and its parts' ids are what `openDocs(id)` lands on; `WorkbenchDocId`
  * is exactly those, so an id no page holds does not compile. The order
  * here is the order of Contents and of Previous / Next.
@@ -16,11 +16,13 @@ import {
   BulbOutlined,
   ClockCircleOutlined,
   CodeOutlined,
+  CompassOutlined,
   DashboardOutlined,
   DeploymentUnitOutlined,
   FilterOutlined,
   ForwardOutlined,
   FunctionOutlined,
+  LayoutOutlined,
   LinkOutlined,
   ProfileOutlined,
   RadarChartOutlined,
@@ -34,7 +36,7 @@ import {
 } from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
 import { FILTER_SYNTAX_AREA } from '@openheaders/ui/panel/components/docs/registry';
-import { KeyboardIcon } from '@openheaders/ui/shared/icons';
+import { KeyboardIcon, RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
 import { buildDocIndex, type DocArea, type DocIdOf } from '@openheaders/ui/shared/docs/registry';
 import {
   ActionsSection,
@@ -65,6 +67,8 @@ export const DOC_AREAS = [
   {
     id: 'open-headers',
     nameKey: 'workbench.docs.nav.area.openHeaders',
+    summaryKey: 'workbench.docs.nav.area.openHeaders.summary',
+    mark: <CompassOutlined />,
     groups: [
       {
         sections: [
@@ -96,6 +100,8 @@ export const DOC_AREAS = [
   {
     id: 'http-rules',
     nameKey: 'workbench.sidebar.view.httpRules',
+    summaryKey: 'workbench.docs.nav.area.httpRules.summary',
+    mark: <RequestRulesIcon />,
     groups: [
       {
         labelKey: 'workbench.docs.nav.group.concepts',
@@ -271,6 +277,8 @@ export const DOC_AREAS = [
   {
     id: 'variables',
     nameKey: 'workbench.sidebar.view.variables',
+    summaryKey: 'workbench.docs.nav.area.variables.summary',
+    mark: <VariablesIcon />,
     groups: [
       {
         sections: [
@@ -302,6 +310,8 @@ export const DOC_AREAS = [
   {
     id: 'workbench',
     nameKey: 'workbench.docs.nav.area.workbench',
+    summaryKey: 'workbench.docs.nav.area.workbench.summary',
+    mark: <LayoutOutlined />,
     groups: [
       {
         sections: [

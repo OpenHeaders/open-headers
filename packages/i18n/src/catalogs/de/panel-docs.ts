@@ -16,6 +16,7 @@ import type { Catalog } from '../../types';
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
   'panel.docs.nav.filterSyntax.title': 'Filtersyntax',
+  'panel.docs.nav.filterSyntax.summary': 'Was ein Filterfeld liest.',
   'panel.docs.nav.filterText.summary':
     'Einfache Wörter, ein führendes Minus zum Ausschließen und Anführungszeichen für eine exakte Phrase.',
   'panel.docs.nav.filterProperties.summary':

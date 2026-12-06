@@ -19,6 +19,7 @@ import type { Catalog } from '../../types';
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
   'panel.docs.nav.filterSyntax.title': 'フィルター構文',
+  'panel.docs.nav.filterSyntax.summary': 'フィルター入力が読み取るもの。',
   'panel.docs.nav.filterText.summary': '単語そのまま、先頭のマイナスで除外、引用符で完全一致フレーズ。',
   'panel.docs.nav.filterProperties.summary':
     'リクエストの属性を 1 つ調べる key:value 形式の token。ドメイン、ステータス、メソッド、タイプ、ヘッダー、サイズ、キャッシュ。',

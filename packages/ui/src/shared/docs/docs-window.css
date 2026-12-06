@@ -1,6 +1,6 @@
 /* ── The Docs window ───────────────────────────────────────
- * Under the panel header: one row (Back, the search box), then either
- * a list of pages or one page, and on a page a quiet foot that names
+ * Under the panel header: one row (Back, the search box), then home's
+ * cards, a list of pages or one page, and on a page a foot that names
  * the pages before and after it.
  */
 .oh-docs-window {
@@ -44,6 +44,99 @@
 }
 .oh-docs-page {
   padding-bottom: 28px;
+}
+
+/* Home: a card an area — its mark in a tile, its name over one line,
+ * and how many pages it holds. */
+.oh-docs-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 11px 12px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.oh-docs-area:hover {
+  background: var(--ant-color-fill-quaternary);
+}
+/* The area of the page read last. */
+.oh-docs-area--read {
+  border-color: var(--ant-color-primary);
+}
+/* The card under the keys. */
+.oh-docs-area--lit,
+.oh-docs-area--lit:hover {
+  background: var(--ant-color-primary-bg);
+}
+.oh-docs-area-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
+  font-size: 22px;
+}
+.oh-docs-area--lit .oh-docs-area-mark {
+  background: var(--ant-color-bg-container);
+}
+.oh-docs-area-text {
+  flex: 1;
+  min-width: 0;
+}
+.oh-docs-area-name {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ant-color-text);
+}
+.oh-docs-area-says {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ant-color-text-secondary);
+}
+.oh-docs-area-count {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ant-color-text-tertiary);
+}
+
+/* An area's own list: the area said over its pages. */
+.oh-docs-area-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  padding: 2px 4px 8px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+.oh-docs-area-head-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--ant-color-primary);
+  font-size: 22px;
+}
+.oh-docs-area-head-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ant-color-text);
+}
+.oh-docs-area-head-says {
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
 }
 
 /* A list: small labels, and rows — a page's icon in a tile, its title

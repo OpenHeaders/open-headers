@@ -24,6 +24,8 @@ import {
 export const FILTER_SYNTAX_AREA = {
   id: 'filter-syntax',
   nameKey: 'panel.docs.nav.filterSyntax.title',
+  summaryKey: 'panel.docs.nav.filterSyntax.summary',
+  mark: <FilterOutlined />,
   groups: [
     {
       sections: [
