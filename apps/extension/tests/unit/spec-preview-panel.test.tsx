@@ -24,8 +24,9 @@ import {
 } from '@openheaders/ui/workbench/components/specs/spec-live-outline';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
 
 const NOTES_API = `openapi: 3.1.0
 info:
@@ -83,6 +84,12 @@ function sayOutline(behind = false): void {
   const groups = buildSpecOutlineGroups(NOTES_API, 'openapi-3.1');
   if (groups === null) throw new Error('the fixture does not parse');
   publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'openapi-3.1', text: NOTES_API, behind });
+}
+
+function sayAsyncOutline(): void {
+  const groups = buildSpecOutlineGroups(NOTE_TOPICS, 'asyncapi');
+  if (groups === null) throw new Error('the fixture does not parse');
+  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'asyncapi', text: NOTE_TOPICS, behind: false });
 }
 
 function renderPanel(activeTab: WorkbenchTab | null, active = true) {
@@ -161,7 +168,87 @@ describe('SpecPreviewPanel', () => {
     ]);
 
     act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Orphan']));
-    expect(screen.getByTestId('spec-card').textContent).toContain('Nothing refers to this schema.');
+    expect(screen.getByTestId('spec-card').textContent).toContain('Nothing refers to it.');
+  });
+
+  it('draws an AsyncAPI operation with its direction, a message with the part it stands for, and a note in the app’s words', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:onNoteEvent']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-where')).toBe('Operations › onNoteEvent');
+    expect(textOf('spec-card-action')).toBe('↓ Receive');
+    expect(textOf('spec-card-title')).toBe('onNoteEvent');
+    expect(textOf('spec-card-url')).toBe('notes/{noteId}/events');
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'Operation Traits',
+      'Messages',
+      'noteEvent→ NoteEventNote',
+    ]);
+    expect(textOf('spec-card-note')).toBe('No message is listed, so every message of the channel applies.');
+
+    act(() => publishSpecLiveCaret('spc00001', []));
+    expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toEqual([
+      'notesNotes and their changes',
+      'presenceWho is online',
+      'production{region}.mqtt.openheaders.io:8883 · mqtts',
+      'developmentlocalhost:1883 · mqtt',
+      '↓onNoteEventnotes/{noteId}/events',
+      '↑sendCreateNotenotes/commands',
+    ]);
+    expect(screen.getAllByTestId('spec-card-link-action').map((node) => node.getAttribute('title'))).toEqual([
+      'Receive',
+      'Send',
+    ]);
+  });
+
+  it('draws a part written as a reference with the name it stands for, a link to that part', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['servers', 'server:development']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-title')).toBe('development');
+    expect(textOf('spec-card-ref')).toBe('→ local');
+    fireEvent.click(within(screen.getByTestId('spec-card-ref')).getByTestId('spec-card-go'));
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'component:servers:local' });
+  });
+
+  it('draws the file’s own lines and an example as text, and says where an example was made', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['servers', 'server:production']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-lines')).toBe('mqtt:\n  clientId: notes-client # as issued\n  keepAlive: 60');
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'Authorization',
+      'Variables',
+      'bindings',
+      'Channels',
+    ]);
+
+    act(() =>
+      publishSpecLiveCaret('spc00001', ['channels', 'channel:noteCommands', 'channel:noteCommands:message:createNote']),
+    );
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'Payload',
+      'Example',
+      'Used by',
+    ]);
+    expect(textOf('spec-card-note')).toBe('Made from the schema.');
+    expect(textOf('spec-card-lines')).toBe('{\n  "title": "Release checklist",\n  "body": ""\n}');
+
+    act(() => publishSpecLiveCaret('spc00001', ['channels', 'channel:noteCommands']));
+    expect(textOf('spec-card-note')).toBe('On every server of the document.');
+  });
+
+  it('words a reusable part’s kind as the sidebar does, and says so when nothing refers to it', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', [
+      'components',
+      'components:securitySchemes',
+      'component:securitySchemes:clientCertificate',
+    ]);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-where')).toBe('Components › Security Schemes › clientCertificate');
+    expect(textOf('spec-card-chip')).toBe('X509');
+    expect(screen.getByTestId('spec-card').textContent).toContain('Nothing refers to it.');
   });
 
   it('keeps the last card over a text that no longer parses, with one line saying so', () => {

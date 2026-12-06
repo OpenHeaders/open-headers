@@ -18,8 +18,10 @@
 import type { Pair, YAMLMap, YAMLSeq } from 'yaml';
 import { isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml';
 import {
+  ASYNCAPI_NAMED_COMPONENT_KINDS,
   type AsyncApiCensus,
   type AsyncApiChannel,
+  type AsyncApiComponentSection,
   type AsyncApiIssue,
   type AsyncApiMessage,
   type AsyncApiOperation,
@@ -409,6 +411,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
 
   const componentMessages: AsyncApiMessage[] = [];
   const componentSchemas: AsyncApiSchema[] = [];
+  const componentSections: AsyncApiComponentSection[] = [];
   const componentsPair = findPair(root, 'components');
   if (componentsPair !== null && isMap(componentsPair.value)) {
     const messagesPair = findPair(componentsPair.value, 'messages');
@@ -434,6 +437,15 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
         componentSchemas.push({ name, body: plainOf(entry.value), offset: pairOffset(entry), end: pairEnd(entry) });
       }
     }
+    for (const kind of ASYNCAPI_NAMED_COMPONENT_KINDS) {
+      const sectionPair = findPair(componentsPair.value, kind);
+      if (sectionPair === null || !isMap(sectionPair.value)) continue;
+      const parts = sectionPair.value.items.flatMap((entry) => {
+        const name = keyString(entry);
+        return name === null ? [] : [{ name, offset: pairOffset(entry), end: pairEnd(entry) }];
+      });
+      if (parts.length > 0) componentSections.push({ kind, parts });
+    }
   }
 
   return {
@@ -444,6 +456,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
     operations,
     componentMessages,
     componentSchemas,
+    componentSections,
     issues: builder.issues,
   };
 }

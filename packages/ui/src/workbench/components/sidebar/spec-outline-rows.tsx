@@ -100,6 +100,22 @@ const GROUP_LABEL_KEYS: Record<string, MessageKey> = {
   'components:schemas': 'workbench.editors.spec.outline.groups.schemas',
   'components:securitySchemes': 'workbench.editors.spec.outline.groups.securitySchemes',
   'components:messages': 'workbench.editors.spec.outline.groups.messages',
+  'components:servers': 'workbench.editors.spec.outline.groups.servers',
+  'components:serverVariables': 'workbench.editors.spec.outline.groups.serverVariables',
+  'components:channels': 'workbench.editors.spec.outline.groups.channels',
+  'components:operations': 'workbench.editors.spec.outline.groups.operations',
+  'components:replies': 'workbench.editors.spec.outline.groups.replies',
+  'components:replyAddresses': 'workbench.editors.spec.outline.groups.replyAddresses',
+  'components:parameters': 'workbench.editors.spec.outline.groups.parameters',
+  'components:correlationIds': 'workbench.editors.spec.outline.groups.correlationIds',
+  'components:operationTraits': 'workbench.editors.spec.outline.groups.operationTraits',
+  'components:messageTraits': 'workbench.editors.spec.outline.groups.messageTraits',
+  'components:tags': 'workbench.editors.spec.outline.groups.tags',
+  'components:externalDocs': 'workbench.editors.spec.outline.groups.externalDocs',
+  'components:serverBindings': 'workbench.editors.spec.outline.groups.serverBindings',
+  'components:channelBindings': 'workbench.editors.spec.outline.groups.channelBindings',
+  'components:operationBindings': 'workbench.editors.spec.outline.groups.operationBindings',
+  'components:messageBindings': 'workbench.editors.spec.outline.groups.messageBindings',
   security: 'workbench.editors.spec.outline.groups.security',
   package: 'workbench.editors.spec.outline.groups.package',
   imports: 'workbench.editors.spec.outline.groups.imports',
@@ -138,6 +154,22 @@ const GROUP_GLYPHS: Record<string, React.FC<GlyphIconProps>> = {
   'components:schemas': SchemaIcon,
   'components:securitySchemes': LockIcon,
   'components:messages': SchemaIcon,
+  'components:servers': ServerIcon,
+  'components:serverVariables': SchemaIcon,
+  'components:channels': RouteIcon,
+  'components:operations': RouteIcon,
+  'components:replies': SchemaIcon,
+  'components:replyAddresses': SchemaIcon,
+  'components:parameters': SchemaIcon,
+  'components:correlationIds': SchemaIcon,
+  'components:operationTraits': SchemaIcon,
+  'components:messageTraits': SchemaIcon,
+  'components:tags': TagIcon,
+  'components:externalDocs': FilesIcon,
+  'components:serverBindings': SchemaIcon,
+  'components:channelBindings': SchemaIcon,
+  'components:operationBindings': SchemaIcon,
+  'components:messageBindings': SchemaIcon,
   security: ShieldIcon,
   package: ComponentsIcon,
   imports: FilesIcon,
@@ -212,6 +244,11 @@ const ACTION_LABEL_KEYS: Record<AsyncApiOperationAction, MessageKey> = {
   receive: 'workbench.editors.spec.outline.action.receive',
 };
 
+/** An operation's direction as its row marks it: the glyph, and the word that names it. */
+export function specOutlineActionMark(action: AsyncApiOperationAction, t: Translate): { glyph: string; label: string } {
+  return { glyph: ACTION_GLYPHS[action], label: t(ACTION_LABEL_KEYS[action]) };
+}
+
 /** A glyph in the method tag's column, named by its title — a call's shape or direction. */
 function glyphTag(glyph: string, title: string, testId: string): React.ReactNode {
   return (
@@ -260,7 +297,8 @@ function entryIcon(node: SpecOutlineNode, t: Translate): React.ReactNode {
     );
   }
   if (node.kind === 'operation' && node.action !== undefined) {
-    return glyphTag(ACTION_GLYPHS[node.action], t(ACTION_LABEL_KEYS[node.action]), `spec-outline-op-${node.action}`);
+    const { glyph, label } = specOutlineActionMark(node.action, t);
+    return glyphTag(glyph, label, `spec-outline-op-${node.action}`);
   }
   return PLAIN_SLOT;
 }

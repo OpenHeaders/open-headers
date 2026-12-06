@@ -43,7 +43,7 @@ function componentSchemaName(ref: unknown): string | null {
  */
 export function synthesizeExamplePayload(
   payload: unknown,
-  componentSchemas: readonly AsyncApiSchema[],
+  componentSchemas: readonly Pick<AsyncApiSchema, 'name' | 'body'>[],
 ): SynthesizedPayload | null {
   const bodies = new Map(componentSchemas.map((schema) => [schema.name, schema.body]));
   return synthesizeNode(payload, 'payload', bodies, new Set());

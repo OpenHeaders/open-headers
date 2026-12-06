@@ -1,0 +1,502 @@
+/**
+ * An AsyncAPI part's card — read from the document through its reader:
+ * what the part says, the parts it names as names that lead to them,
+ * what refers to it, and what the card has no reading of as the file
+ * wrote it. A 2.x text keeps the card the outline gives.
+ */
+
+import {
+  buildSpecCard,
+  readSpecCardSource,
+  type SpecCard,
+  type SpecCardSection,
+} from '@openheaders/ui/workbench/components/specs/spec-card';
+import { findSpecOutlineSpan, type SpecOutlineNode } from '@openheaders/ui/workbench/components/specs/spec-outline';
+import { ASYNCAPI_30_MQTT_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
+import { describe, expect, it } from 'vitest';
+import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
+
+function groupsOf(text: string): SpecOutlineNode[] {
+  const groups = buildSpecOutlineGroups(text, 'asyncapi');
+  if (groups === null) throw new Error('the fixture does not parse');
+  return groups;
+}
+
+/** The chain of keys down to the node with `key`. */
+function chainTo(groups: readonly SpecOutlineNode[], key: string, above: string[] = []): string[] | null {
+  for (const node of groups) {
+    const chain = [...above, node.key];
+    if (node.key === key) return chain;
+    const below = chainTo(node.children, key, chain);
+    if (below !== null) return below;
+  }
+  return null;
+}
+
+function everyChain(groups: readonly SpecOutlineNode[], above: string[] = []): string[][] {
+  return groups.flatMap((node) => {
+    const chain = [...above, node.key];
+    return [chain, ...everyChain(node.children, chain)];
+  });
+}
+
+/** The card of the part whose row goes by `key`; the document's head for no key. */
+function cardOf(text: string, key?: string): SpecCard {
+  const groups = groupsOf(text);
+  const chain = key === undefined ? [] : chainTo(groups, key);
+  if (chain === null) throw new Error(`the outline has no row ${key}`);
+  return buildSpecCard(readSpecCardSource(text, 'asyncapi', groups), chain);
+}
+
+const card = (key?: string) => cardOf(NOTE_TOPICS, key);
+
+function labelled(of: SpecCard, label: string): SpecCardSection {
+  const section = of.sections.find((s) => s.heading?.kind === 'label' && s.heading.label === label);
+  if (section === undefined) throw new Error(`the card has no ${label} section`);
+  return section;
+}
+
+function grouped(of: SpecCard, outlineKey: string): SpecCardSection {
+  const section = of.sections.find((s) => s.heading?.kind === 'group' && s.heading.outlineKey === outlineKey);
+  if (section === undefined) throw new Error(`the card has no ${outlineKey} section`);
+  return section;
+}
+
+function named(of: SpecCard, text: string): SpecCardSection {
+  const section = of.sections.find((s) => s.heading?.kind === 'text' && s.heading.text === text);
+  if (section === undefined) throw new Error(`the card has no ${text} section`);
+  return section;
+}
+
+function fieldsOf(section: SpecCardSection) {
+  if (section.kind !== 'fields') throw new Error('not a section of fields');
+  return section.fields;
+}
+
+function linksOf(section: SpecCardSection) {
+  if (section.kind !== 'links') throw new Error('not a section of links');
+  return section.links;
+}
+
+function linesOf(section: SpecCardSection) {
+  if (section.kind !== 'lines') throw new Error('not a section of lines');
+  return section.text;
+}
+
+const plain = (name: string, more: object = {}) => ({
+  name,
+  type: [],
+  facts: [],
+  required: false,
+  deprecated: false,
+  ...more,
+});
+
+describe('the head of an AsyncAPI document', () => {
+  const head = card();
+
+  it('says its title, version and description, and what it says beside them in its own keywords', () => {
+    expect(head).toMatchObject({
+      where: [],
+      title: 'Note Topics',
+      chip: 'AsyncAPI 3.0',
+      subtitle: '2.0.0',
+      description: 'Live changes to notes.',
+      external: false,
+    });
+    expect(fieldsOf(head.sections[0])).toEqual([
+      plain('contact', { facts: ['name: John Doe', 'email: john.doe@openheaders.io'] }),
+      plain('id', { type: [{ text: 'urn:openheaders:notes' }] }),
+      plain('defaultContentType', { type: [{ text: 'application/json' }] }),
+    ]);
+  });
+
+  it('lists its tags, a reusable one leading to its part', () => {
+    expect(linksOf(grouped(head, 'tags'))).toEqual([
+      { label: 'notes', outlineKey: 'component:tags:notes', detail: 'Notes and their changes' },
+      { label: 'presence', detail: 'Who is online' },
+    ]);
+  });
+
+  it('lists its servers with host and protocol, and its operations with direction and address', () => {
+    expect(grouped(head, 'servers')).toMatchObject({ headingKey: 'servers' });
+    expect(linksOf(grouped(head, 'servers'))).toEqual([
+      { label: 'production', outlineKey: 'server:production', detail: '{region}.mqtt.openheaders.io:8883 · mqtts' },
+      { label: 'development', outlineKey: 'server:development', detail: 'localhost:1883 · mqtt' },
+    ]);
+    expect(grouped(head, 'operations')).toMatchObject({ headingKey: 'operations' });
+    expect(linksOf(grouped(head, 'operations'))).toEqual([
+      {
+        label: 'onNoteEvent',
+        outlineKey: 'asyncOperation:onNoteEvent',
+        action: 'receive',
+        detail: 'notes/{noteId}/events',
+      },
+      {
+        label: 'sendCreateNote',
+        outlineKey: 'asyncOperation:sendCreateNote',
+        action: 'send',
+        detail: 'notes/commands',
+      },
+    ]);
+  });
+});
+
+describe('a server’s card', () => {
+  const production = card('server:production');
+
+  it('says where it is, its protocol, and its host with its pathname', () => {
+    expect(production).toMatchObject({
+      where: [{ text: 'servers', group: 'servers' }, { text: 'production' }],
+      title: 'production',
+      chip: 'MQTTS',
+      url: '{region}.mqtt.openheaders.io:8883/v2',
+      description: 'Public broker',
+    });
+    expect(production.ref).toBeUndefined();
+    expect(fieldsOf(production.sections[0])).toEqual([plain('protocolVersion', { type: [{ text: '5.0' }] })]);
+  });
+
+  it('names what a connection must carry and reads a variable through the reusable one it names', () => {
+    expect(linksOf(labelled(production, 'authorization'))).toEqual([
+      { label: 'userPassword', outlineKey: 'component:securitySchemes:userPassword' },
+    ]);
+    expect(fieldsOf(labelled(production, 'variables'))).toEqual([
+      plain('region', {
+        type: [{ text: 'region', outlineKey: 'component:serverVariables:region' }],
+        facts: ['default: eu', 'enum: eu, us'],
+      }),
+    ]);
+  });
+
+  it('draws what it has no reading of as the file’s own lines, under the keyword', () => {
+    expect(linesOf(named(production, 'bindings'))).toBe('mqtt:\n  clientId: notes-client # as issued\n  keepAlive: 60');
+  });
+
+  it('lists the channels on it: the ones that name it, and every one that names no server', () => {
+    expect(grouped(production, 'channels')).toMatchObject({ headingKey: 'channels' });
+    expect(linksOf(grouped(production, 'channels'))).toEqual([
+      { label: 'noteEvents', outlineKey: 'channel:noteEvents', detail: 'notes/{noteId}/events' },
+      { label: 'noteCommands', outlineKey: 'channel:noteCommands', detail: 'notes/commands' },
+      { label: 'noteReplies', outlineKey: 'channel:noteReplies', detail: 'notes/replies' },
+    ]);
+    const development = card('server:development');
+    expect(linksOf(grouped(development, 'channels')).map((link) => link.label)).toEqual([
+      'noteCommands',
+      'noteReplies',
+    ]);
+  });
+
+  it('written as a reference, reads the reusable server and says which one it stands for', () => {
+    expect(card('server:development')).toMatchObject({
+      title: 'development',
+      chip: 'MQTT',
+      url: 'localhost:1883',
+      ref: { text: 'local', outlineKey: 'component:servers:local' },
+    });
+  });
+});
+
+describe('a channel’s card', () => {
+  const events = card('channel:noteEvents');
+  const commands = card('channel:noteCommands');
+
+  it('goes by its name with its address under it', () => {
+    expect(events).toMatchObject({
+      where: [{ text: 'channels', group: 'channels' }, { text: 'notes/{noteId}/events' }],
+      title: 'noteEvents',
+      url: 'notes/{noteId}/events',
+      description: 'Every change to one note.',
+    });
+  });
+
+  it('lists the servers it names, and says so where it names none', () => {
+    expect(linksOf(grouped(events, 'servers'))).toEqual([{ label: 'production', outlineKey: 'server:production' }]);
+    expect(grouped(events, 'servers').note).toBeUndefined();
+    expect(grouped(commands, 'servers')).toMatchObject({ links: [], note: 'everyServer', headingKey: 'servers' });
+  });
+
+  it('reads a parameter through the reusable one it names', () => {
+    expect(fieldsOf(grouped(events, 'components:parameters'))).toEqual([
+      plain('noteId', {
+        type: [{ text: 'noteId', outlineKey: 'component:parameters:noteId' }],
+        facts: ['location: $message.payload#/id'],
+        description: "The note's number",
+      }),
+    ]);
+  });
+
+  it('lists the operations that name it, each with its direction', () => {
+    expect(linksOf(grouped(events, 'operations'))).toEqual([
+      { label: 'onNoteEvent', outlineKey: 'asyncOperation:onNoteEvent', action: 'receive', detail: 'A note changed' },
+    ]);
+  });
+
+  it('reads each message it lists: the reusable one it stands for, its payload’s schema and fields', () => {
+    expect(named(events, 'noteEvent')).toEqual({
+      kind: 'fields',
+      heading: { kind: 'text', text: 'noteEvent' },
+      headingKey: 'channel:noteEvents:message:noteEvent',
+      chips: [],
+      ref: { text: 'NoteEvent', outlineKey: 'message:NoteEvent' },
+      of: [{ text: 'Note', outlineKey: 'schema:Note' }],
+      fields: [
+        plain('id', { type: [{ text: 'integer' }], required: true }),
+        plain('state', { facts: ['const: open'] }),
+      ],
+    });
+    expect(named(commands, 'createNote')).toEqual({
+      kind: 'fields',
+      heading: { kind: 'text', text: 'createNote' },
+      headingKey: 'channel:noteCommands:message:createNote',
+      chips: [],
+      summary: 'The fields a new note carries',
+      of: [],
+      fields: [
+        plain('title', {
+          type: [{ text: 'string' }],
+          facts: ['maxLength: 120', 'examples: Release checklist'],
+          required: true,
+        }),
+        plain('body', { type: [{ text: 'string' }], facts: ['default: ""'] }),
+      ],
+    });
+  });
+
+  it('names a payload of another file as written and says the card names one', () => {
+    expect(named(commands, 'ping')).toMatchObject({
+      of: [{ text: 'shared.yaml#/Ping', external: true }],
+      fields: [],
+    });
+    expect(commands.external).toBe(true);
+    expect(events.external).toBe(false);
+  });
+});
+
+describe('an operation’s card', () => {
+  const receive = card('asyncOperation:onNoteEvent');
+  const send = card('asyncOperation:sendCreateNote');
+
+  it('says its direction, its channel as a name that leads there, and the address a message goes to', () => {
+    expect(receive).toMatchObject({ title: 'onNoteEvent', action: 'receive', url: 'notes/{noteId}/events' });
+    expect(fieldsOf(receive.sections[0])).toEqual([
+      plain('channel', {
+        type: [{ text: 'noteEvents', outlineKey: 'channel:noteEvents' }],
+        facts: ['notes/{noteId}/events'],
+      }),
+      plain('summary', { type: [{ text: 'A note changed' }] }),
+    ]);
+    expect(send).toMatchObject({ action: 'send', url: 'notes/commands' });
+  });
+
+  it('names its traits, each leading to its part', () => {
+    expect(linksOf(grouped(receive, 'components:operationTraits'))).toEqual([
+      { label: 'delivered', outlineKey: 'component:operationTraits:delivered' },
+    ]);
+  });
+
+  it('takes every message of its channel where it lists none, and says so', () => {
+    expect(grouped(receive, 'components:messages')).toMatchObject({ kind: 'links', links: [], note: 'everyMessage' });
+    expect(named(receive, 'noteEvent')).toMatchObject({ headingKey: 'channel:noteEvents:message:noteEvent' });
+  });
+
+  it('reads only the messages it lists where it lists some', () => {
+    expect(send.sections.some((s) => s.note === 'everyMessage')).toBe(false);
+    expect(named(send, 'createNote')).toMatchObject({ headingKey: 'channel:noteCommands:message:createNote' });
+    expect(send.sections.some((s) => s.heading?.kind === 'text' && s.heading.text === 'ping')).toBe(false);
+    expect(send.external).toBe(false);
+  });
+
+  it('reads its reply: the channel, where the address comes from, the messages', () => {
+    expect(fieldsOf(labelled(send, 'reply'))).toEqual([
+      plain('channel', {
+        type: [{ text: 'noteReplies', outlineKey: 'channel:noteReplies' }],
+        facts: ['notes/replies'],
+      }),
+      plain('address', { facts: ['$message.header#/replyTo'] }),
+      plain('messages', { type: [{ text: 'noteCreated', outlineKey: 'channel:noteReplies:message:noteCreated' }] }),
+    ]);
+    expect(receive.sections.some((s) => s.heading?.kind === 'label' && s.heading.label === 'reply')).toBe(false);
+  });
+
+  it('names a channel the text does not hold without a lead, and goes to no address', () => {
+    const text = NOTE_TOPICS.replace("$ref: '#/channels/noteEvents'", "$ref: '#/channels/gone'");
+    const lost = cardOf(text, 'asyncOperation:onNoteEvent');
+    expect(fieldsOf(lost.sections[0])[0]).toEqual(plain('channel', { type: [{ text: 'gone' }] }));
+    expect(lost.url).toBeUndefined();
+  });
+});
+
+describe('a message’s card', () => {
+  const reusable = card('message:NoteEvent');
+  const listed = card('channel:noteCommands:message:createNote');
+
+  it('wears its content type, its own before the document’s', () => {
+    expect(reusable.chip).toBe('application/cloudevents+json');
+    expect(listed.chip).toBe('application/json');
+  });
+
+  it('says a map of plain values on one line, in the document’s keywords', () => {
+    expect(fieldsOf(reusable.sections[0])).toEqual([
+      plain('title', { type: [{ text: 'Note event' }] }),
+      plain('correlationId', { facts: ['location: $message.header#/correlationId'] }),
+    ]);
+  });
+
+  it('reads its headers and its payload as fields, a named schema leading to its part', () => {
+    expect(labelled(reusable, 'headerParameters')).toMatchObject({
+      of: [],
+      fields: [plain('replyTo', { type: [{ text: 'string' }] })],
+    });
+    expect(labelled(reusable, 'payload')).toMatchObject({
+      of: [{ text: 'Note', outlineKey: 'schema:Note' }],
+      fields: [
+        plain('id', { type: [{ text: 'integer' }], required: true }),
+        plain('state', { facts: ['const: open'] }),
+      ],
+    });
+  });
+
+  it('shows the example the document wrote, and makes one from the schema where it wrote none', () => {
+    expect(labelled(reusable, 'example')).toMatchObject({ kind: 'lines', text: '{\n  "id": 42\n}' });
+    expect(labelled(reusable, 'example').note).toBeUndefined();
+    expect(labelled(listed, 'example')).toMatchObject({
+      kind: 'lines',
+      text: '{\n  "title": "Release checklist",\n  "body": ""\n}',
+      note: 'madeFromSchema',
+    });
+  });
+
+  it('written in a channel, says what names it only where an operation does', () => {
+    expect(linksOf(labelled(listed, 'usedBy'))).toEqual([
+      { label: 'sendCreateNote', outlineKey: 'asyncOperation:sendCreateNote', detail: 'operations' },
+    ]);
+    const ping = card('channel:noteCommands:message:ping');
+    expect(ping.sections.some((s) => s.heading?.kind === 'label' && s.heading.label === 'usedBy')).toBe(false);
+    expect(ping.sections.some((s) => s.heading?.kind === 'label' && s.heading.label === 'example')).toBe(false);
+    expect(ping.external).toBe(true);
+  });
+
+  it('listed by reference, reads the reusable message and says which one it stands for', () => {
+    expect(card('channel:noteEvents:message:noteEvent')).toMatchObject({
+      title: 'noteEvent',
+      chip: 'application/cloudevents+json',
+      ref: { text: 'NoteEvent', outlineKey: 'message:NoteEvent' },
+    });
+  });
+});
+
+describe('a reusable part’s card', () => {
+  it('reads a schema’s fields and what refers to it, each by the section it is written in', () => {
+    const note = card('schema:Note');
+    expect(note).toMatchObject({ title: 'Note', chip: 'object' });
+    expect(fieldsOf(note.sections[0]).map((field) => field.name)).toEqual(['id', 'state']);
+    expect(linksOf(labelled(note, 'usedBy'))).toEqual([
+      { label: 'noteReplies', outlineKey: 'channel:noteReplies', detail: 'channels' },
+      { label: 'NoteEvent', outlineKey: 'message:NoteEvent', detail: 'messages' },
+    ]);
+  });
+
+  it('wears a type it says, and keeps the section, empty, where nothing refers to it', () => {
+    const scheme = card('component:securitySchemes:userPassword');
+    expect(scheme).toMatchObject({
+      where: [
+        { text: 'components', group: 'components' },
+        { text: 'securitySchemes', group: 'components:securitySchemes' },
+        { text: 'userPassword' },
+      ],
+      title: 'userPassword',
+      chip: 'userPassword',
+      description: "The broker's user name and password",
+    });
+    expect(scheme.sections).toEqual([
+      {
+        kind: 'links',
+        heading: { kind: 'label', label: 'usedBy' },
+        chips: [],
+        links: [{ label: 'production', outlineKey: 'server:production', detail: 'servers' }],
+      },
+    ]);
+    expect(linksOf(labelled(card('component:securitySchemes:clientCertificate'), 'usedBy'))).toEqual([]);
+  });
+
+  it('says a list of plain values on one line, and names a use that is no part by its section', () => {
+    const region = card('component:serverVariables:region');
+    expect(fieldsOf(region.sections[0])).toEqual([
+      plain('enum', { type: [{ text: 'eu, us' }] }),
+      plain('default', { type: [{ text: 'eu' }] }),
+    ]);
+    expect(linksOf(labelled(card('component:tags:notes'), 'usedBy'))).toEqual([{ label: 'info' }]);
+  });
+
+  it('reads a reusable server as a server, and says what stands for it in place of the channels on it', () => {
+    const local = card('component:servers:local');
+    expect(local).toMatchObject({ title: 'local', chip: 'MQTT', url: 'localhost:1883' });
+    expect(local.sections).toEqual([
+      {
+        kind: 'links',
+        heading: { kind: 'label', label: 'usedBy' },
+        chips: [],
+        links: [{ label: 'development', outlineKey: 'server:development', detail: 'servers' }],
+      },
+    ]);
+  });
+});
+
+describe('every card of an AsyncAPI text', () => {
+  it('leads only to parts the text holds', () => {
+    for (const text of [NOTE_TOPICS, ASYNCAPI_30_MQTT_SCAFFOLD]) {
+      const groups = groupsOf(text);
+      const source = readSpecCardSource(text, 'asyncapi', groups);
+      const keys: string[] = [];
+      for (const chain of [[], ...everyChain(groups)]) {
+        const built = buildSpecCard(source, chain);
+        const runs = built.ref !== undefined ? [built.ref] : [];
+        for (const section of built.sections) {
+          if (section.headingKey !== undefined) keys.push(section.headingKey);
+          if (section.ref !== undefined) runs.push(section.ref);
+          if (section.kind === 'links') keys.push(...section.links.flatMap((link) => link.outlineKey ?? []));
+          if (section.kind === 'fields') runs.push(...section.of, ...section.fields.flatMap((field) => field.type));
+        }
+        keys.push(...runs.flatMap((run) => run.outlineKey ?? []));
+      }
+      expect(keys.length).toBeGreaterThan(40);
+      expect(keys.filter((key) => findSpecOutlineSpan(groups, key) === null)).toEqual([]);
+    }
+  });
+
+  it('keeps a group’s card as the outline gives it: its parts as links', () => {
+    const components = card('components');
+    expect(components.titleGroup).toBe('components');
+    expect(components.sections.map((s) => (s.heading?.kind === 'group' ? s.heading.outlineKey : null))).toEqual([
+      'components:schemas',
+      'components:messages',
+      'components:securitySchemes',
+      'components:servers',
+      'components:serverVariables',
+      'components:parameters',
+      'components:operationTraits',
+      'components:tags',
+    ]);
+  });
+
+  it('is the outline’s alone for a 2.x text', () => {
+    const older =
+      "asyncapi: '2.6.0'\ninfo:\n  title: Older\nservers:\n  main:\n    url: ws.openheaders.io\n    protocol: wss\n    description: The only one\n";
+    const source = readSpecCardSource(older, 'asyncapi', groupsOf(older));
+    expect(source.document).toBeNull();
+    expect(buildSpecCard(source, ['servers', 'server:main'])).toMatchObject({
+      title: 'main',
+      chip: 'WSS',
+      sections: [],
+    });
+    expect(buildSpecCard(source, []).title).toBe('');
+  });
+
+  it('reads a text that holds itself without going round it', () => {
+    const looped = 'asyncapi: 3.0.0\ninfo: &info\n  title: Loop\n  self: *info\n';
+    const source = readSpecCardSource(looped, 'asyncapi', groupsOf(looped));
+    expect(buildSpecCard(source, []).sections).toEqual([]);
+  });
+});

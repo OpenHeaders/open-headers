@@ -151,6 +151,38 @@ describe('parseAsyncApi', () => {
     expect(events.end as number).toBeGreaterThan(events.offset);
   });
 
+  it('lists every other section of components that holds a part, by its names and where they are declared', () => {
+    const doc = `asyncapi: 3.0.0
+info:
+  title: Kinds
+components:
+  tags:
+    notes:
+      name: notes
+  x-internal:
+    skipped: true
+  securitySchemes:
+    userPassword:
+      type: userPassword
+    token:
+      $ref: '#/components/securitySchemes/userPassword'
+  parameters: {}
+  replies: not a map
+`;
+    const census = parseAsyncApi(doc);
+    // The kinds' own order, not the document's; a section with no part is left out.
+    expect(census.componentSections.map((section) => [section.kind, section.parts.map((part) => part.name)])).toEqual([
+      ['securitySchemes', ['userPassword', 'token']],
+      ['tags', ['notes']],
+    ]);
+    const scheme = census.componentSections[0].parts[0];
+    expect(doc.slice(scheme.offset).startsWith('userPassword:')).toBe(true);
+    expect(doc.slice(scheme.offset, scheme.end ?? undefined)).toBe('userPassword:\n      type: userPassword\n');
+    expect(census.componentMessages).toEqual([]);
+    expect(census.issues).toEqual([]);
+    expect(parseAsyncApi(STREAMING_DOC).componentSections).toEqual([]);
+  });
+
   it('parses a JSON document through the same census', () => {
     const census = parseAsyncApi(
       JSON.stringify({

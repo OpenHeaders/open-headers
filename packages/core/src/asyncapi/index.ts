@@ -8,11 +8,15 @@
 export { asyncApiMajorVersion, parseAsyncApi } from './parse';
 export { type SynthesizedPayload, synthesizeExamplePayload } from './synthesize';
 export {
+  ASYNCAPI_NAMED_COMPONENT_KINDS,
   type AsyncApiCensus,
   type AsyncApiChannel,
+  type AsyncApiComponentSection,
   type AsyncApiIssue,
   type AsyncApiIssueKind,
   type AsyncApiMessage,
+  type AsyncApiNamedComponent,
+  type AsyncApiNamedComponentKind,
   type AsyncApiOperation,
   type AsyncApiOperationAction,
   AsyncApiParseError,

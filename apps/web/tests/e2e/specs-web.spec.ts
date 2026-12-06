@@ -29,10 +29,15 @@
  *   T6  a Protobuf document's Services, Messages and Enums offer
  *       theirs and a service's own row an rpc, written before the
  *       service's closing brace.
+ *   T7  Spec Preview reads an AsyncAPI part from the document: an
+ *       operation's direction, channel and messages; a name in the card
+ *       leads to its part; a reusable message says its payload, an
+ *       example and what refers to it.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
- * refused rules file, the Spec Preview window's cards, Generate Collection.
+ * refused rules file, the Spec Preview window's cards of an OpenAPI
+ * part, Generate Collection.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
@@ -507,5 +512,53 @@ test('T6 — a Protobuf document’s groups offer theirs, and a service’s own 
   await add('enums', 'Add enum');
   await expect.poll(() => editorText(page), { timeout: 5_000 }).toContain('NEW_ENUM_UNSPECIFIED = 0;');
   await expect(row('enum:sample.notes.v1.NewEnum')).toHaveText('NewEnum');
+  await expect(cleanStrip()).toHaveText('No problems found');
+});
+
+// ── T7: an AsyncAPI part read in Spec Preview ───────────────────────
+
+test('T7 — Spec Preview reads an AsyncAPI part from the document: an operation’s direction, channel and messages; a name in the card leads to its part; a reusable message says its payload, an example and what refers to it', async () => {
+  const { row } = await createSpec(/AsyncAPI 3\.0$/, 'Note Cards');
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview).toHaveCount(1);
+  const card = preview.getByTestId('spec-card');
+  const go = (outlineKey: string) => card.locator(`[data-testid="spec-card-go"][data-outline-key="${outlineKey}"]`);
+
+  // An operation's row puts the caret on it. Its card says its direction and the address its channel
+  // has, and reads every message of the channel, since the operation lists none.
+  await row('operations').click();
+  await row('asyncOperation:sendSubscribe').click();
+  await expect(card.getByTestId('spec-card-title')).toHaveText('sendSubscribe');
+  await expect(card.getByTestId('spec-card-action')).toHaveText('↑ Send');
+  await expect(card.getByTestId('spec-card-url')).toHaveText('/notes/events');
+  await expect(card.getByTestId('spec-card-note')).toHaveText(
+    'No message is listed, so every message of the channel applies.',
+  );
+  await expect(card.getByTestId('spec-card-heading')).toHaveText([
+    'Messages',
+    'subscribe→ Subscribe',
+    'noteEvent→ NoteEventNoteEvent',
+  ]);
+
+  // The channel's name in the card leads to the channel: the caret moves and the card is the channel's,
+  // with the operations that name it, each under its direction.
+  await go('channel:noteEvents').click();
+  await expect(card.getByTestId('spec-card-title')).toHaveText('noteEvents');
+  await expect(card.getByTestId('spec-card-url')).toHaveText('/notes/events');
+  await expect(card.getByTestId('spec-card-note')).toHaveText('On every server of the document.');
+  await expect(card.getByTestId('spec-card-link')).toHaveText([
+    '↑sendSubscribeFollow the notes carrying a tag',
+    '↓onNoteEventA note was created, updated or deleted',
+  ]);
+
+  // The reusable message a listed one stands for: its payload, an example made from the schema, and
+  // the channel that refers to it.
+  await go('message:Subscribe').click();
+  await expect(card.getByTestId('spec-card-where')).toHaveText('Components › Messages › Subscribe');
+  await expect(card.getByTestId('spec-card-heading')).toHaveText(['Payload', 'Example', 'Used by']);
+  await expect(card.getByTestId('spec-card-note')).toHaveText('Made from the schema.');
+  await expect(card.getByTestId('spec-card-lines')).toContainText('"format": "full"');
+  await expect(card.getByTestId('spec-card-link')).toHaveText(['noteEventschannels']);
   await expect(cleanStrip()).toHaveText('No problems found');
 });

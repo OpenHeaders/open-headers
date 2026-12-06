@@ -35,8 +35,10 @@ export type SpecOutlineKind =
   | 'message'
   | 'enum'
   // AsyncAPI documents (`asyncapi-outline.ts` derives these; server /
-  // operation / message / schema kinds are shared).
+  // operation / message / schema kinds are shared; `component` is a
+  // reusable part of any other kind).
   | 'channel'
+  | 'component'
   // GraphQL schemas (`graphql-outline.ts` derives these; `enum` is
   // shared with Protobuf).
   | 'type'

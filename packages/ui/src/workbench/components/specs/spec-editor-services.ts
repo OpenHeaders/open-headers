@@ -179,6 +179,7 @@ const SYMBOL_KINDS: Record<SpecSymbol['kind'], keyof typeof monaco.languages.Sym
   message: 'Struct',
   enum: 'Enum',
   channel: 'Event',
+  component: 'Object',
   type: 'Class',
   field: 'Field',
   interface: 'Interface',

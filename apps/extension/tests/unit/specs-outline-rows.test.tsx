@@ -60,6 +60,7 @@ import * as specValidation from '@openheaders/ui/workbench/components/specs/spec
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import type { ItemType } from 'antd/es/menu/interface';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
 import { EVERY_ROW_CONTROL } from '../helpers/row-offers';
 
 const ROOT: SpecFile = { uid: 'fil00001', fileName: 'index.yaml', content: OPENAPI_31_SCAFFOLD };
@@ -396,6 +397,38 @@ describe('a spec and its outline rows', () => {
     // Written in JSON, or in the 2.x form of servers, channels and operations: no part is offered.
     expect(offers('{"asyncapi":"3.0.0","info":{"title":"T","version":"1"},"channels":{}}')).toBe(false);
     expect(offers(ASYNCAPI_30_WEBSOCKET_SCAFFOLD.replace('asyncapi: 3.0.0', 'asyncapi: 2.6.0'))).toBe(false);
+  });
+
+  it('an AsyncAPI document’s Components lists a group for each other kind of reusable part it holds, and none for a kind it lacks', () => {
+    const asyncapi = (content: string) => makeSpec({ format: 'asyncapi', files: [{ ...ROOT, content }] });
+    const expanded = [SPEC_ID, rowId('components'), rowId('components:securitySchemes')];
+    const under = (nodes: TreeNode[], outlineKey: string) =>
+      nodes.filter((node) => node.parentId === rowId(outlineKey));
+    const { nodes } = nodesOf([asyncapi(NOTE_TOPICS)], { expanded });
+    // Schemas and Messages take a new part; a group of another kind is read, not added to.
+    expect(under(nodes, 'components').map((node) => [node.label, node.canAddChild])).toEqual([
+      ['Schemas', true],
+      ['Messages', true],
+      ['Security Schemes', false],
+      ['Servers', false],
+      ['Server Variables', false],
+      ['Parameters', false],
+      ['Operation Traits', false],
+      ['Tags', false],
+    ]);
+    expect(under(nodes, 'components').every((node) => node.icon !== null)).toBe(true);
+    expect(under(nodes, 'components:securitySchemes').map((node) => node.label)).toEqual([
+      'userPassword',
+      'clientCertificate',
+    ]);
+    byId(nodes, rowId('component:securitySchemes:userPassword')).onOpen?.();
+    expect(takeSpecEditorCommand('spc00001')).toEqual({
+      kind: 'reveal',
+      outlineKey: 'component:securitySchemes:userPassword',
+    });
+
+    const starter = nodesOf([asyncapi(ASYNCAPI_30_WEBSOCKET_SCAFFOLD)], { expanded }).nodes;
+    expect(under(starter, 'components').map((node) => node.label)).toEqual(['Schemas', 'Messages']);
   });
 
   it('a closed spec takes a part by what its saved text is written in, not by its file’s name', () => {

@@ -1,0 +1,155 @@
+/**
+ * A spec part's card — its shapes, whatever format the part is of.
+ *
+ * A name that is a part of the same text carries that part's outline
+ * key, so the card can lead there; a key is given only for a part the
+ * text holds. A reference to another file is named as written and never
+ * read. The card holds no sentence of its own: a fixed heading or note
+ * is a label the view words, everything else is what the document
+ * wrote.
+ */
+
+import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
+
+/** A run of a declared type: plain text, or a part's name. */
+export interface SpecCardTypePart {
+  text: string;
+  /** The outline key of the part this names, when the text holds it. */
+  outlineKey?: string;
+  /** A reference to another file — named as written, not read. */
+  external?: boolean;
+}
+
+export interface SpecCardField {
+  name: string;
+  type: SpecCardTypePart[];
+  /** What the document says beside the type, in its own keywords: a format, a default, the allowed values. */
+  facts: string[];
+  required: boolean;
+  deprecated: boolean;
+  description?: string;
+}
+
+export interface SpecCardLink {
+  label: string;
+  /** The part's outline key; absent for a name the text holds no part for. */
+  outlineKey?: string;
+  /** The outline key of the group this names — worded as the sidebar words it. */
+  group?: string;
+  /** An operation's method. */
+  method?: string;
+  /** An operation's direction, where it has one in place of a method. */
+  action?: AsyncApiOperationAction;
+  /** Quiet text after the label: a declared type, a count, the scopes asked. */
+  detail?: string;
+  /** A reference to another file — named as written, not read. */
+  external?: boolean;
+}
+
+export type SpecCardHeadingLabel =
+  | 'authorization'
+  | 'pathParameters'
+  | 'queryParameters'
+  | 'headerParameters'
+  | 'cookieParameters'
+  | 'body'
+  | 'payload'
+  | 'example'
+  | 'responses'
+  | 'reply'
+  | 'operations'
+  | 'variables'
+  | 'usedBy';
+
+export type SpecCardHeading =
+  /** A fixed heading, worded by the view. */
+  | { kind: 'label'; label: SpecCardHeadingLabel }
+  /** A group's name, worded as the sidebar words it; `text` where it has no wording. */
+  | { kind: 'group'; outlineKey: string; text: string }
+  /** What the document wrote: a path, a flow, a place, a keyword. */
+  | { kind: 'text'; text: string };
+
+/** A fixed sentence under a heading, worded by the view. */
+export type SpecCardNote = 'everyServer' | 'everyMessage' | 'madeFromSchema';
+
+interface SpecCardSectionBase {
+  heading: SpecCardHeading | null;
+  /** The outline key of the part the heading names, when the text holds it. */
+  headingKey?: string;
+  /** Marks beside the heading: a media type. */
+  chips: string[];
+  /** The reusable part the section's own stands for, where the document wrote a reference. */
+  ref?: SpecCardTypePart;
+  /** One line under the heading, as the document wrote it. */
+  summary?: string;
+  note?: SpecCardNote;
+}
+
+export type SpecCardSection =
+  | (SpecCardSectionBase & {
+      kind: 'fields';
+      /** The schema the fields are of, when it has a name. */
+      of: SpecCardTypePart[];
+      fields: SpecCardField[];
+    })
+  | (SpecCardSectionBase & { kind: 'links'; links: SpecCardLink[] })
+  /** Lines of text kept as they are: the part's own lines of the file, or an example. */
+  | (SpecCardSectionBase & { kind: 'lines'; text: string });
+
+export interface SpecCardCrumb {
+  text: string;
+  /** The outline key of the group this crumb is — worded as the sidebar words it. */
+  group?: string;
+}
+
+export interface SpecCard {
+  /** Where the part sits, from its outermost group down; empty for the document's head. */
+  where: SpecCardCrumb[];
+  /** The part's name; empty where the document's head gives none. */
+  title: string;
+  /** The outline key of the group the card is of — its title is worded as the sidebar words it. */
+  titleGroup?: string;
+  method?: string;
+  /** An operation's direction, where it has one in place of a method. */
+  action?: AsyncApiOperationAction;
+  chip?: string;
+  /** The reusable part this one stands for, where the document wrote a reference. */
+  ref?: SpecCardTypePart;
+  deprecated: boolean;
+  /** One quiet line under the title: a version, an operation's id, a schema's own facts. */
+  subtitle?: string;
+  url?: string;
+  /** Markdown, as the document wrote it. */
+  description?: string;
+  sections: SpecCardSection[];
+  /** The card names a reference to another file. */
+  external: boolean;
+}
+
+/** A card before the door says where its part sits. */
+export type SpecCardBody = Omit<SpecCard, 'where' | 'external'>;
+
+export function fieldsSection(
+  heading: SpecCardHeading | null,
+  fields: SpecCardField[],
+  more: { chips?: string[]; of?: SpecCardTypePart[] } = {},
+): SpecCardSection {
+  return { kind: 'fields', heading, chips: more.chips ?? [], of: more.of ?? [], fields };
+}
+
+export function linksSection(
+  heading: SpecCardHeading | null,
+  links: SpecCardLink[],
+  headingKey?: string,
+): SpecCardSection {
+  return { kind: 'links', heading, chips: [], links, ...(headingKey !== undefined ? { headingKey } : {}) };
+}
+
+export function linesSection(heading: SpecCardHeading | null, lines: string): SpecCardSection {
+  return { kind: 'lines', heading, chips: [], text: lines };
+}
+
+/** A field that says a plain value and nothing of a schema. */
+export function plainField(name: string, more: Partial<Omit<SpecCardField, 'name'>> = {}): SpecCardField {
+  return { name, type: [], facts: [], required: false, deprecated: false, ...more };
+}

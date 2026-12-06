@@ -454,6 +454,7 @@ describe('the other OpenAPI cards', () => {
           keys.push(...section.links.flatMap((link) => link.outlineKey ?? []));
           continue;
         }
+        if (section.kind !== 'fields') continue;
         const parts = [...section.of, ...section.fields.flatMap((field) => field.type)];
         keys.push(...parts.flatMap((part) => part.outlineKey ?? []));
       }
@@ -496,7 +497,7 @@ describe('a card of the other formats', () => {
   it('reads the outline alone: a name, a declared type, what it holds', () => {
     const groups = groupsOf(NOTES_SDL, 'graphql');
     const source = readSpecCardSource(NOTES_SDL, 'graphql', groups);
-    expect(source.root).toBeNull();
+    expect(source.document).toBeNull();
 
     const typeChain = chainTo(groups, 'type:Note');
     if (typeChain === null) throw new Error('the outline holds no Note type');

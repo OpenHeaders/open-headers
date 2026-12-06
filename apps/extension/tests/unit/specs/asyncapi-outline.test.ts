@@ -94,6 +94,44 @@ describe('buildAsyncApiOutline', () => {
     expect(groups[0].offset).toBeNull();
   });
 
+  it('Components lists a group for every other kind of reusable part the text holds, each part where it is declared', () => {
+    const text = `asyncapi: 3.0.0
+info:
+  title: Kinds
+components:
+  tags:
+    notes:
+      name: notes
+  securitySchemes:
+    userPassword:
+      type: userPassword
+    clientCertificate:
+      type: X509
+  schemas:
+    Note:
+      type: object
+`;
+    const components = buildAsyncApiOutline(text)?.[3];
+    // Schemas and Messages always, then the kinds in their own order, whatever the text's.
+    expect(components?.children.map((group) => [group.key, group.kind, group.insert?.kind])).toEqual([
+      ['components:schemas', 'group', 'asyncSchema'],
+      ['components:messages', 'group', 'asyncMessage'],
+      ['components:securitySchemes', 'group', undefined],
+      ['components:tags', 'group', undefined],
+    ]);
+    const schemes = components?.children[2];
+    expect(schemes?.children.map((part) => [part.key, part.label, part.kind])).toEqual([
+      ['component:securitySchemes:userPassword', 'userPassword', 'component'],
+      ['component:securitySchemes:clientCertificate', 'clientCertificate', 'component'],
+    ]);
+    const scheme = schemes?.children[0];
+    expect(scheme?.offset).toBe(text.indexOf('userPassword:'));
+    expect(text.slice(scheme?.offset ?? 0, scheme?.end)).toBe('userPassword:\n      type: userPassword\n');
+    expect(schemes?.offset).toBe(text.indexOf('userPassword:'));
+    // Components starts at its first part, whichever kind the text wrote first.
+    expect(components?.offset).toBe(text.indexOf('notes:'));
+  });
+
   it('a group of an AsyncAPI 3 document says what it takes, Components nothing; a 2.x document’s take nothing', () => {
     const takes = (content: string) => {
       const groups = buildAsyncApiOutline(content) ?? [];

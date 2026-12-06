@@ -8,23 +8,26 @@
  *
  * It words what the card leaves to the view: a fixed heading takes the
  * request editor's own word for that part of a request, a group's name
- * the sidebar's. A deprecated part reads struck through, as its row
- * does.
+ * and an operation's direction the sidebar's. A deprecated part reads
+ * struck through, as its row does. Lines of the file, and an example,
+ * are drawn as text and never as markup.
  */
 
+import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import type { MessageKey } from '@openheaders/i18n';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { MarkdownView } from '@openheaders/ui/shared/markdown';
 import { Tag, Typography, theme } from 'antd';
 import type React from 'react';
 import { METHOD_COLORS, methodTagText } from '../../sidebar/icons';
-import { specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
+import { specOutlineActionMark, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type {
   SpecCard,
   SpecCardField,
   SpecCardHeading,
   SpecCardHeadingLabel,
   SpecCardLink,
+  SpecCardNote,
   SpecCardSection,
   SpecCardTypePart,
 } from '../../specs/spec-card';
@@ -36,10 +39,19 @@ const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
   headerParameters: 'workbench.editors.request.tab.headers',
   cookieParameters: 'workbench.editors.spec.preview.heading.cookies',
   body: 'workbench.editors.request.tab.body',
+  payload: 'workbench.editors.spec.preview.heading.payload',
+  example: 'workbench.editors.spec.preview.heading.example',
   responses: 'workbench.editors.spec.preview.heading.responses',
+  reply: 'workbench.editors.spec.preview.heading.reply',
   operations: 'workbench.editors.spec.outline.groups.operations',
   variables: 'workbench.editors.spec.preview.heading.variables',
   usedBy: 'workbench.editors.spec.preview.heading.usedBy',
+};
+
+const NOTE_KEYS: Record<SpecCardNote, MessageKey> = {
+  everyServer: 'workbench.editors.spec.preview.note.everyServer',
+  everyMessage: 'workbench.editors.spec.preview.note.everyMessage',
+  madeFromSchema: 'workbench.editors.spec.preview.note.madeFromSchema',
 };
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
@@ -93,6 +105,21 @@ const MethodMark: React.FC<{ method: string }> = ({ method }) => (
   </span>
 );
 
+/** An operation's direction in a row of links: the sidebar's glyph in the method's column, named by its title. */
+const ActionMark: React.FC<{ action: AsyncApiOperationAction }> = ({ action }) => {
+  const t = useT();
+  const { glyph, label } = specOutlineActionMark(action, t);
+  return (
+    <span
+      title={label}
+      style={{ display: 'inline-block', minWidth: 14, marginInlineEnd: 6, fontFamily: MONO, fontWeight: 700 }}
+      data-testid="spec-card-link-action"
+    >
+      {glyph}
+    </span>
+  );
+};
+
 const TypeText: React.FC<{ parts: readonly SpecCardTypePart[]; onReveal: Reveal }> = ({ parts, onReveal }) => (
   <span style={{ fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' }}>
     {parts.map((part, index) =>
@@ -108,6 +135,17 @@ const TypeText: React.FC<{ parts: readonly SpecCardTypePart[]; onReveal: Reveal 
     )}
   </span>
 );
+
+/** The reusable part a card or a section stands for, where the document wrote a reference. */
+const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal }> = ({ part, onReveal }) => {
+  const { token } = theme.useToken();
+  return (
+    <span style={{ color: token.colorTextSecondary, fontWeight: 400 }} data-testid="spec-card-ref">
+      <span style={{ color: token.colorTextTertiary }}>→ </span>
+      <TypeText parts={[part]} onReveal={onReveal} />
+    </span>
+  );
+};
 
 const FieldRow: React.FC<{ field: SpecCardField; onReveal: Reveal }> = ({ field, onReveal }) => {
   const { token } = theme.useToken();
@@ -148,6 +186,7 @@ const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onR
   const name = (
     <>
       {link.method !== undefined && <MethodMark method={link.method} />}
+      {link.action !== undefined && <ActionMark action={link.action} />}
       {label}
     </>
   );
@@ -207,6 +246,7 @@ const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal }> = ({ sec
               {chip}
             </Tag>
           ))}
+          {section.ref !== undefined && <StandsFor part={section.ref} onReveal={onReveal} />}
           {section.kind === 'fields' && section.of.length > 0 && (
             <span style={{ color: token.colorTextSecondary, fontWeight: 400 }}>
               <TypeText parts={section.of} onReveal={onReveal} />
@@ -219,11 +259,41 @@ const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal }> = ({ sec
           <TypeText parts={section.of} onReveal={onReveal} />
         </div>
       )}
-      {section.kind === 'fields'
-        ? section.fields.map((field) => <FieldRow key={field.name} field={field} onReveal={onReveal} />)
-        : section.links.map((link) => (
-            <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} onReveal={onReveal} />
-          ))}
+      {section.summary !== undefined && (
+        <div style={{ color: token.colorTextSecondary, padding: '3px 0', overflowWrap: 'anywhere' }}>
+          {section.summary}
+        </div>
+      )}
+      {section.note !== undefined && (
+        <div style={{ color: token.colorTextTertiary, padding: '3px 0' }} data-testid="spec-card-note">
+          {t(NOTE_KEYS[section.note])}
+        </div>
+      )}
+      {section.kind === 'fields' &&
+        section.fields.map((field) => <FieldRow key={field.name} field={field} onReveal={onReveal} />)}
+      {section.kind === 'links' &&
+        section.links.map((link) => (
+          <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} onReveal={onReveal} />
+        ))}
+      {section.kind === 'lines' && (
+        <pre
+          style={{
+            margin: '4px 0 0',
+            padding: '7px 10px',
+            fontFamily: MONO,
+            fontSize: 11,
+            lineHeight: '17px',
+            background: token.colorFillQuaternary,
+            border: `1px solid ${token.colorSplit}`,
+            borderRadius: 6,
+            overflowX: 'auto',
+            whiteSpace: 'pre',
+          }}
+          data-testid="spec-card-lines"
+        >
+          {section.text}
+        </pre>
+      )}
       {nothingRefers && (
         <div style={{ color: token.colorTextTertiary, padding: '3px 0' }}>
           {t('workbench.editors.spec.preview.usedByNone')}
@@ -247,6 +317,7 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
   const crumb = (text: string, group: string | undefined) =>
     group !== undefined ? (specOutlineGroupLabel(group, t) ?? text) : text;
   const title = card.titleGroup !== undefined ? (specOutlineGroupLabel(card.titleGroup, t) ?? card.title) : card.title;
+  const action = card.action !== undefined ? specOutlineActionMark(card.action, t) : null;
   return (
     <div style={{ fontSize: 12 }} data-testid="spec-card">
       {card.where.length > 0 && (
@@ -271,6 +342,11 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
             {methodTagText(card.method)}
           </span>
         )}
+        {action !== null && (
+          <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700 }} data-testid="spec-card-action">
+            {`${action.glyph} ${action.label}`}
+          </span>
+        )}
         <span
           style={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere', ...(card.deprecated ? STRUCK : {}) }}
           data-testid="spec-card-title"
@@ -282,6 +358,7 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
             {card.chip}
           </Tag>
         )}
+        {card.ref !== undefined && <StandsFor part={card.ref} onReveal={onReveal} />}
       </div>
       {card.subtitle !== undefined && (
         <div
