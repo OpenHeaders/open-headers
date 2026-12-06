@@ -38,6 +38,7 @@ import { DocSectionContext, SectionRegistryContext } from '@openheaders/ui/share
 import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { ApiRequestsIcon, RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
 import { STATUS_DOCS_SECTION_ID } from '@openheaders/ui/shared/status';
+import { OpenHeadersMark } from '@openheaders/ui/workbench/components/docs/OpenHeadersMark';
 import { DOC_AREAS, hostDocAreas, WORKBENCH_DOCS } from '@openheaders/ui/workbench/components/docs/registry';
 import DocInfo from '@openheaders/ui/workbench/components/shared/DocInfo';
 import { ALL_REQUEST_KINDS } from '@openheaders/ui/workbench/request-kind-menu';
@@ -175,16 +176,18 @@ describe('the workbench’s areas', () => {
     const marks = new Map<string, unknown>(
       DOC_AREAS.map((area) => [area.id, isValidElement(area.mark) ? area.mark.type : null]),
     );
+    expect(marks.get('open-headers')).toBe(OpenHeadersMark);
     expect(marks.get('http-rules')).toBe(RequestRulesIcon);
     expect(marks.get('api-requests')).toBe(ApiRequestsIcon);
     expect(marks.get('workflows')).toBe(SisternodeOutlined);
     expect(marks.get('variables')).toBe(VariablesIcon);
   });
 
-  it('say which areas are new to the window: the two with an Overview alone', () => {
-    const fresh = fullWorkbenchAreas().filter((area) => area.isNew === true);
-    expect(fresh.map((area) => area.id)).toEqual(['api-requests', 'workflows']);
-    expect(fresh.map((area) => sectionsOf([area]).map((section) => t(section.titleKey)))).toEqual([
+  it('say no area is new to the window, and hold an Overview alone in API Requests and in Workflows', () => {
+    const areas = fullWorkbenchAreas();
+    expect(areas.filter((area) => area.isNew === true).map((area) => area.id)).toEqual([]);
+    const overviews = areas.filter((area) => area.id === 'api-requests' || area.id === 'workflows');
+    expect(overviews.map((area) => sectionsOf([area]).map((section) => t(section.titleKey)))).toEqual([
       ['Overview'],
       ['Overview'],
     ]);

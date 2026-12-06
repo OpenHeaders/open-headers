@@ -141,10 +141,11 @@ test.describe('Docs — home by area', () => {
         'The workbench',
       ]);
       for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
-      await expect(cards.filter({ has: page.locator('.oh-docs-area-new') }).locator('.oh-docs-area-name')).toHaveText([
-        'API Requests',
-        'Workflows',
-      ]);
+      await expect(docs.locator('.oh-docs-area-new')).toHaveCount(0);
+      // Open Headers' mark is the app's own logo, and its file is found.
+      const logo = docs.locator('[data-docs-area="open-headers"] .oh-docs-area-mark > img.oh-docs-logo-mark');
+      await expect(logo).toBeVisible();
+      expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
       await expect(docs.locator('.oh-docs-area--read .oh-docs-area-name')).toHaveText('Browser Interceptor');
       await expect(docs.locator('[data-docs-area="http-rules"] .oh-docs-area-count')).toHaveText('14 pages ›');
       await expect(rows).toHaveCount(0);
@@ -203,6 +204,43 @@ test.describe('Docs — home by area', () => {
       await expect(cards).toHaveCount(6);
       await expect(docs.locator('.oh-docs-area--read .oh-docs-area-name')).toHaveText('Workflows');
       await expect(back).toHaveCount(0);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('an area’s mark is the text’s own grey in the dark theme and the accent in the light one — before a page, over a list, on a card', async () => {
+    const page = await openWorkspace('#/docs/conditions');
+    try {
+      await expectActiveSection(page, 'conditions');
+      const docs = page.locator('.rules-right-panel--docs');
+      const colour = (selector: string): Promise<string> =>
+        docs
+          .locator(selector)
+          .first()
+          .evaluate((el) => getComputedStyle(el).color);
+      const theme = async (scheme: 'dark' | 'light'): Promise<void> => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme', scheme);
+      };
+      const drawnAsText = async (mark: string, text: string): Promise<void> => {
+        await theme('dark');
+        expect(await colour(mark)).toBe(await colour(text));
+        await theme('light');
+        expect(await colour(mark)).not.toBe(await colour(text));
+      };
+      await drawnAsText('.oh-docs-page-head > .oh-docs-area-head-mark', '.oh-docs-title');
+      await docs.getByRole('button', { name: 'Back' }).click();
+      await drawnAsText('.oh-docs-area-head > .oh-docs-area-head-mark', '.oh-docs-area-head-name');
+      await docs.getByRole('button', { name: 'Back' }).click();
+      await drawnAsText(
+        '[data-docs-area="http-rules"] .oh-docs-area-mark',
+        '[data-docs-area="http-rules"] .oh-docs-area-name',
+      );
+      // The logo keeps its colours in both themes.
+      await theme('dark');
+      const logo = docs.locator('[data-docs-area="open-headers"] img.oh-docs-logo-mark');
+      expect(await logo.evaluate((img) => getComputedStyle(img).filter)).toBe('none');
     } finally {
       await page.close();
     }

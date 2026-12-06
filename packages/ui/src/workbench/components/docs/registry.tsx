@@ -16,7 +16,6 @@ import {
   BulbOutlined,
   ClockCircleOutlined,
   CodeOutlined,
-  CompassOutlined,
   DashboardOutlined,
   DeploymentUnitOutlined,
   FilterOutlined,
@@ -40,6 +39,7 @@ import { hasCapability } from '@openheaders/core/capabilities';
 import { FILTER_SYNTAX_AREA } from '@openheaders/ui/panel/components/docs/registry';
 import { ApiRequestsIcon, KeyboardIcon, RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
 import { buildDocIndex, type DocArea, type DocIdOf } from '@openheaders/ui/shared/docs/registry';
+import { OpenHeadersMark } from './OpenHeadersMark';
 import {
   ActionsSection,
   ApiRequestsOverviewSection,
@@ -72,7 +72,7 @@ export const DOC_AREAS = [
     id: 'open-headers',
     nameKey: 'workbench.docs.nav.area.openHeaders',
     summaryKey: 'workbench.docs.nav.area.openHeaders.summary',
-    mark: <CompassOutlined />,
+    mark: <OpenHeadersMark />,
     groups: [
       {
         sections: [
@@ -283,7 +283,6 @@ export const DOC_AREAS = [
     nameKey: 'workbench.sidebar.view.apiRequests',
     summaryKey: 'workbench.docs.nav.area.apiRequests.summary',
     mark: <ApiRequestsIcon />,
-    isNew: true,
     groups: [
       {
         sections: [
@@ -308,7 +307,6 @@ export const DOC_AREAS = [
     nameKey: 'workbench.sidebar.view.workflows',
     summaryKey: 'workbench.docs.nav.area.workflows.summary',
     mark: <SisternodeOutlined />,
-    isNew: true,
     groups: [
       {
         sections: [

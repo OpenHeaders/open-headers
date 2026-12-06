@@ -86,8 +86,21 @@
   color: var(--ant-color-primary);
   font-size: 22px;
 }
+/* Dark theme: an area's mark is drawn as the toolbar draws it — the
+ * text's own grey, here on a neutral tile. The accent is left to what
+ * marks a state. A mark that is an image keeps its colours. */
+[data-theme='dark'] .oh-docs-area-mark {
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text);
+}
 .oh-docs-area--lit .oh-docs-area-mark {
   background: var(--ant-color-bg-container);
+}
+/* A mark that is an image — the app's logo — at the icons' size. */
+.oh-docs-logo-mark {
+  display: block;
+  width: 1em;
+  height: 1em;
 }
 .oh-docs-area-text {
   flex: 1;
@@ -146,6 +159,9 @@
   place-items: center;
   color: var(--ant-color-primary);
   font-size: 22px;
+}
+[data-theme='dark'] .oh-docs-area-head-mark {
+  color: var(--ant-color-text);
 }
 .oh-docs-area-head-name {
   font-size: 14px;
