@@ -20,8 +20,9 @@
  * In the format's dialect a type is one of JSON Schema's seven, in the
  * order its definition lists them. A type written as a list of them is
  * no plain value and is asked of nothing here. The dialect names the
- * properties a schema requires in a list beside them, each by its name;
- * another language says it its own way, and nothing here is said of it.
+ * properties a schema requires in a list beside them, each by its name,
+ * and the values a schema allows in a list of its own; another language
+ * says each its own way, and nothing here is said of it.
  */
 
 import type { AsyncApiReading } from './asyncapi-reading';
@@ -133,4 +134,12 @@ export function asyncApiSchemaTypesAt(reading: AsyncApiReading, at: readonly str
  */
 export function asyncApiSchemaRequiresAt(reading: AsyncApiReading, at: readonly string[]): boolean {
   return at[at.length - 1] === 'required' && ownSchemaAt(reading, at.slice(0, -1));
+}
+
+/**
+ * Whether a place is the list by which a schema in the format's own
+ * dialect names the values it allows.
+ */
+export function asyncApiSchemaAllowsAt(reading: AsyncApiReading, at: readonly string[]): boolean {
+  return at[at.length - 1] === 'enum' && ownSchemaAt(reading, at.slice(0, -1));
 }

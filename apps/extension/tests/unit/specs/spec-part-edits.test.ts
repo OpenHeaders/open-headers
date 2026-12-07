@@ -22,7 +22,9 @@
  * — a property's name among those its schema requires — is written as
  * the list's last item in the style the list stands in, its key with it
  * where the text writes none yet, and is taken out as the item that
- * says it, the key with its last; the caret is left in the part.
+ * says it, the key with its last; the caret is left in the part. A
+ * value among those a schema allows joins and leaves its list the same
+ * way, written plain where the member says it is a number.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -695,6 +697,37 @@ describe('a word a list of plain values of a spec’s text holds from now on, or
     expect(plan(NOTE_SCHEMAS, NOTE, 'state', false)).toBeNull();
     expect(plan(NOTE_SCHEMAS, IMPLIED, 'only', false)).toBeNull();
     expect(plan(NOTE_SCHEMAS, ['components', 'schemas', 'Nowhere', 'required'], 'id', true)).toBeNull();
+  });
+
+  it('writes and takes a value among those a schema allows the same way, a number plain where the member says its kind', () => {
+    const CHANGE = ['components', 'schemas', 'NoteEvent', 'properties', 'change', 'enum'];
+    const more = held(WS, CHANGE, 'archived');
+    expect(more).toBe(WS.replace('enum: [created, updated, deleted]', 'enum: [created, updated, deleted, archived]'));
+    expect(unheld(WS, CHANGE, 'updated')).toBe(
+      WS.replace('enum: [created, updated, deleted]', 'enum: [created, deleted]'),
+    );
+    const numbered = NOTE_SCHEMAS.replace(
+      '          minimum: 1\n',
+      '          minimum: 1\n          enum:\n            - 1\n            - 5\n',
+    );
+    expect(numbered).not.toBe(NOTE_SCHEMAS);
+    const ID = ['components', 'schemas', 'Note', 'properties', 'id', 'enum'];
+    const of = (text: string, isHeld: boolean) =>
+      planSpecMember(numbered, 'asyncapi', 'yaml', { path: ID, text, held: isHeld, kind: 'number' });
+    const add = of('7', true);
+    if (add?.kind !== 'add') throw new Error('no plan to hold the number');
+    expect(numbered.slice(0, add.plan.offset) + add.plan.text + numbered.slice(add.plan.offset)).toBe(
+      numbered.replace('            - 5\n', '            - 5\n            - 7\n'),
+    );
+    const take = of('5.0', false);
+    if (take?.kind !== 'take') throw new Error('no plan to take the number out');
+    expect(numbered.slice(0, take.plan.offset) + take.plan.text + numbered.slice(take.plan.end)).toBe(
+      numbered.replace('            - 5\n', ''),
+    );
+    expect(chainAt(numbered, take.plan.caret).at(-1)).toBe('schema:Note');
+    // A text that is no number is no member of such a list; given as a word it is one, quoted.
+    expect(of('seven', true)).toBeNull();
+    expect(held(numbered, ID, '7')).toBe(numbered.replace('            - 5\n', "            - 5\n            - '7'\n"));
   });
 
   it('has no plan for a text that does not parse, one written in JSON, or a format with a syntax of its own', () => {

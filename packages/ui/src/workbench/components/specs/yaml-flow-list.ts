@@ -1,7 +1,7 @@
 /**
  * A list of a YAML text written in flow style on one line — `[a, b]` —
- * found by where it is written, with a word written as its last item
- * and an item taken out. A list written as lines is `yaml-list`'s. This
+ * found by where it is written, with an item written as its last and
+ * an item taken out. A list written as lines is `yaml-list`'s. This
  * module knows nothing of any format.
  *
  * The list is the one written at a place: the names, and a sequence's
@@ -13,8 +13,8 @@
  * one that holds a collection or an alias, and one whose item carries
  * an anchor or a tag are none here.
  *
- * A word is written after the last item, a comma before it; the first
- * of a list with none straight after its bracket. It is quoted only
+ * An item is written after the last, a comma before it; the first of a
+ * list with none straight after its bracket. A word is quoted only
  * where the text needs it — where a comma or a bracket would end it,
  * too. An item taken out goes with the comma that parted it from the
  * next; the last one with the comma before it. The only item is not
@@ -88,19 +88,18 @@ export function yamlFlowListAt(root: unknown, content: string, path: readonly st
  * it: a comma or a bracket would end a plain one. It is written plain
  * where a list of that one item reads it back whole.
  */
-function flowScalar(word: string): string {
+export function yamlFlowWord(word: string): string {
   const plain = yamlScalar(word);
   const { contents } = parseDocument(`[${plain}]`);
   const read = isSeq(contents) && contents.items.length === 1 ? contents.items[0] : undefined;
   return isScalar(read) && read.value === word ? plain : JSON.stringify(word);
 }
 
-/** A word written as the list's last item, which is what ends up selected. */
-export function planYamlFlowItem(list: YamlFlowList, word: string): SpecInsertion {
+/** An item written as the list's last, which is what ends up selected: `written` is the item as the text writes it. */
+export function planYamlFlowItem(list: YamlFlowList, written: string): SpecInsertion {
   const last = list.stretches[list.stretches.length - 1];
   const lead = last === undefined ? '' : ', ';
   const offset = last === undefined ? list.inside : last[1];
-  const written = flowScalar(word);
   const selectionStart = offset + lead.length;
   return { offset, text: `${lead}${written}`, selectionStart, selectionEnd: selectionStart + written.length };
 }

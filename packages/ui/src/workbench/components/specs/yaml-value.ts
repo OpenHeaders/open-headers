@@ -33,7 +33,8 @@ export interface YamlValue {
   text: string;
 }
 
-function kindOf(value: unknown): YamlValueKind | null {
+/** What a value the text reads is, where a text could be typed for it; null for nothing and for a collection. */
+export function yamlValueKind(value: unknown): YamlValueKind | null {
   if (typeof value === 'string') return 'string';
   if (typeof value === 'number') return 'number';
   return typeof value === 'boolean' ? 'boolean' : null;
@@ -48,7 +49,7 @@ export function yamlValueAt(root: unknown, content: string, path: readonly strin
     else return null;
   }
   if (!isScalar(node) || !node.range) return null;
-  const kind = kindOf(node.value);
+  const kind = yamlValueKind(node.value);
   if (kind === null) return null;
   const [start, end] = node.range;
   const written = content.slice(start, end);
@@ -57,17 +58,38 @@ export function yamlValueAt(root: unknown, content: string, path: readonly strin
 }
 
 /**
- * A text as a number, or as true or false, written plain on one line:
- * the text itself where the syntax reads all of it as one of that kind,
- * null where it reads anything else — a string, a comment after a
- * value, a collection.
+ * What the syntax reads a text as, where it reads all of it, on one
+ * line, as one number or as true or false; undefined where it reads
+ * anything else — a string, a comment after a value, a collection.
  */
-export function yamlPlain(text: string, kind: 'number' | 'boolean'): string | null {
+function plainRead(text: string, kind: 'number' | 'boolean'): number | boolean | undefined {
   const doc = parseDocument(text);
   const node = doc.contents;
-  if (doc.errors.length > 0 || !isScalar(node) || typeof node.value !== kind || !node.range) return null;
+  if (doc.errors.length > 0 || !isScalar(node) || !node.range) return undefined;
   const [start, end, nodeEnd] = node.range;
-  return start === 0 && end === text.length && nodeEnd === text.length ? text : null;
+  if (start !== 0 || end !== text.length || nodeEnd !== text.length) return undefined;
+  const { value } = node;
+  if (kind === 'number') return typeof value === 'number' ? value : undefined;
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+/**
+ * A text as a number, or as true or false, written plain on one line:
+ * the text itself where the syntax reads all of it as one of that kind,
+ * null where it reads anything else.
+ */
+export function yamlPlain(text: string, kind: 'number' | 'boolean'): string | null {
+  return plainRead(text, kind) === undefined ? null : text;
+}
+
+/**
+ * What a text says as a value of a kind: a string says itself; a number
+ * and true or false say what the syntax reads the whole text as.
+ * Undefined for a text that is no number, or no true or false, where it
+ * is to be one.
+ */
+export function yamlSaid(text: string, kind: YamlValueKind): string | number | boolean | undefined {
+  return kind === 'string' ? text : plainRead(text, kind);
 }
 
 /**

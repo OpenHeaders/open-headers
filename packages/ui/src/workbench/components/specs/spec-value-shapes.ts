@@ -1,8 +1,9 @@
 /**
- * What a plain value of a spec's text can be written as, and what a
- * list of names holds and can hold — the shapes, whatever format the
- * text is of. The doors that answer by a place are `spec-value-kinds`
- * and `spec-value-lists`.
+ * What a plain value of a spec's text can be written as, what a list of
+ * names holds and can hold, and what a list of plain values holds — the
+ * shapes, whatever format the text is of. The doors that answer by a
+ * place are `spec-value-kinds`, `spec-value-lists` and
+ * `spec-value-members`.
  */
 
 /** A part of the text a value can name: read by its name, written as a pointer to where it is. */
@@ -50,4 +51,15 @@ export interface SpecValueList {
   parts: readonly SpecListPart[];
   /** What else it lists, in the order the list writes them. */
   strays: readonly SpecListStray[];
+}
+
+/** What a list of plain values holds: its members, all of one kind. */
+export interface SpecValueMembers {
+  /** What every member is, and a new one is written as: a word, a number, true or false. */
+  kind: 'string' | 'number' | 'boolean';
+  /**
+   * What each member says, in the order the list writes them: a word
+   * its own text, a number and true or false as the text writes them.
+   */
+  members: readonly string[];
 }

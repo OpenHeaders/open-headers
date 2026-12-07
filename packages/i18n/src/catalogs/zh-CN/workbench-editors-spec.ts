@@ -186,6 +186,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.delete': '删除',
   'workbench.editors.spec.visual.deleteTitle': '删除 {name}？',
   'workbench.editors.spec.visual.deleteUsedBy': '{names} 中对此部分的引用保持原样。',
+  'workbench.editors.spec.visual.removeMember': '移除 {value}',
   'workbench.editors.spec.visual.more.kinds': '更多种类',
   'workbench.editors.spec.visual.more.kindsNote': '不在此文本中',
   'workbench.editors.spec.visual.more.fields': '更多字段',

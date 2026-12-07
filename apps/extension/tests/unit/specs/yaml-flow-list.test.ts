@@ -1,26 +1,26 @@
 /**
  * A list of a YAML text written in flow style on one line — found by
- * where it is written, a word written as its last item, an item taken
- * out.
+ * where it is written, an item written as its last, an item taken out.
  *
  * Pins the contract: a list is one where its mapping is in block style,
  * the list stands whole on one line and every item is a plain value
  * with a comma and space alone between two; each item's stretch is its
  * own, its quotes with it. A list over lines, one that holds a
  * collection or an alias, one whose item carries an anchor or a tag, a
- * list written as lines and a value that is no list are none. A word is
- * written after the last item with a comma before it, straight after
- * the bracket of a list with none, quoted only where the text needs it
- * — a comma or a bracket would end a plain one — and is what ends up
- * selected. An item taken out goes with the comma that parted it from
- * the next, the last one with the comma before it; the only item is not
- * taken here.
+ * list written as lines and a value that is no list are none. An item
+ * is written after the last with a comma before it, straight after the
+ * bracket of a list with none, as it is given, and is what ends up
+ * selected; a word is quoted only where the text needs it — a comma or
+ * a bracket would end a plain one. An item taken out goes with the
+ * comma that parted it from the next, the last one with the comma
+ * before it; the only item is not taken here.
  */
 
 import {
   planYamlFlowItem,
   planYamlFlowItemRemoval,
   yamlFlowListAt,
+  yamlFlowWord,
 } from '@openheaders/ui/workbench/components/specs/yaml-flow-list';
 import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
 import { describe, expect, it } from 'vitest';
@@ -62,7 +62,7 @@ function read(content: string, path = PATH) {
 }
 
 function added(content: string, word: string, path = PATH): string {
-  const plan = planYamlFlowItem(held(content, path), word);
+  const plan = planYamlFlowItem(held(content, path), yamlFlowWord(word));
   return content.slice(0, plan.offset) + plan.text + content.slice(plan.offset);
 }
 
@@ -166,7 +166,7 @@ describe('a word written into a flow list', () => {
       [valued('[]'), 'new', 'new'],
       [TEXT, 'true', "'true'"],
     ]) {
-      const plan = planYamlFlowItem(held(content), word);
+      const plan = planYamlFlowItem(held(content), yamlFlowWord(word));
       const next = added(content, word);
       expect(next.slice(plan.selectionStart, plan.selectionEnd), word).toBe(written);
     }
@@ -199,6 +199,23 @@ describe('a word written into a flow list', () => {
       const next = added(valued('[one]'), word);
       expect(read(next).values, word).toEqual(['one', word]);
     }
+  });
+});
+
+describe('an item written into a flow list as it is given', () => {
+  it('is a number or a true or false written plain: the list reads it as one', () => {
+    const numbers = valued('[1, 2]');
+    const plan = planYamlFlowItem(held(numbers), '5.0');
+    const next = numbers.slice(0, plan.offset) + plan.text + numbers.slice(plan.offset);
+    expect(next).toBe(valued('[1, 2, 5.0]'));
+    expect(read(next).values).toEqual([1, 2, 5]);
+    expect(next.slice(plan.selectionStart, plan.selectionEnd)).toBe('5.0');
+    const flags = valued('[true]');
+    const second = planYamlFlowItem(held(flags), 'false');
+    expect(read(flags.slice(0, second.offset) + second.text + flags.slice(second.offset)).values).toEqual([
+      true,
+      false,
+    ]);
   });
 });
 

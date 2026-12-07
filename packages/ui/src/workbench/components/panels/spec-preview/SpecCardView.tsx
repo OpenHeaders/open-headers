@@ -16,12 +16,13 @@
  * The card is read only. A host that changes the text says how a plain
  * value is drawn (`DrawValue`) — a field's own, and what a field says
  * beside its type — as a spec's page does for an open row
- * and for its head, how a list of names is (`DrawList`), in place of
- * the names the card lists, how a description is (`DrawText`), and how
+ * and for its head, how a list is (`DrawList`) — of names, in place of
+ * the names the card lists, or of plain values, in place of the fact
+ * that reads them — how a description is (`DrawText`), and how
  * a mark a field has or lacks is (`DrawMark`); the window says none,
  * and a value reads as text, a part's name as the link it is, a list as
- * its names, a description as its markdown, a mark as its word on the
- * field that has it.
+ * its names or its values, a description as its markdown, a mark as its
+ * word on the field that has it.
  * A section or a field that is a list's place alone is a host's to
  * draw: the window draws none of it, nor a section that would then
  * stand with no heading and nothing under it.
@@ -90,9 +91,10 @@ type Reveal = (outlineKey: string) => void;
 export type DrawValue = (at: readonly string[], text: string, lead?: React.ReactNode) => React.ReactNode;
 
 /**
- * How a host draws a list of names the text takes an item into and out
- * of: the list by where it is written. Nothing where the host draws
- * none there, and the names the card lists stand.
+ * How a host draws a list the text takes an item into and out of — of
+ * names, or of plain values: the list by where it is written. Nothing
+ * where the host draws none there, and what the card reads of it
+ * stands.
  */
 export type DrawList = (at: readonly string[]) => React.ReactNode;
 
@@ -220,8 +222,9 @@ const FieldRow: React.FC<{
   ticks: React.ReactNode;
   onReveal: Reveal;
   drawValue?: DrawValue;
+  drawList?: DrawList;
   drawMark?: DrawMark;
-}> = ({ field, ticks, onReveal, drawValue, drawMark }) => {
+}> = ({ field, ticks, onReveal, drawValue, drawList, drawMark }) => {
   const { token } = theme.useToken();
   const t = useT();
   const required = t('workbench.editors.spec.preview.required');
@@ -250,7 +253,7 @@ const FieldRow: React.FC<{
                   // A press shows a box around it: room for the box beside the words it stands between.
                   <span style={{ marginInline: 3 }}>{drawValue(fact.at, fact.text)}</span>
                 ) : (
-                  fact.text
+                  ((fact.listAt !== undefined ? drawList?.(fact.listAt) : null) ?? fact.text)
                 )}
               </Fragment>
             ))}
@@ -383,6 +386,7 @@ const Section: React.FC<{
           ticks={drawn.ticks}
           onReveal={onReveal}
           drawValue={drawValue}
+          drawList={drawList}
           drawMark={drawMark}
         />
       ))}

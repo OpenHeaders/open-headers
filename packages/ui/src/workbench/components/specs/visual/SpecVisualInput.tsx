@@ -1,14 +1,16 @@
 /**
  * SpecVisualInput — the field a spec's page has for a text typed in
  * place: a part's name (`SpecVisualName`), a plain value
- * (`SpecVisualValue`). The text's face leaves a text selected so the
- * next keys replace it; here the field holds the focus, whole and
- * selected.
+ * (`SpecVisualValue`), a new member of a list (`SpecVisualMembers`).
+ * The text's face leaves a text selected so the next keys replace it;
+ * here the field holds the focus, whole and selected.
  *
  * Enter, or leaving the field, gives the text typed, the spaces around
  * it left out; Escape, and a text left as it was, give none. No text,
- * and one its owner refuses, are marked and never given. The undo keys
- * are the field's own while it stands.
+ * and one its owner refuses, are never given, and marked unless they
+ * are the text the field opened with: a field that opens with none
+ * stands unmarked until a text is typed. The undo keys are the field's
+ * own while it stands.
  */
 
 import { Input } from 'antd';
@@ -37,7 +39,7 @@ const SpecVisualInput: React.FC<SpecVisualInputProps> = ({ text, refuses, onGive
       autoFocus
       size="small"
       value={typed}
-      status={refused ? 'error' : undefined}
+      status={refused && next !== text ? 'error' : undefined}
       onChange={(event) => setTyped(event.target.value)}
       onFocus={(event) => event.target.select()}
       onPressEnter={(event) => {

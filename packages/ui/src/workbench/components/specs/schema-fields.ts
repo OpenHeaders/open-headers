@@ -16,8 +16,11 @@
  * writes says none. A property says where its schema lists the names it
  * requires, too, for a page that marks one required: whether the text
  * takes a name there is the format's reader's to say (`requiresAt`). A
- * schema read through a reference is another part's to change, and
- * nothing under it says a place.
+ * fact that reads a list — the values a schema allows — says where the
+ * list is written, for a page that adds a value to it and takes one
+ * out: whether the text takes one there is the reader's to say too
+ * (`allowsAt`). A schema read through a reference is another part's to
+ * change, and nothing under it says a place.
  */
 
 import { plainField, type SpecCardFact, type SpecCardField, type SpecCardTypePart } from './spec-card-shapes';
@@ -40,6 +43,11 @@ export interface SchemaDialect {
    * itself — the list itself may not be written yet.
    */
   requiresAt?: (at: readonly string[]) => boolean;
+  /**
+   * Whether a place is the list a schema names the values it allows
+   * in, one a page can add a value to and take one from by itself.
+   */
+  allowsAt?: (at: readonly string[]) => boolean;
 }
 
 /** Where a schema is written, when what reads it writes it itself. */
@@ -91,8 +99,7 @@ export function schemaType(dialect: SchemaDialect, schema: unknown, at?: Place, 
     return items.length === 1 ? [...items, { text: '[]' }] : [{ text: '(' }, ...items, { text: ')[]' }];
   }
   if (type !== undefined && type !== '') return [{ text: type, ...writtenAt(dialect, at, 'type') }];
-  if (isRecord(schema.properties)) return [{ text: 'object' }];
-  return Array.isArray(schema.enum) ? [{ text: 'enum' }] : [];
+  return isRecord(schema.properties) ? [{ text: 'object' }] : [];
 }
 
 /** A value as a fact says it: a word as it is, anything else — an empty word too — as JSON writes it. */
@@ -109,7 +116,8 @@ interface Said extends SpecCardFact {
 /**
  * What a schema says beside its type, each under its keyword. One says
  * where it is written only where it reads as the text says it: a word,
- * a number, true or false.
+ * a number, true or false. One that reads a list says where the list is
+ * written, where the text takes a value into it and out of it.
  */
 function saidBeside(dialect: SchemaDialect, schema: unknown, at: Place): Said[] {
   if (!isRecord(schema) || refOf(schema) !== undefined) return [];
@@ -124,7 +132,9 @@ function saidBeside(dialect: SchemaDialect, schema: unknown, at: Place): Said[] 
       if (value !== undefined) said.push({ keyword, shape, text: factValue(value), ...place });
     } else if (Array.isArray(value) && value.length > 0) {
       const values = value.slice(0, MAX_LISTED_VALUES).map(factValue).join(', ');
-      said.push({ keyword, shape, text: `${values}${value.length > MAX_LISTED_VALUES ? ', …' : ''}` });
+      const listed = under(at, keyword);
+      const listAt = listed !== undefined && dialect.allowsAt?.(listed) === true ? { listAt: listed } : {};
+      said.push({ keyword, shape, text: `${values}${value.length > MAX_LISTED_VALUES ? ', …' : ''}`, ...listAt });
     }
   }
   return said;
@@ -151,8 +161,11 @@ export function schemaOwnFields(dialect: SchemaDialect, schema: unknown, at?: Pl
   const typed = writtenAt(dialect, at, 'type');
   return [
     ...(type !== undefined && type !== '' ? [plainField('type', { type: [{ text: type, ...typed }] })] : []),
-    ...saidBeside(dialect, schema, at).map(({ keyword, text: said, at: place }) =>
-      plainField(keyword, { type: [{ text: said, ...(place !== undefined ? { at: place } : {}) }] }),
+    ...saidBeside(dialect, schema, at).map(({ keyword, text: said, at: place, listAt }) =>
+      plainField(keyword, {
+        type: [{ text: said, ...(place !== undefined ? { at: place } : {}) }],
+        ...(listAt !== undefined ? { listAt } : {}),
+      }),
     ),
   ];
 }

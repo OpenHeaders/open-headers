@@ -135,6 +135,15 @@
  *       it; a list in flow style takes and loses a name on its own
  *       line; a channel's own message is ticked in the channel's row;
  *       Spec Preview draws the word alone.
+ *   T25 Visual lists the values a schema allows as chips: a chip's
+ *       press takes its value out and the press after the last makes a
+ *       field for a new one, written as the list's last item in the
+ *       style the list stands in; a number joins a list of numbers as
+ *       one, and a text that is none, or a value the list holds, is
+ *       marked and never given; the page's undo and redo keys step each;
+ *       the last value takes the list's key; a channel's own message is
+ *       drawn the same way in the channel's row; Spec Preview reads the
+ *       values as text.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -2796,13 +2805,14 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   await expect(cleanStrip()).toHaveText('No problems found');
 
   // The schema's row: the type it writes leads its fields under its own keyword, and its properties stand
-  // under theirs. A type and a fact that is one value are each a press; a list and a schema named are none.
+  // under theirs. A type and a fact that is one value are each a press; the values a field allows and a
+  // schema named are none.
   await showPage();
   const event = visualRow(EVENT);
   await expect(event).toHaveAttribute('data-open', 'true');
   await expect(event.getByTestId('spec-card-field')).toHaveText([
     'typeobject',
-    'changeenumenum: created, updated, deletedRequired',
+    'changeenum: createdupdateddeletedRequired',
     'noteNoteRequired',
     'sequenceintegerminimum: 1Required',
   ]);
@@ -2901,7 +2911,7 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   await expect(input).toHaveValue('full');
   await page.keyboard.insertText('compact');
   await page.keyboard.press('Enter');
-  await expect(fieldOf(SUBSCRIBE, 'format')).toContainText('default: compact · enum: full, compact');
+  await expect(fieldOf(SUBSCRIBE, 'format')).toContainText('default: compact · enum: fullcompact');
   await expect(visualRow(SUBSCRIBE)).toHaveAttribute('data-open', 'true');
   await expect(cleanStrip()).toHaveText('No problems found');
   await showCode(SUBSCRIBE);
@@ -2984,7 +2994,7 @@ test('T24 — Visual marks a field its schema requires with a tick: every proper
   const event = visualRow(EVENT);
   await expect(event.getByTestId('spec-card-field')).toHaveText([
     'typeobject',
-    'changeenumenum: created, updated, deletedRequired',
+    'changeenum: createdupdateddeletedRequired',
     'noteNoteRequired',
     'sequenceintegerRequired',
   ]);
@@ -3120,4 +3130,220 @@ test('T24 — Visual marks a field its schema requires with a tick: every proper
   await expect(preview.locator('[data-testid="spec-card-field"][data-field="tags"]')).not.toContainText('Required');
   await expect(preview.getByTestId('spec-visual-mark')).toHaveCount(0);
   await expect(visual.getByTestId('spec-visual-mark')).toHaveCount(2);
+});
+
+// ── T25: the values a schema allows, added and taken on the Visual face ──
+
+test('T25 — Visual lists the values a schema allows as chips: a chip’s press takes its value out of the list on its own line, the page holding the focus; the press after the last makes a field, and Enter writes the text typed as the list’s last item with the focus back on the press; the page’s undo and redo keys step each; a value the list holds and a text that is no number in a list of numbers are marked and never given; a word a comma would end is written quoted; a number joins a list written as lines as a number; the last value takes the list’s key with it; a channel’s own message is drawn the same way in the channel’s row and reads as text in the row of an operation on it; Spec Preview reads the values as text', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Values');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const open = async (outlineKey: string) => {
+    await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+  };
+  const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  /** "Show in code" of the open row: a press on an open row's own line would fold it. */
+  const showCode = async (outlineKey: string) => {
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await visualRow(outlineKey).getByTestId('spec-visual-row-code').click();
+    await expect(visual).toHaveCount(0);
+  };
+  /** The whole text, as the Code face's own Copy hands it to the platform. */
+  const textNow = async () => {
+    await page.getByTestId('spec-copy').filter({ visible: true }).click();
+    return copiedText();
+  };
+  /**
+   * Lines written under the line `down` lines below the caret. The editor starts each new line at the margin
+   * of the line above it, so a line is given with the spaces it adds to that margin alone.
+   */
+  const writeUnder = async (down: number, written: string) => {
+    for (let line = 0; line < down; line++) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('End');
+    await page.keyboard.insertText(written);
+    await page.keyboard.press('Escape');
+  };
+  const fieldOf = (outlineKey: string, name: string) =>
+    visualRow(outlineKey).locator(`[data-testid="spec-card-field"][data-field="${name}"]`);
+  const chipsOf = (outlineKey: string, name: string) => fieldOf(outlineKey, name).getByTestId('spec-visual-member');
+  const takeOf = (outlineKey: string, name: string, value: string) =>
+    fieldOf(outlineKey, name).getByRole('button', { name: `Remove ${value}`, exact: true });
+  const addOf = (outlineKey: string, name: string) => fieldOf(outlineKey, name).getByTestId('spec-visual-member-add');
+  const input = visual.getByTestId('spec-visual-member-input');
+  const EVENT = 'schema:NoteEvent';
+  const SUBSCRIBE = 'message:Subscribe';
+  const PRESENCE = 'channel:presence';
+  const SEND_PING = 'asyncOperation:sendPing';
+
+  // A schema's row: the values a field allows stand after their keyword, each a chip with a press of its
+  // own, and a press after the last. The field reads no type of its own: its values say it.
+  await showPage();
+  await open(EVENT);
+  const event = visualRow(EVENT);
+  await expect(fieldOf(EVENT, 'change')).toHaveText('changeenum: createdupdateddeletedRequired');
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'updated', 'deleted']);
+  await expect(addOf(EVENT, 'change')).toHaveAccessibleName('Add');
+
+  // A chip's press takes that value and no other: the chips follow the text, the row stays open, and the
+  // page holds the focus its press had.
+  await takeOf(EVENT, 'change', 'updated').click();
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'deleted']);
+  // Every chip the text still lists stands: the one after the value taken, too.
+  await expect(chipsOf(EVENT, 'change').nth(1)).toBeVisible();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(visual).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key brings the value back where it stood; redo takes it again.
+  await page.keyboard.press(undo);
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'updated', 'deleted']);
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(redo);
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'deleted']);
+  await showCode(EVENT);
+  expect(await textNow()).toContain('        change:\n          enum: [created, deleted]\n        note:\n');
+
+  // By the keyboard: the press after the last makes a field that holds the focus, with no text and no mark.
+  await showPage();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await addOf(EVENT, 'change').focus();
+  await page.keyboard.press('Enter');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('');
+  await expect(input).not.toHaveClass(/ant-input-status-error/);
+  // Enter writes the text typed as the list's last value; the press has the focus back for the next.
+  await page.keyboard.insertText('archived');
+  await page.keyboard.press('Enter');
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'deleted', 'archived']);
+  await expect(input).toHaveCount(0);
+  await expect(addOf(EVENT, 'change')).toBeFocused();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  // The page's undo and redo keys step it from the press.
+  await page.keyboard.press(undo);
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'deleted']);
+  await expect(addOf(EVENT, 'change')).toBeFocused();
+  await page.keyboard.press(redo);
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'deleted', 'archived']);
+
+  // A value the list holds already is marked and never given; Escape gives nothing.
+  await addOf(EVENT, 'change').click();
+  await page.keyboard.insertText('created');
+  await expect(input).toHaveClass(/ant-input-status-error/);
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'deleted', 'archived']);
+  await addOf(EVENT, 'change').click();
+  await page.keyboard.insertText('never');
+  await page.keyboard.press('Escape');
+  await expect(input).toHaveCount(0);
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'deleted', 'archived']);
+  // A field left for another control writes what was typed; a word a comma would end is written quoted.
+  await addOf(EVENT, 'change').click();
+  await page.keyboard.insertText('moved, renamed');
+  await event.getByTestId('spec-card-heading').first().click();
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'deleted', 'archived', 'moved, renamed']);
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A list of numbers written as lines, typed into the text under the schema's last field: "Show in code"
+  // puts the caret on the schema's line, and that field's type is written twelve lines under it. The keys
+  // go to the text while it holds the focus, so the text is copied after them.
+  await showCode(EVENT);
+  await writeUnder(12, '\nenum:\n  - 1\n- 5.0');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  const typedInto = await textNow();
+  expect(typedInto).toContain('          enum: [created, deleted, archived, "moved, renamed"]\n');
+  expect(typedInto).toContain(
+    '        sequence:\n          type: integer\n          enum:\n            - 1\n            - 5.0\n    Note:\n',
+  );
+  await showPage();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(chipsOf(EVENT, 'sequence')).toHaveText(['1', '5.0']);
+  // A text that is no number is marked and never given, and so is a number the list holds, however written.
+  await addOf(EVENT, 'sequence').click();
+  await page.keyboard.insertText('seven');
+  await expect(input).toHaveClass(/ant-input-status-error/);
+  await input.fill('5');
+  await expect(input).toHaveClass(/ant-input-status-error/);
+  // A number is written plain, as the list's last line.
+  await input.fill('7');
+  await expect(input).not.toHaveClass(/ant-input-status-error/);
+  await page.keyboard.press('Enter');
+  await expect(chipsOf(EVENT, 'sequence')).toHaveText(['1', '5.0', '7']);
+  await expect(addOf(EVENT, 'sequence')).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await showCode(EVENT);
+  expect(await textNow()).toContain(
+    '          type: integer\n          enum:\n            - 1\n            - 5.0\n            - 7\n    Note:\n',
+  );
+  // A chip takes its value's own line; the last one takes the list's key with it.
+  await showPage();
+  await takeOf(EVENT, 'sequence', '5.0').click();
+  await expect(chipsOf(EVENT, 'sequence')).toHaveText(['1', '7']);
+  await takeOf(EVENT, 'sequence', '1').click();
+  await takeOf(EVENT, 'sequence', '7').click();
+  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequenceintegerRequired');
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(visual).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+  // One undo brings the last value back with its key.
+  await page.keyboard.press(undo);
+  await expect(chipsOf(EVENT, 'sequence')).toHaveText(['7']);
+  await page.keyboard.press(redo);
+  await expect(chipsOf(EVENT, 'sequence')).toHaveCount(0);
+  await showCode(EVENT);
+  expect(await textNow()).toContain('        sequence:\n          type: integer\n    Note:\n');
+
+  // A message that writes its payload in place: both values taken, the key goes and the default stays.
+  await showPage();
+  await open(SUBSCRIBE);
+  await expect(chipsOf(SUBSCRIBE, 'format')).toHaveText(['full', 'compact']);
+  await takeOf(SUBSCRIBE, 'format', 'full').click();
+  await expect(chipsOf(SUBSCRIBE, 'format')).toHaveText(['compact']);
+  await takeOf(SUBSCRIBE, 'format', 'compact').click();
+  await expect(fieldOf(SUBSCRIBE, 'format')).toHaveText('formatdefault: fullRequired');
+  await expect(visualRow(SUBSCRIBE)).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await showCode(SUBSCRIBE);
+  expect(await textNow()).toContain('          format:\n            default: full\n    NoteEvent:\n');
+
+  // A channel's own message: its values, typed into the text nine lines under the channel's line, are chips
+  // in the channel's row, and read as text in the row of an operation on that channel.
+  await showPage();
+  await open(PRESENCE);
+  await showCode(PRESENCE);
+  await writeUnder(9, '\nenum:\n  - ping\n- pong');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await showPage();
+  await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
+  await expect(chipsOf(PRESENCE, 'op')).toHaveText(['ping', 'pong']);
+  await takeOf(PRESENCE, 'op', 'pong').click();
+  await expect(chipsOf(PRESENCE, 'op')).toHaveText(['ping']);
+  await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
+  await open(SEND_PING);
+  await expect(fieldOf(SEND_PING, 'op')).toHaveText('opconst: ping · enum: ping');
+  await expect(visualRow(SEND_PING).getByTestId('spec-visual-member')).toHaveCount(0);
+  await open(PRESENCE);
+  await showCode(PRESENCE);
+  expect(await textNow()).toContain(
+    '              const: ping\n              enum:\n                - ping\n\noperations:\n',
+  );
+
+  // Spec Preview reads the schema's values as one text after their keyword: no chip, no press.
+  await showPage();
+  await open(EVENT);
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('NoteEvent');
+  await expect(preview.locator('[data-testid="spec-card-field"][data-field="change"]')).toHaveText(
+    'changeenum: created, deleted, archived, moved, renamedRequired',
+  );
+  await expect(preview.getByTestId('spec-visual-member')).toHaveCount(0);
+  await expect(preview.getByTestId('spec-visual-member-add')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-member')).toHaveCount(4);
 });

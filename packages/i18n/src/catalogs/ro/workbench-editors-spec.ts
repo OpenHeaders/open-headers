@@ -218,6 +218,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteTitle': 'Ștergeți {name}?',
   'workbench.editors.spec.visual.deleteUsedBy':
     'Referințele către această parte din {names} rămân așa cum sunt scrise.',
+  'workbench.editors.spec.visual.removeMember': 'Eliminare {value}',
   'workbench.editors.spec.visual.more.kinds': 'Mai multe tipuri',
   'workbench.editors.spec.visual.more.kindsNote': 'nu sunt în acest text',
   'workbench.editors.spec.visual.more.fields': 'Mai multe câmpuri',

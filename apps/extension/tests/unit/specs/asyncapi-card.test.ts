@@ -972,15 +972,78 @@ describe('a schema’s card, and a schema a part writes in place', () => {
     expect(state).toEqual(
       plain('state', {
         type: [typed('string', ...at, 'state', 'type')],
-        // A list is no one value: it says no place.
+        // A list is no one value: it says where the list is written, for a page that adds to it and takes from it.
         facts: [
           { keyword: 'default', text: 'open', at: [...at, 'state', 'default'] },
-          { keyword: 'enum', text: 'open, done' },
+          { keyword: 'enum', text: 'open, done', listAt: [...at, 'state', 'enum'] },
         ],
         requiredAt,
       }),
     );
     expect(pinned.facts).toEqual([{ keyword: 'default', text: 'false', at: [...at, 'pinned', 'default'] }]);
+  });
+
+  /** The fact by which the fixture's `state` says the values it allows, with its list written another way. */
+  function allowed(members: string) {
+    const text = NOTE_SCHEMAS.replace('enum: [open, done]', `enum: ${members}`);
+    if (text === NOTE_SCHEMAS) throw new Error('the list is written no other way');
+    const [, state] = fieldsOf(named(cardOf(text, 'schema:Note'), 'properties'));
+    return state.facts.find((fact) => fact.keyword === 'enum');
+  }
+
+  it('says where a schema lists the values it allows: a field’s on its fact, its own on its field', () => {
+    const listAt = [...schema('Note'), 'properties', 'state', 'enum'];
+    expect(allowed('[1, 5]')).toEqual({ keyword: 'enum', text: '1, 5', listAt });
+    expect(allowed('[true]')).toEqual({ keyword: 'enum', text: 'true', listAt });
+    expect(allowed('\n            - open\n            - done')).toEqual({
+      keyword: 'enum',
+      text: 'open, done',
+      listAt,
+    });
+    // The fact trails off after eight; the list's place is said for them all.
+    expect(allowed('[a, b, c, d, e, f, g, h, i]')).toEqual({
+      keyword: 'enum',
+      text: 'a, b, c, d, e, f, g, h, …',
+      listAt,
+    });
+    const count = NOTE_SCHEMAS.replace(
+      '    Count:\n      type: integer\n',
+      '    Count:\n      type: integer\n      enum:\n        - 1\n        - 5\n',
+    );
+    expect(cardOf(count, 'schema:Count').lineFields?.[1]).toEqual(
+      plain('enum', { type: [{ text: '1, 5' }], listAt: [...schema('Count'), 'enum'] }),
+    );
+  });
+
+  it('says no place for a list of more than one kind, one that holds nothing or a collection, and one over lines in flow style', () => {
+    expect(allowed('[open, 1]')).toEqual({ keyword: 'enum', text: 'open, 1' });
+    expect(allowed('[open, null]')).toEqual({ keyword: 'enum', text: 'open, null' });
+    expect(allowed('[open, { x: 1 }]')).toEqual({ keyword: 'enum', text: 'open, {"x":1}' });
+    expect(allowed('[\n            open,\n            done\n          ]')).toEqual({
+      keyword: 'enum',
+      text: 'open, done',
+    });
+    // A list of another keyword is no list of the values a schema allows.
+    const examples = NOTE_SCHEMAS.replace('enum: [open, done]', 'examples: [open, done]');
+    const [, exampled] = fieldsOf(named(cardOf(examples, 'schema:Note'), 'properties'));
+    expect(exampled.facts[1]).toEqual({ keyword: 'examples', text: 'open, done' });
+    // A schema read through a reference is another part's to change.
+    const [, state] = fieldsOf(named(of('schema:Both'), 'properties'));
+    expect(state.facts).toEqual([
+      { keyword: 'default', text: 'open' },
+      { keyword: 'enum', text: 'open, done' },
+    ]);
+  });
+
+  it('reads no type for a field that only lists the values it allows: its fact says them', () => {
+    const only = NOTE_SCHEMAS.replace(
+      '          type: string\n          enum: [open, done]\n',
+      '          enum: [open, done]\n',
+    );
+    expect(only).not.toBe(NOTE_SCHEMAS);
+    const [, state] = fieldsOf(named(cardOf(only, 'schema:Note'), 'properties'));
+    expect(state.type).toEqual([]);
+    expect(state.facts.map((fact) => fact.keyword)).toEqual(['default', 'enum']);
   });
 
   it('says the type of what a field is made of where each part writes one', () => {

@@ -4,7 +4,7 @@
  * a part to the text; the tab's own page asks the same way, and for a
  * part's name written anew, a part taken out, a field a part does not
  * say yet, a plain value saying another text, a part a list of names
- * names from now on or no longer, a word a list of plain values holds
+ * names from now on or no longer, a value a list of plain values holds
  * from now on or no longer, and a step back or forward through the
  * text's own undo history.
  *
@@ -35,7 +35,7 @@ export type SpecEditorCommand =
   | { kind: 'value'; value: SpecPartValue }
   /** Write a part into a list of names, or take it out; the tab finds the list and the part's reference in its own text. */
   | { kind: 'listed'; listed: SpecPartListed }
-  /** Write a word into a list of plain values, or take it out; the tab finds the list and the item in its own text. */
+  /** Write a value into a list of plain values, or take it out; the tab finds the list and the item in its own text. */
   | { kind: 'member'; member: SpecPartMember }
   /** Step through the text's undo history. */
   | { kind: 'history'; step: SpecHistoryStep };

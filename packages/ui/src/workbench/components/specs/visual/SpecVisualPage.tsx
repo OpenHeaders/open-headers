@@ -52,6 +52,12 @@
  * asks the tab for the property's name written into that list, or
  * taken out of it, and the row stays open the same way.
  *
+ * The values such a schema allows are chips where the card reads them
+ * (`SpecVisualMembers`): the page asks by where the list is written
+ * what its members say and of what kind they are
+ * (`spec-value-members`), a chip's press asks the tab for its member
+ * taken out, and the field after the last for one written in.
+ *
  * A description the text takes anew — an open row's part's, the
  * document's own — reads as the card draws it, with a press beside it
  * that makes it a field of many lines (`SpecVisualText`). What is typed
@@ -66,7 +72,8 @@
  * So the keys still land here, the page takes the focus when a control
  * that held it is gone — a deleted row's, a name's field, the press of
  * a field now written, the tick of a name its list holds no longer and
- * cannot name. A value's field hands it back to the value.
+ * cannot name, the press of a member taken out. A value's field hands
+ * it back to the value.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -90,8 +97,10 @@ import type { SpecPage, SpecPageRow } from '../spec-page';
 import type { SpecPartField } from '../spec-part-fields';
 import { specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
+import { specValueMembers } from '../spec-value-members';
 import SpecVisualList from './SpecVisualList';
 import SpecVisualMark from './SpecVisualMark';
+import SpecVisualMembers from './SpecVisualMembers';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualRow from './SpecVisualRow';
 import SpecVisualText from './SpecVisualText';
@@ -237,20 +246,34 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
       takesParts
         ? (at) => {
             const list = specValueList(source, at);
-            if (list === null) return null;
+            if (list !== null) {
+              return (
+                <SpecVisualList
+                  list={list}
+                  onReveal={onReveal}
+                  onListed={(written, listed, leaves) => {
+                    if (leaves) keepFocus();
+                    onListed({ path: at, written, listed });
+                  }}
+                />
+              );
+            }
+            const members = specValueMembers(source, at);
+            if (members === null) return null;
+            const { kind } = members;
             return (
-              <SpecVisualList
-                list={list}
-                onReveal={onReveal}
-                onListed={(written, listed, leaves) => {
-                  if (leaves) keepFocus();
-                  onListed({ path: at, written, listed });
+              <SpecVisualMembers
+                list={members}
+                onMember={(text, held) => {
+                  // A member taken out takes its press with it.
+                  if (!held) keepFocus();
+                  onMember({ path: at, text, held, ...(kind !== 'string' ? { kind } : {}) });
                 }}
               />
             );
           }
         : undefined,
-    [takesParts, source, onReveal, onListed, keepFocus],
+    [takesParts, source, onReveal, onListed, onMember, keepFocus],
   );
   const handleName = useCallback(
     (outlineKey: string, name: string | null) => {

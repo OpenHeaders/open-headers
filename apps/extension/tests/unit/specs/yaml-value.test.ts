@@ -11,12 +11,20 @@
  * stretch alone and keeps the kind the text writes: a string quoted
  * only where the text needs it, a number and true or false plain, and
  * none for a text of another kind there, no text, a text of two lines
- * and the text the value says.
+ * and the text the value says. A text says a value of a kind: itself as
+ * a string, and as a number or a true or false what the syntax reads
+ * all of it as, or nothing.
  */
 
 import { parseSpecDocument } from '@openheaders/ui/workbench/components/specs/spec-doc-path';
 import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
-import { planYamlValue, yamlPlain, yamlValueAt } from '@openheaders/ui/workbench/components/specs/yaml-value';
+import {
+  planYamlValue,
+  yamlPlain,
+  yamlSaid,
+  yamlValueAt,
+  yamlValueKind,
+} from '@openheaders/ui/workbench/components/specs/yaml-value';
 import { describe, expect, it } from 'vitest';
 
 function rootOf(content: string) {
@@ -283,5 +291,46 @@ describe('a text as a number or as true or false, written plain', () => {
     for (const text of ['', 'yes', 'on', '1', 'true # c', "'true'", 'null']) {
       expect(yamlPlain(text, 'boolean'), text).toBeNull();
     }
+  });
+});
+
+describe('what a text says as a value of a kind', () => {
+  it('is the text itself as a string, whatever the syntax would read it as', () => {
+    for (const text of ['one', '5', 'true', '~', '', 'a: b']) expect(yamlSaid(text, 'string'), text).toBe(text);
+  });
+
+  it('is the number the syntax reads all of it as, however the text writes it', () => {
+    const cases: Array<[string, number]> = [
+      ['5', 5],
+      ['5.0', 5],
+      ['0x1F', 31],
+      ['1e3', 1000],
+      ['-0', -0],
+      ['.inf', Number.POSITIVE_INFINITY],
+      ['.nan', Number.NaN],
+    ];
+    for (const [text, value] of cases) expect(Object.is(yamlSaid(text, 'number'), value), text).toBe(true);
+  });
+
+  it('is true or false where the syntax reads all of it as one', () => {
+    expect(yamlSaid('true', 'boolean')).toBe(true);
+    expect(yamlSaid('False', 'boolean')).toBe(false);
+  });
+
+  it('is nothing for a text that is no value of the kind: another kind’s, a comment after a value, no text', () => {
+    for (const text of ['five', 'true', "'5'", '5 # c', '- 5', '']) {
+      expect(yamlSaid(text, 'number'), text).toBeUndefined();
+    }
+    for (const text of ['yes', '1', 'true # c', '"true"', '']) expect(yamlSaid(text, 'boolean'), text).toBeUndefined();
+  });
+});
+
+describe('what a value the text reads is', () => {
+  it('is a string, a number or a true or false, and nothing a text could be typed for otherwise', () => {
+    expect(yamlValueKind('one')).toBe('string');
+    expect(yamlValueKind('')).toBe('string');
+    expect(yamlValueKind(5)).toBe('number');
+    expect(yamlValueKind(false)).toBe('boolean');
+    for (const value of [null, undefined, ['one'], { a: 1 }]) expect(yamlValueKind(value)).toBeNull();
   });
 });

@@ -14,7 +14,9 @@
  * (`descriptionAt`). A list
  * of names the part writes itself says where it is written the same
  * way (`listAt`), for a page that ticks them: on the section that
- * lists the names, or on the field that does. A field its schema can
+ * lists the names, or on the field that does; so does a list of plain
+ * values — the values a schema allows — on the fact or the field that
+ * reads it, for a page that adds one and takes one. A field its schema can
  * require says where that schema lists the names it requires
  * (`requiredAt`), for a page that marks it. The card
  * holds no sentence of its own: a fixed heading or note is a label the
@@ -50,6 +52,13 @@ export interface SpecCardFact {
    * root down to it.
    */
   at?: readonly string[];
+  /**
+   * Where the text writes the list the fact reads — the values a schema
+   * allows — when the part writes it itself and a page can add a value
+   * to it and take one from it: the names from the text's root down to
+   * its key.
+   */
+  listAt?: readonly string[];
 }
 
 /** A fact as one text: after its keyword, or by itself. */
@@ -66,10 +75,11 @@ export interface SpecCardField {
   deprecated: boolean;
   description?: string;
   /**
-   * Where the text writes the list the type's names are the items of,
-   * when the part writes it itself and a page can add to it and take
-   * from it: the names from the text's root down to its key. A field
-   * with no type that says it is the list's place alone.
+   * Where the text writes the list the type reads — the names it lists,
+   * the values a schema allows — when the part writes it itself and a
+   * page can add to it and take from it: the names from the text's root
+   * down to its key. A field with no type that says it is the list's
+   * place alone.
    */
   listAt?: readonly string[];
   /**

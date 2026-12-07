@@ -214,6 +214,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.delete': 'Supprimer',
   'workbench.editors.spec.visual.deleteTitle': 'Supprimer {name} ?',
   'workbench.editors.spec.visual.deleteUsedBy': 'Les références à cette partie dans {names} restent telles quelles.',
+  'workbench.editors.spec.visual.removeMember': 'Retirer {value}',
   'workbench.editors.spec.visual.more.kinds': 'Autres types',
   'workbench.editors.spec.visual.more.kindsNote': 'absents de ce texte',
   'workbench.editors.spec.visual.more.fields': 'Autres champs',

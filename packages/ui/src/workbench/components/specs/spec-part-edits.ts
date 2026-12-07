@@ -25,10 +25,10 @@
  * (`asyncapi-insert`), which places hold a list a page can change and
  * which lines are an item's the syntax's (`yaml-list`, `yaml-insert`,
  * `yaml-remove`). `planSpecMember` answers the same of a list of plain
- * values and a word — a property's name among those its schema
- * requires: how such a list is written, in lines or in flow style, and
- * how a word joins and leaves it is the syntax's alone
- * (`yaml-plain-list`).
+ * values and one value — a property's name among those its schema
+ * requires, a value among those it allows: how such a list is written,
+ * in lines or in flow style, and how a value joins and leaves it is the
+ * syntax's alone (`yaml-plain-list`).
  * The caller applies the plan to the MONACO BUFFER as one undoable
  * edit, never to the mirror.
  *
@@ -190,14 +190,15 @@ export function planSpecListed(
 }
 
 /**
- * A list of plain values of `content` holding a word from now on —
+ * A list of plain values of `content` holding a value from now on —
  * written as its last item, in the style the list stands in, its key
  * with it where the text writes none yet — or holding it no longer: the
  * first item that says it, the list's key with its last. The list is
- * named by where it is written and the item by the word it says, so the
- * plan is of the text as it stands. No plan for a list a page cannot
- * change by itself, a word the list holds already, and one it does not
- * hold.
+ * named by where it is written and the item by what it says — a word,
+ * or a value of the kind the member says — so the plan is of the text
+ * as it stands. No plan for a list a page cannot change by itself, a
+ * text that is no value of that kind, a value the list holds already,
+ * and one it does not hold.
  */
 export function planSpecMember(
   content: string,
@@ -207,7 +208,8 @@ export function planSpecMember(
 ): SpecListedPlan | null {
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
-  const written = root === null ? null : planYamlPlainItem(root, content, member.path, member.text, member.held);
+  const { path, text, held, kind } = member;
+  const written = root === null ? null : planYamlPlainItem(root, content, path, text, held, kind);
   if (written === null) return null;
   return written.kind === 'add' ? written : { kind: 'take', plan: { ...written.plan, caret: written.caret } };
 }

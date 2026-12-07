@@ -2859,13 +2859,14 @@ describe('a schema’s values on the page', () => {
     expect(presses(NOTE, 'type')).toEqual(['object']);
   });
 
-  it('makes a field’s type and each fact that is one value a press, and leaves a list, a name and flow style as text', () => {
+  it('makes a field’s type and each fact that is one value a press, and leaves a name and flow style as text', () => {
     renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
     expect(presses(NOTE, 'id')).toEqual(['integer', 'int64', '1']);
     // A fact reads after its keyword, which is no part of the press.
     expect(fieldOf(NOTE, 'id').textContent).toContain('int64 · minimum: 1');
     expect(presses(NOTE, 'state')).toEqual(['string', 'open']);
-    expect(fieldOf(NOTE, 'state').textContent).toContain('default: open · enum: open, done');
+    // The values it allows are no one value: they stand after their keyword, each by itself.
+    expect(fieldOf(NOTE, 'state').textContent).toContain('default: open · enum: opendone');
     // An array's items, a composition's parts.
     expect(presses(NOTE, 'tags')).toEqual(['string']);
     expect(presses(NOTE, 'either')).toEqual(['string', 'integer']);
@@ -3083,6 +3084,232 @@ describe('a field its schema can require, on the page', () => {
     expect(screen.queryByTestId('spec-visual-mark')).toBeNull();
     expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1Required');
     expect(fieldOf(NOTE, 'state').textContent).not.toContain('Required');
+  });
+});
+
+describe('the values a schema allows, on the page', () => {
+  const SCHEMAS = ['components', 'components:schemas'];
+  const NOTE = 'schema:Note';
+  const COUNT = 'schema:Count';
+  const ALLOWED = ['components', 'schemas', 'Note', 'properties', 'state', 'enum'];
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const ENTER = { key: 'Enter', code: 'Enter', keyCode: 13 };
+
+  /** The fixture with the values its `state` allows written another way. */
+  function allowing(members: string): string {
+    const text = NOTE_SCHEMAS.replace('enum: [open, done]', `enum: ${members}`);
+    if (text === NOTE_SCHEMAS) throw new Error('the list is written no other way');
+    return text;
+  }
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  function fieldOf(outlineKey: string, name: string): HTMLElement {
+    const field = within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === name);
+    if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
+    return field;
+  }
+  const chips = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name))
+      .queryAllByTestId('spec-visual-member')
+      .map((chip) => chip.textContent);
+  const takeOf = (outlineKey: string, name: string, member: string) =>
+    within(fieldOf(outlineKey, name)).getByRole('button', { name: `Remove ${member}` });
+  const addOf = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name)).getByTestId('spec-visual-member-add');
+  const input = () => screen.getByTestId('spec-visual-member-input') as HTMLInputElement;
+  const marked = () => input().closest('.ant-input-status-error') !== null;
+  /** Opens the field of the fixture's `state` and types a text in it. */
+  function typeMember(text: string): void {
+    fireEvent.click(addOf(NOTE, 'state'));
+    fireEvent.change(input(), { target: { value: text } });
+  }
+
+  it('draws each value as a chip with a press of its own, and a press after the last', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    expect(chips(NOTE, 'state')).toEqual(['open', 'done']);
+    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: open · enum: opendoneRequired');
+    expect(takeOf(NOTE, 'state', 'open')).not.toBe(takeOf(NOTE, 'state', 'done'));
+    expect(within(fieldOf(NOTE, 'state')).getByRole('button', { name: 'Add' })).toBe(addOf(NOTE, 'state'));
+    // A field that lists none draws none.
+    expect(within(fieldOf(NOTE, 'id')).queryByTestId('spec-visual-members')).toBeNull();
+  });
+
+  it('draws every value of a list longer than the card reads, and one of no text as two quotes', () => {
+    const asked = renderOpen(allowing("[a, b, c, d, e, f, g, h, i, '']"), ...SCHEMAS, NOTE);
+    expect(chips(NOTE, 'state')).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', '""']);
+    expect(fieldOf(NOTE, 'state').textContent).not.toContain('…');
+    // The tab is asked for the value as the text says it, not as the chip reads it.
+    fireEvent.click(takeOf(NOTE, 'state', '""'));
+    expect(asked.onMember.mock.calls).toEqual([[{ path: ALLOWED, text: '', held: false }]]);
+  });
+
+  it('asks the tab for a value out of its list at its chip’s press, and keeps the chip until the text says it is gone', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(takeOf(NOTE, 'state', 'open'));
+    expect(asked.onMember.mock.calls).toEqual([[{ path: ALLOWED, text: 'open', held: false }]]);
+    expect(chips(NOTE, 'state')).toEqual(['open', 'done']);
+    // The chip pressed stands, too: it hides at no press of its own.
+    const hidden = within(fieldOf(NOTE, 'state'))
+      .getAllByTestId('spec-visual-member')
+      .map((chip) => chip.classList.contains('ant-tag-hidden'));
+    expect(hidden).toEqual([false, false]);
+    expect(openRows()).toEqual([NOTE]);
+    // The press goes with its chip: the page holds the focus, so its keys still land.
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    // By the keyboard, the press is one too.
+    fireEvent.keyDown(takeOf(NOTE, 'state', 'done'), ENTER);
+    expect(asked.onMember.mock.calls[1]).toEqual([{ path: ALLOWED, text: 'done', held: false }]);
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(asked.onListed).not.toHaveBeenCalled();
+  });
+
+  it('makes a field at the press after the last, unmarked while no text is typed, and asks the tab for the text given', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(addOf(NOTE, 'state'));
+    expect(input().value).toBe('');
+    expect(document.activeElement).toBe(input());
+    expect(marked()).toBe(false);
+    fireEvent.change(input(), { target: { value: '  archived ' } });
+    expect(marked()).toBe(false);
+    fireEvent.keyDown(input(), ENTER);
+    expect(asked.onMember.mock.calls).toEqual([[{ path: ALLOWED, text: 'archived', held: true }]]);
+    // Nothing typed is kept on the page, and the press has the focus back for the next.
+    expect(screen.queryByTestId('spec-visual-member-input')).toBeNull();
+    expect(chips(NOTE, 'state')).toEqual(['open', 'done']);
+    expect(document.activeElement).toBe(addOf(NOTE, 'state'));
+    expect(openRows()).toEqual([NOTE]);
+  });
+
+  it('asks for a number, or a true or false, as one where the list’s values are', () => {
+    const asked = renderOpen(allowing('[1, 5.0]'), ...SCHEMAS, NOTE);
+    expect(chips(NOTE, 'state')).toEqual(['1', '5.0']);
+    typeMember('7');
+    fireEvent.keyDown(input(), ENTER);
+    fireEvent.click(takeOf(NOTE, 'state', '5.0'));
+    expect(asked.onMember.mock.calls).toEqual([
+      [{ path: ALLOWED, text: '7', held: true, kind: 'number' }],
+      [{ path: ALLOWED, text: '5.0', held: false, kind: 'number' }],
+    ]);
+    cleanup();
+    const flags = renderOpen(allowing('[true]'), ...SCHEMAS, NOTE);
+    typeMember('false');
+    fireEvent.keyDown(input(), ENTER);
+    expect(flags.onMember.mock.calls).toEqual([[{ path: ALLOWED, text: 'false', held: true, kind: 'boolean' }]]);
+  });
+
+  it('marks and never gives a text that is no value of the list’s kind, nor a value the list holds already', () => {
+    const asked = renderOpen(allowing('[1, 5.0]'), ...SCHEMAS, NOTE);
+    typeMember('seven');
+    expect(marked()).toBe(true);
+    fireEvent.change(input(), { target: { value: '5' } });
+    expect(marked()).toBe(true);
+    fireEvent.change(input(), { target: { value: '6' } });
+    expect(marked()).toBe(false);
+    fireEvent.change(input(), { target: { value: 'seven' } });
+    fireEvent.keyDown(input(), ENTER);
+    expect(asked.onMember).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('spec-visual-member-input')).toBeNull();
+    cleanup();
+    const words = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    typeMember('done');
+    expect(marked()).toBe(true);
+    fireEvent.keyDown(input(), ENTER);
+    expect(words.onMember).not.toHaveBeenCalled();
+  });
+
+  it('gives nothing at Escape and for no text, and gives what was typed where the field is left', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    typeMember('archived');
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(screen.queryByTestId('spec-visual-member-input')).toBeNull();
+    expect(document.activeElement).toBe(addOf(NOTE, 'state'));
+    fireEvent.click(addOf(NOTE, 'state'));
+    fireEvent.keyDown(input(), ENTER);
+    expect(asked.onMember).not.toHaveBeenCalled();
+    typeMember('later');
+    fireEvent.blur(input());
+    expect(asked.onMember.mock.calls).toEqual([[{ path: ALLOWED, text: 'later', held: true }]]);
+    // A field that was left takes no focus back, and hands none to the page: what it was left for has it.
+    expect(document.activeElement).not.toBe(addOf(NOTE, 'state'));
+    expect(document.activeElement).not.toBe(screen.getByTestId('spec-visual'));
+  });
+
+  it('keeps the undo keys its field’s own while a value is typed, and hands them to the page from its press', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    typeMember('archived');
+    fireEvent.keyDown(input(), { key: 'z', ...mod });
+    expect(asked.onHistory).not.toHaveBeenCalled();
+    fireEvent.keyDown(input(), ENTER);
+    expect(fireEvent.keyDown(addOf(NOTE, 'state'), { key: 'z', ...mod })).toBe(false);
+    expect(asked.onHistory.mock.calls).toEqual([['undo']]);
+    expect(document.activeElement).toBe(addOf(NOTE, 'state'));
+  });
+
+  it('reads the text the tab then says, in the same open row, and draws no chip once the list is gone', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    act(() => sayOutline(allowing('[open, done, archived]')));
+    expect(openRows()).toEqual([NOTE]);
+    expect(chips(NOTE, 'state')).toEqual(['open', 'done', 'archived']);
+    const gone = NOTE_SCHEMAS.replace('          enum: [open, done]\n', '');
+    expect(gone).not.toBe(NOTE_SCHEMAS);
+    act(() => sayOutline(gone));
+    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: openRequired');
+  });
+
+  it('draws a schema’s own values the same way, among what it says of itself', () => {
+    const count = NOTE_SCHEMAS.replace(
+      '    Count:\n      type: integer\n',
+      '    Count:\n      type: integer\n      enum:\n        - 1\n        - 5\n',
+    );
+    expect(count).not.toBe(NOTE_SCHEMAS);
+    const asked = renderOpen(count, ...SCHEMAS, COUNT);
+    expect(fieldsOf(COUNT)).toEqual(['typeinteger', 'enum15', 'minimum0', 'maximum10']);
+    expect(chips(COUNT, 'enum')).toEqual(['1', '5']);
+    fireEvent.click(takeOf(COUNT, 'enum', '1'));
+    expect(asked.onMember.mock.calls).toEqual([
+      [{ path: ['components', 'schemas', 'Count', 'enum'], text: '1', held: false, kind: 'number' }],
+    ]);
+  });
+
+  it('draws them in the row of a channel for its own message, and as text in the row of an operation that lists it', () => {
+    const text = NOTE_SCHEMAS.replace(
+      '              maxLength: 120\n',
+      '              maxLength: 120\n              enum:\n                - draft\n                - final\n',
+    );
+    expect(text).not.toBe(NOTE_SCHEMAS);
+    const asked = renderOpen(text, 'channels', 'channel:notes');
+    expect(chips('channel:notes', 'title')).toEqual(['draft', 'final']);
+    fireEvent.click(takeOf('channel:notes', 'title', 'draft'));
+    const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title'];
+    expect(asked.onMember.mock.calls).toEqual([[{ path: [...title, 'enum'], text: 'draft', held: false }]]);
+    sayCaret('operations', 'asyncOperation:sendNote');
+    expect(chips('asyncOperation:sendNote', 'title')).toEqual([]);
+    expect(fieldOf('asyncOperation:sendNote', 'title').textContent).toBe(
+      'titlestringenum: draft, final · maxLength: 120',
+    );
+  });
+
+  it('reads them as text where the page can change no list: more than one kind, a schema that stands for another, a text that takes no edit', () => {
+    renderOpen(allowing('[open, 1]'), ...SCHEMAS, NOTE);
+    expect(chips(NOTE, 'state')).toEqual([]);
+    expect(fieldOf(NOTE, 'state').textContent).toContain('enum: open, 1');
+    sayCaret(...SCHEMAS, 'schema:Both');
+    expect(chips('schema:Both', 'state')).toEqual([]);
+    cleanup();
+    sayOutline(NOTE_SCHEMAS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret(...SCHEMAS, NOTE);
+    expect(screen.queryByTestId('spec-visual-members')).toBeNull();
+    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: open · enum: open, done');
   });
 });
 

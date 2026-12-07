@@ -1,6 +1,6 @@
 /**
  * A list of plain values of a YAML text — found by where it is written,
- * however the text writes it, with a word it holds from now on, or
+ * however the text writes it, with a value it holds from now on, or
  * holds no longer.
  *
  * Pins the contract: the list is one written as lines or in flow style
@@ -12,11 +12,18 @@
  * an item of a sequence too; it is quoted only where the text needs it
  * and is what ends up selected. A word taken out is the first item that
  * says it, the list's key going with the last; the caret is left in the
- * entry the list is written under.
+ * entry the list is written under. A list whose every item is of one
+ * kind says what its items say, a word its own text and a number or a
+ * true or false as the text writes it; a value given with such a kind
+ * is found by what the syntax reads its text as, and written plain.
  */
 
 import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
-import { planYamlPlainItem, yamlPlainListAt } from '@openheaders/ui/workbench/components/specs/yaml-plain-list';
+import {
+  planYamlPlainItem,
+  yamlPlainItemsAt,
+  yamlPlainListAt,
+} from '@openheaders/ui/workbench/components/specs/yaml-plain-list';
 import { describe, expect, it } from 'vitest';
 
 const AS_LINES = '    names:\n      - one\n      - two\n';
@@ -244,5 +251,116 @@ describe('a word a list of plain values holds no longer', () => {
     expect(plan(FLOW, 'new', false)).toBeNull();
     expect(plan(LINES, 'one', false, ['a', 'c', 'names'])).toBeNull();
     expect(plan(linesAs('    names: one\n'), 'one', false)).toBeNull();
+  });
+});
+
+describe('what the items of a list of plain values say, where they are all of one kind', () => {
+  const itemsAt = (content: string, path = PATH) => yamlPlainItemsAt(rootOf(content), content, path);
+  const written = (value: string) => itemsAt(linesAs(`    names: ${value}\n`));
+
+  it('is each word’s own text, in the list’s order, in either style', () => {
+    expect(itemsAt(LINES)).toEqual({ kind: 'string', said: ['one', 'two'] });
+    expect(itemsAt(FLOW)).toEqual({ kind: 'string', said: ['one', 'two'] });
+    // A quoted word says what its quotes hold: one that reads like a number, one with a comma, one of no text.
+    expect(written(`['1883', "a,b", '']`)).toEqual({ kind: 'string', said: ['1883', 'a,b', ''] });
+  });
+
+  it('is each number, and each true or false, as the text writes it', () => {
+    expect(written('[1, 5.0, 0x1F]')).toEqual({ kind: 'number', said: ['1', '5.0', '0x1F'] });
+    expect(itemsAt(linesAs('    names:\n      - 60 # a minute\n      - 1e3\n'))).toEqual({
+      kind: 'number',
+      said: ['60', '1e3'],
+    });
+    expect(written('[true, False]')).toEqual({ kind: 'boolean', said: ['true', 'False'] });
+  });
+
+  it('is none for a list of no item', () => {
+    expect(written('[]')).toBeNull();
+    expect(itemsAt(linesAs('    names:\n'))).toBeNull();
+    expect(itemsAt(LINES, ['a', 'c', 'names'])).toBeNull();
+  });
+
+  it('is none for items of more than one kind, and for one that is nothing', () => {
+    for (const value of ['[1, one]', '[one, 1]', '[1, true]', "['1', 1]", '[one, ~]', '[null, one]', '[~]']) {
+      expect(written(value), value).toBeNull();
+    }
+    expect(itemsAt(linesAs('    names:\n      - one\n      -\n'))).toBeNull();
+  });
+
+  it('is none where a page can change no list', () => {
+    expect(written('[one, { x: 1 }]')).toBeNull();
+    expect(written('one')).toBeNull();
+    expect(itemsAt('a:\n  all:\n    - names: [one]\n      kind: x\n', ['a', 'all', '0', 'names'])).toBeNull();
+  });
+});
+
+describe('a value of a kind a list of plain values holds from now on, or no longer', () => {
+  const NUMBERS = linesAs('    names:\n      - 1\n      - 5.0\n');
+  const FLOW_NUMBERS = linesAs('    names: [1, 5.0]\n');
+  const of = (content: string, text: string, held: boolean, kind: 'number' | 'boolean') =>
+    planYamlPlainItem(rootOf(content), content, PATH, text, held, kind);
+
+  function changed(content: string, text: string, held: boolean, kind: 'number' | 'boolean' = 'number') {
+    const asked = of(content, text, held, kind);
+    if (asked === null) return null;
+    const end = asked.kind === 'take' ? asked.plan.end : asked.plan.offset;
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(end);
+  }
+
+  it('is written plain as the list’s last item, in the style the list stands in, and read back as its kind', () => {
+    expect(changed(NUMBERS, '7', true)).toBe(NUMBERS.replace('      - 5.0\n', '      - 5.0\n      - 7\n'));
+    expect(changed(FLOW_NUMBERS, '0x1F', true)).toBe(linesAs('    names: [1, 5.0, 0x1F]\n'));
+    const flags = linesAs('    names: [true]\n');
+    expect(changed(flags, 'false', true, 'boolean')).toBe(linesAs('    names: [true, false]\n'));
+    // The same text given as a word is quoted, so it stays a word.
+    expect(added(NUMBERS, '7')).toBe(NUMBERS.replace('      - 5.0\n', "      - 5.0\n      - '7'\n"));
+  });
+
+  it('is what ends up selected', () => {
+    for (const content of [NUMBERS, FLOW_NUMBERS]) {
+      const asked = of(content, '7', true, 'number');
+      if (asked?.kind !== 'add') throw new Error('no plan to hold the number');
+      const next = changed(content, '7', true) ?? '';
+      expect(next.slice(asked.plan.selectionStart, asked.plan.selectionEnd)).toBe('7');
+    }
+  });
+
+  it('has no plan for a text that is no value of the kind', () => {
+    expect(of(NUMBERS, 'seven', true, 'number')).toBeNull();
+    expect(of(NUMBERS, 'true', true, 'number')).toBeNull();
+    expect(of(NUMBERS, '7 # seven', true, 'number')).toBeNull();
+    expect(of(NUMBERS, '1', true, 'boolean')).toBeNull();
+    expect(of(NUMBERS, 'one', false, 'number')).toBeNull();
+  });
+
+  it('has no plan for a value the list holds already, however the text writes it', () => {
+    expect(of(NUMBERS, '1', true, 'number')).toBeNull();
+    expect(of(NUMBERS, '5', true, 'number')).toBeNull();
+    expect(of(FLOW_NUMBERS, '5.00', true, 'number')).toBeNull();
+    expect(of(linesAs('    names: [true]\n'), 'True', true, 'boolean')).toBeNull();
+  });
+
+  it('is taken out as the first item that says it, however the text writes it, and never a word that reads like it', () => {
+    expect(changed(NUMBERS, '5', false)).toBe(NUMBERS.replace('      - 5.0\n', ''));
+    expect(changed(FLOW_NUMBERS, '1.0', false)).toBe(linesAs('    names: [5.0]\n'));
+    expect(changed(linesAs("    names: ['5', 5]\n"), '5', false)).toBe(linesAs("    names: ['5']\n"));
+    expect(changed(linesAs('    names: [true, false]\n'), 'true', false, 'boolean')).toBe(
+      linesAs('    names: [false]\n'),
+    );
+    // A number the list does not hold, and a word that only reads like the number given.
+    expect(of(NUMBERS, '7', false, 'number')).toBeNull();
+    expect(of(linesAs("    names: ['5']\n"), '5', false, 'number')).toBeNull();
+  });
+
+  it('takes the list’s key with its last item', () => {
+    expect(changed(linesAs('    names:\n      - 5\n'), '5', false)).toBe(LINES.replace(AS_LINES, ''));
+    expect(changed(linesAs('    names: [5]\n'), '5', false)).toBe(LINES.replace(AS_LINES, ''));
+  });
+
+  it('finds every item by what the list says it says', () => {
+    const content = linesAs('    names: [-0, .5, 1e3, 0x1F, .inf, .nan]\n');
+    const items = yamlPlainItemsAt(rootOf(content), content, PATH);
+    expect(items?.said).toEqual(['-0', '.5', '1e3', '0x1F', '.inf', '.nan']);
+    for (const said of items?.said ?? []) expect(of(content, said, false, 'number'), said).not.toBeNull();
   });
 });

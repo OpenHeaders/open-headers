@@ -280,10 +280,12 @@ describe('SpecPreviewPanel', () => {
     const [id, state] = screen.getAllByTestId('spec-card-field');
     expect(id.textContent).toBe('idintegerint64 · minimum: 1Required');
     // A field its schema requires says so in a word; one it does not says nothing, and none draws a tick.
+    // The values a field allows read as one text after their keyword, and none is a chip.
     expect(state.textContent).toBe('statestringdefault: open · enum: open, done');
-    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input, [role="button"]')).toBeNull();
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
     expect(screen.queryByTestId('spec-visual-mark')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-member')).toBeNull();
   });
 
   it('says a server’s host, pathname and protocol in its box and its mark alone, never as fields too', () => {

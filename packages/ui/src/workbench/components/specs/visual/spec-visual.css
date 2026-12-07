@@ -46,6 +46,15 @@
   cursor: pointer;
 }
 
+/* The press after the members of a list: it makes a field a new member
+ * is typed in. */
+.oh-spec-visual-add {
+  margin: -1px 0;
+  font-size: 9px;
+  color: var(--ant-color-text-tertiary);
+  cursor: pointer;
+}
+
 /* The press beside a description: it makes the description a field. The
  * description holds links of its own, so it is no press itself. */
 .oh-spec-visual-edit {

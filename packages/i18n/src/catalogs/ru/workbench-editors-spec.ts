@@ -225,6 +225,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.delete': 'Удалить',
   'workbench.editors.spec.visual.deleteTitle': 'Удалить {name}?',
   'workbench.editors.spec.visual.deleteUsedBy': 'Ссылки на эту часть в {names} останутся как написаны.',
+  'workbench.editors.spec.visual.removeMember': 'Удалить {value}',
   'workbench.editors.spec.visual.more.kinds': 'Другие виды',
   'workbench.editors.spec.visual.more.kindsNote': 'нет в этом тексте',
   'workbench.editors.spec.visual.more.fields': 'Другие поля',
