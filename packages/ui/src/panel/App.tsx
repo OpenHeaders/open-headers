@@ -230,9 +230,15 @@ interface AppProps {
    * host (`resolveDevPanelIdentity`); this component stays host-agnostic.
    */
   resolveIdentity: () => SurfaceIdentityHandle;
+  /**
+   * The panel runs in a window of its own, not inside the browser's
+   * developer tools — what it says about missing content names Debug mode
+   * alone, the one way there.
+   */
+  ownWindow?: boolean;
 }
 
-export default function App({ resolveIdentity }: AppProps) {
+export default function App({ resolveIdentity, ownWindow }: AppProps) {
   const devPanelIdentity = useMemo(() => resolveIdentity(), [resolveIdentity]);
   const workspaceId = useActiveWorkspaceId();
   return (
@@ -287,7 +293,7 @@ export default function App({ resolveIdentity }: AppProps) {
                                                 <RuleEditorDocumentIntentProvider>
                                                   <StorageRevealIntentProvider>
                                                     <RulePopoverProvider>
-                                                      <OwnBodyCaptureProvider>
+                                                      <OwnBodyCaptureProvider ownWindow={ownWindow}>
                                                         {/* Above the request tabs: a column dragged in one
                                                             request's tab is as wide in every other's. */}
                                                         <ColumnWidthsProvider>

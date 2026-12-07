@@ -25,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const NOTICE = 'Content is available only with DevTools opened, or with Debug mode on.';
 const PAUSED = 'Debug mode is paused on this tab.';
+const NOTICE_OWN_WINDOW = 'Content is available only with Debug mode on.';
 const FEED_CLOSED: BodyState = { kind: 'unavailable', reason: 'feed-closed' };
 
 const { mockCall, mockSubscribe } = vi.hoisted(() => ({ mockCall: vi.fn(), mockSubscribe: vi.fn() }));
@@ -72,9 +73,9 @@ function installInspectedTab(tabId: number | null): void {
   setHostNavigation(nav);
 }
 
-function renderNotice() {
+function renderNotice(ownWindow = false) {
   return render(
-    <OwnBodyCaptureProvider>
+    <OwnBodyCaptureProvider ownWindow={ownWindow}>
       <BodyStateView state={FEED_CLOSED} declaredMime="application/json" />
     </OwnBodyCaptureProvider>,
   );
@@ -108,6 +109,25 @@ describe('OwnBodyCaptureProvider', () => {
     expect(screen.getByText(NOTICE)).toBeTruthy();
     expect(screen.getByRole('switch')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+  });
+
+  it('in a window of its own names Debug mode alone, over the same switch', async () => {
+    installPaused([]);
+    renderNotice(true);
+    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+
+    expect(screen.getByText(NOTICE_OWN_WINDOW)).toBeTruthy();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.getByRole('switch')).toBeTruthy();
+  });
+
+  it('in a window of its own a paused tab still says the pause', async () => {
+    installPaused([7]);
+    renderNotice(true);
+
+    expect(await screen.findByText(PAUSED)).toBeTruthy();
+    expect(screen.queryByText(NOTICE_OWN_WINDOW)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
   });
 
   it('on a paused tab says the pause, with Resume in the switch’s place', async () => {

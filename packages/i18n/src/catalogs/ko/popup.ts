@@ -54,6 +54,7 @@ export const popup = {
   'popup.home.noWorkflows': '아직 워크플로가 없습니다',
   'popup.home.devtoolsFact': '이 탭의 모든 요청을 실시간으로',
   'popup.home.inspect': '이 탭 검사',
+  'popup.home.inspectUnavailable': '이 페이지는 검사할 수 없습니다.',
   'popup.home.inspectShort': '검사',
 
   // ── Footer ─────────────────────────────────────────────────────────

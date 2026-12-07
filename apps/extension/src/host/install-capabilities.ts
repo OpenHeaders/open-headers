@@ -39,6 +39,16 @@ registerCapability('getActiveWorkspaceId', () =>
   })),
 );
 
+// The panel in a window of its own, held on a tab by the background. Only
+// where the runtime exposes the debugging protocol (Chromium-family): the
+// window is the way to a tab's response bodies and console without
+// DevTools, and both come from that protocol. Elsewhere the capability
+// stays absent and shared UI keeps showing the way to the panel inside the
+// browser's own developer tools.
+if (getBrowserAPI().debugger !== undefined) {
+  registerCapability('inspectorWindow', (tabId) => hostBridge.call('openInspectorWindow', { tabId }));
+}
+
 // Kicks the SW into rebroadcasting current state to the just-mounted
 // surface. Reuses the SW's existing `popupOpen` handler (also called by
 // `getActiveWorkspaceId` above — the SW response carries both pieces).

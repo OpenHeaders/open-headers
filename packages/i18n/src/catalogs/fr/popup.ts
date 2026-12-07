@@ -38,6 +38,7 @@ export const popup = {
   'popup.home.noWorkflows': 'Aucun workflow pour le moment',
   'popup.home.devtoolsFact': 'Chaque requête de cet onglet, en direct',
   'popup.home.inspect': 'Inspecter cet onglet',
+  'popup.home.inspectUnavailable': 'Cette page ne peut pas être inspectée.',
   'popup.home.inspectShort': 'Inspecter',
 
   // ── Footer ─────────────────────────────────────────────────────────

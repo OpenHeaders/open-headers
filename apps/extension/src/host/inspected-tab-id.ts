@@ -21,6 +21,14 @@ function inspectedTabIdFromUrl(): number | null {
 }
 
 /**
+ * Whether this page runs inside the browser's developer tools. A panel
+ * page in a window of its own — the Inspect window — does not.
+ */
+export function insideDevtools(): boolean {
+  return (chrome as unknown as { devtools?: object }).devtools !== undefined;
+}
+
+/**
  * The inspected tab's id, or `null` when nothing names one (popup, side
  * panel, tests) — the panel-only hooks that scope to this id then no-op.
  */

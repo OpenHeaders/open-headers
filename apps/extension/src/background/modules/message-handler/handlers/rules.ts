@@ -19,6 +19,7 @@ import { canExecuteCspExempt } from '@openheaders/rule-engine/inject';
 import { disableCacheBypassForTab, enableCacheBypassForTab } from '../../net/cache-bypass';
 import { getNetworkConditionsForTab, setNetworkConditionsForTab } from '../../net/network-conditions';
 import { resumeCdpTab, setCdpTabPin } from '../../tabs/cdp-tab-controls';
+import { openInspectorWindow } from '../../tabs/inspector-window-open';
 import { getTabOverridesForTab, setTabOverridesForTab } from '../../tabs/tab-overrides';
 import type { HandlerMap } from '../types';
 
@@ -106,6 +107,14 @@ export const ruleHandlers: HandlerMap = {
     // The same pass-through: the answer is dropped, the reconciler attaches.
     resumeCdpTab(message.tabId as number);
     respond({ success: true });
+  },
+
+  openInspectorWindow: ({ message, respond }) => {
+    // The window, and the hold on the tab, are the background's own act.
+    openInspectorWindow(message.tabId as number)
+      .then(respond)
+      .catch(() => respond({ ok: false, reason: 'failed' }));
+    return true;
   },
 
   getCspExemptInjection: ({ respond }) => {

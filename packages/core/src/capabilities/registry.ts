@@ -680,6 +680,16 @@ export interface Capabilities {
   cdpInspection?: () => boolean;
 
   /**
+   * Open the request panel in a window of its own on a browser tab, held
+   * there by the host. Present only where the host can do it (the
+   * Chromium-family extension surfaces); absent elsewhere, where shared UI
+   * keeps showing the way to the panel inside the browser's developer
+   * tools. `ok: false` — the host refused: the tab is not a page it may
+   * enter, or the window could not be opened.
+   */
+  inspectorWindow?: (tabId: number) => Promise<{ ok: boolean }>;
+
+  /**
    * Marker capability for origin-scoped site-data clearing (the Storage
    * tool window's "Clear site data" gesture). Present only on hosts
    * whose runtime can wipe an origin's cookies / DOM storage /

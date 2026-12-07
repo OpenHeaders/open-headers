@@ -195,8 +195,8 @@ test.describe('Disconnected State', () => {
     expect(requests.x + requests.width).toBeLessThanOrEqual(800);
   });
 
-  test('Inspect this tab opens the card that says how to reach the DevTools panel', async () => {
-    await page.locator('.oh-home-inspect').click();
+  test('the DevTools panel row opens the card that says how to reach the panel', async () => {
+    await page.locator('[data-companion="devtools"] > .oh-home-press').click();
     const card = page.locator('.ant-modal').filter({ visible: true });
     await expect(card).toContainText('Debug Network');
     await page.keyboard.press('Escape');
@@ -212,7 +212,7 @@ test.describe("The popup's window", () => {
     page.evaluate(() => parseInt(window.getComputedStyle(document.body).height, 10));
 
   test('is 600 tall while the Debug Network card is open, and 378 again when it has left', async () => {
-    await page.locator('.oh-home-inspect').click();
+    await page.locator('[data-companion="devtools"] > .oh-home-press').click();
     await expect(page.locator('.ant-modal').filter({ visible: true })).toContainText('Debug Network');
     expect(await bodyHeight()).toBe(600);
     await page.keyboard.press('Escape');

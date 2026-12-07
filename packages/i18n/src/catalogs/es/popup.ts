@@ -50,6 +50,7 @@ export const popup = {
   'popup.home.noWorkflows': 'Aún no hay workflows',
   'popup.home.devtoolsFact': 'Cada solicitud de esta pestaña, en vivo',
   'popup.home.inspect': 'Inspeccionar esta pestaña',
+  'popup.home.inspectUnavailable': 'Esta página no se puede inspeccionar.',
   'popup.home.inspectShort': 'Inspeccionar',
 
   // ── Footer ─────────────────────────────────────────────────────────

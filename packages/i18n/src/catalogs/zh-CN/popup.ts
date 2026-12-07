@@ -50,6 +50,7 @@ export const popup = {
   'popup.home.noWorkflows': '还没有工作流',
   'popup.home.devtoolsFact': '此标签页的每个请求，实时显示',
   'popup.home.inspect': '检查此标签页',
+  'popup.home.inspectUnavailable': '此页面无法检查。',
   'popup.home.inspectShort': '检查',
 
   // ── Footer ─────────────────────────────────────────────────────────

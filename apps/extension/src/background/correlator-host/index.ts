@@ -53,6 +53,8 @@ export type { DevtoolsPortPresence, DevtoolsPortPresenceOptions } from './devtoo
 export { startDevtoolsPortPresence } from './devtools-port-presence';
 export type { ExtensionTrafficLifecycles, ExtensionTrafficLifecyclesOptions } from './extension-traffic-lifecycles';
 export { startExtensionTrafficLifecycles } from './extension-traffic-lifecycles';
+export type { InspectorWindow, InspectorWindowOpenResult, InspectorWindowOptions } from './inspector-window';
+export { startInspectorWindow } from './inspector-window';
 export type { LifecycleHost } from './lifecycle-host';
 export { startLifecycleHost } from './lifecycle-host';
 export type { OwnBundleTerminalFloor, OwnBundleTerminalFloorOptions } from './own-bundle-terminal-floor';
@@ -60,5 +62,7 @@ export { startOwnBundleTerminalFloor } from './own-bundle-terminal-floor';
 export type { TabLifecycleBridgeOptions } from './tab-lifecycle-bridge';
 export { installTabLifecycleBridge } from './tab-lifecycle-bridge';
 export { originOfTab } from './tab-origin';
+export type { TabSessionSources } from './tab-session-sources';
+export { createTabSessionSources } from './tab-session-sources';
 export type { TabOwner, TabSourceRouterOptions } from './tab-source-router';
 export { TabSourceRouter } from './tab-source-router';

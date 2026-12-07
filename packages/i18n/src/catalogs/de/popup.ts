@@ -51,6 +51,7 @@ export const popup = {
   'popup.home.noWorkflows': 'Noch keine Workflows',
   'popup.home.devtoolsFact': 'Jede Anfrage dieses Tabs, live',
   'popup.home.inspect': 'Diesen Tab untersuchen',
+  'popup.home.inspectUnavailable': 'Diese Seite kann nicht untersucht werden.',
   'popup.home.inspectShort': 'Untersuchen',
 
   // ── Footer ─────────────────────────────────────────────────────────

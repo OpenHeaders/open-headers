@@ -52,6 +52,7 @@ export const popup = {
   'popup.home.noWorkflows': 'ワークフローはまだありません',
   'popup.home.devtoolsFact': 'このタブのすべてのリクエストをライブで表示',
   'popup.home.inspect': 'このタブを検査',
+  'popup.home.inspectUnavailable': 'このページは検査できません。',
   'popup.home.inspectShort': '検査',
 
   // ── Footer ─────────────────────────────────────────────────────────

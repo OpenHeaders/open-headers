@@ -16,6 +16,8 @@
 import '../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import '@openheaders/ui/workbench/settings/schema/rules-engine';
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import { type HostNavigation, setHostNavigation } from '@openheaders/core/navigation';
 import type { TreeNode } from '@openheaders/core/types';
 import Home from '@openheaders/ui/popup/home/Home';
 import { KeyboardNavProvider } from '@openheaders/ui/popup/shortcuts/KeyboardNavContext';
@@ -366,11 +368,98 @@ describe('what a press of the home sends', () => {
     expect(surface).toBe('popup');
   });
 
-  it('Inspect this tab opens the card that says how to reach the panel, and sends nothing', async () => {
-    press(drawHome(), '.oh-home-inspect');
+  it('where the host opens no window, Inspect this tab opens the card that says how to reach the panel', async () => {
+    const container = drawHome();
+    expect(container.querySelector(`${DEVTOOLS} > .oh-home-press`)).toBeNull();
+
+    press(container, '.oh-home-inspect');
 
     await waitFor(() => expect(screen.getByText('Debug Network')).toBeTruthy());
     expect(mockOpenWorkspace).not.toHaveBeenCalled();
+  });
+
+  describe('where the host can open the panel in a window of its own', () => {
+    const openWindow = vi.fn<(tabId: number) => Promise<{ ok: boolean }>>();
+
+    function installActiveTab(id: number | null): void {
+      const nav: HostNavigation = {
+        switchViewMode: () => Promise.resolve({ opened: false }),
+        currentWindowId: () => Promise.resolve(undefined),
+        activeTabUrl: () => Promise.resolve(undefined),
+        openUrl: () => {},
+        openShortcutSettings: () => {},
+        getActiveTab: () => Promise.resolve(id === null ? null : { id, url: page.tabUrl }),
+        observeActiveTabContext: () => () => {},
+        inspectedTabId: () => null,
+        reloadInspectedTab: () => {},
+        getInspectedHar: () => Promise.resolve(null),
+        openResource: () => {},
+      };
+      setHostNavigation(nav);
+    }
+
+    beforeEach(() => {
+      openWindow.mockReset();
+      openWindow.mockResolvedValue({ ok: true });
+      registerCapability('inspectorWindow', openWindow);
+      installActiveTab(7);
+    });
+
+    afterEach(() => {
+      unregisterCapability('inspectorWindow');
+    });
+
+    it('Inspect this tab opens the window on the tab the person is on, and no card', async () => {
+      press(drawHome(), '.oh-home-inspect');
+
+      await waitFor(() => expect(openWindow).toHaveBeenCalledWith(7));
+      expect(openWindow).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Debug Network')).toBeNull();
+      expect(mockOpenWorkspace).not.toHaveBeenCalled();
+    });
+
+    it('the row’s own press opens the card that says how to reach the panel, and no window', async () => {
+      press(drawHome(), `${DEVTOOLS} > .oh-home-press`);
+
+      await waitFor(() => expect(screen.getByText('Debug Network')).toBeTruthy());
+      expect(openWindow).not.toHaveBeenCalled();
+    });
+
+    it('on a page that cannot be inspected the button is disabled and says why', async () => {
+      page.tabUrl = 'chrome://extensions/';
+      const container = drawHome();
+      const button = one<HTMLButtonElement>(container, '.oh-home-inspect');
+      expect(button.disabled).toBe(true);
+
+      fireEvent.mouseEnter(one<HTMLElement>(container, '.oh-home-inspect-hold'));
+      expect(await screen.findByText('This page cannot be inspected.')).toBeTruthy();
+      fireEvent.click(button);
+      expect(openWindow).not.toHaveBeenCalled();
+    });
+
+    it('on a page that can be inspected the button says nothing more', async () => {
+      const container = drawHome();
+      expect(one<HTMLButtonElement>(container, '.oh-home-inspect').disabled).toBe(false);
+
+      fireEvent.mouseEnter(one<HTMLElement>(container, '.oh-home-inspect-hold'));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(screen.queryByText('This page cannot be inspected.')).toBeNull();
+    });
+
+    it('until the tab is known the button stands as it always did', () => {
+      page.tabUrl = undefined;
+      page.tabRules = null;
+
+      expect(one<HTMLButtonElement>(drawHome(), '.oh-home-inspect').disabled).toBe(false);
+    });
+
+    it('with no tab to read, a press opens nothing', async () => {
+      installActiveTab(null);
+      press(drawHome(), '.oh-home-inspect');
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(openWindow).not.toHaveBeenCalled();
+    });
   });
 
   it('sends as the side panel where it is drawn there', () => {

@@ -116,6 +116,7 @@ import { installCompileSecretManagerLifecycle } from './modules/secret-manager/c
 import { installDesktopWireWatch } from './modules/secret-manager/loopback-broker';
 import { hydrateSyncInstallId } from './modules/sync-install-id';
 import { registerCdpTabControls } from './modules/tabs/cdp-tab-controls';
+import { registerInspectorWindowOpen } from './modules/tabs/inspector-window-open';
 import { initializeActiveTabTracking, setupPeriodicCleanup, setupTabListeners } from './modules/tabs/tab-listeners';
 import { rehydrateTabOverridesFromSession } from './modules/tabs/tab-overrides';
 import { buildToolbarMenu, installToolbarMenuClicks } from './modules/toolbar-menu';
@@ -242,11 +243,20 @@ async function initializeExtension(): Promise<void> {
     configuredRuleCount: 0,
   });
 
-  const { lifecycleStore, setCdpEnabled, setCdpScopeMode, cdpAttach, pinCdpTab, unpinCdpTab, resumeCdpTab } =
-    startLifecyclePipeline();
+  const {
+    lifecycleStore,
+    setCdpEnabled,
+    setCdpScopeMode,
+    cdpAttach,
+    pinCdpTab,
+    unpinCdpTab,
+    resumeCdpTab,
+    openInspectorWindow,
+  } = startLifecyclePipeline();
   installCdpMasterSwitch(setCdpEnabled);
   installCdpScopeMode(setCdpScopeMode);
   registerCdpTabControls({ pin: pinCdpTab, unpin: unpinCdpTab, resume: resumeCdpTab });
+  registerInspectorWindowOpen(openInspectorWindow);
   installLifecycleStatusReporters({ cdpAttach });
   installProductTelemetryCdpBeacon(cdpAttach);
 

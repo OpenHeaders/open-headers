@@ -70,6 +70,7 @@ export const popup = {
   'popup.home.noWorkflows': 'Niciun flux de lucru încă',
   'popup.home.devtoolsFact': 'Fiecare cerere a acestei file, în timp real',
   'popup.home.inspect': 'Inspectați această filă',
+  'popup.home.inspectUnavailable': 'Această pagină nu poate fi inspectată.',
   'popup.home.inspectShort': 'Inspectați',
 
   // ── Footer ─────────────────────────────────────────────────────────

@@ -19,6 +19,7 @@ import { SurfaceProvider } from '@openheaders/ui/shared/surface';
 import { SettingsProvider } from '@openheaders/ui/workbench/settings';
 import { App as AntApp } from 'antd';
 import { createRoot } from 'react-dom/client';
+import { insideDevtools } from '@/host/inspected-tab-id';
 import { resolveDevPanelIdentity } from '@/host/surface-identity-resolvers';
 import { startContextSentinel } from '@/panel/context-sentinel';
 import '@openheaders/ui/shared/dock-layout/dock-layout.css';
@@ -46,7 +47,7 @@ root.render(
         <LocaleProvider>
           <ThemeProvider>
             <AntApp>
-              <App resolveIdentity={resolveDevPanelIdentity} />
+              <App resolveIdentity={resolveDevPanelIdentity} ownWindow={!insideDevtools()} />
             </AntApp>
           </ThemeProvider>
         </LocaleProvider>
