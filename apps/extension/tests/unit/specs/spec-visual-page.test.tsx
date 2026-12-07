@@ -16,7 +16,9 @@
  * list, a number typed — a value of an open set, typed with the set's
  * known members under it, a value that names another part, its name the
  * link to it and a press beside it listing the parts it can name, a
- * list of names, each part it can name a tick, and the undo keys.
+ * list of names, each part it can name a tick, a description, read as
+ * markdown with a press beside it that makes it a field of many lines,
+ * and the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -2400,6 +2402,210 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
     ).toEqual(['delivered']);
     expect(within(rowOf(RECEIVE)).queryByTestId('spec-visual-list')).toBeNull();
     expect(rowOf(RECEIVE).querySelector('input')).toBeNull();
+  });
+});
+
+describe('a description on the page', () => {
+  const SERVER = 'server:production';
+  const AT = ['info', 'description'];
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const other = isMac ? { ctrlKey: true } : { metaKey: true };
+  const LINES = 'Live changes to notes.\n\n- created\n- deleted';
+  const AS_BLOCK = NOTE_TOPICS.replace(
+    '  description: Live changes to notes.\n',
+    '  description: |\n    Live changes to notes.\n\n    - created\n    - deleted\n',
+  );
+  const field = () => screen.getByTestId('spec-visual-text-input') as HTMLTextAreaElement;
+  const noField = () => screen.queryByTestId('spec-visual-text-input') === null;
+  const presses = () => screen.queryAllByTestId('spec-visual-text-press');
+  const headText = () => within(screen.getByTestId('spec-visual-head')).getByTestId('spec-card-description');
+  const rowText = (outlineKey: string) => within(rowOf(outlineKey)).getByTestId('spec-card-description');
+  const pressOf = (description: HTMLElement) => within(description).getByTestId('spec-visual-text-press');
+  /** What a description reads as: its markdown's text, null while a field stands in its place. */
+  const drawn = (description: HTMLElement) => description.querySelector('.oh-markdown')?.textContent?.trim() ?? null;
+  const enter = (held: object = {}) =>
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13, ...held });
+  const type = (typed: string) => fireEvent.change(field(), { target: { value: typed } });
+
+  // The field of many lines measures itself.
+  beforeAll(() => {
+    class ResizeObserverStub implements ResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  });
+
+  function renderText(text = NOTE_TOPICS) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    return asked;
+  }
+
+  it('reads as markdown with a press of its own beside it, named by the document’s keyword: the head’s, an open row’s', () => {
+    renderText();
+    expect(drawn(headText())).toBe('Live changes to notes.');
+    expect(presses()).toHaveLength(1);
+    const press = pressOf(headText());
+    expect([press.tagName, press.getAttribute('aria-label'), press.title]).toEqual([
+      'BUTTON',
+      'description',
+      'description',
+    ]);
+    // The markdown is no press and holds none: it may hold links of its own, and a press on it opens no field.
+    const markdown = headText().querySelector('.oh-markdown');
+    if (markdown === null) throw new Error('the head draws no markdown');
+    expect(markdown.querySelector('button')).toBeNull();
+    fireEvent.click(markdown);
+    expect(noField()).toBe(true);
+    sayCaret('servers', SERVER);
+    expect(drawn(rowText(SERVER))).toBe('Public broker');
+    expect(presses()).toHaveLength(2);
+  });
+
+  it('becomes at its press a field of many lines over the text it says, the caret at its end and nothing selected', () => {
+    const asked = renderText(AS_BLOCK);
+    expect(headText().querySelectorAll('.oh-markdown li')).toHaveLength(2);
+    fireEvent.click(pressOf(headText()));
+    expect(field().tagName).toBe('TEXTAREA');
+    // The text as the document says it, the line break that ends a block left out.
+    expect(field().value).toBe(LINES);
+    expect(document.activeElement).toBe(field());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([LINES.length, LINES.length]);
+    // The field stands in place of the markdown and of the press.
+    expect(drawn(headText())).toBeNull();
+    expect(presses()).toEqual([]);
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(asked.onReveal).not.toHaveBeenCalled();
+  });
+
+  it('makes a line at Enter, and gives its lines at Enter with the command key, as a value that takes lines', () => {
+    const asked = renderText();
+    fireEvent.click(pressOf(headText()));
+    type(`  ${LINES}\n\n`);
+    // Enter alone, and with the other platform's key, is the field's own: the key goes on and nothing is given.
+    expect(enter()).toBe(true);
+    expect(enter(other)).toBe(true);
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(noField()).toBe(false);
+    // The key that gives ends there: the press the focus goes back to takes none of it.
+    expect(enter(mod)).toBe(false);
+    expect(asked.onValue.mock.calls).toEqual([[{ path: AT, text: LINES, lines: true }]]);
+    expect(noField()).toBe(true);
+    // Nothing typed is kept on the page, and the page asks for no caret: the tab moves it with the write.
+    expect(drawn(headText())).toBe('Live changes to notes.');
+    expect(document.activeElement).toBe(pressOf(headText()));
+    expect(asked.onReveal).not.toHaveBeenCalled();
+  });
+
+  it('gives what is typed when it is left, and then takes no focus back', () => {
+    const asked = renderText();
+    fireEvent.click(pressOf(headText()));
+    type('Every change.');
+    fireEvent.blur(field());
+    expect(asked.onValue.mock.calls).toEqual([[{ path: AT, text: 'Every change.', lines: true }]]);
+    expect(noField()).toBe(true);
+    expect(document.activeElement).not.toBe(pressOf(headText()));
+  });
+
+  it('gives none at Escape, for the text it says whatever the space around it, and for no text, which is marked', () => {
+    const asked = renderText();
+    fireEvent.click(pressOf(headText()));
+    type('Never written');
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    expect(noField()).toBe(true);
+    expect(document.activeElement).toBe(pressOf(headText()));
+    fireEvent.click(pressOf(headText()));
+    // A press after Escape opens over what the description says, not over what was typed.
+    expect(field().value).toBe('Live changes to notes.');
+    expect(field().closest('.ant-input-status-error')).toBeNull();
+    type(' Live changes to notes.\n');
+    enter(mod);
+    expect(noField()).toBe(true);
+    fireEvent.click(pressOf(headText()));
+    type(' \n ');
+    expect(field().closest('.ant-input-status-error')).not.toBeNull();
+    fireEvent.blur(field());
+    expect(noField()).toBe(true);
+    expect(asked.onValue).not.toHaveBeenCalled();
+  });
+
+  it('asks for an open row’s part’s description by where the part writes it, and the row stays open', () => {
+    const asked = renderText();
+    sayCaret('servers', SERVER);
+    fireEvent.click(pressOf(rowText(SERVER)));
+    expect(field().value).toBe('Public broker');
+    type('Public\nbroker');
+    enter(mod);
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: ['servers', 'production', 'description'], text: 'Public\nbroker', lines: true }],
+    ]);
+    expect(openRows()).toEqual([SERVER]);
+    expect(document.activeElement).toBe(pressOf(rowText(SERVER)));
+  });
+
+  it('reads the text the tab then says, its lines as markdown, the focus still on its press', () => {
+    renderText();
+    fireEvent.click(pressOf(headText()));
+    type(LINES);
+    enter(mod);
+    act(() => sayOutline(AS_BLOCK));
+    sayCaret();
+    expect(headText().querySelectorAll('.oh-markdown li')).toHaveLength(2);
+    expect(document.activeElement).toBe(pressOf(headText()));
+  });
+
+  it('draws a picture it names as a link, and is typed over as the document wrote it', () => {
+    const PICTURE = '![the logo](https://openheaders.io/logo.png)';
+    renderText(NOTE_TOPICS.replace('description: Live changes to notes.', `description: '${PICTURE}'`));
+    expect(headText().querySelector('img')).toBeNull();
+    const link = headText().querySelector('a');
+    expect([link?.textContent, link?.getAttribute('href')]).toEqual(['the logo', 'https://openheaders.io/logo.png']);
+    fireEvent.click(pressOf(headText()));
+    expect(field().value).toBe(PICTURE);
+  });
+
+  it('is no press on a text that takes no edit from the page: one written in JSON, one that no longer parses', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    expect(drawn(headText())).toBe('Live changes to notes.');
+    expect(presses()).toEqual([]);
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_TOPICS, true);
+    render(<Face {...asks()} />);
+    expect(drawn(headText())).toBe('Live changes to notes.');
+    expect(presses()).toEqual([]);
+  });
+
+  it('is no press where the part does not write it as a text of its own: read through a reference, or no string', () => {
+    const text = NOTE_TOPICS.replace('    local:\n', '    local:\n      description: Local broker\n').replace(
+      '  description: Live changes to notes.\n',
+      '  description: 5\n',
+    );
+    renderText(text);
+    expect(drawn(headText())).toBe('5');
+    expect(presses()).toEqual([]);
+    // A server that stands for a reusable one reads that one's description, which is that one's to change.
+    sayCaret('servers', 'server:development');
+    expect(drawn(rowText('server:development'))).toBe('Local broker');
+    expect(presses()).toEqual([]);
+    sayCaret('components', 'components:servers', 'component:servers:local');
+    expect(drawn(rowText('component:servers:local'))).toBe('Local broker');
+    expect(presses()).toHaveLength(1);
+  });
+
+  it('keeps the undo keys its field’s own while a text is typed, and hands them to the page once a key closed it', () => {
+    const asked = renderText();
+    fireEvent.click(pressOf(headText()));
+    expect(fireEvent.keyDown(field(), { key: 'z', ...mod })).toBe(true);
+    expect(asked.onHistory).not.toHaveBeenCalled();
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    fireEvent.keyDown(pressOf(headText()), { key: 'z', ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo']]);
+    expect(asked.onValue).not.toHaveBeenCalled();
   });
 });
 

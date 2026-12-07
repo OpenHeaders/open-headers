@@ -46,6 +46,16 @@
   cursor: pointer;
 }
 
+/* The press beside a description: it makes the description a field. The
+ * description holds links of its own, so it is no press itself. */
+.oh-spec-visual-edit {
+  flex: none;
+  margin: 0;
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oh-spec-visual-fresh {
     animation: none;

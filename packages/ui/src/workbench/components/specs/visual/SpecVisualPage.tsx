@@ -41,6 +41,12 @@
  * holds no name and can name none draws nothing. The caret stays in
  * the part, so its row stays open.
  *
+ * A description the text takes anew — an open row's part's, the
+ * document's own — reads as the card draws it, with a press beside it
+ * that makes it a field of many lines (`SpecVisualText`). What is typed
+ * is asked of the tab as a value that takes lines, and the caret goes
+ * to it as it goes to any value written anew.
+ *
  * The text's undo history is reached from the page: its undo and redo
  * keys are steps of the tab's own, outside a field a text is typed in,
  * which has its own. The text's history takes no step while an input
@@ -58,7 +64,12 @@ import { isMac } from '@openheaders/ui/shared/platform';
 import { Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type DrawList, type DrawValue, SpecCardSections } from '../../panels/spec-preview/SpecCardView';
+import {
+  type DrawList,
+  type DrawText,
+  type DrawValue,
+  SpecCardSections,
+} from '../../panels/spec-preview/SpecCardView';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
 import type { SpecPartListed, SpecPartValue } from '../spec-insertion';
@@ -70,6 +81,7 @@ import { specValueList } from '../spec-value-lists';
 import SpecVisualList from './SpecVisualList';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualRow from './SpecVisualRow';
+import SpecVisualText from './SpecVisualText';
 import SpecVisualValue from './SpecVisualValue';
 import type { SpecVisual } from './use-spec-visual';
 
@@ -165,6 +177,20 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           )
         : undefined,
     [takesParts, source, onValue],
+  );
+  const drawText = useMemo<DrawText | undefined>(
+    () =>
+      takesParts
+        ? (at, text, drawn) => (
+            <SpecVisualText
+              name={at[at.length - 1]}
+              text={text}
+              drawn={drawn}
+              onText={(typed) => onValue({ path: at, text: typed, lines: true })}
+            />
+          )
+        : undefined,
+    [takesParts, onValue],
   );
   /** A value of the head's own line: a press where the text writes it and takes an edit, text otherwise. */
   const headValue = (at: readonly string[] | undefined, text: string) =>
@@ -309,6 +335,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         onField={takesParts ? handleField : null}
         drawValue={drawValue}
         drawList={drawList}
+        drawText={drawText}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>
@@ -372,7 +399,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                 </span>
               )}
             </div>
-            <SpecCardSections card={page.head} onReveal={onReveal} drawValue={drawValue} />
+            <SpecCardSections card={page.head} onReveal={onReveal} drawValue={drawValue} drawText={drawText} />
           </div>
           {page.sections.map((section) => (
             <section key={section.outlineKey} data-testid="spec-visual-section" data-section={section.outlineKey}>

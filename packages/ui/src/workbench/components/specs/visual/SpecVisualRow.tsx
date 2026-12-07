@@ -24,7 +24,8 @@
  * card draws is drawn as the page says (`drawValue`): a press that
  * makes it a field where the text takes an edit from the page, and as
  * text, the card's view's own way, where it takes none. A list of
- * names the card lists is drawn as the page says too (`drawList`).
+ * names the card lists is drawn as the page says too (`drawList`), and
+ * so is the part's description (`drawText`).
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -35,6 +36,7 @@ import { useMemo } from 'react';
 import {
   ActionMark,
   type DrawList,
+  type DrawText,
   type DrawValue,
   PartLink,
   SpecCardSections,
@@ -110,6 +112,8 @@ interface SpecVisualRowProps {
   drawValue: DrawValue | undefined;
   /** How a list of names of the part is drawn; undefined where the text takes no edit from the page. */
   drawList: DrawList | undefined;
+  /** How the part's description is drawn; undefined where the text takes no edit from the page. */
+  drawText: DrawText | undefined;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -126,6 +130,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   onField,
   drawValue,
   drawList,
+  drawText,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -269,7 +274,13 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
               {card.subtitle}
             </div>
           )}
-          <SpecCardSections card={card} onReveal={onReveal} drawValue={drawValue} drawList={drawList} />
+          <SpecCardSections
+            card={card}
+            onReveal={onReveal}
+            drawValue={drawValue}
+            drawList={drawList}
+            drawText={drawText}
+          />
           {onField !== null && fields.length > 0 && <SpecVisualFields fields={fields} onField={onField} />}
         </div>
       )}

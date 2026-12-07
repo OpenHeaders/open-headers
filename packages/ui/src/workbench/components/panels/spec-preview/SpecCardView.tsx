@@ -10,13 +10,15 @@
  * request editor's own word for that part of a request, a group's name
  * and an operation's direction the sidebar's. A deprecated part reads
  * struck through, as its row does. Lines of the file, and an example,
- * are drawn as text and never as markup.
+ * are drawn as text and never as markup. A picture a description names
+ * is drawn as a link to it: the card asks no other place for anything.
  *
  * The card is read only. A host that changes the text says how a plain
  * value is drawn (`DrawValue`), as a spec's page does for an open row
- * and for its head, and how a list of names is (`DrawList`), in place
- * of the names the card lists; the window says neither, and a value
- * reads as text, a part's name as the link it is, a list as its names.
+ * and for its head, how a list of names is (`DrawList`), in place of
+ * the names the card lists, and how a description is (`DrawText`); the
+ * window says none, and a value reads as text, a part's name as the
+ * link it is, a list as its names, a description as its markdown.
  * A section or a field that is a list's place alone is a host's to
  * draw: the window draws none of it, nor a section that would then
  * stand with no heading and nothing under it.
@@ -25,7 +27,7 @@
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import type { MessageKey } from '@openheaders/i18n';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
-import { MarkdownView } from '@openheaders/ui/shared/markdown';
+import { demoteImagesToLinks, MarkdownView } from '@openheaders/ui/shared/markdown';
 import { Tag, Typography, theme } from 'antd';
 import type React from 'react';
 import { Fragment } from 'react';
@@ -90,6 +92,13 @@ export type DrawValue = (at: readonly string[], text: string, lead?: React.React
  * none there, and the names the card lists stand.
  */
 export type DrawList = (at: readonly string[]) => React.ReactNode;
+
+/**
+ * How a host draws a description the text takes anew: the description
+ * by where it is written, what it says, and its markdown as the card
+ * draws it.
+ */
+export type DrawText = (at: readonly string[], text: string, drawn: React.ReactNode) => React.ReactNode;
 
 /** A name that leads to its part — the app's link, reached by the keyboard too. */
 export const PartLink: React.FC<{ outlineKey: string; onReveal: Reveal; children: React.ReactNode }> = ({
@@ -386,22 +395,25 @@ const Section: React.FC<{
 /**
  * What a card says under its name: the description as markdown, its
  * sections, and the line for a reference to another file. A spec's page
- * draws an open row's body with it, and says there how a plain value
- * and a list of names are drawn.
+ * draws an open row's body with it, and says there how a plain value, a
+ * list of names and the description are drawn.
  */
 export const SpecCardSections: React.FC<{
   card: SpecCard;
   onReveal: Reveal;
   drawValue?: DrawValue;
   drawList?: DrawList;
-}> = ({ card, onReveal, drawValue, drawList }) => {
+  drawText?: DrawText;
+}> = ({ card, onReveal, drawValue, drawList, drawText }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const { description, descriptionAt } = card;
+  const drawn = description !== undefined ? <MarkdownView>{demoteImagesToLinks(description)}</MarkdownView> : null;
   return (
     <>
-      {card.description !== undefined && (
-        <div style={{ marginTop: 6 }}>
-          <MarkdownView>{card.description}</MarkdownView>
+      {description !== undefined && (
+        <div style={{ marginTop: 6 }} data-testid="spec-card-description">
+          {descriptionAt !== undefined && drawText !== undefined ? drawText(descriptionAt, description, drawn) : drawn}
         </div>
       )}
       {card.sections.map((section, index) => (

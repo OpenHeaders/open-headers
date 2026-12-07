@@ -47,6 +47,8 @@ export interface SpecPartField {
 export interface SpecPartValue {
   path: readonly string[];
   text: string;
+  /** The value is a text that may run over lines — a description: given lines, it is written as a block under its key. */
+  lines?: boolean;
 }
 
 /**

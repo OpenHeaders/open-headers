@@ -14,7 +14,9 @@
  * (`yaml-insert`). `planSpecValue` answers which stretch a plain value
  * a part says is written over to say another text; which values are
  * plain, and how one is written — as a value of the kind the text
- * writes there — is the syntax's to say (`yaml-value`).
+ * writes there — is the syntax's to say (`yaml-value`); so is how a
+ * text that may run over lines is, where the value is said to be one
+ * (`yaml-text`).
  * `planSpecListed` answers what a list of names is given to name a
  * part it did not, and which lines go for it to name one no longer:
  * what an item that names a part is written as is its format's to say
@@ -39,6 +41,7 @@ import { parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { yamlListAt } from './yaml-list';
 import { planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
 import { planYamlRename } from './yaml-rename';
+import { planYamlText } from './yaml-text';
 import { planYamlValue } from './yaml-value';
 
 export type {
@@ -99,7 +102,8 @@ export function planSpecField(
  * A plain value of `content` saying another text. The value is named by
  * where it is written, so the plan is of the text as it stands, and of
  * the kind the text writes there: no plan for a text that is no number
- * where it writes a number.
+ * where it writes a number. A value said to take lines is a text
+ * wherever the text writes a string, and is written as one.
  */
 export function planSpecValue(
   content: string,
@@ -109,7 +113,8 @@ export function planSpecValue(
 ): SpecReplacement | null {
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
-  return root === null ? null : planYamlValue(root, content, value.path, value.text);
+  if (root === null) return null;
+  return (value.lines === true ? planYamlText : planYamlValue)(root, content, value.path, value.text);
 }
 
 /**

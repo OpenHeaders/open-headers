@@ -106,6 +106,12 @@
  *       marks none; the arrow keys and a press take a member; what the
  *       text says is known at its other places; Escape writes nothing
  *       and a field left writes what was typed.
+ *   T21 Visual lets a description be typed as markdown: a press beside
+ *       it makes it a field of many lines; Enter makes a line and Enter
+ *       with the command key writes the lines as a block under the key;
+ *       the page's undo and redo keys step it from the press; Escape
+ *       writes nothing and a field left writes; a picture is drawn as a
+ *       link; Spec Preview draws the markdown with no press.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -2424,4 +2430,133 @@ test('T20 — Visual lets a value of an open set be typed with its known members
   await expect(lines).toContainText('protocol: amq');
   await expect(lines).not.toContainText('never');
   await expect(lines).not.toContainText('protocol: kafka');
+});
+
+// ── T21: a description typed as markdown on the Visual face ─────────
+
+test('T21 — Visual lets a description be typed as markdown: the document’s own reads as markdown with a press beside it, and a press on the markdown opens nothing; the press makes it a field of many lines over the text it says, the caret at its end; Enter makes a line, and Enter with the command key writes the lines as a block under the key, which the head reads as markdown with the focus back on the press; the page’s undo and redo keys step it from the press; Escape writes nothing and a field left for another control writes; a block that stands stays one for one line; a picture is drawn as a link; an open row’s description is written as its own and the row stays open; Spec Preview draws the markdown with no press', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const WAS = 'Live changes to notes, over WebSocket';
+  const PICTURE = '![the logo](https://openheaders.io/logo.png) and the [docs](https://openheaders.io/docs)';
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Words');
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const head = visual.getByTestId('spec-visual-head');
+  const headText = head.getByTestId('spec-card-description');
+  const markdown = headText.locator('.oh-markdown');
+  const press = headText.getByTestId('spec-visual-text-press');
+  const field = visual.getByTestId('spec-visual-text-input');
+  const server = visual.locator('[data-testid="spec-visual-row"][data-part-key="server:production"]');
+
+  // The head's description reads as markdown, with the page's one such press beside it: no row is open.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(markdown).toHaveText(WAS);
+  await expect(visual.getByTestId('spec-visual-text-press')).toHaveCount(1);
+  // The markdown is no press: it may hold links of its own.
+  await markdown.click();
+  await expect(field).toHaveCount(0);
+
+  // The press makes it a field over the text it says, the caret at its end: what is typed adds to it, and
+  // Enter makes a line.
+  await press.click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(WAS);
+  await page.keyboard.type('.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- **created**');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- deleted');
+  await expect(field).toHaveValue(`${WAS}.\n\n- **created**\n- deleted`);
+
+  // Enter with the command key writes the lines; the head reads them as markdown and the press has the focus.
+  await page.keyboard.press(`${mod}+Enter`);
+  await expect(field).toHaveCount(0);
+  await expect(markdown.locator('li')).toHaveText(['created', 'deleted']);
+  await expect(markdown.locator('strong')).toHaveText('created');
+  await expect(press).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the press, takes the lines back; redo writes them again.
+  await page.keyboard.press(`${mod}+Z`);
+  await expect(markdown.locator('li')).toHaveCount(0);
+  await expect(markdown).toHaveText(WAS);
+  await page.keyboard.press(`${mod}+Shift+Z`);
+  await expect(markdown.locator('li')).toHaveText(['created', 'deleted']);
+
+  // The text's own face holds them as a block under the key, each line in from it.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('description: |-');
+  await expect(lines).toContainText(`${WAS}.`);
+  await expect(lines).toContainText('- **created**');
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(markdown.locator('li')).toHaveCount(2);
+
+  // Escape writes nothing, whatever was typed, and the press has the focus back.
+  await press.click();
+  await expect(field).toHaveValue(`${WAS}.\n\n- **created**\n- deleted`);
+  await page.keyboard.type(' Never written');
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+  await expect(markdown.locator('li')).toHaveText(['created', 'deleted']);
+  await expect(press).toBeFocused();
+
+  // A field left for another place of the page writes what was typed, and takes no focus back.
+  await press.click();
+  await page.keyboard.type(' today');
+  await visual.locator('[data-part-key="servers"]').click({ position: { x: 4, y: 8 } });
+  await expect(field).toHaveCount(0);
+  await expect(markdown.locator('li')).toHaveText(['created', 'deleted today']);
+  await expect(press).not.toBeFocused();
+  await expect(server).toHaveAttribute('data-open', 'false');
+
+  // One line typed over the block: a picture it names is drawn as a link, beside a link of its own.
+  await press.click();
+  await page.keyboard.press(`${mod}+A`);
+  await page.keyboard.type(PICTURE);
+  await page.keyboard.press(`${mod}+Enter`);
+  await expect(field).toHaveCount(0);
+  await expect(markdown.locator('a')).toHaveText(['the logo', 'docs']);
+  await expect(headText.locator('img')).toHaveCount(0);
+  await expect(press).toBeFocused();
+
+  // The text's own face, the caret in the head: the block kept its mark for the one line, and holds no other.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('description: |-');
+  await expect(lines).toContainText(PICTURE);
+  await expect(lines).not.toContainText('Never written');
+  await expect(lines).not.toContainText('deleted today');
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(markdown.locator('a')).toHaveCount(2);
+
+  // An open row's description is its part's own: written on its key's line, and the row stays open.
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  const serverText = server.getByTestId('spec-card-description');
+  const serverPress = serverText.getByTestId('spec-visual-text-press');
+  await expect(serverText.locator('.oh-markdown')).toHaveText('Public event stream');
+  await expect(visual.getByTestId('spec-visual-text-press')).toHaveCount(2);
+  await serverPress.click();
+  await expect(field).toHaveValue('Public event stream');
+  await page.keyboard.type(', **live**');
+  await page.keyboard.press(`${mod}+Enter`);
+  await expect(field).toHaveCount(0);
+  await expect(serverText.locator('.oh-markdown strong')).toHaveText('live');
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await expect(serverPress).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Spec Preview reads the same part and draws its markdown, with no press: the window changes nothing.
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('production');
+  await expect(preview.getByTestId('spec-card-description').locator('strong')).toHaveText('live');
+  await expect(preview.getByTestId('spec-visual-text-press')).toHaveCount(0);
+
+  // The text's own face, the caret in the server: its description stands on its key's line.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('description: Public event stream, **live**');
 });

@@ -37,6 +37,7 @@ import {
 } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
 import { yamlListAt } from './yaml-list';
+import { yamlTextAt } from './yaml-text';
 import { type YamlValueKind, yamlValueAt } from './yaml-value';
 
 export interface AsyncApiPart {
@@ -91,6 +92,12 @@ export interface AsyncApiReading {
    * writes none.
    */
   plainKindAt(path: readonly string[]): YamlValueKind | null;
+  /**
+   * Whether the text writes at a place a text a page can write anew by
+   * itself, however it writes it — on its key's line, over lines, as a
+   * block (`yaml-text`).
+   */
+  takesTextAt(path: readonly string[]): boolean;
   /**
    * Whether the text writes at a place a list a page can add an item to
    * and take one from by itself (`yaml-list`): one in block style, or
@@ -286,6 +293,10 @@ class Reading implements AsyncApiReading {
 
   plainKindAt(path: readonly string[]): YamlValueKind | null {
     return yamlValueAt(this.doc.contents, this.content, path)?.kind ?? null;
+  }
+
+  takesTextAt(path: readonly string[]): boolean {
+    return yamlTextAt(this.doc.contents, this.content, path) !== null;
   }
 
   takesItemsAt(path: readonly string[]): boolean {

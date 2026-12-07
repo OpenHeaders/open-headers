@@ -9,7 +9,9 @@
  * its section holds, a place that starts no part, a text that does not
  * parse, a text written in JSON and a format with no page. A plain
  * value given another text is found by the names it is written under,
- * in the text as it stands, and its stretch alone is written. A part a
+ * in the text as it stands, and its stretch alone is written; one said
+ * to take lines is written as a text, a block under its key where it
+ * is given lines. A part a
  * list of names is to name is written as the list's last item, a
  * reference, the list's key with it where the part writes none yet;
  * one it is to name no longer loses the lines of the item that is that
@@ -156,6 +158,53 @@ describe('another text for a plain value of a spec’s text', () => {
 
   it('has no plan for a text written in JSON, or for a format with a syntax of its own', () => {
     const value = { path: PATH, text: '5.1' };
+    expect(planSpecValue(NOTE_TOPICS, 'asyncapi', 'json', value)).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'graphql', 'yaml', value)).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'protobuf', 'yaml', value)).toBeNull();
+  });
+});
+
+describe('another text for a value of a spec’s text that takes lines', () => {
+  const PATH = ['info', 'description'];
+  const LINES = 'Live changes to notes.\n\n- created\n- deleted';
+
+  function texted(content: string, path: string[], text: string): string | null {
+    const plan = planSpecValue(content, 'asyncapi', 'yaml', { path, text, lines: true });
+    return plan === null ? null : content.slice(0, plan.offset) + plan.text + content.slice(plan.end);
+  }
+
+  it('writes lines as a block under the value’s key, found by the names it is written under', () => {
+    expect(texted(NOTE_TOPICS, PATH, LINES)).toBe(
+      NOTE_TOPICS.replace(
+        '  description: Live changes to notes.\n',
+        '  description: |-\n    Live changes to notes.\n\n    - created\n    - deleted\n',
+      ),
+    );
+    expect(texted(NOTE_TOPICS, ['servers', 'production', 'description'], 'Public\nbroker')).toBe(
+      NOTE_TOPICS.replace('    description: Public broker\n', '    description: |-\n      Public\n      broker\n'),
+    );
+  });
+
+  it('writes one line over the value’s stretch alone, as any plain value is written', () => {
+    expect(texted(NOTE_TOPICS, PATH, 'Every change: live')).toBe(
+      NOTE_TOPICS.replace('description: Live changes to notes.', "description: 'Every change: live'"),
+    );
+  });
+
+  it('is asked for by the value: lines given to a value not said to take them have no plan', () => {
+    expect(planSpecValue(NOTE_TOPICS, 'asyncapi', 'yaml', { path: PATH, text: LINES })).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'asyncapi', 'yaml', { path: PATH, text: LINES, lines: false })).toBeNull();
+  });
+
+  it('has no plan where the text writes no string, for the text the value says, or a text that does not parse', () => {
+    expect(texted(NOTE_TOPICS, ['servers', 'production', 'bindings', 'mqtt', 'keepAlive'], '90')).toBeNull();
+    expect(texted(NOTE_TOPICS, ['servers', 'production'], 'x')).toBeNull();
+    expect(texted(NOTE_TOPICS, PATH, 'Live changes to notes.')).toBeNull();
+    expect(texted('asyncapi: [3.0.0', ['asyncapi'], 'x\ny')).toBeNull();
+  });
+
+  it('has no plan for a text written in JSON, or for a format with a syntax of its own', () => {
+    const value = { path: PATH, text: LINES, lines: true };
     expect(planSpecValue(NOTE_TOPICS, 'asyncapi', 'json', value)).toBeNull();
     expect(planSpecValue(NOTE_TOPICS, 'graphql', 'yaml', value)).toBeNull();
     expect(planSpecValue(NOTE_TOPICS, 'protobuf', 'yaml', value)).toBeNull();

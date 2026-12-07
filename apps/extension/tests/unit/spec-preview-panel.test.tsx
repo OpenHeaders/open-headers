@@ -4,8 +4,9 @@
  * focused spec tab its caret is in: one quiet sentence with no spec
  * tab, the card of the caret's part from what the tab says of its text,
  * one line over a text that no longer parses, a name in the card that
- * leads to its part, a plain value drawn as text, and nothing derived
- * while the window does not show.
+ * leads to its part, a plain value drawn as text, a description drawn
+ * as markdown with a picture as a link, and nothing derived while the
+ * window does not show.
  */
 
 import SpecPreviewPanel from '@openheaders/ui/workbench/components/panels/spec-preview/SpecPreviewPanel';
@@ -366,6 +367,26 @@ describe('SpecPreviewPanel', () => {
     // What refers to it is its one section.
     expect(screen.getByTestId('spec-card').querySelectorAll('section')).toHaveLength(1);
     expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['Used by']);
+  });
+
+  it('draws a description as markdown, read only, and a picture it names as a link: the card asks no other place', () => {
+    const text = NOTE_TOPICS.replace(
+      '  description: Live changes to notes.\n',
+      '  description: |\n    Live **changes** to notes.\n\n    - created\n    - ![the logo](https://openheaders.io/logo.png)\n',
+    );
+    expect(text).not.toBe(NOTE_TOPICS);
+    sayAsyncOutline(text);
+    publishSpecLiveCaret('spc00001', []);
+    renderPanel(SPEC_TAB);
+    const description = screen.getByTestId('spec-card-description');
+    expect(description.querySelector('strong')?.textContent).toBe('changes');
+    expect(description.querySelectorAll('li')).toHaveLength(2);
+    expect(description.querySelector('img')).toBeNull();
+    const link = description.querySelector('a');
+    expect([link?.textContent, link?.getAttribute('href')]).toEqual(['the logo', 'https://openheaders.io/logo.png']);
+    // The window changes no text: the description has no press beside it and is none.
+    expect(screen.queryByTestId('spec-visual-text-press')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, textarea')).toBeNull();
   });
 
   it('keeps a heading over a list’s place alone, and a section with no heading that names the part it is of', () => {

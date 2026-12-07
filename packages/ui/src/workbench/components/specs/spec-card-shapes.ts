@@ -8,7 +8,9 @@
  * never by a place in the text, and so does a name whose reference a
  * page can write anew; a value the card draws as its mark or its
  * box says so as a field too (`lineFields`), and one it draws as its
- * title or its quiet line beside it (`titleAt`, `subtitleAt`). A list
+ * title or its quiet line beside it (`titleAt`, `subtitleAt`); a
+ * description says so too, however many lines the text writes it over
+ * (`descriptionAt`). A list
  * of names the part writes itself says where it is written the same
  * way (`listAt`), for a page that ticks them: on the section that
  * lists the names, or on the field that does. The card
@@ -170,6 +172,12 @@ export interface SpecCard {
   lineFields?: SpecCardField[];
   /** Markdown, as the document wrote it. */
   description?: string;
+  /**
+   * Where the text writes the description, when the part writes it
+   * itself and a page can write it anew: the names from the text's root
+   * down to it.
+   */
+  descriptionAt?: readonly string[];
   sections: SpecCardSection[];
   /** The card names a reference to another file. */
   external: boolean;

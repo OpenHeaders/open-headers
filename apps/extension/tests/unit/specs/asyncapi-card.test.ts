@@ -158,6 +158,79 @@ describe('the head of an AsyncAPI document', () => {
     expect(places(cardOf(json))).toEqual(['Json', undefined, '1.0.0', undefined]);
   });
 
+  it('says where the text writes its description, however many lines it runs over; a part says its own', () => {
+    expect(head.descriptionAt).toEqual(['info', 'description']);
+    expect(card('server:production').descriptionAt).toEqual(['servers', 'production', 'description']);
+    expect(card('component:operationTraits:delivered').descriptionAt).toEqual([
+      'components',
+      'operationTraits',
+      'delivered',
+      'description',
+    ]);
+    const described = (...lines: string[]) =>
+      cardOf(['asyncapi: 3.0.0', 'info:', '  title: T', '  version: 1.0.0', ...lines, ''].join('\n'));
+    const places = ({ description, descriptionAt }: SpecCard) => [description, descriptionAt];
+    expect(places(described('  description: |', '    One', '', '    - two'))).toEqual([
+      'One\n\n- two\n',
+      ['info', 'description'],
+    ]);
+    expect(places(described('  description: >-', '    Folded', '    text'))).toEqual([
+      'Folded text',
+      ['info', 'description'],
+    ]);
+    expect(places(described('  description: one', '    two'))).toEqual(['one two', ['info', 'description']]);
+  });
+
+  it('says a description’s place for a part of every kind that has a card of its own', () => {
+    const text = NOTE_TOPICS.replace(
+      '    summary: A note changed\n',
+      '    summary: A note changed\n    description: O\n',
+    )
+      .replace('      title: Note event\n', '      title: Note event\n      description: M\n')
+      .replace('    Note:\n      type: object\n', '    Note:\n      type: object\n      description: S\n')
+      .replace('  operationTraits:\n', '  replies:\n    back:\n      description: R\n  operationTraits:\n');
+    const at = (key: string) => cardOf(text, key).descriptionAt?.join('/');
+    expect([
+      at('server:production'),
+      at('channel:noteEvents'),
+      at('asyncOperation:onNoteEvent'),
+      at('message:NoteEvent'),
+      at('schema:Note'),
+      at('component:replies:back'),
+      at('component:securitySchemes:userPassword'),
+    ]).toEqual([
+      'servers/production/description',
+      'channels/noteEvents/description',
+      'operations/onNoteEvent/description',
+      'components/messages/NoteEvent/description',
+      'components/schemas/Note/description',
+      'components/replies/back/description',
+      'components/securitySchemes/userPassword/description',
+    ]);
+  });
+
+  it('says no place for a description read through a reference, one that is no string, and one a page cannot write', () => {
+    // A server that stands for a reusable one says that one's description, which is that one's to change.
+    const text = NOTE_TOPICS.replace('    local:\n', '    local:\n      description: Local broker\n');
+    expect(text).not.toBe(NOTE_TOPICS);
+    const places = ({ description, descriptionAt }: SpecCard) => [description, descriptionAt];
+    expect(places(cardOf(text, 'server:development'))).toEqual(['Local broker', undefined]);
+    expect(places(cardOf(text, 'component:servers:local'))).toEqual([
+      'Local broker',
+      ['components', 'servers', 'local', 'description'],
+    ]);
+    // A part that says none says no place.
+    expect(places(card('channel:noteCommands'))).toEqual([undefined, undefined]);
+    const headOf = (info: string) => cardOf(`asyncapi: 3.0.0\ninfo:\n${info}`);
+    expect(places(headOf('  title: T\n  version: 1.0.0\n  description: 5\n'))).toEqual(['5', undefined]);
+    expect(places(cardOf('asyncapi: 3.0.0\ninfo: {title: T, version: 1.0.0, description: Flowed}\n'))).toEqual([
+      'Flowed',
+      undefined,
+    ]);
+    const json = JSON.stringify({ asyncapi: '3.0.0', info: { title: 'T', version: '1.0.0', description: 'Json' } });
+    expect(places(cardOf(json))).toEqual(['Json', undefined]);
+  });
+
   it('lists its tags, a reusable one leading to its part', () => {
     expect(linksOf(grouped(head, 'tags'))).toEqual([
       { label: 'notes', outlineKey: 'component:tags:notes', detail: 'Notes and their changes' },

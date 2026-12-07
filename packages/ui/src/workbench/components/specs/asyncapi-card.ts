@@ -26,7 +26,10 @@
  * host, pathname and protocol, a channel's address, an operation's
  * direction, the content type a message writes itself, the type a plain
  * part says — it says as fields too (`lineFields`), for a page that
- * writes one anew.
+ * writes one anew. A part's description, and the document's own, says
+ * where the text writes it, for a page that writes it anew; one of an
+ * entry written inside another part — a server's variable, a channel's
+ * parameter — is that entry's field and says no place.
  */
 
 import { synthesizeExamplePayload } from '@openheaders/core/asyncapi';
@@ -126,6 +129,23 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
 function described(value: unknown): Pick<SpecCardBody, 'description'> {
   const description = text(own(value, 'description'));
   return description !== undefined ? { description } : {};
+}
+
+/**
+ * What a part says of itself as its card's description, saying where
+ * the part writes it itself, for a page to write it anew: under its
+ * keyword, however many lines the text writes it over. One read through
+ * a reference is another part's to change and says no place; a text is
+ * one only where the keyword says a string, so none is said with no
+ * description.
+ */
+function describedAt(
+  reading: AsyncApiReading,
+  read: AsyncApiFollowed,
+): Pick<SpecCardBody, 'description' | 'descriptionAt'> {
+  const said = described(read.value);
+  const at = [...read.path, 'description'];
+  return read.ref === undefined && reading.takesTextAt(at) ? { ...said, descriptionAt: at } : said;
 }
 
 function standsFor(reading: AsyncApiReading, followed: AsyncApiFollowed): { ref?: SpecCardTypePart } {
@@ -403,7 +423,7 @@ const serverCard: PartCard = (reader, base, part, read) => {
     ...(protocol !== undefined ? { chip: protocol.toUpperCase() } : {}),
     ...(host !== undefined ? { url: `${host}${text(own(value, 'pathname')) ?? ''}` } : {}),
     ...lineFields(reader, read, ['host', 'pathname', 'protocol']),
-    ...described(value),
+    ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),
       ...securitySection(reader, read),
@@ -444,7 +464,7 @@ const channelCard: PartCard = (reader, base, part, read) => {
     ...base,
     ...(address !== undefined ? { url: address } : {}),
     ...lineFields(reader, read, ['address']),
-    ...described(value),
+    ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),
       ...channelServersSection(reader, read),
@@ -576,7 +596,7 @@ const operationCard: PartCard = (reader, base, part, read) => {
     ...(address !== undefined ? { url: address } : {}),
     // The box is the channel's address, which is the channel's to say: the operation lists its direction alone.
     ...lineFields(reader, read, ['action']),
-    ...described(value),
+    ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny([...named, ...fields]),
       ...securitySection(reader, read),
@@ -621,7 +641,7 @@ const messageCard: PartCard = (reader, base, part, read) => {
     ...(contentType !== undefined ? { chip: contentType } : {}),
     // The document's default is the head's to say: the message lists the content type it writes itself.
     ...lineFields(reader, read, ['contentType']),
-    ...described(value),
+    ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),
       ...tagsSection(reader, read),
@@ -647,7 +667,7 @@ const schemaCard: PartCard = (reader, base, part, read) => {
     ...(!named && type.length > 0 ? { chip: type.map((run) => run.text).join('') } : {}),
     deprecated: own(read.value, 'deprecated') === true,
     ...(facts.length > 0 ? { subtitle: facts.join(' · ') } : {}),
-    ...described(read.value),
+    ...describedAt(reading, read),
     sections: [
       ...(fields.length > 0 || named ? [fieldsSection(null, fields, { of: named ? type : [] })] : []),
       usedBySection(reader, part),
@@ -657,7 +677,7 @@ const schemaCard: PartCard = (reader, base, part, read) => {
 
 const replyCard: PartCard = (reader, base, part, read) => ({
   ...base,
-  ...described(read.value),
+  ...describedAt(reader.reading, read),
   sections: [...fieldsIfAny(replyFields(reader, read)), usedBySection(reader, part)],
 });
 
@@ -669,7 +689,7 @@ const plainCard: PartCard = (reader, base, part, read) => {
     ...base,
     ...(chip !== undefined ? { chip } : {}),
     ...lineFields(reader, read, ['type']),
-    ...described(read.value),
+    ...describedAt(reader.reading, read),
     sections: [...fieldsIfAny(fields), ...lines, usedBySection(reader, part)],
   };
 };
@@ -707,7 +727,7 @@ export function asyncApiHeadFacts(reading: AsyncApiReading, format: SpecFormat):
     deprecated: false,
     ...(subtitle !== undefined ? { subtitle } : {}),
     ...(subtitleAt !== undefined ? { subtitleAt } : {}),
-    ...described(root.info),
+    ...describedAt(reading, info),
     sections: [...fieldsIfAny(fields), ...tagsSection(reader, info)],
   };
 }
