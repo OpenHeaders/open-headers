@@ -51,6 +51,7 @@ import { useHeldServerActs } from '@openheaders/ui/shared/permissions/useHeldSer
 import { installBackingStorage } from '../../helpers/chrome-storage-backing';
 import {
   A_READERS,
+  everyFillEnded,
   OWN_WORKSPACE,
   seedBrowserJoinedToTheTeam,
   settled,
@@ -105,8 +106,9 @@ beforeEach(async () => {
   await theWorkerKeeps(A_READERS, ['user:read']);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await everyFillEnded();
   unregisterCapability('pageIdentityRealm');
   clearIdentitySnapshot();
 });

@@ -123,3 +123,12 @@ export function workspaceListBroadcast(workspaces: readonly ExtensionWorkspace[]
 export function settled(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 20));
 }
+
+/**
+ * Let every fill of the mirror a case started run to its end. Fills go
+ * one behind the other, so the one asked here ends last: none is left to
+ * land in the next case, over that case's own record.
+ */
+export async function everyFillEnded(): Promise<void> {
+  await refreshIdentitySnapshotFromHostStorage();
+}
