@@ -11,7 +11,7 @@ import {
   SisternodeOutlined,
 } from '@ant-design/icons';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { RollbackIcon } from '@openheaders/ui/shared/icons';
+import { RollbackIcon, ShieldAlertIcon } from '@openheaders/ui/shared/icons';
 import type { ItemType } from 'antd/es/menu/interface';
 import { createElement } from 'react';
 import { type RequestKindAddMenuOptions, requestKindAddMenuItems } from '../../request-kind-menu';
@@ -100,6 +100,10 @@ export interface ContainerActionMenuOptions {
    *  the request picker that seeds a Live Workflow draft from this
    *  container's requests. */
   onCreateWorkflow?: () => void;
+  /** "Stop trusting on this device" entry — wired on a request
+   *  collection this device trusts. It changes the device's own record
+   *  and nothing of the workspace, so it is no act anyone is offered. */
+  onStopTrusting?: () => void;
 }
 
 export function containerActionMenuItems(
@@ -116,6 +120,7 @@ export function containerActionMenuItems(
     onExport,
     onOpenVariables,
     onCreateWorkflow,
+    onStopTrusting,
   }: ContainerActionMenuOptions,
   t: Translate,
 ): ItemType[] {
@@ -182,6 +187,14 @@ export function containerActionMenuItems(
       icon: createElement(ExportOutlined),
       label: t('workbench.sidebar.menu.export'),
       onClick: onExport,
+    });
+  }
+  if (onStopTrusting) {
+    items.push({
+      key: 'stop-trusting',
+      icon: createElement(ShieldAlertIcon),
+      label: t('workbench.sidebar.menu.stopTrusting'),
+      onClick: onStopTrusting,
     });
   }
   if (onDelete) {

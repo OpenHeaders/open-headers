@@ -20,6 +20,10 @@
  * drawn only on a row whose press is held. What makes a new workspace —
  * New workspace, Duplicate, Publish — is offered where some place takes
  * one, and lists only those places.
+ *
+ * Taking a trust back writes the device's own record and nothing of the
+ * workspace: it is on every row whose workspace is trusted, whatever the
+ * person may do to the workspace itself.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -38,6 +42,7 @@ import { App as AntApp, Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useStopTrusting } from '../arrival-trust/useStopTrusting';
 import DuplicateWorkspaceModal from './DuplicateWorkspaceModal';
 import HomeOrgIdentityCard from './HomeOrgIdentityCard';
 import OrgGroupHeader from './OrgGroupHeader';
@@ -91,6 +96,7 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
 
   const workspaceIds = useMemo(() => api.workspaces.map((w) => w.id), [api.workspaces]);
   const heldByWorkspace = useHeldActsByWorkspace(workspaceIds);
+  const stopTrusting = useStopTrusting();
 
   // Publish = Duplicate-into pointed at a joined Org. A workspace's own
   // Org is not a target (that's plain Duplicate); with no joined Orgs
@@ -207,6 +213,7 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
         onPublish={publishTargetsFor(w).length > 0 ? () => setPublishSource(w) : null}
         onMembers={workspaceMembers ? () => setMembersTarget(w) : null}
         onLeave={leaveWorkspace ? () => handleLeave(w) : null}
+        onStopTrusting={() => stopTrusting({ kind: 'workspace', workspaceId: w.id })}
         onSwitch={() => onSwitch(w.id)}
         onIdentityChange={
           offers.colorAndIcon

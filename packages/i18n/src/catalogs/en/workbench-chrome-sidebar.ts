@@ -79,6 +79,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': 'Edit Variables',
   'workbench.sidebar.menu.createWorkflow': 'Create Workflow…',
   'workbench.sidebar.menu.export': 'Export…',
+  'workbench.sidebar.menu.stopTrusting': 'Stop trusting on this device',
   'workbench.sidebar.menu.delete': 'Delete',
   'workbench.sidebar.menu.duplicate': 'Duplicate',
   'workbench.sidebar.menu.copyAs': 'Copy as',

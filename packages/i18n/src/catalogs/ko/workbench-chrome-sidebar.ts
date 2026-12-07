@@ -89,6 +89,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': '변수 편집',
   'workbench.sidebar.menu.createWorkflow': '워크플로 만들기…',
   'workbench.sidebar.menu.export': '내보내기…',
+  'workbench.sidebar.menu.stopTrusting': '이 기기에서 신뢰 중지',
   'workbench.sidebar.menu.delete': '삭제',
   'workbench.sidebar.menu.duplicate': '복제',
   'workbench.sidebar.menu.copyAs': '다른 형식으로 복사',

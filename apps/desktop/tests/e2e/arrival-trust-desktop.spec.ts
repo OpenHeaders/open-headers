@@ -17,13 +17,20 @@
  *       the next Send runs the script. Until that Send the response on
  *       the page keeps its tag, whose box says the collection is trusted
  *       now.
- *   D4  Held again, the strip's own press trusts the collection.
+ *   D4  The trust is taken back from the collection row's `⋯` menu,
+ *       "Stop trusting on this device", with no question first: the
+ *       main process holds the collection again. The strip's own press
+ *       then trusts it.
  *   D5  A held Send that fails draws no strip: its header row carries
  *       the tag.
  *   D6  A held Send that names a proxy credential goes to its proxy
  *       without it: the proxy's 407 comes back in the transport's own
  *       words, and the tag's box names the vault entry not read.
  *       Trusted, the same Send authenticates.
+ *   D7  The workspace's trust is taken back on its Workspace Manager
+ *       row: the row says "Not trusted" and its button goes, the main
+ *       process holds the workspace, and the collection's sidebar row
+ *       says so too.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first. It
  * dials no playground and shows no window: the app starts hidden, as
@@ -189,6 +196,22 @@ function stripTag(): Locator {
 /** The word the held collection's sidebar row carries while this device holds it back. */
 function rowWord(): Locator {
   return workbench.locator(`[data-item-id="req-col-${heldCollectionUid}"]`).getByText('not trusted', { exact: true });
+}
+
+/**
+ * The held collection's row `⋯` → "Stop trusting on this device". The
+ * row shows its `⋯` under the pointer and the hidden window settles no
+ * hover, so the press that opens the menu is dispatched.
+ */
+async function stopTrustingFromTheRow(): Promise<void> {
+  await workbench
+    .locator(`[data-item-id="req-col-${heldCollectionUid}"] .rules-sidebar-collection-actions .anticon-ellipsis`)
+    .dispatchEvent('click');
+  await workbench
+    .locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item', {
+      hasText: 'Stop trusting on this device',
+    })
+    .click();
 }
 
 /** The strip's tags open under the pointer. The hidden window settles no hover, so the pointer's arrival is dispatched. */
@@ -401,17 +424,12 @@ test('D3 — the box’s press trusts the collection: the main process keeps it,
   await expect(stripTag()).toHaveCount(0);
 });
 
-test('D4 — held again, the strip’s own press trusts the collection: the main process keeps it, the chip turns back, and the next Send runs the script', async () => {
-  // Held through the window's own channel, as a door that brings a collection in holds it.
-  expect(
-    await invoke<{ success: boolean }>({
-      type: 'oh.arrivalTrust.holdCollection',
-      workspaceId,
-      uid: heldCollectionUid,
-    }),
-  ).toEqual({ success: true });
+test('D4 — the trust taken back from the row’s ⋯ menu holds the collection again, and the strip’s own press trusts it: the main process keeps each, the chip turns back, and the next Send runs the script', async () => {
+  await stopTrustingFromTheRow();
   await expect(grantChip()).toHaveCount(1);
   await expect(rowWord()).toHaveCount(1);
+  expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [heldCollectionUid] });
+  await expect(workbench.locator('.ant-modal').filter({ visible: true })).toHaveCount(0);
 
   const held = await sendAndReadHeaders();
   expect(held['x-from-script']).toBeUndefined();
@@ -566,4 +584,24 @@ test('D6 — a held Send that names a proxy credential goes to its proxy without
   });
   expect(proxy.tunnels).toEqual([`localhost:${echo.port}`]);
   await expect(stripTag()).toHaveCount(0);
+});
+
+test('D7 — the workspace’s trust taken back on its Workspace Manager row: the row says "Not trusted" and its button goes, the main process holds the workspace, and the collection’s sidebar row says so', async () => {
+  expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [] });
+  await expect(rowWord()).toHaveCount(0);
+
+  await workbench.locator('[aria-label*="editing workspace:"]').filter({ visible: true }).first().click();
+  await workbench.getByText('Manage workspaces', { exact: true }).click();
+  const row = workbench.getByTestId(`workspace-row-${workspaceId}`);
+  const takeBack = row.getByRole('button', { name: 'Stop trusting on this device', exact: true });
+  const mark = workbench.getByTestId(`workspace-not-trusted-${workspaceId}`);
+  await expect(takeBack).toHaveCount(1);
+  await expect(mark).toHaveCount(0);
+
+  await takeBack.click();
+  await expect(mark).toHaveText('Not trusted');
+  await expect(takeBack).toHaveCount(0);
+  expect(await keptRecord()).toEqual({ workspaceHeld: true, heldCollections: [] });
+  await expect(workbench.locator('.ant-modal').filter({ visible: true })).toHaveCount(0);
+  await expect(rowWord()).toHaveCount(1);
 });

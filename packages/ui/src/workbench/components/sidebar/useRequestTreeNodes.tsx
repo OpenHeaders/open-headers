@@ -33,6 +33,7 @@ import { isLeafHeld } from '@openheaders/core/arrival-trust';
 import { compileGraphqlRequest, isConvertibleToGraphql } from '@openheaders/core/graphql';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import { useArrivalTrust } from '../../hooks/useArrivalTrust';
+import { useStopTrusting } from '../arrival-trust/useStopTrusting';
 import { useConvertRequestToGraphql } from '../../hooks/useConvertRequestToGraphql';
 import { useCopyRequestSnippet } from '../../hooks/useCopyRequestSnippet';
 import type { RowOffers } from '../../offers/row-offers';
@@ -225,7 +226,9 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
   const copySnippet = useCopyRequestSnippet();
   const convertToGraphql = useConvertRequestToGraphql(p.offers.request.convertToGraphql);
   // What this device holds back of the workspace the sidebar shows.
-  const arrivalTrust = useArrivalTrust(useWorkbenchEditingScopeWorkspaceId());
+  const shownWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
+  const arrivalTrust = useArrivalTrust(shownWorkspaceId);
+  const stopTrusting = useStopTrusting();
   const lowerFilter = p.filterText.toLowerCase();
 
   /**
@@ -875,6 +878,12 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
       // says this device holds it back — every collection's while the
       // workspace is held as a whole. Nothing until the record is known.
       const held = arrivalTrust !== undefined && isLeafHeld(arrivalTrust, collection.uid);
+      // A trust is taken back where one stands: on no row before the
+      // record is known, and on none that is held already.
+      const onStopTrusting =
+        shownWorkspaceId !== null && arrivalTrust !== undefined && !held
+          ? () => stopTrusting({ kind: 'collection', workspaceId: shownWorkspaceId, uid: collection.uid })
+          : undefined;
       items.push({
         id: colId,
         kind: 'group',
@@ -925,6 +934,7 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
                     p.onCreateWorkflowFromContainer?.({ name: collection.name, tree: collection.tree }),
                 }
               : {}),
+            ...(onStopTrusting ? { onStopTrusting } : {}),
           },
           t,
         ),
@@ -961,7 +971,9 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
     p.offers,
     requestKindAdds,
     p.requestCollectionTrees,
+    shownWorkspaceId,
     arrivalTrust,
+    stopTrusting,
     lowerFilter,
     p.isExpandedKey,
     p.toggleExpand,

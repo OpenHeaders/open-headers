@@ -6,6 +6,12 @@
  * the row its press: with no grip no drag starts from the row, though
  * another row can still be dropped beside it, and a colour and icon that
  * cannot be picked are shown plain.
+ *
+ * What this device holds back of the workspace is the row's own to read:
+ * a workspace held as a whole says "Not trusted" beside its name, and
+ * one that is trusted carries the button that takes the trust back.
+ * Neither is drawn until the row's record is read. The trust itself is
+ * given where a held leaf is open, not here.
  */
 
 import {
@@ -23,11 +29,18 @@ import type { ExtensionWorkspace } from '@openheaders/core/types';
 import { Button, Space, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { ShieldAlertIcon } from '@openheaders/ui/shared/icons';
+import { useArrivalTrust } from '../../hooks/useArrivalTrust';
 import WorkspaceIdentityPicker, { type WorkspaceIdentity } from './WorkspaceIdentityPicker';
 
 const { Text } = Typography;
 
 const GRIP_WIDTH = 14;
+
+/** The small outlined word beside a workspace's name, in the tone of what it says. */
+function pillStyle(color: string): React.CSSProperties {
+  return { fontSize: 11, padding: '1px 6px', border: `1px solid ${color}`, borderRadius: 4, color };
+}
 
 interface WorkspaceRowProps {
   workspace: ExtensionWorkspace;
@@ -48,6 +61,8 @@ interface WorkspaceRowProps {
   onMembers: (() => void) | null;
   /** Null when the host has no leave verb — the button doesn't render. */
   onLeave: (() => void) | null;
+  /** Holds the workspace again on this device. Its button is drawn while the row's own record says it is trusted. */
+  onStopTrusting: () => void;
   onSwitch: () => void;
   /** Null where the colour and icon cannot be changed — they are shown, not picked. */
   onIdentityChange: ((next: WorkspaceIdentity) => void) | null;
@@ -67,6 +82,7 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
   onPublish,
   onMembers,
   onLeave,
+  onStopTrusting,
   onSwitch,
   onIdentityChange,
   tokenColorBorder,
@@ -75,6 +91,9 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const arrivalTrust = useArrivalTrust(workspace.id);
+  const held = arrivalTrust?.workspaceHeld === true;
+  const trusted = arrivalTrust?.workspaceHeld === false;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: workspace.id,
     disabled: { draggable: !mayMove },
@@ -143,17 +162,17 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
             {workspace.name}
           </Text>
           {isActive && (
+            <Text type="secondary" style={pillStyle(tokenColorPrimary)}>
+              {t('workbench.workspace.activePill')}
+            </Text>
+          )}
+          {held && (
             <Text
               type="secondary"
-              style={{
-                fontSize: 11,
-                padding: '1px 6px',
-                border: `1px solid ${tokenColorPrimary}`,
-                borderRadius: 4,
-                color: tokenColorPrimary,
-              }}
+              style={pillStyle(token.colorWarning)}
+              data-testid={`workspace-not-trusted-${workspace.id}`}
             >
-              {t('workbench.workspace.activePill')}
+              {t('workbench.workspace.notTrustedPill')}
             </Text>
           )}
         </div>
@@ -208,6 +227,17 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
               onClick={onMembers}
               data-testid={`workspace-members-open-${workspace.id}`}
               aria-label={t('workbench.workspace.members.openAria')}
+            />
+          </Tooltip>
+        )}
+        {trusted && (
+          <Tooltip title={t('workbench.workspace.stopTrustingAria')}>
+            <Button
+              size="small"
+              icon={<ShieldAlertIcon />}
+              onClick={onStopTrusting}
+              data-testid={`workspace-stop-trusting-${workspace.id}`}
+              aria-label={t('workbench.workspace.stopTrustingAria')}
             />
           </Tooltip>
         )}

@@ -1,13 +1,13 @@
 /**
- * The unit a held leaf's grant is for, and the one call that asks the
- * host for it: the workspace while it is held whole, else the leaf's
- * collection; the call names the workspace it was given and nothing
- * else decides.
+ * The unit a held leaf's grant is for, and the two calls that ask the
+ * host to change it: the workspace while it is held whole, else the
+ * leaf's collection; a trust and its take-back each name the workspace
+ * they were given, and nothing else decides.
  */
 
 import type { ArrivalTrustRecord } from '@openheaders/core/arrival-trust';
 import { type HostBridge, setHostBridge } from '@openheaders/core/bridge';
-import { heldTargetOf, trustTarget } from '@openheaders/ui/workbench/components/arrival-trust/trust-target';
+import { heldTargetOf, holdTarget, trustTarget } from '@openheaders/ui/workbench/components/arrival-trust/trust-target';
 import { describe, expect, it, vi } from 'vitest';
 
 const WS = 'wsshown1';
@@ -84,5 +84,31 @@ describe('trustTarget', () => {
       throw new Error('no route');
     });
     await expect(trustTarget({ kind: 'collection', workspaceId: WS, uid: 'col00001' })).resolves.toBe(false);
+  });
+});
+
+describe('holdTarget', () => {
+  it('asks the workspace hold channel with the workspace it was given', async () => {
+    const call = installBridge(() => ({ success: true }));
+    await expect(holdTarget({ kind: 'workspace', workspaceId: WS })).resolves.toBe(true);
+    expect(call.mock.calls).toEqual([['oh.arrivalTrust.holdWorkspace', { workspaceId: WS }]]);
+  });
+
+  it('asks the collection hold channel with the workspace and the collection', async () => {
+    const call = installBridge(() => ({ success: true }));
+    await expect(holdTarget({ kind: 'collection', workspaceId: WS, uid: 'col00001' })).resolves.toBe(true);
+    expect(call.mock.calls).toEqual([['oh.arrivalTrust.holdCollection', { workspaceId: WS, uid: 'col00001' }]]);
+  });
+
+  it('answers false for a refusal', async () => {
+    installBridge(() => ({ success: false, error: 'this host keeps no trust at arrival' }));
+    await expect(holdTarget({ kind: 'collection', workspaceId: WS, uid: 'col00001' })).resolves.toBe(false);
+  });
+
+  it('answers false where the call throws', async () => {
+    installBridge(() => {
+      throw new Error('no route');
+    });
+    await expect(holdTarget({ kind: 'workspace', workspaceId: WS })).resolves.toBe(false);
   });
 });

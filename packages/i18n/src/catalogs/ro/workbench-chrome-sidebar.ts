@@ -102,6 +102,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': 'Editare variabile',
   'workbench.sidebar.menu.createWorkflow': 'Creare flux de lucru…',
   'workbench.sidebar.menu.export': 'Export…',
+  'workbench.sidebar.menu.stopTrusting': 'Nu mai acordați încredere pe acest dispozitiv',
   'workbench.sidebar.menu.delete': 'Ștergere',
   'workbench.sidebar.menu.duplicate': 'Duplicare',
   'workbench.sidebar.menu.copyAs': 'Copiere ca',

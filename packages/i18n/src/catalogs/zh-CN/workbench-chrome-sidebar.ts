@@ -87,6 +87,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': '编辑变量',
   'workbench.sidebar.menu.createWorkflow': '创建工作流…',
   'workbench.sidebar.menu.export': '导出…',
+  'workbench.sidebar.menu.stopTrusting': '在这台设备上停止信任',
   'workbench.sidebar.menu.delete': '删除',
   'workbench.sidebar.menu.duplicate': '创建副本',
   'workbench.sidebar.menu.copyAs': '复制为',

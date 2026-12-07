@@ -90,6 +90,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': '変数を編集',
   'workbench.sidebar.menu.createWorkflow': 'ワークフローを作成…',
   'workbench.sidebar.menu.export': 'エクスポート…',
+  'workbench.sidebar.menu.stopTrusting': 'このデバイスで信頼をやめる',
   'workbench.sidebar.menu.delete': '削除',
   'workbench.sidebar.menu.duplicate': '複製',
   'workbench.sidebar.menu.copyAs': '形式を指定してコピー',
