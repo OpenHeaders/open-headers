@@ -48,6 +48,7 @@ export interface WorkflowPlaceInput
     | 'desktopAppLaunchable'
     | 'workspaceServer'
     | 'serverAllowed'
+    | 'serverSendOffered'
     | 'preference'
     | 'delegationKnobs'
     | 'secretManagerReferences'

@@ -10,6 +10,7 @@ import {
   type DesktopCompanionState,
   type ExecutionPlaceMarkers,
   type ExecutionRequestKind,
+  executionPlaceChoices,
   isSessionKind,
   mqttTransportOf,
   resolveExecutionPlace,
@@ -691,5 +692,150 @@ describe('resolveExecutionPlace — this device’s own server switch (serverAll
     expect(resolve('http', WEB, 'not-connected', { serverAllowed: false, preference: 'workspace-server' }).state).toBe(
       'ready',
     );
+  });
+});
+
+describe('resolveExecutionPlace — a person not offered a server for a send (serverSendOffered: false)', () => {
+  const NOT_OFFERED = { ...SERVER_UP, serverSendOffered: false };
+  const roster = (
+    kind: ExecutionRequestKind,
+    markers: ExecutionPlaceMarkers,
+    desktopApp: DesktopCompanionState,
+    extra: Partial<Parameters<typeof resolveExecutionPlaceRoster>[0]>,
+  ) => resolveExecutionPlaceRoster({ kind, markers, desktopApp, desktopAppLaunchable: true, ...extra });
+
+  it('a send still runs here, with no leg toward the server', () => {
+    expect(resolve('http', EXTENSION, 'not-connected', NOT_OFFERED)).toMatchObject({
+      place: 'here',
+      state: 'ready',
+      alternatives: [],
+    });
+    expect(resolve('http', EXTENSION, 'connected', NOT_OFFERED).alternatives).toEqual(['desktop-app']);
+    expect(resolve('websocket', EXTENSION, 'not-connected', NOT_OFFERED).alternatives).toEqual([]);
+    const desktopWithLegs: ExecutionPlaceMarkers = { ...DESKTOP, delegatedRequestDispatch: true };
+    expect(resolve('http', desktopWithLegs, 'connected', SERVER_UP).alternatives).toEqual(['workspace-server']);
+    expect(resolve('http', desktopWithLegs, 'connected', NOT_OFFERED)).toMatchObject({
+      place: 'here',
+      state: 'ready',
+      alternatives: [],
+    });
+  });
+
+  it('a kind the browser cannot open needs the desktop app, and runs on it once connected', () => {
+    expect(resolve('grpc', EXTENSION, 'not-installed', NOT_OFFERED)).toMatchObject({
+      place: 'desktop-app',
+      state: 'needs-companion',
+      reason: { kind: 'companion-required' },
+      cta: 'download-desktop-app',
+    });
+    expect(resolve('mqtt', EXTENSION, 'not-installed', { ...NOT_OFFERED, mqttTransport: 'tcp' })).toMatchObject({
+      place: 'desktop-app',
+      state: 'needs-companion',
+      reason: { kind: 'tcp-scheme' },
+    });
+    expect(resolve('grpc', EXTENSION, 'connected', NOT_OFFERED)).toMatchObject({
+      place: 'desktop-app',
+      state: 'ready',
+      alternatives: [],
+    });
+  });
+
+  it('a kept pick of the server cannot be honoured, and is never sent from here instead', () => {
+    expect(resolve('http', EXTENSION, 'connected', { ...NOT_OFFERED, preference: 'workspace-server' })).toEqual({
+      place: 'workspace-server',
+      placeName: null,
+      state: 'unsupported',
+      reason: { kind: 'preference-unavailable', preferred: 'workspace-server' },
+      cta: null,
+      alternatives: ['here', 'desktop-app'],
+      serverName: 'Acme',
+    });
+  });
+
+  it('the answer does not name this device’s switch, off or not: the switch is not what keeps them off', () => {
+    const both = { ...NOT_OFFERED, serverAllowed: false, preference: 'workspace-server' as const };
+    expect(resolve('http', EXTENSION, 'connected', both).reason).toEqual({
+      kind: 'preference-unavailable',
+      preferred: 'workspace-server',
+    });
+    expect(
+      roster('http', EXTENSION, 'connected', { ...NOT_OFFERED, serverAllowed: false }).map((row) => row.role),
+    ).toEqual(['here', 'desktop-app']);
+  });
+
+  it('the roster has no row for the server, on the extension and on the desktop app', () => {
+    expect(roster('http', EXTENSION, 'connected', NOT_OFFERED)).toEqual([
+      { role: 'here', available: true, reason: null, cta: null },
+      { role: 'desktop-app', available: true, reason: null, cta: null },
+    ]);
+    expect(roster('grpc', DESKTOP, 'connected', NOT_OFFERED)).toEqual([
+      { role: 'here', available: true, reason: null, cta: null },
+    ]);
+    expect(roster('http', EXTENSION, 'connected', { ...SERVER_DOWN, serverSendOffered: false })).toHaveLength(2);
+    expect(roster('http', EXTENSION, 'connected', { serverSendOffered: false })).toHaveLength(2);
+  });
+
+  it('offered reads as the fact left out', () => {
+    for (const kind of KINDS) {
+      const offered = { ...SERVER_UP, serverSendOffered: true, mqttTransport: 'tcp' as const };
+      const unsaid = { ...SERVER_UP, mqttTransport: 'tcp' as const };
+      expect(resolve(kind, EXTENSION, 'connected', offered)).toEqual(resolve(kind, EXTENSION, 'connected', unsaid));
+      expect(roster(kind, EXTENSION, 'connected', offered)).toEqual(roster(kind, EXTENSION, 'connected', unsaid));
+    }
+  });
+
+  it('a mock is no send: its place and its rows stay as they were', () => {
+    const hands: ExecutionPlaceMarkers = { ...EXTENSION, delegatedMockDispatch: true };
+    const runs = { ...SERVER_UP, mockPlaces: ['workspace-server'] as const };
+    const withheld = { ...runs, serverSendOffered: false };
+    expect(resolve('mock', hands, 'not-installed', withheld)).toEqual(resolve('mock', hands, 'not-installed', runs));
+    expect(resolve('mock', hands, 'not-installed', withheld)).toMatchObject({
+      place: 'workspace-server',
+      state: 'ready',
+    });
+    expect(roster('mock', hands, 'not-installed', withheld)).toEqual(roster('mock', hands, 'not-installed', runs));
+    expect(roster('mock', hands, 'not-installed', withheld)).toHaveLength(3);
+  });
+
+  it('the served tab never reads it: its one server stays its place and its row', () => {
+    for (const kind of KINDS) {
+      expect(resolve(kind, WEB, 'not-connected', { serverSendOffered: false })).toEqual(
+        resolve(kind, WEB, 'not-connected'),
+      );
+      expect(roster(kind, WEB, 'not-connected', { serverSendOffered: false })).toEqual(
+        roster(kind, WEB, 'not-connected', {}),
+      );
+    }
+    expect(resolve('http', WEB, 'not-connected', { serverSendOffered: false })).toMatchObject({
+      place: 'workspace-server',
+      state: 'ready',
+    });
+  });
+});
+
+describe('executionPlaceChoices — the places one request may be set to', () => {
+  it('is the host’s roster where the server is offered', () => {
+    expect(executionPlaceChoices('extension', undefined, true)).toEqual(['here', 'desktop-app', 'workspace-server']);
+    expect(executionPlaceChoices('desktop', undefined, true)).toEqual(['here', 'workspace-server']);
+    expect(executionPlaceChoices('web', undefined, true)).toEqual(['workspace-server']);
+  });
+
+  it('leaves the server out where it is not offered', () => {
+    expect(executionPlaceChoices('extension', undefined, false)).toEqual(['here', 'desktop-app']);
+    expect(executionPlaceChoices('extension', 'here', false)).toEqual(['here', 'desktop-app']);
+    expect(executionPlaceChoices('desktop', undefined, false)).toEqual(['here']);
+  });
+
+  it('keeps a server the request is already set to, so the row shows it', () => {
+    expect(executionPlaceChoices('extension', 'workspace-server', false)).toEqual([
+      'here',
+      'desktop-app',
+      'workspace-server',
+    ]);
+    expect(executionPlaceChoices('desktop', 'workspace-server', false)).toEqual(['here', 'workspace-server']);
+  });
+
+  it('is the served tab’s one server, whatever the person is offered', () => {
+    expect(executionPlaceChoices('web', undefined, false)).toEqual(['workspace-server']);
   });
 });

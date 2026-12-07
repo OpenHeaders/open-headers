@@ -9,12 +9,20 @@
  * are stubbed.
  */
 
-import { __clearBackendsForTests, refreshBackendsFromHostStorage } from '@openheaders/core/backends';
+import {
+  __clearBackendsForTests,
+  applyBackendActsMessage,
+  refreshBackendsFromHostStorage,
+} from '@openheaders/core/backends';
 import type { ExecutionPlaceMarkers, PlaceSettings } from '@openheaders/core/execution-place';
 import {
   clearIdentitySnapshot,
   ensureSyntheticIdentity,
+  KNOWN_ACTS,
   refreshIdentitySnapshotFromHostStorage,
+  setWorkspaceOrgsProvider,
+  type WorkspaceAct,
+  wholeActsMessage,
 } from '@openheaders/core/identity';
 import { hostStorage, OH, setHostStorage, wsKeys } from '@openheaders/core/storage';
 import type { BackendConnection, ExecutionPlaceRole, LiveWorkflow, Org } from '@openheaders/core/types';
@@ -172,6 +180,7 @@ beforeEach(async () => {
   __clearBackendsForTests();
   __resetSyncStatusAggregateForTests();
   clearIdentitySnapshot();
+  setWorkspaceOrgsProvider(null);
   stubs.workspaceOrgs.clear();
   stubs.mqttRequests.length = 0;
   setHostStorage(createHostStorageFake());
@@ -446,5 +455,59 @@ describe('a workflow with a Listen, on the desktop app', () => {
     const place = await resolveWorkflowRunPlace(main(), WORKSPACE, REBOOT_AND_CONFIRM);
 
     expect(place).toMatchObject({ place: 'workspace-server', state: 'ready', target: { backendId: SERVER } });
+  });
+});
+
+describe('the acts the person holds on the workspace', () => {
+  /** The workspace's server tells this host what its person holds there, as a whole message. */
+  async function theServerSays(acts: readonly WorkspaceAct[]): Promise<void> {
+    setWorkspaceOrgsProvider(() => new Map([[WORKSPACE, ACME.id]]));
+    await applyBackendActsMessage(
+      SERVER,
+      wholeActsMessage({ known: KNOWN_ACTS, server: [], lists: [acts], workspaces: { [WORKSPACE]: 0 } }),
+    );
+    await refreshIdentitySnapshotFromHostStorage();
+  }
+
+  beforeEach(async () => {
+    await seedBackends([server()]);
+    up(SERVER);
+  });
+
+  it('who only reads has no server to send from: a picked one is named as not ready', async () => {
+    await theServerSays(['workspace:read']);
+    await pick(HTTP_ONLY.uid, 'workspace-server');
+
+    for (const host of [worker(), main()]) {
+      expect(await resolveWorkflowRunPlace(host, WORKSPACE, HTTP_ONLY)).toEqual({
+        place: 'workspace-server',
+        placeName: null,
+        state: 'unsupported',
+        reason: { kind: 'preference-unavailable', preferred: 'workspace-server' },
+        target: null,
+      });
+    }
+  });
+
+  it('and with no pick their calls open here, as before', async () => {
+    await theServerSays(['workspace:read']);
+
+    expect(await resolveWorkflowRunPlace(worker(), WORKSPACE, HTTP_ONLY)).toMatchObject({
+      place: 'here',
+      state: 'ready',
+      target: null,
+    });
+  });
+
+  it('who may run a request there is sent to the picked server', async () => {
+    await theServerSays(['workspace:read', 'request:run']);
+    await pick(HTTP_ONLY.uid, 'workspace-server');
+
+    expect(await resolveWorkflowRunPlace(worker(), WORKSPACE, HTTP_ONLY)).toMatchObject({
+      place: 'workspace-server',
+      placeName: 'Acme',
+      state: 'ready',
+      target: { backendId: SERVER },
+    });
   });
 });

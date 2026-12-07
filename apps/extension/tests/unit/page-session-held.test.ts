@@ -271,6 +271,7 @@ describe('the factories built on them', () => {
           desktopAppBackendId: null,
           server: null,
           serverAllowed: true,
+          serverSendOffered: true,
         },
         placeOf: () => undefined,
         global: 'auto',

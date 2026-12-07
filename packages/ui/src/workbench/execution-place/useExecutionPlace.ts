@@ -2,8 +2,9 @@
  * useExecutionPlace — the live wrapper over {@link resolveExecutionPlace}:
  * `useExecutionPlaceFacts` reads the capability markers once per render,
  * the desktop app's companion state through the ONE shared derivation
- * (`useDesktopCompanion` — the status row's) and the workspace's server
- * through `useWorkspaceServer`; the pure reader over those facts
+ * (`useDesktopCompanion` — the status row's), the workspace's server
+ * through `useWorkspaceServer` and what the person is offered there
+ * through `usePlaceOffers`; the pure reader over those facts
  * (core's `execution-place`) takes the per-editor transport facts and
  * the resolved preference (the per-send pick today; the settings layers
  * fold in beneath it) and names the send's TARGET beside the resolution.
@@ -23,6 +24,7 @@ import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { useDesktopCompanion } from '@openheaders/ui/shared/status';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { useMemo } from 'react';
+import { usePlaceOffers } from '../offers/usePlaceOffers';
 import { useWorkspaceServer } from './useWorkspaceServer';
 
 export type UseExecutionPlaceInput = ExecutionPlaceRequest;
@@ -52,6 +54,7 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
   // under Settings › API Requests; false withholds the server leg
   // from every send on this device.
   const serverAllowed = useSettingValue('requests.allowServerExecution');
+  const { serverSend: serverSendOffered } = usePlaceOffers();
   const {
     requestRuntime,
     remoteRequestDispatch,
@@ -84,6 +87,7 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
       desktopAppBackendId,
       server,
       serverAllowed,
+      serverSendOffered,
       mockPlaces,
     }),
     [
@@ -101,6 +105,7 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
       desktopAppBackendId,
       server,
       serverAllowed,
+      serverSendOffered,
       mockPlaces,
     ],
   );

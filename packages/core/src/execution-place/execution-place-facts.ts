@@ -2,7 +2,8 @@
  * The device's place facts and the pure reader over them — what
  * `useExecutionPlace` gathers live for an editor (the capability markers,
  * the desktop app's companion state and record, the workspace's server,
- * this device's server switch), split from the hook so a caller that is
+ * this device's server switch, whether the person is offered a server
+ * for a send), split from the hook so a caller that is
  * not an editor — a workflow run that lives in the page — resolves a
  * request's place from the same facts by the same rule. Beside the
  * resolution it names the send's TARGET: the resolved place's backend
@@ -45,6 +46,8 @@ export interface ExecutionPlaceFacts {
   server: WorkspaceServer | null;
   /** This device's own consent for a server place (Settings › API Requests). */
   serverAllowed: boolean;
+  /** Whether the person is offered a server for a send on this workspace — they hold the act a server judges one by. */
+  serverSendOffered: boolean;
   /** The backends that said, on their open wire, that they run mocks,
    *  by record id (`OH.backendMockPlaces`); absent = none said so. */
   mockPlaces?: BackendMockPlaces;
@@ -147,7 +150,10 @@ export function resolveWorkflowRunPlaceFromFacts(
 /** What the reader takes of the device, whatever is sent. */
 function deviceInputOf(
   facts: ExecutionPlaceFacts,
-): Pick<ExecutionPlaceInput, 'markers' | 'desktopApp' | 'desktopAppLaunchable' | 'workspaceServer' | 'serverAllowed'> {
+): Pick<
+  ExecutionPlaceInput,
+  'markers' | 'desktopApp' | 'desktopAppLaunchable' | 'workspaceServer' | 'serverAllowed' | 'serverSendOffered'
+> {
   const { server } = facts;
   return {
     markers: facts.markers,
@@ -155,6 +161,7 @@ function deviceInputOf(
     desktopAppLaunchable: facts.desktopAppLaunchable,
     ...(server !== null ? { workspaceServer: { name: server.name, connected: server.connected } } : {}),
     ...(facts.serverAllowed ? {} : { serverAllowed: false }),
+    ...(facts.serverSendOffered ? {} : { serverSendOffered: false }),
   };
 }
 

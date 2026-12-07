@@ -367,6 +367,7 @@ describe('resolveExecutionPlaceFromFacts — a place by its own record', () => {
     desktopAppBackendId: 'backend-desktop',
     server: { backendId: 'backend-acme', name: 'Acme', connected: true },
     serverAllowed: true,
+    serverSendOffered: true,
   };
 
   it('names the desktop app’s record as the target when that record said it runs mocks', () => {

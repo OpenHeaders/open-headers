@@ -297,6 +297,7 @@ const alone: ExecutionPlaceFacts = {
   desktopAppBackendId: null,
   server: null,
   serverAllowed: true,
+  serverSendOffered: true,
 };
 
 /** What a case sets of the device: its facts, and the place the workflow follows there (its pick, or the global row). */

@@ -35,6 +35,10 @@
  * Get new access token at the form's end: a token got is kept in the
  * workspace. An owner has the button; a reader again, it is gone.
  *
+ * A request's place button lists this browser and the desktop app, and
+ * no server: a server opens no send for who may not run a request. An
+ * owner's lists the team's server; a reader again, its row is gone.
+ *
  * Three pages more: the Live Variables page's row has no Delete and no
  * Refresh — a run of its workflow — and keeps its Edit, and the
  * workflow's own tab has no Run; an owner makes a package and a spec
@@ -396,6 +400,13 @@ const discoverButton = (): Locator => page.getByTestId('oh-oauth2-discover').fil
 const tokenActions = (): Locator => page.getByTestId('oh-oauth2-token-actions');
 const getNewAccessToken = (): Locator =>
   tokenActions().getByRole('button', { name: GET_NEW_ACCESS_TOKEN, exact: true });
+/** The shown request's place button, after its Save. */
+const placeButton = (): Locator => page.getByTestId('execution-place-chip').filter({ visible: true });
+// antd keeps a closed picker in the DOM, hidden: the open one is asked for its rows itself.
+const placePicker = (): Locator =>
+  page.locator('.ant-popover:not(.ant-popover-hidden)').getByTestId('execution-place-popover');
+const placeRow = (role: 'here' | 'desktop-app' | 'workspace-server'): Locator =>
+  placePicker().locator(`[data-testid="execution-place-option"][data-role="${role}"]`);
 /** What the empty editor offers, by each entry's label. */
 const emptyEditorOffers = (): Locator =>
   page.locator('.oh-empty-actions .oh-empty-action-label').filter({ visible: true });
@@ -701,6 +712,18 @@ async function openFileMenu(): Promise<Locator> {
   const menu = openMenus().last();
   await expect(menu.getByRole('menuitem').first()).toBeVisible();
   return menu;
+}
+
+/** Open the shown request's place picker: this browser's own row says its rows are drawn. */
+async function openPlacePicker(): Promise<void> {
+  await placeButton().click();
+  await expect(placeRow('here')).toBeVisible();
+}
+
+/** Close the place picker by the button that opened it. */
+async function closePlacePicker(): Promise<void> {
+  await placeButton().click();
+  await expect(placePicker()).toHaveCount(0);
 }
 
 /** Take a file off the shown File row: the draft's own, the workspace keeps the file. */
@@ -1365,6 +1388,12 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
   await expect(menuLabel(SAVE_RESPONSE)).toHaveCount(0);
   await closeMenu();
 
+  // Its place button lists this browser and the desktop app, and no server: one opens no send for a reader.
+  await openPlacePicker();
+  await expect(placeRow('desktop-app')).toHaveCount(1);
+  await expect(placeRow('workspace-server')).toHaveCount(0);
+  await closePlacePicker();
+
   // A form-data body's File row, no file listed: its menu would hold nothing, so its button is greyed.
   await sidebarUploadRequest().click();
   await expect(readOnlyLine()).toHaveCount(1);
@@ -1624,6 +1653,10 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   // The response sent as a reader is still shown: saved, it is listed under its request and opens in a tab.
   await echoRequestTab().click();
   await expect(responseStatus()).toContainText('200');
+  // Its place button lists the team's server too.
+  await openPlacePicker();
+  await expect(placeRow('workspace-server')).toHaveCount(1);
+  await closePlacePicker();
   await responseMenu().click();
   await expect(menuLabel(COPY_BODY)).toBeVisible();
   await menuLabel(SAVE_RESPONSE).click();
@@ -1976,6 +2009,11 @@ test("a reader again, the requests hold no import, no convert, no Save to Packag
   await expect(menuLabel(SAVE_RESPONSE)).toHaveCount(0);
   await closeMenu();
   await expect(savedExample()).toHaveCount(1);
+  // The server's row is gone from its place button, the two places of this device kept.
+  await openPlacePicker();
+  await expect(placeRow('desktop-app')).toHaveCount(1);
+  await expect(placeRow('workspace-server')).toHaveCount(0);
+  await closePlacePicker();
 
   // The File row's menu lists the file the owner kept, with no upload and no bin; a pick and a chip's remove
   // are the draft's own, and stay.

@@ -487,6 +487,7 @@ describe('resolveWorkflowPlaceFromFacts', () => {
     desktopAppBackendId: 'backend-app',
     server: { backendId: 'backend-acme', name: 'Acme', connected: true },
     serverAllowed: true,
+    serverSendOffered: true,
   };
 
   it("names the place's backend by its id, and nothing where every step runs here", () => {
@@ -516,6 +517,21 @@ describe('resolveWorkflowPlaceFromFacts', () => {
       ['desktop-app', null],
       ['workspace-server', 'server-off'],
     ]);
+  });
+
+  it('leaves the server out of every step where the person is not offered it for a send', () => {
+    const notOffered = { ...facts, serverSendOffered: false };
+    const resolved = resolveWorkflowPlaceFromFacts(notOffered, { needs: REBOOT_AND_CONFIRM });
+    expect(resolved.place).toBe('desktop-app');
+    expect(resolved.alternatives).toEqual([]);
+    expect(resolved.roster.map((row) => [row.role, row.reason])).toEqual([
+      ['here', 'kind-not-here'],
+      ['desktop-app', null],
+    ]);
+    const picked = resolveWorkflowPlaceFromFacts(notOffered, { needs: [CALL], preference: 'workspace-server' });
+    expect(picked.state).toBe('unsupported');
+    expect(picked.reason).toEqual({ kind: 'preference-unavailable', preferred: 'workspace-server' });
+    expect(picked.target).toBeNull();
   });
 
   it('hands the reader what the workflow sends: the count and the knobs', () => {

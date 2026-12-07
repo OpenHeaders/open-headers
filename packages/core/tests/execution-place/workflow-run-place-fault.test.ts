@@ -41,6 +41,7 @@ function device(overrides: Partial<RunPlaceFacts> = {}): RunPlaceFacts {
     desktopAppBackendId: null,
     server: SERVER,
     serverAllowed: true,
+    serverSendOffered: true,
     ...overrides,
   };
 }

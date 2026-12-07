@@ -4,8 +4,9 @@
  * open for (a scheduled fire, an agent's call, a press that reaches the
  * engine). It gathers the device's place facts from the readers the
  * engine already keeps warm — the backend records and their wires, the
- * Org bindings, the workspace's Org — reads the workflow's pick saved on
- * this device, and hands both to core's one reader
+ * Org bindings, the workspace's Org, the acts the person holds on the
+ * workspace — reads the workflow's pick saved on this device, and hands
+ * both to core's one reader
  * (`resolveWorkflowRunPlaceFromFacts`).
  *
  * The answer is a run's: the place, ready or not, why, and the target's
@@ -31,7 +32,7 @@ import {
   type WorkflowRunPlace,
   workflowStepNeeds,
 } from '@openheaders/core/execution-place';
-import { getIdentitySnapshot, getOrgBackendBindings, isPinnedBackendId } from '@openheaders/core/identity';
+import { getIdentitySnapshot, getOrgBackendBindings, hasAct, isPinnedBackendId } from '@openheaders/core/identity';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { readExecutionPlace } from '@openheaders/core/utils';
 import { hostStorage, OH, wsKeys } from '../storage';
@@ -64,6 +65,7 @@ export async function resolveWorkflowRunPlace(
   ]);
   const backends = getBackends();
   const slots = getBackendSyncStatusSnapshot();
+  const identity = getIdentitySnapshot();
   const needs = workflowStepNeeds(
     workflow,
     (requestUid) =>
@@ -77,13 +79,14 @@ export async function resolveWorkflowRunPlace(
       server: deriveWorkspaceServer(
         host,
         getWorkspace(workspaceId)?.orgId ?? null,
-        getIdentitySnapshot(),
+        identity,
         getOrgBackendBindings(),
         backends,
         slots,
         isPinnedBackendId,
       ),
       serverAllowed: settings.allowServerExecution,
+      serverSendOffered: hasAct(identity, 'request:run', { workspaceId }).allow,
     },
     {
       needs,

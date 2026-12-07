@@ -55,6 +55,7 @@ function facts(
   markers: ExecutionPlaceMarkers,
   desktopApp: DesktopCompanionState,
   server: RunPlaceFacts['server'],
+  serverSendOffered = true,
 ): RunPlaceFacts {
   return {
     markers,
@@ -62,6 +63,7 @@ function facts(
     desktopAppBackendId: NO_RECORD.includes(desktopApp) ? null : 'backend-app',
     server,
     serverAllowed: true,
+    serverSendOffered,
   };
 }
 
@@ -71,8 +73,10 @@ function everyDevice(
   for (const markers of [EXTENSION, DESKTOP]) {
     for (const desktopApp of APPS) {
       for (const server of SERVERS) {
-        for (const needs of WORKFLOWS) {
-          for (const pick of PICKS) visit(facts(markers, desktopApp, server), needs, pick);
+        for (const offered of [true, false]) {
+          for (const needs of WORKFLOWS) {
+            for (const pick of PICKS) visit(facts(markers, desktopApp, server, offered), needs, pick);
+          }
         }
       }
     }

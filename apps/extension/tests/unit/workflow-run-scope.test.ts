@@ -66,6 +66,7 @@ const alone: ExecutionPlaceFacts = {
   desktopAppBackendId: null,
   server: null,
   serverAllowed: true,
+  serverSendOffered: true,
 };
 
 const withServer: ExecutionPlaceFacts = {

@@ -13,10 +13,14 @@
  * strings keep their '' ↔ absent mapping). The MQTT tab's saved-baseline
  * plane rides the same rows: the knobs the editor names as unsaved dot
  * salmon, the request-only rows included.
+ *
+ * The Runs on row lists no Server for a person who may not run a
+ * request, unless the request is already set to it.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { GrpcRequest, InheritedSettingSource, MqttRequest, WebSocketRequest } from '@openheaders/core/types';
+import { type HeldActs, heldActsOfKey } from '@openheaders/ui/shared/permissions/held-acts';
 import { draftFromGrpcRequest } from '@openheaders/ui/workbench/components/grpc-request-editor/draft';
 import GrpcSettingsRows from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcSettingsRows';
 import GrpcSettingsTab from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcSettingsTab';
@@ -30,11 +34,19 @@ import WebSocketSettingsTab from '@openheaders/ui/workbench/components/websocket
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type React from 'react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS } from '../helpers/held-acts';
 
-const { mockUseTrustedRoots, mockUseDeviceTrust } = vi.hoisted(() => ({
+const { mockUseTrustedRoots, mockUseDeviceTrust, mockHeldActs } = vi.hoisted(() => ({
   mockUseTrustedRoots: vi.fn(() => []),
   mockUseDeviceTrust: vi.fn(() => ({ certificates: [], ready: true })),
+  mockHeldActs: vi.fn<(workspaceId: string | null) => HeldActs>(),
+}));
+
+// The person's answers are handed in by the suite: the read off the
+// page's mirror has suites of its own.
+vi.mock('@openheaders/ui/shared/permissions/useHeldActs', () => ({
+  useHeldActs: (workspaceId: string | null) => mockHeldActs(workspaceId),
 }));
 
 vi.mock('@openheaders/ui/shared/device-trust', async (importOriginal) => ({
@@ -56,6 +68,11 @@ beforeAll(() => {
   if (typeof scope.ResizeObserver === 'undefined') {
     scope.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
   }
+});
+
+beforeEach(() => {
+  mockHeldActs.mockReset();
+  mockHeldActs.mockReturnValue(A_PERSON_WHO_HOLDS_EVERYTHING);
 });
 
 afterEach(() => {
@@ -411,6 +428,88 @@ describe('the Runs on row on the three session Settings tabs', () => {
       ),
     );
     expect(screen.queryByRole('combobox', { name: 'Runs on' })).toBeNull();
+  });
+
+  /** The options of the open Runs on select, as their titles. */
+  function listed(): string[] {
+    const select = screen.getByRole('combobox', { name: 'Runs on' });
+    fireEvent.mouseDown(select);
+    fireEvent.click(select);
+    return Array.from(document.querySelectorAll<HTMLElement>('.ant-select-item-option')).map(
+      (option) => option.getAttribute('title') ?? '',
+    );
+  }
+
+  const TABS: ReadonlyArray<
+    [string, (own: 'workspace-server' | undefined, pickPlace: () => void) => React.ReactElement]
+  > = [
+    [
+      'WebSocket',
+      (own, pickPlace) => (
+        <WebSocketSettingsTab
+          draft={draftFromWebSocketRequest(websocketRequest())}
+          setDraft={vi.fn()}
+          place={{ own, pick: pickPlace }}
+          socketioFlavor={false}
+        />
+      ),
+    ],
+    [
+      'MQTT',
+      (own, pickPlace) => (
+        <MqttSettingsTab
+          draft={draftFromMqttRequest(mqttRequest())}
+          setDraft={vi.fn()}
+          place={{ own, pick: pickPlace }}
+          v5
+        />
+      ),
+    ],
+    [
+      'gRPC',
+      (own, pickPlace) => (
+        <GrpcSettingsTab
+          draft={draftFromGrpcRequest(grpcRequest())}
+          setDraft={vi.fn()}
+          place={{ own, pick: pickPlace }}
+          sendInvalidMessage={false}
+          onSendInvalidMessageChange={vi.fn()}
+        />
+      ),
+    ],
+  ];
+
+  it.each(TABS)(
+    '%s: who holds every act is listed the server, asked of the workspace the tab sits in',
+    (_kind, tab) => {
+      render(scoped(tab(undefined, vi.fn())));
+      expect(listed()).toEqual(['Automatic', 'Browser extension', 'Desktop app', 'Server']);
+      expect(mockHeldActs).toHaveBeenCalledWith('ws-1');
+    },
+  );
+
+  it.each(TABS)('%s: a read-only member is listed no Server, and the other places stay', (_kind, tab) => {
+    mockHeldActs.mockReturnValue(A_PERSON_WHO_ONLY_READS);
+    const pickPlace = vi.fn();
+    render(scoped(tab(undefined, pickPlace)));
+    expect(listed()).toEqual(['Automatic', 'Browser extension', 'Desktop app']);
+    fireEvent.click(screen.getByText('Desktop app'));
+    expect(pickPlace).toHaveBeenCalledWith('desktop-app');
+  });
+
+  it.each(TABS)('%s: nobody is listed the Server before the page knows what they hold', (_kind, tab) => {
+    mockHeldActs.mockReturnValue(heldActsOfKey(''));
+    render(scoped(tab(undefined, vi.fn())));
+    expect(listed()).toEqual(['Automatic', 'Browser extension', 'Desktop app']);
+  });
+
+  it.each(TABS)('%s: a Server the request is already set to stays shown, and can be moved off', (_kind, tab) => {
+    mockHeldActs.mockReturnValue(A_PERSON_WHO_ONLY_READS);
+    const pickPlace = vi.fn();
+    render(scoped(tab('workspace-server', pickPlace)));
+    expect(listed()).toEqual(['Automatic', 'Browser extension', 'Desktop app', 'Server']);
+    fireEvent.click(screen.getByText('Browser extension'));
+    expect(pickPlace).toHaveBeenCalledWith('here');
   });
 });
 

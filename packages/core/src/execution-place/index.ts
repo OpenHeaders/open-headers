@@ -36,6 +36,7 @@ export {
   type ExecutionPlaceRosterRow,
   type ExecutionPlaceState,
   type ExecutionRequestKind,
+  executionPlaceChoices,
   executionPlaceRosterRoles,
   isSessionKind,
   type MqttTransport,

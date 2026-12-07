@@ -154,6 +154,15 @@ export interface ExecutionPlaceInput {
    */
   serverAllowed?: boolean;
   /**
+   * Whether the person is offered a server for a send — the act a
+   * server judges a send by, held on this workspace or not. False
+   * leaves the workspace's server out of every send: no leg, and no row
+   * in the roster. A mock is no send and never reads it. Absent =
+   * offered. A served tab's one server is its serving place by
+   * construction and never reads this.
+   */
+  serverSendOffered?: boolean;
+  /**
    * A mock only — the places whose backend said, on its open wire, that
    * it runs mocks. Absent = none said so. A place is a leg for a mock
    * only when it is named here.
@@ -269,10 +278,13 @@ function resolvePreferred(input: ExecutionPlaceInput): ExecutionPlaceResolution 
   if (preference === 'auto' || preference === auto.place) return auto;
   // The server was asked for by this request or the global row while
   // this device's own switch keeps every send off any server: the
-  // switch wins, and the reason names it rather than a missing leg.
+  // switch wins, and the reason names it rather than a missing leg. A
+  // person the server is not offered to is not kept off it by the
+  // switch, and gets the answer of any place that cannot be honoured.
   if (
     preference === 'workspace-server' &&
     input.serverAllowed === false &&
+    serverOffered(input) &&
     input.markers.remoteRequestDispatch === null
   ) {
     return {
@@ -317,10 +329,17 @@ function delegatedLegs(input: ExecutionPlaceInput): readonly ExecutionPlaceRole[
   return legs.length > 0 ? legs : NO_ALTERNATIVES;
 }
 
+/** Whether the workspace's server is a place the person may name for
+ *  this at all: a send's by the act they hold, a mock's always. */
+function serverOffered(input: ExecutionPlaceInput): boolean {
+  return input.kind === 'mock' || input.serverSendOffered !== false;
+}
+
 /** The workspace's server as a place this device may send to: its
- *  wire up AND this device's own switch not withholding it. */
+ *  wire up, this device's own switch not withholding it, and the
+ *  person offered it. */
 function serverReachable(input: ExecutionPlaceInput): boolean {
-  return input.workspaceServer?.connected === true && input.serverAllowed !== false;
+  return input.workspaceServer?.connected === true && input.serverAllowed !== false && serverOffered(input);
 }
 
 /** A mock's auto place: this surface where its engine has a door, else
@@ -479,10 +498,12 @@ function companionCta(input: Pick<ExecutionPlaceInput, 'desktopApp' | 'desktopAp
 // reaches neither, installed or not, so both rows stay disabled under
 // the rung that installs them — and its one server. Availability is the resolution's own rule
 // (the transport the kind needs under the live connections), so the
-// resolved place is always an available row.
+// resolved place is always an available row. Off the served tab, a
+// send's roster has no row for a server the person is not offered: no
+// rung of theirs would make it one.
 
-/** The places a host knows, in the roster's order — the Runs on row's
- *  choices (the popover adds availability from the live input). */
+/** The places a host knows, in the roster's order — the choices of the
+ *  Settings page's own row, which is the device's and no workspace's. */
 export function executionPlaceRosterRoles(host: Host): readonly ExecutionPlaceRole[] {
   switch (host) {
     case 'extension':
@@ -492,6 +513,22 @@ export function executionPlaceRosterRoles(host: Host): readonly ExecutionPlaceRo
     case 'web':
       return ['workspace-server'];
   }
+}
+
+/**
+ * The places one request may be set to on a host — the Runs on row's
+ * choices: the host's roster, less a server the person is not offered
+ * for a send. A place the request is already set to stays listed, so
+ * the row shows what was kept and can be moved off it.
+ */
+export function executionPlaceChoices(
+  host: Host,
+  own: ExecutionPlaceRole | undefined,
+  serverSendOffered: boolean,
+): readonly ExecutionPlaceRole[] {
+  const roles = executionPlaceRosterRoles(host);
+  if (host === 'web' || serverSendOffered) return roles;
+  return roles.filter((role) => role !== 'workspace-server' || role === own);
 }
 
 export type ExecutionPlaceRosterReason =
@@ -613,6 +650,6 @@ export function resolveExecutionPlaceRoster(input: ExecutionPlaceInput): readonl
   const here: ExecutionPlaceRosterRow = runsHere(input)
     ? { role: 'here', available: true, reason: null, cta: null }
     : { role: 'here', available: false, reason: 'kind-not-here', cta: null };
-  if (markers.requestRuntime === 'node') return [here, serverRow(input, honoured)];
-  return [here, desktopRow(input, honoured), serverRow(input, honoured)];
+  const local = markers.requestRuntime === 'node' ? [here] : [here, desktopRow(input, honoured)];
+  return serverOffered(input) ? [...local, serverRow(input, honoured)] : local;
 }

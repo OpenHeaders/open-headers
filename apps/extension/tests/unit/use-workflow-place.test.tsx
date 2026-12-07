@@ -19,9 +19,11 @@ import type {
   WorkflowStep,
 } from '@openheaders/core/types';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
+import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBackingStorage, readStorage, seedStorage } from '../helpers/chrome-storage-backing';
+import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS } from '../helpers/held-acts';
 
 const DESKTOP_RECORD: BackendConnection = {
   id: 'backend-desktop',
@@ -94,6 +96,16 @@ const h = vi.hoisted(() => ({
     collections: [] as unknown[],
     folders: [] as unknown[],
   },
+  lookingAs: null as HeldActs | null,
+}));
+
+// The person's answers are handed in by the suite: the read off the
+// page's mirror has suites of its own.
+vi.mock('@openheaders/ui/shared/permissions/useHeldActs', () => ({
+  useHeldActs: () => {
+    if (h.lookingAs === null) throw new Error('the suite did not say who is looking');
+    return h.lookingAs;
+  },
 }));
 
 vi.mock('@openheaders/ui/workbench/settings/hooks', () => ({
@@ -153,6 +165,7 @@ beforeEach(() => {
   h.desktopApp = 'connected';
   h.server = { backendId: 'backend-acme', name: 'Acme', connected: true };
   h.globalPlace = 'auto';
+  h.lookingAs = A_PERSON_WHO_HOLDS_EVERYTHING;
   setVault({ schemaVersion: 5, secrets: [] });
   h.requests = {
     requests: [makeRequest('reqtoken'), makeRequest('reqprofl')],
@@ -188,6 +201,13 @@ describe('a workflow of calls on the extension', () => {
       alternatives: ['desktop-app', 'workspace-server'],
     });
     expect(result.current.resolved.roster.map((row) => row.available)).toEqual([true, true, true]);
+  });
+
+  it('for who may not run a request the server is no place of it: no leg, no row', () => {
+    h.lookingAs = A_PERSON_WHO_ONLY_READS;
+    const { result } = renderHook(() => useWorkflowPlace('ws-1', TOKEN_THEN_PROFILE));
+    expect(result.current.resolved).toMatchObject({ place: 'here', state: 'ready', alternatives: ['desktop-app'] });
+    expect(result.current.resolved.roster.map((row) => row.role)).toEqual(['here', 'desktop-app']);
   });
 
   it('a pick is kept on this device at once, under the workflow, and the place follows it', async () => {
