@@ -417,6 +417,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     operationName: wireOperation,
     sslVerification: draft.sslVerification ?? inheritedSettings.settings.sslVerification ?? true,
     workspaceId,
+    maySendAtServer,
   });
   const subscriptionState = useGraphqlSubscriptionState(subscription.live, subscription.snapshot);
   const subscriptionPaneOpen = subscription.live !== null || subscription.snapshot !== null;

@@ -31,6 +31,7 @@ import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { executionPlaceCopy, PAGE_KNOB_KEY } from '../../execution-place/execution-place-copy';
 import { type UseExecutionPlaceResult, useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { sendOfferedAt } from '../../offers/send-offers';
 import {
   type LiveWsSession,
   useLiveWsSession,
@@ -54,6 +55,10 @@ interface UseGraphqlSubscriptionPlaneInput {
   /** The resolved execution place preference (the per-send pick over
    *  the settings layers); absent = Auto. */
   preference?: ExecutionPlacePreference;
+  /** What the workspace's server answers the person for a send — read
+   *  only where the subscription goes to it; where it would refuse,
+   *  Query opens nothing, whoever calls it. */
+  maySendAtServer: boolean;
 }
 
 export interface GraphqlSubscriptionPlane {
@@ -82,6 +87,7 @@ export function useGraphqlSubscriptionPlane({
   sslVerification,
   workspaceId,
   preference,
+  maySendAtServer,
 }: UseGraphqlSubscriptionPlaneInput): GraphqlSubscriptionPlane {
   const { message: toast } = App.useApp();
   const t = useT();
@@ -131,7 +137,7 @@ export function useGraphqlSubscriptionPlane({
   }, [pageSession, resolverInputs, collectionTrees, collections, folders, workspaceId, scriptPackages]);
 
   const handleSubscribe = useCallback(async () => {
-    if (!entity || inFlight) return;
+    if (!entity || inFlight || !sendOfferedAt(executionPlace, maySendAtServer)) return;
     // Per-knob honesty on the page-session path: the platform socket
     // cannot carry custom handshake headers or skip TLS verification —
     // a CONFIGURED knob is named for the session's whole life.
@@ -180,6 +186,7 @@ export function useGraphqlSubscriptionPlane({
     operationName,
     pageKnobs,
     executionPlace,
+    maySendAtServer,
     executeGraphqlSubscription,
     liveSession,
     toast,

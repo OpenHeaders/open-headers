@@ -15,7 +15,8 @@
  *
  * The place is the real reader's answer over each surface's facts,
  * handed to the tab through the place hook; the subscription's plane is
- * a stand-in that says whether a session stands in the pane.
+ * a stand-in that says whether a session stands in the pane and keeps
+ * the answer the editor hands it.
  */
 
 import '../../helpers/monaco-page';
@@ -41,9 +42,11 @@ const h = vi.hoisted(
   (): {
     place: ResolvedExecutionPlace | null;
     subscription: GraphqlSubscriptionPlane | null;
+    /** What the editor last handed its subscription plane as the server's answer. */
+    planeAnswer: boolean | null;
     executeGraphql: ReturnType<typeof vi.fn>;
     none: never[];
-  } => ({ place: null, subscription: null, executeGraphql: vi.fn(), none: [] }),
+  } => ({ place: null, subscription: null, planeAnswer: null, executeGraphql: vi.fn(), none: [] }),
 );
 
 vi.mock('@openheaders/ui/workbench/execution-place/useExecutionPlace', () => ({
@@ -51,7 +54,10 @@ vi.mock('@openheaders/ui/workbench/execution-place/useExecutionPlace', () => ({
 }));
 
 vi.mock('@openheaders/ui/workbench/components/graphql-request-editor/useGraphqlSubscriptionPlane', () => ({
-  useGraphqlSubscriptionPlane: () => h.subscription,
+  useGraphqlSubscriptionPlane: (input: { maySendAtServer: boolean }) => {
+    h.planeAnswer = input.maySendAtServer;
+    return h.subscription;
+  },
 }));
 
 vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
@@ -115,6 +121,7 @@ afterEach(() => {
   unseatThePerson();
   h.place = null;
   h.subscription = null;
+  h.planeAnswer = null;
 });
 
 function tab(maySendAtServer: boolean) {
@@ -189,6 +196,15 @@ describe("a GraphQL request's Query on a tab its server serves", () => {
     mount(aServedTab(false), false, A_SETTLED_SESSION);
 
     expect(screen.getByTestId('session-reconnect')).toHaveProperty('disabled', true);
+  });
+
+  it('hands the subscription’s plane what the server answers the person', () => {
+    mount(aServedTab(false), false);
+    expect(h.planeAnswer).toBe(false);
+    cleanup();
+
+    mount(aServedTab(true), true);
+    expect(h.planeAnswer).toBe(true);
   });
 
   it('draws the explorer with no Introspect and no line about one for a person the server would refuse', () => {

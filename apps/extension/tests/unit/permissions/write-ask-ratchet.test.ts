@@ -1,10 +1,7 @@
 /**
  * The write-ask ratchet (the Permissions plan, slice 7): a workbench
- * file that fires a write first asks whether the person may. The files
- * in `LISTED` fired a write without asking when the ratchet landed. The
- * list may only shrink: a new file that writes without asking fails,
- * and a listed file that asks, or no longer writes, fails until its
- * entry is removed.
+ * file that fires a write first asks whether the person may. One that
+ * writes without asking fails, and there is no list to add it to.
  *
  * A file fires a write when it imports a write client or a mutator
  * hook, or calls a hook that returns a provider's whole value and names
@@ -17,11 +14,12 @@
  * all of them, and Save through the shared editor shell is not the
  * editor asking.
  *
- * Two rows stand beside the list, for a file that fires a write and
- * rightly asks nobody. `SAVES_ALONE`: its every write sits inside its
- * Save, whose standing the editor shell reads. `ASKS_NO_ROLE`: it
- * writes only what no role is asked for. Each row is held by a parse
- * of where the file names its writes.
+ * Two rows name a file that fires a write and rightly asks nobody.
+ * `SAVES_ALONE`: its every write sits inside its Save, whose standing
+ * the editor shell reads. `ASKS_NO_ROLE`: it writes only what no role
+ * is asked for. Each row is held by a parse of where the file names its
+ * writes, and a file of a row that asks, or no longer writes, fails
+ * until its entry is removed.
  *
  * A write that names neither a client nor a provider's function would
  * pass the search unseen: the host's own file writes are held to the
@@ -83,8 +81,6 @@ const ASK_INPUT = /\bmay[A-Z]\w*/;
 /** A call of one of the host's three file writes. */
 const HOST_FILE_WRITE = /\.call\(\s*'(putFile|deleteFile|renameFile)'/;
 const FILES_PROVIDER = 'context/FilesContext.tsx';
-
-const LISTED: readonly string[] = ['components/graphql-request-editor/useGraphqlSubscriptionPlane.ts'];
 
 /** A file that writes through its Save alone, and the function that is its Save. */
 const SAVES_ALONE: Readonly<Record<string, string>> = {
@@ -215,7 +211,7 @@ describe('workbench files that fire a write', () => {
     expect([...DEVICE_KEPT].filter((name) => !environments.includes(name))).toEqual([]);
   });
 
-  const named = [...LISTED, ...Object.keys(SAVES_ALONE), ...ASKS_NO_ROLE];
+  const named = [...Object.keys(SAVES_ALONE), ...ASKS_NO_ROLE];
 
   const references = (file: string): WriteReference[] =>
     writeReferences(path.join(WORKBENCH_ROOT, file), {
@@ -224,7 +220,7 @@ describe('workbench files that fire a write', () => {
       byProviderHook: byHook,
     });
 
-  it('ask first, in every file not listed', () => {
+  it('ask first, in every file outside the two rows', () => {
     const exempt = new Set(named);
     const unasked = [...standings]
       .filter(([file, { fires, asks }]) => fires && !asks && !exempt.has(file))
@@ -233,7 +229,7 @@ describe('workbench files that fire a write', () => {
           `packages/ui/src/workbench/${file} fires a write and asks nobody whether the person may. ` +
           'Offer the control only where its acts are held: `pressOffered` over `useHeldActs` ' +
           '(packages/ui/src/shared/permissions/), or the offers in packages/ui/src/workbench/offers/, ' +
-          'or an answer the caller read, handed in as a `may…` input. Do not add the file to this list; ' +
+          'or an answer the caller read, handed in as a `may…` input. There is no list to add the file to; ' +
           'a file whose every write sits inside its Save is named in `SAVES_ALONE`, with that Save.',
       );
     expect(unasked).toEqual([]);
@@ -249,7 +245,7 @@ describe('workbench files that fire a write', () => {
     expect(stale).toEqual([]);
   });
 
-  it('are named once, in the list or in one row', () => {
+  it('are named once, in one row', () => {
     expect(named.filter((file, at) => named.indexOf(file) !== at)).toEqual([]);
   });
 
