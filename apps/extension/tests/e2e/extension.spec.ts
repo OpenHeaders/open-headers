@@ -280,6 +280,133 @@ test.describe("The popup's window", () => {
 });
 
 // ---------------------------------------------------------------------------
+// The tour: four steps over the home, and a first open
+// ---------------------------------------------------------------------------
+test.describe('The tour', () => {
+  type Box = { x: number; y: number; width: number; height: number };
+  const tour = () => page.locator('.ant-tour').filter({ visible: true });
+  const bodyHeight = (): Promise<number> =>
+    page.evaluate(() => parseInt(window.getComputedStyle(document.body).height, 10));
+  const marked = (): Promise<boolean> =>
+    page.evaluate(() => document.documentElement.hasAttribute('data-oh-first-open'));
+  const tourSeen = (): Promise<boolean> =>
+    page.evaluate(
+      () =>
+        new Promise<boolean>((resolve) => {
+          chrome.storage.local.get('onboardingCompleted', (stored) => resolve(stored.onboardingCompleted === true));
+        }),
+    );
+  const boxOf = async (selector: string): Promise<Box> => {
+    const found = await page.locator(selector).filter({ visible: true }).first().boundingBox();
+    if (!found) throw new Error(`${selector} is not drawn`);
+    return found;
+  };
+  const apart = (a: Box, b: Box): boolean =>
+    a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+  /** The step's card is whole inside the popup's window, and leaves what it points at uncovered. */
+  const expectCardBeside = async (pointedAt: string): Promise<void> => {
+    await expect
+      .poll(async () => {
+        const card = await boxOf('.ant-tour .ant-tour-section');
+        const target = await boxOf(pointedAt);
+        return (
+          card.x >= 0 && card.y >= 0 && card.x + card.width <= 800 && card.y + card.height <= 600 && apart(card, target)
+        );
+      })
+      .toBe(true);
+  };
+
+  // The welcome is centred in the window and a card is as wide as the window lets it be: the legs are driven
+  // in a window of the popup's own size, where a tab's would be wider.
+  test.beforeAll(async () => {
+    await page.setViewportSize({ width: 800, height: 600 });
+  });
+
+  test('is four steps: the welcome with both pillars side by side, each pillar lit beside its step, then the workspace', async () => {
+    await page.keyboard.press('Shift+T');
+    const title = tour().locator('.ant-tour-title');
+    await expect(title).toHaveText('Welcome to Open Headers');
+    await expect(tour()).toContainText('Step 1 of 4');
+    await expect(tour().locator('[data-example="rule"]')).toBeVisible();
+    await expect(tour().locator('[data-example="request"]')).toBeVisible();
+    const [left, right] = [await boxOf('.oh-tour-tile >> nth=0'), await boxOf('.oh-tour-tile >> nth=1')];
+    expect(Math.abs(left.y - right.y)).toBeLessThan(1);
+    expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+    expect(right.x + right.width).toBeLessThanOrEqual(800);
+
+    await tour().locator('.ant-tour-next-btn').click();
+    await expect(title).toHaveText('Browser Interceptor');
+    await expect(tour().locator('[data-example="rule"]')).toBeVisible();
+    await expect(tour().locator('[data-example="panel"]')).toBeVisible();
+    await expectCardBeside('.oh-home-card[data-pillar="interceptor"]');
+
+    await tour().locator('.ant-tour-next-btn').click();
+    await expect(title).toHaveText('API Requests');
+    await expect(tour().locator('[data-example="request"]')).toBeVisible();
+    await expect(tour().locator('[data-example="workflow"]')).toBeVisible();
+    await expectCardBeside('.oh-home-card[data-pillar="api-requests"]');
+
+    await tour().locator('.ant-tour-next-btn').click();
+    await expect(title).toHaveText('It all lives in the workspace');
+    await expect(tour()).toContainText('Step 4 of 4');
+    await expect(tour().locator('.oh-tour-workspace .oh-tour-also-area')).toHaveText([
+      'Variables',
+      'Git · Version Control',
+      'Traffic',
+    ]);
+    await expectCardBeside('.oh-home-open-workspace');
+
+    await tour()
+      .getByRole('button', { name: /^Finish/ })
+      .click();
+    await expect(tour()).toHaveCount(0);
+  });
+
+  test("a first open is drawn with the tour and at a dialog's height, and is the home's once the tour is closed", async () => {
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          chrome.storage.local.remove('onboardingCompleted', () => resolve());
+        }),
+    );
+    try {
+      await page.reload();
+      await expect(tour().locator('.ant-tour-title')).toHaveText('Welcome to Open Headers');
+      expect(await marked()).toBe(true);
+      expect(await bodyHeight()).toBe(600);
+
+      await tour().locator('.ant-tour-close').click();
+      await expect(tour()).toHaveCount(0);
+      expect(await marked()).toBe(false);
+      expect(await bodyHeight()).toBe(378);
+      await expect.poll(tourSeen).toBe(true);
+
+      await page.reload();
+      await expect(page.locator('.oh-home')).toBeVisible();
+      expect(await marked()).toBe(false);
+      await expect(tour()).toHaveCount(0);
+      expect(await bodyHeight()).toBe(378);
+
+      // The mark alone is the height: it is on the document before the tour is drawn.
+      await page.evaluate(() => document.documentElement.setAttribute('data-oh-first-open', ''));
+      expect(await bodyHeight()).toBe(600);
+      await page.evaluate(() => document.documentElement.removeAttribute('data-oh-first-open'));
+      expect(await bodyHeight()).toBe(378);
+    } finally {
+      // The legs after this one drive the home: the tour is never left up.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
+          }),
+      );
+      await page.reload();
+      await expect(page.locator('.oh-home')).toBeVisible();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Theme
 // ---------------------------------------------------------------------------
 test.describe('Theme', () => {

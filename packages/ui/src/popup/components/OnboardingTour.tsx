@@ -1,47 +1,29 @@
-import {
-  ApiTwoTone,
-  AppstoreTwoTone,
-  BugTwoTone,
-  CheckCircleFilled,
-  CloseOutlined,
-  DashboardTwoTone,
-  DatabaseTwoTone,
-  EditTwoTone,
-  ExperimentTwoTone,
-  EyeTwoTone,
-  InteractionTwoTone,
-  LikeTwoTone,
-  SearchOutlined,
-  SmileTwoTone,
-  StarTwoTone,
-  ThunderboltTwoTone,
-} from '@ant-design/icons';
+import { AppstoreOutlined, CloseOutlined, PlusOutlined } from '@ant-design/icons';
 import { hostAssets } from '@openheaders/core/assets';
-import { hostNavigation } from '@openheaders/core/navigation';
 import { hostStorage, UI } from '@openheaders/core/storage';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { DockSlotIcon, LayoutMenuIcon } from '@openheaders/ui/shared/dock-layout';
-import {
-  BrunoGlyph,
-  InsomniaGlyph,
-  PostmanGlyph,
-} from '@openheaders/ui/workbench/components/import/migrate/vendor-icons';
+import { ApiRequestsIcon, RequestRulesIcon } from '@openheaders/ui/shared/icons';
 import { isFirefox } from '@openheaders/ui/shared/platform';
 import { useSurface } from '@openheaders/ui/shared/surface';
 import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
-import { Button, Space, Tour, type TourProps, Typography } from 'antd';
+import { Button, Tour, type TourProps } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePopupOffers } from '../offers/PopupOffersContext';
 import { usePopupDialogRoom } from '../room/PopupRoom';
 import { useKeyboardNav } from '../shortcuts/KeyboardNavContext';
-import { detectBrowser } from './debug-network-copy';
+import { clearFirstOpenMark, isFirstOpenMarked } from '../tour/first-open';
+import { openSiteRule } from '../tour/open-site-rule';
+import { PanelExample, RequestExample, RuleExample, WorkflowExample } from '../tour/TourExamples';
+import { useTourSite } from '../tour/useTourSite';
+import WorkspaceSketch from '../tour/WorkspaceSketch';
 
 const logoUrl = hostAssets.resolveUrl('images/logo-pixel.svg');
 
-const { Text } = Typography;
-
-const TOTAL_STEPS = 7;
+/** A step's card is as wide as it asks, and never wider than the surface. */
+const cardWidth = (px: number): string => `min(${px}px, calc(100vw - 16px))`;
+/** The welcome's two tiles side by side: the widest step. */
+const WELCOME_WIDTH = 760;
 
 interface OnboardingTourProps {
   open: boolean | null;
@@ -52,87 +34,59 @@ function getTarget(selector: string): HTMLElement | null {
   return document.querySelector(selector);
 }
 
-const Kbd: React.FC<{ children: string; small?: boolean }> = ({ children, small }) => (
-  <span
-    className="kbd-key"
-    style={{
-      fontSize: small ? 9 : 11,
-      verticalAlign: 'middle',
-      ...(small ? { height: 16, minWidth: 16, padding: '0 3px' } : {}),
-    }}
-  >
-    {children}
+const Kbd: React.FC<{ children: string }> = ({ children }) => (
+  <span className="kbd-key oh-tour-key">{children}</span>
+);
+
+const StepTitle: React.FC<{ mark: React.ReactNode; children: string }> = ({ mark, children }) => (
+  <span className="oh-tour-title">
+    {mark}
+    <span>{children}</span>
   </span>
 );
 
-const StepDescription: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ fontSize: 13, lineHeight: 1.6, marginTop: 4 }}>{children}</div>
+const PillarTile: React.FC<{ mark: React.ReactNode; name: string; says: string; children: React.ReactNode }> = ({
+  mark,
+  name,
+  says,
+  children,
+}) => (
+  <div className="oh-tour-tile">
+    <div className="oh-tour-tile-head">
+      <span className="oh-home-tile">{mark}</span>
+      <div>
+        <div className="oh-tour-name">{name}</div>
+        <div className="oh-tour-says">{says}</div>
+      </div>
+    </div>
+    {children}
+  </div>
 );
 
-/** The welcome step's way into Migrate: an import's door, drawn where an import is offered. */
-const MigrateInvite: React.FC = () => {
-  const t = useT();
-  const surface = useSurface();
-  return (
-    <div
-      style={{
-        marginTop: 12,
-        paddingTop: 10,
-        borderTop: '1px solid var(--ant-color-border-secondary)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 6,
-      }}
-    >
-      <Text type="secondary" style={{ fontSize: 12, textAlign: 'center' }}>
-        {t('popup.tour.migrateSwitching')}{' '}
-        <span style={{ whiteSpace: 'nowrap' }}>
-          <PostmanGlyph style={{ fontSize: 13, verticalAlign: '-0.125em' }} /> Postman,
-        </span>{' '}
-        <span style={{ whiteSpace: 'nowrap' }}>
-          <InsomniaGlyph style={{ fontSize: 13, verticalAlign: '-0.125em' }} /> Insomnia,
-        </span>{' '}
-        {t('popup.tour.migrateOr')}{' '}
-        <span style={{ whiteSpace: 'nowrap' }}>
-          <BrunoGlyph style={{ fontSize: 13, verticalAlign: '-0.125em' }} /> Bruno?
-        </span>
-      </Text>
-      <Button
-        size="small"
-        style={{ fontSize: 12 }}
-        onClick={() => {
-          void openWorkspace({ kind: 'open-migrate-modal' }, surface.mode);
-        }}
-        icon={<img src={logoUrl} alt="" style={{ width: 14, height: 14, display: 'block' }} />}
-      >
-        {t('popup.tour.migrateButton')}
-      </Button>
-    </div>
-  );
-};
-
+/**
+ * The popup's and the side panel's tour: four steps over the home — the
+ * two pillars, each pillar with what rides with it, and the workspace
+ * they live in. It comes up on the first open and again by its key.
+ */
 const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
   const t = useT();
-  const { importDoor } = usePopupOffers();
-  // Safari's inspector is Web Inspector — the DevTools step speaks its terms.
-  const webInspector = useMemo(() => detectBrowser().inspector === 'web-inspector', []);
+  const surface = useSurface();
+  const { newRule, newRequest, importDoor } = usePopupOffers();
   const { setIsTourOpen } = useKeyboardNav();
-  const [isVisible, setIsVisible] = useState(false);
+  // A first open the host has already marked is drawn with the tour in
+  // its first frame.
+  const [isVisible, setIsVisible] = useState(() => open === null && isFirstOpenMarked());
   const [currentStep, setCurrentStep] = useState(0);
+  const site = useTourSite(isVisible);
   usePopupDialogRoom(isVisible);
 
-  // On mount, check if onboarding should auto-show (first time)
+  // Where no mark was left, ask whether the tour was ever finished.
   useEffect(() => {
-    if (open !== null) return;
+    if (open !== null || isFirstOpenMarked()) return;
     void hostStorage.get(UI.onboardingCompleted).then((done) => {
-      if (!done) {
-        // Set tour open immediately to hide ConnectionInfo, then show tour after brief layout settle
-        setIsTourOpen(true);
-        setTimeout(() => setIsVisible(true), 100);
-      }
+      if (!done) setIsVisible(true);
     });
-  }, [open, setIsTourOpen]);
+  }, [open]);
 
   // Controlled mode: open prop overrides
   useEffect(() => {
@@ -150,36 +104,93 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
   const handleClose = useCallback(() => {
     setIsVisible(false);
     setCurrentStep(0);
+    clearFirstOpenMark();
     void hostStorage.set(UI.onboardingCompleted, true);
     onClose();
   }, [onClose]);
 
-  const indicatorsRender: TourProps['indicatorsRender'] = useCallback(
-    (current: number) => (
-      <Text type="secondary" style={{ fontSize: 11 }}>
-        {t('popup.tour.stepIndicator', { current: current + 1, total: TOTAL_STEPS })}
-      </Text>
-    ),
-    [t],
+  /** A way out of the tour into the workspace: the tour is finished by taking it. */
+  const leaveFor = useCallback(
+    (go: () => Promise<unknown>) => () => {
+      handleClose();
+      void go();
+    },
+    [handleClose],
   );
 
-  const btnRow: React.CSSProperties = useMemo(() => ({ display: 'inline-flex', alignItems: 'center', gap: 4 }), []);
+  const migrate = useMemo(
+    () =>
+      importDoor ? (
+        <Button
+          type="link"
+          size="small"
+          className="oh-tour-migrate"
+          onClick={leaveFor(() => openWorkspace({ kind: 'open-migrate-modal' }, surface.mode))}
+        >
+          {t('popup.tour.migrateButton')}
+        </Button>
+      ) : null,
+    [importDoor, leaveFor, surface.mode, t],
+  );
+
+  const indicatorsRender: TourProps['indicatorsRender'] = useCallback(
+    (current: number, total: number) => (
+      <span className="oh-tour-foot">
+        {current === 0 && migrate}
+        <span className="oh-tour-count">{t('popup.tour.stepIndicator', { current: current + 1, total })}</span>
+      </span>
+    ),
+    [migrate, t],
+  );
+
+  const actionsRender: TourProps['actionsRender'] = useCallback(
+    (originNode: React.ReactNode, { current, total }: { current: number; total: number }) => {
+      if (current !== total - 1) return originNode;
+      // The last step ends in the workspace: Finish is the quiet way out.
+      return (
+        <>
+          <Button size="small" className="ant-tour-prev-btn" onClick={() => setCurrentStep(current - 1)}>
+            <span className="oh-tour-button">
+              <Kbd>{'←'}</Kbd>
+              <span>{t('popup.tour.previous')}</span>
+            </span>
+          </Button>
+          <Button size="small" onClick={handleClose}>
+            <span className="oh-tour-button">
+              <span>{t('popup.tour.finish')}</span>
+              {!isFirefox && <Kbd>Esc</Kbd>}
+            </span>
+          </Button>
+          <Button
+            size="small"
+            type="primary"
+            className="ant-tour-next-btn"
+            icon={<AppstoreOutlined />}
+            onClick={leaveFor(() => openWorkspace({ kind: 'open-workspace' }, surface.mode))}
+          >
+            {t('popup.home.openWorkspace')}
+          </Button>
+        </>
+      );
+    },
+    [handleClose, leaveFor, surface.mode, t],
+  );
 
   const sharedStepProps = useMemo(
     () => ({
       prevButtonProps: {
         children: (
-          <span style={btnRow}>
-            <Kbd small>{'\u2190'}</Kbd>
+          <span className="oh-tour-button">
+            <Kbd>{'←'}</Kbd>
             <span>{t('popup.tour.previous')}</span>
           </span>
         ),
       },
       nextButtonProps: {
         children: (
-          <span style={btnRow}>
+          <span className="oh-tour-button">
             <span>{t('popup.tour.next')}</span>
-            <Kbd small>{'\u2192'}</Kbd>
+            <Kbd>{'→'}</Kbd>
           </span>
         ),
       },
@@ -199,425 +210,141 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
         ),
       },
     }),
-    [btnRow, t],
+    [t],
   );
 
-  const lastStepProps = useMemo(
-    () => ({
-      ...sharedStepProps,
-      nextButtonProps: {
-        children: isFirefox ? (
-          <span>{t('popup.tour.finish')}</span>
-        ) : (
-          <span style={btnRow}>
-            <span>{t('popup.tour.finish')}</span>
-            <Kbd small>Esc</Kbd>
-          </span>
-        ),
-      },
-    }),
-    [sharedStepProps, btnRow, t],
-  );
+  const beside = surface.mode === 'sidepanel' ? ('bottom' as const) : null;
 
   const steps: TourProps['steps'] = useMemo(
     () => [
       {
         title: (
-          <Space size={8}>
-            <img src={logoUrl} alt="Open Headers" style={{ width: 20, height: 20 }} />
-            <span>{t('popup.tour.welcomeTitle')}</span>
-          </Space>
+          <StepTitle mark={<img src={logoUrl} alt="" className="oh-tour-logo" />}>
+            {t('popup.tour.welcomeTitle')}
+          </StepTitle>
         ),
-        styles: { section: { width: 380 } },
+        styles: { section: { width: cardWidth(WELCOME_WIDTH) } },
         description: (
-          <StepDescription>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {t('popup.tour.welcomeSubtitle')}
-            </Text>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 10 }}>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <div
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 8,
-                    background: 'rgba(22, 119, 255, 0.08)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <EditTwoTone style={{ fontSize: 16 }} />
-                </div>
-                <div>
-                  <Text strong style={{ fontSize: 13 }}>
-                    {t('popup.tour.modify')}
-                  </Text>
-                  <div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {t('popup.tour.modifyDesc')}
-                    </Text>
-                  </div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <div
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 8,
-                    background: 'rgba(114, 46, 209, 0.08)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <ApiTwoTone twoToneColor="#722ed1" style={{ fontSize: 16 }} />
-                </div>
-                <div>
-                  <Text strong style={{ fontSize: 13 }}>
-                    {t('popup.tour.route')}
-                  </Text>
-                  <div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {t('popup.tour.routeDesc')}
-                    </Text>
-                  </div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <div
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 8,
-                    background: 'rgba(82, 196, 26, 0.08)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <EyeTwoTone twoToneColor="#52c41a" style={{ fontSize: 16 }} />
-                </div>
-                <div>
-                  <Text strong style={{ fontSize: 13 }}>
-                    {t('popup.tour.debug')}
-                  </Text>
-                  <div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {t('popup.tour.debugDesc')}
-                    </Text>
-                  </div>
-                </div>
-              </div>
+          <div data-tour-step="welcome">
+            <div className="oh-tour-lead">
+              {t('popup.tour.lead')} <span className="oh-tour-lead-time">{t('popup.tour.leadTime')}</span>
             </div>
-            {importDoor && <MigrateInvite />}
-          </StepDescription>
+            <div className="oh-tour-pair">
+              <PillarTile
+                mark={<RequestRulesIcon />}
+                name={t('workbench.toolWindows.httpRules')}
+                says={t('popup.tour.interceptorSays')}
+              >
+                <RuleExample site={site?.host ?? null} />
+              </PillarTile>
+              <PillarTile
+                mark={<ApiRequestsIcon />}
+                name={t('workbench.toolWindows.apiRequests')}
+                says={t('popup.tour.requestsSays')}
+              >
+                <RequestExample />
+              </PillarTile>
+            </div>
+          </div>
         ),
-        target: () => getTarget('.header')!,
-        placement: 'bottom' as const,
         ...sharedStepProps,
       },
       {
         title: (
-          <Space size={8}>
-            <AppstoreTwoTone />
-            <span>{t('popup.tour.workspaceTitle')}</span>
-          </Space>
+          <StepTitle
+            mark={
+              <span className="oh-home-tile oh-home-tile-small">
+                <RequestRulesIcon />
+              </span>
+            }
+          >
+            {t('workbench.toolWindows.httpRules')}
+          </StepTitle>
         ),
+        styles: { section: { width: cardWidth(380) } },
         description: (
-          <StepDescription>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {t('popup.tour.workspaceSubtitle')}
-            </Text>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
-              <Space size={6}>
-                <ApiTwoTone style={{ fontSize: 14 }} />
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.workspaceRequests')}</Text> {t('popup.tour.workspaceRequestsHint')}
-                </Text>
-              </Space>
-              <Space size={6}>
-                <InteractionTwoTone style={{ fontSize: 14 }} />
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.workspaceWorkflows')}</Text> {t('popup.tour.workspaceWorkflowsHint')}
-                </Text>
-              </Space>
-              <Space size={6}>
-                <DatabaseTwoTone style={{ fontSize: 14 }} />
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.workspaceEnvs')}</Text> {t('popup.tour.workspaceEnvsHint')}
-                </Text>
-              </Space>
+          <div data-tour-step="interceptor">
+            <div className="oh-tour-text">{t('popup.tour.interceptorText')}</div>
+            <RuleExample site={site?.host ?? null} withEffect />
+            <PanelExample />
+            {newRule && (
+              <Button
+                size="small"
+                className="oh-tour-try"
+                icon={<PlusOutlined />}
+                onClick={leaveFor(() => openSiteRule(site?.urlFilter ?? null, surface.mode))}
+              >
+                {t(site ? 'popup.tour.tryRuleHere' : 'popup.tour.tryRule')}
+              </Button>
+            )}
+          </div>
+        ),
+        target: () => getTarget('.oh-home-card[data-pillar="interceptor"]')!,
+        placement: beside ?? ('rightTop' as const),
+        ...sharedStepProps,
+      },
+      {
+        title: (
+          <StepTitle
+            mark={
+              <span className="oh-home-tile oh-home-tile-small">
+                <ApiRequestsIcon />
+              </span>
+            }
+          >
+            {t('workbench.toolWindows.apiRequests')}
+          </StepTitle>
+        ),
+        styles: { section: { width: cardWidth(380) } },
+        description: (
+          <div data-tour-step="api-requests">
+            <div className="oh-tour-text">{t('popup.tour.requestsText')}</div>
+            <RequestExample withBody />
+            <WorkflowExample />
+            <div className="oh-tour-ways">
+              {newRequest && (
+                <Button
+                  size="small"
+                  className="oh-tour-try"
+                  icon={<PlusOutlined />}
+                  onClick={leaveFor(() => openWorkspace({ kind: 'create-api-request' }, surface.mode))}
+                >
+                  {t('popup.tour.tryRequest')}
+                </Button>
+              )}
+              {migrate}
             </div>
-          </StepDescription>
+          </div>
+        ),
+        target: () => getTarget('.oh-home-card[data-pillar="api-requests"]')!,
+        placement: beside ?? ('leftTop' as const),
+        ...sharedStepProps,
+      },
+      {
+        title: (
+          <StepTitle
+            mark={
+              <span className="oh-home-tile oh-home-tile-small">
+                <AppstoreOutlined />
+              </span>
+            }
+          >
+            {t('popup.tour.workspaceTitle')}
+          </StepTitle>
+        ),
+        styles: { section: { width: cardWidth(460) } },
+        description: (
+          <div data-tour-step="workspace">
+            <div className="oh-tour-text">{t('popup.tour.workspaceText')}</div>
+            <WorkspaceSketch site={site?.host ?? null} />
+          </div>
         ),
         target: () => getTarget('.oh-home-open-workspace')!,
-        placement: 'bottom' as const,
+        placement: 'bottomLeft' as const,
         ...sharedStepProps,
-      },
-      {
-        title: (
-          <Space size={8}>
-            <BugTwoTone />
-            <span>{t(webInspector ? 'popup.tour.devtoolsTitleSafari' : 'popup.tour.devtoolsTitle')}</span>
-          </Space>
-        ),
-        description: (
-          <StepDescription>
-            <Text style={{ fontSize: 12 }}>
-              {t(webInspector ? 'popup.tour.findThePrefixSafari' : 'popup.tour.findThePrefix')}{' '}
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 3,
-                  padding: '1px 6px',
-                  borderRadius: 3,
-                  background: 'rgba(22, 119, 255, 0.08)',
-                  color: 'var(--ant-color-primary-text)',
-                  fontWeight: 600,
-                  fontSize: 12,
-                }}
-              >
-                {!webInspector && <span style={{ fontSize: 11, lineHeight: 1 }}>🟦</span>}
-                Open Headers
-              </span>{' '}
-              {t(webInspector ? 'popup.tour.findTheSuffixSafari' : 'popup.tour.findTheSuffix')}
-            </Text>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <CheckCircleFilled style={{ color: 'var(--ant-color-success)', fontSize: 11 }} />
-                <Text style={{ fontSize: 12, flex: 1 }}>
-                  {t(webInspector ? 'popup.devtools.featureModifySafari' : 'popup.devtools.featureModify')}
-                </Text>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 9,
-                    height: 16,
-                    padding: '0 5px',
-                    borderRadius: 3,
-                    background: 'var(--ant-color-primary)',
-                    color: '#fff',
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {t('popup.devtools.addOverride')}
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <CheckCircleFilled style={{ color: 'var(--ant-color-success)', fontSize: 11 }} />
-                <Text style={{ fontSize: 12, flex: 1 }}>{t('popup.devtools.featureTabs')}</Text>
-                <LayoutMenuIcon kind="close-tabs-left" size={16} />
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <CheckCircleFilled style={{ color: 'var(--ant-color-success)', fontSize: 11 }} />
-                <Text style={{ fontSize: 12, flex: 1 }}>{t('popup.devtools.featureSearch')}</Text>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                  <SearchOutlined style={{ fontSize: 11, color: 'var(--ant-color-text-secondary)' }} />
-                  {['Aa', 'ab', '.*'].map((label) => (
-                    <span
-                      key={label}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        minWidth: 16,
-                        height: 16,
-                        padding: '0 3px',
-                        fontSize: 9,
-                        fontFamily:
-                          'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-                        border: '1px solid var(--ant-color-border)',
-                        borderRadius: 3,
-                        color: 'var(--ant-color-text-secondary)',
-                        background: 'var(--ant-color-bg-elevated)',
-                      }}
-                    >
-                      {label}
-                    </span>
-                  ))}
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <CheckCircleFilled style={{ color: 'var(--ant-color-success)', fontSize: 11 }} />
-                <Text style={{ fontSize: 12, flex: 1 }}>{t('popup.devtools.featureDock')}</Text>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                  <DockSlotIcon slot="left-top" size={16} />
-                  <DockSlotIcon slot="right-bottom" size={16} />
-                  <DockSlotIcon slot="bottom-left" size={16} />
-                </span>
-              </div>
-            </div>
-            <Text type="secondary" style={{ fontSize: 11, marginTop: 6, display: 'block' }}>
-              {t('popup.tour.devtoolsHint')}
-            </Text>
-          </StepDescription>
-        ),
-        target: () => getTarget('.oh-home-inspect')!,
-        placement: 'top' as const,
-        ...sharedStepProps,
-      },
-      {
-        title: (
-          <Space size={8}>
-            <ThunderboltTwoTone />
-            <span>{t('popup.tour.shortcutsTitle')}</span>
-          </Space>
-        ),
-        description: (
-          <StepDescription>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {t('popup.tour.shortcutsSubtitle')}
-            </Text>
-            <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontSize: 12 }}>{t('popup.tour.pressLabel')}</Text>
-              <Kbd>?</Kbd>
-              <Text style={{ fontSize: 12 }}>{t('popup.tour.shortcutsHint')}</Text>
-            </div>
-          </StepDescription>
-        ),
-        target: () => getTarget('.footer .kbd-key')!,
-        placement: 'top' as const,
-        ...sharedStepProps,
-      },
-      {
-        title: (
-          <Space size={8}>
-            <ExperimentTwoTone />
-            <span>{t('popup.tour.debugModeTitle')}</span>
-          </Space>
-        ),
-        description: (
-          <StepDescription>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {t('popup.tour.debugModeSubtitle')}
-            </Text>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
-              <Space size={6}>
-                <EditTwoTone style={{ fontSize: 14 }} />
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.debugModeReqRes')}</Text> {t('popup.tour.debugModeReqResHint')}
-                </Text>
-              </Space>
-              <Space size={6}>
-                <ThunderboltTwoTone style={{ fontSize: 14 }} />
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.debugModeStreams')}</Text> {t('popup.tour.debugModeStreamsHint')}
-                </Text>
-              </Space>
-              <Space size={6}>
-                <DatabaseTwoTone style={{ fontSize: 14 }} />
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.debugModeScripts')}</Text> {t('popup.tour.debugModeScriptsHint')}
-                </Text>
-              </Space>
-            </div>
-          </StepDescription>
-        ),
-        target: () => getTarget('.footer-debug-mode')!,
-        placement: 'top' as const,
-        ...sharedStepProps,
-      },
-      {
-        title: (
-          <Space size={8}>
-            <DashboardTwoTone />
-            <span>{t('popup.tour.statusTitle')}</span>
-          </Space>
-        ),
-        description: (
-          <StepDescription>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {t('popup.tour.statusSubtitle')}
-            </Text>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: '#52c41a' }}
-                />
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.statusGreen')}</Text> {t('popup.tour.statusGreenDesc')}
-                </Text>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: '#faad14' }}
-                />
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.statusYellow')}</Text> {t('popup.tour.statusYellowDesc')}
-                </Text>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: '#ff4d4f' }}
-                />
-                <Text style={{ fontSize: 12 }}>
-                  <Text strong>{t('popup.tour.statusRed')}</Text> {t('popup.tour.statusRedDesc')}
-                </Text>
-              </div>
-            </div>
-          </StepDescription>
-        ),
-        target: () => getTarget('.footer-system-status')!,
-        placement: 'top' as const,
-        ...sharedStepProps,
-      },
-      {
-        title: (
-          <Space size={8}>
-            <SmileTwoTone />
-            <span>{t('popup.tour.growTitle')}</span>
-          </Space>
-        ),
-        description: (
-          <StepDescription>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {t('popup.tour.growSubtitle')}
-            </Text>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <StarTwoTone style={{ fontSize: 14 }} />
-                <button
-                  type="button"
-                  onClick={() => {
-                    hostNavigation.openUrl('https://github.com/OpenHeaders/open-headers');
-                  }}
-                  style={{
-                    cursor: 'pointer',
-                    fontSize: 13,
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    color: 'var(--ant-color-link)',
-                  }}
-                >
-                  {t('popup.tour.starGithub')}
-                </button>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <LikeTwoTone style={{ fontSize: 14 }} />
-                <Text style={{ fontSize: 13 }}>{t('popup.tour.recommend')}</Text>
-              </div>
-            </div>
-            <Text type="secondary" style={{ fontSize: 11, marginTop: 8, display: 'block' }}>
-              {t('popup.tour.growHint')}
-            </Text>
-          </StepDescription>
-        ),
-        target: () => getTarget('.header-notifications-button')!,
-        placement: 'bottom' as const,
-        ...lastStepProps,
       },
     ],
-    [sharedStepProps, lastStepProps, t, importDoor, webInspector],
+    [sharedStepProps, t, site, newRule, newRequest, migrate, leaveFor, surface.mode, beside],
   );
 
   // Unmounted while hidden: a mounted Tour subscribes to window resize
@@ -633,13 +360,12 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
       onClose={handleClose}
       steps={steps}
       indicatorsRender={indicatorsRender}
+      actionsRender={actionsRender}
       disabledInteraction
       mask={{ color: 'rgba(0, 0, 0, 0.6)' }}
       scrollIntoViewOptions={false}
       getPopupContainer={() => document.getElementById('root') || document.body}
-      styles={{
-        section: { width: 360, minHeight: 160 },
-      }}
+      rootClassName="oh-tour"
       zIndex={3000}
     />
   );
