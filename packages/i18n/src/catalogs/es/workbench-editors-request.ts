@@ -1478,11 +1478,13 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} script en esta colección, sus carpetas y sus solicitudes',
+      many: '{count} scripts en esta colección, sus carpetas y sus solicitudes',
       other: '{count} scripts en esta colección, sus carpetas y sus solicitudes',
     }),
   'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} script en las colecciones, carpetas y solicitudes de este espacio de trabajo',
+      many: '{count} scripts en las colecciones, carpetas y solicitudes de este espacio de trabajo',
       other: '{count} scripts en las colecciones, carpetas y solicitudes de este espacio de trabajo',
     }),
   'workbench.editors.request.arrivalTrust.scriptsNone': 'Ninguno',
@@ -1495,6 +1497,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'No es de confianza · {count} script sin ejecutar',
+      many: 'No es de confianza · {count} scripts sin ejecutar',
       other: 'No es de confianza · {count} scripts sin ejecutar',
     }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': 'No es de confianza',

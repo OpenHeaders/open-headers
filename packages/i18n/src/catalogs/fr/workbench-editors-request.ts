@@ -1500,11 +1500,13 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} script dans cette collection, ses dossiers et ses requêtes',
+      many: '{count} scripts dans cette collection, ses dossiers et ses requêtes',
       other: '{count} scripts dans cette collection, ses dossiers et ses requêtes',
     }),
   'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} script dans les collections, dossiers et requêtes de cet espace de travail',
+      many: '{count} scripts dans les collections, dossiers et requêtes de cet espace de travail',
       other: '{count} scripts dans les collections, dossiers et requêtes de cet espace de travail',
     }),
   'workbench.editors.request.arrivalTrust.scriptsNone': 'Aucun',
@@ -1517,6 +1519,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Non approuvé · {count} script non exécuté',
+      many: 'Non approuvé · {count} scripts non exécutés',
       other: 'Non approuvé · {count} scripts non exécutés',
     }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Non approuvé',
