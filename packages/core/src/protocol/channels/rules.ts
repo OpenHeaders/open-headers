@@ -56,6 +56,10 @@ export interface RuleRpc {
     req: { tabId: number; pinned: boolean };
     res: { success: boolean; error?: string };
   };
+  resumeCdpTab: {
+    req: { tabId: number };
+    res: { success: boolean; error?: string };
+  };
   getLocalRules: {
     req: Record<string, never>;
     res: { rules: Rule[] };

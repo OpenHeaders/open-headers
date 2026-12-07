@@ -47,7 +47,7 @@ export interface CdpAnswers {
   refuseSessions(tabId: number, sessions: readonly string[]): void;
   pauseScope(mode: CdpScopeMode): void;
   resumeScope(): void;
-  /** Drop everything answered for a tab (it closed). */
+  /** Drop everything answered for a tab (it closed, or the user resumed it). */
   forgetTab(tabId: number): void;
   /** Drop every answer (Debug mode is off). */
   clear(): void;
@@ -97,6 +97,25 @@ export function asksFor(tabId: number, inputs: CdpAskInputs, answers: CdpAnswers
   if (inputs.pinned.has(tabId)) asks.push({ kind: 'pin' });
   if (activeAsk(tabId, inputs, answers)) asks.push({ kind: 'active', scopeMode: inputs.scopeMode });
   return asks;
+}
+
+/**
+ * Whether the user's "no" is all that keeps a tab out: an input asks for
+ * it — DevTools is open on it, or the active-tab scope reaches it — and no
+ * ask stands. A tab nothing asks for is not paused, only out of scope.
+ */
+export function isPaused(tabId: number, inputs: CdpAskInputs, answers: CdpAnswers): boolean {
+  if (isAsked(tabId, inputs, answers)) return false;
+  const devtoolsOpen = scopeHasDevtools(inputs.scopeMode) && (inputs.sessions.get(tabId)?.length ?? 0) > 0;
+  const scopeReaches = scopeHasActive(inputs.scopeMode) && inputs.activeTab === tabId;
+  return devtoolsOpen || scopeReaches;
+}
+
+/** Every tab the user's "no" keeps out, among the tabs an input names. */
+export function pausedTabs(inputs: CdpAskInputs, answers: CdpAnswers): number[] {
+  const named = new Set<number>(inputs.sessions.keys());
+  if (inputs.activeTab !== null) named.add(inputs.activeTab);
+  return [...named].filter((tabId) => isPaused(tabId, inputs, answers));
 }
 
 /** Answers held in memory alone — hosts with no session storage, and tests. */

@@ -14,6 +14,7 @@ export {
   cdpRosterTabSchema,
   cdpScopeModeSchema,
   networkThrottleConditionsSchema,
+  readCdpPausedRoster,
   readCdpPinnedTabs,
   readCdpRoster,
   readNetworkThrottleConditions,

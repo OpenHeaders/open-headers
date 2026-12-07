@@ -24,54 +24,68 @@ import type { CdpRosterTab } from '@openheaders/core/types';
 import type { CdpAttachState } from './correlator-host/cdp-attach-controller';
 
 export interface CdpStatusEntry {
-  readonly state: 'green' | 'yellow' | 'red';
+  readonly state: 'green' | 'red';
   readonly message: string;
   readonly context?: Record<string, unknown>;
+}
+
+function tabsWord(count: number): string {
+  return count === 1 ? 'tab' : 'tabs';
 }
 
 /**
  * Pure mapping: the controller's effective state → the Status row the
  * pill renders. Precedence: OFF (faults are moot when off) → attach
- * failure (red) → user fall-back (yellow) → idle/attached counts (green).
+ * failure (red) → attached and paused counts (green).
  *
- * `roster` is the host-resolved per-tab detail (title / URL / window /
- * pinned) for {@link CdpAttachState.attachedTabs}; it rides in `context.tabs`
- * so the chrome-free footer can render the roster + jump-to-tab. Empty when
- * off or nothing is attached.
+ * A paused tab is the user's own Cancel, not a fault: the row says it and
+ * stays green, and the Debug mode control offers the way back.
+ *
+ * `roster` and `paused` are the host-resolved per-tab detail (title / URL /
+ * window / pinned) for {@link CdpAttachState.attachedTabs} and
+ * {@link CdpAttachState.pausedTabs}; they ride in `context.tabs` and
+ * `context.pausedTabs` so the chrome-free footer can render both lists and
+ * jump to a tab. Empty when off.
  */
-export function describeCdpStatus(state: CdpAttachState, roster: readonly CdpRosterTab[] = []): CdpStatusEntry {
-  const { enabled, attachedTabs, pinnedTabs, lastFault } = state;
+export function describeCdpStatus(
+  state: CdpAttachState,
+  roster: readonly CdpRosterTab[] = [],
+  paused: readonly CdpRosterTab[] = [],
+): CdpStatusEntry {
+  const { enabled, attachedTabs, pausedTabs, pinnedTabs, lastFault } = state;
   const attachedCount = attachedTabs.length;
+  const pausedCount = pausedTabs.length;
   // `pinnedTabs` rides in every context (independent of the master switch) so
   // the control surface can reflect the per-tab pin before inspection is on.
   if (!enabled) {
-    return { state: 'green', message: 'Off', context: { enabled: false, tabs: [], pinnedTabs } };
+    return { state: 'green', message: 'Off', context: { enabled: false, tabs: [], pausedTabs: [], pinnedTabs } };
   }
   if (lastFault?.kind === 'attach-failed') {
     return {
       state: 'red',
       message: `Tab ${lastFault.tabId} attach failed`,
-      context: { enabled: true, attachedCount, faultTabId: lastFault.tabId, tabs: roster, pinnedTabs },
-    };
-  }
-  if (lastFault?.kind === 'fell-back') {
-    return {
-      state: 'yellow',
-      message: `Tab ${lastFault.tabId} fell back to heuristic`,
-      context: { enabled: true, attachedCount, faultTabId: lastFault.tabId, tabs: roster, pinnedTabs },
+      context: {
+        enabled: true,
+        attachedCount,
+        faultTabId: lastFault.tabId,
+        tabs: roster,
+        pausedTabs: paused,
+        pinnedTabs,
+      },
     };
   }
   if (attachedCount <= 0) {
     return {
       state: 'green',
-      message: 'On · no tabs attached yet',
-      context: { enabled: true, attachedCount: 0, tabs: [], pinnedTabs },
+      message: pausedCount > 0 ? `On · paused on ${pausedCount} ${tabsWord(pausedCount)}` : 'On · no tabs attached yet',
+      context: { enabled: true, attachedCount: 0, tabs: [], pausedTabs: paused, pinnedTabs },
     };
   }
+  const attachedText = `On · ${attachedCount} ${tabsWord(attachedCount)}`;
   return {
     state: 'green',
-    message: `On · ${attachedCount} ${attachedCount === 1 ? 'tab' : 'tabs'}`,
-    context: { enabled: true, attachedCount, tabs: roster, pinnedTabs },
+    message: pausedCount > 0 ? `${attachedText} · paused on ${pausedCount}` : attachedText,
+    context: { enabled: true, attachedCount, tabs: roster, pausedTabs: paused, pinnedTabs },
   };
 }
 
@@ -108,19 +122,20 @@ export interface CdpStatusReporterHandle {
 }
 
 /**
- * Wire the reporter. The empty-roster cases (off / no tabs attached) report
- * synchronously so the pill is never grey once installed; the populated cases
- * resolve each tab's metadata first (one `chrome.tabs.get` per attached tab),
- * then report. A monotonic generation guard drops a stale resolution so a
- * burst of rapid changes can't let an older roster overwrite a newer one.
+ * Wire the reporter. A state that names no tab (off / none attached, none
+ * paused) reports synchronously so the pill is never grey once installed;
+ * the others resolve each tab's metadata first (one `chrome.tabs.get` per
+ * attached or paused tab), then report. A monotonic generation guard drops
+ * a stale resolution so a burst of rapid changes can't let an older roster
+ * overwrite a newer one.
  */
 export function installCdpStatusReporter(deps: InstallCdpStatusReporterDeps): CdpStatusReporterHandle {
   let disposed = false;
   let generation = 0;
 
-  const buildRoster = async (state: CdpAttachState): Promise<CdpRosterTab[]> => {
+  const buildRoster = async (tabIds: readonly number[]): Promise<CdpRosterTab[]> => {
     const resolved = await Promise.all(
-      state.attachedTabs.map(async (tabId) => {
+      tabIds.map(async (tabId) => {
         const info = await deps.resolveTab(tabId);
         if (!info) return null;
         return {
@@ -142,13 +157,13 @@ export function installCdpStatusReporter(deps: InstallCdpStatusReporterDeps): Cd
     // resolution still in flight is invalidated by a newer (sync or async)
     // state change.
     const gen = ++generation;
-    if (state.attachedTabs.length === 0) {
-      deps.report(describeCdpStatus(state, []));
+    if (state.attachedTabs.length === 0 && state.pausedTabs.length === 0) {
+      deps.report(describeCdpStatus(state));
       return;
     }
-    void buildRoster(state).then((roster) => {
+    void Promise.all([buildRoster(state.attachedTabs), buildRoster(state.pausedTabs)]).then(([roster, paused]) => {
       if (disposed || gen !== generation) return;
-      deps.report(describeCdpStatus(state, roster));
+      deps.report(describeCdpStatus(state, roster, paused));
     });
   };
 

@@ -59,6 +59,10 @@ export const sharedChrome = {
   'shared.chrome.debug.dormantTooltip':
     'Режим отладки включён, но эта вкладка вне его области действия — эффекты nav / worker / OOPIF ваших правил уровня отладки здесь неактивны. Включите её в область действия из режима отладки (измените область или закрепите эту вкладку). Над запросами страницы (xhr/fetch) они по-прежнему работают.',
   'shared.chrome.debug.tabOutOfScope': 'Вкладка вне области действия',
+  'shared.chrome.debug.pausedOnTab': 'Режим отладки приостановлен на этой вкладке.',
+  'shared.chrome.debug.pausedShort': 'Приостановлен на этой вкладке',
+  'shared.chrome.debug.pausedTabs': 'Приостановленные вкладки',
+  'shared.chrome.debug.resume': 'Возобновить',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'Система',

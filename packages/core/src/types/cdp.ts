@@ -57,6 +57,18 @@ export function readCdpRoster(context: Record<string, unknown> | undefined): rea
 }
 
 /**
+ * Read the paused tabs out of a `cdp` Status entry's `context`: the tabs
+ * the user's Cancel on the browser's debugging bar keeps out while
+ * something still asks for them. Same row shape as the roster, so a surface
+ * lists them the same way. Returns `[]` for an absent or malformed list.
+ */
+export function readCdpPausedRoster(context: Record<string, unknown> | undefined): readonly CdpRosterTab[] {
+  if (!context) return [];
+  const result = v.safeParse(cdpRosterSchema, context.pausedTabs);
+  return result.success ? result.output : [];
+}
+
+/**
  * A network-throttle profile carried over the bridge to the service worker's
  * per-tab throttle store (`setNetworkConditions` RPC). Structurally the wire
  * twin of the engine's `CdpNetworkConditions` — kept in core so the chrome-free

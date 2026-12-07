@@ -1951,8 +1951,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'modul Depanare dezactivat',
   'workbench.docs.diagrams.debugMode.stateOn': 'Pornit · file: 2',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'atașat și sănătos',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'A revenit',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'banner închis → euristică',
+  'workbench.docs.diagrams.debugMode.statePaused': 'În pauză',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'banner anulat → reluare',
   'workbench.docs.diagrams.debugMode.stateFailed': 'Eșec la atașare',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': 'nu a putut angaja protocolul',
 

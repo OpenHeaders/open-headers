@@ -113,9 +113,9 @@ export const workbenchDocsDebugMode = {
     'și atașat curat. (Când este dezactivat, punctul este pur și simplu gri.)',
   'workbench.docs.body.debugMode.stateYellowLabel': 'galben',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'O filă',
-  'workbench.docs.body.debugMode.stateYellowTerm': 'a revenit la euristică',
+  'workbench.docs.body.debugMode.stateYellowTerm': 'este în pauză',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    '— de obicei pentru că bannerul de depanare al browserului a fost închis, așa că fila revine la observarea standard.',
+    '— s-a apăsat Anulare pe bannerul de depanare al browserului, așa că fila revine la observarea standard până o reluați. Rândul din Starea sistemului rămâne verde.',
   'workbench.docs.body.debugMode.stateRedLabel': 'roșu',
   'workbench.docs.body.debugMode.stateRedPrefix': 'O filă',
   'workbench.docs.body.debugMode.stateRedTerm': 'nu s-a putut atașa',

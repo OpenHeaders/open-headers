@@ -100,9 +100,9 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.stateOnRest': 'で、問題なくアタッチされています。（オフのときドットは単に灰色です。）',
   'workbench.docs.body.debugMode.stateYellowLabel': '黄',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'いずれかのタブが',
-  'workbench.docs.body.debugMode.stateYellowTerm': 'ヒューリスティックにフォールバック',
+  'workbench.docs.body.debugMode.stateYellowTerm': '一時停止中',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    'しました。通常はブラウザーのデバッグバナーが閉じられたためで、そのタブは標準の観測に戻ります。',
+    'です。ブラウザーのデバッグバナーでキャンセルが押されたためで、再開するまでそのタブは標準の観測に戻ります。システムステータスの行は緑のままです。',
   'workbench.docs.body.debugMode.stateRedLabel': '赤',
   'workbench.docs.body.debugMode.stateRedPrefix': 'いずれかのタブが',
   'workbench.docs.body.debugMode.stateRedTerm': 'アタッチに失敗',

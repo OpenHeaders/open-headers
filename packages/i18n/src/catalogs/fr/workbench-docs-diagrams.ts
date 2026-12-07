@@ -1925,8 +1925,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'mode débogage désactivé',
   'workbench.docs.diagrams.debugMode.stateOn': 'Actif · 2 onglets',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'attaché et sain',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'Replié',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'bannière fermée → heuristique',
+  'workbench.docs.diagrams.debugMode.statePaused': 'En pause',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'bannière annulée → reprendre',
   'workbench.docs.diagrams.debugMode.stateFailed': "Échec d'attachement",
   'workbench.docs.diagrams.debugMode.stateFailedMsg': "impossible d'engager le protocole",
 

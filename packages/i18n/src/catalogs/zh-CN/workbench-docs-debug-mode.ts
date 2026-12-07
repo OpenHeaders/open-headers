@@ -98,8 +98,9 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.stateOnRest': '且干净地完成附加。（关闭时圆点就是灰色。）',
   'workbench.docs.body.debugMode.stateYellowLabel': '黄色',
   'workbench.docs.body.debugMode.stateYellowPrefix': '某个标签页',
-  'workbench.docs.body.debugMode.stateYellowTerm': '回退到了启发式',
-  'workbench.docs.body.debugMode.stateYellowSuffix': '——通常是因为浏览器的调试横幅被关掉了，于是该标签页退回标准观察。',
+  'workbench.docs.body.debugMode.stateYellowTerm': '已暂停',
+  'workbench.docs.body.debugMode.stateYellowSuffix':
+    '——在浏览器的调试横幅上点了取消，于是该标签页退回标准观察，直到你恢复它。系统状态中的那一行保持绿色。',
   'workbench.docs.body.debugMode.stateRedLabel': '红色',
   'workbench.docs.body.debugMode.stateRedPrefix': '某个标签页',
   'workbench.docs.body.debugMode.stateRedTerm': '附加失败',

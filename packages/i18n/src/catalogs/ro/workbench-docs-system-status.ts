@@ -184,7 +184,7 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeName': 'Modul Depanare',
   'workbench.docs.body.systemStatus.debugModeSubtitle': 'Starea de atașare a depanatorului',
   'workbench.docs.body.systemStatus.debugMode1':
-    'Oglindește depanatorul pe care Modul Depanare îl atașează filelor pentru corelarea exactă a cererilor. Oprit raportează verde — o defecțiune nu contează cât timp comutatorul este oprit. Pornit, rândul numără filele atașate; o filă a cărei atașare a fost refuzată de browser îl face roșu, iar o filă care a revenit la calea euristică îl face galben.',
+    'Oglindește depanatorul pe care Modul Depanare îl atașează filelor pentru corelarea exactă a cererilor. Oprit raportează verde — o defecțiune nu contează cât timp comutatorul este oprit. Pornit, rândul numără filele atașate și filele puse în pauză prin Anulare pe bannerul de depanare al browserului; o filă a cărei atașare a fost refuzată de browser îl face roșu.',
   'workbench.docs.body.systemStatus.debugMode2':
     'Browserele fără API de depanator nu instalează niciodată acest raportor, așa că acolo rândul rămâne gri și calea euristică este singura.',
   'workbench.docs.body.systemStatus.debugModeGreenOff': 'Oprit',
@@ -192,9 +192,6 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeGreenOn': 'Pornit · N file',
   'workbench.docs.body.systemStatus.debugModeGreenSuffix':
     '— comutatorul este oprit, sau pornit cu fiecare filă atașată sănătoasă.',
-  'workbench.docs.body.systemStatus.debugModeYellowLabel': 'Fila N a revenit la euristică',
-  'workbench.docs.body.systemStatus.debugModeYellowMiddle':
-    '— depanatorul s-a detașat de acea filă (un banner anulat, de pildă) și fila se corelează pe calea euristică până la reatașare.',
   'workbench.docs.body.systemStatus.debugModeRedLabel': 'Atașarea la fila N a eșuat',
   'workbench.docs.body.systemStatus.debugModeRedMiddle':
     '— browserul a refuzat atașarea, de obicei pentru că alt depanator ține deja fila.',

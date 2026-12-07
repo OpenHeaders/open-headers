@@ -1916,8 +1916,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'modo de depuración desactivado',
   'workbench.docs.diagrams.debugMode.stateOn': 'Activo · 2 pestañas',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'adjunto y sano',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'Replegado',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'banner cerrado → heurística',
+  'workbench.docs.diagrams.debugMode.statePaused': 'En pausa',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'banner cancelado → reanudar',
   'workbench.docs.diagrams.debugMode.stateFailed': 'Fallo al adjuntar',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': 'no pudo activar el protocolo',
 

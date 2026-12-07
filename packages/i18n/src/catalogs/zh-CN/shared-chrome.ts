@@ -46,6 +46,10 @@ export const sharedChrome = {
   'shared.chrome.debug.dormantTooltip':
     '调试模式已开启，但此标签页在其范围之外——你的调试层级规则的 nav / worker / OOPIF 效果在这里处于休眠状态。请在调试模式中将其纳入范围（更改范围或固定此标签页）。它们仍会作用于页面请求（xhr/fetch）。',
   'shared.chrome.debug.tabOutOfScope': '标签页超出范围',
+  'shared.chrome.debug.pausedOnTab': '调试模式在此标签页上已暂停。',
+  'shared.chrome.debug.pausedShort': '在此标签页上已暂停',
+  'shared.chrome.debug.pausedTabs': '已暂停的标签页',
+  'shared.chrome.debug.resume': '恢复',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': '系统',

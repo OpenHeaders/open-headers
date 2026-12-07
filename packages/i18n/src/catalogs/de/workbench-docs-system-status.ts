@@ -185,7 +185,7 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeName': 'Debug-Modus',
   'workbench.docs.body.systemStatus.debugModeSubtitle': 'Debugger-Anbindungszustand',
   'workbench.docs.body.systemStatus.debugMode1':
-    'Spiegelt den Debugger, den der Debug-Modus an Tabs anbindet, um Anfragen exakt zuzuordnen. Aus meldet Grün — ein Fehler ist belanglos, solange der Schalter aus ist. An zählt die Zeile die angebundenen Tabs; ein Tab, dessen Anbindung der Browser verweigert hat, färbt sie rot, ein Tab, der auf den heuristischen Pfad zurückgefallen ist, gelb.',
+    'Spiegelt den Debugger, den der Debug-Modus an Tabs anbindet, um Anfragen exakt zuzuordnen. Aus meldet Grün — ein Fehler ist belanglos, solange der Schalter aus ist. An zählt die Zeile die angebundenen Tabs und die Tabs, die ein Abbrechen im Debug-Banner des Browsers pausiert hat; ein Tab, dessen Anbindung der Browser verweigert hat, färbt sie rot.',
   'workbench.docs.body.systemStatus.debugMode2':
     'Browser ohne Debugger-API installieren diesen Reporter nie, daher bleibt die Zeile dort grau und der heuristische Pfad ist der einzige.',
   'workbench.docs.body.systemStatus.debugModeGreenOff': 'Aus',
@@ -193,9 +193,6 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeGreenOn': 'An · N Tabs',
   'workbench.docs.body.systemStatus.debugModeGreenSuffix':
     '— der Schalter ist aus, oder an und jeder angebundene Tab ist gesund.',
-  'workbench.docs.body.systemStatus.debugModeYellowLabel': 'Tab N auf Heuristik zurückgefallen',
-  'workbench.docs.body.systemStatus.debugModeYellowMiddle':
-    '— der Debugger hat sich von diesem Tab gelöst (etwa ein abgebrochener Banner), und der Tab wird über den heuristischen Pfad zugeordnet, bis er wieder angebunden ist.',
   'workbench.docs.body.systemStatus.debugModeRedLabel': 'Anbindung an Tab N fehlgeschlagen',
   'workbench.docs.body.systemStatus.debugModeRedMiddle':
     '— der Browser hat die Anbindung verweigert, meist weil ein anderer Debugger den Tab bereits hält.',

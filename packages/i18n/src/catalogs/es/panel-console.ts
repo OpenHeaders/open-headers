@@ -120,6 +120,8 @@ export const panelConsole = {
     'capturada.',
   'panel.console.banner.debugOff':
     'Captura detenida — el modo de depuración está desactivado. Se muestra la última salida capturada.',
+  'panel.console.banner.paused':
+    'Captura detenida — el modo de depuración está en pausa en esta pestaña. Se muestra la última salida capturada.',
   'panel.console.enableDebug': 'Activar el modo de depuración',
   'panel.console.empty.noCdp.title': 'La captura de consola necesita el modo de depuración',
   'panel.console.empty.noCdp.sub': 'La inspección en modo de depuración no está disponible en este navegador.',
@@ -135,6 +137,8 @@ export const panelConsole = {
   'panel.console.empty.outOfScope.sub':
     'Tráela al alcance desde el modo de depuración — cambia el alcance o fija esta pestaña — para capturar su ' +
     'salida de consola.',
+  'panel.console.empty.paused.title': 'El modo de depuración está en pausa en esta pestaña',
+  'panel.console.empty.paused.sub': 'Reanúdalo para capturar la salida de consola de esta pestaña.',
   'panel.console.noMatch': 'Ninguna entrada de consola coincide con tu filtro.',
   'panel.console.revealedHidden': 'El mensaje revelado está oculto por el filtro activo',
 

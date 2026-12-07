@@ -47,6 +47,10 @@ export const sharedChrome = {
   'shared.chrome.debug.dormantTooltip':
     "Debug mode is on, but this tab is outside its scope — your debug-tier rules' nav / worker / OOPIF effects are dormant here. Bring it into scope from Debug mode (change the scope or pin this tab). They still run over page requests (xhr/fetch).",
   'shared.chrome.debug.tabOutOfScope': 'Tab out of scope',
+  'shared.chrome.debug.pausedOnTab': 'Debug mode is paused on this tab.',
+  'shared.chrome.debug.pausedShort': 'Paused on this tab',
+  'shared.chrome.debug.pausedTabs': 'Paused tabs',
+  'shared.chrome.debug.resume': 'Resume',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'System',

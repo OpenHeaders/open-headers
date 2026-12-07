@@ -1,7 +1,8 @@
 /**
  * The toolbar's Chrome-style debug-controls cluster: "Disable cache" + the
  * network-throttle dropdown + the system overrides, side by side. Derives
- * the shared "Enable Debug mode" action all controls' (i) popovers offer.
+ * the shared action all controls' (i) popovers offer: "Enable Debug mode"
+ * while it is off, "Resume" while it is paused on the tab.
  *
  * The cache toggle always renders (its DNR path works on every host). The
  * throttle dropdown and the overrides panel are CDP-only, so they render only
@@ -10,6 +11,7 @@
 
 import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
 import type React from 'react';
+import { useInspectedTabCdp } from '../data/use-inspected-tab-cdp';
 import { useNetworkConditions } from '../data/use-network-conditions';
 import { useTabOverrides } from '../data/use-tab-overrides';
 import { DisableCacheControl } from './DisableCacheControl';
@@ -32,6 +34,8 @@ export const DebugControlsCluster: React.FC<DebugControlsClusterProps> = ({
   // on, the panel's own tab joins the default `devtools` scope.
   const onEnableDebug =
     throttle.hasCdpCapability && !throttle.cdpEnabled ? () => setCdpEnabled(true) : undefined;
+  const { paused, resume } = useInspectedTabCdp();
+  const onResume = paused ? resume : undefined;
 
   return (
     <div className="dt-debug-controls">
@@ -40,6 +44,7 @@ export const DebugControlsCluster: React.FC<DebugControlsClusterProps> = ({
         onToggle={onToggleCacheBypass}
         cdpOwned={throttle.cdpOwned}
         onEnableDebug={onEnableDebug}
+        onResume={onResume}
       />
       {throttle.hasCdpCapability && (
         <>
@@ -51,6 +56,7 @@ export const DebugControlsCluster: React.FC<DebugControlsClusterProps> = ({
             setConditions={throttle.setConditions}
             cdpOwned={throttle.cdpOwned}
             onEnableDebug={onEnableDebug}
+            onResume={onResume}
           />
         </>
       )}
@@ -63,6 +69,7 @@ export const DebugControlsCluster: React.FC<DebugControlsClusterProps> = ({
             setOverrides={overrides.setOverrides}
             cdpOwned={overrides.cdpOwned}
             onEnableDebug={onEnableDebug}
+            onResume={onResume}
           />
         </>
       )}

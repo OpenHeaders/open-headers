@@ -1692,8 +1692,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': '调试模式已停用',
   'workbench.docs.diagrams.debugMode.stateOn': '开启 · 2 个标签页',
   'workbench.docs.diagrams.debugMode.stateOnMsg': '已附加且健康',
-  'workbench.docs.diagrams.debugMode.stateFellBack': '已回退',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': '横幅被关掉 → 启发式',
+  'workbench.docs.diagrams.debugMode.statePaused': '已暂停',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': '横幅被取消 → 恢复',
   'workbench.docs.diagrams.debugMode.stateFailed': '附加失败',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': '无法启用协议',
 

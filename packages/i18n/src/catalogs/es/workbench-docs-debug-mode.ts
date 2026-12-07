@@ -121,10 +121,9 @@ export const workbenchDocsDebugMode = {
     'y adjunto limpiamente. (Cuando está desactivado, el punto es simplemente gris.)',
   'workbench.docs.body.debugMode.stateYellowLabel': 'amarillo',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'Una pestaña',
-  'workbench.docs.body.debugMode.stateYellowTerm': 'recurrió a la heurística',
+  'workbench.docs.body.debugMode.stateYellowTerm': 'está en pausa',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    '— normalmente porque el aviso de depuración del navegador se cerró, así que esa pestaña vuelve a la ' +
-    'observación estándar.',
+    '— se pulsó Cancelar en el aviso de depuración del navegador, así que esa pestaña vuelve a la observación estándar hasta que la reanudes. La fila de Estado del sistema sigue en verde.',
   'workbench.docs.body.debugMode.stateRedLabel': 'rojo',
   'workbench.docs.body.debugMode.stateRedPrefix': 'Una pestaña',
   'workbench.docs.body.debugMode.stateRedTerm': 'no se pudo adjuntar',

@@ -26,8 +26,10 @@
  *     that moment: those DevTools sessions are refused, a pin is taken
  *     back, the active-tab scope is paused. Only an ask with a new
  *     identity attaches again — DevTools reopened, the tab pinned again,
- *     the scope chosen again. The host keeps the answers for the browser
- *     session, and nothing attaches before they are readable.
+ *     the scope chosen again — or the answer taken back (`resume`). Until
+ *     then the tab is paused, and the state says so. The host keeps the
+ *     answers for the browser session, and nothing attaches before they
+ *     are readable.
  *   - **outcomes** — the browser refused the tab, or let go of it, for the
  *     page it holds. Remembered until the tab loads a new page
  *     (`noteDocument`, fed by `cdp-tab-document`) or is asked for anew, so
@@ -74,6 +76,7 @@ import {
   type CdpAskInputs,
   createMemoryCdpAnswers,
   isAsked,
+  pausedTabs,
   scopeHasActive,
 } from './cdp-asks';
 import type { TabSourceRouter } from './tab-source-router';
@@ -120,12 +123,12 @@ export interface CdpAttachControllerOptions {
 
 /**
  * A fault that knocked a tab off the CDP path, surfaced for the status
- * pill. `attach-failed` — `source.attach` rejected (the tab stays
- * heuristic-owned). `fell-back` — the user clicked Cancel on the
- * inspection banner (`canceled_by_user`), releasing the tab to heuristic.
+ * pill: `source.attach` rejected and the tab stays heuristic-owned. The
+ * user's Cancel on the debugging bar is not one — it is an answer, and
+ * shows as a paused tab.
  */
 export interface CdpAttachFault {
-  readonly kind: 'attach-failed' | 'fell-back';
+  readonly kind: 'attach-failed';
   readonly tabId: number;
 }
 
@@ -139,6 +142,12 @@ export interface CdpAttachFault {
 export interface CdpAttachState {
   readonly enabled: boolean;
   readonly attachedTabs: readonly number[];
+  /**
+   * Tabs the user's Cancel keeps out while something still asks for them
+   * ({@link pausedTabs}) — what a surface offers to resume. Empty while the
+   * master switch is OFF, which holds no answers.
+   */
+  readonly pausedTabs: readonly number[];
   /**
    * Tabs explicitly pinned into scope — the per-tab overlay, surfaced
    * independently of `attachedTabs` because a pin is recorded even while the
@@ -187,6 +196,8 @@ export class CdpAttachController implements CdpAttachObservable {
   private readonly pending = new Map<number, Promise<void>>();
   /** Most-recent fault for the status pill; see {@link CdpAttachState}. */
   private lastFault: CdpAttachFault | null = null;
+  /** The paused tabs as last fanned — a change of them alone is a change of state. */
+  private fannedPaused = '';
   /** Status observers — fed the effective state on every change. */
   private readonly changeListeners = new Set<(state: CdpAttachState) => void>();
 
@@ -196,6 +207,8 @@ export class CdpAttachController implements CdpAttachObservable {
     this.replay = options.replay;
     this.answers = options.answers ?? createMemoryCdpAnswers();
     this.unsubscribeDetach = this.source.onDetach((tabId, reason) => this.handleDetach(tabId, reason));
+    // The kept answers become readable: what they pause is known from here.
+    void this.answers.ready.then(() => this.fanPaused());
   }
 
   /**
@@ -209,6 +222,7 @@ export class CdpAttachController implements CdpAttachObservable {
     if (sessions.length === 0) this.sessions.delete(tabId);
     else this.sessions.set(tabId, sessions);
     this.scheduleTab(tabId);
+    this.fanPaused();
   }
 
   /**
@@ -224,6 +238,7 @@ export class CdpAttachController implements CdpAttachObservable {
     this.activeTab = tabId;
     if (tabId !== null && scopeHasActive(this.scopeMode)) this.settled.delete(tabId);
     this.reconcile();
+    this.fanPaused();
   }
 
   /**
@@ -235,6 +250,7 @@ export class CdpAttachController implements CdpAttachObservable {
     void this.answers.ready.then(() => {
       const paused = this.answers.pausedScope();
       if (paused !== undefined && paused !== mode) this.answers.resumeScope();
+      this.fanPaused();
     });
     if (this.scopeMode === mode) return;
     this.scopeMode = mode;
@@ -285,6 +301,24 @@ export class CdpAttachController implements CdpAttachObservable {
     this.settled.delete(tabId);
     this.answers.forgetTab(tabId);
     this.noteUnpinned(tabId);
+    this.fanPaused();
+  }
+
+  /**
+   * The user took their Cancel back for the tab: what was answered for it
+   * is dropped — its refused DevTools sessions, and the active-tab scope's
+   * pause where that is what keeps it out — so the asks its inputs make
+   * stand again. A new ask like any other: the tab's remembered outcome no
+   * longer holds.
+   */
+  resume(tabId: number): void {
+    void this.answers.ready.then(() => {
+      this.answers.forgetTab(tabId);
+      if (this.activeTab === tabId) this.answers.resumeScope();
+      this.settled.delete(tabId);
+      this.scheduleTab(tabId);
+      this.fanPaused();
+    });
   }
 
   /**
@@ -340,6 +374,7 @@ export class CdpAttachController implements CdpAttachObservable {
     return {
       enabled: this.enabled,
       attachedTabs: [...this.attached],
+      pausedTabs: this.enabled ? pausedTabs(this.askInputs(), this.answers) : [],
       pinnedTabs: [...this.pinned],
       lastFault: this.lastFault,
     };
@@ -356,7 +391,16 @@ export class CdpAttachController implements CdpAttachObservable {
   /** Fan the current effective state to every observer. */
   private emit(): void {
     const state = this.getState();
+    this.fannedPaused = state.pausedTabs.join();
     for (const listener of this.changeListeners) listener(state);
+  }
+
+  /**
+   * Fan the state when the paused tabs moved. They are derived from inputs
+   * and answers that can change with no attach or detach to announce them.
+   */
+  private fanPaused(): void {
+    if (this.getState().pausedTabs.join() !== this.fannedPaused) this.emit();
   }
 
   // ── reconcile ────────────────────────────────────────────────────────
@@ -476,9 +520,8 @@ export class CdpAttachController implements CdpAttachObservable {
     // The attachment died underneath us — drop the control-plane state so a
     // later re-attach replays cleanly from empty (never restores stale).
     this.replay?.release(tabId);
-    // Banner Cancel is a user-driven fall-back to heuristic (yellow).
-    // Other reasons (tab close, …) just drop the roster with no fault.
-    if (byUser) this.lastFault = { kind: 'fell-back', tabId };
+    // No fault either way: a Cancel shows as the paused tab it leaves, any
+    // other reason (tab close, …) just drops the roster.
     this.emit();
   }
 

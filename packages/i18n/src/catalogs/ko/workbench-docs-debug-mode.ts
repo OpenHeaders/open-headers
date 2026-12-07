@@ -105,9 +105,9 @@ export const workbenchDocsDebugMode = {
     '상태이며 깔끔하게 연결되어 있습니다. (꺼져 있을 때 점은 그냥 회색입니다.)',
   'workbench.docs.body.debugMode.stateYellowLabel': '노랑',
   'workbench.docs.body.debugMode.stateYellowPrefix': '어떤 탭이',
-  'workbench.docs.body.debugMode.stateYellowTerm': '휴리스틱 방식으로 대체됨',
+  'workbench.docs.body.debugMode.stateYellowTerm': '일시 중지됨',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    '상태입니다. 보통 브라우저의 디버그 배너가 닫혀서 그 탭이 표준 관찰로 되돌아간 경우입니다.',
+    '상태입니다. 브라우저의 디버그 배너에서 취소를 누른 경우로, 다시 시작할 때까지 그 탭은 표준 관찰로 되돌아갑니다. 시스템 상태 행은 초록으로 유지됩니다.',
   'workbench.docs.body.debugMode.stateRedLabel': '빨강',
   'workbench.docs.body.debugMode.stateRedPrefix': '어떤 탭이',
   'workbench.docs.body.debugMode.stateRedTerm': '연결 실패',

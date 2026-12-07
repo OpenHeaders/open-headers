@@ -251,10 +251,6 @@ export const SystemStatusSection: React.FC = () => {
         <strong>{t('workbench.docs.body.systemStatus.debugModeGreenOn')}</strong>{' '}
         {t('workbench.docs.body.systemStatus.debugModeGreenSuffix')}
       </StateRow>
-      <StateRow color="warning" label={t('workbench.docs.body.systemStatus.stateYellowLabel')}>
-        <strong>{t('workbench.docs.body.systemStatus.debugModeYellowLabel')}</strong>{' '}
-        {t('workbench.docs.body.systemStatus.debugModeYellowMiddle')}
-      </StateRow>
       <StateRow color="error" label={t('workbench.docs.body.systemStatus.stateRedLabel')}>
         <strong>{t('workbench.docs.body.systemStatus.debugModeRedLabel')}</strong>{' '}
         {t('workbench.docs.body.systemStatus.debugModeRedMiddle')}

@@ -4,8 +4,9 @@
  * allowlist; every other RPC type is dropped before dispatch.
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handleGeneralMessage } from '@/background/modules/message-handler';
+import { __resetCdpTabControlsForTests, registerCdpTabControls } from '@/background/modules/tabs/cdp-tab-controls';
 import type { MessageHandlerContext } from '@/types/browser';
 
 const ctx = {
@@ -25,11 +26,30 @@ function extensionSender(path = 'popup.html'): chrome.runtime.MessageSender {
 }
 
 describe('handleGeneralMessage sender gate', () => {
+  afterEach(() => {
+    __resetCdpTabControlsForTests();
+  });
+
   it('drops a non-allowlisted RPC from a tab realm without dispatching', () => {
     const respond = vi.fn();
     const result = handleGeneralMessage({ type: 'consoleEval', code: '1+1' }, tabSender(), respond, ctx);
     expect(result).toBe(false);
     expect(respond).not.toHaveBeenCalled();
+  });
+
+  it('drops a Debug mode Resume from a tab realm: only an extension page takes a Cancel back', () => {
+    const respond = vi.fn();
+    const resume = vi.fn();
+    registerCdpTabControls({ pin: vi.fn(), unpin: vi.fn(), resume });
+
+    const result = handleGeneralMessage({ type: 'resumeCdpTab', tabId: 7 }, tabSender(), respond, ctx);
+    expect(result).toBe(false);
+    expect(respond).not.toHaveBeenCalled();
+    expect(resume).not.toHaveBeenCalled();
+
+    handleGeneralMessage({ type: 'resumeCdpTab', tabId: 7 }, extensionSender('panel.html'), respond, ctx);
+    expect(respond).toHaveBeenCalledWith({ success: true });
+    expect(resume).toHaveBeenCalledWith(7);
   });
 
   it('drops a non-allowlisted RPC when the sender has no url at all', () => {

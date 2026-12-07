@@ -122,9 +122,9 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.stateOnRest': 'и подключён без ошибок. (Когда выключен, точка просто серая.)',
   'workbench.docs.body.debugMode.stateYellowLabel': 'жёлтая',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'Вкладка',
-  'workbench.docs.body.debugMode.stateYellowTerm': 'перешла на эвристику',
+  'workbench.docs.body.debugMode.stateYellowTerm': 'приостановлена',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    '— обычно потому, что баннер отладки браузера был закрыт, и эта вкладка возвращается к стандартному наблюдению.',
+    '— на баннере отладки браузера нажали «Отмена», и эта вкладка возвращается к стандартному наблюдению, пока вы её не возобновите. Строка в состоянии системы остаётся зелёной.',
   'workbench.docs.body.debugMode.stateRedLabel': 'красная',
   'workbench.docs.body.debugMode.stateRedPrefix': 'Вкладку',
   'workbench.docs.body.debugMode.stateRedTerm': 'не удалось подключить',

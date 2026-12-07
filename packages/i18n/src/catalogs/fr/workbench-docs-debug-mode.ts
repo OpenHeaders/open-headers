@@ -117,10 +117,9 @@ export const workbenchDocsDebugMode = {
     'et attaché proprement. (Quand il est désactivé, le point est simplement gris.)',
   'workbench.docs.body.debugMode.stateYellowLabel': 'jaune',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'Un onglet',
-  'workbench.docs.body.debugMode.stateYellowTerm': "est retombé sur l'heuristique",
+  'workbench.docs.body.debugMode.stateYellowTerm': 'est en pause',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    '— généralement parce que le bandeau de débogage du navigateur a été fermé ; cet onglet revient alors à ' +
-    "l'observation standard.",
+    '— « Annuler » a été cliqué sur le bandeau de débogage du navigateur ; cet onglet revient à l’observation standard jusqu’à ce que vous le repreniez. La ligne État du système reste verte.',
   'workbench.docs.body.debugMode.stateRedLabel': 'rouge',
   'workbench.docs.body.debugMode.stateRedPrefix': 'Un onglet',
   'workbench.docs.body.debugMode.stateRedTerm': "n'a pas pu s'attacher",

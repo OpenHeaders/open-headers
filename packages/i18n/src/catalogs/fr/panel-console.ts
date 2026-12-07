@@ -116,6 +116,8 @@ export const panelConsole = {
     'Capture arrêtée — cet onglet a quitté la portée du mode débogage. Affichage de la dernière sortie ' + 'capturée.',
   'panel.console.banner.debugOff':
     'Capture arrêtée — le mode débogage est désactivé. Affichage de la dernière sortie capturée.',
+  'panel.console.banner.paused':
+    'Capture arrêtée — le mode débogage est en pause sur cet onglet. Affichage de la dernière sortie capturée.',
   'panel.console.enableDebug': 'Activer le mode débogage',
   'panel.console.empty.noCdp.title': 'La capture de console nécessite le mode débogage',
   'panel.console.empty.noCdp.sub': "L'inspection en mode débogage n'est pas disponible dans ce navigateur.",
@@ -131,6 +133,8 @@ export const panelConsole = {
   'panel.console.empty.outOfScope.sub':
     'Ramenez-le dans la portée depuis le mode débogage — changez la portée ou épinglez cet onglet — pour ' +
     'capturer sa sortie console.',
+  'panel.console.empty.paused.title': 'Le mode débogage est en pause sur cet onglet',
+  'panel.console.empty.paused.sub': 'Reprenez-le pour capturer la sortie console de cet onglet.',
   'panel.console.noMatch': 'Aucune entrée de console ne correspond à votre filtre.',
   'panel.console.revealedHidden': 'Le message révélé est masqué par le filtre actif',
 

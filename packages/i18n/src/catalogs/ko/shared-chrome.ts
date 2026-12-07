@@ -51,6 +51,10 @@ export const sharedChrome = {
   'shared.chrome.debug.dormantTooltip':
     '디버그 모드는 켜져 있지만 이 탭은 그 범위 밖입니다. 디버그 계층 규칙의 nav / worker / OOPIF 효과는 여기서 잠들어 있습니다. 디버그 모드에서 범위에 넣으세요 (범위를 바꾸거나 이 탭을 고정). 페이지 요청 (xhr/fetch)에는 계속 작용합니다.',
   'shared.chrome.debug.tabOutOfScope': '범위 밖의 탭',
+  'shared.chrome.debug.pausedOnTab': '이 탭에서 디버그 모드가 일시 중지되었습니다.',
+  'shared.chrome.debug.pausedShort': '이 탭에서 일시 중지됨',
+  'shared.chrome.debug.pausedTabs': '일시 중지된 탭',
+  'shared.chrome.debug.resume': '다시 시작',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': '시스템',

@@ -63,6 +63,10 @@ export const sharedChrome = {
   'shared.chrome.debug.dormantTooltip':
     'Modul Depanare este activ, dar această filă este în afara razei sale de acțiune — efectele nav / worker / OOPIF ale regulilor dvs. de nivel depanare sunt inactive aici. Aduceți-o în raza de acțiune din modul Depanare (schimbați raza de acțiune sau fixați această filă). Peste cererile paginii (xhr/fetch) ele rulează în continuare.',
   'shared.chrome.debug.tabOutOfScope': 'Filă în afara razei de acțiune',
+  'shared.chrome.debug.pausedOnTab': 'Modul Depanare este în pauză pe această filă.',
+  'shared.chrome.debug.pausedShort': 'În pauză pe această filă',
+  'shared.chrome.debug.pausedTabs': 'File în pauză',
+  'shared.chrome.debug.resume': 'Reluare',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'Sistem',

@@ -100,9 +100,9 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.stateOnRest': "and attached cleanly. (When it's off the dot is simply grey.)",
   'workbench.docs.body.debugMode.stateYellowLabel': 'yellow',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'A tab',
-  'workbench.docs.body.debugMode.stateYellowTerm': 'fell back to heuristic',
+  'workbench.docs.body.debugMode.stateYellowTerm': 'is paused',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    "— usually because the browser's debug banner was dismissed, so that tab reverts to standard observation.",
+    '— Cancel was pressed on the browser’s debug banner, so that tab reverts to standard observation until you resume it. The System status row stays green.',
   'workbench.docs.body.debugMode.stateRedLabel': 'red',
   'workbench.docs.body.debugMode.stateRedPrefix': 'A tab',
   'workbench.docs.body.debugMode.stateRedTerm': 'failed to attach',

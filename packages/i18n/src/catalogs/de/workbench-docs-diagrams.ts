@@ -1913,8 +1913,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'Debug-Modus deaktiviert',
   'workbench.docs.diagrams.debugMode.stateOn': 'An · 2 Tabs',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'angehängt & gesund',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'Zurückgefallen',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'Banner weggeklickt → Heuristik',
+  'workbench.docs.diagrams.debugMode.statePaused': 'Pausiert',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'Banner abgebrochen → fortsetzen',
   'workbench.docs.diagrams.debugMode.stateFailed': 'Attach fehlgeschlagen',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': 'Protokoll ließ sich nicht aktivieren',
 

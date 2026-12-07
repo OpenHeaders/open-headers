@@ -38,6 +38,8 @@ export interface NetworkThrottleControlProps {
   cdpOwned: boolean;
   /** Renders an "Enable Debug mode" action in the (i) popover when set. */
   onEnableDebug?: () => void;
+  /** Renders a "Resume" action in the (i) popover when set. */
+  onResume?: () => void;
 }
 
 /** bytes/second ↔ kbit/second — the unit the custom form presents. */
@@ -71,6 +73,7 @@ export const NetworkThrottleControl: React.FC<NetworkThrottleControlProps> = ({
   setConditions,
   cdpOwned,
   onEnableDebug,
+  onResume,
 }) => {
   const t = useT();
   const [downloadKbit, setDownloadKbit] = useState(1000);
@@ -147,7 +150,7 @@ export const NetworkThrottleControl: React.FC<NetworkThrottleControlProps> = ({
     <span className="dt-debug-control">
       {trigger}
       <InfoTrigger
-        content={buildThrottleInfo(t, { cdpOwned, onEnableDebug })}
+        content={buildThrottleInfo(t, { cdpOwned, onEnableDebug, onResume })}
         className="dt-header-info-trigger dt-debug-info-trigger"
         ariaLabel={t('panel.throttle.aboutAria')}
       />

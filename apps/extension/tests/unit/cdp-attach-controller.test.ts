@@ -890,9 +890,244 @@ describe('CdpAttachController', () => {
     });
   });
 
+  describe('paused tabs (what a Cancel leaves, and Resume)', () => {
+    function pausedStates(): Array<readonly number[]> {
+      const states: Array<readonly number[]> = [];
+      h.controller.onChange((s) => states.push(s.pausedTabs));
+      return states;
+    }
+
+    it('a Cancel on a tab with DevTools open leaves it paused, and says so at once', async () => {
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      const states = pausedStates();
+
+      h.fireDetach(5, 'canceled_by_user');
+
+      expect(states).toEqual([[5]]);
+      expect(h.controller.getState().attachedTabs).toEqual([]);
+    });
+
+    it('a Cancel on a tab only a pin asked for leaves nothing paused: the pin is gone and nothing asks', async () => {
+      h.controller.setEnabled(true);
+      h.controller.notePinned(5);
+      await flush();
+
+      h.fireDetach(5, 'canceled_by_user');
+
+      expect(h.controller.getState()).toMatchObject({ pausedTabs: [], pinnedTabs: [] });
+    });
+
+    it('a tab nothing asks for is not paused, whatever was answered for it before', async () => {
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+      const states = pausedStates();
+
+      // DevTools closes: the refused session is gone with the ask it answered.
+      h.close(5);
+
+      expect(states).toEqual([[]]);
+      expect(h.controller.getState().pausedTabs).toEqual([]);
+    });
+
+    it('a paused tab that is pinned is attached, so it is no longer paused', async () => {
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+
+      h.controller.notePinned(5);
+      await flush();
+
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [5], pausedTabs: [] });
+    });
+
+    it('active scope: the paused tab is the one the scope reaches, and it follows the focus', async () => {
+      h.controller.setScopeMode('active');
+      h.controller.setEnabled(true);
+      h.controller.noteActiveTab(5);
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+      expect(h.controller.getState().pausedTabs).toEqual([5]);
+      const states = pausedStates();
+
+      h.controller.noteActiveTab(6);
+
+      expect(states).toEqual([[6]]);
+    });
+
+    it('a scope that no longer asks by DevTools pauses no DevTools tab', async () => {
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+      const states = pausedStates();
+
+      h.controller.setScopeMode('active');
+      await flush();
+
+      expect(states.at(-1)).toEqual([]);
+    });
+
+    it('Debug mode off pauses nothing', async () => {
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+
+      h.controller.setEnabled(false);
+
+      expect(h.controller.getState().pausedTabs).toEqual([]);
+    });
+
+    it('resume attaches the tab again and leaves another paused tab paused', async () => {
+      h.controller.setEnabled(true);
+      h.open(5);
+      h.open(6);
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+      h.fireDetach(6, 'canceled_by_user');
+      expect([...h.controller.getState().pausedTabs].sort()).toEqual([5, 6]);
+
+      h.controller.resume(5);
+      await flush();
+
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [5], pausedTabs: [6] });
+      expect(h.route).toHaveBeenLastCalledWith(5, 'cdp');
+      expect(h.answers.refusedSessions(5)).toEqual([]);
+      expect(h.answers.refusedSessions(6)).toEqual(['session-6']);
+    });
+
+    it('resume says the tab is no longer paused before its attach commits', async () => {
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+      h.attach.mockImplementationOnce(() => new Promise<void>(() => {}));
+      const states = pausedStates();
+
+      h.controller.resume(5);
+      await flush();
+
+      expect(states).toEqual([[]]);
+    });
+
+    it('active scope: resume on the tab the scope reaches lifts the pause for every tab', async () => {
+      h.controller.setScopeMode('active');
+      h.controller.setEnabled(true);
+      h.controller.noteActiveTab(5);
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+
+      h.controller.resume(5);
+      await flush();
+      expect(h.answers.pausedScope()).toBeUndefined();
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [5], pausedTabs: [] });
+
+      h.controller.noteActiveTab(6);
+      await flush();
+      expect(h.controller.getState().attachedTabs).toEqual([6]);
+    });
+
+    it('both scope: resume on a DevTools tab the scope does not reach leaves the scope paused', async () => {
+      h.controller.setScopeMode('both');
+      h.controller.setEnabled(true);
+      h.open(5);
+      h.controller.noteActiveTab(9);
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+      h.fireDetach(9, 'canceled_by_user');
+      expect([...h.controller.getState().pausedTabs].sort()).toEqual([5, 9]);
+
+      h.controller.resume(5);
+      await flush();
+
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [5], pausedTabs: [9] });
+      expect(h.answers.pausedScope()).toBe('both');
+    });
+
+    it('resume of a tab that is not paused attaches nothing', async () => {
+      h.controller.setEnabled(true);
+      h.controller.noteActiveTab(7);
+      await flush();
+
+      h.controller.resume(7);
+      await flush();
+
+      expect(h.attach).not.toHaveBeenCalled();
+    });
+
+    it('resume tries again a tab whose handshake a Cancel beat and the browser then refused', async () => {
+      let rejectAttach: (error: Error) => void = () => {};
+      h.attach.mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectAttach = reject;
+          }),
+      );
+      h.controller.setEnabled(true);
+      h.open(9);
+      await flush();
+      h.fireDetach(9, 'canceled_by_user');
+      rejectAttach(new Error('Detached while handling command'));
+      await flush();
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [], pausedTabs: [9] });
+
+      h.controller.resume(9);
+      await flush();
+
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [9], pausedTabs: [], lastFault: null });
+    });
+
+    it('a woken background not yet told that Debug mode is on says nothing is paused', async () => {
+      const answers = createMemoryCdpAnswers();
+      answers.refuseSessions(5, ['first']);
+      const woken = makeHarness(answers);
+      woken.open(5, 'first');
+      await flush();
+      expect(woken.controller.getState().pausedTabs).toEqual([]);
+
+      woken.controller.setEnabled(true);
+      expect(woken.controller.getState().pausedTabs).toEqual([5]);
+    });
+
+    it('a woken background says what the kept answers pause once they are readable', async () => {
+      let resolveReady: () => void = () => {};
+      const kept = createMemoryCdpAnswers();
+      const answers: CdpAnswers = {
+        ...kept,
+        ready: new Promise<void>((resolve) => {
+          resolveReady = resolve;
+        }),
+      };
+      const woken = makeHarness(answers);
+      woken.controller.setEnabled(true);
+      woken.open(5, 'first');
+      await flush();
+      const states: Array<readonly number[]> = [];
+      woken.controller.onChange((s) => states.push(s.pausedTabs));
+
+      kept.refuseSessions(5, ['first']);
+      resolveReady();
+      await flush();
+
+      expect(states).toEqual([[5]]);
+      expect(woken.attach).not.toHaveBeenCalled();
+    });
+  });
+
   describe('observability (status pill)', () => {
     it('getState baseline is OFF, no tabs, no fault', () => {
-      expect(h.controller.getState()).toEqual({ enabled: false, attachedTabs: [], pinnedTabs: [], lastFault: null });
+      expect(h.controller.getState()).toEqual({
+        enabled: false,
+        attachedTabs: [],
+        pausedTabs: [],
+        pinnedTabs: [],
+        lastFault: null,
+      });
     });
 
     it('a pin while OFF emits and surfaces in pinnedTabs (so the control reflects it pre-enable)', () => {
@@ -963,6 +1198,7 @@ describe('CdpAttachController', () => {
       expect(h.controller.getState()).toEqual({
         enabled: true,
         attachedTabs: [],
+        pausedTabs: [],
         pinnedTabs: [],
         lastFault: { kind: 'attach-failed', tabId: 5 },
       });
@@ -971,7 +1207,7 @@ describe('CdpAttachController', () => {
       expect(states.at(-1)?.lastFault).toEqual({ kind: 'attach-failed', tabId: 5 });
     });
 
-    it('banner Cancel (canceled_by_user) surfaces a fell-back fault; other detach reasons do not', async () => {
+    it('banner Cancel (canceled_by_user) is no fault: the tab is paused', async () => {
       h.controller.setEnabled(true);
       h.open(5);
       await flush();
@@ -980,8 +1216,9 @@ describe('CdpAttachController', () => {
       expect(h.controller.getState()).toEqual({
         enabled: true,
         attachedTabs: [],
+        pausedTabs: [5],
         pinnedTabs: [],
-        lastFault: { kind: 'fell-back', tabId: 5 },
+        lastFault: null,
       });
     });
 
@@ -991,14 +1228,20 @@ describe('CdpAttachController', () => {
       await flush();
 
       h.fireDetach(5, 'target_closed');
-      expect(h.controller.getState()).toEqual({ enabled: true, attachedTabs: [], pinnedTabs: [], lastFault: null });
+      expect(h.controller.getState()).toEqual({
+        enabled: true,
+        attachedTabs: [],
+        pausedTabs: [],
+        pinnedTabs: [],
+        lastFault: null,
+      });
     });
 
     it('a flag flip clears a stale fault', async () => {
+      h.attach.mockRejectedValueOnce(new Error('boom'));
       h.controller.setEnabled(true);
       h.open(5);
       await flush();
-      h.fireDetach(5, 'canceled_by_user');
       expect(h.controller.getState().lastFault).not.toBeNull();
 
       h.controller.setEnabled(false);

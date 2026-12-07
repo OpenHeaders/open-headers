@@ -120,10 +120,9 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.stateOnRest': 'und sauber angehängt. (Ist er aus, ist der Punkt einfach grau.)',
   'workbench.docs.body.debugMode.stateYellowLabel': 'gelb',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'Ein Tab',
-  'workbench.docs.body.debugMode.stateYellowTerm': 'ist auf die Heuristik zurückgefallen',
+  'workbench.docs.body.debugMode.stateYellowTerm': 'ist pausiert',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    '— meist weil das Debug-Banner des Browsers geschlossen wurde; dieser Tab kehrt zur ' +
-    'Standardbeobachtung zurück.',
+    '— im Debug-Banner des Browsers wurde „Abbrechen“ gedrückt; dieser Tab kehrt zur Standardbeobachtung zurück, bis du ihn fortsetzt. Die Zeile im Systemstatus bleibt grün.',
   'workbench.docs.body.debugMode.stateRedLabel': 'rot',
   'workbench.docs.body.debugMode.stateRedPrefix': 'Ein Tab',
   'workbench.docs.body.debugMode.stateRedTerm': 'konnte nicht angehängt werden',

@@ -157,16 +157,13 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeName': '调试模式',
   'workbench.docs.body.systemStatus.debugModeSubtitle': '调试器附加状态',
   'workbench.docs.body.systemStatus.debugMode1':
-    '映射调试模式为精确关联请求而附加到标签页的调试器。关闭时报告绿色——开关关闭时故障无关紧要。开启时，该行统计已附加的标签页；浏览器拒绝附加的标签页使其变红，回退到启发式路径的标签页使其变黄。',
+    '映射调试模式为精确关联请求而附加到标签页的调试器。关闭时报告绿色——开关关闭时故障无关紧要。开启时，该行统计已附加的标签页，以及因在浏览器调试横幅上点了取消而暂停的标签页；浏览器拒绝附加的标签页使其变红。',
   'workbench.docs.body.systemStatus.debugMode2':
     '没有调试器 API 的浏览器从不安装这个报告器，因此那里的行保持灰色，只有启发式路径。',
   'workbench.docs.body.systemStatus.debugModeGreenOff': '关闭',
   'workbench.docs.body.systemStatus.debugModeGreenOr': '或',
   'workbench.docs.body.systemStatus.debugModeGreenOn': '开启 · N 个标签页',
   'workbench.docs.body.systemStatus.debugModeGreenSuffix': '——开关已关闭，或已开启且每个已附加的标签页都正常。',
-  'workbench.docs.body.systemStatus.debugModeYellowLabel': '标签页 N 回退到启发式',
-  'workbench.docs.body.systemStatus.debugModeYellowMiddle':
-    '——调试器已从该标签页分离（例如取消了横幅），在重新附加之前该标签页按启发式路径关联。',
   'workbench.docs.body.systemStatus.debugModeRedLabel': '标签页 N 附加失败',
   'workbench.docs.body.systemStatus.debugModeRedMiddle': '——浏览器拒绝了附加，通常是因为另一个调试器已占用该标签页。',
   'workbench.docs.body.systemStatus.secretsName': '机密',

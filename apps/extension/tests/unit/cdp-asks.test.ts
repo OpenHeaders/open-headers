@@ -6,7 +6,14 @@
 import type { CdpScopeMode } from '@openheaders/core/types';
 import { describe, expect, it } from 'vitest';
 
-import { asksFor, type CdpAskInputs, createMemoryCdpAnswers, isAsked } from '@/background/correlator-host/cdp-asks';
+import {
+  asksFor,
+  type CdpAskInputs,
+  createMemoryCdpAnswers,
+  isAsked,
+  isPaused,
+  pausedTabs,
+} from '@/background/correlator-host/cdp-asks';
 
 function inputs(over: Partial<CdpAskInputs> = {}): CdpAskInputs {
   return { scopeMode: 'devtools', sessions: new Map(), pinned: new Set(), activeTab: null, ...over };
@@ -97,6 +104,92 @@ describe('asksFor', () => {
       activeTab: 5,
     });
     expect(asksFor(5, given, answers)).toEqual([{ kind: 'pin' }]);
+  });
+});
+
+describe('isPaused', () => {
+  it('a tab whose every DevTools session was refused is paused', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.refuseSessions(5, ['first']);
+    expect(isPaused(5, inputs({ sessions: new Map([[5, ['first']]]) }), answers)).toBe(true);
+  });
+
+  it('a tab with a session not refused is asked for, so it is not paused', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.refuseSessions(5, ['first']);
+    expect(isPaused(5, inputs({ sessions: new Map([[5, ['first', 'second']]]) }), answers)).toBe(false);
+  });
+
+  it('a tab no input names is not paused, whatever was refused for it', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.refuseSessions(5, ['first']);
+    answers.pauseScope('active');
+    expect(isPaused(5, inputs(), answers)).toBe(false);
+    expect(isPaused(5, inputs({ scopeMode: 'active', activeTab: 6 }), answers)).toBe(false);
+  });
+
+  it('a scope that does not ask by DevTools pauses no tab for its refused sessions', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.refuseSessions(5, ['first']);
+    expect(isPaused(5, inputs({ scopeMode: 'active', sessions: new Map([[5, ['first']]]) }), answers)).toBe(false);
+  });
+
+  it('a paused scope pauses the tab it reaches, under that scope alone', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.pauseScope('active');
+    expect(isPaused(5, inputs({ scopeMode: 'active', activeTab: 5 }), answers)).toBe(true);
+    expect(isPaused(5, inputs({ scopeMode: 'both', activeTab: 5 }), answers)).toBe(false);
+    expect(isPaused(5, inputs({ scopeMode: 'devtools', activeTab: 5 }), answers)).toBe(false);
+  });
+
+  it('a pinned tab is asked for, so no answer pauses it', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.refuseSessions(5, ['first']);
+    answers.pauseScope('both');
+    const given = inputs({
+      scopeMode: 'both',
+      sessions: new Map([[5, ['first']]]),
+      pinned: new Set([5]),
+      activeTab: 5,
+    });
+    expect(isPaused(5, given, answers)).toBe(false);
+  });
+
+  it('both scope: one standing ask is enough — a refused DevTools tab the scope still reaches is not paused', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.refuseSessions(5, ['first']);
+    const given = inputs({ scopeMode: 'both', sessions: new Map([[5, ['first']]]), activeTab: 5 });
+    expect(isPaused(5, given, answers)).toBe(false);
+  });
+});
+
+describe('pausedTabs', () => {
+  it('lists every paused tab among the tabs an input names, each once', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.refuseSessions(5, ['first']);
+    answers.refuseSessions(6, ['other']);
+    answers.pauseScope('both');
+    const given = inputs({
+      scopeMode: 'both',
+      sessions: new Map([
+        [5, ['first']],
+        [6, ['other', 'new']],
+        [7, ['seven']],
+      ]),
+      pinned: new Set([8]),
+      activeTab: 5,
+    });
+    expect(pausedTabs(given, answers)).toEqual([5]);
+
+    answers.refuseSessions(6, ['new']);
+    expect(pausedTabs(given, answers).sort()).toEqual([5, 6]);
+  });
+
+  it('the tab a paused scope reaches is listed with no DevTools on it', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.pauseScope('active');
+    expect(pausedTabs(inputs({ scopeMode: 'active', activeTab: 9 }), answers)).toEqual([9]);
+    expect(pausedTabs(inputs({ scopeMode: 'active', activeTab: null }), answers)).toEqual([]);
   });
 });
 

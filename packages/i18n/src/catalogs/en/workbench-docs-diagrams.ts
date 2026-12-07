@@ -1839,8 +1839,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'debug mode disabled',
   'workbench.docs.diagrams.debugMode.stateOn': 'On · 2 tabs',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'attached & healthy',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'Fell back',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'banner dismissed → heuristic',
+  'workbench.docs.diagrams.debugMode.statePaused': 'Paused',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'banner cancelled → resume',
   'workbench.docs.diagrams.debugMode.stateFailed': 'Attach failed',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': "couldn't engage the protocol",
 

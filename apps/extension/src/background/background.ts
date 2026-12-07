@@ -114,7 +114,7 @@ import { rehydrateFromStorage as rehydrateObserverFromStorage } from './modules/
 import { installCompileSecretManagerLifecycle } from './modules/secret-manager/compile-secret-scope';
 import { installDesktopWireWatch } from './modules/secret-manager/loopback-broker';
 import { hydrateSyncInstallId } from './modules/sync-install-id';
-import { registerCdpTabPinControls } from './modules/tabs/cdp-tab-pin';
+import { registerCdpTabControls } from './modules/tabs/cdp-tab-controls';
 import { initializeActiveTabTracking, setupPeriodicCleanup, setupTabListeners } from './modules/tabs/tab-listeners';
 import { rehydrateTabOverridesFromSession } from './modules/tabs/tab-overrides';
 import { buildToolbarMenu, installToolbarMenuClicks } from './modules/toolbar-menu';
@@ -238,11 +238,11 @@ async function initializeExtension(): Promise<void> {
     configuredRuleCount: 0,
   });
 
-  const { lifecycleStore, setCdpEnabled, setCdpScopeMode, cdpAttach, pinCdpTab, unpinCdpTab } =
+  const { lifecycleStore, setCdpEnabled, setCdpScopeMode, cdpAttach, pinCdpTab, unpinCdpTab, resumeCdpTab } =
     startLifecyclePipeline();
   installCdpMasterSwitch(setCdpEnabled);
   installCdpScopeMode(setCdpScopeMode);
-  registerCdpTabPinControls({ pin: pinCdpTab, unpin: unpinCdpTab });
+  registerCdpTabControls({ pin: pinCdpTab, unpin: unpinCdpTab, resume: resumeCdpTab });
   installLifecycleStatusReporters({ cdpAttach });
   installProductTelemetryCdpBeacon(cdpAttach);
 

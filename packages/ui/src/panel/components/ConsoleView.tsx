@@ -326,6 +326,9 @@ export function ConsoleView({
   const hasCdpCapability = remoteCapture?.available ?? localCdp.hasCdpCapability;
   const cdpEnabled = remoteCapture?.enabled ?? localCdp.cdpEnabled;
   const cdpOwned = remoteCapture?.capturing ?? localCdp.cdpOwned;
+  // A pause is this browser's own: a remote mount shows another browser's
+  // tab, whose pause is neither known here nor lifted from here.
+  const paused = remoteCapture === undefined && localCdp.paused;
   const [, setCdpEnabled] = useSetting('inspection.cdpEnabled');
 
   // Console settings + level mask live in a panel-session store (the view
@@ -865,15 +868,27 @@ export function ConsoleView({
             cdpEnabled={cdpEnabled}
             capturing={capturing}
             onEnableDebug={canEnableDebug ? enableDebug : undefined}
+            onResume={paused ? localCdp.resume : undefined}
           />
         ) : (
           <>
             {!capturing && (
               <div className="dt-console-banner">
-                <span>{cdpEnabled ? t('panel.console.banner.leftScope') : t('panel.console.banner.debugOff')}</span>
+                <span>
+                  {!cdpEnabled
+                    ? t('panel.console.banner.debugOff')
+                    : paused
+                      ? t('panel.console.banner.paused')
+                      : t('panel.console.banner.leftScope')}
+                </span>
                 {canEnableDebug && (
                   <button type="button" className="dt-btn" onClick={enableDebug}>
                     {t('panel.console.enableDebug')}
+                  </button>
+                )}
+                {paused && (
+                  <button type="button" className="dt-btn" onClick={localCdp.resume}>
+                    {t('shared.chrome.debug.resume')}
                   </button>
                 )}
               </div>
@@ -1053,9 +1068,11 @@ interface ConsoleEmptyProps {
   cdpEnabled: boolean;
   capturing: boolean;
   onEnableDebug?: () => void;
+  /** Set while Debug mode is paused on the tab — the way back. */
+  onResume?: () => void;
 }
 
-function ConsoleEmpty({ hasCdpCapability, cdpEnabled, capturing, onEnableDebug }: ConsoleEmptyProps) {
+function ConsoleEmpty({ hasCdpCapability, cdpEnabled, capturing, onEnableDebug, onResume }: ConsoleEmptyProps) {
   const t = useT();
   if (!hasCdpCapability) {
     return (
@@ -1083,6 +1100,17 @@ function ConsoleEmpty({ hasCdpCapability, cdpEnabled, capturing, onEnableDebug }
             {t('panel.console.enableDebug')}
           </button>
         )}
+      </div>
+    );
+  }
+  if (onResume) {
+    return (
+      <div className="dt-empty-hero">
+        <strong>{t('panel.console.empty.paused.title')}</strong>
+        <span className="dt-empty-hero-sub">{t('panel.console.empty.paused.sub')}</span>
+        <button type="button" className="dt-btn dt-btn-primary" onClick={onResume}>
+          {t('shared.chrome.debug.resume')}
+        </button>
       </div>
     );
   }

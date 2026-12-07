@@ -107,6 +107,11 @@ interface LifecyclePipelineHandles {
    */
   pinCdpTab: (tabId: number) => void;
   unpinCdpTab: (tabId: number) => void;
+  /**
+   * Take back the user's Cancel for a tab the browser's debugging bar
+   * paused — the Debug mode surfaces' Resume drives this.
+   */
+  resumeCdpTab: (tabId: number) => void;
 }
 
 export function startLifecyclePipeline(): LifecyclePipelineHandles {
@@ -582,5 +587,6 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     setCdpScopeMode: (mode) => cdpAttachController.setScopeMode(mode),
     pinCdpTab: (tabId) => cdpAttachController.notePinned(tabId),
     unpinCdpTab: (tabId) => cdpAttachController.noteUnpinned(tabId),
+    resumeCdpTab: (tabId) => cdpAttachController.resume(tabId),
   };
 }

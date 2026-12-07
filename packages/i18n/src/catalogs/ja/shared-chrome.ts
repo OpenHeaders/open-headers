@@ -49,6 +49,10 @@ export const sharedChrome = {
   'shared.chrome.debug.dormantTooltip':
     'デバッグモードはオンですが、このタブはそのスコープ外です。デバッグ層のルールの nav / worker / OOPIF への効果はここでは休止しています。デバッグモードからスコープに入れてください（スコープを変更するか、このタブをピン留めします）。ページのリクエスト（xhr/fetch）には引き続き作用します。',
   'shared.chrome.debug.tabOutOfScope': 'タブはスコープ外',
+  'shared.chrome.debug.pausedOnTab': 'このタブではデバッグモードが一時停止中です。',
+  'shared.chrome.debug.pausedShort': 'このタブで一時停止中',
+  'shared.chrome.debug.pausedTabs': '一時停止中のタブ',
+  'shared.chrome.debug.resume': '再開',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'システム',

@@ -169,7 +169,7 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeName': 'Debug mode',
   'workbench.docs.body.systemStatus.debugModeSubtitle': 'Debugger attach state',
   'workbench.docs.body.systemStatus.debugMode1':
-    'Mirrors the debugger that Debug mode attaches to tabs for exact request correlation. Off reports green — a fault is moot while the switch is off. On, the row counts the attached tabs; a tab the browser refused to attach turns it red, and a tab that fell back to the heuristic path turns it yellow.',
+    'Mirrors the debugger that Debug mode attaches to tabs for exact request correlation. Off reports green — a fault is moot while the switch is off. On, the row counts the attached tabs and the tabs paused by Cancel on the browser’s debug banner; a tab the browser refused to attach turns it red.',
   'workbench.docs.body.systemStatus.debugMode2':
     'Browsers without a debugger API never install this reporter, so the row stays grey there and the heuristic path is the only one.',
   'workbench.docs.body.systemStatus.debugModeGreenOff': 'Off',
@@ -177,9 +177,6 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeGreenOn': 'On · N tabs',
   'workbench.docs.body.systemStatus.debugModeGreenSuffix':
     '— the switch is off, or on with every attached tab healthy.',
-  'workbench.docs.body.systemStatus.debugModeYellowLabel': 'Tab N fell back to heuristic',
-  'workbench.docs.body.systemStatus.debugModeYellowMiddle':
-    '— the debugger detached from that tab (a cancelled banner, for instance) and the tab correlates by the heuristic path until it re-attaches.',
   'workbench.docs.body.systemStatus.debugModeRedLabel': 'Tab N attach failed',
   'workbench.docs.body.systemStatus.debugModeRedMiddle':
     '— the browser refused the attach, usually because another debugger already holds the tab.',

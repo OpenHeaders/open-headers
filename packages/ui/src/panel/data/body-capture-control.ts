@@ -1,19 +1,28 @@
 /**
  * What the host offers under the "content is available only with DevTools
  * opened, or with Debug mode on" notice: its Debug mode control for the
- * browser tab the request ran in.
+ * browser tab the request ran in, and — where the host knows a closer
+ * reason than the notice's own sentence — that reason in its place.
  *
  * The Response and Preview panes are shared by every host and know neither
  * a tab's identity nor a control plane, so the surface that mounts them
- * provides the control — the in-browser panel its own switch, the workbench
- * the owning browser's. A surface with nothing to offer provides nothing,
- * and the notice stands alone.
+ * provides the offer — the in-browser panel its own switch (or, on a tab
+ * the user paused, the pause and its Resume), the workbench the owning
+ * browser's. A surface with nothing to offer provides nothing, and the
+ * notice stands alone.
  */
 
 import { createContext, type ReactNode, useContext } from 'react';
 
-export const BodyCaptureControlContext = createContext<ReactNode>(null);
+export interface BodyCaptureOffer {
+  /** The control under the notice. */
+  readonly control: ReactNode;
+  /** Said in place of the notice's own sentence. */
+  readonly detail?: string;
+}
 
-export function useBodyCaptureControl(): ReactNode {
+export const BodyCaptureControlContext = createContext<BodyCaptureOffer | null>(null);
+
+export function useBodyCaptureControl(): BodyCaptureOffer | null {
   return useContext(BodyCaptureControlContext);
 }

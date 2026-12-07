@@ -44,6 +44,10 @@ export const sharedChrome = {
     'depuración (cambia el alcance o fija esta pestaña). Siguen ejecutándose sobre las solicitudes de página ' +
     '(xhr/fetch).',
   'shared.chrome.debug.tabOutOfScope': 'Pestaña fuera de alcance',
+  'shared.chrome.debug.pausedOnTab': 'El modo de depuración está en pausa en esta pestaña.',
+  'shared.chrome.debug.pausedShort': 'En pausa en esta pestaña',
+  'shared.chrome.debug.pausedTabs': 'Pestañas en pausa',
+  'shared.chrome.debug.resume': 'Reanudar',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'Sistema',

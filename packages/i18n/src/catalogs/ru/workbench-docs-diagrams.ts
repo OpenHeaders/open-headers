@@ -1937,8 +1937,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'режим отладки выключен',
   'workbench.docs.diagrams.debugMode.stateOn': 'Включён · вкладок: 2',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'подключён и исправен',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'Откат',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'баннер закрыт → эвристика',
+  'workbench.docs.diagrams.debugMode.statePaused': 'Пауза',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'баннер отменён → возобновить',
   'workbench.docs.diagrams.debugMode.stateFailed': 'Сбой подключения',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': 'не удалось задействовать протокол',
 

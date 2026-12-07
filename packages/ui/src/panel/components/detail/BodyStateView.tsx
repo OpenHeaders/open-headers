@@ -58,7 +58,7 @@ export default function BodyStateView({
   fallbackByteCount,
 }: BodyStateViewProps) {
   const t = useT();
-  const captureControl = useBodyCaptureControl();
+  const captureOffer = useBodyCaptureControl();
   const highlight = searchHighlight ?? '';
   const [viewMode, setViewMode] = useState<ViewMode>('hex');
 
@@ -113,11 +113,12 @@ export default function BodyStateView({
     );
   }
   if (state.kind === 'unavailable') {
+    const feedClosed = state.reason === 'feed-closed';
     return shell(
       <ResponseNotice
         title={unavailableTitle(t, state.reason)}
-        detail={unavailableMessage(t, state.reason)}
-        action={state.reason === 'feed-closed' ? captureControl : undefined}
+        detail={(feedClosed && captureOffer?.detail) || unavailableMessage(t, state.reason)}
+        action={feedClosed ? captureOffer?.control : undefined}
       />,
     );
   }

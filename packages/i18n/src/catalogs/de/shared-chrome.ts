@@ -45,6 +45,10 @@ export const sharedChrome = {
     '/ OOPIF-Effekte deiner Debug-Stufen-Regeln ruhen hier. Hole ihn über den Debug-Modus in die Reichweite ' +
     '(ändere die Reichweite oder hefte diesen Tab an). Über Seitenanfragen (xhr/fetch) laufen sie weiterhin.',
   'shared.chrome.debug.tabOutOfScope': 'Tab außerhalb der Reichweite',
+  'shared.chrome.debug.pausedOnTab': 'Der Debug-Modus ist auf diesem Tab pausiert.',
+  'shared.chrome.debug.pausedShort': 'Auf diesem Tab pausiert',
+  'shared.chrome.debug.pausedTabs': 'Pausierte Tabs',
+  'shared.chrome.debug.resume': 'Fortsetzen',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'System',

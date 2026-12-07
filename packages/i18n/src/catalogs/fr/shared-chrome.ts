@@ -41,6 +41,10 @@ export const sharedChrome = {
     'vos règles de niveau débogage y sont dormants. Ramenez-le dans le périmètre depuis le mode débogage ' +
     "(changez le périmètre ou épinglez cet onglet). Elles s'exécutent toujours sur les requêtes de page (xhr/fetch).",
   'shared.chrome.debug.tabOutOfScope': 'Onglet hors périmètre',
+  'shared.chrome.debug.pausedOnTab': 'Le mode débogage est en pause sur cet onglet.',
+  'shared.chrome.debug.pausedShort': 'En pause sur cet onglet',
+  'shared.chrome.debug.pausedTabs': 'Onglets en pause',
+  'shared.chrome.debug.resume': 'Reprendre',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'Système',

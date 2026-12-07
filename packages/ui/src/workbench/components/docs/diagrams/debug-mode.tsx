@@ -294,8 +294,8 @@ export const DebugModeStatesDiagram: React.FC = () => {
     },
     {
       level: 'yellow',
-      label: t('workbench.docs.diagrams.debugMode.stateFellBack'),
-      msg: t('workbench.docs.diagrams.debugMode.stateFellBackMsg'),
+      label: t('workbench.docs.diagrams.debugMode.statePaused'),
+      msg: t('workbench.docs.diagrams.debugMode.statePausedMsg'),
     },
     {
       level: 'red',

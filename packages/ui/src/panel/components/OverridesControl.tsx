@@ -35,6 +35,8 @@ export interface OverridesControlProps {
   cdpOwned: boolean;
   /** Renders an "Enable Debug mode" action in the (i) popover when set. */
   onEnableDebug?: () => void;
+  /** Renders a "Resume" action in the (i) popover when set. */
+  onResume?: () => void;
 }
 
 type ColorSchemeDraft = '' | 'light' | 'dark';
@@ -108,6 +110,7 @@ export const OverridesControl: React.FC<OverridesControlProps> = ({
   setOverrides,
   cdpOwned,
   onEnableDebug,
+  onResume,
 }) => {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -299,7 +302,7 @@ export const OverridesControl: React.FC<OverridesControlProps> = ({
         </Tooltip>
       )}
       <InfoTrigger
-        content={buildOverridesInfo(t, { cdpOwned, onEnableDebug })}
+        content={buildOverridesInfo(t, { cdpOwned, onEnableDebug, onResume })}
         className="dt-header-info-trigger dt-debug-info-trigger"
         ariaLabel={t('panel.overrides.aboutAria')}
       />

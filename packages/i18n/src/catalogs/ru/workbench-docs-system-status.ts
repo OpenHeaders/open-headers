@@ -188,7 +188,7 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeName': 'Режим отладки',
   'workbench.docs.body.systemStatus.debugModeSubtitle': 'Состояние подключения отладчика',
   'workbench.docs.body.systemStatus.debugMode1':
-    'Отражает отладчик, который режим отладки подключает к вкладкам для точного сопоставления запросов. Выключено сообщает зелёный — сбой не имеет значения, пока переключатель выключен. Включено — строка считает подключённые вкладки; вкладка, подключение к которой браузер отклонил, делает её красной, а вкладка, откатившаяся на эвристический путь, — жёлтой.',
+    'Отражает отладчик, который режим отладки подключает к вкладкам для точного сопоставления запросов. Выключено сообщает зелёный — сбой не имеет значения, пока переключатель выключен. Включено — строка считает подключённые вкладки и вкладки, приостановленные отменой на баннере отладки браузера; вкладка, подключение к которой браузер отклонил, делает её красной.',
   'workbench.docs.body.systemStatus.debugMode2':
     'Браузеры без API отладчика никогда не устанавливают этот репортёр, поэтому там строка остаётся серой, а эвристический путь — единственный.',
   'workbench.docs.body.systemStatus.debugModeGreenOff': 'Выключено',
@@ -196,9 +196,6 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeGreenOn': 'Включено · N вкладок',
   'workbench.docs.body.systemStatus.debugModeGreenSuffix':
     '— переключатель выключен, либо включён и каждая подключённая вкладка здорова.',
-  'workbench.docs.body.systemStatus.debugModeYellowLabel': 'Вкладка N откатилась на эвристику',
-  'workbench.docs.body.systemStatus.debugModeYellowMiddle':
-    '— отладчик отключился от этой вкладки (например, отменённый баннер), и вкладка сопоставляется по эвристическому пути до повторного подключения.',
   'workbench.docs.body.systemStatus.debugModeRedLabel': 'Не удалось подключиться к вкладке N',
   'workbench.docs.body.systemStatus.debugModeRedMiddle':
     '— браузер отклонил подключение, обычно потому, что вкладку уже держит другой отладчик.',

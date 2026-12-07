@@ -170,7 +170,7 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeName': 'デバッグモード',
   'workbench.docs.body.systemStatus.debugModeSubtitle': 'デバッガーのアタッチ状態',
   'workbench.docs.body.systemStatus.debugMode1':
-    'デバッグモードがリクエストの正確な対応付けのためにタブへアタッチするデバッガーを映します。オフは緑を報告します。スイッチがオフの間、障害は意味を持ちません。オンでは行がアタッチ済みのタブを数えます。ブラウザーがアタッチを拒否したタブは赤に、ヒューリスティック経路にフォールバックしたタブは黄にします。',
+    'デバッグモードがリクエストの正確な対応付けのためにタブへアタッチするデバッガーを映します。オフは緑を報告します。スイッチがオフの間、障害は意味を持ちません。オンでは行がアタッチ済みのタブと、ブラウザーのデバッグバナーのキャンセルで一時停止中のタブを数えます。ブラウザーがアタッチを拒否したタブは赤にします。',
   'workbench.docs.body.systemStatus.debugMode2':
     'デバッガー API のないブラウザーではこのレポーターは一切インストールされないため、行は灰色のままで、ヒューリスティック経路だけになります。',
   'workbench.docs.body.systemStatus.debugModeGreenOff': 'オフ',
@@ -178,9 +178,6 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeGreenOn': 'オン · N タブ',
   'workbench.docs.body.systemStatus.debugModeGreenSuffix':
     '— スイッチがオフか、オンでアタッチ済みのタブがすべて正常です。',
-  'workbench.docs.body.systemStatus.debugModeYellowLabel': 'タブ N がヒューリスティックにフォールバック',
-  'workbench.docs.body.systemStatus.debugModeYellowMiddle':
-    '— デバッガーがそのタブから外れ（たとえばバナーのキャンセル）、再アタッチまでタブはヒューリスティック経路で対応付けられます。',
   'workbench.docs.body.systemStatus.debugModeRedLabel': 'タブ N のアタッチに失敗',
   'workbench.docs.body.systemStatus.debugModeRedMiddle':
     '— ブラウザーがアタッチを拒否しました。通常は別のデバッガーがすでにそのタブを保持しています。',

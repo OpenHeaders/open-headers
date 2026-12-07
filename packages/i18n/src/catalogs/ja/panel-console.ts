@@ -106,6 +106,8 @@ export const panelConsole = {
     'キャプチャを停止しました。このタブはデバッグモードのスコープから外れました。最後にキャプチャした出力を表示しています。',
   'panel.console.banner.debugOff':
     'キャプチャを停止しました。デバッグモードがオフです。最後にキャプチャした出力を表示しています。',
+  'panel.console.banner.paused':
+    'キャプチャを停止しました。このタブではデバッグモードが一時停止中です。最後にキャプチャした出力を表示しています。',
   'panel.console.enableDebug': 'デバッグモードを有効にする',
   'panel.console.empty.noCdp.title': 'コンソールのキャプチャにはデバッグモードが必要です',
   'panel.console.empty.noCdp.sub': 'このブラウザーではデバッグモードの検査は利用できません。',
@@ -117,6 +119,8 @@ export const panelConsole = {
   'panel.console.empty.outOfScope.title': 'このタブはデバッグモードのスコープ外です',
   'panel.console.empty.outOfScope.sub':
     'コンソール出力をキャプチャするには、デバッグモードからスコープに入れてください（スコープを変更するか、このタブをピン留めします）。',
+  'panel.console.empty.paused.title': 'このタブではデバッグモードが一時停止中です',
+  'panel.console.empty.paused.sub': 'このタブのコンソール出力をキャプチャするには再開してください。',
   'panel.console.noMatch': 'フィルターに一致するコンソールエントリはありません。',
   'panel.console.revealedHidden': '表示しようとしたメッセージは現在のフィルターにより隠れています',
 

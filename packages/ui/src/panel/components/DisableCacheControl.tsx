@@ -20,6 +20,8 @@ export interface DisableCacheControlProps {
   cdpOwned: boolean;
   /** Renders an "Enable Debug mode" action in the (i) popover when set. */
   onEnableDebug?: () => void;
+  /** Renders a "Resume" action in the (i) popover when set. */
+  onResume?: () => void;
 }
 
 export const DisableCacheControl: React.FC<DisableCacheControlProps> = ({
@@ -27,6 +29,7 @@ export const DisableCacheControl: React.FC<DisableCacheControlProps> = ({
   onToggle,
   cdpOwned,
   onEnableDebug,
+  onResume,
 }) => {
   const t = useT();
   const tooltip = cdpOwned ? t('panel.cache.tooltipDebug') : t('panel.cache.tooltipStandard');
@@ -39,7 +42,7 @@ export const DisableCacheControl: React.FC<DisableCacheControlProps> = ({
         </label>
       </Tooltip>
       <InfoTrigger
-        content={buildCacheInfo(t, { cdpOwned, onEnableDebug })}
+        content={buildCacheInfo(t, { cdpOwned, onEnableDebug, onResume })}
         className="dt-header-info-trigger dt-debug-info-trigger"
         ariaLabel={t('panel.cache.aboutAria')}
       />

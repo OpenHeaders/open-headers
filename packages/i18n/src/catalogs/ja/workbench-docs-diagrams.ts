@@ -1805,8 +1805,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'デバッグモードは無効',
   'workbench.docs.diagrams.debugMode.stateOn': 'オン · 2 個のタブ',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'アタッチ済みで正常',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'フォールバック',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'バナーが閉じられた → ヒューリスティック',
+  'workbench.docs.diagrams.debugMode.statePaused': '一時停止',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'バナーをキャンセル → 再開',
   'workbench.docs.diagrams.debugMode.stateFailed': 'アタッチ失敗',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': 'プロトコルを開始できませんでした',
 

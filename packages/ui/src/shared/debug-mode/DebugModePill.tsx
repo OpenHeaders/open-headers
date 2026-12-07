@@ -17,6 +17,10 @@
  *   - scope dropdown → `inspection.cdpScope` setting.
  *   - attached roster → the live `cdp` Status entry's `context.tabs`, each row
  *     jumping to its tab through the host-agnostic peer-navigator seam.
+ *   - paused tabs → `context.pausedTabs`: the tabs the user's Cancel on the
+ *     browser's bar keeps out. The surface's own tab says so on the first
+ *     line, the others are listed under the roster, each with its Resume
+ *     (the `resumeCdpTab` RPC). Any paused tab turns the dot amber.
  *   - "include this browser tab" pin → reflects `context.pinnedTabs` (carried
  *     even while off) and writes through the `setCdpTabPin` RPC. Shown only
  *     when the current tab isn't already covered by the scope (else it would
@@ -47,6 +51,7 @@ import { isPeerNavigable, peerNavigate } from '../awareness/peer-navigate';
 import { getCurrentHost } from '../host-vocabulary';
 import { useStatus } from '../hooks/useStatus';
 import type { StatusEntry } from '../status/types';
+import { resumeDebugMode, usePausedTabs } from './debug-mode-pause';
 import { type DebugModeTabSource, useControlTabId } from './useControlTabId';
 import { useDebugModeShortcut } from './useDebugModeShortcut';
 
@@ -112,6 +117,7 @@ export const DebugModePill: React.FC<DebugModePillProps> = ({
   const [enabled, setEnabled] = useSetting('inspection.cdpEnabled');
   const settingsReady = useSettingsReady();
   const toggleLabel = useChordLabel('keyboard.toggleDebugMode');
+  const anyPaused = usePausedTabs().length > 0;
 
   // The shortcut binds on every surface that mounts this pill — including
   // the DevTools panel, which has no shortcut registry of its own.
@@ -145,7 +151,7 @@ export const DebugModePill: React.FC<DebugModePillProps> = ({
     ? token.colorTextTertiary
     : entry?.state === 'red'
       ? token.colorError
-      : entry?.state === 'yellow'
+      : anyPaused
         ? token.colorWarning
         : token.colorSuccess;
 
@@ -218,6 +224,9 @@ const DebugModeControls: React.FC<DebugModeControlsProps> = ({ entry, tabSource,
   const [scope, setScope] = useSetting('inspection.cdpScope');
   const tabId = useControlTabId(tabSource);
   const roster = readCdpRoster(entry?.context);
+  const paused = usePausedTabs();
+  const pausedHere = tabId != null && paused.some((tab) => tab.tabId === tabId);
+  const pausedElsewhere = paused.filter((tab) => tab.tabId !== tabId);
   const pinnedHere = tabId != null && readCdpPinnedTabs(entry?.context).includes(tabId);
   const showPin = tabId != null && (pinnedHere || pinAddsValue(tabSource, scope));
 
@@ -233,9 +242,35 @@ const DebugModeControls: React.FC<DebugModeControlsProps> = ({ entry, tabSource,
       <div
         style={{ width: 'min(380px, calc(100vw - 48px))', display: 'flex', flexDirection: 'column', gap: 10 }}
       >
+        {pausedHere && tabId != null && (
+          // The surface's own tab: the amber dot's reason, and the way back.
+          <div
+            data-testid="debug-mode-paused-here"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: 6,
+                  height: 6,
+                  borderRadius: '50%',
+                  flex: '0 0 auto',
+                  background: token.colorWarning,
+                }}
+              />
+              <Typography.Text style={{ fontSize: 11, color: token.colorWarning }}>
+                {t('shared.chrome.debug.pausedShort')}
+              </Typography.Text>
+            </span>
+            <Typography.Link style={{ fontSize: 11 }} onClick={() => resumeDebugMode(tabId)}>
+              {t('shared.chrome.debug.resume')}
+            </Typography.Link>
+          </div>
+        )}
         {entry && entry.state !== 'green' && (
-          // Surface a fault (e.g. a banner-cancel fall-back, or an attach
-          // failure) so the yellow/red dot has an explanation on hover.
+          // Surface a fault (an attach failure) so the red dot has an
+          // explanation on hover.
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
             <span
               style={{
@@ -302,6 +337,24 @@ const DebugModeControls: React.FC<DebugModeControlsProps> = ({ entry, tabSource,
                 {t('shared.chrome.debug.noTabsAttached')}
               </Typography.Text>
             )}
+          </div>
+        )}
+
+        {pausedElsewhere.length > 0 && (
+          <div data-testid="debug-mode-paused-tabs" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Typography.Text style={{ fontSize: 10, color: token.colorTextTertiary }}>
+              {t('shared.chrome.debug.pausedTabs')}
+            </Typography.Text>
+            {pausedElsewhere.map((tab) => (
+              <div key={tab.tabId} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <RosterRow tab={tab} token={token} isCurrent={false} />
+                </div>
+                <Typography.Link style={{ fontSize: 11, flex: '0 0 auto' }} onClick={() => resumeDebugMode(tab.tabId)}>
+                  {t('shared.chrome.debug.resume')}
+                </Typography.Link>
+              </div>
+            ))}
           </div>
         )}
 

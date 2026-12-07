@@ -18,7 +18,7 @@ import {
 import { canExecuteCspExempt } from '@openheaders/rule-engine/inject';
 import { disableCacheBypassForTab, enableCacheBypassForTab } from '../../net/cache-bypass';
 import { getNetworkConditionsForTab, setNetworkConditionsForTab } from '../../net/network-conditions';
-import { setCdpTabPin } from '../../tabs/cdp-tab-pin';
+import { resumeCdpTab, setCdpTabPin } from '../../tabs/cdp-tab-controls';
 import { getTabOverridesForTab, setTabOverridesForTab } from '../../tabs/tab-overrides';
 import type { HandlerMap } from '../types';
 
@@ -99,6 +99,12 @@ export const ruleHandlers: HandlerMap = {
     // Synchronous pass-through into the reconciler input; the attach/detach
     // it triggers is the controller's own (async) job, surfaced on the pill.
     setCdpTabPin(tabId, pinned);
+    respond({ success: true });
+  },
+
+  resumeCdpTab: ({ message, respond }) => {
+    // The same pass-through: the answer is dropped, the reconciler attaches.
+    resumeCdpTab(message.tabId as number);
     respond({ success: true });
   },
 

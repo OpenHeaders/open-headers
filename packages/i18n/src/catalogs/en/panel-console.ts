@@ -99,6 +99,8 @@ export const panelConsole = {
   'panel.console.banner.leftScope':
     'Capture stopped — this tab left Debug mode’s scope. Showing the last captured output.',
   'panel.console.banner.debugOff': 'Capture stopped — Debug mode is off. Showing the last captured output.',
+  'panel.console.banner.paused':
+    'Capture stopped — Debug mode is paused on this tab. Showing the last captured output.',
   'panel.console.enableDebug': 'Enable Debug mode',
   'panel.console.empty.noCdp.title': 'Console capture needs Debug mode',
   'panel.console.empty.noCdp.sub': 'Debug-mode inspection isn’t available in this browser.',
@@ -111,6 +113,8 @@ export const panelConsole = {
   'panel.console.empty.outOfScope.title': 'This tab is outside Debug mode’s scope',
   'panel.console.empty.outOfScope.sub':
     'Bring it into scope from Debug mode — change the scope or pin this tab — to capture its console output.',
+  'panel.console.empty.paused.title': 'Debug mode is paused on this tab',
+  'panel.console.empty.paused.sub': 'Resume it to capture this tab’s console output.',
   'panel.console.noMatch': 'No console entries match your filter.',
   'panel.console.revealedHidden': 'Revealed message is hidden by the active filter',
 

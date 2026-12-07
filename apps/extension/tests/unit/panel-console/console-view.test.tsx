@@ -23,13 +23,20 @@ beforeAll(() => {
   }
 });
 
-const { mockScope, setCdpEnabledSpy, resolvedFramesMock } = vi.hoisted(() => ({
-  mockScope: { hasCdpCapability: true, cdpEnabled: true, cdpOwned: true },
-  setCdpEnabledSpy: vi.fn(),
-  resolvedFramesMock: {
-    map: new Map<string, { name: string | null; source: string | null; line: number | null; column: number | null }>(),
-  },
-}));
+const { mockScope, setCdpEnabledSpy, resumeSpy, resolvedFramesMock } = vi.hoisted(() => {
+  const resume = vi.fn();
+  return {
+    mockScope: { hasCdpCapability: true, cdpEnabled: true, cdpOwned: true, paused: false, resume },
+    resumeSpy: resume,
+    setCdpEnabledSpy: vi.fn(),
+    resolvedFramesMock: {
+      map: new Map<
+        string,
+        { name: string | null; source: string | null; line: number | null; column: number | null }
+      >(),
+    },
+  };
+});
 
 vi.mock('@openheaders/ui/panel/data/use-inspected-tab-cdp', () => ({
   useInspectedTabCdp: () => mockScope,
@@ -105,6 +112,7 @@ interface RenderOptions {
   xhrLogEntries?: readonly XhrLogConsoleEntry[];
   reveal?: ConsoleRevealRequest | null;
   onRevealConsumed?: () => void;
+  remoteCapture?: { available: boolean; enabled: boolean; capturing: boolean };
 }
 
 function renderView(entries: readonly ConsoleEntry[], options: RenderOptions = {}) {
@@ -119,6 +127,7 @@ function renderView(entries: readonly ConsoleEntry[], options: RenderOptions = {
       onHide={vi.fn()}
       reveal={options.reveal ?? null}
       onRevealConsumed={options.onRevealConsumed ?? vi.fn()}
+      remoteCapture={options.remoteCapture}
     />,
   );
 }
@@ -138,6 +147,8 @@ beforeEach(() => {
   mockScope.hasCdpCapability = true;
   mockScope.cdpEnabled = true;
   mockScope.cdpOwned = true;
+  mockScope.paused = false;
+  resumeSpy.mockClear();
   setCdpEnabledSpy.mockClear();
   resolvedFramesMock.map.clear();
   resetConsolePrefs();
@@ -453,6 +464,46 @@ describe('ConsoleView never-silent surfaces', () => {
     expect(container.querySelector('.dt-console-banner')?.textContent).toContain('Debug mode is off');
     // The already-captured entry stays readable rather than vanishing.
     expect(container.querySelectorAll('.dt-console-row')).toHaveLength(1);
+  });
+
+  it('Debug mode paused on the tab — says so, and Resume is the way back', () => {
+    mockScope.cdpOwned = false;
+    mockScope.paused = true;
+    const { container } = renderView([]);
+    expect(container.textContent).toContain('Debug mode is paused on this tab');
+    expect(container.textContent).not.toContain('This tab is outside Debug mode');
+    expect(screen.queryByRole('button', { name: 'Enable Debug mode' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(resumeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Debug mode paused with output held — the banner says paused and carries Resume', () => {
+    mockScope.cdpOwned = false;
+    mockScope.paused = true;
+    const { container } = renderView([entry('captured before the pause')]);
+    const banner = container.querySelector('.dt-console-banner');
+    expect(banner?.textContent).toContain('Debug mode is paused on this tab');
+    expect(banner?.textContent).not.toContain('left Debug mode');
+    expect(container.querySelectorAll('.dt-console-row')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(resumeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('out of scope with output held — the banner offers no Resume', () => {
+    mockScope.cdpOwned = false;
+    const { container } = renderView([entry('captured before leaving')]);
+    expect(container.querySelector('.dt-console-banner')?.textContent).toContain('left Debug mode');
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+  });
+
+  it('a remote mount never says paused: the pause is this browser’s own tab’s', () => {
+    mockScope.cdpOwned = false;
+    mockScope.paused = true;
+    const { container } = renderView([], { remoteCapture: { available: true, enabled: true, capturing: false } });
+    expect(container.textContent).toContain('This tab is outside Debug mode');
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
   });
 });
 

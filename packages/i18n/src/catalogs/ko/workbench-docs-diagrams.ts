@@ -1858,8 +1858,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': '디버그 모드 비활성',
   'workbench.docs.diagrams.debugMode.stateOn': '켜짐 · 탭 2개',
   'workbench.docs.diagrams.debugMode.stateOnMsg': '연결됨 · 정상',
-  'workbench.docs.diagrams.debugMode.stateFellBack': '대체됨',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': '배너 닫힘 → 휴리스틱',
+  'workbench.docs.diagrams.debugMode.statePaused': '일시 중지',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': '배너 취소 → 다시 시작',
   'workbench.docs.diagrams.debugMode.stateFailed': '연결 실패',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': '프로토콜을 시작하지 못했습니다',
 
