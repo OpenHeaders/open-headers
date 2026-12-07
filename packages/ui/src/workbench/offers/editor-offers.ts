@@ -51,10 +51,28 @@ export interface SpecEditorOffers {
   readonly updateCollection: boolean;
 }
 
+/** A workflow's tab. */
+export interface WorkflowEditorOffers {
+  /** Run, and the Stop of a run that goes. */
+  readonly run: boolean;
+  /** Pause schedule and Resume schedule, in the schedule's list. */
+  readonly pauseSchedule: boolean;
+}
+
+/** A live variable's tab. */
+export interface LiveVariableEditorOffers {
+  /** Refresh, which runs the variable's workflow. */
+  readonly refresh: boolean;
+  /** An override set, applied and cleared. */
+  readonly override: boolean;
+}
+
 /** The Live Variables page. */
 export interface LiveVariablesPageOffers {
   /** A row's Delete. */
   readonly delete: boolean;
+  /** A row's Refresh, which runs the variable's workflow. */
+  readonly refresh: boolean;
 }
 
 /** The Package Library. Its Save reads its own standing, as every Save does. */
@@ -81,6 +99,8 @@ export interface EditorOffers {
   readonly ruleContainer: RuleContainerEditorOffers;
   readonly request: RequestEditorOffers;
   readonly spec: SpecEditorOffers;
+  readonly workflow: WorkflowEditorOffers;
+  readonly liveVariable: LiveVariableEditorOffers;
   readonly liveVariables: LiveVariablesPageOffers;
   readonly packageLibrary: PackageLibraryOffers;
   readonly rename: RenameOffers;
@@ -103,7 +123,18 @@ export function editorOffersOf(held: HeldActs): EditorOffers {
       generateCollection: offered('spec.generate-collection'),
       updateCollection: offered('spec.update-collection'),
     },
-    liveVariables: { delete: offered('live-variable.delete') },
+    workflow: {
+      run: offered('workflow.run'),
+      pauseSchedule: offered('workflow.pause-schedule'),
+    },
+    liveVariable: {
+      refresh: offered('workflow.run'),
+      override: offered('live-variable.override'),
+    },
+    liveVariables: {
+      delete: offered('live-variable.delete'),
+      refresh: offered('workflow.run'),
+    },
     packageLibrary: { delete: offered('script-package.delete') },
     rename: {
       collection: {

@@ -4,6 +4,9 @@
  * workspace the surface shows — never a draft edit — and a press that
  * could not be applied says so once. What the surface draws follows the
  * workflow itself, so a press that went through needs no word.
+ *
+ * The surface hands in whether the person may pause: it draws the
+ * control only then, and a press made without it writes nothing.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -18,14 +21,14 @@ export interface SchedulePausePress {
   press: (workflowUid: string, paused: boolean) => Promise<void>;
 }
 
-export function useSchedulePause(workspaceId: string | null | undefined): SchedulePausePress {
+export function useSchedulePause(workspaceId: string | null | undefined, mayPause: boolean): SchedulePausePress {
   const t = useT();
   const { message } = App.useApp();
   const [pressing, setPressing] = useState(false);
 
   const press = useCallback(
     async (workflowUid: string, paused: boolean) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayPause) return;
       setPressing(true);
       const applied = await applyLiveWorkflowSchedulePause(workflowUid, paused, {
         workspaceId,
@@ -41,7 +44,7 @@ export function useSchedulePause(workspaceId: string | null | undefined): Schedu
         );
       }
     },
-    [workspaceId, message, t],
+    [workspaceId, mayPause, message, t],
   );
 
   return { pressing, press };

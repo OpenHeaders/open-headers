@@ -15,6 +15,10 @@
  *   • Reset circuit — clears failure counters + nextAttemptAt
  *     without running a probe.
  *
+ * Run now with its Stop, and Pause, are drawn only for who may run a
+ * workflow or pause its schedule in the shown workspace; the window
+ * reads that for itself. Reset is this device's own and stays.
+ *
  * A workflow's header leads here for a run its own button cannot stop:
  * the row it names is brought into view and lit for two seconds.
  *
@@ -50,6 +54,7 @@ import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { getKeptWorkflowRuns, subscribeWorkflowRuns } from '../../data/workflow-run-store';
 import { subscribeWorkflowStatusReveal, takeWorkflowStatusReveal } from '../../data/workflow-status-reveal';
 import { useWorkspaceServer } from '../../execution-place/useWorkspaceServer';
+import { useWorkflowStatusOffers } from '../../offers/useWorkflowStatusOffers';
 import {
   classifyRun,
   describeCircuit,
@@ -123,6 +128,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
   // (MWPT-FULL session #11).
   const { activeWorkspaceId } = useRules();
   const editingWorkspaceId = activeWorkspaceId ?? undefined;
+  const offers = useWorkflowStatusOffers(activeWorkspaceId ?? null);
   const { environments, activeEnvironmentId } = useEnvironments();
   const workflowUids = useMemo(() => workflows.map((w) => w.uid), [workflows]);
   const { byWorkflowUid, isReady } = useAllLiveCaches(workflowUids);
@@ -221,6 +227,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
 
   const handleRefresh = useCallback(
     async (workflowUid: string, environmentId: string | null, runId: string) => {
+      if (!offers.run) return;
       const resp = await hostBridge.call('refreshLiveWorkflowNow', {
         workflowUid,
         environmentId,
@@ -234,7 +241,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
         message.error(t('workbench.editors.live.workflow.runFailed', { error: resp.error }));
       }
     },
-    [message, editingWorkspaceId, t],
+    [offers.run, message, editingWorkspaceId, t],
   );
 
   const handleResetCircuit = useCallback(
@@ -289,7 +296,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
             </Text>
           }
         >
-          {onCreateWorkflow && (
+          {offers.createWorkflow && onCreateWorkflow && (
             <Button size="small" icon={<PlusOutlined />} onClick={onCreateWorkflow}>
               {t('workbench.editors.live.create.createWorkflow')}
             </Button>
@@ -309,6 +316,8 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
             isActiveEnv={row.environmentId === activeEnvironmentId}
             revealed={rowKeyOf(row.workflowUid, row.environmentId) === revealedRow}
             onRevealed={endReveal}
+            mayRun={offers.run}
+            mayPauseSchedule={offers.pauseSchedule}
             onRefresh={(runId) => handleRefresh(row.workflowUid, row.environmentId, runId)}
             onResetCircuit={() => void handleResetCircuit(row.workflowUid, row.environmentId)}
             onOpenWorkflow={onOpenWorkflow ? () => onOpenWorkflow(row.workflowUid) : undefined}
@@ -410,6 +419,10 @@ interface RowProps {
   /** A workflow's header led here: the row brings itself into view and lights, once. */
   revealed: boolean;
   onRevealed: () => void;
+  /** Run now, and the Stop of a run that goes, are drawn only for who may run a workflow. */
+  mayRun: boolean;
+  /** Pause and Resume are drawn only for who may pause a workflow's schedule. */
+  mayPauseSchedule: boolean;
   /** Run the row's workflow under the id the row minted for the run. */
   onRefresh: (runId: string) => Promise<void>;
   onResetCircuit: () => void;
@@ -423,6 +436,8 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
   isActiveEnv,
   revealed,
   onRevealed,
+  mayRun,
+  mayPauseSchedule,
   onRefresh,
   onResetCircuit,
   onOpenWorkflow,
@@ -475,13 +490,16 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
   );
   const runNow = t('workbench.editors.live.status.runNow');
   // Pause and Resume are the workflow's, pressed from any of its rows: the app's own pair of words.
-  const pause = useSchedulePause(workspaceId);
+  const pause = useSchedulePause(workspaceId, mayPauseSchedule);
   const pausedBy = useSchedulePausedBy(workspaceId, row.workflowUid);
   const pauseWord = t('workbench.overview.action.pause');
   const resumeWord = t('workbench.overview.action.resume');
   const level = classifyRun(row.run);
   const descriptor = describeCircuit(row.run, t);
   const c = row.run.circuit;
+  // Reset is offered while the circuit holds something to clear.
+  const offersReset =
+    c != null && (c.state !== 'closed' || c.consecutiveFailures > 0 || c.consecutiveOpenings > 0);
   // The schedule's own line already counts down to the later of the two.
   const waitsOnServer = serverWaitFireAt(row.run, row.refreshPolicy) !== null;
   // The row's scheduled fires wait for the workflow's place: the pill says so, the line says how long
@@ -648,51 +666,56 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
         )}
       </div>
 
-      {/* Row 3 — actions */}
-      <div style={{ display: 'flex', gap: 6 }}>
-        {rowRun.stoppableRunId !== null ? (
-          <WorkflowStopButton
-            testId="wf-status-stop"
-            disabled={rowRun.stopping}
-            onStop={rowRun.stop}
-            runWord={runNow}
-          />
-        ) : (
-          <Button
-            type="primary"
-            size="small"
-            icon={<CaretRightOutlined />}
-            data-testid="wf-status-run"
-            disabled={!row.canRun}
-            onClick={() => void rowRun.press(onRefresh)}
-          >
-            {rowRun.stopsHere ? (
-              <span {...heldLabel('run', t('workbench.editors.live.workflow.stop'))}>{runNow}</span>
+      {/* Row 3 — actions: none is drawn where the person holds none and the circuit needs no reset */}
+      {(mayRun || mayPauseSchedule || offersReset) && (
+        <div style={{ display: 'flex', gap: 6 }}>
+          {mayRun &&
+            (rowRun.stoppableRunId !== null ? (
+              <WorkflowStopButton
+                testId="wf-status-stop"
+                disabled={rowRun.stopping}
+                onStop={rowRun.stop}
+                runWord={runNow}
+              />
             ) : (
-              runNow
-            )}
-          </Button>
-        )}
-        <Button
-          size="small"
-          icon={row.schedulePaused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
-          data-testid="wf-status-pause"
-          data-paused={row.schedulePaused}
-          disabled={pause.pressing}
-          onClick={() => void pause.press(row.workflowUid, !row.schedulePaused)}
-        >
-          <span {...heldLabel('even', row.schedulePaused ? pauseWord : resumeWord)}>
-            {row.schedulePaused ? resumeWord : pauseWord}
-          </span>
-        </Button>
-        {c && (c.state !== 'closed' || c.consecutiveFailures > 0 || c.consecutiveOpenings > 0) && (
-          <Tooltip title={t('workbench.editors.live.status.resetCircuitTooltip')}>
-            <Button size="small" icon={<RollbackIcon />} onClick={onResetCircuit}>
-              {t('workbench.editors.live.status.resetCircuit')}
+              <Button
+                type="primary"
+                size="small"
+                icon={<CaretRightOutlined />}
+                data-testid="wf-status-run"
+                disabled={!row.canRun}
+                onClick={() => void rowRun.press(onRefresh)}
+              >
+                {rowRun.stopsHere ? (
+                  <span {...heldLabel('run', t('workbench.editors.live.workflow.stop'))}>{runNow}</span>
+                ) : (
+                  runNow
+                )}
+              </Button>
+            ))}
+          {mayPauseSchedule && (
+            <Button
+              size="small"
+              icon={row.schedulePaused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
+              data-testid="wf-status-pause"
+              data-paused={row.schedulePaused}
+              disabled={pause.pressing}
+              onClick={() => void pause.press(row.workflowUid, !row.schedulePaused)}
+            >
+              <span {...heldLabel('even', row.schedulePaused ? pauseWord : resumeWord)}>
+                {row.schedulePaused ? resumeWord : pauseWord}
+              </span>
             </Button>
-          </Tooltip>
-        )}
-      </div>
+          )}
+          {offersReset && (
+            <Tooltip title={t('workbench.editors.live.status.resetCircuitTooltip')}>
+              <Button size="small" icon={<RollbackIcon />} data-testid="wf-status-reset" onClick={onResetCircuit}>
+                {t('workbench.editors.live.status.resetCircuit')}
+              </Button>
+            </Tooltip>
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -14,7 +14,11 @@
  *     create asks and its Update with those or a request's delete, the
  *     Live Variables page's Delete with a workflow's delete, the Package
  *     Library's with a script's, and a breadcrumb's rename with its own
- *     thing's update alone.
+ *     thing's update alone;
+ *   - a workflow's Run, a live variable's Refresh and the Live Variables
+ *     page's go together, with either of the two acts a run's writes
+ *     ask; the schedule's Pause goes with a workflow's pause alone, and a
+ *     live variable's override with a workflow's update.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -48,7 +52,16 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'environment:update': ['rename.environment'],
   'spec:update': ['rename.spec'],
   'mock:update': ['rename.mock'],
-  'workflow:update': ['rename.liveVariable', 'rename.workflow'],
+  'workflow:update': [
+    'liveVariable.override',
+    'liveVariable.refresh',
+    'liveVariables.refresh',
+    'rename.liveVariable',
+    'rename.workflow',
+    'workflow.run',
+  ],
+  'workflow:run': ['liveVariable.refresh', 'liveVariables.refresh', 'workflow.run'],
+  'workflow:pause': ['workflow.pauseSchedule'],
   'workflow:delete': ['liveVariables.delete'],
   'script:delete': ['packageLibrary.delete'],
 };

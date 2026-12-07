@@ -31,8 +31,9 @@
  * the entry is gone, the response is still shown and the example stays
  * listed.
  *
- * Three pages more: the Live Variables page's row has no Delete and
- * keeps its Refresh and its Edit; an owner makes a package and a spec
+ * Three pages more: the Live Variables page's row has no Delete and no
+ * Refresh — a run of its workflow — and keeps its Edit, and the
+ * workflow's own tab has no Run; an owner makes a package and a spec
  * with a generated collection; a reader again, the package has no
  * Delete and the spec's Collections list keeps its collection and its
  * mark with no Update and no Generate Collection. An Update or a
@@ -164,6 +165,7 @@ const VARIABLES_REQUEST_URL = [
 const ENVIRONMENT_NAME = 'Team staging';
 const ECHO_WORKFLOW_NAME = 'Team echo workflow';
 const OVERRIDDEN_LINE = 'Overridden by hand. The workflow’s value is not used.';
+const NOT_RUN_LINE = 'Not run yet.';
 const MASKED = '••••••••';
 const COPY_BODY = 'Copy body';
 const LIVE_VARIABLE_NAME = 'teamUsers';
@@ -304,6 +306,15 @@ const liveVariableControl = (verb: 'Refresh' | 'Edit' | 'Delete'): Locator =>
   page.getByRole('button', { name: `${verb} ${LIVE_VARIABLE_NAME}`, exact: true }).filter({ visible: true });
 const newLiveVariable = (): Locator =>
   page.getByRole('button', { name: /New live variable$/ }).filter({ visible: true });
+// The accessible name is "link Team sign-in workflow" — the icon's own label, then the button's.
+const liveVariableWorkflow = (): Locator =>
+  page.getByRole('button', { name: new RegExp(`${WORKFLOW_NAME}$`) }).filter({ visible: true });
+// By its id: the tab strip cuts a long name in its middle. The spec opens one workflow's tab alone.
+const workflowTab = (): Locator => page.locator('[data-tab-id^="live-wf-"]');
+/** The shown workflow's schedule, in a word: its header is drawn for everyone. */
+const workflowSchedule = (): Locator => page.getByTestId('wf-header-schedule').filter({ visible: true });
+/** A workflow's Run, in any tab that is open: the spec opens one workflow's alone. */
+const workflowRun = (): Locator => page.getByTestId('wf-run');
 const newPackage = (): Locator => page.getByRole('button', { name: /New$/ }).filter({ visible: true });
 const findPackages = (): Locator => page.getByPlaceholder('Find packages...').filter({ visible: true });
 const packageName = (): Locator => page.getByLabel('Package name').filter({ visible: true });
@@ -1336,6 +1347,11 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
   await expect(cardValue()).toHaveValue('eu');
   await expect(cardSave()).toHaveCount(0);
   await closeCard();
+  // The live variable's card says its workflow has not run, and holds no Run: an owner runs it from there.
+  await openCard(LIVE_REFERENCE);
+  await expect(liveCard().getByTestId('oh-live-reference-line')).toHaveText(NOT_RUN_LINE);
+  await expect(liveCard().getByTestId('oh-live-reference-run')).toHaveCount(0);
+  await closeCard();
   await openCard(UNDEFINED_VARIABLE);
   await expect(addTo()).toHaveText(/Add to: Vault/);
   expect(await placesOffered()).toEqual(['Vault']);
@@ -1348,17 +1364,22 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
   await expect(headerValue()).toHaveText('one-two');
 });
 
-test("the Live Variables page holds no Delete and no New live variable: the live variable's row keeps its workflow, its Refresh and its Edit; the Package Library holds no New", async () => {
+test("the Live Variables page holds no Delete, no Refresh and no New live variable: the live variable's row keeps its workflow and its Edit, and the workflow's own tab has no Run; the Package Library holds no New", async () => {
   await environmentList().click();
   await openMenus().getByText('Live', { exact: true }).click();
   await expect(tabNamed(LIVE_VARIABLES)).toHaveCount(1);
 
-  // The accessible name is "link Team sign-in workflow" — the icon's own label, then the button's.
-  await expect(page.getByRole('button', { name: new RegExp(`${WORKFLOW_NAME}$`) })).toBeVisible();
-  await expect(liveVariableControl('Refresh')).toBeVisible();
+  await expect(liveVariableWorkflow()).toBeVisible();
   await expect(liveVariableControl('Edit')).toBeVisible();
+  await expect(liveVariableControl('Refresh')).toHaveCount(0);
   await expect(liveVariableControl('Delete')).toHaveCount(0);
   await expect(newLiveVariable()).toHaveCount(0);
+
+  // The row's workflow opens in a tab of its own: its schedule's word is there, and no Run.
+  await liveVariableWorkflow().click();
+  await expect(workflowTab()).toHaveCount(1);
+  await expect(workflowSchedule()).toBeVisible();
+  await expect(workflowRun()).toHaveCount(0);
 
   await page.locator('[data-item-id="script-packages-row"]').click();
   await expect(tabNamed(PACKAGE_LIBRARY)).toHaveCount(1);
@@ -1651,8 +1672,13 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   await closeCard();
 });
 
-test("made an owner, three pages' controls are back: New live variable and Delete on the live variable's row, New in the Package Library and Delete on the package it makes, Generate Collection on a new spec, Update on the collection it makes", async () => {
+test("made an owner, three pages' controls are back: New live variable, Refresh and Delete on the live variable's row and Run in its workflow's tab, New in the Package Library and Delete on the package it makes, Generate Collection on a new spec, Update on the collection it makes", async () => {
+  await workflowTab().click();
+  await expect(workflowSchedule()).toBeVisible();
+  await expect(workflowRun()).toBeVisible();
+
   await tabNamed(LIVE_VARIABLES).click();
+  await expect(liveVariableControl('Refresh')).toBeVisible();
   await expect(liveVariableControl('Delete')).toBeVisible();
   await expect(newLiveVariable()).toBeVisible();
 
@@ -1944,7 +1970,7 @@ test("a reader again, the requests hold no import, no convert, no Save to Packag
   await closeCard();
 });
 
-test("a reader again, three pages hold nothing that writes at once or makes a thing: the spec's Collections list keeps its collection and its mark with no Update and no Generate Collection, the package has no Delete and its page no New, the live variable's row no Delete and its page no New live variable", async () => {
+test("a reader again, three pages hold nothing that writes at once, runs or makes a thing: the spec's Collections list keeps its collection and its mark with no Update and no Generate Collection, the package has no Delete and its page no New, the live variable's row no Delete and no Refresh, its page no New live variable and its workflow's tab no Run", async () => {
   await tabNamed(SPEC_NAME).click();
   await expect(collectionsButton()).toHaveText('Collections (1)');
   await expect(generateCollection()).toHaveCount(0);
@@ -1961,10 +1987,14 @@ test("a reader again, three pages hold nothing that writes at once or makes a th
   await expect(newPackage()).toHaveCount(0);
 
   await tabNamed(LIVE_VARIABLES).click();
-  await expect(liveVariableControl('Refresh')).toBeVisible();
   await expect(liveVariableControl('Edit')).toBeVisible();
+  await expect(liveVariableControl('Refresh')).toHaveCount(0);
   await expect(liveVariableControl('Delete')).toHaveCount(0);
   await expect(newLiveVariable()).toHaveCount(0);
+
+  await workflowTab().click();
+  await expect(workflowSchedule()).toBeVisible();
+  await expect(workflowRun()).toHaveCount(0);
 });
 
 test("a reader again, nothing around the workspace writes it: the team's row is bare, the top bar's workspace list has no Import, Settings' Files keeps the owner's files, each with its Download, a plain name and no bin, and Export manifest with no upload and no Clear all, and Workspace Certificates has no Add", async () => {

@@ -9,7 +9,9 @@
  * A value is typed over the workflow's only on a deliberate "Override…";
  * an override says so and is cleared here. Both are the person's only
  * where they may override (`useVariableOffers`): elsewhere an override
- * is shown as any value is, masked, with nothing to type or clear.
+ * is shown as any value is, masked, with nothing to type or clear. The
+ * run and the create are the person's by the same answers: who may not
+ * run a workflow reads the value and the line, with no Run.
  *
  * Mounted by `VariablePopoverHost` for a reference of the `live`
  * namespace, so the hover grace and the dismissal are the variable
@@ -85,7 +87,11 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
   const { activeWorkspaceId } = useRules();
   const mutator = useVariableMutator();
   const openers = useWorkflowOpeners();
-  const { liveOverride: mayOverride } = useVariableOffers();
+  const {
+    liveOverride: mayOverride,
+    liveRun: mayRun,
+    liveCreateWorkflow: mayCreateWorkflow,
+  } = useVariableOffers();
   const { position, popoverRef, measured } = usePopoverPlacement(anchorEl, POPOVER_WIDTH);
   const { saveLabel, handleSaveRef } = useSaveShortcut();
 
@@ -126,7 +132,7 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
   handleSaveRef.current = canSave ? () => void writeOverride(fieldValue) : null;
 
   const run = async () => {
-    if (workflow === null) return;
+    if (workflow === null || !mayRun) return;
     const answer = await runByHand.press((runId) => refreshNow(workflow.uid, activeEnvironmentId, runId));
     // The card's line names the step that failed; the reason is said here, as the variable's editor says it.
     if (!answer.success && 'error' in answer) {
@@ -135,6 +141,8 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
   };
 
   const face = liveReferenceFace(state, activeEnvironmentName, t);
+  // The face's one act, where it is the person's: the road to a new workflow, or the workflow's run.
+  const offersAct = face.act === 'create' ? mayCreateWorkflow : face.act !== null && mayRun;
   const lineColor =
     face.tone === 'error' ? token.colorError : face.tone === 'warning' ? token.colorWarning : token.colorTextSecondary;
   const runsHere = workflowRunsHere();
@@ -275,7 +283,7 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
             )}
           </div>
 
-          {(editing || face.act !== null || offersOverride || offersClear) && (
+          {(editing || offersAct || offersOverride || offersClear) && (
             <div
               style={{
                 display: 'flex',
@@ -332,7 +340,7 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
                       {t('shared.action.save')}
                     </Button>
                   </Tooltip>
-                ) : face.act === 'create' ? (
+                ) : !offersAct ? null : face.act === 'create' ? (
                   openers !== null && (
                     <Button
                       size="small"

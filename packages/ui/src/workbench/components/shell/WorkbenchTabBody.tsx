@@ -513,6 +513,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           createOffers,
         )}
         mayDelete={editorOffers.liveVariables.delete}
+        mayRefresh={editorOffers.liveVariables.refresh}
       />
     );
   }
@@ -702,6 +703,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       <LiveVariableEditor
         mode="edit"
         variableUid={tab.liveVariableUid}
+        mayRefresh={editorOffers.liveVariable.refresh}
+        mayOverride={editorOffers.liveVariable.override}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         openWorkflowTab={openLiveWorkflowEdit}
@@ -715,6 +718,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         onCreateWorkflow={() => openCreateLiveWorkflow()}
+        mayCreateWorkflow={createOffers.workflow}
         onCreated={(lv) =>
           replaceTab(tab.id, {
             id: `live-var-${lv.uid}`,
@@ -734,6 +738,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         mode="edit"
         workflowUid={tab.liveWorkflowUid}
         seedSteps={tab.liveWorkflowSeedSteps}
+        mayRun={editorOffers.workflow.run}
+        mayPauseSchedule={editorOffers.workflow.pauseSchedule}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         requestOpeners={requestOpenersBeside}
@@ -746,6 +752,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         mode="create"
         draftName={tab.draftName ?? tab.label}
         seedSteps={tab.liveWorkflowSeedSteps}
+        mayRun={editorOffers.workflow.run}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         requestOpeners={requestOpenersBeside}

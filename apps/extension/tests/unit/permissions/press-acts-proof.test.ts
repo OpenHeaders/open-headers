@@ -17,6 +17,10 @@
  * row by the same two pins. The one write of a
  * variable card that has no row, a secret of the Vault, is held to
  * asking no act.
+ *
+ * A workflow's run is the one row no page's write client sends: its
+ * proof sends, as a person's, the two writes the host that ran it makes
+ * when the run ends (`press-proofs/workflow-runs`).
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -65,6 +69,7 @@ import { RULE_PROOFS } from '../../helpers/press-proofs/rules';
 import { SCRIPT_PACKAGE_PROOFS } from '../../helpers/press-proofs/script-packages';
 import { TEMPLATE_PROOFS } from '../../helpers/press-proofs/templates';
 import { VARIABLE_PROOFS, VAULT_SECRET_SAVE } from '../../helpers/press-proofs/variables';
+import { WORKFLOW_RUN_PROOFS } from '../../helpers/press-proofs/workflow-runs';
 import { WORKSPACE_PROOFS, WORKSPACE_ROADS } from '../../helpers/press-proofs/workspaces';
 
 /** Every row of the table has its proof: a row added without one does not compile. */
@@ -79,6 +84,7 @@ const PROOFS: Record<Press, Proof> = {
   ...FALLBACK_ORDER_PROOFS,
   ...WORKSPACE_PROOFS,
   ...VARIABLE_PROOFS,
+  ...WORKFLOW_RUN_PROOFS,
   ...IMPORT_PROOFS,
 };
 

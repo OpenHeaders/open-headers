@@ -7,6 +7,10 @@
  * there: both are the same press. A secret of the Vault is the person's
  * own and asks nothing, so the Vault has no answer here.
  *
+ * A live variable's card has three more: the override typed over its
+ * workflow's value, that workflow's run, and the road to a new workflow
+ * where none fills the name.
+ *
  * Each answer is one press of the table: nothing here names an act.
  */
 
@@ -25,6 +29,10 @@ export interface VariableOffers {
   };
   /** A live variable's value typed over its workflow's, and that override cleared. */
   readonly liveOverride: boolean;
+  /** A live variable's workflow run from its card: Run and Run again. */
+  readonly liveRun: boolean;
+  /** The card's road to a new workflow, where no workflow fills the name. */
+  readonly liveCreateWorkflow: boolean;
 }
 
 /** Every write offered — what a card has on a surface that hands it no answers. */
@@ -35,6 +43,8 @@ export const EVERY_VARIABLE_OFFER: VariableOffers = {
     collection: { rule: true, request: true, template: true },
   },
   liveOverride: true,
+  liveRun: true,
+  liveCreateWorkflow: true,
 };
 
 export function variableOffersOf(held: HeldActs): VariableOffers {
@@ -50,5 +60,7 @@ export function variableOffersOf(held: HeldActs): VariableOffers {
       },
     },
     liveOverride: offered('live-variable.override'),
+    liveRun: offered('workflow.run'),
+    liveCreateWorkflow: offered('workflow.create'),
   };
 }

@@ -47,7 +47,7 @@ afterEach(() => {
 
 const page = (mayDelete: boolean) => (
   <App>
-    <LiveVariablesEditor onEditBinding={() => undefined} mayDelete={mayDelete} />
+    <LiveVariablesEditor onEditBinding={() => undefined} mayDelete={mayDelete} mayRefresh />
   </App>
 );
 

@@ -5,6 +5,9 @@
  * stands, and offers the one act that moves it — never a field to type
  * into, until "Override…" is pressed. Where the person may not override,
  * there is no "Override…", and an override is shown as any value is.
+ * Where they may not run a workflow there is no Run and no Run again,
+ * and where they may not make one, no Create workflow: the card still
+ * names the workflow and says where its value stands.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -383,10 +386,9 @@ describe('a reference whose override the person may not write', () => {
   const A_READER = variableOffersOf(A_PERSON_WHO_ONLY_READS);
   const OVERRIDDEN: LiveReferenceState = { ...VALUE, value: 'typed', overridden: true, extractedAt: null };
 
-  it('shows the value and its run, with no "Override…"', () => {
+  it('shows the value, with no "Override…"', () => {
     mount(VALUE, { offers: A_READER });
     expect(screen.getByTestId('oh-live-reference-value').textContent).toBe('••••••••');
-    expect(screen.getByTestId('oh-live-reference-run').textContent).toBe('Run again');
     expect(screen.queryByTestId('oh-live-reference-override')).toBeNull();
     expect(field()).toBeNull();
   });
@@ -410,6 +412,73 @@ describe('a reference whose override the person may not write', () => {
 
     mount(VALUE, { offers: variableOffersOf(aPersonWhoHolds(['workspace:read', 'workflow:update'])) });
     expect(screen.getByTestId('oh-live-reference-override')).toBeTruthy();
+  });
+});
+
+describe('a reference whose workflow the person may not run', () => {
+  const A_READER = variableOffersOf(A_PERSON_WHO_ONLY_READS);
+  const WHO_RUNS = variableOffersOf(aPersonWhoHolds(['workspace:read', 'workflow:run', 'workflow:update']));
+  const NOT_RUN: LiveReferenceState = { kind: 'not-run', variable: VARIABLE, workflow: WORKFLOW, ranElsewhere: false };
+
+  it('names the workflow of one that has not run and says so, with no Run', () => {
+    mount(NOT_RUN, { offers: A_READER });
+    expect(screen.getByTestId('oh-live-reference-workflow').textContent).toContain('Keep the token fresh');
+    expect(line()).toBe('Not run yet.');
+    expect(screen.queryByTestId('oh-live-reference-run')).toBeNull();
+    expect(refreshNow).not.toHaveBeenCalled();
+  });
+
+  it('shows a value masked, with no Run again', () => {
+    mount(VALUE, { offers: A_READER });
+    expect(screen.getByTestId('oh-live-reference-value').textContent).toBe('••••••••');
+    expect(screen.queryByTestId('oh-live-reference-run')).toBeNull();
+  });
+
+  it('says which step failed, with no Run again', () => {
+    mount(
+      { kind: 'failed', variable: VARIABLE, workflow: WORKFLOW, stepId: 'signIn', message: 'ECONNREFUSED' },
+      { offers: A_READER },
+    );
+    expect(line()).toBe('signIn failed, and the run ended there.');
+    expect(screen.queryByTestId('oh-live-reference-run')).toBeNull();
+  });
+
+  it('has no (i) about a run where the host runs no workflow', () => {
+    registerCapability('workflowRunUnavailable', () => true);
+    mount(NOT_RUN, { offers: A_READER });
+    expect(line()).toBe('Not run yet.');
+    expect(screen.queryByRole('button', { name: 'About Run' })).toBeNull();
+  });
+
+  it('is run from the card by who holds what a run writes', async () => {
+    mount(NOT_RUN, { offers: WHO_RUNS });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('oh-live-reference-run'));
+    });
+    expect(refreshNow).toHaveBeenCalledWith('wfkeep00', null, expect.any(String));
+  });
+
+  it('is not run by who holds a run’s own act and not a workflow’s update, which a run also writes', () => {
+    mount(NOT_RUN, { offers: variableOffersOf(aPersonWhoHolds(['workspace:read', 'workflow:run'])) });
+    expect(screen.queryByTestId('oh-live-reference-run')).toBeNull();
+  });
+});
+
+describe('a name no workflow fills, by what the person holds', () => {
+  it('says so to a read-only member, with no Create workflow', () => {
+    mount({ kind: 'no-variable' }, { offers: variableOffersOf(A_PERSON_WHO_ONLY_READS) });
+    expect(line()).toBe('No workflow fills this yet.');
+    expect(screen.queryByTestId('oh-live-reference-create')).toBeNull();
+    expect(openers.create).not.toHaveBeenCalled();
+  });
+
+  it('offers a new workflow to who may make one', () => {
+    mount(
+      { kind: 'no-variable' },
+      { offers: variableOffersOf(aPersonWhoHolds(['workspace:read', 'workflow:create', 'workflow:update'])) },
+    );
+    fireEvent.click(screen.getByTestId('oh-live-reference-create'));
+    expect(openers.create).toHaveBeenCalledTimes(1);
   });
 });
 

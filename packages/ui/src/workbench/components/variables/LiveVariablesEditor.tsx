@@ -50,6 +50,8 @@ interface LiveVariablesEditorProps {
   onCreateLiveVariable?: () => void;
   /** A row's Delete is drawn only for who may delete a live variable. */
   mayDelete: boolean;
+  /** A row's Refresh, which runs its workflow, is drawn only for who may run one. */
+  mayRefresh: boolean;
 }
 
 const GRID_COLS = '1fr 1fr 200px 80px';
@@ -59,6 +61,7 @@ const LiveVariablesEditor: React.FC<LiveVariablesEditorProps> = ({
   onEditBinding,
   onCreateLiveVariable,
   mayDelete,
+  mayRefresh,
 }) => {
   const { token } = theme.useToken();
   const { message } = App.useApp();
@@ -92,9 +95,10 @@ const LiveVariablesEditor: React.FC<LiveVariablesEditorProps> = ({
 
   const handleRefresh = useCallback(
     async (workflowUid: string) => {
+      if (!mayRefresh) return;
       await refreshNow(workflowUid, activeEnvironmentId);
     },
-    [refreshNow, activeEnvironmentId],
+    [mayRefresh, refreshNow, activeEnvironmentId],
   );
 
   const headerTitle = (
@@ -342,7 +346,7 @@ const LiveVariablesEditor: React.FC<LiveVariablesEditorProps> = ({
 
                     {/* Actions cell */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-                      {runsHere && (
+                      {runsHere && mayRefresh && (
                         <Tooltip title={t('workbench.variables.live.refreshNow')}>
                           <Button
                             type="text"

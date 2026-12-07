@@ -207,7 +207,13 @@ function renderEditor(requestOpeners?: StepRequestOpeners) {
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
           <InAShownWorkspace>
-            <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} requestOpeners={requestOpeners} />
+            <LiveWorkflowEditor
+              mode="edit"
+              mayRun
+              mayPauseSchedule
+              workflowUid={workflowState.uid}
+              requestOpeners={requestOpeners}
+            />
           </InAShownWorkspace>
         </AwarenessIdentityProvider>
       </App>
@@ -1045,7 +1051,7 @@ describe('LiveWorkflowEditor — undo and redo', () => {
     <App>
       <AwarenessIdentityProvider value={testIdentity}>
         <InAShownWorkspace>
-          <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} />
+          <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
         </InAShownWorkspace>
       </AwarenessIdentityProvider>
     </App>
@@ -1169,7 +1175,7 @@ describe('LiveWorkflowEditor — undo and redo', () => {
     render(
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="create" onCreated={vi.fn()} />
+          <LiveWorkflowEditor mode="create" mayRun onCreated={vi.fn()} />
         </AwarenessIdentityProvider>
       </App>,
     );
@@ -1648,7 +1654,7 @@ describe('LiveWorkflowEditor — the step picker', () => {
     render(
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} />
+          <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
         </AwarenessIdentityProvider>
       </App>,
     );
@@ -2204,7 +2210,7 @@ describe('LiveWorkflowEditor — moving the nodes', () => {
     render(
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="create" onCreated={vi.fn()} />
+          <LiveWorkflowEditor mode="create" mayRun onCreated={vi.fn()} />
         </AwarenessIdentityProvider>
       </App>,
     );
@@ -2248,7 +2254,7 @@ describe('LiveWorkflowEditor — moving the nodes', () => {
           <App>
             <AwarenessIdentityProvider value={testIdentity}>
               <EditingScopeWorkspaceProvider workspaceId="ws-places">
-                <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} />
+                <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
               </EditingScopeWorkspaceProvider>
             </AwarenessIdentityProvider>
           </App>
@@ -2421,7 +2427,7 @@ describe('LiveWorkflowEditor — the header is the toolbar', () => {
         <App>
           <AwarenessIdentityProvider value={testIdentity}>
             <EditingScopeWorkspaceProvider workspaceId="ws-toolbar">
-              <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} />
+              <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
             </EditingScopeWorkspaceProvider>
           </AwarenessIdentityProvider>
         </App>
@@ -2465,7 +2471,7 @@ describe('LiveWorkflowEditor — the header is the toolbar', () => {
     render(
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="create" onCreated={vi.fn()} />
+          <LiveWorkflowEditor mode="create" mayRun onCreated={vi.fn()} />
         </AwarenessIdentityProvider>
       </App>,
     );
@@ -2479,7 +2485,7 @@ describe('LiveWorkflowEditor — the header is the toolbar', () => {
     render(
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="create" onCreated={vi.fn()} />
+          <LiveWorkflowEditor mode="create" mayRun onCreated={vi.fn()} />
         </AwarenessIdentityProvider>
       </App>,
     );
@@ -2494,7 +2500,7 @@ describe('LiveWorkflowEditor — the header is the toolbar', () => {
     render(
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="create" onCreated={vi.fn()} />
+          <LiveWorkflowEditor mode="create" mayRun onCreated={vi.fn()} />
         </AwarenessIdentityProvider>
       </App>,
     );
@@ -2922,7 +2928,7 @@ describe('LiveWorkflowEditor — the place button', () => {
         <App>
           <AwarenessIdentityProvider value={testIdentity}>
             <EditingScopeWorkspaceProvider workspaceId="ws-places">
-              <LiveWorkflowEditor mode="edit" workflowUid={workflowState.uid} />
+              <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
             </EditingScopeWorkspaceProvider>
           </AwarenessIdentityProvider>
         </App>
@@ -2978,10 +2984,102 @@ describe('LiveWorkflowEditor — the place button', () => {
     render(
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="create" onCreated={vi.fn()} />
+          <LiveWorkflowEditor mode="create" mayRun onCreated={vi.fn()} />
         </AwarenessIdentityProvider>
       </App>,
     );
     expect(screen.queryByTestId('execution-place-chip')).toBeNull();
+  });
+});
+
+// What the header carries by what the person holds: the tab's opener
+// hands in whether they may run a workflow and whether they may pause
+// its schedule.
+
+describe('LiveWorkflowEditor — the header, by what the person holds', () => {
+  const NEITHER = { mayRun: false, mayPauseSchedule: false };
+  const renderAs = (answers: { mayRun: boolean; mayPauseSchedule: boolean }) =>
+    render(
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <AwarenessIdentityProvider value={testIdentity}>
+            <EditingScopeWorkspaceProvider workspaceId="ws-held">
+              <LiveWorkflowEditor mode="edit" {...answers} workflowUid={workflowState.uid} />
+            </EditingScopeWorkspaceProvider>
+          </AwarenessIdentityProvider>
+        </App>
+      </ConfigProvider>,
+    );
+
+  it('who may run a workflow and not pause its schedule has Run and the place button, and no Pause schedule', () => {
+    renderAs({ mayRun: true, mayPauseSchedule: false });
+
+    expect(runButton()).toHaveProperty('disabled', false);
+    expect(screen.getByTestId('execution-place-chip')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('wf-header-schedule'));
+    expect(screen.getByTestId('wf-schedule-kind-manual')).toBeTruthy();
+    expect(screen.queryByTestId('wf-schedule-pause')).toBeNull();
+  });
+
+  it('who may not run a workflow has no Run, no place button and no press that starts a run; the schedule’s word stays', () => {
+    renderAs(NEITHER);
+
+    expect(screen.getByTestId('wf-header-schedule').textContent).toBe('Manual');
+    expect(screen.queryByTestId('wf-run')).toBeNull();
+    expect(screen.queryByTestId('wf-stop')).toBeNull();
+    expect(screen.queryByTestId('execution-place-chip')).toBeNull();
+    expect(refreshNowMock).not.toHaveBeenCalled();
+  });
+
+  it('where the surface runs no workflow, who may not run one has no (i) that says where it runs', () => {
+    registerCapability('workflowRunUnavailable', () => true);
+    try {
+      renderAs(NEITHER);
+
+      expect(screen.getByTestId('wf-header-schedule')).toBeTruthy();
+      expect(screen.queryByTestId('wf-run')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'About Run' })).toBeNull();
+    } finally {
+      unregisterCapability('workflowRunUnavailable');
+    }
+  });
+
+  it('who may pause a schedule and not run a workflow has Pause schedule, which pauses at once, and no Run', async () => {
+    renderAs({ mayRun: false, mayPauseSchedule: true });
+    fireEvent.click(screen.getByTestId('wf-header-schedule'));
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('wf-schedule-pause'));
+    });
+
+    expect(pauseWrite.press).toHaveBeenCalledWith(workflowFixture.uid, true, {
+      workspaceId: 'ws-held',
+      surfaceId: 'workbench',
+    });
+    expect(screen.queryByTestId('wf-run')).toBeNull();
+  });
+
+  it('a paused workflow still wears "Paused" for who may not resume it, with no Resume schedule in its list', () => {
+    workflowState = { ...workflowFixture, schedulePausedAt: Date.now() - 2 * 3_600_000 };
+    renderAs(NEITHER);
+
+    expect(screen.getByTestId('wf-header-paused').textContent).toBe('Paused');
+    fireEvent.click(screen.getByTestId('wf-header-schedule'));
+    expect(screen.getByTestId('wf-schedule-kind-manual')).toBeTruthy();
+    expect(screen.queryByTestId('wf-schedule-pause')).toBeNull();
+  });
+
+  it('a draft never saved has no Run and no (i) about one for who may not run a workflow', () => {
+    render(
+      <App>
+        <AwarenessIdentityProvider value={testIdentity}>
+          <LiveWorkflowEditor mode="create" mayRun={false} onCreated={vi.fn()} />
+        </AwarenessIdentityProvider>
+      </App>,
+    );
+
+    expect(screen.getByTestId('wf-header-schedule').textContent).toBe('Manual');
+    expect(screen.queryByTestId('wf-run')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'About Run' })).toBeNull();
   });
 });

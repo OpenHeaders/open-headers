@@ -9,7 +9,9 @@
  *   - act by act, exactly the writes a person loses without it: an
  *     environment's variables and the workspace's go together, a
  *     collection's with its own tree's update alone, a live variable's
- *     override with a workflow's update.
+ *     override with a workflow's update, its workflow's run with either
+ *     of the two acts a run's writes ask, and the road to a new workflow
+ *     with either of the two its create asks.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -23,7 +25,9 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'rule:update': ['save.collection.rule'],
   'request:update': ['save.collection.request'],
   'template:update': ['save.collection.template'],
-  'workflow:update': ['liveOverride'],
+  'workflow:create': ['liveCreateWorkflow'],
+  'workflow:update': ['liveCreateWorkflow', 'liveOverride', 'liveRun'],
+  'workflow:run': ['liveRun'],
 };
 
 describe('what a variable card may write', () => {

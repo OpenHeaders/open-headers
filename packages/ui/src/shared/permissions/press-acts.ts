@@ -15,6 +15,10 @@
  * its own write client against the engine, holds the row to the batches
  * sent, and has the engine's gate take them from a person who holds
  * exactly the row (`press-acts-proof`).
+ *
+ * One press writes nothing itself: a workflow's run. Its row is what the
+ * host that ran it writes when the run ends — the value it captured, and
+ * a draft variable brought live by its first value.
  */
 
 import type { WorkspaceAct } from '@openheaders/core/identity';
@@ -97,6 +101,8 @@ export const PRESS_ACTS = {
   'workflow.create': ['workflow:create', 'workflow:update'],
   'workflow.rename': ['workflow:update'],
   'workflow.delete': ['workflow:delete'],
+  'workflow.run': ['workflow:run', 'workflow:update'],
+  'workflow.pause-schedule': ['workflow:pause'],
   'live-variable.create': ['workflow:create'],
   'live-variable.rename': ['workflow:update'],
   'live-variable.delete': ['workflow:delete'],

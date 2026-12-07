@@ -41,6 +41,10 @@
  * under the hint that opens the picker — a run is never sent from here
  * instead.
  *
+ * Run, its Stop and the place button are drawn only for who may run a
+ * workflow, and the schedule's Pause is listed only for who may pause
+ * one: the tab's opener hands in both answers.
+ *
  * A workflow that holds a step of an action the model does not know
  * (the workflow runs plan, Laws) opens read-only in edit mode: one
  * banner says why, the form and the graph take no edit, Run is off,
@@ -211,6 +215,10 @@ interface EditProps {
    * per tab mount.
    */
   seedSteps?: WorkflowSeedStep[];
+  /** Run, its Stop and the place button are drawn only for who may run a workflow. */
+  mayRun: boolean;
+  /** The schedule's Pause and Resume are listed only for who may pause one. */
+  mayPauseSchedule: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
   /** What opens a request's own tab — a step's panel opens the request the step names. */
@@ -224,6 +232,8 @@ interface CreateProps {
   /** Optional preseeded steps — the Request editor's Extract flow
    *  (one) or the request tree's "Create Workflow…" picker (many). */
   seedSteps?: WorkflowSeedStep[];
+  /** The header's Run, off until a save, is drawn only for who may run a workflow. */
+  mayRun: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
   /** Called when the draft persists. Host replaces the tab with an edit tab. */
@@ -248,6 +258,8 @@ export default LiveWorkflowEditor;
 const EditMode: React.FC<EditProps> = ({
   workflowUid,
   seedSteps,
+  mayRun,
+  mayPauseSchedule,
   onDirtyChange,
   registerSaveRef,
   requestOpeners,
@@ -512,7 +524,7 @@ const EditMode: React.FC<EditProps> = ({
   });
 
   const handleRefreshNow = useCallback(async () => {
-    if (!workflow) return;
+    if (!workflow || !mayRun) return;
     const resp = await pressRun((runId) => refreshNow(workflow.uid, activeEnvironmentId, runId));
     // A run the person stopped neither passed nor failed: the header says it, no toast does.
     if (resp.success) {
@@ -520,11 +532,11 @@ const EditMode: React.FC<EditProps> = ({
     } else if ('error' in resp) {
       message.error(t('workbench.editors.live.workflow.runFailed', { error: resp.error ?? 'unknown error' }));
     }
-  }, [workflow, pressRun, refreshNow, activeEnvironmentId, message, t]);
+  }, [workflow, mayRun, pressRun, refreshNow, activeEnvironmentId, message, t]);
 
   const run = useMemo(() => pickActiveRun(runs, activeEnvironmentId ?? null), [runs, activeEnvironmentId]);
   const level = classifyRun(run);
-  const schedulePause = useSchedulePause(editingWorkspaceId);
+  const schedulePause = useSchedulePause(editingWorkspaceId, mayPauseSchedule);
   const schedulePausedBy = useSchedulePausedBy(editingWorkspaceId, workflowUid);
 
   if (!workflow) {
@@ -572,26 +584,15 @@ const EditMode: React.FC<EditProps> = ({
           {runStatus.text}
         </Text>
       )}
-      {runStatus !== null && shownRun !== null && stopsOnStatusRow(shownRun.record, byHand, runs) && (
+      {mayRun && runStatus !== null && shownRun !== null && stopsOnStatusRow(shownRun.record, byHand, runs) && (
         <StopInStatusLink workflowUid={workflow.uid} environmentId={shownRun.record.environmentId} />
       )}
     </>
   );
 
-  const editHeaderActions = (
+  // The header's Run, the Stop it turns into, and the (i) that says why a Run is off.
+  const runActions = (
     <>
-      <ScheduleDropdown
-        draft={draft}
-        onChange={(refresh) => editDraft({ ...draft, refresh })}
-        readOnly={needsUpdate}
-        pause={{
-          paused: schedulePaused,
-          pausedAt: workflow.schedulePausedAt,
-          pausedBy: schedulePausedBy,
-          pressing: schedulePause.pressing,
-          onPress: () => void schedulePause.press(workflow.uid, !schedulePaused),
-        }}
-      />
       {byHand.stoppableRunId !== null ? (
         <WorkflowStopButton
           testId="wf-stop"
@@ -619,8 +620,30 @@ const EditMode: React.FC<EditProps> = ({
     </>
   );
 
+  const editHeaderActions = (
+    <>
+      <ScheduleDropdown
+        draft={draft}
+        onChange={(refresh) => editDraft({ ...draft, refresh })}
+        readOnly={needsUpdate}
+        pause={
+          mayPauseSchedule
+            ? {
+                paused: schedulePaused,
+                pausedAt: workflow.schedulePausedAt,
+                pausedBy: schedulePausedBy,
+                pressing: schedulePause.pressing,
+                onPress: () => void schedulePause.press(workflow.uid, !schedulePaused),
+              }
+            : undefined
+        }
+      />
+      {mayRun && runActions}
+    </>
+  );
+
   // Shown where Run can run this workflow: a button that sets a place no run would follow says nothing true.
-  const editHeaderTrailing = canRun ? (
+  const editHeaderTrailing = canRun && mayRun ? (
     <ExecutionPlaceControl
       kind="workflow"
       resolution={runPlace.resolved}
@@ -696,6 +719,7 @@ const EditMode: React.FC<EditProps> = ({
 const CreateMode: React.FC<CreateProps> = ({
   draftName,
   seedSteps,
+  mayRun,
   onDirtyChange,
   registerSaveRef,
   onCreated,
@@ -806,8 +830,12 @@ const CreateMode: React.FC<CreateProps> = ({
   const createHeaderActions = (
     <>
       <ScheduleDropdown draft={draft} onChange={(refresh) => editDraft({ ...draft, refresh })} />
-      <RunButton disabled />
-      <SaveToRunInfo />
+      {mayRun && (
+        <>
+          <RunButton disabled />
+          <SaveToRunInfo />
+        </>
+      )}
     </>
   );
 

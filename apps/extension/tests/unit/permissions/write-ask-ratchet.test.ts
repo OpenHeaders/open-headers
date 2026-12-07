@@ -86,11 +86,6 @@ const FILES_PROVIDER = 'context/FilesContext.tsx';
 
 const LISTED: readonly string[] = [
   'components/graphql-request-editor/useGraphqlSubscriptionPlane.ts',
-  'components/live/LiveVariableCreateMode.tsx',
-  'components/live/LiveVariableEditor.tsx',
-  'components/live/LiveWorkflowEditor.tsx',
-  'components/live/WorkflowStatusPanel.tsx',
-  'components/live/use-schedule-pause.ts',
   'components/request-editor/OAuth2AuthEditor.tsx',
 ];
 

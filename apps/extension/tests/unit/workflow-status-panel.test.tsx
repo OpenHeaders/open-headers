@@ -4,6 +4,10 @@
  * going run with what started it, the line of a run a person stopped,
  * and the row a workflow's header led to — brought into view and lit,
  * once. With it, the header's words that lead there and when they show.
+ *
+ * And the rows by what the person holds on the workspace the window
+ * shows: a read-only member reads every row and has no Run now, no Stop
+ * and no Pause; Reset, this device's own, stays.
  */
 
 import type { LiveWorkflowRunEventWire, LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
@@ -16,9 +20,11 @@ import {
   type WorkflowRunRecord,
 } from '@openheaders/core/live';
 import type { LiveWorkflow } from '@openheaders/core/types';
+import { type HeldActs, heldActsKey, heldActsOfKey } from '@openheaders/ui/shared/permissions/held-acts';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS, aPersonWhoHolds } from '../helpers/held-acts';
 
 const h = vi.hoisted(() => {
   const feed: { onFrame: ((frame: LiveWorkflowRunEventWire) => void) | null } = { onFrame: null };
@@ -116,6 +122,15 @@ let pausedByName: string | undefined;
 vi.mock('@openheaders/ui/workbench/components/live/use-schedule-paused-by', () => ({
   useSchedulePausedBy: () => pausedByName,
 }));
+// Mutable so a case seats who looks at the window, and reads which workspace was asked about.
+let lookingAs: HeldActs = A_PERSON_WHO_HOLDS_EVERYTHING;
+const askedAbout = vi.fn<(workspaceId: string | null) => void>();
+vi.mock('@openheaders/ui/shared/permissions/useHeldActs', () => ({
+  useHeldActs: (workspaceId: string | null) => {
+    askedAbout(workspaceId);
+    return lookingAs;
+  },
+}));
 
 const { default: WorkflowStatusPanel } = await import('@openheaders/ui/workbench/components/live/WorkflowStatusPanel');
 const { default: StopInStatusLink, stopsOnStatusRow } = await import(
@@ -209,6 +224,8 @@ beforeEach(() => {
   shownWorkflow = workflow;
   workspaceServer = null;
   pausedByName = undefined;
+  lookingAs = A_PERSON_WHO_HOLDS_EVERYTHING;
+  askedAbout.mockClear();
   cacheState = { byWorkflowUid: { [workflow.uid]: [makeRow(), makeRow({ environmentId: STAGING })] }, isReady: true };
   h.call.mockReset();
   h.call.mockResolvedValue({ success: true });
@@ -693,5 +710,124 @@ describe('the header’s words for a run its own button cannot stop', () => {
     expect(takeWorkflowStatusReveal()).toEqual({ workflowUid: workflow.uid, environmentId: QA });
     // Taken once.
     expect(takeWorkflowStatusReveal()).toBeNull();
+  });
+});
+
+describe('a Workflow Status row, by what the person holds', () => {
+  const HOURS = 3_600_000;
+  const showingFailures = (): void => {
+    const circuit = { ...initialCircuitSnapshot(), consecutiveFailures: 2 };
+    cacheState = { byWorkflowUid: { [workflow.uid]: [makeRow({ consecutiveFailures: 2, circuit })] }, isReady: true };
+  };
+  const emptyWindow = (onCreateWorkflow: () => void) =>
+    render(
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <WorkflowStatusPanel
+            info={{ title: 'Workflow Status', summary: 'How each workflow stands.' }}
+            onClose={() => undefined}
+            onCreateWorkflow={onCreateWorkflow}
+          />
+        </App>
+      </ConfigProvider>,
+    );
+
+  it('asks what is held on the workspace the window shows', () => {
+    renderPanel();
+
+    expect(askedAbout).toHaveBeenCalledWith(WS);
+  });
+
+  it('a read-only member reads every row, with no Run now and no Pause', () => {
+    lookingAs = A_PERSON_WHO_ONLY_READS;
+    renderPanel();
+
+    expect(rowOf(QA).textContent).toContain('Token');
+    expect(rowOf(QA).textContent).toContain('HEALTHY');
+    expect(rowOf(STAGING).textContent).toContain('· Staging');
+    expect(screen.queryByTestId('wf-status-run')).toBeNull();
+    expect(screen.queryByTestId('wf-status-pause')).toBeNull();
+  });
+
+  it('a read-only member reads a going run on its line, with no Stop', async () => {
+    lookingAs = A_PERSON_WHO_ONLY_READS;
+    renderPanel();
+    await feedGoingRun('schedule', 'run-fire');
+
+    expect(rowOf(QA).querySelector('[data-testid="wf-status-run-line"]')?.textContent).toBe(
+      'Running, 1 of 2 done · Schedule',
+    );
+    expect(screen.queryByTestId('wf-status-stop')).toBeNull();
+    expect(screen.queryByTestId('wf-status-run')).toBeNull();
+  });
+
+  it('a read-only member reads a paused workflow as paused and when, with no Resume', () => {
+    lookingAs = A_PERSON_WHO_ONLY_READS;
+    shownWorkflow = { ...workflow, schedulePausedAt: Date.now() - 2 * HOURS };
+    renderPanel();
+
+    expect(rowOf(QA).querySelector('[data-testid="wf-status-paused"]')?.textContent).toBe('PAUSED');
+    expect(rowOf(QA).querySelector('[data-testid="wf-status-paused-line"]')).not.toBeNull();
+    expect(screen.queryByTestId('wf-status-pause')).toBeNull();
+  });
+
+  it('Reset is this device’s own: a read-only member has it, and a press resets the circuit', async () => {
+    lookingAs = A_PERSON_WHO_ONLY_READS;
+    showingFailures();
+    renderPanel();
+
+    await act(async () => fireEvent.click(screen.getByTestId('wf-status-reset')));
+
+    expect(h.call).toHaveBeenCalledWith('resetLiveWorkflowCircuit', {
+      workflowUid: workflow.uid,
+      environmentId: QA,
+      workspaceId: WS,
+    });
+    expect(screen.queryByTestId('wf-status-run')).toBeNull();
+    expect(screen.queryByTestId('wf-status-pause')).toBeNull();
+  });
+
+  it('who may run a workflow and not pause one has Run now alone', () => {
+    lookingAs = aPersonWhoHolds(['workspace:read', 'workflow:run', 'workflow:update']);
+    renderPanel();
+
+    expect(rowOf(QA).querySelector('[data-testid="wf-status-run"]')?.textContent).toBe('Run now');
+    expect(screen.queryByTestId('wf-status-pause')).toBeNull();
+  });
+
+  it('who may pause a schedule and not run a workflow has Pause alone', () => {
+    lookingAs = aPersonWhoHolds(['workspace:read', 'workflow:pause']);
+    renderPanel();
+
+    expect(rowOf(QA).querySelector('[data-testid="wf-status-pause"]')?.textContent).toBe('Pause');
+    expect(screen.queryByTestId('wf-status-run')).toBeNull();
+  });
+
+  it('until the page knows what the person holds, a row has no Run now and no Pause', () => {
+    lookingAs = heldActsOfKey(heldActsKey({ snapshot: null, ownRealm: true, workspaceId: 'workspace-team' }));
+    renderPanel();
+
+    expect(rowOf(QA).textContent).toContain('Token');
+    expect(screen.queryByTestId('wf-status-run')).toBeNull();
+    expect(screen.queryByTestId('wf-status-pause')).toBeNull();
+  });
+
+  it('the empty window offers Create a workflow to who may make one', () => {
+    cacheState = { byWorkflowUid: {}, isReady: true };
+    const created = vi.fn();
+    emptyWindow(created);
+
+    fireEvent.click(screen.getByRole('button', { name: /Create a workflow$/ }));
+
+    expect(created).toHaveBeenCalledTimes(1);
+  });
+
+  it('the empty window offers a read-only member no Create a workflow', () => {
+    lookingAs = A_PERSON_WHO_ONLY_READS;
+    cacheState = { byWorkflowUid: {}, isReady: true };
+    emptyWindow(vi.fn());
+
+    expect(screen.getByText('No workflow runs yet.', { exact: false })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Create a workflow$/ })).toBeNull();
   });
 });
