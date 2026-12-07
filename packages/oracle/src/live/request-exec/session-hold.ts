@@ -15,15 +15,23 @@
  *     which references it held back.
  *   - The executor's seat is {@link sessionUnderHold}: the hooks are
  *     composed as ever and none runs, an OAuth 2.0 credential is dropped
- *     with its token unread, and the snapshot names both.
+ *     with its token unread, and the snapshot names both beside the
+ *     entries the settings named and the dial went without
+ *     (`leaf-hold.ts`' `settingsUnderHold`, the HTTP send's seat).
  *   - The frame that opens the session says the same while it is open
  *     ({@link heldWhileOpen}), so its strip need not wait for the end.
  */
 
 import type { SessionScriptKind } from '@openheaders/core/scripts';
-import type { ExecutedHeldBack, HeldBackScript, LiveHeldBack, SentAsWrittenReference } from '@openheaders/core/types';
+import type {
+  ExecutedHeldBack,
+  HeldBackEntries,
+  HeldBackScript,
+  LiveHeldBack,
+  SentAsWrittenReference,
+} from '@openheaders/core/types';
 import type { SessionCredentialCarry } from '../session-credential';
-import { notRun } from './leaf-hold';
+import { heldBackOf, notRun } from './leaf-hold';
 import type { SessionScriptChains } from './session-script-plane';
 import type { TookReference } from './unresolved-references';
 
@@ -47,11 +55,13 @@ export interface SessionUnderHold<K extends SessionScriptKind> {
  * a session that is not held: both as composed. A held session runs no
  * hook and reads no OAuth 2.0 token — every other credential is its own
  * resolved templates, which the held resolution already answered.
+ * `entries` are the ones its settings named and its dial went without.
  */
 export function sessionUnderHold<K extends SessionScriptKind>(
   hold: SessionHold | null,
   composed: SessionScriptChains<K> | null,
   credential: SessionCredentialCarry | null,
+  entries: HeldBackEntries,
 ): SessionUnderHold<K> {
   if (hold === null) return { chains: composed, credential, heldBack: undefined };
   const scripts: HeldBackScript[] = [];
@@ -60,8 +70,12 @@ export function sessionUnderHold<K extends SessionScriptKind>(
       for (const script of composed[kind]) scripts.push(notRun(kind, script));
     }
   }
-  if (credential?.kind === 'oauth2') return { chains: null, credential: null, heldBack: { scripts, oauthToken: true } };
-  return { chains: null, credential, heldBack: scripts.length > 0 ? { scripts } : undefined };
+  const oauthToken = credential?.kind === 'oauth2';
+  return {
+    chains: null,
+    credential: oauthToken ? null : credential,
+    heldBack: heldBackOf(scripts, oauthToken, entries),
+  };
 }
 
 /**

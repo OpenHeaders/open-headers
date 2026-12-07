@@ -1233,6 +1233,8 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.notRun': '未运行',
   'workbench.editors.request.arrivalTrust.notRead': '未读取',
   'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 令牌',
+  'workbench.editors.request.arrivalTrust.clientCertificate': '客户端证书',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': '代理凭据',
   'workbench.editors.request.arrivalTrust.trustThenTry': '先信任，然后重试。',
   'workbench.editors.request.arrivalTrust.trustedNow': '现已信任：请重试。',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':

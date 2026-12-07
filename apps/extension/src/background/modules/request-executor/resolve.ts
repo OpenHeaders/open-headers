@@ -45,7 +45,12 @@ import {
   resolveRequestAuth,
   resolveRequestSettings,
 } from '@openheaders/oracle/live/request-exec/ancestor-chain';
-import { type HeldResolution, readLeafHeld } from '@openheaders/oracle/live/request-exec/leaf-hold';
+import {
+  type HeldResolution,
+  NO_ENTRIES,
+  readLeafHeld,
+  settingsUnderHold,
+} from '@openheaders/oracle/live/request-exec/leaf-hold';
 import {
   pathParamSubstitutions,
   resolvePathParams,
@@ -338,6 +343,10 @@ export async function resolveRequest(
   // through the held lookups below, reads no token in `applyAuth`, and
   // the executor runs no script of it.
   const held = await readLeafHeld(scopeWorkspaceId, collectionId);
+  // The settings a DELEGATED send's place applies — a held one names no
+  // vault entry by a setting (the oracle's `settingsUnderHold`). A send
+  // on this worker's own socket carries neither entry, held or not.
+  const delegated = options.executionPlace !== undefined ? settingsUnderHold(held, settings) : null;
   const { resolver, context: scope } = await buildResolver(
     options.workspaceId,
     options.stepCaptures,
@@ -570,10 +579,10 @@ export async function resolveRequest(
       ...(authAttribution !== undefined ? { auth: authAttribution } : {}),
       ...(settingsAttribution !== undefined ? { inheritedSettings: settingsAttribution } : {}),
       ...(sentAsWritten !== undefined ? { sentAsWritten } : {}),
-      ...(options.executionPlace !== undefined
+      ...(delegated !== null
         ? {
             delegated: delegatedKnobsOf(
-              settings,
+              delegated.settings,
               scope.vault,
               options.workspaceId ?? getActiveWorkspaceId(),
               resolveStr,
@@ -584,6 +593,6 @@ export async function resolveRequest(
     },
     totpUsed: totp.used,
     scope: scriptScopeOverResolver(resolver, context, scope.vault, totp, lookups),
-    held: held ? { oauthToken: applied.oauthTokenHeld === true } : null,
+    held: held ? { oauthToken: applied.oauthTokenHeld === true, entries: delegated?.entries ?? NO_ENTRIES } : null,
   };
 }

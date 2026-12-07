@@ -55,7 +55,7 @@ import { resolveProxyCredential } from '../dial-policy';
 import { resolveClientCertificate } from '../tls-policy';
 import { getTrustAnchorsForSend } from '../trust-anchors';
 import { collectionUidForRequest, resolveRequestAuth, resolveRequestSettings } from './ancestor-chain';
-import { type HeldResolution, readLeafHeld } from './leaf-hold';
+import { type HeldResolution, readLeafHeld, settingsUnderHold } from './leaf-hold';
 import { acquireOAuth2Bundle, type OAuthRefreshFn, oauth2AuthorizationValue } from './oauth2-bundle';
 import { buildResolver } from './resolver-scope';
 import { lookupsOf, scriptScopeOverResolver } from './script-scope';
@@ -377,8 +377,10 @@ export async function resolveRequest(
   const collectionId = collectionUidForRequest(request, scopeWorkspaceId);
   // Trust at arrival, read ONCE for this send (`leaf-hold.ts`): a held
   // send resolves through the held lookups below, reads no token in
-  // `applyAuth`, and its runner runs no script of it.
+  // `applyAuth`, names no vault entry by a setting, and its runner runs
+  // no script of it.
   const held = await readLeafHeld(scopeWorkspaceId, collectionId);
+  const dial = settingsUnderHold(held, settings);
   const { resolver, context: scope } = await buildResolver(
     options.workspaceId,
     options.stepCaptures,
@@ -597,13 +599,13 @@ export async function resolveRequest(
   resolvedUrl = appendQueryParams(resolvedUrl, enabledParams);
 
   // ── Client certificate (ref → PEM against the local vault) ──
-  const clientCertificate = resolveClientCertificate(settings.clientCertificateRef, scope.vault);
+  const clientCertificate = resolveClientCertificate(dial.settings.clientCertificateRef, scope.vault);
   // ── SNI override — a template like the URL; an empty resolution
   //    reads as no override ──
   const sniServerName = settings.sniServerName !== undefined ? resolveStr(settings.sniServerName).trim() : '';
 
   // ── Proxy credential (ref → user:password against the local vault) ──
-  const proxyCredential = resolveProxyCredential(settings.proxyCredentialRef, scope.vault);
+  const proxyCredential = resolveProxyCredential(dial.settings.proxyCredentialRef, scope.vault);
 
   // ── Trust anchors (the workspace the run resolved against + this device) ──
   // Same workspace pin the cookie jar keys on: an unpinned send
@@ -682,7 +684,7 @@ export async function resolveRequest(
     totpUsed: totp.used,
     secretManagerReferencesKept,
     scope: scriptScopeOverResolver(resolver, context, scope.vault, totp, lookups),
-    held: held ? { oauthToken: applied.oauthTokenHeld === true } : null,
+    held: held ? { oauthToken: applied.oauthTokenHeld === true, entries: dial.entries } : null,
   };
 }
 

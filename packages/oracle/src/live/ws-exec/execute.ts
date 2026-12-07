@@ -96,6 +96,7 @@ import { peekActiveWorkspaceId } from '../../workspace/extension-workspace-store
 import { sessionDialPolicy } from '../dial-policy';
 import { DEFAULT_HEARTBEAT_INTERVAL_MS, DEFAULT_RECONNECT_PERIOD_MS, reconnectDelayMs } from '../reconnect-policy';
 import { resolveRequestSettings, resolveSessionAuth } from '../request-exec/ancestor-chain';
+import { settingsUnderHold } from '../request-exec/leaf-hold';
 import type { OAuthRefreshFn } from '../request-exec/oauth2-bundle';
 import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../request-exec/script-chain';
 import { parseUrlParams, type SessionScriptHost } from '../request-exec/script-hooks';
@@ -319,12 +320,19 @@ export async function executeWsSession(
   // own defined knob wins, an absent one reads the nearest ancestor
   // that sets it (THE core rule; the injected chain serves page realms
   // whose oracle mirrors are empty). Every knob below reads the
-  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot.
-  const { settings, attribution: inheritedSettings } = resolveRequestSettings(
+  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot. A
+  // held session whose resolution reads a vault names no entry of it by
+  // a setting (`leaf-hold.ts`); an injected resolution reads none, held
+  // or not, and its settings stay as resolved.
+  const { settings: effective, attribution: inheritedSettings } = resolveRequestSettings(
     'websocket',
     request,
     options.workspaceId,
     options.settingsChain,
+  );
+  const { settings, entries: entriesNotRead } = settingsUnderHold(
+    oracleResolution !== null && hold !== null,
+    effective,
   );
   const tlsPolicy = sessionTlsPolicy({
     request: settings,
@@ -380,6 +388,7 @@ export async function executeWsSession(
     hold,
     options.scriptHost !== undefined ? wsScriptChains(request, options) : null,
     resolveSessionCredential(sessionAuth.auth, resolveStr),
+    entriesNotRead,
   );
   const { credential, chains: scriptChains } = session;
   heldBack = session.heldBack;

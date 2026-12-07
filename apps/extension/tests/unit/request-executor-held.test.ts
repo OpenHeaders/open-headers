@@ -319,6 +319,7 @@ describe('what the worker gives a held send to resolve with', () => {
           },
         },
         { uid: 'cred0001', kind: 'string', name: 'corp-proxy', value: 'jdoe:s3cret' },
+        { uid: 'cert0001', kind: 'client-certificate', name: 'dev-cert', cert: 'CERT', key: 'KEY' },
       ],
     });
   });
@@ -351,23 +352,49 @@ describe('what the worker gives a held send to resolve with', () => {
     expect(brokerAsked).toHaveBeenCalledWith(['opToken']);
   });
 
-  it('a send delegated to another place carries no vault entry of this device', async () => {
-    const delegated = () =>
-      resolveRequest(
-        makeRequest({
-          headers: [],
-          proxyMode: 'url',
-          proxyUrl: 'http://proxy.openheaders.io:8080',
-          proxyCredentialRef: 'corp-proxy',
-        }),
-        { executionPlace: { backendId: 'place-1' } },
-      );
+  const namingEntries = () =>
+    makeRequest({
+      headers: [],
+      preRequestScript: undefined,
+      postResponseScript: undefined,
+      clientCertificateRef: 'dev-cert',
+      proxyMode: 'url',
+      proxyUrl: 'http://proxy.openheaders.io:8080',
+      proxyCredentialRef: 'corp-proxy',
+    });
+
+  it('a send delegated to another place carries no vault entry of this device, nor its reference, and names each', async () => {
+    const delegated = () => resolveRequest(namingEntries(), { executionPlace: { backendId: 'place-1' } });
     const held = await delegated();
-    expect(held.resolved.delegated?.proxyCredentialRef).toBe('corp-proxy');
+    expect(held.resolved.delegated?.proxyUrl).toBe('http://proxy.openheaders.io:8080');
+    expect(held.resolved.delegated?.proxyCredentialRef).toBeUndefined();
     expect(held.resolved.delegated?.proxyCredential).toBeUndefined();
+    expect(held.resolved.delegated?.clientCertificateRef).toBeUndefined();
+    expect(held.resolved.delegated?.clientCertificatePem).toBeUndefined();
+    expect(held.held).toStrictEqual({
+      oauthToken: false,
+      entries: { clientCertificate: 'dev-cert', proxyCredential: 'corp-proxy' },
+    });
 
     arrivalTrust.record = { workspaceHeld: false, heldCollections: [] };
     const trusted = await delegated();
+    expect(trusted.resolved.delegated?.proxyCredentialRef).toBe('corp-proxy');
     expect(trusted.resolved.delegated?.proxyCredential).toBe('jdoe:s3cret');
+    expect(trusted.resolved.delegated?.clientCertificateRef).toBe('dev-cert');
+    expect(trusted.resolved.delegated?.clientCertificatePem).toBe('CERT');
+    expect(trusted.held).toBeNull();
+  });
+
+  it('a send on the worker’s own socket presents neither entry, held or not, and says nothing of them', async () => {
+    mockRequestCollections.mockReturnValue([{ ...ARRIVED, preRequestScript: undefined }]);
+
+    const held = await resolveRequest(namingEntries(), {});
+    expect(held.resolved.delegated).toBeUndefined();
+    expect(held.held).toStrictEqual({ oauthToken: false, entries: {} });
+
+    const snapshot = await executeRequestDraft(namingEntries());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(snapshot.error).toBeNull();
+    expect(snapshot.heldBack).toBeUndefined();
   });
 });

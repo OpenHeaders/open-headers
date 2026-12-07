@@ -33,14 +33,23 @@ import type {
 import type { UnresolvedReferences } from '@openheaders/core/variables';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeGrpcInvoke } from '../../../src/live/grpc-exec/execute';
-import type { GrpcStreamCallbacks, GrpcTransport, GrpcTransportRequest } from '../../../src/live/grpc-exec/transport';
+import type {
+  GrpcStreamCallbacks,
+  GrpcTransport,
+  GrpcTransportRequest,
+  GrpcTransportStreamRequest,
+} from '../../../src/live/grpc-exec/transport';
 import { executeMqttSession } from '../../../src/live/mqtt-exec/execute';
 import {
   closeActiveMqttSession,
   publishActiveMqttMessage,
   setActiveMqttSubscription,
 } from '../../../src/live/mqtt-exec/session-plane';
-import type { MqttByteTransport, MqttStreamCallbacks } from '../../../src/live/mqtt-exec/transport';
+import type {
+  MqttByteTransport,
+  MqttStreamCallbacks,
+  MqttTransportRequest,
+} from '../../../src/live/mqtt-exec/transport';
 import type { SessionScriptHost, SessionScriptInput } from '../../../src/live/request-exec/script-hooks';
 import { setSecretManagerBroker } from '../../../src/live/request-exec/secret-manager-broker';
 import { heldWhileOpen, sessionUnderHold } from '../../../src/live/request-exec/session-hold';
@@ -186,6 +195,7 @@ const SECRETS: Vault = {
       },
     },
     { uid: 'cred0001', kind: 'string', name: 'corp-proxy', value: 'jdoe:s3cret' },
+    { uid: 'cert0001', kind: 'client-certificate', name: 'dev-cert', cert: 'CERT', key: 'KEY' },
   ],
 };
 
@@ -406,9 +416,11 @@ function mqttRequest(collection: Collection, overrides: Partial<MqttRequest> = {
 function mqttRig() {
   const version = MQTT_PROTOCOL_VERSIONS.v5;
   let seen: MqttStreamCallbacks | null = null;
+  let dialedWith: MqttTransportRequest | null = null;
   const written: MqttPacket[] = [];
   const transport: MqttByteTransport = {
-    connect(_request, callbacks) {
+    connect(request, callbacks) {
+      dialedWith = request;
       seen = callbacks;
       return {
         write: (bytes) => {
@@ -427,6 +439,10 @@ function mqttRig() {
   return {
     transport,
     dialed: () => seen !== null,
+    request: (): MqttTransportRequest => {
+      if (dialedWith === null) throw new Error('the session never dialed');
+      return dialedWith;
+    },
     establish: () => callbacks().onConnect(),
     push: (packet: MqttPacket) => {
       const encoded = encodeMqttPacket(packet, version);
@@ -463,11 +479,11 @@ describe('what a session goes on with', () => {
   const hold = { took: () => false };
 
   it('a session that is not held: its chains and its credential as composed, nothing said', () => {
-    expect(sessionUnderHold(null, chains, oauth)).toEqual({ chains, credential: oauth, heldBack: undefined });
+    expect(sessionUnderHold(null, chains, oauth, {})).toEqual({ chains, credential: oauth, heldBack: undefined });
   });
 
   it('a held session: no chain to run, every hook named by its slot in the order it would have run', () => {
-    expect(sessionUnderHold(hold, chains, pair)).toEqual({
+    expect(sessionUnderHold(hold, chains, pair, {})).toStrictEqual({
       chains: null,
       credential: pair,
       heldBack: {
@@ -481,16 +497,31 @@ describe('what a session goes on with', () => {
   });
 
   it('a held session’s OAuth 2.0 credential is dropped and said, with or without a hook', () => {
-    expect(sessionUnderHold(hold, null, oauth)).toEqual({
+    expect(sessionUnderHold(hold, null, oauth, {})).toStrictEqual({
       chains: null,
       credential: null,
       heldBack: { scripts: [], oauthToken: true },
     });
   });
 
-  it('a held session with no hook and no token has nothing to say', () => {
-    expect(sessionUnderHold(hold, null, pair)).toEqual({ chains: null, credential: pair, heldBack: undefined });
-    expect(sessionUnderHold(hold, null, null)).toEqual({ chains: null, credential: null, heldBack: undefined });
+  it('a held session with no hook, no token and no entry named has nothing to say', () => {
+    expect(sessionUnderHold(hold, null, pair, {})).toEqual({ chains: null, credential: pair, heldBack: undefined });
+    expect(sessionUnderHold(hold, null, null, {})).toEqual({ chains: null, credential: null, heldBack: undefined });
+  });
+
+  it('a held session names the entries its dial went without, with or without a hook or a token', () => {
+    const entries = { clientCertificate: 'dev-cert', proxyCredential: 'corp-proxy' };
+    expect(sessionUnderHold(hold, null, pair, entries).heldBack).toStrictEqual({ scripts: [], ...entries });
+    expect(sessionUnderHold(hold, null, oauth, { proxyCredential: 'corp-proxy' }).heldBack).toStrictEqual({
+      scripts: [],
+      oauthToken: true,
+      proxyCredential: 'corp-proxy',
+    });
+    expect(sessionUnderHold(hold, chains, null, { clientCertificate: 'dev-cert' }).heldBack?.scripts).toHaveLength(3);
+  });
+
+  it('a session that is not held says nothing of an entry, whatever it is handed', () => {
+    expect(sessionUnderHold(null, null, pair, { clientCertificate: 'dev-cert' }).heldBack).toBeUndefined();
   });
 });
 
@@ -611,8 +642,10 @@ describe('a held WebSocket session', () => {
 
     expect(t.request().url).toBe('wss://events.openheaders.io/live');
     expect(headerOf(t.request().headers, 'X-Key')).toBe('{{vault.api_key}}');
-    // The proxy's credential is a vault entry: named, not read.
-    expect(t.request().proxyCredentialRef).toBe('corp-proxy');
+    // The proxy's credential is a vault entry: the dial goes to the
+    // proxy with neither its value nor its reference.
+    expect(t.request().proxyUrl).toBe('http://proxy.openheaders.io:3128');
+    expect(t.request().proxyCredentialRef).toBeUndefined();
     expect(t.request().proxyCredential).toBeUndefined();
 
     t.open();
@@ -627,11 +660,12 @@ describe('a held WebSocket session', () => {
     expect(ran).toEqual([]);
     expect(snapshot.outcome).toEqual({ kind: 'connected' });
     expect(snapshot.scripts).toBeUndefined();
-    expect(snapshot.heldBack).toEqual({
+    expect(snapshot.heldBack).toStrictEqual({
       scripts: [
         { kind: 'ws-before-connect', level: 'collection', uid: ARRIVED, name: 'Arrived' },
         { kind: 'ws-on-message', level: 'request', uid: 'wsrq0001', name: 'Live' },
       ],
+      proxyCredential: 'corp-proxy',
     });
     expect(snapshot.sentAsWritten).toEqual([
       HELD('vault.api_key'),
@@ -657,7 +691,51 @@ describe('a held WebSocket session', () => {
 
     expect(tokenBundle).not.toHaveBeenCalled();
     expect(headerOf(t.request().headers, 'Authorization')).toBeUndefined();
-    expect(snapshot.heldBack).toEqual({ scripts: [], oauthToken: true });
+    expect(snapshot.heldBack).toStrictEqual({ scripts: [], oauthToken: true, proxyCredential: 'corp-proxy' });
+  });
+
+  it('dials with no client certificate, with no hook and no token to name beside it', async () => {
+    const t = wsRig();
+    const certified = {
+      headers: [],
+      scripts: undefined,
+      proxyCredentialRef: undefined,
+      clientCertificateRef: 'dev-cert',
+    };
+    const settled = executeWsSession(wsRequest(own, certified), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: t.transport,
+      sendId: 'own-ws-cert',
+    });
+    await until(t.dialed);
+    expect(t.request().clientCertificateRef).toBe('dev-cert');
+    expect(t.request().clientCertificatePem).toBe('CERT');
+    t.open();
+    closeActiveWsSession('own-ws-cert');
+    expect((await settled).heldBack).toBeUndefined();
+
+    arrivalTrust.mockImplementation(async () => ({ workspaceHeld: true, heldCollections: [] }));
+    const held = wsRig();
+    const frames: WsStreamEventWire[] = [];
+    const heldSettled = executeWsSession(wsRequest(own, certified), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: held.transport,
+      sendId: 'held-ws-cert',
+      emitStreamEvent: (frame) => frames.push(frame),
+    });
+    await until(held.dialed);
+    expect(held.request().clientCertificateRef).toBeUndefined();
+    expect(held.request().clientCertificatePem).toBeUndefined();
+    held.open();
+    const opened = frames.find((frame): frame is Extract<WsStreamEventWire, { kind: 'open' }> => frame.kind === 'open');
+    closeActiveWsSession('held-ws-cert');
+    const snapshot = await heldSettled;
+
+    expect(snapshot.heldBack).toStrictEqual({ scripts: [], clientCertificate: 'dev-cert' });
+    // The frame that opens it says the same while it is still open.
+    expect(opened?.held).toStrictEqual({ heldBack: { scripts: [], clientCertificate: 'dev-cert' } });
   });
 
   it('a session whose Connect fails before the wire still says what it went without', async () => {
@@ -696,6 +774,7 @@ describe('a held WebSocket session', () => {
     const snapshot = await settled;
 
     expect(snapshot.heldBack?.scripts).toHaveLength(2);
+    expect(snapshot.heldBack?.proxyCredential).toBe('corp-proxy');
     expect(opened?.held).toEqual({ heldBack: snapshot.heldBack, sentAsWritten: [HELD('vault.api_key')] });
   });
 
@@ -780,7 +859,10 @@ describe('a held WebSocket session', () => {
     expect(tokenBundle).not.toHaveBeenCalled();
     // An injected resolution reads no record here: the word is the host's.
     expect(arrivalTrust).not.toHaveBeenCalled();
-    expect(snapshot.heldBack).toEqual({
+    // It reads no vault either, held or not: the proxy credential's
+    // reference rides bare as it always did, and nothing is said of it.
+    expect(t.request().proxyCredentialRef).toBe('corp-proxy');
+    expect(snapshot.heldBack).toStrictEqual({
       scripts: [
         { kind: 'ws-before-connect', level: 'collection', uid: ARRIVED, name: 'Arrived' },
         { kind: 'ws-on-message', level: 'request', uid: 'wsrq0001', name: 'Live' },
@@ -884,6 +966,83 @@ describe('a held gRPC call', () => {
     });
   });
 
+  const ENTRIES: Partial<GrpcRequest> = {
+    metadata: [],
+    scripts: undefined,
+    clientCertificateRef: 'dev-cert',
+    proxyMode: 'url',
+    proxyUrl: 'http://proxy.openheaders.io:3128',
+    proxyCredentialRef: 'corp-proxy',
+  };
+  const entriesOf = (wire: GrpcTransportRequest) => ({
+    clientCertificateRef: wire.clientCertificateRef,
+    clientCertificatePem: wire.clientCertificatePem,
+    proxyUrl: wire.proxyUrl,
+    proxyCredentialRef: wire.proxyCredentialRef,
+    proxyCredential: wire.proxyCredential,
+  });
+
+  it('goes with no client certificate and to its proxy with no credential, and names both', async () => {
+    const trusted = grpcRig();
+    const trustedSnapshot = await executeGrpcInvoke(grpcRequest(own, ENTRIES), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: trusted.transport,
+      spec: SPEC,
+    });
+    expect(entriesOf(trusted.wire())).toEqual({
+      clientCertificateRef: 'dev-cert',
+      clientCertificatePem: 'CERT',
+      proxyUrl: 'http://proxy.openheaders.io:3128',
+      proxyCredentialRef: 'corp-proxy',
+      proxyCredential: 'jdoe:s3cret',
+    });
+    expect(trustedSnapshot.heldBack).toBeUndefined();
+
+    arrivalTrust.mockImplementation(async () => ({ workspaceHeld: true, heldCollections: [] }));
+    const held = grpcRig();
+    const snapshot = await executeGrpcInvoke(grpcRequest(own, ENTRIES), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: held.transport,
+      spec: SPEC,
+    });
+    expect(snapshot.error).toBeNull();
+    expect(entriesOf(held.wire())).toEqual({
+      clientCertificateRef: undefined,
+      clientCertificatePem: undefined,
+      proxyUrl: 'http://proxy.openheaders.io:3128',
+      proxyCredentialRef: undefined,
+      proxyCredential: undefined,
+    });
+    expect(snapshot.heldBack).toStrictEqual({
+      scripts: [],
+      clientCertificate: 'dev-cert',
+      proxyCredential: 'corp-proxy',
+    });
+  });
+
+  it('an injected resolution reads no vault, held or not: both references ride bare and nothing is said of them', async () => {
+    const t = grpcRig();
+    const snapshot = await executeGrpcInvoke(grpcRequest(own, ENTRIES), {
+      workspaceId: 'ws-page',
+      environmentId: undefined,
+      transport: t.transport,
+      spec: SPEC,
+      resolution: (template) => template,
+      scriptChain: [],
+      held: { took: () => true },
+    });
+    expect(entriesOf(t.wire())).toEqual({
+      clientCertificateRef: 'dev-cert',
+      clientCertificatePem: undefined,
+      proxyUrl: 'http://proxy.openheaders.io:3128',
+      proxyCredentialRef: 'corp-proxy',
+      proxyCredential: undefined,
+    });
+    expect(snapshot.heldBack).toBeUndefined();
+  });
+
   it('a held streaming call says what it went without on its sent frame, while it is still open', async () => {
     const frames: GrpcStreamEventWire[] = [];
     const stream: { callbacks: GrpcStreamCallbacks | null } = { callbacks: null };
@@ -915,6 +1074,48 @@ describe('a held gRPC call', () => {
 
     expect(snapshot.heldBack?.scripts).toHaveLength(2);
     expect(sent?.held).toEqual({ heldBack: snapshot.heldBack, sentAsWritten: [HELD('vault.api_key')] });
+  });
+
+  it('a held streaming call’s sent frame names the entry its dial went without', async () => {
+    const frames: GrpcStreamEventWire[] = [];
+    const stream: { request: GrpcTransportStreamRequest | null; callbacks: GrpcStreamCallbacks | null } = {
+      request: null,
+      callbacks: null,
+    };
+    const transport: GrpcTransport = {
+      invoke: () => Promise.reject(new Error('unary invoke not expected')),
+      openStream(request, callbacks) {
+        stream.request = request;
+        stream.callbacks = callbacks;
+        return { sendMessage: () => {}, halfClose: () => {} };
+      },
+    };
+    const settled = executeGrpcInvoke(
+      grpcRequest(arrived, {
+        method: { service: 'library.v1.Library', rpc: 'WatchNotes' },
+        metadata: [],
+        scripts: undefined,
+        clientCertificateRef: 'dev-cert',
+      }),
+      {
+        workspaceId: null,
+        environmentId: undefined,
+        transport,
+        spec: SPEC,
+        sendId: 'held-grpc-cert',
+        emitStreamEvent: (frame) => frames.push(frame),
+      },
+    );
+    await until(() => stream.callbacks !== null);
+    const sent = frames.find((frame): frame is Extract<GrpcStreamEventWire, { kind: 'sent' }> => frame.kind === 'sent');
+    stream.callbacks?.onHead(200, []);
+    stream.callbacks?.onTrailers([{ key: 'grpc-status', value: '0' }]);
+    stream.callbacks?.onEnd();
+    const snapshot = await settled;
+
+    expect(stream.request?.clientCertificateRef).toBeUndefined();
+    expect(snapshot.heldBack).toStrictEqual({ scripts: [], clientCertificate: 'dev-cert' });
+    expect(sent?.held).toStrictEqual({ heldBack: { scripts: [], clientCertificate: 'dev-cert' } });
   });
 });
 
@@ -1041,10 +1242,68 @@ describe('a held MQTT session', () => {
     expect(opened).not.toHaveProperty('held');
   });
 
+  it('dials with no client certificate and to its proxy with no credential, and says so from the frame that opens it', async () => {
+    const naming: Partial<MqttRequest> = {
+      auth: undefined,
+      scripts: undefined,
+      clientCertificateRef: 'dev-cert',
+      proxyMode: 'url',
+      proxyUrl: 'http://proxy.openheaders.io:3128',
+      proxyCredentialRef: 'corp-proxy',
+    };
+    const trusted = mqttRig();
+    const trustedSettled = executeMqttSession(mqttRequest(own, naming), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: trusted.transport,
+      sendId: 'own-mqtt-entries',
+    });
+    await until(trusted.dialed);
+    expect(trusted.request().clientCertificateRef).toBe('dev-cert');
+    expect(trusted.request().clientCertificatePem).toBe('CERT');
+    expect(trusted.request().proxyCredential).toBe('jdoe:s3cret');
+    trusted.establish();
+    trusted.push(connack);
+    closeActiveMqttSession('own-mqtt-entries');
+    expect((await trustedSettled).heldBack).toBeUndefined();
+
+    arrivalTrust.mockImplementation(async () => ({ workspaceHeld: true, heldCollections: [] }));
+    const t = mqttRig();
+    const frames: MqttStreamEventWire[] = [];
+    const settled = executeMqttSession(mqttRequest(own, naming), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: t.transport,
+      sendId: 'held-mqtt-entries',
+      emitStreamEvent: (frame) => frames.push(frame),
+    });
+    await until(t.dialed);
+    expect(t.request().clientCertificateRef).toBeUndefined();
+    expect(t.request().clientCertificatePem).toBeUndefined();
+    expect(t.request().proxyUrl).toBe('http://proxy.openheaders.io:3128');
+    expect(t.request().proxyCredentialRef).toBeUndefined();
+    expect(t.request().proxyCredential).toBeUndefined();
+    t.establish();
+    t.push(connack);
+    const opened = openFrameOf(frames);
+    closeActiveMqttSession('held-mqtt-entries');
+    const snapshot = await settled;
+
+    const went = { scripts: [], clientCertificate: 'dev-cert', proxyCredential: 'corp-proxy' };
+    expect(snapshot.heldBack).toStrictEqual(went);
+    expect(opened?.held).toStrictEqual({ heldBack: went });
+  });
+
   it('a host that injects its resolution hands the hold beside it: no hook', async () => {
     const t = mqttRig();
     const { host, ran } = scriptedHost();
-    const settled = executeMqttSession(mqttRequest(own), {
+    const naming: Partial<MqttRequest> = {
+      clientCertificateRef: 'dev-cert',
+      proxyMode: 'url',
+      proxyUrl: 'http://proxy.openheaders.io:3128',
+      proxyCredentialRef: 'corp-proxy',
+    };
+    const settled = executeMqttSession(mqttRequest(own, naming), {
       workspaceId: null,
       environmentId: undefined,
       transport: t.transport,
@@ -1065,7 +1324,13 @@ describe('a held MQTT session', () => {
 
     expect(ran).toEqual([]);
     expect(arrivalTrust).not.toHaveBeenCalled();
-    expect(snapshot.heldBack).toEqual({
+    // It reads no vault either, held or not: both references ride bare
+    // as they always did, and nothing is said of them.
+    expect(t.request().clientCertificateRef).toBe('dev-cert');
+    expect(t.request().clientCertificatePem).toBeUndefined();
+    expect(t.request().proxyCredentialRef).toBe('corp-proxy');
+    expect(t.request().proxyCredential).toBeUndefined();
+    expect(snapshot.heldBack).toStrictEqual({
       scripts: [{ kind: 'mqtt-before-publish', level: 'request', uid: 'mqtt0001', name: 'Probe' }],
     });
   });

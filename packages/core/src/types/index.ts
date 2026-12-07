@@ -306,6 +306,7 @@ export type {
   ExecutedSessionScriptMark,
   ExecutedTlsFacts,
   ExecutedWireCapture,
+  HeldBackEntries,
   HeldBackScript,
   InheritedSettingSource,
   LiveHeldBack,

@@ -58,6 +58,7 @@ import { collectTemplateStringsDeep, type UnresolvedReferences } from '@openhead
 import { peekActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { sessionDialPolicy } from '../dial-policy';
 import { resolveRequestSettings, resolveSessionAuth } from '../request-exec/ancestor-chain';
+import { settingsUnderHold } from '../request-exec/leaf-hold';
 import type { OAuthRefreshFn } from '../request-exec/oauth2-bundle';
 import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../request-exec/script-chain';
 import type { SessionScriptHost } from '../request-exec/script-hooks';
@@ -282,12 +283,19 @@ export async function executeGrpcInvoke(
   // own defined knob wins, an absent one reads the nearest ancestor
   // that sets it (THE core rule; the injected chain serves page realms
   // whose oracle mirrors are empty). Every knob below reads the
-  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot.
-  const { settings, attribution: inheritedSettings } = resolveRequestSettings(
+  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot. A
+  // held call whose resolution reads a vault names no entry of it by a
+  // setting (`leaf-hold.ts`); an injected resolution reads none, held
+  // or not, and its settings stay as resolved.
+  const { settings: effective, attribution: inheritedSettings } = resolveRequestSettings(
     'grpc',
     request,
     options.workspaceId,
     options.settingsChain,
+  );
+  const { settings, entries: entriesNotRead } = settingsUnderHold(
+    oracleResolution !== null && hold !== null,
+    effective,
   );
 
   const url = resolveStr(request.url);
@@ -356,6 +364,7 @@ export async function executeGrpcInvoke(
     hold,
     options.scriptHost !== undefined ? grpcScriptChains(request, options) : null,
     resolveSessionCredential(sessionAuth.auth, resolveStr),
+    entriesNotRead,
   );
   const { credential, chains: scriptChains } = session;
   heldBack = session.heldBack;

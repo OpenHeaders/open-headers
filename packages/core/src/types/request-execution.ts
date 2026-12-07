@@ -275,14 +275,21 @@ export interface HeldBackScript {
  * scripts ran, and nothing the device keeps secret was read for it.
  * The references held back ride `sentAsWritten` under `kind: 'held'`;
  * this names the rest. Absent when the send is not held, and when a
- * held send had no script to run and no token to read.
+ * held send had no script to run and nothing to read.
  */
 export interface ExecutedHeldBack {
   /** The chain's scripts, none of them run, in the order they would have. */
   scripts: HeldBackScript[];
   /** The send's OAuth 2.0 token was not read off this device. */
   oauthToken?: true;
+  /** The vault entry the send's client-certificate setting names: not read, and the send went with no certificate. */
+  clientCertificate?: string;
+  /** The vault entry the send's proxy-credentials setting names: not read, and the send went to its proxy with none. */
+  proxyCredential?: string;
 }
+
+/** The vault entries a held send names by a setting and does not read. */
+export type HeldBackEntries = Pick<ExecutedHeldBack, 'clientCertificate' | 'proxyCredential'>;
 
 /**
  * What a live frame says a held session went without while it is still

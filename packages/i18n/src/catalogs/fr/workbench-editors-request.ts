@@ -1525,6 +1525,8 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.notRun': 'Non exécuté',
   'workbench.editors.request.arrivalTrust.notRead': 'Non lu',
   'workbench.editors.request.arrivalTrust.oauthToken': 'Jeton OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Certificat client',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Identifiants du proxy',
   'workbench.editors.request.arrivalTrust.trustThenTry': 'Faites-lui confiance, puis réessayez.',
   'workbench.editors.request.arrivalTrust.trustedNow': 'Approuvé maintenant : réessayez.',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':

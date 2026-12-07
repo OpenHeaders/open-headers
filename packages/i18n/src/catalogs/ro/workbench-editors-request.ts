@@ -1466,6 +1466,8 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.notRun': 'Nerulat',
   'workbench.editors.request.arrivalTrust.notRead': 'Necitit',
   'workbench.editors.request.arrivalTrust.oauthToken': 'Token OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Certificat de client',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Acreditări proxy',
   'workbench.editors.request.arrivalTrust.trustThenTry': 'Acordați încredere, apoi încercați din nou.',
   'workbench.editors.request.arrivalTrust.trustedNow': 'Acum este de încredere: încercați din nou.',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':

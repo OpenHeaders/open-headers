@@ -1394,6 +1394,8 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.notRun': '未実行',
   'workbench.editors.request.arrivalTrust.notRead': '未読み取り',
   'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 トークン',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'クライアント証明書',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'プロキシ資格情報',
   'workbench.editors.request.arrivalTrust.trustThenTry': '信頼してから、もう一度お試しください。',
   'workbench.editors.request.arrivalTrust.trustedNow': '信頼されました。もう一度お試しください。',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':

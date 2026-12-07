@@ -1,7 +1,8 @@
 /**
- * What a snapshot says a send went without — the scripts and the token
- * of its `heldBack`, and the references of `sentAsWritten` the device
- * held back. A plain miss and a path parameter are not the hold's.
+ * What a snapshot says a send went without — the scripts, the token and
+ * the vault entries a setting named of its `heldBack`, and the
+ * references of `sentAsWritten` the device held back. A plain miss and
+ * a path parameter are not the hold's.
  */
 
 import type { ExecutedHeldBack, SentAsWrittenReference } from '@openheaders/core/types';
@@ -57,6 +58,37 @@ describe('leftOutOf', () => {
       scripts: SCRIPTS,
       references: ['vault.PAYMENTS_KEY', 'TOTP_SEED'],
       oauthToken: true,
+    });
+  });
+
+  it('names the vault entry a setting named, each alone with no script, no reference and no token beside it', () => {
+    expect(leftOutOf({ scripts: [], clientCertificate: 'dev-cert' }, undefined)).toStrictEqual({
+      scripts: [],
+      references: [],
+      oauthToken: false,
+      clientCertificate: 'dev-cert',
+      proxyCredential: undefined,
+    });
+    expect(leftOutOf({ scripts: [], proxyCredential: 'corp-proxy' }, [MISSED])).toStrictEqual({
+      scripts: [],
+      references: [],
+      oauthToken: false,
+      clientCertificate: undefined,
+      proxyCredential: 'corp-proxy',
+    });
+  });
+
+  it('names both entries beside everything else', () => {
+    const all = leftOutOf(
+      { scripts: SCRIPTS, oauthToken: true, clientCertificate: 'dev-cert', proxyCredential: 'corp-proxy' },
+      [HELD],
+    );
+    expect(all).toStrictEqual({
+      scripts: SCRIPTS,
+      references: ['vault.PAYMENTS_KEY'],
+      oauthToken: true,
+      clientCertificate: 'dev-cert',
+      proxyCredential: 'corp-proxy',
     });
   });
 });

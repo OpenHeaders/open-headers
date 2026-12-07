@@ -1372,6 +1372,8 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.notRun': '실행 안 됨',
   'workbench.editors.request.arrivalTrust.notRead': '읽지 않음',
   'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 토큰',
+  'workbench.editors.request.arrivalTrust.clientCertificate': '클라이언트 인증서',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': '프록시 자격 증명',
   'workbench.editors.request.arrivalTrust.trustThenTry': '신뢰한 다음 다시 시도하세요.',
   'workbench.editors.request.arrivalTrust.trustedNow': '이제 신뢰됩니다. 다시 시도하세요.',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':

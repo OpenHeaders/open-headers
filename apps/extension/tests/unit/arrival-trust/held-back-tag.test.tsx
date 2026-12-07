@@ -96,6 +96,14 @@ async function openBox(): Promise<HTMLElement> {
 const rowsOf = (testId: string): string[] =>
   screen.getAllByTestId(testId).map((row) => Array.from(row.children, (cell) => cell.textContent).join(' | '));
 
+/** A vault entry's row: its lead, then the setting's name and the entry's, each its own text. */
+function entryRowOf(testId: string): Array<string | null> {
+  const [lead, named] = Array.from(screen.getByTestId(testId).children);
+  return [lead?.textContent ?? null, ...Array.from(named?.children ?? [], (part) => part.textContent)];
+}
+
+const BOTH_ENTRIES = { clientCertificate: 'dev-cert', proxyCredential: 'corp-proxy' };
+
 beforeEach(() => {
   storage = createMemoryHostStorage();
   setHostStorage(storage);
@@ -151,6 +159,40 @@ describe('HeldBackTag', () => {
     ]);
     expect(rowsOf('oh-left-out-reference')).toEqual(['Not read | {{vault.PAYMENTS_KEY}}']);
     expect(rowsOf('oh-left-out-token')).toEqual(['Not read | OAuth 2.0 token']);
+  });
+
+  it('says "Not trusted" alone for a send that went without a vault entry its setting named, and lists each', async () => {
+    expect(heldBackHasBadge({ scripts: [], clientCertificate: 'dev-cert' }, undefined)).toBe(true);
+    expect(heldBackHasBadge({ scripts: [], proxyCredential: 'corp-proxy' }, undefined)).toBe(true);
+    renderInEditor({ heldBack: { scripts: [], ...BOTH_ENTRIES } }, 'col00001');
+    expect(tag().textContent).toBe('Not trusted');
+    await openBox();
+    expect(entryRowOf('oh-left-out-certificate')).toEqual(['Not read', 'Client certificate', 'dev-cert']);
+    expect(entryRowOf('oh-left-out-proxy-credential')).toEqual(['Not read', 'Proxy credentials', 'corp-proxy']);
+    expect(screen.queryByTestId('oh-left-out-script')).toBeNull();
+    expect(screen.queryByTestId('oh-left-out-token')).toBeNull();
+  });
+
+  it('draws one entry’s row without the other’s, and neither for a send that named none', async () => {
+    renderInEditor({ heldBack: { scripts: [], proxyCredential: 'corp-proxy' } }, 'col00001');
+    await openBox();
+    expect(entryRowOf('oh-left-out-proxy-credential')).toEqual(['Not read', 'Proxy credentials', 'corp-proxy']);
+    expect(screen.queryByTestId('oh-left-out-certificate')).toBeNull();
+    cleanup();
+    renderInEditor({ heldBack: TWO_SCRIPTS }, 'col00001');
+    await openBox();
+    expect(screen.queryByTestId('oh-left-out-certificate')).toBeNull();
+    expect(screen.queryByTestId('oh-left-out-proxy-credential')).toBeNull();
+  });
+
+  it('keeps the tag’s count the count of scripts not run, whatever else the send went without', async () => {
+    renderInEditor({ heldBack: { ...TWO_SCRIPTS, oauthToken: true, ...BOTH_ENTRIES } }, 'col00001');
+    expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
+    await openBox();
+    expect(rowsOf('oh-left-out-script')).toHaveLength(2);
+    expect(rowsOf('oh-left-out-token')).toEqual(['Not read | OAuth 2.0 token']);
+    expect(entryRowOf('oh-left-out-certificate')).toEqual(['Not read', 'Client certificate', 'dev-cert']);
+    expect(entryRowOf('oh-left-out-proxy-credential')).toEqual(['Not read', 'Proxy credentials', 'corp-proxy']);
   });
 
   it("names a session's hook by its own slot, and a folder by its name", async () => {
@@ -334,5 +376,14 @@ describe('HeldBackTag under a session that is still open', () => {
     expect(screen.queryByTestId('oh-arrival-trust-grant')).toBeNull();
     expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
     expect(rowsOf('oh-left-out-script')).toHaveLength(2);
+  });
+
+  it('lists the entries a connected session dialed without, off the frame that opened it', async () => {
+    renderOpen({ heldBack: { scripts: [], ...BOTH_ENTRIES } }, 'col00001');
+    expect(tag().textContent).toBe('Not trusted');
+    await openBox();
+    expect(screen.getByText(SENTENCE_OPEN)).toBeTruthy();
+    expect(entryRowOf('oh-left-out-certificate')).toEqual(['Not read', 'Client certificate', 'dev-cert']);
+    expect(entryRowOf('oh-left-out-proxy-credential')).toEqual(['Not read', 'Proxy credentials', 'corp-proxy']);
   });
 });

@@ -1518,6 +1518,8 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.notRun': 'Nicht ausgeführt',
   'workbench.editors.request.arrivalTrust.notRead': 'Nicht gelesen',
   'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth-2.0-Token',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Client-Zertifikat',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Proxy-Anmeldedaten',
   'workbench.editors.request.arrivalTrust.trustThenTry': 'Erst vertrauen, dann erneut versuchen.',
   'workbench.editors.request.arrivalTrust.trustedNow': 'Jetzt vertraut: Versuch es erneut.',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':

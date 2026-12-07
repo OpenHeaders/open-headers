@@ -1475,6 +1475,8 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.notRun': 'Не выполнен',
   'workbench.editors.request.arrivalTrust.notRead': 'Не прочитано',
   'workbench.editors.request.arrivalTrust.oauthToken': 'Токен OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Клиентский сертификат',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Учётные данные прокси',
   'workbench.editors.request.arrivalTrust.trustThenTry': 'Начните доверять, затем повторите попытку.',
   'workbench.editors.request.arrivalTrust.trustedNow': 'Теперь доверено: повторите попытку.',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':

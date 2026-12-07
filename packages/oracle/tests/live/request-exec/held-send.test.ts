@@ -1,10 +1,11 @@
 /**
- * A send this device holds back — trust at arrival's two seats over the
- * REAL resolver, runners and executor (only the entity-store leaves are
- * mocked): the record is read once where the send resolves; a held send
- * resolves with nothing the device keeps secret, each reference taken
- * riding as written under the hold's own line; none of its scripts run;
- * the wire still goes; and the snapshot says what the send went without.
+ * A send this device holds back — trust at arrival's three seats over
+ * the REAL resolver, runners and executor (only the entity-store leaves
+ * are mocked): the record is read once where the send resolves; a held
+ * send resolves with nothing the device keeps secret, each reference
+ * taken riding as written under the hold's own line; it names no vault
+ * entry by a setting; none of its scripts run; the wire still goes; and
+ * the snapshot says what the send went without.
  */
 
 import type { ArrivalTrustRecord } from '@openheaders/core/arrival-trust';
@@ -19,7 +20,7 @@ import type {
   WorkspaceVariables,
 } from '@openheaders/core/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chainForSend } from '../../../src/live/request-exec/leaf-hold';
+import { chainForSend, heldBackOf, settingsUnderHold } from '../../../src/live/request-exec/leaf-hold';
 import { resolveRequest, UnresolvedRequestError } from '../../../src/live/request-exec/resolve-request';
 import { runInteractiveSend } from '../../../src/live/request-exec/run-interactive-send';
 import { runStepRequest } from '../../../src/live/request-exec/run-step-request';
@@ -186,7 +187,14 @@ const SECRETS: Vault = {
       },
     },
     { uid: 'cred0001', kind: 'string', name: 'corp-proxy', value: 'jdoe:s3cret' },
+    { uid: 'cert0001', kind: 'client-certificate', name: 'dev-cert', cert: 'CERT', key: 'KEY' },
   ],
+};
+
+const PROXIED: Partial<Request> = {
+  proxyMode: 'url',
+  proxyUrl: 'http://proxy.openheaders.io:8080',
+  proxyCredentialRef: 'corp-proxy',
 };
 
 const brokerAsked = vi.fn();
@@ -302,7 +310,7 @@ describe('a held send — the resolver’s seat', () => {
       stepCaptures: new Map([['login', new Map([['token', 'captured-john-doe']])]]),
     });
 
-    expect(held).toEqual({ oauthToken: false });
+    expect(held).toStrictEqual({ oauthToken: false, entries: {} });
     // What is not secret resolves as it always did.
     expect(resolved.url).toBe('https://api.openheaders.io/ping?stage=dev&build=build-7&c=coll-plain');
     // Everything else went as written.
@@ -362,20 +370,49 @@ describe('a held send — the resolver’s seat', () => {
     const { resolved, held } = await resolveRequest(makeRequest(arrived, { auth: OAUTH }), {});
     expect(tokenBundle).not.toHaveBeenCalled();
     expect(headerOf(resolved.headers, 'Authorization')).toBeUndefined();
-    expect(held).toEqual({ oauthToken: true });
+    expect(held).toStrictEqual({ oauthToken: true, entries: {} });
   });
 
-  it('reads no vault entry for the proxy credential', async () => {
-    const { resolved } = await resolveRequest(
-      makeRequest(arrived, {
-        proxyMode: 'url',
-        proxyUrl: 'http://proxy.openheaders.io:8080',
-        proxyCredentialRef: 'corp-proxy',
-      }),
+  it('goes to its proxy with no credential: the entry is not read, its reference does not ride, its name is kept', async () => {
+    const { resolved, held } = await resolveRequest(makeRequest(arrived, PROXIED), {});
+    expect(resolved.proxyMode).toBe('url');
+    expect(resolved.proxyUrl).toBe('http://proxy.openheaders.io:8080');
+    expect(resolved.proxyCredentialRef).toBeUndefined();
+    expect(resolved.proxyCredential).toBeUndefined();
+    expect(held).toStrictEqual({ oauthToken: false, entries: { proxyCredential: 'corp-proxy' } });
+  });
+
+  it('goes with no client certificate: the entry is not read, its reference does not ride, its name is kept', async () => {
+    const { resolved, held } = await resolveRequest(makeRequest(arrived, { clientCertificateRef: 'dev-cert' }), {});
+    expect(resolved.clientCertificateRef).toBeUndefined();
+    expect(resolved.clientCertificatePem).toBeUndefined();
+    expect(resolved.clientCertificateKeyPem).toBeUndefined();
+    expect(held).toStrictEqual({ oauthToken: false, entries: { clientCertificate: 'dev-cert' } });
+  });
+
+  it('names both entries beside a token not read', async () => {
+    const { held } = await resolveRequest(
+      makeRequest(arrived, { ...PROXIED, clientCertificateRef: 'dev-cert', auth: OAUTH }),
       {},
     );
-    expect(resolved.proxyCredentialRef).toBe('corp-proxy');
-    expect(resolved.proxyCredential).toBeUndefined();
+    expect(held).toStrictEqual({
+      oauthToken: true,
+      entries: { clientCertificate: 'dev-cert', proxyCredential: 'corp-proxy' },
+    });
+  });
+
+  it('names an entry by its setting alone: the vault is not read to see whether it is there', async () => {
+    const { resolved, held } = await resolveRequest(makeRequest(arrived, { clientCertificateRef: 'no-such-cert' }), {});
+    expect(resolved.clientCertificateRef).toBeUndefined();
+    expect(held?.entries).toStrictEqual({ clientCertificate: 'no-such-cert' });
+  });
+
+  it('an entry a collection’s settings name is held as the request’s own is', async () => {
+    arrived = makeCollection(ARRIVED, 'Arrived', { settings: { http: { clientCertificateRef: 'dev-cert' } } });
+    requestCollections.mockReturnValue([arrived, own]);
+    const { resolved, held } = await resolveRequest(makeRequest(arrived), {});
+    expect(resolved.clientCertificateRef).toBeUndefined();
+    expect(held?.entries).toStrictEqual({ clientCertificate: 'dev-cert' });
   });
 
   it('copy-as-command refuses a held reference by the hold’s line, a plain miss beside it by its own', async () => {
@@ -415,6 +452,25 @@ describe('a send that is not held', () => {
     const { held } = await resolveRequest(makeRequest(null), {});
     expect(held).toBeNull();
   });
+
+  it('a client certificate and a proxy credential are read and ride with their references', async () => {
+    const { resolved, held } = await resolveRequest(
+      makeRequest(own, { ...PROXIED, clientCertificateRef: 'dev-cert' }),
+      {},
+    );
+    expect(held).toBeNull();
+    expect(resolved.clientCertificateRef).toBe('dev-cert');
+    expect(resolved.clientCertificatePem).toBe('CERT');
+    expect(resolved.clientCertificateKeyPem).toBe('KEY');
+    expect(resolved.proxyCredentialRef).toBe('corp-proxy');
+    expect(resolved.proxyCredential).toBe('jdoe:s3cret');
+  });
+
+  it('a reference with no entry on this device still rides bare, for its transport to refuse', async () => {
+    const { resolved } = await resolveRequest(makeRequest(own, { clientCertificateRef: 'no-such-cert' }), {});
+    expect(resolved.clientCertificateRef).toBe('no-such-cert');
+    expect(resolved.clientCertificatePem).toBeUndefined();
+  });
 });
 
 describe('where the record is read', () => {
@@ -430,15 +486,15 @@ describe('where the record is read', () => {
     }));
     const pinned = await resolveRequest(makeRequest(own), { workspaceId: 'ws-joined' });
     expect(arrivalTrust.mock.calls).toEqual([['ws-joined']]);
-    expect(pinned.held).toEqual({ oauthToken: false });
+    expect(pinned.held).toStrictEqual({ oauthToken: false, entries: {} });
     const active = await resolveRequest(makeRequest(own), {});
     expect(active.held).toBeNull();
   });
 
   it('a held workspace holds every leaf, a scratch draft too', async () => {
     arrivalTrust.mockImplementation(async () => ({ workspaceHeld: true, heldCollections: [] }));
-    expect((await resolveRequest(makeRequest(own), {})).held).toEqual({ oauthToken: false });
-    expect((await resolveRequest(makeRequest(null), {})).held).toEqual({ oauthToken: false });
+    expect((await resolveRequest(makeRequest(own), {})).held).toStrictEqual({ oauthToken: false, entries: {} });
+    expect((await resolveRequest(makeRequest(null), {})).held).toStrictEqual({ oauthToken: false, entries: {} });
   });
 
   it('with no workspace there is no record to read and nothing held', async () => {
@@ -550,5 +606,118 @@ describe('a held send — the chain’s seat', () => {
     const composed = { pre: [], post: [] };
     expect(chainForSend(composed, null)).toEqual({ chain: composed, heldBack: undefined });
     expect(chainForSend(composed, null).chain).toBe(composed);
+  });
+});
+
+describe('a held send — the settings’ seat', () => {
+  const NAMING: Partial<Request> = { ...PROXIED, clientCertificateRef: 'dev-cert' };
+  const handedEntries = (request: TransportRequest | undefined) => ({
+    clientCertificateRef: request?.clientCertificateRef,
+    clientCertificatePem: request?.clientCertificatePem,
+    proxyUrl: request?.proxyUrl,
+    proxyCredentialRef: request?.proxyCredentialRef,
+    proxyCredential: request?.proxyCredential,
+  });
+
+  it('a person’s send with no script and no token goes on the wire without either entry, and names both', async () => {
+    const { transport, sent } = captureTransport();
+    const snapshot = await runInteractiveSend(makeRequest(own, NAMING), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport,
+      scriptRunner: captureRunner().runner,
+    });
+    expect(snapshot.heldBack).toBeUndefined();
+
+    arrivalTrust.mockImplementation(async () => ({ workspaceHeld: true, heldCollections: [] }));
+    const held = captureTransport();
+    const heldSnapshot = await runInteractiveSend(makeRequest(own, NAMING), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: held.transport,
+      scriptRunner: captureRunner().runner,
+    });
+    expect(held.sent()).toHaveLength(1);
+    expect(handedEntries(held.sent()[0])).toEqual({
+      clientCertificateRef: undefined,
+      clientCertificatePem: undefined,
+      proxyUrl: 'http://proxy.openheaders.io:8080',
+      proxyCredentialRef: undefined,
+      proxyCredential: undefined,
+    });
+    expect(heldSnapshot.error).toBeNull();
+    expect(heldSnapshot.heldBack).toStrictEqual({
+      scripts: [],
+      clientCertificate: 'dev-cert',
+      proxyCredential: 'corp-proxy',
+    });
+    // The same send trusted was handed both, with their references.
+    expect(handedEntries(sent()[0])).toEqual({
+      clientCertificateRef: 'dev-cert',
+      clientCertificatePem: 'CERT',
+      proxyUrl: 'http://proxy.openheaders.io:8080',
+      proxyCredentialRef: 'corp-proxy',
+      proxyCredential: 'jdoe:s3cret',
+    });
+  });
+
+  it('a step’s send does the same, its scripts named beside the entry', async () => {
+    const { transport, sent } = captureTransport();
+    const snapshot = await runStepRequest(
+      makeRequest(arrived, { preRequestScript: 'pre();', clientCertificateRef: 'dev-cert' }),
+      { workspaceId: 'ws-1', environmentId: null, transport, scriptRunner: captureRunner().runner },
+    );
+    expect(sent()[0]?.clientCertificateRef).toBeUndefined();
+    expect(snapshot.heldBack).toStrictEqual({
+      scripts: [
+        { kind: 'pre-request', level: 'collection', uid: ARRIVED, name: 'Arrived' },
+        { kind: 'pre-request', level: 'request', uid: 'req00001', name: 'Ping' },
+      ],
+      clientCertificate: 'dev-cert',
+    });
+  });
+
+  it('a send that fails on the wire still names the entry it went without', async () => {
+    arrivalTrust.mockImplementation(async () => ({ workspaceHeld: true, heldCollections: [] }));
+    const snapshot = await runInteractiveSend(makeRequest(own, PROXIED), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: captureTransport(true).transport,
+      scriptRunner: captureRunner().runner,
+    });
+    expect(snapshot.error).not.toBeNull();
+    expect(snapshot.heldBack).toStrictEqual({ scripts: [], proxyCredential: 'corp-proxy' });
+  });
+
+  it('settings that are not held are the settings handed in, the same object, and name nothing', () => {
+    const settings = { clientCertificateRef: 'dev-cert', proxyCredentialRef: 'corp-proxy', timeoutMs: 5 };
+    const kept = settingsUnderHold(false, settings);
+    expect(kept.settings).toBe(settings);
+    expect(kept.entries).toStrictEqual({});
+  });
+
+  it('held settings keep every other knob and name only what was set', () => {
+    interface Knobs {
+      proxyCredentialRef?: string;
+      proxyUrl?: string;
+      timeoutMs: number;
+    }
+    const proxied: Knobs = { proxyCredentialRef: 'corp-proxy', proxyUrl: 'http://127.0.0.1:2', timeoutMs: 5 };
+    const held = settingsUnderHold(true, proxied);
+    expect(held.settings.proxyCredentialRef).toBeUndefined();
+    expect(held.settings.proxyUrl).toBe('http://127.0.0.1:2');
+    expect(held.settings.timeoutMs).toBe(5);
+    expect(held.entries).toStrictEqual({ proxyCredential: 'corp-proxy' });
+    const plain: Knobs = { timeoutMs: 5 };
+    expect(settingsUnderHold(true, plain).entries).toStrictEqual({});
+  });
+
+  it('the snapshot’s word is absent when a held send went without nothing, and carries no empty name', () => {
+    expect(heldBackOf([], false, {})).toBeUndefined();
+    expect(heldBackOf([], false, { clientCertificate: 'dev-cert' })).toStrictEqual({
+      scripts: [],
+      clientCertificate: 'dev-cert',
+    });
+    expect(heldBackOf([], true, {})).toStrictEqual({ scripts: [], oauthToken: true });
   });
 });

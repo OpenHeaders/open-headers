@@ -1,7 +1,8 @@
 /**
  * LeftOutFacts — the body of the strip's "Not trusted" box: what the
- * send went without, a row each, and under it what the person can do
- * now. The rows are the send's own (`left-out.ts`); the foot is read
+ * send went without, a row each (a script not run, a reference, the
+ * OAuth 2.0 token, a vault entry a setting named), and under it what
+ * the person can do now. The rows are the send's own (`left-out.ts`); the foot is read
  * live, for the request the response answers for: while its leaf is
  * still held, the one press that trusts it; once trusted, a line that
  * says so, since the response on the page is still the one that went
@@ -26,6 +27,26 @@ import { useHeldTarget } from './useHeldTarget';
 const { Text } = Typography;
 
 const ROW: React.CSSProperties = { display: 'contents' };
+
+/** A vault entry a setting named and the send did not read: the setting's name, then the entry's. */
+const EntryRow: React.FC<{ testId: string; notRead: string; setting: string; entry: string }> = ({
+  testId,
+  notRead,
+  setting,
+  entry,
+}) => (
+  <div data-testid={testId} style={ROW}>
+    <Text type="secondary" style={{ fontSize: 12 }}>
+      {notRead}
+    </Text>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
+      <Text style={{ fontSize: 12 }}>{setting}</Text>
+      <Text code style={{ fontSize: 12, wordBreak: 'break-all' }}>
+        {entry}
+      </Text>
+    </div>
+  </div>
+);
 
 const LeftOutFoot: React.FC<{ leaf: ResponseLeaf; stillOpen: boolean }> = ({ leaf, stillOpen }) => {
   const t = useT();
@@ -105,6 +126,22 @@ const LeftOutFacts: React.FC<{ leftOut: LeftOut; stillOpen?: boolean }> = ({ lef
             </Text>
             <Text style={{ fontSize: 12 }}>{t('workbench.editors.request.arrivalTrust.oauthToken')}</Text>
           </div>
+        )}
+        {leftOut.clientCertificate !== undefined && (
+          <EntryRow
+            testId="oh-left-out-certificate"
+            notRead={notRead}
+            setting={t('workbench.editors.request.arrivalTrust.clientCertificate')}
+            entry={leftOut.clientCertificate}
+          />
+        )}
+        {leftOut.proxyCredential !== undefined && (
+          <EntryRow
+            testId="oh-left-out-proxy-credential"
+            notRead={notRead}
+            setting={t('workbench.editors.request.arrivalTrust.proxyCredentials')}
+            entry={leftOut.proxyCredential}
+          />
         )}
       </div>
       {leaf !== null && <LeftOutFoot leaf={leaf} stillOpen={stillOpen} />}

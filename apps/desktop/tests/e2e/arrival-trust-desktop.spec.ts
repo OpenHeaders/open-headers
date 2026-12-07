@@ -19,6 +19,10 @@
  *   D4  Held again, the strip's own press trusts the collection.
  *   D5  A held Send that fails draws no strip: its header row carries
  *       the tag.
+ *   D6  A held Send that names a proxy credential goes to its proxy
+ *       without it: the proxy's 407 comes back in the transport's own
+ *       words, and the tag's box names the vault entry not read.
+ *       Trusted, the same Send authenticates.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first. It
  * dials no playground and shows no window: the app starts hidden, as
@@ -37,6 +41,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
 import { launchDesktopApp } from './fixtures/launch-app';
+import { mintLocalhostCert, type ProxyRig, type Rig, startConnectProxy, startHttpsEcho } from './request-settings-rigs';
 
 const APP_ROOT = path.resolve(__dirname, '../..');
 // Port etiquette: off every prior suite's ports.
@@ -61,8 +66,12 @@ let rig: http.Server;
 let workspaceId: string;
 let heldCollectionUid: string;
 const reached: http.IncomingHttpHeaders[] = [];
+let httpsEcho: Rig | undefined;
+let authProxy: ProxyRig | undefined;
 
 const ONE_NOT_RUN = 'Not trusted · 1 script not run';
+const PROXY_ENTRY = 'proxy-auth';
+const PROXY_PAIR = 'jdoe:rig-pass';
 
 interface OhWindow {
   oh: {
@@ -280,6 +289,7 @@ test.afterAll(async () => {
   await electronApp?.close();
   rig?.closeAllConnections();
   rig?.close();
+  await Promise.all([httpsEcho?.close(), authProxy?.close()]);
   if (scratchDir) await rm(scratchDir, { recursive: true, force: true });
 });
 
@@ -441,4 +451,109 @@ test('D5 — a held Send that fails draws no strip: its header row carries the t
   const box = await openStripBox();
   await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
   await closeStripBox();
+});
+
+test('D6 — a held Send that names a proxy credential goes to its proxy without it and its box names the entry not read; trusted, the same Send authenticates', async () => {
+  const material = await mintLocalhostCert(scratchDir);
+  const echo = await startHttpsEcho(material);
+  const proxy = await startConnectProxy(PROXY_PAIR);
+  httpsEcho = echo;
+  authProxy = proxy;
+
+  // The entry arrives through the real `importWorkspace` channel (a
+  // plaintext-vault export, the request-settings spec's seed). It makes
+  // no request collection, so it holds nothing more.
+  const held = { workspaceHeld: false, heldCollections: [heldCollectionUid] };
+  expect(await keptRecord()).toEqual(held);
+  const seeded = await invoke<{ success: boolean; error?: string }>({
+    type: 'importWorkspace',
+    incoming: {
+      schemaVersion: 5,
+      kind: 'workspace-export',
+      exportFormatVersion: 1,
+      exportId: 'e2e0at06',
+      exportedAt: '2026-12-07T00:00:00.000Z',
+      source: { app: 'desktop', appVersion: '0.0.0', platform: 'electron', workspaceLabel: 'Arrival Trust Rig' },
+      scope: 'workspace',
+      workspace: { uid: '01905000-0000-7000-8000-00000000a706', name: 'Arrival Trust Rig' },
+      entities: {
+        collections: [],
+        folders: [],
+        rules: [],
+        requests: [],
+        templates: [],
+        environments: [],
+        workspaceVars: { schemaVersion: 5, variables: [] },
+        liveWorkflows: [],
+        liveVariables: [],
+        specs: [],
+        vault: {
+          schemaVersion: 5,
+          secrets: [{ uid: 'vlt0at06', kind: 'string', name: PROXY_ENTRY, value: PROXY_PAIR }],
+        },
+      },
+      meta: {
+        redactions: { vault: 'plaintext', liveCache: 'omitted', oauthTokens: 'omitted', totpCooldowns: 'omitted' },
+        counts: {
+          rules: 0,
+          requests: 0,
+          environments: 0,
+          liveWorkflows: 0,
+          liveVariables: 0,
+          templates: 0,
+          secrets: 1,
+          specs: 0,
+        },
+      },
+    },
+    strategies: {},
+    target: { mode: 'current' },
+    sourceHash: 'sha256:arrival-trust-vault',
+  });
+  expect(seeded.success, seeded.error).toBe(true);
+  expect(await keptRecord()).toEqual(held);
+
+  const proxiedUid = await seedRequest({
+    name: 'arrival trust: proxied',
+    method: 'GET',
+    url: `https://localhost:${echo.port}/`,
+    headers: [],
+    params: [],
+    auth: { type: 'none' },
+    body: { type: 'none' },
+    sslVerification: false,
+    proxyMode: 'url',
+    proxyUrl: `http://127.0.0.1:${proxy.port}`,
+    proxyCredentialRef: PROXY_ENTRY,
+  });
+  await openRequest(proxiedUid);
+  await expect(grantChip()).toHaveCount(1);
+
+  // Held: the proxy is asked with no credential, and its 407 comes back in the transport's own words.
+  await workbench.getByRole('button', { name: /Send$/ }).filter({ visible: true }).click();
+  await expect(workbench.getByTestId('oh-response-error').filter({ visible: true })).toContainText(
+    'requires authentication (407)',
+    { timeout: 15_000 },
+  );
+  expect(proxy.tunnels).toEqual([]);
+  await expect(stripTag()).toHaveText('Not trusted');
+  const box = await openStripBox();
+  const entryRow = box.getByTestId('oh-left-out-proxy-credential');
+  await expect(entryRow).toHaveCount(1);
+  await expect(entryRow).toContainText('Not read');
+  await expect(entryRow).toContainText('Proxy credentials');
+  await expect(entryRow).toContainText(PROXY_ENTRY);
+  await expect(box.getByTestId('oh-left-out-certificate')).toHaveCount(0);
+  await expect(box.getByTestId('oh-left-out-script')).toHaveCount(0);
+
+  // Trusted by the box's own press, the same Send carries the credential through the proxy.
+  await box.getByTestId('oh-arrival-trust-grant').click();
+  await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
+  await closeStripBox();
+  await workbench.getByRole('button', { name: /Send$/ }).filter({ visible: true }).click();
+  await expect(workbench.getByTestId('oh-response-status').filter({ visible: true })).toContainText('200', {
+    timeout: 15_000,
+  });
+  expect(proxy.tunnels).toEqual([`localhost:${echo.port}`]);
+  await expect(stripTag()).toHaveCount(0);
 });
