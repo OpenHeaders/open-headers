@@ -3,8 +3,9 @@
  * what the part says, the parts it names as names that lead to them,
  * what refers to it, and what the card has no reading of as the file
  * wrote it; where a schema the part writes itself writes its plain
- * values — a field's type, a fact that is one value, the schema's own.
- * A 2.x text keeps the card the outline gives.
+ * values — a field's type, a fact that is one value, the schema's own —
+ * and where it lists the fields it requires. A 2.x text keeps the card
+ * the outline gives.
  */
 
 import {
@@ -439,6 +440,7 @@ describe('a channel’s card', () => {
       ],
     });
     const payload = ['channels', 'noteCommands', 'messages', 'createNote', 'payload', 'properties'];
+    const requiredAt = ['channels', 'noteCommands', 'messages', 'createNote', 'payload', 'required'];
     expect(named(commands, 'createNote')).toEqual({
       kind: 'fields',
       heading: { kind: 'text', text: 'createNote' },
@@ -447,7 +449,8 @@ describe('a channel’s card', () => {
       summary: 'The fields a new note carries',
       of: [],
       fields: [
-        // The channel writes the message itself: a field's type and a fact that is one value say where.
+        // The channel writes the message itself: a field's type and a fact that is one value say where,
+        // and every field where its schema lists the ones it requires.
         plain('title', {
           type: [{ text: 'string', at: [...payload, 'title', 'type'] }],
           facts: [
@@ -455,11 +458,13 @@ describe('a channel’s card', () => {
             { keyword: 'examples', text: 'Release checklist' },
           ],
           required: true,
+          requiredAt,
         }),
         // An empty word reads as JSON writes it, which is not what the text says: no place.
         plain('body', {
           type: [{ text: 'string', at: [...payload, 'body', 'type'] }],
           facts: [{ keyword: 'default', text: '""' }],
+          requiredAt,
         }),
       ],
     });
@@ -950,6 +955,7 @@ describe('a schema’s card, and a schema a part writes in place', () => {
 
   it('says where a field writes its type and each fact that is one value', () => {
     const at = [...schema('Note'), 'properties'];
+    const requiredAt = [...schema('Note'), 'required'];
     const [id, state, pinned] = fieldsOf(named(of('schema:Note'), 'properties'));
     expect(id).toEqual(
       plain('id', {
@@ -960,6 +966,7 @@ describe('a schema’s card, and a schema a part writes in place', () => {
           { keyword: 'minimum', text: '1', at: [...at, 'id', 'minimum'] },
         ],
         required: true,
+        requiredAt,
       }),
     );
     expect(state).toEqual(
@@ -970,6 +977,7 @@ describe('a schema’s card, and a schema a part writes in place', () => {
           { keyword: 'default', text: 'open', at: [...at, 'state', 'default'] },
           { keyword: 'enum', text: 'open, done' },
         ],
+        requiredAt,
       }),
     );
     expect(pinned.facts).toEqual([{ keyword: 'default', text: 'false', at: [...at, 'pinned', 'default'] }]);
@@ -993,7 +1001,14 @@ describe('a schema’s card, and a schema a part writes in place', () => {
 
   it('says none for a field written in flow style', () => {
     const loose = fieldsOf(named(of('schema:Note'), 'properties')).find((field) => field.name === 'loose');
-    expect(loose).toEqual(plain('loose', { type: [{ text: 'string' }], facts: [{ keyword: 'maxLength', text: '5' }] }));
+    expect(loose).toEqual(
+      plain('loose', {
+        type: [{ text: 'string' }],
+        facts: [{ keyword: 'maxLength', text: '5' }],
+        // The list of what its schema requires is the schema's, written beside its properties.
+        requiredAt: [...schema('Note'), 'required'],
+      }),
+    );
   });
 
   it('says what a schema says of itself as fields: the type it writes, then what it says beside it', () => {
@@ -1039,18 +1054,23 @@ describe('a schema’s card, and a schema a part writes in place', () => {
   });
 
   it('says it for the payload a message writes in place, under the keyword a schema format wraps it by', () => {
-    const wrapped = ['components', 'messages', 'Wrapped', 'payload', 'schema', 'properties', 'id', 'type'];
+    const wrapped = ['components', 'messages', 'Wrapped', 'payload', 'schema'];
     expect(fieldsOf(labelled(of('message:Wrapped'), 'payload'))).toEqual([
-      plain('id', { type: [typed('integer', ...wrapped)] }),
+      plain('id', {
+        type: [typed('integer', ...wrapped, 'properties', 'id', 'type')],
+        requiredAt: [...wrapped, 'required'],
+      }),
     ]);
   });
 
   it('says it for a channel’s own message in the channel’s card, and none in the card of an operation that lists it', () => {
-    const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title'];
+    const payload = ['channels', 'notes', 'messages', 'created', 'payload'];
+    const title = [...payload, 'properties', 'title'];
     expect(fieldsOf(named(of('channel:notes'), 'created'))).toEqual([
       plain('title', {
         type: [typed('string', ...title, 'type')],
         facts: [{ keyword: 'maxLength', text: '120', at: [...title, 'maxLength'] }],
+        requiredAt: [...payload, 'required'],
       }),
     ]);
     // The message is its channel's to change.
@@ -1112,7 +1132,10 @@ describe('a schema’s card, and a schema a part writes in place', () => {
     ].join('\n');
     const odd = (key: string) => cardOf(text, key);
     expect(fieldsOf(named(odd('schema:Bag'), 'properties'))).toEqual([
-      plain('list', { type: [typed('array', ...schema('Bag'), 'properties', 'list', 'type')] }),
+      plain('list', {
+        type: [typed('array', ...schema('Bag'), 'properties', 'list', 'type')],
+        requiredAt: [...schema('Bag'), 'required'],
+      }),
     ]);
     expect(odd('schema:Maybe')).toMatchObject({ chip: 'string | null' });
     expect(odd('schema:Maybe').lineFields).toEqual([plain('type', { type: [{ text: 'string | null' }] })]);
@@ -1120,10 +1143,161 @@ describe('a schema’s card, and a schema a part writes in place', () => {
     expect(fieldsOf(named(odd('schema:Beside'), 'properties'))).toEqual([plain('list', { type: [{ text: 'array' }] })]);
     // A channel that stands for a reusable one reads that one's own message; the reusable channel writes it.
     expect(fieldsOf(named(odd('channel:near'), 'ping'))).toEqual([plain('op', { type: [{ text: 'string' }] })]);
-    const shared = ['components', 'channels', 'shared', 'messages', 'ping', 'payload', 'properties', 'op', 'type'];
+    const shared = ['components', 'channels', 'shared', 'messages', 'ping', 'payload'];
     expect(fieldsOf(named(odd('component:channels:shared'), 'ping'))).toEqual([
-      plain('op', { type: [typed('string', ...shared)] }),
+      plain('op', {
+        type: [typed('string', ...shared, 'properties', 'op', 'type')],
+        requiredAt: [...shared, 'required'],
+      }),
     ]);
+  });
+});
+
+describe('where a schema lists the fields it requires', () => {
+  const of = (key: string) => cardOf(NOTE_SCHEMAS, key);
+  const schema = (name: string) => ['components', 'schemas', name];
+  /** Where each field of a section says its schema lists what it requires, by the field's name. */
+  const listedAt = (section: SpecCardSection) =>
+    Object.fromEntries(fieldsOf(section).map((field) => [field.name, field.requiredAt]));
+
+  /** A text whose one reusable schema is written as given, two spaces in from its name. */
+  const holding = (...lines: string[]) =>
+    ['asyncapi: 3.0.0', 'info:', '  title: Lists', '  version: 1.0.0', 'components:', '  schemas:', ...lines, ''].join(
+      '\n',
+    );
+  const HELD = ['components', 'schemas', 'Held', 'required'];
+  const heldAt = (...lines: string[]) => listedAt(named(cardOf(holding(...lines), 'schema:Held'), 'properties'));
+
+  it('is said by every property of a schema its part writes, required or not, whether the list is written yet', () => {
+    const note = fieldsOf(named(of('schema:Note'), 'properties'));
+    expect(note.map((field) => field.required)).toEqual([true, false, false, false, false, false, false, false]);
+    expect(note.map((field) => field.requiredAt)).toEqual(note.map(() => [...schema('Note'), 'required']));
+    // A schema that lists none yet: the place is where its list would stand.
+    expect(listedAt(named(of('schema:Implied'), 'properties'))).toEqual({ only: [...schema('Implied'), 'required'] });
+  });
+
+  it('is said for a list written as lines, in flow style on one line, and by a key with nothing after it', () => {
+    const fields = ['    Held:', '      properties:', '        a:', '          type: string'];
+    expect(heldAt(...fields, '      required:', '        - a')).toEqual({ a: HELD });
+    expect(heldAt(...fields, '      required: [a]')).toEqual({ a: HELD });
+    expect(heldAt(...fields, '      required: []')).toEqual({ a: HELD });
+    expect(heldAt(...fields, '      required:')).toEqual({ a: HELD });
+  });
+
+  it('is the part’s own under its place in a composition, and none for the fields a part of it names', () => {
+    const both = listedAt(named(of('schema:Both'), 'properties'));
+    expect(both.extra).toEqual([...schema('Both'), 'allOf', '1', 'required']);
+    expect(Object.entries(both).filter(([, at]) => at !== undefined)).toHaveLength(1);
+  });
+
+  it('is none for the one field an array’s items are, and for a schema read through a reference', () => {
+    expect(fieldsOf(of('schema:Names').sections[0])).toEqual([
+      plain('items', { type: [{ text: 'string', at: [...schema('Names'), 'items', 'type'] }] }),
+    ]);
+    const through = holding(
+      '    Held:',
+      "      $ref: '#/components/schemas/Other'",
+      '    Other:',
+      '      properties:',
+      '        a:',
+      '          type: string',
+    );
+    expect(listedAt(named(cardOf(through, 'schema:Held'), 'properties'))).toEqual({ a: undefined });
+  });
+
+  it('is none in the card of a part that only names the schema’s part', () => {
+    // The message is its channel's to change, and a reusable message's payload that message's.
+    expect(listedAt(named(of('asyncOperation:sendNote'), 'created'))).toEqual({ title: undefined });
+    expect(listedAt(named(of('channel:notes'), 'wrapped'))).toEqual({ id: undefined });
+  });
+
+  it('is none where the text writes a list the page cannot change by itself', () => {
+    const fields = ['    Held:', '      properties:', '        a:', '          type: string'];
+    for (const written of [
+      ['      required: [', '        a', '      ]'],
+      ['      required: [[a]]'],
+      ['      required:', '        - [a]'],
+      ['      required: true'],
+      ['      required: a'],
+      ['      required: ~'],
+    ]) {
+      expect(heldAt(...fields, ...written), written.join(' ')).toEqual({ a: undefined });
+    }
+    // A schema written in flow style takes no line of its own.
+    expect(heldAt('    Held: { properties: { a: { type: string } } }')).toEqual({ a: undefined });
+  });
+
+  it('is none where the list’s key shares the line of its composition’s `- `', () => {
+    const shared = holding(
+      '    Held:',
+      '      allOf:',
+      '        - required: [a]',
+      '          properties:',
+      '            a:',
+      '              type: string',
+    );
+    expect(listedAt(named(cardOf(shared, 'schema:Held'), 'properties'))).toEqual({ a: undefined });
+    const apart = holding(
+      '    Held:',
+      '      allOf:',
+      '        - properties:',
+      '            a:',
+      '              type: string',
+      '          required: [a]',
+    );
+    expect(listedAt(named(cardOf(apart, 'schema:Held'), 'properties'))).toEqual({
+      a: ['components', 'schemas', 'Held', 'allOf', '0', 'required'],
+    });
+  });
+
+  it('is said under a schema format of the format’s own, and none for a schema in another language', () => {
+    const message = (format: string) =>
+      [
+        'asyncapi: 3.0.0',
+        'info:',
+        '  title: Lists',
+        '  version: 1.0.0',
+        'components:',
+        '  messages:',
+        '    Held:',
+        '      payload:',
+        `        schemaFormat: ${format}`,
+        '        schema:',
+        '          type: object',
+        '          required: [a]',
+        '          properties:',
+        '            a:',
+        '              type: string',
+        '',
+      ].join('\n');
+    const at = (format: string) => listedAt(labelled(cardOf(message(format), 'message:Held'), 'payload'));
+    const wrapped = ['components', 'messages', 'Held', 'payload', 'schema', 'required'];
+    expect(at('application/vnd.aai.asyncapi+yaml;version=3.0.0')).toEqual({ a: wrapped });
+    expect(at('application/schema+json;version=draft-07')).toEqual({ a: wrapped });
+    // Another language reads the same keyword its own way: the field is read, and no place is said.
+    expect(at('application/vnd.oai.openapi;version=3.0.0')).toEqual({ a: undefined });
+    expect(at('application/raml+yaml;version=1.0')).toEqual({ a: undefined });
+  });
+
+  it('is said for the headers a message writes in place', () => {
+    const text = [
+      'asyncapi: 3.0.0',
+      'info:',
+      '  title: Lists',
+      '  version: 1.0.0',
+      'components:',
+      '  messages:',
+      '    Held:',
+      '      headers:',
+      '        type: object',
+      '        properties:',
+      '          a:',
+      '            type: string',
+      '',
+    ].join('\n');
+    expect(listedAt(labelled(cardOf(text, 'message:Held'), 'headerParameters'))).toEqual({
+      a: ['components', 'messages', 'Held', 'headers', 'required'],
+    });
   });
 });
 

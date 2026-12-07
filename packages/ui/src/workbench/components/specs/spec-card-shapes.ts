@@ -14,7 +14,9 @@
  * (`descriptionAt`). A list
  * of names the part writes itself says where it is written the same
  * way (`listAt`), for a page that ticks them: on the section that
- * lists the names, or on the field that does. The card
+ * lists the names, or on the field that does. A field its schema can
+ * require says where that schema lists the names it requires
+ * (`requiredAt`), for a page that marks it. The card
  * holds no sentence of its own: a fixed heading or note is a label the
  * view words, everything else is what the document wrote.
  */
@@ -70,6 +72,13 @@ export interface SpecCardField {
    * with no type that says it is the list's place alone.
    */
   listAt?: readonly string[];
+  /**
+   * Where the text writes the list that says whether the field is
+   * required — its schema's, of its properties' names — when a page can
+   * add the field's name to it and take it out: the names from the
+   * text's root down to the list's key, which may not be written yet.
+   */
+  requiredAt?: readonly string[];
 }
 
 export interface SpecCardLink {

@@ -62,6 +62,17 @@ export interface SpecPartListed {
   listed: boolean;
 }
 
+/**
+ * A plain value a list of a spec's text holds from now on, or holds no
+ * longer — a property's name among those its schema requires: the list
+ * by the names from the text's root down to it, the value by its text.
+ */
+export interface SpecPartMember {
+  path: readonly string[];
+  text: string;
+  held: boolean;
+}
+
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
 export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
   if (!taken.has(base)) return base;

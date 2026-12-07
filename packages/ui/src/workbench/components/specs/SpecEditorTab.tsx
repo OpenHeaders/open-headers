@@ -47,8 +47,10 @@
  * out is its own lines alone, one undoable edit too; a field a part
  * does not say yet is written as the part's last lines, an Add's own
  * edit; a plain value given another text is its own stretch alone, as
- * a name is; and the page's undo and redo keys are steps of the text's
- * own history. Each of these changes the text whole, so its text is
+ * a name is; an item a list takes or loses — a part it names, a word
+ * it holds — is the item alone, the list's key with its first and its
+ * last; and the page's undo and redo keys are steps of the text's own
+ * history. Each of these changes the text whole, so its text is
  * read at once and the caret is not said until it has been: the
  * outline's places are the text before's. A name and a value put the
  * caret where their stretch starts, a place of the same part in both
@@ -103,12 +105,14 @@ import { specOutlinePartAt } from './spec-outline-part';
 import {
   planSpecField,
   planSpecListed,
+  planSpecMember,
   planSpecRemoval,
   planSpecRename,
   planSpecValue,
   type SpecInsertion,
   type SpecPartField,
   type SpecPartListed,
+  type SpecPartMember,
   type SpecPartValue,
   type SpecReplacement,
 } from './spec-part-edits';
@@ -488,6 +492,25 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [writeInsertion, writeStretches],
   );
 
+  // A tick of a mark the page draws on a field — a property its schema
+  // requires — → the field's name written as the last item of the list
+  // that says the mark, in the style the list stands in, or the item
+  // that says it taken out. The list is found in the LIVE model text by
+  // the names it is written under, and the item by the word it says;
+  // the caret is left inside the part, which stays the open one.
+  const handleMember = useCallback(
+    (member: SpecPartMember) => {
+      const model = editorRef.current?.getModel();
+      const format = specFormatRef.current;
+      if (!model || format === undefined) return;
+      const text = model.getValue();
+      const written = planSpecMember(text, format, specTextSyntax(text, syntaxRef.current), member);
+      if (written?.kind === 'add') writeInsertion(written.plan, 'spec-part-member', false);
+      if (written?.kind === 'take') writeStretches([written.plan], 'spec-part-member', written.plan.caret);
+    },
+    [writeInsertion, writeStretches],
+  );
+
   // The page's name field → the part's name written anew, and with it
   // every reference of the text that goes through the part, as the one
   // edit. The part's place is one of the text the outline was read
@@ -658,6 +681,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleListed(command.listed);
         return;
       }
+      if (command.kind === 'member') {
+        handleMember(command.member);
+        return;
+      }
       if (command.kind === 'history') {
         handleHistory(command.step);
         return;
@@ -676,6 +703,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     handleField,
     handleValue,
     handleListed,
+    handleMember,
     handleRename,
     handleRemove,
     handleHistory,
@@ -757,6 +785,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   );
   const handlePageListed = useCallback(
     (listed: SpecPartListed) => postSpecEditorCommand(specUid, { kind: 'listed', listed }),
+    [specUid],
+  );
+  const handlePageMember = useCallback(
+    (member: SpecPartMember) => postSpecEditorCommand(specUid, { kind: 'member', member }),
     [specUid],
   );
   const handlePageHistory = useCallback(
@@ -1018,6 +1050,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
               onField={handlePageField}
               onValue={handlePageValue}
               onListed={handlePageListed}
+              onMember={handlePageMember}
               onShowCode={handleShowCode}
               onHistory={handlePageHistory}
             />

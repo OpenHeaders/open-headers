@@ -10,7 +10,8 @@
  * line that follows left out), so appends insert there with the last
  * child's line prefix as the indentation source — `- ` sequence markers
  * ride the prefix. Absent sections are created (nested wrappers
- * included) at the document tail.
+ * included) at the document tail. A section's path may step through a
+ * sequence by an item's index, into the mapping that item is.
  *
  * No plan where a section exists as a flow collection or holds a
  * scalar: the text would have to be rewritten, not added to.
@@ -148,7 +149,8 @@ function afterKeySpot(content: string, pair: Pair, seqEntry: boolean): Spot | nu
  *  the indentation down to where the snippet's entries land. */
 function wrapRemainder(spot: Spot, missing: string[], seqEntry: boolean, atRoot = false): Spot {
   const wrapperLines = [...spot.wrapperLines];
-  let indent = atRoot ? '' : spot.firstPrefix;
+  // A key is written under the keys beside it: the prefix of a mapping's last key may hold a sequence's `- `.
+  let indent = atRoot ? '' : spot.restIndent;
   for (const key of missing) {
     wrapperLines.push(`${indent}${key}:`);
     indent = `${indent}  `;
@@ -184,6 +186,13 @@ function sectionSpot(content: string, root: YAMLMap, { path: keyPath, seq: seqEn
       }
       if (isMap(value)) {
         map = value;
+        continue;
+      }
+      // A sequence's index names its item: the path goes on in the mapping that item is.
+      const item = isSeq(value) ? value.items[Number(keyPath[depth + 1])] : undefined;
+      if (isMap(item)) {
+        map = item;
+        depth += 1;
         continue;
       }
       if (value === null || (isScalar(value) && value.value === null)) {

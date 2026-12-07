@@ -46,6 +46,12 @@
  * holds no name and can name none draws nothing. The caret stays in
  * the part, so its row stays open.
  *
+ * A property of a schema an open row's part writes itself ends its
+ * line with a tick and the word that says its schema requires it
+ * (`SpecVisualMark`), ticked where the schema's list names it: a tick
+ * asks the tab for the property's name written into that list, or
+ * taken out of it, and the row stays open the same way.
+ *
  * A description the text takes anew — an open row's part's, the
  * document's own — reads as the card draws it, with a press beside it
  * that makes it a field of many lines (`SpecVisualText`). What is typed
@@ -71,19 +77,21 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type DrawList,
+  type DrawMark,
   type DrawText,
   type DrawValue,
   SpecCardSections,
 } from '../../panels/spec-preview/SpecCardView';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
-import type { SpecPartListed, SpecPartValue } from '../spec-insertion';
+import type { SpecPartListed, SpecPartMember, SpecPartValue } from '../spec-insertion';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
 import type { SpecPartField } from '../spec-part-fields';
 import { specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
 import SpecVisualList from './SpecVisualList';
+import SpecVisualMark from './SpecVisualMark';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualRow from './SpecVisualRow';
 import SpecVisualText from './SpecVisualText';
@@ -142,6 +150,8 @@ interface SpecVisualPageProps {
   onValue: (value: SpecPartValue) => void;
   /** Writes a part into a list of names, or takes it out of one. */
   onListed: (listed: SpecPartListed) => void;
+  /** Writes a word into a list of plain values, or takes it out of one. */
+  onMember: (member: SpecPartMember) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -161,6 +171,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onField,
   onValue,
   onListed,
+  onMember,
   onShowCode,
   onHistory,
 }) => {
@@ -196,6 +207,19 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           )
         : undefined,
     [takesParts, onValue],
+  );
+  const drawMark = useMemo<DrawMark | undefined>(
+    () =>
+      takesParts
+        ? (at, name, marked, word) => (
+            <SpecVisualMark
+              word={word}
+              marked={marked}
+              onMarked={(held) => onMember({ path: at, text: name, held })}
+            />
+          )
+        : undefined,
+    [takesParts, onMember],
   );
   /** A value of the head's own line: a press where the text writes it and takes an edit, text otherwise. */
   const headValue = (at: readonly string[] | undefined, text: string) =>
@@ -348,6 +372,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         drawValue={drawValue}
         drawList={drawList}
         drawText={drawText}
+        drawMark={drawMark}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>

@@ -21,13 +21,18 @@
  * markdown with a press beside it that makes it a field of many lines,
  * a schema's values — its own type and what it says beside it first in
  * its open row, a field's type and each fact that is one value a press —
- * and the undo keys.
+ * a field its schema can require, a tick with the word beside it, and
+ * the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
 import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
 import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
-import type { SpecPartListed, SpecPartValue } from '@openheaders/ui/workbench/components/specs/spec-insertion';
+import type {
+  SpecPartListed,
+  SpecPartMember,
+  SpecPartValue,
+} from '@openheaders/ui/workbench/components/specs/spec-insertion';
 import {
   __resetSpecLiveCaretsForTests,
   publishSpecLiveCaret,
@@ -74,6 +79,7 @@ interface Asks {
   onField: (field: specPartFields.SpecPartField) => void;
   onValue: (value: SpecPartValue) => void;
   onListed: (listed: SpecPartListed) => void;
+  onMember: (member: SpecPartMember) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -89,6 +95,7 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
   onField,
   onValue,
   onListed,
+  onMember,
   onShowCode,
   onHistory,
 }) => {
@@ -108,6 +115,7 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
         onField={onField}
         onValue={onValue}
         onListed={onListed}
+        onMember={onMember}
         onShowCode={onShowCode}
         onHistory={onHistory}
       />
@@ -124,6 +132,7 @@ function asks() {
     onField: vi.fn<Asks['onField']>(),
     onValue: vi.fn<Asks['onValue']>(),
     onListed: vi.fn<Asks['onListed']>(),
+    onMember: vi.fn<Asks['onMember']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -2954,6 +2963,126 @@ describe('a schema’s values on the page', () => {
     sayCaret(...SCHEMAS, NOTE);
     expect(fieldOf(NOTE, 'id').textContent).toContain('int64 · minimum: 1');
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+});
+
+describe('a field its schema can require, on the page', () => {
+  const SCHEMAS = ['components', 'components:schemas'];
+  const NOTE = 'schema:Note';
+  const REQUIRED = ['components', 'schemas', 'Note', 'required'];
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+
+  beforeAll(() => {
+    class ResizeObserverStub implements ResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  });
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  function fieldOf(outlineKey: string, name: string): HTMLElement {
+    const field = within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === name);
+    if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
+    return field;
+  }
+  const ticksOf = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name)).queryAllByTestId('spec-visual-mark') as HTMLInputElement[];
+  function tickOf(outlineKey: string, name: string): HTMLInputElement {
+    const [tick] = ticksOf(outlineKey, name);
+    if (tick === undefined) throw new Error(`the field ${name} draws no tick`);
+    return tick;
+  }
+
+  it('ends every property of a schema its part writes with a tick and the word, ticked where the schema requires it', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    const names = ['id', 'state', 'pinned', 'tags', 'owner', 'either', 'loose', 'many'];
+    expect(names.map((name) => tickOf(NOTE, name).checked)).toEqual([true, ...names.slice(1).map(() => false)]);
+    expect(within(rowOf(NOTE)).getAllByTestId('spec-visual-mark')).toHaveLength(names.length);
+    // The word stands after what the field says, on a field that lacks the mark too; the tick goes by it.
+    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1Required');
+    expect(fieldOf(NOTE, 'owner').textContent).toBe('ownerCountRequired');
+    expect(within(fieldOf(NOTE, 'owner')).getByRole('checkbox', { name: 'Required' })).toBe(tickOf(NOTE, 'owner'));
+    // What the schema says of itself is no property: its type draws none.
+    expect(ticksOf(NOTE, 'type')).toEqual([]);
+  });
+
+  it('asks the tab for the field’s name in its schema’s list at a tick, and out of it at a mark pressed', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(tickOf(NOTE, 'state'));
+    fireEvent.click(tickOf(NOTE, 'id'));
+    expect(asked.onMember.mock.calls).toEqual([
+      [{ path: REQUIRED, text: 'state', held: true }],
+      [{ path: REQUIRED, text: 'id', held: false }],
+    ]);
+    // Nothing ticked is kept on the page: the marks follow the text, and the row stays open.
+    expect(tickOf(NOTE, 'state').checked).toBe(false);
+    expect(tickOf(NOTE, 'id').checked).toBe(true);
+    expect(openRows()).toEqual([NOTE]);
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(asked.onListed).not.toHaveBeenCalled();
+  });
+
+  it('leaves the focus on the tick pressed, and follows the text the tab then says in the same open row', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(tickOf(NOTE, 'state'));
+    expect(document.activeElement).toBe(tickOf(NOTE, 'state'));
+    const written = NOTE_SCHEMAS.replace('      required: [id]\n', '      required: [id, state]\n');
+    expect(written).not.toBe(NOTE_SCHEMAS);
+    act(() => sayOutline(written));
+    expect(openRows()).toEqual([NOTE]);
+    expect(tickOf(NOTE, 'state').checked).toBe(true);
+    expect(document.activeElement).toBe(tickOf(NOTE, 'state'));
+    // The last name taken leaves no list: every tick stands, none marked.
+    act(() => sayOutline(NOTE_SCHEMAS.replace('      required: [id]\n', '')));
+    expect(ticksOf(NOTE, 'id').map((tick) => tick.checked)).toEqual([false]);
+    expect(within(rowOf(NOTE)).getAllByTestId('spec-visual-mark')).toHaveLength(8);
+  });
+
+  it('takes a step of the text’s history from a tick, with the focus back on it', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    tickOf(NOTE, 'id').focus();
+    expect(fireEvent.keyDown(tickOf(NOTE, 'id'), { key: 'z', ...mod })).toBe(false);
+    expect(asked.onHistory.mock.calls).toEqual([['undo']]);
+    expect(document.activeElement).toBe(tickOf(NOTE, 'id'));
+  });
+
+  it('draws a tick in the row of a channel for its own message, and the word alone in the row of an operation that lists it', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, 'channels', 'channel:notes');
+    fireEvent.click(tickOf('channel:notes', 'title'));
+    const listed = ['channels', 'notes', 'messages', 'created', 'payload', 'required'];
+    expect(asked.onMember.mock.calls).toEqual([[{ path: listed, text: 'title', held: true }]]);
+    // A message the channel lists by reference is that message's to change.
+    expect(ticksOf('channel:notes', 'id')).toEqual([]);
+    sayCaret('operations', 'asyncOperation:sendNote');
+    expect(ticksOf('asyncOperation:sendNote', 'title')).toEqual([]);
+    expect(fieldOf('asyncOperation:sendNote', 'title').textContent).toBe('titlestringmaxLength: 120');
+  });
+
+  it('draws the word alone on a required field read through a reference, and nothing on one that is not', () => {
+    renderOpen(NOTE_TOPICS, 'channels', 'channel:noteEvents');
+    expect(ticksOf('channel:noteEvents', 'id')).toEqual([]);
+    expect(fieldOf('channel:noteEvents', 'id').textContent).toBe('idintegerRequired');
+    expect(fieldOf('channel:noteEvents', 'state').textContent).toBe('stateconst: open');
+  });
+
+  it('is no tick on a text that takes no edit from the page', () => {
+    sayOutline(NOTE_SCHEMAS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret(...SCHEMAS, NOTE);
+    expect(screen.queryByTestId('spec-visual-mark')).toBeNull();
+    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1Required');
+    expect(fieldOf(NOTE, 'state').textContent).not.toContain('Required');
   });
 });
 

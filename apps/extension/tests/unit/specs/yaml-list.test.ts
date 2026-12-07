@@ -11,7 +11,9 @@
  * the list's key with it and no entry above, and where the key was all
  * its mapping said the mapping is written as an empty one. A list
  * under a mapping with no entry takes no item, by the planner that
- * writes one.
+ * writes one. A list under an item of a sequence is found and written
+ * by the item's index, a key it lacks written under the keys beside it,
+ * and says the entry whose sequence that is as the one above it.
  */
 
 import {
@@ -83,6 +85,15 @@ describe('a list of a YAML text, found by where it is written', () => {
 
   it('says no entry above for a list written under the root', () => {
     expect(listAt('names:\n  - x\nkind: y\n', 'names')).toMatchObject({ key: 0, holder: null });
+  });
+
+  it('says the nearest entry above for a list under an item of a sequence: the one whose sequence that is', () => {
+    const under = "a:\n  all:\n    - kind: x\n      names:\n        - $ref: '#/one'\n";
+    expect(listAt(under, 'a', 'all', '0', 'names')).toMatchObject({
+      key: under.indexOf('names:'),
+      holder: under.indexOf('all:'),
+    });
+    expect(listAt(under, 'a', 'all', '0', 'others')).toEqual({ key: null, holder: under.indexOf('all:'), items: [] });
   });
 
   it('is none in flow style, for a value that is no list, and for a key written as nothing in so many words', () => {
@@ -197,6 +208,27 @@ describe('an item written into a list', () => {
     expect(added(empty, ['a', 'b', 'names'], '$ref: new')).toBe(
       'a:\n  b:\n    names:\n      - $ref: new\n    after: y\n',
     );
+  });
+
+  it('steps through a sequence by an item’s index, and writes a key the item lacks under the keys beside it', () => {
+    const under = "a:\n  all:\n    - kind: w\n    - kind: x\n      names:\n        - $ref: '#/one'\n  after: z\n";
+    expect(added(under, ['a', 'all', '1', 'names'], '$ref: new')).toBe(
+      under.replace("        - $ref: '#/one'\n", "        - $ref: '#/one'\n        - $ref: new\n"),
+    );
+    // The item's last key stands on its `- `: the new key is written under it, not as an item of its own.
+    expect(added(under, ['a', 'all', '0', 'names'], '$ref: new')).toBe(
+      under.replace('    - kind: w\n', '    - kind: w\n      names:\n        - $ref: new\n'),
+    );
+    expect(added(under, ['a', 'all', '1', 'others'], '$ref: new')).toBe(
+      under.replace("        - $ref: '#/one'\n", "        - $ref: '#/one'\n      others:\n        - $ref: new\n"),
+    );
+  });
+
+  it('has no spot where an index names no mapping, names no item, or ends the path', () => {
+    expect(added('a:\n  all:\n    - x\n', ['a', 'all', '0', 'names'], '$ref: new')).toBeNull();
+    expect(added('a:\n  all:\n    - kind: x\n', ['a', 'all', '1', 'names'], '$ref: new')).toBeNull();
+    expect(added('a:\n  all:\n    - kind: x\n', ['a', 'all', '0'], '$ref: new')).toBeNull();
+    expect(added('a:\n  all:\n    - { kind: x }\n', ['a', 'all', '0', 'names'], '$ref: new')).toBeNull();
   });
 
   it('has no spot under a mapping in flow style, with an entry or with none', () => {

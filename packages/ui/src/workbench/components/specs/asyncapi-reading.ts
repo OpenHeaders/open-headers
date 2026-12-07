@@ -37,6 +37,7 @@ import {
 } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
 import { yamlListAt } from './yaml-list';
+import { yamlPlainListAt } from './yaml-plain-list';
 import { yamlTextAt } from './yaml-text';
 import { type YamlValueKind, yamlValueAt } from './yaml-value';
 
@@ -104,6 +105,13 @@ export interface AsyncApiReading {
    * none yet under a part written in block style.
    */
   takesItemsAt(path: readonly string[]): boolean;
+  /**
+   * Whether the text writes at a place a list of plain values a page
+   * can add a word to and take one from by itself, as lines or in flow
+   * style on one line (`yaml-plain-list`), or none yet under a mapping
+   * written in block style.
+   */
+  takesWordsAt(path: readonly string[]): boolean;
 }
 
 /** How deep a document is walked for its references. */
@@ -301,6 +309,10 @@ class Reading implements AsyncApiReading {
 
   takesItemsAt(path: readonly string[]): boolean {
     return yamlListAt(this.doc.contents, this.content, path) !== null;
+  }
+
+  takesWordsAt(path: readonly string[]): boolean {
+    return yamlPlainListAt(this.doc.contents, this.content, path) !== null;
   }
 }
 

@@ -19,7 +19,9 @@
  *
  * In the format's dialect a type is one of JSON Schema's seven, in the
  * order its definition lists them. A type written as a list of them is
- * no plain value and is asked of nothing here.
+ * no plain value and is asked of nothing here. The dialect names the
+ * properties a schema requires in a list beside them, each by its name;
+ * another language says it its own way, and nothing here is said of it.
  */
 
 import type { AsyncApiReading } from './asyncapi-reading';
@@ -103,21 +105,32 @@ function leadsToSchema(names: readonly string[]): boolean {
   return true;
 }
 
+/** Whether a schema in the format's own dialect is written at a place. */
+function ownSchemaAt(reading: AsyncApiReading, schema: readonly string[]): boolean {
+  const lead = heldAt(schema);
+  if (lead === null) return false;
+  const { format } = asyncApiSchemaHeld(valueAt(reading.root, schema.slice(0, lead)));
+  let inside = schema.slice(lead);
+  if (format !== undefined) {
+    if (inside[0] !== WRAPPED || !OWN_FORMATS.some((own) => format.startsWith(own))) return false;
+    inside = inside.slice(1);
+  }
+  return leadsToSchema(inside);
+}
+
 /**
  * The types the value written at a place is one of, where the place is
  * the type of a schema in the format's own dialect; null for any other
  * place.
  */
 export function asyncApiSchemaTypesAt(reading: AsyncApiReading, at: readonly string[]): readonly string[] | null {
-  if (at[at.length - 1] !== 'type') return null;
-  const schema = at.slice(0, -1);
-  const lead = heldAt(schema);
-  if (lead === null) return null;
-  const { format } = asyncApiSchemaHeld(valueAt(reading.root, schema.slice(0, lead)));
-  let inside = schema.slice(lead);
-  if (format !== undefined) {
-    if (inside[0] !== WRAPPED || !OWN_FORMATS.some((own) => format.startsWith(own))) return null;
-    inside = inside.slice(1);
-  }
-  return leadsToSchema(inside) ? TYPES : null;
+  return at[at.length - 1] === 'type' && ownSchemaAt(reading, at.slice(0, -1)) ? TYPES : null;
+}
+
+/**
+ * Whether a place is the list by which a schema in the format's own
+ * dialect names the properties it requires.
+ */
+export function asyncApiSchemaRequiresAt(reading: AsyncApiReading, at: readonly string[]): boolean {
+  return at[at.length - 1] === 'required' && ownSchemaAt(reading, at.slice(0, -1));
 }

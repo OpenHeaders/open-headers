@@ -18,7 +18,11 @@
  * reference, the list's key with it where the part writes none yet;
  * one it is to name no longer loses the lines of the item that is that
  * reference, the key with its last, and the caret is left on the key
- * the list is written under.
+ * the list is written under. A word a list of plain values is to hold
+ * — a property's name among those its schema requires — is written as
+ * the list's last item in the style the list stands in, its key with it
+ * where the text writes none yet, and is taken out as the item that
+ * says it, the key with its last; the caret is left in the part.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -26,14 +30,19 @@ import { findSpecOutlineSpan } from '@openheaders/ui/workbench/components/specs/
 import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/spec-outline-part';
 import {
   planSpecListed,
+  planSpecMember,
   planSpecRemoval,
   planSpecRename,
   planSpecValue,
 } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
-import { ASYNCAPI_30_MQTT_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import {
+  ASYNCAPI_30_MQTT_SCAFFOLD,
+  ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
+} from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
 import { planYamlRemoval } from '@openheaders/ui/workbench/components/specs/yaml-remove';
 import { describe, expect, it } from 'vitest';
+import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
 const TEXT = ASYNCAPI_30_MQTT_SCAFFOLD;
@@ -569,6 +578,131 @@ describe('a part a list of a spec’s text names from now on, or no longer', () 
     // A text that writes its parts another way takes no item either.
     const old = NOTE_TOPICS.replace('asyncapi: 3.0.0', 'asyncapi: 2.6.0');
     expect(planSpecListed(old, 'asyncapi', 'yaml', ask)).toBeNull();
+  });
+});
+
+describe('a word a list of plain values of a spec’s text holds from now on, or no longer', () => {
+  const WS = ASYNCAPI_30_WEBSOCKET_SCAFFOLD;
+  // A reusable schema that lists what it requires in flow style, and one that lists nothing yet.
+  const NOTE = ['components', 'schemas', 'Note', 'required'];
+  const IMPLIED = ['components', 'schemas', 'Implied', 'required'];
+  // A message that writes its payload in place, and lists what it requires as lines.
+  const SUBSCRIBE = ['components', 'messages', 'Subscribe', 'payload', 'required'];
+
+  const plan = (content: string, path: string[], text: string, held: boolean) =>
+    planSpecMember(content, 'asyncapi', 'yaml', { path, text, held });
+
+  function held(content: string, path: string[], text: string): string | null {
+    const asked = plan(content, path, text, true);
+    if (asked === null) return null;
+    if (asked.kind !== 'add') throw new Error('a word to hold was planned as a stretch to take');
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.offset);
+  }
+
+  function unheld(content: string, path: string[], text: string): string | null {
+    const asked = plan(content, path, text, false);
+    if (asked === null) return null;
+    if (asked.kind !== 'take') throw new Error('a word to take out was planned as a text to write');
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.end);
+  }
+
+  it('writes the word as the list’s last item, in the style the list stands in', () => {
+    expect(held(NOTE_SCHEMAS, NOTE, 'state')).toBe(
+      NOTE_SCHEMAS.replace('      required: [id]\n', '      required: [id, state]\n'),
+    );
+    expect(held(WS, SUBSCRIBE, 'format')).toBe(
+      WS.replace(
+        '          - tags\n        properties:\n',
+        '          - tags\n          - format\n        properties:\n',
+      ),
+    );
+  });
+
+  it('writes the list’s key with it, as lines and as the schema’s last lines, where the schema lists none yet', () => {
+    const last = '        only:\n          type: string\n';
+    expect(held(NOTE_SCHEMAS, IMPLIED, 'only')).toBe(
+      NOTE_SCHEMAS.replace(last, `${last}      required:\n        - only\n`),
+    );
+  });
+
+  it('leaves the word selected, inside the part that lists it', () => {
+    const cases: Array<[content: string, path: string[], text: string, chain: string[]]> = [
+      [NOTE_SCHEMAS, NOTE, 'state', ['components', 'components:schemas', 'schema:Note']],
+      [NOTE_SCHEMAS, IMPLIED, 'only', ['components', 'components:schemas', 'schema:Implied']],
+      [WS, SUBSCRIBE, 'format', ['components', 'components:messages', 'message:Subscribe']],
+    ];
+    for (const [content, path, text, chain] of cases) {
+      const asked = plan(content, path, text, true);
+      if (asked?.kind !== 'add') throw new Error(`no plan to hold ${text}`);
+      const next = held(content, path, text) ?? '';
+      expect(next.slice(asked.plan.selectionStart, asked.plan.selectionEnd)).toBe(text);
+      expect(chainAt(next, asked.plan.selectionStart)).toEqual(chain);
+    }
+  });
+
+  it('takes the item that says the word, and the list’s key with its last', () => {
+    const both = held(NOTE_SCHEMAS, NOTE, 'state') ?? '';
+    expect(unheld(both, NOTE, 'id')).toBe(NOTE_SCHEMAS.replace('      required: [id]\n', '      required: [state]\n'));
+    expect(unheld(NOTE_SCHEMAS, NOTE, 'id')).toBe(NOTE_SCHEMAS.replace('      required: [id]\n', ''));
+    expect(unheld(WS, SUBSCRIBE, 'tags')).toBe(
+      WS.replace('        required:\n          - tags\n        properties:\n', '        properties:\n'),
+    );
+    expect(unheld(WS, ['components', 'schemas', 'NoteEvent', 'required'], 'note')).toBe(
+      WS.replace('        - change\n        - note\n', '        - change\n'),
+    );
+  });
+
+  it('takes a word back out as it was written in: the text is the one before', () => {
+    const cases: Array<[content: string, path: string[], text: string]> = [
+      [NOTE_SCHEMAS, NOTE, 'state'],
+      [NOTE_SCHEMAS, IMPLIED, 'only'],
+      [WS, SUBSCRIBE, 'format'],
+    ];
+    for (const [content, path, text] of cases) {
+      const next = held(content, path, text);
+      if (next === null) throw new Error(`no plan to hold ${text}`);
+      expect(unheld(next, path, text), text).toBe(content);
+    }
+  });
+
+  it('says where the caret stands once an item is gone: in the part that listed it, in the text before and after', () => {
+    // What the text writes at the caret: the item's own place on a line that stays, else the key above the list.
+    const cases: Array<[content: string, path: string[], text: string, key: string, at: string]> = [
+      [held(NOTE_SCHEMAS, NOTE, 'state') ?? '', NOTE, 'id', 'schema:Note', 'id, state]'],
+      [NOTE_SCHEMAS, NOTE, 'id', 'schema:Note', 'Note:'],
+      [WS, SUBSCRIBE, 'tags', 'message:Subscribe', 'payload:'],
+      [WS, ['components', 'schemas', 'NoteEvent', 'required'], 'note', 'schema:NoteEvent', 'NoteEvent:'],
+    ];
+    for (const [content, path, text, key, at] of cases) {
+      const asked = plan(content, path, text, false);
+      if (asked?.kind !== 'take') throw new Error(`no plan to take ${text} out`);
+      expect(content.slice(asked.plan.caret, asked.plan.caret + at.length), text).toBe(at);
+      expect(asked.plan.caret).toBeLessThanOrEqual(asked.plan.offset);
+      const next = content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.end);
+      expect(chainAt(next, asked.plan.caret).at(-1), text).toBe(key);
+      expect(chainAt(content, asked.plan.caret).at(-1), text).toBe(key);
+    }
+  });
+
+  it('finds the list in the text as it stands, wherever lines above it have moved it', () => {
+    const moved = NOTE_SCHEMAS.replace('channels:\n', 'channels:\n  first:\n    address: first\n');
+    expect(moved).not.toBe(NOTE_SCHEMAS);
+    expect(held(moved, NOTE, 'state')).toBe(moved.replace('      required: [id]\n', '      required: [id, state]\n'));
+  });
+
+  it('has no plan for a word the list holds already, one it does not hold, or a schema that is not there', () => {
+    expect(plan(NOTE_SCHEMAS, NOTE, 'id', true)).toBeNull();
+    expect(plan(NOTE_SCHEMAS, NOTE, 'state', false)).toBeNull();
+    expect(plan(NOTE_SCHEMAS, IMPLIED, 'only', false)).toBeNull();
+    expect(plan(NOTE_SCHEMAS, ['components', 'schemas', 'Nowhere', 'required'], 'id', true)).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format with a syntax of its own', () => {
+    const ask = { path: NOTE, text: 'state', held: true };
+    expect(planSpecMember('asyncapi: [3.0.0', 'asyncapi', 'yaml', ask)).toBeNull();
+    expect(planSpecMember(NOTE_SCHEMAS, 'asyncapi', 'json', ask)).toBeNull();
+    expect(planSpecMember(NOTE_SCHEMAS, 'graphql', 'yaml', ask)).toBeNull();
+    expect(planSpecMember(NOTE_SCHEMAS, 'protobuf', 'yaml', ask)).toBeNull();
   });
 });
 

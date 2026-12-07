@@ -34,7 +34,9 @@
  * A schema the card's part writes itself — a reusable schema, the
  * payload and the headers a message writes in place, those of a
  * channel's own message — says where its plain values are written
- * (`schema-fields`): a field's type and what it says beside it. What a
+ * (`schema-fields`): a field's type and what it says beside it, and the
+ * list that names the fields it requires, where the schema is of the
+ * format's own dialect and the text takes a name there. What a
  * reusable schema says of itself, its type and what it says beside it,
  * the card draws as its mark and its quiet line, and says as fields
  * too. A message an operation lists is its channel's to change.
@@ -45,7 +47,7 @@ import type { SpecFormat } from '@openheaders/core/types';
 import { actionOf, namePart, operationLink, operationsOn } from './asyncapi-links';
 import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
-import { asyncApiSchemaHeld, asyncApiSchemaPlace } from './asyncapi-schemas';
+import { asyncApiSchemaHeld, asyncApiSchemaPlace, asyncApiSchemaRequiresAt } from './asyncapi-schemas';
 import {
   joinedTypes,
   type SchemaDialect,
@@ -141,6 +143,7 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
         ['examples', 'list'],
       ],
       writesAt: (at) => reading.plainKindAt(at) !== null,
+      requiresAt: (at) => asyncApiSchemaRequiresAt(reading, at) && reading.takesWordsAt(at),
     },
   };
 }

@@ -13,8 +13,11 @@
  * for a page that writes one anew: a type the schema says itself, and a
  * fact that is one value. Whether the text writes a plain value at a
  * place is the format's reader's to say (`writesAt`); a format no page
- * writes says none. A schema read through a reference is another
- * part's to change, and nothing under it says a place.
+ * writes says none. A property says where its schema lists the names it
+ * requires, too, for a page that marks one required: whether the text
+ * takes a name there is the format's reader's to say (`requiresAt`). A
+ * schema read through a reference is another part's to change, and
+ * nothing under it says a place.
  */
 
 import { plainField, type SpecCardFact, type SpecCardField, type SpecCardTypePart } from './spec-card-shapes';
@@ -31,6 +34,12 @@ export interface SchemaDialect {
   facts: readonly (readonly [keyword: string, shape: SchemaFactShape])[];
   /** Whether the text writes at a place a plain value a page can write anew by itself. */
   writesAt?: (at: readonly string[]) => boolean;
+  /**
+   * Whether a place is the list a schema names the properties it
+   * requires in, one a page can add a name to and take one from by
+   * itself — the list itself may not be written yet.
+   */
+  requiresAt?: (at: readonly string[]) => boolean;
 }
 
 /** Where a schema is written, when what reads it writes it itself. */
@@ -154,6 +163,7 @@ function schemaField(
   schema: unknown,
   required: boolean,
   at: Place,
+  requiredAt?: Place,
 ): SpecCardField {
   const description = text(own(schema, 'description'));
   return {
@@ -163,6 +173,7 @@ function schemaField(
     required,
     deprecated: own(schema, 'deprecated') === true,
     ...(description !== undefined ? { description } : {}),
+    ...(requiredAt !== undefined ? { requiredAt } : {}),
   };
 }
 
@@ -189,8 +200,12 @@ export function schemaFieldsRead(dialect: SchemaDialect, schema: unknown, at?: P
   }
   const required = new Set(list(target.required).filter((name) => typeof name === 'string'));
   if (isRecord(target.properties)) {
+    // The names a schema requires are listed beside its properties, once for them all.
+    const listed = under(place, 'required');
+    const requiredAt = listed !== undefined && dialect.requiresAt?.(listed) === true ? listed : undefined;
     for (const [name, property] of Object.entries(target.properties)) {
-      fields.set(name, schemaField(dialect, name, property, required.has(name), under(place, 'properties', name)));
+      const written = under(place, 'properties', name);
+      fields.set(name, schemaField(dialect, name, property, required.has(name), written, requiredAt));
     }
   }
   if (fields.size === 0 && target.items !== undefined) {

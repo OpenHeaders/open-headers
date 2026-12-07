@@ -24,7 +24,11 @@
  * what an item that names a part is written as is its format's to say
  * (`asyncapi-insert`), which places hold a list a page can change and
  * which lines are an item's the syntax's (`yaml-list`, `yaml-insert`,
- * `yaml-remove`).
+ * `yaml-remove`). `planSpecMember` answers the same of a list of plain
+ * values and a word — a property's name among those its schema
+ * requires: how such a list is written, in lines or in flow style, and
+ * how a word joins and leaves it is the syntax's alone
+ * (`yaml-plain-list`).
  * The caller applies the plan to the MONACO BUFFER as one undoable
  * edit, never to the mirror.
  *
@@ -36,11 +40,19 @@
 import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
-import type { SpecInsertion, SpecPartField, SpecPartListed, SpecPartValue, SpecReplacement } from './spec-insertion';
+import type {
+  SpecInsertion,
+  SpecPartField,
+  SpecPartListed,
+  SpecPartMember,
+  SpecPartValue,
+  SpecReplacement,
+} from './spec-insertion';
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { yamlListAt } from './yaml-list';
+import { planYamlPlainItem } from './yaml-plain-list';
 import { planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
 import { planYamlRename } from './yaml-rename';
 import { planYamlText } from './yaml-text';
@@ -50,19 +62,21 @@ export type {
   SpecInsertion,
   SpecPartField,
   SpecPartListed,
+  SpecPartMember,
   SpecPartValue,
   SpecReplacement,
 } from './spec-insertion';
 
-/** Lines taken out of a spec's text: a part's, or those by which a list named one. */
+/** A stretch taken out of a spec's text: a part's lines, or what a list held an item by. */
 export interface SpecRemoval extends SpecReplacement {
   /**
-   * Where the caret stands once they are gone. For a part: on the
+   * Where the caret stands once it is gone. For a part: on the
    * nearest group above it that still stands, so it is in no other
    * part; the text's start where every group above went with it. For a
    * list's item: on the key the list is written under, so it stays in
-   * the part that listed it. A place of the text as it was, and of the
-   * text left.
+   * the part that listed it — or where the item stood, where the
+   * list's line stays. A place of the text as it was, and of the text
+   * left.
    */
   caret: number;
 }
@@ -82,7 +96,7 @@ export interface SpecRenaming {
   caret: { from: number; to: number };
 }
 
-/** A list of a spec's text naming a part it did not, or one it named no longer. */
+/** A list of a spec's text holding an item it did not — a part named, a word — or one it held no longer. */
 export type SpecListedPlan = { kind: 'add'; plan: SpecInsertion } | { kind: 'take'; plan: SpecRemoval };
 
 /**
@@ -173,6 +187,29 @@ export function planSpecListed(
   }
   const plan = index === -1 ? null : planYamlItemRemoval(content, root, list, index);
   return plan === null ? null : { kind: 'take', plan: { ...plan, caret: list.holder ?? 0 } };
+}
+
+/**
+ * A list of plain values of `content` holding a word from now on —
+ * written as its last item, in the style the list stands in, its key
+ * with it where the text writes none yet — or holding it no longer: the
+ * first item that says it, the list's key with its last. The list is
+ * named by where it is written and the item by the word it says, so the
+ * plan is of the text as it stands. No plan for a list a page cannot
+ * change by itself, a word the list holds already, and one it does not
+ * hold.
+ */
+export function planSpecMember(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  member: SpecPartMember,
+): SpecListedPlan | null {
+  if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
+  const root = parseYamlRoot(content);
+  const written = root === null ? null : planYamlPlainItem(root, content, member.path, member.text, member.held);
+  if (written === null) return null;
+  return written.kind === 'add' ? written : { kind: 'take', plan: { ...written.plan, caret: written.caret } };
 }
 
 /** The part with this outline key taken out of `content`, the text `groups` were read from; a group is no part. */

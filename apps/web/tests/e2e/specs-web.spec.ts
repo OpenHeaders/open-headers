@@ -126,6 +126,15 @@
  *       message's payload written in place and a channel's own message
  *       are drawn the same way, and read as text where a part only names
  *       them; Spec Preview draws the schema as text.
+ *   T24 Visual marks a field its schema requires with a tick: every
+ *       property of a schema its part writes ends its line with a tick
+ *       and the word, ticked where the schema's list names it; a mark
+ *       pressed takes the name's own line and a tick writes it as the
+ *       list's last; the page's undo and redo keys step each from the
+ *       tick; the last name takes the list's key and a first one writes
+ *       it; a list in flow style takes and loses a name on its own
+ *       line; a channel's own message is ticked in the channel's row;
+ *       Spec Preview draws the word alone.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -2912,7 +2921,8 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   await pressesOf(PRESENCE, 'op').nth(0).click();
   await page.keyboard.insertText('pong');
   await page.keyboard.press('Enter');
-  await expect(fieldOf(PRESENCE, 'op')).toHaveText('opconst: pong');
+  // The channel writes the schema: its field ends with the tick of what the schema requires, and its word.
+  await expect(fieldOf(PRESENCE, 'op')).toHaveText('opconst: pongRequired');
   await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
   // The operation on that channel reads the message and changes none of it.
   await open('asyncOperation:sendPing');
@@ -2931,4 +2941,183 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
     'sequencenumberminimum: 5Required',
   );
   await expect(preview.getByTestId('spec-visual-value')).toHaveCount(0);
+});
+
+// ── T24: a field its schema requires, marked with a tick on the Visual face ──
+
+test('T24 — Visual marks a field its schema requires with a tick: every property of a schema its part writes ends its line with a tick and the word, ticked where the schema’s list names it; a mark pressed takes the name’s own line out and a tick writes it as the list’s last, the row open and the focus on the tick; the page’s undo and redo keys step each from the tick; the last name takes the list’s key with it and a first one writes it as the schema’s last lines; a list in flow style takes and loses a name on its own line; a channel’s own message is ticked in the channel’s row and reads the word alone in the row of an operation on it; Spec Preview draws the word alone', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Marks');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const open = async (outlineKey: string) => {
+    await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+  };
+  const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  /** "Show in code" of the open row: a press on an open row's own line would fold it. */
+  const showCode = async (outlineKey: string) => {
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await visualRow(outlineKey).getByTestId('spec-visual-row-code').click();
+    await expect(visual).toHaveCount(0);
+  };
+  /** The whole text, as the Code face's own Copy hands it to the platform. */
+  const textNow = async () => {
+    await page.getByTestId('spec-copy').filter({ visible: true }).click();
+    return copiedText();
+  };
+  const fieldOf = (outlineKey: string, name: string) =>
+    visualRow(outlineKey).locator(`[data-testid="spec-card-field"][data-field="${name}"]`);
+  const tickOf = (outlineKey: string, name: string) => fieldOf(outlineKey, name).getByTestId('spec-visual-mark');
+  const EVENT = 'schema:NoteEvent';
+  const SUBSCRIBE = 'message:Subscribe';
+  const PRESENCE = 'channel:presence';
+  const SEND_PING = 'asyncOperation:sendPing';
+
+  // A schema's row: every property ends its line with a tick and the word, ticked where the schema's list
+  // names it. What the schema says of itself is no property and draws none.
+  await showPage();
+  await open(EVENT);
+  const event = visualRow(EVENT);
+  await expect(event.getByTestId('spec-card-field')).toHaveText([
+    'typeobject',
+    'changeenumenum: created, updated, deletedRequired',
+    'noteNoteRequired',
+    'sequenceintegerRequired',
+  ]);
+  await expect(event.getByTestId('spec-visual-mark')).toHaveCount(3);
+  for (const name of ['change', 'note', 'sequence']) await expect(tickOf(EVENT, name)).toBeChecked();
+  await expect(tickOf(EVENT, 'note')).toHaveAccessibleName('Required');
+
+  // A mark pressed takes that name out and no other: the tick follows the text and holds the focus, the row
+  // stays open, and the word still stands beside the tick.
+  await tickOf(EVENT, 'note').click();
+  await expect(tickOf(EVENT, 'note')).not.toBeChecked();
+  await expect(tickOf(EVENT, 'change')).toBeChecked();
+  await expect(tickOf(EVENT, 'sequence')).toBeChecked();
+  await expect(fieldOf(EVENT, 'note')).toHaveText('noteNoteRequired');
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(EVENT, 'note')).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the tick, brings the name back; redo takes it again. The tick keeps the focus.
+  await page.keyboard.press(undo);
+  await expect(tickOf(EVENT, 'note')).toBeChecked();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(EVENT, 'note')).toBeFocused();
+  await page.keyboard.press(redo);
+  await expect(tickOf(EVENT, 'note')).not.toBeChecked();
+  await expect(tickOf(EVENT, 'note')).toBeFocused();
+
+  // The text holds the list as it was written, as lines, less the name's own line.
+  await showCode(EVENT);
+  expect(await textNow()).toContain('      required:\n        - change\n        - sequence\n      properties:\n');
+
+  // By the keyboard: the tick, at Space. The name is written as the list's last item.
+  await showPage();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await tickOf(EVENT, 'note').focus();
+  await page.keyboard.press('Space');
+  await expect(tickOf(EVENT, 'note')).toBeChecked();
+  await expect(tickOf(EVENT, 'note')).toBeFocused();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await showCode(EVENT);
+  expect(await textNow()).toContain(
+    '      required:\n        - change\n        - sequence\n        - note\n      properties:\n',
+  );
+
+  // A message that writes its payload in place: the last name pressed takes the list's key with it.
+  await showPage();
+  await open(SUBSCRIBE);
+  const subscribe = visualRow(SUBSCRIBE);
+  await expect(tickOf(SUBSCRIBE, 'tags')).toBeChecked();
+  await expect(tickOf(SUBSCRIBE, 'format')).not.toBeChecked();
+  await tickOf(SUBSCRIBE, 'tags').click();
+  await expect(tickOf(SUBSCRIBE, 'tags')).not.toBeChecked();
+  await expect(subscribe).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(SUBSCRIBE, 'tags')).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A first name writes the key with it: the other field's tick, the row open, and undo and redo from it.
+  await tickOf(SUBSCRIBE, 'format').click();
+  await expect(tickOf(SUBSCRIBE, 'format')).toBeChecked();
+  await expect(tickOf(SUBSCRIBE, 'tags')).not.toBeChecked();
+  await expect(subscribe).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(SUBSCRIBE, 'format')).toBeFocused();
+  await page.keyboard.press(undo);
+  await expect(tickOf(SUBSCRIBE, 'format')).not.toBeChecked();
+  await expect(subscribe).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(redo);
+  await expect(tickOf(SUBSCRIBE, 'format')).toBeChecked();
+  await expect(subscribe).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  // The key that stood over the properties is gone; the list stands anew as the payload's last lines.
+  await showCode(SUBSCRIBE);
+  const afterSubscribe = await textNow();
+  expect(afterSubscribe).toContain('      payload:\n        type: object\n        properties:\n          tags:\n');
+  expect(afterSubscribe).toContain(
+    '            default: full\n        required:\n          - format\n    NoteEvent:\n',
+  );
+
+  // A list in flow style, typed under the payload of a channel's own message: "Show in code" puts the caret
+  // on the channel's line, and the payload's type is written six lines under it.
+  await showPage();
+  await open(PRESENCE);
+  const presence = visualRow(PRESENCE);
+  await showCode(PRESENCE);
+  for (let line = 0; line < 6; line++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('required: []');
+  await page.keyboard.press('Escape');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  expect(await textNow()).toContain('          type: object\n          required: []\n          properties:\n');
+
+  // The channel's row ticks its own message's field: the name is written between the list's brackets.
+  await showPage();
+  await expect(presence).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(PRESENCE, 'op')).not.toBeChecked();
+  await tickOf(PRESENCE, 'op').click();
+  await expect(tickOf(PRESENCE, 'op')).toBeChecked();
+  await expect(presence).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(PRESENCE, 'op')).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+  // The operation on that channel reads the message: the word alone, and no tick.
+  await open(SEND_PING);
+  await expect(fieldOf(SEND_PING, 'op')).toHaveText('opconst: pingRequired');
+  await expect(visualRow(SEND_PING).getByTestId('spec-visual-mark')).toHaveCount(0);
+  await open(PRESENCE);
+  await showCode(PRESENCE);
+  expect(await textNow()).toContain('          type: object\n          required: [op]\n          properties:\n');
+
+  // The mark pressed takes the list's only name, and its key's line with it.
+  await showPage();
+  await expect(presence).toHaveAttribute('data-open', 'true');
+  await tickOf(PRESENCE, 'op').click();
+  await expect(tickOf(PRESENCE, 'op')).not.toBeChecked();
+  await expect(presence).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(PRESENCE, 'op')).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await open(SEND_PING);
+  await expect(fieldOf(SEND_PING, 'op')).toHaveText('opconst: ping');
+  await open(PRESENCE);
+  await showCode(PRESENCE);
+  const afterPresence = await textNow();
+  expect(afterPresence).toContain('          type: object\n          properties:\n            op:\n');
+  expect(afterPresence).not.toContain('required: [');
+
+  // Spec Preview reads the message and draws the word on the field its schema requires: no tick.
+  await showPage();
+  await open(SUBSCRIBE);
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('Subscribe');
+  await expect(preview.locator('[data-testid="spec-card-field"][data-field="format"]')).toContainText('Required');
+  await expect(preview.locator('[data-testid="spec-card-field"][data-field="tags"]')).not.toContainText('Required');
+  await expect(preview.getByTestId('spec-visual-mark')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-mark')).toHaveCount(2);
 });

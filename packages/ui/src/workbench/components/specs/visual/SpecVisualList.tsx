@@ -14,23 +14,18 @@
  * rules it out. Its tick takes it out, and it leaves the row with it.
  *
  * A press leaves the focus on a part's tick, so the page's keys go on
- * from it: where the browser gives a pressed tick no focus of its own,
- * the tick takes it.
+ * from it (`tick-focus`).
  */
 
-import { Checkbox, type CheckboxChangeEvent, theme } from 'antd';
+import { Checkbox, theme } from 'antd';
 import type React from 'react';
 import { PartLink } from '../../panels/spec-preview/SpecCardView';
 import type { SpecValueList } from '../spec-value-lists';
+import { holdTickFocus } from './tick-focus';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const ROW_STYLE: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: '2px 16px', padding: '3px 0' };
 const ITEM_STYLE: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 };
-
-function holdFocus(event: CheckboxChangeEvent): void {
-  const tick = event.nativeEvent.target;
-  if (tick instanceof HTMLElement && document.activeElement !== tick) tick.focus({ preventScroll: true });
-}
 
 interface SpecVisualListProps {
   list: SpecValueList;
@@ -59,7 +54,7 @@ const SpecVisualList: React.FC<SpecVisualListProps> = ({ list, onReveal, onListe
             checked={part.said}
             aria-label={part.name}
             onChange={(event) => {
-              holdFocus(event);
+              holdTickFocus(event);
               onListed(part.written, event.target.checked, false);
             }}
             data-testid="spec-visual-list-tick"

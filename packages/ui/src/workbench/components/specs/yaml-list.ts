@@ -23,9 +23,10 @@ export interface YamlList {
   /** Where the list's key is written; null where its mapping holds no such key yet. */
   key: number | null;
   /**
-   * Where the key of the entry the list is written under starts: a
-   * place above every line of the list; null for a list written under
-   * the root, or under an item of a sequence.
+   * Where the key of the nearest entry above the list starts — the
+   * entry the list is written under, or the one whose sequence holds
+   * the mapping it is written in: a place above every line of the
+   * list; null for a list written under the root.
    */
   holder: number | null;
   /** The items, each as the text writes it. */
@@ -44,7 +45,6 @@ export function yamlListAt(root: unknown, content: string, path: readonly string
       holder = nodeRange(pair?.key)?.[0] ?? null;
       node = pair?.value;
     } else if (isSeq(node)) {
-      holder = null;
       node = node.items[Number(segment)];
     } else {
       return null;
