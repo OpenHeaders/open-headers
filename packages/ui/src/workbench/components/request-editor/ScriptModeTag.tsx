@@ -24,13 +24,12 @@
  */
 
 import { CodeOutlined, SafetyOutlined } from '@ant-design/icons';
-import { getCapability } from '@openheaders/core/capabilities';
 import type { ScriptExecutionMode } from '@openheaders/core/scripts';
 import { Popover, Radio, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useScriptExecutionMode } from './use-script-execution-mode';
+import { scriptModeSaidHere, useScriptExecutionMode } from './use-script-execution-mode';
 
 const { Text } = Typography;
 
@@ -46,9 +45,8 @@ const ScriptModeTag: React.FC<ScriptModeTagProps> = ({ workspaceId }) => {
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const control = useScriptExecutionMode(workspaceId);
-  const remoteSafe = getCapability('remoteScriptRuntime')?.() === 'safe';
 
-  if (!control.available && !control.safeHere && !remoteSafe) return null;
+  if (!scriptModeSaidHere(control)) return null;
 
   const mode: ScriptExecutionMode = control.available ? control.mode : 'safe';
   const modeLabel =

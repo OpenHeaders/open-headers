@@ -1,0 +1,321 @@
+/**
+ * Trust at arrival, in the BUILT desktop app — a collection a door made
+ * (here the tools' `requests_save`, which mints the default collection)
+ * is held on this device until the person here trusts it, and the
+ * Scripts tab is where they do. A small HTTP rig this spec hosts keeps
+ * the headers of each send it was reached by.
+ *
+ *   D1  A request of the held collection carries the grant's chip in its
+ *       Scripts tab, on the label's own line; its press opens the
+ *       collection's box and switches no tab.
+ *   D2  A Send while the collection is held goes without its script.
+ *   D3  The box's one press trusts the collection: the main process
+ *       keeps it, the window's chip turns back to the script mode's, and
+ *       the next Send runs the script.
+ *
+ * Requires `pnpm turbo build --filter=@openheaders/desktop` first. It
+ * dials no playground and shows no window: the app starts hidden, as
+ * from a login item, where presses drive the workbench as in a shown
+ * one.
+ *
+ * `OH_E2E_HOLD=1` shows the window instead and keeps it open after D1,
+ * the box open and the collection still held, for a look.
+ */
+
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
+import { launchDesktopApp } from './fixtures/launch-app';
+
+const APP_ROOT = path.resolve(__dirname, '../..');
+// Port etiquette: off every prior suite's ports.
+const DAEMON_PORT = 24037;
+const HOLD = process.env.OH_E2E_HOLD === '1';
+
+const ORIGIN = `http://127.0.0.1:${DAEMON_PORT}`;
+const MCP_URL = `${ORIGIN}/mcp`;
+
+const INITIALIZE_PARAMS = {
+  protocolVersion: '2025-06-18',
+  capabilities: {},
+  clientInfo: { name: 'openheaders-arrival-trust-desktop-client', version: '0.0.0' },
+};
+
+let electronApp: ElectronApplication;
+let workbench: Page;
+let token: string;
+let scratchDir: string;
+let rig: http.Server;
+let workspaceId: string;
+const reached: http.IncomingHttpHeaders[] = [];
+
+interface OhWindow {
+  oh: {
+    invoke(message: Record<string, unknown>): Promise<unknown>;
+    storage: { get(req: { key: string }): Promise<{ value: unknown }> };
+  };
+}
+
+async function invoke<T>(message: Record<string, unknown>): Promise<T> {
+  return (await workbench.evaluate(async (msg) => await (window as unknown as OhWindow).oh.invoke(msg), message)) as T;
+}
+
+/** What this device keeps of the workspace's trust, read through the window's own storage. */
+async function keptRecord(): Promise<unknown> {
+  return await workbench.evaluate(
+    async (key) => (await (window as unknown as OhWindow).oh.storage.get({ key })).value,
+    `oh.ws.${workspaceId}.arrivalTrust`,
+  );
+}
+
+async function rpc(
+  method: string,
+  params: Record<string, unknown>,
+): Promise<{ status: number; json: Record<string, unknown> }> {
+  const response = await fetch(MCP_URL, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  return { status: response.status, json };
+}
+
+/** Seed one saved request desktop-side via the real MCP write tool. */
+async function seedRequest(request: Record<string, unknown>): Promise<string> {
+  const { status, json } = await rpc('tools/call', { name: 'requests_save', arguments: { request } });
+  expect(status).toBe(200);
+  const result = json.result as { isError?: boolean; content: Array<{ text: string }> };
+  expect(result.isError, result.content[0]?.text).toBeFalsy();
+  const payload = JSON.parse(result.content[0]?.text ?? '{}') as { request?: { uid: string } };
+  const uid = payload.request?.uid ?? '';
+  expect(uid).toBeTruthy();
+  return uid;
+}
+
+/** Activate the API Requests tool window and expand the REQUESTS section. */
+async function showRequestsView(): Promise<void> {
+  const viewTab = workbench.locator('[data-tool-window="api-requests"]').first();
+  if ((await viewTab.getAttribute('aria-selected')) !== 'true') {
+    await viewTab.click();
+  }
+  const sectionHeader = workbench
+    .getByRole('button', { name: /REQUESTS/ })
+    .filter({ visible: true })
+    .first();
+  await sectionHeader.waitFor({ state: 'visible', timeout: 10_000 });
+  if ((await sectionHeader.getAttribute('aria-expanded')) !== 'true') {
+    await sectionHeader.click();
+  }
+}
+
+/** Collapse the Docs dock panel so the requests pane fills the window. */
+async function collapseDocsPanel(): Promise<void> {
+  const docsTab = workbench.locator('[data-tool-window="docs"]').first();
+  if ((await docsTab.getAttribute('aria-selected')) === 'true') {
+    await docsTab.click();
+  }
+}
+
+/** Click a seeded request row, expanding its collection first if hidden. */
+async function openRequest(uid: string): Promise<void> {
+  const row = workbench.locator(`[data-item-id="request-${uid}"]`);
+  if (!(await row.isVisible().catch(() => false))) {
+    const collections = workbench.locator('[data-item-id^="req-col-"]').filter({ visible: true });
+    const count = await collections.count();
+    for (let i = 0; i < count; i += 1) {
+      if (await row.isVisible().catch(() => false)) break;
+      await collections.nth(i).click();
+      await row.waitFor({ state: 'visible', timeout: 2000 }).catch(() => {});
+    }
+  }
+  await row.waitFor({ state: 'visible', timeout: 5000 });
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+}
+
+function scriptsTab(): Locator {
+  return workbench
+    .getByRole('tab', { name: /Scripts/ })
+    .filter({ visible: true })
+    .first();
+}
+
+function grantChip(): Locator {
+  return workbench.getByTestId('oh-arrival-trust-tag').filter({ visible: true });
+}
+
+function grantBox(): Locator {
+  return workbench.getByTestId('oh-arrival-trust-box').filter({ visible: true });
+}
+
+function modeChip(): Locator {
+  return workbench.getByTestId('oh-script-mode-tag').filter({ visible: true });
+}
+
+/** One press of the editor's Send; the headers the rig was reached with. */
+async function sendAndReadHeaders(): Promise<http.IncomingHttpHeaders> {
+  const before = reached.length;
+  await workbench.getByRole('button', { name: /Send$/ }).filter({ visible: true }).click();
+  await expect.poll(() => reached.length, { timeout: 10_000 }).toBe(before + 1);
+  return reached[before];
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async () => {
+  test.setTimeout(120_000);
+  rig = http.createServer((req, res) => {
+    reached.push(req.headers);
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{}');
+  });
+  await new Promise<void>((resolve) => rig.listen(0, '127.0.0.1', resolve));
+  const rigUrl = `http://127.0.0.1:${(rig.address() as AddressInfo).port}/echo`;
+
+  scratchDir = await mkdtemp(path.join(tmpdir(), 'oh-arrival-trust-e2e-'));
+  const userData = path.join(scratchDir, 'profile');
+  await mkdir(path.join(userData, 'data'), { recursive: true });
+  await writeFile(
+    path.join(userData, 'data', 'settings.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      values: {
+        'oh.settings.user': { 'mcp.enabled': true, 'mcp.allowWrite': true, 'backend.bindPort': DAEMON_PORT },
+      },
+      secrets: {},
+    }),
+  );
+  electronApp = await launchDesktopApp(APP_ROOT, userData, {}, HOLD ? [] : ['--hidden']);
+  workbench = await electronApp.firstWindow();
+
+  // Engine-ready gate: the pre-engine rpc queue answers once the spine
+  // is up, so one bridge round-trip is the readiness probe.
+  await expect
+    .poll(
+      async () => {
+        try {
+          const res = await invoke<{ activeWorkspaceId: string | null }>({ type: 'getActiveWorkspaceId' });
+          workspaceId = res.activeWorkspaceId ?? '';
+          return workspaceId !== '';
+        } catch {
+          return false;
+        }
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
+  await expect
+    .poll(
+      async () => {
+        try {
+          return (await fetch(`${ORIGIN}/healthz`)).status;
+        } catch {
+          return 0;
+        }
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(200);
+  const minted = await invoke<{ ok: boolean; secret?: string }>({
+    type: 'oh.daemon.tokens.mint',
+    label: 'arrival-trust-desktop-e2e',
+  });
+  expect(minted.ok).toBe(true);
+  token = minted.secret ?? '';
+  expect((await rpc('initialize', INITIALIZE_PARAMS)).status).toBe(200);
+
+  const requestUid = await seedRequest({
+    name: 'arrival trust: scripted',
+    method: 'GET',
+    url: rigUrl,
+    headers: [],
+    params: [],
+    auth: { type: 'none' },
+    body: { type: 'none' },
+    preRequestScript: "oh.setHeader('x-from-script', 'ran');",
+  });
+  await showRequestsView();
+  await collapseDocsPanel();
+  await openRequest(requestUid);
+});
+
+test.afterAll(async () => {
+  await electronApp?.close();
+  rig?.closeAllConnections();
+  rig?.close();
+  if (scratchDir) await rm(scratchDir, { recursive: true, force: true });
+});
+
+test('D1 — a request of the collection the tools made carries the grant’s chip on its Scripts tab; its press opens the collection’s box and switches no tab', async () => {
+  expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [expect.any(String)] });
+
+  const chip = grantChip();
+  await expect(chip).toHaveCount(1);
+  await expect(chip).toHaveAttribute('aria-label', 'Not trusted on this device');
+  await expect(modeChip()).toHaveCount(0);
+
+  // The chip rides the label's own line: inside the tab, never under or beside it.
+  const tabBox = await scriptsTab().boundingBox();
+  const chipBox = await chip.boundingBox();
+  if (tabBox === null || chipBox === null) throw new Error('the Scripts tab or its chip has no box');
+  expect(chipBox.x).toBeGreaterThanOrEqual(tabBox.x);
+  expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(tabBox.x + tabBox.width);
+  expect(chipBox.y).toBeGreaterThanOrEqual(tabBox.y);
+  expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(tabBox.y + tabBox.height);
+
+  await expect(scriptsTab()).toHaveAttribute('aria-selected', 'false');
+  await chip.click();
+  const box = grantBox();
+  await expect(box).toHaveCount(1);
+  await expect(scriptsTab()).toHaveAttribute('aria-selected', 'false');
+
+  await expect(box).toContainText('Not trusted on this device');
+  await expect(box).toContainText(
+    'Scripts in this collection do not run and its requests read no secret kept on this device until you trust it.',
+  );
+  await expect(box.getByTestId('oh-arrival-trust-scripts')).toHaveText('1 script');
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await expect(box.getByTestId('oh-arrival-trust-developer')).toHaveCount(0);
+  // Its laid-out width: the box zooms in, so its drawn rectangle is narrower for a moment.
+  expect(await box.evaluate((el: HTMLElement) => el.offsetWidth)).toBe(470);
+
+  // The chip's second press closes its box.
+  await chip.click();
+  await expect(grantBox()).toHaveCount(0);
+});
+
+test('hold the window open with the box, the collection still held', async () => {
+  test.skip(!HOLD, 'set OH_E2E_HOLD=1 to show the window and keep it open before the collection is trusted');
+  test.setTimeout(0);
+  await grantChip().click();
+  await expect(grantBox()).toHaveCount(1);
+  console.log('[arrival-trust-desktop] holding the window open — stop the runner to close it');
+  await new Promise(() => {});
+});
+
+test('D2 — a Send while the collection is held goes without its script', async () => {
+  const headers = await sendAndReadHeaders();
+  expect(headers['x-from-script']).toBeUndefined();
+  await expect(grantChip()).toHaveCount(1);
+});
+
+test('D3 — the box’s press trusts the collection: the main process keeps it, the chip turns back, and the next Send runs the script', async () => {
+  await grantChip().click();
+  await grantBox().getByTestId('oh-arrival-trust-grant').click();
+
+  await expect(modeChip()).toHaveCount(1);
+  await expect(grantChip()).toHaveCount(0);
+  await expect(grantBox()).toHaveCount(0);
+  expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [] });
+
+  const headers = await sendAndReadHeaders();
+  expect(headers['x-from-script']).toBe('ran');
+});

@@ -1432,6 +1432,28 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeScopeNote':
     'Действует на каждый запрос в этом рабочем пространстве, только на этом устройстве — выбор никогда не синхронизируется.',
 
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'Не доверено на этом устройстве',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'Скрипты этой коллекции не выполняются, а её запросы не читают секреты, хранящиеся на этом устройстве, пока вы не начнёте ей доверять.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'Скрипты этого рабочего пространства не выполняются, а его запросы не читают секреты, хранящиеся на этом устройстве, пока вы не начнёте ему доверять; всё, что его редакторы изменят позже, тоже будет считаться доверенным.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'Это рабочее пространство выполняет скрипты в режиме разработчика: после доверия они получат полный доступ к системе.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Скрипты',
+  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} скрипт',
+      few: '{count} скрипта',
+      many: '{count} скриптов',
+      other: '{count} скрипта',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'Нет',
+  'workbench.editors.request.arrivalTrust.note': 'Только на этом устройстве — выбор никогда не синхронизируется.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Доверять этой коллекции',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Доверять этому рабочему пространству',
+  'workbench.editors.request.arrivalTrust.failed': 'Не удалось сохранить выбор. Повторите попытку.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

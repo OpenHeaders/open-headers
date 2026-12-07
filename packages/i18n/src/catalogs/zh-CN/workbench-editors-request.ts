@@ -1205,6 +1205,23 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeScopeNote':
     '适用于此工作区中的每个请求，且仅限这台设备——该选择从不同步。',
 
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': '在这台设备上未受信任',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    '在你信任此集合之前，其中的脚本不会运行，其请求也不会读取保存在这台设备上的任何机密。',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    '在你信任此工作区之前，其中的脚本不会运行，其请求也不会读取保存在这台设备上的任何机密；其编辑者之后所做的更改也会一并受信任。',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    '此工作区以开发者模式运行脚本：一旦受信任，这些脚本将获得完整系统访问权限。',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': '脚本',
+  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 个脚本' }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': '无',
+  'workbench.editors.request.arrivalTrust.note': '仅限这台设备——该选择从不同步。',
+  'workbench.editors.request.arrivalTrust.trustCollection': '信任此集合',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': '信任此工作区',
+  'workbench.editors.request.arrivalTrust.failed': '无法保存该选择。请重试。',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), { other: '此工作区的 Cookie 罐中有 {count} 个 Cookie' }),

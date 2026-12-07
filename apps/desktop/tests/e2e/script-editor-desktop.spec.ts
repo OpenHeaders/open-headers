@@ -254,6 +254,12 @@ test.beforeAll(async () => {
     .filter({ visible: true })
     .first()
     .click();
+  // The collection the tool minted is held on this device, and its
+  // Scripts tab carries the grant's chip until John trusts it: the
+  // script mode's chip stands there after.
+  await workbench.getByTestId('oh-arrival-trust-tag').filter({ visible: true }).click();
+  await workbench.getByTestId('oh-arrival-trust-grant').filter({ visible: true }).click();
+  await expect(modeChip()).toBeVisible();
 });
 
 test.afterAll(async () => {

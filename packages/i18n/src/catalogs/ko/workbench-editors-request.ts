@@ -1344,6 +1344,23 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeScopeNote':
     '이 워크스페이스의 모든 요청에, 이 기기에서만 적용됩니다. 선택은 동기화되지 않습니다.',
 
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': '이 기기에서 신뢰되지 않음',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    '이 컬렉션을 신뢰하기 전까지 스크립트는 실행되지 않으며, 요청은 이 기기에 보관된 시크릿을 읽지 않습니다.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    '이 워크스페이스를 신뢰하기 전까지 스크립트는 실행되지 않으며, 요청은 이 기기에 보관된 시크릿을 읽지 않습니다. 신뢰하면 편집자가 나중에 바꾸는 내용도 함께 신뢰됩니다.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    '이 워크스페이스는 스크립트를 개발자 모드로 실행합니다. 신뢰하면 스크립트가 전체 시스템 접근 권한을 얻습니다.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': '스크립트',
+  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '스크립트 {count}개' }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': '없음',
+  'workbench.editors.request.arrivalTrust.note': '이 기기에서만 적용됩니다. 선택은 동기화되지 않습니다.',
+  'workbench.editors.request.arrivalTrust.trustCollection': '이 컬렉션 신뢰',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': '이 워크스페이스 신뢰',
+  'workbench.editors.request.arrivalTrust.failed': '선택을 저장하지 못했습니다. 다시 시도하세요.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

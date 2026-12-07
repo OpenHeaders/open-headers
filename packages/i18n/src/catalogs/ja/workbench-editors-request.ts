@@ -1364,6 +1364,23 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeScopeNote':
     'このワークスペースのすべてのリクエストに、このデバイスでのみ適用されます。選択は決して同期されません。',
 
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'このデバイスでは信頼されていません',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'このコレクションを信頼するまで、そのスクリプトは実行されず、そのリクエストはこのデバイスに保存されたシークレットを読み取りません。',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'このワークスペースを信頼するまで、そのスクリプトは実行されず、そのリクエストはこのデバイスに保存されたシークレットを読み取りません。信頼すると、編集者が後から加える変更も信頼されます。',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'このワークスペースはスクリプトを開発者モードで実行します。信頼すると、スクリプトは完全なシステムアクセスを得ます。',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'スクリプト',
+  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 件のスクリプト' }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'なし',
+  'workbench.editors.request.arrivalTrust.note': 'このデバイスのみ。選択は決して同期されません。',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'このコレクションを信頼',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'このワークスペースを信頼',
+  'workbench.editors.request.arrivalTrust.failed': '選択を保存できませんでした。もう一度お試しください。',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

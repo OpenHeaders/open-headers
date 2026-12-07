@@ -28,6 +28,7 @@ export { SchemaIcon } from './SchemaIcon';
 export { ScrollToEndIcon } from './ScrollToEndIcon';
 export { ServerIcon } from './ServerIcon';
 export { ShelveIcon } from './ShelveIcon';
+export { ShieldAlertIcon } from './ShieldAlertIcon';
 export { ShieldIcon } from './ShieldIcon';
 export { ShortenPathsIcon } from './ShortenPathsIcon';
 export { SoftWrapIcon } from './SoftWrapIcon';

@@ -1481,6 +1481,23 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeScopeNote':
     'Gilt für jede Anfrage in diesem Arbeitsbereich, nur auf diesem Gerät — die Wahl synchronisiert nie.',
 
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'Auf diesem Gerät nicht vertraut',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'Scripts in dieser Sammlung laufen nicht, und ihre Anfragen lesen kein auf diesem Gerät gespeichertes Geheimnis, bis du ihr vertraust.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'Scripts in diesem Arbeitsbereich laufen nicht, und seine Anfragen lesen kein auf diesem Gerät gespeichertes Geheimnis, bis du ihm vertraust; was seine Bearbeiter später ändern, gilt dann ebenfalls als vertraut.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'Dieser Arbeitsbereich führt Scripts im Entwicklermodus aus: Sobald du vertraust, erhalten sie vollen Systemzugriff.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripts',
+  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} Script', other: '{count} Scripts' }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'Keine',
+  'workbench.editors.request.arrivalTrust.note': 'Nur auf diesem Gerät — die Wahl synchronisiert nie.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Dieser Sammlung vertrauen',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Diesem Arbeitsbereich vertrauen',
+  'workbench.editors.request.arrivalTrust.failed': 'Die Wahl konnte nicht gespeichert werden. Versuch es erneut.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

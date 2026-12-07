@@ -94,7 +94,7 @@ import {
   NO_INHERITED_SETTINGS,
 } from '../shared/inherited-settings/inherited-settings';
 import RequestTabContent from './RequestTabContent';
-import ScriptModeTag from './ScriptModeTag';
+import ScriptsTabTag from './ScriptsTabTag';
 import RequestUrlBar from './RequestUrlBar';
 import { takeHandoffResponse } from './response-handoff';
 import { capturedResponseFromSnapshot } from '../response-example/example-draft';
@@ -850,7 +850,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     draft,
     sectionUnresolved,
     t,
-    <ScriptModeTag workspaceId={workspaceId} />,
+    <ScriptsTabTag workspaceId={workspaceId} collectionUid={ancestry?.collection.uid} />,
     unsavedSettings,
     unsavedTabSections,
   );

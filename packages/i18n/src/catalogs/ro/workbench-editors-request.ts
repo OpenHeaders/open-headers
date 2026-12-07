@@ -1426,6 +1426,27 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeScopeNote':
     'Se aplică fiecărei cereri din acest spațiu de lucru, doar pe acest dispozitiv — alegerea nu se sincronizează niciodată.',
 
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'Nu este de încredere pe acest dispozitiv',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'Scripturile din această colecție nu rulează, iar cererile ei nu citesc niciun secret păstrat pe acest dispozitiv până când nu îi acordați încredere.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'Scripturile din acest spațiu de lucru nu rulează, iar cererile lui nu citesc niciun secret păstrat pe acest dispozitiv până când nu îi acordați încredere; ce schimbă mai târziu editorii lui devine de încredere odată cu el.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'Acest spațiu de lucru rulează scripturile în modul dezvoltator: odată de încredere, acestea primesc acces deplin la sistem.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripturi',
+  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script',
+      few: '{count} scripturi',
+      other: '{count} de scripturi',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'Niciunul',
+  'workbench.editors.request.arrivalTrust.note': 'Doar pe acest dispozitiv — alegerea nu se sincronizează niciodată.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Acordați încredere acestei colecții',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Acordați încredere acestui spațiu de lucru',
+  'workbench.editors.request.arrivalTrust.failed': 'Alegerea nu a putut fi păstrată. Încercați din nou.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

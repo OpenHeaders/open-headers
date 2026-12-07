@@ -1341,6 +1341,23 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeScopeNote':
     'Applies to every request in this workspace, on this device only — the choice never syncs.',
 
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'Not trusted on this device',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'Scripts in this collection do not run and its requests read no secret kept on this device until you trust it.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'Scripts in this workspace do not run and its requests read no secret kept on this device until you trust it; whatever its editors change later is trusted with it.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'This workspace runs scripts in Developer mode: once trusted, these get full system access.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripts',
+  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} script', other: '{count} scripts' }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'None',
+  'workbench.editors.request.arrivalTrust.note': 'On this device only — the choice never syncs.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Trust this collection',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Trust this workspace',
+  'workbench.editors.request.arrivalTrust.failed': 'The choice could not be kept. Try again.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {
