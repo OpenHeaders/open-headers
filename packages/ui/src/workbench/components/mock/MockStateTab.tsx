@@ -6,8 +6,9 @@
  *
  * The lists are the place's store as the page read it. One Clear puts
  * every list back to its seed rows: the store is one a mock, so the
- * button is the tab's, not a list's. A mock that does not run keeps no
- * state, and the tab says so.
+ * button is the tab's, not a list's — drawn, with its line, only where
+ * the place takes a Clear from the person. A mock that does not run
+ * keeps no state, and the tab says so.
  */
 
 import type { MockListStateWire } from '@openheaders/core/bridge';
@@ -28,6 +29,7 @@ interface MockStateTabProps {
   mock: Mock;
   running: boolean;
   reading: MockStateReading;
+  mayClear: boolean;
   onClear: () => void;
 }
 
@@ -77,7 +79,7 @@ const StateList: React.FC<StateListProps> = ({ list, index, mock, viewers, wrapL
   );
 };
 
-const MockStateTab: React.FC<MockStateTabProps> = ({ mock, running, reading, onClear }) => {
+const MockStateTab: React.FC<MockStateTabProps> = ({ mock, running, reading, mayClear, onClear }) => {
   const t = useT();
   const viewers = useTimelineViewerModes();
   const [wrapLines, setWrapLines] = useState(true);
@@ -113,12 +115,14 @@ const MockStateTab: React.FC<MockStateTabProps> = ({ mock, running, reading, onC
     <>
       {refusedLine}
       <div className="oh-mock-state" data-testid="mock-state">
-        <div className="oh-mock-state-bar">
-          <span className="oh-wf-quiet">{t('workbench.editors.mock.state.clearHint')}</span>
-          <Button size="small" data-testid="mock-state-clear" onClick={onClear}>
-            {t('workbench.editors.mock.state.clear')}
-          </Button>
-        </div>
+        {mayClear && (
+          <div className="oh-mock-state-bar">
+            <span className="oh-wf-quiet">{t('workbench.editors.mock.state.clearHint')}</span>
+            <Button size="small" data-testid="mock-state-clear" onClick={onClear}>
+              {t('workbench.editors.mock.state.clear')}
+            </Button>
+          </div>
+        )}
         {lists.map((list, index) => (
           <StateList
             key={list.routeUid}

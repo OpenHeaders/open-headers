@@ -20,6 +20,13 @@
  * are a plain line with Refresh. Update carries the values too, so the
  * line shows only where the mock itself is the one saved.
  *
+ * Where the mock runs at the workspace's server, the server judges the
+ * person, and the tab follows its answers (`mock-run-offers`): one who
+ * may not run a mock there has no Start, Stop, Update, Refresh or Clear,
+ * the tab asks nothing of the running mock against the saved one, and a
+ * call of the log opens masked for one who may not read it whole. What
+ * runs, its address, its log and its state stay.
+ *
  * The tab edits a draft and saves it whole in one batch
  * (`applyMockSave`). The draft is held against what was saved when its
  * edits began: what another surface saves meanwhile reaches every field
@@ -51,6 +58,7 @@ import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { useRequestExecutionPlaces } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { type MockRunOffers, mockRunOffersAt } from '../../offers/mock-run-offers';
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import EditorHeader from '../shell/EditorHeader';
 import { mockDot } from '../sidebar/icons';
@@ -96,6 +104,8 @@ interface MockEditorTabProps {
   /** The route the Routes tab shows — the tab's own record of it. */
   routeUid?: string;
   onSelectRoute?: (routeUid: string) => void;
+  /** What the workspace's server answers the person about a mock's run — the tab's own where the mock runs there. */
+  serverRunOffers: MockRunOffers;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -107,6 +117,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   workspaceId,
   routeUid,
   onSelectRoute,
+  serverRunOffers,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -140,6 +151,8 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     [executionPlace.roster],
   );
   const placeBlocked = executionPlace.state !== 'ready';
+  // What the place the mock resolves to answers this person: a server judges them, the desktop app does not.
+  const runOffers = mockRunOffersAt(executionPlace, serverRunOffers);
   const [placeOpen, setPlaceOpen] = useState(false);
   useWatchRunningMocks(workspaceId);
   const running = useRunningMock(workspaceId, mockUid);
@@ -165,6 +178,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     saved: savedMock,
     environmentId: activeEnvironmentId ?? null,
     handingOver,
+    offered: runOffers.run,
   });
 
   const { isDirty } = useReprime<Mock>({
@@ -222,15 +236,16 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
       );
       return;
     }
-    setHandingOver(isRunning);
+    // A save while the mock runs hands the running mock what was saved — an Update, sent where one is offered.
+    const handsOver = isRunning && runOffers.run;
+    setHandingOver(handsOver);
     try {
       const result = await applyMockSave(mock.uid, baseRef.current ?? draftFromMock(mock), draft, {
         workspaceId,
         surfaceId: 'workbench',
       });
       if (result.ok) {
-        // A save while the mock runs hands the running mock what was saved.
-        if (isRunning) await run.update();
+        if (handsOver) await run.update();
         return;
       }
       message.error(
@@ -241,7 +256,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     } finally {
       setHandingOver(false);
     }
-  }, [mock, draft, workspaceId, message, t, isRunning, run.update]);
+  }, [mock, draft, workspaceId, message, t, isRunning, runOffers.run, run.update]);
   const handleSaveSync = useCallback(() => void handleSave(), [handleSave]);
 
   const shell = useEditorShell({
@@ -315,21 +330,23 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             </>
           }
           actions={
-            <PlaceRequiredHint
-              active={placeBlocked}
-              resolution={executionPlace}
-              reason={executionPlaceCopy(executionPlace, t, placeSubject).reason}
-              onChoose={() => setPlaceOpen(true)}
-              subject={placeSubject}
-            >
-              <MockRunButton
-                running={isRunning}
-                busy={run.busy}
-                blocked={placeBlocked}
-                onStart={() => void run.start()}
-                onStop={() => void run.stop()}
-              />
-            </PlaceRequiredHint>
+            runOffers.run ? (
+              <PlaceRequiredHint
+                active={placeBlocked}
+                resolution={executionPlace}
+                reason={executionPlaceCopy(executionPlace, t, placeSubject).reason}
+                onChoose={() => setPlaceOpen(true)}
+                subject={placeSubject}
+              >
+                <MockRunButton
+                  running={isRunning}
+                  busy={run.busy}
+                  blocked={placeBlocked}
+                  onStart={() => void run.start()}
+                  onStop={() => void run.stop()}
+                />
+              </PlaceRequiredHint>
+            ) : undefined
           }
           trailing={
             <ExecutionPlaceControl
@@ -354,7 +371,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             data-testid="mock-run-refusal"
             title={mockRunFailureSentence(run.failure, t)}
             action={
-              isPortHeld(run.failure) ? (
+              isPortHeld(run.failure) && runOffers.run ? (
                 <Button size="small" data-testid="mock-start-other-port" onClick={() => void run.start(0)}>
                   {t('workbench.editors.mock.run.otherPort')}
                 </Button>
@@ -450,6 +467,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             workspaceId={workspaceId}
             mock={mock}
             backendId={placeBackendId}
+            callView={runOffers.rawCalls ? 'raw' : 'masked'}
             running={isRunning}
             reading={calls}
             opened={openedCall}
@@ -461,7 +479,13 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
           />
         )}
         {tabKey === 'state' && (
-          <MockStateTab mock={mock} running={isRunning} reading={state} onClear={() => void run.clear()} />
+          <MockStateTab
+            mock={mock}
+            running={isRunning}
+            reading={state}
+            mayClear={runOffers.run}
+            onClear={() => void run.clear()}
+          />
         )}
         {tabKey === 'settings' && (
           <MockSettingsTab mockUid={mock.uid} mocks={mocks} value={draft} saved={mock} onChange={setSettings} />

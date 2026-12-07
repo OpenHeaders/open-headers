@@ -3,8 +3,9 @@
  * A mock's State tab: one section a list route — its route as the saved
  * mock names it, how many rows it holds, and the rows as JSON in the
  * read-only viewer; one Clear for the tab under the line that says what
- * it does; what the tab says of a mock that does not run, of one with no
- * list route, of one whose state the page has not read yet, and of lists
+ * it does, both gone where the place takes no Clear from the person;
+ * what the tab says of a mock that does not run, of one with no list
+ * route, of one whose state the page has not read yet, and of lists
  * that could not be read.
  */
 
@@ -60,18 +61,18 @@ afterEach(() => {
   onClear.mockClear();
 });
 
-function tree(reading: MockStateReading, running: boolean, mock: Mock) {
+function tree(reading: MockStateReading, running: boolean, mock: Mock, mayClear: boolean) {
   return (
     <ConfigProvider theme={{ token: { motion: false } }}>
       <App>
-        <MockStateTab mock={mock} running={running} reading={reading} onClear={onClear} />
+        <MockStateTab mock={mock} running={running} reading={reading} mayClear={mayClear} onClear={onClear} />
       </App>
     </ConfigProvider>
   );
 }
 
-function renderTab(reading: MockStateReading, running = true, mock: Mock = makeMock()) {
-  return render(tree(reading, running, mock));
+function renderTab(reading: MockStateReading, running = true, mock: Mock = makeMock(), mayClear = true) {
+  return render(tree(reading, running, mock, mayClear));
 }
 
 describe('the State tab — the lines', () => {
@@ -150,5 +151,16 @@ describe('the State tab — the lists', () => {
     expect(screen.getAllByTestId('mock-state-clear')).toHaveLength(1);
     fireEvent.click(screen.getByTestId('mock-state-clear'));
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('where the place takes no Clear from the person, the lists stay with no Clear and no line about one', () => {
+    renderTab(makeReading([{ routeUid: 'list0001', rows: [{ id: 1, title: 'Buy milk' }] }]), true, makeMock(), false);
+    const notes = within(screen.getByTestId('mock-state-list-list0001'));
+    expect(notes.getByTestId('mock-state-rows').textContent).toBe('1 row');
+    expect(JSON.parse(notes.getByTestId('mock-state-rows-view').textContent ?? '')).toEqual([
+      { id: 1, title: 'Buy milk' },
+    ]);
+    expect(screen.queryByTestId('mock-state-clear')).toBeNull();
+    expect(screen.getByTestId('mock-state').textContent).not.toContain('Clear');
   });
 });

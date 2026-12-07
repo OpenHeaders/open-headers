@@ -8,7 +8,9 @@
  * beside the list, by its number: its line with "Open the route", its
  * two halves — the query, the headers, the body — and what is said when
  * the log gave the call up, the place gave its bodies up, or the place
- * could not be asked. A call opened in another log is shut.
+ * could not be asked. A call opened in another log is shut. Where the
+ * tab is told to open a call masked it asks for that view, shows what
+ * came, and says nothing of bodies that were never to come.
  */
 
 import {
@@ -16,6 +18,7 @@ import {
   type HostBridge,
   type MockCallDetailWire,
   type MockCallRowWire,
+  type MockCallViewWire,
   type MockReadRefusalWire,
   setHostBridge,
 } from '@openheaders/core/bridge';
@@ -132,10 +135,11 @@ interface HarnessProps {
   reading: MockCallsReading;
   running?: boolean;
   mock?: Mock;
+  callView?: MockCallViewWire;
 }
 
 /** The tab with the opened call held as its editor holds it. */
-function Harness({ reading, running = true, mock = makeMock() }: HarnessProps) {
+function Harness({ reading, running = true, mock = makeMock(), callView = 'raw' }: HarnessProps) {
   const [opened, setOpened] = useState<OpenedMockCall | null>(null);
   return (
     <ConfigProvider theme={{ token: { motion: false } }}>
@@ -144,6 +148,7 @@ function Harness({ reading, running = true, mock = makeMock() }: HarnessProps) {
           workspaceId="ws-1"
           mock={mock}
           backendId={null}
+          callView={callView}
           running={running}
           reading={reading}
           opened={opened}
@@ -345,6 +350,61 @@ describe('the Log tab — a call opened', () => {
         'The desktop app did not answer; a mock started there may still be running.',
       ),
     );
+  });
+
+  it('opened masked, the call is asked for in that view, shows its headers, and says nothing of its bodies', async () => {
+    const opened = makeRow(1);
+    detailAnswer = {
+      detail: makeDetail(opened, { callHeaders: [{ key: 'Authorization', value: '[redacted]' }], bodies: null }),
+    };
+    render(<Harness reading={makeReading([opened])} callView="masked" />);
+
+    fireEvent.click(screen.getByTestId('mock-log-row-1'));
+    const callHalf = await screen.findByTestId('mock-call');
+    expect(call).toHaveBeenCalledWith('getMockCallDetail', {
+      workspaceId: 'ws-1',
+      mockUid: 'mock0001',
+      seq: 1,
+      view: 'masked',
+    });
+    expect(callHalf.textContent).toContain('Authorization');
+    expect(callHalf.textContent).toContain('[redacted]');
+    expect(screen.getByTestId('mock-call-answer').textContent).toBe('Found');
+    expect(screen.queryByTestId('mock-call-body')).toBeNull();
+    expect(screen.queryByTestId('mock-reply-body')).toBeNull();
+    expect(screen.queryByTestId('mock-call-bodies-gone')).toBeNull();
+    expect(screen.queryByTestId('mock-call-refused')).toBeNull();
+  });
+
+  it('a call open when its view changes is asked for again in the new one', async () => {
+    const opened = makeRow(1);
+    detailAnswer = { detail: makeDetail(opened, { bodies: null }) };
+    const view = render(<Harness reading={makeReading([opened])} callView="masked" />);
+    fireEvent.click(screen.getByTestId('mock-log-row-1'));
+    await screen.findByTestId('mock-call');
+    expect(screen.queryByTestId('mock-call-body')).toBeNull();
+
+    detailAnswer = { detail: makeDetail(opened) };
+    view.rerender(<Harness reading={makeReading([opened])} callView="raw" />);
+    expect((await screen.findByTestId('mock-call-body')).textContent).toBe('{"title":"Buy milk"}');
+    expect(call.mock.calls.filter(([type]) => type === 'getMockCallDetail').map(([, payload]) => payload)).toEqual([
+      { workspaceId: 'ws-1', mockUid: 'mock0001', seq: 1, view: 'masked' },
+      { workspaceId: 'ws-1', mockUid: 'mock0001', seq: 1, view: 'raw' },
+    ]);
+  });
+
+  it('a call open whole when its view becomes masked shows none of the whole call while the masked one is on its way', async () => {
+    const opened = makeRow(1);
+    detailAnswer = { detail: makeDetail(opened) };
+    const view = render(<Harness reading={makeReading([opened])} callView="raw" />);
+    fireEvent.click(screen.getByTestId('mock-log-row-1'));
+    expect((await screen.findByTestId('mock-call-body')).textContent).toBe('{"title":"Buy milk"}');
+
+    call.mockImplementationOnce(() => new Promise<unknown>(() => undefined));
+    view.rerender(<Harness reading={makeReading([opened])} callView="masked" />);
+    expect(screen.queryByTestId('mock-call-body')).toBeNull();
+    expect(screen.queryByTestId('mock-call')).toBeNull();
+    expect(screen.getByTestId('mock-call-pane')).toBeTruthy();
   });
 
   it('a call opened in another log is shut', async () => {

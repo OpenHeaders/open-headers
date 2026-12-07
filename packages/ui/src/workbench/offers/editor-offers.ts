@@ -9,12 +9,15 @@
  * where its answer is yes. Save is not here: the editor shell reads its
  * own standing.
  *
- * Each answer is one press of the table: nothing here names an act.
+ * Each answer is one press of the table, and a mock's run is the answers
+ * of the server it may run at (`mock-run-offers`): nothing here names an
+ * act.
  */
 
 import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';
 import { type Press, pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
 import type { CollectionFamily } from '@openheaders/ui/shared/variables';
+import { type MockRunOffers, serverMockRunOffersOf } from './mock-run-offers';
 
 /** A rule's tab. */
 export interface RuleEditorOffers {
@@ -99,6 +102,8 @@ export interface EditorOffers {
   readonly ruleContainer: RuleContainerEditorOffers;
   readonly request: RequestEditorOffers;
   readonly spec: SpecEditorOffers;
+  /** A mock's tab, where the mock runs at the workspace's server: what that server answers the person. */
+  readonly mockAtServer: MockRunOffers;
   readonly workflow: WorkflowEditorOffers;
   readonly liveVariable: LiveVariableEditorOffers;
   readonly liveVariables: LiveVariablesPageOffers;
@@ -123,6 +128,7 @@ export function editorOffersOf(held: HeldActs): EditorOffers {
       generateCollection: offered('spec.generate-collection'),
       updateCollection: offered('spec.update-collection'),
     },
+    mockAtServer: serverMockRunOffersOf(held),
     workflow: {
       run: offered('workflow.run'),
       pauseSchedule: offered('workflow.pause-schedule'),

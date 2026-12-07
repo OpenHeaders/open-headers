@@ -89,7 +89,6 @@ const LISTED: readonly string[] = ['components/graphql-request-editor/useGraphql
 /** A file that writes through its Save alone, and the function that is its Save. */
 const SAVES_ALONE: Readonly<Record<string, string>> = {
   'components/grpc-response-example/GrpcResponseExampleView.tsx': 'handleSave',
-  'components/mock/MockEditorTab.tsx': 'handleSave',
   'components/mqtt-response-example/MqttResponseExampleView.tsx': 'handleSave',
   'components/request-container/RequestContainerEditor.tsx': 'handleSave',
   'components/response-example/ResponseExampleView.tsx': 'handleSave',

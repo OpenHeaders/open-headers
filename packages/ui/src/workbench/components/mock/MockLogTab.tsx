@@ -4,13 +4,15 @@
  * answered it, its status. A call nothing of the mock answered — no
  * route took it, it was refused, no answer's "when" held — reads in the
  * warning tone. A press of a row opens that call beside the list, under
- * it in a narrow pane; a second press shuts it.
+ * it in a narrow pane; a second press shuts it. The call opens in the
+ * view its place gives the person: whole, or masked.
  *
  * The rows are the place's log as the page read it: kept after the mock
  * stops, with a line that says so, and emptied when it starts again. The
  * foot says how many calls a log keeps.
  */
 
+import type { MockCallViewWire } from '@openheaders/core/bridge';
 import { MOCK_LOG_ROWS } from '@openheaders/core/mock';
 import type { Mock } from '@openheaders/core/types';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
@@ -30,6 +32,8 @@ interface MockLogTabProps {
   mock: Mock;
   /** The place the calls are read from; `null` = this engine's own door. */
   backendId: string | null;
+  /** The view a pressed row opens its call in. */
+  callView: MockCallViewWire;
   running: boolean;
   reading: MockCallsReading;
   opened: OpenedMockCall | null;
@@ -41,6 +45,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
   workspaceId,
   mock,
   backendId,
+  callView,
   running,
   reading,
   opened,
@@ -57,6 +62,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
     mock.uid,
     backendId,
     openedRow === null || startedAt === null ? null : { startedAt, seq: openedRow.seq },
+    callView,
   );
   const refusedLine =
     refused === null ? null : (

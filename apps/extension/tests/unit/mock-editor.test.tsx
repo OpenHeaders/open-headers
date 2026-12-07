@@ -26,7 +26,8 @@
  * Update over a mock that differs, the plain line with Refresh over
  * values that differ, asked again when the saved mock changed, never
  * while this tab's own save is on its way, and never of a mock that does
- * not run.
+ * not run — and that none of it follows what the workspace's server
+ * would answer the person, where this app runs the mock itself.
  */
 
 import {
@@ -46,6 +47,7 @@ import type { KeyValueRow } from '@openheaders/ui/workbench/components/request-e
 import { __resetMockCallsStoreForTests } from '@openheaders/ui/workbench/data/mock-calls-store';
 import { __resetMockStateStoreForTests } from '@openheaders/ui/workbench/data/mock-state-store';
 import { __resetRunningMocksStoreForTests } from '@openheaders/ui/workbench/data/running-mocks-store';
+import { EVERY_MOCK_RUN_OFFER, type MockRunOffers } from '@openheaders/ui/workbench/offers/mock-run-offers';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
 import type React from 'react';
@@ -256,7 +258,7 @@ function makeCalls() {
 
 type Calls = ReturnType<typeof makeCalls>;
 
-function tree(routeUid: string | undefined, calls: Calls) {
+function tree(routeUid: string | undefined, calls: Calls, serverRunOffers: MockRunOffers) {
   return (
     <ConfigProvider theme={{ token: { motion: false } }}>
       <App>
@@ -267,6 +269,7 @@ function tree(routeUid: string | undefined, calls: Calls) {
               workspaceId="ws-1"
               routeUid={routeUid}
               onSelectRoute={calls.onSelectRoute}
+              serverRunOffers={serverRunOffers}
               onDirtyChange={calls.onDirtyChange}
             />
           </InAShownWorkspace>
@@ -276,10 +279,10 @@ function tree(routeUid: string | undefined, calls: Calls) {
   );
 }
 
-function renderTab(routeUid?: string) {
+function renderTab(routeUid?: string, serverRunOffers: MockRunOffers = EVERY_MOCK_RUN_OFFER) {
   const calls = makeCalls();
-  const view = render(tree(routeUid, calls));
-  return { calls, rerender: (nextRouteUid?: string) => view.rerender(tree(nextRouteUid, calls)) };
+  const view = render(tree(routeUid, calls, serverRunOffers));
+  return { calls, rerender: (nextRouteUid?: string) => view.rerender(tree(nextRouteUid, calls, serverRunOffers)) };
 }
 
 /** The header's Save, by the word it shows: "Save" over edits, "Saved" over none. */
@@ -1132,5 +1135,28 @@ describe('the header where this app runs mocks', () => {
     expect(handedOver).toBeGreaterThan(-1);
     expect(called.slice(0, handedOver).filter((type) => type === 'compareMock')).toHaveLength(1);
     expect(screen.queryByTestId('mock-older-version')).toBeNull();
+  });
+
+  it('what the workspace’s server would refuse the person changes nothing here: this app runs the mock', async () => {
+    listed = [RUNNING];
+    logged = [TAKEN];
+    lists = [{ routeUid: 'list0001', rows: [{ id: '1', title: 'Buy milk' }] }];
+    compareAnswer = OLDER;
+    renderTab(undefined, { run: false, rawCalls: false });
+
+    expect(await screen.findByTestId('mock-stop')).toBeTruthy();
+    expect(await screen.findByTestId('mock-update')).toBeTruthy();
+    expect(payloadsOf('compareMock')[0]).toEqual({ workspaceId: 'ws-1', mockUid: 'mock0001' });
+
+    fireEvent.click(screen.getByTestId('mock-tab-state'));
+    expect(await screen.findByTestId('mock-state-clear')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('mock-tab-log'));
+    fireEvent.click(await screen.findByTestId('mock-log-row-1'));
+    await waitFor(() =>
+      expect(payloadsOf('getMockCallDetail')).toEqual([
+        { workspaceId: 'ws-1', mockUid: 'mock0001', seq: 1, view: 'raw' },
+      ]),
+    );
   });
 });

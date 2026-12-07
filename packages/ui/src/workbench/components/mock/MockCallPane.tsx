@@ -5,9 +5,11 @@
  * reply. A half is its headers as plain rows (the call's query before
  * them) and its body in the timelines' own message viewer.
  *
- * Read raw from the place when the row is pressed. A call the log gave
- * up, bodies the place no longer keeps and a place that could not be
- * asked are each said in a line.
+ * Read from the place when the row is pressed — whole, or masked for a
+ * person the place gives no more. A call the log gave up, bodies the
+ * place no longer keeps and a place that could not be asked are each
+ * said in a line; a masked call was never to carry its bodies, and says
+ * nothing of them.
  */
 
 import { CloseOutlined } from '@ant-design/icons';
@@ -203,7 +205,7 @@ const MockCallPane: React.FC<MockCallPaneProps> = ({ row, words, read, onOpenRou
               onWrapLinesChange={setWrapLines}
             />
           </div>
-          {bodies === null && (
+          {bodies === null && read?.view === 'raw' && (
             <div className="oh-wf-quiet oh-mock-section-hint" data-testid="mock-call-bodies-gone">
               {t('workbench.editors.mock.log.bodiesGone')}
             </div>

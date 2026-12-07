@@ -18,7 +18,9 @@
  *   - a workflow's Run, a live variable's Refresh and the Live Variables
  *     page's go together, with either of the two acts a run's writes
  *     ask; the schedule's Pause goes with a workflow's pause alone, and a
- *     live variable's override with a workflow's update.
+ *     live variable's override with a workflow's update;
+ *   - what the workspace's server answers about a mock's run goes with
+ *     the run of a mock, and a call opened whole with a mock's calls.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -52,6 +54,8 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'environment:update': ['rename.environment'],
   'spec:update': ['rename.spec'],
   'mock:update': ['rename.mock'],
+  'mock:run': ['mockAtServer.run'],
+  'mock:calls': ['mockAtServer.rawCalls'],
   'workflow:update': [
     'liveVariable.override',
     'liveVariable.refresh',

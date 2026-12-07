@@ -1,0 +1,533 @@
+// @vitest-environment jsdom
+/**
+ * A mock's tab where the mock runs at the workspace's server, which
+ * judges the person: one the server answers has the whole run — Start,
+ * Stop, the question of the running mock against the saved one with its
+ * Update, Clear, and a call opened whole — and one it would refuse has
+ * none of it: no Start and no Stop, nothing asked of the running mock,
+ * no Update and no Refresh, the State tab's lists with no Clear, a call
+ * of the log opened masked, and a save that hands nothing over. What
+ * runs, its address, its log and its state stay, and so does the place
+ * button. A role taken while the tab is open takes the controls with
+ * it. Where the mock runs on the desktop app nothing follows the
+ * server's answers.
+ *
+ * The place is the real reader's answer over a browser surface's facts,
+ * handed to the tab through the place hook.
+ */
+
+import {
+  getHostBridge,
+  type HostBridge,
+  type MockCallRowWire,
+  type MockCompareAnswer,
+  type MockListStateWire,
+  type MockStartAnswer,
+  type RunningMockWire,
+  setHostBridge,
+} from '@openheaders/core/bridge';
+import {
+  type ExecutionPlaceFacts,
+  type ResolvedExecutionPlace,
+  resolveExecutionPlaceFromFacts,
+} from '@openheaders/core/execution-place';
+import type { Mock } from '@openheaders/core/types';
+import { __resetMockCallsStoreForTests } from '@openheaders/ui/workbench/data/mock-calls-store';
+import { __resetMockStateStoreForTests } from '@openheaders/ui/workbench/data/mock-state-store';
+import { __resetRunningMocksStoreForTests } from '@openheaders/ui/workbench/data/running-mocks-store';
+import { type MockRunOffers, serverMockRunOffersOf } from '@openheaders/ui/workbench/offers/mock-run-offers';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App, ConfigProvider } from 'antd';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS } from '../helpers/held-acts';
+import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../helpers/save-seating';
+import '../helpers/resize-observer';
+
+// EditorHeader reads `keyboard.save` via useShortcutLabel; the registry
+// is populated by importing the schema barrel for its side effects.
+import '@openheaders/ui/workbench/settings/schema';
+
+// ── The place the mock resolves to ──────────────────────────────────
+
+const FACTS: ExecutionPlaceFacts = {
+  markers: {
+    requestRuntime: 'browser',
+    remoteRequestDispatch: null,
+    wsPageSession: true,
+    mqttPageSession: true,
+    delegatedRequestDispatch: true,
+    delegatedSessionDispatch: true,
+    delegatedGrpcDispatch: true,
+    delegatedMockDispatch: true,
+  },
+  desktopApp: 'not-connected',
+  desktopAppLaunchable: true,
+  desktopAppBackendId: 'backend-desktop',
+  server: { backendId: 'backend-acme', name: 'Acme', connected: true },
+  serverAllowed: true,
+  serverSendOffered: true,
+};
+
+/** The workspace's server said it runs mocks, and no desktop app is connected. */
+const AT_THE_SERVER = resolveExecutionPlaceFromFacts(
+  { ...FACTS, mockPlaces: { 'backend-acme': true } },
+  { kind: 'mock' },
+);
+/** The desktop app is connected and said it runs mocks: it comes first. */
+const AT_THE_DESKTOP_APP = resolveExecutionPlaceFromFacts(
+  { ...FACTS, desktopApp: 'connected', mockPlaces: { 'backend-desktop': true, 'backend-acme': true } },
+  { kind: 'mock' },
+);
+
+const h = vi.hoisted(() => ({ place: null as ResolvedExecutionPlace | null }));
+
+vi.mock('@openheaders/ui/workbench/execution-place/useExecutionPlace', () => ({
+  useExecutionPlace: () => h.place,
+}));
+
+// ── The mock the tab reads, and the save it fires ──────────────────
+
+function makeMock(overrides: Partial<Mock> = {}): Mock {
+  return {
+    schemaVersion: 5,
+    uid: 'mock0001',
+    path: 'mocks/notes-mock0001',
+    name: 'Notes',
+    key: 'notes',
+    port: 8141,
+    allowedOrigins: [],
+    routes: [],
+    ...overrides,
+  };
+}
+
+let mocksState: Mock[] = [makeMock()];
+const saveMock = vi.fn(async (..._args: unknown[]) => ({ ok: true }));
+
+vi.mock('@openheaders/ui/shared/hooks/readers/useMocks', () => ({
+  useMocks: () => mocksState,
+}));
+vi.mock('@openheaders/ui/shared/sync/mock-write-client', () => ({
+  applyMockSave: saveMock,
+}));
+vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
+  useRequests: () => ({
+    collections: [],
+    requests: [],
+    grpcRequests: [],
+    websocketRequests: [],
+    mqttRequests: [],
+    graphqlRequests: [],
+  }),
+}));
+
+// The code editor and the merge dialog's editor stay out of jsdom.
+vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/rule-fields/FormatAwareBodyEditor', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/shared/TimelineMessageViewer', () => ({
+  default: ({ text }: { text: string }) => <pre data-testid="viewer-text">{text}</pre>,
+  useTimelineViewerModes: () => ({
+    modeOf: () => ({ format: null, view: 'pretty' }),
+    setMode: () => undefined,
+    actionsOf: () => ({ current: null }),
+  }),
+}));
+vi.mock('@openheaders/ui/shared/merge-editor', () => ({ MergeConflictModal: () => null }));
+
+const { default: MockEditorTab } = await import('@openheaders/ui/workbench/components/mock/MockEditorTab');
+const { AwarenessIdentityProvider } = await import('@openheaders/ui/shared/awareness');
+const { resolveWorkbenchIdentity } = await import('@/host/surface-identity-resolvers');
+const testIdentity = resolveWorkbenchIdentity();
+
+// ── What the place answers ──────────────────────────────────────────
+
+const RUNNING: RunningMockWire = {
+  workspaceId: 'ws-1',
+  mockUid: 'mock0001',
+  name: 'Notes',
+  port: 8141,
+  addresses: ['10.0.0.7'],
+  startedAt: 1_700_000_000_000,
+};
+
+const TAKEN: MockCallRowWire = {
+  seq: 1,
+  at: RUNNING.startedAt + 1000,
+  method: 'GET',
+  path: '/notes/7',
+  status: 200,
+  routeUid: null,
+  answerUid: null,
+};
+
+const OLDER: MockCompareAnswer = { success: true, mock: 'different', values: 'different' };
+const OTHER_VALUES: MockCompareAnswer = { success: true, mock: 'same', values: 'different' };
+
+const LISTS: MockListStateWire[] = [{ routeUid: 'list0001', rows: [{ id: '1', title: 'Buy milk' }] }];
+
+const STARTED: MockStartAnswer = { success: true, port: RUNNING.port, addresses: RUNNING.addresses };
+const PORT_HELD: MockStartAnswer = {
+  success: false,
+  reason: 'bind-refused',
+  refusal: { reason: 'port-in-use', port: 8141, heldBy: null, code: null },
+};
+
+let listed: RunningMockWire[] = [];
+let logged: MockCallRowWire[] = [];
+let compareAnswer: MockCompareAnswer | Record<string, never> = {};
+let lists: MockListStateWire[] | null = null;
+let startAnswer: MockStartAnswer = STARTED;
+
+const call = vi.fn(async (type: string, payload?: unknown): Promise<unknown> => {
+  switch (type) {
+    case 'listRunningMocks':
+      return { mocks: listed };
+    case 'compareMock':
+      return compareAnswer;
+    case 'getMockCalls':
+      return { startedAt: logged.length > 0 ? RUNNING.startedAt : null, calls: logged };
+    case 'getMockCallDetail': {
+      const raw = typeof payload === 'object' && payload !== null && 'view' in payload && payload.view === 'raw';
+      return {
+        detail: {
+          row: TAKEN,
+          query: [],
+          callHeaders: [{ key: 'Authorization', value: raw ? 'Bearer abc123' : 'masked' }],
+          replyHeaders: [],
+          bodies: raw ? { call: '', reply: '{"id":"7"}' } : null,
+        },
+      };
+    }
+    case 'getMockState':
+      return { lists };
+    case 'startMock':
+      if (startAnswer.success) listed = [RUNNING];
+      return startAnswer;
+    case 'stopMock':
+      listed = [];
+      return { success: true };
+    default:
+      return { success: true };
+  }
+});
+const payloadsOf = (type: string): unknown[] =>
+  call.mock.calls.filter(([called]) => called === type).map(([, payload]) => payload);
+
+const THE_MOCK = { workspaceId: 'ws-1', mockUid: 'mock0001' };
+const NAMING_THE_SERVER = { ...THE_MOCK, executionPlace: { backendId: 'backend-acme' } };
+const NAMING_THE_DESKTOP_APP = { ...THE_MOCK, executionPlace: { backendId: 'backend-desktop' } };
+
+const A_HOLDER = serverMockRunOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING);
+const A_READER = serverMockRunOffersOf(A_PERSON_WHO_ONLY_READS);
+
+let bridgeBefore: HostBridge | null = null;
+
+beforeEach(async () => {
+  await seatAPersonWhoMaySave();
+  h.place = AT_THE_SERVER;
+  bridgeBefore = getHostBridge();
+  setHostBridge({
+    call,
+    subscribe: () => () => undefined,
+    broadcast: () => undefined,
+    presence: () => () => undefined,
+  } as unknown as HostBridge);
+});
+
+afterEach(() => {
+  cleanup();
+  unseatThePerson();
+  window.localStorage.clear();
+  __resetRunningMocksStoreForTests();
+  __resetMockCallsStoreForTests();
+  __resetMockStateStoreForTests();
+  if (bridgeBefore !== null) setHostBridge(bridgeBefore);
+  mocksState = [makeMock()];
+  listed = [];
+  logged = [];
+  compareAnswer = {};
+  lists = null;
+  startAnswer = STARTED;
+  saveMock.mockClear();
+  call.mockClear();
+});
+
+function tree(serverRunOffers: MockRunOffers) {
+  return (
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <App>
+        <AwarenessIdentityProvider value={testIdentity}>
+          <InAShownWorkspace workspaceId="ws-1">
+            <MockEditorTab mockUid="mock0001" workspaceId="ws-1" serverRunOffers={serverRunOffers} />
+          </InAShownWorkspace>
+        </AwarenessIdentityProvider>
+      </App>
+    </ConfigProvider>
+  );
+}
+
+function renderTab(serverRunOffers: MockRunOffers) {
+  const view = render(tree(serverRunOffers));
+  return { rerender: (next: MockRunOffers) => view.rerender(tree(next)) };
+}
+
+/** Let every answer the tab is waiting on land. */
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+function saveButton(): HTMLButtonElement {
+  const button = screen.getByText(/^Saved?$/).closest('button');
+  if (button === null) throw new Error('no Save button');
+  return button;
+}
+
+async function saveAnotherKey(): Promise<void> {
+  fireEvent.click(screen.getByTestId('mock-tab-settings'));
+  fireEvent.change(screen.getByTestId('mock-settings-key'), { target: { value: 'memos' } });
+  await waitFor(() => expect(saveButton().disabled).toBe(false));
+  fireEvent.click(saveButton());
+  await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+}
+
+describe('the rig', () => {
+  it('resolves the mock to the workspace’s server, and to the desktop app where one is connected', () => {
+    expect(AT_THE_SERVER).toMatchObject({
+      place: 'workspace-server',
+      state: 'ready',
+      target: { backendId: 'backend-acme' },
+    });
+    expect(AT_THE_DESKTOP_APP).toMatchObject({
+      place: 'desktop-app',
+      state: 'ready',
+      target: { backendId: 'backend-desktop' },
+    });
+  });
+});
+
+describe('a mock that runs at the workspace’s server — a person the server answers', () => {
+  it('has Start, and Stop as its other face, each naming the server', async () => {
+    renderTab(A_HOLDER);
+    fireEvent.click(await screen.findByTestId('mock-start'));
+    const stop = await screen.findByTestId('mock-stop');
+    expect(payloadsOf('startMock')).toEqual([NAMING_THE_SERVER]);
+    expect(screen.getByTestId('mock-editor-address').textContent).toContain('http://10.0.0.7:8141');
+
+    fireEvent.click(stop);
+    await screen.findByTestId('mock-start');
+    expect(payloadsOf('stopMock')).toEqual([NAMING_THE_SERVER]);
+  });
+
+  it('has the running mock held against the saved one, with Update', async () => {
+    listed = [RUNNING];
+    compareAnswer = OLDER;
+    renderTab(A_HOLDER);
+    expect(await screen.findByTestId('mock-update')).toBeTruthy();
+    expect(payloadsOf('compareMock')[0]).toEqual(NAMING_THE_SERVER);
+  });
+
+  it('has Clear on the State tab, and a call of the log opened whole', async () => {
+    listed = [RUNNING];
+    logged = [TAKEN];
+    lists = LISTS;
+    renderTab(A_HOLDER);
+    fireEvent.click(screen.getByTestId('mock-tab-state'));
+    expect(await screen.findByTestId('mock-state-clear')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('mock-tab-log'));
+    fireEvent.click(await screen.findByTestId('mock-log-row-1'));
+    expect((await screen.findByTestId('mock-call')).textContent).toContain('Bearer abc123');
+    expect(payloadsOf('getMockCallDetail')).toEqual([{ ...NAMING_THE_SERVER, seq: 1, view: 'raw' }]);
+  });
+
+  it('hands a save to the running mock', async () => {
+    listed = [RUNNING];
+    renderTab(A_HOLDER);
+    await screen.findByTestId('mock-stop');
+    await saveAnotherKey();
+    await waitFor(() => expect(payloadsOf('updateMock')).toEqual([NAMING_THE_SERVER]));
+  });
+});
+
+describe('a mock that runs at the workspace’s server — a read-only member', () => {
+  it('has no Start where nothing runs; the place button stays', async () => {
+    renderTab(A_READER);
+    await waitFor(() =>
+      expect(payloadsOf('listRunningMocks')).toEqual([
+        { workspaceId: 'ws-1', executionPlace: { backendId: 'backend-acme' } },
+      ]),
+    );
+    await settled();
+    expect(screen.queryByTestId('mock-start')).toBeNull();
+    expect(screen.queryByTestId('mock-stop')).toBeNull();
+    expect(screen.getByTestId('execution-place-chip')).toBeTruthy();
+  });
+
+  it('sees a teammate’s running mock and its address, with no Stop', async () => {
+    listed = [RUNNING];
+    renderTab(A_READER);
+    expect((await screen.findByTestId('mock-editor-address')).textContent).toContain('http://10.0.0.7:8141');
+    const title = screen.getByTestId('mock-editor').querySelector('.rules-editor-header-title');
+    expect(title?.querySelector('[data-running]')?.getAttribute('data-running')).toBe('true');
+    expect(screen.queryByTestId('mock-stop')).toBeNull();
+    expect(screen.queryByTestId('mock-start')).toBeNull();
+  });
+
+  it.each([
+    ['a mock that differs', OLDER],
+    ['values that differ', OTHER_VALUES],
+  ])(
+    'asks nothing of the running mock against the saved one — %s is not told, with no Update or Refresh',
+    async (_name, answer) => {
+      listed = [RUNNING];
+      compareAnswer = answer;
+      renderTab(A_READER);
+      await screen.findByTestId('mock-editor-address');
+      await settled();
+      expect(payloadsOf('compareMock')).toEqual([]);
+      expect(screen.queryByTestId('mock-older-version')).toBeNull();
+      expect(screen.queryByTestId('mock-update')).toBeNull();
+      expect(screen.queryByTestId('mock-values-line')).toBeNull();
+      expect(screen.queryByTestId('mock-refresh-values')).toBeNull();
+    },
+  );
+
+  it('reads the State tab’s lists from the server, with no Clear', async () => {
+    listed = [RUNNING];
+    lists = LISTS;
+    renderTab(A_READER);
+    fireEvent.click(screen.getByTestId('mock-tab-state'));
+    expect(await screen.findByTestId('mock-state-list-list0001')).toBeTruthy();
+    expect(payloadsOf('getMockState')).toEqual([NAMING_THE_SERVER]);
+    expect(screen.queryByTestId('mock-state-clear')).toBeNull();
+  });
+
+  it('opens a call of the log masked: its headers as the server gave them, nothing said of its bodies', async () => {
+    listed = [RUNNING];
+    logged = [TAKEN];
+    renderTab(A_READER);
+    fireEvent.click(screen.getByTestId('mock-tab-log'));
+    fireEvent.click(await screen.findByTestId('mock-log-row-1'));
+    const callHalf = await screen.findByTestId('mock-call');
+    expect(payloadsOf('getMockCallDetail')).toEqual([{ ...NAMING_THE_SERVER, seq: 1, view: 'masked' }]);
+    expect(callHalf.textContent).toContain('Authorization');
+    expect(callHalf.textContent).not.toContain('Bearer abc123');
+    expect(screen.queryByTestId('viewer-text')).toBeNull();
+    expect(screen.queryByTestId('mock-call-bodies-gone')).toBeNull();
+    expect(screen.queryByTestId('mock-call-refused')).toBeNull();
+  });
+
+  it('hands nothing over at a save: no Update is sent for them', async () => {
+    listed = [RUNNING];
+    renderTab(A_READER);
+    await screen.findByTestId('mock-editor-address');
+    await saveAnotherKey();
+    await settled();
+    expect(payloadsOf('updateMock')).toEqual([]);
+  });
+});
+
+describe('a mock that runs at the workspace’s server — each answer by itself', () => {
+  it('who may run a mock but not read a call whole has Stop and Clear, and a call opened masked', async () => {
+    listed = [RUNNING];
+    logged = [TAKEN];
+    lists = LISTS;
+    renderTab({ run: true, rawCalls: false });
+    expect(await screen.findByTestId('mock-stop')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('mock-tab-state'));
+    expect(await screen.findByTestId('mock-state-clear')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('mock-tab-log'));
+    fireEvent.click(await screen.findByTestId('mock-log-row-1'));
+    await screen.findByTestId('mock-call');
+    expect(payloadsOf('getMockCallDetail')).toEqual([{ ...NAMING_THE_SERVER, seq: 1, view: 'masked' }]);
+  });
+
+  it('who may read a call whole but not run a mock has no Stop and no Clear, and a call opened whole', async () => {
+    listed = [RUNNING];
+    logged = [TAKEN];
+    lists = LISTS;
+    renderTab({ run: false, rawCalls: true });
+    fireEvent.click(screen.getByTestId('mock-tab-state'));
+    expect(await screen.findByTestId('mock-state-list-list0001')).toBeTruthy();
+    expect(screen.queryByTestId('mock-state-clear')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('mock-tab-log'));
+    fireEvent.click(await screen.findByTestId('mock-log-row-1'));
+    await screen.findByTestId('mock-call');
+    expect(payloadsOf('getMockCallDetail')).toEqual([{ ...NAMING_THE_SERVER, seq: 1, view: 'raw' }]);
+    expect(screen.queryByTestId('mock-stop')).toBeNull();
+  });
+});
+
+describe('a mock that runs at the workspace’s server — a role taken while the tab is open', () => {
+  it('takes Stop and the banner with its Update, and the question is not asked again', async () => {
+    listed = [RUNNING];
+    compareAnswer = OLDER;
+    const { rerender } = renderTab(A_HOLDER);
+    await screen.findByTestId('mock-update');
+    expect(screen.getByTestId('mock-stop')).toBeTruthy();
+    const asked = payloadsOf('compareMock').length;
+
+    rerender(A_READER);
+    expect(screen.queryByTestId('mock-stop')).toBeNull();
+    expect(screen.queryByTestId('mock-older-version')).toBeNull();
+    expect(screen.queryByTestId('mock-update')).toBeNull();
+    expect(screen.getByTestId('mock-editor-address')).toBeTruthy();
+
+    mocksState = [makeMock({ name: 'Notes of the team' })];
+    rerender(A_READER);
+    await settled();
+    expect(payloadsOf('compareMock')).toHaveLength(asked);
+  });
+
+  it('leaves what a refused Start said, without its "Start on another port this once"', async () => {
+    startAnswer = PORT_HELD;
+    const { rerender } = renderTab(A_HOLDER);
+    fireEvent.click(await screen.findByTestId('mock-start'));
+    expect(await screen.findByTestId('mock-start-other-port')).toBeTruthy();
+
+    rerender(A_READER);
+    expect(screen.getByTestId('mock-run-refusal')).toBeTruthy();
+    expect(screen.queryByTestId('mock-start-other-port')).toBeNull();
+    expect(screen.queryByTestId('mock-start')).toBeNull();
+  });
+
+  it('given back, brings them back and asks again', async () => {
+    listed = [RUNNING];
+    compareAnswer = OLDER;
+    const { rerender } = renderTab(A_READER);
+    await screen.findByTestId('mock-editor-address');
+    await settled();
+    expect(payloadsOf('compareMock')).toEqual([]);
+
+    rerender(A_HOLDER);
+    expect(await screen.findByTestId('mock-update')).toBeTruthy();
+    expect(screen.getByTestId('mock-stop')).toBeTruthy();
+    expect(payloadsOf('compareMock')[0]).toEqual(NAMING_THE_SERVER);
+  });
+});
+
+describe('a mock that runs on the desktop app — nothing follows the server’s answers', () => {
+  beforeEach(() => {
+    h.place = AT_THE_DESKTOP_APP;
+  });
+
+  it('a read-only member has Start, the question asked, Update, Clear, and a call opened whole', async () => {
+    logged = [TAKEN];
+    lists = LISTS;
+    compareAnswer = OLDER;
+    renderTab(A_READER);
+    fireEvent.click(await screen.findByTestId('mock-start'));
+    expect(await screen.findByTestId('mock-stop')).toBeTruthy();
+    expect(payloadsOf('startMock')).toEqual([NAMING_THE_DESKTOP_APP]);
+    expect(await screen.findByTestId('mock-update')).toBeTruthy();
+    expect(payloadsOf('compareMock')[0]).toEqual(NAMING_THE_DESKTOP_APP);
+
+    fireEvent.click(screen.getByTestId('mock-tab-state'));
+    expect(await screen.findByTestId('mock-state-clear')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('mock-tab-log'));
+    fireEvent.click(await screen.findByTestId('mock-log-row-1'));
+    await screen.findByTestId('mock-call');
+    expect(payloadsOf('getMockCallDetail')).toEqual([{ ...NAMING_THE_DESKTOP_APP, seq: 1, view: 'raw' }]);
+  });
+});

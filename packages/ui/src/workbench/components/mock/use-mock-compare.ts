@@ -10,6 +10,10 @@
  * from any surface), when the saved mock changed, and when the
  * environment switched. An answer that carries no fact leaves what the
  * tab holds.
+ *
+ * The question is a call of the mock's run, and a place that judges the
+ * person refuses it to one who may not run a mock there: it is asked
+ * only where it is offered, and nothing is held of it where it is not.
  */
 
 import { hostBridge, type MockSameness } from '@openheaders/core/bridge';
@@ -35,17 +39,22 @@ export interface MockCompareMoment {
   environmentId: string | null;
   /** This surface is handing its own save to the running mock: the question waits for it. */
   handingOver: boolean;
+  /** The place answers this person the question. */
+  offered: boolean;
 }
 
-/** The two facts of the run that goes on — `null` while the mock does not run, and until the place answered. */
+/**
+ * The two facts of the run that goes on — `null` while the mock does not
+ * run, until the place answered, and where the question is not offered.
+ */
 export function useMockCompare(
   workspaceId: string | null,
   mockUid: string,
   backendId: string | null,
-  { startedAt, listReads, saved, environmentId, handingOver }: MockCompareMoment,
+  { startedAt, listReads, saved, environmentId, handingOver, offered }: MockCompareMoment,
 ): MockComparison | null {
   const [held, setHeld] = useState<Held | null>(null);
-  const key = workspaceId === null || startedAt === null ? null : `${workspaceId} ${mockUid} ${startedAt}`;
+  const key = workspaceId === null || startedAt === null || !offered ? null : `${workspaceId} ${mockUid} ${startedAt}`;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `listReads`, `saved` and `environmentId` are the events the question is asked on — the effect reads none of them.
   useEffect(() => {

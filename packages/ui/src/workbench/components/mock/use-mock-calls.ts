@@ -4,11 +4,17 @@
  * read from the place when its row is pressed, never kept by the page.
  *
  * A call is opened raw (the mocks plan, ruling 29): whoever may edit the
- * workspace reads it whole, and the place refuses in its own words who
- * may not.
+ * workspace reads it whole. A person the place would refuse the whole of
+ * is asked for the masked one instead — its secrets as markers, no
+ * bodies — which the place answers whoever reads the workspace.
  */
 
-import { hostBridge, type MockCallDetailWire, type MockReadRefusalWire } from '@openheaders/core/bridge';
+import {
+  hostBridge,
+  type MockCallDetailWire,
+  type MockCallViewWire,
+  type MockReadRefusalWire,
+} from '@openheaders/core/bridge';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getMockCalls, type MockCallsReading, subscribeMockCalls, watchMockCalls } from '../../data/mock-calls-store';
 
@@ -49,6 +55,8 @@ export interface MockCallRead {
   detail: MockCallDetailWire | null;
   /** Why the place could not be asked; `null` when it answered. */
   refused: MockReadRefusalWire | null;
+  /** The view the place was asked for: a masked call was never to carry its bodies. */
+  view: MockCallViewWire;
 }
 
 interface Held {
@@ -56,16 +64,18 @@ interface Held {
   read: MockCallRead;
 }
 
-/** One call opened — `null` while nothing is opened, and while the place has not answered yet. */
+/** One call opened in `view` — `null` while nothing is opened, and while the place has not answered yet. */
 export function useMockCallDetail(
   workspaceId: string | null,
   mockUid: string,
   backendId: string | null,
   opened: OpenedMockCall | null,
+  view: MockCallViewWire,
 ): MockCallRead | null {
   const [held, setHeld] = useState<Held | null>(null);
   const seq = opened?.seq ?? null;
-  const key = seq === null || workspaceId === null ? null : `${workspaceId} ${mockUid} ${opened?.startedAt} ${seq}`;
+  const key =
+    seq === null || workspaceId === null ? null : `${workspaceId} ${mockUid} ${opened?.startedAt} ${seq} ${view}`;
 
   useEffect(() => {
     if (key === null || workspaceId === null || seq === null) return;
@@ -75,7 +85,7 @@ export function useMockCallDetail(
         workspaceId,
         mockUid,
         seq,
-        view: 'raw',
+        view,
         ...(backendId !== null ? { executionPlace: { backendId } } : {}),
       })
       .catch(() => null)
@@ -84,14 +94,14 @@ export function useMockCallDetail(
         // A throw the engine did not turn into a fact carries no detail: the place was not asked.
         const read: MockCallRead =
           answer === null || answer.detail === undefined
-            ? { detail: null, refused: { reason: 'place-unreachable' } }
-            : { detail: answer.detail, refused: answer.refused ?? null };
+            ? { detail: null, refused: { reason: 'place-unreachable' }, view }
+            : { detail: answer.detail, refused: answer.refused ?? null, view };
         setHeld({ key, read });
       });
     return () => {
       current = false;
     };
-  }, [key, workspaceId, mockUid, backendId, seq]);
+  }, [key, workspaceId, mockUid, backendId, seq, view]);
 
   return held !== null && held.key === key ? held.read : null;
 }
