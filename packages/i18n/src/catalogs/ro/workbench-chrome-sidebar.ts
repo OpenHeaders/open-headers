@@ -125,10 +125,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': 'necesită actualizare',
   'workbench.sidebar.badge.duplicateKey': 'cheie duplicată',
   'workbench.sidebar.badge.scratch': 'schiță',
-  'workbench.sidebar.badge.scripts': 'scripturi',
+  'workbench.sidebar.badge.notTrusted': 'nu este de încredere',
   'workbench.sidebar.badge.specDrift': 'modificat',
-  'workbench.sidebar.badge.scriptsTooltip':
-    'Această cerere importată va executa JavaScript la rulare. Deschideți-o pentru a revizui scripturile.',
   'workbench.sidebar.badge.dirtyAria': 'modificări nesalvate',
   'workbench.sidebar.rule.enable': 'Activare regulă',
   'workbench.sidebar.rule.disable': 'Dezactivare regulă',

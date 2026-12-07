@@ -220,9 +220,6 @@ interface SidebarProps {
   searchRef?: React.Ref<SidebarSearchHandle>;
   dirtyRuleUids?: ReadonlySet<string>;
   dirtyRequestUids?: ReadonlySet<string>;
-  /** Post-import "scripts" review reminder set — imported request uids
-   *  whose scripts haven't been opened in the inspector yet. */
-  scriptsReviewPendingUids?: ReadonlySet<string>;
   dirtyWorkflowUids?: ReadonlySet<string>;
   unresolvableWorkflowUids?: ReadonlySet<string>;
   allTabs?: WorkbenchTab[];
@@ -289,7 +286,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   searchRef,
   dirtyRuleUids,
   dirtyRequestUids,
-  scriptsReviewPendingUids,
   dirtyWorkflowUids,
   unresolvableWorkflowUids,
   allTabs,
@@ -914,7 +910,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     allGraphqlRequests,
     resolver,
     dirtyRequestUids,
-    scriptsReviewPendingUids,
     responseExamplesByRequest,
     renameResponseExample,
     duplicateResponseExample,

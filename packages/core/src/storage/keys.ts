@@ -820,11 +820,9 @@ export interface WorkspaceKeys {
    */
   variableRecents: StorageKey<unknown>;
   /**
-   * Per-workspace set of imported request uids whose `preRequestScript`
-   * or `postResponseScript` the user hasn't yet reviewed in the
-   * inspector. Surfaces as a "scripts" badge on the request row in the
-   * sidebar; cleared on first inspector open. Persisted as a flat
-   * string array; an empty / missing value means nothing pending.
+   * Retired: the uids an earlier build's sidebar marked "scripts" after
+   * an import. Nothing reads or writes it; it is named so a removed
+   * workspace's purge takes what that build left.
    */
   requestScriptsReviewPending: StorageKey<string[]>;
   /**

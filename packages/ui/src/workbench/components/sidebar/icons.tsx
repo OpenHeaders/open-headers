@@ -362,8 +362,8 @@ export function dirtyDot(t: Translate, tone: string): React.ReactNode {
  *  (paused / draft / unresolved / off) with an optional dirty dot —
  *  `dirty` is the tone the dot paints (the variant's, read by the
  *  calling hook) or `null` when the entity matches its saved state.
- *  `extras` appends additional small text labels (e.g. post-import
- *  "scripts" review reminder) before the dirty dot. */
+ *  `extras` appends additional small text labels (a spec's kinds)
+ *  before the dirty dot. */
 export function composeBadge(
   text: { label: string; color: string } | null,
   dirty: string | null,

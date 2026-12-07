@@ -21,7 +21,7 @@ import {
   type MissingDep,
   type PerEntityStrategies,
 } from '@openheaders/core/import';
-import type { Request, TrustedRoots, Vault, WorkspaceVariables } from '@openheaders/core/types';
+import type { TrustedRoots, Vault, WorkspaceVariables } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
 import {
   applyBackupRestoreToggle,
@@ -44,10 +44,6 @@ import { bridgeFilesSyncEngine } from '@openheaders/oracle/entity/files-store';
 import { recordImportReport } from '@openheaders/oracle/entity/import-reports-store';
 import { bridgeOAuthSyncEngine } from '@openheaders/oracle/entity/oauth-token-store';
 import { bridgePauseMarkersSyncEngine } from '@openheaders/oracle/entity/pause-markers-store';
-import {
-  markPendingScriptsReview,
-  markPendingScriptsReviewForWorkspace,
-} from '@openheaders/oracle/entity/request-scripts-review-store';
 import {
   bridgeRequestCollectionSyncEngine,
   bridgeRequestFolderSyncEngine,
@@ -283,31 +279,6 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
         plan.mocks.filter((e) => e.action !== 'skip').length;
       report.summary = { ...report.summary, imported: importedCount };
 
-      // Collect imported entities carrying scripts — requests plus the
-      // ancestor slots (request collections + folders, which run on
-      // every child send) — so the sidebar can surface a "scripts"
-      // badge until the recipient opens each one. Skipped entries are
-      // excluded; if `stripScripts` was on, the `stamp` already removed
-      // the script fields, so the post-strip check naturally yields an
-      // empty set. Rule collections never carry the fields, so the
-      // collections walk is a no-op for the rules tree.
-      const scriptsPendingUids: string[] = [];
-      const collectPending = (entries: ReadonlyArray<{ action: string; entity: unknown }>) => {
-        for (const entry of entries) {
-          if (entry.action === 'skip') continue;
-          const e = entry.entity as { uid: string; preRequestScript?: string; postResponseScript?: string };
-          if (
-            (e.preRequestScript && e.preRequestScript.length > 0) ||
-            (e.postResponseScript && e.postResponseScript.length > 0)
-          ) {
-            scriptsPendingUids.push(e.uid);
-          }
-        }
-      };
-      collectPending(plan.requests);
-      collectPending(plan.collections);
-      collectPending(plan.folders);
-
       // If the target is the active workspace and the plan landed via
       // the wholesale storage write, reload in-memory state so the UI
       // sees the newly-imported entities and the host's rule rebuild
@@ -352,14 +323,7 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
         await bridgeLayoutStateSyncEngine();
         await bridgeFilesSyncEngine();
       }
-      if (isActive) {
-        getOracleHostHooks().scheduleRuleEngineUpdate?.('import', { immediate: true });
-        if (scriptsPendingUids.length > 0) {
-          await markPendingScriptsReview(scriptsPendingUids);
-        }
-      } else if (scriptsPendingUids.length > 0) {
-        await markPendingScriptsReviewForWorkspace(targetWorkspaceId, scriptsPendingUids);
-      }
+      if (isActive) getOracleHostHooks().scheduleRuleEngineUpdate?.('import', { immediate: true });
       // Non-active, non-resident target: in-memory snapshots stay
       // untouched. The user's eventual `switchToWorkspace` call hydrates
       // from storage at that point.

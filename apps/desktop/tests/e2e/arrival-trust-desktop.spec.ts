@@ -7,7 +7,8 @@
  *
  *   D1  A request of the held collection carries the grant's chip in its
  *       Scripts tab, on the label's own line; its press opens the
- *       collection's box and switches no tab.
+ *       collection's box and switches no tab. The collection's sidebar
+ *       row says "not trusted" for as long as it is held (D3, D4).
  *   D2  A Send while the collection is held goes without its script.
  *       The response's strip says so: its tag counts the script not run
  *       and its box offers the same trust.
@@ -185,6 +186,11 @@ function stripTag(): Locator {
   return workbench.getByTestId('oh-response-held-back').filter({ visible: true });
 }
 
+/** The word the held collection's sidebar row carries while this device holds it back. */
+function rowWord(): Locator {
+  return workbench.locator(`[data-item-id="req-col-${heldCollectionUid}"]`).getByText('not trusted', { exact: true });
+}
+
 /** The strip's tags open under the pointer. The hidden window settles no hover, so the pointer's arrival is dispatched. */
 async function openStripBox(): Promise<Locator> {
   await stripTag().dispatchEvent('mouseover');
@@ -297,6 +303,7 @@ test('D1 — a request of the collection the tools made carries the grant’s ch
   const record = (await keptRecord()) as { heldCollections: string[] };
   expect(record).toEqual({ workspaceHeld: false, heldCollections: [expect.any(String)] });
   heldCollectionUid = record.heldCollections[0];
+  await expect(rowWord()).toHaveCount(1);
 
   const chip = grantChip();
   await expect(chip).toHaveCount(1);
@@ -380,6 +387,7 @@ test('D3 — the box’s press trusts the collection: the main process keeps it,
   await expect(grantChip()).toHaveCount(0);
   await expect(grantBox()).toHaveCount(0);
   expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [] });
+  await expect(rowWord()).toHaveCount(0);
 
   // The response on the page is still the one that went without: its tag stays, with no press left in its box.
   await expect(stripTag()).toHaveText(ONE_NOT_RUN);
@@ -403,6 +411,7 @@ test('D4 — held again, the strip’s own press trusts the collection: the main
     }),
   ).toEqual({ success: true });
   await expect(grantChip()).toHaveCount(1);
+  await expect(rowWord()).toHaveCount(1);
 
   const held = await sendAndReadHeaders();
   expect(held['x-from-script']).toBeUndefined();
@@ -415,6 +424,7 @@ test('D4 — held again, the strip’s own press trusts the collection: the main
   await expect(modeChip()).toHaveCount(1);
   await expect(grantChip()).toHaveCount(0);
   expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [] });
+  await expect(rowWord()).toHaveCount(0);
   await expect(stripTag()).toHaveText(ONE_NOT_RUN);
   await closeStripBox();
 

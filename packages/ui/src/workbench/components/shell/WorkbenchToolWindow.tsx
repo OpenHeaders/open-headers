@@ -140,7 +140,6 @@ interface WorkbenchToolWindowProps {
   // Decoration sets (useEntityStatusSets).
   dirtyRuleUids: EntityStatusSets['dirtyRuleUids'];
   dirtyRequestUids: EntityStatusSets['dirtyRequestUids'];
-  scriptsReviewPendingUids: EntityStatusSets['scriptsReviewPendingUids'];
   dirtyWorkflowUids: EntityStatusSets['dirtyWorkflowUids'];
   unresolvableWorkflowUids: EntityStatusSets['unresolvableWorkflowUids'];
 
@@ -212,7 +211,6 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   sidebarSearchRefs,
   dirtyRuleUids,
   dirtyRequestUids,
-  scriptsReviewPendingUids,
   dirtyWorkflowUids,
   unresolvableWorkflowUids,
   sidebarState,
@@ -328,7 +326,6 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
           }}
           dirtyRuleUids={dirtyRuleUids}
           dirtyRequestUids={dirtyRequestUids}
-          scriptsReviewPendingUids={scriptsReviewPendingUids}
           dirtyWorkflowUids={dirtyWorkflowUids}
           unresolvableWorkflowUids={unresolvableWorkflowUids}
           allTabs={allTabs}

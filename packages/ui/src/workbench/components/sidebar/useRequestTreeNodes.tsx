@@ -29,7 +29,10 @@ import { isRequestComplete, isRequestResolvable } from '@openheaders/core/utils'
 import { useCallback, useMemo } from 'react';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { isLeafHeld } from '@openheaders/core/arrival-trust';
 import { compileGraphqlRequest, isConvertibleToGraphql } from '@openheaders/core/graphql';
+import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
+import { useArrivalTrust } from '../../hooks/useArrivalTrust';
 import { useConvertRequestToGraphql } from '../../hooks/useConvertRequestToGraphql';
 import { useCopyRequestSnippet } from '../../hooks/useCopyRequestSnippet';
 import type { RowOffers } from '../../offers/row-offers';
@@ -64,10 +67,6 @@ interface UseRequestTreeNodesParams {
   allGraphqlRequests: readonly GraphqlRequest[];
   resolver: ReturnType<typeof useVariableResolver>;
   dirtyRequestUids?: ReadonlySet<string>;
-  /** Post-import: imported request uids whose scripts the user hasn't
-   *  reviewed in the inspector yet. Surfaces as a "scripts" badge that
-   *  clears on first inspector open. */
-  scriptsReviewPendingUids?: ReadonlySet<string>;
   /** Saved response examples grouped by parent request uid, capture order. */
   responseExamplesByRequest: ReadonlyMap<string, ResponseExample[]>;
   renameResponseExample: (uid: string, name: string) => Promise<unknown> | unknown;
@@ -225,6 +224,8 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
   const { dirtyTone } = useUiTheme();
   const copySnippet = useCopyRequestSnippet();
   const convertToGraphql = useConvertRequestToGraphql(p.offers.request.convertToGraphql);
+  // What this device holds back of the workspace the sidebar shows.
+  const arrivalTrust = useArrivalTrust(useWorkbenchEditingScopeWorkspaceId());
   const lowerFilter = p.filterText.toLowerCase();
 
   /**
@@ -334,10 +335,6 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
           const addRequestOfKind = offers.addRequest
             ? requestKindAdds(fid, { collectionId, folderPath: node.path })
             : NO_REQUEST_KIND;
-          // Post-import ancestor-script review badge — same treatment
-          // as request rows: warning chip until the user opens the
-          // folder's Scripts editor.
-          const folderScriptsPending = p.scriptsReviewPendingUids?.has(node.uid) ?? false;
           items.push({
             id: fid,
             kind: 'folder',
@@ -346,22 +343,6 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             expandable: true,
             parentId,
             icon: folderTag(FolderOutlined),
-            ...(folderScriptsPending
-              ? {
-                  badge: composeBadge(
-                    null,
-                    null,
-                    [
-                      {
-                        label: t('workbench.sidebar.badge.scripts'),
-                        color: 'var(--ant-color-warning, #faad14)',
-                        title: t('workbench.sidebar.badge.scriptsTooltip'),
-                      },
-                    ],
-                    t,
-                  ),
-                }
-              : {}),
             canAddChild: true,
             onOpen: () => {
               p.toggleExpand(fid);
@@ -741,21 +722,7 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             : !requestResolvable
               ? { label: t('workbench.sidebar.badge.unresolved'), color: 'var(--ant-color-error, #ff4d4f)' }
               : null;
-          const hasScripts =
-            !!fullRequest &&
-            ((fullRequest.preRequestScript && fullRequest.preRequestScript.length > 0) ||
-              (fullRequest.postResponseScript && fullRequest.postResponseScript.length > 0));
-          const scriptsPending = hasScripts && (p.scriptsReviewPendingUids?.has(node.uid) ?? false);
-          const extras = scriptsPending
-            ? [
-                {
-                  label: t('workbench.sidebar.badge.scripts'),
-                  color: 'var(--ant-color-warning, #faad14)',
-                  title: t('workbench.sidebar.badge.scriptsTooltip'),
-                },
-              ]
-            : undefined;
-          const badge = composeBadge(textBadge, p.dirtyRequestUids?.has(node.uid) ? dirtyTone : null, extras, t);
+          const badge = composeBadge(textBadge, p.dirtyRequestUids?.has(node.uid) ? dirtyTone : null, undefined, t);
           const examples = p.responseExamplesByRequest.get(node.uid) ?? [];
           const hasExamples = examples.length > 0;
           items.push({
@@ -850,7 +817,6 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
       p.onSelectResponseExample,
       p.onSelectGrpcResponseExample,
       p.dirtyRequestUids,
-      p.scriptsReviewPendingUids,
       p.responseExamplesByRequest,
       p.renameResponseExample,
       p.duplicateResponseExample,
@@ -905,10 +871,10 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
           void p.deleteRequestCollectionRpc(collection.uid);
         });
 
-      // Post-import ancestor-script review badge — same treatment as
-      // request rows: warning chip until the user opens the
-      // collection's Scripts editor.
-      const collectionScriptsPending = p.scriptsReviewPendingUids?.has(collection.uid) ?? false;
+      // The collection is the unit a person trusts, so its row alone
+      // says this device holds it back — every collection's while the
+      // workspace is held as a whole. Nothing until the record is known.
+      const held = arrivalTrust !== undefined && isLeafHeld(arrivalTrust, collection.uid);
       items.push({
         id: colId,
         kind: 'group',
@@ -916,18 +882,12 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
         depth: 0,
         expandable: true,
         icon: iconEl(FolderOpenOutlined, 'var(--ant-color-text-tertiary, #999)'),
-        ...(collectionScriptsPending
+        ...(held
           ? {
               badge: composeBadge(
+                { label: t('workbench.sidebar.badge.notTrusted'), color: 'var(--ant-color-warning, #faad14)' },
                 null,
-                null,
-                [
-                  {
-                    label: t('workbench.sidebar.badge.scripts'),
-                    color: 'var(--ant-color-warning, #faad14)',
-                    title: t('workbench.sidebar.badge.scriptsTooltip'),
-                  },
-                ],
+                undefined,
                 t,
               ),
             }
@@ -1001,6 +961,7 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
     p.offers,
     requestKindAdds,
     p.requestCollectionTrees,
+    arrivalTrust,
     lowerFilter,
     p.isExpandedKey,
     p.toggleExpand,

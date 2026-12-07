@@ -59,4 +59,12 @@ describe('purgeWorkspaceData', () => {
     expect(storage.store.has('oh.ws.w1.arrivalTrust')).toBe(false);
     expect(storage.store.get('oh.ws.w2.arrivalTrust')).toEqual({ workspaceHeld: true, heldCollections: [] });
   });
+
+  it('takes what an earlier build’s "scripts" reminder left under the removed workspace', async () => {
+    storage.store.set('oh.ws.w1.requestScriptsReviewPending', ['req00001']);
+    storage.store.set('oh.ws.w2.requestScriptsReviewPending', ['req00002']);
+    await purgeWorkspaceData(['w1']);
+    expect(storage.store.has('oh.ws.w1.requestScriptsReviewPending')).toBe(false);
+    expect(storage.store.get('oh.ws.w2.requestScriptsReviewPending')).toEqual(['req00002']);
+  });
 });

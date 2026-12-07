@@ -39,10 +39,6 @@ import { purgeFilesForWorkspace } from '../entity/files-store';
 import { purgeOAuthForWorkspace } from '../entity/oauth-token-store';
 import { getPausedUids } from '../entity/pause-markers-store';
 import {
-  hydrateRequestScriptsReviewFromStorage,
-  switchToWorkspace as switchRequestScriptsReviewToWorkspace,
-} from '../entity/request-scripts-review-store';
-import {
   hydrateFromStorage as hydrateRequestsFromStorage,
   switchToWorkspace as switchRequestsToWorkspace,
 } from '../entity/request-store';
@@ -140,7 +136,6 @@ export async function hydrateActiveWorkspaceStores(): Promise<void> {
     hydrateRequestsFromStorage(),
     hydrateLiveWorkflowsFromStorage(),
     hydrateLiveVariablesFromStorage(),
-    hydrateRequestScriptsReviewFromStorage(),
   ]);
   // Default "User Templates" collection is seeded lazily on first
   // template create (message-handler `createTemplate` dispatch). Eager
@@ -176,7 +171,6 @@ export async function swapPerWorkspaceStores(targetId: string): Promise<void> {
     switchRequestsToWorkspace(targetId),
     switchLiveWorkflowsToWorkspace(targetId),
     switchLiveVariablesToWorkspace(targetId),
-    switchRequestScriptsReviewToWorkspace(targetId),
   ]);
 
   // One broad cache-invalidation baseline reset — the union of

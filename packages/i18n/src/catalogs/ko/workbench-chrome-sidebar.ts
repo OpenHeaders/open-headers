@@ -112,10 +112,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': '업데이트 필요',
   'workbench.sidebar.badge.duplicateKey': '키 중복',
   'workbench.sidebar.badge.scratch': '스크래치',
-  'workbench.sidebar.badge.scripts': '스크립트',
+  'workbench.sidebar.badge.notTrusted': '신뢰되지 않음',
   'workbench.sidebar.badge.specDrift': '변경됨',
-  'workbench.sidebar.badge.scriptsTooltip':
-    '이 가져온 요청은 실행할 때 JavaScript 코드를 실행합니다. 열어서 스크립트를 검토하세요.',
   'workbench.sidebar.badge.dirtyAria': '저장하지 않은 변경',
   'workbench.sidebar.rule.enable': '규칙 활성화',
   'workbench.sidebar.rule.disable': '규칙 비활성화',

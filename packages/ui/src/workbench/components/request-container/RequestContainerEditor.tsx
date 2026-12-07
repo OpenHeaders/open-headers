@@ -122,9 +122,6 @@ interface RequestContainerEditorProps {
   overview: RequestContainerOverviewActions;
   /** Open the Package Library tab (ScriptsTab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
-  /** The Scripts section became visible — the post-import "review
-   *  pending" reminder for this container clears on it. */
-  onScriptsViewed?: (uid: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
   /** Opens a container's Authorization section — an inheriting
@@ -190,7 +187,6 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
   onSectionChange,
   overview,
   onOpenPackageLibrary,
-  onScriptsViewed,
   onDirtyChange,
   registerSaveRef,
   onOpenContainerAuth,
@@ -243,10 +239,6 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
     'overview',
     onSectionChange,
   );
-  useEffect(() => {
-    if (activeSection === 'scripts') onScriptsViewed?.(entityUid);
-  }, [activeSection, entityUid, onScriptsViewed]);
-
   const [draft, setDraft] = useState<ContainerDraft>(() => draftOf(entity));
   const formFingerprint = useMemo(() => draftSignature(draft), [draft]);
   const setVariables = useCallback((variables: Variable[]) => setDraft((d) => ({ ...d, variables })), []);

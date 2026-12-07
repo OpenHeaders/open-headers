@@ -129,10 +129,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': 'нужно обновление',
   'workbench.sidebar.badge.duplicateKey': 'дубликат ключа',
   'workbench.sidebar.badge.scratch': 'набросок',
-  'workbench.sidebar.badge.scripts': 'скрипты',
+  'workbench.sidebar.badge.notTrusted': 'не доверено',
   'workbench.sidebar.badge.specDrift': 'изменено',
-  'workbench.sidebar.badge.scriptsTooltip':
-    'Этот импортированный запрос при выполнении запустит JavaScript. Откройте его, чтобы просмотреть скрипты.',
   'workbench.sidebar.badge.dirtyAria': 'несохранённые изменения',
   'workbench.sidebar.rule.enable': 'Включить правило',
   'workbench.sidebar.rule.disable': 'Выключить правило',

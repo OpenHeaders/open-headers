@@ -95,9 +95,6 @@ interface WorkbenchTabBodyProps {
   /** A mock's tab showed another route — recorded on the tab, as a
    *  container's section is. */
   setMockRoute: (tabId: string, routeUid: string) => void;
-  /** A container's Scripts section was viewed — clears its post-import
-   *  "review pending" reminder. */
-  onRequestScriptsViewed: (uid: string) => void;
   openRequestEditTab: UseTabOpenersApi['openRequestEditTab'];
   openTemplateEditTab: UseTabOpenersApi['openTemplateEditTab'];
   openLiveWorkflowEdit: UseTabOpenersApi['openLiveWorkflowEdit'];
@@ -165,7 +162,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   openCreateGraphqlRequestTab,
   setContainerSection,
   setMockRoute,
-  onRequestScriptsViewed,
   openRequestEditTab,
   openTemplateEditTab,
   openLiveWorkflowEdit,
@@ -279,7 +275,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           onSectionChange={(section) => setContainerSection(tab.id, section)}
           overview={requestOverview}
           onOpenPackageLibrary={openScriptPackages}
-          onScriptsViewed={onRequestScriptsViewed}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
           registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
           onOpenContainerAuth={openContainerAuth}
@@ -335,7 +330,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           onSectionChange={(section) => setContainerSection(tab.id, section)}
           overview={requestOverview}
           onOpenPackageLibrary={openScriptPackages}
-          onScriptsViewed={onRequestScriptsViewed}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
           registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
           onOpenContainerAuth={openContainerAuth}

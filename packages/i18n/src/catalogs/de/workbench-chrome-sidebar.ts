@@ -114,10 +114,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': 'Update nötig',
   'workbench.sidebar.badge.duplicateKey': 'doppelter Schlüssel',
   'workbench.sidebar.badge.scratch': 'Skizze',
-  'workbench.sidebar.badge.scripts': 'Scripts',
+  'workbench.sidebar.badge.notTrusted': 'nicht vertraut',
   'workbench.sidebar.badge.specDrift': 'geändert',
-  'workbench.sidebar.badge.scriptsTooltip':
-    'Diese importierte Anfrage führt beim Ausführen JavaScript aus. Öffne sie, um die Scripts zu prüfen.',
   'workbench.sidebar.badge.dirtyAria': 'ungespeicherte Änderungen',
   'workbench.sidebar.rule.enable': 'Regel aktivieren',
   'workbench.sidebar.rule.disable': 'Regel deaktivieren',

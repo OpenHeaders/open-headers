@@ -731,9 +731,6 @@ test('the read-shaped import channels answer in-tab', async () => {
   });
   expect(matches.exportIdSameTarget).toEqual([]);
   expect(matches.exportIdOtherTargets).toEqual([]);
-
-  const review = await invokeTab<{ uids: string[] }>({ type: 'getRequestScriptsReviewPending' });
-  expect(review.uids).toEqual([]);
 });
 
 test('an in-tab import syncs up the wire — the daemon sees the imported request', async () => {

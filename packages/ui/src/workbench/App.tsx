@@ -44,7 +44,6 @@ import {
   VAULT_ENTITY_TYPE,
   WORKSPACE_VARIABLES_ENTITY_TYPE,
 } from '@openheaders/core/sync';
-import { hostBridge } from '@openheaders/core/bridge';
 import { hasCapability } from '@openheaders/core/capabilities';
 import type { PostmanImportSummary } from '@openheaders/core/import';
 import { theme } from 'antd';
@@ -368,16 +367,14 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   const getFocusedLeafTabs = useCallback(() => groups.focusedLeaf.tabs, [groups.focusedLeaf]);
   const openBeside = useOpenBeside(groups.moveShownTabBeside);
 
-  // Decoration sets — greyed method tags (unresolvable refs), dirty dots,
-  // and pending-script badges — the sidebar, editor group, and drag
-  // preview mirror. Derived once here so no surface re-walks the entity
-  // lists per pill render.
+  // Decoration sets — greyed method tags (unresolvable refs) and dirty
+  // dots — the sidebar, editor group, and drag preview mirror. Derived
+  // once here so no surface re-walks the entity lists per pill render.
   const {
     unresolvableRuleUids,
     unresolvableRequestUids,
     dirtyRuleUids,
     dirtyRequestUids,
-    scriptsReviewPendingUids,
     dirtyWorkflowUids,
     unresolvableWorkflowUids,
   } = useEntityStatusSets({
@@ -387,7 +384,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     requestCollections: requestsApi.collections,
     workflows: liveWorkflowsApi.workflows,
     allTabs,
-    editingScopeWorkspaceId,
   });
 
   // ── Tab lifecycle (dirty confirmation, leaf-scoped batch ops) ──
@@ -555,7 +551,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     openRequestCollectionScripts,
     openRequestFolderScripts,
     openTemplateCollectionVariables,
-    openRequestEditTab: openRequestEditTabRaw,
+    openRequestEditTab,
     openCreateRequestTab,
     openGrpcRequestEditTab,
     openCreateGrpcRequestTab,
@@ -592,31 +588,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // Store-updated hosts (no in-app updater): the post-update timeline
   // entry, with "See what's new" landing on the What's New tab.
   useUpdatedNotification(openWhatsNew);
-
-  // Opening a request in the inspector clears any post-import "scripts
-  // review pending" reminder for that request — the user has now seen
-  // the script content firsthand. Fire-and-forget; the SW arm is a
-  // no-op when the uid isn't in the pending set.
-  const openRequestEditTab = useCallback(
-    (uid: string, name: string, method?: string, autoRename?: boolean) => {
-      if (scriptsReviewPendingUids.has(uid)) {
-        void hostBridge.call('clearRequestScriptsReviewPending', { uid });
-      }
-      openRequestEditTabRaw(uid, name, method, autoRename);
-    },
-    [openRequestEditTabRaw, scriptsReviewPendingUids],
-  );
-
-  // Same clearing gesture for the ancestor slots: viewing a collection's
-  // or folder's Scripts section counts as reviewing its imported scripts.
-  const markRequestScriptsReviewed = useCallback(
-    (uid: string) => {
-      if (scriptsReviewPendingUids.has(uid)) {
-        void hostBridge.call('clearRequestScriptsReviewPending', { uid });
-      }
-    },
-    [scriptsReviewPendingUids],
-  );
 
   const setContainerSection = useCallback(
     (tabId: string, section: RequestContainerSection) => updateTab(tabId, { containerSection: section }),
@@ -1084,7 +1055,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openCreateGraphqlRequestTab={openCreateGraphqlRequestTab}
           setContainerSection={setContainerSection}
           setMockRoute={setMockRoute}
-          onRequestScriptsViewed={markRequestScriptsReviewed}
           openRequestEditTab={openRequestEditTab}
           openTemplateEditTab={openTemplateEditTab}
           openLiveWorkflowEdit={openLiveWorkflowEdit}
@@ -1177,7 +1147,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openCreateGraphqlRequestTab,
       setContainerSection,
       setMockRoute,
-      markRequestScriptsReviewed,
       openRequestEditTab,
       openTemplateEditTab,
       requestsApi.collectionTrees,
@@ -1402,7 +1371,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           sidebarSearchRefs={sidebarSearchRefs}
           dirtyRuleUids={dirtyRuleUids}
           dirtyRequestUids={dirtyRequestUids}
-          scriptsReviewPendingUids={scriptsReviewPendingUids}
           dirtyWorkflowUids={dirtyWorkflowUids}
           unresolvableWorkflowUids={unresolvableWorkflowUids}
           sidebarState={sidebarState}
@@ -1455,7 +1423,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       liveWorkflowsApi.workflows,
       dirtyRuleUids,
       dirtyRequestUids,
-      scriptsReviewPendingUids,
       dirtyWorkflowUids,
       unresolvableWorkflowUids,
       allTabs,

@@ -27,12 +27,17 @@ const orchestrator = vi.hoisted(() => ({
 }));
 vi.mock('@openheaders/oracle/workspace/import-orchestrator', () => orchestrator);
 
+const dedup = vi.hoisted(() => ({
+  findExportImportMatches: vi.fn(),
+}));
+vi.mock('@openheaders/oracle/workspace/import-dedup', () => dedup);
+
 vi.mock('@openheaders/ui/shared/build-info', () => ({
   getBuildInfo: () => ({ version: '0.0.0-test' }),
 }));
 
 import { WEB_DAEMON_BACKEND_ID } from '@/host/web-backend-id';
-import { dispatchExportImportRpc } from '@/host/web-export-import-rpc';
+import { dispatchExportImportRpc, isExportImportChannel } from '@/host/web-export-import-rpc';
 
 const SERVER_ORG = 'org-server';
 
@@ -85,6 +90,37 @@ describe('import-into-new lands on the server', () => {
   it('passes through unchanged on the never-joined offline tab', async () => {
     identity.bindings = new Map();
     expect(await importedTarget({ mode: 'new', name: 'Local' })).toEqual({ mode: 'new', name: 'Local' });
+  });
+});
+
+describe('the channels the tab answers', () => {
+  it('are the five of export and import, and no reminder of imported scripts', () => {
+    for (const type of [
+      'exportWorkspace',
+      'previewWorkspaceImport',
+      'importWorkspace',
+      'getLastImportedSnapshots',
+      'findWorkspaceExportImportMatches',
+    ]) {
+      expect(isExportImportChannel(type), type).toBe(true);
+    }
+    expect(isExportImportChannel('getRequestScriptsReviewPending')).toBe(false);
+    expect(isExportImportChannel('clearRequestScriptsReviewPending')).toBe(false);
+  });
+
+  it('answers the earlier-import matches from the dedup read, and empty lists where that read fails', async () => {
+    const found = { exportIdSameTarget: [{ id: 'r1' }], exportIdOtherTargets: [], workspaceUidMatches: [] };
+    dedup.findExportImportMatches.mockResolvedValueOnce(found);
+    const asked = { exportId: 'exp-1', workspaceUid: 'wsuid001', currentTargetWorkspaceId: null };
+    expect(await dispatchExportImportRpc('findWorkspaceExportImportMatches', asked)).toBe(found);
+    expect(dedup.findExportImportMatches).toHaveBeenCalledWith(asked);
+
+    dedup.findExportImportMatches.mockRejectedValueOnce(new Error('unreadable'));
+    expect(await dispatchExportImportRpc('findWorkspaceExportImportMatches', asked)).toEqual({
+      exportIdSameTarget: [],
+      exportIdOtherTargets: [],
+      workspaceUidMatches: [],
+    });
   });
 });
 

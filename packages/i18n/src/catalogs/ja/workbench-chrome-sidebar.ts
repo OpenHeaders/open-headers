@@ -113,10 +113,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': '要更新',
   'workbench.sidebar.badge.duplicateKey': 'キーが重複',
   'workbench.sidebar.badge.scratch': 'スクラッチ',
-  'workbench.sidebar.badge.scripts': 'スクリプト',
+  'workbench.sidebar.badge.notTrusted': '信頼されていません',
   'workbench.sidebar.badge.specDrift': '変更あり',
-  'workbench.sidebar.badge.scriptsTooltip':
-    'このインポートされたリクエストは実行時に JavaScript を実行します。開いてスクリプトを確認してください。',
   'workbench.sidebar.badge.dirtyAria': '未保存の変更',
   'workbench.sidebar.rule.enable': 'ルールを有効化',
   'workbench.sidebar.rule.disable': 'ルールを無効化',

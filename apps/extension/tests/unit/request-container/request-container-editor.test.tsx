@@ -287,16 +287,13 @@ describe('RequestContainerEditor — sections', () => {
     expect(screen.queryByRole('button', { name: /Authorization/ })).toBeNull();
   });
 
-  it('honors the asked-for section, reports a user switch, and reports Scripts as viewed', () => {
+  it('honors the asked-for section and reports a user switch', () => {
     const onSectionChange = vi.fn();
-    const onScriptsViewed = vi.fn();
-    renderEditor({ section: 'authorization', onSectionChange, onScriptsViewed });
+    renderEditor({ section: 'authorization', onSectionChange });
     expect(screen.getByRole('tab', { name: 'Authorization' }).getAttribute('aria-selected')).toBe('true');
-    expect(onScriptsViewed).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('tab', { name: /Scripts/ }));
     expect(onSectionChange).toHaveBeenCalledWith('scripts');
-    expect(onScriptsViewed).toHaveBeenCalledWith('col00001');
   });
 
   // The section wrapper — the padded box under the tab strip. 100% tall

@@ -86,10 +86,6 @@ import {
 import { setLockRuntime } from '@openheaders/oracle/coordination';
 import { loadDeviceTrust } from '@openheaders/oracle/entity/device-trust-store';
 import { createRequestDraft, takeRequestDraft } from '@openheaders/oracle/entity/request-draft-store';
-import {
-  clearPendingScriptsReview,
-  getPendingScriptsReview,
-} from '@openheaders/oracle/entity/request-scripts-review-store';
 import { createRuleDraft, takeRuleDraft } from '@openheaders/oracle/entity/rule-draft-store';
 import { getRules } from '@openheaders/oracle/entity/rule-store';
 import { loadSecretManagerConnections } from '@openheaders/oracle/entity/secret-manager-connections-store';
@@ -1683,23 +1679,6 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
         });
       } catch {
         return { exportIdSameTarget: [], exportIdOtherTargets: [], workspaceUidMatches: [] };
-      }
-    }
-    // Imported-scripts review badge — reads/acks the active workspace's
-    // pending set (hydrated by `hydrateActiveWorkspaceStores`).
-    if (type === 'getRequestScriptsReviewPending') {
-      try {
-        return { uids: Array.from(getPendingScriptsReview()) };
-      } catch {
-        return { uids: [] };
-      }
-    }
-    if (type === 'clearRequestScriptsReviewPending') {
-      try {
-        await clearPendingScriptsReview(message.uid as string);
-        return { success: true };
-      } catch {
-        return { success: false };
       }
     }
     // Trust at arrival — the person at this device changes what it
