@@ -10,11 +10,20 @@
  * parts — an operation there, its reply, a reusable reply — names any
  * channel the text holds. A part is named by a pointer to where it is
  * written.
+ *
+ * A list names several, each item a reference. An operation lists
+ * messages, and the format takes those of its channel and no other; a
+ * channel lists the servers it is on — one of the document's own the
+ * document's own servers and no other, a reusable one any server the
+ * text holds, and one in another file too. A reference a list holds
+ * that names none of the parts it can is said as the text writes it,
+ * with whether the format rules it out. An item that is no reference
+ * names no part and is not said.
  */
 
-import type { AsyncApiReading } from './asyncapi-reading';
-import { isLocalRef, own, pointerOf, pointerSegments, text, valueAt } from './spec-doc-values';
-import type { SpecValuePart } from './spec-value-shapes';
+import type { AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
+import { isLocalRef, list, own, pointerOf, pointerSegments, refOf, text, valueAt } from './spec-doc-values';
+import type { SpecListPart, SpecValueList, SpecValuePart } from './spec-value-shapes';
 
 const REUSABLE = 'components';
 
@@ -52,4 +61,65 @@ export function asyncApiNamedAt(reading: AsyncApiReading, at: readonly string[])
       ...(address !== undefined ? { detail: address } : {}),
     };
   });
+}
+
+/** A part a list can name, before the list says whether it does. */
+interface Listable {
+  path: readonly string[];
+  name: string;
+  outlineKey?: string;
+}
+
+function listable({ path, name, outlineKey }: AsyncApiPart): Listable {
+  return { path, name, outlineKey };
+}
+
+/**
+ * The parts the list written at a place can name, and whether the
+ * format takes no other there; null for a place that is no such list.
+ */
+function listables(reading: AsyncApiReading, at: readonly string[]): { parts: Listable[]; alone: boolean } | null {
+  const reusable = at[0] === REUSABLE;
+  const holder = at.slice(0, -1);
+  const [section, name, ...deeper] = reusable ? holder.slice(1) : holder;
+  if (name === undefined || deeper.length > 0) return null;
+  const keyword = at[at.length - 1];
+  if (section === 'operations' && keyword === 'messages') {
+    const channel = reading.follow(own(valueAt(reading.root, holder), 'channel'), [...holder, 'channel']);
+    const parts = reading.messagesOf(channel).map((message): Listable => {
+      const outlineKey = reading.partAt(message.path)?.outlineKey;
+      return { ...message, ...(outlineKey !== undefined ? { outlineKey } : {}) };
+    });
+    return { parts, alone: true };
+  }
+  if (section === 'channels' && keyword === 'servers') {
+    const servers = reusable ? [...reading.servers, ...reading.componentsOf('servers')] : reading.servers;
+    return { parts: servers.map(listable), alone: !reusable };
+  }
+  return null;
+}
+
+/**
+ * What the list written at a place holds and can hold: the parts it can
+ * name, the ones it names marked, then what else it lists; null for a
+ * place that is no list of names.
+ */
+export function asyncApiListedAt(reading: AsyncApiReading, at: readonly string[]): SpecValueList | null {
+  const can = listables(reading, at);
+  if (can === null) return null;
+  const listed = list(valueAt(reading.root, at)).flatMap((entry) => refOf(entry) ?? []);
+  const places = can.parts.map((part) => pointerOf(part.path));
+  const placeOf = (ref: string) => (isLocalRef(ref) ? places.indexOf(pointerOf(pointerSegments(ref))) : -1);
+  const parts = can.parts.map(
+    ({ name, outlineKey }, index): SpecListPart => ({
+      written: places[index],
+      name,
+      ...(outlineKey !== undefined ? { outlineKey } : {}),
+      said: listed.some((ref) => placeOf(ref) === index),
+    }),
+  );
+  const strays = listed
+    .filter((ref) => placeOf(ref) === -1)
+    .map((written) => ({ written, ruledOut: can.alone || isLocalRef(written) }));
+  return { parts, strays };
 }

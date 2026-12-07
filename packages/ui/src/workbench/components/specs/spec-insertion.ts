@@ -49,6 +49,17 @@ export interface SpecPartValue {
   text: string;
 }
 
+/**
+ * A part a list of a spec's text names from now on, or names no longer:
+ * the list by the names from the text's root down to it, the part by
+ * the reference the text writes for it.
+ */
+export interface SpecPartListed {
+  path: readonly string[];
+  written: string;
+  listed: boolean;
+}
+
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
 export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
   if (!taken.has(base)) return base;

@@ -3,8 +3,9 @@
  * outline rows put the caret on the part they name, and their `+` adds
  * a part to the text; the tab's own page asks the same way, and for a
  * part's name written anew, a part taken out, a field a part does not
- * say yet, a plain value saying another text, and a step back or
- * forward through the text's own undo history.
+ * say yet, a plain value saying another text, a part a list of names
+ * names from now on or no longer, and a step back or forward through
+ * the text's own undo history.
  *
  * A command names an outline key or a part's own names, never an
  * offset: the tab resolves them against its OWN text, so a row drawn
@@ -15,7 +16,7 @@
  * posture); a later command for the same spec replaces a parked one.
  */
 
-import type { SpecPartField, SpecPartValue } from './spec-insertion';
+import type { SpecPartField, SpecPartListed, SpecPartValue } from './spec-insertion';
 import type { SpecInsertTarget } from './spec-outline-insert';
 
 export type SpecEditorCommand =
@@ -31,6 +32,8 @@ export type SpecEditorCommand =
   | { kind: 'field'; field: SpecPartField }
   /** Write another text for a plain value; the value is named by where it is written, which the tab finds in its own text. */
   | { kind: 'value'; value: SpecPartValue }
+  /** Write a part into a list of names, or take it out; the tab finds the list and the part's reference in its own text. */
+  | { kind: 'listed'; listed: SpecPartListed }
   /** Step through the text's undo history. */
   | { kind: 'history'; step: SpecHistoryStep };
 

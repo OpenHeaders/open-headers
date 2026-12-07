@@ -32,6 +32,13 @@
  * brought to the page's top only when none of it shows, so a value
  * written in it stays under the eye.
  *
+ * A list of names an open row's part writes itself — the messages an
+ * operation lists, the servers a channel is on — is a row of ticks
+ * where the card lists the names (`SpecVisualList`): the page asks by
+ * where the list is written which parts it can name
+ * (`spec-value-lists`), and a tick asks the tab for a part listed, or
+ * listed no longer. The caret stays in the part, so its row stays open.
+ *
  * The text's undo history is reached from the page: its undo and redo
  * keys are steps of the tab's own, outside a field a text is typed in,
  * which has its own. The text's history takes no step while an input
@@ -39,7 +46,8 @@
  * page holds the focus for the step and hands it back to the member.
  * So the keys still land here, the page takes the focus when a control
  * that held it is gone — a deleted row's, a name's field, the press of
- * a field now written. A value's field hands it back to the value.
+ * a field now written, the tick of a name its list holds no longer and
+ * cannot name. A value's field hands it back to the value.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -48,14 +56,16 @@ import { isMac } from '@openheaders/ui/shared/platform';
 import { Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type DrawValue, SpecCardSections } from '../../panels/spec-preview/SpecCardView';
+import { type DrawList, type DrawValue, SpecCardSections } from '../../panels/spec-preview/SpecCardView';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
-import type { SpecPartValue } from '../spec-insertion';
+import type { SpecPartListed, SpecPartValue } from '../spec-insertion';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
 import type { SpecPartField } from '../spec-part-fields';
 import { specValueKind } from '../spec-value-kinds';
+import { specValueList } from '../spec-value-lists';
+import SpecVisualList from './SpecVisualList';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualRow from './SpecVisualRow';
 import SpecVisualValue from './SpecVisualValue';
@@ -111,6 +121,8 @@ interface SpecVisualPageProps {
   onField: (field: SpecPartField) => void;
   /** Writes another text for a plain value of a part. */
   onValue: (value: SpecPartValue) => void;
+  /** Writes a part into a list of names, or takes it out of one. */
+  onListed: (listed: SpecPartListed) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -129,6 +141,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onRemove,
   onField,
   onValue,
+  onListed,
   onShowCode,
   onHistory,
 }) => {
@@ -158,6 +171,26 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const [named, setNamed] = useState<SpecVisualAdded | null>(null);
   const namingKey = added !== null && added !== named ? added.outlineKey : null;
   const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
+  const drawList = useMemo<DrawList | undefined>(
+    () =>
+      takesParts
+        ? (at) => {
+            const list = specValueList(source, at);
+            if (list === null) return null;
+            return (
+              <SpecVisualList
+                list={list}
+                onReveal={onReveal}
+                onListed={(written, listed, leaves) => {
+                  if (leaves) keepFocus();
+                  onListed({ path: at, written, listed });
+                }}
+              />
+            );
+          }
+        : undefined,
+    [takesParts, source, onReveal, onListed, keepFocus],
+  );
   const handleName = useCallback(
     (outlineKey: string, name: string | null) => {
       setNamed(added);
@@ -273,6 +306,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         onRemove={takesParts ? handleRemove : null}
         onField={takesParts ? handleField : null}
         drawValue={drawValue}
+        drawList={drawList}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>

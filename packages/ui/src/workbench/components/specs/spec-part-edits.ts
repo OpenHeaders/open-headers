@@ -15,6 +15,12 @@
  * a part says is written over to say another text; which values are
  * plain, and how one is written — as a value of the kind the text
  * writes there — is the syntax's to say (`yaml-value`).
+ * `planSpecListed` answers what a list of names is given to name a
+ * part it did not, and which lines go for it to name one no longer:
+ * what an item that names a part is written as is its format's to say
+ * (`asyncapi-insert`), which places hold a list a page can change and
+ * which lines are an item's the syntax's (`yaml-list`, `yaml-insert`,
+ * `yaml-remove`).
  * The caller applies the plan to the MONACO BUFFER as one undoable
  * edit, never to the mirror.
  *
@@ -24,28 +30,40 @@
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
-import { asyncApiFieldPlan } from './asyncapi-insert';
+import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
-import type { SpecInsertion, SpecPartField, SpecPartValue, SpecReplacement } from './spec-insertion';
+import type { SpecInsertion, SpecPartField, SpecPartListed, SpecPartValue, SpecReplacement } from './spec-insertion';
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { parseYamlRoot, placeYamlSnippet } from './yaml-insert';
-import { planYamlRemoval } from './yaml-remove';
+import { yamlListAt } from './yaml-list';
+import { planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
 import { planYamlRename } from './yaml-rename';
 import { planYamlValue } from './yaml-value';
 
-export type { SpecInsertion, SpecPartField, SpecPartValue, SpecReplacement } from './spec-insertion';
+export type {
+  SpecInsertion,
+  SpecPartField,
+  SpecPartListed,
+  SpecPartValue,
+  SpecReplacement,
+} from './spec-insertion';
 
-/** The lines of a part taken out of a spec's text. */
+/** Lines taken out of a spec's text: a part's, or those by which a list named one. */
 export interface SpecRemoval extends SpecReplacement {
   /**
-   * Where the caret stands once they are gone: on the nearest group
-   * above the part that still stands, so it is in no other part; the
-   * text's start where every group above went with it. A place of the
-   * text as it was, and of the text left.
+   * Where the caret stands once they are gone. For a part: on the
+   * nearest group above it that still stands, so it is in no other
+   * part; the text's start where every group above went with it. For a
+   * list's item: on the key the list is written under, so it stays in
+   * the part that listed it. A place of the text as it was, and of the
+   * text left.
    */
   caret: number;
 }
+
+/** A list of a spec's text naming a part it did not, or one it named no longer. */
+export type SpecListedPlan = { kind: 'add'; plan: SpecInsertion } | { kind: 'take'; plan: SpecRemoval };
 
 /** Another name for the part that starts at `offset` of `content`. */
 export function planSpecRename(
@@ -92,6 +110,36 @@ export function planSpecValue(
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
   return root === null ? null : planYamlValue(root, content, value.path, value.text);
+}
+
+/**
+ * A list of `content` naming a part from now on — a reference to it
+ * written as the list's last item, the list's key with it where the
+ * text writes none yet — or naming one no longer: the lines of the
+ * first item that is that reference, the list's key with its last. The
+ * list is named by where it is written and the item by the reference
+ * it is, so the plan is of the text as it stands. No plan for a list a
+ * page cannot change by itself, a part the list names already, and a
+ * reference it does not hold.
+ */
+export function planSpecListed(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  listed: SpecPartListed,
+): SpecListedPlan | null {
+  if (format !== 'asyncapi' || syntax !== 'yaml') return null;
+  const root = parseYamlRoot(content);
+  const list = root === null ? null : yamlListAt(root, content, listed.path);
+  if (root === null || list === null) return null;
+  const index = asyncApiListedIndex(list.items, listed.written);
+  if (listed.listed) {
+    const written = index === -1 ? asyncApiListedPlan(root, listed) : null;
+    const plan = written === null ? null : placeYamlSnippet(content, root, written);
+    return plan === null ? null : { kind: 'add', plan };
+  }
+  const plan = index === -1 ? null : planYamlItemRemoval(content, root, list, index);
+  return plan === null ? null : { kind: 'take', plan: { ...plan, caret: list.holder ?? 0 } };
 }
 
 /** The part with this outline key taken out of `content`, the text `groups` were read from; a group is no part. */

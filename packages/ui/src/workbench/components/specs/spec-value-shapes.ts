@@ -1,7 +1,8 @@
 /**
- * What a plain value of a spec's text can be written as — the shapes,
- * whatever format the text is of. The door that answers by a place is
- * `spec-value-kinds`.
+ * What a plain value of a spec's text can be written as, and what a
+ * list of names holds and can hold — the shapes, whatever format the
+ * text is of. The doors that answer by a place are `spec-value-kinds`
+ * and `spec-value-lists`.
  */
 
 /** A part of the text a value can name: read by its name, written as a pointer to where it is. */
@@ -24,3 +25,29 @@ export type SpecValueKind =
   | { kind: 'oneOf'; values: readonly string[] }
   /** One of the text's own parts, in the order the text writes them. */
   | { kind: 'part'; parts: readonly SpecValuePart[] };
+
+/** A part of the text a list can name. */
+export interface SpecListPart {
+  /** The pointer to the part, as the text writes one. */
+  written: string;
+  name: string;
+  /** The key of the part's row, where the outline has one: its name leads there. */
+  outlineKey?: string;
+  /** Whether the list names it now. */
+  said: boolean;
+}
+
+/** A reference a list holds that names none of the parts it can, as the text writes it. */
+export interface SpecListStray {
+  written: string;
+  /** Whether the format says the list names those parts and no other. */
+  ruledOut: boolean;
+}
+
+/** What a list of names holds and can hold. */
+export interface SpecValueList {
+  /** The parts it can name, in the order the text writes them. */
+  parts: readonly SpecListPart[];
+  /** What else it lists, in the order the list writes them. */
+  strays: readonly SpecListStray[];
+}

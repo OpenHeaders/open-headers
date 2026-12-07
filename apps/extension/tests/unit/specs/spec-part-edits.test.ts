@@ -9,13 +9,19 @@
  * its section holds, a place that starts no part, a text that does not
  * parse, a text written in JSON and a format with no page. A plain
  * value given another text is found by the names it is written under,
- * in the text as it stands, and its stretch alone is written.
+ * in the text as it stands, and its stretch alone is written. A part a
+ * list of names is to name is written as the list's last item, a
+ * reference, the list's key with it where the part writes none yet;
+ * one it is to name no longer loses the lines of the item that is that
+ * reference, the key with its last, and the caret is left on the key
+ * the list is written under.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
 import { findSpecOutlineSpan } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/spec-outline-part';
 import {
+  planSpecListed,
   planSpecRemoval,
   planSpecRename,
   planSpecValue,
@@ -308,6 +314,156 @@ describe('a part taken out of a spec’s text', () => {
   });
 });
 
+describe('a part a list of a spec’s text names from now on, or no longer', () => {
+  const SEND = ['operations', 'sendCreateNote', 'messages'];
+  const RECEIVE = ['operations', 'onNoteEvent', 'messages'];
+  const CREATE = '#/channels/noteCommands/messages/createNote';
+  const PING = '#/channels/noteCommands/messages/ping';
+  const EVENT = '#/channels/noteEvents/messages/noteEvent';
+
+  const plan = (content: string, path: string[], written: string, listed: boolean) =>
+    planSpecListed(content, 'asyncapi', 'yaml', { path, written, listed });
+
+  function listed(content: string, path: string[], written: string): string | null {
+    const asked = plan(content, path, written, true);
+    if (asked === null) return null;
+    if (asked.kind !== 'add') throw new Error('a part to list was planned as lines to take');
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.offset);
+  }
+
+  function unlisted(content: string, path: string[], written: string): string | null {
+    const asked = plan(content, path, written, false);
+    if (asked === null) return null;
+    if (asked.kind !== 'take') throw new Error('a part to take out was planned as lines to write');
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.end);
+  }
+
+  it('writes a reference to the part as the list’s last item, quoted, where the part writes the list', () => {
+    expect(listed(NOTE_TOPICS, SEND, PING)).toBe(
+      NOTE_TOPICS.replace(`      - $ref: '${CREATE}'\n`, `      - $ref: '${CREATE}'\n      - $ref: '${PING}'\n`),
+    );
+    expect(listed(NOTE_TOPICS, ['channels', 'noteEvents', 'servers'], '#/servers/development')).toBe(
+      NOTE_TOPICS.replace(
+        "      - $ref: '#/servers/production'\n",
+        "      - $ref: '#/servers/production'\n      - $ref: '#/servers/development'\n",
+      ),
+    );
+  });
+
+  it('writes the list’s key with it, as the part’s last lines, where the part writes none yet', () => {
+    const was = "    traits:\n      - $ref: '#/components/operationTraits/delivered'\n";
+    expect(listed(NOTE_TOPICS, RECEIVE, EVENT)).toBe(
+      NOTE_TOPICS.replace(was, `${was}    messages:\n      - $ref: '${EVENT}'\n`),
+    );
+    const last = "        payload:\n          $ref: 'shared.yaml#/Ping'\n";
+    expect(listed(NOTE_TOPICS, ['channels', 'noteCommands', 'servers'], '#/servers/production')).toBe(
+      NOTE_TOPICS.replace(last, `${last}    servers:\n      - $ref: '#/servers/production'\n`),
+    );
+  });
+
+  it('leaves the reference selected, inside the part that lists it', () => {
+    const asked = plan(NOTE_TOPICS, RECEIVE, EVENT, true);
+    if (asked?.kind !== 'add') throw new Error('no plan to list the message');
+    const next = listed(NOTE_TOPICS, RECEIVE, EVENT) ?? '';
+    expect(next.slice(asked.plan.selectionStart, asked.plan.selectionEnd)).toBe(`'${EVENT}'`);
+    expect(chainAt(next, asked.plan.selectionStart)).toEqual(['operations', 'asyncOperation:onNoteEvent']);
+  });
+
+  it('takes the lines of the item that is the reference, and the list’s key with its last', () => {
+    const both = listed(NOTE_TOPICS, SEND, PING) ?? '';
+    expect(unlisted(both, SEND, CREATE)).toBe(both.replace(`      - $ref: '${CREATE}'\n`, ''));
+    expect(unlisted(both, SEND, PING)).toBe(NOTE_TOPICS);
+    expect(unlisted(NOTE_TOPICS, SEND, CREATE)).toBe(
+      NOTE_TOPICS.replace(`    messages:\n      - $ref: '${CREATE}'\n    reply:\n`, '    reply:\n'),
+    );
+    expect(unlisted(NOTE_TOPICS, ['channels', 'noteEvents', 'servers'], '#/servers/production')).toBe(
+      NOTE_TOPICS.replace("    servers:\n      - $ref: '#/servers/production'\n", ''),
+    );
+  });
+
+  it('takes a part back out as it was written in: the text is the one before', () => {
+    for (const [path, written] of [
+      [SEND, PING],
+      [RECEIVE, EVENT],
+      [['channels', 'noteEvents', 'servers'], '#/servers/development'],
+      [['channels', 'noteCommands', 'servers'], '#/servers/production'],
+    ] as const) {
+      const next = listed(NOTE_TOPICS, [...path], written);
+      if (next === null) throw new Error(`no plan to list ${written}`);
+      expect(unlisted(next, [...path], written), written).toBe(NOTE_TOPICS);
+    }
+  });
+
+  it('says where the caret stands once an item is gone: on the key the list is written under, in the part', () => {
+    const cases: Array<[string[], string, string]> = [
+      [SEND, CREATE, 'asyncOperation:sendCreateNote'],
+      [['channels', 'noteEvents', 'servers'], '#/servers/production', 'channel:noteEvents'],
+    ];
+    for (const [path, written, key] of cases) {
+      const asked = plan(NOTE_TOPICS, path, written, false);
+      if (asked?.kind !== 'take') throw new Error(`no plan to take ${written} out`);
+      expect(asked.plan.caret).toBe(placeOf(NOTE_TOPICS, key));
+      expect(asked.plan.caret).toBeLessThan(asked.plan.offset);
+      const next = NOTE_TOPICS.slice(0, asked.plan.offset) + asked.plan.text + NOTE_TOPICS.slice(asked.plan.end);
+      expect(chainAt(next, asked.plan.caret).at(-1)).toBe(key);
+      expect(chainAt(NOTE_TOPICS, asked.plan.caret).at(-1)).toBe(key);
+    }
+  });
+
+  it('takes the first of a reference a list holds twice, and one that names no part as any other', () => {
+    const twice = NOTE_TOPICS.replace(
+      `      - $ref: '${CREATE}'\n`,
+      `      - $ref: '${CREATE}'\n      - $ref: 'shared.yaml#/Ping'\n      - $ref: '${CREATE}'\n`,
+    );
+    const once = unlisted(twice, SEND, CREATE) ?? '';
+    expect(once).toBe(twice.replace(`      - $ref: '${CREATE}'\n`, ''));
+    expect(unlisted(once, SEND, 'shared.yaml#/Ping')).toBe(NOTE_TOPICS);
+  });
+
+  it('finds the list in the text as it stands, wherever lines above it have moved it', () => {
+    const moved = NOTE_TOPICS.replace(
+      'servers:\n',
+      'servers:\n  first:\n    host: a.openheaders.io\n    protocol: ws\n',
+    );
+    expect(moved).not.toBe(NOTE_TOPICS);
+    expect(listed(moved, SEND, PING)).toBe(
+      moved.replace(`      - $ref: '${CREATE}'\n`, `      - $ref: '${CREATE}'\n      - $ref: '${PING}'\n`),
+    );
+  });
+
+  it('has no plan for a part the list names already, a reference it does not hold, or a part that is not there', () => {
+    expect(plan(NOTE_TOPICS, SEND, CREATE, true)).toBeNull();
+    expect(plan(NOTE_TOPICS, SEND, PING, false)).toBeNull();
+    expect(plan(NOTE_TOPICS, RECEIVE, EVENT, false)).toBeNull();
+    expect(plan(NOTE_TOPICS, ['operations', 'nowhere', 'messages'], EVENT, true)).toBeNull();
+  });
+
+  it('has no plan for a list written in flow style, or under a part written so', () => {
+    const flow = NOTE_TOPICS.replace(
+      `    messages:\n      - $ref: '${CREATE}'\n`,
+      `    messages: [{ $ref: '${CREATE}' }]\n`,
+    );
+    expect(flow).not.toBe(NOTE_TOPICS);
+    expect(plan(flow, SEND, PING, true)).toBeNull();
+    expect(plan(flow, SEND, CREATE, false)).toBeNull();
+    const bare = `${NOTE_TOPICS}  channels:\n    quiet: {}\n`;
+    expect(plan(bare, ['components', 'channels', 'quiet', 'servers'], '#/servers/production', true)).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format with a syntax of its own', () => {
+    expect(
+      planSpecListed('asyncapi: [3.0.0', 'asyncapi', 'yaml', { path: SEND, written: PING, listed: true }),
+    ).toBeNull();
+    const ask = { path: SEND, written: PING, listed: true };
+    expect(planSpecListed(NOTE_TOPICS, 'asyncapi', 'json', ask)).toBeNull();
+    expect(planSpecListed(NOTE_TOPICS, 'graphql', 'yaml', ask)).toBeNull();
+    expect(planSpecListed(NOTE_TOPICS, 'openapi-3.1', 'yaml', ask)).toBeNull();
+    // A text that writes its parts another way takes no item either.
+    const old = NOTE_TOPICS.replace('asyncapi: 3.0.0', 'asyncapi: 2.6.0');
+    expect(planSpecListed(old, 'asyncapi', 'yaml', ask)).toBeNull();
+  });
+});
+
 describe('an entry taken out of a YAML text', () => {
   function taken(content: string, key: string): string | null {
     const root = parseYamlRoot(content);
@@ -331,6 +487,31 @@ describe('an entry taken out of a YAML text', () => {
 
   it('leaves a comment above the entry, and takes one written under it', () => {
     expect(taken('a: 1\n# about b\nb:\n  x: 1\n  # under b\nc: 3\n', 'b')).toBe('a: 1\n# about b\nc: 3\n');
+  });
+
+  it('takes a comment written under an entry and leaves the entry after it whole, where both stand under another', () => {
+    // The parser ends an entry a comment follows where the next one starts, past that line's indentation.
+    expect(taken('a:\n  b:\n    x: 1\n    # under b\n  c: 3\n', 'b')).toBe('a:\n  c: 3\n');
+    expect(taken('a:\n  b: 1 # one\n  # under b\n  c: 3\n', 'b')).toBe('a:\n  # under b\n  c: 3\n');
+  });
+
+  it('takes a part with a comment under its last line, and leaves the part after it whole', () => {
+    const noted = NOTE_TOPICS.replace(
+      '    protocol: mqtt\n  serverVariables:\n',
+      '    protocol: mqtt\n      # local only\n  serverVariables:\n',
+    );
+    expect(noted).not.toBe(NOTE_TOPICS);
+    expect(removed(noted, 'component:servers:local')).toBe(
+      NOTE_TOPICS.replace('  servers:\n    local:\n      host: localhost:1883\n      protocol: mqtt\n', ''),
+    );
+    const two = NOTE_TOPICS.replace(
+      "      description: The broker's user name and password\n",
+      "      description: The broker's user name and password\n      # issued by the operator\n",
+    );
+    expect(two).not.toBe(NOTE_TOPICS);
+    expect(removed(two, 'component:securitySchemes:userPassword')).toBe(
+      NOTE_TOPICS.replace(linesFrom(NOTE_TOPICS, '    userPassword:', '    clientCertificate:'), ''),
+    );
   });
 
   it('takes the entry above with an only entry, as far up as one would be left with nothing', () => {

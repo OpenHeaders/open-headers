@@ -108,6 +108,7 @@ interface Spot {
 /** Append spot inside an existing block collection with ≥1 item. */
 function appendSpot(content: string, collection: YAMLMap | YAMLSeq): Spot | null {
   const items = collection.items as unknown[];
+  if (items.length === 0 || collection.flow) return null;
   const last = items[items.length - 1];
   // Map items are Pairs (no range) — anchor on the key; seq items are
   // nodes with their own range.

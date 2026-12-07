@@ -10,21 +10,32 @@
  * the text writes for it and its address; the one the reference names
  * is marked, and none is where it names a part that is none of them.
  * Any other place names no part.
+ *
+ * A list of names: an operation's `messages` can name the messages of
+ * its channel, a channel's `servers` the document's own servers — and
+ * the reusable ones too where the channel is a reusable one. Each is
+ * said by its name, the key of its row and a pointer to it, the ones
+ * the list names marked; what else the list holds is said as the text
+ * writes it, ruled out where the format takes no other. An item that
+ * is no reference is not said.
  */
 
-import { asyncApiNamedAt } from '@openheaders/ui/workbench/components/specs/asyncapi-relations';
+import { asyncApiListedAt, asyncApiNamedAt } from '@openheaders/ui/workbench/components/specs/asyncapi-relations';
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
-function namedAt(text: string, ...at: string[]) {
+function readingOf(text: string) {
   const groups = buildSpecOutlineGroups(text, 'asyncapi');
   if (groups === null) throw new Error('the text has no outline');
   const { document } = readSpecCardSource(text, 'asyncapi', groups);
   if (document?.format !== 'asyncapi') throw new Error('the text has no reader');
-  return asyncApiNamedAt(document.reading, at);
+  return document.reading;
 }
+
+const namedAt = (text: string, ...at: string[]) => asyncApiNamedAt(readingOf(text), at);
+const listedAt = (text: string, ...at: string[]) => asyncApiListedAt(readingOf(text), at);
 
 function swapped(text: string, was: string, next: string): string {
   const swappedText = text.replace(was, next);
@@ -146,5 +157,242 @@ describe('a place that names no part', () => {
     expect(namedAt(NOTE_TOPICS, 'replies', 'back', 'channel', '$ref')).toBeNull();
     expect(namedAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'bindings', 'channel', '$ref')).toBeNull();
     expect(namedAt(NOTE_TOPICS, 'components', 'messages', 'NoteEvent', 'channel', '$ref')).toBeNull();
+  });
+});
+
+describe('the messages an operation lists', () => {
+  const SEND = ['operations', 'sendCreateNote', 'messages'];
+  const createNote = (said: boolean) => ({
+    written: '#/channels/noteCommands/messages/createNote',
+    name: 'createNote',
+    outlineKey: 'channel:noteCommands:message:createNote',
+    said,
+  });
+  const ping = (said: boolean) => ({
+    written: '#/channels/noteCommands/messages/ping',
+    name: 'ping',
+    outlineKey: 'channel:noteCommands:message:ping',
+    said,
+  });
+  const noteEvent = {
+    written: '#/channels/noteEvents/messages/noteEvent',
+    name: 'noteEvent',
+    outlineKey: 'channel:noteEvents:message:noteEvent',
+    said: false,
+  };
+
+  it('are of its channel: each by its name, its row’s key and a pointer to it, the ones it lists marked', () => {
+    expect(listedAt(NOTE_TOPICS, ...SEND)).toEqual({ parts: [createNote(true), ping(false)], strays: [] });
+    const both = swapped(
+      NOTE_TOPICS,
+      "      - $ref: '#/channels/noteCommands/messages/createNote'\n",
+      "      - $ref: '#/channels/noteCommands/messages/ping'\n      - $ref: '#/channels/noteCommands/messages/createNote'\n",
+    );
+    // In the order the channel writes them, whatever order the list does.
+    expect(listedAt(both, ...SEND)).toEqual({ parts: [createNote(true), ping(true)], strays: [] });
+  });
+
+  it('are every message of its channel, none marked, where it lists none', () => {
+    expect(listedAt(NOTE_TOPICS, 'operations', 'onNoteEvent', 'messages')).toEqual({ parts: [noteEvent], strays: [] });
+  });
+
+  it('says a listed message of another channel as the text writes it, ruled out: an operation put on another channel', () => {
+    const moved = swapped(
+      NOTE_TOPICS,
+      "    channel:\n      $ref: '#/channels/noteCommands'\n",
+      "    channel:\n      $ref: '#/channels/noteEvents'\n",
+    );
+    expect(listedAt(moved, ...SEND)).toEqual({
+      parts: [noteEvent],
+      strays: [{ written: '#/channels/noteCommands/messages/createNote', ruledOut: true }],
+    });
+  });
+
+  it('says a reusable message, a message of another file and a pointer that leads nowhere the same way', () => {
+    const others = swapped(
+      NOTE_TOPICS,
+      "      - $ref: '#/channels/noteCommands/messages/createNote'\n",
+      [
+        "      - $ref: '#/components/messages/NoteEvent'",
+        "      - $ref: 'shared.yaml#/messages/Ping'",
+        "      - $ref: '#/channels/noteCommands/messages/gone'",
+        "      - $ref: '#/channels/noteCommands/messages/ping'",
+        '',
+      ].join('\n'),
+    );
+    expect(listedAt(others, ...SEND)).toEqual({
+      parts: [createNote(false), ping(true)],
+      strays: [
+        { written: '#/components/messages/NoteEvent', ruledOut: true },
+        { written: 'shared.yaml#/messages/Ping', ruledOut: true },
+        { written: '#/channels/noteCommands/messages/gone', ruledOut: true },
+      ],
+    });
+  });
+
+  it('says one reference a list holds twice as one part, and twice where it is none of them', () => {
+    const twice = swapped(
+      NOTE_TOPICS,
+      "      - $ref: '#/channels/noteCommands/messages/createNote'\n",
+      [
+        "      - $ref: '#/channels/noteCommands/messages/createNote'",
+        "      - $ref: '#/channels/noteCommands/messages/createNote'",
+        "      - $ref: '#/channels/noteEvents/messages/noteEvent'",
+        "      - $ref: '#/channels/noteEvents/messages/noteEvent'",
+        '',
+      ].join('\n'),
+    );
+    expect(listedAt(twice, ...SEND)).toEqual({
+      parts: [createNote(true), ping(false)],
+      strays: [
+        { written: '#/channels/noteEvents/messages/noteEvent', ruledOut: true },
+        { written: '#/channels/noteEvents/messages/noteEvent', ruledOut: true },
+      ],
+    });
+  });
+
+  it('says nothing of an item that is no reference', () => {
+    const inPlace = swapped(
+      NOTE_TOPICS,
+      "      - $ref: '#/channels/noteCommands/messages/createNote'\n",
+      '      - payload:\n          type: object\n',
+    );
+    expect(listedAt(inPlace, ...SEND)).toEqual({ parts: [createNote(false), ping(false)], strays: [] });
+  });
+
+  it('holds no part where the operation’s channel is not in the text, or is named in another file', () => {
+    const stray = { written: '#/channels/noteCommands/messages/createNote', ruledOut: true };
+    for (const ref of ["'#/channels/gone'", 'shared.yaml#/channels/notes']) {
+      const text = swapped(
+        NOTE_TOPICS,
+        "    channel:\n      $ref: '#/channels/noteCommands'\n",
+        `    channel:\n      $ref: ${ref}\n`,
+      );
+      expect(listedAt(text, ...SEND), ref).toEqual({ parts: [], strays: [stray] });
+    }
+  });
+
+  it('are those of a reusable channel for an operation on one, with no row to lead to', () => {
+    const text = swapped(
+      NOTE_TOPICS,
+      'components:\n',
+      [
+        'components:',
+        '  channels:',
+        '    audit:',
+        '      address: notes/audit',
+        '      messages:',
+        '        audited:',
+        '          payload:',
+        '            type: object',
+        '  operations:',
+        '    shared:',
+        '      action: send',
+        '      channel:',
+        "        $ref: '#/components/channels/audit'",
+        '      messages:',
+        "        - $ref: '#/components/channels/audit/messages/audited'",
+        '',
+      ].join('\n'),
+    );
+    expect(listedAt(text, 'components', 'operations', 'shared', 'messages')).toEqual({
+      parts: [{ written: '#/components/channels/audit/messages/audited', name: 'audited', said: true }],
+      strays: [],
+    });
+  });
+});
+
+describe('the servers a channel is on', () => {
+  const EVENTS = ['channels', 'noteEvents', 'servers'];
+  const production = (said: boolean) => ({
+    written: '#/servers/production',
+    name: 'production',
+    outlineKey: 'server:production',
+    said,
+  });
+  const development = (said: boolean) => ({
+    written: '#/servers/development',
+    name: 'development',
+    outlineKey: 'server:development',
+    said,
+  });
+
+  it('are the document’s own for one of its own channels, the ones it names marked', () => {
+    expect(listedAt(NOTE_TOPICS, ...EVENTS)).toEqual({ parts: [production(true), development(false)], strays: [] });
+    expect(listedAt(NOTE_TOPICS, 'channels', 'noteCommands', 'servers')).toEqual({
+      parts: [production(false), development(false)],
+      strays: [],
+    });
+  });
+
+  it('says any other server such a channel names as the text writes it, ruled out: a reusable one, one of another file', () => {
+    const others = swapped(
+      NOTE_TOPICS,
+      "      - $ref: '#/servers/production'\n",
+      "      - $ref: '#/components/servers/local'\n      - $ref: 'shared.yaml#/servers/edge'\n",
+    );
+    expect(listedAt(others, ...EVENTS)).toEqual({
+      parts: [production(false), development(false)],
+      strays: [
+        { written: '#/components/servers/local', ruledOut: true },
+        { written: 'shared.yaml#/servers/edge', ruledOut: true },
+      ],
+    });
+  });
+
+  it('never reads a reference to another file as one into this text, whatever its path reads like', () => {
+    const beside = swapped(
+      NOTE_TOPICS,
+      "      - $ref: '#/servers/production'\n",
+      '      - $ref: ./servers/production\n',
+    );
+    expect(listedAt(beside, ...EVENTS)).toEqual({
+      parts: [production(false), development(false)],
+      strays: [{ written: './servers/production', ruledOut: true }],
+    });
+  });
+
+  it('are any server the text holds for a reusable channel, which may name one of another file too', () => {
+    const text = swapped(
+      NOTE_TOPICS,
+      'components:\n',
+      [
+        'components:',
+        '  channels:',
+        '    audit:',
+        '      address: notes/audit',
+        '      servers:',
+        "        - $ref: '#/components/servers/local'",
+        "        - $ref: 'shared.yaml#/servers/edge'",
+        "        - $ref: '#/servers/gone'",
+        '',
+      ].join('\n'),
+    );
+    expect(listedAt(text, 'components', 'channels', 'audit', 'servers')).toEqual({
+      parts: [
+        production(false),
+        development(false),
+        { written: '#/components/servers/local', name: 'local', outlineKey: 'component:servers:local', said: true },
+      ],
+      strays: [
+        { written: 'shared.yaml#/servers/edge', ruledOut: false },
+        // A pointer into this text that leads to no server names none, wherever the channel is written.
+        { written: '#/servers/gone', ruledOut: true },
+      ],
+    });
+  });
+});
+
+describe('a place that is no list of names', () => {
+  it('is any other list, and one of these keywords in a part of another kind or deeper than a part', () => {
+    expect(listedAt(NOTE_TOPICS, 'channels', 'noteEvents', 'messages')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'servers')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'servers', 'production', 'security')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'info', 'tags')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'servers', 'production', 'servers')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'components', 'messages', 'NoteEvent', 'messages')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'bindings', 'messages')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'operations', 'messages')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'messages')).toBeNull();
   });
 });

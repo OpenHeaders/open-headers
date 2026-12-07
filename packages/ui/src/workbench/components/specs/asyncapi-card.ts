@@ -12,7 +12,11 @@
  * own lines of the file. A reference to a part is a name that leads to
  * it, never that part's text again; the channel an operation or a reply
  * is on says where its reference is written too, for a page that names
- * another in its place.
+ * another in its place. A list of such names — the messages an
+ * operation lists, the servers a channel is on — says where the part
+ * writes it, for a page that ticks them; the operation's has a section
+ * of its own for that, which is the list's place alone where the card
+ * draws each message it lists under the message's own heading.
  *
  * The plain values a card draws as its mark and its box — a server's
  * host, pathname and protocol, a channel's address, an operation's
@@ -141,6 +145,17 @@ function writtenAt(
 ): readonly string[] | undefined {
   const at = [...read.path, ...names];
   return read.ref === undefined && reading.plainKindAt(at) !== null ? at : undefined;
+}
+
+/**
+ * Where a list of names is written, for a page to tick them: under its
+ * keyword, where what says it writes it itself and the text takes an
+ * item there. One read through a reference is another part's to change
+ * and says no place.
+ */
+function listedAt(reading: AsyncApiReading, read: AsyncApiFollowed, keyword: string): readonly string[] | undefined {
+  const at = [...read.path, keyword];
+  return read.ref === undefined && reading.takesItemsAt(at) ? at : undefined;
 }
 
 /**
@@ -407,7 +422,8 @@ function channelServersSection(reader: Reader, read: AsyncApiFollowed): SpecCard
   const { reading } = reader;
   if (reading.servers.length === 0) return [];
   const links = namedLinks(reader, own(read.value, 'servers'), [...read.path, 'servers'], () => ({}));
-  const section = linksSection(groupHeading('servers', 'servers'), links, 'servers');
+  const at = listedAt(reading, read, 'servers');
+  const section = linksSection(groupHeading('servers', 'servers'), links, 'servers', at);
   return [links.length === 0 ? { ...section, note: 'everyServer' } : section];
 }
 
@@ -452,17 +468,19 @@ const channelCard: PartCard = (reader, base, part, read) => {
 function operationMessages(reader: Reader, read: AsyncApiFollowed, channel: AsyncApiFollowed): SpecCardSection[] {
   const { reading } = reader;
   const heading = groupHeading(asyncApiComponentGroupKey('messages'), 'messages');
+  const at = listedAt(reading, read, 'messages');
   const listed = list(own(read.value, 'messages')).flatMap((entry) => refOf(entry) ?? []);
   if (listed.length === 0) {
     const every = reading.messagesOf(channel);
     if (every.length === 0) return [];
     return [
-      { ...linksSection(heading, []), note: 'everyMessage' },
+      { ...linksSection(heading, [], undefined, at), note: 'everyMessage' },
       ...every.map((message) => messageSection(reader, message.name, message.path)),
     ];
   }
   const elsewhere = listed.filter((ref) => !isLocalRef(ref));
   return [
+    ...(at !== undefined ? [linksSection(heading, [], undefined, at)] : []),
     ...listed.filter(isLocalRef).map((ref) => {
       const path = pointerSegments(ref);
       return messageSection(reader, path[path.length - 1] ?? ref, path);

@@ -81,6 +81,19 @@
  *       and pathname longer than the line the name reads whole on one
  *       line, folded and open, in a narrower window too; the box is one
  *       line cut short and says its whole text on hover.
+ *   T16 Visual draws a value by what it can be written as: one of a few
+ *       standing whole on its line, one of a longer set picked from its
+ *       list, a number a field that never gives a text that is none.
+ *   T17 Visual lets a part name another: the channel an operation or a
+ *       reply is on, its name the link to it and a press beside it
+ *       listing the document's channels.
+ *   T18 Visual lets a part list the parts it names: a tick for every
+ *       message of an operation's channel and for every server a
+ *       channel can be on; a tick writes a reference as the list's last
+ *       item, its key with the first, and takes an item's lines out, the
+ *       key with the last; a listed message of another channel is drawn
+ *       as the text writes it and its tick takes it out; the page's undo
+ *       and redo keys step each from the tick.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -1847,4 +1860,200 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   await operation.getByTestId('spec-visual-row-code').click();
   await expect(visual).toHaveCount(0);
   await expect(lines).toContainText("$ref: '#/channels/newChannel'");
+});
+
+// ── T18: a list of names ticked on the Visual face ──────────────────
+
+test('T18 — Visual lets a part list the parts it names: an operation that lists no message draws a tick for every message of its channel, none marked, under the note; a tick writes the list with its first item and the operation reads that message alone, the row open and the focus on the tick; the page’s undo and redo keys step it from the tick; a tick by the keyboard lists another, a mark pressed takes its item out, and the last one takes the list with it; a listed message of the channel the operation was on is drawn as the text writes it, and its tick takes it out with the page holding the focus; a channel’s servers are ticked the same way, a name beside a tick still leading to its part; Spec Preview draws the names alone', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  const { row } = await createSpec(/AsyncAPI 3\.0$/, 'Note Lists');
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const OPERATION = 'asyncOperation:sendSubscribe';
+  const CHANNEL = 'channel:noteEvents';
+  const SUBSCRIBE = '#/channels/noteEvents/messages/subscribe';
+  const NOTE_EVENT = '#/channels/noteEvents/messages/noteEvent';
+  const PING = '#/channels/presence/messages/ping';
+  const DEVELOPMENT = '#/servers/development';
+  const EVERY_MESSAGE = 'No message is listed, so every message of the channel applies.';
+  /** The parts an open row's list draws a tick for, one of them by the pointer to it, and that part's tick. */
+  const partsOf = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-list-part');
+  const partOf = (outlineKey: string, written: string) =>
+    visualRow(outlineKey).locator(`[data-testid="spec-visual-list-part"][data-value="${written}"]`);
+  const tickOf = (outlineKey: string, written: string) =>
+    partOf(outlineKey, written).getByTestId('spec-visual-list-tick');
+  /** What a list holds that is none of its parts. */
+  const straysOf = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-list-stray');
+  const noteOf = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-card-note');
+  const operation = visualRow(OPERATION);
+  const channel = visualRow(CHANNEL);
+  const headings = operation.getByTestId('spec-card-heading');
+
+  // An operation that lists no message: a tick for every message of its channel, none marked, under the
+  // note that says what that means, and the card reads them all.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(partsOf(OPERATION)).toHaveText(['subscribe', 'noteEvent']);
+  await expect(tickOf(OPERATION, SUBSCRIBE)).not.toBeChecked();
+  await expect(tickOf(OPERATION, NOTE_EVENT)).not.toBeChecked();
+  await expect(tickOf(OPERATION, SUBSCRIBE)).toHaveAttribute('aria-label', 'subscribe');
+  await expect(noteOf(OPERATION)).toHaveText(EVERY_MESSAGE);
+  await expect(headings).toHaveText(['Messages', /^subscribe/, /^noteEvent/]);
+
+  // A press on a tick writes the list with that one message: the mark follows, the note is gone, the card
+  // reads that message alone, the row stays open and the tick holds the focus.
+  await tickOf(OPERATION, SUBSCRIBE).click();
+  await expect(tickOf(OPERATION, SUBSCRIBE)).toBeChecked();
+  await expect(tickOf(OPERATION, NOTE_EVENT)).not.toBeChecked();
+  await expect(noteOf(OPERATION)).toHaveCount(0);
+  await expect(headings).toHaveText(['Messages', /^subscribe/]);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(OPERATION, SUBSCRIBE)).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the tick, takes the list back; redo writes it again. The tick keeps the focus.
+  await page.keyboard.press(undo);
+  await expect(tickOf(OPERATION, SUBSCRIBE)).not.toBeChecked();
+  await expect(noteOf(OPERATION)).toHaveText(EVERY_MESSAGE);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(OPERATION, SUBSCRIBE)).toBeFocused();
+  await page.keyboard.press(redo);
+  await expect(tickOf(OPERATION, SUBSCRIBE)).toBeChecked();
+  await expect(noteOf(OPERATION)).toHaveCount(0);
+  await expect(tickOf(OPERATION, SUBSCRIBE)).toBeFocused();
+
+  // By the keyboard: the next tick, at Space. The list holds both, in the order they were ticked.
+  await tickOf(OPERATION, NOTE_EVENT).focus();
+  await page.keyboard.press('Space');
+  await expect(tickOf(OPERATION, NOTE_EVENT)).toBeChecked();
+  await expect(headings).toHaveText(['Messages', /^subscribe/, /^noteEvent/]);
+  await expect(tickOf(OPERATION, NOTE_EVENT)).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A mark pressed takes its item out and no other; undo brings it back, redo takes it again, the row open.
+  await tickOf(OPERATION, SUBSCRIBE).click();
+  await expect(tickOf(OPERATION, SUBSCRIBE)).not.toBeChecked();
+  await expect(tickOf(OPERATION, NOTE_EVENT)).toBeChecked();
+  await expect(headings).toHaveText(['Messages', /^noteEvent/]);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(tickOf(OPERATION, SUBSCRIBE)).toBeChecked();
+  await expect(headings).toHaveText(['Messages', /^subscribe/, /^noteEvent/]);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(redo);
+  await expect(tickOf(OPERATION, SUBSCRIBE)).not.toBeChecked();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // The last mark pressed takes the list with it: the note is back, and the card reads every message.
+  await tickOf(OPERATION, NOTE_EVENT).click();
+  await expect(tickOf(OPERATION, NOTE_EVENT)).not.toBeChecked();
+  await expect(noteOf(OPERATION)).toHaveText(EVERY_MESSAGE);
+  await expect(headings).toHaveText(['Messages', /^subscribe/, /^noteEvent/]);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The operation lists a message, then is put on another channel: the message it still lists is none of
+  // that channel's. The list draws it after its parts, ticked, as the text writes it; nothing else says so.
+  await tickOf(OPERATION, SUBSCRIBE).click();
+  await expect(tickOf(OPERATION, SUBSCRIBE)).toBeChecked();
+  await operation
+    .locator('[data-testid="spec-card-field"][data-field="channel"]')
+    .getByTestId('spec-visual-value-names')
+    .click();
+  await page.locator('[data-testid="spec-visual-value-pick-option"][data-value="#/channels/presence"]').click();
+  await expect(partsOf(OPERATION)).toHaveText(['ping']);
+  await expect(tickOf(OPERATION, PING)).not.toBeChecked();
+  await expect(straysOf(OPERATION)).toHaveText([SUBSCRIBE]);
+  await expect(straysOf(OPERATION)).toHaveAttribute('data-ruled-out', 'true');
+  await expect(straysOf(OPERATION).getByTestId('spec-visual-list-tick')).toBeChecked();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Its tick takes it out: it leaves the row, the page holds the focus, and the operation takes every
+  // message of the channel it is on. The page's undo key brings it back, redo takes it again.
+  await straysOf(OPERATION).getByTestId('spec-visual-list-tick').click();
+  await expect(straysOf(OPERATION)).toHaveCount(0);
+  await expect(visual).toBeFocused();
+  await expect(noteOf(OPERATION)).toHaveText(EVERY_MESSAGE);
+  await expect(headings).toHaveText(['Messages', /^ping/]);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(straysOf(OPERATION)).toHaveText([SUBSCRIBE]);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(redo);
+  await expect(straysOf(OPERATION)).toHaveCount(0);
+  await tickOf(OPERATION, PING).click();
+  await expect(tickOf(OPERATION, PING)).toBeChecked();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A channel that names no server: a tick for each of the document's, none marked, under its own note.
+  // A tick writes the list as the channel's last lines; the row stays open and the tick holds the focus.
+  await channel.getByTestId('spec-visual-row-press').click();
+  await expect(channel).toHaveAttribute('data-open', 'true');
+  await expect(partsOf(CHANNEL)).toHaveText(['production', 'development']);
+  await expect(noteOf(CHANNEL)).toHaveText('On every server of the document.');
+  await tickOf(CHANNEL, DEVELOPMENT).click();
+  await expect(tickOf(CHANNEL, DEVELOPMENT)).toBeChecked();
+  await expect(tickOf(CHANNEL, '#/servers/production')).not.toBeChecked();
+  await expect(noteOf(CHANNEL)).toHaveCount(0);
+  await expect(channel).toHaveAttribute('data-open', 'true');
+  await expect(tickOf(CHANNEL, DEVELOPMENT)).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Spec Preview reads the channel and draws the server it names as a name that leads there: no tick.
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('noteEvents');
+  await expect(preview.getByTestId('spec-card-link').filter({ hasText: 'development' })).toHaveCount(1);
+  await expect(preview.getByTestId('spec-visual-list')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-list')).toHaveCount(1);
+
+  // The name beside a tick is still the link that leads to its part: the server's row opens, the channel's folds.
+  await partOf(CHANNEL, DEVELOPMENT).getByTestId('spec-card-go').click();
+  await expect(visualRow('server:development')).toHaveAttribute('data-open', 'true');
+  await expect(channel).toHaveAttribute('data-open', 'false');
+
+  // The text's own face holds each list as items of its own lines, a quoted pointer each: the one reference
+  // to that server, and the one to that message.
+  await channel.getByTestId('spec-visual-row-press').click();
+  await expect(channel).toHaveAttribute('data-open', 'true');
+  await channel.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText(`- $ref: '${DEVELOPMENT}'`);
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await operation.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText(`- $ref: '${PING}'`);
+  await expect(lines).not.toContainText(SUBSCRIBE);
+
+  // A list written as its section's last lines, the next section's key straight under it: the blank line
+  // above Operations is taken out in the text, and the last channel lists a server. That name taken out
+  // again leaves the caret in the channel that listed it, not on the group its lines stood above: the row
+  // stays open, and the page's undo key brings the list back to the same open row.
+  const PRESENCE = 'channel:presence';
+  const presence = visualRow(PRESENCE);
+  await row('operations').click();
+  await page.keyboard.press('Backspace');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  // The caret stands on the Operations group: no row is open once the tab has read the text typed.
+  await expect(visual.locator('[data-testid="spec-visual-row"][data-open="true"]')).toHaveCount(0);
+  await presence.getByTestId('spec-visual-row-press').click();
+  await expect(presence).toHaveAttribute('data-open', 'true');
+  await tickOf(PRESENCE, '#/servers/production').click();
+  await expect(tickOf(PRESENCE, '#/servers/production')).toBeChecked();
+  await expect(presence).toHaveAttribute('data-open', 'true');
+  await tickOf(PRESENCE, '#/servers/production').click();
+  await expect(presence).toHaveAttribute('data-open', 'true');
+  await expect(noteOf(PRESENCE)).toHaveText('On every server of the document.');
+  await expect(tickOf(PRESENCE, '#/servers/production')).not.toBeChecked();
+  await page.keyboard.press(undo);
+  await expect(tickOf(PRESENCE, '#/servers/production')).toBeChecked();
+  await expect(presence).toHaveAttribute('data-open', 'true');
 });

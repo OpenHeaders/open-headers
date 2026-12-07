@@ -102,11 +102,13 @@ import { planSpecInsertion, type SpecInsertTarget, specAcceptsInserts } from './
 import { specOutlinePartAt } from './spec-outline-part';
 import {
   planSpecField,
+  planSpecListed,
   planSpecRemoval,
   planSpecRename,
   planSpecValue,
   type SpecInsertion,
   type SpecPartField,
+  type SpecPartListed,
   type SpecPartValue,
   type SpecReplacement,
 } from './spec-part-edits';
@@ -390,23 +392,26 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // there before the write, as a hand that typed the edit would have
   // put it: a step of undo then brings the focus back to what it
   // changed — the head for the document's title — and not to where the
-  // caret stood.
+  // caret stood. A stretch that is lines taken out starts where what
+  // follows them will stand, which may be another part: its plan says a
+  // place above it for the caret, shared the same way.
   const writeReplacement = useCallback(
-    (plan: SpecReplacement, source: string) => {
+    (plan: SpecReplacement, source: string, caret = plan.offset) => {
       const editor = editorRef.current;
       const monacoApi = monacoRef.current;
       const model = editor?.getModel();
       if (!editor || !monacoApi || !model) return;
       const start = model.getPositionAt(plan.offset);
       const end = model.getPositionAt(plan.end);
+      const stands = model.getPositionAt(caret);
       readNext();
-      editor.setPosition(start);
+      editor.setPosition(stands);
       keepCaret(editor);
       editor.pushUndoStop();
       editor.executeEdits(
         source,
         [{ range: new monacoApi.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: plan.text }],
-        [new monacoApi.Selection(start.lineNumber, start.column, start.lineNumber, start.column)],
+        [new monacoApi.Selection(stands.lineNumber, stands.column, stands.lineNumber, stands.column)],
       );
       editor.pushUndoStop();
       keepCaret(editor);
@@ -458,6 +463,25 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       if (plan) writeReplacement(plan, 'spec-part-value');
     },
     [writeReplacement],
+  );
+
+  // A tick of a list of names the page draws → a reference to the part
+  // written as the list's last item, an Add's own edit, or the lines of
+  // the item that is that reference taken out. The list is found in the
+  // LIVE model text by the names it is written under, and the item by
+  // the reference it is; the caret is left inside the part that lists
+  // it, which stays the open one.
+  const handleListed = useCallback(
+    (listed: SpecPartListed) => {
+      const model = editorRef.current?.getModel();
+      const format = specFormatRef.current;
+      if (!model || format === undefined) return;
+      const text = model.getValue();
+      const written = planSpecListed(text, format, specTextSyntax(text, syntaxRef.current), listed);
+      if (written?.kind === 'add') writeInsertion(written.plan, 'spec-part-listed', false);
+      if (written?.kind === 'take') writeReplacement(written.plan, 'spec-part-listed', written.plan.caret);
+    },
+    [writeInsertion, writeReplacement],
   );
 
   // The page's name field → the part's name written anew, the name
@@ -623,6 +647,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleValue(command.value);
         return;
       }
+      if (command.kind === 'listed') {
+        handleListed(command.listed);
+        return;
+      }
       if (command.kind === 'history') {
         handleHistory(command.step);
         return;
@@ -640,6 +668,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     handleInsert,
     handleField,
     handleValue,
+    handleListed,
     handleRename,
     handleRemove,
     handleHistory,
@@ -717,6 +746,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   );
   const handlePageValue = useCallback(
     (value: SpecPartValue) => postSpecEditorCommand(specUid, { kind: 'value', value }),
+    [specUid],
+  );
+  const handlePageListed = useCallback(
+    (listed: SpecPartListed) => postSpecEditorCommand(specUid, { kind: 'listed', listed }),
     [specUid],
   );
   const handlePageHistory = useCallback(
@@ -977,6 +1010,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
               onRemove={handlePageRemove}
               onField={handlePageField}
               onValue={handlePageValue}
+              onListed={handlePageListed}
               onShowCode={handleShowCode}
               onHistory={handlePageHistory}
             />

@@ -295,6 +295,35 @@ describe('a channel’s card', () => {
     expect(grouped(commands, 'servers')).toMatchObject({ links: [], note: 'everyServer', headingKey: 'servers' });
   });
 
+  it('says where it writes the list of its servers: where it writes one, and where it writes none yet', () => {
+    expect(grouped(events, 'servers')).toMatchObject({ listAt: ['channels', 'noteEvents', 'servers'] });
+    expect(grouped(commands, 'servers')).toMatchObject({ listAt: ['channels', 'noteCommands', 'servers'] });
+  });
+
+  it('says no place for a list written in flow style, nor for one of a channel read through a reference', () => {
+    const flow = cardOf(
+      NOTE_TOPICS.replace(
+        "    servers:\n      - $ref: '#/servers/production'\n",
+        "    servers: [{ $ref: '#/servers/production' }]\n",
+      ),
+      'channel:noteEvents',
+    );
+    expect(linksOf(grouped(flow, 'servers'))).toEqual([{ label: 'production', outlineKey: 'server:production' }]);
+    expect(grouped(flow, 'servers')).not.toHaveProperty('listAt');
+    const through = cardOf(
+      NOTE_TOPICS.replace(
+        '  noteCommands:\n',
+        "  viaReference:\n    $ref: '#/components/channels/shared'\n  noteCommands:\n",
+      ).replace(
+        'components:\n',
+        "components:\n  channels:\n    shared:\n      address: notes/shared\n      servers:\n        - $ref: '#/servers/production'\n",
+      ),
+      'channel:viaReference',
+    );
+    expect(linksOf(grouped(through, 'servers'))).toEqual([{ label: 'production', outlineKey: 'server:production' }]);
+    expect(grouped(through, 'servers')).not.toHaveProperty('listAt');
+  });
+
   it('reads a parameter through the reusable one it names', () => {
     expect(fieldsOf(grouped(events, 'components:parameters'))).toEqual([
       plain('noteId', {
@@ -400,6 +429,49 @@ describe('an operation’s card', () => {
     expect(named(send, 'createNote')).toMatchObject({ headingKey: 'channel:noteCommands:message:createNote' });
     expect(send.sections.some((s) => s.heading?.kind === 'text' && s.heading.text === 'ping')).toBe(false);
     expect(send.external).toBe(false);
+  });
+
+  it('says where it writes the list of its messages: with its note where it lists none, as the place alone where it lists some', () => {
+    expect(grouped(receive, 'components:messages')).toMatchObject({
+      note: 'everyMessage',
+      listAt: ['operations', 'onNoteEvent', 'messages'],
+    });
+    const place = grouped(send, 'components:messages');
+    expect(place).toEqual({
+      kind: 'links',
+      heading: { kind: 'group', outlineKey: 'components:messages', text: 'messages' },
+      chips: [],
+      links: [],
+      listAt: ['operations', 'sendCreateNote', 'messages'],
+    });
+    // The place leads the messages it lists.
+    expect(send.sections.indexOf(place)).toBe(send.sections.indexOf(named(send, 'createNote')) - 1);
+  });
+
+  it('says no place for a list written in flow style, nor for one of an operation read through a reference', () => {
+    const flow = cardOf(
+      NOTE_TOPICS.replace(
+        "    messages:\n      - $ref: '#/channels/noteCommands/messages/createNote'\n",
+        "    messages: [{ $ref: '#/channels/noteCommands/messages/createNote' }]\n",
+      ),
+      'asyncOperation:sendCreateNote',
+    );
+    expect(named(flow, 'createNote')).toMatchObject({ headingKey: 'channel:noteCommands:message:createNote' });
+    expect(
+      flow.sections.some((s) => s.heading?.kind === 'group' && s.heading.outlineKey === 'components:messages'),
+    ).toBe(false);
+    const through = cardOf(
+      NOTE_TOPICS.replace(
+        '  sendCreateNote:\n',
+        "  viaReference:\n    $ref: '#/components/operations/shared'\n  sendCreateNote:\n",
+      ).replace(
+        'components:\n',
+        "components:\n  operations:\n    shared:\n      action: send\n      channel:\n        $ref: '#/channels/noteEvents'\n",
+      ),
+      'asyncOperation:viaReference',
+    );
+    expect(grouped(through, 'components:messages')).toMatchObject({ note: 'everyMessage' });
+    expect(grouped(through, 'components:messages')).not.toHaveProperty('listAt');
   });
 
   it('reads its reply: the channel, where the address comes from, the messages', () => {

@@ -14,8 +14,11 @@
  *
  * The card is read only. A host that changes the text says how a plain
  * value is drawn (`DrawValue`), as a spec's page does for an open row
- * and for its head; the window says nothing, and a value reads as text,
- * a part's name as the link it is.
+ * and for its head, and how a list of names is (`DrawList`), in place
+ * of the names the card lists; the window says neither, and a value
+ * reads as text, a part's name as the link it is, a list as its names.
+ * A section that is a list's place alone is a host's to draw: the
+ * window draws none of it.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -79,6 +82,13 @@ type Reveal = (outlineKey: string) => void;
  * part the text holds — the name as the link that leads there.
  */
 export type DrawValue = (at: readonly string[], text: string, lead?: React.ReactNode) => React.ReactNode;
+
+/**
+ * How a host draws a list of names the text takes an item into and out
+ * of: the list by where it is written. Nothing where the host draws
+ * none there, and the names the card lists stand.
+ */
+export type DrawList = (at: readonly string[]) => React.ReactNode;
 
 /** A name that leads to its part — the app's link, reached by the keyboard too. */
 export const PartLink: React.FC<{ outlineKey: string; onReveal: Reveal; children: React.ReactNode }> = ({
@@ -240,16 +250,23 @@ const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onR
   );
 };
 
-const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal; drawValue?: DrawValue }> = ({
-  section,
-  onReveal,
-  drawValue,
-}) => {
+const Section: React.FC<{
+  section: SpecCardSection;
+  onReveal: Reveal;
+  drawValue?: DrawValue;
+  drawList?: DrawList;
+}> = ({ section, onReveal, drawValue, drawList }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { heading } = section;
   const nothingRefers =
     section.kind === 'links' && section.links.length === 0 && heading?.kind === 'label' && heading.label === 'usedBy';
+  const listAt = section.kind === 'links' ? section.listAt : undefined;
+  const ticks = listAt !== undefined ? (drawList?.(listAt) ?? null) : null;
+  // A list's place alone — no name, no note — is drawn by the host that ticks it, or not at all.
+  const placeAlone =
+    section.kind === 'links' && listAt !== undefined && section.links.length === 0 && section.note === undefined;
+  if (placeAlone && ticks === null) return null;
   return (
     <section style={{ marginTop: heading === null ? 10 : 14 }}>
       {heading !== null && (
@@ -308,9 +325,10 @@ const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal; drawValue?
           <FieldRow key={field.name} field={field} onReveal={onReveal} drawValue={drawValue} />
         ))}
       {section.kind === 'links' &&
-        section.links.map((link) => (
-          <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} onReveal={onReveal} />
-        ))}
+        (ticks ??
+          section.links.map((link) => (
+            <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} onReveal={onReveal} />
+          )))}
       {section.kind === 'lines' && (
         <pre
           style={{
@@ -342,14 +360,15 @@ const Section: React.FC<{ section: SpecCardSection; onReveal: Reveal; drawValue?
 /**
  * What a card says under its name: the description as markdown, its
  * sections, and the line for a reference to another file. A spec's page
- * draws an open row's body with it, and says there how a plain value is
- * drawn.
+ * draws an open row's body with it, and says there how a plain value
+ * and a list of names are drawn.
  */
-export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal; drawValue?: DrawValue }> = ({
-  card,
-  onReveal,
-  drawValue,
-}) => {
+export const SpecCardSections: React.FC<{
+  card: SpecCard;
+  onReveal: Reveal;
+  drawValue?: DrawValue;
+  drawList?: DrawList;
+}> = ({ card, onReveal, drawValue, drawList }) => {
   const { token } = theme.useToken();
   const t = useT();
   return (
@@ -361,7 +380,7 @@ export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal; draw
       )}
       {card.sections.map((section, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a card's sections are built in one fixed order
-        <Section key={index} section={section} onReveal={onReveal} drawValue={drawValue} />
+        <Section key={index} section={section} onReveal={onReveal} drawValue={drawValue} drawList={drawList} />
       ))}
       {card.external && (
         <div style={{ color: token.colorTextTertiary, fontSize: 11, marginTop: 12 }} data-testid="spec-card-external">

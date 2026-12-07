@@ -14,14 +14,14 @@
  * facts — each a press where it is read, a value of a kind — one of a
  * few standing whole on its line, one of a longer set picked from its
  * list, a number typed — a value that names another part, its name the
- * link to it and a press beside it listing the parts it can name, and
- * the undo keys.
+ * link to it and a press beside it listing the parts it can name, a
+ * list of names, each part it can name a tick, and the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
 import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
 import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
-import type { SpecPartValue } from '@openheaders/ui/workbench/components/specs/spec-insertion';
+import type { SpecPartListed, SpecPartValue } from '@openheaders/ui/workbench/components/specs/spec-insertion';
 import {
   __resetSpecLiveCaretsForTests,
   publishSpecLiveCaret,
@@ -43,6 +43,7 @@ import SpecVisualPage, { type SpecVisualAdded } from '@openheaders/ui/workbench/
 import SpecVisualStrip from '@openheaders/ui/workbench/components/specs/visual/SpecVisualStrip';
 import { useSpecVisual } from '@openheaders/ui/workbench/components/specs/visual/use-spec-visual';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { theme } from 'antd';
 import type React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
@@ -65,6 +66,7 @@ interface Asks {
   onRemove: (outlineKey: string) => void;
   onField: (field: specPartFields.SpecPartField) => void;
   onValue: (value: SpecPartValue) => void;
+  onListed: (listed: SpecPartListed) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -79,6 +81,7 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
   onRemove,
   onField,
   onValue,
+  onListed,
   onShowCode,
   onHistory,
 }) => {
@@ -97,6 +100,7 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
         onRemove={onRemove}
         onField={onField}
         onValue={onValue}
+        onListed={onListed}
         onShowCode={onShowCode}
         onHistory={onHistory}
       />
@@ -112,6 +116,7 @@ function asks() {
     onRemove: vi.fn<Asks['onRemove']>(),
     onField: vi.fn<Asks['onField']>(),
     onValue: vi.fn<Asks['onValue']>(),
+    onListed: vi.fn<Asks['onListed']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -1733,6 +1738,269 @@ describe('a value that names another part', () => {
     expect(field.textContent).toBe('channelnoteEventsnotes/{noteId}/events');
     expect(lead(field)?.getAttribute('data-outline-key')).toBe('channel:noteEvents');
     expect(names(field)).toBeNull();
+  });
+});
+
+describe('a list of names of an open row', () => {
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const SEND = 'asyncOperation:sendCreateNote';
+  const RECEIVE = 'asyncOperation:onNoteEvent';
+  const EVENTS = 'channel:noteEvents';
+  const COMMANDS = 'channel:noteCommands';
+  const SERVERS = ['channels', 'noteEvents', 'servers'];
+  const MESSAGES = ['operations', 'sendCreateNote', 'messages'];
+  const CREATE = '#/channels/noteCommands/messages/createNote';
+  const PING = '#/channels/noteCommands/messages/ping';
+  /** The fixture with the sending operation put on the channel of the events: it still lists a message of the one it was on. */
+  const MOVED = NOTE_TOPICS.replace(
+    "    channel:\n      $ref: '#/channels/noteCommands'\n",
+    "    channel:\n      $ref: '#/channels/noteEvents'\n",
+  );
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  const listOf = (outlineKey: string) => within(rowOf(outlineKey)).queryByTestId('spec-visual-list');
+  const itemsOf = (outlineKey: string, testId: string): HTMLElement[] => {
+    const list = listOf(outlineKey);
+    return list === null ? [] : within(list).queryAllByTestId(testId);
+  };
+  /** The parts a list draws a tick for: the reference each goes by, the name it reads, whether it is marked. */
+  const parts = (outlineKey: string) =>
+    itemsOf(outlineKey, 'spec-visual-list-part').map((item) => [
+      item.getAttribute('data-value'),
+      item.textContent,
+      within(item).getByRole<HTMLInputElement>('checkbox').checked,
+    ]);
+  const strays = (outlineKey: string) =>
+    itemsOf(outlineKey, 'spec-visual-list-stray').map((item) => [
+      item.textContent,
+      within(item).getByRole<HTMLInputElement>('checkbox').checked,
+      item.getAttribute('data-ruled-out'),
+    ]);
+  function tick(outlineKey: string, written: string): HTMLInputElement {
+    const item = [
+      ...itemsOf(outlineKey, 'spec-visual-list-part'),
+      ...itemsOf(outlineKey, 'spec-visual-list-stray'),
+    ].find((el) => el.getAttribute('data-value') === written);
+    if (item === undefined) throw new Error(`the row ${outlineKey} draws no tick for ${written}`);
+    return within(item).getByRole<HTMLInputElement>('checkbox');
+  }
+  const headings = (outlineKey: string) =>
+    within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-heading')
+      .map((heading) => heading.textContent);
+  const linkRows = (outlineKey: string) =>
+    within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-link')
+      .map((link) => link.textContent);
+
+  it('is a tick for every part it can name where the card lists the names, the ones it names marked: a channel’s servers', () => {
+    renderOpen(NOTE_TOPICS, 'channels', EVENTS);
+    expect(parts(EVENTS)).toEqual([
+      ['#/servers/production', 'production', true],
+      ['#/servers/development', 'development', false],
+    ]);
+    expect(strays(EVENTS)).toEqual([]);
+    // Each tick is named by its part, and stands under the Servers heading in place of the names listed there.
+    const production = tick(EVENTS, '#/servers/production');
+    expect([production.getAttribute('aria-label'), production.getAttribute('data-testid')]).toEqual([
+      'production',
+      'spec-visual-list-tick',
+    ]);
+    expect(listOf(EVENTS)?.closest('section')?.querySelector('[data-testid="spec-card-heading"]')?.textContent).toBe(
+      'Servers',
+    );
+    expect(linkRows(EVENTS)).not.toContain('production');
+    expect(within(rowOf(EVENTS)).queryByTestId('spec-card-note')).toBeNull();
+  });
+
+  it('marks none, under the note that says what that means, where the part lists none', () => {
+    renderOpen(NOTE_TOPICS, 'channels', COMMANDS);
+    expect(parts(COMMANDS)).toEqual([
+      ['#/servers/production', 'production', false],
+      ['#/servers/development', 'development', false],
+    ]);
+    expect(within(rowOf(COMMANDS)).getByTestId('spec-card-note').textContent).toBe('On every server of the document.');
+    sayCaret('operations', RECEIVE);
+    expect(parts(RECEIVE)).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
+    expect(within(rowOf(RECEIVE)).getByTestId('spec-card-note').textContent).toBe(
+      'No message is listed, so every message of the channel applies.',
+    );
+  });
+
+  it('stands for an operation’s messages under a heading of its own, before the messages it lists', () => {
+    renderOpen(NOTE_TOPICS, 'operations', SEND);
+    expect(headings(SEND)).toEqual(['Messages', 'createNote', 'Reply']);
+    expect(parts(SEND)).toEqual([
+      [CREATE, 'createNote', true],
+      [PING, 'ping', false],
+    ]);
+    expect(listOf(SEND)?.closest('section')?.querySelector('[data-testid="spec-card-heading"]')?.textContent).toBe(
+      'Messages',
+    );
+    expect(within(rowOf(SEND)).queryByTestId('spec-card-note')).toBeNull();
+  });
+
+  it('asks the tab for the part ticked, by where the list is written and a pointer to the part, and keeps none itself', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'channels', EVENTS);
+    fireEvent.click(tick(EVENTS, '#/servers/development'));
+    expect(asked.onListed.mock.calls).toEqual([[{ path: SERVERS, written: '#/servers/development', listed: true }]]);
+    // The mark follows the text, which has not changed.
+    expect(parts(EVENTS).map(([, , marked]) => marked)).toEqual([true, false]);
+    expect(openRows()).toEqual([EVENTS]);
+    expect(asked.onReveal).not.toHaveBeenCalled();
+  });
+
+  it('asks the tab to take out the part whose mark is pressed, by the reference the list writes for it', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', SEND);
+    fireEvent.click(tick(SEND, CREATE));
+    fireEvent.click(tick(SEND, PING));
+    expect(asked.onListed.mock.calls).toEqual([
+      [{ path: MESSAGES, written: CREATE, listed: false }],
+      [{ path: MESSAGES, written: PING, listed: true }],
+    ]);
+    expect(parts(SEND).map(([, , marked]) => marked)).toEqual([true, false]);
+  });
+
+  it('reads the text the tab then says: the marks, and the note once the list is gone', () => {
+    renderOpen(NOTE_TOPICS, 'channels', EVENTS);
+    act(() =>
+      sayOutline(
+        NOTE_TOPICS.replace(
+          "      - $ref: '#/servers/production'\n",
+          "      - $ref: '#/servers/production'\n      - $ref: '#/servers/development'\n",
+        ),
+      ),
+    );
+    expect(parts(EVENTS).map(([, , marked]) => marked)).toEqual([true, true]);
+    act(() => sayOutline(NOTE_TOPICS.replace("    servers:\n      - $ref: '#/servers/production'\n", '')));
+    expect(parts(EVENTS).map(([, , marked]) => marked)).toEqual([false, false]);
+    expect(within(rowOf(EVENTS)).getByTestId('spec-card-note').textContent).toBe('On every server of the document.');
+    expect(openRows()).toEqual([EVENTS]);
+  });
+
+  it('keeps a part’s name the link that leads to it, and no part of its tick', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'channels', EVENTS);
+    const leads = within(listOf(EVENTS) as HTMLElement).getAllByTestId('spec-card-go');
+    expect(leads.map((lead) => [lead.textContent, lead.getAttribute('data-outline-key')])).toEqual([
+      ['production', 'server:production'],
+      ['development', 'server:development'],
+    ]);
+    fireEvent.click(leads[1]);
+    expect(asked.onReveal.mock.calls).toEqual([['server:development']]);
+    expect(asked.onListed).not.toHaveBeenCalled();
+  });
+
+  it('draws what the list holds that is none of its parts as the text writes it, marked, after them; its tick takes it out', () => {
+    const asked = renderOpen(MOVED, 'operations', SEND);
+    expect(parts(SEND)).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
+    expect(strays(SEND)).toEqual([[CREATE, true, 'true']]);
+    const stray = tick(SEND, CREATE);
+    expect(stray.getAttribute('aria-label')).toBe(CREATE);
+    // It names no part the page can lead to.
+    expect(
+      within(stray.closest('[data-testid="spec-visual-list-stray"]') as HTMLElement).queryByTestId('spec-card-go'),
+    ).toBeNull();
+    act(() => stray.focus());
+    fireEvent.click(stray);
+    expect(asked.onListed.mock.calls).toEqual([[{ path: MESSAGES, written: CREATE, listed: false }]]);
+    // It leaves the row with its item, so the page holds the focus its tick had.
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    act(() => sayOutline(MOVED.replace(`    messages:\n      - $ref: '${CREATE}'\n`, '')));
+    expect(strays(SEND)).toEqual([]);
+    expect(parts(SEND)).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
+  });
+
+  it('draws in the warning colour what its format rules out, and not what it may hold: a reusable channel’s servers', () => {
+    const AUDIT = 'component:channels:audit';
+    const text = NOTE_TOPICS.replace(
+      'components:\n',
+      [
+        'components:',
+        '  channels:',
+        '    audit:',
+        '      address: notes/audit',
+        '      servers:',
+        "        - $ref: '#/components/servers/local'",
+        "        - $ref: 'shared.yaml#/servers/edge'",
+        "        - $ref: '#/servers/gone'",
+        '',
+      ].join('\n'),
+    );
+    renderOpen(text, 'components', 'components:channels', AUDIT);
+    // A reusable channel can name any server the text holds, and one of another file.
+    expect(parts(AUDIT)).toEqual([
+      ['#/servers/production', 'production', false],
+      ['#/servers/development', 'development', false],
+      ['#/components/servers/local', 'local', true],
+    ]);
+    expect(strays(AUDIT)).toEqual([
+      ['shared.yaml#/servers/edge', true, 'false'],
+      ['#/servers/gone', true, 'true'],
+    ]);
+    const asStyle = (colour: string) => {
+      const probe = document.createElement('span');
+      probe.style.color = colour;
+      return probe.style.color;
+    };
+    const colourOf = (written: string) => {
+      const said = tick(AUDIT, written).closest('[data-testid="spec-visual-list-stray"]')?.lastElementChild;
+      if (!(said instanceof HTMLElement)) throw new Error(`the row draws no ${written}`);
+      return said.style.color;
+    };
+    const { colorWarningText } = theme.getDesignToken();
+    expect(colourOf('#/servers/gone')).toBe(asStyle(colorWarningText));
+    expect(colourOf('shared.yaml#/servers/edge')).not.toBe(asStyle(colorWarningText));
+  });
+
+  it('leaves the focus on a part’s tick that was pressed, where the press gave it none too', () => {
+    renderOpen(NOTE_TOPICS, 'channels', EVENTS);
+    const development = tick(EVENTS, '#/servers/development');
+    expect(document.activeElement).not.toBe(development);
+    fireEvent.click(development);
+    expect(document.activeElement).toBe(development);
+    fireEvent.click(tick(EVENTS, '#/servers/production'));
+    expect(document.activeElement).toBe(tick(EVENTS, '#/servers/production'));
+  });
+
+  it('leaves the undo keys the page’s from a tick, which has the focus back', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'channels', EVENTS);
+    const production = tick(EVENTS, '#/servers/production');
+    act(() => production.focus());
+    expect(fireEvent.keyDown(production, { key: 'z', ...mod })).toBe(false);
+    fireEvent.keyDown(production, { key: 'z', shiftKey: true, ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo'], ['redo']]);
+    expect(document.activeElement).toBe(production);
+  });
+
+  it('is the names as the card lists them, with no tick, for a list the text writes in flow style', () => {
+    const flow = NOTE_TOPICS.replace(
+      "    servers:\n      - $ref: '#/servers/production'\n",
+      "    servers: [{ $ref: '#/servers/production' }]\n",
+    );
+    expect(flow).not.toBe(NOTE_TOPICS);
+    renderOpen(flow, 'channels', EVENTS);
+    expect(listOf(EVENTS)).toBeNull();
+    expect(linkRows(EVENTS)).toContain('production');
+    expect(rowOf(EVENTS).querySelector('input')).toBeNull();
+  });
+
+  it('is the names alone on a text that takes no edit from the page, and no heading for a list’s place alone', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('channels', EVENTS);
+    expect(listOf(EVENTS)).toBeNull();
+    expect(linkRows(EVENTS)).toContain('production');
+    sayCaret('operations', SEND);
+    expect(listOf(SEND)).toBeNull();
+    expect(headings(SEND)).toEqual(['createNote', 'Reply']);
+    expect(rowOf(SEND).querySelector('input')).toBeNull();
   });
 });
 

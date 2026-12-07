@@ -8,7 +8,9 @@
  * never by a place in the text, and so does a name whose reference a
  * page can write anew; a value the card draws as its mark or its
  * box says so as a field too (`lineFields`), and one it draws as its
- * title or its quiet line beside it (`titleAt`, `subtitleAt`). The card
+ * title or its quiet line beside it (`titleAt`, `subtitleAt`). A list
+ * of names the part writes itself says where it is written the same
+ * way (`listAt`), for a page that ticks them. The card
  * holds no sentence of its own: a fixed heading or note is a label the
  * view words, everything else is what the document wrote.
  */
@@ -103,7 +105,18 @@ export type SpecCardSection =
       of: SpecCardTypePart[];
       fields: SpecCardField[];
     })
-  | (SpecCardSectionBase & { kind: 'links'; links: SpecCardLink[] })
+  | (SpecCardSectionBase & {
+      kind: 'links';
+      links: SpecCardLink[];
+      /**
+       * Where the text writes the list the links are the items of, when
+       * the part writes it itself and a page can add to it and take
+       * from it: the names from the text's root down to its key. A
+       * section with no link and no note that says it is the list's
+       * place alone.
+       */
+      listAt?: readonly string[];
+    })
   /** Lines of text kept as they are: the part's own lines of the file, or an example. */
   | (SpecCardSectionBase & { kind: 'lines'; text: string });
 
@@ -169,8 +182,16 @@ export function linksSection(
   heading: SpecCardHeading | null,
   links: SpecCardLink[],
   headingKey?: string,
+  listAt?: readonly string[],
 ): SpecCardSection {
-  return { kind: 'links', heading, chips: [], links, ...(headingKey !== undefined ? { headingKey } : {}) };
+  return {
+    kind: 'links',
+    heading,
+    chips: [],
+    links,
+    ...(headingKey !== undefined ? { headingKey } : {}),
+    ...(listAt !== undefined ? { listAt } : {}),
+  };
 }
 
 export function linesSection(heading: SpecCardHeading | null, lines: string): SpecCardSection {

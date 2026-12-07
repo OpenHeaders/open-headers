@@ -10,7 +10,9 @@
  *
  * A part that is in the text takes what it does not say yet the same
  * way: the field's text is `asyncapi-fields`', and it lands as the
- * part's last lines.
+ * part's last lines. A list of names takes its next the same way too:
+ * a reference to the part, written as the list's last item, the list's
+ * key with it where the part writes none yet.
  */
 
 import {
@@ -19,6 +21,7 @@ import {
   asyncApiMajorVersion,
 } from '@openheaders/core/asyncapi';
 import type { YAMLMap } from 'yaml';
+import { isMap } from 'yaml';
 import { asyncApiFieldSnippet } from './asyncapi-fields';
 import type { AsyncApiComponentKind } from './asyncapi-part-keys';
 import {
@@ -31,8 +34,8 @@ import {
   type AsyncApiSnippet,
   scalarString,
 } from './asyncapi-snippets';
-import type { SpecPartField } from './spec-insertion';
-import { keysAt, type YamlInsertPlan } from './yaml-insert';
+import type { SpecPartField, SpecPartListed } from './spec-insertion';
+import { keysAt, type YamlInsertPlan, yamlScalar } from './yaml-insert';
 
 export type AsyncApiInsertTarget =
   | { kind: 'asyncServer' }
@@ -106,4 +109,20 @@ export function asyncApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInse
   if (!isAsyncApi3(root)) return null;
   const snippet = asyncApiFieldSnippet(root, field);
   return snippet === null ? null : { snippet, section: { path: [...field.path], seq: false } };
+}
+
+/** Which item of a list, each as the text writes it, is the reference written `written`; -1 where none is. */
+export function asyncApiListedIndex(items: readonly unknown[], written: string): number {
+  return items.findIndex((item) => isMap(item) && scalarString(item, '$ref') === written);
+}
+
+/**
+ * A part a list of the text names from now on, written as the list's
+ * last item: a reference to it, which is what ends up selected. Null
+ * for a text that is not AsyncAPI 3.
+ */
+export function asyncApiListedPlan(root: YAMLMap, { path, written }: SpecPartListed): YamlInsertPlan | null {
+  if (!isAsyncApi3(root)) return null;
+  const token = yamlScalar(written);
+  return { snippet: { lines: [`$ref: ${token}`], token }, section: { path: [...path], seq: true } };
 }

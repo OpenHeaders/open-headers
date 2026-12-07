@@ -308,6 +308,24 @@ describe('SpecPreviewPanel', () => {
     expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
   });
 
+  it('draws the servers a channel is on as the names that lead to them, with no tick', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['channels', 'channel:noteEvents']);
+    renderPanel(SPEC_TAB);
+    expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toContain('production');
+    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
+  it('draws no heading for the place of a list alone: an operation that lists its messages reads as it did', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:sendCreateNote']);
+    renderPanel(SPEC_TAB);
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['createNote', 'Reply']);
+    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
   it('words a reusable part’s kind as the sidebar does, and says so when nothing refers to it', () => {
     sayAsyncOutline();
     publishSpecLiveCaret('spc00001', [
