@@ -8,12 +8,15 @@
  * one of those two, a number takes a number. Where it writes a string,
  * the format says whether the place takes one of a set and no other
  * (`asyncapi-fields`), or names another part of the text and which it
- * can name (`asyncapi-relations`); anywhere else a value is a text. A
- * card says what the document wrote and where, and no more: a view that
+ * can name (`asyncapi-relations`); anywhere else a value is a text, and
+ * where the place takes one of a set the format leaves open the text
+ * comes with the set's known members (`asyncapi-open-sets`). A card
+ * says what the document wrote and where, and no more: a view that
  * changes no text asks nothing here.
  */
 
 import { asyncApiFieldValues } from './asyncapi-fields';
+import { asyncApiKnownAt } from './asyncapi-open-sets';
 import { asyncApiNamedAt } from './asyncapi-relations';
 import type { SpecCardSource } from './spec-card';
 import type { SpecValueKind } from './spec-value-shapes';
@@ -36,7 +39,9 @@ export function specValueKind(source: SpecCardSource, at: readonly string[]): Sp
   const values = asyncApiFieldValues(document.reading, at);
   if (values !== null) return { kind: 'oneOf', values };
   const parts = asyncApiNamedAt(document.reading, at);
-  return parts === null ? TEXT : { kind: 'part', parts };
+  if (parts !== null) return { kind: 'part', parts };
+  const known = asyncApiKnownAt(document.reading, at);
+  return known === null ? TEXT : { kind: 'text', known };
 }
 
 /** Whether a text typed for a value of a kind is one the text would not take as that kind. */

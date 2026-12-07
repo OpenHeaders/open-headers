@@ -100,6 +100,12 @@
  *       in the reply's own field; nothing drawn where no name stands to
  *       tick; the page's undo and redo keys step each from the tick;
  *       Spec Preview draws the names alone.
+ *   T20 Visual lets a value of an open set — a server's protocol, a
+ *       content type — be typed with its known members under it: Enter
+ *       writes the member the list marks, or the text as typed where it
+ *       marks none; the arrow keys and a press take a member; what the
+ *       text says is known at its other places; Escape writes nothing
+ *       and a field left writes what was typed.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -2245,4 +2251,177 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   await expect(visual).toHaveCount(0);
   await expect(lines).toContainText(`- $ref: '${SUBSCRIBE}'`);
   await expect(lines).not.toContainText(PING);
+});
+
+// ── T20: a value of an open set typed with its known members under it ──
+
+test('T20 — Visual lets a value of an open set be typed with its known members under it: a server’s protocol opens as a field over the list of protocols, the one the text says marked; a typed text a member starts with marks that member and Enter writes it, the focus back on the value; a text no member starts with is written as typed and joins the list of the text’s other server; the arrow keys and a press take a member; Escape writes nothing and a field left for another control writes what was typed; the page’s undo and redo keys step it from the value; a content type More fields wrote lists the format’s one and what the text says; Spec Preview says the protocol in its mark alone', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Sets');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const fieldOf = (outlineKey: string, keyword: string) =>
+    visualRow(outlineKey).locator(`[data-testid="spec-card-field"][data-field="${keyword}"]`);
+  const valuePress = (outlineKey: string, keyword: string) =>
+    fieldOf(outlineKey, keyword).getByTestId('spec-visual-value');
+  const input = visual.getByTestId('spec-visual-value-input');
+  const known = visual.getByTestId('spec-visual-value-known');
+  // The list is a layer of the page's own, outside the face.
+  const listed = page.getByTestId('spec-visual-value-known-option').filter({ visible: true });
+  const marked = page
+    .locator('.ant-select-item-option-active')
+    .filter({ visible: true })
+    .getByTestId('spec-visual-value-known-option');
+  const listedMember = (member: string) =>
+    page.locator(`[data-testid="spec-visual-value-known-option"][data-value="${member}"]`).filter({ visible: true });
+  const SERVER = 'server:production';
+  const OTHER = 'server:development';
+  const server = visualRow(SERVER);
+  const other = visualRow(OTHER);
+  const protocol = valuePress(SERVER, 'protocol');
+  const mark = server.getByTestId('spec-visual-row-chip');
+
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await expect(protocol).toHaveText('wss');
+  await expect(known).toHaveCount(0);
+
+  // A press makes it a field over the text it says, whole, with every known protocol under it and the
+  // text's own marked.
+  await protocol.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('wss');
+  await expect(known).toHaveCount(1);
+  await expect(listed).toHaveCount(26);
+  await expect(marked).toHaveText(['wss']);
+
+  // What is typed replaces the text; the list holds the members that hold it and marks the first it starts.
+  // Enter writes the marked member, once: the field is gone and stays gone, the value holds the focus.
+  await page.keyboard.type('kaf');
+  await expect(input).toHaveValue('kaf');
+  await expect(listed).toHaveText(['kafka', 'kafka-secure']);
+  await expect(marked).toHaveText(['kafka']);
+  await page.keyboard.press('Enter');
+  await expect(protocol).toHaveText('kafka');
+  await expect(mark).toHaveText('KAFKA');
+  await expect(known).toHaveCount(0);
+  await expect(protocol).toBeFocused();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the value, takes the protocol back; redo writes it again.
+  await page.keyboard.press(`${mod}+Z`);
+  await expect(protocol).toHaveText('wss');
+  await expect(mark).toHaveText('WSS');
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(`${mod}+Shift+Z`);
+  await expect(protocol).toHaveText('kafka');
+
+  // A text no member starts with marks none, lists none, and Enter writes it as typed.
+  await protocol.click();
+  await page.keyboard.type('x-house');
+  await expect(input).toHaveValue('x-house');
+  await expect(listed).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(protocol).toHaveText('x-house');
+  await expect(mark).toHaveText('X-HOUSE');
+  await expect(known).toHaveCount(0);
+  await expect(protocol).toBeFocused();
+
+  // The text's other server lists it among the protocols: what the text says is known. By the keyboard:
+  // the member after the one the text says, at Enter.
+  await other.getByTestId('spec-visual-row-press').click();
+  await expect(other).toHaveAttribute('data-open', 'true');
+  const otherProtocol = valuePress(OTHER, 'protocol');
+  await expect(otherProtocol).toHaveText('ws');
+  await otherProtocol.click();
+  await expect(input).toHaveValue('ws');
+  await expect(listed).toHaveCount(27);
+  await expect(listedMember('x-house')).toHaveCount(1);
+  await expect(marked).toHaveText(['ws']);
+  await page.keyboard.press('ArrowDown');
+  await expect(marked).toHaveText(['wss']);
+  await page.keyboard.press('Enter');
+  await expect(otherProtocol).toHaveText('wss');
+  await expect(known).toHaveCount(0);
+  await expect(otherProtocol).toBeFocused();
+  await expect(other).toHaveAttribute('data-open', 'true');
+
+  // By a press on a member: written, the focus back on the value.
+  await otherProtocol.click();
+  await listedMember('mqtt').click();
+  await expect(otherProtocol).toHaveText('mqtt');
+  await expect(known).toHaveCount(0);
+  await expect(otherProtocol).toBeFocused();
+
+  // Escape writes nothing, whatever was typed.
+  await otherProtocol.click();
+  await page.keyboard.type('never');
+  await page.keyboard.press('Escape');
+  await expect(known).toHaveCount(0);
+  await expect(otherProtocol).toHaveText('mqtt');
+  await expect(otherProtocol).toBeFocused();
+
+  // A field left for another control writes what was typed — not the member it marks — and the focus stays
+  // where it went.
+  await otherProtocol.click();
+  await page.keyboard.type('amq');
+  await expect(marked).toHaveText(['amqp']);
+  await visual.getByTestId('spec-visual-head').getByText('Live changes to notes, over WebSocket').click();
+  await expect(known).toHaveCount(0);
+  await expect(otherProtocol).toHaveText('amq');
+  await expect(otherProtocol).not.toBeFocused();
+  await expect(other).toHaveAttribute('data-open', 'true');
+
+  // A content type More fields writes for a message is of a set too: the format's one, and no other while
+  // the text says none. One typed is written, and the next message's list holds it.
+  const EVENT = 'message:NoteEvent';
+  const SUBSCRIBE = 'message:Subscribe';
+  const CLOUD = 'application/cloudevents+json';
+  const addContentType = async (outlineKey: string) => {
+    const row = visualRow(outlineKey);
+    await row.getByTestId('spec-visual-row-press').click();
+    await expect(row).toHaveAttribute('data-open', 'true');
+    await row.getByTestId('spec-visual-fields-press').click();
+    await row.locator('[data-testid="spec-visual-field-add"][data-field="contentType"]').click();
+    await expect(valuePress(outlineKey, 'contentType')).toHaveText('application/json');
+  };
+  await addContentType(EVENT);
+  await valuePress(EVENT, 'contentType').click();
+  await expect(input).toHaveValue('application/json');
+  await expect(listed).toHaveText(['application/json']);
+  await page.keyboard.type(CLOUD);
+  await expect(listed).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(valuePress(EVENT, 'contentType')).toHaveText(CLOUD);
+  await expect(valuePress(EVENT, 'contentType')).toBeFocused();
+  await addContentType(SUBSCRIBE);
+  await valuePress(SUBSCRIBE, 'contentType').click();
+  await expect(listed).toHaveText([CLOUD, 'application/json']);
+  await listedMember(CLOUD).click();
+  await expect(valuePress(SUBSCRIBE, 'contentType')).toHaveText(CLOUD);
+  await expect(valuePress(SUBSCRIBE, 'contentType')).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Spec Preview reads the server and says its protocol in its mark alone: the window changes nothing.
+  await server.getByTestId('spec-visual-row-press').click();
+  await expect(server).toHaveAttribute('data-open', 'true');
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('production');
+  await expect(preview.getByTestId('spec-card-chip')).toHaveText('X-HOUSE');
+  await expect(preview.getByTestId('spec-card-field')).toHaveCount(0);
+  await expect(preview.getByTestId('spec-visual-value')).toHaveCount(0);
+  await expect(preview.getByTestId('spec-visual-value-known')).toHaveCount(0);
+
+  // The text's own face holds each value on its own line, as typed or as picked.
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  await server.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText('protocol: x-house');
+  await expect(lines).toContainText('protocol: amq');
+  await expect(lines).not.toContainText('never');
+  await expect(lines).not.toContainText('protocol: kafka');
 });

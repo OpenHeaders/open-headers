@@ -8,9 +8,10 @@
  * an operation's direction, a security scheme's type, and where a key
  * is carried by the type of the scheme that asks for it — or names one
  * of the text's own parts: the channel an operation is on. Any other
- * place takes a text: a set the format leaves open, a keyword of no
- * set, a place that is no field of a part, and every place of a text
- * no reader reads. A number refuses a text the syntax reads as anything
+ * place takes a text: a set the format leaves open, which comes with
+ * its known members (`asyncapi-open-sets`), a keyword of no set, a
+ * place that is no field of a part, and every place of a text no
+ * reader reads. A number refuses a text the syntax reads as anything
  * else; no other kind refuses a text here.
  */
 
@@ -101,9 +102,29 @@ describe('what a plain value can be written as', () => {
     expect(kindAt(flow, 'operations', 'sendCreateNote', 'channel', '$ref')).toEqual(TEXT);
   });
 
-  it('is a text for a set the format leaves open, and for a keyword of no set', () => {
-    expect(kindAt(NOTE_TOPICS, 'servers', 'production', 'protocol')).toEqual(TEXT);
-    expect(kindAt(NOTE_TOPICS, 'components', 'messages', 'NoteEvent', 'contentType')).toEqual(TEXT);
+  it('is a text with its known members for a set the format leaves open: a protocol, a content type', () => {
+    const protocol = kindAt(NOTE_TOPICS, 'servers', 'production', 'protocol');
+    if (protocol.kind !== 'text') throw new Error('a protocol is a text');
+    expect(protocol.known).toHaveLength(26);
+    expect(protocol.known).toEqual(expect.arrayContaining(['mqtt', 'mqtts', 'ws', 'wss', 'kafka']));
+    const types = ['application/cloudevents+json', 'application/json'];
+    expect(kindAt(NOTE_TOPICS, 'components', 'messages', 'NoteEvent', 'contentType')).toEqual({
+      kind: 'text',
+      known: types,
+    });
+    expect(kindAt(NOTE_TOPICS, 'defaultContentType')).toEqual({ kind: 'text', known: types });
+    // Any text is one of an open set: none is refused.
+    expect(specValueRefuses(protocol, 'x-house 2 # mine')).toBe(false);
+  });
+
+  it('takes the text’s word over an open set’s too: a protocol written as a number is a number', () => {
+    expect(kindAt(swapped('    protocol: mqtts\n', '    protocol: 5\n'), 'servers', 'production', 'protocol')).toEqual(
+      NUMBER,
+    );
+  });
+
+  it('is a text with no members for a keyword of no set', () => {
+    expect(kindAt(NOTE_TOPICS, 'servers', 'production', 'protocolVersion')).toEqual(TEXT);
     expect(kindAt(NOTE_TOPICS, 'servers', 'production', 'host')).toEqual(TEXT);
     expect(kindAt(NOTE_TOPICS, 'operations', 'onNoteEvent', 'summary')).toEqual(TEXT);
     expect(kindAt(NOTE_TOPICS, 'info', 'title')).toEqual(TEXT);

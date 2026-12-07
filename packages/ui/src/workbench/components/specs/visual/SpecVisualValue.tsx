@@ -8,10 +8,11 @@
  * What the field is follows what the value can be written as
  * (`spec-value-kinds`): any text, or a number, is typed
  * (`SpecVisualInput`), and a text that is no number is marked and never
- * given; one of a set is picked from its list (`SpecVisualPick`). A set
- * of a few whose member the text says is no press: it stands whole on
- * the line, and a press on another member gives it
- * (`SpecVisualChoice`).
+ * given; a text of an open set is typed with the set's known members
+ * under it (`SpecVisualKnown`); one of a set is picked from its list
+ * (`SpecVisualPick`). A set of a few whose member the text says is no
+ * press: it stands whole on the line, and a press on another member
+ * gives it (`SpecVisualChoice`).
  *
  * A value that names another part of the text reads as that part's
  * name, the link that leads to it where the text holds it, and is no
@@ -37,6 +38,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type SpecValueKind, specValueRefuses } from '../spec-value-kinds';
 import SpecVisualChoice from './SpecVisualChoice';
 import SpecVisualInput from './SpecVisualInput';
+import SpecVisualKnown from './SpecVisualKnown';
 import SpecVisualPick, { type SpecVisualPickOption } from './SpecVisualPick';
 import './spec-visual.css';
 
@@ -110,9 +112,18 @@ const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, lead, onV
       if (typed !== null) onValue(typed);
     };
     const list = listOf(kind, text);
+    const known = kind.kind === 'text' ? kind.known : undefined;
     return held(
       list !== null ? (
         <SpecVisualPick text={list.said} options={list.options} onGive={give} style={FIELD_STYLE} />
+      ) : known !== undefined ? (
+        <SpecVisualKnown
+          text={text}
+          known={known}
+          onGive={give}
+          style={FIELD_STYLE}
+          testId="spec-visual-value-input"
+        />
       ) : (
         <SpecVisualInput
           text={text}

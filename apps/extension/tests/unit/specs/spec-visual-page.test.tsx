@@ -13,7 +13,8 @@
  * open body, the head's own values — the title, the version, its plain
  * facts — each a press where it is read, a value of a kind — one of a
  * few standing whole on its line, one of a longer set picked from its
- * list, a number typed — a value that names another part, its name the
+ * list, a number typed — a value of an open set, typed with the set's
+ * known members under it, a value that names another part, its name the
  * link to it and a press beside it listing the parts it can name, a
  * list of names, each part it can name a tick, and the undo keys.
  */
@@ -1523,6 +1524,220 @@ describe('a value of a kind', () => {
     sayCaret(...SCHEME_CHAIN);
     expect(fieldsOf(SCHEME)).toEqual(['typeX509']);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+});
+
+describe('a value of an open set', () => {
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const SERVER = 'server:production';
+  const PATH = ['servers', 'production', 'protocol'];
+  const protocol = () => valuePress(SERVER, 'protocol');
+  /** The field with its list, where a value of an open set is typed. */
+  const known = () => screen.queryByTestId('spec-visual-value-known');
+  const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+  /** The members the list shows, where the field says it shows one: with none to list it holds its last rows, hidden. */
+  const listed = () =>
+    field().getAttribute('aria-expanded') === 'true'
+      ? screen.queryAllByTestId('spec-visual-value-known-option').map((option) => option.textContent)
+      : [];
+  /** The member the list marks: the one Enter gives. */
+  const marked = () =>
+    document.querySelector('.ant-select-item-option-active [data-testid="spec-visual-value-known-option"]')
+      ?.textContent ?? null;
+  const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+  const enter = () => fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+  const down = () => fireEvent.keyDown(field(), { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 });
+  const pressMember = (member: string) => {
+    const option = screen
+      .getAllByTestId('spec-visual-value-known-option')
+      .find((el) => el.getAttribute('data-value') === member);
+    if (option === undefined) throw new Error(`the list holds no ${member}`);
+    fireEvent.click(option);
+  };
+
+  beforeAll(() => {
+    class ResizeObserverStub implements ResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  });
+
+  function renderOpen(text = NOTE_TOPICS) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('servers', SERVER);
+    return asked;
+  }
+
+  /** The open server's row with its protocol pressed. */
+  function renderTyping(text = NOTE_TOPICS) {
+    const asked = renderOpen(text);
+    fireEvent.click(protocol());
+    return asked;
+  }
+
+  it('is a press like any text, and at its press the field a text is typed in with the set’s members under it', () => {
+    const asked = renderOpen();
+    expect([protocol().tagName, protocol().textContent]).toEqual(['BUTTON', 'mqtts']);
+    expect(known()).toBeNull();
+    fireEvent.click(protocol());
+    expect(known()).not.toBeNull();
+    expect(field().value).toBe('mqtts');
+    expect(document.activeElement).toBe(field());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'mqtts'.length]);
+    // The field takes the letters of what it is typed over, through the list's own root.
+    expect([known()?.style.fontFamily, field().style.fontFamily]).toEqual(['inherit', 'inherit']);
+    // Every known member, the text's own marked: nothing is typed yet.
+    expect(listed()).toHaveLength(26);
+    expect(listed().slice(0, 3)).toEqual(['amqp', 'amqp1', 'amqps']);
+    expect(marked()).toBe('mqtts');
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(openRows()).toEqual([SERVER]);
+  });
+
+  it('is the plain field, with no list, for a text of no set', () => {
+    renderOpen();
+    fireEvent.click(valuePress(SERVER, 'protocolVersion'));
+    expect(field().value).toBe('5.0');
+    expect(known()).toBeNull();
+    expect(listed()).toEqual([]);
+  });
+
+  it('lists the members that hold what is typed, in any letters, and none for a text no member holds', () => {
+    renderTyping();
+    type('mqt');
+    expect(listed()).toEqual(['mqtt', 'mqtts', 'secure-mqtt']);
+    type('KAF');
+    expect(listed()).toEqual(['kafka', 'kafka-secure']);
+    type('x-house');
+    expect(listed()).toEqual([]);
+    // The text it says again: every member.
+    type('mqtts');
+    expect(listed()).toHaveLength(26);
+  });
+
+  it('asks the tab at Enter for a typed text no member starts with, as typed, and hands the focus back', () => {
+    const asked = renderTyping();
+    type(' x-house ');
+    expect(marked()).toBeNull();
+    // The field keeps its Enter: the value the focus goes back to is a press, and would take the key's rest.
+    expect(enter()).toBe(false);
+    expect(asked.onValue.mock.calls).toEqual([[{ path: PATH, text: 'x-house' }]]);
+    expect(known()).toBeNull();
+    // Nothing typed is kept on the page: the value says what the text says.
+    expect(protocol().textContent).toBe('mqtts');
+    expect(document.activeElement).toBe(protocol());
+  });
+
+  it('asks at Enter for the member the list marks — the first a typed text starts — and asks once', () => {
+    const asked = renderTyping();
+    type('kaf');
+    expect(marked()).toBe('kafka');
+    enter();
+    expect(asked.onValue.mock.calls).toEqual([[{ path: PATH, text: 'kafka' }]]);
+    expect(known()).toBeNull();
+    expect(document.activeElement).toBe(protocol());
+    // A text that is a member is the one marked, before the longer ones it begins.
+    fireEvent.click(protocol());
+    type('ws');
+    expect(listed()).toEqual(['ws', 'wss']);
+    expect(marked()).toBe('ws');
+    enter();
+    expect(asked.onValue.mock.calls[1]).toEqual([{ path: PATH, text: 'ws' }]);
+    expect(asked.onValue).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks another member by the arrow keys, and asks for it at Enter', () => {
+    const asked = renderTyping();
+    expect(marked()).toBe('mqtts');
+    down();
+    expect(marked()).toBe('nats');
+    enter();
+    expect(asked.onValue.mock.calls).toEqual([[{ path: PATH, text: 'nats' }]]);
+    expect(document.activeElement).toBe(protocol());
+  });
+
+  it('asks for the member pressed, and for none where it is the one the text says', () => {
+    const asked = renderTyping();
+    pressMember('wss');
+    expect(asked.onValue.mock.calls).toEqual([[{ path: PATH, text: 'wss' }]]);
+    expect(known()).toBeNull();
+    expect(document.activeElement).toBe(protocol());
+    fireEvent.click(protocol());
+    pressMember('mqtts');
+    expect(known()).toBeNull();
+    expect(asked.onValue).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for none at Escape, and for the text typed — not the member it marks — when the field is left', () => {
+    const asked = renderTyping();
+    type('kaf');
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape', keyCode: 27 });
+    expect(known()).toBeNull();
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(protocol());
+    fireEvent.click(protocol());
+    type('kaf');
+    expect(marked()).toBe('kafka');
+    fireEvent.blur(field());
+    expect(asked.onValue.mock.calls).toEqual([[{ path: PATH, text: 'kaf' }]]);
+    expect(known()).toBeNull();
+    // Left for another control, the value takes no focus back.
+    expect(document.activeElement).not.toBe(protocol());
+    // The spaces around what was typed are left out, as at Enter.
+    fireEvent.click(protocol());
+    type('  x-house ');
+    fireEvent.blur(field());
+    expect(asked.onValue.mock.calls[1]).toEqual([{ path: PATH, text: 'x-house' }]);
+  });
+
+  it('marks, and never gives, no text', () => {
+    const asked = renderTyping();
+    const refused = () => field().closest('.ant-input-status-error') !== null;
+    expect(refused()).toBe(false);
+    type('   ');
+    expect(refused()).toBe(true);
+    enter();
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(known()).toBeNull();
+  });
+
+  it('keeps the undo keys its own while a text is typed, and hands them to the page once a key closed it', () => {
+    const asked = renderTyping();
+    expect(fireEvent.keyDown(field(), { key: 'z', ...mod })).toBe(true);
+    expect(asked.onHistory).not.toHaveBeenCalled();
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape', keyCode: 27 });
+    fireEvent.keyDown(protocol(), { key: 'z', ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo']]);
+  });
+
+  it('holds what the text says at the other places of its set: the head’s default content type', () => {
+    const asked = renderOpen();
+    const fact = within(screen.getByTestId('spec-visual-head'))
+      .getAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === 'defaultContentType');
+    if (fact === undefined) throw new Error('the head draws no default content type');
+    fireEvent.click(within(fact).getByTestId('spec-visual-value'));
+    expect(field().value).toBe('application/json');
+    // The format's one, and the one a message of the text says.
+    expect(listed()).toEqual(['application/cloudevents+json', 'application/json']);
+    expect(marked()).toBe('application/json');
+    type('application/xml');
+    expect(listed()).toEqual([]);
+    enter();
+    expect(asked.onValue.mock.calls).toEqual([[{ path: ['defaultContentType'], text: 'application/xml' }]]);
+  });
+
+  it('lists a protocol the text says that the format never named, for another server of the text', () => {
+    renderTyping(NOTE_TOPICS.replace('      protocol: mqtt\n', '      protocol: X-House\n'));
+    expect(listed()).toHaveLength(27);
+    expect(listed()).toContain('X-House');
+    // In any letters, the member's and the typed text's.
+    type('x-ho');
+    expect(listed()).toEqual(['X-House']);
   });
 });
 

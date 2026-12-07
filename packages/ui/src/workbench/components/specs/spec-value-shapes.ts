@@ -17,8 +17,8 @@ export interface SpecValuePart {
 }
 
 export type SpecValueKind =
-  /** Any text. */
-  | { kind: 'text' }
+  /** Any text; `known` where the place takes one of an open set: the members a person is likeliest to mean. */
+  | { kind: 'text'; known?: readonly string[] }
   /** A number, as the text's syntax writes one. */
   | { kind: 'number' }
   /** One of a set and no other, each as the text writes it. */

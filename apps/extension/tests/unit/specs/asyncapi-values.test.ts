@@ -19,7 +19,8 @@
  * the text drew before, run through the real engine, and so does a
  * host, a pathname, a protocol, an address, a content type or the
  * document's id typed as another of its kind; every member of a set
- * the format's fields say is one the rules allow.
+ * the format's fields say is one the rules allow, and every known
+ * member of an open set (`asyncapi-open-sets`) draws nothing new.
  *
  * The name of the channel an operation or a reply is on says where the
  * reference to it is written: another of the document's channels is
@@ -461,6 +462,27 @@ describe('a value of a row’s line or of the head’s facts written anew, and t
       }
     },
     30_000,
+  );
+
+  it.each(TEXTS)(
+    'draws from them what %s drew before for every known member of an open set: a protocol, a content type',
+    async (_name, text) => {
+      const before = await findings(text);
+      const open = values(text).flatMap((value) => {
+        const kind = kindOf(text, value);
+        return kind.kind === 'text' && kind.known !== undefined ? [{ value, known: kind.known }] : [];
+      });
+      expect(open.map(({ value }) => value.keyword)).toContain('protocol');
+      for (const { value, known } of open) {
+        // The value's own text is a member, whatever it says.
+        expect(known, `${value.key} ${value.keyword}`).toContain(value.text);
+        for (const member of known) {
+          if (member === value.text) continue;
+          expect(await findings(write(text, value, member)), `${value.key} ${value.keyword} ${member}`).toEqual(before);
+        }
+      }
+    },
+    120_000,
   );
 
   it('draws the rules’ own finding for an address that names a parameter its channel does not describe', async () => {

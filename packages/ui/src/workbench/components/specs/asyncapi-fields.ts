@@ -13,7 +13,8 @@
  * A field the format takes one of a set under says the set: an
  * operation's direction, a security scheme's type, and where a key a
  * scheme asks for is carried. A set the format leaves open — a server's
- * protocol, a content type — is none here: any text is one of it.
+ * protocol, a content type — is none here: any text is one of it, and
+ * its known members are `asyncapi-open-sets`'.
  *
  * A field that names one other part of the text — the channel an
  * operation or a reply is on — is first written naming the document's
