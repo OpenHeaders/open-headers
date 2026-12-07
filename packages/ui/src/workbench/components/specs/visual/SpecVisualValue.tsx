@@ -13,6 +13,13 @@
  * the line, and a press on another member gives it
  * (`SpecVisualChoice`).
  *
+ * A value that names another part of the text reads as that part's
+ * name, the link that leads to it where the text holds it, and is no
+ * press itself: a press of its own stands beside the name and opens the
+ * list of the parts the value can name, each by its name. The one
+ * picked is given as the text writes it, a pointer. Where the text
+ * holds no other part to name, the name stands alone.
+ *
  * Enter, or leaving the field, gives the text typed; Escape, the text
  * the value says and no text give none. The spec's tab writes it, and
  * the page then reads the value as it reads the rest: nothing typed is
@@ -24,12 +31,13 @@
  * it next.
  */
 
+import { DownOutlined } from '@ant-design/icons';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { type SpecValueKind, specValueRefuses } from '../spec-value-kinds';
 import SpecVisualChoice from './SpecVisualChoice';
 import SpecVisualInput from './SpecVisualInput';
-import SpecVisualPick from './SpecVisualPick';
+import SpecVisualPick, { type SpecVisualPickOption } from './SpecVisualPick';
 import './spec-visual.css';
 
 const FIELD_STYLE: React.CSSProperties = { fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit' };
@@ -37,15 +45,32 @@ const FIELD_STYLE: React.CSSProperties = { fontFamily: 'inherit', fontSize: 'inh
 /** How many members a set stands whole on its line with. */
 const WHOLE_SET = 3;
 
+/** The list a value is picked from, and the member the text says as the list knows it; null for a typed value. */
+function listOf(kind: SpecValueKind, text: string): { said: string; options: SpecVisualPickOption[] } | null {
+  if (kind.kind === 'oneOf') return { said: text, options: kind.values.map((value) => ({ value, label: value })) };
+  if (kind.kind !== 'part') return null;
+  return {
+    said: kind.parts.find((part) => part.said)?.written ?? text,
+    options: kind.parts.map(({ written, name, detail }) => ({
+      value: written,
+      label: name,
+      ...(detail !== undefined ? { detail } : {}),
+    })),
+  };
+}
+
 interface SpecVisualValueProps {
+  /** What the value says: its text, or the name of the part it names. */
   text: string;
   /** What the value can be written as. */
   kind: SpecValueKind;
+  /** The name as the link that leads to the part the value names, where the text holds that part. */
+  lead?: React.ReactNode;
   /** Another text for the value. */
   onValue: (text: string) => void;
 }
 
-const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, onValue }) => {
+const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, lead, onValue }) => {
   const [typing, setTyping] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const pressRef = useRef<HTMLButtonElement>(null);
@@ -84,9 +109,10 @@ const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, onValue }
       setTyping(false);
       if (typed !== null) onValue(typed);
     };
+    const list = listOf(kind, text);
     return held(
-      values !== null ? (
-        <SpecVisualPick text={text} values={values} onGive={give} style={FIELD_STYLE} />
+      list !== null ? (
+        <SpecVisualPick text={list.said} options={list.options} onGive={give} style={FIELD_STYLE} />
       ) : (
         <SpecVisualInput
           text={text}
@@ -97,6 +123,27 @@ const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, onValue }
           testId="spec-visual-value-input"
         />
       ),
+    );
+  }
+  if (kind.kind === 'part') {
+    const name = lead ?? text;
+    // A list that holds no other part would change nothing: the name stands alone.
+    if (kind.parts.every((part) => part.said)) return name;
+    return held(
+      <>
+        {name}
+        <button
+          ref={pressRef}
+          type="button"
+          className="oh-spec-visual-value oh-spec-visual-names"
+          aria-haspopup="listbox"
+          aria-label={text}
+          onClick={() => setTyping(true)}
+          data-testid="spec-visual-value-names"
+        >
+          <DownOutlined />
+        </button>
+      </>,
     );
   }
   return held(

@@ -20,6 +20,13 @@
  * host, a pathname, a protocol, an address, a content type or the
  * document's id typed as another of its kind; every member of a set
  * the format's fields say is one the rules allow.
+ *
+ * The name of the channel an operation or a reply is on says where the
+ * reference to it is written: another of the document's channels is
+ * written there as a pointer, and the card then reads that channel's
+ * name. The rules find nothing new in it — nor in the messages an
+ * operation still lists of the channel it was on, which they do not
+ * check.
  */
 
 import { readSpecProblems } from '@openheaders/core/spec-problems';
@@ -114,15 +121,33 @@ const values = (text: string): Value[] =>
 
 const kindOf = (text: string, value: Value): SpecValueKind => specValueKind(sourceOf(text), value.at);
 
-/** Another text of a value's kind: a text with a word more, another number, another member of its set. */
+/**
+ * Another text of a value's kind: a text with a word more, another
+ * number, another member of its set, the pointer to another part.
+ */
 function another(text: string, value: Value): string {
   const kind = kindOf(text, value);
   if (kind.kind === 'text') return `${value.text} 2`;
   if (kind.kind === 'number') return String(Number(value.text) + 1);
-  const other = kind.values.find((member) => member !== value.text);
+  const other =
+    kind.kind === 'part'
+      ? kind.parts.find((part) => !part.said)?.written
+      : kind.values.find((member) => member !== value.text);
   if (other === undefined) throw new Error(`the set of ${value.key} ${value.keyword} holds one member`);
   return other;
 }
+
+/** What a value reads as once `typed` is written for it: the text itself, or the name of the part it points to. */
+function readAs(text: string, value: Value, typed: string): string {
+  const kind = kindOf(text, value);
+  if (kind.kind !== 'part') return typed;
+  const part = kind.parts.find((known) => known.written === typed);
+  if (part === undefined) throw new Error(`${value.key} ${value.keyword} can name no ${typed}`);
+  return part.name;
+}
+
+/** Whether a run is the one written at a value's place. */
+const isAt = (run: Drawn, value: Value): boolean => run.at?.join('/') === value.at.join('/');
 
 const planned = (text: string, value: Value, typed: string) =>
   planSpecValue(text, 'asyncapi', 'yaml', { path: value.at, text: typed });
@@ -173,8 +198,13 @@ describe('where a card says a plain value is written', () => {
       ['channel:noteReplies', 'address', 'notes/replies', 'channels/noteReplies/address'],
       // An operation's direction, which its line draws as its lead, leads its fields.
       ['asyncOperation:onNoteEvent', 'action', 'receive', 'operations/onNoteEvent/action'],
+      // The channel it is on, by its name: the place is the reference's own.
+      ['asyncOperation:onNoteEvent', 'channel', 'noteEvents', 'operations/onNoteEvent/channel/$ref'],
       ['asyncOperation:onNoteEvent', 'summary', 'A note changed', 'operations/onNoteEvent/summary'],
       ['asyncOperation:sendCreateNote', 'action', 'send', 'operations/sendCreateNote/action'],
+      ['asyncOperation:sendCreateNote', 'channel', 'noteCommands', 'operations/sendCreateNote/channel/$ref'],
+      // Its reply's channel, under the reply.
+      ['asyncOperation:sendCreateNote', 'channel', 'noteReplies', 'operations/sendCreateNote/reply/channel/$ref'],
       ['message:NoteEvent', 'contentType', 'application/cloudevents+json', 'components/messages/NoteEvent/contentType'],
       ['message:NoteEvent', 'title', 'Note event', 'components/messages/NoteEvent/title'],
       [
@@ -301,9 +331,15 @@ describe('a plain value of a card written anew', () => {
         const typed = another(text, value);
         const next = write(text, value, typed);
         const said = `${value.key} ${value.keyword}`;
+        // Another part named is read by more than its name — an operation's messages are its channel's — so
+        // there the values that say a place are the ones compared.
+        const names = kindOf(text, value).kind === 'part';
+        const compared = (runs: Drawn[]) => (names ? runs.filter((run) => run.at !== undefined) : runs);
         // The same card, the same fields, the one value saying the text typed at the place it said.
-        expect(drawn(next, value.key), said).toEqual(
-          drawn(text, value.key).map((run) => (run.keyword === value.keyword ? { ...run, text: typed } : run)),
+        expect(compared(drawn(next, value.key)), said).toEqual(
+          compared(drawn(text, value.key)).map((run) =>
+            isAt(run, value) ? { ...run, text: readAs(text, value, typed) } : run,
+          ),
         );
         expect(values(next).length, said).toBe(all.length);
         expect(readSpecProblems(next, 'asyncapi'), said).toEqual(problems);
@@ -539,5 +575,64 @@ describe('a value that is one of a set written anew, and the built-in rules', ()
     const stray = values(withKey(['in: anywhere'])).find((run) => run.key === SCHEME && run.keyword === 'in');
     if (stray === undefined) throw new Error('the scheme draws no `in` as a press');
     expect(kindOf(withKey(['in: anywhere']), stray)).toEqual({ kind: 'text' });
+  }, 30_000);
+});
+
+describe('the channel an operation or a reply is on named anew, and the built-in rules', () => {
+  const findings = async (text: string): Promise<string[]> =>
+    (await lintSpecText(text, 'asyncapi', null)).findings.map(
+      (finding) => `${finding.grade} ${finding.rule}: ${finding.message}`,
+    );
+  /** The name a row draws for the reference written at a place, and the pointers to the parts it can name instead. */
+  const named = (text: string, key: string, ...at: string[]): Value & { others: readonly string[] } => {
+    const value = values(text).find((run) => run.key === key && run.at.join('/') === at.join('/'));
+    if (value === undefined) throw new Error(`the row ${key} draws no name written at ${at.join('/')}`);
+    const kind = kindOf(text, value);
+    if (kind.kind !== 'part') throw new Error(`${key} names no part at ${at.join('/')}`);
+    return { ...value, others: kind.parts.filter((part) => !part.said).map((part) => part.written) };
+  };
+  const RECEIVE = 'asyncOperation:onNoteEvent';
+  const SEND = 'asyncOperation:sendCreateNote';
+
+  it('is written as a pointer on the reference’s own line, quoted, and the card reads the channel’s name', () => {
+    const channel = named(NOTE_TOPICS, RECEIVE, 'operations', 'onNoteEvent', 'channel', '$ref');
+    expect(channel.text).toBe('noteEvents');
+    expect(channel.others).toEqual(['#/channels/noteCommands', '#/channels/noteReplies']);
+    const next = write(NOTE_TOPICS, channel, '#/channels/noteReplies');
+    const was = "  onNoteEvent:\n    action: receive\n    channel:\n      $ref: '#/channels/noteEvents'\n";
+    expect(next).toBe(NOTE_TOPICS.replace(was, was.replace('noteEvents', 'noteReplies')));
+    expect(named(next, RECEIVE, 'operations', 'onNoteEvent', 'channel', '$ref')).toMatchObject({
+      text: 'noteReplies',
+      others: ['#/channels/noteEvents', '#/channels/noteCommands'],
+    });
+    // The pointer the text says already is no edit.
+    expect(planned(NOTE_TOPICS, channel, '#/channels/noteEvents')).toBeNull();
+  });
+
+  it('draws nothing new for any channel an operation that lists no message is put on', async () => {
+    const before = await findings(NOTE_TOPICS);
+    const channel = named(NOTE_TOPICS, RECEIVE, 'operations', 'onNoteEvent', 'channel', '$ref');
+    for (const other of channel.others) {
+      expect(await findings(write(NOTE_TOPICS, channel, other)), other).toEqual(before);
+    }
+  }, 30_000);
+
+  it('draws nothing from the rules for the messages an operation, or a reply, still lists of the channel it was on', async () => {
+    // The rules hold none for a listed message that is not its channel's: the text is written as picked and
+    // the list stays the operation's to mend. Its card still reads the message it lists.
+    const before = await findings(NOTE_TOPICS);
+    const channel = named(NOTE_TOPICS, SEND, 'operations', 'sendCreateNote', 'channel', '$ref');
+    const moved = write(NOTE_TOPICS, channel, '#/channels/noteEvents');
+    expect(moved).toContain("      - $ref: '#/channels/noteCommands/messages/createNote'\n");
+    expect(await findings(moved)).toEqual(before);
+    expect(readSpecProblems(moved, 'asyncapi')).toEqual(readSpecProblems(NOTE_TOPICS, 'asyncapi'));
+    const listed = (text: string) =>
+      buildSpecRowCard(sourceOf(text), SEND)?.sections.flatMap((section) =>
+        section.heading?.kind === 'text' ? [section.heading.text] : [],
+      );
+    expect(listed(moved)).toEqual(['createNote']);
+    expect(listed(moved)).toEqual(listed(NOTE_TOPICS));
+    const reply = named(NOTE_TOPICS, SEND, 'operations', 'sendCreateNote', 'reply', 'channel', '$ref');
+    expect(await findings(write(NOTE_TOPICS, reply, '#/channels/noteEvents'))).toEqual(before);
   }, 30_000);
 });

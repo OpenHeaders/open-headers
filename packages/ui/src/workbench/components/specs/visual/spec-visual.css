@@ -37,6 +37,15 @@
   border-color: var(--ant-color-primary);
 }
 
+/* The press beside the name of a part a value names: it opens the list
+ * of the parts the value can name. The name is a link of its own. */
+.oh-spec-visual-names {
+  margin: -1px 0 -1px 3px;
+  font-size: 9px;
+  color: var(--ant-color-text-tertiary);
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oh-spec-visual-fresh {
     animation: none;

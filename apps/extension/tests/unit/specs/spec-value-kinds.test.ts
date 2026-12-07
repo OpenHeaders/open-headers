@@ -6,7 +6,8 @@
  * false is one of those two, a number takes a number — and where it
  * writes a string the format says whether the place takes one of a set:
  * an operation's direction, a security scheme's type, and where a key
- * is carried by the type of the scheme that asks for it. Any other
+ * is carried by the type of the scheme that asks for it — or names one
+ * of the text's own parts: the channel an operation is on. Any other
  * place takes a text: a set the format leaves open, a keyword of no
  * set, a place that is no field of a part, and every place of a text
  * no reader reads. A number refuses a text the syntax reads as anything
@@ -75,6 +76,29 @@ describe('what a plain value can be written as', () => {
     });
     expect(kindAt(carried('X509'), ...SCHEME, 'in')).toEqual(TEXT);
     expect(kindAt(carried('made-up'), ...SCHEME, 'in')).toEqual(TEXT);
+  });
+
+  it('is one of the text’s own parts where the place is the reference that names one: the channel an operation is on', () => {
+    expect(kindAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'channel', '$ref')).toEqual({
+      kind: 'part',
+      parts: [
+        { written: '#/channels/noteEvents', name: 'noteEvents', said: false, detail: 'notes/{noteId}/events' },
+        { written: '#/channels/noteCommands', name: 'noteCommands', said: true, detail: 'notes/commands' },
+        { written: '#/channels/noteReplies', name: 'noteReplies', said: false, detail: 'notes/replies' },
+      ],
+    });
+    // A text that holds no channel has none to name: still no text to type for a reference.
+    const lone =
+      "asyncapi: 3.0.0\ninfo:\n  title: Lone\n  version: 1.0.0\noperations:\n  send:\n    action: send\n    channel:\n      $ref: '#/channels/notes'\n";
+    expect(kindAt(lone, 'operations', 'send', 'channel', '$ref')).toEqual({ kind: 'part', parts: [] });
+    // A reference that names no part by its place is a text like any other.
+    expect(kindAt(NOTE_TOPICS, 'servers', 'development', '$ref')).toEqual(TEXT);
+    // One written in flow style is no value a page writes alone, so the door is asked of nothing there.
+    const flow = swapped(
+      "    channel:\n      $ref: '#/channels/noteCommands'\n",
+      "    channel: { $ref: '#/channels/noteCommands' }\n",
+    );
+    expect(kindAt(flow, 'operations', 'sendCreateNote', 'channel', '$ref')).toEqual(TEXT);
   });
 
   it('is a text for a set the format leaves open, and for a keyword of no set', () => {

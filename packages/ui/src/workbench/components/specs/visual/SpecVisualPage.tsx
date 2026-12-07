@@ -26,7 +26,8 @@
  * facts under their keywords. The page says once how a value is drawn
  * (`SpecVisualValue`) for the head and for every row, and asks by where
  * the value is written what it can be written as (`spec-value-kinds`):
- * a text, a number, one of a set. The caret goes to a value written
+ * a text, a number, one of a set, one of the text's own parts — whose
+ * name stays the link that leads to it. The caret goes to a value written
  * anew, so the head is then the focus and no row is open; the head is
  * brought to the page's top only when none of it shows, so a value
  * written in it stays under the eye.
@@ -139,10 +140,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const drawValue = useMemo<DrawValue | undefined>(
     () =>
       takesParts
-        ? (at, text) => (
+        ? (at, text, lead) => (
             <SpecVisualValue
               text={text}
               kind={specValueKind(source, at)}
+              lead={lead}
               onValue={(typed) => onValue({ path: at, text: typed })}
             />
           )

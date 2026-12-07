@@ -10,7 +10,9 @@
  * What a card has no reading of it draws as the document wrote it: a
  * plain value as a field under its own keyword, anything deeper as its
  * own lines of the file. A reference to a part is a name that leads to
- * it, never that part's text again.
+ * it, never that part's text again; the channel an operation or a reply
+ * is on says where its reference is written too, for a page that names
+ * another in its place.
  *
  * The plain values a card draws as its mark and its box — a server's
  * host, pathname and protocol, a channel's address, an operation's
@@ -128,12 +130,27 @@ function isPlain(value: unknown): boolean {
 
 /**
  * Where a plain value is written, for a page to write it anew: under
- * its keyword, where what says it writes it itself. One read through a
- * reference is another part's to change and says no place.
+ * its keyword — the reference by which a part names another under that
+ * — where what says it writes it itself. One read through a reference
+ * is another part's to change and says no place.
  */
-function writtenAt(reading: AsyncApiReading, read: AsyncApiFollowed, keyword: string): readonly string[] | undefined {
-  const at = [...read.path, keyword];
+function writtenAt(
+  reading: AsyncApiReading,
+  read: AsyncApiFollowed,
+  ...names: string[]
+): readonly string[] | undefined {
+  const at = [...read.path, ...names];
   return read.ref === undefined && reading.plainKindAt(at) !== null ? at : undefined;
+}
+
+/**
+ * A part another names by a reference under a keyword: a name that
+ * leads to it, saying where the reference is written for a page that
+ * names another in its place.
+ */
+function namedPart(reading: AsyncApiReading, read: AsyncApiFollowed, keyword: string, ref: string): SpecCardTypePart {
+  const at = writtenAt(reading, read, keyword, '$ref');
+  return { ...namePart(reading, ref), ...(at !== undefined ? { at } : {}) };
 }
 
 /** A plain value a part says, as a field under its keyword, which says where the part writes it itself. */
@@ -468,7 +485,12 @@ function replyFields(reader: Reader, reply: AsyncApiFollowed): SpecCardField[] {
   if (channelRef !== undefined) {
     const channel = reading.follow(own(reply.value, 'channel'), [...reply.path, 'channel']);
     const at = text(own(channel.value, 'address'));
-    fields.push(plainField('channel', { type: [namePart(reading, channelRef)], facts: at !== undefined ? [at] : [] }));
+    fields.push(
+      plainField('channel', {
+        type: [namedPart(reading, reply, 'channel', channelRef)],
+        facts: at !== undefined ? [at] : [],
+      }),
+    );
   }
   if (own(reply.value, 'address') !== undefined) {
     const address = reading.follow(own(reply.value, 'address'), [...reply.path, 'address']);
@@ -492,9 +514,11 @@ function replyFields(reader: Reader, reply: AsyncApiFollowed): SpecCardField[] {
 function replySection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
   const reply = reader.reading.follow(own(read.value, 'reply'), [...read.path, 'reply']);
   if (reply.ref === undefined && !isRecord(reply.value)) return [];
+  // What an operation read through a reference says of its reply is that operation's to change.
+  const said = read.ref !== undefined && reply.ref === undefined ? { ...reply, ref: read.ref } : reply;
   return [
     {
-      ...fieldsSection({ kind: 'label', label: 'reply' }, replyFields(reader, reply)),
+      ...fieldsSection({ kind: 'label', label: 'reply' }, replyFields(reader, said)),
       ...standsFor(reader.reading, reply),
     },
   ];
@@ -512,7 +536,7 @@ const operationCard: PartCard = (reader, base, part, read) => {
     channelRef !== undefined
       ? [
           plainField('channel', {
-            type: [namePart(reading, channelRef)],
+            type: [namedPart(reading, read, 'channel', channelRef)],
             facts: address !== undefined ? [address] : [],
           }),
         ]

@@ -293,6 +293,21 @@ describe('SpecPreviewPanel', () => {
     expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
   });
 
+  it('draws the channel an operation is on as the link to it alone, with no press beside it', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:onNoteEvent']);
+    renderPanel(SPEC_TAB);
+    const channel = screen
+      .getAllByTestId('spec-card-field')
+      .find((node) => node.getAttribute('data-field') === 'channel');
+    expect(channel?.textContent).toBe('channelnoteEventsnotes/{noteId}/events');
+    expect(channel?.querySelector('[data-testid="spec-card-go"]')?.getAttribute('data-outline-key')).toBe(
+      'channel:noteEvents',
+    );
+    expect(screen.queryByTestId('spec-visual-value-names')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
   it('words a reusable part’s kind as the sidebar does, and says so when nothing refers to it', () => {
     sayAsyncOutline();
     publishSpecLiveCaret('spc00001', [

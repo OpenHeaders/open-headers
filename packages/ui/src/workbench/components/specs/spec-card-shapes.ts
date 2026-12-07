@@ -5,7 +5,8 @@
  * key, so the card can lead there; a key is given only for a part the
  * text holds. A reference to another file is named as written and never
  * read. A plain value says where it is written by the names down to it,
- * never by a place in the text; one the card draws as its mark or its
+ * never by a place in the text, and so does a name whose reference a
+ * page can write anew; a value the card draws as its mark or its
  * box says so as a field too (`lineFields`), and one it draws as its
  * title or its quiet line beside it (`titleAt`, `subtitleAt`). The card
  * holds no sentence of its own: a fixed heading or note is a label the
@@ -24,7 +25,8 @@ export interface SpecCardTypePart {
   /**
    * Where the text writes this run, when the run is a plain value of
    * the part's own that a page can write anew: the names from the
-   * text's root down to it.
+   * text's root down to it. For a part's name it is where the
+   * reference to that part is written.
    */
   at?: readonly string[];
 }

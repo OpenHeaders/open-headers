@@ -15,10 +15,13 @@
  * scheme asks for is carried. A set the format leaves open — a server's
  * protocol, a content type — is none here: any text is one of it.
  *
- * A field that does nothing but name other parts of the text — the
- * servers a channel is on, the messages and traits an operation lists,
- * a reply's channel and messages — is not listed: which parts it names
- * is a pick, and a text written for it would pick for the person. A
+ * A field that names one other part of the text — the channel an
+ * operation or a reply is on — is first written naming the document's
+ * last channel, as a new operation's is; which other it can name is
+ * `asyncapi-relations`'. A field that lists other parts — the servers a
+ * channel is on, the messages and traits an operation lists, a reply's
+ * messages — is not listed: which parts it names is a pick, and a text
+ * written for it would pick for the person. A
  * schema lists what any schema says, its own keywords being its type's;
  * an example is of its message's payload; a binding's fields are its
  * protocol's.
@@ -114,6 +117,12 @@ const ENUM = under('enum', 'value', (value) => [`- ${value}`]);
 const DEFAULT = plain('default', 'value');
 const EXAMPLES = under('examples', 'value', (value) => [`- ${value}`]);
 const SCOPES = under('scopes', 'read', (scope) => [`- ${scope}`]);
+/** The channel a part is on: a reference to the document's last. */
+const CHANNEL = under(
+  'channel',
+  ({ root }) => lastChannelRef(root),
+  (ref) => [`$ref: ${ref}`],
+);
 
 /** What an operation and a trait of one both say. */
 const operationFields = (part: string): Field[] => [
@@ -170,11 +179,7 @@ const FIELDS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
   ],
   operations: [
     plain('action', 'send', OPERATION_ACTIONS),
-    under(
-      'channel',
-      ({ root }) => lastChannelRef(root),
-      (ref) => [`$ref: ${ref}`],
-    ),
+    CHANNEL,
     ...operationFields('Operation'),
     under('reply', '$message.header#/replyTo', (at) => ['address:', `  location: ${at}`]),
   ],
@@ -182,7 +187,7 @@ const FIELDS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
   schemas: [description('Schema'), plain('deprecated', 'true')],
   securitySchemes: [plain('type', 'userPassword', SCHEME_TYPES), description('Security scheme')],
   serverVariables: [ENUM, DEFAULT, description('Server variable'), EXAMPLES],
-  replies: [under('address', '$message.header#/replyTo', (at) => [`location: ${at}`])],
+  replies: [under('address', '$message.header#/replyTo', (at) => [`location: ${at}`]), CHANNEL],
   replyAddresses: [description('Reply address'), plain('location', '$message.header#/replyTo')],
   parameters: [ENUM, DEFAULT, description('Parameter'), EXAMPLES, plain('location', '$message.payload#/id')],
   correlationIds: [description('Correlation ID'), plain('location', '$message.header#/correlationId')],

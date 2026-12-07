@@ -5,8 +5,10 @@
  * Pins the contract: a part lists the fields of its kind it lacks, in
  * the order its object lists them, by the document's own keyword; a
  * part written as a reference, and a binding, list none; a security
- * scheme lists what its type says; a field that only names other parts
- * is not listed. A field is written as its part's last lines with its
+ * scheme lists what its type says; a field that lists other parts is
+ * not listed, and one that names a single part — the channel a reply
+ * is on, as an operation's — is written naming the document's last
+ * channel. A field is written as its part's last lines with its
  * first value selected, takes after the document as a scaffolded part
  * does, and leaves no problem; the part then lacks it no more and its
  * card reads it. A field the part says already, one its kind does not
@@ -102,6 +104,9 @@ function filled(text: string): string {
   return doc;
 }
 
+/** A text whose parts each lack a field that names other parts: a channel, an operation on it, a message, a reply. */
+const LONE = `${BARE}channels:\n  notes:\n    address: notes\noperations:\n  send:\n    action: send\n    channel:\n      $ref: '#/channels/notes'\ncomponents:\n  messages:\n    Plain:\n      payload:\n        type: object\n  replies:\n    back:\n      address:\n        location: $message.header#/replyTo\n`;
+
 /** The types a security scheme says more for than its description. */
 const SCHEME_TYPES = ['apiKey', 'httpApiKey', 'http', 'oauth2', 'openIdConnect'];
 
@@ -170,7 +175,6 @@ describe('what a part of an AsyncAPI 3 text can say and does not yet', () => {
 
   it('lists nothing for a part written as a reference, a part that says it all, and a binding', () => {
     expect(lacked(NOTE_TOPICS, 'server:development')).toEqual([]);
-    expect(lacked(withPart(BARE, 'replies'), 'component:replies:newReply')).toEqual([]);
     expect(lacked(withPart(BARE, 'externalDocs'), 'component:externalDocs:newExternalDocs')).toEqual([]);
     expect(lacked(withPart(BARE, 'serverBindings'), 'component:serverBindings:newServerBinding')).toEqual([]);
     // A group is no part, and neither is a key the text does not hold.
@@ -191,21 +195,26 @@ describe('what a part of an AsyncAPI 3 text can say and does not yet', () => {
     expect(says('constructor')).toEqual(['description']);
   });
 
-  it('never lists a field that only names other parts, nor a message’s examples', () => {
+  it('never lists a field that lists other parts, nor a message’s examples', () => {
     // Each of these parts lacks the fields named after it, and lists none of them.
-    const lone = `${BARE}channels:\n  notes:\n    address: notes\noperations:\n  send:\n    action: send\n    channel:\n      $ref: '#/channels/notes'\ncomponents:\n  messages:\n    Plain:\n      payload:\n        type: object\n  replies:\n    back:\n      address:\n        location: $message.header#/replyTo\n`;
     const never: [string, string[]][] = [
       ['channel:notes', ['servers']],
       ['asyncOperation:send', ['messages', 'traits']],
       ['message:Plain', ['examples', 'traits']],
-      ['component:replies:back', ['channel', 'messages']],
+      ['component:replies:back', ['messages']],
     ];
     for (const [key, picks] of never) {
-      const listed = lacked(lone, key);
+      const listed = lacked(LONE, key);
       expect(listed.filter((keyword) => picks.includes(keyword))).toEqual([]);
     }
-    expect(lacked(lone, 'channel:notes')).toContain('title');
-    expect(lacked(lone, 'component:replies:back')).toEqual([]);
+    expect(lacked(LONE, 'channel:notes')).toContain('title');
+  });
+
+  it('lists the channel a reusable reply is on, the one part it names, where it says none', () => {
+    expect(lacked(LONE, 'component:replies:back')).toEqual(['channel']);
+    expect(lacked(withPart(BARE, 'replies'), 'component:replies:newReply')).toEqual(['channel']);
+    const said = write(LONE, 'component:replies:back', 'channel');
+    expect(lacked(said, 'component:replies:back')).toEqual([]);
   });
 });
 
@@ -264,6 +273,11 @@ describe('a field written into its part', () => {
     const noChannel = `${BARE}channels:\n  notes:\n    address: notes\noperations:\n  send:\n    action: send\n`;
     expect(written(noChannel, 'asyncOperation:send', 'channel')).toEqual({
       lines: "    channel:\n      $ref: '#/channels/notes'\n",
+      selected: "'#/channels/notes'",
+    });
+    // A reusable reply's channel is written as an operation's is: a reference to the document's last.
+    expect(written(LONE, 'component:replies:back', 'channel')).toEqual({
+      lines: "      channel:\n        $ref: '#/channels/notes'\n",
       selected: "'#/channels/notes'",
     });
   });
@@ -337,7 +351,7 @@ describe('a field that gets no plan', () => {
   const plan = (text: string, path: string[], keyword: string, syntax: 'yaml' | 'json' = 'yaml') =>
     planSpecField(text, 'asyncapi', syntax, { path, keyword });
 
-  it('is one the part says already, one its kind does not say, and one that only names other parts', () => {
+  it('is one the part says already, one its kind does not say, and one that lists other parts', () => {
     expect(plan(NOTE_TOPICS, ['servers', 'production'], 'title')).not.toBeNull();
     expect(plan(NOTE_TOPICS, ['servers', 'production'], 'host')).toBeNull();
     expect(plan(NOTE_TOPICS, ['servers', 'production'], 'address')).toBeNull();

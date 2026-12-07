@@ -360,7 +360,14 @@ describe('an operation’s card', () => {
     expect(receive).toMatchObject({ title: 'onNoteEvent', action: 'receive', url: 'notes/{noteId}/events' });
     expect(fieldsOf(receive.sections[0])).toEqual([
       plain('channel', {
-        type: [{ text: 'noteEvents', outlineKey: 'channel:noteEvents' }],
+        // The name leads to the channel and says where the operation writes the reference to it.
+        type: [
+          {
+            text: 'noteEvents',
+            outlineKey: 'channel:noteEvents',
+            at: ['operations', 'onNoteEvent', 'channel', '$ref'],
+          },
+        ],
         facts: ['notes/{noteId}/events'],
       }),
       plain('summary', { type: [{ text: 'A note changed', at: ['operations', 'onNoteEvent', 'summary'] }] }),
@@ -398,7 +405,13 @@ describe('an operation’s card', () => {
   it('reads its reply: the channel, where the address comes from, the messages', () => {
     expect(fieldsOf(labelled(send, 'reply'))).toEqual([
       plain('channel', {
-        type: [{ text: 'noteReplies', outlineKey: 'channel:noteReplies' }],
+        type: [
+          {
+            text: 'noteReplies',
+            outlineKey: 'channel:noteReplies',
+            at: ['operations', 'sendCreateNote', 'reply', 'channel', '$ref'],
+          },
+        ],
         facts: ['notes/replies'],
       }),
       plain('address', { facts: ['$message.header#/replyTo'] }),
@@ -410,8 +423,69 @@ describe('an operation’s card', () => {
   it('names a channel the text does not hold without a lead, and goes to no address', () => {
     const text = NOTE_TOPICS.replace("$ref: '#/channels/noteEvents'", "$ref: '#/channels/gone'");
     const lost = cardOf(text, 'asyncOperation:onNoteEvent');
-    expect(fieldsOf(lost.sections[0])[0]).toEqual(plain('channel', { type: [{ text: 'gone' }] }));
+    // The reference is still the operation's to write anew: it says where.
+    expect(fieldsOf(lost.sections[0])[0]).toEqual(
+      plain('channel', { type: [{ text: 'gone', at: ['operations', 'onNoteEvent', 'channel', '$ref'] }] }),
+    );
     expect(lost.url).toBeUndefined();
+  });
+
+  it('says where its channel’s reference is written only where it writes the reference itself, on one line', () => {
+    const channelRun = (of: SpecCard) => fieldsOf(of.sections[0]).find((field) => field.name === 'channel')?.type[0];
+    // An operation written as a reference reads another's channel: that operation's to change.
+    const referred = NOTE_TOPICS.replace(
+      'components:\n',
+      "  viaRef:\n    $ref: '#/components/operations/shared'\ncomponents:\n  operations:\n    shared:\n      action: send\n      channel:\n        $ref: '#/channels/noteCommands'\n      reply:\n        channel:\n          $ref: '#/channels/noteReplies'\n",
+    );
+    expect(channelRun(cardOf(referred, 'asyncOperation:viaRef'))).toEqual({
+      text: 'noteCommands',
+      outlineKey: 'channel:noteCommands',
+    });
+    // Its reply's channel, written in place in the operation it stands for, is that operation's too.
+    expect(fieldsOf(labelled(cardOf(referred, 'asyncOperation:viaRef'), 'reply'))[0].type).toEqual([
+      { text: 'noteReplies', outlineKey: 'channel:noteReplies' },
+    ]);
+    // The reusable operation itself writes both.
+    const shared = ['components', 'operations', 'shared'];
+    const own = cardOf(referred, 'component:operations:shared');
+    expect(channelRun(own)).toEqual({
+      text: 'noteCommands',
+      outlineKey: 'channel:noteCommands',
+      at: [...shared, 'channel', '$ref'],
+    });
+    expect(fieldsOf(labelled(own, 'reply'))[0].type).toEqual([
+      { text: 'noteReplies', outlineKey: 'channel:noteReplies', at: [...shared, 'reply', 'channel', '$ref'] },
+    ]);
+    // A reference written in flow style is no value a page writes alone.
+    const flow = NOTE_TOPICS.replace(
+      "    channel:\n      $ref: '#/channels/noteEvents'\n",
+      "    channel: { $ref: '#/channels/noteEvents' }\n",
+    );
+    expect(flow).not.toBe(NOTE_TOPICS);
+    expect(channelRun(cardOf(flow, 'asyncOperation:onNoteEvent'))).toEqual({
+      text: 'noteEvents',
+      outlineKey: 'channel:noteEvents',
+    });
+  });
+
+  it('says where a reusable reply writes its channel’s reference, and none for a reply read through one', () => {
+    const text = NOTE_TOPICS.replace(
+      'components:\n',
+      "components:\n  replies:\n    back:\n      channel:\n        $ref: '#/channels/noteReplies'\n",
+    ).replace(
+      "    reply:\n      address:\n        location: $message.header#/replyTo\n      channel:\n        $ref: '#/channels/noteReplies'\n      messages:\n        - $ref: '#/channels/noteReplies/messages/noteCreated'\n",
+      "    reply:\n      $ref: '#/components/replies/back'\n",
+    );
+    expect(fieldsOf(cardOf(text, 'component:replies:back').sections[0])[0].type).toEqual([
+      {
+        text: 'noteReplies',
+        outlineKey: 'channel:noteReplies',
+        at: ['components', 'replies', 'back', 'channel', '$ref'],
+      },
+    ]);
+    expect(fieldsOf(labelled(cardOf(text, 'asyncOperation:sendCreateNote'), 'reply'))[0].type).toEqual([
+      { text: 'noteReplies', outlineKey: 'channel:noteReplies' },
+    ]);
   });
 });
 

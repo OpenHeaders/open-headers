@@ -13,7 +13,9 @@
  * open body, the head's own values — the title, the version, its plain
  * facts — each a press where it is read, a value of a kind — one of a
  * few standing whole on its line, one of a longer set picked from its
- * list, a number typed — and the undo keys.
+ * list, a number typed — a value that names another part, its name the
+ * link to it and a press beside it listing the parts it can name, and
+ * the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -1516,6 +1518,221 @@ describe('a value of a kind', () => {
     sayCaret(...SCHEME_CHAIN);
     expect(fieldsOf(SCHEME)).toEqual(['typeX509']);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+});
+
+describe('a value that names another part', () => {
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const RECEIVE = 'asyncOperation:onNoteEvent';
+  const SEND = 'asyncOperation:sendCreateNote';
+  const AT = ['operations', 'onNoteEvent', 'channel', '$ref'];
+  /** The fixture with the first operation on another channel, or on one the text does not hold. */
+  const on = (channel: string) => {
+    const text = NOTE_TOPICS.replace("$ref: '#/channels/noteEvents'", `$ref: '#/channels/${channel}'`);
+    if (text === NOTE_TOPICS) throw new Error('the fixture names no such channel');
+    return text;
+  };
+  /** A text that holds one channel: its operation has no other to name. */
+  const ONE = [
+    'asyncapi: 3.0.0',
+    'info:',
+    '  title: One',
+    '  version: 1.0.0',
+    'channels:',
+    '  notes:',
+    '    address: notes',
+    'operations:',
+    '  send:',
+    '    action: send',
+    '    channel:',
+    "      $ref: '#/channels/notes'",
+    '',
+  ].join('\n');
+
+  beforeAll(() => {
+    class ResizeObserverStub implements ResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  });
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  /** The rows an open row's card draws a channel in: the operation's own first, then its reply's. */
+  const channelFields = (outlineKey: string): HTMLElement[] =>
+    within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-field')
+      .filter((el) => el.getAttribute('data-field') === 'channel');
+  const channelField = (outlineKey: string, index = 0): HTMLElement => {
+    const field = channelFields(outlineKey)[index];
+    if (field === undefined) throw new Error(`the row ${outlineKey} draws no such channel`);
+    return field;
+  };
+  /** The name that leads to the channel, and the press beside it. */
+  const lead = (field: HTMLElement) => within(field).queryByTestId('spec-card-go');
+  const names = (field: HTMLElement) => within(field).queryByTestId('spec-visual-value-names');
+  const pick = () => screen.queryByTestId('spec-visual-value-pick');
+  const listed = () => screen.getAllByTestId('spec-visual-value-pick-option');
+  const pickPart = (written: string) => {
+    const option = listed().find((el) => el.getAttribute('data-value') === written);
+    if (option === undefined) throw new Error(`the list holds no ${written}`);
+    fireEvent.click(option);
+  };
+
+  it('reads as the part’s name, the link that leads to it, with a press of its own beside it: an operation’s channel', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
+    const field = channelField(RECEIVE);
+    expect(field.textContent).toBe('channelnoteEventsnotes/{noteId}/events');
+    expect([lead(field)?.textContent, lead(field)?.getAttribute('data-outline-key')]).toEqual([
+      'noteEvents',
+      'channel:noteEvents',
+    ]);
+    const press = names(field);
+    expect([press?.tagName, press?.getAttribute('aria-label'), press?.getAttribute('aria-haspopup')]).toEqual([
+      'BUTTON',
+      'noteEvents',
+      'listbox',
+    ]);
+    // The name is no press that makes a field: the row's one value typed is still its summary.
+    expect(within(field).queryByTestId('spec-visual-value')).toBeNull();
+    expect(rowValues().map((value) => value.textContent)).toEqual(['A note changed']);
+    expect(pick()).toBeNull();
+    // The name leads to its channel as it did, and asks for no text.
+    fireEvent.click(lead(field) as HTMLElement);
+    expect(asked.onReveal.mock.calls).toEqual([['channel:noteEvents']]);
+    expect(asked.onValue).not.toHaveBeenCalled();
+  });
+
+  it('opens at its press the list of the channels it can name, each by its name with its address beside it', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
+    fireEvent.click(names(channelField(RECEIVE)) as HTMLElement);
+    // The list stands where the name and its press stood, open, and holds the focus.
+    expect(lead(channelField(RECEIVE))).toBeNull();
+    expect(names(channelField(RECEIVE))).toBeNull();
+    expect(pick()?.contains(document.activeElement)).toBe(true);
+    expect(listed().map((option) => [option.getAttribute('data-value'), option.textContent])).toEqual([
+      ['#/channels/noteEvents', 'noteEventsnotes/{noteId}/events'],
+      ['#/channels/noteCommands', 'noteCommandsnotes/commands'],
+      ['#/channels/noteReplies', 'noteRepliesnotes/replies'],
+    ]);
+    // Its box reads the channel the text names, by its name.
+    expect(pick()?.textContent).toBe('noteEvents');
+    expect(asked.onValue).not.toHaveBeenCalled();
+  });
+
+  it('asks the tab for the pointer to the channel picked, by where the reference is written, and keeps none itself', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
+    fireEvent.click(names(channelField(RECEIVE)) as HTMLElement);
+    pickPart('#/channels/noteReplies');
+    expect(asked.onValue.mock.calls).toEqual([[{ path: AT, text: '#/channels/noteReplies' }]]);
+    // The list is gone, the name reads what the text says, and the press has the focus back.
+    expect(pick()).toBeNull();
+    expect(lead(channelField(RECEIVE))?.textContent).toBe('noteEvents');
+    expect(document.activeElement).toBe(names(channelField(RECEIVE)));
+    expect(openRows()).toEqual([RECEIVE]);
+    expect(asked.onReveal).not.toHaveBeenCalled();
+  });
+
+  it('reads the text the tab then says: the name, where it leads, the address beside it and the row’s line', () => {
+    renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
+    act(() => sayOutline(on('noteReplies')));
+    const field = channelField(RECEIVE);
+    expect(field.textContent).toBe('channelnoteRepliesnotes/replies');
+    expect(lead(field)?.getAttribute('data-outline-key')).toBe('channel:noteReplies');
+    expect(names(field)?.getAttribute('aria-label')).toBe('noteReplies');
+    expect(within(rowOf(RECEIVE)).getByTestId('spec-visual-row-place').textContent).toBe('notes/replies');
+    expect(openRows()).toEqual([RECEIVE]);
+  });
+
+  it('gives none for the channel the text names, at Escape, or when the list is left', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
+    const press = () => names(channelField(RECEIVE)) as HTMLElement;
+    const held = () => within(pick() as HTMLElement).getByRole('combobox');
+    fireEvent.click(press());
+    pickPart('#/channels/noteEvents');
+    expect(pick()).toBeNull();
+    expect(document.activeElement).toBe(press());
+    fireEvent.click(press());
+    fireEvent.keyDown(held(), { key: 'Escape', code: 'Escape', keyCode: 27 });
+    expect(pick()).toBeNull();
+    expect(document.activeElement).toBe(press());
+    // Left for another control, the list takes no focus back.
+    fireEvent.click(press());
+    fireEvent.blur(held());
+    expect(pick()).toBeNull();
+    expect(document.activeElement).not.toBe(press());
+    expect(asked.onValue).not.toHaveBeenCalled();
+  });
+
+  it('leaves the undo keys the page’s from its press', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
+    const press = names(channelField(RECEIVE)) as HTMLElement;
+    act(() => press.focus());
+    expect(fireEvent.keyDown(press, { key: 'z', ...mod })).toBe(false);
+    fireEvent.keyDown(press, { key: 'z', shiftKey: true, ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo'], ['redo']]);
+    expect(document.activeElement).toBe(press);
+  });
+
+  it('lists the channels for a reference that names none the text holds: the name is text, and a pick mends it', () => {
+    const asked = renderOpen(on('gone'), 'operations', RECEIVE);
+    const field = channelField(RECEIVE);
+    expect(field.textContent).toBe('channelgone');
+    expect(lead(field)).toBeNull();
+    fireEvent.click(names(field) as HTMLElement);
+    expect(listed().map((option) => option.getAttribute('data-value'))).toEqual([
+      '#/channels/noteEvents',
+      '#/channels/noteCommands',
+      '#/channels/noteReplies',
+    ]);
+    // The list's box reads the name the text says, which is none of them.
+    expect(pick()?.textContent).toBe('gone');
+    pickPart('#/channels/noteEvents');
+    expect(asked.onValue.mock.calls).toEqual([[{ path: AT, text: '#/channels/noteEvents' }]]);
+  });
+
+  it('stands alone, the link with no press, where the text holds no other channel to name', () => {
+    renderOpen(ONE, 'operations', 'asyncOperation:send');
+    const field = channelField('asyncOperation:send');
+    expect(field.textContent).toBe('channelnotesnotes');
+    expect(lead(field)?.getAttribute('data-outline-key')).toBe('channel:notes');
+    expect(names(field)).toBeNull();
+    expect(field.querySelector('button')).toBeNull();
+  });
+
+  it('draws a reply’s channel the same way, and asks by where the reply writes its reference', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', SEND);
+    expect(channelFields(SEND).map((field) => field.textContent)).toEqual([
+      'channelnoteCommandsnotes/commands',
+      'channelnoteRepliesnotes/replies',
+    ]);
+    const reply = () => channelField(SEND, 1);
+    expect(lead(reply())?.getAttribute('data-outline-key')).toBe('channel:noteReplies');
+    fireEvent.click(names(reply()) as HTMLElement);
+    expect(pick()?.textContent).toBe('noteReplies');
+    pickPart('#/channels/noteEvents');
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: ['operations', 'sendCreateNote', 'reply', 'channel', '$ref'], text: '#/channels/noteEvents' }],
+    ]);
+    expect(document.activeElement).toBe(names(reply()));
+  });
+
+  it('is the link alone on a text that takes no edit from the page: one written in JSON', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('operations', RECEIVE);
+    const field = channelField(RECEIVE);
+    expect(field.textContent).toBe('channelnoteEventsnotes/{noteId}/events');
+    expect(lead(field)?.getAttribute('data-outline-key')).toBe('channel:noteEvents');
+    expect(names(field)).toBeNull();
   });
 });
 

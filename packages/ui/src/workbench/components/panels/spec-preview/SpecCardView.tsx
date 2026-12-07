@@ -14,7 +14,8 @@
  *
  * The card is read only. A host that changes the text says how a plain
  * value is drawn (`DrawValue`), as a spec's page does for an open row
- * and for its head; the window says nothing, and a value reads as text.
+ * and for its head; the window says nothing, and a value reads as text,
+ * a part's name as the link it is.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -72,8 +73,12 @@ function headingText(heading: SpecCardHeading, t: Translate): string {
 /** Puts the caret of the spec's tab on the part with this outline key. */
 type Reveal = (outlineKey: string) => void;
 
-/** How a host draws a plain value the text takes anew: the value by where it is written, and what it says. */
-export type DrawValue = (at: readonly string[], text: string) => React.ReactNode;
+/**
+ * How a host draws a plain value the text takes anew: the value by
+ * where it is written, what it says, and — for a value that names a
+ * part the text holds — the name as the link that leads there.
+ */
+export type DrawValue = (at: readonly string[], text: string, lead?: React.ReactNode) => React.ReactNode;
 
 /** A name that leads to its part — the app's link, reached by the keyboard too. */
 export const PartLink: React.FC<{ outlineKey: string; onReveal: Reveal; children: React.ReactNode }> = ({
@@ -134,20 +139,22 @@ const TypeText: React.FC<{ parts: readonly SpecCardTypePart[]; onReveal: Reveal;
   drawValue,
 }) => (
   <span style={{ fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' }}>
-    {parts.map((part, index) =>
-      part.outlineKey !== undefined ? (
+    {parts.map((part, index) => {
+      const lead =
+        part.outlineKey !== undefined ? (
+          <PartLink outlineKey={part.outlineKey} onReveal={onReveal}>
+            {part.text}
+          </PartLink>
+        ) : undefined;
+      return (
         // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
-        <PartLink key={index} outlineKey={part.outlineKey} onReveal={onReveal}>
-          {part.text}
-        </PartLink>
-      ) : part.at !== undefined && drawValue !== undefined ? (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
-        <Fragment key={index}>{drawValue(part.at, part.text)}</Fragment>
-      ) : (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
-        <span key={index}>{part.text}</span>
-      ),
-    )}
+        <Fragment key={index}>
+          {part.at !== undefined && drawValue !== undefined
+            ? drawValue(part.at, part.text, lead)
+            : (lead ?? <span>{part.text}</span>)}
+        </Fragment>
+      );
+    })}
   </span>
 );
 

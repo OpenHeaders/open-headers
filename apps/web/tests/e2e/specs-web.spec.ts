@@ -1694,3 +1694,157 @@ test('T16 — Visual draws a value by what it can be written as: an operation’
   await expect(lines).toContainText('type: httpApiKey');
   await expect(lines).toContainText('in: header');
 });
+
+test('T17 — Visual lets a part name another: the channel an operation is on reads as its name, the link that leads to it, with a press beside it that opens the list of the document’s channels, each with its address; a channel picked by the keyboard or by a press is written as a pointer on the reference’s own line, the row’s line following and the focus back on the press; Escape, the channel it names and the list left write nothing; the page’s undo and redo keys step it from the press; a channel the page adds joins the list; a reusable reply’s channel, written by More fields naming the document’s last, is picked the same way; Spec Preview draws the link alone', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Relations');
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const OPERATION = 'asyncOperation:sendSubscribe';
+  const REPLY = 'component:replies:newReply';
+  /** The channel an open row says it is on: its field, the name that leads there, and the press beside the name. */
+  const channelOf = (outlineKey: string) =>
+    visualRow(outlineKey).locator('[data-testid="spec-card-field"][data-field="channel"]');
+  const leadOf = (outlineKey: string) => channelOf(outlineKey).getByTestId('spec-card-go');
+  const namesOf = (outlineKey: string) => channelOf(outlineKey).getByTestId('spec-visual-value-names');
+  /** The list a press opens over the name; its members are drawn over the page. */
+  const pick = visual.getByTestId('spec-visual-value-pick');
+  const listed = page.getByTestId('spec-visual-value-pick-option');
+  const listedPart = (written: string) =>
+    page.locator(`[data-testid="spec-visual-value-pick-option"][data-value="${written}"]`);
+  const operation = visualRow(OPERATION);
+  const place = operation.getByTestId('spec-visual-row-place');
+
+  // An operation's open row says its channel by its name, the address beside it; the name is the link it
+  // was, and the press beside it is named by the channel. The row's one value typed is still its summary.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(channelOf(OPERATION)).toHaveText('channelnoteEvents/notes/events');
+  await expect(leadOf(OPERATION)).toHaveAttribute('data-outline-key', 'channel:noteEvents');
+  await expect(namesOf(OPERATION)).toHaveAttribute('aria-label', 'noteEvents');
+  await expect(operation.getByTestId('spec-visual-value')).toHaveText(['Follow the notes carrying a tag']);
+  await expect(pick).toHaveCount(0);
+
+  // The press opens the list over the name, on the channel the text names: every channel of the document,
+  // each with where it is reached. The list holds the focus.
+  await namesOf(OPERATION).click();
+  await expect(pick).toHaveCount(1);
+  await expect(pick.getByRole('combobox')).toBeFocused();
+  await expect(pick).toHaveText('noteEvents');
+  await expect(listed).toHaveText(['noteEvents/notes/events', 'presence/notes/presence']);
+  await expect(leadOf(OPERATION)).toHaveCount(0);
+
+  // By the keyboard: the next channel, at Enter. The reference alone is written; the name, the address
+  // beside it and the row's line follow, the row stays open, and the press holds the focus.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(channelOf(OPERATION)).toHaveText('channelpresence/notes/presence');
+  await expect(leadOf(OPERATION)).toHaveAttribute('data-outline-key', 'channel:presence');
+  await expect(place).toHaveText('/notes/presence');
+  await expect(pick).toHaveCount(0);
+  await expect(namesOf(OPERATION)).toBeFocused();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the press, puts the operation back on its channel; redo moves it again.
+  await page.keyboard.press(undo);
+  await expect(channelOf(OPERATION)).toHaveText('channelnoteEvents/notes/events');
+  await expect(place).toHaveText('/notes/events');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(redo);
+  await expect(channelOf(OPERATION)).toHaveText('channelpresence/notes/presence');
+  await expect(place).toHaveText('/notes/presence');
+
+  // Escape, the channel the text names already, and the list left for another control write nothing.
+  await namesOf(OPERATION).click();
+  await expect(pick).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(pick).toHaveCount(0);
+  await expect(namesOf(OPERATION)).toBeFocused();
+  await namesOf(OPERATION).click();
+  await page.keyboard.press('Enter');
+  await expect(pick).toHaveCount(0);
+  await expect(channelOf(OPERATION)).toHaveText('channelpresence/notes/presence');
+  await namesOf(OPERATION).click();
+  await expect(pick).toHaveCount(1);
+  await visual.getByTestId('spec-visual-head').getByText('Live changes to notes, over WebSocket').click();
+  await expect(pick).toHaveCount(0);
+  await expect(channelOf(OPERATION)).toHaveText('channelpresence/notes/presence');
+  await expect(namesOf(OPERATION)).not.toBeFocused();
+
+  // By a press: the first channel again, from the list.
+  await namesOf(OPERATION).click();
+  await listedPart('#/channels/noteEvents').click();
+  await expect(pick).toHaveCount(0);
+  await expect(channelOf(OPERATION)).toHaveText('channelnoteEvents/notes/events');
+  await expect(place).toHaveText('/notes/events');
+  await expect(namesOf(OPERATION)).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A channel added on the page is one the list holds from then on; no other reference names it.
+  await visual.locator('[data-part-key="channels"]:not([data-testid]) [data-testid="spec-visual-add"]').click();
+  await expect(visualRow('channel:newChannel')).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press('Escape');
+  await expect(visual.getByTestId('spec-visual-row-name-input')).toHaveCount(0);
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await namesOf(OPERATION).click();
+  await expect(listed).toHaveText(['noteEvents/notes/events', 'presence/notes/presence', 'newChannel/new-channel']);
+  await listedPart('#/channels/newChannel').click();
+  await expect(channelOf(OPERATION)).toHaveText('channelnewChannel/new-channel');
+  await expect(place).toHaveText('/new-channel');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A reusable reply, from the fold of the kinds the text lacks, says no channel: More fields writes one,
+  // naming the document's last channel, and it is picked as an operation's is.
+  await visual.getByTestId('spec-visual-more-press').click();
+  await visual
+    .locator('[data-testid="spec-visual-lack"][data-lack="components:replies"]')
+    .getByTestId('spec-visual-lack-add')
+    .click();
+  const reply = visualRow(REPLY);
+  await expect(reply).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press('Escape');
+  await expect(visual.getByTestId('spec-visual-row-name-input')).toHaveCount(0);
+  await expect(channelOf(REPLY)).toHaveCount(0);
+  await reply.getByTestId('spec-visual-fields-press').click();
+  await reply.locator('[data-testid="spec-visual-field-add"][data-field="channel"]').click();
+  await expect(channelOf(REPLY)).toHaveText('channelnewChannel/new-channel');
+  await expect(reply.locator('[data-testid="spec-visual-field-add"][data-field="channel"]')).toHaveCount(0);
+  await namesOf(REPLY).click();
+  await expect(pick).toHaveText('newChannel');
+  await expect(listed).toHaveText(['noteEvents/notes/events', 'presence/notes/presence', 'newChannel/new-channel']);
+  await listedPart('#/channels/noteEvents').click();
+  await expect(channelOf(REPLY)).toHaveText('channelnoteEvents/notes/events');
+  await expect(namesOf(REPLY)).toBeFocused();
+  await expect(reply).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The name still leads to its channel: the channel's row opens, and the reply's folds.
+  await leadOf(REPLY).click();
+  await expect(visualRow('channel:noteEvents')).toHaveAttribute('data-open', 'true');
+  await expect(reply).toHaveAttribute('data-open', 'false');
+
+  // Spec Preview reads the operation and draws its channel as the link alone: the window changes nothing.
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('sendSubscribe');
+  await expect(preview.locator('[data-testid="spec-card-field"][data-field="channel"]')).toHaveText(
+    'channelnewChannel/new-channel',
+  );
+  await expect(preview.getByTestId('spec-visual-value-names')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-value-names')).toHaveCount(1);
+
+  // The text's own face holds the operation's reference as a pointer on its own line, quoted: the one
+  // reference to the channel the page added.
+  await operation.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText("$ref: '#/channels/newChannel'");
+});
