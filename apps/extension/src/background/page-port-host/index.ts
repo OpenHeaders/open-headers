@@ -13,6 +13,7 @@
 
 import type { PageStreamHub } from '@openheaders/oracle/page-stream-hub';
 import { logger } from '@utils/logger';
+import { listenForPorts } from '../early-ports';
 import { acceptPagePort } from './accept-port';
 
 export type { CdpPageBridge, CdpPageBridgeOptions } from './cdp-page-bridge';
@@ -38,11 +39,11 @@ export function startPagePortHost(options: PagePortHostOptions): PagePortHost {
   const listener = (port: chrome.runtime.Port): void => {
     acceptPagePort(hub, port);
   };
-  chrome.runtime.onConnect.addListener(listener);
+  const stopListening = listenForPorts(listener);
   return {
     dispose: () => {
       try {
-        chrome.runtime.onConnect.removeListener(listener);
+        stopListening();
       } catch {
         /* already gone — SW shutdown */
       }

@@ -39,6 +39,7 @@ import { type HarSourceMessage, parseHarSourcePortName } from '@openheaders/core
 import type { PageStreamHub } from '@openheaders/oracle/page-stream-hub';
 import { logger } from '@utils/logger';
 import { getBrowserAPI } from '@/types/browser';
+import { listenForPorts } from '../early-ports';
 import { isExtensionOriginPort } from '../port-origin-gate';
 
 export interface DevtoolsPageNavBridge {
@@ -128,11 +129,11 @@ export function startDevtoolsPageNavBridge(options: DevtoolsPageNavBridgeOptions
       }
     });
   };
-  onConnect.addListener(listener);
+  const stopListening = listenForPorts(listener);
   return {
     dispose: () => {
       try {
-        onConnect.removeListener(listener);
+        stopListening();
       } catch {
         /* already gone — SW shutdown */
       }

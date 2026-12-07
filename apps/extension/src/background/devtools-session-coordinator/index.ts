@@ -28,6 +28,7 @@ import type { PageStreamHub } from '@openheaders/oracle/page-stream-hub';
 import type { RequestLifecycleHub } from '@openheaders/oracle/request-lifecycle-hub';
 import { logger } from '@utils/logger';
 import { getBrowserAPI } from '@/types/browser';
+import { listenForPorts } from '../early-ports';
 import { isExtensionOriginPort } from '../port-origin-gate';
 import type { ResourceTimingRelay } from '../resource-timing-relay';
 
@@ -71,11 +72,11 @@ export function startDevtoolsSessionCoordinator(
     });
   };
 
-  onConnect.addListener(listener);
+  const stopListening = listenForPorts(listener);
   return {
     dispose: () => {
       try {
-        onConnect.removeListener(listener);
+        stopListening();
       } catch {
         /* already gone — SW shutdown */
       }

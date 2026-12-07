@@ -11,8 +11,9 @@
  * `tab-telemetry-fires-bridge` module.
  */
 
-import { logger } from '@utils/logger';
 import type { RuleFireHub } from '@openheaders/oracle/rule-fire-hub';
+import { logger } from '@utils/logger';
+import { listenForPorts } from '../early-ports';
 
 import { acceptRuleFirePort } from './accept-port';
 
@@ -34,11 +35,11 @@ export function startRuleFirePortHost(options: RuleFirePortHostOptions): RuleFir
   const listener = (port: chrome.runtime.Port): void => {
     acceptRuleFirePort(hub, port);
   };
-  chrome.runtime.onConnect.addListener(listener);
+  const stopListening = listenForPorts(listener);
   return {
     dispose: () => {
       try {
-        chrome.runtime.onConnect.removeListener(listener);
+        stopListening();
       } catch {
         /* already gone — SW shutdown */
       }

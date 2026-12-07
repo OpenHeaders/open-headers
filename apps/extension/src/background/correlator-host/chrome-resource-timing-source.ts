@@ -23,6 +23,7 @@ import { type HarSourceMessage, parseHarSourcePortName } from '@openheaders/core
 import type { ResourceTimingEvent, ResourceTimingEventSource } from '@openheaders/oracle/correlator-heuristic';
 import { logger } from '@utils/logger';
 import { getBrowserAPI } from '@/types/browser';
+import { listenForPorts } from '../early-ports';
 import { isExtensionOriginPort } from '../port-origin-gate';
 
 type ResourceTimingListener = (event: ResourceTimingEvent) => void;
@@ -63,8 +64,7 @@ export class ChromeResourceTimingEventSource implements ResourceTimingEventSourc
         this.dispatchMessage(tabId, msg);
       });
     };
-    onConnect.addListener(listener);
-    return () => onConnect.removeListener(listener);
+    return listenForPorts(listener);
   }
 
   private dispatchMessage(tabId: number, msg: HarSourceMessage): void {

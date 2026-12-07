@@ -21,6 +21,7 @@
  */
 
 import { type IncomingLifelinePort, type LifelineServer, setLifelineServer } from '@openheaders/core/awareness';
+import { listenForPorts } from '@/background/early-ports';
 import { runtime } from '@/utils/browser-runtime';
 
 /**
@@ -31,8 +32,7 @@ import { runtime } from '@/utils/browser-runtime';
  */
 const chromeLifelineServer: LifelineServer = {
   onConnect(handler: (port: IncomingLifelinePort) => void): () => void {
-    const api = runtime.onConnect;
-    if (!api) return () => {};
+    if (!runtime.onConnect) return () => {};
 
     const listener = (port: chrome.runtime.Port): void => {
       handler({
@@ -56,8 +56,7 @@ const chromeLifelineServer: LifelineServer = {
       });
     };
 
-    api.addListener(listener);
-    return () => api.removeListener(listener);
+    return listenForPorts(listener);
   },
 };
 

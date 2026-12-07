@@ -12,6 +12,7 @@
 
 import type { JsContextHub } from '@openheaders/oracle/js-context-hub';
 import { logger } from '@utils/logger';
+import { listenForPorts } from '../early-ports';
 
 import { acceptJsContextsPort } from './accept-port';
 
@@ -33,11 +34,11 @@ export function startJsContextPortHost(options: JsContextPortHostOptions): JsCon
   const listener = (port: chrome.runtime.Port): void => {
     acceptJsContextsPort(hub, port);
   };
-  chrome.runtime.onConnect.addListener(listener);
+  const stopListening = listenForPorts(listener);
   return {
     dispose: () => {
       try {
-        chrome.runtime.onConnect.removeListener(listener);
+        stopListening();
       } catch {
         /* already gone — SW shutdown */
       }

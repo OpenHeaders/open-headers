@@ -28,6 +28,7 @@ import type {
 } from '@openheaders/oracle/correlator-heuristic';
 import { logger } from '@utils/logger';
 import { getBrowserAPI } from '@/types/browser';
+import { listenForPorts } from '../early-ports';
 import { isExtensionOriginPort } from '../port-origin-gate';
 
 type HarListener = (event: HarEvent) => void;
@@ -90,8 +91,7 @@ export class ChromeHarEventSource implements HarEventSource, HarPresenceSource {
       if (!isExtensionOriginPort(port, 'LifecycleHost')) return;
       this.acceptPort(tabId, port);
     };
-    onConnect.addListener(listener);
-    return () => onConnect.removeListener(listener);
+    return listenForPorts(listener);
   }
 
   private acceptPort(tabId: number, port: chrome.runtime.Port): void {

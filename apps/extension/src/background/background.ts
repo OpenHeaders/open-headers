@@ -59,7 +59,7 @@ import { bootstrapSettings } from '@utils/settings-bootstrap';
 import { selfHostLabel } from '../utils/self-host-label';
 import { installActivityBroadcasts } from './bootstrap/activity-broadcasts';
 import { installAlarmDispatch } from './bootstrap/alarm-dispatch';
-import { resolveBackgroundReady } from './bootstrap/background-ready';
+import { backgroundReady, resolveBackgroundReady } from './bootstrap/background-ready';
 import { debouncedUpdateBadge } from './bootstrap/badge-update';
 import { installCdpMasterSwitch } from './bootstrap/cdp-master-switch';
 import { installCdpScopeMode } from './bootstrap/cdp-scope-mode';
@@ -84,6 +84,7 @@ import { installWsFrameRouting } from './bootstrap/ws-frame-routing';
 import { installDelegatedMockRelay } from './delegated-mock-relay';
 import { installDelegatedSocketRelay } from './delegated-socket-relay';
 import { setRulesPaused } from './dnr-manager';
+import { keepEarlyPorts } from './early-ports';
 import { setupInjectListener } from './inject-manager';
 import { updateExtensionBadge } from './modules/badge-manager';
 import { initErrorReports, installServiceWorkerErrorListeners } from './modules/error-reports';
@@ -128,6 +129,9 @@ import { startUpdateDeferral } from './update-deferral';
 
 // ── Eval-time wiring ──────────────────────────────────────────────
 
+// Early ports: eval-time so the port that woke the worker is kept too, for
+// the hosts that only start in initializeExtension.
+keepEarlyPorts(backgroundReady);
 installHostAdapters();
 installOracleHostHooks();
 const syncWiring = installWsFrameRouting();
