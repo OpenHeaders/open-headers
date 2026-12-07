@@ -9,9 +9,16 @@
  *       Scripts tab, on the label's own line; its press opens the
  *       collection's box and switches no tab.
  *   D2  A Send while the collection is held goes without its script.
+ *       The response's strip says so: its tag counts the script not run
+ *       and its box offers the same trust.
  *   D3  The box's one press trusts the collection: the main process
  *       keeps it, the window's chip turns back to the script mode's, and
- *       the next Send runs the script.
+ *       the next Send runs the script. Until that Send the response on
+ *       the page keeps its tag, whose box says the collection is trusted
+ *       now.
+ *   D4  Held again, the strip's own press trusts the collection.
+ *   D5  A held Send that fails draws no strip: its header row carries
+ *       the tag.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first. It
  * dials no playground and shows no window: the app starts hidden, as
@@ -19,7 +26,8 @@
  * one.
  *
  * `OH_E2E_HOLD=1` shows the window instead and keeps it open after D1,
- * the box open and the collection still held, for a look.
+ * the box open and the collection still held, for a look;
+ * `OH_E2E_HOLD=strip` keeps it open after D2, the strip's box open.
  */
 
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -34,6 +42,7 @@ const APP_ROOT = path.resolve(__dirname, '../..');
 // Port etiquette: off every prior suite's ports.
 const DAEMON_PORT = 24037;
 const HOLD = process.env.OH_E2E_HOLD === '1';
+const HOLD_AT_STRIP = process.env.OH_E2E_HOLD === 'strip';
 
 const ORIGIN = `http://127.0.0.1:${DAEMON_PORT}`;
 const MCP_URL = `${ORIGIN}/mcp`;
@@ -50,7 +59,10 @@ let token: string;
 let scratchDir: string;
 let rig: http.Server;
 let workspaceId: string;
+let heldCollectionUid: string;
 const reached: http.IncomingHttpHeaders[] = [];
+
+const ONE_NOT_RUN = 'Not trusted · 1 script not run';
 
 interface OhWindow {
   oh: {
@@ -160,6 +172,23 @@ function modeChip(): Locator {
   return workbench.getByTestId('oh-script-mode-tag').filter({ visible: true });
 }
 
+function stripTag(): Locator {
+  return workbench.getByTestId('oh-response-held-back').filter({ visible: true });
+}
+
+/** The strip's tags open under the pointer. The hidden window settles no hover, so the pointer's arrival is dispatched. */
+async function openStripBox(): Promise<Locator> {
+  await stripTag().dispatchEvent('mouseover');
+  const box = workbench.getByTestId('oh-left-out-box').filter({ visible: true });
+  await expect(box).toHaveCount(1);
+  return box;
+}
+
+async function closeStripBox(): Promise<void> {
+  await stripTag().dispatchEvent('mouseout');
+  await expect(workbench.getByTestId('oh-left-out-box').filter({ visible: true })).toHaveCount(0);
+}
+
 /** One press of the editor's Send; the headers the rig was reached with. */
 async function sendAndReadHeaders(): Promise<http.IncomingHttpHeaders> {
   const before = reached.length;
@@ -193,7 +222,7 @@ test.beforeAll(async () => {
       secrets: {},
     }),
   );
-  electronApp = await launchDesktopApp(APP_ROOT, userData, {}, HOLD ? [] : ['--hidden']);
+  electronApp = await launchDesktopApp(APP_ROOT, userData, {}, HOLD || HOLD_AT_STRIP ? [] : ['--hidden']);
   workbench = await electronApp.firstWindow();
 
   // Engine-ready gate: the pre-engine rpc queue answers once the spine
@@ -255,7 +284,9 @@ test.afterAll(async () => {
 });
 
 test('D1 — a request of the collection the tools made carries the grant’s chip on its Scripts tab; its press opens the collection’s box and switches no tab', async () => {
-  expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [expect.any(String)] });
+  const record = (await keptRecord()) as { heldCollections: string[] };
+  expect(record).toEqual({ workspaceHeld: false, heldCollections: [expect.any(String)] });
+  heldCollectionUid = record.heldCollections[0];
 
   const chip = grantChip();
   await expect(chip).toHaveCount(1);
@@ -303,10 +334,32 @@ test('hold the window open with the box, the collection still held', async () =>
   await new Promise(() => {});
 });
 
-test('D2 — a Send while the collection is held goes without its script', async () => {
+test('D2 — a Send while the collection is held goes without its script, and its response says so and offers the trust', async () => {
   const headers = await sendAndReadHeaders();
   expect(headers['x-from-script']).toBeUndefined();
   await expect(grantChip()).toHaveCount(1);
+
+  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
+  const box = await openStripBox();
+  await expect(
+    workbench.getByText(
+      "This request ran without its scripts and without this device's secrets: it was not trusted on this device.",
+    ),
+  ).toBeVisible();
+  await expect(box.getByTestId('oh-left-out-script')).toHaveCount(1);
+  await expect(box.getByTestId('oh-left-out-script')).toContainText('Not run');
+  await expect(box.getByTestId('oh-left-out-script')).toContainText('Before request · Request');
+  await expect(box).toContainText('Trust it, then try again.');
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await closeStripBox();
+});
+
+test('hold the window open on the response, its strip’s box open and the collection still held', async () => {
+  test.skip(!HOLD_AT_STRIP, 'set OH_E2E_HOLD=strip to show the window and keep it open on a held send’s response');
+  test.setTimeout(0);
+  await openStripBox();
+  console.log('[arrival-trust-desktop] holding the window open at the strip — stop the runner to close it');
+  await new Promise(() => {});
 });
 
 test('D3 — the box’s press trusts the collection: the main process keeps it, the chip turns back, and the next Send runs the script', async () => {
@@ -318,6 +371,74 @@ test('D3 — the box’s press trusts the collection: the main process keeps it,
   await expect(grantBox()).toHaveCount(0);
   expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [] });
 
+  // The response on the page is still the one that went without: its tag stays, with no press left in its box.
+  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
+  const box = await openStripBox();
+  await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveCount(0);
+  await closeStripBox();
+
   const headers = await sendAndReadHeaders();
   expect(headers['x-from-script']).toBe('ran');
+  await expect(stripTag()).toHaveCount(0);
+});
+
+test('D4 — held again, the strip’s own press trusts the collection: the main process keeps it, the chip turns back, and the next Send runs the script', async () => {
+  // Held through the window's own channel, as a door that brings a collection in holds it.
+  expect(
+    await invoke<{ success: boolean }>({
+      type: 'oh.arrivalTrust.holdCollection',
+      workspaceId,
+      uid: heldCollectionUid,
+    }),
+  ).toEqual({ success: true });
+  await expect(grantChip()).toHaveCount(1);
+
+  const held = await sendAndReadHeaders();
+  expect(held['x-from-script']).toBeUndefined();
+  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
+
+  const box = await openStripBox();
+  await box.getByTestId('oh-arrival-trust-grant').click();
+  await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveCount(0);
+  await expect(modeChip()).toHaveCount(1);
+  await expect(grantChip()).toHaveCount(0);
+  expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [] });
+  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
+  await closeStripBox();
+
+  const headers = await sendAndReadHeaders();
+  expect(headers['x-from-script']).toBe('ran');
+  await expect(stripTag()).toHaveCount(0);
+});
+
+test('D5 — a held Send that fails draws no strip: its header row carries the tag, and its box offers the trust', async () => {
+  // Nothing listens on port 1: the send fails before any response head.
+  const unreachableUid = await seedRequest({
+    name: 'arrival trust: unreachable',
+    method: 'GET',
+    url: 'http://127.0.0.1:1/unreachable',
+    headers: [],
+    params: [],
+    auth: { type: 'none' },
+    body: { type: 'none' },
+    preRequestScript: "oh.setHeader('x-from-script', 'ran');",
+  });
+  expect(
+    await invoke<{ success: boolean }>({
+      type: 'oh.arrivalTrust.holdCollection',
+      workspaceId,
+      uid: heldCollectionUid,
+    }),
+  ).toEqual({ success: true });
+  await openRequest(unreachableUid);
+  await expect(grantChip()).toHaveCount(1);
+
+  await workbench.getByRole('button', { name: /Send$/ }).filter({ visible: true }).click();
+  await expect(stripTag()).toHaveText(ONE_NOT_RUN, { timeout: 15_000 });
+  await expect(workbench.getByTestId('oh-response-status').filter({ visible: true })).toHaveCount(0);
+  const box = await openStripBox();
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await closeStripBox();
 });

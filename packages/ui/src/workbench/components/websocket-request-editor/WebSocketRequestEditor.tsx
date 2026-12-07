@@ -53,6 +53,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import DocsTab from '../request-editor/DocsTab';
 import { TabDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import { ResponseLeafProvider } from '../../hooks/ResponseLeafContext';
 import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import { ancestorScriptLevels } from '../request-container/ancestry';
 import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine';
@@ -673,20 +674,22 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
               </Allotment.Pane>
               <Allotment.Pane minSize={120}>
                 {session.live !== null || session.snapshot !== null ? (
-                  <WsSessionPane
-                    live={session.live}
-                    sending={session.sending}
-                    sendFailures={session.sendFailures}
-                    snapshot={session.snapshot}
-                    timing={session.timing}
-                    hostNotice={session.hostNotice}
-                    flavor={entity.flavor}
-                    {...(listenedEvents !== null ? { listenedEvents } : {})}
-                    onClear={session.handleClearSession}
-                    onReconnect={() => void session.handleConnect()}
-                    onSaveMessage={saveTimelineMessage}
-                    {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
-                  />
+                  <ResponseLeafProvider workspaceId={workspaceId} collectionUid={ancestry?.collection.uid}>
+                    <WsSessionPane
+                      live={session.live}
+                      sending={session.sending}
+                      sendFailures={session.sendFailures}
+                      snapshot={session.snapshot}
+                      timing={session.timing}
+                      hostNotice={session.hostNotice}
+                      flavor={entity.flavor}
+                      {...(listenedEvents !== null ? { listenedEvents } : {})}
+                      onClear={session.handleClearSession}
+                      onReconnect={() => void session.handleConnect()}
+                      onSaveMessage={saveTimelineMessage}
+                      {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
+                    />
+                  </ResponseLeafProvider>
                 ) : (
                   // Always-attached session pane (the gRPC editor's
                   // posture): a stable target with the plain title row

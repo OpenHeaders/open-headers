@@ -30,6 +30,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { noteFeatureUsed } from '@openheaders/ui/shared/product-telemetry';
 import type { RequestEditorLayout } from '../useRequestEditorLayout';
 import type { LiveSendStream, SseStreamSession } from '../useLiveSendStream';
+import HeldBackTag from './HeldBackTag';
 import ResponseEmptyState from './ResponseEmptyState';
 import ResponseErrorState from './ResponseErrorState';
 import ResponseHeadersView from './ResponseHeadersView';
@@ -283,6 +284,10 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
               {t('workbench.editors.request.response.title')}
             </Text>
             <div style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              {/* A failed send draws no strip: what it went without stands here. */}
+              {response && !sending && (
+                <HeldBackTag heldBack={response.heldBack} sentAsWritten={response.sentAsWritten} />
+              )}
               {onExtractToWorkflow ? (
                 <CreateWorkflowDropdown
                   onExtractToWorkflow={onExtractToWorkflow}

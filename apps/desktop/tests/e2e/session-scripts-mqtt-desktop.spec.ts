@@ -361,6 +361,22 @@ test('S4 — once this device holds the collection, the request’s Scripts tab 
   await expect(chip('oh-script-mode-tag')).toHaveCount(0);
   await expect(editorTab('Scripts')).toHaveCount(1);
 
+  // A held session goes without its hooks; once ended its strip says so and offers the collection the
+  // request lives in. Its box opens under the pointer, whose arrival is dispatched: a window started
+  // hidden settles no hover.
+  await connectAndAwaitOpen();
+  await disconnectAndAwaitClose();
+  const heldTag = chip('oh-response-held-back');
+  // The collection's Before connect and the request's own.
+  await expect(heldTag).toHaveText('Not trusted · 2 scripts not run');
+  await heldTag.dispatchEvent('mouseover');
+  const leftOut = chip('oh-left-out-box');
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(2);
+  await expect(leftOut.getByTestId('oh-left-out-script').last()).toContainText('Before connect · Request');
+  await expect(leftOut.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
   expect(
     await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.trustCollection', workspaceId, uid: 'e2esmcol' }),
   ).toEqual({ success: true });

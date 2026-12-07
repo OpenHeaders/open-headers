@@ -72,6 +72,7 @@ import { App, Button, ConfigProvider, type MenuProps, Select, Tabs, Tooltip, the
 import type React from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
+import { ResponseLeafProvider } from '../../hooks/ResponseLeafContext';
 import { useCopyRequestSnippet } from '../../hooks/useCopyRequestSnippet';
 import {
   ancestorScriptLevels,
@@ -919,53 +920,55 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                 </div>
               </Allotment.Pane>
               <Allotment.Pane minSize={layout === 'vertical' ? 120 : 280}>
-                {subscriptionPaneOpen ? (
-                  // The subscription's session pane — the WebSocket
-                  // editor's, the protocol's facts leading its strip. No
-                  // Save Response: an HTTP example carries a status the
-                  // session never had.
-                  <WsSessionPane
-                    live={subscription.live}
-                    snapshot={subscription.snapshot}
-                    timing={subscription.timing}
-                    pulse={graphqlSubscriptionPulse(
-                      subscriptionState,
-                      subscription.live,
-                      subscription.snapshot,
-                      subscription.timing,
-                    )}
-                    {...(subscription.snapshot !== null
-                      ? {
-                          endTone: graphqlSubscriptionEndTone(
-                            subscriptionState,
-                            subscription.snapshot,
-                            subscription.timing,
-                          ),
-                        }
-                      : {})}
-                    hostNotice={subscription.hostNotice}
-                    flavor="raw"
-                    title={t('workbench.editors.graphql.subscription.paneTitle')}
-                    leadingTags={
-                      <GraphqlSubscriptionTags state={subscriptionState} live={subscription.live !== null} />
-                    }
-                    onClear={subscription.handleClear}
-                    onReconnect={() => void handleQuery()}
-                  />
-                ) : (
-                  <ResponsePanel
-                    response={response}
-                    sending={sending}
-                    live={live}
-                    sseSession={sseSession}
-                    layout={layout}
-                    onLayoutChange={setLayout}
-                    onClear={() => setResponse(null)}
-                    onSaveResponse={maySaveResponse ? () => void handleSaveResponse() : undefined}
-                    onResend={() => void handleQuery()}
-                    graphql={graphqlFacts}
-                  />
-                )}
+                <ResponseLeafProvider workspaceId={workspaceId} collectionUid={ancestry?.collection.uid}>
+                  {subscriptionPaneOpen ? (
+                    // The subscription's session pane — the WebSocket
+                    // editor's, the protocol's facts leading its strip. No
+                    // Save Response: an HTTP example carries a status the
+                    // session never had.
+                    <WsSessionPane
+                      live={subscription.live}
+                      snapshot={subscription.snapshot}
+                      timing={subscription.timing}
+                      pulse={graphqlSubscriptionPulse(
+                        subscriptionState,
+                        subscription.live,
+                        subscription.snapshot,
+                        subscription.timing,
+                      )}
+                      {...(subscription.snapshot !== null
+                        ? {
+                            endTone: graphqlSubscriptionEndTone(
+                              subscriptionState,
+                              subscription.snapshot,
+                              subscription.timing,
+                            ),
+                          }
+                        : {})}
+                      hostNotice={subscription.hostNotice}
+                      flavor="raw"
+                      title={t('workbench.editors.graphql.subscription.paneTitle')}
+                      leadingTags={
+                        <GraphqlSubscriptionTags state={subscriptionState} live={subscription.live !== null} />
+                      }
+                      onClear={subscription.handleClear}
+                      onReconnect={() => void handleQuery()}
+                    />
+                  ) : (
+                    <ResponsePanel
+                      response={response}
+                      sending={sending}
+                      live={live}
+                      sseSession={sseSession}
+                      layout={layout}
+                      onLayoutChange={setLayout}
+                      onClear={() => setResponse(null)}
+                      onSaveResponse={maySaveResponse ? () => void handleSaveResponse() : undefined}
+                      onResend={() => void handleQuery()}
+                      graphql={graphqlFacts}
+                    />
+                  )}
+                </ResponseLeafProvider>
               </Allotment.Pane>
             </Allotment>
           </div>

@@ -1461,6 +1461,23 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.trustWorkspace': 'Доверять этому рабочему пространству',
   'workbench.editors.request.arrivalTrust.failed': 'Не удалось сохранить выбор. Повторите попытку.',
 
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Не доверено · {count} скрипт не выполнен',
+      few: 'Не доверено · {count} скрипта не выполнено',
+      many: 'Не доверено · {count} скриптов не выполнено',
+      other: 'Не доверено · {count} скрипта не выполнено',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Не доверено',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    'Этот запрос выполнен без своих скриптов и без секретов этого устройства: на этом устройстве ему не доверяли.',
+  'workbench.editors.request.arrivalTrust.notRun': 'Не выполнен',
+  'workbench.editors.request.arrivalTrust.notRead': 'Не прочитано',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'Токен OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Начните доверять, затем повторите попытку.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Теперь доверено: повторите попытку.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

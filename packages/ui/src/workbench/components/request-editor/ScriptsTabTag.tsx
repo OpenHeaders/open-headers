@@ -9,11 +9,8 @@
  */
 
 import type React from 'react';
-import { useMemo } from 'react';
-import { useArrivalTrust } from '../../hooks/useArrivalTrust';
-import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import ArrivalTrustTag from '../arrival-trust/ArrivalTrustTag';
-import { heldTargetOf } from '../arrival-trust/trust-target';
+import { useHeldTarget } from '../arrival-trust/useHeldTarget';
 import ScriptModeTag from './ScriptModeTag';
 import { useScriptExecutionMode } from './use-script-execution-mode';
 
@@ -25,16 +22,10 @@ interface ScriptsTabTagProps {
 }
 
 const ScriptsTabTag: React.FC<ScriptsTabTagProps> = ({ workspaceId, collectionUid }) => {
-  const shownWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
-  const record = useArrivalTrust(shownWorkspaceId);
+  const target = useHeldTarget(collectionUid);
   const control = useScriptExecutionMode(workspaceId);
-  const target = useMemo(
-    () =>
-      record === undefined || shownWorkspaceId === null ? null : heldTargetOf(record, shownWorkspaceId, collectionUid),
-    [record, shownWorkspaceId, collectionUid],
-  );
 
-  if (target !== null) {
+  if (target !== undefined && target !== null) {
     return <ArrivalTrustTag target={target} developerMode={control.available && control.mode === 'developer'} />;
   }
   return <ScriptModeTag workspaceId={workspaceId} />;

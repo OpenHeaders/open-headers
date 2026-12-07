@@ -1491,6 +1491,21 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.trustWorkspace': 'Confiar en este espacio de trabajo',
   'workbench.editors.request.arrivalTrust.failed': 'No se pudo guardar la elección. Inténtalo de nuevo.',
 
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'No es de confianza · {count} script sin ejecutar',
+      other: 'No es de confianza · {count} scripts sin ejecutar',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'No es de confianza',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    'Esta solicitud se ejecutó sin sus scripts y sin los secretos de este dispositivo: no era de confianza en este dispositivo.',
+  'workbench.editors.request.arrivalTrust.notRun': 'Sin ejecutar',
+  'workbench.editors.request.arrivalTrust.notRead': 'Sin leer',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'Token de OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Confía y vuelve a intentarlo.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Ya es de confianza: vuelve a intentarlo.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

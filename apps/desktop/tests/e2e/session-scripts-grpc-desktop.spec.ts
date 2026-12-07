@@ -328,6 +328,25 @@ test('S4 — once this device holds the collection, the request’s Scripts tab 
   await expect(chip('oh-arrival-trust-tag')).toHaveCount(1);
   await expect(chip('oh-script-mode-tag')).toHaveCount(0);
 
+  // A held call goes without its hooks; its strip says so and offers the collection the request lives in.
+  // Its box opens under the pointer, whose arrival is dispatched: a window started hidden settles no hover.
+  await expect.poll(async () => invokeButton().isEnabled(), { timeout: 15_000 }).toBe(true);
+  await invokeButton().click();
+  await statusTag().filter({ hasText: '0 OK' }).waitFor({ state: 'visible', timeout: 20_000 });
+  const heldTag = chip('oh-response-held-back');
+  // The collection's Before invoke and the request's three hooks.
+  await expect(heldTag).toHaveText('Not trusted · 4 scripts not run');
+  await expect(scriptsTag()).toHaveCount(0);
+  await heldTag.dispatchEvent('mouseover');
+  const leftOut = chip('oh-left-out-box');
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(4);
+  await expect(leftOut.getByTestId('oh-left-out-script').first()).toContainText(
+    'Before invoke · Collection ‘Scripted Books’',
+  );
+  await expect(leftOut.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
   expect(
     await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.trustCollection', workspaceId, uid: 'e2esgcol' }),
   ).toEqual({ success: true });

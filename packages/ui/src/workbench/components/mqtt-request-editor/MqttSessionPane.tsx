@@ -31,6 +31,7 @@ import AuthAttributionTag, { authAttributionHasBadge } from '../request-editor/r
 import ExecutedOnTag from '../request-editor/response/ExecutedOnTag';
 import InheritedSettingsTag, { inheritedSettingsHasBadge } from '../request-editor/response/InheritedSettingsTag';
 import ProxyRouteTag, { proxyRouteHasBadge } from '../request-editor/response/ProxyRouteTag';
+import HeldBackTag from '../request-editor/response/HeldBackTag';
 import SentAsWrittenTag, { sentAsWrittenHasBadge } from '../request-editor/response/SentAsWrittenTag';
 import { useTonePillStyle } from '../request-editor/response/response-status';
 import { SendPulseBar } from '../request-editor/response/SendPulse';
@@ -428,6 +429,7 @@ const MqttSessionPane: React.FC<MqttSessionPaneProps> = ({
             <InheritedSettingsTag kind="mqtt" sources={snapshot.inheritedSettings} />
           )}
           {sentAsWrittenHasBadge(snapshot.sentAsWritten) && <SentAsWrittenTag references={snapshot.sentAsWritten} />}
+          <HeldBackTag heldBack={snapshot.heldBack} sentAsWritten={snapshot.sentAsWritten} />
           {snapshot.executedOn !== undefined && <ExecutedOnTag executedOn={snapshot.executedOn} />}
           <MqttScriptsTag digest={scriptsDigest} />
           <Dropdown

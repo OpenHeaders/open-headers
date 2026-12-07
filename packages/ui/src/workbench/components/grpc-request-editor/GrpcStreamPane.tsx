@@ -197,6 +197,7 @@ const GrpcStreamPane: React.FC<GrpcStreamPaneProps> = ({
             {...(snapshot.auth !== undefined ? { auth: snapshot.auth } : {})}
             {...(snapshot.inheritedSettings !== undefined ? { inheritedSettings: snapshot.inheritedSettings } : {})}
             {...(snapshot.sentAsWritten !== undefined ? { sentAsWritten: snapshot.sentAsWritten } : {})}
+            {...(snapshot.heldBack !== undefined ? { heldBack: snapshot.heldBack } : {})}
             {...(snapshot.executedOn !== undefined ? { executedOn: snapshot.executedOn } : {})}
           />
           <GrpcScriptsTag digest={scriptsDigest} />

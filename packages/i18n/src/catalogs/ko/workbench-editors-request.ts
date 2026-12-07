@@ -1363,6 +1363,18 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.trustWorkspace': '이 워크스페이스 신뢰',
   'workbench.editors.request.arrivalTrust.failed': '선택을 저장하지 못했습니다. 다시 시도하세요.',
 
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '신뢰되지 않음 · 스크립트 {count}개 실행 안 됨' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': '신뢰되지 않음',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    '이 요청은 스크립트와 이 기기의 시크릿 없이 실행되었습니다. 이 기기에서 신뢰되지 않았기 때문입니다.',
+  'workbench.editors.request.arrivalTrust.notRun': '실행 안 됨',
+  'workbench.editors.request.arrivalTrust.notRead': '읽지 않음',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 토큰',
+  'workbench.editors.request.arrivalTrust.trustThenTry': '신뢰한 다음 다시 시도하세요.',
+  'workbench.editors.request.arrivalTrust.trustedNow': '이제 신뢰됩니다. 다시 시도하세요.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

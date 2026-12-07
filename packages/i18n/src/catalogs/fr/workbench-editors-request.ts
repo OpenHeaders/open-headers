@@ -1513,6 +1513,21 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.trustWorkspace': 'Faire confiance à cet espace de travail',
   'workbench.editors.request.arrivalTrust.failed': "Le choix n'a pas pu être enregistré. Réessayez.",
 
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Non approuvé · {count} script non exécuté',
+      other: 'Non approuvé · {count} scripts non exécutés',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Non approuvé',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    "Cette requête s'est exécutée sans ses scripts et sans les secrets de cet appareil : elle n'était pas approuvée sur cet appareil.",
+  'workbench.editors.request.arrivalTrust.notRun': 'Non exécuté',
+  'workbench.editors.request.arrivalTrust.notRead': 'Non lu',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'Jeton OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Faites-lui confiance, puis réessayez.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Approuvé maintenant : réessayez.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

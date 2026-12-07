@@ -1224,6 +1224,18 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.trustWorkspace': '信任此工作区',
   'workbench.editors.request.arrivalTrust.failed': '无法保存该选择。请重试。',
 
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '未受信任 · {count} 个脚本未运行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': '未受信任',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    '此请求运行时未使用其脚本和这台设备上的机密：它在这台设备上尚未受信任。',
+  'workbench.editors.request.arrivalTrust.notRun': '未运行',
+  'workbench.editors.request.arrivalTrust.notRead': '未读取',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 令牌',
+  'workbench.editors.request.arrivalTrust.trustThenTry': '先信任，然后重试。',
+  'workbench.editors.request.arrivalTrust.trustedNow': '现已信任：请重试。',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), { other: '此工作区的 Cookie 罐中有 {count} 个 Cookie' }),

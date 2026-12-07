@@ -1385,6 +1385,18 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.trustWorkspace': 'このワークスペースを信頼',
   'workbench.editors.request.arrivalTrust.failed': '選択を保存できませんでした。もう一度お試しください。',
 
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '信頼されていません · スクリプト {count} 件が未実行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': '信頼されていません',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    'このリクエストは、そのスクリプトもこのデバイスのシークレットも使わずに実行されました。このデバイスでは信頼されていなかったためです。',
+  'workbench.editors.request.arrivalTrust.notRun': '未実行',
+  'workbench.editors.request.arrivalTrust.notRead': '未読み取り',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 トークン',
+  'workbench.editors.request.arrivalTrust.trustThenTry': '信頼してから、もう一度お試しください。',
+  'workbench.editors.request.arrivalTrust.trustedNow': '信頼されました。もう一度お試しください。',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

@@ -1453,6 +1453,22 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.trustWorkspace': 'Acordați încredere acestui spațiu de lucru',
   'workbench.editors.request.arrivalTrust.failed': 'Alegerea nu a putut fi păstrată. Încercați din nou.',
 
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Nu este de încredere · {count} script nerulat',
+      few: 'Nu este de încredere · {count} scripturi nerulate',
+      other: 'Nu este de încredere · {count} de scripturi nerulate',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Nu este de încredere',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    'Această cerere a rulat fără scripturile ei și fără secretele acestui dispozitiv: nu era de încredere pe acest dispozitiv.',
+  'workbench.editors.request.arrivalTrust.notRun': 'Nerulat',
+  'workbench.editors.request.arrivalTrust.notRead': 'Necitit',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'Token OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Acordați încredere, apoi încercați din nou.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Acum este de încredere: încercați din nou.',
+
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
     plural(locale, Number(count), {

@@ -377,6 +377,22 @@ test('S4 — a session request of a held collection carries the grant’s chip: 
   await expect(scriptRows()).toHaveCount(0);
   await disconnectAndAwaitClose();
 
+  // The ended session says what it went without, and offers the collection the request lives in.
+  // Its box opens under the pointer, whose arrival is dispatched: a window started hidden settles no hover.
+  const heldTag = workbench.getByTestId('oh-response-held-back').filter({ visible: true });
+  // The collection's Before connect and the request's own: the hooks of this dial, not the collection's six.
+  await expect(heldTag).toHaveText('Not trusted · 2 scripts not run');
+  await heldTag.dispatchEvent('mouseover');
+  const leftOut = workbench.getByTestId('oh-left-out-box').filter({ visible: true });
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(2);
+  await expect(leftOut.getByTestId('oh-left-out-script').first()).toContainText(
+    'Before connect · Collection ‘Scripted Sessions’',
+  );
+  await expect(leftOut.getByTestId('oh-left-out-script').last()).toContainText('Before connect · Request');
+  await expect(leftOut.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
   await grantChip().click();
   const box = workbench.getByTestId('oh-arrival-trust-box').filter({ visible: true });
   // The collection's own Before connect and the five its three requests carry.

@@ -59,6 +59,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import DocsTab from '../request-editor/DocsTab';
 import KeyValueTable from '../request-editor/KeyValueTable';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import { ResponseLeafProvider } from '../../hooks/ResponseLeafContext';
 import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import { ancestorScriptLevels } from '../request-container/ancestry';
 import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine';
@@ -676,20 +677,22 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
               </Allotment.Pane>
               <Allotment.Pane minSize={120}>
                 {session.live !== null || session.snapshot !== null ? (
-                  <MqttSessionPane
-                    live={session.live}
-                    publishing={session.publishing}
-                    publishFailures={session.publishFailures}
-                    snapshot={session.snapshot}
-                    timing={session.timing}
-                    protocolVersion={draft.protocolVersion}
-                    hostNotice={session.hostNotice}
-                    onClear={session.handleClearSession}
-                    subscribedTopicsCount={subscribedTopicsCount}
-                    onShowTopics={handleShowTopics}
-                    onReconnect={() => void session.handleConnect()}
-                    {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
-                  />
+                  <ResponseLeafProvider workspaceId={workspaceId} collectionUid={ancestry?.collection.uid}>
+                    <MqttSessionPane
+                      live={session.live}
+                      publishing={session.publishing}
+                      publishFailures={session.publishFailures}
+                      snapshot={session.snapshot}
+                      timing={session.timing}
+                      protocolVersion={draft.protocolVersion}
+                      hostNotice={session.hostNotice}
+                      onClear={session.handleClearSession}
+                      subscribedTopicsCount={subscribedTopicsCount}
+                      onShowTopics={handleShowTopics}
+                      onReconnect={() => void session.handleConnect()}
+                      {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
+                    />
+                  </ResponseLeafProvider>
                 ) : (
                   // Always-attached response pane before the first
                   // session — the gRPC empty-state posture verbatim:

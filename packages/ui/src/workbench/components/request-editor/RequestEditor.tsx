@@ -55,6 +55,7 @@ import { isMac } from '@openheaders/ui/shared/platform';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
+import { ResponseLeafProvider } from '../../hooks/ResponseLeafContext';
 import { isConvertibleToGraphql } from '@openheaders/core/graphql';
 import { useConvertRequestToGraphql } from '../../hooks/useConvertRequestToGraphql';
 import { useCopyRequestSnippet } from '../../hooks/useCopyRequestSnippet';
@@ -1141,31 +1142,35 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
                 </div>
               </Allotment.Pane>
               <Allotment.Pane minSize={layout === 'vertical' ? 120 : 280}>
-                <ResponsePanel
-                  response={response}
-                  sending={sending}
-                  live={live}
-                  sseSession={sseSession}
-                  layout={layout}
-                  onLayoutChange={setLayout}
-                  onClear={() => setResponse(null)}
-                  onExtractToWorkflow={
-                    mode === 'request-edit' && requestUid && onExtractToWorkflow
-                      ? (target) =>
-                          onExtractToWorkflow(target, {
-                            requestUid,
-                            requestName: summary?.name ?? 'Request',
-                            method: draft.method,
-                          })
-                      : undefined
-                  }
-                  onSaveResponse={
-                    maySaveResponse && mode === 'request-edit' && summary ? () => void handleSaveResponse() : undefined
-                  }
-                  extractRequiresSave={isCreateMode}
-                  mayCreateWorkflow={mayCreateWorkflow}
-                  onResend={() => void handleSend()}
-                />
+                <ResponseLeafProvider workspaceId={workspaceId} collectionUid={ancestry?.collection.uid}>
+                  <ResponsePanel
+                    response={response}
+                    sending={sending}
+                    live={live}
+                    sseSession={sseSession}
+                    layout={layout}
+                    onLayoutChange={setLayout}
+                    onClear={() => setResponse(null)}
+                    onExtractToWorkflow={
+                      mode === 'request-edit' && requestUid && onExtractToWorkflow
+                        ? (target) =>
+                            onExtractToWorkflow(target, {
+                              requestUid,
+                              requestName: summary?.name ?? 'Request',
+                              method: draft.method,
+                            })
+                        : undefined
+                    }
+                    onSaveResponse={
+                      maySaveResponse && mode === 'request-edit' && summary
+                        ? () => void handleSaveResponse()
+                        : undefined
+                    }
+                    extractRequiresSave={isCreateMode}
+                    mayCreateWorkflow={mayCreateWorkflow}
+                    onResend={() => void handleSend()}
+                  />
+                </ResponseLeafProvider>
               </Allotment.Pane>
             </Allotment>
           </div>

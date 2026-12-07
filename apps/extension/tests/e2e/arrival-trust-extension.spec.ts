@@ -9,10 +9,14 @@
  *       the collection a file brought carries the grant's chip on its
  *       Scripts tab, on the label's own line; its press opens the
  *       collection's box and switches no tab.
- *   X2  A Send while the collection is held goes without its script.
+ *   X2  A Send while the collection is held goes without its script, and
+ *       the response's strip says so: its tag counts the script not run
+ *       and its box, opened under the pointer, offers the same trust.
  *   X3  The box's one press trusts the collection: the worker keeps it,
  *       the tab carries no chip, and the next Send runs the script in
- *       the extension's own room.
+ *       the extension's own room. Until that Send the response on the
+ *       page keeps its tag, whose box says the collection is trusted
+ *       now.
  *
  * Requires `pnpm --filter @openheaders/extension build:chrome` first;
  * the playground boots as Playwright's webServer.
@@ -82,6 +86,26 @@ function grantBox(): Locator {
 
 function modeChip(): Locator {
   return page.getByTestId('oh-script-mode-tag').filter({ visible: true });
+}
+
+function stripTag(): Locator {
+  return page.getByTestId('oh-response-held-back').filter({ visible: true });
+}
+
+function stripBox(): Locator {
+  return page.getByTestId('oh-left-out-box').filter({ visible: true });
+}
+
+/** The strip's tags open under the pointer, and close once it has left. */
+async function openStripBox(): Promise<Locator> {
+  await stripTag().hover();
+  await expect(stripBox()).toHaveCount(1);
+  return stripBox();
+}
+
+async function closeStripBox(): Promise<void> {
+  await page.mouse.move(0, 0);
+  await expect(stripBox()).toHaveCount(0);
 }
 
 async function sendAndReadHeaders(): Promise<Echo['headers']> {
@@ -186,12 +210,19 @@ test('X1 — a request made by hand carries no chip; a request of the collection
   await expect(grantBox()).toHaveCount(0);
 });
 
-test('X2 — a Send while the collection is held goes without its script', async () => {
+test('X2 — a Send while the collection is held goes without its script, and its response says so and offers the trust', async () => {
   await workbench.openEditorTab(/^Scripts/);
   await workbench.fillMonaco(0, `oh.setHeader('X-From-Script', 'ran');`);
   const headers = await sendAndReadHeaders();
   expect(headers['x-from-script']).toBeUndefined();
   await expect(grantChip()).toHaveCount(1);
+
+  await expect(stripTag()).toHaveText('Not trusted · 1 script not run');
+  const box = await openStripBox();
+  await expect(box.getByTestId('oh-left-out-script')).toHaveCount(1);
+  await expect(box.getByTestId('oh-left-out-script')).toContainText('Before request · Request');
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await closeStripBox();
 });
 
 test('X3 — the box’s press trusts the collection: the worker keeps it, the tab carries no chip, and the next Send runs the script', async () => {
@@ -204,6 +235,14 @@ test('X3 — the box’s press trusts the collection: the worker keeps it, the t
   await expect(page.getByRole('tab', { name: 'Scripts', exact: true }).filter({ visible: true })).toHaveCount(1);
   expect(await keptRecords()).toEqual([{ workspaceHeld: false, heldCollections: [] }]);
 
+  // The response on the page is still the one that went without: its tag stays, with no press left in its box.
+  await expect(stripTag()).toHaveText('Not trusted · 1 script not run');
+  const box = await openStripBox();
+  await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveCount(0);
+  await closeStripBox();
+
   const headers = await sendAndReadHeaders();
   expect(headers['x-from-script']).toBe('ran');
+  await expect(stripTag()).toHaveCount(0);
 });
