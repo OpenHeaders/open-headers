@@ -24,6 +24,7 @@ import type { SpecOutlineNode } from './spec-outline';
 export type {
   SpecCard,
   SpecCardCrumb,
+  SpecCardFact,
   SpecCardField,
   SpecCardHeading,
   SpecCardHeadingLabel,

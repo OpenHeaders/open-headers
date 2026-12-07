@@ -30,7 +30,9 @@ export function buildSpecPage(source: SpecCardSource): SpecPage | null {
  * The card an open row's body draws; null for a key the outline does
  * not hold. The row's own line holds the mark and the box, so the
  * values they are drawn from lead the part's fields, each under its own
- * keyword: the body is where a page writes a value anew.
+ * keyword: the body is where a page writes a value anew. What a card's
+ * quiet line says is among them — a schema's facts — so a row's body
+ * draws the fields and no quiet line.
  */
 export function buildSpecRowCard(source: SpecCardSource, outlineKey: string): SpecCard | null {
   const card = buildSpecCardOf(source, outlineKey);

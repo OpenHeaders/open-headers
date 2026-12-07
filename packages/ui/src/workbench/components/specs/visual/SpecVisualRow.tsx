@@ -5,7 +5,8 @@
  * part's card, read when the row opens and drawn as the Spec Preview
  * window draws it; what the line says as the direction, the mark and
  * the box, the body lists first among the part's fields, each under its
- * own keyword.
+ * own keyword — a schema's type and what it says beside it among them,
+ * so the body draws no quiet line: it would say them twice.
  *
  * The part's name is what its row is known by, so it takes its room on
  * the line first: the box takes what is left, then the summary, each one
@@ -278,13 +279,6 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
       )}
       {card !== null && (
         <div style={{ padding: '0 12px 12px 27px' }} data-testid="spec-visual-row-body">
-          {card.subtitle !== undefined && (
-            <div
-              style={{ color: token.colorTextSecondary, fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' }}
-            >
-              {card.subtitle}
-            </div>
-          )}
           <SpecCardSections
             card={card}
             onReveal={onReveal}

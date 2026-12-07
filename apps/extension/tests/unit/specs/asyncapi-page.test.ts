@@ -3,7 +3,8 @@
  * the sections the text holds with their counts, a row's folded facts
  * by the kind of its part, no page for a text no reader reads, and the
  * card an open row's body draws: the part's card, with the values the
- * row's line draws as its mark and its box first among its fields.
+ * row's line draws as its mark and its box first among its fields, what
+ * a schema's quiet line says among them.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -20,6 +21,7 @@ import {
 } from '@openheaders/ui/workbench/components/specs/spec-page';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
+import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
 function pageOf(text: string, format: SpecFormat = 'asyncapi'): SpecPage | null {
@@ -307,8 +309,27 @@ describe('the card of an open row', () => {
     // Between the two stands the place of the traits the message could list: a section of names, no fields.
     expect(ping.sections.map(names).slice(0, 3)).toEqual([['contentType'], null, ['op']]);
     expect(ping.sections.slice(1)).toEqual(cardOf('message:Ping', text).sections);
-    // A schema's mark is no value of its own, so its fields stay its properties alone.
-    expect(rowCardOf('schema:Note')).toEqual(cardOf('schema:Note'));
+    // A schema's properties stand under their keyword: the type it writes opens a section above them.
+    const note = rowCardOf('schema:Note');
+    expect(note.sections.map(names).slice(0, 2)).toEqual([['type'], ['id', 'state']]);
+    expect(note.sections.slice(1)).toEqual(cardOf('schema:Note').sections);
+  });
+
+  it('lists what a schema says beside its type among them: all that its quiet line says', () => {
+    const card = cardOf('schema:Count', NOTE_SCHEMAS);
+    const row = rowCardOf('schema:Count', NOTE_SCHEMAS);
+    expect(card.subtitle).toBe('minimum: 0 · maximum: 10');
+    expect(names(row.sections[0])).toEqual(['type', 'minimum', 'maximum']);
+    expect(row.sections.slice(1)).toEqual(card.sections);
+    expect({ ...row, sections: [] }).toEqual({ ...card, sections: [] });
+  });
+
+  it('joins them to what an array’s items are: one more value under its own keyword', () => {
+    const row = rowCardOf('schema:Names', NOTE_SCHEMAS);
+    expect(names(row.sections[0])).toEqual(['type', 'items']);
+    expect(row.sections.slice(1)).toEqual(cardOf('schema:Names', NOTE_SCHEMAS).sections.slice(1));
+    // A schema that says nothing of itself is its card as it is.
+    expect(rowCardOf('schema:Implied', NOTE_SCHEMAS)).toEqual(cardOf('schema:Implied', NOTE_SCHEMAS));
   });
 
   it('leads an operation’s fields with its direction, which its line draws as its lead', () => {

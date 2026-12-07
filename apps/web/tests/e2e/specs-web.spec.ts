@@ -118,6 +118,14 @@
  *       undo and redo keys step the name and its references together; a
  *       name that holds a slash is written in a reference as a pointer
  *       writes it; a name its section holds and Escape write nothing.
+ *   T23 Visual makes a schema's plain values a press where its row reads
+ *       them: the type it writes first among its fields, its properties
+ *       under their keyword; a field's type picked from the list of the
+ *       seven, a fact that is a number a number's field, one that is a
+ *       word any text; the page's undo and redo keys step each; a
+ *       message's payload written in place and a channel's own message
+ *       are drawn the same way, and read as text where a part only names
+ *       them; Spec Preview draws the schema as text.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -2725,4 +2733,202 @@ test('T22 — Visual renames a part from its open row: Rename makes the row’s 
   await page.getByTestId('spec-face-code').filter({ visible: true }).click();
   await expect(lines).toContainText("{created: {$ref: '#/components/messages/Made'}}");
   await expect(lines).toContainText('{First: {summary: first}, Made: {summary: made}}');
+});
+
+test('T23 — Visual makes a schema’s plain values a press where its row reads them: the type it writes leads its fields and its properties stand under their keyword; a field’s type opens the list of the seven types, and one picked by the keyboard or by a press is written alone, the focus back on the value; a fact the text writes as a number is a number’s field that never gives a text that is none, and one it writes as a word takes any text; the page’s undo and redo keys step each from the value; the payload a message writes in place and a channel’s own message are drawn the same way, and read as text in the row of a part that only names them; Spec Preview draws the schema as text', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Schemas');
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const open = async (outlineKey: string) => {
+    await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+  };
+  const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  /** "Show in code" of the open row: a press on an open row's own line would fold it. */
+  const showCode = async (outlineKey: string) => {
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await visualRow(outlineKey).getByTestId('spec-visual-row-code').click();
+    await expect(visual).toHaveCount(0);
+  };
+  /** The text's own face reads the lines in view: the caret brings the lines under a part's own into it. */
+  const caretDown = async (count: number) => {
+    for (let line = 0; line < count; line++) await page.keyboard.press('ArrowDown');
+  };
+  const fieldOf = (outlineKey: string, name: string) =>
+    visualRow(outlineKey).locator(`[data-testid="spec-card-field"][data-field="${name}"]`);
+  /** What a field draws as a press, in the order it reads them: its type first, then its facts. */
+  const pressesOf = (outlineKey: string, name: string) => fieldOf(outlineKey, name).getByTestId('spec-visual-value');
+  const input = visual.getByTestId('spec-visual-value-input');
+  const pick = visual.getByTestId('spec-visual-value-pick');
+  const listed = page.getByTestId('spec-visual-value-pick-option');
+  const listedMember = (member: string) =>
+    page.locator(`[data-testid="spec-visual-value-pick-option"][data-value="${member}"]`);
+  const EVENT = 'schema:NoteEvent';
+  const SUBSCRIBE = 'message:Subscribe';
+  const PRESENCE = 'channel:presence';
+
+  // A fact the text writes as a number, typed under the schema's `sequence`: "Show in code" puts the caret
+  // on the schema's own line, and the field's type is written twelve lines under it.
+  await showPage();
+  await open(EVENT);
+  await showCode(EVENT);
+  await expect(lines).toContainText('- sequence');
+  await caretDown(12);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('minimum: 1');
+  await page.keyboard.press('Escape');
+  await expect(lines).toContainText('minimum: 1');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The schema's row: the type it writes leads its fields under its own keyword, and its properties stand
+  // under theirs. A type and a fact that is one value are each a press; a list and a schema named are none.
+  await showPage();
+  const event = visualRow(EVENT);
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(event.getByTestId('spec-card-field')).toHaveText([
+    'typeobject',
+    'changeenumenum: created, updated, deletedRequired',
+    'noteNoteRequired',
+    'sequenceintegerminimum: 1Required',
+  ]);
+  await expect(event.getByTestId('spec-card-heading').first()).toHaveText('properties');
+  await expect(pressesOf(EVENT, 'type')).toHaveText(['object']);
+  await expect(pressesOf(EVENT, 'change')).toHaveCount(0);
+  await expect(pressesOf(EVENT, 'note')).toHaveCount(0);
+  await expect(pressesOf(EVENT, 'sequence')).toHaveText(['integer', '1']);
+  const chip = event.getByTestId('spec-visual-row-chip');
+  await expect(chip).toHaveText('object');
+
+  // A field's type opens the list of the seven over the value, and the list holds the focus.
+  const sequenceType = pressesOf(EVENT, 'sequence').nth(0);
+  await sequenceType.click();
+  await expect(pick).toHaveCount(1);
+  await expect(pick.getByRole('combobox')).toBeFocused();
+  await expect(listed).toHaveText(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string']);
+
+  // By the keyboard: two members down from the one the text says, at Enter. The type alone is written, the
+  // list is gone, the value holds the focus and the row stays open.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(pick).toHaveCount(0);
+  await expect(pressesOf(EVENT, 'sequence')).toHaveText(['number', '1']);
+  await expect(sequenceType).toBeFocused();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the value, takes the type back; redo writes it again.
+  await page.keyboard.press(undo);
+  await expect(pressesOf(EVENT, 'sequence')).toHaveText(['integer', '1']);
+  await page.keyboard.press(redo);
+  await expect(pressesOf(EVENT, 'sequence')).toHaveText(['number', '1']);
+
+  // Escape writes nothing.
+  await sequenceType.click();
+  await expect(pick).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(pick).toHaveCount(0);
+  await expect(pressesOf(EVENT, 'sequence')).toHaveText(['number', '1']);
+  await expect(sequenceType).toBeFocused();
+
+  // The fact is a number's field: a text that is none is marked and never given; a number is written.
+  const sequenceMinimum = pressesOf(EVENT, 'sequence').nth(1);
+  await sequenceMinimum.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('1');
+  await page.keyboard.type('one');
+  await expect(input).toHaveClass(/ant-input-status-error/);
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(sequenceMinimum).toHaveText('1');
+  await sequenceMinimum.click();
+  await page.keyboard.type('5');
+  await expect(input).not.toHaveClass(/ant-input-status-error/);
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveCount(0);
+  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequencenumberminimum: 5Required');
+  await expect(sequenceMinimum).toBeFocused();
+  await page.keyboard.press(undo);
+  await expect(sequenceMinimum).toHaveText('1');
+  await page.keyboard.press(redo);
+  await expect(sequenceMinimum).toHaveText('5');
+
+  // The schema's own type, by a press on a member: the field and the row's mark follow, the row still open.
+  const ownType = pressesOf(EVENT, 'type').nth(0);
+  await ownType.click();
+  await listedMember('array').click();
+  await expect(pick).toHaveCount(0);
+  await expect(ownType).toHaveText('array');
+  await expect(chip).toHaveText('array');
+  await expect(ownType).toBeFocused();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(ownType).toHaveText('object');
+  await expect(chip).toHaveText('object');
+
+  // The text's own face holds each value as its kind writes it; the caret is brought to the field's lines.
+  await showCode(EVENT);
+  await caretDown(13);
+  await expect(lines).toContainText('type: number');
+  await expect(lines).toContainText('minimum: 5');
+  await expect(lines).not.toContainText('minimum: one');
+  await showPage();
+
+  // A message that writes its payload in place: an array reads as its items' type, written under its items,
+  // and a fact the text writes as a word takes any text.
+  await open(SUBSCRIBE);
+  await expect(pressesOf(SUBSCRIBE, 'tags')).toHaveText(['string']);
+  await pressesOf(SUBSCRIBE, 'tags').nth(0).click();
+  await listedMember('integer').click();
+  await expect(fieldOf(SUBSCRIBE, 'tags')).toContainText('integer[]');
+  await expect(pressesOf(SUBSCRIBE, 'format')).toHaveText(['full']);
+  await pressesOf(SUBSCRIBE, 'format').nth(0).click();
+  await expect(input).toHaveValue('full');
+  await page.keyboard.insertText('compact');
+  await page.keyboard.press('Enter');
+  await expect(fieldOf(SUBSCRIBE, 'format')).toContainText('default: compact · enum: full, compact');
+  await expect(visualRow(SUBSCRIBE)).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await showCode(SUBSCRIBE);
+  await caretDown(13);
+  await expect(lines).toContainText('type: integer');
+  await expect(lines).toContainText('default: compact');
+  await showPage();
+
+  // A channel that lists the message by reference reads it: the fields are the message's to change.
+  await open('channel:noteEvents');
+  await expect(fieldOf('channel:noteEvents', 'tags')).toContainText('integer[]');
+  await expect(visualRow('channel:noteEvents').getByTestId('spec-visual-value')).toHaveText(['/notes/events']);
+
+  // A channel's own message is the channel's: its payload's fact is a press in the channel's row.
+  await open(PRESENCE);
+  await expect(pressesOf(PRESENCE, 'op')).toHaveText(['ping']);
+  await pressesOf(PRESENCE, 'op').nth(0).click();
+  await page.keyboard.insertText('pong');
+  await page.keyboard.press('Enter');
+  await expect(fieldOf(PRESENCE, 'op')).toHaveText('opconst: pong');
+  await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
+  // The operation on that channel reads the message and changes none of it.
+  await open('asyncOperation:sendPing');
+  await expect(fieldOf('asyncOperation:sendPing', 'op')).toHaveText('opconst: pong');
+  await expect(pressesOf('asyncOperation:sendPing', 'op')).toHaveCount(0);
+
+  // Spec Preview draws the schema as text: its type in its mark, its properties under their keyword.
+  await open(EVENT);
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('NoteEvent');
+  await expect(preview.getByTestId('spec-card-chip')).toHaveText('object');
+  await expect(preview.getByTestId('spec-card-heading').first()).toHaveText('properties');
+  await expect(preview.locator('[data-testid="spec-card-field"][data-field="type"]')).toHaveCount(0);
+  await expect(preview.locator('[data-testid="spec-card-field"][data-field="sequence"]')).toHaveText(
+    'sequencenumberminimum: 5Required',
+  );
+  await expect(preview.getByTestId('spec-visual-value')).toHaveCount(0);
 });

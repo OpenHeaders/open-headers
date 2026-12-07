@@ -6,9 +6,10 @@
  * text holds. A reference to another file is named as written and never
  * read. A plain value says where it is written by the names down to it,
  * never by a place in the text, and so does a name whose reference a
- * page can write anew; a value the card draws as its mark or its
- * box says so as a field too (`lineFields`), and one it draws as its
- * title or its quiet line beside it (`titleAt`, `subtitleAt`); a
+ * page can write anew, and a fact a field says beside its type; a value
+ * the card draws as its mark, its box or its quiet line says so as a
+ * field too (`lineFields`), and one it draws as its title or as the
+ * whole of its quiet line beside it (`titleAt`, `subtitleAt`); a
  * description says so too, however many lines the text writes it over
  * (`descriptionAt`). A list
  * of names the part writes itself says where it is written the same
@@ -36,11 +37,29 @@ export interface SpecCardTypePart {
   at?: readonly string[];
 }
 
+/** One thing the document says beside a type: a format, a default, the allowed values. */
+export interface SpecCardFact {
+  /** The document's keyword the fact is said after; absent for one that reads by itself. */
+  keyword?: string;
+  text: string;
+  /**
+   * Where the text writes the fact, when it is a plain value of the
+   * part's own that a page can write anew: the names from the text's
+   * root down to it.
+   */
+  at?: readonly string[];
+}
+
+/** A fact as one text: after its keyword, or by itself. */
+export function factText({ keyword, text }: SpecCardFact): string {
+  return keyword !== undefined ? `${keyword}: ${text}` : text;
+}
+
 export interface SpecCardField {
   name: string;
   type: SpecCardTypePart[];
-  /** What the document says beside the type, in its own keywords: a format, a default, the allowed values. */
-  facts: string[];
+  /** What the document says beside the type, in its own keywords. */
+  facts: SpecCardFact[];
   required: boolean;
   deprecated: boolean;
   description?: string;
@@ -162,12 +181,14 @@ export interface SpecCard {
   subtitleAt?: readonly string[];
   url?: string;
   /**
-   * The plain values the marks and the box are drawn from, each a field
-   * under its own keyword: a server's host, pathname and protocol, a
-   * channel's address, an operation's direction. A view that draws the
-   * marks and the box says them there alone; a page whose row has a
-   * line of its own lists them first among the part's fields, where it
-   * writes one anew.
+   * The plain values the marks, the box and the quiet line are drawn
+   * from, each a field under its own keyword: a server's host, pathname
+   * and protocol, a channel's address, an operation's direction, a
+   * schema's type and what it says beside it. A view that draws the
+   * marks, the box and the quiet line says them there alone; a page
+   * whose row has a line of its own lists them first among the part's
+   * fields, where it writes one anew, and draws no quiet line over
+   * them.
    */
   lineFields?: SpecCardField[];
   /** Markdown, as the document wrote it. */

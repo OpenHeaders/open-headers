@@ -14,7 +14,8 @@
  * is drawn as a link to it: the card asks no other place for anything.
  *
  * The card is read only. A host that changes the text says how a plain
- * value is drawn (`DrawValue`), as a spec's page does for an open row
+ * value is drawn (`DrawValue`) — a field's own, and what a field says
+ * beside its type — as a spec's page does for an open row
  * and for its head, how a list of names is (`DrawList`), in place of
  * the names the card lists, and how a description is (`DrawText`); the
  * window says none, and a value reads as text, a part's name as the
@@ -228,7 +229,19 @@ const FieldRow: React.FC<{ field: SpecCardField; ticks: React.ReactNode; onRevea
           ))}
         {field.facts.length > 0 && (
           <span style={{ color: token.colorTextTertiary, fontSize: 11, overflowWrap: 'anywhere' }}>
-            {field.facts.join(' · ')}
+            {field.facts.map((fact, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the facts of one field never reorder
+              <Fragment key={index}>
+                {index > 0 && ' · '}
+                {fact.keyword !== undefined && `${fact.keyword}: `}
+                {fact.at !== undefined && drawValue !== undefined ? (
+                  // A press shows a box around it: room for the box beside the words it stands between.
+                  <span style={{ marginInline: 3 }}>{drawValue(fact.at, fact.text)}</span>
+                ) : (
+                  fact.text
+                )}
+              </Fragment>
+            ))}
           </span>
         )}
         {field.required && (

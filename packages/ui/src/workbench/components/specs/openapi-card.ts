@@ -10,6 +10,7 @@ import type { SpecFormat } from '@openheaders/core/types';
 import { type OutlineStep, partLink } from './outline-card';
 import { type SchemaDialect, schemaFacts, schemaFields, schemaType } from './schema-fields';
 import {
+  factText,
   fieldsSection,
   linksSection,
   plainField,
@@ -143,7 +144,7 @@ function responsesSection(dialect: SchemaDialect, responses: unknown): SpecCardS
     fields.push({
       name: status,
       type: schemaType(dialect, schema),
-      facts: media !== null ? [media.mediaType] : [],
+      facts: media !== null ? [{ text: media.mediaType }] : [],
       required: false,
       deprecated: false,
       ...(description !== undefined ? { description } : {}),
@@ -353,7 +354,7 @@ function schemaCard(
     ...base,
     ...(refOf(schema) === undefined && type.length > 0 ? { chip: type.map((part) => part.text).join('') } : {}),
     deprecated: schema.deprecated === true,
-    ...(facts.length > 0 ? { subtitle: facts.join(' · ') } : {}),
+    ...(facts.length > 0 ? { subtitle: facts.map(factText).join(' · ') } : {}),
     ...described(schema),
     sections: [
       ...(fields.length > 0

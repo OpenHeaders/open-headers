@@ -6,8 +6,9 @@
  *
  * The text says what it writes there (`yaml-value`): true or false is
  * one of those two, a number takes a number. Where it writes a string,
- * the format says whether the place takes one of a set and no other
- * (`asyncapi-fields`), or names another part of the text and which it
+ * the format says whether the place takes one of a set and no other —
+ * a field of a part (`asyncapi-fields`), a schema's type
+ * (`asyncapi-schemas`) — or names another part of the text and which it
  * can name (`asyncapi-relations`); anywhere else a value is a text, and
  * where the place takes one of a set the format leaves open the text
  * comes with the set's known members (`asyncapi-open-sets`). A card
@@ -18,6 +19,7 @@
 import { asyncApiFieldValues } from './asyncapi-fields';
 import { asyncApiKnownAt } from './asyncapi-open-sets';
 import { asyncApiNamedAt } from './asyncapi-relations';
+import { asyncApiSchemaTypesAt } from './asyncapi-schemas';
 import type { SpecCardSource } from './spec-card';
 import type { SpecValueKind } from './spec-value-shapes';
 import { yamlPlain } from './yaml-value';
@@ -36,7 +38,7 @@ export function specValueKind(source: SpecCardSource, at: readonly string[]): Sp
   if (written === 'boolean') return TRUE_OR_FALSE;
   if (written === 'number') return NUMBER;
   if (written !== 'string') return TEXT;
-  const values = asyncApiFieldValues(document.reading, at);
+  const values = asyncApiFieldValues(document.reading, at) ?? asyncApiSchemaTypesAt(document.reading, at);
   if (values !== null) return { kind: 'oneOf', values };
   const parts = asyncApiNamedAt(document.reading, at);
   if (parts !== null) return { kind: 'part', parts };

@@ -30,6 +30,14 @@
  * where the text writes it, for a page that writes it anew; one of an
  * entry written inside another part — a server's variable, a channel's
  * parameter — is that entry's field and says no place.
+ *
+ * A schema the card's part writes itself — a reusable schema, the
+ * payload and the headers a message writes in place, those of a
+ * channel's own message — says where its plain values are written
+ * (`schema-fields`): a field's type and what it says beside it. What a
+ * reusable schema says of itself, its type and what it says beside it,
+ * the card draws as its mark and its quiet line, and says as fields
+ * too. A message an operation lists is its channel's to change.
  */
 
 import { synthesizeExamplePayload } from '@openheaders/core/asyncapi';
@@ -37,8 +45,18 @@ import type { SpecFormat } from '@openheaders/core/types';
 import { actionOf, namePart, operationLink, operationsOn } from './asyncapi-links';
 import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
-import { joinedTypes, type SchemaDialect, schemaFacts, schemaFields, schemaType } from './schema-fields';
+import { asyncApiSchemaHeld, asyncApiSchemaPlace } from './asyncapi-schemas';
 import {
+  joinedTypes,
+  type SchemaDialect,
+  schemaFacts,
+  schemaFields,
+  schemaFieldsRead,
+  schemaOwnFields,
+  schemaType,
+} from './schema-fields';
+import {
+  factText,
   fieldsSection,
   linesSection,
   linksSection,
@@ -122,6 +140,7 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
         ['pattern', 'value'],
         ['examples', 'list'],
       ],
+      writesAt: (at) => reading.plainKindAt(at) !== null,
     },
   };
 }
@@ -249,7 +268,9 @@ function unread(
       fields.push(plainField(keyword, { type: [{ text: value.map(text).join(', ') }] }));
     } else if (isRecord(value) && Object.keys(value).length > 0 && Object.values(value).every(isPlain)) {
       fields.push(
-        plainField(keyword, { facts: Object.entries(value).map(([name, pair]) => `${name}: ${text(pair)}`) }),
+        plainField(keyword, {
+          facts: Object.entries(value).map(([name, pair]) => ({ keyword: name, text: text(pair) ?? '' })),
+        }),
       );
     } else if (isRecord(value) || Array.isArray(value)) {
       const written = reading.linesAt(followed.path);
@@ -328,32 +349,50 @@ function namedFields(reader: Reader, read: AsyncApiFollowed, keyword: string): S
     const location = text(own(entry.value, 'location'));
     return plainField(name, {
       type: entry.ref !== undefined ? [namePart(reading, entry.ref)] : [],
-      facts: [...schemaFacts(dialect, entry.value), ...(location !== undefined ? [`location: ${location}`] : [])],
+      facts: [
+        ...schemaFacts(dialect, entry.value),
+        ...(location !== undefined ? [{ keyword: 'location', text: location }] : []),
+      ],
       ...described(entry.value),
     });
   });
 }
 
-/** A schema as a message carries it: the schema itself, or the one a schema format wraps. */
-function schemaOf(value: unknown): unknown {
-  return isRecord(value) && typeof value.schemaFormat === 'string' && value.schema !== undefined ? value.schema : value;
-}
-
-function schemaSection(reader: Reader, heading: SpecCardHeading, schema: AsyncApiFollowed): SpecCardSection {
-  return fieldsSection(heading, schemaFields(reader.dialect, schemaOf(schema.value)), {
+/**
+ * A schema a message carries, as fields: the schema itself, or the one
+ * a schema format wraps. `written` says the card's part writes the
+ * message itself: the fields of a schema it then writes in place say
+ * where their values are written, for a page that writes one anew. One
+ * read through a reference is another part's to change and says no
+ * place.
+ */
+function schemaSection(
+  reader: Reader,
+  heading: SpecCardHeading,
+  schema: AsyncApiFollowed,
+  written: boolean,
+): SpecCardSection {
+  const held = asyncApiSchemaHeld(schema.value);
+  const at = written && schema.ref === undefined ? asyncApiSchemaPlace(held, schema.path) : undefined;
+  return fieldsSection(heading, schemaFields(reader.dialect, held.schema, at), {
     of: schema.ref !== undefined ? [namePart(reader.reading, schema.ref)] : [],
   });
 }
 
-/** A message as a channel or an operation lists it: its name, the reusable one it stands for, and its payload's fields. */
-function messageSection(reader: Reader, name: string, path: readonly string[]): SpecCardSection {
+/**
+ * A message as a channel or an operation lists it: its name, the
+ * reusable one it stands for, and its payload's fields. `listed` says
+ * the card's part writes the list's messages itself, as a channel does
+ * its own; an operation names its channel's.
+ */
+function messageSection(reader: Reader, name: string, path: readonly string[], listed: boolean): SpecCardSection {
   const { reading } = reader;
   const message = reading.follow(valueAt(reading.root, path), path);
   const payload = reading.follow(own(message.value, 'payload'), [...message.path, 'payload']);
   const part = reading.partAt(path);
   const summary = text(own(message.value, 'summary'));
   return {
-    ...schemaSection(reader, { kind: 'text', text: name }, payload),
+    ...schemaSection(reader, { kind: 'text', text: name }, payload, listed && message.ref === undefined),
     ...(part !== undefined ? { headingKey: part.outlineKey } : {}),
     ...standsFor(reading, message),
     ...(summary !== undefined ? { summary } : {}),
@@ -483,7 +522,9 @@ const channelCard: PartCard = (reader, base, part, read) => {
             ),
           ]
         : []),
-      ...reading.messagesOf(read).map((message) => messageSection(reader, message.name, message.path)),
+      ...reading
+        .messagesOf(read)
+        .map((message) => messageSection(reader, message.name, message.path, read.ref === undefined)),
       ...lines,
       ...usedByIfNamed(reader, part),
     ],
@@ -501,7 +542,7 @@ function operationMessages(reader: Reader, read: AsyncApiFollowed, channel: Asyn
     if (every.length === 0) return [];
     return [
       { ...linksSection(heading, [], undefined, at), note: 'everyMessage' },
-      ...every.map((message) => messageSection(reader, message.name, message.path)),
+      ...every.map((message) => messageSection(reader, message.name, message.path, false)),
     ];
   }
   const elsewhere = listed.filter((ref) => !isLocalRef(ref));
@@ -509,7 +550,7 @@ function operationMessages(reader: Reader, read: AsyncApiFollowed, channel: Asyn
     ...(at !== undefined ? [linksSection(heading, [], undefined, at)] : []),
     ...listed.filter(isLocalRef).map((ref) => {
       const path = pointerSegments(ref);
-      return messageSection(reader, path[path.length - 1] ?? ref, path);
+      return messageSection(reader, path[path.length - 1] ?? ref, path, false);
     }),
     ...(elsewhere.length > 0
       ? [
@@ -532,7 +573,7 @@ function replyFields(reader: Reader, reply: AsyncApiFollowed): SpecCardField[] {
     fields.push(
       plainField('channel', {
         type: [namedPart(reading, reply, 'channel', channelRef)],
-        facts: at !== undefined ? [at] : [],
+        facts: at !== undefined ? [{ text: at }] : [],
       }),
     );
   }
@@ -542,7 +583,7 @@ function replyFields(reader: Reader, reply: AsyncApiFollowed): SpecCardField[] {
     fields.push(
       plainField('address', {
         type: address.ref !== undefined ? [namePart(reading, address.ref)] : [],
-        facts: location !== undefined ? [location] : [],
+        facts: location !== undefined ? [{ text: location }] : [],
         ...described(address.value),
       }),
     );
@@ -586,7 +627,7 @@ const operationCard: PartCard = (reader, base, part, read) => {
       ? [
           plainField('channel', {
             type: [namedPart(reading, read, 'channel', channelRef)],
-            facts: address !== undefined ? [address] : [],
+            facts: address !== undefined ? [{ text: address }] : [],
           }),
         ]
       : [];
@@ -622,7 +663,7 @@ function exampleSection(reader: Reader, message: unknown, payload: AsyncApiFollo
     .map((example) => own(example, 'payload'))
     .find((example) => example !== undefined);
   if (written !== undefined) return [linesSection(heading, JSON.stringify(written, null, 2))];
-  const made = synthesizeExamplePayload(schemaOf(payload.value), schemaBodies(reader.reading.root));
+  const made = synthesizeExamplePayload(asyncApiSchemaHeld(payload.value).schema, schemaBodies(reader.reading.root));
   return made === null
     ? []
     : [{ ...linesSection(heading, JSON.stringify(made.value, null, 2)), note: 'madeFromSchema' }];
@@ -636,6 +677,7 @@ const messageCard: PartCard = (reader, base, part, read) => {
   const headers = reading.follow(own(value, 'headers'), [...read.path, 'headers']);
   const payload = reading.follow(own(value, 'payload'), [...read.path, 'payload']);
   const said = (schema: AsyncApiFollowed) => schema.ref !== undefined || schema.value !== undefined;
+  const written = read.ref === undefined;
   return {
     ...base,
     ...(contentType !== undefined ? { chip: contentType } : {}),
@@ -646,8 +688,8 @@ const messageCard: PartCard = (reader, base, part, read) => {
       ...fieldsIfAny(fields),
       ...tagsSection(reader, read),
       ...traitsSection(reader, read, 'messageTraits'),
-      ...(said(headers) ? [schemaSection(reader, { kind: 'label', label: 'headerParameters' }, headers)] : []),
-      ...(said(payload) ? [schemaSection(reader, { kind: 'label', label: 'payload' }, payload)] : []),
+      ...(said(headers) ? [schemaSection(reader, { kind: 'label', label: 'headerParameters' }, headers, written)] : []),
+      ...(said(payload) ? [schemaSection(reader, { kind: 'label', label: 'payload' }, payload, written)] : []),
       ...exampleSection(reader, value, payload),
       ...lines,
       ...usedByIfNamed(reader, part),
@@ -659,17 +701,24 @@ const schemaCard: PartCard = (reader, base, part, read) => {
   const { reading, dialect } = reader;
   const written = valueAt(reading.root, part.path);
   const named = refOf(written) !== undefined;
+  // What a schema read through a reference says is that schema's to change.
+  const at = read.ref === undefined ? read.path : undefined;
   const type = schemaType(dialect, written);
   const facts = schemaFacts(dialect, read.value);
-  const fields = schemaFields(dialect, read.value);
+  const { fields, keyword } = schemaFieldsRead(dialect, read.value, at);
+  const said = schemaOwnFields(dialect, read.value, at);
+  // Properties stand under their keyword, apart from what the schema says of itself; an array's items are one such value.
+  const heading: SpecCardHeading | null =
+    fields.length > 0 && keyword === 'properties' ? { kind: 'text', text: keyword } : null;
   return {
     ...base,
     ...(!named && type.length > 0 ? { chip: type.map((run) => run.text).join('') } : {}),
     deprecated: own(read.value, 'deprecated') === true,
-    ...(facts.length > 0 ? { subtitle: facts.join(' · ') } : {}),
+    ...(facts.length > 0 ? { subtitle: facts.map(factText).join(' · ') } : {}),
+    ...(said.length > 0 ? { lineFields: said } : {}),
     ...describedAt(reading, read),
     sections: [
-      ...(fields.length > 0 || named ? [fieldsSection(null, fields, { of: named ? type : [] })] : []),
+      ...(fields.length > 0 || named ? [fieldsSection(heading, fields, { of: named ? type : [] })] : []),
       usedBySection(reader, part),
     ],
   };

@@ -2,7 +2,9 @@
  * An AsyncAPI part's card — read from the document through its reader:
  * what the part says, the parts it names as names that lead to them,
  * what refers to it, and what the card has no reading of as the file
- * wrote it. A 2.x text keeps the card the outline gives.
+ * wrote it; where a schema the part writes itself writes its plain
+ * values — a field's type, a fact that is one value, the schema's own.
+ * A 2.x text keeps the card the outline gives.
  */
 
 import {
@@ -16,6 +18,7 @@ import { findSpecOutlineSpan, type SpecOutlineNode } from '@openheaders/ui/workb
 import { ASYNCAPI_30_MQTT_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
+import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
 function groupsOf(text: string): SpecOutlineNode[] {
@@ -107,7 +110,12 @@ describe('the head of an AsyncAPI document', () => {
       external: false,
     });
     expect(fieldsOf(head.sections[0])).toEqual([
-      plain('contact', { facts: ['name: John Doe', 'email: john.doe@openheaders.io'] }),
+      plain('contact', {
+        facts: [
+          { keyword: 'name', text: 'John Doe' },
+          { keyword: 'email', text: 'john.doe@openheaders.io' },
+        ],
+      }),
       plain('id', { type: [{ text: 'urn:openheaders:notes', at: ['id'] }] }),
       plain('defaultContentType', { type: [{ text: 'application/json', at: ['defaultContentType'] }] }),
     ]);
@@ -305,7 +313,10 @@ describe('a server’s card', () => {
     expect(fieldsOf(labelled(production, 'variables'))).toEqual([
       plain('region', {
         type: [{ text: 'region', outlineKey: 'component:serverVariables:region' }],
-        facts: ['default: eu', 'enum: eu, us'],
+        facts: [
+          { keyword: 'default', text: 'eu' },
+          { keyword: 'enum', text: 'eu, us' },
+        ],
       }),
     ]);
   });
@@ -401,7 +412,7 @@ describe('a channel’s card', () => {
     expect(fieldsOf(grouped(events, 'components:parameters'))).toEqual([
       plain('noteId', {
         type: [{ text: 'noteId', outlineKey: 'component:parameters:noteId' }],
-        facts: ['location: $message.payload#/id'],
+        facts: [{ keyword: 'location', text: '$message.payload#/id' }],
         description: "The note's number",
       }),
     ]);
@@ -421,11 +432,13 @@ describe('a channel’s card', () => {
       chips: [],
       ref: { text: 'NoteEvent', outlineKey: 'message:NoteEvent' },
       of: [{ text: 'Note', outlineKey: 'schema:Note' }],
+      // Read through a reference, the fields are the reusable schema's to change: none says a place.
       fields: [
         plain('id', { type: [{ text: 'integer' }], required: true }),
-        plain('state', { facts: ['const: open'] }),
+        plain('state', { facts: [{ keyword: 'const', text: 'open' }] }),
       ],
     });
+    const payload = ['channels', 'noteCommands', 'messages', 'createNote', 'payload', 'properties'];
     expect(named(commands, 'createNote')).toEqual({
       kind: 'fields',
       heading: { kind: 'text', text: 'createNote' },
@@ -434,12 +447,20 @@ describe('a channel’s card', () => {
       summary: 'The fields a new note carries',
       of: [],
       fields: [
+        // The channel writes the message itself: a field's type and a fact that is one value say where.
         plain('title', {
-          type: [{ text: 'string' }],
-          facts: ['maxLength: 120', 'examples: Release checklist'],
+          type: [{ text: 'string', at: [...payload, 'title', 'type'] }],
+          facts: [
+            { keyword: 'maxLength', text: '120', at: [...payload, 'title', 'maxLength'] },
+            { keyword: 'examples', text: 'Release checklist' },
+          ],
           required: true,
         }),
-        plain('body', { type: [{ text: 'string' }], facts: ['default: ""'] }),
+        // An empty word reads as JSON writes it, which is not what the text says: no place.
+        plain('body', {
+          type: [{ text: 'string', at: [...payload, 'body', 'type'] }],
+          facts: [{ keyword: 'default', text: '""' }],
+        }),
       ],
     });
   });
@@ -470,7 +491,7 @@ describe('an operation’s card', () => {
             at: ['operations', 'onNoteEvent', 'channel', '$ref'],
           },
         ],
-        facts: ['notes/{noteId}/events'],
+        facts: [{ text: 'notes/{noteId}/events' }],
       }),
       plain('summary', { type: [{ text: 'A note changed', at: ['operations', 'onNoteEvent', 'summary'] }] }),
     ]);
@@ -615,9 +636,9 @@ describe('an operation’s card', () => {
             at: ['operations', 'sendCreateNote', 'reply', 'channel', '$ref'],
           },
         ],
-        facts: ['notes/replies'],
+        facts: [{ text: 'notes/replies' }],
       }),
-      plain('address', { facts: ['$message.header#/replyTo'] }),
+      plain('address', { facts: [{ text: '$message.header#/replyTo' }] }),
       // The names it lists, and where the reply writes the list of them.
       plain('messages', {
         type: [{ text: 'noteCreated', outlineKey: 'channel:noteReplies:message:noteCreated' }],
@@ -750,20 +771,30 @@ describe('a message’s card', () => {
   it('says a map of plain values on one line, in the document’s keywords', () => {
     expect(fieldsOf(reusable.sections[0])).toEqual([
       plain('title', { type: [{ text: 'Note event', at: ['components', 'messages', 'NoteEvent', 'title'] }] }),
-      plain('correlationId', { facts: ['location: $message.header#/correlationId'] }),
+      plain('correlationId', { facts: [{ keyword: 'location', text: '$message.header#/correlationId' }] }),
     ]);
   });
 
   it('reads its headers and its payload as fields, a named schema leading to its part', () => {
     expect(labelled(reusable, 'headerParameters')).toMatchObject({
       of: [],
-      fields: [plain('replyTo', { type: [{ text: 'string' }] })],
+      // Written in place, a header's type says where; the payload names a schema, whose fields say none.
+      fields: [
+        plain('replyTo', {
+          type: [
+            {
+              text: 'string',
+              at: ['components', 'messages', 'NoteEvent', 'headers', 'properties', 'replyTo', 'type'],
+            },
+          ],
+        }),
+      ],
     });
     expect(labelled(reusable, 'payload')).toMatchObject({
       of: [{ text: 'Note', outlineKey: 'schema:Note' }],
       fields: [
         plain('id', { type: [{ text: 'integer' }], required: true }),
-        plain('state', { facts: ['const: open'] }),
+        plain('state', { facts: [{ keyword: 'const', text: 'open' }] }),
       ],
     });
   });
@@ -866,13 +897,15 @@ describe('a reusable part’s card', () => {
       },
     ]);
     expect(linksOf(labelled(card('component:securitySchemes:clientCertificate'), 'usedBy'))).toEqual([]);
-    // The type its mark says is a field too; a schema's mark is its type's own keywords and says none.
+    // The type its mark says is a field too, and so is a schema's.
     expect(scheme.lineFields).toEqual([
       plain('type', {
         type: [{ text: 'userPassword', at: ['components', 'securitySchemes', 'userPassword', 'type'] }],
       }),
     ]);
-    expect(card('schema:Note').lineFields).toBeUndefined();
+    expect(card('schema:Note').lineFields).toEqual([
+      plain('type', { type: [{ text: 'object', at: ['components', 'schemas', 'Note', 'type'] }] }),
+    ]);
     expect(card('component:serverVariables:region').lineFields).toBeUndefined();
   });
 
@@ -895,6 +928,201 @@ describe('a reusable part’s card', () => {
         chips: [],
         links: [{ label: 'development', outlineKey: 'server:development', detail: 'servers' }],
       },
+    ]);
+  });
+});
+
+describe('a schema’s card, and a schema a part writes in place', () => {
+  const of = (key: string) => cardOf(NOTE_SCHEMAS, key);
+  const schema = (name: string) => ['components', 'schemas', name];
+  const typed = (text: string, ...at: string[]) => ({ text, at });
+
+  it('stands its properties under their keyword, apart from what the schema says of itself', () => {
+    const note = of('schema:Note');
+    expect(note.sections[0]).toMatchObject({ kind: 'fields', heading: { kind: 'text', text: 'properties' }, of: [] });
+    expect(note.lineFields).toEqual([plain('type', { type: [typed('object', ...schema('Note'), 'type')] })]);
+    // A schema that only implies its type writes none: its mark says it, and no field does.
+    const implied = of('schema:Implied');
+    expect(implied.chip).toBe('object');
+    expect(implied.lineFields).toBeUndefined();
+    expect(named(implied, 'properties')).toMatchObject({ fields: [{ name: 'only' }] });
+  });
+
+  it('says where a field writes its type and each fact that is one value', () => {
+    const at = [...schema('Note'), 'properties'];
+    const [id, state, pinned] = fieldsOf(named(of('schema:Note'), 'properties'));
+    expect(id).toEqual(
+      plain('id', {
+        type: [typed('integer', ...at, 'id', 'type')],
+        // A fact that reads by itself says no keyword, and says where it is written as any other.
+        facts: [
+          { text: 'int64', at: [...at, 'id', 'format'] },
+          { keyword: 'minimum', text: '1', at: [...at, 'id', 'minimum'] },
+        ],
+        required: true,
+      }),
+    );
+    expect(state).toEqual(
+      plain('state', {
+        type: [typed('string', ...at, 'state', 'type')],
+        // A list is no one value: it says no place.
+        facts: [
+          { keyword: 'default', text: 'open', at: [...at, 'state', 'default'] },
+          { keyword: 'enum', text: 'open, done' },
+        ],
+      }),
+    );
+    expect(pinned.facts).toEqual([{ keyword: 'default', text: 'false', at: [...at, 'pinned', 'default'] }]);
+  });
+
+  it('says the type of what a field is made of where each part writes one', () => {
+    const at = [...schema('Note'), 'properties'];
+    const fields = fieldsOf(named(of('schema:Note'), 'properties'));
+    const types = Object.fromEntries(fields.map((field) => [field.name, field.type]));
+    // An array reads as its items' type, written under its items.
+    expect(types.tags).toEqual([typed('string', ...at, 'tags', 'items', 'type'), { text: '[]' }]);
+    expect(types.either).toEqual([
+      typed('string', ...at, 'either', 'oneOf', '0', 'type'),
+      { text: ' | ' },
+      typed('integer', ...at, 'either', 'oneOf', '1', 'type'),
+    ]);
+    // A schema named is a name that leads to it; a type written as a list is no one value.
+    expect(types.owner).toEqual([{ text: 'Count', outlineKey: 'schema:Count' }]);
+    expect(types.many).toEqual([{ text: 'string | null' }]);
+  });
+
+  it('says none for a field written in flow style', () => {
+    const loose = fieldsOf(named(of('schema:Note'), 'properties')).find((field) => field.name === 'loose');
+    expect(loose).toEqual(plain('loose', { type: [{ text: 'string' }], facts: [{ keyword: 'maxLength', text: '5' }] }));
+  });
+
+  it('says what a schema says of itself as fields: the type it writes, then what it says beside it', () => {
+    const count = of('schema:Count');
+    expect(count).toMatchObject({ chip: 'integer', subtitle: 'minimum: 0 · maximum: 10' });
+    expect(count.lineFields).toEqual([
+      plain('type', { type: [typed('integer', ...schema('Count'), 'type')] }),
+      plain('minimum', { type: [typed('0', ...schema('Count'), 'minimum')] }),
+      plain('maximum', { type: [typed('10', ...schema('Count'), 'maximum')] }),
+    ]);
+    // An array's items are one such value: no heading stands over them.
+    const names = of('schema:Names');
+    expect(names.lineFields).toEqual([plain('type', { type: [typed('array', ...schema('Names'), 'type')] })]);
+    expect(names.sections[0]).toMatchObject({
+      heading: null,
+      fields: [plain('items', { type: [typed('string', ...schema('Names'), 'items', 'type')] })],
+    });
+  });
+
+  it('says none for a schema read through a reference, nor for the fields a part of an allOf names', () => {
+    const alias = of('schema:Alias');
+    expect(alias.lineFields).toEqual([
+      plain('type', { type: [{ text: 'integer' }] }),
+      plain('minimum', { type: [{ text: '0' }] }),
+      plain('maximum', { type: [{ text: '10' }] }),
+    ]);
+    const both = fieldsOf(named(of('schema:Both'), 'properties'));
+    expect(both.map((field) => field.name)).toEqual([
+      'id',
+      'state',
+      'pinned',
+      'tags',
+      'owner',
+      'either',
+      'loose',
+      'many',
+      'extra',
+    ]);
+    const places = both.map((field) => [...field.type, ...field.facts].some((said) => said.at !== undefined));
+    // The part written in place is the schema's own, under its place in the list.
+    expect(places).toEqual([false, false, false, false, false, false, false, false, true]);
+    expect(both[8].type).toEqual([typed('boolean', ...schema('Both'), 'allOf', '1', 'properties', 'extra', 'type')]);
+  });
+
+  it('says it for the payload a message writes in place, under the keyword a schema format wraps it by', () => {
+    const wrapped = ['components', 'messages', 'Wrapped', 'payload', 'schema', 'properties', 'id', 'type'];
+    expect(fieldsOf(labelled(of('message:Wrapped'), 'payload'))).toEqual([
+      plain('id', { type: [typed('integer', ...wrapped)] }),
+    ]);
+  });
+
+  it('says it for a channel’s own message in the channel’s card, and none in the card of an operation that lists it', () => {
+    const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title'];
+    expect(fieldsOf(named(of('channel:notes'), 'created'))).toEqual([
+      plain('title', {
+        type: [typed('string', ...title, 'type')],
+        facts: [{ keyword: 'maxLength', text: '120', at: [...title, 'maxLength'] }],
+      }),
+    ]);
+    // The message is its channel's to change.
+    expect(fieldsOf(named(of('asyncOperation:sendNote'), 'created'))).toEqual([
+      plain('title', { type: [{ text: 'string' }], facts: [{ keyword: 'maxLength', text: '120' }] }),
+    ]);
+  });
+
+  it('says none for a message read through a reference, nor for the messages an operation takes from its channel', () => {
+    // The reusable message writes its payload in place: it is that message's to change, not the channel's.
+    expect(fieldsOf(named(of('channel:notes'), 'wrapped'))).toEqual([plain('id', { type: [{ text: 'integer' }] })]);
+    // An operation that lists none reads every message of its channel.
+    const every = of('asyncOperation:receiveNote');
+    expect(fieldsOf(named(every, 'created'))).toEqual([
+      plain('title', { type: [{ text: 'string' }], facts: [{ keyword: 'maxLength', text: '120' }] }),
+    ]);
+    expect(fieldsOf(named(every, 'wrapped'))).toEqual([plain('id', { type: [{ text: 'integer' }] })]);
+    // A channel's message that stands for a reusable one reads the headers that one writes in place.
+    expect(fieldsOf(labelled(card('channel:noteEvents:message:noteEvent'), 'headerParameters'))).toEqual([
+      plain('replyTo', { type: [{ text: 'string' }] }),
+    ]);
+  });
+
+  it('says an array’s own type where it says no items, no place for a list of types, and none beside a reference', () => {
+    const text = [
+      'asyncapi: 3.0.0',
+      'info:',
+      '  title: Odd',
+      '  version: 1.0.0',
+      'channels:',
+      '  near:',
+      "    $ref: '#/components/channels/shared'",
+      'components:',
+      '  schemas:',
+      '    Bag:',
+      '      type: object',
+      '      properties:',
+      '        list:',
+      '          type: array',
+      '    Maybe:',
+      "      type: [string, 'null']",
+      '    Beside:',
+      '      allOf:',
+      "        - $ref: '#/components/schemas/Bag'",
+      '          properties:',
+      '            list:',
+      '              type: string',
+      '  channels:',
+      '    shared:',
+      '      address: shared',
+      '      messages:',
+      '        ping:',
+      '          payload:',
+      '            type: object',
+      '            properties:',
+      '              op:',
+      '                type: string',
+      '',
+    ].join('\n');
+    const odd = (key: string) => cardOf(text, key);
+    expect(fieldsOf(named(odd('schema:Bag'), 'properties'))).toEqual([
+      plain('list', { type: [typed('array', ...schema('Bag'), 'properties', 'list', 'type')] }),
+    ]);
+    expect(odd('schema:Maybe')).toMatchObject({ chip: 'string | null' });
+    expect(odd('schema:Maybe').lineFields).toEqual([plain('type', { type: [{ text: 'string | null' }] })]);
+    // What stands beside a reference is not what the reference is read as: the named schema's field, no place.
+    expect(fieldsOf(named(odd('schema:Beside'), 'properties'))).toEqual([plain('list', { type: [{ text: 'array' }] })]);
+    // A channel that stands for a reusable one reads that one's own message; the reusable channel writes it.
+    expect(fieldsOf(named(odd('channel:near'), 'ping'))).toEqual([plain('op', { type: [{ text: 'string' }] })]);
+    const shared = ['components', 'channels', 'shared', 'messages', 'ping', 'payload', 'properties', 'op', 'type'];
+    expect(fieldsOf(named(odd('component:channels:shared'), 'ping'))).toEqual([
+      plain('op', { type: [typed('string', ...shared)] }),
     ]);
   });
 });

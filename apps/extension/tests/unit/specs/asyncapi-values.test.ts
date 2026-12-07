@@ -8,7 +8,9 @@
  * string, a number, true or false — and so do the values a row's line
  * draws as its direction, its mark and its box, which the row's card
  * lists first, and the values the page's head draws — the document's
- * title, its version, its plain facts; a value read through a
+ * title, its version, its plain facts; so do the plain values of a
+ * schema the part writes itself — its own type, a field's type, a fact
+ * that is one value; a value read through a
  * reference, a block text and anything of a part in flow style say no
  * place. Every value that says one has a plan for a text of its kind
  * (`spec-value-kinds`): the stretch alone is written, the card then
@@ -20,7 +22,10 @@
  * host, a pathname, a protocol, an address, a content type or the
  * document's id typed as another of its kind; every member of a set
  * the format's fields say is one the rules allow, and every known
- * member of an open set (`asyncapi-open-sets`) draws nothing new.
+ * member of an open set (`asyncapi-open-sets`) draws nothing new; the
+ * rules' own list of a schema's types is the set's, member for member.
+ * A value is asked of the rules by the keyword the text writes it
+ * under: a schema's field goes by its own name.
  *
  * The name of the channel an operation or a reply is on says where the
  * reference to it is written: another of the document's channels is
@@ -45,6 +50,7 @@ import {
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { type SpecValueKind, specValueKind } from '@openheaders/ui/workbench/components/specs/spec-value-kinds';
 import { describe, expect, it } from 'vitest';
+import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
 const TEXTS: ReadonlyArray<[string, string]> = [
@@ -86,12 +92,21 @@ function drawnAs(key: string, keyword: string, text: string, at: readonly string
   return { key, keyword, text, ...(at !== undefined ? { at } : {}) };
 }
 
-/** Every run of every field a card draws, with the place it says, if any. */
+/**
+ * Every run of every field a card draws, with the place it says, if any:
+ * its type's, under the field's name, then what it says beside it, each
+ * under the field's name and the fact's own keyword.
+ */
 function fieldRuns(card: SpecCard, key: string): Drawn[] {
   return card.sections.flatMap((section) =>
     section.kind !== 'fields'
       ? []
-      : section.fields.flatMap((field) => field.type.map((run) => drawnAs(key, field.name, run.text, run.at))),
+      : section.fields.flatMap((field) => [
+          ...field.type.map((run) => drawnAs(key, field.name, run.text, run.at)),
+          ...field.facts.map((fact) =>
+            drawnAs(key, `${field.name} ${fact.keyword ?? fact.at?.[fact.at.length - 1] ?? ''}`, fact.text, fact.at),
+          ),
+        ]),
   );
 }
 
@@ -121,6 +136,9 @@ const values = (text: string): Value[] =>
   [HEAD, ...rowKeys(text)].flatMap((key) => drawn(text, key)).filter((run): run is Value => run.at !== undefined);
 
 const kindOf = (text: string, value: Value): SpecValueKind => specValueKind(sourceOf(text), value.at);
+
+/** The keyword the text writes a value under: a schema's field goes by its own name, and writes its type. */
+const writtenUnder = (value: Value): string => value.at[value.at.length - 1];
 
 /**
  * Another text of a value's kind: a text with a word more, another
@@ -183,6 +201,8 @@ const COUNTED = [
 ].join('\n');
 
 describe('where a card says a plain value is written', () => {
+  const CREATE_NOTE = 'channels/noteCommands/messages/createNote/payload/properties';
+
   it('says it for a field under its own keyword that the part writes as a string on one line', () => {
     expect(values(NOTE_TOPICS).map(({ key, keyword, text, at }) => [key, keyword, text, at.join('/')])).toEqual([
       // The head: the title and the version the page draws on its own line, then its plain facts.
@@ -196,6 +216,10 @@ describe('where a card says a plain value is written', () => {
       ['server:production', 'protocolVersion', '5.0', 'servers/production/protocolVersion'],
       ['channel:noteEvents', 'address', 'notes/{noteId}/events', 'channels/noteEvents/address'],
       ['channel:noteCommands', 'address', 'notes/commands', 'channels/noteCommands/address'],
+      // Its own message's payload, written in place: a field's type, and a fact that is one value.
+      ['channel:noteCommands', 'title', 'string', `${CREATE_NOTE}/title/type`],
+      ['channel:noteCommands', 'title maxLength', '120', `${CREATE_NOTE}/title/maxLength`],
+      ['channel:noteCommands', 'body', 'string', `${CREATE_NOTE}/body/type`],
       ['channel:noteReplies', 'address', 'notes/replies', 'channels/noteReplies/address'],
       // An operation's direction, which its line draws as its lead, leads its fields.
       ['asyncOperation:onNoteEvent', 'action', 'receive', 'operations/onNoteEvent/action'],
@@ -206,8 +230,14 @@ describe('where a card says a plain value is written', () => {
       ['asyncOperation:sendCreateNote', 'channel', 'noteCommands', 'operations/sendCreateNote/channel/$ref'],
       // Its reply's channel, under the reply.
       ['asyncOperation:sendCreateNote', 'channel', 'noteReplies', 'operations/sendCreateNote/reply/channel/$ref'],
+      // A schema's own type, which its line draws as its mark, then its fields'.
+      ['schema:Note', 'type', 'object', 'components/schemas/Note/type'],
+      ['schema:Note', 'id', 'integer', 'components/schemas/Note/properties/id/type'],
+      ['schema:Note', 'state const', 'open', 'components/schemas/Note/properties/state/const'],
       ['message:NoteEvent', 'contentType', 'application/cloudevents+json', 'components/messages/NoteEvent/contentType'],
       ['message:NoteEvent', 'title', 'Note event', 'components/messages/NoteEvent/title'],
+      // The headers it writes in place; its payload names a schema, which is that schema's to change.
+      ['message:NoteEvent', 'replyTo', 'string', 'components/messages/NoteEvent/headers/properties/replyTo/type'],
       [
         'component:securitySchemes:userPassword',
         'type',
@@ -322,7 +352,7 @@ describe('where a card says a plain value is written', () => {
 });
 
 describe('a plain value of a card written anew', () => {
-  it.each([...TEXTS, ['a text with a number and a true or false', COUNTED]])(
+  it.each([...TEXTS, ['a text with a number and a true or false', COUNTED], ['a text of schemas', NOTE_SCHEMAS]])(
     'writes every value %s draws as a press, and the card then draws the text typed',
     (_name, text) => {
       const all = values(text);
@@ -415,7 +445,7 @@ describe('a title, a version or a summary written anew, and the built-in rules',
     'draws from them what %s drew before, whatever the text typed reads as',
     async (_name, text) => {
       const before = await findings(text);
-      const free = values(text).filter((value) => FREE.has(value.keyword));
+      const free = values(text).filter((value) => FREE.has(writtenUnder(value)));
       expect(free.length).toBeGreaterThan(0);
       for (const value of free) {
         for (const typed of TYPED) {
@@ -453,10 +483,10 @@ describe('a value of a row’s line or of the head’s facts written anew, and t
     'draws from them what %s drew before for a host, a pathname, a protocol, a content type and the document’s id',
     async (_name, text) => {
       const before = await findings(text);
-      const line = values(text).filter((value) => Object.hasOwn(OF_ITS_KIND, value.keyword));
+      const line = values(text).filter((value) => Object.hasOwn(OF_ITS_KIND, writtenUnder(value)));
       expect(line.length).toBeGreaterThan(3);
       for (const value of line) {
-        for (const typed of OF_ITS_KIND[value.keyword]) {
+        for (const typed of OF_ITS_KIND[writtenUnder(value)]) {
           expect(await findings(write(text, value, typed)), `${value.key} ${value.keyword} ${typed}`).toEqual(before);
         }
       }
@@ -597,6 +627,31 @@ describe('a value that is one of a set written anew, and the built-in rules', ()
     const stray = values(withKey(['in: anywhere'])).find((run) => run.key === SCHEME && run.keyword === 'in');
     if (stray === undefined) throw new Error('the scheme draws no `in` as a press');
     expect(kindOf(withKey(['in: anywhere']), stray)).toEqual({ kind: 'text' });
+  }, 30_000);
+
+  it('allows a schema every type of its set, and draws a finding for a text that is none of them', async () => {
+    // A field that says its type and nothing a type could rule out.
+    const type = setValue(NOTE_SCHEMAS, 'schema:Implied', 'only');
+    expect(type.at.join('/')).toBe('components/schemas/Implied/properties/only/type');
+    expect(type.members).toHaveLength(7);
+    const before = await findings(NOTE_SCHEMAS);
+    for (const member of type.members) {
+      if (member !== type.text) expect(await findings(write(NOTE_SCHEMAS, type, member)), member).toEqual(before);
+    }
+    // The rules' own list of what a type may be is the set's, member for member.
+    const gained = (await findings(write(NOTE_SCHEMAS, type, 'record'))).filter((line) => !before.includes(line));
+    expect(gained).toContain(
+      `error asyncapi-3-document-resolved: "type" property ${NOT_ALLOWED}: ${type.members.map((member) => `"${member}"`).join(', ')}`,
+    );
+  }, 60_000);
+
+  it('draws a finding for one of the seven written in a language that is not the format’s own', async () => {
+    // Where the door says any text, the rules read the schema as its own language: the seven are not its types.
+    const foreign = NOTE_SCHEMAS.replace('          type: record\n', '          type: object\n');
+    expect(foreign).not.toBe(NOTE_SCHEMAS);
+    const before = await findings(NOTE_SCHEMAS);
+    const gained = (await findings(foreign)).filter((line) => !before.includes(line));
+    expect(gained).toContain(`error asyncapi-3-document-resolved: "type" property ${NOT_ALLOWED}`);
   }, 30_000);
 });
 

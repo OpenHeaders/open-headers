@@ -27,6 +27,7 @@ import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/spe
 import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NOTE_SCHEMAS } from '../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
 
 const NOTES_API = `openapi: 3.1.0
@@ -260,6 +261,25 @@ describe('SpecPreviewPanel', () => {
       'idurn:openheaders:notes',
       'defaultContentTypeapplication/json',
     ]);
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+
+  it('draws a schema’s type and facts in its mark and its quiet line alone, and a field’s as text after their keywords', () => {
+    sayAsyncOutline(NOTE_SCHEMAS);
+    publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Count']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-chip')).toBe('integer');
+    expect(screen.getByTestId('spec-card').textContent).toContain('minimum: 0 · maximum: 10');
+    // What the page lists as the schema's own fields the window says there alone.
+    expect(screen.queryAllByTestId('spec-card-field')).toEqual([]);
+
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Note']));
+    // Its properties stand under their keyword.
+    expect(screen.getAllByTestId('spec-card-heading')[0].textContent).toBe('properties');
+    const [id, state] = screen.getAllByTestId('spec-card-field');
+    expect(id.textContent).toBe('idintegerint64 · minimum: 1Required');
+    expect(state.textContent).toBe('statestringdefault: open · enum: open, done');
     expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });

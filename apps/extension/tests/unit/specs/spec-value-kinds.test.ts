@@ -6,7 +6,9 @@
  * false is one of those two, a number takes a number — and where it
  * writes a string the format says whether the place takes one of a set:
  * an operation's direction, a security scheme's type, and where a key
- * is carried by the type of the scheme that asks for it — or names one
+ * is carried by the type of the scheme that asks for it, and the type
+ * of a schema in the format's own dialect, wherever a schema is
+ * written (`asyncapi-schemas`) — or names one
  * of the text's own parts: the channel an operation is on. Any other
  * place takes a text: a set the format leaves open, which comes with
  * its known members (`asyncapi-open-sets`), a keyword of no set, a
@@ -23,6 +25,7 @@ import {
   specValueRefuses,
 } from '@openheaders/ui/workbench/components/specs/spec-value-kinds';
 import { describe, expect, it } from 'vitest';
+import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
 const TEXT: SpecValueKind = { kind: 'text' };
@@ -136,7 +139,7 @@ describe('what a plain value can be written as', () => {
     expect(kindAt(text, 'servers', 'production', 'action')).toEqual(TEXT);
     expect(kindAt(text, 'servers', 'production', 'type')).toEqual(TEXT);
     // Deeper than a part's own fields, a keyword is no field of the part.
-    expect(kindAt(NOTE_TOPICS, 'components', 'schemas', 'Note', 'properties', 'id', 'type')).toEqual(TEXT);
+    expect(kindAt(NOTE_TOPICS, 'servers', 'production', 'bindings', 'mqtt', 'clientId')).toEqual(TEXT);
   });
 
   it('follows what the text writes: true or false is one of those two, a number takes a number', () => {
@@ -168,6 +171,207 @@ describe('what a plain value can be written as', () => {
     expect(specValueKind(outlineOnly, ['operations', 'onNoteEvent', 'action'])).toEqual(TEXT);
     const old = 'asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n';
     expect(kindAt(old, 'info', 'title')).toEqual(TEXT);
+  });
+});
+
+describe('what a schema’s type can be written as', () => {
+  const TYPES: SpecValueKind = {
+    kind: 'oneOf',
+    values: ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'],
+  };
+  const SCHEMAS = ['components', 'schemas'];
+  /** Schemas under every keyword that holds one, a keyword that holds none, and the places a message writes one. */
+  const PLACES = [
+    'asyncapi: 3.0.0',
+    'info:',
+    '  title: Places',
+    '  version: 1.0.0',
+    'schemas:',
+    '  Loose:',
+    '    type: free',
+    'components:',
+    '  schemas:',
+    '    Odd:',
+    '      type: 5',
+    '      x-meta:',
+    '        type: free',
+    '      properties:',
+    '        type:',
+    '          type: string',
+    '          description: The kind',
+    '        nested:',
+    '          type: object',
+    '          additionalProperties:',
+    '            type: string',
+    '          patternProperties:',
+    "            '^x-':",
+    '              type: integer',
+    '        pair:',
+    '          type: array',
+    '          items:',
+    '            - type: string',
+    '            - type: number',
+    '          additionalItems:',
+    '            type: boolean',
+    '        rows:',
+    '          type: array',
+    '          items:',
+    '            type: object',
+    '            properties:',
+    '              cell:',
+    '                type: string',
+    '        gate:',
+    '          contains:',
+    '            type: string',
+    '          if:',
+    '            type: string',
+    '          then:',
+    '            type: string',
+    '          else:',
+    '            type: string',
+    '          not:',
+    '            type: string',
+    '          propertyNames:',
+    '            type: string',
+    '          anyOf:',
+    '            - type: string',
+    '          definitions:',
+    '            inner:',
+    '              type: string',
+    '          dependencies:',
+    '            other:',
+    '              type: string',
+    '    Bad:',
+    '      properties:',
+    '        type: string',
+    '    type: odd',
+    '  channels:',
+    '    shared:',
+    '      address: shared',
+    '      x-meta:',
+    '        type: free',
+    '        deep:',
+    '          payload:',
+    '            type: free',
+    '      messages:',
+    '        ping:',
+    '          payload:',
+    '            type: string',
+    '          headers:',
+    '            type: object',
+    '          x-meta:',
+    '            type: free',
+    '  messages:',
+    '    Plain:',
+    '      headers:',
+    '        type: object',
+    '      x-meta:',
+    '        type: free',
+    '    Stray:',
+    '      payload:',
+    '        schemaFormat: application/vnd.aai.asyncapi+json;version=3.0.0',
+    '        type: odd',
+    '        schema:',
+    '          type: object',
+    '    Unwrapped:',
+    '      payload:',
+    '        schemaFormat: application/vnd.apache.avro;version=1.9.0',
+    '        type: object',
+    '  messageTraits:',
+    '    traced:',
+    '      headers:',
+    '        type: object',
+    '      payload:',
+    '        type: object',
+    '',
+  ].join('\n');
+
+  it('is one of the seven for a reusable schema, a field of it, an array’s items and a part of a composition', () => {
+    const note = [...SCHEMAS, 'Note'];
+    expect(kindAt(NOTE_SCHEMAS, ...note, 'type')).toEqual(TYPES);
+    expect(kindAt(NOTE_SCHEMAS, ...note, 'properties', 'id', 'type')).toEqual(TYPES);
+    expect(kindAt(NOTE_SCHEMAS, ...note, 'properties', 'tags', 'items', 'type')).toEqual(TYPES);
+    expect(kindAt(NOTE_SCHEMAS, ...note, 'properties', 'either', 'oneOf', '1', 'type')).toEqual(TYPES);
+    expect(kindAt(NOTE_SCHEMAS, ...SCHEMAS, 'Both', 'allOf', '1', 'properties', 'extra', 'type')).toEqual(TYPES);
+  });
+
+  it('is one of them under every keyword a schema is written by: by itself, by a name, by its place in a list', () => {
+    const odd = [...SCHEMAS, 'Odd', 'properties'];
+    expect(kindAt(PLACES, ...odd, 'nested', 'additionalProperties', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, ...odd, 'nested', 'patternProperties', '^x-', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, ...odd, 'pair', 'items', '0', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, ...odd, 'pair', 'items', '1', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, ...odd, 'pair', 'additionalItems', 'type')).toEqual(TYPES);
+    // An array's items are one schema, and what that one holds is reached through it.
+    expect(kindAt(PLACES, ...odd, 'rows', 'items', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, ...odd, 'rows', 'items', 'properties', 'cell', 'type')).toEqual(TYPES);
+    for (const keyword of ['contains', 'if', 'then', 'else', 'not', 'propertyNames']) {
+      expect(kindAt(PLACES, ...odd, 'gate', keyword, 'type'), keyword).toEqual(TYPES);
+    }
+    expect(kindAt(PLACES, ...odd, 'gate', 'anyOf', '0', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, ...odd, 'gate', 'definitions', 'inner', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, ...odd, 'gate', 'dependencies', 'other', 'type')).toEqual(TYPES);
+  });
+
+  it('is one of them for the payload and the headers a message writes, and a message trait’s headers', () => {
+    const created = ['channels', 'notes', 'messages', 'created', 'payload'];
+    expect(kindAt(NOTE_SCHEMAS, ...created, 'type')).toEqual(TYPES);
+    expect(kindAt(NOTE_SCHEMAS, ...created, 'properties', 'title', 'type')).toEqual(TYPES);
+    const ping = ['components', 'channels', 'shared', 'messages', 'ping'];
+    expect(kindAt(PLACES, ...ping, 'payload', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, ...ping, 'headers', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, 'components', 'messages', 'Plain', 'headers', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, 'components', 'messageTraits', 'traced', 'headers', 'type')).toEqual(TYPES);
+    // A trait carries no payload: what is written there is no schema of the format's.
+    expect(kindAt(PLACES, 'components', 'messageTraits', 'traced', 'payload', 'type')).toEqual(TEXT);
+    // Nor is what a message or a channel says under a keyword of its own.
+    expect(kindAt(PLACES, 'components', 'messages', 'Plain', 'x-meta', 'type')).toEqual(TEXT);
+    expect(kindAt(PLACES, 'components', 'channels', 'shared', 'x-meta', 'type')).toEqual(TEXT);
+    expect(kindAt(PLACES, 'components', 'channels', 'shared', 'x-meta', 'deep', 'payload', 'type')).toEqual(TEXT);
+    expect(kindAt(PLACES, 'components', 'channels', 'shared', 'messages', 'ping', 'x-meta', 'type')).toEqual(TEXT);
+  });
+
+  it('is one of them under a schema format of the format’s own, and any text in another language', () => {
+    const wrapped = ['components', 'messages', 'Wrapped', 'payload'];
+    expect(kindAt(NOTE_SCHEMAS, ...wrapped, 'schema', 'type')).toEqual(TYPES);
+    expect(kindAt(NOTE_SCHEMAS, ...wrapped, 'schema', 'properties', 'id', 'type')).toEqual(TYPES);
+    // The schema format itself is no type.
+    expect(kindAt(NOTE_SCHEMAS, ...wrapped, 'schemaFormat')).toEqual(TEXT);
+    const foreign = ['components', 'messages', 'Foreign', 'payload'];
+    expect(kindAt(NOTE_SCHEMAS, ...foreign, 'schema', 'type')).toEqual(TEXT);
+    // JSON Schema's own name is of the format's dialect too.
+    const draft = NOTE_SCHEMAS.replace(
+      'application/vnd.apache.avro;version=1.9.0',
+      'application/schema+yaml;version=draft-07',
+    );
+    expect(kindAt(draft, ...foreign, 'schema', 'type')).toEqual(TYPES);
+    // What stands beside a wrapped schema is none of it; a schema format with no schema wraps none.
+    expect(kindAt(PLACES, 'components', 'messages', 'Stray', 'payload', 'type')).toEqual(TEXT);
+    expect(kindAt(PLACES, 'components', 'messages', 'Stray', 'payload', 'schema', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, 'components', 'messages', 'Unwrapped', 'payload', 'type')).toEqual(TYPES);
+  });
+
+  it('is asked of the type alone: a property named `type` is a field, and no other keyword is of the set', () => {
+    const odd = [...SCHEMAS, 'Odd', 'properties'];
+    expect(kindAt(PLACES, ...odd, 'type', 'type')).toEqual(TYPES);
+    expect(kindAt(PLACES, ...odd, 'type', 'description')).toEqual(TEXT);
+    const id = [...SCHEMAS, 'Note', 'properties', 'id'];
+    expect(kindAt(NOTE_SCHEMAS, ...id, 'format')).toEqual(TEXT);
+    expect(kindAt(NOTE_SCHEMAS, ...id, 'minimum')).toEqual(NUMBER);
+    expect(kindAt(NOTE_SCHEMAS, ...SCHEMAS, 'Note', 'properties', 'pinned', 'default')).toEqual({
+      kind: 'oneOf',
+      values: ['true', 'false'],
+    });
+  });
+
+  it('is any text under a keyword that holds no schema, and what the text writes where it writes no string', () => {
+    expect(kindAt(PLACES, ...SCHEMAS, 'Odd', 'x-meta', 'type')).toEqual(TEXT);
+    expect(kindAt(PLACES, ...SCHEMAS, 'Odd', 'type')).toEqual(NUMBER);
+    // A word where a property's schema would stand, and a word where a schema would, are no schema's type.
+    expect(kindAt(PLACES, ...SCHEMAS, 'Bad', 'properties', 'type')).toEqual(TEXT);
+    expect(kindAt(PLACES, ...SCHEMAS, 'type')).toEqual(TEXT);
+    // A section of the document's own that goes by the reusable schemas' name holds none.
+    expect(kindAt(PLACES, 'schemas', 'Loose', 'type')).toEqual(TEXT);
   });
 });
 

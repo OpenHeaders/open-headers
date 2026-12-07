@@ -29,7 +29,10 @@
  * (`SpecVisualValue`) for the head and for every row, and asks by where
  * the value is written what it can be written as (`spec-value-kinds`):
  * a text, a number, one of a set, one of the text's own parts — whose
- * name stays the link that leads to it. The caret goes to a value written
+ * name stays the link that leads to it. A schema's values are drawn the
+ * same way where its part writes them: its own type and what it says
+ * beside it first in its open row, a field's type and each fact that is
+ * one value on the field's line. The caret goes to a value written
  * anew, so the head is then the focus and no row is open; the head is
  * brought to the page's top only when none of it shows, so a value
  * written in it stays under the eye.

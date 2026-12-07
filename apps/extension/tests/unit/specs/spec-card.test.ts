@@ -271,7 +271,7 @@ describe('an operation’s card', () => {
       {
         name: 'limit',
         type: [{ text: 'integer' }],
-        facts: ['int32', 'default: 20'],
+        facts: [{ text: 'int32' }, { keyword: 'default', text: '20' }],
         required: false,
         deprecated: false,
       },
@@ -284,7 +284,7 @@ describe('an operation’s card', () => {
     expect(ok).toMatchObject({
       name: '200',
       type: [{ text: 'Note', outlineKey: 'schema:Note' }, { text: '[]' }],
-      facts: ['application/json'],
+      facts: [{ text: 'application/json' }],
       description: 'The notes, newest first',
     });
     expect(fallback).toMatchObject({ name: 'default', type: [{ text: './errors.yaml#/Problem', external: true }] });
@@ -307,7 +307,7 @@ describe('an operation’s card', () => {
       of: [{ text: 'NewNote', outlineKey: 'schema:NewNote' }],
     });
     expect(fieldsOf(body)).toMatchObject([
-      { name: 'pinned', type: [{ text: 'boolean' }], facts: ['default: false'], required: false },
+      { name: 'pinned', type: [{ text: 'boolean' }], facts: [{ keyword: 'default', text: 'false' }], required: false },
       { name: 'text', type: [{ text: 'string' }], required: true },
     ]);
   });
@@ -319,7 +319,7 @@ describe('an operation’s card', () => {
       {
         name: 'noteId',
         type: [{ text: 'string' }],
-        facts: ['uuid'],
+        facts: [{ text: 'uuid' }],
         required: true,
         deprecated: false,
         description: 'The id of the note to read',
@@ -430,7 +430,14 @@ describe('the other OpenAPI cards', () => {
     const server = notesCard('servers', 'server:1');
     expect(server.title).toBe('https://{region}.openheaders.io');
     expect(fieldsOf(labelled(server, 'variables'))).toMatchObject([
-      { name: 'region', facts: ['default: eu', 'enum: eu, us'], description: 'Where the notes are kept' },
+      {
+        name: 'region',
+        facts: [
+          { keyword: 'default', text: 'eu' },
+          { keyword: 'enum', text: 'eu, us' },
+        ],
+        description: 'Where the notes are kept',
+      },
     ]);
     const tag = notesCard('tags', 'tag:notes');
     expect(tag.description).toBe('Notes and their tags');

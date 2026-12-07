@@ -19,6 +19,8 @@
  * link to it and a press beside it listing the parts it can name, a
  * list of names, each part it can name a tick, a description, read as
  * markdown with a press beside it that makes it a field of many lines,
+ * a schema's values — its own type and what it says beside it first in
+ * its open row, a field's type and each fact that is one value a press —
  * and the undo keys.
  */
 
@@ -50,6 +52,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { theme } from 'antd';
 import type React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
 const SPEC = 'spc00001';
@@ -2767,6 +2770,190 @@ describe('a description on the page', () => {
     fireEvent.keyDown(pressOf(headText()), { key: 'z', ...mod });
     expect(asked.onHistory.mock.calls).toEqual([['undo']]);
     expect(asked.onValue).not.toHaveBeenCalled();
+  });
+});
+
+describe('a schema’s values on the page', () => {
+  const SCHEMAS = ['components', 'components:schemas'];
+  const NOTE = 'schema:Note';
+  const COUNT = 'schema:Count';
+  const NOTE_PATH = ['components', 'schemas', 'Note', 'properties'];
+
+  beforeAll(() => {
+    class ResizeObserverStub implements ResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  });
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  function fieldOf(outlineKey: string, name: string): HTMLElement {
+    const field = within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === name);
+    if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
+    return field;
+  }
+  /** What a field draws as a press, each as the text it reads. */
+  const presses = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name))
+      .queryAllByTestId('spec-visual-value')
+      .map((value) => value.textContent);
+  function pressOf(outlineKey: string, name: string, said: string): HTMLElement {
+    const value = within(fieldOf(outlineKey, name))
+      .queryAllByTestId('spec-visual-value')
+      .find((el) => el.textContent === said);
+    if (value === undefined) throw new Error(`the field ${name} draws no ${said} as a press`);
+    return value;
+  }
+  const listed = () => screen.getAllByTestId('spec-visual-value-pick-option').map((option) => option.textContent);
+  const pickMember = (member: string) => {
+    const option = screen
+      .getAllByTestId('spec-visual-value-pick-option')
+      .find((el) => el.getAttribute('data-value') === member);
+    if (option === undefined) throw new Error(`the list holds no ${member}`);
+    fireEvent.click(option);
+  };
+  const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+  const headings = (outlineKey: string) =>
+    within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-heading')
+      .map((heading) => heading.textContent);
+
+  it('lists what a schema says of itself first in its open row, each under its keyword, with no quiet line over them', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, COUNT);
+    expect(fieldsOf(COUNT)).toEqual(['typeinteger', 'minimum0', 'maximum10']);
+    expect(rowValues().map((value) => value.textContent)).toEqual(['integer', '0', '10']);
+    // The card's quiet line says the same two facts: the row's body draws them once.
+    expect(within(rowOf(COUNT)).getByTestId('spec-visual-row-body').textContent).not.toContain('minimum: 0');
+    // The row's line draws the type as its mark, and is one press.
+    expect(within(rowOf(COUNT)).getByTestId('spec-visual-row-chip').textContent).toBe('integer');
+  });
+
+  it('stands a schema’s properties under their keyword, apart from its own type', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    expect(headings(NOTE)).toContain('properties');
+    expect(
+      fieldsOf(NOTE)
+        .slice(0, 2)
+        .map((text) => text?.slice(0, 4)),
+    ).toEqual(['type', 'idin']);
+    expect(presses(NOTE, 'type')).toEqual(['object']);
+  });
+
+  it('makes a field’s type and each fact that is one value a press, and leaves a list, a name and flow style as text', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    expect(presses(NOTE, 'id')).toEqual(['integer', 'int64', '1']);
+    // A fact reads after its keyword, which is no part of the press.
+    expect(fieldOf(NOTE, 'id').textContent).toContain('int64 · minimum: 1');
+    expect(presses(NOTE, 'state')).toEqual(['string', 'open']);
+    expect(fieldOf(NOTE, 'state').textContent).toContain('default: open · enum: open, done');
+    // An array's items, a composition's parts.
+    expect(presses(NOTE, 'tags')).toEqual(['string']);
+    expect(presses(NOTE, 'either')).toEqual(['string', 'integer']);
+    // A schema named leads to it; a type written as a list and a field in flow style take no edit here.
+    expect(presses(NOTE, 'owner')).toEqual([]);
+    expect(within(fieldOf(NOTE, 'owner')).getByTestId('spec-card-go').textContent).toBe('Count');
+    expect(presses(NOTE, 'many')).toEqual([]);
+    expect(presses(NOTE, 'loose')).toEqual([]);
+    expect(fieldOf(NOTE, 'loose').textContent).toContain('maxLength: 5');
+  });
+
+  it('opens the list of the seven types at a type’s press, and asks the tab by where the type is written', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(pressOf(NOTE, 'id', 'integer'));
+    expect(listed()).toEqual(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string']);
+    expect(asked.onValue).not.toHaveBeenCalled();
+    pickMember('string');
+    expect(asked.onValue.mock.calls).toEqual([[{ path: [...NOTE_PATH, 'id', 'type'], text: 'string' }]]);
+    // Nothing picked is kept on the page, the focus is back on the type, and the row stays open.
+    expect(screen.queryByTestId('spec-visual-value-pick')).toBeNull();
+    expect(document.activeElement).toBe(pressOf(NOTE, 'id', 'integer'));
+    expect(openRows()).toEqual([NOTE]);
+    // An array's items are asked by where the items write their type; the schema's own by its own place.
+    fireEvent.click(pressOf(NOTE, 'tags', 'string'));
+    pickMember('integer');
+    fireEvent.click(pressOf(NOTE, 'type', 'object'));
+    pickMember('array');
+    expect(asked.onValue.mock.calls.slice(1)).toEqual([
+      [{ path: [...NOTE_PATH, 'tags', 'items', 'type'], text: 'integer' }],
+      [{ path: ['components', 'schemas', 'Note', 'type'], text: 'array' }],
+    ]);
+  });
+
+  it('makes a fact the text writes as a number a number’s field, and one it writes as a word any text’s', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(pressOf(NOTE, 'id', '1'));
+    expect(field().value).toBe('1');
+    fireEvent.change(field(), { target: { value: 'one' } });
+    expect(field().closest('.ant-input-status-error')).not.toBeNull();
+    fireEvent.change(field(), { target: { value: '2' } });
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    fireEvent.click(pressOf(NOTE, 'id', 'int64'));
+    fireEvent.change(field(), { target: { value: 'int32' } });
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    fireEvent.click(pressOf(NOTE, 'state', 'open'));
+    fireEvent.change(field(), { target: { value: 'done' } });
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: [...NOTE_PATH, 'id', 'minimum'], text: '2' }],
+      [{ path: [...NOTE_PATH, 'id', 'format'], text: 'int32' }],
+      [{ path: [...NOTE_PATH, 'state', 'default'], text: 'done' }],
+    ]);
+  });
+
+  it('stands a fact that is true or false whole on its field’s line', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    const set = within(fieldOf(NOTE, 'pinned')).getByTestId('spec-visual-value-choice');
+    const radios = within(set).getAllByRole('radio') as HTMLInputElement[];
+    expect(radios.map((radio) => radio.checked)).toEqual([false, true]);
+    expect(fieldOf(NOTE, 'pinned').textContent).toContain('default: ');
+    fireEvent.click(radios[0]);
+    expect(asked.onValue.mock.calls).toEqual([[{ path: [...NOTE_PATH, 'pinned', 'default'], text: 'true' }]]);
+  });
+
+  it('reads the text the tab then says, in the same open row', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    const written = NOTE_SCHEMAS.replace('          type: integer\n          format: int64', '          type: string');
+    expect(written).not.toBe(NOTE_SCHEMAS);
+    act(() => sayOutline(written));
+    expect(openRows()).toEqual([NOTE]);
+    expect(presses(NOTE, 'id')).toEqual(['string', '1']);
+  });
+
+  it('draws the payload a channel’s own message writes the same way, and as text in the row of an operation that lists it', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, 'channels', 'channel:notes');
+    expect(presses('channel:notes', 'title')).toEqual(['string', '120']);
+    fireEvent.click(pressOf('channel:notes', 'title', '120'));
+    fireEvent.change(field(), { target: { value: '80' } });
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title'];
+    expect(asked.onValue.mock.calls).toEqual([[{ path: [...title, 'maxLength'], text: '80' }]]);
+    // The message is its channel's to change: the operation that lists it reads it.
+    sayCaret('operations', 'asyncOperation:sendNote');
+    expect(fieldOf('asyncOperation:sendNote', 'title').textContent).toContain('maxLength: 120');
+    expect(presses('asyncOperation:sendNote', 'title')).toEqual([]);
+  });
+
+  it('is no press in a schema that stands for another, nor on a text that takes no edit from the page', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, 'schema:Alias');
+    expect(fieldsOf('schema:Alias')).toEqual(['typeinteger', 'minimum0', 'maximum10']);
+    expect(rowValues()).toEqual([]);
+    cleanup();
+    sayOutline(NOTE_SCHEMAS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret(...SCHEMAS, NOTE);
+    expect(fieldOf(NOTE, 'id').textContent).toContain('int64 · minimum: 1');
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 });
 
