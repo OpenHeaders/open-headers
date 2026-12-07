@@ -15,10 +15,13 @@
  * The line's own press opens or folds the row; a name on it that is a
  * part of the same text leads to that part and is no part of the press.
  * The row of a part an Add has just written is marked once, and its
- * name is a field to type the part's own name in (`SpecVisualName`).
- * An open row ends with what is done with its part: "Show in code" and
- * Delete (`SpecVisualRowTools`); what else refers to the part is read
- * when the row opens, as its card is. At the card's foot stands what
+ * name is a field to type the part's own name in (`SpecVisualName`);
+ * so is the name of an open row whose Rename was pressed.
+ * Under an open row's line, at its end, stands what is done with its
+ * part: "Show in code", Rename and Delete (`SpecVisualRowTools`) — on a
+ * line of their own, so the row's line is the same folded and open and
+ * the name keeps its room; what else refers to the part is read when
+ * the row opens, as its card is. At the card's foot stands what
  * the part can say and does not yet, behind one closed fold
  * (`SpecVisualFields`), read when the row opens too. A plain value the
  * card draws is drawn as the page says (`drawValue`): a press that
@@ -81,6 +84,8 @@ const FACTS_STYLE: React.CSSProperties = {
   gap: 8,
   minWidth: 0,
 };
+// Under the line, at its end: the line is the same folded and open, so the name keeps the room it has.
+const TOOLS_STYLE: React.CSSProperties = { display: 'flex', justifyContent: 'flex-end', padding: '0 8px 4px 27px' };
 const CUT_SHORT: React.CSSProperties = {
   minWidth: 0,
   overflow: 'hidden',
@@ -102,6 +107,8 @@ interface SpecVisualRowProps {
   onReveal: (outlineKey: string) => void;
   /** The name typed for the part, or null to keep the one it has. */
   onName: (outlineKey: string, name: string | null) => void;
+  /** Makes the part's name a field; null where the text takes no edit from the page. */
+  onRename: ((outlineKey: string) => void) | null;
   /** Leads to the part in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Takes the part out of the text; null where the text takes no edit from the page. */
@@ -125,6 +132,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   onToggle,
   onReveal,
   onName,
+  onRename,
   onShowCode,
   onRemove,
   onField,
@@ -256,15 +264,18 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             {row.chip}
           </Tag>
         )}
-        {open && (
+      </div>
+      {open && (
+        <div style={TOOLS_STYLE}>
           <SpecVisualRowTools
             name={row.name}
             users={users}
             onShowCode={() => onShowCode(row.outlineKey)}
+            onRename={onRename === null ? null : () => onRename(row.outlineKey)}
             onRemove={onRemove === null ? null : () => onRemove(row.outlineKey)}
           />
-        )}
-      </div>
+        </div>
+      )}
       {card !== null && (
         <div style={{ padding: '0 12px 12px 27px' }} data-testid="spec-visual-row-body">
           {card.subtitle !== undefined && (

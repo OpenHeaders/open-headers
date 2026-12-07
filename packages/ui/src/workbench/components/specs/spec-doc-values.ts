@@ -1,8 +1,9 @@
 /**
  * A spec's document as plain values — what a card or a reader walks
  * once a YAML or JSON text is parsed: a value under a name its author
- * chose, a JSON Pointer's segments, a local reference followed. No
- * format's anatomy lives here.
+ * chose, a JSON Pointer's segments, a local reference followed or
+ * given another name for a place it goes through. No format's anatomy
+ * lives here.
  */
 
 export type Json = Record<string, unknown>;
@@ -37,16 +38,36 @@ export function isLocalRef(ref: string): boolean {
   return ref.startsWith('#/');
 }
 
+/** A name as a pointer writes it, and as it is read back. */
+function written(name: string): string {
+  return name.replace(/~/g, '~0').replace(/\//g, '~1');
+}
+
+function read(segment: string): string {
+  return segment.replace(/~1/g, '/').replace(/~0/g, '~');
+}
+
 export function pointerSegments(pointer: string): string[] {
-  return pointer
-    .slice(2)
-    .split('/')
-    .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
+  return pointer.slice(2).split('/').map(read);
 }
 
 /** The pointer to a place by the names down to it, `~` and `/` written out. */
 export function pointerOf(segments: readonly string[]): string {
-  return `#/${segments.map((segment) => segment.replace(/~/g, '~0').replace(/\//g, '~1')).join('/')}`;
+  return `#/${segments.map(written).join('/')}`;
+}
+
+/**
+ * A reference that goes through a place — to it, or to anything written
+ * under it — saying `name` where it says the place's own; every other
+ * name of the pointer stays as it is written. Null for a reference that
+ * goes another way, and for one to another file.
+ */
+export function pointerRenamed(ref: string, place: readonly string[], name: string): string | null {
+  if (!isLocalRef(ref)) return null;
+  const segments = ref.slice(2).split('/');
+  if (segments.length < place.length || place.some((held, index) => read(segments[index]) !== held)) return null;
+  segments[place.length - 1] = written(name);
+  return `#/${segments.join('/')}`;
 }
 
 export function valueAt(root: Json, segments: readonly string[]): unknown {

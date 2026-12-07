@@ -1,6 +1,7 @@
 /**
- * SpecVisualName — the name of a part an Add has just written, typed in
- * its row: the page's field (`SpecVisualInput`) over the name.
+ * SpecVisualName — a part's name typed in its row, for a part an Add
+ * has just written and for one whose Rename was pressed: the page's
+ * field (`SpecVisualInput`) over the name.
  *
  * Enter, or leaving the field, gives the name; Escape, and a name left
  * as it was, give none. A name its section already holds, and no name,

@@ -8,7 +8,8 @@
  * page reads, and nothing read while the face does not show. Then what
  * the page asks of the text: the Add at a head, the fold of the kinds
  * the text lacks, the name of the part an Add has just written, what an
- * open row does with its part, a plain value of its card made a field,
+ * open row does with its part, its Rename making its name a field, a
+ * plain value of its card made a field,
  * the values a row's line draws as its mark and its box listed in its
  * open body, the head's own values — the title, the version, its plain
  * facts — each a press where it is read, a value of a kind — one of a
@@ -577,6 +578,7 @@ describe('the part an Add has just written', () => {
 describe('what an open row does with its part', () => {
   const tools = (outlineKey: string) => ({
     code: within(rowOf(outlineKey)).queryByTestId('spec-visual-row-code'),
+    rename: within(rowOf(outlineKey)).queryByTestId('spec-visual-row-rename'),
     remove: within(rowOf(outlineKey)).queryByTestId('spec-visual-row-delete'),
   });
   const confirm = () => document.querySelector('.ant-popconfirm');
@@ -599,12 +601,23 @@ describe('what an open row does with its part', () => {
     return asked;
   }
 
-  it('ends with “Show in code” and Delete, and a folded row with neither', () => {
+  it('ends with “Show in code”, Rename and Delete, in that order, and a folded row with none', () => {
     renderOpen('servers', 'server:production');
     expect(tools('server:production').code?.textContent).toBe('Show in code');
+    expect(tools('server:production').rename?.textContent).toBe('Rename');
     expect(tools('server:production').remove?.textContent).toBe('Delete');
-    expect(tools('server:development')).toEqual({ code: null, remove: null });
+    const line = tools('server:production').code?.parentElement;
+    expect(Array.from(line?.querySelectorAll('button') ?? []).map((tool) => tool.textContent)).toEqual([
+      'Show in code',
+      'Rename',
+      'Delete',
+    ]);
+    expect(tools('server:development')).toEqual({ code: null, rename: null, remove: null });
     expect(screen.getAllByTestId('spec-visual-row-code')).toHaveLength(1);
+    // They stand under the row's line, not on it: the line holds what it holds folded.
+    const rowLine = within(rowOf('server:production')).getByTestId('spec-visual-row-press').parentElement;
+    expect(rowLine?.contains(tools('server:production').code)).toBe(false);
+    expect(rowLine?.querySelectorAll('button')).toHaveLength(1);
   });
 
   it('asks the tab to show the part in the text', () => {
@@ -687,6 +700,154 @@ describe('what an open row does with its part', () => {
     sayCaret('servers', 'server:production');
     expect(tools('server:production').remove).toBeNull();
     expect(tools('server:production').code).not.toBeNull();
+  });
+});
+
+describe('a Rename on an open row', () => {
+  const field = () => screen.getByTestId('spec-visual-row-name-input') as HTMLInputElement;
+  const fields = () => screen.queryAllByTestId('spec-visual-row-name-input');
+  const rename = (outlineKey: string) => within(rowOf(outlineKey)).queryByTestId('spec-visual-row-rename');
+  const nameOf = (outlineKey: string) =>
+    within(rowOf(outlineKey)).queryByTestId('spec-visual-row-name')?.textContent ?? null;
+  const enter = () => fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+
+  function renderOpen(...chain: string[]) {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  it('makes the row’s name a field that holds the focus, whole, the row still open and not marked', () => {
+    const asked = renderOpen('channels', 'channel:noteCommands');
+    expect(fields()).toHaveLength(0);
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    expect(fields()).toHaveLength(1);
+    expect(within(rowOf('channel:noteCommands')).getByTestId('spec-visual-row-name-input')).toBe(field());
+    expect(field().value).toBe('noteCommands');
+    expect(document.activeElement).toBe(field());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'noteCommands'.length]);
+    expect(nameOf('channel:noteCommands')).toBeNull();
+    expect(openRows()).toEqual(['channel:noteCommands']);
+    expect(rowOf('channel:noteCommands').getAttribute('data-fresh')).toBe('false');
+    // The press asks nothing of the tab.
+    expect(asked.onRename).not.toHaveBeenCalled();
+    expect(asked.onReveal).not.toHaveBeenCalled();
+  });
+
+  it('asks the tab at Enter for the name typed, once, and the page takes the focus the field held', () => {
+    const asked = renderOpen('channels', 'channel:noteCommands');
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    fireEvent.change(field(), { target: { value: ' commands ' } });
+    enter();
+    expect(asked.onRename.mock.calls).toEqual([['channel:noteCommands', 'commands']]);
+    expect(fields()).toHaveLength(0);
+    // The page changes no text: the row reads the name the text says until the tab says another.
+    expect(nameOf('channel:noteCommands')).toBe('noteCommands');
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+  });
+
+  it('asks for the name when the field is left, and for none at Escape or for the name the part has', () => {
+    const left = renderOpen('channels', 'channel:noteCommands');
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    fireEvent.change(field(), { target: { value: 'commands' } });
+    fireEvent.blur(field());
+    expect(left.onRename.mock.calls).toEqual([['channel:noteCommands', 'commands']]);
+    expect(fields()).toHaveLength(0);
+    cleanup();
+
+    const escaped = renderOpen('channels', 'channel:noteCommands');
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    fireEvent.change(field(), { target: { value: 'commands' } });
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    expect(escaped.onRename).not.toHaveBeenCalled();
+    expect(fields()).toHaveLength(0);
+    expect(nameOf('channel:noteCommands')).toBe('noteCommands');
+    cleanup();
+
+    const kept = renderOpen('channels', 'channel:noteCommands');
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    enter();
+    expect(kept.onRename).not.toHaveBeenCalled();
+    expect(fields()).toHaveLength(0);
+  });
+
+  it('marks, and never gives, no name and a name its section holds; gives one another section holds', () => {
+    const asked = renderOpen('channels', 'channel:noteCommands');
+    const refused = () => field().closest('.ant-input-status-error') !== null;
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    expect(refused()).toBe(false);
+    fireEvent.change(field(), { target: { value: '  ' } });
+    expect(refused()).toBe(true);
+    fireEvent.change(field(), { target: { value: 'noteEvents' } });
+    expect(refused()).toBe(true);
+    enter();
+    expect(asked.onRename).not.toHaveBeenCalled();
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    fireEvent.change(field(), { target: { value: 'production' } });
+    expect(refused()).toBe(false);
+    enter();
+    expect(asked.onRename.mock.calls).toEqual([['channel:noteCommands', 'production']]);
+  });
+
+  it('is asked again at a second press, the field over the name the text says', () => {
+    renderOpen('channels', 'channel:noteCommands');
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    fireEvent.change(field(), { target: { value: 'commands' } });
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    expect(field().value).toBe('noteCommands');
+  });
+
+  it('holds for the caret’s part as it stood at the press: no field once the caret is in another part, nor back in the first', () => {
+    renderOpen('channels', 'channel:noteCommands');
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    expect(fields()).toHaveLength(1);
+    sayCaret('channels', 'channel:noteEvents');
+    expect(fields()).toHaveLength(0);
+    expect(openRows()).toEqual(['channel:noteEvents']);
+    sayCaret('channels', 'channel:noteCommands');
+    expect(fields()).toHaveLength(0);
+    expect(nameOf('channel:noteCommands')).toBe('noteCommands');
+  });
+
+  it('names a part an Add has just written once its own field is gone', () => {
+    sayOutline();
+    const { onRename } = renderAdded('server:development', 'servers');
+    expect(fields()).toHaveLength(1);
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    expect(fields()).toHaveLength(0);
+    fireEvent.click(rename('server:development') as HTMLElement);
+    expect(fields()).toHaveLength(1);
+    fireEvent.change(field(), { target: { value: 'staging' } });
+    enter();
+    expect(onRename.mock.calls).toEqual([['server:development', 'staging']]);
+    expect(fields()).toHaveLength(0);
+  });
+
+  it('keeps the undo keys its field’s own while a name is typed, and hands them to the page once a key closed it', () => {
+    const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+    const asked = renderOpen('channels', 'channel:noteCommands');
+    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    fireEvent.keyDown(field(), { key: 'z', ...mod });
+    expect(asked.onHistory).not.toHaveBeenCalled();
+    fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'z', ...mod });
+    expect(asked.onHistory.mock.calls).toEqual([['undo']]);
+  });
+
+  it('is offered on no text that takes no edit from the page: one written in JSON, one that no longer parses', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('channels', 'channel:noteCommands');
+    expect(rename('channel:noteCommands')).toBeNull();
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_TOPICS, true);
+    render(<Face {...asks()} />);
+    sayCaret('channels', 'channel:noteCommands');
+    expect(rename('channel:noteCommands')).toBeNull();
   });
 });
 

@@ -2,11 +2,14 @@
  * An entry of a YAML text found by where its key is written — the place
  * an outline row has for its part. What is done with the entry is its
  * caller's: its key written anew (`yaml-rename`), its lines taken out
- * (`yaml-remove`). This module knows nothing of any format.
+ * (`yaml-remove`). An entry also says the names that lead to it, which
+ * is how a reference to it names it. This module knows nothing of any
+ * format.
  */
 
 import type { Pair, YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
+import { keyString } from './yaml-insert';
 
 export interface YamlEntry {
   map: YAMLMap;
@@ -16,6 +19,23 @@ export interface YamlEntry {
   end: number;
   /** The entry whose value is the mapping this one is in; null for an entry of the root mapping, and of a mapping a sequence lists. */
   holder: YamlEntry | null;
+}
+
+/**
+ * The names from the root mapping down to an entry, its own last; null
+ * for an entry a sequence stands above, which no chain of names leads
+ * to, and for one whose name, or a name above it, is no plain text.
+ */
+export function yamlEntryPath(root: YAMLMap, entry: YamlEntry): string[] | null {
+  const names: string[] = [];
+  let top = entry;
+  for (let at: YamlEntry | null = entry; at !== null; at = at.holder) {
+    const name = keyString(at.pair);
+    if (name === null) return null;
+    names.unshift(name);
+    top = at;
+  }
+  return top.map === root ? names : null;
 }
 
 /** The entry whose key starts at `offset`, looked for under `node`. */

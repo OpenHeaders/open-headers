@@ -213,6 +213,7 @@ export const workbenchEditorsSpec = {
     'Acest text nu poate fi analizat. Pagina este a ultimului text care a putut fi analizat.',
   'workbench.editors.spec.visual.add': 'Adăugare',
   'workbench.editors.spec.visual.showInCode': 'Arată în cod',
+  'workbench.editors.spec.visual.rename': 'Redenumire',
   'workbench.editors.spec.visual.delete': 'Ștergere',
   'workbench.editors.spec.visual.deleteTitle': 'Ștergeți {name}?',
   'workbench.editors.spec.visual.deleteUsedBy':

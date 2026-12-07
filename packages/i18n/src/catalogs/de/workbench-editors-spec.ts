@@ -205,6 +205,7 @@ export const workbenchEditorsSpec = {
     'Dieser Text lässt sich nicht parsen. Die Seite zeigt den letzten Text, der sich parsen ließ.',
   'workbench.editors.spec.visual.add': 'Hinzufügen',
   'workbench.editors.spec.visual.showInCode': 'Im Code zeigen',
+  'workbench.editors.spec.visual.rename': 'Umbenennen',
   'workbench.editors.spec.visual.delete': 'Löschen',
   'workbench.editors.spec.visual.deleteTitle': '{name} löschen?',
   'workbench.editors.spec.visual.deleteUsedBy': 'Die Verweise darauf in {names} bleiben, wie sie geschrieben sind.',

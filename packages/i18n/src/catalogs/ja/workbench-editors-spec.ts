@@ -197,6 +197,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.behind': 'このテキストは解析できません。ページは最後に解析できたテキストのものです。',
   'workbench.editors.spec.visual.add': '追加',
   'workbench.editors.spec.visual.showInCode': 'コードで表示',
+  'workbench.editors.spec.visual.rename': '名前を変更',
   'workbench.editors.spec.visual.delete': '削除',
   'workbench.editors.spec.visual.deleteTitle': '{name} を削除しますか？',
   'workbench.editors.spec.visual.deleteUsedBy': '{names} にあるこの部分への参照は、書かれたまま残ります。',

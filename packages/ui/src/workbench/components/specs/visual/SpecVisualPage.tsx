@@ -14,10 +14,12 @@
  * behind one closed fold at the page's end (`SpecVisualMore`). An Add is
  * the sidebar's own: it asks the spec's tab, whose caret then stands in
  * the new part, so the page opens that row; the row is marked once and
- * its name is a field. An open row's Delete asks the tab the same way,
- * and so do a field its part does not say yet, from the fold at the
- * row's foot, and a plain value given another text. The page itself
- * changes no text.
+ * its name is a field. An open row's Rename makes its name that field
+ * too, and the name given is asked of the tab, which writes it with
+ * every reference to the part. An open row's Delete asks the tab the
+ * same way, and so do a field its part does not say yet, from the fold
+ * at the row's foot, and a plain value given another text. The page
+ * itself changes no text.
  *
  * A plain value is a press where it is read, unless what it is read on
  * is itself a press: an open row's line is one, so its values stand in
@@ -197,7 +199,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     at !== undefined && drawValue !== undefined ? drawValue(at, text) : text;
   // The new part's name is typed once: given or left, its row reads as any other.
   const [named, setNamed] = useState<SpecVisualAdded | null>(null);
-  const namingKey = added !== null && added !== named ? added.outlineKey : null;
+  // A row whose Rename was pressed has its name typed the same way, for the caret's part as it stood at
+  // the press: the chain is a new one once the caret reaches another part.
+  const [renaming, setRenaming] = useState<{ outlineKey: string; chain: readonly string[] } | null>(null);
+  const addedKey = added !== null && added !== named ? added.outlineKey : null;
+  const namingKey = renaming !== null && renaming.chain === chain ? renaming.outlineKey : addedKey;
   const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
   const drawList = useMemo<DrawList | undefined>(
     () =>
@@ -222,10 +228,12 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const handleName = useCallback(
     (outlineKey: string, name: string | null) => {
       setNamed(added);
+      setRenaming(null);
       if (name !== null) onRename(outlineKey, name);
     },
     [added, onRename],
   );
+  const handleRenaming = useCallback((outlineKey: string) => setRenaming({ outlineKey, chain }), [chain]);
   // A name given by a key takes its field away with the focus in it; a field left for another control does not.
   const wasNamingRef = useRef(false);
   useEffect(() => {
@@ -330,6 +338,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         onToggle={handleToggle}
         onReveal={onReveal}
         onName={handleName}
+        onRename={takesParts ? handleRenaming : null}
         onShowCode={onShowCode}
         onRemove={takesParts ? handleRemove : null}
         onField={takesParts ? handleField : null}

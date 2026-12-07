@@ -221,6 +221,7 @@ export const workbenchEditorsSpec = {
     'Этот текст не разбирается. Страница — по последнему тексту, который разобрался.',
   'workbench.editors.spec.visual.add': 'Добавить',
   'workbench.editors.spec.visual.showInCode': 'Показать в коде',
+  'workbench.editors.spec.visual.rename': 'Переименовать',
   'workbench.editors.spec.visual.delete': 'Удалить',
   'workbench.editors.spec.visual.deleteTitle': 'Удалить {name}?',
   'workbench.editors.spec.visual.deleteUsedBy': 'Ссылки на эту часть в {names} останутся как написаны.',

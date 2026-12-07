@@ -212,6 +212,7 @@ export const workbenchEditorsSpec = {
     'Este texto no se puede analizar. La página es del último texto que sí se pudo analizar.',
   'workbench.editors.spec.visual.add': 'Añadir',
   'workbench.editors.spec.visual.showInCode': 'Mostrar en el código',
+  'workbench.editors.spec.visual.rename': 'Renombrar',
   'workbench.editors.spec.visual.delete': 'Eliminar',
   'workbench.editors.spec.visual.deleteTitle': '¿Eliminar {name}?',
   'workbench.editors.spec.visual.deleteUsedBy': 'Las referencias a esta parte en {names} quedan como están escritas.',

@@ -182,6 +182,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.behind': '此文本无法解析。页面来自上一次可解析的文本。',
   'workbench.editors.spec.visual.add': '添加',
   'workbench.editors.spec.visual.showInCode': '在代码中显示',
+  'workbench.editors.spec.visual.rename': '重命名',
   'workbench.editors.spec.visual.delete': '删除',
   'workbench.editors.spec.visual.deleteTitle': '删除 {name}？',
   'workbench.editors.spec.visual.deleteUsedBy': '{names} 中对此部分的引用保持原样。',

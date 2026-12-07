@@ -24,7 +24,7 @@ export type SpecEditorCommand =
   | { kind: 'reveal'; outlineKey: string }
   /** Add a scaffolded part to the text. */
   | { kind: 'insert'; target: SpecInsertTarget }
-  /** Write another name for the part with this outline key. */
+  /** Write another name for the part with this outline key, and for every reference of the text that goes through it. */
   | { kind: 'rename'; outlineKey: string; name: string }
   /** Take the part with this outline key out of the text. */
   | { kind: 'remove'; outlineKey: string }

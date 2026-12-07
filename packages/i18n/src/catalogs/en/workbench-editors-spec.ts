@@ -184,6 +184,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.behind': 'This text does not parse. The page is of the last text that did.',
   'workbench.editors.spec.visual.add': 'Add',
   'workbench.editors.spec.visual.showInCode': 'Show in code',
+  'workbench.editors.spec.visual.rename': 'Rename',
   'workbench.editors.spec.visual.delete': 'Delete',
   'workbench.editors.spec.visual.deleteTitle': 'Delete {name}?',
   'workbench.editors.spec.visual.deleteUsedBy': 'The references to it in {names} stay as written.',

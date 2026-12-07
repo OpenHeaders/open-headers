@@ -112,6 +112,12 @@
  *       the page's undo and redo keys step it from the press; Escape
  *       writes nothing and a field left writes; a picture is drawn as a
  *       link; Spec Preview draws the markdown with no press.
+ *   T22 Visual renames a part from its open row: Rename makes the row's
+ *       name a field; Enter writes the name and every reference to the
+ *       part as one edit, the row open under its new name; the page's
+ *       undo and redo keys step the name and its references together; a
+ *       name that holds a slash is written in a reference as a pointer
+ *       writes it; a name its section holds and Escape write nothing.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -2559,4 +2565,164 @@ test('T21 — Visual lets a description be typed as markdown: the document’s o
   await page.getByTestId('spec-face-code').filter({ visible: true }).click();
   await expect(visual).toHaveCount(0);
   await expect(lines).toContainText('description: Public event stream, **live**');
+});
+
+// ── T22: a part renamed on the Visual face ──────────────────────────
+
+// An AsyncAPI text on one line: the reusable message `Created` is named by a reference before it, on its line.
+const ONE_LINE_TEXT =
+  "{asyncapi: 3.0.0, info: {title: Flow, version: 1.0.0}, channels: {notes: {address: /notes, messages: {created: {$ref: '#/components/messages/Created'}}}}, components: {messages: {First: {summary: first}, Created: {summary: made}}}}";
+
+test('T22 — Visual renames a part from its open row: Rename makes the row’s name a field and asks nothing; Enter writes the name and every reference to the part as one edit, so the operations on a channel still read its address, the row stays open under its new name and the page holds the focus; one undo takes the name and its references back and redo writes them again; a part whose references stand above it opens under its new name; a name that holds a slash is written in a reference as a pointer writes it; a name its section holds and Escape write nothing; a field left for another control writes', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Names');
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const openRows = visual.locator('[data-testid="spec-visual-row"][data-open="true"]');
+  const open = async (outlineKey: string) => {
+    await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+  };
+  const rename = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-rename');
+  const place = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-place');
+  const on = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-relation');
+  const nameField = visual.getByTestId('spec-visual-row-name-input');
+  const asking = page.locator('.ant-popconfirm').filter({ visible: true });
+  const showCode = async (outlineKey: string) => {
+    await open(outlineKey);
+    await visualRow(outlineKey).getByTestId('spec-visual-row-code').click();
+    await expect(visual).toHaveCount(0);
+  };
+  const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+
+  // A folded row has no Rename; the open row's stands between "Show in code" and Delete.
+  await showPage();
+  await expect(visual.getByTestId('spec-visual-row').first()).toBeVisible();
+  await expect(visual.getByTestId('spec-visual-row-rename')).toHaveCount(0);
+  await open('channel:noteEvents');
+  await expect(
+    visualRow('channel:noteEvents').locator(
+      '[data-testid="spec-visual-row-code"], [data-testid="spec-visual-row-rename"], [data-testid="spec-visual-row-delete"]',
+    ),
+  ).toHaveText(['Show in code', 'Rename', 'Delete']);
+  // Two operations are on the channel: each reads its address through its reference to it.
+  await expect(on('channel:noteEvents')).toHaveText(['↑sendSubscribe', '↓onNoteEvent']);
+  await expect(place('asyncOperation:sendSubscribe')).toHaveText('/notes/events');
+  await expect(place('asyncOperation:onNoteEvent')).toHaveText('/notes/events');
+
+  // Rename makes the row's name a field over the name, whole, and asks nothing first.
+  await rename('channel:noteEvents').click();
+  await expect(nameField).toBeFocused();
+  await expect(nameField).toHaveValue('noteEvents');
+  await expect(asking).toHaveCount(0);
+  await expect(visualRow('channel:noteEvents')).toHaveAttribute('data-open', 'true');
+
+  // Enter writes the name, and with it every reference to the channel: the row is open under its new name,
+  // the operations on it still read its address, and the page holds the focus.
+  await page.keyboard.insertText('events');
+  await page.keyboard.press('Enter');
+  await expect(visualRow('channel:events')).toHaveAttribute('data-open', 'true');
+  await expect(visualRow('channel:noteEvents')).toHaveCount(0);
+  await expect(nameField).toHaveCount(0);
+  await expect(visualRow('channel:events').getByTestId('spec-visual-row-name')).toHaveText('events');
+  await expect(on('channel:events')).toHaveText(['↑sendSubscribe', '↓onNoteEvent']);
+  await expect(place('asyncOperation:sendSubscribe')).toHaveText('/notes/events');
+  await expect(place('asyncOperation:onNoteEvent')).toHaveText('/notes/events');
+  await expect(visual).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key takes the name and its references back as one step; redo writes them again.
+  await page.keyboard.press(`${mod}+Z`);
+  await expect(visualRow('channel:noteEvents')).toHaveAttribute('data-open', 'true');
+  await expect(visualRow('channel:events')).toHaveCount(0);
+  await expect(on('channel:noteEvents')).toHaveText(['↑sendSubscribe', '↓onNoteEvent']);
+  await expect(place('asyncOperation:onNoteEvent')).toHaveText('/notes/events');
+  await page.keyboard.press(`${mod}+Shift+Z`);
+  await expect(visualRow('channel:events')).toHaveAttribute('data-open', 'true');
+  await expect(on('channel:events')).toHaveText(['↑sendSubscribe', '↓onNoteEvent']);
+  await expect(place('asyncOperation:sendSubscribe')).toHaveText('/notes/events');
+
+  // The text's own face, the caret in an operation: its reference says the new name, in the quotes it stood in.
+  await showCode('asyncOperation:sendSubscribe');
+  await expect(lines).toContainText("$ref: '#/channels/events'");
+  await showPage();
+
+  // A reusable message a channel names above it: the reference above grows, and the row that opens is the
+  // message's, under its new name. A schema of the same name is another part.
+  await open('message:NoteEvent');
+  await rename('message:NoteEvent').click();
+  await expect(nameField).toHaveValue('NoteEvent');
+  await page.keyboard.insertText('NoteEventChanged');
+  await page.keyboard.press('Enter');
+  await expect(visualRow('message:NoteEventChanged')).toHaveAttribute('data-open', 'true');
+  await expect(openRows).toHaveCount(1);
+  await expect(visualRow('message:NoteEvent')).toHaveCount(0);
+  await expect(visualRow('schema:NoteEvent')).toHaveCount(1);
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await showCode('channel:events');
+  await expect(lines).toContainText("$ref: '#/components/messages/NoteEventChanged'");
+  await showPage();
+
+  // A name that holds a slash: the key says it as typed, and the reference as a pointer writes one.
+  await open('channel:presence');
+  await expect(place('asyncOperation:sendPing')).toHaveText('/notes/presence');
+  await rename('channel:presence').click();
+  await page.keyboard.insertText('notes/presence');
+  await page.keyboard.press('Enter');
+  await expect(visualRow('channel:notes/presence')).toHaveAttribute('data-open', 'true');
+  await expect(visualRow('channel:notes/presence').getByTestId('spec-visual-row-name')).toHaveText('notes/presence');
+  await expect(on('channel:notes/presence')).toHaveText(['↑sendPing']);
+  await expect(place('asyncOperation:sendPing')).toHaveText('/notes/presence');
+  await showCode('asyncOperation:sendPing');
+  await expect(lines).toContainText("$ref: '#/channels/notes~1presence'");
+  await showPage();
+
+  // A name its section holds is marked and never written; Escape writes nothing either.
+  await open('channel:notes/presence');
+  await rename('channel:notes/presence').click();
+  await page.keyboard.insertText('events');
+  await expect(nameField).toHaveClass(/ant-input-status-error/);
+  await page.keyboard.press('Enter');
+  await expect(nameField).toHaveCount(0);
+  await expect(visualRow('channel:notes/presence')).toHaveAttribute('data-open', 'true');
+  await expect(visualRow('channel:events')).toHaveCount(1);
+  await rename('channel:notes/presence').click();
+  await page.keyboard.insertText('never');
+  await expect(nameField).not.toHaveClass(/ant-input-status-error/);
+  await page.keyboard.press('Escape');
+  await expect(nameField).toHaveCount(0);
+  await expect(visualRow('channel:notes/presence').getByTestId('spec-visual-row-name')).toHaveText('notes/presence');
+  await expect(visualRow('channel:never')).toHaveCount(0);
+  await expect(on('channel:notes/presence')).toHaveText(['↑sendPing']);
+
+  // A field left for another place of the page writes the name typed.
+  await open('server:development');
+  await rename('server:development').click();
+  await page.keyboard.insertText('local');
+  await visual.locator('[data-part-key="channels"]:not([data-testid])').click({ position: { x: 4, y: 8 } });
+  await expect(nameField).toHaveCount(0);
+  await expect(visualRow('server:local')).toHaveCount(1);
+  await expect(visualRow('server:development')).toHaveCount(0);
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A text written on one line: a reference stands before the part's name on the name's own line. Both are
+  // written by the one edit, each at its own place, and the part's row is open under its new name.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(0);
+  await replaceEditorText(page, ONE_LINE_TEXT);
+  await showPage();
+  await expect(visualRow('message:First')).toHaveCount(1);
+  // The caret stands at the end of the text typed, in its last part: that part's row is the open one.
+  await expect(visualRow('message:Created')).toHaveAttribute('data-open', 'true');
+  await rename('message:Created').click();
+  await page.keyboard.insertText('Made');
+  await page.keyboard.press('Enter');
+  await expect(visualRow('message:Made')).toHaveAttribute('data-open', 'true');
+  await expect(visualRow('message:Created')).toHaveCount(0);
+  await expect(visualRow('message:First')).toHaveCount(1);
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(lines).toContainText("{created: {$ref: '#/components/messages/Made'}}");
+  await expect(lines).toContainText('{First: {summary: first}, Made: {summary: made}}');
 });

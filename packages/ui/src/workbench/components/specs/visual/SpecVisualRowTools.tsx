@@ -1,13 +1,17 @@
 /**
  * SpecVisualRowTools — what an open row of a spec's page does with its
- * part: "Show in code" leads to the part in the text's own face, and
- * Delete takes the part's lines out of the text.
+ * part: "Show in code" leads to the part in the text's own face,
+ * Rename makes the part's name on its line a field, and Delete takes
+ * the part's lines out of the text.
+ *
+ * A name given is written with every reference to the part, so nothing
+ * is left leading nowhere and Rename asks nothing first.
  *
  * A Delete is one edit of the text, undone as any other, so it goes at
  * the press. Where other parts of the text refer to the part it asks
  * first and names them: their references are left as written, and not
- * every host has rules that would say they lead nowhere. Delete is
- * absent where the text takes no edit from the page.
+ * every host has rules that would say they lead nowhere. Rename and
+ * Delete are absent where the text takes no edit from the page.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -22,10 +26,12 @@ interface SpecVisualRowToolsProps {
   users: readonly string[];
   onShowCode: () => void;
   /** Null where the text takes no edit from the page. */
+  onRename: (() => void) | null;
+  /** Null where the text takes no edit from the page. */
   onRemove: (() => void) | null;
 }
 
-const SpecVisualRowTools: React.FC<SpecVisualRowToolsProps> = ({ name, users, onShowCode, onRemove }) => {
+const SpecVisualRowTools: React.FC<SpecVisualRowToolsProps> = ({ name, users, onShowCode, onRename, onRemove }) => {
   const t = useT();
   const remove = (onClick?: () => void) => (
     <Button type="link" size="small" danger onClick={onClick} style={TOOL_STYLE} data-testid="spec-visual-row-delete">
@@ -37,6 +43,11 @@ const SpecVisualRowTools: React.FC<SpecVisualRowToolsProps> = ({ name, users, on
       <Button type="link" size="small" onClick={onShowCode} style={TOOL_STYLE} data-testid="spec-visual-row-code">
         {t('workbench.editors.spec.visual.showInCode')}
       </Button>
+      {onRename !== null && (
+        <Button type="link" size="small" onClick={onRename} style={TOOL_STYLE} data-testid="spec-visual-row-rename">
+          {t('workbench.editors.spec.visual.rename')}
+        </Button>
+      )}
       {onRemove !== null &&
         (users.length === 0 ? (
           remove(onRemove)

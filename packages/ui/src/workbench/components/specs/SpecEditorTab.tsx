@@ -385,34 +385,38 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     },
     [readNext, keepCaret],
   );
-  // A stretch written anew — a part's name, a plain value — as one edit
-  // between two undo stops. The caret goes to where the stretch starts
-  // and is left there: a place the text before and the text after
-  // share, in the same part of both, so it waits for no read. It goes
-  // there before the write, as a hand that typed the edit would have
+  // Stretches written anew — a plain value's, a part's name with every
+  // reference through it — as one edit between two undo stops, however
+  // many they are. The caret goes to `from`, a place of the text as it
+  // stands, before the write, as a hand that typed the edit would have
   // put it: a step of undo then brings the focus back to what it
   // changed — the head for the document's title — and not to where the
-  // caret stood. A stretch that is lines taken out starts where what
-  // follows them will stand, which may be another part: its plan says a
-  // place above it for the caret, shared the same way.
-  const writeReplacement = useCallback(
-    (plan: SpecReplacement, source: string, caret = plan.offset) => {
+  // caret stood. It is left at `to`, a place of the text written. For
+  // one stretch the two are where it starts, a place the text before
+  // and the text after share, in the same part of both, so it waits
+  // for no read; a stretch that is lines taken out starts where what
+  // follows them will stand, which may be another part, and its plan
+  // says a place above it, shared the same way.
+  const writeStretches = useCallback(
+    (stretches: readonly SpecReplacement[], source: string, from: number, to = from) => {
       const editor = editorRef.current;
       const monacoApi = monacoRef.current;
       const model = editor?.getModel();
       if (!editor || !monacoApi || !model) return;
-      const start = model.getPositionAt(plan.offset);
-      const end = model.getPositionAt(plan.end);
-      const stands = model.getPositionAt(caret);
+      const edits = stretches.map(({ offset, end, text }) => {
+        const first = model.getPositionAt(offset);
+        const last = model.getPositionAt(end);
+        return { range: new monacoApi.Range(first.lineNumber, first.column, last.lineNumber, last.column), text };
+      });
       readNext();
-      editor.setPosition(stands);
+      editor.setPosition(model.getPositionAt(from));
       keepCaret(editor);
       editor.pushUndoStop();
-      editor.executeEdits(
-        source,
-        [{ range: new monacoApi.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: plan.text }],
-        [new monacoApi.Selection(stands.lineNumber, stands.column, stands.lineNumber, stands.column)],
-      );
+      // The engine asks where the caret is left once the edits are in: `to` is a place of that text.
+      editor.executeEdits(source, edits, () => {
+        const left = model.getPositionAt(to);
+        return [new monacoApi.Selection(left.lineNumber, left.column, left.lineNumber, left.column)];
+      });
       editor.pushUndoStop();
       keepCaret(editor);
     },
@@ -460,9 +464,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       if (!model || format === undefined) return;
       const text = model.getValue();
       const plan = planSpecValue(text, format, specTextSyntax(text, syntaxRef.current), value);
-      if (plan) writeReplacement(plan, 'spec-part-value');
+      if (plan) writeStretches([plan], 'spec-part-value', plan.offset);
     },
-    [writeReplacement],
+    [writeStretches],
   );
 
   // A tick of a list of names the page draws → a reference to the part
@@ -479,15 +483,18 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       const text = model.getValue();
       const written = planSpecListed(text, format, specTextSyntax(text, syntaxRef.current), listed);
       if (written?.kind === 'add') writeInsertion(written.plan, 'spec-part-listed', false);
-      if (written?.kind === 'take') writeReplacement(written.plan, 'spec-part-listed', written.plan.caret);
+      if (written?.kind === 'take') writeStretches([written.plan], 'spec-part-listed', written.plan.caret);
     },
-    [writeInsertion, writeReplacement],
+    [writeInsertion, writeStretches],
   );
 
-  // The page's name field → the part's name written anew, the name
-  // alone. The part's place is one of the text the outline was read
+  // The page's name field → the part's name written anew, and with it
+  // every reference of the text that goes through the part, as the one
+  // edit. The part's place is one of the text the outline was read
   // from, so a text changed since that read takes no name until its own
-  // outline is in.
+  // outline is in. The caret is left on the name: a reference above the
+  // part may have moved it, so the plan says its place in the text
+  // written.
   const outlineRef = useRef(outline);
   outlineRef.current = outline;
   const outlineTextRef = useRef(outlineText);
@@ -501,9 +508,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       const span = findSpecOutlineSpan(outlineRef.current, outlineKey);
       if (span === null || text !== outlineTextRef.current) return;
       const plan = planSpecRename(text, format, specTextSyntax(text, syntaxRef.current), span.offset, name);
-      if (plan) writeReplacement(plan, 'spec-part-rename');
+      if (plan) writeStretches(plan.stretches, 'spec-part-rename', plan.caret.from, plan.caret.to);
     },
-    [writeReplacement],
+    [writeStretches],
   );
 
   // The page's Delete → the part's own lines taken out as one edit

@@ -1,11 +1,13 @@
 /**
- * A part's name written anew — the stretch of the text a spec's page
+ * A part's name written anew — the stretches of the text a spec's page
  * asks its tab to write over.
  *
  * Pins the contract: the part is the one that starts where its outline
- * row says; the key alone is written, quoted where the text needs it,
- * and nothing else of the text moves — not the part's own lines, not a
- * reference to the old name; no plan for no name, the same name, a name
+ * row says; its key is written, quoted where the text needs it, and
+ * with it every reference of the text that goes through the part, as
+ * stretches in the text's order that share no place; nothing else of
+ * the text moves, and the plan says where the part's name starts before
+ * the write and after; no plan for no name, the same name, a name
  * its section holds, a place that starts no part, a text that does not
  * parse, a text written in JSON and a format with no page. A plain
  * value given another text is found by the names it is written under,
@@ -42,16 +44,23 @@ function placeOf(content: string, outlineKey: string): number {
   return span.offset;
 }
 
+const renaming = (content: string, outlineKey: string, name: string) =>
+  planSpecRename(content, 'asyncapi', 'yaml', placeOf(content, outlineKey), name);
+
+/** The text with the part named anew: every stretch of the plan written, as the tab writes them in one edit. */
 function renamed(content: string, outlineKey: string, name: string): string | null {
-  const plan = planSpecRename(content, 'asyncapi', 'yaml', placeOf(content, outlineKey), name);
-  return plan === null ? null : content.slice(0, plan.offset) + plan.text + content.slice(plan.end);
+  const plan = renaming(content, outlineKey, name);
+  if (plan === null) return null;
+  return [...plan.stretches]
+    .reverse()
+    .reduce((text, { offset, end, text: next }) => text.slice(0, offset) + next + text.slice(end), content);
 }
 
 const keysOf = (content: string, group: number): string[] =>
   (buildAsyncApiOutline(content)?.[group].children ?? []).map((node) => node.key);
 
 describe('another name for a part of a spec’s text', () => {
-  it('writes the key alone: the part keeps its lines and its place', () => {
+  it('writes the key alone for a part nothing refers to: the part keeps its lines and its place', () => {
     const [first] = keysOf(TEXT, 0);
     const old = first.slice('server:'.length);
     const next = renamed(TEXT, first, 'broker');
@@ -60,19 +69,69 @@ describe('another name for a part of a spec’s text', () => {
     expect(keysOf(next ?? '', 0).slice(1)).toEqual(keysOf(TEXT, 0).slice(1));
   });
 
-  it('leaves a reference to the old name as it is written', () => {
+  it('writes with the key every reference to the part, and nothing else of the text', () => {
     const [channel] = keysOf(TEXT, 1);
     const old = channel.slice('channel:'.length);
-    expect(TEXT).toContain(`'#/channels/${old}'`);
+    const uses = TEXT.split(`'#/channels/${old}'`).length - 1;
+    expect(uses).toBeGreaterThan(0);
     const next = renamed(TEXT, channel, 'renamedChannel') ?? '';
-    expect(next).toContain(`'#/channels/${old}'`);
-    expect(next.length - TEXT.length).toBe('renamedChannel'.length - old.length);
+    expect(next).toBe(
+      TEXT.replace(`\n  ${old}:\n`, '\n  renamedChannel:\n').replaceAll(
+        `'#/channels/${old}'`,
+        "'#/channels/renamedChannel'",
+      ),
+    );
+    expect(renaming(TEXT, channel, 'renamedChannel')?.stretches).toHaveLength(uses + 1);
   });
 
-  it('names a reusable part, and a part two sections deep', () => {
+  it('writes the references into a part with it: an operation’s message of a channel named anew', () => {
+    const next = renamed(NOTE_TOPICS, 'channel:noteCommands', 'commands') ?? '';
+    expect(NOTE_TOPICS).toContain("'#/channels/noteCommands/messages/createNote'");
+    expect(next).toContain("      $ref: '#/channels/commands'\n");
+    expect(next).toContain("      - $ref: '#/channels/commands/messages/createNote'\n");
+    expect(next).not.toContain('noteCommands');
+    // A reference to another file names no part of this text.
+    expect(next).toContain("'shared.yaml#/Ping'");
+  });
+
+  it('names a reusable part, and a part two sections deep, with the references above it', () => {
     const next = renamed(TEXT, 'message:NoteEvent', 'NoteChanged') ?? '';
     expect(next).toContain('\n    NoteChanged:\n');
     expect(findSpecOutlineSpan(buildAsyncApiOutline(next), 'message:NoteChanged')).not.toBeNull();
+    expect(next).toContain("'#/components/messages/NoteChanged'");
+    expect(next).not.toContain("'#/components/messages/NoteEvent'");
+    // A schema of the same name is another part: its references stay.
+    expect(next).toContain("'#/components/schemas/NoteEvent'");
+  });
+
+  it('says its stretches in the order the text writes them, none sharing a place with another', () => {
+    const plan = renaming(TEXT, 'message:NoteEvent', 'NoteChanged');
+    const stretches = plan?.stretches ?? [];
+    expect(stretches.length).toBeGreaterThan(1);
+    stretches.slice(1).forEach((stretch, index) => {
+      expect(stretch.offset).toBeGreaterThanOrEqual(stretches[index].end);
+    });
+    // The key is among them, after the references the text writes above the part.
+    const key = placeOf(TEXT, 'message:NoteEvent');
+    expect(stretches.findIndex((stretch) => stretch.offset === key)).toBeGreaterThan(0);
+  });
+
+  it('says where the part’s name starts before the write and after: a reference above it grows or shrinks', () => {
+    const at = placeOf(TEXT, 'message:NoteEvent');
+    const above = TEXT.slice(0, at).split("'#/components/messages/NoteEvent'").length - 1;
+    expect(above).toBeGreaterThan(0);
+    const longer = renaming(TEXT, 'message:NoteEvent', 'NoteEventChanged');
+    expect(longer?.caret).toEqual({ from: at, to: at + above * 'Changed'.length });
+    expect(placeOf(renamed(TEXT, 'message:NoteEvent', 'NoteEventChanged') ?? '', 'message:NoteEventChanged')).toBe(
+      longer?.caret.to,
+    );
+    const shorter = renaming(TEXT, 'message:NoteEvent', 'Note');
+    expect(shorter?.caret).toEqual({ from: at, to: at - above * 'Event'.length });
+    expect(placeOf(renamed(TEXT, 'message:NoteEvent', 'Note') ?? '', 'message:Note')).toBe(shorter?.caret.to);
+    // A part whose references all stand below it keeps its place.
+    const [channel] = keysOf(TEXT, 1);
+    const below = renaming(TEXT, channel, 'renamedChannel');
+    expect(below?.caret).toEqual({ from: placeOf(TEXT, channel), to: placeOf(TEXT, channel) });
   });
 
   it('quotes a name only where the text needs it, and trims the spaces around one', () => {

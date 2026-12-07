@@ -2,11 +2,13 @@
  * What a spec's page changes of a part that is in the text already —
  * the door to planning it. An Add is `spec-outline-insert`'s.
  *
- * `planSpecRename` answers which stretch of the text another name for a
- * part is written over; `planSpecRemoval` which lines go for a part to
- * be gone, and where the caret stands after. A part is named by where
- * its outline row says it starts, in the same text; how a name is
- * written and which lines are an entry's is the text's syntax's to say
+ * `planSpecRename` answers which stretches of the text another name for
+ * a part is written over — its key, and every reference that goes
+ * through the part — and where the caret stands before and after;
+ * `planSpecRemoval` which lines go for a part to be gone, and where the
+ * caret stands after. A part is named by where its outline row says it
+ * starts, in the same text; how a name is written, what refers to an
+ * entry and which lines are an entry's is the text's syntax's to say
  * (`yaml-rename`, `yaml-remove`). `planSpecField` answers what a part
  * that lacks a field is given to say it, and where: which fields a part
  * has and what each is first written with is its format's to say
@@ -65,20 +67,46 @@ export interface SpecRemoval extends SpecReplacement {
   caret: number;
 }
 
+/**
+ * A part of a spec's text named anew: its key, and every reference of
+ * the text that goes through it, each a stretch written anew. No two
+ * share a place, and they stand in the order the text writes them.
+ */
+export interface SpecRenaming {
+  stretches: SpecReplacement[];
+  /**
+   * Where the part's name starts: `from` in the text as it was, `to` in
+   * the text written — a reference above the part may be longer or
+   * shorter than it was. In the part in both.
+   */
+  caret: { from: number; to: number };
+}
+
 /** A list of a spec's text naming a part it did not, or one it named no longer. */
 export type SpecListedPlan = { kind: 'add'; plan: SpecInsertion } | { kind: 'take'; plan: SpecRemoval };
 
-/** Another name for the part that starts at `offset` of `content`. */
+/**
+ * Another name for the part that starts at `offset` of `content`: its
+ * key, and every reference of the text that goes through the part.
+ */
 export function planSpecRename(
   content: string,
   format: SpecFormat,
   syntax: SpecTextSyntax,
   offset: number,
   name: string,
-): SpecReplacement | null {
+): SpecRenaming | null {
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
-  return root === null ? null : planYamlRename(root, offset, name);
+  const plan = root === null ? null : planYamlRename(root, offset, name);
+  if (plan === null) return null;
+  const { key, references } = plan;
+  const before = references.filter((reference) => reference.offset < key.offset);
+  const grown = before.reduce((sum, { offset: start, end, text }) => sum + text.length - (end - start), 0);
+  return {
+    stretches: [...before, key, ...references.slice(before.length)],
+    caret: { from: key.offset, to: key.offset + grown },
+  };
 }
 
 /**
