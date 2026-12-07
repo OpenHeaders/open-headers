@@ -25,14 +25,16 @@ import {
   createBodyFetchRouter,
   createCdpControlReplay,
   createConsoleEval,
+  createSessionCdpAnswers,
   deriveTabControlState,
-  installCdpPinTabCleanup,
+  installCdpTabCloseCleanup,
   originOfTab,
   ROOT_SESSION_ID,
   startBrowserTargetFanout,
   startBrowserTargetNetwork,
   startCdpActiveTab,
   startCdpFetchInterceptor,
+  startCdpTabDocument,
   startDevtoolsPortPresence,
   startExtensionTrafficLifecycles,
   startLifecycleHost,
@@ -248,6 +250,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     source: lifecycleHost.debuggerSource,
     router: lifecycleHost.router,
     replay: replayWithInjectionRefresh,
+    answers: createSessionCdpAnswers(),
   });
   isTabInScope = (tabId) => cdpAttachController.isInScope(tabId);
   // Storage inspector's CDP tier (storage-key stamping + storage
@@ -323,19 +326,21 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     });
   });
   startDevtoolsPortPresence({
-    onConnected: (tabId) => cdpAttachController.notePortConnected(tabId),
-    onDisconnected: (tabId) => cdpAttachController.notePortDisconnected(tabId),
+    onSessions: (tabId, sessions) => cdpAttachController.noteDevtoolsSessions(tabId, sessions),
   });
   // Active-tab input for the `active` / `both` scope modes — the current
   // attachable tab, following focus. Always running so a mode switch
   // reconciles against a current value; the controller ignores it in
   // `devtools` mode.
   startCdpActiveTab({ onActiveTab: (tabId) => cdpAttachController.noteActiveTab(tabId) });
-  // A closed tab's pin has no self-clearing input (the port/active-tab inputs
-  // fan their own teardown on close, the pin overlay does not), so drop it on
-  // tab-forgotten — else the pin lingers in the roster and the next reconcile
-  // tries to re-attach a dead tab.
-  installCdpPinTabCleanup({ bus: tabLifecycleBus, controller: cdpAttachController });
+  // A tab the browser refused, or let go of, is tried again when it loads a
+  // new page the debugger may enter.
+  startCdpTabDocument({ onDocument: (tabId) => cdpAttachController.noteDocument(tabId) });
+  // What the user decided about a tab — its pin, its answers to the debugging
+  // bar — has no self-clearing input (the port/active-tab inputs fan their
+  // own teardown on close), so drop it on tab-forgotten — else a pin lingers
+  // in the roster and the next reconcile tries to re-attach a dead tab.
+  installCdpTabCloseCleanup({ bus: tabLifecycleBus, controller: cdpAttachController });
 
   // Browser-scoped service-worker targets: the second chrome.debugger plane,
   // keyed by targetId (JS contexts Phase B founded it; SW-network Phase A

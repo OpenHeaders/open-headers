@@ -19,6 +19,8 @@ export type { BrowserTargetDescriptor, BrowserTargetJsContextEvent } from './bro
 export { browserTargetSessionKey, ChromeBrowserTargetSource } from './browser-target-source';
 export type { CdpActiveTab, CdpActiveTabOptions } from './cdp-active-tab';
 export { startCdpActiveTab } from './cdp-active-tab';
+export { createSessionCdpAnswers } from './cdp-answers-storage';
+export type { CdpAnswers, CdpAsk, CdpAskInputs } from './cdp-asks';
 export type {
   CdpAttachControllerOptions,
   CdpAttachFault,
@@ -33,9 +35,11 @@ export { createCdpControlReplay } from './cdp-control-replay';
 export type { CdpFetchInterceptorOptions } from './cdp-fetch-interceptor';
 export { startCdpFetchInterceptor } from './cdp-fetch-interceptor';
 export { compileFetchPatterns } from './cdp-fetch-patterns';
-export type { CdpPinTabCleanupOptions } from './cdp-pin-tab-cleanup';
-export { installCdpPinTabCleanup } from './cdp-pin-tab-cleanup';
 export type { CdpSessionSender } from './cdp-session-sender';
+export type { CdpTabCloseCleanupOptions } from './cdp-tab-close-cleanup';
+export { installCdpTabCloseCleanup } from './cdp-tab-close-cleanup';
+export type { CdpTabDocument, CdpTabDocumentOptions } from './cdp-tab-document';
+export { startCdpTabDocument } from './cdp-tab-document';
 export { ChromeCdpEvalPort } from './chrome-cdp-eval-port';
 export { ChromeCdpRequestControlPort } from './chrome-cdp-request-control-port';
 export { ChromeCdpTabControlPort } from './chrome-cdp-tab-control-port';

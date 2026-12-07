@@ -1,20 +1,22 @@
 /**
- * CDP pin tab-close cleanup — the `TabLifecycleBus` subscription that drops
- * a closed tab from the attach controller's pin overlay.
+ * CDP tab-close cleanup — the `TabLifecycleBus` subscription that tells
+ * the attach controller a tab is gone.
  *
- * The controller's port and active-tab inputs self-clear on tab close, but
- * the explicit pin overlay has no such source. Without this wire a pinned
- * tab that is closed leaves its id in the pin set: it lingers in the footer
- * roster and the next reconcile re-derives it into the desired set, so the
- * controller tries to attach a dead tab and surfaces a spurious attach
- * fault. These probes lock the cleanup against that leak.
+ * The controller's DevTools and active-tab inputs self-clear on tab close,
+ * but what the user decided about the tab has no such source: its pin and
+ * its answers to the debugging bar. Without this wire a pinned tab that is
+ * closed leaves its id in the pin set: it lingers in the footer roster and
+ * the next reconcile re-derives it into the desired set, so the controller
+ * tries to attach a dead tab and surfaces a spurious attach fault. These
+ * probes lock the cleanup against that leak.
  */
 
 import { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createMemoryCdpAnswers } from '@/background/correlator-host/cdp-asks';
 import { CdpAttachController } from '@/background/correlator-host/cdp-attach-controller';
-import { installCdpPinTabCleanup } from '@/background/correlator-host/cdp-pin-tab-cleanup';
+import { installCdpTabCloseCleanup } from '@/background/correlator-host/cdp-tab-close-cleanup';
 
 /** Flush all pending microtasks (the per-tab attach op chain). */
 function flush(): Promise<void> {
@@ -32,16 +34,19 @@ function makeHarness() {
     };
   });
   const route = vi.fn<(tabId: number, owner: 'heuristic' | 'cdp') => void>();
+  const answers = createMemoryCdpAnswers();
   const controller = new CdpAttachController({
     source: { attach, detach, onDetach },
     router: { route },
+    answers,
   });
 
   const bus = new TabLifecycleBus();
-  const dispose = installCdpPinTabCleanup({ bus, controller });
+  const dispose = installCdpTabCloseCleanup({ bus, controller });
 
   return {
     controller,
+    answers,
     bus,
     dispose,
     attach,
@@ -49,7 +54,7 @@ function makeHarness() {
   };
 }
 
-describe('cdp-pin-tab-cleanup — TabLifecycleBus subscription', () => {
+describe('cdp-tab-close-cleanup — TabLifecycleBus subscription', () => {
   let h: ReturnType<typeof makeHarness>;
 
   beforeEach(() => {
@@ -76,7 +81,21 @@ describe('cdp-pin-tab-cleanup — TabLifecycleBus subscription', () => {
     expect(h.controller.isPinned(6)).toBe(true);
   });
 
-  it('forgotten on an unpinned tab is a no-op', () => {
+  it('drops the closed tab’s answers and keeps the other tabs’', async () => {
+    h.controller.setEnabled(true);
+    h.controller.noteDevtoolsSessions(5, ['first']);
+    h.controller.noteDevtoolsSessions(6, ['other']);
+    await flush();
+    h.fireDetach(5, 'canceled_by_user');
+    h.fireDetach(6, 'canceled_by_user');
+
+    h.bus.notifyTabForgotten(5);
+
+    expect(h.answers.refusedSessions(5)).toEqual([]);
+    expect(h.answers.refusedSessions(6)).toEqual(['other']);
+  });
+
+  it('forgotten on a tab the controller holds nothing about is a no-op', () => {
     expect(() => h.bus.notifyTabForgotten(999)).not.toThrow();
     expect(h.controller.getState().pinnedTabs).toEqual([]);
   });
@@ -93,9 +112,10 @@ describe('cdp-pin-tab-cleanup — TabLifecycleBus subscription', () => {
     h.fireDetach(5, 'target_closed');
     h.bus.notifyTabForgotten(5);
 
-    // A later, unrelated reconcile (another tab's port connects) must not
+    // A later, unrelated reconcile (DevTools opens on another tab) must not
     // re-derive the dead tab into the desired set and re-attach it.
-    h.controller.notePortConnected(99);
+    h.controller.noteDevtoolsSessions(99, ['other']);
+    h.controller.noteDocument(5);
     await flush();
 
     expect(h.attach.mock.calls.filter((c) => c[0] === 5)).toHaveLength(1);

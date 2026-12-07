@@ -1,28 +1,26 @@
 /**
- * `devtools-port-presence` — translates raw `devtools-har-source:<tabId>`
- * port connect/disconnect into "this tab has a live DevTools window /
- * lost it", the first input of {@link CdpAttachController}.
+ * `devtools-port-presence` — "DevTools is open on this tab, as this
+ * session": the DevTools ask of {@link CdpAttachController}, with its
+ * identity.
  *
- * The fifth cohabiting consumer of that port (siblings read `har`,
- * `nav`/`nav-timing`, `resource-timing`, and `session`); this one reads no
- * frames at all — only the connect/disconnect signal. DevTools-open is a
- * port connect, DevTools-close / tab-close / SW-evict is its disconnect.
+ * Reads the `devtools-har-source:<tabId>` port a DevTools page opens: the
+ * `session` frame it posts first on every (re)connect names the DevTools
+ * session (one token per DevTools-open), and the port's disconnect ends
+ * it. A tab's live sessions are fanned whenever the set changes — empty
+ * when DevTools closed, the tab closed, or the background was evicted.
  *
- * Ref-counted per tab: `onConnected` fires only on the 0→1 edge and
- * `onDisconnected` only on the 1→0 edge, so a brief overlap (an SW-wake
- * reconnect racing the old port's disconnect, or two DevTools windows) is
- * a single sustained presence — the controller's input stays a clean set
- * membership and never flaps the CDP attachment.
+ * A port is nobody's ask until its `session` frame lands: an open port
+ * with no token cannot be told from the session the user already said no
+ * to, so it is never reported. Two ports of one session (a wake's
+ * reconnect racing the old port's disconnect) are one session, and two
+ * DevTools windows on a tab are two; the set changes only when a token
+ * joins or leaves it, so an overlap never flaps the attachment.
  *
  * The chrome plumbing lives here so the controller stays effect-only over
- * its injected inputs (it names no chrome API). Mirrors
- * `devtools-session-coordinator`'s onConnect idiom.
- *
- * Inert when `chrome.runtime.onConnect` is absent: construction logs and
- * the callbacks never fire.
+ * its injected inputs. Inert when `chrome.runtime.onConnect` is absent.
  */
 
-import { parseHarSourcePortName } from '@openheaders/core/types';
+import { type HarSourceMessage, parseHarSourcePortName } from '@openheaders/core/types';
 import { logger } from '@utils/logger';
 import { getBrowserAPI } from '@/types/browser';
 import { isExtensionOriginPort } from '../port-origin-gate';
@@ -33,10 +31,8 @@ export interface DevtoolsPortPresence {
 }
 
 export interface DevtoolsPortPresenceOptions {
-  /** A tab gained its first live DevTools port (0→1). */
-  onConnected(tabId: number): void;
-  /** A tab lost its last live DevTools port (1→0). */
-  onDisconnected(tabId: number): void;
+  /** The tab's live DevTools sessions changed (`[]` = none left). */
+  onSessions(tabId: number, sessions: readonly string[]): void;
 }
 
 export function startDevtoolsPortPresence(options: DevtoolsPortPresenceOptions): DevtoolsPortPresence {
@@ -46,23 +42,40 @@ export function startDevtoolsPortPresence(options: DevtoolsPortPresenceOptions):
     return { dispose: () => {} };
   }
 
-  const counts = new Map<number, number>();
+  // Per tab: how many live ports carry each session token.
+  const portsBySession = new Map<number, Map<string, number>>();
+
+  const fan = (tabId: number): void => {
+    options.onSessions(tabId, [...(portsBySession.get(tabId)?.keys() ?? [])]);
+  };
 
   const listener = (port: chrome.runtime.Port): void => {
     const tabId = parseHarSourcePortName(port.name);
     if (tabId === null) return;
     if (!isExtensionOriginPort(port, 'DevtoolsPortPresence')) return;
-    const next = (counts.get(tabId) ?? 0) + 1;
-    counts.set(tabId, next);
-    if (next === 1) options.onConnected(tabId);
+
+    let session: string | null = null;
+    port.onMessage.addListener((msg: HarSourceMessage) => {
+      if (session !== null || msg?.type !== 'session' || typeof msg.token !== 'string') return;
+      session = msg.token;
+      const sessions = portsBySession.get(tabId) ?? new Map<string, number>();
+      portsBySession.set(tabId, sessions);
+      const ports = sessions.get(session) ?? 0;
+      sessions.set(session, ports + 1);
+      if (ports === 0) fan(tabId);
+    });
     port.onDisconnect.addListener(() => {
-      const remaining = (counts.get(tabId) ?? 1) - 1;
-      if (remaining <= 0) {
-        counts.delete(tabId);
-        options.onDisconnected(tabId);
-      } else {
-        counts.set(tabId, remaining);
+      if (session === null) return;
+      const sessions = portsBySession.get(tabId);
+      const ports = sessions?.get(session) ?? 0;
+      if (!sessions || ports === 0) return;
+      if (ports > 1) {
+        sessions.set(session, ports - 1);
+        return;
       }
+      sessions.delete(session);
+      if (sessions.size === 0) portsBySession.delete(tabId);
+      fan(tabId);
     });
   };
 

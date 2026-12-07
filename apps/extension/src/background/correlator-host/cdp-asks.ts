@@ -1,0 +1,127 @@
+/**
+ * Who asks for a tab to be debugged, and what the user answered.
+ *
+ * An ASK is a reason a tab should be attached, and each kind has an
+ * identity, so an ask made again is told apart from the one the user
+ * already answered:
+ *
+ *   - `devtools` — DevTools is open on the tab. Its identity is the
+ *     DevTools session token, minted once per DevTools-open; closing and
+ *     reopening DevTools is a new ask.
+ *   - `pin` — the tab is pinned into scope. A pin is the user's own
+ *     decision, so a "no" to it is simply the pin taken back.
+ *   - `active` — the scope follows the active tab. One standing ask for
+ *     the whole browser, identified by the scope mode it stands under.
+ *
+ * An ANSWER is the user's Cancel on the browser's debugging bar. It
+ * answers the asks standing for the tab at that moment and nothing else:
+ * an ask with a new identity attaches again.
+ *
+ * Pure: no browser API. The reconciler derives from this; the host keeps
+ * the answers for the browser session behind {@link CdpAnswers}.
+ */
+
+import type { CdpScopeMode } from '@openheaders/core/types';
+
+/** The reconciler's ask-bearing inputs, as they stand now. */
+export interface CdpAskInputs {
+  readonly scopeMode: CdpScopeMode;
+  /** Live DevTools session tokens per tab. */
+  readonly sessions: ReadonlyMap<number, readonly string[]>;
+  readonly pinned: ReadonlySet<number>;
+  /** The current attachable tab, or null. */
+  readonly activeTab: number | null;
+}
+
+/**
+ * The user's answers. Kept by the host for the browser session — the
+ * lifetime of a tab id — so a woken background still knows them.
+ */
+export interface CdpAnswers {
+  /** Resolves once the kept answers are readable; nothing attaches before it. */
+  readonly ready: Promise<void>;
+  /** The DevTools sessions of a tab the user said no to. */
+  refusedSessions(tabId: number): readonly string[];
+  /** The scope mode whose standing active-tab ask the user paused, if any. */
+  pausedScope(): CdpScopeMode | undefined;
+  refuseSessions(tabId: number, sessions: readonly string[]): void;
+  pauseScope(mode: CdpScopeMode): void;
+  resumeScope(): void;
+  /** Drop everything answered for a tab (it closed). */
+  forgetTab(tabId: number): void;
+  /** Drop every answer (Debug mode is off). */
+  clear(): void;
+}
+
+/** An ask standing for a tab, with what a "no" to it would answer. */
+export type CdpAsk =
+  | { readonly kind: 'devtools'; readonly sessions: readonly string[] }
+  | { readonly kind: 'pin' }
+  | { readonly kind: 'active'; readonly scopeMode: CdpScopeMode };
+
+function scopeHasDevtools(mode: CdpScopeMode): boolean {
+  return mode === 'devtools' || mode === 'both';
+}
+
+/** Whether the scope mode follows the active tab. */
+export function scopeHasActive(mode: CdpScopeMode): boolean {
+  return mode === 'active' || mode === 'both';
+}
+
+/** The tab's live DevTools sessions, when the scope asks by DevTools and one of them is unanswered. */
+function devtoolsAsk(tabId: number, inputs: CdpAskInputs, answers: CdpAnswers): readonly string[] | null {
+  if (!scopeHasDevtools(inputs.scopeMode)) return null;
+  const live = inputs.sessions.get(tabId);
+  if (live === undefined) return null;
+  const refused = answers.refusedSessions(tabId);
+  return live.some((session) => !refused.includes(session)) ? live : null;
+}
+
+function activeAsk(tabId: number, inputs: CdpAskInputs, answers: CdpAnswers): boolean {
+  return scopeHasActive(inputs.scopeMode) && inputs.activeTab === tabId && answers.pausedScope() !== inputs.scopeMode;
+}
+
+/** Whether any ask stands for the tab — the reconciler's derivation, read on hot paths. */
+export function isAsked(tabId: number, inputs: CdpAskInputs, answers: CdpAnswers): boolean {
+  return inputs.pinned.has(tabId) || devtoolsAsk(tabId, inputs, answers) !== null || activeAsk(tabId, inputs, answers);
+}
+
+/**
+ * The asks that stand for a tab: every reason it should be attached that
+ * the user has not answered — what a "no" on the debugging bar answers.
+ */
+export function asksFor(tabId: number, inputs: CdpAskInputs, answers: CdpAnswers): CdpAsk[] {
+  const asks: CdpAsk[] = [];
+  const sessions = devtoolsAsk(tabId, inputs, answers);
+  if (sessions !== null) asks.push({ kind: 'devtools', sessions });
+  if (inputs.pinned.has(tabId)) asks.push({ kind: 'pin' });
+  if (activeAsk(tabId, inputs, answers)) asks.push({ kind: 'active', scopeMode: inputs.scopeMode });
+  return asks;
+}
+
+/** Answers held in memory alone — hosts with no session storage, and tests. */
+export function createMemoryCdpAnswers(): CdpAnswers {
+  const refused = new Map<number, readonly string[]>();
+  let paused: CdpScopeMode | undefined;
+  return {
+    ready: Promise.resolve(),
+    refusedSessions: (tabId) => refused.get(tabId) ?? [],
+    pausedScope: () => paused,
+    refuseSessions(tabId, sessions) {
+      refused.set(tabId, [...new Set([...(refused.get(tabId) ?? []), ...sessions])]);
+    },
+    pauseScope(mode) {
+      paused = mode;
+    },
+    resumeScope() {
+      paused = undefined;
+    },
+    forgetTab(tabId) {
+      refused.delete(tabId);
+    },
+    clear() {
+      refused.clear();
+      paused = undefined;
+    },
+  };
+}
