@@ -33,6 +33,7 @@ import { Button, Space, Tour, type TourProps, Typography } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePopupOffers } from '../offers/PopupOffersContext';
+import { usePopupDialogRoom } from '../room/PopupRoom';
 import { useKeyboardNav } from '../shortcuts/KeyboardNavContext';
 import { detectBrowser } from './debug-network-copy';
 
@@ -119,6 +120,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ open, onClose }) => {
   const { setIsTourOpen } = useKeyboardNav();
   const [isVisible, setIsVisible] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
+  usePopupDialogRoom(isVisible);
 
   // On mount, check if onboarding should auto-show (first time)
   useEffect(() => {

@@ -567,7 +567,11 @@ export const WorkspaceDropdownBody: React.FC<WorkspaceDropdownBodyProps> = ({
         </div>
       )}
 
-      <div style={{ maxHeight: groups ? 220 : 108, overflowY: 'auto' }}>
+      {/* A host with a short window says how much room the rows have (`--oh-workspace-list-room`). */}
+      <div
+        data-testid="workspace-dropdown-rows"
+        style={{ maxHeight: groups ? 'min(220px, var(--oh-workspace-list-room, 220px))' : 108, overflowY: 'auto' }}
+      >
         {groups
           ? groups.map((group) => (
               <div key={group.orgId}>

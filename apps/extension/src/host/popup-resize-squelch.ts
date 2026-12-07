@@ -6,7 +6,7 @@
  * layout and the browser answers with a widget resize, so the popup
  * document receives a `window` `resize` on ordinary hover — dozens per
  * second while a dropdown is open — even though the viewport stays at
- * its fixed 800×600. Every mounted popup (dropdown, tooltip, popover)
+ * its size. Every mounted popup (dropdown, tooltip, popover)
  * realigns on `resize` with a run of forced synchronous layouts, which
  * is what made hover inside the popup lag behind the side panel.
  *

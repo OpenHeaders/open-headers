@@ -31,6 +31,14 @@
   src: url('../../assets/fonts/PressStart2P-Regular.woff2') format('woff2');
 }
 
+/* The popup's window. The browser's popup follows the document's size,
+ * so the document is as tall as the home (header 50, 4, the home 264,
+ * 12, footer 48) and as tall as a dialog while one is open
+ * (`PopupRoom` sets `data-popup-room`). A kept spec holds the first
+ * number to the home. */
+@popup-home-height: 378px;
+@popup-dialog-height: 600px;
+
 /* Global styles */
 html {
   background-color: transparent;
@@ -39,10 +47,16 @@ html {
    * dispatches `resize` whenever the document's scrollable overflow
    * moves — a portaled tooltip or dropdown mounting past the edge was
    * enough. Every mounted trigger realigns on `resize`, so a stable
-   * document size is what keeps hover cheap on this surface. */
+   * document size is what keeps hover cheap on this surface: the one
+   * change of size is a dialog's opening and its leaving. */
+  --oh-popup-room: @popup-home-height;
   width: 800px;
-  height: 600px;
+  height: var(--oh-popup-room);
   overflow: hidden;
+}
+
+html[data-popup-room='dialog'] {
+  --oh-popup-room: @popup-dialog-height;
 }
 
 /* Rule-type code badge tokens — neutral gradient shared by `ruleTypeBadge()`.
@@ -68,7 +82,7 @@ body {
   margin: 0;
   padding: 0;
   width: 800px;
-  height: 600px;
+  height: var(--oh-popup-room);
   overflow: hidden !important;
   box-sizing: border-box;
   background-color: transparent;
@@ -230,7 +244,7 @@ body {
 
 .content {
   flex: 1 1 auto;
-  padding: 4px 16px 30px 16px;
+  padding: 4px 16px 12px 16px;
   overflow: hidden;
   min-height: 0;
   position: relative;
@@ -518,6 +532,24 @@ body {
   .oh-home-card-name {
     font-size: 13px;
     font-weight: 600;
+  }
+}
+
+/* What opens over the home without a dialog's room stays inside the
+ * popup's window: a popover's body scrolls under its title, and the
+ * workspace list's rows give way to the list's own last lines. */
+.oh-surface-popup {
+  --oh-workspace-list-room: calc(var(--oh-popup-room) - 212px);
+
+  .ant-popover-container {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--oh-popup-room) - 48px);
+  }
+  .ant-popover-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: none;
   }
 }
 

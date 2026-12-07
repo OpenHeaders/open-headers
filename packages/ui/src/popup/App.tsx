@@ -28,7 +28,7 @@ import {
 import { useSurface } from '@openheaders/ui/shared/surface';
 import { VariablePopoverProvider } from '@openheaders/ui/workbench/components/template-input/VariablePopoverHost';
 import WhatsNewModal from '@openheaders/ui/workbench/components/whats-new/WhatsNewModal';
-import { ReportIssueDialog } from '@openheaders/ui/workbench/support';
+import { ReportIssueDialog, useReportIssueDialog } from '@openheaders/ui/workbench/support';
 import { EnvSwitcherProvider } from '@openheaders/ui/workbench/services/env-switcher';
 import { ConfigProvider, Layout } from 'antd';
 import type React from 'react';
@@ -40,6 +40,7 @@ import OnboardingTour from './components/OnboardingTour';
 import Home from './home/Home';
 import { PopupOffersProvider } from './offers/PopupOffersContext';
 import { popupOffersOf } from './offers/popup-offers';
+import { usePopupDialogRoom } from './room/PopupRoom';
 import { KeyboardNavProvider, useKeyboardNav } from './shortcuts/KeyboardNavContext';
 
 const { Content } = Layout;
@@ -72,6 +73,8 @@ const AppInner: React.FC<AppInnerProps> = ({ tourOpen, onTourClose }) => {
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const openWhatsNew = useCallback(() => setWhatsNewOpen(true), []);
   useUpdatedNotification(openWhatsNew);
+  usePopupDialogRoom(whatsNewOpen);
+  usePopupDialogRoom(useReportIssueDialog().open);
 
   return (
     <div
@@ -141,7 +144,8 @@ const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
     // Opening the toolbar surface (popup or side panel) is the
     // engagement gesture most installs make and nothing else records;
     // its size class says how much room the surface really gets (the
-    // popup is fixed, the side panel is whatever the browser gives).
+    // popup is the home's height, the side panel whatever the browser
+    // gives).
     noteFeatureUsed('popup');
     noteViewportSeen(surface.mode, window.innerWidth, window.innerHeight);
 

@@ -75,7 +75,10 @@ vi.mock('@openheaders/ui/workbench/components/template-input/VariablePopoverHost
   VariablePopoverProvider: passThrough,
 }));
 vi.mock('@openheaders/ui/workbench/components/whats-new/WhatsNewModal', () => ({ default: nothingDrawn }));
-vi.mock('@openheaders/ui/workbench/support', () => ({ ReportIssueDialog: nothingDrawn }));
+vi.mock('@openheaders/ui/workbench/support', () => ({
+  ReportIssueDialog: nothingDrawn,
+  useReportIssueDialog: () => ({ open: false }),
+}));
 vi.mock('@openheaders/ui/workbench/services/env-switcher', () => ({ EnvSwitcherProvider: passThrough }));
 vi.mock('@openheaders/ui/popup/components/Footer', () => ({ default: nothingDrawn }));
 vi.mock('@openheaders/ui/popup/components/Header', () => ({ default: nothingDrawn }));

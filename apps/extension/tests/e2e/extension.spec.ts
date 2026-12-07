@@ -89,13 +89,26 @@ test.describe('Popup Layout', () => {
     await expect(page.locator('.footer')).toBeVisible({ timeout: 5000 });
   });
 
-  test('popup body is 800x600', async () => {
+  test('popup body is 800 wide and as tall as the home: 12 under the cards, then the footer', async () => {
+    await expect(page.locator('.oh-home-switch button')).toBeVisible();
     const size = await page.evaluate(() => {
       const style = window.getComputedStyle(document.body);
-      return { width: parseInt(style.width, 10), height: parseInt(style.height, 10) };
+      const box = (selector: string): DOMRect => {
+        const found = document.querySelector(selector);
+        if (!found) throw new Error(`${selector} is not drawn`);
+        return found.getBoundingClientRect();
+      };
+      return {
+        width: parseInt(style.width, 10),
+        height: parseInt(style.height, 10),
+        homeBottom: box('.oh-home').bottom,
+        footer: box('.footer').height,
+      };
     });
     expect(size.width).toBe(800);
-    expect(size.height).toBe(600);
+    expect(size.height).toBe(378);
+    expect(size.footer).toBe(48);
+    expect(Math.round(size.height - size.footer - size.homeBottom)).toBe(12);
   });
 });
 
@@ -188,6 +201,81 @@ test.describe('Disconnected State', () => {
     await expect(card).toContainText('Debug Network');
     await page.keyboard.press('Escape');
     await expect(card).toHaveCount(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The popup's window: the home's height, and a dialog's while one is open
+// ---------------------------------------------------------------------------
+test.describe("The popup's window", () => {
+  const bodyHeight = (): Promise<number> =>
+    page.evaluate(() => parseInt(window.getComputedStyle(document.body).height, 10));
+
+  test('is 600 tall while the Debug Network card is open, and 378 again when it has left', async () => {
+    await page.locator('.oh-home-inspect').click();
+    await expect(page.locator('.ant-modal').filter({ visible: true })).toContainText('Debug Network');
+    expect(await bodyHeight()).toBe(600);
+    await page.keyboard.press('Escape');
+    await expect.poll(bodyHeight).toBe(378);
+  });
+
+  test('is 600 tall while the New rule palette is open, and 378 again when it has left', async () => {
+    await page.locator('[data-pillar="interceptor"] .oh-home-create').click();
+    await expect(page.locator('.oh-add-rule-palette').filter({ visible: true })).toHaveCount(1);
+    expect(await bodyHeight()).toBe(600);
+    await page.keyboard.press('Escape');
+    await expect.poll(bodyHeight).toBe(378);
+  });
+
+  test('is 600 tall while the shortcut list is shown, and 378 again after', async () => {
+    await page.locator('.footer .oh-help-shortcut').click();
+    await expect(page.locator('.keyboard-shortcuts-overlay')).toBeVisible();
+    expect(await bodyHeight()).toBe(600);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.keyboard-shortcuts-overlay')).toHaveCount(0);
+    expect(await bodyHeight()).toBe(378);
+  });
+
+  test('is 600 tall while the tour is shown, and 378 again after', async () => {
+    await page.keyboard.press('Shift+T');
+    const tour = page.locator('.ant-tour').filter({ visible: true });
+    await expect(tour).toHaveCount(1);
+    expect(await bodyHeight()).toBe(600);
+    await tour.locator('.ant-tour-close').click();
+    await expect(tour).toHaveCount(0);
+    expect(await bodyHeight()).toBe(378);
+  });
+
+  test('the System popover stays inside the window: its body scrolls under its title', async () => {
+    await page.locator('.footer .footer-system-status').hover();
+    const popover = page.locator('.ant-popover').filter({ visible: true });
+    await expect(popover).toHaveCount(1);
+    await expect(popover.locator('.ant-popover-title')).toBeVisible();
+    const read = await popover.evaluate((el) => {
+      const content = el.querySelector('.ant-popover-content');
+      const container = el.querySelector('.ant-popover-container');
+      if (!content || !container) throw new Error('the popover has no body');
+      return {
+        height: container.getBoundingClientRect().height,
+        shown: content.clientHeight,
+        whole: content.scrollHeight,
+      };
+    });
+    expect(read.height).toBeLessThanOrEqual(378 - 48);
+    expect(read.whole).toBeGreaterThan(read.shown);
+    expect(await bodyHeight()).toBe(378);
+    await page.mouse.move(5, 5);
+    await expect(popover).toHaveCount(0);
+  });
+
+  test("the workspace list's rows give way to the window", async () => {
+    await page.locator('.oh-workspace-pill').click();
+    const rows = page.getByTestId('workspace-dropdown-rows');
+    await expect(rows).toBeVisible();
+    expect(await rows.evaluate((el) => window.getComputedStyle(el).maxHeight)).toBe('166px');
+    expect(await bodyHeight()).toBe(378);
+    await page.locator('.oh-workspace-pill').click();
+    await expect(rows).toBeHidden();
   });
 });
 

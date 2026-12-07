@@ -20,6 +20,7 @@ import { ALL_RULE_TYPES, ruleTypeBadge } from '@openheaders/ui/workbench/rule-ty
 import { Empty, Input, Modal, Typography } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePopupModalRoom } from '../room/PopupRoom';
 
 const { Text } = Typography;
 
@@ -74,6 +75,7 @@ export function AddRulePalette({ open, onClose, onSelect }: AddRulePaletteProps)
   const [query, setQuery] = useState('');
   const [focusIndex, setFocusIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const leftRoom = usePopupModalRoom(open);
 
   // Reset query and focus when the modal opens, so a re-open always
   // starts from a clean slate. Avoids stale filter state surprising
@@ -163,6 +165,7 @@ export function AddRulePalette({ open, onClose, onSelect }: AddRulePaletteProps)
     <Modal
       open={open}
       onCancel={onClose}
+      afterClose={leftRoom}
       footer={null}
       title={null}
       closable={false}

@@ -7,6 +7,7 @@ import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { Typography } from 'antd';
 import type React from 'react';
 import { useEffect, useMemo, useRef } from 'react';
+import { usePopupDialogRoom } from '../room/PopupRoom';
 import {
   POPUP_SHORTCUTS,
   type PopupShortcutGroup,
@@ -231,6 +232,7 @@ const KeyboardShortcutsOverlay: React.FC<KeyboardShortcutsOverlayProps> = ({ vis
   // (Esc always closes).
   const helpChords = usePopupShortcutChords();
   const helpKeys = displayChordParts(helpChords['toggle-shortcuts-help']);
+  usePopupDialogRoom(visible);
 
   // Close on click outside
   useEffect(() => {

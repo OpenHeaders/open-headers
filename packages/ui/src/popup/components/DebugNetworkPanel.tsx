@@ -4,6 +4,7 @@ import { Modal, Typography, theme } from 'antd';
 import type React from 'react';
 import { useMemo } from 'react';
 import { DockSlotIcon, LayoutMenuIcon } from '@openheaders/ui/shared/dock-layout';
+import { usePopupModalRoom } from '../room/PopupRoom';
 import { detectBrowser } from './debug-network-copy';
 import { DevtoolsMenuGlyph } from './DevtoolsMenuGlyph';
 import { DevtoolsTabGlyph } from './DevtoolsTabGlyph';
@@ -20,6 +21,7 @@ const DebugNetworkPanel: React.FC<DebugNetworkPanelProps> = ({ open, onClose }) 
   const t = useT();
   const browser = useMemo(detectBrowser, []);
   const webInspector = browser.inspector === 'web-inspector';
+  const leftRoom = usePopupModalRoom(open);
 
   const kbdStyle: React.CSSProperties = {
     display: 'inline-flex',
@@ -85,6 +87,7 @@ const DebugNetworkPanel: React.FC<DebugNetworkPanelProps> = ({ open, onClose }) 
     <Modal
       open={open}
       onCancel={onClose}
+      afterClose={leftRoom}
       footer={null}
       width={700}
       centered
