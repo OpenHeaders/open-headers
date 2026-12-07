@@ -50,6 +50,10 @@ export const sharedChrome = {
   'shared.chrome.debug.pausedShort': '在此标签页上已暂停',
   'shared.chrome.debug.pausedTabs': '已暂停的标签页',
   'shared.chrome.debug.resume': '恢复',
+  'shared.chrome.debug.ask.title': '开启调试模式？',
+  'shared.chrome.debug.ask.body': '调试模式开启时，浏览器会在每个标签页上显示此横幅。',
+  'shared.chrome.debug.ask.turnOn': '开启',
+  'shared.chrome.debug.ask.dontShow': '不再显示',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': '系统',

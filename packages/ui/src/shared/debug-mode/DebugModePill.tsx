@@ -13,7 +13,9 @@
  * of on/off so the user can pick the scope and pin tabs BEFORE enabling.
  * Everything derives from canonical state (settings + the live SW attach
  * snapshot); nothing is cached locally:
- *   - master toggle  → `inspection.cdpEnabled` setting (title row).
+ *   - master toggle  → `inspection.cdpEnabled` setting (title row). Turning
+ *     it on goes through the ask ({@link DebugModeAsk}), hung from the switch;
+ *     the chord asks the same.
  *   - scope dropdown → `inspection.cdpScope` setting.
  *   - attached roster → the live `cdp` Status entry's `context.tabs`, each row
  *     jumping to its tab through the host-agnostic peer-navigator seam.
@@ -51,7 +53,9 @@ import { isPeerNavigable, peerNavigate } from '../awareness/peer-navigate';
 import { getCurrentHost } from '../host-vocabulary';
 import { useStatus } from '../hooks/useStatus';
 import type { StatusEntry } from '../status/types';
+import { DebugModeAsk } from './DebugModeAsk';
 import { resumeDebugMode, usePausedTabs } from './debug-mode-pause';
+import { useDebugModeTurnOn } from './debug-mode-turn-on';
 import { type DebugModeTabSource, useControlTabId } from './useControlTabId';
 import { useDebugModeShortcut } from './useDebugModeShortcut';
 
@@ -118,10 +122,11 @@ export const DebugModePill: React.FC<DebugModePillProps> = ({
   const settingsReady = useSettingsReady();
   const toggleLabel = useChordLabel('keyboard.toggleDebugMode');
   const anyPaused = usePausedTabs().length > 0;
+  const turnOn = useDebugModeTurnOn();
 
   // The shortcut binds on every surface that mounts this pill — including
   // the DevTools panel, which has no shortcut registry of its own.
-  useDebugModeShortcut();
+  useDebugModeShortcut(turnOn.request);
 
   // Where the browser can't drive the debugging protocol, keep the control
   // visible-but-disabled so the feature stays discoverable (Firefox / Safari).
@@ -195,19 +200,28 @@ export const DebugModePill: React.FC<DebugModePillProps> = ({
       </Popover>
       {/* Mount the switch only after settings hydrate, else it animates from the
           default on popup re-open; width reserved so the late mount can't shift. */}
-      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 28 }}>
-        {settingsReady && (
-          <Tooltip
-            title={
-              <ShortcutHintTitle label={toggleLabel}>
-                {enabled ? t('shared.chrome.debug.turnOff') : t('shared.chrome.debug.turnOn')}
-              </ShortcutHintTitle>
-            }
-          >
-            <Switch size="small" checked={enabled} onChange={setEnabled} aria-label={t('shared.chrome.debug.toggleAria')} />
-          </Tooltip>
-        )}
-      </span>
+      <DebugModeAsk ask={turnOn} placement={placement}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 28 }}>
+          {settingsReady && (
+            <Tooltip
+              // The card says more than the hint: the hint steps aside while it is asked.
+              open={turnOn.asking ? false : undefined}
+              title={
+                <ShortcutHintTitle label={toggleLabel}>
+                  {enabled ? t('shared.chrome.debug.turnOff') : t('shared.chrome.debug.turnOn')}
+                </ShortcutHintTitle>
+              }
+            >
+              <Switch
+                size="small"
+                checked={enabled}
+                onChange={(on) => (on ? turnOn.request() : setEnabled(false))}
+                aria-label={t('shared.chrome.debug.toggleAria')}
+              />
+            </Tooltip>
+          )}
+        </span>
+      </DebugModeAsk>
     </span>
   );
 };

@@ -50,3 +50,25 @@ describe('inspection.cdpEnabled schema', () => {
     expect(v.safeParse(def.schema, 'on').success).toBe(false);
   });
 });
+
+describe('inspection.cdpAskBeforeEnable schema', () => {
+  it('registers the ask ON by default, beside the master switch and under its capability', () => {
+    const def = getDef('inspection.cdpAskBeforeEnable');
+    expect(def).toBeDefined();
+    expect(def?.type).toBe('boolean');
+    expect(def?.default).toBe(true);
+    expect(def?.getDefault).toBeUndefined();
+    expect(def?.scope).toBe('user');
+    expect(def?.category).toBe('inspection');
+    expect(def?.subcategory).toBe(getDef('inspection.cdpEnabled')?.subcategory);
+    expect(def?.requiresCapability).toBe('cdpInspection');
+    expect(def?.capabilityUnavailableHintKey).toBeTruthy();
+  });
+
+  it('validates booleans through its valibot schema', () => {
+    const def = getDef('inspection.cdpAskBeforeEnable');
+    if (!def) throw new Error('inspection.cdpAskBeforeEnable not registered');
+    expect(v.safeParse(def.schema, false).success).toBe(true);
+    expect(v.safeParse(def.schema, 'off').success).toBe(false);
+  });
+});

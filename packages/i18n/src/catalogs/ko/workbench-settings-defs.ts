@@ -347,6 +347,11 @@ export const workbenchSettingsDefs = {
     '브라우저 내장 개발자 도구와 같은 깊이로 요청을 검사하고 수정합니다. 페이지 수준 fetch 호출만이 아니라 페이지 로드, 워커, iframe까지입니다. 켜져 있는 동안 브라우저는 연결된 각 탭에 디버깅 배너를 표시합니다. 기본값은 꺼짐이며 언제든 켤 수 있습니다.',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     '디버그 모드는 Chrome 및 Edge 브라우저에서 사용할 수 있습니다.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': '디버그 모드를 켜기 전에 확인',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    '디버그 모드를 켤 때마다 브라우저의 디버깅 배너를 보여 주고 먼저 확인합니다.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    '디버그 모드는 Chrome 및 Edge 브라우저에서 사용할 수 있습니다.',
   'workbench.settings.def.inspection.cdpScope.label': '연결할 탭',
   'workbench.settings.def.inspection.cdpScope.description':
     '디버그 모드가 켜져 있는 동안 연결하는 탭입니다. “DevTools 창이 열린 곳”은 개발자 도구가 열린 브라우저 탭에 연결합니다. “포커스된 탭”은 개발자 도구를 열 필요 없이 활성 브라우저 탭을 따릅니다. 새 탭이나 내부 페이지로 전환하면 이전 탭을 연결된 채로 두어 뒤흔들지 않습니다. “둘 다”는 둘을 합칩니다. 이 선택과 무관하게 개별 브라우저 탭을 푸터에서 고정할 수도 있습니다.',

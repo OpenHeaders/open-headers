@@ -2,9 +2,10 @@
  * Cross-surface Debug mode toggle shortcut.
  *
  * `useDebugModeShortcut` (mounted by the shared DebugModePill on every
- * surface) binds one document keydown listener that flips
- * `inspection.cdpEnabled`. It's gated on the `cdpInspection` capability
- * and ignored while a text field has focus.
+ * surface) binds one document keydown listener: with Debug mode off the
+ * chord is the caller's press (the control's own, which asks first), with
+ * it on the chord turns it off. It's gated on the `cdpInspection`
+ * capability and ignored while a text field has focus.
  */
 
 import '@openheaders/ui/workbench/settings/schema/inspection';
@@ -20,7 +21,7 @@ import {
   set,
 } from '@openheaders/ui/workbench/settings/store';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 class NoopDictStorage implements DictStorage {
   async load(_scope: SettingScope): Promise<Record<string, unknown>> {
@@ -32,8 +33,10 @@ class NoopDictStorage implements DictStorage {
   }
 }
 
+const turnOn = vi.fn();
+
 function Harness(): null {
-  useDebugModeShortcut();
+  useDebugModeShortcut(turnOn);
   return null;
 }
 
@@ -48,6 +51,7 @@ beforeEach(async () => {
   configureSettingsStorage(new NoopDictStorage());
   await initSettingsStore();
   set('inspection.cdpEnabled', false);
+  turnOn.mockReset();
 });
 
 afterEach(() => {
@@ -57,20 +61,29 @@ afterEach(() => {
 });
 
 describe('Debug mode toggle shortcut', () => {
-  it('flips inspection.cdpEnabled on the bound chord when the capability is present', () => {
+  it('hands turning on to the caller’s press, and writes nothing itself', () => {
     registerCapability('cdpInspection', () => true);
     render(<Harness />);
 
     pressShiftD();
-    expect(get('inspection.cdpEnabled')).toBe(true);
+    expect(turnOn).toHaveBeenCalledTimes(1);
+    expect(get('inspection.cdpEnabled')).toBe(false);
+  });
+
+  it('turns Debug mode off itself, with no press of the caller’s', () => {
+    registerCapability('cdpInspection', () => true);
+    set('inspection.cdpEnabled', true);
+    render(<Harness />);
 
     pressShiftD();
     expect(get('inspection.cdpEnabled')).toBe(false);
+    expect(turnOn).not.toHaveBeenCalled();
   });
 
   it('does nothing without the cdpInspection capability', () => {
     render(<Harness />);
     pressShiftD();
+    expect(turnOn).not.toHaveBeenCalled();
     expect(get('inspection.cdpEnabled')).toBe(false);
   });
 
@@ -85,6 +98,7 @@ describe('Debug mode toggle shortcut', () => {
     (screen.getByTestId('field') as HTMLInputElement).focus();
 
     pressShiftD();
+    expect(turnOn).not.toHaveBeenCalled();
     expect(get('inspection.cdpEnabled')).toBe(false);
   });
 });

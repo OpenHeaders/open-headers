@@ -23,9 +23,18 @@ export interface DebugModeSwitchProps {
   onChange: (on: boolean) => void;
   /** Formatted chord for the toggle, where the surface binds one. */
   shortcutLabel?: string;
+  /** A question hangs from the switch: its hint steps aside, the question says more. */
+  asking?: boolean;
 }
 
-export const DebugModeSwitch: React.FC<DebugModeSwitchProps> = ({ available, on, pending, onChange, shortcutLabel }) => {
+export const DebugModeSwitch: React.FC<DebugModeSwitchProps> = ({
+  available,
+  on,
+  pending,
+  onChange,
+  shortcutLabel,
+  asking,
+}) => {
   const t = useT();
   const { token } = theme.useToken();
   const title = t('shared.chrome.debug.title');
@@ -50,7 +59,10 @@ export const DebugModeSwitch: React.FC<DebugModeSwitchProps> = ({ available, on,
   return (
     <span data-testid="debug-mode-switch" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
       <span style={{ color: token.colorTextSecondary }}>{title}</span>
-      <Tooltip title={shortcutLabel ? <ShortcutHintTitle label={shortcutLabel}>{action}</ShortcutHintTitle> : action}>
+      <Tooltip
+        open={asking ? false : undefined}
+        title={shortcutLabel ? <ShortcutHintTitle label={shortcutLabel}>{action}</ShortcutHintTitle> : action}
+      >
         <Switch
           size="small"
           checked={on}

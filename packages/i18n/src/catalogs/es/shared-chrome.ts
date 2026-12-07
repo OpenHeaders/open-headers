@@ -48,6 +48,11 @@ export const sharedChrome = {
   'shared.chrome.debug.pausedShort': 'En pausa en esta pestaña',
   'shared.chrome.debug.pausedTabs': 'Pestañas en pausa',
   'shared.chrome.debug.resume': 'Reanudar',
+  'shared.chrome.debug.ask.title': '¿Activar el modo de depuración?',
+  'shared.chrome.debug.ask.body':
+    'Mientras el modo de depuración está activo, el navegador muestra este aviso en todas las pestañas.',
+  'shared.chrome.debug.ask.turnOn': 'Activar',
+  'shared.chrome.debug.ask.dontShow': 'No volver a mostrar',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'Sistema',

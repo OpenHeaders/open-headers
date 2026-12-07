@@ -55,6 +55,10 @@ export const sharedChrome = {
   'shared.chrome.debug.pausedShort': '이 탭에서 일시 중지됨',
   'shared.chrome.debug.pausedTabs': '일시 중지된 탭',
   'shared.chrome.debug.resume': '다시 시작',
+  'shared.chrome.debug.ask.title': '디버그 모드를 켜시겠습니까?',
+  'shared.chrome.debug.ask.body': '디버그 모드가 켜져 있는 동안 브라우저가 모든 탭에 이 배너를 표시합니다.',
+  'shared.chrome.debug.ask.turnOn': '켜기',
+  'shared.chrome.debug.ask.dontShow': '다시 표시 안 함',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': '시스템',

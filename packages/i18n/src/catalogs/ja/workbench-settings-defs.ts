@@ -353,6 +353,11 @@ export const workbenchSettingsDefs = {
     'ブラウザーの組み込みの開発者ツールと同じ深さでリクエストを検査し、変更します。ページレベルの fetch だけでなく、ページの読み込み、ワーカー、iframe も対象です。オンの間、ブラウザーはアタッチされた各タブにデバッグ中のバナーを表示します。デフォルトはオフで、いつでもオンにできます。',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'デバッグモードは Chrome と Edge で利用できます。',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'デバッグモードをオンにする前に確認する',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'デバッグモードをオンにするたびに、ブラウザーのデバッグバナーを示して先に確認します。',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'デバッグモードは Chrome と Edge で利用できます。',
   'workbench.settings.def.inspection.cdpScope.label': 'アタッチするタブ',
   'workbench.settings.def.inspection.cdpScope.description':
     'オンの間、デバッグモードがどのタブにアタッチするかです。「DevTools が開いている場所」は開発者ツールが開いているブラウザータブにアタッチします。「フォーカス中のタブ」は開発者ツールを開かなくてもアクティブなブラウザータブに追従します。新しいタブや内部ページに切り替えても、揺れ動かずに前のタブがアタッチされたままです。「両方」は 2 つを組み合わせます。この選択にかかわらず、個々のブラウザータブをフッターからピン留めして含めることもできます。',

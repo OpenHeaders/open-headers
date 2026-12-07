@@ -67,6 +67,11 @@ export const sharedChrome = {
   'shared.chrome.debug.pausedShort': 'În pauză pe această filă',
   'shared.chrome.debug.pausedTabs': 'File în pauză',
   'shared.chrome.debug.resume': 'Reluare',
+  'shared.chrome.debug.ask.title': 'Activați modul Depanare?',
+  'shared.chrome.debug.ask.body':
+    'Cât timp modul Depanare este activ, browserul afișează acest banner pe fiecare filă.',
+  'shared.chrome.debug.ask.turnOn': 'Activare',
+  'shared.chrome.debug.ask.dontShow': 'Nu se mai afișează',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'Sistem',

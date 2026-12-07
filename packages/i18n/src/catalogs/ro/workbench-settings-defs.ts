@@ -386,6 +386,11 @@ export const workbenchSettingsDefs = {
     'Inspectați și modificați cererile cu aceeași profunzime ca instrumentele pentru dezvoltatori încorporate ale browserului — încărcări de pagină, workeri și iframe-uri, nu doar fetch-urile la nivel de pagină. Cât timp este activ, browserul afișează un banner de depanare pe fiecare filă atașată; este dezactivat implicit și îl puteți activa oricând.',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'Modul Depanare este disponibil în browserele Chrome și Edge.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'Întreabă înainte de activarea modului Depanare',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'Arată bannerul de depanare al browserului și întreabă mai întâi, de fiecare dată când modul Depanare este activat.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'Modul Depanare este disponibil în browserele Chrome și Edge.',
   'workbench.settings.def.inspection.cdpScope.label': 'Atașare la care file',
   'workbench.settings.def.inspection.cdpScope.description':
     'La ce file se atașează modul Depanare cât timp este activ. „Unde este deschisă fereastra DevTools” se atașează filelor de browser cu instrumentele pentru dezvoltatori deschise. „Fila focalizată” urmează fila de browser activă fără să fie nevoie de instrumente pentru dezvoltatori deschise — trecerea la o filă nouă sau la o pagină internă lasă fila anterioară atașată, fără reatașări repetate. „Ambele” le combină. Filele de browser individuale pot fi fixate și din subsol, indiferent de această alegere.',

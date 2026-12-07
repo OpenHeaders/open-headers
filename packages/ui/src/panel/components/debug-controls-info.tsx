@@ -4,13 +4,17 @@
  * functions (not static data) so
  * the copy can switch on the inspected tab's mode and so the call-to-action
  * — "Enable Debug mode", or "Resume" on a paused tab — can carry a live
- * handler. Section item labels are
+ * handler. Where the action is "Enable Debug mode" the card also shows, under
+ * its paragraph, the banner the browser brings with it — so that press is
+ * made knowing it. Section item labels are
  * wire/CDP vocabulary (`Cache-Control: no-cache`, `Network.setCacheDisabled`,
  * preset tier names) and stay raw.
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import { DebuggingBarNote } from '@openheaders/ui/shared/debug-mode';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
+import type React from 'react';
 
 interface DebugInfoParams {
   /** The inspected tab is CDP-controlled (Debug mode active on it). */
@@ -30,6 +34,17 @@ function debugModeAction(
   return onEnableDebug ? [{ label: t('panel.debug.enableDebugMode'), onClick: onEnableDebug, primary: true }] : undefined;
 }
 
+/** The card's paragraph — and, where its action turns Debug mode on, the browser's banner under it. */
+function paragraph(text: string, { cdpOwned, onEnableDebug, onResume }: DebugInfoParams): React.ReactNode {
+  if (cdpOwned || onResume || !onEnableDebug) return text;
+  return (
+    <>
+      {text}
+      <DebuggingBarNote />
+    </>
+  );
+}
+
 export function buildCacheInfo(
   t: Translate,
   { cdpOwned, onEnableDebug, onResume }: DebugInfoParams,
@@ -37,7 +52,11 @@ export function buildCacheInfo(
   return {
     title: t('panel.cache.label'),
     summary: t('panel.info.cache.summary'),
-    description: cdpOwned ? t('panel.info.cache.debugDesc') : t('panel.info.cache.standardDesc'),
+    description: paragraph(cdpOwned ? t('panel.info.cache.debugDesc') : t('panel.info.cache.standardDesc'), {
+      cdpOwned,
+      onEnableDebug,
+      onResume,
+    }),
     sections: [
       {
         heading: t('panel.info.cache.standardHeading'),
@@ -69,7 +88,11 @@ export function buildOverridesInfo(
   return {
     title: t('panel.info.overrides.title'),
     summary: t('panel.info.overrides.summary'),
-    description: cdpOwned ? t('panel.info.overrides.debugDesc') : t('panel.info.overrides.standardDesc'),
+    description: paragraph(cdpOwned ? t('panel.info.overrides.debugDesc') : t('panel.info.overrides.standardDesc'), {
+      cdpOwned,
+      onEnableDebug,
+      onResume,
+    }),
     sections: [
       {
         heading: t('panel.info.overrides.wireHeading'),
@@ -100,7 +123,11 @@ export function buildThrottleInfo(
   return {
     title: t('panel.info.throttle.title'),
     summary: t('panel.info.throttle.summary'),
-    description: cdpOwned ? t('panel.info.throttle.debugDesc') : t('panel.info.throttle.standardDesc'),
+    description: paragraph(cdpOwned ? t('panel.info.throttle.debugDesc') : t('panel.info.throttle.standardDesc'), {
+      cdpOwned,
+      onEnableDebug,
+      onResume,
+    }),
     sections: [
       {
         heading: t('panel.info.throttle.presetsHeading'),

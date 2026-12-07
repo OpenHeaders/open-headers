@@ -63,6 +63,10 @@ export const sharedChrome = {
   'shared.chrome.debug.pausedShort': 'Приостановлен на этой вкладке',
   'shared.chrome.debug.pausedTabs': 'Приостановленные вкладки',
   'shared.chrome.debug.resume': 'Возобновить',
+  'shared.chrome.debug.ask.title': 'Включить режим отладки?',
+  'shared.chrome.debug.ask.body': 'Пока режим отладки включён, браузер показывает этот баннер на каждой вкладке.',
+  'shared.chrome.debug.ask.turnOn': 'Включить',
+  'shared.chrome.debug.ask.dontShow': 'Больше не показывать',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'Система',

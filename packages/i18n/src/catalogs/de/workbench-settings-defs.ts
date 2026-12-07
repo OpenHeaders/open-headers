@@ -413,6 +413,11 @@ export const workbenchSettingsDefs = {
     'standardmäßig an, und du kannst es jederzeit ausschalten.',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'Der Debug-Modus ist in Chrome und Edge verfügbar.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'Vor dem Einschalten des Debug-Modus fragen',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'Zeigt das Debugging-Banner des Browsers und fragt zuerst nach, jedes Mal, wenn der Debug-Modus eingeschaltet wird.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'Der Debug-Modus ist in Chrome und Edge verfügbar.',
   'workbench.settings.def.inspection.cdpScope.label': 'An welche Tabs anhängen',
   'workbench.settings.def.inspection.cdpScope.description':
     'An welche Tabs sich der Debug-Modus anhängt, solange er an ist. „Wo DevTools offen ist“ hängt sich an ' +

@@ -51,6 +51,10 @@ export const sharedChrome = {
   'shared.chrome.debug.pausedShort': 'Paused on this tab',
   'shared.chrome.debug.pausedTabs': 'Paused tabs',
   'shared.chrome.debug.resume': 'Resume',
+  'shared.chrome.debug.ask.title': 'Turn on Debug mode?',
+  'shared.chrome.debug.ask.body': 'While Debug mode is on, the browser shows this banner on every tab.',
+  'shared.chrome.debug.ask.turnOn': 'Turn on',
+  'shared.chrome.debug.ask.dontShow': "Don't show again",
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'System',

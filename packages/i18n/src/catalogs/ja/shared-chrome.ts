@@ -53,6 +53,10 @@ export const sharedChrome = {
   'shared.chrome.debug.pausedShort': 'このタブで一時停止中',
   'shared.chrome.debug.pausedTabs': '一時停止中のタブ',
   'shared.chrome.debug.resume': '再開',
+  'shared.chrome.debug.ask.title': 'デバッグモードをオンにしますか？',
+  'shared.chrome.debug.ask.body': 'デバッグモードがオンの間、ブラウザーはこのバナーをすべてのタブに表示します。',
+  'shared.chrome.debug.ask.turnOn': 'オンにする',
+  'shared.chrome.debug.ask.dontShow': '今後表示しない',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'システム',

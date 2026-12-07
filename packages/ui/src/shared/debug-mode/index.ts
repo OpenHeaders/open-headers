@@ -1,9 +1,14 @@
+export { DebuggingBarGlyph, DebuggingBarNote } from './DebuggingBarGlyph';
+export type { DebugModeAskProps } from './DebugModeAsk';
+export { DebugModeAsk } from './DebugModeAsk';
 export { DebugModeDormantNotice } from './DebugModeDormantNotice';
 export type { DebugModePillProps } from './DebugModePill';
 export { DEBUG_DOCS_SECTION_ID, DebugModePill } from './DebugModePill';
 export type { DebugModeSwitchProps } from './DebugModeSwitch';
 export { DebugModeSwitch } from './DebugModeSwitch';
 export { resumeDebugMode, usePausedTabs, useTabPaused } from './debug-mode-pause';
+export type { DebugModeTurnOn } from './debug-mode-turn-on';
+export { useDebugModeTurnOn } from './debug-mode-turn-on';
 export { OwnDebugModeSwitch } from './OwnDebugModeSwitch';
 export type { DebugModeTabSource } from './useControlTabId';
 export { useControlTabId } from './useControlTabId';

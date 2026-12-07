@@ -441,6 +441,11 @@ export const workbenchSettingsDefs = {
     'activado por defecto en Chrome y Edge, y puedes desactivarlo en cualquier momento.',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'El modo de depuración está disponible en Chrome y Edge.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'Preguntar antes de activar el modo de depuración',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'Muestra el aviso de depuración del navegador y pregunta primero, cada vez que se activa el modo de depuración.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'El modo de depuración está disponible en Chrome y Edge.',
   'workbench.settings.def.inspection.cdpScope.label': 'A qué pestañas adjuntarse',
   'workbench.settings.def.inspection.cdpScope.description':
     'A qué pestañas se adjunta el modo de depuración mientras está activado. «Donde DevTools está abierto» ' +

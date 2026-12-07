@@ -20,7 +20,8 @@
  *
  * Never-silent: capture only works on a CDP-attached, in-scope tab, so when
  * the inspected tab is out of that scope the view says why and (when the master
- * switch is simply off) offers to turn Debug mode on. Any already-captured
+ * switch is simply off) offers to turn Debug mode on — through the ask every
+ * such press goes through. Any already-captured
  * entries stay readable under a "capture stopped" banner rather than vanishing.
  */
 
@@ -32,7 +33,7 @@ import { hostNavigation } from '@openheaders/core/navigation';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import { CollapseAllIcon, ExpandAllIcon } from '@openheaders/ui/shared/icons';
-import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
+import { DebugModeAsk, type DebugModeTurnOn, useDebugModeTurnOn } from '@openheaders/ui/shared/debug-mode';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PlaneCollapseCaret } from './PlaneCollapseCaret';
 import { resolveContextSelection, topContextKey } from '../data/console-context-selector';
@@ -329,7 +330,7 @@ export function ConsoleView({
   // A pause is this browser's own: a remote mount shows another browser's
   // tab, whose pause is neither known here nor lifted from here.
   const paused = remoteCapture === undefined && localCdp.paused;
-  const [, setCdpEnabled] = useSetting('inspection.cdpEnabled');
+  const turnOnDebug = useDebugModeTurnOn();
 
   // Console settings + level mask live in a panel-session store (the view
   // unmounts on tool-window switches; the settings must not reset with it).
@@ -613,8 +614,6 @@ export function ConsoleView({
   // never offered on a remote mount, where the source rail owns arming.
   const canEnableDebug = remoteCapture === undefined && hasCdpCapability && !cdpEnabled;
 
-  const enableDebug = (): void => setCdpEnabled(true);
-
   // Clear also cuts the DERIVED rows (they have no buffer index to shrink).
   const clearConsole = (): void => {
     setConsolePrefs({ cutoffMs: Date.now() });
@@ -867,7 +866,7 @@ export function ConsoleView({
             hasCdpCapability={hasCdpCapability}
             cdpEnabled={cdpEnabled}
             capturing={capturing}
-            onEnableDebug={canEnableDebug ? enableDebug : undefined}
+            turnOnDebug={canEnableDebug ? turnOnDebug : undefined}
             onResume={paused ? localCdp.resume : undefined}
           />
         ) : (
@@ -882,9 +881,11 @@ export function ConsoleView({
                       : t('panel.console.banner.leftScope')}
                 </span>
                 {canEnableDebug && (
-                  <button type="button" className="dt-btn" onClick={enableDebug}>
-                    {t('panel.console.enableDebug')}
-                  </button>
+                  <DebugModeAsk ask={turnOnDebug} placement="bottom">
+                    <button type="button" className="dt-btn" onClick={turnOnDebug.request}>
+                      {t('panel.console.enableDebug')}
+                    </button>
+                  </DebugModeAsk>
                 )}
                 {paused && (
                   <button type="button" className="dt-btn" onClick={localCdp.resume}>
@@ -1067,12 +1068,13 @@ interface ConsoleEmptyProps {
   hasCdpCapability: boolean;
   cdpEnabled: boolean;
   capturing: boolean;
-  onEnableDebug?: () => void;
+  /** Set while Debug mode is off and this surface may turn it on — the press, and its ask. */
+  turnOnDebug?: DebugModeTurnOn;
   /** Set while Debug mode is paused on the tab — the way back. */
   onResume?: () => void;
 }
 
-function ConsoleEmpty({ hasCdpCapability, cdpEnabled, capturing, onEnableDebug, onResume }: ConsoleEmptyProps) {
+function ConsoleEmpty({ hasCdpCapability, cdpEnabled, capturing, turnOnDebug, onResume }: ConsoleEmptyProps) {
   const t = useT();
   if (!hasCdpCapability) {
     return (
@@ -1095,10 +1097,12 @@ function ConsoleEmpty({ hasCdpCapability, cdpEnabled, capturing, onEnableDebug, 
       <div className="dt-empty-hero">
         <strong>{t('panel.console.empty.debugOff.title')}</strong>
         <span className="dt-empty-hero-sub">{t('panel.console.empty.debugOff.sub')}</span>
-        {onEnableDebug && (
-          <button type="button" className="dt-btn dt-btn-primary" onClick={onEnableDebug}>
-            {t('panel.console.enableDebug')}
-          </button>
+        {turnOnDebug && (
+          <DebugModeAsk ask={turnOnDebug} placement="top">
+            <button type="button" className="dt-btn dt-btn-primary" onClick={turnOnDebug.request}>
+              {t('panel.console.enableDebug')}
+            </button>
+          </DebugModeAsk>
         )}
       </div>
     );

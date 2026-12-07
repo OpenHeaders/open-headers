@@ -342,6 +342,11 @@ export const workbenchSettingsDefs = {
     'Inspect and modify requests with the same depth as your browser’s built-in developer tools — page loads, workers, and iframes, not just page-level fetches. The browser shows a debugging banner on each attached tab while this is on; it’s off by default, and you can turn it on any time.',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'Debug mode is available in Chrome and Edge.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'Ask before turning Debug mode on',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'Shows the browser’s debugging banner and asks first, each time Debug mode is turned on.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'Debug mode is available in Chrome and Edge.',
   'workbench.settings.def.inspection.cdpScope.label': 'Attach to which tabs',
   'workbench.settings.def.inspection.cdpScope.description':
     'Which tabs debug mode attaches to while it’s on. “Where DevTools is open” attaches to browser tabs with their developer tools open. “The focused tab” follows the active browser tab without needing developer tools open — switching to a new-tab or internal page leaves the prior tab attached rather than thrashing. “Both” combines the two. Individual browser tabs can also be pinned in from the footer regardless of this choice.',

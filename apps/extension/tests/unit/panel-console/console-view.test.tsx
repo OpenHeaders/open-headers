@@ -6,7 +6,7 @@
 
 import type { ConsoleEntry } from '@openheaders/core/console-stream';
 import type { JsContext } from '@openheaders/core/js-contexts';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The context-selector popover measures itself via rc-resize-observer;
@@ -23,12 +23,15 @@ beforeAll(() => {
   }
 });
 
-const { mockScope, setCdpEnabledSpy, resumeSpy, resolvedFramesMock } = vi.hoisted(() => {
+const { mockScope, mockAsk, setCdpEnabledSpy, setAskSpy, resumeSpy, resolvedFramesMock } = vi.hoisted(() => {
   const resume = vi.fn();
   return {
     mockScope: { hasCdpCapability: true, cdpEnabled: true, cdpOwned: true, paused: false, resume },
+    // Settings → Debug mode: whether a press that turns it on asks first.
+    mockAsk: { first: true },
     resumeSpy: resume,
     setCdpEnabledSpy: vi.fn(),
+    setAskSpy: vi.fn(),
     resolvedFramesMock: {
       map: new Map<
         string,
@@ -51,7 +54,8 @@ vi.mock('@openheaders/ui/panel/data/initiator/use-resolved-frames', async (impor
 
 vi.mock('@openheaders/ui/workbench/settings/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openheaders/ui/workbench/settings/hooks')>()),
-  useSetting: () => [false, setCdpEnabledSpy],
+  useSetting: (key: string) =>
+    key === 'inspection.cdpAskBeforeEnable' ? [mockAsk.first, setAskSpy] : [false, setCdpEnabledSpy],
 }));
 
 const { bridgeCallSpy } = vi.hoisted(() => ({
@@ -75,6 +79,7 @@ import { type ConsoleRevealRequest, ConsoleView } from '@openheaders/ui/panel/co
 import { resetConsolePrefs, setConsolePrefs } from '@openheaders/ui/panel/data/console-prefs';
 import type { ConsoleRequestJoin } from '@openheaders/ui/panel/data/console-request-join';
 import type { XhrLogConsoleEntry } from '@openheaders/ui/panel/data/console-xhr-log';
+import { askCardShown, findAskCard } from '../../helpers/debug-mode-ask';
 
 function installNavigation(
   openResource: HostNavigation['openResource'],
@@ -148,6 +153,9 @@ beforeEach(() => {
   mockScope.cdpEnabled = true;
   mockScope.cdpOwned = true;
   mockScope.paused = false;
+  mockAsk.first = true;
+  setCdpEnabledSpy.mockReset();
+  setAskSpy.mockReset();
   resumeSpy.mockClear();
   setCdpEnabledSpy.mockClear();
   resolvedFramesMock.map.clear();
@@ -442,13 +450,37 @@ describe('ConsoleView never-silent surfaces', () => {
     expect(container.textContent).toContain('Console capture needs Debug mode');
   });
 
-  it('Debug mode off — offers to enable it', () => {
+  it('Debug mode off — offers to enable it, and asks before it does', async () => {
     mockScope.cdpEnabled = false;
     mockScope.cdpOwned = false;
     const { container } = renderView([]);
     expect(container.textContent).toContain('Enable Debug mode to view console logs');
     fireEvent.click(screen.getByRole('button', { name: 'Enable Debug mode' }));
+
+    const asked = await findAskCard();
+    expect(setCdpEnabledSpy).not.toHaveBeenCalled();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Turn on' }));
     expect(setCdpEnabledSpy).toHaveBeenCalledWith(true);
+    expect(setAskSpy).not.toHaveBeenCalled();
+    // The word closes the card by itself — here the setting never moves.
+    await waitFor(() => expect(askCardShown()).toBe(false));
+  });
+
+  it('Debug mode off on a watched browser — nothing of this browser’s is offered', () => {
+    mockScope.cdpEnabled = false;
+    mockScope.cdpOwned = false;
+    renderView([], { remoteCapture: { available: true, enabled: false, capturing: false } });
+    expect(screen.queryByRole('button', { name: 'Enable Debug mode' })).toBeNull();
+  });
+
+  it('Debug mode off — one press where Settings says not to ask', () => {
+    mockScope.cdpEnabled = false;
+    mockScope.cdpOwned = false;
+    mockAsk.first = false;
+    renderView([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Debug mode' }));
+    expect(setCdpEnabledSpy).toHaveBeenCalledWith(true);
+    expect(askCardShown()).toBe(false);
   });
 
   it('Debug mode on but tab out of scope — steer to Debug mode', () => {
@@ -464,6 +496,19 @@ describe('ConsoleView never-silent surfaces', () => {
     expect(container.querySelector('.dt-console-banner')?.textContent).toContain('Debug mode is off');
     // The already-captured entry stays readable rather than vanishing.
     expect(container.querySelectorAll('.dt-console-row')).toHaveLength(1);
+  });
+
+  it('capture stopped mid-session — the banner’s own Enable asks before it does', async () => {
+    mockScope.cdpEnabled = false;
+    mockScope.cdpOwned = false;
+    const { container } = renderView([entry('captured before stop')]);
+    const banner = container.querySelector('.dt-console-banner') as HTMLElement;
+    fireEvent.click(within(banner).getByRole('button', { name: 'Enable Debug mode' }));
+
+    const asked = await findAskCard();
+    expect(setCdpEnabledSpy).not.toHaveBeenCalled();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Turn on' }));
+    expect(setCdpEnabledSpy).toHaveBeenCalledWith(true);
   });
 
   it('Debug mode paused on the tab — says so, and Resume is the way back', () => {

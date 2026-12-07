@@ -323,6 +323,11 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.inspection.cdpEnabled.description':
     '以与浏览器内置开发者工具相同的深度检查和修改请求——页面加载、worker 和 iframe，而不只是页面级 fetch。开启期间浏览器会在每个已附加的标签页上显示调试横幅；它默认关闭，你可以随时开启。',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint': '调试模式在 Chrome 和 Edge 中可用。',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': '开启调试模式前先询问',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    '每次开启调试模式时，先显示浏览器的调试横幅并询问。',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    '调试模式在 Chrome 和 Edge 中可用。',
   'workbench.settings.def.inspection.cdpScope.label': '附加到哪些标签页',
   'workbench.settings.def.inspection.cdpScope.description':
     '开启时调试模式附加到哪些标签页。“DevTools 打开处”附加到开着开发者工具的浏览器标签页。“聚焦的标签页”跟随活动的浏览器标签页，无需打开开发者工具——切换到新标签页或内部页面时，保持附加在之前的标签页上而不是来回抖动。“两者”将二者结合。无论此选择如何，也可以从底栏把单个浏览器标签页固定进来。',

@@ -9,6 +9,9 @@
  *
  * Plus the paused tabs: the surface's own paused tab says so on the
  * popover's first line, the others are listed, each with its Resume.
+ *
+ * Plus the switch: turning Debug mode on asks first, from the switch and
+ * from the chord alike; turning it off does not.
  */
 
 import '../helpers/resize-observer';
@@ -23,11 +26,13 @@ import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settin
 import {
   __resetStoreForTests,
   configureSettingsStorage,
+  get,
   initSettingsStore,
   set,
 } from '@openheaders/ui/workbench/settings/store';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { askCardShown, findAskCard } from '../helpers/debug-mode-ask';
 
 const HINT = /available in Chrome and Edge/i;
 
@@ -174,6 +179,66 @@ describe('DebugModePill paused tabs', () => {
 
     expect(screen.queryByTestId('debug-mode-paused-here')).toBeNull();
     expect(screen.queryByTestId('debug-mode-paused-tabs')).toBeNull();
+  });
+});
+
+describe('DebugModePill switch', () => {
+  beforeEach(() => {
+    registerCapability('cdpInspection', () => true);
+  });
+
+  it('asks before it turns Debug mode on, and turns it on at the word', async () => {
+    render(<DebugModePill tabSource="active" />);
+    const toggle = await screen.findByRole('switch');
+    fireEvent.click(toggle);
+
+    const asked = await findAskCard();
+    expect(get('inspection.cdpEnabled')).toBe(false);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    // The switch's hint steps aside for the question: Escape must reach the card, not a hint over it.
+    fireEvent.mouseEnter(toggle);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(document.querySelector('.ant-tooltip:not(.ant-tooltip-hidden)')).toBeNull();
+
+    fireEvent.click(within(asked).getByRole('button', { name: 'Turn on' }));
+    expect(get('inspection.cdpEnabled')).toBe(true);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+  });
+
+  it('turns Debug mode off with no question', async () => {
+    set('inspection.cdpEnabled', true);
+    render(<DebugModePill tabSource="active" />);
+    fireEvent.click(await screen.findByRole('switch'));
+
+    expect(get('inspection.cdpEnabled')).toBe(false);
+    expect(askCardShown()).toBe(false);
+  });
+
+  it('asks from the chord what the switch asks, and the chord again takes it back', async () => {
+    const pressShiftD = (): void => {
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'D', code: 'KeyD', shiftKey: true, bubbles: true, cancelable: true }),
+      );
+    };
+    render(<DebugModePill tabSource="active" />);
+    await screen.findByRole('switch');
+
+    act(pressShiftD);
+    await findAskCard();
+    expect(get('inspection.cdpEnabled')).toBe(false);
+
+    act(pressShiftD);
+    await waitFor(() => expect(askCardShown()).toBe(false));
+    expect(get('inspection.cdpEnabled')).toBe(false);
+  });
+
+  it('is one press where Settings says not to ask', async () => {
+    set('inspection.cdpAskBeforeEnable', false);
+    render(<DebugModePill tabSource="active" />);
+    fireEvent.click(await screen.findByRole('switch'));
+
+    expect(get('inspection.cdpEnabled')).toBe(true);
+    expect(askCardShown()).toBe(false);
   });
 });
 

@@ -45,6 +45,11 @@ export const sharedChrome = {
   'shared.chrome.debug.pausedShort': 'En pause sur cet onglet',
   'shared.chrome.debug.pausedTabs': 'Onglets en pause',
   'shared.chrome.debug.resume': 'Reprendre',
+  'shared.chrome.debug.ask.title': 'Activer le mode débogage ?',
+  'shared.chrome.debug.ask.body':
+    'Tant que le mode débogage est actif, le navigateur affiche ce bandeau sur tous les onglets.',
+  'shared.chrome.debug.ask.turnOn': 'Activer',
+  'shared.chrome.debug.ask.dontShow': 'Ne plus afficher',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'Système',

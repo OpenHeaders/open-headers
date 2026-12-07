@@ -2,6 +2,8 @@
  * useDebugModeShortcut — one global keydown listener that toggles debug
  * mode (`inspection.cdpEnabled`) from every surface that mounts the
  * DebugModePill: popup, side panel, workbench, and the DevTools panel.
+ * Turning it on is the caller's press — the control's own, so the chord
+ * asks what its switch asks; turning it off is done here.
  *
  * The DevTools panel has no shortcut registry, so binding this in the
  * shared control (rather than per-surface dispatchers) is what makes the
@@ -18,7 +20,7 @@
 import { hasCapability } from '@openheaders/core/capabilities';
 import { buildChordsFromEvent } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
 import { get as getSetting, set as setSetting } from '@openheaders/ui/workbench/settings/store';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 function isInputFocused(): boolean {
   const el = document.activeElement;
@@ -37,7 +39,10 @@ function readToggleChord(): string {
   }
 }
 
-export function useDebugModeShortcut(): void {
+export function useDebugModeShortcut(turnOn: () => void): void {
+  const turnOnRef = useRef(turnOn);
+  turnOnRef.current = turnOn;
+
   useEffect(() => {
     if (!hasCapability('cdpInspection')) return;
 
@@ -46,7 +51,8 @@ export function useDebugModeShortcut(): void {
       const chord = readToggleChord();
       if (!chord || !buildChordsFromEvent(e).includes(chord)) return;
       e.preventDefault();
-      setSetting('inspection.cdpEnabled', !getSetting('inspection.cdpEnabled'));
+      if (getSetting('inspection.cdpEnabled')) setSetting('inspection.cdpEnabled', false);
+      else turnOnRef.current();
     };
 
     document.addEventListener('keydown', onKeyDown);

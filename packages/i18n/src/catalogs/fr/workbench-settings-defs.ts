@@ -423,6 +423,11 @@ export const workbenchSettingsDefs = {
     "c'est activé par défaut dans Chrome et Edge, et vous pouvez le désactiver à tout moment.",
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'Le mode débogage est disponible dans Chrome et Edge.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'Demander avant d’activer le mode débogage',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'Affiche le bandeau de débogage du navigateur et demande d’abord, chaque fois que le mode débogage est activé.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'Le mode débogage est disponible dans Chrome et Edge.',
   'workbench.settings.def.inspection.cdpScope.label': 'Attacher à quels onglets',
   'workbench.settings.def.inspection.cdpScope.description':
     "À quels onglets le mode débogage s'attache tant qu'il est activé. « Où DevTools est ouvert » s'attache " +

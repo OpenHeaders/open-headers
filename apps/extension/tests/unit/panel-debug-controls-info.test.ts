@@ -3,7 +3,8 @@
  * throttle dropdown, the system overrides — offer the one way to Debug
  * mode on this tab from where it stands: "Resume" while it is paused on
  * the tab, "Enable Debug mode" while it is off, nothing once the tab is
- * controlled.
+ * controlled. Where the action turns Debug mode on, the card's paragraph
+ * also carries the browser's banner — and only there.
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
@@ -41,6 +42,15 @@ describe.each([
     expect(actions?.[0]).toMatchObject({ label: 'panel.debug.enableDebugMode', primary: true });
     actions?.[0]?.onClick();
     expect(onEnableDebug).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the browser’s banner under its paragraph only where the action turns Debug mode on', () => {
+    // With it: the paragraph is no longer the bare sentence.
+    expect(typeof build(t, { cdpOwned: false, onEnableDebug: vi.fn() }).description).toBe('object');
+    // Resume brings nothing new to say, and neither does a card with no action.
+    expect(typeof build(t, { cdpOwned: false, onEnableDebug: vi.fn(), onResume: vi.fn() }).description).toBe('string');
+    expect(typeof build(t, { cdpOwned: false }).description).toBe('string');
+    expect(typeof build(t, { cdpOwned: true, onEnableDebug: vi.fn() }).description).toBe('string');
   });
 
   it('offers nothing on a tab out of scope with Debug mode on, or on a controlled tab', () => {
