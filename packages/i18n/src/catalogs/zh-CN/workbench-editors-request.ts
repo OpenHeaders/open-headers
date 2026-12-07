@@ -1235,6 +1235,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 令牌',
   'workbench.editors.request.arrivalTrust.trustThenTry': '先信任，然后重试。',
   'workbench.editors.request.arrivalTrust.trustedNow': '现已信任：请重试。',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    '此请求正在运行，未使用其脚本和这台设备上的机密：它开始时在这台设备上尚未受信任。',
+  'workbench.editors.request.arrivalTrust.trustThenStart': '先信任，然后重新开始。',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': '现已信任：请重新开始。',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

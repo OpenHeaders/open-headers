@@ -23,7 +23,9 @@
  *       recorded — its assertions read PASS.
  *   S4  Once this device holds the collection, the request's Scripts
  *       tab carries the grant's chip in place of the script mode's,
- *       and the script mode's again once it is trusted.
+ *       and the script mode's again once it is trusted; a held call's
+ *       strip says what it went without, a streaming one's while it
+ *       is still running too.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first; the
  * playground boots as Playwright's webServer.
@@ -344,6 +346,35 @@ test('S4 — once this device holds the collection, the request’s Scripts tab 
     'Before invoke · Collection ‘Scripted Books’',
   );
   await expect(leftOut.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await expect(leftOut).toContainText('Trust it, then try again.');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
+  // A held streaming call says the same while it is still running, off its sent frame, and its box says
+  // to start it again: a trust reaches a call where it is invoked.
+  await openGrpcRequest('e2esgr03');
+  await expect.poll(async () => invokeButton().isEnabled(), { timeout: 15_000 }).toBe(true);
+  await invokeButton().click();
+  await workbench
+    .getByTestId('grpc-timeline-sent-row')
+    .filter({ visible: true })
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 });
+  await expect(chip('grpc-streaming-badge')).toHaveCount(1);
+  // The collection's Before invoke and the request's two hooks.
+  await expect(heldTag).toHaveText('Not trusted · 3 scripts not run');
+  await heldTag.dispatchEvent('mouseover');
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(3);
+  await expect(workbench.getByText(/^This request is running without its scripts/)).toBeVisible();
+  await expect(leftOut).toContainText('Trust it, then start it again.');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+  // Invoke has morphed into Stop: the ended call keeps its tag, in an ended send's words.
+  await invokeButton().click();
+  await expect(statusTag()).toContainText('1 CANCELLED', { timeout: 15_000 });
+  await expect(heldTag).toHaveText('Not trusted · 3 scripts not run');
+  await heldTag.dispatchEvent('mouseover');
+  await expect(leftOut).toContainText('Trust it, then try again.');
   await heldTag.dispatchEvent('mouseout');
   await expect(leftOut).toHaveCount(0);
 

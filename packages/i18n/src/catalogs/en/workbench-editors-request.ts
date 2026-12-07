@@ -1380,6 +1380,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 token',
   'workbench.editors.request.arrivalTrust.trustThenTry': 'Trust it, then try again.',
   'workbench.editors.request.arrivalTrust.trustedNow': 'Trusted now: try again.',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    "This request is running without its scripts and without this device's secrets: it was not trusted on this device when it started.",
+  'workbench.editors.request.arrivalTrust.trustThenStart': 'Trust it, then start it again.',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': 'Trusted now: start it again.',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

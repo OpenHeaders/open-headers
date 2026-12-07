@@ -357,6 +357,11 @@ const WsSessionPane: React.FC<WsSessionPaneProps> = ({
             </Tag>
           </ConnectionDetailsTooltip>
           {proxyRouteHasBadge(live?.open?.proxyRoute) && <ProxyRouteTag route={live?.open?.proxyRoute} />}
+          <HeldBackTag
+            heldBack={live?.open?.held?.heldBack}
+            sentAsWritten={live?.open?.held?.sentAsWritten}
+            stillOpen
+          />
           <WsScriptsTag digest={scriptsDigest} />
         </>
       ) : (

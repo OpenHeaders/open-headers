@@ -11,6 +11,7 @@
  */
 
 import type { ArrivalTrustRecord } from '@openheaders/core/arrival-trust';
+import type { GrpcStreamEventWire, MqttStreamEventWire, WsStreamEventWire } from '@openheaders/core/bridge';
 import { decodeMqttPacket, encodeMqttPacket, MQTT_PROTOCOL_VERSIONS, type MqttPacket } from '@openheaders/core/mqtt';
 import { buildRegistry, encodeMessage, parseProto, writeGrpcFrame } from '@openheaders/core/proto';
 import type { ScriptExecutionResult } from '@openheaders/core/scripts';
@@ -19,9 +20,11 @@ import type {
   AuthConfig,
   Collection,
   Environment,
+  ExecutedHeldBack,
   Folder,
   GrpcRequest,
   MqttRequest,
+  SentAsWrittenReference,
   Spec,
   Vault,
   WebSocketRequest,
@@ -30,7 +33,7 @@ import type {
 import type { UnresolvedReferences } from '@openheaders/core/variables';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeGrpcInvoke } from '../../../src/live/grpc-exec/execute';
-import type { GrpcTransport, GrpcTransportRequest } from '../../../src/live/grpc-exec/transport';
+import type { GrpcStreamCallbacks, GrpcTransport, GrpcTransportRequest } from '../../../src/live/grpc-exec/transport';
 import { executeMqttSession } from '../../../src/live/mqtt-exec/execute';
 import {
   closeActiveMqttSession,
@@ -40,7 +43,7 @@ import {
 import type { MqttByteTransport, MqttStreamCallbacks } from '../../../src/live/mqtt-exec/transport';
 import type { SessionScriptHost, SessionScriptInput } from '../../../src/live/request-exec/script-hooks';
 import { setSecretManagerBroker } from '../../../src/live/request-exec/secret-manager-broker';
-import { sessionUnderHold } from '../../../src/live/request-exec/session-hold';
+import { heldWhileOpen, sessionUnderHold } from '../../../src/live/request-exec/session-hold';
 import { buildOracleSessionResolution } from '../../../src/live/request-exec/session-resolution';
 import { HELD_REFERENCE_HINT } from '../../../src/live/request-exec/unresolved-references';
 import { executeWsSession } from '../../../src/live/ws-exec/execute';
@@ -322,6 +325,7 @@ package library.v1;
 
 service Library {
   rpc GetNote(Note) returns (Note);
+  rpc WatchNotes(Note) returns (stream Note);
 }
 
 message Note { string text = 1; }
@@ -490,6 +494,36 @@ describe('what a session goes on with', () => {
   });
 });
 
+// ── What the opening frame says, alone ────────────────────────────────
+
+describe('what the frame that opens a session says of its hold', () => {
+  const hold = { took: () => false };
+  const heldBack: ExecutedHeldBack = {
+    scripts: [{ kind: 'ws-on-message', level: 'request', uid: 'wsrq0001', name: 'Live' }],
+  };
+  const taken: SentAsWrittenReference = { reference: 'vault.api_key', hint: HELD_REFERENCE_HINT, kind: 'held' };
+  const missed: SentAsWrittenReference = { reference: 'vault.no_such_entry', hint: 'Set this secret in the Vault.' };
+
+  it('a held session: its scripts not run and the references the hold took, a plain miss left out', () => {
+    expect(heldWhileOpen(hold, heldBack, [taken, missed])).toEqual({ heldBack, sentAsWritten: [taken] });
+  });
+
+  it('each word alone when the other has nothing to say', () => {
+    expect(heldWhileOpen(hold, heldBack, undefined)).toEqual({ heldBack });
+    expect(heldWhileOpen(hold, heldBack, [missed])).toEqual({ heldBack });
+    expect(heldWhileOpen(hold, undefined, [taken])).toEqual({ sentAsWritten: [taken] });
+  });
+
+  it('a held session that went without nothing says nothing', () => {
+    expect(heldWhileOpen(hold, undefined, undefined)).toBeUndefined();
+    expect(heldWhileOpen(hold, undefined, [missed])).toBeUndefined();
+  });
+
+  it('a session that is not held says nothing, whatever it carried', () => {
+    expect(heldWhileOpen(null, heldBack, [taken, missed])).toBeUndefined();
+  });
+});
+
 // ── The resolution's seat ─────────────────────────────────────────────
 
 describe('a held session’s resolution', () => {
@@ -639,6 +673,51 @@ describe('a held WebSocket session', () => {
     expect(snapshot.outcome).toMatchObject({ kind: 'failed', error: 'The URL must start with ws:// or wss://.' });
     expect(t.dialed()).toBe(false);
     expect(snapshot.heldBack?.scripts).toHaveLength(2);
+  });
+
+  const openFrameOf = (frames: WsStreamEventWire[]) =>
+    frames.find((frame): frame is Extract<WsStreamEventWire, { kind: 'open' }> => frame.kind === 'open');
+
+  it('says what it went without on the frame that opens it, while it is still open', async () => {
+    const t = wsRig();
+    const frames: WsStreamEventWire[] = [];
+    const settled = executeWsSession(wsRequest(arrived), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: t.transport,
+      sendId: 'held-ws-open',
+      scriptHost: scriptedHost().host,
+      emitStreamEvent: (frame) => frames.push(frame),
+    });
+    await until(t.dialed);
+    t.open();
+    const opened = openFrameOf(frames);
+    closeActiveWsSession('held-ws-open');
+    const snapshot = await settled;
+
+    expect(snapshot.heldBack?.scripts).toHaveLength(2);
+    expect(opened?.held).toEqual({ heldBack: snapshot.heldBack, sentAsWritten: [HELD('vault.api_key')] });
+  });
+
+  it('the opening frame of the same session in the person’s own collection says nothing of a hold', async () => {
+    const t = wsRig();
+    const frames: WsStreamEventWire[] = [];
+    const settled = executeWsSession(wsRequest(own), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: t.transport,
+      sendId: 'own-ws-open',
+      scriptHost: scriptedHost().host,
+      emitStreamEvent: (frame) => frames.push(frame),
+    });
+    await until(t.dialed);
+    t.open();
+    const opened = openFrameOf(frames);
+    closeActiveWsSession('own-ws-open');
+    await settled;
+
+    expect(opened).toBeDefined();
+    expect(opened).not.toHaveProperty('held');
   });
 
   it('the same session in the person’s own collection runs as it always did', async () => {
@@ -804,6 +883,39 @@ describe('a held gRPC call', () => {
       oauthToken: true,
     });
   });
+
+  it('a held streaming call says what it went without on its sent frame, while it is still open', async () => {
+    const frames: GrpcStreamEventWire[] = [];
+    const stream: { callbacks: GrpcStreamCallbacks | null } = { callbacks: null };
+    const transport: GrpcTransport = {
+      invoke: () => Promise.reject(new Error('unary invoke not expected')),
+      openStream(_request, callbacks) {
+        stream.callbacks = callbacks;
+        return { sendMessage: () => {}, halfClose: () => {} };
+      },
+    };
+    const settled = executeGrpcInvoke(
+      grpcRequest(arrived, { method: { service: 'library.v1.Library', rpc: 'WatchNotes' } }),
+      {
+        workspaceId: null,
+        environmentId: undefined,
+        transport,
+        spec: SPEC,
+        sendId: 'held-grpc-open',
+        scriptHost: scriptedHost().host,
+        emitStreamEvent: (frame) => frames.push(frame),
+      },
+    );
+    await until(() => stream.callbacks !== null);
+    const sent = frames.find((frame): frame is Extract<GrpcStreamEventWire, { kind: 'sent' }> => frame.kind === 'sent');
+    stream.callbacks?.onHead(200, []);
+    stream.callbacks?.onTrailers([{ key: 'grpc-status', value: '0' }]);
+    stream.callbacks?.onEnd();
+    const snapshot = await settled;
+
+    expect(snapshot.heldBack?.scripts).toHaveLength(2);
+    expect(sent?.held).toEqual({ heldBack: snapshot.heldBack, sentAsWritten: [HELD('vault.api_key')] });
+  });
 });
 
 // ── MQTT ──────────────────────────────────────────────────────────────
@@ -880,6 +992,53 @@ describe('a held MQTT session', () => {
     expect(ran.map((input) => input.kind)).toEqual(['mqtt-before-publish']);
     expect(snapshot.heldBack).toBeUndefined();
     expect(snapshot.sentAsWritten).toBeUndefined();
+  });
+
+  const openFrameOf = (frames: MqttStreamEventWire[]) =>
+    frames.find((frame): frame is Extract<MqttStreamEventWire, { kind: 'open' }> => frame.kind === 'open');
+
+  it('says what it went without on the frame that opens it, while it is still open', async () => {
+    const t = mqttRig();
+    const frames: MqttStreamEventWire[] = [];
+    const settled = executeMqttSession(mqttRequest(arrived), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: t.transport,
+      sendId: 'held-mqtt-open',
+      scriptHost: scriptedHost().host,
+      emitStreamEvent: (frame) => frames.push(frame),
+    });
+    await until(t.dialed);
+    t.establish();
+    t.push(connack);
+    const opened = openFrameOf(frames);
+    closeActiveMqttSession('held-mqtt-open');
+    const snapshot = await settled;
+
+    expect(snapshot.heldBack?.scripts).toHaveLength(2);
+    expect(opened?.held).toEqual({ heldBack: snapshot.heldBack, sentAsWritten: [HELD('vault.api_key')] });
+  });
+
+  it('the opening frame of the same session in the person’s own collection says nothing of a hold', async () => {
+    const t = mqttRig();
+    const frames: MqttStreamEventWire[] = [];
+    const settled = executeMqttSession(mqttRequest(own), {
+      workspaceId: null,
+      environmentId: undefined,
+      transport: t.transport,
+      sendId: 'own-mqtt-open',
+      scriptHost: scriptedHost().host,
+      emitStreamEvent: (frame) => frames.push(frame),
+    });
+    await until(t.dialed);
+    t.establish();
+    t.push(connack);
+    const opened = openFrameOf(frames);
+    closeActiveMqttSession('own-mqtt-open');
+    await settled;
+
+    expect(opened).toBeDefined();
+    expect(opened).not.toHaveProperty('held');
   });
 
   it('a host that injects its resolution hands the hold beside it: no hook', async () => {

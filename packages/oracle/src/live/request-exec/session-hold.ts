@@ -16,10 +16,12 @@
  *   - The executor's seat is {@link sessionUnderHold}: the hooks are
  *     composed as ever and none runs, an OAuth 2.0 credential is dropped
  *     with its token unread, and the snapshot names both.
+ *   - The frame that opens the session says the same while it is open
+ *     ({@link heldWhileOpen}), so its strip need not wait for the end.
  */
 
 import type { SessionScriptKind } from '@openheaders/core/scripts';
-import type { ExecutedHeldBack, HeldBackScript } from '@openheaders/core/types';
+import type { ExecutedHeldBack, HeldBackScript, LiveHeldBack, SentAsWrittenReference } from '@openheaders/core/types';
 import type { SessionCredentialCarry } from '../session-credential';
 import { notRun } from './leaf-hold';
 import type { SessionScriptChains } from './session-script-plane';
@@ -60,4 +62,25 @@ export function sessionUnderHold<K extends SessionScriptKind>(
   }
   if (credential?.kind === 'oauth2') return { chains: null, credential: null, heldBack: { scripts, oauthToken: true } };
   return { chains: null, credential, heldBack: scripts.length > 0 ? { scripts } : undefined };
+}
+
+/**
+ * What the frame that opens a session says of its hold while it is
+ * still open: the snapshot's `heldBack` and the references among its
+ * Connect-time `sentAsWritten` the hold took. `undefined` for a session
+ * that is not held, and for a held one that went without nothing — its
+ * frame is then the frame of any session.
+ */
+export function heldWhileOpen(
+  hold: SessionHold | null,
+  heldBack: ExecutedHeldBack | undefined,
+  sentAsWritten: readonly SentAsWrittenReference[] | undefined,
+): LiveHeldBack | undefined {
+  if (hold === null) return undefined;
+  const taken = (sentAsWritten ?? []).filter((note) => note.kind === 'held');
+  if (heldBack === undefined && taken.length === 0) return undefined;
+  return {
+    ...(heldBack !== undefined ? { heldBack } : {}),
+    ...(taken.length > 0 ? { sentAsWritten: taken } : {}),
+  };
 }

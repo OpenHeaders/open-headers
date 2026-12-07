@@ -22,6 +22,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Dropdown, Tabs, Tag, Typography, theme } from 'antd';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
+import HeldBackTag from '../request-editor/response/HeldBackTag';
 import ProxyRouteTag, { proxyRouteHasBadge } from '../request-editor/response/ProxyRouteTag';
 import { useTonePillStyle } from '../request-editor/response/response-status';
 import ResponseHeadersView from '../request-editor/response/ResponseHeadersView';
@@ -183,6 +184,7 @@ const GrpcStreamPane: React.FC<GrpcStreamPaneProps> = ({
             {t('workbench.editors.grpc.stream.streamingBadge')}
           </Tag>
           {proxyRouteHasBadge(live?.head?.proxyRoute) && <ProxyRouteTag route={live?.head?.proxyRoute} />}
+          <HeldBackTag heldBack={live?.held?.heldBack} sentAsWritten={live?.held?.sentAsWritten} stillOpen />
           <GrpcScriptsTag digest={scriptsDigest} />
         </>
       ) : (

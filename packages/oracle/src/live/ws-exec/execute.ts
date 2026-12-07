@@ -101,7 +101,7 @@ import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../re
 import { parseUrlParams, type SessionScriptHost } from '../request-exec/script-hooks';
 import { createScriptVariableScope } from '../request-exec/script-scope';
 import { registerActiveSend } from '../request-exec/send-stream';
-import { type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
+import { heldWhileOpen, type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
 import {
   buildOracleSessionResolution,
   NO_WORKSPACE_VARIABLE_LAYER,
@@ -982,11 +982,13 @@ export async function executeWsSession(
                 opened = true;
                 // The handshake carried Connect's codes — the record.
                 if (connectTotp !== null) totp.record(connectTotp.used);
-                emitter?.open(selectedProtocol, negotiatedExtensions, proxyRoute, {
-                  url: dialUrl,
-                  requestHeaders,
-                  secretHeaderKeys,
-                });
+                emitter?.open(
+                  selectedProtocol,
+                  negotiatedExtensions,
+                  proxyRoute,
+                  { url: dialUrl, requestHeaders, secretHeaderKeys },
+                  heldWhileOpen(hold, heldBack, sentAsWrittenAttribution(unresolved, hold?.took)),
+                );
               }
               armIdleTimer();
               startHeartbeat();

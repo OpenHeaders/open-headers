@@ -22,7 +22,7 @@
  */
 
 import { hostBridge, type MqttStreamEventWire, type MqttStreamItemWire } from '@openheaders/core/bridge';
-import type { ExecutedProxyRoute } from '@openheaders/core/types';
+import type { ExecutedProxyRoute, LiveHeldBack } from '@openheaders/core/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Session-only timing retained past materialization — joins the
@@ -60,6 +60,9 @@ export interface LiveMqttSession {
     remainingLength?: number;
     clientId: string;
     proxyRoute?: ExecutedProxyRoute;
+    /** What a session this device holds back went without — the
+     *  session strip's "Not trusted" while it is open. */
+    held?: LiveHeldBack;
   } | null;
   /** When Connect left — the ticking lifecycle base. */
   startedAt: number;
@@ -160,6 +163,7 @@ export function useLiveMqttSession(): {
             ...(event.remainingLength !== undefined ? { remainingLength: event.remainingLength } : {}),
             clientId: event.clientId,
             ...(event.proxyRoute !== undefined ? { proxyRoute: event.proxyRoute } : {}),
+            ...(event.held !== undefined ? { held: event.held } : {}),
           };
           acc.connectedAt = event.atMs ?? Date.now();
         } else if (event.kind === 'items') {

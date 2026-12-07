@@ -429,5 +429,27 @@ describe('executeGrpcStream — live event feed', () => {
     if (events[2].kind !== 'messages') throw new Error('expected messages frame');
     expect(events[2].items.map((m) => m.direction)).toEqual(['up', 'down']);
     expect(events[2].items.every((m) => m.atMs > 0)).toBe(true);
+    // A call that is not held says nothing of a hold.
+    expect(events[0]).not.toHaveProperty('held');
+  });
+
+  it('the sent frame of a held call says what it went without, while the call is open', async () => {
+    const fake = streamTransport();
+    const events: GrpcStreamEventWire[] = [];
+    const held = {
+      heldBack: {
+        scripts: [{ kind: 'grpc-on-message' as const, level: 'request' as const, uid: 'grpc0001', name: 'Note' }],
+      },
+    };
+    const pending = executeGrpcStream(
+      params(fake.transport, { sendId: 'send-held', emitEvent: (e) => events.push(e), held }),
+    );
+    // Said at dispatch: before the server has answered anything.
+    expect(events).toEqual([expect.objectContaining({ kind: 'sent', held })]);
+    const cb = fake.cb();
+    cb.onHead(200, [{ key: 'content-type', value: 'application/grpc+proto' }]);
+    cb.onTrailers(okTrailers);
+    cb.onEnd();
+    await pending;
   });
 });

@@ -418,6 +418,11 @@ const MqttSessionPane: React.FC<MqttSessionPaneProps> = ({
             </Tag>
           </ConnectionDetailsTooltip>
           {proxyRouteHasBadge(live?.open?.proxyRoute) && <ProxyRouteTag route={live?.open?.proxyRoute} />}
+          <HeldBackTag
+            heldBack={live?.open?.held?.heldBack}
+            sentAsWritten={live?.open?.held?.sentAsWritten}
+            stillOpen
+          />
           <MqttScriptsTag digest={scriptsDigest} />
         </>
       ) : (

@@ -294,3 +294,45 @@ describe('HeldBackTag', () => {
     expect(screen.queryByTestId('oh-response-held-back')).toBeNull();
   });
 });
+
+describe('HeldBackTag under a session that is still open', () => {
+  const SENTENCE_OPEN =
+    "This request is running without its scripts and without this device's secrets: it was not trusted on this device when it started.";
+  const TRUST_THEN_START = 'Trust it, then start it again.';
+  const TRUSTED_NOW_START = 'Trusted now: start it again.';
+
+  function renderOpen(sent: Sent, collectionUid: string | undefined): void {
+    render(
+      <EditingScopeWorkspaceProvider workspaceId={WS}>
+        <ResponseLeafProvider workspaceId={WS} collectionUid={collectionUid}>
+          <HeldBackTag heldBack={sent.heldBack} sentAsWritten={sent.sentAsWritten} stillOpen />
+        </ResponseLeafProvider>
+      </EditingScopeWorkspaceProvider>,
+    );
+  }
+
+  it('says the session is running without them, and to start it again beside the same press', async () => {
+    await storage.set(wsKeys(WS).arrivalTrust, HELD_COLLECTION);
+    renderOpen({ heldBack: TWO_SCRIPTS, sentAsWritten: [HELD_REFERENCE] }, 'col00001');
+    expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
+    await openBox();
+    expect(screen.getByText(SENTENCE_OPEN)).toBeTruthy();
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    expect(rowsOf('oh-left-out-script')).toHaveLength(2);
+    expect(rowsOf('oh-left-out-reference')).toEqual(['Not read | {{vault.PAYMENTS_KEY}}']);
+    expect(await screen.findByText(TRUST_THEN_START)).toBeTruthy();
+    expect(screen.queryByText(TRUST_THEN_TRY)).toBeNull();
+    expect(screen.getByTestId('oh-arrival-trust-grant').textContent).toBe('Trust this collection');
+  });
+
+  it('once trusted says to start it again: the open session read its trust where it connected', async () => {
+    await storage.set(wsKeys(WS).arrivalTrust, HELD_COLLECTION);
+    renderOpen({ heldBack: TWO_SCRIPTS }, 'col00001');
+    await openBox();
+    fireEvent.click(await screen.findByTestId('oh-arrival-trust-grant'));
+    expect((await screen.findByTestId('oh-left-out-trusted')).textContent).toBe(TRUSTED_NOW_START);
+    expect(screen.queryByTestId('oh-arrival-trust-grant')).toBeNull();
+    expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
+    expect(rowsOf('oh-left-out-script')).toHaveLength(2);
+  });
+});

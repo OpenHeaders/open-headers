@@ -4,7 +4,8 @@
  * strip, a failed send's header row, a workflow step's response, and
  * the WebSocket, MQTT and gRPC panes. Each draws the tag off its own
  * snapshot and none for a send that went without nothing; a workflow
- * step's response says and offers nothing.
+ * step's response says and offers nothing. A session and a streaming
+ * call say it while still open too, off the frame that opened them.
  */
 
 import '../../helpers/monaco-page';
@@ -19,14 +20,18 @@ import type {
   ExecutedMqttSnapshot,
   ExecutedRequestSnapshot,
   ExecutedWsSnapshot,
+  LiveHeldBack,
   SentAsWrittenReference,
 } from '@openheaders/core/types';
 import GrpcResponsePane from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcResponsePane';
 import GrpcStreamPane from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcStreamPane';
+import type { LiveGrpcStream } from '@openheaders/ui/workbench/components/grpc-request-editor/useLiveGrpcStream';
 import WorkflowRunResponse from '@openheaders/ui/workbench/components/live/WorkflowRunResponse';
 import MqttSessionPane from '@openheaders/ui/workbench/components/mqtt-request-editor/MqttSessionPane';
+import type { LiveMqttSession } from '@openheaders/ui/workbench/components/mqtt-request-editor/useLiveMqttSession';
 import ResponseMetaStrip from '@openheaders/ui/workbench/components/request-editor/response/ResponseMetaStrip';
 import ResponsePanel from '@openheaders/ui/workbench/components/request-editor/response/ResponsePanel';
+import type { LiveWsSession } from '@openheaders/ui/workbench/components/websocket-request-editor/useLiveWsSession';
 import WsSessionPane from '@openheaders/ui/workbench/components/websocket-request-editor/WsSessionPane';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -236,5 +241,136 @@ describe('where a response says what its send went without', () => {
       />,
     );
     expect(noTag()).toBe(true);
+  });
+});
+
+describe('where a session says what it went without while it is still open', () => {
+  const STARTED = 1_765_100_000_000;
+  const HELD: LiveHeldBack = { heldBack: HELD_BACK };
+  const HELD_REFERENCE_ALONE: LiveHeldBack = { sentAsWritten: [HELD_REFERENCE] };
+
+  const wsLive = (open: LiveWsSession['open']): LiveWsSession => ({
+    open,
+    startedAt: STARTED,
+    items: [],
+    count: 0,
+    timestamps: [],
+    lifecycle: [],
+    lifecycleTimestamps: [],
+  });
+  const wsOpen = (held?: LiveHeldBack): LiveWsSession['open'] => ({
+    protocol: '',
+    extensions: '',
+    ...(held !== undefined ? { held } : {}),
+  });
+  const wsPane = (live: LiveWsSession): React.ReactElement => (
+    <WsSessionPane live={live} snapshot={null} timing={null} onClear={none} />
+  );
+
+  it("stands on a connected WebSocket session's strip, off the frame that opened it", () => {
+    show(wsPane(wsLive(wsOpen(HELD))));
+    expect(screen.getByTestId('ws-session-live-badge')).toBeTruthy();
+    expect(tagText()).toBe(TWO_NOT_RUN);
+    cleanup();
+    show(wsPane(wsLive(wsOpen(HELD_REFERENCE_ALONE))));
+    expect(tagText()).toBe('Not trusted');
+    cleanup();
+    show(wsPane(wsLive(wsOpen())));
+    expect(noTag()).toBe(true);
+    cleanup();
+    // Connecting: no frame has opened the session yet.
+    show(wsPane(wsLive(null)));
+    expect(noTag()).toBe(true);
+  });
+
+  const mqttLive = (held?: LiveHeldBack): LiveMqttSession => ({
+    open: { sessionPresent: false, reasonCode: 0, clientId: 'oh-client', ...(held !== undefined ? { held } : {}) },
+    startedAt: STARTED,
+    items: [],
+    count: 0,
+    timestamps: [],
+  });
+  const mqttPane = (live: LiveMqttSession): React.ReactElement => (
+    <MqttSessionPane live={live} snapshot={null} timing={null} protocolVersion="5.0" onClear={none} />
+  );
+
+  it("stands on a connected MQTT session's strip, off the frame that opened it", () => {
+    show(mqttPane(mqttLive(HELD)));
+    expect(screen.getByTestId('mqtt-session-live-badge')).toBeTruthy();
+    expect(tagText()).toBe(TWO_NOT_RUN);
+    cleanup();
+    show(mqttPane(mqttLive(HELD_REFERENCE_ALONE)));
+    expect(tagText()).toBe('Not trusted');
+    cleanup();
+    show(mqttPane(mqttLive()));
+    expect(noTag()).toBe(true);
+  });
+
+  const grpcLive = (held?: LiveHeldBack): LiveGrpcStream => ({
+    head: null,
+    startedAt: STARTED,
+    items: [],
+    count: 0,
+    timestamps: [],
+    scriptMarks: [],
+    scriptMarkTimestamps: [],
+    ...(held !== undefined ? { held } : {}),
+  });
+  const grpcPane = (live: LiveGrpcStream): React.ReactElement => (
+    <GrpcStreamPane live={live} snapshot={null} session={null} registry={null} method={undefined} onClear={none} />
+  );
+
+  it("stands on a running gRPC stream's strip, off its sent frame and before any head", () => {
+    show(grpcPane(grpcLive(HELD)));
+    expect(screen.getByTestId('grpc-streaming-badge')).toBeTruthy();
+    expect(tagText()).toBe(TWO_NOT_RUN);
+    cleanup();
+    show(grpcPane(grpcLive(HELD_REFERENCE_ALONE)));
+    expect(tagText()).toBe('Not trusted');
+    cleanup();
+    show(grpcPane(grpcLive()));
+    expect(noTag()).toBe(true);
+  });
+
+  const RUNNING = /^This request is running without its scripts/;
+  const RAN = /^This request ran without its scripts/;
+
+  async function sentenceOf(pane: React.ReactElement): Promise<string> {
+    show(pane);
+    fireEvent.mouseEnter(screen.getByTestId(TAG));
+    await screen.findByTestId('oh-left-out-box');
+    const sentence = screen.getByText(/^This request .* without its scripts/).textContent ?? '';
+    cleanup();
+    return sentence;
+  }
+
+  it('says on all three that the request is running without them, where an ended one says it ran', async () => {
+    expect(await sentenceOf(wsPane(wsLive(wsOpen(HELD))))).toMatch(RUNNING);
+    expect(await sentenceOf(mqttPane(mqttLive(HELD)))).toMatch(RUNNING);
+    expect(await sentenceOf(grpcPane(grpcLive(HELD)))).toMatch(RUNNING);
+
+    const wsEnded: ExecutedWsSnapshot = { ...WS_ENDED, heldBack: HELD_BACK };
+    const mqttEnded: ExecutedMqttSnapshot = { ...MQTT_ENDED, heldBack: HELD_BACK };
+    const grpcEnded: ExecutedGrpcSnapshot = { ...GRPC_ANSWERED, heldBack: HELD_BACK };
+    expect(await sentenceOf(<WsSessionPane live={null} snapshot={wsEnded} timing={null} onClear={none} />)).toMatch(
+      RAN,
+    );
+    expect(
+      await sentenceOf(
+        <MqttSessionPane live={null} snapshot={mqttEnded} timing={null} protocolVersion="5.0" onClear={none} />,
+      ),
+    ).toMatch(RAN);
+    expect(
+      await sentenceOf(
+        <GrpcStreamPane
+          live={null}
+          snapshot={grpcEnded}
+          session={null}
+          registry={null}
+          method={undefined}
+          onClear={none}
+        />,
+      ),
+    ).toMatch(RAN);
   });
 });

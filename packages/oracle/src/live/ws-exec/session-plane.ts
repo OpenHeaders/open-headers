@@ -21,7 +21,12 @@ import type {
   WsStreamEventWire,
   WsStreamMessageWire,
 } from '@openheaders/core/bridge';
-import type { ExecutedProxyRoute, ExecutedWsLifecycle, SentAsWrittenReference } from '@openheaders/core/types';
+import type {
+  ExecutedProxyRoute,
+  ExecutedWsLifecycle,
+  LiveHeldBack,
+  SentAsWrittenReference,
+} from '@openheaders/core/types';
 
 /** Flush the pending message batch on this cadence — the gRPC
  *  emitter's window; per-message `atMs` stamps keep arrival fidelity
@@ -38,12 +43,14 @@ export interface WsStreamEmitter {
    *  `proxyRoute` carries the transport's route decision so the live
    *  session strip attributes honestly before the snapshot settles;
    *  `handshake` carries the dialed URL and the composed request
-   *  headers so the timeline's Connected row reads the truth live. */
+   *  headers so the timeline's Connected row reads the truth live;
+   *  `held` what a session this device holds back went without. */
   open(
     protocol: string,
     extensions: string,
     proxyRoute?: ExecutedProxyRoute,
     handshake?: { url: string; requestHeaders: WsHandshakeHeaderWire[]; secretHeaderKeys?: string[] },
+    held?: LiveHeldBack,
   ): void;
   /** Enqueue one direction-tagged message; flushes by the time window. */
   message(message: WsStreamMessageWire): void;
@@ -76,7 +83,7 @@ export function createWsStreamEmitter(sendId: string, emit: (event: WsStreamEven
   };
 
   return {
-    open(protocol, extensions, proxyRoute, handshake) {
+    open(protocol, extensions, proxyRoute, handshake, held) {
       if (settled) return;
       // Open emits immediately, so the emit instant IS the observed
       // handshake-settled instant — the message frames' atMs law.
@@ -96,6 +103,7 @@ export function createWsStreamEmitter(sendId: string, emit: (event: WsStreamEven
                 : {}),
             }
           : {}),
+        ...(held !== undefined ? { held } : {}),
         atMs: Date.now(),
       });
     },

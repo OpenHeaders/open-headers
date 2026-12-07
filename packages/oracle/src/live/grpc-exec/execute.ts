@@ -63,7 +63,7 @@ import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../re
 import type { SessionScriptHost } from '../request-exec/script-hooks';
 import { createScriptVariableScope } from '../request-exec/script-scope';
 import { registerActiveSend } from '../request-exec/send-stream';
-import { type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
+import { heldWhileOpen, type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
 import {
   buildOracleSessionResolution,
   NO_WORKSPACE_VARIABLE_LAYER,
@@ -477,6 +477,7 @@ export async function executeGrpcInvoke(
 
   // ── Streaming shapes: the stream executor owns the wire from here ──
   if (rpc.streaming !== 'unary') {
+    const held = heldWhileOpen(hold, heldBack, sentAsWrittenAttribution(unresolved, hold?.took));
     const streamSnapshot = await executeGrpcStream({
       transport: options.transport,
       authority,
@@ -488,6 +489,7 @@ export async function executeGrpcInvoke(
       ...(settings.unixSocketPath !== undefined ? { unixSocketPath: settings.unixSocketPath } : {}),
       metadata,
       ...(secretMetadataKeys.length > 0 ? { secretMetadataKeys } : {}),
+      ...(held !== undefined ? { held } : {}),
       ...(settings.timeoutMs !== undefined ? { timeoutMs: settings.timeoutMs } : {}),
       registry,
       inputType: rpc.inputType,

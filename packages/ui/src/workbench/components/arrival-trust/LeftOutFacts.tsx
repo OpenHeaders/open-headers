@@ -6,7 +6,9 @@
  * still held, the one press that trusts it; once trusted, a line that
  * says so, since the response on the page is still the one that went
  * without. A surface that knows no request (no `ResponseLeafProvider`)
- * draws the rows alone.
+ * draws the rows alone. Under a session that is still open (`stillOpen`)
+ * the foot says to start it again: a session reads its trust once, where
+ * it connects.
  */
 
 import { Typography, theme } from 'antd';
@@ -25,7 +27,7 @@ const { Text } = Typography;
 
 const ROW: React.CSSProperties = { display: 'contents' };
 
-const LeftOutFoot: React.FC<{ leaf: ResponseLeaf }> = ({ leaf }) => {
+const LeftOutFoot: React.FC<{ leaf: ResponseLeaf; stillOpen: boolean }> = ({ leaf, stillOpen }) => {
   const t = useT();
   const target = useHeldTarget(leaf.collectionUid);
   const control = useScriptExecutionMode(leaf.workspaceId);
@@ -34,19 +36,30 @@ const LeftOutFoot: React.FC<{ leaf: ResponseLeaf }> = ({ leaf }) => {
   if (target === null) {
     return (
       <Text type="secondary" data-testid="oh-left-out-trusted" style={{ fontSize: 11, lineHeight: 1.4 }}>
-        {t('workbench.editors.request.arrivalTrust.trustedNow')}
+        {t(
+          stillOpen
+            ? 'workbench.editors.request.arrivalTrust.trustedNowStart'
+            : 'workbench.editors.request.arrivalTrust.trustedNow',
+        )}
       </Text>
     );
   }
   return (
     <>
       {control.available && control.mode === 'developer' && <DeveloperModeLine />}
-      <ArrivalTrustPress target={target} note={t('workbench.editors.request.arrivalTrust.trustThenTry')} />
+      <ArrivalTrustPress
+        target={target}
+        note={t(
+          stillOpen
+            ? 'workbench.editors.request.arrivalTrust.trustThenStart'
+            : 'workbench.editors.request.arrivalTrust.trustThenTry',
+        )}
+      />
     </>
   );
 };
 
-const LeftOutFacts: React.FC<{ leftOut: LeftOut }> = ({ leftOut }) => {
+const LeftOutFacts: React.FC<{ leftOut: LeftOut; stillOpen?: boolean }> = ({ leftOut, stillOpen = false }) => {
   const { token } = theme.useToken();
   const t = useT();
   const leaf = useResponseLeaf();
@@ -94,7 +107,7 @@ const LeftOutFacts: React.FC<{ leftOut: LeftOut }> = ({ leftOut }) => {
           </div>
         )}
       </div>
-      {leaf !== null && <LeftOutFoot leaf={leaf} />}
+      {leaf !== null && <LeftOutFoot leaf={leaf} stillOpen={stillOpen} />}
     </div>
   );
 };

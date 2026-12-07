@@ -285,6 +285,18 @@ export interface ExecutedHeldBack {
 }
 
 /**
+ * What a live frame says a held session went without while it is still
+ * open — the snapshot's {@link ExecutedHeldBack} and the references
+ * among its Connect-time `sentAsWritten` that were held back, as they
+ * will stand. Known where the hold is read, at Connect; display-only,
+ * superseded by the snapshot.
+ */
+export interface LiveHeldBack {
+  heldBack?: ExecutedHeldBack;
+  sentAsWritten?: SentAsWrittenReference[];
+}
+
+/**
  * One level of the ancestor-first script chain as it RAN on a send —
  * the collection, then each folder outer→inner, then the request, per
  * phase. Stamped by the chain runner in execution order; a strict run

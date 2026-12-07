@@ -8,7 +8,8 @@
  * the trust where the response's request is known (`LeftOutFacts`). A
  * send that went without nothing renders nothing. Shared by the HTTP
  * strip, a failed send's header and the WS / MQTT / gRPC strips, beside
- * the as-written tag.
+ * the as-written tag; a session's or a streaming call's strip mounts it
+ * while still open too, off the frame that opened it (`stillOpen`).
  */
 
 import type { ExecutedHeldBack, SentAsWrittenReference } from '@openheaders/core/types';
@@ -31,7 +32,10 @@ export function heldBackHasBadge(
 const HeldBackTag: React.FC<{
   heldBack: ExecutedHeldBack | undefined;
   sentAsWritten: readonly SentAsWrittenReference[] | undefined;
-}> = ({ heldBack, sentAsWritten }) => {
+  /** The session or streaming call is still open: a trust reaches it
+   *  only when it is started again, and the box says so. */
+  stillOpen?: boolean;
+}> = ({ heldBack, sentAsWritten, stillOpen = false }) => {
   const t = useT();
   const leftOut = useMemo(() => leftOutOf(heldBack, sentAsWritten), [heldBack, sentAsWritten]);
   if (leftOut === null) return null;
@@ -40,8 +44,12 @@ const HeldBackTag: React.FC<{
       content={{
         title: t('workbench.editors.request.arrivalTrust.title'),
         kicker: t('workbench.editors.request.response.meta.kicker'),
-        summary: t('workbench.editors.request.arrivalTrust.leftOutSentence'),
-        description: <LeftOutFacts leftOut={leftOut} />,
+        summary: t(
+          stillOpen
+            ? 'workbench.editors.request.arrivalTrust.leftOutSentenceOpen'
+            : 'workbench.editors.request.arrivalTrust.leftOutSentence',
+        ),
+        description: <LeftOutFacts leftOut={leftOut} stillOpen={stillOpen} />,
         maxWidth: 420,
       }}
       trigger="hover"

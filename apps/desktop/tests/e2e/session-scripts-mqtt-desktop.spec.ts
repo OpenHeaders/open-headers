@@ -23,7 +23,9 @@
  *       settle and its assertions land in the Tests view.
  *   S4  Once this device holds the collection, the request's Scripts
  *       tab carries the grant's chip in place of the script mode's,
- *       and the script mode's again once it is trusted.
+ *       and the script mode's again once it is trusted; a held
+ *       session's strip says what it went without while it is still
+ *       connected and once it has ended.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first; the
  * playground boots as Playwright's webServer.
@@ -361,18 +363,29 @@ test('S4 — once this device holds the collection, the request’s Scripts tab 
   await expect(chip('oh-script-mode-tag')).toHaveCount(0);
   await expect(editorTab('Scripts')).toHaveCount(1);
 
-  // A held session goes without its hooks; once ended its strip says so and offers the collection the
-  // request lives in. Its box opens under the pointer, whose arrival is dispatched: a window started
-  // hidden settles no hover.
+  // A held session goes without its hooks. While it is still connected its strip says so, off the frame
+  // that opened it, and its box says to start it again: a trust reaches a session where it connects. The
+  // box opens under the pointer, whose arrival is dispatched: a window started hidden settles no hover.
   await connectAndAwaitOpen();
-  await disconnectAndAwaitClose();
   const heldTag = chip('oh-response-held-back');
+  const leftOut = chip('oh-left-out-box');
+  await expect(liveBadge()).toContainText('Connected');
   // The collection's Before connect and the request's own.
   await expect(heldTag).toHaveText('Not trusted · 2 scripts not run');
   await heldTag.dispatchEvent('mouseover');
-  const leftOut = chip('oh-left-out-box');
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(2);
+  await expect(workbench.getByText(/^This request is running without its scripts/)).toBeVisible();
+  await expect(leftOut).toContainText('Trust it, then start it again.');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
+  // Once ended its strip says the same, in an ended send's words, and offers the collection the request lives in.
+  await disconnectAndAwaitClose();
+  await expect(heldTag).toHaveText('Not trusted · 2 scripts not run');
+  await heldTag.dispatchEvent('mouseover');
   await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(2);
   await expect(leftOut.getByTestId('oh-left-out-script').last()).toContainText('Before connect · Request');
+  await expect(leftOut).toContainText('Trust it, then try again.');
   await expect(leftOut.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
   await heldTag.dispatchEvent('mouseout');
   await expect(leftOut).toHaveCount(0);

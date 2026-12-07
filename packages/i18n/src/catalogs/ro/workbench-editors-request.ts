@@ -1468,6 +1468,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.oauthToken': 'Token OAuth 2.0',
   'workbench.editors.request.arrivalTrust.trustThenTry': 'Acordați încredere, apoi încercați din nou.',
   'workbench.editors.request.arrivalTrust.trustedNow': 'Acum este de încredere: încercați din nou.',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    'Această cerere rulează fără scripturile ei și fără secretele acestui dispozitiv: nu era de încredere pe acest dispozitiv când a pornit.',
+  'workbench.editors.request.arrivalTrust.trustThenStart': 'Acordați încredere, apoi porniți-o din nou.',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': 'Acum este de încredere: porniți-o din nou.',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

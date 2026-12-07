@@ -108,7 +108,7 @@ import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../re
 import type { SessionScriptHost } from '../request-exec/script-hooks';
 import { createScriptVariableScope } from '../request-exec/script-scope';
 import { registerActiveSend } from '../request-exec/send-stream';
-import { type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
+import { heldWhileOpen, type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
 import {
   buildOracleSessionResolution,
   NO_WORKSPACE_VARIABLE_LAYER,
@@ -1135,12 +1135,14 @@ export async function executeMqttSession(
           attemptOpened = true;
           // The CONNECT carried Connect's codes — the record.
           if (connectTotp !== null) totp.record(connectTotp.used);
+          const held = heldWhileOpen(hold, heldBack, sentAsWrittenAttribution(unresolved, hold?.took));
           emitter?.open({
             sessionPresent: packet.sessionPresent,
             reasonCode: packet.reasonCode,
             remainingLength,
             clientId,
             ...(proxyRoute !== undefined ? { proxyRoute } : {}),
+            ...(held !== undefined ? { held } : {}),
           });
           const unsent = subscribeEntries(dialSubscriptions);
           if (observer !== undefined) {

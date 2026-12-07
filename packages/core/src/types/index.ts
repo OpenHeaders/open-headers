@@ -308,6 +308,7 @@ export type {
   ExecutedWireCapture,
   HeldBackScript,
   InheritedSettingSource,
+  LiveHeldBack,
   OpenInTabErrorHint,
   ScriptEventLevelSummary,
   ScriptEventSummary,

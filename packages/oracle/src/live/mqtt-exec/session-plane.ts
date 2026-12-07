@@ -29,6 +29,7 @@ import type {
   ExecutedMqttEnd,
   ExecutedMqttGrant,
   ExecutedProxyRoute,
+  LiveHeldBack,
   SentAsWrittenReference,
 } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
@@ -49,13 +50,15 @@ export interface MqttStreamEmitter {
    *  as observed on the wire; `clientId` is what the CONNECT actually
    *  carried; `proxyRoute` carries the transport's route decision so
    *  the live session strip attributes honestly before the snapshot
-   *  settles. */
+   *  settles; `held` what a session this device holds back went
+   *  without. */
   open(facts: {
     sessionPresent: boolean;
     reasonCode: number;
     remainingLength: number;
     clientId: string;
     proxyRoute?: ExecutedProxyRoute;
+    held?: LiveHeldBack;
   }): void;
   /** Enqueue one timeline item; flushes by the time window. */
   item(item: MqttStreamItemWire): void;
@@ -97,6 +100,7 @@ export function createMqttStreamEmitter(sendId: string, emit: (event: MqttStream
         remainingLength: facts.remainingLength,
         clientId: facts.clientId,
         ...(facts.proxyRoute !== undefined ? { proxyRoute: facts.proxyRoute } : {}),
+        ...(facts.held !== undefined ? { held: facts.held } : {}),
         atMs: Date.now(),
       });
     },

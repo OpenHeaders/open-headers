@@ -1396,6 +1396,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 トークン',
   'workbench.editors.request.arrivalTrust.trustThenTry': '信頼してから、もう一度お試しください。',
   'workbench.editors.request.arrivalTrust.trustedNow': '信頼されました。もう一度お試しください。',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    'このリクエストは、そのスクリプトもこのデバイスのシークレットも使わずに実行中です。開始時にこのデバイスで信頼されていなかったためです。',
+  'workbench.editors.request.arrivalTrust.trustThenStart': '信頼してから、もう一度開始してください。',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': '信頼されました。もう一度開始してください。',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
