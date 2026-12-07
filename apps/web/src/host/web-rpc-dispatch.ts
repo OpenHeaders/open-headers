@@ -11,7 +11,7 @@
  * degrade quietly through the rpc-fallback filter.
  */
 
-import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
+import { answerArrivalTrustRpc, dispatchSyncRpc, isArrivalTrustRpc } from '@openheaders/oracle/rpc';
 import { peekActiveWorkspaceId } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { getStatusSnapshot } from '@openheaders/ui/shared/status';
 import { getServedBackendSnapshot } from './served-backend-slot';
@@ -75,6 +75,12 @@ export async function dispatchWebRpc(raw: unknown): Promise<unknown> {
   // daemon spine share; imports emit local mutations that sync upstream.
   if (isExportImportChannel(type)) {
     return dispatchExportImportRpc(type, message);
+  }
+  // Trust at arrival — the person at this tab changes what it holds back
+  // of a workspace, in the tab's own storage; nothing of it goes up the
+  // wire.
+  if (isArrivalTrustRpc(type)) {
+    return answerArrivalTrustRpc(type, message);
   }
 
   const result = dispatchSyncRpc(message);

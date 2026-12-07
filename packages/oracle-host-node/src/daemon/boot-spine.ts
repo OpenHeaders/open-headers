@@ -107,7 +107,7 @@ import { handleResolveRequestWireRpc } from '@openheaders/oracle/live/request-ex
 import { stopActiveSend } from '@openheaders/oracle/live/request-exec/send-stream';
 import { dispatchSessionRider, isSessionRiderChannel } from '@openheaders/oracle/live/session-route/riders';
 import { setWorkflowRunEventSink } from '@openheaders/oracle/live/workflow-run-feed';
-import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
+import { answerArrivalTrustRpc, dispatchSyncRpc, isArrivalTrustRpc } from '@openheaders/oracle/rpc';
 import { hostStorage, OH, wsKeys } from '@openheaders/oracle/storage';
 import {
   type OracleAwarenessBroadcast,
@@ -1701,6 +1701,13 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       } catch {
         return { success: false };
       }
+    }
+    // Trust at arrival — the person at this device changes what it
+    // holds back of a workspace. Answered here alone, for the host's own
+    // window: a peer's frame comes through the WS server, never this way.
+    // The answerer refuses on a spine that keeps no trust.
+    if (isArrivalTrustRpc(type)) {
+      return await answerArrivalTrustRpc(type, message);
     }
     // Draft handoff + workspace intents — on this host the calling
     // surface IS the workspace, so the stash rides the shared in-memory

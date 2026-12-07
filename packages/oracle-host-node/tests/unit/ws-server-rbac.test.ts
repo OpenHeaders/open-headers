@@ -71,6 +71,8 @@ import {
 } from '@openheaders/core/sync';
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
 import type { DaemonUserRecord, Rule } from '@openheaders/core/types';
+import { holdCollections, holdWorkspace, readArrivalTrust } from '@openheaders/oracle/entity/arrival-trust-store';
+import { ARRIVAL_TRUST_RPC_TYPES } from '@openheaders/oracle/rpc';
 import { __resetMutationStreamBridgeForTests, setOracleHostHooks } from '@openheaders/oracle/sync';
 import { __initGlobalSyncServiceForTests, disposeGlobal } from '@openheaders/oracle/sync/global-service';
 import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
@@ -1037,6 +1039,37 @@ describe('peer admin plane — gated oh.daemon.* over real sockets', () => {
     const probe = await callOverWire(operator, { type: 'oh.daemon.admin.status' });
     expect(probe.payload?.admin).toBe(true);
     expect(got).toEqual(['oh.daemon.admin.status:response']);
+  });
+});
+
+// ── Trust at arrival — a peer never grants ──────────────────────────
+
+describe('trust at arrival — a peer’s frame of the four channels, over real sockets', () => {
+  afterEach(() => {
+    setOracleHostHooks({});
+  });
+
+  it('is answered by nobody, even the operator’s, and the record stands', async () => {
+    // A device a person is at, holding a workspace a join brought it.
+    setOracleHostHooks({ keepsArrivalTrust: true });
+    await holdWorkspace(WS_ID);
+    await holdCollections(WS_ID, ['col00001']);
+    const port = await freePort();
+    server = await startServerWithAdminPlane(port);
+    const operator = await connectOperator(port, 'web-operator');
+
+    const got: string[] = [];
+    operator.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString());
+      if (typeof msg.type === 'string' && msg.type.endsWith(':response')) got.push(msg.type);
+    });
+    for (const type of ARRIVAL_TRUST_RPC_TYPES) {
+      operator.send(JSON.stringify({ type, workspaceId: WS_ID, uid: 'col00001' }));
+    }
+    const probe = await callOverWire(operator, { type: 'oh.daemon.admin.status' });
+    expect(probe.payload?.admin).toBe(true);
+    expect(got).toEqual(['oh.daemon.admin.status:response']);
+    expect(await readArrivalTrust(WS_ID)).toEqual({ workspaceHeld: true, heldCollections: ['col00001'] });
   });
 });
 

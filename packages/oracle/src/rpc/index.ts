@@ -1,4 +1,10 @@
 export {
+  ARRIVAL_TRUST_RPC_TYPES,
+  type ArrivalTrustRpcType,
+  answerArrivalTrustRpc,
+  isArrivalTrustRpc,
+} from './arrival-trust-rpc';
+export {
   type EvaluateHelloOutcome,
   evaluateHello,
   HANDSHAKE_MESSAGE_TYPES,

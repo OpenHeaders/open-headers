@@ -98,30 +98,35 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
  * the person here trusts it (trust at arrival): its scripts do not run.
  * No surface offers the grant yet, so the rig trusts as the grant will —
  * it reads the device's record through the window's own storage, sees
- * the one collection held, and writes the record with nothing held.
+ * the one collection held, and trusts it through the window's channel.
  */
 async function trustTheCollectionTheToolsMinted(): Promise<void> {
-  const held = await workbench.evaluate(async () => {
+  const { workspaceId, record } = await workbench.evaluate(async () => {
     const bridge = (
       window as unknown as {
         oh: {
           invoke(msg: Record<string, unknown>): Promise<unknown>;
-          storage: {
-            get(req: { key: string }): Promise<{ value: unknown }>;
-            set(req: { key: string; value: unknown }): Promise<unknown>;
-          };
+          storage: { get(req: { key: string }): Promise<{ value: unknown }> };
         };
       }
     ).oh;
     const { activeWorkspaceId } = (await bridge.invoke({ type: 'getActiveWorkspaceId' })) as {
       activeWorkspaceId: string | null;
     };
-    const key = `oh.ws.${activeWorkspaceId}.arrivalTrust`;
-    const record = (await bridge.storage.get({ key })).value;
-    await bridge.storage.set({ key, value: { workspaceHeld: false, heldCollections: [] } });
-    return record;
+    return {
+      workspaceId: activeWorkspaceId,
+      record: (await bridge.storage.get({ key: `oh.ws.${activeWorkspaceId}.arrivalTrust` })).value,
+    };
   });
-  expect(held).toEqual({ workspaceHeld: false, heldCollections: [expect.any(String)] });
+  expect(record).toEqual({ workspaceHeld: false, heldCollections: [expect.any(String)] });
+
+  const [uid] = (record as { heldCollections: string[] }).heldCollections;
+  const answer = await workbench.evaluate(
+    (message) =>
+      (window as unknown as { oh: { invoke(msg: Record<string, unknown>): Promise<unknown> } }).oh.invoke(message),
+    { type: 'oh.arrivalTrust.trustCollection', workspaceId, uid },
+  );
+  expect(answer).toEqual({ success: true });
 }
 
 interface RunReport {

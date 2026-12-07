@@ -36,15 +36,15 @@ export async function signInOnNewDevice(browser: Browser, origin: string, person
 
 const SETTINGS_MENU = { name: 'Settings menu' };
 
-/** What a device keeps of a workspace it trusts: nothing held. */
-const NOTHING_HELD = { workspaceHeld: false, heldCollections: [] };
+/** What a device keeps of a workspace a join brought it, until the person there trusts it. */
+const HELD_WHOLE = { workspaceHeld: true, heldCollections: [] };
 
 /**
  * Trust, on this device, the workspaces its join brought. A served tab
  * holds every workspace its server sends down until the person there
  * trusts it, and no surface draws that yet: the record is read in the
- * tab's own storage — each one must stand held whole — written trusted,
- * and the tab loaded again, since it reads its storage once at boot.
+ * tab's own storage — each one must stand held whole — and each is
+ * trusted through the tab's own channel, as the grant will.
  */
 export async function trustWorkspacesJoined(page: Page, workspaceIds: readonly string[]): Promise<void> {
   const keys = workspaceIds.map((id) => `oh.ws.${id}.arrivalTrust`);
@@ -71,32 +71,11 @@ export async function trustWorkspacesJoined(page: Page, workspaceIds: readonly s
         db.close();
       }
     }, keys);
-  await expect
-    .poll(stored, { timeout: 15_000 })
-    .toEqual(keys.map(() => ({ workspaceHeld: true, heldCollections: [] })));
+  await expect.poll(stored, { timeout: 15_000 }).toEqual(keys.map(() => HELD_WHOLE));
 
-  await page.evaluate(
-    async ({ wanted, trusted }) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const open = indexedDB.open('oh.host-storage');
-        open.onsuccess = () => resolve(open.result);
-        open.onerror = () => reject(open.error);
-      });
-      try {
-        const tx = db.transaction('kv', 'readwrite');
-        for (const key of wanted) tx.objectStore('kv').put({ key, value: trusted });
-        await new Promise<void>((resolve, reject) => {
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
-      } finally {
-        db.close();
-      }
-    },
-    { wanted: keys, trusted: NOTHING_HELD },
-  );
-  await page.reload();
-  await expect(page.getByRole('button', SETTINGS_MENU)).toBeVisible({ timeout: 10_000 });
+  for (const workspaceId of workspaceIds) {
+    expect(await invokeTab(page, { type: 'oh.arrivalTrust.trustWorkspace', workspaceId })).toEqual({ success: true });
+  }
 }
 
 /** One call through the tab's own RPC dispatch, by its `window.oh.invoke` handle; what the channel answered. */

@@ -28,6 +28,7 @@
 
 import type { ActivityRpc } from './activity';
 import type { ActivityMonitorRpc } from './activity-monitor';
+import type { ArrivalTrustRpc } from './arrival-trust';
 import type { AwarenessRpc } from './awareness';
 import type { BackendIdentityRpc } from './backend-identity';
 import type { BackendProbeRpc } from './backend-probe';
@@ -265,7 +266,8 @@ export interface BridgeRpcContract
     DiagnosticsRpc,
     ActivityMonitorRpc,
     LocalDataRpc,
-    PackageSwitchRpc {}
+    PackageSwitchRpc,
+    ArrivalTrustRpc {}
 
 /**
  * Tab-directed contract: map of message-type → { req, res } for messages
