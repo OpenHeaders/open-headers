@@ -31,6 +31,10 @@
  * the entry is gone, the response is still shown and the example stays
  * listed.
  *
+ * A request under OAuth 2.0 keeps its form and its Discover, with no
+ * Get new access token at the form's end: a token got is kept in the
+ * workspace. An owner has the button; a reader again, it is gone.
+ *
  * Three pages more: the Live Variables page's row has no Delete and no
  * Refresh — a run of its workflow — and keeps its Edit, and the
  * workflow's own tab has no Run; an owner makes a package and a spec
@@ -179,6 +183,9 @@ const SAVE_TO_PACKAGE = 'Save to Package Library';
 const SNIPPETS_PACKAGE_NAME = 'team-snippets';
 // A request that is never sent: its body is form-data with one File row, no file picked.
 const UPLOAD_REQUEST_NAME = 'Team upload request';
+// A request that is never sent: its Authorization is OAuth 2.0, with no token kept.
+const TOKEN_REQUEST_NAME = 'Team token request';
+const GET_NEW_ACCESS_TOKEN = 'Get new access token';
 const NEW_FILE = 'New file from local machine';
 const UPLOADED_FILES = 'Uploaded files';
 const BINNED_FILE = 'team-notes.txt';
@@ -245,6 +252,7 @@ let requestUid: string;
 let echoRequestUid: string;
 let variablesRequestUid: string;
 let uploadRequestUid: string;
+let tokenRequestUid: string;
 let johnId: string;
 let playground: Page;
 let panel: Page;
@@ -380,6 +388,14 @@ const fileBin = (filename: string): Locator =>
   openMenus()
     .last()
     .getByRole('button', { name: `Delete ${filename} from workspace`, exact: true });
+const sidebarTokenRequest = (): Locator => page.locator(`[data-item-id="request-${tokenRequestUid}"]`);
+const tokenRequestTab = (): Locator => page.locator(`[data-tab-id="request-${tokenRequestUid}"]`);
+/** The shown OAuth 2.0 form's Discover: there for everyone, so it says the form is drawn. */
+const discoverButton = (): Locator => page.getByTestId('oh-oauth2-discover').filter({ visible: true });
+// The bar at an OAuth 2.0 form's end, asked of the whole page, shown or not: one request alone is under OAuth 2.0.
+const tokenActions = (): Locator => page.getByTestId('oh-oauth2-token-actions');
+const getNewAccessToken = (): Locator =>
+  tokenActions().getByRole('button', { name: GET_NEW_ACCESS_TOKEN, exact: true });
 /** What the empty editor offers, by each entry's label. */
 const emptyEditorOffers = (): Locator =>
   page.locator('.oh-empty-actions .oh-empty-action-label').filter({ visible: true });
@@ -1123,6 +1139,23 @@ test.beforeAll(async () => {
     },
   })) as { request: { uid: string } };
   uploadRequestUid = uploadRequest.request.uid;
+  // A request under OAuth 2.0, so its Authorization tab draws the form that gets a token.
+  const tokenRequest = (await server.callTool('requests_save', {
+    request: {
+      name: TOKEN_REQUEST_NAME,
+      method: 'GET',
+      url: 'https://api.openheaders.io/profile',
+      auth: {
+        type: 'oauth2',
+        credentialRef: 'oauth2-cred-teamtoken',
+        flow: 'client-credentials',
+        tokenEndpoint: 'https://auth.openheaders.io/oauth/token',
+        clientId: 'team-client',
+        scopes: [],
+      },
+    },
+  })) as { request: { uid: string } };
+  tokenRequestUid = tokenRequest.request.uid;
 
   const [created] = await server.adminOverWire([
     {
@@ -1300,7 +1333,7 @@ test("an open tab holds nothing that writes at once: the rule's switch greyed, n
   await expect(headerValue()).toHaveText('one-two');
 });
 
-test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, Create workflow attaches alone, a script's menu has no Save to Package Library, the response of a request they send has no Save Response, a form-data file row with no file listed has its menu button greyed, and a variable's card saves nothing the team keeps", async () => {
+test("a request's tab holds nothing that writes at once: no Convert to GraphQL request in its menu, Create workflow attaches alone, a script's menu has no Save to Package Library, the response of a request they send has no Save Response, a form-data file row with no file listed has its menu button greyed, a request under OAuth 2.0 has no Get new access token, and a variable's card saves nothing the team keeps", async () => {
   if (!(await sidebarRequest().isVisible())) await requestCollection().click();
   await sidebarRequest().click();
   await expect(createWorkflow()).toBeVisible();
@@ -1337,6 +1370,13 @@ test("a request's tab holds nothing that writes at once: no Convert to GraphQL r
   await expect(readOnlyLine()).toHaveCount(1);
   await workbench.openEditorTab(/Body/);
   await expect(selectFiles()).toBeDisabled();
+
+  // A request under OAuth 2.0: the form is drawn, its Discover with it, and nothing at its end gets a token.
+  await sidebarTokenRequest().click();
+  await expect(readOnlyLine()).toHaveCount(1);
+  await workbench.openEditorTab(/Authorization/);
+  await expect(discoverButton()).toBeVisible();
+  await expect(tokenActions()).toHaveCount(0);
 
   // The workspace's variable is shown, greyed, with no Save; a new variable goes to the Vault alone, from
   // an undefined name's card and from "Set as variable".
@@ -1554,7 +1594,7 @@ test("made an owner, an open tab's controls are back: Pause on the collection, a
   await expect.poll(enabledAtTheServer, { timeout: 10_000 }).toBe(true);
 });
 
-test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, Save to Package Library on the script they drafted as a reader, Save Response on the response they sent as a reader, an import in every list of a new GraphQL and a new gRPC request, an upload and a bin in a form-data file row's menu, and a variable's card that saves the workspace's value and an environment's, lists every place and overrides a live variable", async () => {
+test("made an owner, a request's controls are back: Convert to GraphQL request, Create new workflow, Save to Package Library on the script they drafted as a reader, Save Response on the response they sent as a reader, an import in every list of a new GraphQL and a new gRPC request, an upload and a bin in a form-data file row's menu, Get new access token on a request under OAuth 2.0, and a variable's card that saves the workspace's value and an environment's, lists every place and overrides a live variable", async () => {
   await tabNamed(TEAM_REQUEST_NAME).click();
   await expect(createWorkflow()).toBeVisible();
   await expect(readOnlyLine()).toHaveCount(0);
@@ -1627,6 +1667,11 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   await expect(fileChip(KEPT_FILE)).toHaveCount(1);
   await expect(openMenus()).toHaveCount(0);
   await removeChip(KEPT_FILE);
+
+  // The OAuth 2.0 form opened as a reader has its Get new access token.
+  await tokenRequestTab().click();
+  await expect(discoverButton()).toBeVisible();
+  await expect(getNewAccessToken()).toBeVisible();
 
   // The workspace's value is typed over and saved, by the Save a reader's card did not have.
   await variablesRequestTab().click();
@@ -1887,7 +1932,7 @@ test('made a reader again with the collection paused: Resume goes at once, and t
   await expect(editableName()).toHaveCount(0);
 });
 
-test("a reader again, the requests hold no import, no convert, no Save to Package Library and no Save Response, a form-data file row's menu no upload and no bin, what stood beside each stays, and a variable's card shows what the owner left with nothing to save or clear", async () => {
+test("a reader again, the requests hold no import, no convert, no Save to Package Library and no Save Response, a form-data file row's menu no upload and no bin, a request under OAuth 2.0 no Get new access token, what stood beside each stays, and a variable's card shows what the owner left with nothing to save or clear", async () => {
   await tabNamed(GRAPHQL_REQUEST_NAME).click();
   await editorPane('Query').click();
   await expect(emptyExplorer().getByTestId('graphql-explorer-spec')).toBeVisible();
@@ -1946,6 +1991,11 @@ test("a reader again, the requests hold no import, no convert, no Save to Packag
   await expect(openMenus()).toHaveCount(0);
   await removeChip(KEPT_FILE);
   await expect(selectFiles()).toBeEnabled();
+
+  // The OAuth 2.0 form is still drawn, its Discover with it, and nothing at its end.
+  await tokenRequestTab().click();
+  await expect(discoverButton()).toBeVisible();
+  await expect(tokenActions()).toHaveCount(0);
 
   // Both values as the owner left them, greyed, with no Save; a new variable goes to the Vault alone.
   await variablesRequestTab().click();

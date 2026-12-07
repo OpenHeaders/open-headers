@@ -5,7 +5,8 @@
  * workflow's tab, a pasted text's import, the workspace switch, and the
  * one popover host every `{{reference}}` on the page shares, with what
  * its cards may write, what a script's "Save to Package Library" may,
- * and what a multipart body's file cell may.
+ * what a multipart body's file cell may, and what the OAuth editor may
+ * do to an access token.
  */
 
 import type React from 'react';
@@ -18,6 +19,7 @@ import { SwitchWorkspaceProvider } from '../../hooks/SwitchWorkspaceContext';
 import { WorkflowOpenersProvider } from '../../hooks/WorkflowOpenersContext';
 import { FileOffersProvider } from '../../offers/FileOffersContext';
 import { SaveToPackageOffersProvider } from '../../offers/SaveToPackageOffersContext';
+import { TokenOffersProvider } from '../../offers/TokenOffersContext';
 import { VariableOffersProvider } from '../../offers/VariableOffersContext';
 import { EnvSwitcherProvider } from '../../services/env-switcher';
 import { VariablePopoverProvider } from '../template-input/VariablePopoverHost';
@@ -34,6 +36,7 @@ interface WorkbenchOpenerProvidersProps {
   variableOffers: React.ComponentProps<typeof VariableOffersProvider>['offers'];
   saveToPackageOffers: React.ComponentProps<typeof SaveToPackageOffersProvider>['offers'];
   fileOffers: React.ComponentProps<typeof FileOffersProvider>['offers'];
+  tokenOffers: React.ComponentProps<typeof TokenOffersProvider>['offers'];
   children: React.ReactNode;
 }
 
@@ -49,6 +52,7 @@ const WorkbenchOpenerProviders: React.FC<WorkbenchOpenerProvidersProps> = ({
   variableOffers,
   saveToPackageOffers,
   fileOffers,
+  tokenOffers,
   children,
 }) => (
   <EnvSwitcherProvider collectionContext={collectionContext}>
@@ -62,7 +66,9 @@ const WorkbenchOpenerProviders: React.FC<WorkbenchOpenerProvidersProps> = ({
                   <VariableOffersProvider offers={variableOffers}>
                     <SaveToPackageOffersProvider offers={saveToPackageOffers}>
                       <FileOffersProvider offers={fileOffers}>
-                        <VariablePopoverProvider>{children}</VariablePopoverProvider>
+                        <TokenOffersProvider offers={tokenOffers}>
+                          <VariablePopoverProvider>{children}</VariablePopoverProvider>
+                        </TokenOffersProvider>
                       </FileOffersProvider>
                     </SaveToPackageOffersProvider>
                   </VariableOffersProvider>

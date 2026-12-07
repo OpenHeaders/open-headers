@@ -84,10 +84,7 @@ const ASK_INPUT = /\bmay[A-Z]\w*/;
 const HOST_FILE_WRITE = /\.call\(\s*'(putFile|deleteFile|renameFile)'/;
 const FILES_PROVIDER = 'context/FilesContext.tsx';
 
-const LISTED: readonly string[] = [
-  'components/graphql-request-editor/useGraphqlSubscriptionPlane.ts',
-  'components/request-editor/OAuth2AuthEditor.tsx',
-];
+const LISTED: readonly string[] = ['components/graphql-request-editor/useGraphqlSubscriptionPlane.ts'];
 
 /** A file that writes through its Save alone, and the function that is its Save. */
 const SAVES_ALONE: Readonly<Record<string, string>> = {

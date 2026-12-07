@@ -18,9 +18,11 @@
  * variable card that has no row, a secret of the Vault, is held to
  * asking no act.
  *
- * A workflow's run is the one row no page's write client sends: its
- * proof sends, as a person's, the two writes the host that ran it makes
- * when the run ends (`press-proofs/workflow-runs`).
+ * Three rows no page's write client sends. A workflow's run: its proof
+ * sends, as a person's, the two writes the host that ran it makes when
+ * the run ends (`press-proofs/workflow-runs`). An access token got or
+ * refreshed: the token the host sets when the exchange ends
+ * (`press-proofs/tokens`).
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -68,6 +70,7 @@ import { REQUEST_PROOFS } from '../../helpers/press-proofs/requests';
 import { RULE_PROOFS } from '../../helpers/press-proofs/rules';
 import { SCRIPT_PACKAGE_PROOFS } from '../../helpers/press-proofs/script-packages';
 import { TEMPLATE_PROOFS } from '../../helpers/press-proofs/templates';
+import { TOKEN_PROOFS } from '../../helpers/press-proofs/tokens';
 import { VARIABLE_PROOFS, VAULT_SECRET_SAVE } from '../../helpers/press-proofs/variables';
 import { WORKFLOW_RUN_PROOFS } from '../../helpers/press-proofs/workflow-runs';
 import { WORKSPACE_PROOFS, WORKSPACE_ROADS } from '../../helpers/press-proofs/workspaces';
@@ -85,6 +88,7 @@ const PROOFS: Record<Press, Proof> = {
   ...WORKSPACE_PROOFS,
   ...VARIABLE_PROOFS,
   ...WORKFLOW_RUN_PROOFS,
+  ...TOKEN_PROOFS,
   ...IMPORT_PROOFS,
 };
 

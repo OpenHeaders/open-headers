@@ -16,9 +16,11 @@
  * sent, and has the engine's gate take them from a person who holds
  * exactly the row (`press-acts-proof`).
  *
- * One press writes nothing itself: a workflow's run. Its row is what the
- * host that ran it writes when the run ends — the value it captured, and
- * a draft variable brought live by its first value.
+ * Three presses write nothing themselves, and each one's row is what the
+ * host writes when its work ends: a workflow's run — the value it
+ * captured, and a draft variable brought live by its first value — and
+ * an access token got or refreshed, the token the exchange came back
+ * with.
  */
 
 import type { WorkspaceAct } from '@openheaders/core/identity';
@@ -76,6 +78,9 @@ export const PRESS_ACTS = {
     'workflow:create',
     'workflow:update',
   ],
+  'access-token.get': ['request:run'],
+  'access-token.refresh': ['request:run'],
+  'access-token.disconnect': ['request:run'],
 
   'spec.create': ['spec:create', 'spec:update'],
   'spec.rename': ['spec:update'],
