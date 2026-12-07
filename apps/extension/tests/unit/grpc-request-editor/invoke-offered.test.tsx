@@ -10,8 +10,9 @@
  *   - on a browser surface, which sends for whoever sits at it, the
  *     server's answer is not asked.
  *
- * The plane is a stand-in that holds the call and its result; the place
- * it names is the real reader's answer over each surface's facts.
+ * The plane is a stand-in that holds the call and its result and keeps
+ * the answer the editor hands it; the place it names is the real
+ * reader's answer over each surface's facts.
  */
 
 import '../../helpers/monaco-page';
@@ -33,10 +34,19 @@ import { resolveWorkbenchIdentity } from '@/host/surface-identity-resolvers';
 import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../../helpers/save-seating';
 import { aBrowserWithAServer, aServedTab, placeOver } from '../../helpers/send-places';
 
-const h = vi.hoisted((): { plane: GrpcInvokePlane | null } => ({ plane: null }));
+const h = vi.hoisted(
+  (): {
+    plane: GrpcInvokePlane | null;
+    /** What the editor last handed its plane as the server's answer. */
+    planeAnswer: boolean | null;
+  } => ({ plane: null, planeAnswer: null }),
+);
 
 vi.mock('@openheaders/ui/workbench/components/grpc-request-editor/useGrpcInvokePlane', () => ({
-  useGrpcInvokePlane: () => h.plane,
+  useGrpcInvokePlane: (input: { maySendAtServer: boolean }) => {
+    h.planeAnswer = input.maySendAtServer;
+    return h.plane;
+  },
 }));
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
@@ -90,6 +100,7 @@ afterEach(() => {
   vi.clearAllMocks();
   unseatThePerson();
   h.plane = null;
+  h.planeAnswer = null;
 });
 
 function planeOn(facts: ExecutionPlaceFacts, result: Partial<GrpcInvokePlane>): GrpcInvokePlane {
@@ -169,6 +180,15 @@ describe("a gRPC request's Invoke on a tab its server serves", () => {
     mount(aServedTab(false), false, A_STREAM_RESULT);
 
     expect(screen.getByTestId('stream-reinvoke')).toHaveProperty('disabled', true);
+  });
+
+  it('hands its plane what the server answers the person', () => {
+    mount(aServedTab(false), false);
+    expect(h.planeAnswer).toBe(false);
+    cleanup();
+
+    mount(aServedTab(true), true);
+    expect(h.planeAnswer).toBe(true);
   });
 
   it('is on every road for a person the server answers, and each invokes', () => {

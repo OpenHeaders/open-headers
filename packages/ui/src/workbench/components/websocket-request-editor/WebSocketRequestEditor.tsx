@@ -263,6 +263,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     workspaceId,
     onOpenWsResponseExample,
     maySaveResponse,
+    maySendAtServer,
   });
   // A session the workspace's server would refuse the person is not
   // offered: no Connect, and no other road into it.

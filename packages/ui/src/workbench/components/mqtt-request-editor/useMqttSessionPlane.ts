@@ -46,6 +46,7 @@ import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
 import { type UseExecutionPlaceResult, useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { sendOfferedAt } from '../../offers/send-offers';
 import {
   capturedMqttRequestFromDraft,
   capturedMqttResponseFromSnapshot,
@@ -76,6 +77,10 @@ interface UseMqttSessionPlaneInput {
   onOpenMqttResponseExample?: ((uid: string, name: string, mqttRequestUid: string) => void) | undefined;
   /** Whether the person may save a response as an example. */
   maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read
+   *  only where the session opens at it; where it would refuse, Connect
+   *  opens nothing, whoever calls it. */
+  maySendAtServer: boolean;
   /** The resolved execution place preference (the per-send pick over
    *  the settings layers); absent = Auto. */
   preference?: ExecutionPlacePreference;
@@ -128,6 +133,7 @@ export function useMqttSessionPlane({
   v5,
   onOpenMqttResponseExample,
   maySaveResponse,
+  maySendAtServer,
   preference,
 }: UseMqttSessionPlaneInput): MqttSessionPlane {
   const { message: toast } = App.useApp();
@@ -252,7 +258,7 @@ export function useMqttSessionPlane({
   }, [liveSession.live, topicRows]);
 
   const handleConnect = useCallback(async () => {
-    if (!entity || inFlight) return;
+    if (!entity || inFlight || !sendOfferedAt(executionPlace, maySendAtServer)) return;
     // The CURRENT compose state connects — saved or not (the HTTP
     // editor's draft-send law); identity fields ride along verbatim.
     const draftEntity: MqttRequestEntity = {
@@ -315,7 +321,7 @@ export function useMqttSessionPlane({
       return;
     }
     setSnapshot(settled);
-  }, [entity, inFlight, draft, v5, pageKnobs, executionPlace, executeMqtt, liveSession, toast, t]);
+  }, [entity, inFlight, draft, v5, pageKnobs, executionPlace, maySendAtServer, executeMqtt, liveSession, toast, t]);
 
   // Disconnect morphs from Connect while the session is open — the
   // clean DISCONNECT; the pending RPC above resolves with the

@@ -299,6 +299,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     sendInvalidMessage,
     onOpenGrpcResponseExample,
     maySaveResponse,
+    maySendAtServer,
     preference: resolveExecutionPlacePreference(place.own, globalPlace),
   });
   // A call the workspace's server would refuse the person is not

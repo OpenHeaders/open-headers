@@ -35,6 +35,7 @@ import { App } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
 import { type UseExecutionPlaceResult, useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { sendOfferedAt } from '../../offers/send-offers';
 import {
   capturedGrpcRequestFromDraft,
   capturedGrpcResponseFromSnapshot,
@@ -65,6 +66,10 @@ interface UseGrpcInvokePlaneInput {
   onOpenGrpcResponseExample?: ((uid: string, name: string, grpcRequestUid: string) => void) | undefined;
   /** Whether the person may save a response as an example. */
   maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read
+   *  only where the call goes to it; where it would refuse, Invoke
+   *  calls nothing, whoever calls it. */
+  maySendAtServer: boolean;
   /** The resolved role from the settings layers or the per-send pick; absent = Auto. */
   preference?: ExecutionPlacePreference;
 }
@@ -110,6 +115,7 @@ export function useGrpcInvokePlane({
   sendInvalidMessage,
   onOpenGrpcResponseExample,
   maySaveResponse,
+  maySendAtServer,
   preference,
 }: UseGrpcInvokePlaneInput): GrpcInvokePlane {
   const { message: toast } = App.useApp();
@@ -162,7 +168,7 @@ export function useGrpcInvokePlane({
   const liveStream = useLiveGrpcStream();
 
   const handleInvoke = useCallback(async () => {
-    if (!entity || invoking) return;
+    if (!entity || invoking || !sendOfferedAt(executionPlace, maySendAtServer)) return;
     // The CURRENT compose state invokes — saved or not (the HTTP
     // editor's draft-send law); identity fields ride along verbatim.
     const updates = buildGrpcRequestUpdates(draft);
@@ -215,7 +221,8 @@ export function useGrpcInvokePlane({
     sendInvalidMessage,
     selectedOption,
     executeGrpc,
-    executionPlace.target,
+    executionPlace,
+    maySendAtServer,
     liveStream,
     toast,
     t,

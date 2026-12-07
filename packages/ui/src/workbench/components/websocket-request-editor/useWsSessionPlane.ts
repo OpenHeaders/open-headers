@@ -38,6 +38,7 @@ import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { executionPlaceCopy, PAGE_KNOB_KEY } from '../../execution-place/execution-place-copy';
 import { type UseExecutionPlaceResult, useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { sendOfferedAt } from '../../offers/send-offers';
 import { findRequestAncestry, resolveInheritedAuthFor } from '../request-container/ancestry';
 import type { InheritedSettingsView } from '../shared/inherited-settings/inherited-settings';
 import { capturedWsRequestFromDraft, capturedWsResponseFromSnapshot } from '../ws-response-example/ws-example-draft';
@@ -58,6 +59,10 @@ interface UseWsSessionPlaneInput {
   onOpenWsResponseExample?: ((uid: string, name: string, websocketRequestUid: string) => void) | undefined;
   /** Whether the person may save a response as an example. */
   maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read
+   *  only where the session opens at it; where it would refuse, Connect
+   *  opens nothing, whoever calls it. */
+  maySendAtServer: boolean;
   /** The resolved execution place preference (the per-send pick over
    *  the settings layers); absent = Auto. */
   preference?: ExecutionPlacePreference;
@@ -105,6 +110,7 @@ export function useWsSessionPlane({
   workspaceId,
   onOpenWsResponseExample,
   maySaveResponse,
+  maySendAtServer,
   preference,
 }: UseWsSessionPlaneInput): WsSessionPlane {
   const { message: toast } = App.useApp();
@@ -197,7 +203,7 @@ export function useWsSessionPlane({
   }, [pageSession, resolverInputs, collectionTrees, collections, folders, workspaceId, scriptPackages]);
 
   const handleConnect = useCallback(async () => {
-    if (!entity || inFlight) return;
+    if (!entity || inFlight || !sendOfferedAt(executionPlace, maySendAtServer)) return;
     // The CURRENT compose state connects — saved or not (the HTTP
     // editor's draft-send law); identity fields ride along verbatim.
     const draftEntity: WebSocketRequestEntity = {
@@ -251,7 +257,7 @@ export function useWsSessionPlane({
       return;
     }
     setSnapshot(settled);
-  }, [entity, inFlight, draft, pageKnobs, executionPlace, executeWebSocket, liveSession, toast, t]);
+  }, [entity, inFlight, draft, pageKnobs, executionPlace, maySendAtServer, executeWebSocket, liveSession, toast, t]);
 
   // Disconnect morphs from Connect while the session is open — the
   // clean close 1000; the pending RPC above resolves with the

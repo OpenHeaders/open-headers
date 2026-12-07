@@ -183,6 +183,7 @@ const grpc = (maySaveResponse: boolean) =>
         selectedOption: null,
         sendInvalidMessage: false,
         maySaveResponse,
+        maySendAtServer: true,
       }),
     (plane) => plane.handleInvoke(),
   );
@@ -196,6 +197,7 @@ const webSocket = (maySaveResponse: boolean) =>
         inherited: NOTHING_INHERITED,
         workspaceId: WORKSPACE,
         maySaveResponse,
+        maySendAtServer: true,
       }),
     (plane) => plane.handleConnect(),
   );
@@ -210,6 +212,7 @@ const mqtt = (maySaveResponse: boolean) =>
         workspaceId: WORKSPACE,
         v5: true,
         maySaveResponse,
+        maySendAtServer: true,
       }),
     (plane) => plane.handleConnect(),
   );
