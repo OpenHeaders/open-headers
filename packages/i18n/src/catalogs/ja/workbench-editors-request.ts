@@ -1373,8 +1373,12 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.developerLine':
     'このワークスペースはスクリプトを開発者モードで実行します。信頼すると、スクリプトは完全なシステムアクセスを得ます。',
   'workbench.editors.request.arrivalTrust.scriptsLabel': 'スクリプト',
-  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '{count} 件のスクリプト' }),
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), { other: 'このコレクションとそのフォルダー、リクエストに {count} 件のスクリプト' }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: 'このワークスペースのコレクション、フォルダー、リクエストに {count} 件のスクリプト',
+    }),
   'workbench.editors.request.arrivalTrust.scriptsNone': 'なし',
   'workbench.editors.request.arrivalTrust.note': 'このデバイスのみ。選択は決して同期されません。',
   'workbench.editors.request.arrivalTrust.trustCollection': 'このコレクションを信頼',

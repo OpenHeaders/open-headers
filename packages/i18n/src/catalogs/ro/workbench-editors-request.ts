@@ -1435,11 +1435,17 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.developerLine':
     'Acest spațiu de lucru rulează scripturile în modul dezvoltator: odată de încredere, acestea primesc acces deplin la sistem.',
   'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripturi',
-  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
     plural(locale, Number(count), {
-      one: '{count} script',
-      few: '{count} scripturi',
-      other: '{count} de scripturi',
+      one: '{count} script în această colecție, în folderele și în cererile ei',
+      few: '{count} scripturi în această colecție, în folderele și în cererile ei',
+      other: '{count} de scripturi în această colecție, în folderele și în cererile ei',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script în colecțiile, folderele și cererile acestui spațiu de lucru',
+      few: '{count} scripturi în colecțiile, folderele și cererile acestui spațiu de lucru',
+      other: '{count} de scripturi în colecțiile, folderele și cererile acestui spațiu de lucru',
     }),
   'workbench.editors.request.arrivalTrust.scriptsNone': 'Niciunul',
   'workbench.editors.request.arrivalTrust.note': 'Doar pe acest dispozitiv — alegerea nu se sincronizează niciodată.',

@@ -59,6 +59,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import DocsTab from '../request-editor/DocsTab';
 import KeyValueTable from '../request-editor/KeyValueTable';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import { ancestorScriptLevels } from '../request-container/ancestry';
 import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine';
 import { scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slots';
@@ -266,8 +267,19 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
         unresolved: mqttUnresolvedSections(unresolvedGroups),
         unsavedSettings,
         ownSettings: anyOwnMqttSetting(draftUpdates) || place.own !== undefined,
+        scriptsExtra: <ScriptsTabTag workspaceId={workspaceId} collectionUid={ancestry?.collection.uid} />,
       }),
-    [draft, t, unsavedSections, unresolvedGroups, unsavedSettings, draftUpdates, place.own],
+    [
+      draft,
+      t,
+      unsavedSections,
+      unresolvedGroups,
+      unsavedSettings,
+      draftUpdates,
+      place.own,
+      workspaceId,
+      ancestry?.collection.uid,
+    ],
   );
 
   const v5 = draft.protocolVersion === '5.0';

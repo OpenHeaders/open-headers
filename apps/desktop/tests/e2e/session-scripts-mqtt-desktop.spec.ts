@@ -21,6 +21,9 @@
  *   S3  A Before publish drop keeps the compose off the wire and the
  *       Send reports the dropping level; After close runs once at
  *       settle and its assertions land in the Tests view.
+ *   S4  Once this device holds the collection, the request's Scripts
+ *       tab carries the grant's chip in place of the script mode's,
+ *       and the script mode's again once it is trusted.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first; the
  * playground boots as Playwright's webServer.
@@ -155,12 +158,13 @@ async function disconnectAndAwaitClose(): Promise<void> {
 }
 
 /** An editor tab by its label. The accessible name folds in the grid
- *  tabs' count badge and every tab's hover-revealed (i) ("Topics 1 About
- *  Topics") — anchored both ends, so the session pane's same-named tab
- *  never matches. */
+ *  tabs' count badge, the Scripts tab's chip and every tab's
+ *  hover-revealed (i) ("Topics 1 About Topics", "Scripts Script
+ *  execution: Safe About Scripts") — anchored both ends, so the session
+ *  pane's same-named tab never matches. */
 function editorTab(label: string): Locator {
   return workbench
-    .getByRole('tab', { name: new RegExp(`^${label}\\s*\\d*\\s*About ${label}$`) })
+    .getByRole('tab', { name: new RegExp(`^${label}\\b.*About ${label}$`) })
     .filter({ visible: true })
     .first();
 }
@@ -235,7 +239,9 @@ test('S1 — Before connect runs at the dial, collection first: the subscription
   await openMqttRequest('e2esmq01');
   // The Scripts tab draws the request's four MQTT slots flat with the
   // "Runs after" line naming the collection ahead of Before connect.
+  // Nothing here is held, so its label carries the script mode's chip.
   await editorTab('Scripts').click();
+  await expect(workbench.getByTestId('oh-script-mode-tag').filter({ visible: true })).toHaveCount(1);
   const rail = workbench.getByTestId('oh-script-rail').filter({ visible: true }).first();
   await expect(rail).toContainText('Before connect');
   await expect(rail).toContainText('Before publish');
@@ -340,4 +346,24 @@ test('S3 — a Before publish drop keeps the message off the wire; After close a
   await expect(tests.nth(0)).toContainText('PASS');
   await expect(tests.nth(1)).toContainText('nothing was published');
   await expect(tests.nth(1)).toContainText('PASS');
+});
+
+// ── S4: a collection this device holds ──────────────────────────────
+
+test('S4 — once this device holds the collection, the request’s Scripts tab carries the grant’s chip, and the script mode’s again once it is trusted', async () => {
+  const chip = (testId: string): Locator => workbench.getByTestId(testId).filter({ visible: true });
+  // Held and trusted through the window's own channel, as a door and the box's press do.
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esmcol' }),
+  ).toEqual({ success: true });
+  await openMqttRequest('e2esmq01');
+  await expect(chip('oh-arrival-trust-tag')).toHaveCount(1);
+  await expect(chip('oh-script-mode-tag')).toHaveCount(0);
+  await expect(editorTab('Scripts')).toHaveCount(1);
+
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.trustCollection', workspaceId, uid: 'e2esmcol' }),
+  ).toEqual({ success: true });
+  await expect(chip('oh-script-mode-tag')).toHaveCount(1);
+  await expect(chip('oh-arrival-trust-tag')).toHaveCount(0);
 });

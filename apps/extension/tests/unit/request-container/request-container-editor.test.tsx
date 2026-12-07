@@ -32,12 +32,13 @@
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { scriptSlotPath } from '@openheaders/core/scripts';
+import { hostStorage, wsKeys } from '@openheaders/core/storage';
 import type { AuthConfig, AuthPoolEntry, Collection, CollectionTree } from '@openheaders/core/types';
 import type { OAuthBundlesContextValue } from '@openheaders/ui/context';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../../helpers/save-seating';
+import { InAShownWorkspace, SHOWN_WORKSPACE, seatAPersonWhoMaySave, unseatThePerson } from '../../helpers/save-seating';
 
 if (typeof document.queryCommandSupported !== 'function') {
   document.queryCommandSupported = (() => false) as typeof document.queryCommandSupported;
@@ -395,6 +396,40 @@ async function pickMenuItem(trigger: HTMLElement, label: string): Promise<void> 
 function entryRows(): HTMLElement[] {
   return screen.getAllByTestId('oh-auth-pool-entry');
 }
+
+describe("RequestContainerEditor — the Scripts section's chip", () => {
+  /** What this device holds back of the shown workspace, kept as the host keeps it. */
+  const holdCollection = (uid: string): Promise<void> =>
+    hostStorage.set(wsKeys(SHOWN_WORKSPACE).arrivalTrust, { workspaceHeld: false, heldCollections: [uid] });
+  const scriptsSection = (): HTMLElement => screen.getByRole('tab', { name: /Scripts/ });
+
+  it("a held collection's Scripts label carries the grant, and a folder's reads the collection it lives in", async () => {
+    await holdCollection('col00001');
+    renderEditor();
+    expect(await within(scriptsSection()).findByTestId('oh-arrival-trust-tag')).toBeTruthy();
+    cleanup();
+    renderEditor({ kind: 'folder', entityUid: 'fld00001' });
+    expect(await within(scriptsSection()).findByTestId('oh-arrival-trust-tag')).toBeTruthy();
+  });
+
+  it('a press on the grant opens its box and leaves the section shown as it was', async () => {
+    await holdCollection('col00001');
+    const onSectionChange = vi.fn();
+    renderEditor({ onSectionChange });
+    fireEvent.click(await within(scriptsSection()).findByTestId('oh-arrival-trust-tag'));
+    expect((await screen.findByTestId('oh-arrival-trust-grant')).textContent).toBe('Trust this collection');
+    expect(onSectionChange).not.toHaveBeenCalled();
+  });
+
+  it('carries none once another collection is the one held, and the label reads as it did', async () => {
+    await holdCollection('col00001');
+    renderEditor({ kind: 'folder', entityUid: 'fld00001' });
+    await within(scriptsSection()).findByTestId('oh-arrival-trust-tag');
+    await act(async () => holdCollection('col00002'));
+    await waitFor(() => expect(within(scriptsSection()).queryByTestId('oh-arrival-trust-tag')).toBeNull());
+    expect(scriptsSection().textContent).toBe('Scripts');
+  });
+});
 
 describe('RequestContainerEditor — the Settings section', () => {
   // The node runtime: the TLS & trust group (SSL certificate

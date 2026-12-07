@@ -4,7 +4,8 @@
  * grant's while this device holds the leaf back, the script mode's
  * otherwise. The record read is the SHOWN workspace's; until it lands
  * the tab draws as before; the press names the shown workspace; and a
- * surface that says no script mode draws no chip at all.
+ * surface that says no script mode still draws the grant, and no chip
+ * once nothing is held.
  */
 
 import '../../helpers/resize-observer';
@@ -135,7 +136,9 @@ describe('ScriptsTabTag', () => {
     expect(chip.getAttribute('aria-label')).toBe('Not trusted on this device');
     await openBox();
     expect(screen.getByTestId('oh-arrival-trust-grant').textContent).toBe('Trust this collection');
-    expect(screen.getByTestId('oh-arrival-trust-scripts').textContent).toBe('2 scripts');
+    expect(screen.getByTestId('oh-arrival-trust-scripts').textContent).toBe(
+      '2 scripts in this collection, its folders and its requests',
+    );
   });
 
   it('keeps a press on the chip and on its box from the tab around it', async () => {
@@ -152,7 +155,9 @@ describe('ScriptsTabTag', () => {
     renderTag(undefined);
     await openBox();
     expect(screen.getByTestId('oh-arrival-trust-grant').textContent).toBe('Trust this workspace');
-    expect(screen.getByTestId('oh-arrival-trust-scripts').textContent).toBe('3 scripts');
+    expect(screen.getByTestId('oh-arrival-trust-scripts').textContent).toBe(
+      "3 scripts in this workspace's collections, folders and requests",
+    );
   });
 
   it("keeps the script mode's chip for a scratch draft and for another collection's leaf", async () => {
@@ -206,12 +211,37 @@ describe('ScriptsTabTag', () => {
     expect(await screen.findByTestId('oh-arrival-trust-tag')).toBeTruthy();
   });
 
-  it('draws no chip at all on a surface that says no script mode', async () => {
+  it('draws the grant on a surface that says no script mode, and no chip once the host keeps the trust', async () => {
     unregisterCapability('scriptRuntime');
-    await storage.set(wsKeys(WS).arrivalTrust, HELD_WORKSPACE);
+    await storage.set(wsKeys(WS).arrivalTrust, HELD_COLLECTION);
     renderTag('col00001');
+    await openBox();
+    expect(screen.getByTestId('oh-arrival-trust-grant').textContent).toBe('Trust this collection');
+    expect(screen.queryByTestId('oh-arrival-trust-developer')).toBeNull();
+    fireEvent.click(screen.getByTestId('oh-arrival-trust-grant'));
+    await waitFor(() => expect(screen.queryByTestId('oh-arrival-trust-tag')).toBeNull());
+    expect(trustCalls.mock.calls[0]).toEqual(['oh.arrivalTrust.trustCollection', { workspaceId: WS, uid: 'col00001' }]);
+    expect(screen.queryByTestId('oh-script-mode-tag')).toBeNull();
+    expect(tabPressed).not.toHaveBeenCalled();
+  });
+
+  it('draws no chip on a surface that says no script mode where nothing is held', async () => {
+    unregisterCapability('scriptRuntime');
+    await storage.set(wsKeys(WS).arrivalTrust, HELD_COLLECTION);
+    renderTag('col00002');
     await waitFor(() => expect(storage.reads).toContain(wsKeys(WS).arrivalTrust.key));
     expect(screen.queryByTestId('oh-arrival-trust-tag')).toBeNull();
     expect(screen.queryByTestId('oh-script-mode-tag')).toBeNull();
+  });
+
+  it('keeps its own lead on each chip, so a label with no chip is laid out as it was', async () => {
+    await storage.set(wsKeys(WS).arrivalTrust, HELD_COLLECTION);
+    renderTag('col00001');
+    const grant = await screen.findByTestId('oh-arrival-trust-tag');
+    expect(grant.parentElement?.style.marginLeft).toBe('4px');
+    cleanup();
+    renderTag('col00002');
+    const mode = await screen.findByTestId('oh-script-mode-tag');
+    expect(mode.parentElement?.style.marginLeft).toBe('4px');
   });
 });

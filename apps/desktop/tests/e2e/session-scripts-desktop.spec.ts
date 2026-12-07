@@ -19,9 +19,16 @@
  *   S3  A Before send drop keeps the compose text off the wire and the
  *       Send reports the dropping level; After close runs once at
  *       settle and its assertions land in the Tests view.
+ *   S4  Once this device holds the collection, the request's Scripts
+ *       tab carries the grant's chip in place of the script mode's and
+ *       its dial goes without its hooks; the box's press trusts the
+ *       collection and the next dial runs them.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first; the
  * playground boots as Playwright's webServer.
+ *
+ * `OH_E2E_HOLD=1` keeps the window open after S3 on the held request,
+ * its box open and the collection still held, for a look.
  *
  * Seeding: the app boots once to mint its default workspace, quits,
  * its storage gains the collection + the requests (built and
@@ -42,6 +49,7 @@ const REPO_ROOT = path.resolve(__dirname, '../../../..');
 // Port etiquette: off every prior suite's ports.
 const DAEMON_PORT = 21537;
 const WS_PROBE_PORT = 3000;
+const HOLD = process.env.OH_E2E_HOLD === '1';
 
 let electronApp: ElectronApplication;
 let workbench: Page;
@@ -130,6 +138,22 @@ function scriptRows(): Locator {
 
 function scriptsTag(): Locator {
   return workbench.getByTestId('ws-session-scripts-tag').filter({ visible: true }).first();
+}
+
+/** The editor's Scripts tab: its name opens with the word, the chip's label follows it. */
+function scriptsTab(): Locator {
+  return workbench
+    .getByRole('tab', { name: /^Scripts/ })
+    .filter({ visible: true })
+    .first();
+}
+
+function modeChip(): Locator {
+  return workbench.getByTestId('oh-script-mode-tag').filter({ visible: true });
+}
+
+function grantChip(): Locator {
+  return workbench.getByTestId('oh-arrival-trust-tag').filter({ visible: true });
 }
 
 async function openWebsocketRequest(uid: string): Promise<void> {
@@ -229,7 +253,10 @@ test('S1 — Before connect runs at the dial, collection first: both params reac
   await openWebsocketRequest('e2escws1');
   // The Scripts tab draws the request's four slots flat with the
   // "Runs after" line naming the collection ahead of Before connect.
-  await workbench.getByRole('tab', { name: 'Scripts', exact: true }).filter({ visible: true }).first().click();
+  // Nothing here is held, so its label carries the script mode's chip.
+  await scriptsTab().click();
+  await expect(modeChip()).toHaveCount(1);
+  await expect(grantChip()).toHaveCount(0);
   const rail = workbench.getByTestId('oh-script-rail').filter({ visible: true }).first();
   await expect(rail).toContainText('Before connect');
   await expect(rail).toContainText('After close');
@@ -316,4 +343,56 @@ test('S3 — a Before send drop keeps the message off the wire; After close asse
   await expect(tests.nth(0)).toContainText('PASS');
   await expect(tests.nth(1)).toContainText('nothing was sent');
   await expect(tests.nth(1)).toContainText('PASS');
+});
+
+// ── S4: a collection this device holds ──────────────────────────────
+
+test('hold the window open on a held session request, its box open', async () => {
+  test.skip(!HOLD, 'set OH_E2E_HOLD=1 to keep the window open on a held session request');
+  test.setTimeout(0);
+  await invoke({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esccol' });
+  await openWebsocketRequest('e2escws1');
+  await grantChip().click();
+  await expect(workbench.getByTestId('oh-arrival-trust-box').filter({ visible: true })).toHaveCount(1);
+  console.log('[session-scripts-desktop] holding the window open — stop the runner to close it');
+  await new Promise(() => {});
+});
+
+test('S4 — a session request of a held collection carries the grant’s chip: its dial goes without its hooks until the box’s press trusts the collection', async () => {
+  // Held through the window's own channel, as a door that brings a collection in holds it.
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esccol' }),
+  ).toEqual({ success: true });
+
+  await openWebsocketRequest('e2escws1');
+  await expect(grantChip()).toHaveCount(1);
+  await expect(modeChip()).toHaveCount(0);
+
+  await connectAndAwaitOpen();
+  // No level's Before connect ran: the request-target is the saved address alone.
+  await timelineMessageRows()
+    .filter({ hasText: '"url":"/net/ws-probe"' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 15_000 });
+  await expect(scriptRows()).toHaveCount(0);
+  await disconnectAndAwaitClose();
+
+  await grantChip().click();
+  const box = workbench.getByTestId('oh-arrival-trust-box').filter({ visible: true });
+  // The collection's own Before connect and the five its three requests carry.
+  await expect(box.getByTestId('oh-arrival-trust-scripts')).toHaveText(
+    '6 scripts in this collection, its folders and its requests',
+  );
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await box.getByTestId('oh-arrival-trust-grant').click();
+  await expect(modeChip()).toHaveCount(1);
+  await expect(grantChip()).toHaveCount(0);
+
+  await connectAndAwaitOpen();
+  await timelineMessageRows()
+    .filter({ hasText: '"url":"/net/ws-probe?from=collection&tag=from-request"' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 15_000 });
+  await expect(scriptRows().first()).toContainText('Before connect');
+  await disconnectAndAwaitClose();
 });

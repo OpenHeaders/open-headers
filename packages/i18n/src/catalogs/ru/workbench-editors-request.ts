@@ -1441,12 +1441,19 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.developerLine':
     'Это рабочее пространство выполняет скрипты в режиме разработчика: после доверия они получат полный доступ к системе.',
   'workbench.editors.request.arrivalTrust.scriptsLabel': 'Скрипты',
-  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
     plural(locale, Number(count), {
-      one: '{count} скрипт',
-      few: '{count} скрипта',
-      many: '{count} скриптов',
-      other: '{count} скрипта',
+      one: '{count} скрипт в этой коллекции, её папках и запросах',
+      few: '{count} скрипта в этой коллекции, её папках и запросах',
+      many: '{count} скриптов в этой коллекции, её папках и запросах',
+      other: '{count} скрипта в этой коллекции, её папках и запросах',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} скрипт в коллекциях, папках и запросах этого рабочего пространства',
+      few: '{count} скрипта в коллекциях, папках и запросах этого рабочего пространства',
+      many: '{count} скриптов в коллекциях, папках и запросах этого рабочего пространства',
+      other: '{count} скрипта в коллекциях, папках и запросах этого рабочего пространства',
     }),
   'workbench.editors.request.arrivalTrust.scriptsNone': 'Нет',
   'workbench.editors.request.arrivalTrust.note': 'Только на этом устройстве — выбор никогда не синхронизируется.',

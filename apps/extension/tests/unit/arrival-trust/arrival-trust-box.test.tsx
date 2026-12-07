@@ -57,13 +57,24 @@ describe('ArrivalTrustBox', () => {
     expect(screen.queryByText(/Scripts in this collection/)).toBeNull();
   });
 
-  it('says how many scripts it carries', () => {
+  it('says how many scripts a collection carries, and that its folders and its requests are counted', () => {
     const { rerender } = render(<ArrivalTrustBox target={COLLECTION} developerMode={false} scriptCount={14} />);
-    expect(screen.getByTestId('oh-arrival-trust-scripts').textContent).toBe('14 scripts');
+    const line = (): string | null => screen.getByTestId('oh-arrival-trust-scripts').textContent;
+    expect(line()).toBe('14 scripts in this collection, its folders and its requests');
     rerender(<ArrivalTrustBox target={COLLECTION} developerMode={false} scriptCount={1} />);
-    expect(screen.getByTestId('oh-arrival-trust-scripts').textContent).toBe('1 script');
+    expect(line()).toBe('1 script in this collection, its folders and its requests');
     rerender(<ArrivalTrustBox target={COLLECTION} developerMode={false} scriptCount={0} />);
-    expect(screen.getByTestId('oh-arrival-trust-scripts').textContent).toBe('None');
+    expect(line()).toBe('None');
+  });
+
+  it('says how many scripts a workspace carries, over its collections, folders and requests', () => {
+    const { rerender } = render(<ArrivalTrustBox target={WORKSPACE} developerMode={false} scriptCount={14} />);
+    const line = (): string | null => screen.getByTestId('oh-arrival-trust-scripts').textContent;
+    expect(line()).toBe("14 scripts in this workspace's collections, folders and requests");
+    rerender(<ArrivalTrustBox target={WORKSPACE} developerMode={false} scriptCount={1} />);
+    expect(line()).toBe("1 script in this workspace's collections, folders and requests");
+    rerender(<ArrivalTrustBox target={WORKSPACE} developerMode={false} scriptCount={0} />);
+    expect(line()).toBe('None');
   });
 
   it("says Developer mode's line only where the workspace rides it", () => {

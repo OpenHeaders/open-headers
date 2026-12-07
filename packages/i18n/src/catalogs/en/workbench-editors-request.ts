@@ -1350,8 +1350,16 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.developerLine':
     'This workspace runs scripts in Developer mode: once trusted, these get full system access.',
   'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripts',
-  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
-    plural(locale, Number(count), { one: '{count} script', other: '{count} scripts' }),
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script in this collection, its folders and its requests',
+      other: '{count} scripts in this collection, its folders and its requests',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: "{count} script in this workspace's collections, folders and requests",
+      other: "{count} scripts in this workspace's collections, folders and requests",
+    }),
   'workbench.editors.request.arrivalTrust.scriptsNone': 'None',
   'workbench.editors.request.arrivalTrust.note': 'On this device only — the choice never syncs.',
   'workbench.editors.request.arrivalTrust.trustCollection': 'Trust this collection',

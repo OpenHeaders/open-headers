@@ -53,6 +53,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import DocsTab from '../request-editor/DocsTab';
 import { TabDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import { ancestorScriptLevels } from '../request-container/ancestry';
 import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine';
 import { scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slots';
@@ -551,7 +552,15 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
                             </span>
                           ),
                         },
-                        { key: 'scripts', label: t('workbench.editors.websocket.tab.scripts') },
+                        {
+                          key: 'scripts',
+                          label: (
+                            <span>
+                              {t('workbench.editors.websocket.tab.scripts')}
+                              <ScriptsTabTag workspaceId={workspaceId} collectionUid={ancestry?.collection.uid} />
+                            </span>
+                          ),
+                        },
                         {
                           key: 'settings',
                           label: (

@@ -154,8 +154,12 @@ const ScriptModeTag: React.FC<ScriptModeTagProps> = ({ workspaceId }) => {
 
   return (
     // The chip lives inside a Tabs tab label — swallow the click so
-    // opening the chooser never doubles as a tab switch.
-    <span onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', verticalAlign: 'middle' }}>
+    // opening the chooser never doubles as a tab switch. It keeps its
+    // own lead, as the label's count and dot do.
+    <span
+      onClick={(e) => e.stopPropagation()}
+      style={{ display: 'inline-flex', verticalAlign: 'middle', marginLeft: 4 }}
+    >
       <Popover
         open={open}
         onOpenChange={setOpen}

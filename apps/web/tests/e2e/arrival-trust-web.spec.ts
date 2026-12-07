@@ -154,7 +154,9 @@ test('G1 — a request of the joined workspace carries the grant’s chip on its
   await expect(box).toContainText(
     'Scripts in this workspace do not run and its requests read no secret kept on this device until you trust it; whatever its editors change later is trusted with it.',
   );
-  await expect(box.getByTestId('oh-arrival-trust-scripts')).toHaveText('1 script');
+  await expect(box.getByTestId('oh-arrival-trust-scripts')).toHaveText(
+    "1 script in this workspace's collections, folders and requests",
+  );
   await expect(box).toContainText('On this device only — the choice never syncs.');
   await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this workspace');
   await expect(box.getByTestId('oh-arrival-trust-developer')).toHaveCount(0);

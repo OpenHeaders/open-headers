@@ -1353,8 +1353,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.developerLine':
     '이 워크스페이스는 스크립트를 개발자 모드로 실행합니다. 신뢰하면 스크립트가 전체 시스템 접근 권한을 얻습니다.',
   'workbench.editors.request.arrivalTrust.scriptsLabel': '스크립트',
-  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '스크립트 {count}개' }),
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '이 컬렉션과 그 폴더, 요청에 스크립트 {count}개' }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '이 워크스페이스의 컬렉션, 폴더, 요청에 스크립트 {count}개' }),
   'workbench.editors.request.arrivalTrust.scriptsNone': '없음',
   'workbench.editors.request.arrivalTrust.note': '이 기기에서만 적용됩니다. 선택은 동기화되지 않습니다.',
   'workbench.editors.request.arrivalTrust.trustCollection': '이 컬렉션 신뢰',

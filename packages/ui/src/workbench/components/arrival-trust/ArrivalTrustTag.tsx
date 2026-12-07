@@ -2,7 +2,8 @@
  * ArrivalTrustTag — the chip a held leaf's Scripts tab carries in place
  * of the script mode's: the shield with its mark in the warning tone,
  * whose press opens the grant's box. Chip clicks never bubble to the
- * tab node — opening the box does not switch tabs.
+ * tab node — opening the box does not switch tabs. It keeps its own
+ * lead, as the label's count and dot do.
  */
 
 import { Popover, Tooltip, theme } from 'antd';
@@ -45,7 +46,10 @@ const ArrivalTrustTag: React.FC<ArrivalTrustTagProps> = ({ target, developerMode
   const title = t('workbench.editors.request.arrivalTrust.title');
 
   return (
-    <span onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', verticalAlign: 'middle' }}>
+    <span
+      onClick={(e) => e.stopPropagation()}
+      style={{ display: 'inline-flex', verticalAlign: 'middle', marginLeft: 4 }}
+    >
       <Popover
         open={open}
         onOpenChange={setOpen}

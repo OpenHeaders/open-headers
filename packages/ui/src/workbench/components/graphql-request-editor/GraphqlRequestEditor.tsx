@@ -85,6 +85,7 @@ import { TabDot } from '../request-editor/request-tab-items';
 import { graphqlResponseFacts } from '../request-editor/response/graphql-response';
 import ResponsePanel from '../request-editor/response/ResponsePanel';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import SettingsTab, { type RequestSettingsDraft } from '../request-editor/SettingsTab';
 import { type SseStreamSession, useLiveSendStream } from '../request-editor/useLiveSendStream';
 import { useRequestEditorLayout } from '../request-editor/useRequestEditorLayout';
@@ -789,7 +790,15 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                             </>
                           ),
                         },
-                        { key: 'scripts', label: t('workbench.editors.graphql.tab.scripts') },
+                        {
+                          key: 'scripts',
+                          label: (
+                            <span>
+                              {t('workbench.editors.graphql.tab.scripts')}
+                              <ScriptsTabTag workspaceId={workspaceId} collectionUid={ancestry?.collection.uid} />
+                            </span>
+                          ),
+                        },
                         {
                           key: 'settings',
                           label: (

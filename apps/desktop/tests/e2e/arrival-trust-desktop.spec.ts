@@ -281,7 +281,9 @@ test('D1 — a request of the collection the tools made carries the grant’s ch
   await expect(box).toContainText(
     'Scripts in this collection do not run and its requests read no secret kept on this device until you trust it.',
   );
-  await expect(box.getByTestId('oh-arrival-trust-scripts')).toHaveText('1 script');
+  await expect(box.getByTestId('oh-arrival-trust-scripts')).toHaveText(
+    '1 script in this collection, its folders and its requests',
+  );
   await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
   await expect(box.getByTestId('oh-arrival-trust-developer')).toHaveCount(0);
   // Its laid-out width: the box zooms in, so its drawn rectangle is narrower for a moment.

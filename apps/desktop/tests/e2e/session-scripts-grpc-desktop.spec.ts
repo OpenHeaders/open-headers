@@ -21,6 +21,9 @@
  *   S3  A bidi call: the rider's send has no hook, On message counts
  *       the echo, Stop mid-stream settles After response with the stop
  *       recorded — its assertions read PASS.
+ *   S4  Once this device holds the collection, the request's Scripts
+ *       tab carries the grant's chip in place of the script mode's,
+ *       and the script mode's again once it is trusted.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first; the
  * playground boots as Playwright's webServer.
@@ -211,8 +214,14 @@ test.afterAll(async () => {
 test('S1 — Before invoke runs before the wire, collection first: the echoed metadata, the console with the level prefix, the assertions in the Scripts tab', async () => {
   await openGrpcRequest('e2esgr01');
   // The Scripts tab draws the request's three gRPC slots flat with the
-  // "Runs after" line naming the collection ahead of Before invoke.
-  await workbench.getByRole('tab', { name: 'Scripts', exact: true }).filter({ visible: true }).first().click();
+  // "Runs after" line naming the collection ahead of Before invoke. Its
+  // name opens with the word; the script mode's chip follows it.
+  await workbench
+    .getByRole('tab', { name: /^Scripts/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(workbench.getByTestId('oh-script-mode-tag').filter({ visible: true })).toHaveCount(1);
   const rail = workbench.getByTestId('oh-script-rail').filter({ visible: true }).first();
   await expect(rail).toContainText('Before invoke');
   await expect(rail).toContainText('After response');
@@ -305,4 +314,23 @@ test('S3 — a bidi send has no hook, On message counts the echo, Stop settles A
   await expect(tests.nth(0)).toContainText('PASS');
   await expect(tests.nth(1)).toContainText('echo arrived');
   await expect(tests.nth(1)).toContainText('PASS');
+});
+
+// ── S4: a collection this device holds ──────────────────────────────
+
+test('S4 — once this device holds the collection, the request’s Scripts tab carries the grant’s chip, and the script mode’s again once it is trusted', async () => {
+  const chip = (testId: string): Locator => workbench.getByTestId(testId).filter({ visible: true });
+  // Held and trusted through the window's own channel, as a door and the box's press do.
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esgcol' }),
+  ).toEqual({ success: true });
+  await openGrpcRequest('e2esgr01');
+  await expect(chip('oh-arrival-trust-tag')).toHaveCount(1);
+  await expect(chip('oh-script-mode-tag')).toHaveCount(0);
+
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.trustCollection', workspaceId, uid: 'e2esgcol' }),
+  ).toEqual({ success: true });
+  await expect(chip('oh-script-mode-tag')).toHaveCount(1);
+  await expect(chip('oh-arrival-trust-tag')).toHaveCount(0);
 });

@@ -69,6 +69,7 @@ import { useContainerSection } from '../container/use-container-section';
 import RequestOverview from '../overviews/RequestOverview';
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import {
   SCRIPT_KINDS,
   type ScriptSlotValues,
@@ -209,9 +210,10 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
 
   const entityType = kind === 'collection' ? REQUEST_COLLECTION_ENTITY_TYPE : REQUEST_FOLDER_ENTITY_TYPE;
 
-  // The template-suggestion scope: the collection itself, or the
-  // folder's owning collection read off the trees.
-  const suggestionCollectionId = useMemo(
+  // The collection itself, or the folder's owning collection read off
+  // the trees: the template-suggestion scope, and the unit this device
+  // holds back or trusts.
+  const collectionUid = useMemo(
     () => (kind === 'collection' ? entityUid : (findFolderCollectionUid(collectionTrees, entityUid) ?? undefined)),
     [kind, entityUid, collectionTrees],
   );
@@ -429,6 +431,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
         label: (
           <span>
             {t('workbench.editors.request.tab.scripts')}
+            <ScriptsTabTag workspaceId={workspaceId} collectionUid={collectionUid} />
             {scriptsMark > 0 && <TabCount n={scriptsMark} />}
             {toneDot(false, scriptsUnsaved, false)}
           </span>
@@ -461,6 +464,8 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
   }, [
     t,
     kind,
+    workspaceId,
+    collectionUid,
     draft.pool.auths.length,
     authUnsaved,
     scriptsMark,
@@ -500,7 +505,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
               padding: 24,
             }}
           >
-            <SuggestionContextProvider value={{ collectionId: suggestionCollectionId }}>
+            <SuggestionContextProvider value={{ collectionId: collectionUid }}>
               <AuthPoolSection
                 kind={kind}
                 pool={draft.pool}
@@ -522,7 +527,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
               padding: 24,
             }}
           >
-            <SuggestionContextProvider value={{ collectionId: suggestionCollectionId }}>
+            <SuggestionContextProvider value={{ collectionId: collectionUid }}>
               <ScriptsTab
                 scope="container"
                 scripts={draft.scripts}
@@ -546,7 +551,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
               overflow: 'auto',
             }}
           >
-            <SuggestionContextProvider value={{ collectionId: suggestionCollectionId }}>
+            <SuggestionContextProvider value={{ collectionId: collectionUid }}>
               <SettingsSection
                 settings={draft.settings}
                 onChange={(settings) => setDraft((d) => ({ ...d, settings }))}

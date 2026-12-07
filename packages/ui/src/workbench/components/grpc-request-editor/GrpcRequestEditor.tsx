@@ -65,6 +65,7 @@ import DocsTab from '../request-editor/DocsTab';
 import KeyValueTable from '../request-editor/KeyValueTable';
 import { TabDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import {
   ancestorScriptLevels,
   findRequestAncestry,
@@ -554,7 +555,15 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                             </span>
                           ),
                         },
-                        { key: 'scripts', label: t('workbench.editors.grpc.tab.scripts') },
+                        {
+                          key: 'scripts',
+                          label: (
+                            <span>
+                              {t('workbench.editors.grpc.tab.scripts')}
+                              <ScriptsTabTag workspaceId={workspaceId} collectionUid={ancestry?.collection.uid} />
+                            </span>
+                          ),
+                        },
                         {
                           key: 'settings',
                           label: (

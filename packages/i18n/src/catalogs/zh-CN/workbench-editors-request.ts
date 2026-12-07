@@ -1214,8 +1214,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.developerLine':
     '此工作区以开发者模式运行脚本：一旦受信任，这些脚本将获得完整系统访问权限。',
   'workbench.editors.request.arrivalTrust.scriptsLabel': '脚本',
-  'workbench.editors.request.arrivalTrust.scriptCount': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '{count} 个脚本' }),
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '此集合及其文件夹和请求中共 {count} 个脚本' }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '此工作区的集合、文件夹和请求中共 {count} 个脚本' }),
   'workbench.editors.request.arrivalTrust.scriptsNone': '无',
   'workbench.editors.request.arrivalTrust.note': '仅限这台设备——该选择从不同步。',
   'workbench.editors.request.arrivalTrust.trustCollection': '信任此集合',

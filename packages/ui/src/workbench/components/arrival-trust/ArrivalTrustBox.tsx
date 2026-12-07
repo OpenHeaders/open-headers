@@ -1,7 +1,10 @@
 /**
  * ArrivalTrustBox — what a held collection or workspace says of itself
  * and the one press that trusts it on this device: a sentence, what it
- * carries, one button. The press asks the host through the grant's
+ * carries, one button. The count is of everything the trust frees, and
+ * its line says so: a collection's own scripts with its folders' and its
+ * requests', a workspace's over all its collections. The press asks the
+ * host through the grant's
  * channel; the record's own subscription then redraws whoever showed
  * the box, so nothing here keeps the answer but a failure.
  */
@@ -78,7 +81,9 @@ const ArrivalTrustBox: React.FC<ArrivalTrustBoxProps> = ({ target, developerMode
         <Text data-testid="oh-arrival-trust-scripts" style={{ fontSize: 12 }}>
           {scriptCount === 0
             ? t('workbench.editors.request.arrivalTrust.scriptsNone')
-            : t('workbench.editors.request.arrivalTrust.scriptCount', { count: scriptCount })}
+            : ofWorkspace
+              ? t('workbench.editors.request.arrivalTrust.scriptCountWorkspace', { count: scriptCount })
+              : t('workbench.editors.request.arrivalTrust.scriptCountCollection', { count: scriptCount })}
         </Text>
       </div>
       {failed && (

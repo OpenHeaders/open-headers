@@ -223,7 +223,8 @@ export function buildRequestTabItems(
       key: 'scripts',
       label: (
         <span>
-          {t('workbench.editors.request.tab.scripts')} {scriptsExtra}{' '}
+          {t('workbench.editors.request.tab.scripts')}
+          {scriptsExtra}{' '}
           {toneDot(false, unsaved.preRequestScript || unsaved.postResponseScript, scriptsMark > 0)}
         </span>
       ),
