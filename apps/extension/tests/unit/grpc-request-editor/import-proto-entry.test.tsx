@@ -158,6 +158,7 @@ describe("a gRPC request's Import a .proto file…", () => {
                 workspaceId="ws-shown"
                 mayImportSpec={mayImportSpec}
                 maySaveResponse
+                maySendAtServer
               />
             </InAShownWorkspace>
           </DocsNavProvider>

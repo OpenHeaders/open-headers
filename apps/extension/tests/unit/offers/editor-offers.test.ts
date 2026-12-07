@@ -20,7 +20,9 @@
  *     ask; the schedule's Pause goes with a workflow's pause alone, and a
  *     live variable's override with a workflow's update;
  *   - what the workspace's server answers about a mock's run goes with
- *     the run of a mock, and a call opened whole with a mock's calls.
+ *     the run of a mock, and a call opened whole with a mock's calls;
+ *   - what it answers about a request's send goes with the run of a
+ *     request alone.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -51,6 +53,7 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
     'spec.updateCollection',
   ],
   'request:delete': ['request.convertToGraphql', 'spec.updateCollection'],
+  'request:run': ['request.sendAtServer'],
   'environment:update': ['rename.environment'],
   'spec:update': ['rename.spec'],
   'mock:update': ['rename.mock'],

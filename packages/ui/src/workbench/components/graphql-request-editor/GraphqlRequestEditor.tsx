@@ -98,6 +98,7 @@ import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { sendOfferedAt } from '../../offers/send-offers';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
 import {
@@ -157,6 +158,8 @@ export interface GraphqlRequestEditorProps {
   mayImportSpec: boolean;
   /** Whether the person may save a response as an example — the response pane's Save Response. */
   maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read only where the send goes to it. */
+  maySendAtServer: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -200,6 +203,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   onOpenPackageLibrary,
   mayImportSpec,
   maySaveResponse,
+  maySendAtServer,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -272,6 +276,9 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     executionPlace: queryPlace.target,
     executeGraphql,
   });
+  // The schema's fetch is a send by the query's road, offered where the
+  // query's is: both tabs are handed it only then.
+  const introspect = sendOfferedAt(queryPlace, maySendAtServer) ? () => void schemaState.introspect() : undefined;
   // The last introspection's failure — the explorer's card and the
   // Schema tab's dot read the same line.
   const introspectionError = schemaState.introspection.kind === 'error' ? schemaState.introspection.message : null;
@@ -414,6 +421,11 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   const subscriptionState = useGraphqlSubscriptionState(subscription.live, subscription.snapshot);
   const subscriptionPaneOpen = subscription.live !== null || subscription.snapshot !== null;
   const inFlight = sending || subscription.inFlight;
+  const executionPlace = isSubscription ? subscription.executionPlace : queryPlace;
+  // A query or a subscription the workspace's server would refuse the
+  // person is not offered: no Query, and no other road into it — each
+  // is withheld where it is drawn.
+  const maySend = sendOfferedAt(executionPlace, maySendAtServer);
 
   const handleQuery = useCallback(async () => {
     if (inFlight) return;
@@ -478,10 +490,11 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   // ⌘/Ctrl+Enter queries from anywhere in the editor — the same MORPH as
   // the button: while a query is in flight the chord stops it. Capture
   // phase so Query owns the chord even when focus sits inside a Monaco
-  // surface (the document, the variables, the scripts).
+  // surface (the document, the variables, the scripts). Where no query
+  // is offered the chord stays the focused field's own.
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
+      if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || !maySend) return;
       e.preventDefault();
       e.stopPropagation();
       if (inFlight) {
@@ -490,7 +503,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
       }
       void handleQuery();
     },
-    [inFlight, handleQuery, handleStop],
+    [inFlight, maySend, handleQuery, handleStop],
   );
 
   // Save Response — freeze the current exchange as an example under
@@ -571,8 +584,6 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
       )}
     </div>
   );
-
-  const executionPlace = isSubscription ? subscription.executionPlace : queryPlace;
 
   // ⋯ menu — snippet copies of the CURRENT draft through the compile
   // (one POST of the envelope, the operation pick applied), resolved
@@ -685,7 +696,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
       </Tooltip>
     </PlaceRequiredHint>
   );
-  const headerActions = primaryAction;
+  const headerActions = maySend ? primaryAction : undefined;
   const headerTrailing = (
     <ExecutionPlaceControl
       resolution={executionPlace}
@@ -841,7 +852,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                           sources={{
                             canIntrospect: draft.url.trim() !== '',
                             introspecting: schemaState.introspection.kind === 'loading',
-                            onIntrospect: () => void schemaState.introspect(),
+                            onIntrospect: introspect,
                             refreshable: schemaState.choice === 'introspection',
                             error: introspectionError,
                             onUseSpec: () => setActiveTab('spec'),
@@ -872,6 +883,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                           state={schemaState}
                           specs={specs}
                           hasUrl={draft.url.trim() !== ''}
+                          onIntrospect={introspect}
                           onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
                           onImportSchema={importSchema}
                           onOpenSpecTab={() => setActiveTab('spec')}
@@ -952,7 +964,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                         <GraphqlSubscriptionTags state={subscriptionState} live={subscription.live !== null} />
                       }
                       onClear={subscription.handleClear}
-                      onReconnect={() => void handleQuery()}
+                      {...(maySend ? { onReconnect: () => void handleQuery() } : {})}
                     />
                   ) : (
                     <ResponsePanel
@@ -964,7 +976,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                       onLayoutChange={setLayout}
                       onClear={() => setResponse(null)}
                       onSaveResponse={maySaveResponse ? () => void handleSaveResponse() : undefined}
-                      onResend={() => void handleQuery()}
+                      {...(maySend ? { onResend: () => void handleQuery() } : {})}
                       graphql={graphqlFacts}
                     />
                   )}

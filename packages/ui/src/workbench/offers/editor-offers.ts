@@ -9,15 +9,16 @@
  * where its answer is yes. Save is not here: the editor shell reads its
  * own standing.
  *
- * Each answer is one press of the table, and a mock's run is the answers
- * of the server it may run at (`mock-run-offers`): nothing here names an
- * act.
+ * Each answer is one press of the table; a mock's run and a request's
+ * send are the answers of the server they may run at (`mock-run-offers`,
+ * `place-offers`): nothing here names an act.
  */
 
 import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';
 import { type Press, pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
 import type { CollectionFamily } from '@openheaders/ui/shared/variables';
 import { type MockRunOffers, serverMockRunOffersOf } from './mock-run-offers';
+import { placeOffersOf } from './place-offers';
 
 /** A rule's tab. */
 export interface RuleEditorOffers {
@@ -44,6 +45,8 @@ export interface RequestEditorOffers {
   readonly convertToGraphql: boolean;
   /** Save Response, in the response's menu, on a request of any kind. */
   readonly saveResponse: boolean;
+  /** A send whose socket the workspace's server opens: what that server answers the person. */
+  readonly sendAtServer: boolean;
 }
 
 /** A spec's tab: the collections made from it. */
@@ -123,6 +126,7 @@ export function editorOffersOf(held: HeldActs): EditorOffers {
     request: {
       convertToGraphql: offered('request.convert-to-graphql'),
       saveResponse: offered('request-example.create'),
+      sendAtServer: placeOffersOf(held).serverSend,
     },
     spec: {
       generateCollection: offered('spec.generate-collection'),

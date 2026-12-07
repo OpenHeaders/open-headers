@@ -65,6 +65,7 @@ import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { sendOfferedAt } from '../../offers/send-offers';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
 import { useRequestWorkflowStepContext } from '../live/useRequestWorkflowStepContext';
@@ -168,6 +169,8 @@ interface RequestEditorProps {
   mayCreateWorkflow: boolean;
   /** Whether the person may save a response as an example — the response's Save Response. */
   maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read only where the send goes to it. */
+  maySendAtServer: boolean;
 }
 
 /** Payload the request editor hands the extract action. */
@@ -201,6 +204,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   mayConvertToGraphql,
   mayCreateWorkflow,
   maySaveResponse,
+  maySendAtServer,
 }) => {
   const { token } = theme.useToken();
   const { message } = App.useApp();
@@ -754,9 +758,12 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   const placeBlocked = executionPlace.state !== 'ready';
   const [placeOpen, setPlaceOpen] = useState(false);
   const placeCopy = executionPlaceCopy(executionPlace, t);
+  // A send the workspace's server would refuse the person is not
+  // offered: no Send, and no other road into it.
+  const maySend = sendOfferedAt(executionPlace, maySendAtServer);
 
   const handleSend = useCallback(async () => {
-    if (sending) return;
+    if (sending || !maySend) return;
     setSending(true);
     setResponse(null);
 
@@ -788,6 +795,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     setSseSession(session === null ? null : { ...session, endedAt: Date.now() });
   }, [
     sending,
+    maySend,
     buildDraftRequest,
     execute,
     beginStream,
@@ -813,10 +821,11 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // when focus sits inside a Monaco surface (script editors, the
   // response body view, the filter input), all of which would
   // otherwise claim ⌘+Enter for insert-line-below and starve the
-  // shortcut.
+  // shortcut. Where no send is offered the chord stays the focused
+  // field's own.
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
+      if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || !maySend) return;
       e.preventDefault();
       e.stopPropagation();
       if (sending) {
@@ -825,7 +834,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
       }
       void handleSend();
     },
-    [sending, handleSend, handleStop],
+    [sending, maySend, handleSend, handleStop],
   );
 
   if (!isCreateMode && !summary) {
@@ -982,7 +991,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
       </Tooltip>
     </PlaceRequiredHint>
   );
-  const headerActions = primaryAction;
+  const headerActions = maySend ? primaryAction : undefined;
   const headerTrailing = (
     <ExecutionPlaceControl
       resolution={executionPlace}
@@ -1168,7 +1177,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
                     }
                     extractRequiresSave={isCreateMode}
                     mayCreateWorkflow={mayCreateWorkflow}
-                    onResend={() => void handleSend()}
+                    {...(maySend ? { onResend: () => void handleSend() } : {})}
                   />
                 </ResponseLeafProvider>
               </Allotment.Pane>

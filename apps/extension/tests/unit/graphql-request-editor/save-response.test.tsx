@@ -96,6 +96,7 @@ async function responseActionsAfterAQuery(maySaveResponse: boolean): Promise<str
               workspaceId="ws-shown"
               mayImportSpec
               maySaveResponse={maySaveResponse}
+              maySendAtServer
             />
           </InAShownWorkspace>
         </DocsNavProvider>

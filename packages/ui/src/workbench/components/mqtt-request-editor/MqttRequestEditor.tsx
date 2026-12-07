@@ -67,6 +67,7 @@ import { scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slot
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
+import { sendOfferedAt } from '../../offers/send-offers';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
 import { composePublishWire } from './compose';
@@ -129,6 +130,8 @@ export interface MqttRequestEditorProps {
   onOpenPackageLibrary?: () => void;
   /** Whether the person may save a response as an example — the session pane's Save Response. */
   maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read only where the session opens at it. */
+  maySendAtServer: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -142,6 +145,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   onOpenContainerSettings,
   onOpenPackageLibrary,
   maySaveResponse,
+  maySendAtServer,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -324,6 +328,9 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
     onOpenMqttResponseExample,
     maySaveResponse,
   });
+  // A session the workspace's server would refuse the person is not
+  // offered: no Connect, and no other road into it.
+  const maySend = sendOfferedAt(session.executionPlace, maySendAtServer);
   const onExampleApplied = useCallback(() => setActiveTab('message'), []);
   const aids = useMqttComposeAids({ specLink: draft.specLink, workspaceId, setDraft, onApplied: onExampleApplied });
 
@@ -343,7 +350,8 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   // as the Connect button, and the same MORPH: while the session is
   // in flight the chord disconnects. ⌘/Ctrl+Shift+Enter publishes the
   // compose — a dead key outside an open session or on a malformed
-  // payload. Capture phase so the chords win inside Monaco too.
+  // payload. Capture phase so the chords win inside Monaco too. Where
+  // no session is offered the chord stays the focused field's own.
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (!(e.metaKey || e.ctrlKey) || e.key !== 'Enter') return;
@@ -354,6 +362,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
         void session.handlePublish(composePublishWire(draft));
         return;
       }
+      if (!maySend) return;
       e.preventDefault();
       e.stopPropagation();
       if (session.inFlight) {
@@ -363,7 +372,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
       if (session.connectDisabledReason !== null) return;
       void session.handleConnect();
     },
-    [session, encodingError, draft],
+    [session, encodingError, draft, maySend],
   );
 
   // ── Save ─────────────────────────────────────────────────────────
@@ -494,7 +503,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
     </PlaceRequiredHint>
   );
 
-  const headerActions = primaryAction;
+  const headerActions = maySend ? primaryAction : undefined;
   const headerTrailing = (
     <ExecutionPlaceControl
       resolution={session.executionPlace}
@@ -689,7 +698,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
                       onClear={session.handleClearSession}
                       subscribedTopicsCount={subscribedTopicsCount}
                       onShowTopics={handleShowTopics}
-                      onReconnect={() => void session.handleConnect()}
+                      {...(maySend ? { onReconnect: () => void session.handleConnect() } : {})}
                       {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
                     />
                   </ResponseLeafProvider>

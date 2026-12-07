@@ -59,6 +59,7 @@ import { useSetting, useSettingValue } from '../../settings/hooks';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
+import { sendOfferedAt } from '../../offers/send-offers';
 import EditorHeader from '../shell/EditorHeader';
 import { createImportedProtoSpecSeed } from '../specs/spec-scaffold';
 import DocsTab from '../request-editor/DocsTab';
@@ -128,6 +129,8 @@ export interface GrpcRequestEditorProps {
   mayImportSpec: boolean;
   /** Whether the person may save a response as an example — the result pane's Save Response. */
   maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read only where the call goes to it. */
+  maySendAtServer: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -144,6 +147,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   onOpenPackageLibrary,
   mayImportSpec,
   maySaveResponse,
+  maySendAtServer,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -297,6 +301,9 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     maySaveResponse,
     preference: resolveExecutionPlacePreference(place.own, globalPlace),
   });
+  // A call the workspace's server would refuse the person is not
+  // offered: no Invoke, and no other road into it.
+  const maySend = sendOfferedAt(invoke.executionPlace, maySendAtServer);
 
   // ⌘/Ctrl+Enter invokes from anywhere in the editor — same gate as
   // the Invoke button, and the same MORPH: while a call is in flight
@@ -305,7 +312,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   // ⌘/Ctrl+Shift+E half-closes — dead keys outside a live client/bidi
   // stream. Capture phase so the chords win even when focus sits
   // inside the Monaco message editor, which would otherwise claim
-  // ⌘+Enter for insert-line-below.
+  // ⌘+Enter for insert-line-below. Where no call is offered the chord
+  // stays the focused field's own.
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (!(e.metaKey || e.ctrlKey)) return;
@@ -320,7 +328,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
         }
         return;
       }
-      if (e.key !== 'Enter' || e.shiftKey) return;
+      if (e.key !== 'Enter' || e.shiftKey || !maySend) return;
       e.preventDefault();
       e.stopPropagation();
       if (invoke.invoking) {
@@ -330,7 +338,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
       if (invoke.invokeDisabledReason !== null) return;
       void invoke.handleInvoke();
     },
-    [invoke],
+    [invoke, maySend],
   );
 
   // ── Save ─────────────────────────────────────────────────────────
@@ -460,7 +468,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
       </Tooltip>
     </PlaceRequiredHint>
   );
-  const headerActions = primaryAction;
+  const headerActions = maySend ? primaryAction : undefined;
   const headerTrailing = (
     <ExecutionPlaceControl
       resolution={invoke.executionPlace}
@@ -677,7 +685,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                         method={draft.method}
                         onClear={invoke.handleClearResponse}
                         onSaveResponse={invoke.canSaveResponse ? () => void invoke.handleSaveResponse() : undefined}
-                        onReinvoke={() => void invoke.handleInvoke()}
+                        {...(maySend ? { onReinvoke: () => void invoke.handleInvoke() } : {})}
                       />
                     ) : invoke.response !== null ? (
                       <GrpcResponsePane
@@ -686,7 +694,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                         method={draft.method}
                         onClear={invoke.handleClearResponse}
                         onSaveResponse={invoke.canSaveResponse ? () => void invoke.handleSaveResponse() : undefined}
-                        onReinvoke={() => void invoke.handleInvoke()}
+                        {...(maySend ? { onReinvoke: () => void invoke.handleInvoke() } : {})}
                       />
                     ) : (
                       // Always-attached result pane (the HTTP ResponsePanel

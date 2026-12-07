@@ -89,6 +89,7 @@ describe("a GraphQL request's Import a GraphQL schema", () => {
         state={NO_SCHEMA_YET}
         specs={NO_SPEC_LINKED}
         hasUrl
+        onIntrospect={() => undefined}
         onUnlinkSpec={() => undefined}
         onImportSchema={onImportSchema}
         onOpenSpecTab={() => undefined}
@@ -163,6 +164,7 @@ describe("a GraphQL request's Import a GraphQL schema", () => {
                 workspaceId="ws-shown"
                 mayImportSpec={mayImportSpec}
                 maySaveResponse
+                maySendAtServer
               />
             </InAShownWorkspace>
           </DocsNavProvider>

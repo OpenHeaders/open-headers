@@ -104,7 +104,13 @@ function renderEditor(): void {
       <AwarenessIdentityProvider value={testIdentity}>
         <DocsNavProvider>
           <InAShownWorkspace>
-            <GraphqlRequestEditor entity={ORDERS} workspaceId={SHOWN_WORKSPACE} mayImportSpec maySaveResponse />
+            <GraphqlRequestEditor
+              entity={ORDERS}
+              workspaceId={SHOWN_WORKSPACE}
+              mayImportSpec
+              maySaveResponse
+              maySendAtServer
+            />
           </InAShownWorkspace>
         </DocsNavProvider>
       </AwarenessIdentityProvider>

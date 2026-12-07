@@ -82,9 +82,14 @@ const AN_ANSWER: ExecutedRequestSnapshot = {
 };
 
 type EditorProps = React.ComponentProps<typeof RequestEditor>;
-type Answers = Pick<EditorProps, 'mayConvertToGraphql' | 'mayCreateWorkflow' | 'maySaveResponse'>;
+type Answers = Pick<EditorProps, 'mayConvertToGraphql' | 'mayCreateWorkflow' | 'maySaveResponse' | 'maySendAtServer'>;
 
-const EVERY_ANSWER_YES: Answers = { mayConvertToGraphql: true, mayCreateWorkflow: true, maySaveResponse: true };
+const EVERY_ANSWER_YES: Answers = {
+  mayConvertToGraphql: true,
+  mayCreateWorkflow: true,
+  maySaveResponse: true,
+  maySendAtServer: true,
+};
 
 function tab(answers: Answers) {
   return (

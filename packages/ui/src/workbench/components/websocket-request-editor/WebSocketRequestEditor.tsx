@@ -65,6 +65,7 @@ import SpecTabLabel from '../shared/SpecTabLabel';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
+import { sendOfferedAt } from '../../offers/send-offers';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
 import { CONNECT_SHORTCUT } from './compose';
@@ -121,6 +122,8 @@ export interface WebSocketRequestEditorProps {
   onOpenPackageLibrary?: () => void;
   /** Whether the person may save a response as an example — the session pane's Save Response. */
   maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read only where the session opens at it. */
+  maySendAtServer: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -134,6 +137,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   onOpenContainerSettings,
   onOpenPackageLibrary,
   maySaveResponse,
+  maySendAtServer,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -260,6 +264,9 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     onOpenWsResponseExample,
     maySaveResponse,
   });
+  // A session the workspace's server would refuse the person is not
+  // offered: no Connect, and no other road into it.
+  const maySend = sendOfferedAt(session.executionPlace, maySendAtServer);
   const onExampleApplied = useCallback(() => setActiveTab('message'), []);
   const aids = useWsComposeAids({
     specLink: draft.specLink,
@@ -291,7 +298,8 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   // as the Connect button, and the same MORPH: while the session is
   // in flight the chord disconnects. ⌘/Ctrl+Shift+Enter sends the
   // compose text — a dead key outside an open session. Capture phase
-  // so the chords win inside the Monaco message editor too.
+  // so the chords win inside the Monaco message editor too. Where no
+  // session is offered the chord stays the focused field's own.
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (!(e.metaKey || e.ctrlKey) || e.key !== 'Enter') return;
@@ -302,6 +310,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
         void session.handleSendMessage();
         return;
       }
+      if (!maySend) return;
       e.preventDefault();
       e.stopPropagation();
       if (session.inFlight) {
@@ -311,7 +320,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
       if (session.connectDisabledReason !== null) return;
       void session.handleConnect();
     },
-    [session, encodingError],
+    [session, encodingError, maySend],
   );
 
   // "Save message" from a timeline row — the frame's payload becomes a
@@ -460,7 +469,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
       </Tooltip>
     </PlaceRequiredHint>
   );
-  const headerActions = primaryAction;
+  const headerActions = maySend ? primaryAction : undefined;
   const headerTrailing = (
     <ExecutionPlaceControl
       resolution={session.executionPlace}
@@ -685,7 +694,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
                       flavor={entity.flavor}
                       {...(listenedEvents !== null ? { listenedEvents } : {})}
                       onClear={session.handleClearSession}
-                      onReconnect={() => void session.handleConnect()}
+                      {...(maySend ? { onReconnect: () => void session.handleConnect() } : {})}
                       onSaveMessage={saveTimelineMessage}
                       {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
                     />

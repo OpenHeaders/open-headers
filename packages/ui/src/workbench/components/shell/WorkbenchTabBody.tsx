@@ -533,6 +533,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         mayConvertToGraphql={editorOffers.request.convertToGraphql}
         mayCreateWorkflow={createOffers.workflow}
         maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}
@@ -559,6 +560,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenPackageLibrary={openScriptPackages}
         mayImportSpec={createOffers.spec}
         maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -575,6 +577,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerSettings={openContainerSettings}
         onOpenPackageLibrary={openScriptPackages}
         maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -591,6 +594,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerSettings={openContainerSettings}
         onOpenPackageLibrary={openScriptPackages}
         maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -608,6 +612,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenPackageLibrary={openScriptPackages}
         mayImportSpec={createOffers.spec}
         maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -648,6 +653,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         mayConvertToGraphql={editorOffers.request.convertToGraphql}
         mayCreateWorkflow={createOffers.workflow}
         maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}
